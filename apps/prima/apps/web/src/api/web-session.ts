@@ -13,13 +13,19 @@ if (typeof window !== 'undefined') {
   const used = () => {
     lastUse = Date.now();
   };
-  for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'] as const) window.addEventListener(ev, used, { passive: true, capture: true });
+  for (const ev of ['pointerdown', 'keydown', 'touchstart', 'wheel', 'scroll'] as const)
+    window.addEventListener(ev, used, { passive: true, capture: true });
 }
 
 function randomId(): string {
   const b = new Uint8Array(24);
   crypto.getRandomValues(b);
-  return 'w' + Array.from(b, (x) => x.toString(36).padStart(2, '0')).join('').slice(0, 40);
+  return (
+    'w' +
+    Array.from(b, (x) => x.toString(36).padStart(2, '0'))
+      .join('')
+      .slice(0, 40)
+  );
 }
 
 export function webSessionId(): string {
@@ -31,15 +37,33 @@ export function webSessionId(): string {
     }
     return id;
   } catch {
-    return (webSessionId as unknown as { mem?: string }).mem ??= randomId();
+    return ((webSessionId as unknown as { mem?: string }).mem ??= randomId());
   }
 }
 
 /** A short label from the browser itself: system and browser name only. */
 export function browserLabel(): string {
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-  const os = /Windows/.test(ua) ? 'Windows' : /Android/.test(ua) ? 'Android' : /iPhone|iPad/.test(ua) ? 'iPhone or iPad' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : 'Computer';
-  const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
+  const os = /Windows/.test(ua)
+    ? 'Windows'
+    : /Android/.test(ua)
+      ? 'Android'
+      : /iPhone|iPad/.test(ua)
+        ? 'iPhone or iPad'
+        : /Mac OS X/.test(ua)
+          ? 'Mac'
+          : /Linux/.test(ua)
+            ? 'Linux'
+            : 'Computer';
+  const br = /Edg\//.test(ua)
+    ? 'Edge'
+    : /Chrome\//.test(ua)
+      ? 'Chrome'
+      : /Firefox\//.test(ua)
+        ? 'Firefox'
+        : /Safari\//.test(ua)
+          ? 'Safari'
+          : 'Browser';
   return `${os} · ${br}`;
 }
 

@@ -1,10 +1,9 @@
-import type { AmTenancy } from "./types";
-import type { AmUnit } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-
+import type { AmTenancy } from './types';
+import type { AmUnit } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import { addDays } from './time';
+import { daysBetween } from './time';
 
 /**
  * Timings: due day confirmed by Fauzan (2 Nov 2026); the reminder days are PROPOSED, to confirm with the Asset Director: rent for a month is due on the 1st (Fauzan, 2 Nov 2026); a reminder 3 days before,
@@ -50,10 +49,15 @@ export function waNumber(phone: string | null | undefined): string | null {
 }
 
 /** What the tenant is owed a reminder about today, or why not. Only the oldest unpaid month is chased, with the total. */
-export function rentReminderFor(u: Pick<AmUnit, 'id' | 'tenancy'>, today: IsoDate): { plan: RentReminderPlan | null; skip: RentReminderSkip | null } {
+export function rentReminderFor(
+  u: Pick<AmUnit, 'id' | 'tenancy'>,
+  today: IsoDate,
+): { plan: RentReminderPlan | null; skip: RentReminderSkip | null } {
   const t = u.tenancy;
   if (!t) return { plan: null, skip: null };
-  const open = t.invoices.filter((i) => i.paid < i.amount && rentDueOn(i.period) <= addDays(today, RENT_REMINDERS.beforeDays)).sort((a, b) => a.period.localeCompare(b.period));
+  const open = t.invoices
+    .filter((i) => i.paid < i.amount && rentDueOn(i.period) <= addDays(today, RENT_REMINDERS.beforeDays))
+    .sort((a, b) => a.period.localeCompare(b.period));
   if (!open.length) return { plan: null, skip: null };
   const oldest = open[0];
   const dueOn = rentDueOn(oldest.period);

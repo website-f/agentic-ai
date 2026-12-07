@@ -13,22 +13,39 @@ import { RULES, addDays, dateOf, fromMs, gateKit, type LinkResult, type Reconcil
 import { Db } from './db';
 import { primaHomeConfig, type PrimaHomeConfig } from './primahome-link';
 
-type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+type Fetch = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body: string; signal?: AbortSignal },
+) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 const PREFIX = '/api/integrations/prima-secure/v1';
 
 /** One signed POST to Prima Home. */
-export async function postToPrimaHome(cfg: NonNullable<PrimaHomeConfig['out']>, route: 'messages' | 'heartbeat' | 'reconcile', body: unknown, fetcher: Fetch = fetch as unknown as Fetch): Promise<unknown> {
+export async function postToPrimaHome(
+  cfg: NonNullable<PrimaHomeConfig['out']>,
+  route: 'messages' | 'heartbeat' | 'reconcile',
+  body: unknown,
+  fetcher: Fetch = fetch as unknown as Fetch,
+): Promise<unknown> {
   const path = `${new URL(cfg.baseUrl).pathname.replace(/\/+$/, '')}${PREFIX}/${route}`;
   const text = JSON.stringify(body);
   const headers = await gateKit.signFeedRequest({ method: 'POST', path, body: text, keyId: cfg.keyId, secret: gateKit.utf8(cfg.secret) });
-  const res = await fetcher(`${new URL(cfg.baseUrl).origin}${path}`, { method: 'POST', headers, body: text, signal: AbortSignal.timeout(20_000) });
+  const res = await fetcher(`${new URL(cfg.baseUrl).origin}${path}`, {
+    method: 'POST',
+    headers,
+    body: text,
+    signal: AbortSignal.timeout(20_000),
+  });
   if (!res.ok) throw new Error(`Prima Home answered ${res.status}`);
   return res.json();
 }
 
 /** Sends the due messages once. Returns the counts. */
-export async function sendDue(db: Db, urgentOnly: boolean, fetcher?: Fetch): Promise<{ sent: number; held: number; retry: number; batch: number }> {
+export async function sendDue(
+  db: Db,
+  urgentOnly: boolean,
+  fetcher?: Fetch,
+): Promise<{ sent: number; held: number; retry: number; batch: number }> {
   const cfg = primaHomeConfig();
   if (!cfg.on || !cfg.out) return { sent: 0, held: 0, retry: 0, batch: 0 };
   const out = cfg.out;
@@ -43,8 +60,16 @@ export async function sendDue(db: Db, urgentOnly: boolean, fetcher?: Fetch): Pro
   } catch (e) {
     outcome = { ok: false, error: e instanceof Error ? e.message : 'failed' };
   }
-  const r = await db.asUser(cfg.userId, (svc, u) => svc.primaHome.recordSend(u, rows.map((x) => ({ id: x.id, sentAt, keyId: out.keyId })), outcome));
-  console.log(`Prima Home link: ${rows.length} sent in one call, ${r.sent} answered, ${r.held} held, ${r.retry} to retry${outcome.ok ? '' : ' (call failed)'}`);
+  const r = await db.asUser(cfg.userId, (svc, u) =>
+    svc.primaHome.recordSend(
+      u,
+      rows.map((x) => ({ id: x.id, sentAt, keyId: out.keyId })),
+      outcome,
+    ),
+  );
+  console.log(
+    `Prima Home link: ${rows.length} sent in one call, ${r.sent} answered, ${r.held} held, ${r.retry} to retry${outcome.ok ? '' : ' (call failed)'}`,
+  );
   return { ...r, batch: rows.length };
 }
 
@@ -53,7 +78,8 @@ export async function panicWatch(db: Db): Promise<{ taken: number; escalated: nu
   const cfg = primaHomeConfig();
   if (!cfg.on) return null;
   const r = await db.asUser(cfg.userId, (svc, u) => svc.homePanicSweep(u));
-  if (r.taken || r.escalated || r.lineDown || r.replies) console.log(`Prima Home panic watch: ${r.taken} taken, ${r.escalated} escalated, ${r.lineDown} line-down, ${r.replies} report answers`);
+  if (r.taken || r.escalated || r.lineDown || r.replies)
+    console.log(`Prima Home panic watch: ${r.taken} taken, ${r.escalated} escalated, ${r.lineDown} line-down, ${r.replies} report answers`);
   return r;
 }
 
@@ -62,7 +88,10 @@ export async function feedsWatch(db: Db) {
   const cfg = primaHomeConfig();
   if (!cfg.on) return null;
   const r = await db.asUser(cfg.userId, (svc, u) => svc.homeFeedsSweep(u));
-  if (r.drafts || r.coverage || r.patrol || r.incidents) console.log(`Prima Home feeds: ${r.deviceStatus} device status, ${r.drafts} report drafts, ${r.coverage} coverage, ${r.patrol} patrol, ${r.incidents} incidents`);
+  if (r.drafts || r.coverage || r.patrol || r.incidents)
+    console.log(
+      `Prima Home feeds: ${r.deviceStatus} device status, ${r.drafts} report drafts, ${r.coverage} coverage, ${r.patrol} patrol, ${r.incidents} incidents`,
+    );
   return r;
 }
 

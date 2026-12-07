@@ -58,11 +58,26 @@ function CutOff({ id }: { id: string }) {
     );
   return (
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-      <input className="input" placeholder="Why (for example: phone lost)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason to cut off" />
-      <button className="btn btn-sm btn-danger" disabled={act.busy} onClick={() => act.run(() => api.siteDeviceAct('revoke', { id, reason }), 'Phone cut off. It stops at its next request.')}>
+      <input
+        className="input"
+        placeholder="Why (for example: phone lost)"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        aria-label="Reason to cut off"
+      />
+      <button
+        data-step="final"
+        className="btn btn-sm btn-danger"
+        disabled={act.busy}
+        onClick={() => act.run(() => api.siteDeviceAct('revoke', { id, reason }), 'Phone cut off. It stops at its next request.')}
+      >
         Cut off now
       </button>
-      {act.error && <span className="small" style={{ color: 'var(--crit)' }}>{act.error.message}</span>}
+      {act.error && (
+        <span className="small" style={{ color: 'var(--crit)' }}>
+          {act.error.message}
+        </span>
+      )}
     </div>
   );
 }
@@ -73,7 +88,9 @@ function ShowCode({ id }: { id: string }) {
   if (code)
     return (
       <div className="notice" data-tone="info" style={{ minWidth: 220 }}>
-        <div className="small">Type this on the site phone (Set up this site phone). It works once, until {code.expiresAt.slice(11, 16)}.</div>
+        <div className="small">
+          Type this on the site phone (Set up this site phone). It works once, until {code.expiresAt.slice(11, 16)}.
+        </div>
         <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: 2, fontFamily: 'monospace' }} data-device-code>
           {code.code}
         </div>
@@ -82,10 +99,18 @@ function ShowCode({ id }: { id: string }) {
     );
   return (
     <>
-      <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(async () => setCode((await api.siteDeviceAct('showCode', { id })) as { code: string; expiresAt: string }))}>
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy}
+        onClick={() => act.run(async () => setCode((await api.siteDeviceAct('showCode', { id })) as { code: string; expiresAt: string }))}
+      >
         Show code
       </button>
-      {act.error && <span className="small" style={{ color: 'var(--crit)' }}>{act.error.message}</span>}
+      {act.error && (
+        <span className="small" style={{ color: 'var(--crit)' }}>
+          {act.error.message}
+        </span>
+      )}
     </>
   );
 }
@@ -98,20 +123,37 @@ export function SitePhonesSection({ siteId }: { siteId: string }) {
   if (board.error) return <ErrorNotice error={board.error} />;
   if (!board.data) return <Loading what="site phones" />;
   const d = board.data;
-  if (!d.installed) return <div className="muted small">Site phone sign-in is not installed in this database yet (module site-device-links-v1).</div>;
+  if (!d.installed)
+    return <div className="muted small">Site phone sign-in is not installed in this database yet (module site-device-links-v1).</div>;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <span className="muted small">
-        No person signs in as the site phone. It stays at the post, locked to this site. Each guard signs every line on it with their own staff number and
-        PIN. The OM asks IT for a one-time code, shows it here at the post and types it on the phone.
+        No person signs in as the site phone. It stays at the post, locked to this site. Each guard signs every line on it with their own
+        staff number and PIN. The OM asks IT for a one-time code, shows it here at the post and types it on the phone.
       </span>
       {d.canRequest && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <input className="input" placeholder="Why (for example: new phone for the guard post)" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason for a site phone" />
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.siteDeviceAct('request', { siteId, reason }), 'Sent to IT for approval.').then((r) => r && setReason(''))}>
+          <input
+            className="input"
+            placeholder="Why (for example: new phone for the guard post)"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            aria-label="Reason for a site phone"
+          />
+          <button
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() =>
+              act.run(() => api.siteDeviceAct('request', { siteId, reason }), 'Sent to IT for approval.').then((r) => r && setReason(''))
+            }
+          >
             Ask IT for a site phone code
           </button>
-          {act.error && <span className="small" style={{ color: 'var(--crit)' }}>{act.error.message}</span>}
+          {act.error && (
+            <span className="small" style={{ color: 'var(--crit)' }}>
+              {act.error.message}
+            </span>
+          )}
         </div>
       )}
       <div className="list">
@@ -132,14 +174,34 @@ function Decide({ id }: { id: string }) {
   const [note, setNote] = useState('');
   return (
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-      <input className="input" placeholder="Comment" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Comment on the request" />
-      <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.siteDeviceAct('decide', { id, approve: true, note }), 'Approved. The OM can now show the code at the post.')}>
+      <input
+        className="input"
+        placeholder="Comment"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        aria-label="Comment on the request"
+      />
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy}
+        onClick={() =>
+          act.run(() => api.siteDeviceAct('decide', { id, approve: true, note }), 'Approved. The OM can now show the code at the post.')
+        }
+      >
         Approve
       </button>
-      <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.siteDeviceAct('decide', { id, approve: false, note }), 'Refused.')}>
+      <button
+        className="btn btn-sm"
+        disabled={act.busy}
+        onClick={() => act.run(() => api.siteDeviceAct('decide', { id, approve: false, note }), 'Refused.')}
+      >
         Reject
       </button>
-      {act.error && <span className="small" style={{ color: 'var(--crit)' }}>{act.error.message}</span>}
+      {act.error && (
+        <span className="small" style={{ color: 'var(--crit)' }}>
+          {act.error.message}
+        </span>
+      )}
     </div>
   );
 }
@@ -150,7 +212,8 @@ export function ItSitePhonesPanel() {
   if (board.error) return <ErrorNotice error={board.error} />;
   if (!board.data) return <Loading what="site phones" />;
   const d = board.data;
-  if (!d.installed) return <div className="empty">Site phone sign-in is not installed in this database yet (module site-device-links-v1).</div>;
+  if (!d.installed)
+    return <div className="empty">Site phone sign-in is not installed in this database yet (module site-device-links-v1).</div>;
   const waiting = d.links.filter((l) => l.status === 'requested');
   const rest = d.links.filter((l) => l.status !== 'requested');
   return (

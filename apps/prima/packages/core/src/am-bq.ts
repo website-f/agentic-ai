@@ -1,23 +1,21 @@
-import type { AmBqAward, AmBqStep } from "./types";
-import { RULES } from "./rules";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { AmBq } from "./types";
-import type { AmBqBrief } from "./types";
-import type { AmBqLine } from "./types";
-import type { AmBqRoute } from "./types";
-import type { AmJobKind } from "./types";
-import type { AmQuote } from "./types";
-import type { AmWorkOrder } from "./types";
-import type { IsoDate } from "./types";
-import { BUILDING_WORKS_MEASURES } from "./am-bq-building";
-import { NEW_BUILDING_MEASURES } from "./am-bq-building";
-import { buildingWorksDraft } from "./am-bq-building";
-import { newBuildingDraft } from "./am-bq-building";
-import type { BuildingDraft } from "./am-bq-building";
-import type { AmBqSection } from "./types";
-
-
+import type { AmBqAward, AmBqStep } from './types';
+import { RULES } from './rules';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { AmBq } from './types';
+import type { AmBqBrief } from './types';
+import type { AmBqLine } from './types';
+import type { AmBqRoute } from './types';
+import type { AmJobKind } from './types';
+import type { AmQuote } from './types';
+import type { AmWorkOrder } from './types';
+import type { IsoDate } from './types';
+import { BUILDING_WORKS_MEASURES } from './am-bq-building';
+import { NEW_BUILDING_MEASURES } from './am-bq-building';
+import { buildingWorksDraft } from './am-bq-building';
+import { newBuildingDraft } from './am-bq-building';
+import type { BuildingDraft } from './am-bq-building';
+import type { AmBqSection } from './types';
 
 export interface AmBqMeasure {
   key: string;
@@ -154,7 +152,11 @@ export const AM_JOB_KINDS = Object.keys(AM_BQ_TEMPLATES) as AmJobKind[];
 
 /** Item and unit as one comparable key: case, spaces and punctuation ignored. */
 export function bqKey(item: string, unit: string): string {
-  const n = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const n = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .trim();
   return `${n(item)}|${n(unit)}`;
 }
 
@@ -207,7 +209,16 @@ export function pastRates(prices: PastPrice[], today: IsoDate): Map<string, Past
     const rates = ps.map((p) => p.rate).sort((a, b) => a - b);
     const mid = Math.floor(rates.length / 2);
     const median = rates.length % 2 ? rates[mid] : (rates[mid - 1] + rates[mid]) / 2;
-    out.set(k, { median: r2(median), n: rates.length, low: rates[0], high: rates.at(-1)!, lastOn: ps.map((p) => p.on).sort().at(-1)! });
+    out.set(k, {
+      median: r2(median),
+      n: rates.length,
+      low: rates[0],
+      high: rates.at(-1)!,
+      lastOn: ps
+        .map((p) => p.on)
+        .sort()
+        .at(-1)!,
+    });
   }
   return out;
 }
@@ -237,7 +248,10 @@ export function draftBqLines(kind: AmJobKind, measurements: Record<string, numbe
  * The estimate from the lines' known rates. `withContingency` adds the BQ's contingency % (building BQs): it is the
  * figure the route and the approvers use, so a contingency can never keep a job under a quotation limit.
  */
-export function bqEstimate(lines: AmBqLine[], contingencyPct = 0): { known: number; unpriced: number; contingency: number; withContingency: number } {
+export function bqEstimate(
+  lines: AmBqLine[],
+  contingencyPct = 0,
+): { known: number; unpriced: number; contingency: number; withContingency: number } {
   const known = r2(lines.reduce((n, l) => n + (l.rate == null ? 0 : l.qty * l.rate), 0));
   const contingency = r2((known * Math.max(0, contingencyPct)) / 100);
   return { known, unpriced: lines.filter((l) => l.rate == null).length, contingency, withContingency: r2(known + contingency) };
@@ -258,15 +272,28 @@ export function bqRoute(estimate: number, unpriced: number): BqRouteView {
   const r = RULES.amBq.value;
   const cooToo = estimate > r.cooAbove;
   if (estimate > r.rfqUpTo)
-    return { route: 'TENDER', quotesNeeded: r.quotesForRfq, cooToo, why: `Estimate above RM${r.rfqUpTo.toLocaleString('en-MY')}: open tender, at least ${r.quotesForRfq} bids.` };
+    return {
+      route: 'TENDER',
+      quotesNeeded: r.quotesForRfq,
+      cooToo,
+      why: `Estimate above RM${r.rfqUpTo.toLocaleString('en-MY')}: open tender, at least ${r.quotesForRfq} bids.`,
+    };
   if (estimate >= r.directBelow || unpriced > 0)
     return {
       route: 'RFQ',
       quotesNeeded: r.quotesForRfq,
       cooToo,
-      why: unpriced > 0 && estimate < r.directBelow ? `${unpriced} line(s) have no past price, so ${r.quotesForRfq} quotes are needed to find the price.` : `Estimate RM${r.directBelow.toLocaleString('en-MY')} to RM${r.rfqUpTo.toLocaleString('en-MY')}: ${r.quotesForRfq} quotes.`,
+      why:
+        unpriced > 0 && estimate < r.directBelow
+          ? `${unpriced} line(s) have no past price, so ${r.quotesForRfq} quotes are needed to find the price.`
+          : `Estimate RM${r.directBelow.toLocaleString('en-MY')} to RM${r.rfqUpTo.toLocaleString('en-MY')}: ${r.quotesForRfq} quotes.`,
     };
-  return { route: 'DIRECT', quotesNeeded: 1, cooToo, why: `Estimate under RM${r.directBelow.toLocaleString('en-MY')}: one quote is enough.` };
+  return {
+    route: 'DIRECT',
+    quotesNeeded: 1,
+    cooToo,
+    why: `Estimate under RM${r.directBelow.toLocaleString('en-MY')}: one quote is enough.`,
+  };
 }
 
 export function quotesNeeded(route: AmBqRoute | null): number {
@@ -294,7 +321,12 @@ export interface QuoteCheck {
   expired: boolean;
 }
 
-export function checkQuote(bq: Pick<AmBq, 'lines' | 'contingencyPct'>, q: AmQuote, rates: Map<string, PastRate>, today: IsoDate): QuoteCheck {
+export function checkQuote(
+  bq: Pick<AmBq, 'lines' | 'contingencyPct'>,
+  q: AmQuote,
+  rates: Map<string, PastRate>,
+  today: IsoDate,
+): QuoteCheck {
   const tol = RULES.amBq.value.dearerPct;
   let total = 0;
   const dearer: QuoteCheck['dearer'] = [];
@@ -342,7 +374,17 @@ export function compareQuotes(bq: AmBq, rates: Map<string, PastRate>, today: Iso
 }
 
 export interface BqAdvice {
-  code: 'VO_HIGH' | 'ASK_PRICES' | 'BUNDLE' | 'SPLIT_WATCH' | 'DEARER_LINE' | 'SUM_WRONG' | 'MISSING_LINES' | 'FEW_QUOTES' | 'EXPIRED' | 'SAVING';
+  code:
+    | 'VO_HIGH'
+    | 'ASK_PRICES'
+    | 'BUNDLE'
+    | 'SPLIT_WATCH'
+    | 'DEARER_LINE'
+    | 'SUM_WRONG'
+    | 'MISSING_LINES'
+    | 'FEW_QUOTES'
+    | 'EXPIRED'
+    | 'SAVING';
   text: string;
 }
 
@@ -350,13 +392,7 @@ export interface BqAdvice {
  * Lowest-cost advice for one job: what to ask suppliers, whether to send it with other jobs at the same place, and what
  * to check in the quotes. Advice only; people decide.
  */
-export function bqAdvice(
-  wo: AmWorkOrder,
-  bq: AmBq,
-  rates: Map<string, PastRate>,
-  others: AmWorkOrder[],
-  today: IsoDate,
-): BqAdvice[] {
+export function bqAdvice(wo: AmWorkOrder, bq: AmBq, rates: Map<string, PastRate>, others: AmWorkOrder[], today: IsoDate): BqAdvice[] {
   const r = RULES.amBq.value;
   const out: BqAdvice[] = [];
   const award = bq.award?.final ? bq.award : null;
@@ -364,9 +400,15 @@ export function bqAdvice(
     const vos = (bq.variations ?? []).filter((v) => v.final).reduce((n, v) => n + v.amount, 0);
     const pct = Math.round((vos / award.total) * 100);
     if (Math.abs(pct) > r.voWarnPct)
-      out.push({ code: 'VO_HIGH', text: `Variation orders so far change the price by ${pct}% of the award. Check whether the scope was right and whether the job should have gone out again.` });
+      out.push({
+        code: 'VO_HIGH',
+        text: `Variation orders so far change the price by ${pct}% of the award. Check whether the scope was right and whether the job should have gone out again.`,
+      });
     if (bq.route && award.total + vos > routeCeiling(bq.route))
-      out.push({ code: 'VO_HIGH', text: `With variation orders the price is above what ${bq.route === 'DIRECT' ? 'a single quote' : 'an RFQ'} may award. The COO should see why.` });
+      out.push({
+        code: 'VO_HIGH',
+        text: `With variation orders the price is above what ${bq.route === 'DIRECT' ? 'a single quote' : 'an RFQ'} may award. The COO should see why.`,
+      });
   }
   const unpriced = bq.lines.filter((l) => l.rate == null);
   if (unpriced.length && !bq.quotes.length)
@@ -374,7 +416,10 @@ export function bqAdvice(
       code: 'ASK_PRICES',
       text:
         unpriced.length > 5
-          ? `No past price for ${unpriced.length} of ${bq.lines.length} lines (for example ${unpriced.slice(0, 3).map((l) => l.item).join('; ')}). The estimate counts only priced lines, so send the BQ out for quotes rather than relying on it.`
+          ? `No past price for ${unpriced.length} of ${bq.lines.length} lines (for example ${unpriced
+              .slice(0, 3)
+              .map((l) => l.item)
+              .join('; ')}). The estimate counts only priced lines, so send the BQ out for quotes rather than relying on it.`
           : `No past price for ${unpriced.map((l) => l.item).join('; ')}. Ask suppliers and check an online price before the estimate is relied on.`,
     });
   const near = others.filter(
@@ -386,32 +431,59 @@ export function bqAdvice(
       Math.abs(daysBetween(o.raisedOn, wo.raisedOn)) <= r.bundleDays,
   );
   if (near.length) {
-    out.push({ code: 'BUNDLE', text: `${near.length} other open job(s) at the same place: ${near.map((o) => o.title).join('; ')}. Sending them out together usually gets a lower price and one visit.` });
+    out.push({
+      code: 'BUNDLE',
+      text: `${near.length} other open job(s) at the same place: ${near.map((o) => o.title).join('; ')}. Sending them out together usually gets a lower price and one visit.`,
+    });
     // Same figure the route uses: the priced lines plus each BQ's contingency.
     const est = (b: AmBq) => bqEstimate(b.lines, b.contingencyPct ?? 0).withContingency;
     const together = near.reduce((n, o) => n + (o.bq ? est(o.bq) : 0), est(bq));
     if (bqRoute(est(bq), 0).route !== bqRoute(together, 0).route)
-      out.push({ code: 'SPLIT_WATCH', text: `Together these jobs come to about RM${together.toLocaleString('en-MY')}, which needs a higher route. Do not split one job to avoid quotes.` });
+      out.push({
+        code: 'SPLIT_WATCH',
+        text: `Together these jobs come to about RM${together.toLocaleString('en-MY')}, which needs a higher route. Do not split one job to avoid quotes.`,
+      });
   }
   if (bq.quotes.length) {
     const cmp = compareQuotes(bq, rates, today);
     for (const c of cmp.checks) {
-      if (!c.sumOk) out.push({ code: 'SUM_WRONG', text: `${c.contractor}: the lines add up to RM${c.total.toLocaleString('en-MY')}, not the RM${c.statedTotal.toLocaleString('en-MY')} written on the quote. Ask them to correct it.` });
-      if (c.missing.length) out.push({ code: 'MISSING_LINES', text: `${c.contractor} did not price ${c.missing.length} BQ line(s). Ask them to price every line so quotes compare fairly.` });
-      for (const d of c.dearer) out.push({ code: 'DEARER_LINE', text: `${c.contractor}: ${d.item} at RM${d.rate} is ${d.pct}% above our past price RM${d.past}. Negotiate this line.` });
+      if (!c.sumOk)
+        out.push({
+          code: 'SUM_WRONG',
+          text: `${c.contractor}: the lines add up to RM${c.total.toLocaleString('en-MY')}, not the RM${c.statedTotal.toLocaleString('en-MY')} written on the quote. Ask them to correct it.`,
+        });
+      if (c.missing.length)
+        out.push({
+          code: 'MISSING_LINES',
+          text: `${c.contractor} did not price ${c.missing.length} BQ line(s). Ask them to price every line so quotes compare fairly.`,
+        });
+      for (const d of c.dearer)
+        out.push({
+          code: 'DEARER_LINE',
+          text: `${c.contractor}: ${d.item} at RM${d.rate} is ${d.pct}% above our past price RM${d.past}. Negotiate this line.`,
+        });
       if (c.expired) out.push({ code: 'EXPIRED', text: `${c.contractor}: the quote is no longer valid. Ask them to confirm the price.` });
     }
-    if (!cmp.enough) out.push({ code: 'FEW_QUOTES', text: `Only ${bq.quotes.length} quote(s) so far. Get ${bq.route === 'DIRECT' ? 1 : r.quotesForRfq} before choosing.` });
+    if (!cmp.enough)
+      out.push({
+        code: 'FEW_QUOTES',
+        text: `Only ${bq.quotes.length} quote(s) so far. Get ${bq.route === 'DIRECT' ? 1 : r.quotesForRfq} before choosing.`,
+      });
     const ok = cmp.checks.filter((c) => c.complete && c.sumOk && !c.expired);
     if (ok.length >= 2) {
       // What could be saved if every line were bought at the lowest price any complete quote gave for it.
       const best = bq.lines.reduce((n, l) => {
-        const rs = bq.quotes.filter((q) => ok.some((c) => c.quoteId === q.id)).map((q) => q.lines.find((x) => x.lineId === l.id)?.rate ?? Infinity);
+        const rs = bq.quotes
+          .filter((q) => ok.some((c) => c.quoteId === q.id))
+          .map((q) => q.lines.find((x) => x.lineId === l.id)?.rate ?? Infinity);
         return n + Math.min(...rs) * l.qty;
       }, 0);
       const gap = r2(ok[0].total - best);
       if (gap > 0)
-        out.push({ code: 'SAVING', text: `Lowest quote is RM${ok[0].total.toLocaleString('en-MY')}. Other contractors priced some lines lower; asking ${ok[0].contractor} to match them could save about RM${gap.toLocaleString('en-MY')}.` });
+        out.push({
+          code: 'SAVING',
+          text: `Lowest quote is RM${ok[0].total.toLocaleString('en-MY')}. Other contractors priced some lines lower; asking ${ok[0].contractor} to match them could save about RM${gap.toLocaleString('en-MY')}.`,
+        });
     }
   }
   return out;
@@ -437,7 +509,13 @@ const pick = (key: string, label: string, options: string[]): AmBriefField => ({
 /** Asked for every job. */
 export const AM_BRIEF_COMMON: AmBriefField[] = [
   txt('need', 'What is needed', true, 'What the requester asked for and what was agreed with them.'),
-  pick('requestedBy', 'Who asked for it', ['Tenant', 'Group office or branch', 'Resort, orchard or training centre', 'Inspection or planned work', 'Other']),
+  pick('requestedBy', 'Who asked for it', [
+    'Tenant',
+    'Group office or branch',
+    'Resort, orchard or training centre',
+    'Inspection or planned work',
+    'Other',
+  ]),
   txt('discussedWith', 'Discussed with (name and role)'),
   { key: 'siteVisitOn', label: 'Site visit date', kind: 'date', required: true },
   txt('condition', 'Existing condition found on site'),
@@ -501,7 +579,11 @@ export const AM_BRIEF_BY_KIND: Record<AmJobKind, AmBriefField[]> = {
   NEW_BUILDING: [
     txt('use', 'What the building is for (staff quarters, store, guard house, chalet)'),
     txt('landTitle', 'Land: lot number and who owns it'),
-    yes('councilPlan', 'Is the building plan approved by the local council (PBT)?', 'If no, the BQ can go out for prices, but no work starts before approval.'),
+    yes(
+      'councilPlan',
+      'Is the building plan approved by the local council (PBT)?',
+      'If no, the BQ can go out for prices, but no work starts before approval.',
+    ),
     yes('engineerDrawings', 'Are there architect or engineer drawings?'),
     txt('ground', 'Ground found on site (firm, soft, filled, slope, flood risk)'),
     yes('lorryAccess', 'Can a lorry reach the site?'),
@@ -527,7 +609,10 @@ export function briefFields(kind: AmJobKind): AmBriefField[] {
 }
 
 /** What is still missing before a BQ can be drafted: required answers and, where the job has measurements, at least one. */
-export function briefMissing(brief: Pick<AmBqBrief, 'jobKind' | 'answers'> | null | undefined, measurements?: Record<string, number>): string[] {
+export function briefMissing(
+  brief: Pick<AmBqBrief, 'jobKind' | 'answers'> | null | undefined,
+  measurements?: Record<string, number>,
+): string[] {
   if (!brief) return ['The details needed for this job'];
   const out = briefFields(brief.jobKind)
     .filter((f) => f.required && !(brief.answers[f.key] ?? '').trim())
@@ -537,7 +622,8 @@ export function briefMissing(brief: Pick<AmBqBrief, 'jobKind' | 'answers'> | nul
   if (measurements && required.length) {
     for (const m of required) if (!((measurements[m.key] ?? 0) > 0)) out.push(`${m.label} (${m.unit})`);
     for (const m of measures)
-      if (!m.required && m.requiredIf?.some((k) => (measurements[k] ?? 0) > 0) && !((measurements[m.key] ?? 0) > 0)) out.push(`${m.label} (${m.unit})`);
+      if (!m.required && m.requiredIf?.some((k) => (measurements[k] ?? 0) > 0) && !((measurements[m.key] ?? 0) > 0))
+        out.push(`${m.label} (${m.unit})`);
   } else if (measurements && measures.length && !measures.some((m) => (measurements[m.key] ?? 0) > 0))
     out.push(`Site measurements (${measures.map((m) => `${m.label.toLowerCase()} in ${m.unit}`).join(', ')})`);
   return out;
@@ -547,7 +633,9 @@ export function briefMissing(brief: Pick<AmBqBrief, 'jobKind' | 'answers'> | nul
 export function cleanBriefAnswers(kind: AmJobKind, answers: Record<string, unknown>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const f of briefFields(kind)) {
-    const v = String(answers?.[f.key] ?? '').trim().slice(0, 500);
+    const v = String(answers?.[f.key] ?? '')
+      .trim()
+      .slice(0, 500);
     if (!v) continue;
     if (f.kind === 'yesno' && v !== 'yes' && v !== 'no') throw new Error(`${f.label}: answer yes or no.`);
     if (f.kind === 'choice' && !f.options!.includes(v)) throw new Error(`${f.label}: choose one of the options.`);

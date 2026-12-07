@@ -6,11 +6,13 @@ import { useApp } from '../App';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useLoad } from '../ui';
 import { DataTable } from '../DataTable';
 import { Kpis } from '../kpis';
+import { rmOr } from '../money';
+
+const rm = rmOr('Unknown');
 
 type Tab = 'pnl' | 'pay' | 'leave' | 'clients';
 const PNL_STATUS: Record<string, string> = { crit: 'Loss', unknown: 'Unknown', ok: 'Profit' };
 const CLIENT_TONE: Record<string, string> = { crit: 'Needs attention', warn: 'Follow up', unknown: 'Unknown', ok: 'In order' };
-const rm = (n: number | null) => (n == null ? 'Unknown' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const LEAVE_KIND: Record<string, string> = {
   ANNUAL: 'Annual',
   SICK: 'Sick (MC)',
@@ -119,8 +121,18 @@ function Body({
           note={t.unknownSites ? `${t.unknownSites} with margin Unknown` : undefined}
           tone={t.unknownSites ? 'warn' : 'ok'}
         />
-        <Kpi label="Sites at a loss" value={t.lossSites} tone={t.lossSites ? 'crit' : 'ok'} note={`Margin ${rm(t.margin)} on complete sites`} />
-        <Kpi label="Pay to check" value={t.payFlags} tone={t.payFlags ? 'warn' : 'ok'} note={`${t.guards} guards${t.noAttendance ? `, ${t.noAttendance} with no clock-in` : ''}, expected here ${rm(t.expectedPay)}`} />
+        <Kpi
+          label="Sites at a loss"
+          value={t.lossSites}
+          tone={t.lossSites ? 'crit' : 'ok'}
+          note={`Margin ${rm(t.margin)} on complete sites`}
+        />
+        <Kpi
+          label="Pay to check"
+          value={t.payFlags}
+          tone={t.payFlags ? 'warn' : 'ok'}
+          note={`${t.guards} guards${t.noAttendance ? `, ${t.noAttendance} with no clock-in` : ''}, expected here ${rm(t.expectedPay)}`}
+        />
         <Kpi
           label="Unhappy clients"
           value={t.unhappyClients}
@@ -143,7 +155,13 @@ function Body({
             ['clients', 'Client satisfaction'],
           ] as const
         ).map(([k, label]) => (
-          <button key={k} role="tab" aria-selected={tab === k} className={`btn btn-sm${tab === k ? ' btn-primary' : ''}`} onClick={() => setTab(k)}>
+          <button
+            key={k}
+            role="tab"
+            aria-selected={tab === k}
+            className={`btn btn-sm${tab === k ? ' btn-primary' : ''}`}
+            onClick={() => setTab(k)}
+          >
             {label}
           </button>
         ))}
@@ -187,11 +205,21 @@ function Body({
               render: (x) => (
                 <>
                   {rm(x.revenue)}
-                  {x.revenueBasis ? <div className="muted small">{x.revenueBasis === 'invoice' ? 'invoiced' : 'contract value'}</div> : null}
+                  {x.revenueBasis ? (
+                    <div className="muted small">{x.revenueBasis === 'invoice' ? 'invoiced' : 'contract value'}</div>
+                  ) : null}
                 </>
               ),
             },
-            { id: 'guardCost', label: 'Guard pay', value: (x) => x.guardCost, sort: 'money', render: (x) => rm(x.guardCost), hideBelow: 1280, phone: 'hidden' },
+            {
+              id: 'guardCost',
+              label: 'Guard pay',
+              value: (x) => x.guardCost,
+              sort: 'money',
+              render: (x) => rm(x.guardCost),
+              hideBelow: 1280,
+              phone: 'hidden',
+            },
             {
               id: 'cash',
               label: 'Salary cost – cash payment',
@@ -207,10 +235,42 @@ function Body({
                 </>
               ),
             },
-            { id: 'statutory', label: 'EPF, SOCSO, EIS, levy', value: (x) => x.statutory, sort: 'money', render: (x) => rm(x.statutory), hideBelow: 1366, phone: 'hidden' },
-            { id: 'hostel', label: 'Hostel', value: (x) => x.hostel, sort: 'money', render: (x) => rm(x.hostel), hideBelow: 1366, phone: 'hidden' },
-            { id: 'items', label: 'Goodwill items', value: (x) => x.itemCharges, sort: 'money', render: (x) => rm(x.itemCharges), hideBelow: 1366, phone: 'hidden' },
-            { id: 'fee', label: 'Management fee', value: (x) => x.managementFee, sort: 'money', render: (x) => rm(x.managementFee), hideBelow: 1366, phone: 'hidden' },
+            {
+              id: 'statutory',
+              label: 'EPF, SOCSO, EIS, levy',
+              value: (x) => x.statutory,
+              sort: 'money',
+              render: (x) => rm(x.statutory),
+              hideBelow: 1366,
+              phone: 'hidden',
+            },
+            {
+              id: 'hostel',
+              label: 'Hostel',
+              value: (x) => x.hostel,
+              sort: 'money',
+              render: (x) => rm(x.hostel),
+              hideBelow: 1366,
+              phone: 'hidden',
+            },
+            {
+              id: 'items',
+              label: 'Goodwill items',
+              value: (x) => x.itemCharges,
+              sort: 'money',
+              render: (x) => rm(x.itemCharges),
+              hideBelow: 1366,
+              phone: 'hidden',
+            },
+            {
+              id: 'fee',
+              label: 'Management fee',
+              value: (x) => x.managementFee,
+              sort: 'money',
+              render: (x) => rm(x.managementFee),
+              hideBelow: 1366,
+              phone: 'hidden',
+            },
             {
               id: 'margin',
               label: 'Margin',
@@ -229,12 +289,23 @@ function Body({
               value: (x) => PNL_STATUS[x.tone === 'crit' ? 'crit' : x.tone === 'unknown' ? 'unknown' : 'ok'],
               translate: true,
               render: (x) =>
-                x.tone === 'crit' ? <Chip tone="crit">Loss</Chip> : x.tone === 'unknown' ? <Chip tone="neutral">Unknown</Chip> : <Chip tone="ok">Profit</Chip>,
+                x.tone === 'crit' ? (
+                  <Chip tone="crit">Loss</Chip>
+                ) : x.tone === 'unknown' ? (
+                  <Chip tone="neutral">Unknown</Chip>
+                ) : (
+                  <Chip tone="ok">Profit</Chip>
+                ),
             },
           ]}
           filters={[
             { id: 'company', label: 'Company', value: (x) => x.companyName },
-            { id: 'status', label: 'Status', value: (x) => (x.tone === 'crit' ? 'crit' : x.tone === 'unknown' ? 'unknown' : 'ok'), optionLabel: (v) => PNL_STATUS[v] ?? v },
+            {
+              id: 'status',
+              label: 'Status',
+              value: (x) => (x.tone === 'crit' ? 'crit' : x.tone === 'unknown' ? 'unknown' : 'ok'),
+              optionLabel: (v) => PNL_STATUS[v] ?? v,
+            },
           ]}
         />
       )}
@@ -382,12 +453,22 @@ function Body({
               value: (l) => (l.onLeaveToday ? 'On leave today' : l.status === 'pending' ? 'Waiting for a decision' : 'Approved'),
               translate: true,
               render: (l) =>
-                l.onLeaveToday ? <Chip tone="info">On leave today</Chip> : l.status === 'pending' ? <Chip tone="warn">Waiting for a decision</Chip> : <Chip tone="neutral">Approved</Chip>,
+                l.onLeaveToday ? (
+                  <Chip tone="info">On leave today</Chip>
+                ) : l.status === 'pending' ? (
+                  <Chip tone="warn">Waiting for a decision</Chip>
+                ) : (
+                  <Chip tone="neutral">Approved</Chip>
+                ),
             },
           ]}
           filters={[
             { id: 'kind', label: 'Kind', value: (l) => l.kind, optionLabel: (v) => LEAVE_KIND[v] ?? v },
-            { id: 'status', label: 'Status', value: (l) => (l.onLeaveToday ? 'On leave today' : l.status === 'pending' ? 'Waiting for a decision' : 'Approved') },
+            {
+              id: 'status',
+              label: 'Status',
+              value: (l) => (l.onLeaveToday ? 'On leave today' : l.status === 'pending' ? 'Waiting for a decision' : 'Approved'),
+            },
             { id: 'company', label: 'Company', value: (l) => l.companyName },
           ]}
         />
@@ -452,7 +533,9 @@ function Body({
                 value: (c) => CLIENT_TONE[c.tone] ?? 'In order',
                 translate: true,
                 render: (c) => (
-                  <Chip tone={c.tone === 'crit' ? 'crit' : c.tone === 'warn' ? 'warn' : c.tone === 'unknown' ? 'neutral' : 'ok'}>{CLIENT_TONE[c.tone] ?? 'In order'}</Chip>
+                  <Chip tone={c.tone === 'crit' ? 'crit' : c.tone === 'warn' ? 'warn' : c.tone === 'unknown' ? 'neutral' : 'ok'}>
+                    {CLIENT_TONE[c.tone] ?? 'In order'}
+                  </Chip>
                 ),
               },
             ]}
@@ -461,7 +544,9 @@ function Body({
               { id: 'tone', label: 'Status', value: (c) => c.tone, optionLabel: (v) => CLIENT_TONE[v] ?? 'In order' },
             ]}
           />
-          <Help className="muted small">Ratings and complaints are recorded on the Clients screen by the Operations Managers, the Operations Director and officers.</Help>
+          <Help className="muted small">
+            Ratings and complaints are recorded on the Clients screen by the Operations Managers, the Operations Director and officers.
+          </Help>
         </>
       )}
       {d.notes.map((n) => (

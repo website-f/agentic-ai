@@ -11,7 +11,8 @@ const DAY = '2026-11-23';
 function setup() {
   const ds = generateDataset({ today: DAY, now: myt(DAY, '09:00') });
   const svc = new PrimaService(new MemoryStore(ds), () => myt(DAY, '09:00'));
-  const covers = (id: string) => ds.grants.some((g) => g.userId === id && g.companyId === 'co-sasa' && g.validFrom <= DAY && g.validTo >= DAY);
+  const covers = (id: string) =>
+    ds.grants.some((g) => g.userId === id && g.companyId === 'co-sasa' && g.validFrom <= DAY && g.validTo >= DAY);
   const own = ds.users.find((u) => u.marketingRole === 'executive' && covers(u.id))!;
   const other = ds.users.find((u) => u.marketingRole === 'executive' && !covers(u.id))!;
   const t = ds.tenders.find((x) => x.companyId === 'co-sasa')!;
@@ -51,7 +52,12 @@ describe('Tender portal logins (AH10)', () => {
     await svc.sharedLogins.save(it, { ...eperolehan([own.id]), id: row.id });
     const got = await svc.tenderPortalLogins(own, t.id);
     expect(got.logins).toHaveLength(1);
-    expect(got.logins[0]).toMatchObject({ system: 'ePerolehan (synthetic)', placeLabel: 'Password vault', owner: expect.any(String), named: true });
+    expect(got.logins[0]).toMatchObject({
+      system: 'ePerolehan (synthetic)',
+      placeLabel: 'Password vault',
+      owner: expect.any(String),
+      named: true,
+    });
     expect(got.namedOnAll).toBe(true);
     expect(JSON.stringify(got)).not.toMatch(/password"|secret|token"/i);
     expect((await svc.sharedLogins.board(it)).coverage.find((c) => c.key === 'c:co-sasa')!.tenderStaffNotNamed).not.toContain(own.name);
@@ -64,7 +70,18 @@ describe('Tender portal logins (AH10)', () => {
     expect(unitHeadsOf(await svc.user('u-mkt-mgr'))).toContain('d_marketing');
     expect(unitHeadsOf(await svc.user('u-mkt-dep'))).toContain('d_marketing');
     const it = await svc.user('u-it-lead');
-    await svc.sharedLogins.save(it, { system: 'Tender news subscription (synthetic)', kind: 'other', url: null, department: 'marketing', place: 'microsoft_tile', ownerId: 'u-mkt-dep', backupId: 'u-it-lead', userIds: [], lastChanged: '2026-11-01', note: '' });
+    await svc.sharedLogins.save(it, {
+      system: 'Tender news subscription (synthetic)',
+      kind: 'other',
+      url: null,
+      department: 'marketing',
+      place: 'microsoft_tile',
+      ownerId: 'u-mkt-dep',
+      backupId: 'u-it-lead',
+      userIds: [],
+      lastChanged: '2026-11-01',
+      note: '',
+    });
     expect((await svc.sharedLogins.board(await svc.user('u-mkt-mgr'))).rows).toHaveLength(1);
   });
 });

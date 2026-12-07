@@ -12,7 +12,11 @@ async function setup(replacement: ((c: Contract) => Partial<Contract>) | null) {
   let tick = Date.parse(myt(TODAY, '10:00'));
   const svc = new PrimaService(store, () => new Date((tick += 1000)).toISOString());
   const c = ds.contracts.find(
-    (x) => x.state === 'active' && x.endOn > '2027-01-31' && x.siteIds.length > 0 && !ds.contracts.some((y) => y.id !== x.id && y.siteIds.some((s) => x.siteIds.includes(s))),
+    (x) =>
+      x.state === 'active' &&
+      x.endOn > '2027-01-31' &&
+      x.siteIds.length > 0 &&
+      !ds.contracts.some((y) => y.id !== x.id && y.siteIds.some((s) => x.siteIds.includes(s))),
   )!;
   expect(c).toBeTruthy();
   const siteId = c.siteIds[0];
@@ -33,7 +37,16 @@ async function setup(replacement: ((c: Contract) => Partial<Contract>) | null) {
   const tmpl = ds.shifts.find((s) => s.siteId === siteId) ?? ds.shifts[0];
   const dates = ['2026-11-30', '2026-12-01', '2026-12-14', '2026-12-15', '2026-12-20'];
   for (const date of dates)
-    await store.insert('shifts', { ...tmpl, id: `sh-cov-${date}`, siteId, companyId: c.companyId, date, start: myt(date, '08:00'), end: myt(date, '20:00'), status: 'published' });
+    await store.insert('shifts', {
+      ...tmpl,
+      id: `sh-cov-${date}`,
+      siteId,
+      companyId: c.companyId,
+      date,
+      start: myt(date, '08:00'),
+      end: myt(date, '20:00'),
+      status: 'published',
+    });
   const cm = ds.users.find((u) => u.role === 'company_manager' && u.companyIds.includes(c.companyId))!;
   await svc.contractStep(cm, c.id, 'terminate', 'Client ended the service (synthetic)');
   const status = async (date: string) => (await store.get('shifts', `sh-cov-${date}`))!.status;
@@ -58,14 +71,32 @@ describe('contract end: roster coverage is checked for each shift date', () => {
 
   it('an unconfirmed replacement (price below the quote, no COO confirmation) covers nothing', async () => {
     const { status } = await setup(() => ({
-      source: { kind: 'quotation', id: 'q-synthetic', ref: 'Q-SYN-1', quoted: 10000, contracted: 9000, belowQuote: true, reason: 'Synthetic', coo: null } as Contract['source'],
+      source: {
+        kind: 'quotation',
+        id: 'q-synthetic',
+        ref: 'Q-SYN-1',
+        quoted: 10000,
+        contracted: 9000,
+        belowQuote: true,
+        reason: 'Synthetic',
+        coo: null,
+      } as Contract['source'],
     }));
     for (const d of ['2026-12-01', '2026-12-14', '2026-12-15', '2026-12-20']) expect(await status(d)).toBe('draft');
   });
 
   it('a confirmed below-quote replacement does cover its dates', async () => {
     const { status } = await setup(() => ({
-      source: { kind: 'quotation', id: 'q-synthetic', ref: 'Q-SYN-1', quoted: 10000, contracted: 9000, belowQuote: true, reason: 'Synthetic', coo: { by: 'COO', byId: 'u-coo', at: myt(TODAY, '09:00'), note: 'Confirmed' } } as Contract['source'],
+      source: {
+        kind: 'quotation',
+        id: 'q-synthetic',
+        ref: 'Q-SYN-1',
+        quoted: 10000,
+        contracted: 9000,
+        belowQuote: true,
+        reason: 'Synthetic',
+        coo: { by: 'COO', byId: 'u-coo', at: myt(TODAY, '09:00'), note: 'Confirmed' },
+      } as Contract['source'],
     }));
     expect(await status('2026-12-14')).toBe('draft');
     expect(await status('2026-12-15')).toBe('published');

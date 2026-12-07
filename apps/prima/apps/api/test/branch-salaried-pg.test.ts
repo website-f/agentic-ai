@@ -20,11 +20,19 @@ describe('Model B branches on PostgreSQL', () => {
     await db.onModuleDestroy();
   });
 
-  const req = (quoteRef: string) => ({ supplier: 'Synthetic Radio Supplier', item: 'Radios x 4', kind: 'equipment', amount: 2_800, quoteRef });
+  const req = (quoteRef: string) => ({
+    supplier: 'Synthetic Radio Supplier',
+    item: 'Radios x 4',
+    kind: 'equipment',
+    amount: 2_800,
+    quoteRef,
+  });
 
   it('company manager consents, then the FD approves; other companies cannot reach it', async () => {
     await assert.rejects(
-      db.asUser('u-bm-sasa-1', (svc, u) => svc.branchAct(u, 'br-sasa-1', 'purchase', { ...req('X'), on: nowMyt().slice(0, 10), invoiceRef: 'INV-PG-B0' })),
+      db.asUser('u-bm-sasa-1', (svc, u) =>
+        svc.branchAct(u, 'br-sasa-1', 'purchase', { ...req('X'), on: nowMyt().slice(0, 10), invoiceRef: 'INV-PG-B0' }),
+      ),
       /Only a JV branch/,
     );
     const p = await db.asUser('u-bm-sasa-1', (svc, u) => svc.requestBranchPurchase(u, 'br-sasa-1', req('QT-PG-B1')));
@@ -33,8 +41,14 @@ describe('Model B branches on PostgreSQL', () => {
       db.asUser('u-cm-inas', (svc, u) => svc.decideBranchPurchase(u, 'br-sasa-1', p.id, true, 'ok ok')),
       /not found|denied/i,
     );
-    await assert.rejects(db.asUser('u-bm-inas-2', (svc, u) => svc.requestBranchPurchase(u, 'br-sasa-1', req('QT-PG-B2'))), /not found|denied/i);
-    await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.decideBranchPurchase(u, 'br-sasa-1', p.id, true, 'Needed')), /Finance Director or CEO approves/);
+    await assert.rejects(
+      db.asUser('u-bm-inas-2', (svc, u) => svc.requestBranchPurchase(u, 'br-sasa-1', req('QT-PG-B2'))),
+      /not found|denied/i,
+    );
+    await assert.rejects(
+      db.asUser('u-cm-sasa', (svc, u) => svc.decideBranchPurchase(u, 'br-sasa-1', p.id, true, 'Needed')),
+      /Finance Director or CEO approves/,
+    );
     await db.asUser('u-cm-sasa', (svc, u) => svc.consentBranchPurchase(u, 'br-sasa-1', p.id, true, 'Needed for the night post'));
     await db.asUser('u-fd', (svc, u) => svc.decideBranchPurchase(u, 'br-sasa-1', p.id, true, 'Within the branch budget'));
     const done = await db.asUser('u-bm-sasa-1', (svc, u) =>
@@ -44,7 +58,8 @@ describe('Model B branches on PostgreSQL', () => {
     const actions = await db.asUser('u-fauzan', async (_s, _u, store) =>
       (await store.list('audit', {})).filter((a) => a.entityId === 'br-sasa-1').map((a) => a.action),
     );
-    for (const a of ['branch.purchase.request', 'branch.purchase.consent', 'branch.purchase.approve', 'branch.purchase.bought']) assert.ok(actions.includes(a), a);
+    for (const a of ['branch.purchase.request', 'branch.purchase.consent', 'branch.purchase.approve', 'branch.purchase.bought'])
+      assert.ok(actions.includes(a), a);
   });
 
   it('the FD and the CEO decide one request at once: exactly one applies', async () => {
@@ -61,7 +76,9 @@ describe('Model B branches on PostgreSQL', () => {
     const row = b.purchases.find((x) => x.id === p.id)!;
     assert.ok(['approved', 'refused'].includes(row.approval!.status));
     const decided = await db.asUser('u-fauzan', async (_s, _u, store) =>
-      (await store.list('audit', {})).filter((a) => a.entityId === 'br-sasa-1' && /branch\.purchase\.(approve|refuse)/.test(a.action) && a.summary.includes('Radios x 4')),
+      (await store.list('audit', {})).filter(
+        (a) => a.entityId === 'br-sasa-1' && /branch\.purchase\.(approve|refuse)/.test(a.action) && a.summary.includes('Radios x 4'),
+      ),
     );
     assert.equal(decided.length, 2); // the first test's approval plus exactly one here
   });

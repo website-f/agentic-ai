@@ -16,6 +16,7 @@ export const PAGE = `<!doctype html>
 <button id="signout" hidden>Sign out</button></header>
 <p class="rule">CMS watches and tells. The company decides and acts. Gate and panel commands are off.</p>
 <main hidden id="app">
+<p id="loadIssue" class="unk" role="status" aria-live="polite" hidden></p>
 <section id="phone" aria-labelledby="phoneTitle" hidden><h2 id="phoneTitle">Phone fallback <span id="phoneState" role="status" aria-live="polite"></span></h2>
 <p class="rule">If CMS cannot reach its server, keep this page open and work by phone: call from the sheet below and write each call here. Your sheet and calls are kept on this computer locked to your key: nobody else who signs in here can read or send them, and they are sent under your name when the line is back. Target: CMS back within 1 hour. Print the sheet at the start of each shift in case this computer fails too.</p>
 <p><button id="printSheet" type="button">Print the call sheet</button> <span id="sheetAsOf" class="unk"></span></p>
@@ -273,7 +274,7 @@ export const SCRIPT = `${PHONE_QUEUE_JS}
     $('callsWaiting').textContent = (note ? note + ' ' : '') + (n ? n + ' call(s) of yours kept on this computer, sent when CMS is back.' : 'No calls of yours waiting.') + (others ? ' ' + others + ' call(s) of another operator are kept locked here until they sign in again.' : '');
   }
   async function sendCalls() {
-    try { const r = await phone.flush(); await showWaiting(r.refused.length ? 'Not sent: ' + r.refused.join('; ') + '.' : ''); } catch {}
+    try { const r = await phone.flush(); await showWaiting(r.refused.length ? 'Not sent: ' + r.refused.join('; ') + '.' : ''); } catch (e) { await showWaiting('Calls written in phone mode could not be sent yet; they stay on this desk and are sent when the line is back.'); }
   }
   function lineDown() {
     if (!fallbackOn) return;
@@ -289,7 +290,7 @@ export const SCRIPT = `${PHONE_QUEUE_JS}
     if (downSince) { downSince = null; $('phoneState').textContent = '- Back online. Sending the calls written by phone.'; $('phoneState').className = 'on'; }
     $('phone').classList.remove('down'); $('phoneMode').hidden = (await phone.waiting()) === 0;
     await sendCalls();
-    if (Date.now() - sheetAt > 5 * 60000) { try { sheet = await api('/api/callsheet'); sheetAt = Date.now(); await phone.saveSheet(sheet); renderSheet(); } catch {} }
+    if (Date.now() - sheetAt > 5 * 60000) { try { sheet = await api('/api/callsheet'); sheetAt = Date.now(); await phone.saveSheet(sheet); renderSheet(); } catch (e) { loadIssue('Could not refresh the call sheet; the copy on this desk is from ' + (sheetAt ? new Date(sheetAt).toLocaleTimeString() : 'earlier') + '.'); } }
   }
   $('sheetFind').addEventListener('input', renderSheet);
   $('printSheet').addEventListener('click', () => { $('sheetFind').value = ''; renderSheet(); window.print(); });
@@ -302,7 +303,15 @@ export const SCRIPT = `${PHONE_QUEUE_JS}
   setFallback(fallbackOn);
   renderSheet();
   async function phoneIn() { if (fallbackOn && !phone.signedIn() && token) { try { sheet = await phone.signIn(token, true); renderSheet(); } catch {} } }
-  async function load() { if (!token) return; await phoneIn(); try { const st = await api('/api/state'); setFallback(st.phoneFallback); render(st); } catch (e) { if (token) lineDown(); return; } await phoneIn(); await lineUp(); try { renderHandover(await api('/api/handover')); renderAssistant(await api('/api/assistant')); renderKpis(await api('/api/kpis')); } catch {} }
+  async function load() { if (!token) return; await phoneIn(); try { const st = await api('/api/state'); setFallback(st.phoneFallback); render(st); } catch (e) { if (token) lineDown(); return; } await phoneIn(); await lineUp();
+    // Retest of 6 Dec 2026 (step 3): a part that could not load says so, instead of an empty box that looks like nothing.
+    const missed = [];
+    for (const [name, path, draw] of [['shift handover', '/api/handover', renderHandover], ['assistant', '/api/assistant', renderAssistant], ['response measures', '/api/kpis', renderKpis]]) {
+      try { draw(await api(path)); } catch (e) { missed.push(name); }
+    }
+    loadIssue(missed.length ? 'Could not load: ' + missed.join(', ') + '. Shown as last loaded; it tries again on the next refresh.' : '');
+  }
+  function loadIssue(text) { const el = $('loadIssue'); el.textContent = text; el.hidden = !text; }
   $('signin').addEventListener('submit', async (e) => {
     e.preventDefault(); token = $('token').value; $('token').value = '';
     let st = null; let down = false;

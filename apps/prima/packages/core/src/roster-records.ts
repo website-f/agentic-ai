@@ -8,7 +8,8 @@ import type { Attendance, Id, IsoDate, IsoDateTime } from './types';
 import {
   isNightShift,
   addDaysIso,
-  allowanceLines, allowanceLostDays,
+  allowanceLines,
+  allowanceLostDays,
   isDuty,
   lumpSumActive,
   monthDates,
@@ -116,7 +117,13 @@ export interface LumpSumRow extends LumpSumAgreement {
 }
 
 /** The agreement wording, built from the figures only (no names): what the guard reads before signing. */
-export function lumpSumText(a: { target: number; from: string; to: string | null; siteName: string; language: LumpSumAgreement['language'] }): string {
+export function lumpSumText(a: {
+  target: number;
+  from: string;
+  to: string | null;
+  siteName: string;
+  language: LumpSumAgreement['language'];
+}): string {
   const until = a.to ? a.to : a.language === 'ms' ? 'sehingga ditarik balik' : 'until withdrawn';
   if (a.language === 'ms')
     return [
@@ -139,14 +146,21 @@ export function publishedVersion(versions: RosterVersionRow[], siteId: Id, month
 /** The current working version of a site's month: the open draft/submitted/verified one, else the published one. */
 export function currentVersion(versions: RosterVersionRow[], siteId: Id, month: string): RosterVersionRow | null {
   const mine = versions.filter((v) => v.siteId === siteId && v.month === month).sort((a, b) => b.version - a.version);
-  return mine.find((v) => v.status === 'draft' || v.status === 'submitted' || v.status === 'verified') ?? mine.find((v) => v.status === 'published') ?? null;
+  return (
+    mine.find((v) => v.status === 'draft' || v.status === 'submitted' || v.status === 'verified') ??
+    mine.find((v) => v.status === 'published') ??
+    null
+  );
 }
 
 /**
  * The roster leave status an approved leave record gives a date (O1, review of PR #141 D3): UNPAID is UPL, sick leave
  * MC, hospital leave HOSP, any other paid leave AL. Absence reasons are not leave. Only approved records count.
  */
-export function rosterLeaveOn(leaves: { personId: Id; status: string; kind: string; from: IsoDate; to?: IsoDate | null; days: number }[], personId: Id) {
+export function rosterLeaveOn(
+  leaves: { personId: Id; status: string; kind: string; from: IsoDate; to?: IsoDate | null; days: number }[],
+  personId: Id,
+) {
   const mine = leaves.filter((l) => l.personId === personId && l.status === 'approved' && l.kind !== 'ABSENCE_REASON' && l.days > 0);
   return (date: IsoDate): 'UPL' | 'AL' | 'MC' | 'HOSP' | null => {
     const l = mine.find((x) => x.from <= date && (x.to || x.from) >= date);
@@ -197,7 +211,9 @@ export function rosterPayInput(i: {
   lumpSum: LumpSumAgreement | null;
 } | null {
   const published = new Set(i.versions.filter((v) => v.month === i.month && v.status === 'published').map((v) => v.id));
-  const raw = i.days.filter((d) => d.personId === i.personId && !d.removed && published.has(d.rosterVersionId) && d.date.slice(0, 7) === i.month);
+  const raw = i.days.filter(
+    (d) => d.personId === i.personId && !d.removed && published.has(d.rosterVersionId) && d.date.slice(0, 7) === i.month,
+  );
   if (!raw.length) return null;
   const leaveMismatches: { date: IsoDate; status: RosterStatus; record: RosterStatus | null }[] = [];
   const LEAVE: readonly RosterStatus[] = ['AL', 'MC', 'HOSP', 'UPL'];
@@ -225,26 +241,63 @@ export function rosterPayInput(i: {
   // The coverage in force on each duty's own date: a later version (say December's) never changes an earlier month
   // (review of PR #141, 14 Nov 2026).
   const coverageOf = (siteId: Id, date: IsoDate) =>
-    i.coverage.filter((c) => c.siteId === siteId && c.effectiveFrom.slice(0, 10) <= date).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] ?? null;
+    i.coverage
+      .filter((c) => c.siteId === siteId && c.effectiveFrom.slice(0, 10) <= date)
+      .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] ?? null;
   const dates = new Set(monthDates(i.month));
   const days = mine.filter((d) => dates.has(d.date)).map((d) => ({ date: d.date, planned: d.planned, actual: d.actual }));
   const duties: HybridDuty[] = [];
   for (const d of mine) {
     const worked = d.actual ?? d.planned;
     if (!isDuty(worked) || !d.plannedStart || !d.plannedEnd) continue;
-    const a = i.attendance.find((x) => x.personId === d.personId && x.siteId === d.siteId && !!x.clockIn && Math.abs(Date.parse(x.clockIn) - Date.parse(d.plannedStart!)) < 6 * 3_600_000);
+    const a = i.attendance.find(
+      (x) =>
+        x.personId === d.personId &&
+        x.siteId === d.siteId &&
+        !!x.clockIn &&
+        Math.abs(Date.parse(x.clockIn) - Date.parse(d.plannedStart!)) < 6 * 3_600_000,
+    );
     const cov = coverageOf(d.siteId, d.date);
     // Review S2: the "one guard on the post" break rule counts the guards on the same post (the site when no post is set).
-    const shiftGuards = i.days.filter((x) => x.siteId === d.siteId && (d.postId ? x.postId === d.postId : true) && x.date === d.date && !x.removed && published.has(x.rosterVersionId) && x.plannedStart === d.plannedStart && isDuty(x.actual ?? x.planned)).length;
+    const shiftGuards = i.days.filter(
+      (x) =>
+        x.siteId === d.siteId &&
+        (d.postId ? x.postId === d.postId : true) &&
+        x.date === d.date &&
+        !x.removed &&
+        published.has(x.rosterVersionId) &&
+        x.plannedStart === d.plannedStart &&
+        isDuty(x.actual ?? x.planned),
+    ).length;
     let minutes: number | null = null;
     if (a?.clockIn && a.clockOut && d.actual) {
       // Breaks follow the person, date and site, so a replacement roster version keeps the breaks recorded on the
       // version it replaced (review of PR #141); the same break recorded twice counts once.
       const seenBreaks = new Set<string>();
       const br = i.breaks
-        .filter((b) => (b.rosterDayId === d.id || (b.personId === d.personId && b.date === d.date && b.siteId === d.siteId)) && !seenBreaks.has(`${b.start}|${b.end}`) && !!seenBreaks.add(`${b.start}|${b.end}`))
-        .map((b) => ({ start: b.start, end: b.end, confirmedBySupervisor: !!b.confirmedById, relieved: b.relieved, interruptedMinutes: b.interruptedMinutes }));
-      minutes = workedMinutes({ plannedStart: d.plannedStart, plannedEnd: d.plannedEnd, clockIn: a.clockIn, clockOut: a.clockOut, breaks: br, plan: cov?.breakPlan ?? null, guardsOnPost: shiftGuards, breakPermission: !!cov?.breakPermissionRef }).worked;
+        .filter(
+          (b) =>
+            (b.rosterDayId === d.id || (b.personId === d.personId && b.date === d.date && b.siteId === d.siteId)) &&
+            !seenBreaks.has(`${b.start}|${b.end}`) &&
+            !!seenBreaks.add(`${b.start}|${b.end}`),
+        )
+        .map((b) => ({
+          start: b.start,
+          end: b.end,
+          confirmedBySupervisor: !!b.confirmedById,
+          relieved: b.relieved,
+          interruptedMinutes: b.interruptedMinutes,
+        }));
+      minutes = workedMinutes({
+        plannedStart: d.plannedStart,
+        plannedEnd: d.plannedEnd,
+        clockIn: a.clockIn,
+        clockOut: a.clockOut,
+        breaks: br,
+        plan: cov?.breakPlan ?? null,
+        guardsOnPost: shiftGuards,
+        breakPermission: !!cov?.breakPermissionRef,
+      }).worked;
     }
     duties.push({ date: d.date, siteId: d.siteId, planned: d.planned, workedMinutes: minutes, publicHoliday: false, ownerRole: 'OM' });
   }
@@ -252,19 +305,47 @@ export function rosterPayInput(i: {
   const absDecidedPaid = mine.filter((d) => d.actual === 'ABS' && d.absDecision && !d.absDecision.unpaid).map((d) => d.date);
   const allowances = allowanceLines(
     i.allowances.filter((a) => a.personId === i.personId && !a.refused),
-    mine.map((d) => ({ date: d.date, status: d.actual ?? d.planned, armedPost: !!coverageOf(d.siteId, d.date)?.armed, companyTransport: false, trips: 0 })),
+    mine.map((d) => ({
+      date: d.date,
+      status: d.actual ?? d.planned,
+      armedPost: !!coverageOf(d.siteId, d.date)?.armed,
+      companyTransport: false,
+      trips: 0,
+    })),
     i.month,
     { armedUntil: i.armedUntil },
     i.employedDays,
     { days: allowanceLostDays(days, absDecidedUnpaid), divisor: i.normalWorkingDays ?? 26 },
   );
-  const lump = i.lumpSums.find((l) => l.personId === i.personId && lumpSumActive(l, i.month) && !!l.approvedById && coverageOf(l.siteId, monthDates(i.month).at(-1)!)?.lumpSumSwitch?.on === true) ?? null;
+  const lump =
+    i.lumpSums.find(
+      (l) =>
+        l.personId === i.personId &&
+        lumpSumActive(l, i.month) &&
+        !!l.approvedById &&
+        coverageOf(l.siteId, monthDates(i.month).at(-1)!)?.lumpSumSwitch?.on === true,
+    ) ?? null;
   // Review S1: an absence paid while it waited for the decision, and decided unpaid only after last month's run was
   // submitted, is deducted this month (one day each). Before submission the recalculation of that month takes it.
   const prev = addDaysIso(`${i.month}-01`, -1).slice(0, 7);
   const prevPublished = new Set(i.versions.filter((v) => v.month === prev && v.status === 'published').map((v) => v.id));
   const lateUnpaid = i.lateCutoff
-    ? [...new Set(i.days.filter((d) => d.personId === i.personId && !d.removed && prevPublished.has(d.rosterVersionId) && d.date.slice(0, 7) === prev && d.actual === 'ABS' && d.absDecision?.unpaid && d.absDecision.at > i.lateCutoff!).map((d) => d.date))].sort()
+    ? [
+        ...new Set(
+          i.days
+            .filter(
+              (d) =>
+                d.personId === i.personId &&
+                !d.removed &&
+                prevPublished.has(d.rosterVersionId) &&
+                d.date.slice(0, 7) === prev &&
+                d.actual === 'ABS' &&
+                d.absDecision?.unpaid &&
+                d.absDecision.at > i.lateCutoff!,
+            )
+            .map((d) => d.date),
+        ),
+      ].sort()
     : [];
   return { siteId, leaveMismatches, lateUnpaid, days, duties, absDecidedUnpaid, absDecidedPaid, allowances, lumpSum: lump };
 }
@@ -301,19 +382,37 @@ export function proposeRoster(i: {
   pastDuties?: Record<Id, number>;
   /** Dates a guard is not available (leave, before joining, after leaving): marked PENDING for the OM to fill. */
   unavailable?: Record<Id, IsoDate[]>;
-}): { lines: { personId: Id; date: IsoDate; planned: RosterStatus; plannedStart: IsoDateTime | null; plannedEnd: IsoDateTime | null; shiftCode?: string }[]; uncovered: { date: IsoDate; shift: string; short: number }[] } {
+}): {
+  lines: {
+    personId: Id;
+    date: IsoDate;
+    planned: RosterStatus;
+    plannedStart: IsoDateTime | null;
+    plannedEnd: IsoDateTime | null;
+    shiftCode?: string;
+  }[];
+  uncovered: { date: IsoDate; shift: string; short: number }[];
+} {
   const cycle = i.pattern === '4on2off' ? 6 : 7;
   const work = i.pattern === '5on2off' ? 5 : i.pattern === '6on1off' ? 6 : 4;
   const dates = monthDates(i.month);
   const need: Record<IsoDate, Record<string, number>> = {};
   for (const d of dates) {
-    const c = [...i.coverage].filter((x) => x.siteId === i.siteId && x.effectiveFrom <= d).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
+    const c = [...i.coverage]
+      .filter((x) => x.siteId === i.siteId && x.effectiveFrom <= d)
+      .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
     need[d] = {};
     if (!c) continue;
-    const covered = c.calendar.kind === 'every_day' || (c.calendar.kind === 'weekdays' ? c.calendar.weekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay()) : c.calendar.dates.includes(d));
+    const covered =
+      c.calendar.kind === 'every_day' ||
+      (c.calendar.kind === 'weekdays'
+        ? c.calendar.weekdays.includes(new Date(`${d}T00:00:00Z`).getUTCDay())
+        : c.calendar.dates.includes(d));
     if (covered) for (const s of c.shifts) need[d][s.code] = (need[d][s.code] ?? 0) + s.posts;
   }
-  const latest = [...i.coverage].filter((x) => x.siteId === i.siteId && x.effectiveFrom <= dates.at(-1)!).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
+  const latest = [...i.coverage]
+    .filter((x) => x.siteId === i.siteId && x.effectiveFrom <= dates.at(-1)!)
+    .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
   const shiftOf = (code: string) => latest?.shifts.find((s) => s.code === code) ?? null;
   // The site's shifts, day first, then night, then its own codes (3 x 8 h, split shifts; 3 Dec 2026).
   const rank = (c: string) => (c === 'D' ? 0 : c === 'N' ? 1 : 2);
@@ -328,7 +427,10 @@ export function proposeRoster(i: {
   for (const p of people) if (i.teamOf?.[p] && codes.includes(i.teamOf[p])) team.set(p, i.teamOf[p]);
   const free = [...people].reverse().filter((p) => !team.has(p));
   for (const c of codes.slice(1)) {
-    let left = Math.max(0, (allPosts ? Math.round((people.length * postsOf(c)) / allPosts) : 0) - [...team.values()].filter((t) => t === c).length);
+    let left = Math.max(
+      0,
+      (allPosts ? Math.round((people.length * postsOf(c)) / allPosts) : 0) - [...team.values()].filter((t) => t === c).length,
+    );
     while (left > 0 && free.length) {
       team.set(free.shift()!, c);
       left--;
@@ -390,7 +492,11 @@ export function proposeRoster(i: {
  * version (recorded actual, the corrected actual, the ABS decision) carry over to the same person and date, so payroll
  * never loses a verified duty. A completed day the new version left out is kept as its own line.
  */
-export function carryCompletedDays(oldDays: RosterDayRow[], newDays: RosterDayRow[], newVersionId: Id): { update: { id: Id; patch: Partial<RosterDayRow> }[]; insert: RosterDayRow[] } {
+export function carryCompletedDays(
+  oldDays: RosterDayRow[],
+  newDays: RosterDayRow[],
+  newVersionId: Id,
+): { update: { id: Id; patch: Partial<RosterDayRow> }[]; insert: RosterDayRow[] } {
   const done = oldDays.filter((d) => !d.removed && (d.actual || d.actualCorrection || d.absDecision));
   const byKey = new Map(newDays.filter((d) => !d.removed).map((d) => [`${d.personId}|${d.date}|${d.siteId}`, d]));
   const update: { id: Id; patch: Partial<RosterDayRow> }[] = [];
@@ -416,8 +522,7 @@ export function carryCompletedDays(oldDays: RosterDayRow[], newDays: RosterDayRo
         void _id;
         void _co;
         update.push({ id, patch: { ...rest, rosterVersionId: newVersionId, removed: false } });
-      }
-      else insert.push({ ...o, id, rosterVersionId: newVersionId, removed: false });
+      } else insert.push({ ...o, id, rosterVersionId: newVersionId, removed: false });
     }
   }
   return { update, insert };

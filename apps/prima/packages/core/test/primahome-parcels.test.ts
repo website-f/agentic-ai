@@ -21,17 +21,74 @@ async function setup() {
   const guard = ds.people.find((p) => p.companyId === site.companyId && p.status === 'active' && p.staffNo && p.pinHash)!;
   const sign = { staffNo: guard.staffNo!, pin: demoPin(guard.staffNo!) };
   const photo = (n: number) => ({ image: jpeg(n), lat: site.lat, lng: site.lng, accuracyM: 8 });
-  ds.grants.push({ id: 'gr-ph-pcl', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic test', validFrom: TODAY, validTo: '2027-12-31' } as (typeof ds.grants)[number]);
-  svc.primaHomeInKeys = [{ keyId: 'ph-test-in-pcl', secret: 'x'.repeat(40), companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-sasa' }], notAfter: null }];
+  ds.grants.push({
+    id: 'gr-ph-pcl',
+    userId: 'u-primahome-link',
+    companyId: site.companyId,
+    scope: 'monitor',
+    basis: 'Synthetic test',
+    validFrom: TODAY,
+    validTo: '2027-12-31',
+  } as (typeof ds.grants)[number]);
+  svc.primaHomeInKeys = [
+    {
+      keyId: 'ph-test-in-pcl',
+      secret: 'x'.repeat(40),
+      companyId: site.companyId,
+      sites: [{ siteId: site.id, estateId: 'est-sasa' }],
+      notAfter: null,
+    },
+  ];
   ds.primaHomeSites.push({
-    id: 'phs-PARCELSX', companyId: site.companyId, siteId: site.id, siteCode: site.code, siteName: site.name, estateId: 'est-sasa', from: '2026-12-01', until: null, status: 'active',
-    reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om-klang', requestedAt: NOW, decidedBy: 'CM', decidedById: 'u-cm-sasa', decidedAt: NOW, decisionNote: 'ok',
-    screensOn: true, screensLog: [], endedAt: null, endedBy: null, endedById: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null,
+    id: 'phs-PARCELSX',
+    companyId: site.companyId,
+    siteId: site.id,
+    siteCode: site.code,
+    siteName: site.name,
+    estateId: 'est-sasa',
+    from: '2026-12-01',
+    until: null,
+    status: 'active',
+    reason: 'Synthetic tie',
+    requestedBy: 'OM',
+    requestedById: 'u-om-klang',
+    requestedAt: NOW,
+    decidedBy: 'CM',
+    decidedById: 'u-cm-sasa',
+    decidedAt: NOW,
+    decisionNote: 'ok',
+    screensOn: true,
+    screensLog: [],
+    endedAt: null,
+    endedBy: null,
+    endedById: null,
+    endReason: null,
+    keyScopeRemovedAt: null,
+    keyScopeRemovedBy: null,
   } as PrimaHomeSite);
   const link = await svc.user('u-primahome-link');
   const send = async (kind: string, subjectId: string, payload: Record<string, unknown>, revision = 1) => {
     const at = iso(Date.parse(clock.now));
-    const r = await svc.primaHome.receive(link, 'ph-test-in-pcl', { messages: [{ messageId: uuid(), kind, version: 1, estateId: 'est-sasa', companyId: site.companyId, siteId: site.id, source: 'prima-home', subjectId, revision, correlationId: null, occurredAt: at, sentAt: at, keyId: 'ph-test-in-pcl', payload }] });
+    const r = await svc.primaHome.receive(link, 'ph-test-in-pcl', {
+      messages: [
+        {
+          messageId: uuid(),
+          kind,
+          version: 1,
+          estateId: 'est-sasa',
+          companyId: site.companyId,
+          siteId: site.id,
+          source: 'prima-home',
+          subjectId,
+          revision,
+          correlationId: null,
+          occurredAt: at,
+          sentAt: at,
+          keyId: 'ph-test-in-pcl',
+          payload,
+        },
+      ],
+    });
     return r.results[0];
   };
   return { ds, svc, clock, dev, site, sign, photo, send };
@@ -39,11 +96,34 @@ async function setup() {
 
 async function withRoll() {
   const ctx = await setup();
-  await ctx.send('units.roll', 'roll', { units: [{ unitLabel: 'B-12-03', noApp: false, empty: false, plates: [] }, { unitLabel: 'C-1-1', noApp: false, empty: false }], serviceVehicles: [], services: ['parcels'] });
+  await ctx.send('units.roll', 'roll', {
+    units: [
+      { unitLabel: 'B-12-03', noApp: false, empty: false, plates: [] },
+      { unitLabel: 'C-1-1', noApp: false, empty: false },
+    ],
+    serviceVehicles: [],
+    services: ['parcels'],
+  });
   await ctx.send('unit.rule', 'rule-C', { unitLabel: 'C-1-1', rule: 'no_parcels', on: true });
   const outbox = () => ctx.ds.primaHomeOutbox.filter((r) => r.kind === 'parcel.event');
-  const parcelIn = (over: Record<string, unknown> = {}) => ctx.svc.homeParcelAct(ctx.dev, 'in', { ...ctx.sign, clientRef: cref(), unitLabel: 'B-12-03', shelf: 's3', photo: ctx.photo(++seq), ...over });
-  const code = async (intakeId: string, homeId: string, c: string, attemptsLeft = 5) => ctx.send('parcel.code', homeId, { parcelId: homeId, intakeId, unitLabel: 'B-12-03', salt: 'pcl-salt', codeHash: await gateKit.hashPassCode('pcl-salt', c), attemptsLeft });
+  const parcelIn = (over: Record<string, unknown> = {}) =>
+    ctx.svc.homeParcelAct(ctx.dev, 'in', {
+      ...ctx.sign,
+      clientRef: cref(),
+      unitLabel: 'B-12-03',
+      shelf: 's3',
+      photo: ctx.photo(++seq),
+      ...over,
+    });
+  const code = async (intakeId: string, homeId: string, c: string, attemptsLeft = 5) =>
+    ctx.send('parcel.code', homeId, {
+      parcelId: homeId,
+      intakeId,
+      unitLabel: 'B-12-03',
+      salt: 'pcl-salt',
+      codeHash: await gateKit.hashPassCode('pcl-salt', c),
+      attemptsLeft,
+    });
   return { ...ctx, outbox, parcelIn, code };
 }
 
@@ -66,7 +146,17 @@ describe('Prima Home parcel desk', () => {
     expect(s.parcels[0].code?.codeHash).toBe(await gateKit.hashPassCode('pcl-salt', '482913'));
     expect(JSON.stringify(s.parcels)).not.toContain('482913');
     // A code message without a proper hash is held for a person.
-    expect((await send('parcel.code', 'ph-p-2', { parcelId: 'ph-p-2', intakeId: e.parcelId, unitLabel: 'B-12-03', salt: 'x', codeHash: '482913' })).reason).toBe('bad_payload');
+    expect(
+      (
+        await send('parcel.code', 'ph-p-2', {
+          parcelId: 'ph-p-2',
+          intakeId: e.parcelId,
+          unitLabel: 'B-12-03',
+          salt: 'x',
+          codeHash: '482913',
+        })
+      ).reason,
+    ).toBe('bad_payload');
   });
 
   it('a unit with no_parcels turns the courier back; an unknown unit is allowed as "unit not known"', async () => {
@@ -84,22 +174,66 @@ describe('Prima Home parcel desk', () => {
     const { svc, dev, sign, clock, parcelIn, code, ds } = await withRoll();
     const a = (await parcelIn()).events[0];
     await code(a.parcelId!, 'ph-a', '111111');
-    const got = await svc.homeParcelAct(dev, 'collect', { ...sign, clientRef: cref(), parcelId: 'ph-a', collectedByRole: 'family', collectedByName: 'Sample Sister' });
+    const got = await svc.homeParcelAct(dev, 'collect', {
+      ...sign,
+      clientRef: cref(),
+      parcelId: 'ph-a',
+      collectedByRole: 'family',
+      collectedByName: 'Sample Sister',
+    });
     expect(got.events[0]).toMatchObject({ event: 'collected', collectedByRole: 'family' });
-    await expect(svc.homeParcelAct(dev, 'collect', { ...sign, clientRef: cref(), parcelId: a.parcelId!, collectedByRole: 'resident', collectedByName: 'Sample Owner' })).rejects.toThrow(/already left/);
-    const late = await svc.homeParcelAct(dev, 'collect', { ...sign, clientRef: cref(), recordedAt: myt(TODAY, '10:00'), parcelId: a.parcelId!, collectedByRole: 'resident', collectedByName: 'Sample Owner' });
+    await expect(
+      svc.homeParcelAct(dev, 'collect', {
+        ...sign,
+        clientRef: cref(),
+        parcelId: a.parcelId!,
+        collectedByRole: 'resident',
+        collectedByName: 'Sample Owner',
+      }),
+    ).rejects.toThrow(/already left/);
+    const late = await svc.homeParcelAct(dev, 'collect', {
+      ...sign,
+      clientRef: cref(),
+      recordedAt: myt(TODAY, '10:00'),
+      parcelId: a.parcelId!,
+      collectedByRole: 'resident',
+      collectedByName: 'Sample Owner',
+    });
     expect(late.events[0].event).toBe('exception');
     expect(late.events[0].note).toMatch(/Collected twice/);
     // A wrong hand-over reopened in the same shift puts it back on the shelf.
-    await expect(svc.homeParcelAct(dev, 'correct', { ...sign, clientRef: cref(), parcelId: 'ph-a' })).rejects.toThrow(/Write what went wrong/);
-    await svc.homeParcelAct(dev, 'correct', { ...sign, clientRef: cref(), parcelId: 'ph-a', note: 'Gave it to the wrong unit, taken back' });
+    await expect(svc.homeParcelAct(dev, 'correct', { ...sign, clientRef: cref(), parcelId: 'ph-a' })).rejects.toThrow(
+      /Write what went wrong/,
+    );
+    await svc.homeParcelAct(dev, 'correct', {
+      ...sign,
+      clientRef: cref(),
+      parcelId: 'ph-a',
+      note: 'Gave it to the wrong unit, taken back',
+    });
     expect((await svc.homeParcelsOf(ds.sites.find((x) => x.id === a.siteId)!)).find((p) => p.homeId === 'ph-a')?.status).toBe('on_shelf');
-    await svc.homeParcelAct(dev, 'collect', { ...sign, clientRef: cref(), parcelId: 'ph-a', collectedByRole: 'resident', collectedByName: 'Sample Owner' });
+    await svc.homeParcelAct(dev, 'collect', {
+      ...sign,
+      clientRef: cref(),
+      parcelId: 'ph-a',
+      collectedByRole: 'resident',
+      collectedByName: 'Sample Owner',
+    });
     clock.now = myt('2026-12-06', '08:00');
-    await expect(svc.homeParcelAct(dev, 'correct', { ...sign, clientRef: cref(), parcelId: 'ph-a', note: 'Too late to reopen' })).rejects.toThrow(/shift is over/);
+    await expect(
+      svc.homeParcelAct(dev, 'correct', { ...sign, clientRef: cref(), parcelId: 'ph-a', note: 'Too late to reopen' }),
+    ).rejects.toThrow(/shift is over/);
     const b = (await parcelIn()).events[0];
     await svc.homeParcelAct(dev, 'lock', { ...sign, clientRef: cref(), parcelId: b.parcelId! });
-    await expect(svc.homeParcelAct(dev, 'collect', { ...sign, clientRef: cref(), parcelId: b.parcelId!, collectedByRole: 'resident', collectedByName: 'Sample Owner' })).rejects.toThrow(/locked/);
+    await expect(
+      svc.homeParcelAct(dev, 'collect', {
+        ...sign,
+        clientRef: cref(),
+        parcelId: b.parcelId!,
+        collectedByRole: 'resident',
+        collectedByName: 'Sample Owner',
+      }),
+    ).rejects.toThrow(/locked/);
   });
 
   it('shift count must cover every parcel; a missing one reaches the OM; return to courier', async () => {
@@ -114,11 +248,25 @@ describe('Prima Home parcel desk', () => {
     const om = ds.users.find((u) => u.opsTier === 'om' && u.siteIds?.includes(site.id)) ?? ds.users.find((u) => u.id === 'u-om-klang')!;
     const items = await svc.homeParcelHomeItems(await svc.user(om.id));
     expect(items.some((i) => /hilang/.test(i.title))).toBe(true);
-    await expect(svc.homeParcelAct(dev, 'return', { ...sign, clientRef: cref(), parcelIds: [a.parcelId!], courierName: 'Sample Courier' })).rejects.toThrow(/slip/);
-    const ret = await svc.homeParcelAct(dev, 'return', { ...sign, clientRef: cref(), parcelIds: [a.parcelId!, b.parcelId!], courierName: 'Sample Courier', photo: { image: jpeg(99), lat: site.lat, lng: site.lng, accuracyM: 8 } });
+    await expect(
+      svc.homeParcelAct(dev, 'return', { ...sign, clientRef: cref(), parcelIds: [a.parcelId!], courierName: 'Sample Courier' }),
+    ).rejects.toThrow(/slip/);
+    const ret = await svc.homeParcelAct(dev, 'return', {
+      ...sign,
+      clientRef: cref(),
+      parcelIds: [a.parcelId!, b.parcelId!],
+      courierName: 'Sample Courier',
+      photo: { image: jpeg(99), lat: site.lat, lng: site.lng, accuracyM: 8 },
+    });
     expect(ret.events.map((e) => e.event)).toEqual(['returned', 'returned']);
     // Saved once by its device reference.
-    const again = await svc.homeParcelAct(dev, 'return', { ...sign, clientRef: ret.events[0].clientRef, parcelIds: [a.parcelId!], courierName: 'Sample Courier', photo: { image: jpeg(100), lat: site.lat, lng: site.lng, accuracyM: 8 } });
+    const again = await svc.homeParcelAct(dev, 'return', {
+      ...sign,
+      clientRef: ret.events[0].clientRef,
+      parcelIds: [a.parcelId!],
+      courierName: 'Sample Courier',
+      photo: { image: jpeg(100), lat: site.lat, lng: site.lng, accuracyM: 8 },
+    });
     expect(again.resent).toBe(true);
   });
 });

@@ -12,7 +12,21 @@
  * or contacts anyone. The thresholds are in RULES.RBA-READY (approved by Fauzan, 8 Nov 2026).
  */
 import type { GuardPayLine, GuardPayRun } from './guard-pay';
-import type { Attendance, Credential, FwRecruitFile, FwRenewal, FwWelfareCheck, HostelStay, Id, IsoDate, Person, RbaTraceRow, Shift, StaffTraining, User } from './types';
+import type {
+  Attendance,
+  Credential,
+  FwRecruitFile,
+  FwRenewal,
+  FwWelfareCheck,
+  HostelStay,
+  Id,
+  IsoDate,
+  Person,
+  RbaTraceRow,
+  Shift,
+  StaffTraining,
+  User,
+} from './types';
 import { GROUP_EMPLOYER_ID, isCentralEmployer, isGroupRole } from './access';
 import { addDays, dateOf } from './time';
 
@@ -111,7 +125,8 @@ const mix = (s: string) => {
 /** The sample: active guards and officers, foreign workers first, then the rest, up to `size`. */
 export function pickTraceSample(people: Person[], period: string, size: number): Person[] {
   const pool = people.filter((p) => p.role !== 'office' && p.status !== 'left');
-  const order = (list: Person[]) => [...list].sort((a, b) => mix(`${period}|${a.id}`) - mix(`${period}|${b.id}`) || a.id.localeCompare(b.id));
+  const order = (list: Person[]) =>
+    [...list].sort((a, b) => mix(`${period}|${a.id}`) - mix(`${period}|${b.id}`) || a.id.localeCompare(b.id));
   return [...order(pool.filter((p) => p.nationality !== 'MY')), ...order(pool.filter((p) => p.nationality === 'MY'))].slice(0, size);
 }
 
@@ -161,15 +176,26 @@ export const WORKER_FOLDERS: { key: string; label: string }[] = [
 /** Where each folder of a foreign worker's file stands, from the records Prima keeps. */
 export function workerFile(i: WorkerFileInput): WorkerFolder[] {
   const p = i.person;
-  const f = (key: string, state: FolderState, detail: string): WorkerFolder => ({ key, label: WORKER_FOLDERS.find((x) => x.key === key)!.label, state, detail });
-  const latest = (paper: FwRenewal['paper']) => i.renewals.filter((r) => r.paper === paper).sort((a, b) => b.expiresOn.localeCompare(a.expiresOn))[0] ?? null;
+  const f = (key: string, state: FolderState, detail: string): WorkerFolder => ({
+    key,
+    label: WORKER_FOLDERS.find((x) => x.key === key)!.label,
+    state,
+    detail,
+  });
+  const latest = (paper: FwRenewal['paper']) =>
+    i.renewals.filter((r) => r.paper === paper).sort((a, b) => b.expiresOn.localeCompare(a.expiresOn))[0] ?? null;
   const passport = latest('PASSPORT');
   const permit = latest('PLKS_PERMIT');
-  const idMissing = [!passport ? 'passport' : passport.expiresOn < i.today ? 'passport expired' : '', !permit ? 'work permit' : permit.expiresOn < i.today ? 'work permit expired' : ''].filter(Boolean);
+  const idMissing = [
+    !passport ? 'passport' : passport.expiresOn < i.today ? 'passport expired' : '',
+    !permit ? 'work permit' : permit.expiresOn < i.today ? 'work permit expired' : '',
+  ].filter(Boolean);
   const agreement = (p.hiringDocs ?? []).find((d) => d.kind === 'AGREEMENT' && d.docIds.length);
   const contractStep = i.recruit?.steps.CONTRACT;
   const langs = contractStep?.languages ?? [];
-  const recruitSteps = i.recruit ? (['AGENCY_LICENCE', 'EMBASSY', 'INTERVIEW', 'AGE', 'CONTRACT'] as const).filter((s) => !i.recruit!.steps[s]?.passed) : null;
+  const recruitSteps = i.recruit
+    ? (['AGENCY_LICENCE', 'EMBASSY', 'INTERVIEW', 'AGE', 'CONTRACT'] as const).filter((s) => !i.recruit!.steps[s]?.passed)
+    : null;
   const fee = i.welfare.filter((w) => w.kind === 'ARRIVAL_FEE');
   const openFee = fee.some((w) => w.status === 'open');
   const passportCheck = i.welfare.filter((w) => w.kind === 'PASSPORT').sort((a, b) => b.checkedOn.localeCompare(a.checkedOn))[0] ?? null;
@@ -189,31 +215,68 @@ export function workerFile(i: WorkerFileInput): WorkerFolder[] {
       !i.recruit ? 'missing' : recruitSteps!.length || openFee || !fee.length ? 'missing' : 'ok',
       !i.recruit
         ? 'No recruitment steps record (recruited before Prima, or not linked)'
-        : [recruitSteps!.length ? `Steps not passed: ${recruitSteps!.join(', ').toLowerCase().replace(/_/g, ' ')}` : 'All recruitment steps passed', !fee.length ? 'no arrival fee check' : openFee ? 'a fee found is not repaid yet' : 'no fee paid'].join('; '),
+        : [
+            recruitSteps!.length
+              ? `Steps not passed: ${recruitSteps!.join(', ').toLowerCase().replace(/_/g, ' ')}`
+              : 'All recruitment steps passed',
+            !fee.length ? 'no arrival fee check' : openFee ? 'a fee found is not repaid yet' : 'no fee paid',
+          ].join('; '),
     ),
     f(
       'employment',
       agreement && (p.nationality === 'MY' || langs.length) ? 'ok' : 'missing',
-      [agreement ? 'Signed agreement on file' : 'No signed agreement on file', p.nationality === 'MY' ? '' : langs.length ? `contract in ${langs.join(', ')}` : 'contract language not recorded'].filter(Boolean).join('; '),
+      [
+        agreement ? 'Signed agreement on file' : 'No signed agreement on file',
+        p.nationality === 'MY' ? '' : langs.length ? `contract in ${langs.join(', ')}` : 'contract language not recorded',
+      ]
+        .filter(Boolean)
+        .join('; '),
     ),
     f(
       'payroll',
       i.pay ? (i.pay.trial ? 'in_ja' : i.pay.paid ? 'ok' : 'missing') : 'in_ja',
-      i.pay ? `${i.pay.period}: net RM${i.pay.line.net.toFixed(2)}, ${i.pay.line.otHours} overtime hours; ${i.pay.trial ? 'trial run, JA paid' : i.pay.paid ? 'paid with bank reference' : 'not paid yet'}` : 'No Prima pay run; JA pays guards today',
+      i.pay
+        ? `${i.pay.period}: net RM${i.pay.line.net.toFixed(2)}, ${i.pay.line.otHours} overtime hours; ${i.pay.trial ? 'trial run, JA paid' : i.pay.paid ? 'paid with bank reference' : 'not paid yet'}`
+        : 'No Prima pay run; JA pays guards today',
     ),
-    f('attendance', i.attendance30 ? 'ok' : i.shifts30 ? 'missing' : 'in_ja', i.attendance30 ? `${i.attendance30} clock-ins in 30 days, ${i.shifts30} shifts rostered` : i.shifts30 ? `${i.shifts30} shifts rostered but no clock-in` : 'No Prima roster or clock-in; JA keeps it today'),
+    f(
+      'attendance',
+      i.attendance30 ? 'ok' : i.shifts30 ? 'missing' : 'in_ja',
+      i.attendance30
+        ? `${i.attendance30} clock-ins in 30 days, ${i.shifts30} shifts rostered`
+        : i.shifts30
+          ? `${i.shifts30} shifts rostered but no clock-in`
+          : 'No Prima roster or clock-in; JA keeps it today',
+    ),
     f(
       'accommodation',
       !stay ? 'na' : i.hostelInspectedOn && i.hostelInspectedOn >= addDays(i.today, -365) ? 'ok' : 'missing',
-      !stay ? 'Not living in a company hostel' : i.hostelInspectedOn ? `Living in the hostel since ${stay.from}; hostel inspected ${i.hostelInspectedOn}` : `Living in the hostel since ${stay.from}; no hostel inspection in the last year`,
+      !stay
+        ? 'Not living in a company hostel'
+        : i.hostelInspectedOn
+          ? `Living in the hostel since ${stay.from}; hostel inspected ${i.hostelInspectedOn}`
+          : `Living in the hostel since ${stay.from}; no hostel inspection in the last year`,
     ),
-    f('training', csg || i.training.length ? 'ok' : 'missing', [csg ? 'CSG done' : 'No CSG record', i.training.length ? `${i.training.length} training record${i.training.length === 1 ? '' : 's'}` : ''].filter(Boolean).join('; ')),
+    f(
+      'training',
+      csg || i.training.length ? 'ok' : 'missing',
+      [
+        csg ? 'CSG done' : 'No CSG record',
+        i.training.length ? `${i.training.length} training record${i.training.length === 1 ? '' : 's'}` : '',
+      ]
+        .filter(Boolean)
+        .join('; '),
+    ),
     f(
       'grievance',
       openConcerns ? 'missing' : 'ok',
       `${openConcerns} open welfare concern${openConcerns === 1 ? '' : 's'}; ${i.disciplineCount} discipline step${i.disciplineCount === 1 ? '' : 's'}`,
     ),
-    f('exit', p.status === 'left' ? 'missing' : 'na', p.status === 'left' ? 'Left: attach the final pay and the repatriation or transfer papers on the FWM board' : 'Still working'),
+    f(
+      'exit',
+      p.status === 'left' ? 'missing' : 'na',
+      p.status === 'left' ? 'Left: attach the final pay and the repatriation or transfer papers on the FWM board' : 'Still working',
+    ),
   ];
 }
 

@@ -109,7 +109,9 @@ export function AttendanceView() {
         />
       )}
       {tab === 'leave' && <LeavePanel companyId={companyId} />}
-      {tab === 'clockfiles' && <ClockFilesTab sites={(sites.data ?? []).map((s) => ({ id: s.site.id, label: `${s.site.code} · ${s.site.name}` }))} />}
+      {tab === 'clockfiles' && (
+        <ClockFilesTab sites={(sites.data ?? []).map((s) => ({ id: s.site.id, label: `${s.site.code} · ${s.site.name}` }))} />
+      )}
       {/* P90: after a failed load the error above stays alone, not beside a spinner that never stops. */}
       {tab === 'record' && (a ? <Record a={a} onOpen={setOpen} /> : alerts.error ? null : <Loading what="absence records" />)}
 
@@ -221,7 +223,8 @@ function DaySheet({ onOpen, alerting, repeatMin }: { onOpen: (i: AttendanceIssue
   for (const i of data?.issues ?? []) if (i.shiftId) issueByShift.set(i.shiftId, [...(issueByShift.get(i.shiftId) ?? []), i]);
   // P107: one list for the data table: each shift (replacements right under the post they cover), then clock-ins with
   // no shift. "Problems" are what the old "Only show problems" box kept.
-  const problem = (r: (typeof rows)[number]) => !!r.parent || issueByShift.has(r.row.id) || rows.some((x) => x.parent === r.row.id) || r.row.state === 'unfilled';
+  const problem = (r: (typeof rows)[number]) =>
+    !!r.parent || issueByShift.has(r.row.id) || rows.some((x) => x.parent === r.row.id) || r.row.state === 'unfilled';
   const sheet: SheetRow[] = [
     ...rows.map((r): SheetRow => ({ kind: 'shift', id: r.row.id, row: r.row, parent: r.parent, problem: problem(r) })),
     ...(data?.notRostered ?? []).map((a): SheetRow => ({ kind: 'stray', id: a.id, a })),
@@ -242,7 +245,13 @@ function DaySheet({ onOpen, alerting, repeatMin }: { onOpen: (i: AttendanceIssue
           <Stat label="No-shows" value={noShows} tone={noShows ? 'crit' : 'ok'} icon={<UserMinusIcon size={16} />} note={day} />
           <Stat label="Late" value={late} tone={late ? 'warn' : 'ok'} icon={<ClockIcon size={16} />} note={day} />
           <Stat label="Away from site" value={away} tone={away ? 'crit' : 'ok'} icon={<MapPinIcon size={16} />} note={day} />
-          <Stat label="Posts empty" value={empty} tone={empty ? 'crit' : 'ok'} icon={<UserCircleDashedIcon size={16} />} note="Unfilled shifts" />
+          <Stat
+            label="Posts empty"
+            value={empty}
+            tone={empty ? 'crit' : 'ok'}
+            icon={<UserCircleDashedIcon size={16} />}
+            note="Unfilled shifts"
+          />
           <Stat
             label="Records to check"
             value={issues}
@@ -255,8 +264,9 @@ function DaySheet({ onOpen, alerting, repeatMin }: { onOpen: (i: AttendanceIssue
 
       {alerting}
       <p className="muted small att-rules">
-        The PIC is alerted when a guard is absent or a clock-in fails a check, every {repeatMin} minutes until someone acts. Lock each day after
-        checking it. Nothing here pays, deducts or disciplines anyone automatically. Clock-ins come only from the site device with a face check; they are not typed in here. Shifts are added on the Roster.
+        The PIC is alerted when a guard is absent or a clock-in fails a check, every {repeatMin} minutes until someone acts. Lock each day
+        after checking it. Nothing here pays, deducts or disciplines anyone automatically. Clock-ins come only from the site device with a
+        face check; they are not typed in here. Shifts are added on the Roster.
       </p>
 
       <Toolbar
@@ -299,7 +309,11 @@ function DaySheet({ onOpen, alerting, repeatMin }: { onOpen: (i: AttendanceIssue
       {error && <ErrorNotice error={error} />}
 
       {!error && (
-        <Card title={`Day sheet, ${dayLabel(date)}`} sub="Problems, empty posts and replacements first; choose Show: All for every shift on this day." flush>
+        <Card
+          title={`Day sheet, ${dayLabel(date)}`}
+          sub="Problems, empty posts and replacements first; choose Show: All for every shift on this day."
+          flush
+        >
           {/* P107: the day sheet as a data table: search, show problems or all, site and check filters, sort, pages. */}
           <div className="att-dt">
             <DataTable
@@ -314,7 +328,11 @@ function DaySheet({ onOpen, alerting, repeatMin }: { onOpen: (i: AttendanceIssue
               searchText={(x) => (x.kind === 'shift' ? `${x.row.staffNo ?? ''} ${x.row.postName}` : '')}
               rowClass={(x) => (x.kind === 'stray' ? 'att-stray' : x.parent ? 'att-sub' : undefined)}
               rowTone={(x) =>
-                x.kind === 'stray' || x.row.state === 'no_show' || x.row.state === 'unfilled' ? 'crit' : x.row.state === 'late_on_duty' ? 'warn' : undefined
+                x.kind === 'stray' || x.row.state === 'no_show' || x.row.state === 'unfilled'
+                  ? 'crit'
+                  : x.row.state === 'late_on_duty'
+                    ? 'warn'
+                    : undefined
               }
               empty={<div className="empty">No problems on this day.</div>}
               filters={[
@@ -340,7 +358,9 @@ function DaySheet({ onOpen, alerting, repeatMin }: { onOpen: (i: AttendanceIssue
                   render: (x) =>
                     x.kind === 'shift' ? (
                       <Guard name={x.row.personName} staffNo={x.row.staffNo}>
-                        {x.parent && <Chip tone="info">Replacement for {data?.rows.find((y) => y.id === x.parent)?.personName ?? 'empty post'}</Chip>}
+                        {x.parent && (
+                          <Chip tone="info">Replacement for {data?.rows.find((y) => y.id === x.parent)?.personName ?? 'empty post'}</Chip>
+                        )}
                       </Guard>
                     ) : (
                       <Guard name={x.a.personName} />
@@ -366,7 +386,14 @@ function DaySheet({ onOpen, alerting, repeatMin }: { onOpen: (i: AttendanceIssue
                   value: (x) => (x.kind === 'shift' ? x.row.start : null),
                   sort: 'date',
                   search: false,
-                  render: (x) => (x.kind === 'shift' ? <span className="mono att-nowrap">{hhmm(x.row.start)}–{hhmm(x.row.end)}</span> : <span className="muted">Not rostered</span>),
+                  render: (x) =>
+                    x.kind === 'shift' ? (
+                      <span className="mono att-nowrap">
+                        {hhmm(x.row.start)}–{hhmm(x.row.end)}
+                      </span>
+                    ) : (
+                      <span className="muted">Not rostered</span>
+                    ),
                 },
                 {
                   id: 'in',
@@ -426,7 +453,12 @@ function DaySheet({ onOpen, alerting, repeatMin }: { onOpen: (i: AttendanceIssue
                     return (
                       <div className="att-chips">
                         {its.map((i) => (
-                          <button key={i.key} className="btn btn-sm att-alert-btn" onClick={() => onOpen(i)} title={ATTENDANCE_ISSUE_LABEL[i.issue]}>
+                          <button
+                            key={i.key}
+                            className="btn btn-sm att-alert-btn"
+                            onClick={() => onOpen(i)}
+                            title={ATTENDANCE_ISSUE_LABEL[i.issue]}
+                          >
                             <AlertState i={i} every={5} />
                           </button>
                         ))}
@@ -593,8 +625,18 @@ function Record({ a, onOpen }: { a: AttendanceAlerts; onOpen: (i: AttendanceIssu
             phoneFacts={3}
             empty={<div className="empty">No disciplinary action recorded.</div>}
             filters={[
-              { id: 'discipline', label: 'Action', value: (x) => x.record.discipline ?? '', optionLabel: (k) => DISCIPLINE_LABEL[k as keyof typeof DISCIPLINE_LABEL] ?? k },
-              { id: 'issue', label: 'Issue', value: (x) => x.record.issue, optionLabel: (k) => ATTENDANCE_ISSUE_LABEL[k as keyof typeof ATTENDANCE_ISSUE_LABEL] ?? k },
+              {
+                id: 'discipline',
+                label: 'Action',
+                value: (x) => x.record.discipline ?? '',
+                optionLabel: (k) => DISCIPLINE_LABEL[k as keyof typeof DISCIPLINE_LABEL] ?? k,
+              },
+              {
+                id: 'issue',
+                label: 'Issue',
+                value: (x) => x.record.issue,
+                optionLabel: (k) => ATTENDANCE_ISSUE_LABEL[k as keyof typeof ATTENDANCE_ISSUE_LABEL] ?? k,
+              },
             ]}
             columns={[
               { id: 'guard', label: 'Guard', value: (x) => x.personName, phone: 'title', render: (x) => <strong>{x.personName}</strong> },
@@ -610,7 +652,8 @@ function Record({ a, onOpen }: { a: AttendanceAlerts; onOpen: (i: AttendanceIssu
             rowDetail={(x) => (
               <div className="hx-dt-body">
                 <div className="muted small">
-                  {ATTENDANCE_ISSUE_LABEL[x.record.issue]} on {dateLabel(x.record.date)} at {x.siteName} · recorded {dateTimeLabel(x.record.at)} by {x.record.by}
+                  {ATTENDANCE_ISSUE_LABEL[x.record.issue]} on {dateLabel(x.record.date)} at {x.siteName} · recorded{' '}
+                  {dateTimeLabel(x.record.at)} by {x.record.by}
                 </div>
                 {x.record.note && <div className="small att-note">{x.record.note}</div>}
               </div>
@@ -631,8 +674,18 @@ function Record({ a, onOpen }: { a: AttendanceAlerts; onOpen: (i: AttendanceIssu
             searchText={(x) => `${x.replacementName ?? ''} ${x.record.note ?? ''} ${x.record.by}`}
             empty={<div className="empty">Nothing recorded yet.</div>}
             filters={[
-              { id: 'kind', label: 'Action', value: (x) => x.record.kind, optionLabel: (k) => FOLLOW_UP_LABEL[k as keyof typeof FOLLOW_UP_LABEL] ?? k },
-              { id: 'issue', label: 'Issue', value: (x) => x.record.issue, optionLabel: (k) => ATTENDANCE_ISSUE_LABEL[k as keyof typeof ATTENDANCE_ISSUE_LABEL] ?? k },
+              {
+                id: 'kind',
+                label: 'Action',
+                value: (x) => x.record.kind,
+                optionLabel: (k) => FOLLOW_UP_LABEL[k as keyof typeof FOLLOW_UP_LABEL] ?? k,
+              },
+              {
+                id: 'issue',
+                label: 'Issue',
+                value: (x) => x.record.issue,
+                optionLabel: (k) => ATTENDANCE_ISSUE_LABEL[k as keyof typeof ATTENDANCE_ISSUE_LABEL] ?? k,
+              },
               {
                 id: 'desk',
                 label: 'By',

@@ -1,17 +1,19 @@
 // HR Phase 3, slice 3D (Fauzan, 2 Nov 2026): minimum wage, staff overtime (off until HR sets it), statutory files.
+import { minimumWageIn } from './minimum-wage';
 import { RULES } from './rules';
 
-/** The minimum monthly wage in force for a pay month (YYYY-MM) or a day. */
-export function minimumWageFor(on: string): number {
-  const r = RULES.minimumWage.value;
-  const day = on.length === 7 ? `${on}-28` : on;
-  return day >= r.from ? r.monthly : r.before;
+/**
+ * The minimum monthly wage in force for a pay month (YYYY-MM) or a day, for an employer with these yearly sales
+ * (Budget 2027's RM2,000 binds only employers with RM50 million or more; unknown sales count as covered).
+ */
+export function minimumWageFor(on: string, sales?: number | null): number {
+  return minimumWageIn(on.length === 7 ? `${on}-28` : on, sales);
 }
 
 /** How far a basic pay falls below the minimum wage (0 when it does not). */
-export function minimumWageShort(basic: number | null | undefined, on: string): number {
+export function minimumWageShort(basic: number | null | undefined, on: string, sales?: number | null): number {
   if (basic == null || basic <= 0) return 0;
-  return Math.max(0, Math.round((minimumWageFor(on) - basic) * 100) / 100);
+  return Math.max(0, Math.round((minimumWageFor(on, sales) - basic) * 100) / 100);
 }
 
 export interface OvertimeRates {
@@ -29,4 +31,3 @@ export function overtimePay(basic: number, hours: number, kind: OvertimeKind, ra
   const amount = Math.round(hours * hourly * rates[kind] * 100) / 100;
   return { hourly, rate: rates[kind], amount, coveredByAct: basic <= r.eaWageCap };
 }
-

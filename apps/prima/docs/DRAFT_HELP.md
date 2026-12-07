@@ -50,13 +50,21 @@ Cost is per use and falls under the existing staging budget alert `prima-staging
 
 Turning it on is a separate, recorded step **after PR #116 is merged and deployed**: set on the API `DRAFT_HELP_ENABLED=true`, `AZURE_OPENAI_ENDPOINT` (from the script), `DRAFT_HELP_DEPLOYMENT=prima-drafts`, `AZURE_OPENAI_API_VERSION=2024-10-21` and `AZURE_OPENAI_CLIENT_ID` (the identity's client ID; staging has only a user-assigned identity). This switch is separate from `ARISHA_ENABLED`; turning on Arisha for the four leaders does not turn this on, and the reverse. Then check on synthetic data (a made-up job, post and bill) before a first real use watched by the team. Off-switch: `DRAFT_HELP_ENABLED=false`.
 
-## Fitting it into the three screens
+## Where it shows (wired in 7 Dec 2026, Fauzan: "Yes wire it in")
 
-The three screens are on draft PRs not yet on main, so this PR adds the panel (`apps/web/src/DraftHelp.tsx`) and the server, and each screen adds one panel when the PRs are combined:
+The panel (`apps/web/src/DraftHelp.tsx`) sits on three screens. Each shows one plain line while the server has it off.
 
-- **BQ (PR #82, `AmBq.tsx`):** under the job details and measurements. `form` = title, job kind, brief answers (labelled by question), measurements (labelled with units). `onUse` adds `lines` to the draft BQ; the existing past-rate fill then prices lines that match our past awarded quotes; everything else stays unpriced. Drafting stays blocked until the job details are complete (AM-BQ-BRIEF).
-- **Vacancy post (PR #78):** next to the template draft, from `advertFacts(...)`. `onUse` puts the wording in the post text, marked as a suggestion; `checkAdvert` and the HR Director / OM approval are unchanged.
-- **Bill (PR #49, regular payments, "amounts that vary"):** `form` = the bill text (or the text read from the bill on the phone). `onUse` fills the bill date, amount and reference; the bill document is still attached, the 125%/50% check and "whoever recorded it does not prepare its payment" still apply.
+- **BQ (`AmBq.tsx`, Prepare the BQ):** `form` = the job title, the kind of job, the saved job details labelled by
+  question and the measurements labelled with their units (`bqHelpForm`). "Guna cadangan ini" adds the suggested lines
+  below the lines already there, unpriced; a building BQ also gets the suggested sections, working and notes. The team
+  checks them and presses Save BQ; the past-rate fill and every approval stay as they are. Drafting still opens only
+  when the job details are complete (AM-BQ-BRIEF).
+- **Job post (`HrJoinLeave.tsx`, Write the job post):** `form` = the vacancy's title, department, headcount, category,
+  employer, pay range, how to apply and closing date. The suggestion goes into the post wording box only; the post
+  checks and the HR Director / OM approval are unchanged.
+- **Bill (`FinanceRegular.tsx`, a bill whose amount varies):** staff may paste the bill's text; the suggestion fills
+  the billed amount and the bill number. The bill file is still attached, the unusual-amount check and "whoever
+  recorded it does not prepare its payment" still apply.
 
 ## New-building BQ
 

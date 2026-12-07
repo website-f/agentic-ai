@@ -95,12 +95,28 @@ function DecideLine({ w }: { w: Waiting }) {
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
       <SlipLine r={w} who />
       {w.openHoursMin > 0 && <div className="small">Still to work back from earlier slips: {hm(w.openHoursMin)}.</div>}
-      <Named label={`Comment for ${s.userName}`}><input className="input" value={note} onChange={(e) => setNote(e.target.value)} aria-label={`Comment for ${s.userName}`} placeholder="Comment (needed to approve or refuse)" /></Named>
+      <Named label={`Comment for ${s.userName}`}>
+        <input
+          className="input"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          aria-label={`Comment for ${s.userName}`}
+          placeholder="Comment (needed to approve or refuse)"
+        />
+      </Named>
       <div className="row" style={{ gap: 6 }}>
-        <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => act.run(() => api.decideTimeSlip(s.id, true, note), 'Time slip approved. HR is told.')}>
+        <button
+          className="btn btn-sm btn-primary btn-decide-yes"
+          disabled={act.busy}
+          onClick={() => act.run(() => api.decideTimeSlip(s.id, true, note), 'Time slip approved. HR is told.')}
+        >
           Approve
         </button>
-        <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.decideTimeSlip(s.id, false, note), 'Time slip refused.')}>
+        <button
+          className="btn btn-sm btn-decide-no"
+          disabled={act.busy}
+          onClick={() => act.run(() => api.decideTimeSlip(s.id, false, note), 'Time slip refused.')}
+        >
           Reject
         </button>
       </div>
@@ -130,7 +146,12 @@ function AskForm({ data }: { data: MyTimeSlips }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <label className="field">
         <span className="label">What for</span>
-        <select className="select" value={purpose} onChange={(e) => setPurpose(e.target.value as 'personal' | 'official')} aria-label="What for">
+        <select
+          className="select"
+          value={purpose}
+          onChange={(e) => setPurpose(e.target.value as 'personal' | 'official')}
+          aria-label="What for"
+        >
           <option value="personal">My own matters (work the hours back)</option>
           <option value="official">Official work out of the office (nothing to work back)</option>
         </select>
@@ -138,7 +159,13 @@ function AskForm({ data }: { data: MyTimeSlips }) {
       {official && (
         <label className="field">
           <span className="label">Where</span>
-          <input className="input" value={place} onChange={(e) => setPlace(e.target.value)} aria-label="Where" placeholder="e.g. Maybank Jalan Ampang, client office, JTK" />
+          <input
+            className="input"
+            value={place}
+            onChange={(e) => setPlace(e.target.value)}
+            aria-label="Where"
+            placeholder="e.g. Maybank Jalan Ampang, client office, JTK"
+          />
         </label>
       )}
       <div className="grid-2">
@@ -159,7 +186,13 @@ function AskForm({ data }: { data: MyTimeSlips }) {
       </div>
       <label className="field">
         <span className="label">Reason</span>
-        <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} aria-label="Reason" placeholder="e.g. bank, child's school, car service" />
+        <input
+          className="input"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          aria-label="Reason"
+          placeholder="e.g. bank, child's school, car service"
+        />
       </label>
       <Help className="muted small">
         {official
@@ -171,7 +204,10 @@ function AskForm({ data }: { data: MyTimeSlips }) {
           className="btn btn-sm btn-primary"
           disabled={act.busy}
           onClick={async () => {
-            const ok = await act.run(() => api.requestTimeSlip({ date, from, to, reason, purpose, ...(official ? { place } : {}) }), 'Time slip sent for approval.');
+            const ok = await act.run(
+              () => api.requestTimeSlip({ date, from, to, reason, purpose, ...(official ? { place } : {}) }),
+              'Time slip sent for approval.',
+            );
             if (ok) {
               setOpen(false);
               setReason('');
@@ -204,8 +240,8 @@ export function MyTimeSlipSection() {
         <div>
           <h3>Time slip</h3>
           <Help className="muted small">
-            Go out for up to {r.maxHours} hours for your own matters. Work the hours back after {data.hours.end} within {r.makeUpDays} days; hours not worked back are
-            taken from annual leave in half days.
+            Go out for up to {r.maxHours} hours for your own matters. Work the hours back after {data.hours.end} within {r.makeUpDays} days;
+            hours not worked back are taken from annual leave in half days.
           </Help>
         </div>
         {data.approver && <Chip tone="neutral">Approved by: {data.approver.label}</Chip>}
@@ -229,7 +265,13 @@ export function MyTimeSlipSection() {
               <div key={m.slip.id}>
                 <SlipLine r={m} />
                 {(m.slip.status === 'pending' || (m.slip.status === 'approved' && m.slip.date > todayMyt())) && (
-                  <button className="btn btn-sm" style={{ margin: '0 0 8px' }} disabled={act.busy} onClick={() => act.run(() => api.cancelTimeSlip(m.slip.id), 'Time slip cancelled.')}>
+                  <button
+                    data-step="final"
+                    className="btn btn-sm"
+                    style={{ margin: '0 0 8px' }}
+                    disabled={act.busy}
+                    onClick={() => act.run(() => api.cancelTimeSlip(m.slip.id), 'Time slip cancelled.')}
+                  >
                     Cancel this slip
                   </button>
                 )}
@@ -254,12 +296,25 @@ function ApproverSetting({ b }: { b: TimeSlipBoard }) {
       <h3>Who approves time slips</h3>
       <Help className="small">
         Now: <strong>{cur === 'head' ? 'the company head (company staff) or the department head (central staff)' : 'HR'}</strong>
-        {b.setting.by ? ` · set by ${b.setting.by}${b.setting.note ? `: “${b.setting.note}”` : ''}` : ' · the default'}. HR is told of every approval either way.
+        {b.setting.by ? ` · set by ${b.setting.by}${b.setting.note ? `: “${b.setting.note}”` : ''}` : ' · the default'}. HR is told of every
+        approval either way.
       </Help>
       {b.canSet && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Reason for the change"><input className="input" style={{ flex: 1, minWidth: 200 }} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Reason for the change" /></Named>
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.setTimeSlipApprover(next, note), 'Setting changed.')}>
+          <Named label="Reason for the change">
+            <input
+              className="input"
+              style={{ flex: 1, minWidth: 200 }}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              aria-label="Reason for the change"
+            />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() => act.run(() => api.setTimeSlipApprover(next, note), 'Setting changed.')}
+          >
             Change to {next === 'hr' ? 'HR approves' : 'company or department head approves'}
           </button>
         </div>
@@ -285,7 +340,11 @@ export function TimeSlipBoardView() {
     <>
       <Kpis>
         <Kpi label="Waiting for approval" value={data.counts.pending} tone={data.counts.pending ? 'warn' : 'ok'} />
-        <Kpi label="Hours still to work back" value={hm(data.counts.owingMin)} note={`${data.counts.owing} slip${data.counts.owing === 1 ? '' : 's'}`} />
+        <Kpi
+          label="Hours still to work back"
+          value={hm(data.counts.owingMin)}
+          note={`${data.counts.owing} slip${data.counts.owing === 1 ? '' : 's'}`}
+        />
         <Kpi label="Taken from leave" value={data.counts.takenFromLeave} tone={data.counts.takenFromLeave ? 'warn' : 'ok'} />
         {data.canSet && <Kpi label="New for HR" value={data.counts.unseen} tone={data.counts.unseen ? 'info' : 'ok'} />}
       </Kpis>
@@ -304,7 +363,8 @@ export function TimeSlipBoardView() {
       <section className="panel">
         {data.total > data.rows.length && (
           <div className="muted" style={{ fontSize: 12 }}>
-            Showing every open slip and the newest closed ones ({data.rows.length} of {data.total}). The totals above count all {data.total}.
+            Showing every open slip and the newest closed ones ({data.rows.length} of {data.total}). The totals above count all {data.total}
+            .
           </div>
         )}
         <DataTable
@@ -327,7 +387,12 @@ export function TimeSlipBoardView() {
                 ...(data.canSet ? [{ value: 'new', label: 'New for HR' }] : []),
               ],
             },
-            { id: 'status', label: 'Status', value: (v) => v.slip.status, optionLabel: (k) => STATUS[k as keyof typeof STATUS]?.label ?? k },
+            {
+              id: 'status',
+              label: 'Status',
+              value: (v) => v.slip.status,
+              optionLabel: (k) => STATUS[k as keyof typeof STATUS]?.label ?? k,
+            },
           ]}
           columns={[
             { id: 'name', label: 'Name', value: (v) => v.slip.userName, phone: 'title', render: (v) => <strong>{v.slip.userName}</strong> },

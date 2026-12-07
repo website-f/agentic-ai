@@ -76,8 +76,13 @@ fi
 want WEB_SESSION_REQUIRED true; ON+=("Signed-in computers required (WEB_SESSION_REQUIRED=true)")
 secret_made site-device-secret SITE_DEVICE_SECRET; want SITE_DEVICE_SIGNIN on
 ROLL=$(cur PRIMA_ROLLOUTS || true); case ",$ROLL," in *,site_devices,*) ;; *) ROLL=${ROLL:+$ROLL,}site_devices ;; esac
+# Guard phone app for every guard (Fauzan, 7 Dec 2026: "Full build, on now everywhere"): rollout guard_phones admits
+# every guard and site supervisor, so the test-guard-only guard_phone_trial is dropped.
+ROLL=$(tr ',' '\n' <<<"$ROLL" | grep -vx 'guard_phone_trial' | paste -sd, -); case ",$ROLL," in *,guard_phones,*) ;; *) ROLL=${ROLL:+$ROLL,}guard_phones ;; esac
 want PRIMA_ROLLOUTS "$ROLL"; ON+=("Site phone sign-in (SITE_DEVICE_SIGNIN=on, rollout site_devices)")
-want GUARD_PAY_PRIMA_PAYS true; ON+=("Real guard pay, staging only (GUARD_PAY_PRIMA_PAYS=true: runs can be approved and marked paid; no money moves)")
+if [ "$(cur GUARD_PHONE || true)" = on ]; then ON+=("Guard phone app for every guard (rollout guard_phones; JA keeps running in parallel)")
+else WAITING+=("Guard phone app for every guard: rollout guard_phones set; run infra/guard-phone-staging-on.sh once to turn GUARD_PHONE on (Key Vault secret)"); fi
+want GUARD_PAY_PRIMA_PAYS true; ON+=("Real guard pay (on by rule PAY-GUARD since 7 Dec 2026; GUARD_PAY_PRIMA_PAYS=true kept, harmless)")
 secret_made face-challenge-secret FACE_CHALLENGE_SECRET; want FACE_ENGINE server
 ON+=("Face check on the server (FACE_ENGINE=server) and location on attendance; the PDPA consent gate in the app stays off (staff consent given)")
 

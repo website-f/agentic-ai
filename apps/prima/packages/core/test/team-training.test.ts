@@ -18,7 +18,9 @@ const EX = 'u-it-ex1';
 describe('train my team: skill lists', () => {
   it("a post's skill list is its duties, what it decides and HR's own lines, once each", () => {
     const p = POSTS.find((x) => x.key === 'it_manager')!;
-    const s = skillsOfPost('it_manager', [{ id: 'it_manager', lines: ['Runs the monthly IT review.', p.duties[0]], reason: 'x', by: 'x', byId: 'x', at: NOW }]);
+    const s = skillsOfPost('it_manager', [
+      { id: 'it_manager', lines: ['Runs the monthly IT review.', p.duties[0]], reason: 'x', by: 'x', byId: 'x', at: NOW },
+    ]);
     expect(s.length).toBe(p.duties.length + p.approves.length + 1);
     expect(s.filter((x) => x.from === 'hr').map((x) => x.text)).toEqual(['Runs the monthly IT review.']);
     expect(new Set(s.map((x) => x.key)).size).toBe(s.length);
@@ -54,12 +56,24 @@ describe('train my team: coaching in three steps', () => {
     const lead = await svc.user(LEAD);
     const board = await svc.training.board(lead);
     const skill = board.myTeam.find((m) => m.id === EX)!.skills[0];
-    await expect(svc.training.signStep(lead, { userId: EX, skill: skill.key, step: 'with', note: 'Did a ticket together.' })).rejects.toThrow(/Shown how/);
+    await expect(
+      svc.training.signStep(lead, { userId: EX, skill: skill.key, step: 'with', note: 'Did a ticket together.' }),
+    ).rejects.toThrow(/Shown how/);
     await svc.training.signStep(lead, { userId: EX, skill: skill.key, step: 'shown', note: 'Showed how to log a ticket.' });
-    await expect(svc.training.signStep(lead, { userId: EX, skill: skill.key, step: 'shown', note: 'Again.' })).rejects.toThrow(/already signed/);
+    await expect(svc.training.signStep(lead, { userId: EX, skill: skill.key, step: 'shown', note: 'Again.' })).rejects.toThrow(
+      /already signed/,
+    );
     await svc.training.signStep(lead, { userId: EX, skill: skill.key, step: 'with', note: 'Did two tickets together.' });
-    await expect(svc.training.signStep(lead, { userId: EX, skill: skill.key, step: 'alone', note: 'Did it alone.' })).rejects.toThrow(/saw them do alone/);
-    await svc.training.signStep(lead, { userId: EX, skill: skill.key, step: 'alone', note: 'Handles tickets alone.', proof: 'Closed 5 tickets this week; requesters confirmed.' });
+    await expect(svc.training.signStep(lead, { userId: EX, skill: skill.key, step: 'alone', note: 'Did it alone.' })).rejects.toThrow(
+      /saw them do alone/,
+    );
+    await svc.training.signStep(lead, {
+      userId: EX,
+      skill: skill.key,
+      step: 'alone',
+      note: 'Handles tickets alone.',
+      proof: 'Closed 5 tickets this week; requesters confirmed.',
+    });
     const after = await svc.training.board(await svc.user(EX));
     const s = after.me.skills.find((x) => x.key === skill.key)!;
     expect(s.ready).toBe(true);
@@ -80,9 +94,13 @@ describe('train my team: coaching in three steps', () => {
     const ceo = await svc.user('u-fauzan');
     await expect(svc.training.signStep(ceo, { userId: EX, skill: own.key, step: 'shown', note: 'CEO.' })).rejects.toThrow(/line manager/);
     const lead = await svc.user(LEAD);
-    await expect(svc.training.signStep(lead, { userId: EX, skill: 'not-a-line', step: 'shown', note: 'x y z' })).rejects.toThrow(/line of this person/);
+    await expect(svc.training.signStep(lead, { userId: EX, skill: 'not-a-line', step: 'shown', note: 'x y z' })).rejects.toThrow(
+      /line of this person/,
+    );
     await expect(svc.training.signStep(lead, { userId: EX, skill: own.key, step: 'shown', note: 'x' })).rejects.toThrow(/3 to 300/);
-    await expect(svc.training.signStep(lead, { userId: EX, skill: own.key, step: 'shown', note: 'bad\u0001text' })).rejects.toThrow(/plain text/);
+    await expect(svc.training.signStep(lead, { userId: EX, skill: own.key, step: 'shown', note: 'bad\u0001text' })).rejects.toThrow(
+      /plain text/,
+    );
     // The manager's manager stands in.
     const mgr = await svc.user(MGR);
     await svc.training.signStep(mgr, { userId: EX, skill: own.key, step: 'shown', note: 'Showed while the lead was on leave.' });
@@ -106,9 +124,13 @@ describe('train my team: new manager track', () => {
     const lead = await svc.user(LEAD);
     const mgr = await svc.user(MGR);
     await expect(svc.training.startTrack(lead, { userId: LEAD, reason: 'Self start' })).rejects.toThrow(/never the person/);
-    await expect(svc.training.startTrack(await svc.user('u-it-ex2'), { userId: LEAD, reason: 'Peer start' })).rejects.toThrow(/line manager/);
+    await expect(svc.training.startTrack(await svc.user('u-it-ex2'), { userId: LEAD, reason: 'Peer start' })).rejects.toThrow(
+      /line manager/,
+    );
     await expect(svc.training.startTrack(await svc.user('u-fauzan'), { userId: EX, reason: 'No team' })).rejects.toThrow(/nobody under/);
-    await expect(svc.training.signTrack(mgr, { userId: LEAD, item: 'meet-each', note: 'Met all four.' })).rejects.toThrow(/Start the track/);
+    await expect(svc.training.signTrack(mgr, { userId: LEAD, item: 'meet-each', note: 'Met all four.' })).rejects.toThrow(
+      /Start the track/,
+    );
     await svc.training.startTrack(mgr, { userId: LEAD, startedOn: '2026-11-01', reason: 'Promoted to IT Lead on 1 Nov.' });
     await expect(svc.training.startTrack(mgr, { userId: LEAD, reason: 'Again' })).rejects.toThrow(/already running/);
     await expect(svc.training.startTrack(mgr, { userId: LEAD, startedOn: '2026-01-01', reason: 'Old' })).rejects.toThrow(/days back/);
@@ -130,7 +152,11 @@ describe('train my team: new manager track', () => {
     expect(cos.group.some((g) => g.id === LEAD && g.track.signed === 1)).toBe(true);
     expect((await svc.training.board(await svc.user('u-it-ex2'))).group).toEqual([]);
     // The HR Director may sign too.
-    await svc.training.signTrack(await svc.user('u-cos'), { userId: LEAD, item: 'reasons', note: 'Every IT check had a reason this month.' });
+    await svc.training.signTrack(await svc.user('u-cos'), {
+      userId: LEAD,
+      item: 'reasons',
+      note: 'Every IT check had a reason this month.',
+    });
   });
 });
 
@@ -143,7 +169,12 @@ describe('train my team: handover', () => {
     expect(b.handoverTo.some((p) => p.id === 'u-fauzan')).toBe(false);
     await expect(svc.training.writeHandover(ex1, { toId: 'u-fauzan', openWork: 'x y z' })).rejects.toThrow(/own line/);
     await expect(svc.training.writeHandover(ex1, { toId: 'u-it-ex2' })).rejects.toThrow(/open work or how/);
-    const h = await svc.training.writeHandover(ex1, { toId: 'u-it-ex2', openWork: 'Ticket 12 laptop swap\nDomain renewal due 5 Dec', contacts: 'Supplier desk', howTo: 'Laptops are imaged from the shared image.' });
+    const h = await svc.training.writeHandover(ex1, {
+      toId: 'u-it-ex2',
+      openWork: 'Ticket 12 laptop swap\nDomain renewal due 5 Dec',
+      contacts: 'Supplier desk',
+      howTo: 'Laptops are imaged from the shared image.',
+    });
     expect(h.openWork.length).toBe(2);
     await expect(svc.training.receiveHandover(ex1, { id: h.id, status: 'received' })).rejects.toThrow(/new holder/);
     const ex2 = await svc.user('u-it-ex2');

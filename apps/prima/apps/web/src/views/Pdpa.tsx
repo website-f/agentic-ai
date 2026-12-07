@@ -24,7 +24,8 @@ import { ClientStepsPanel, DownloadsPanel, InboxPanel, KeepPanel, PdpaTodayPanel
  */
 
 type Case = PdpaBoard['cases'][number];
-type Extra = 'INBOX' | 'REGISTER' | 'CONSENTS' | 'BREACH_REGISTER' | 'PRODUCTS' | 'PROPOSAL' | 'REQUESTS' | 'DPO' | 'DOWNLOADS' | 'KEEP' | 'SETTINGS';
+type Extra =
+  'INBOX' | 'REGISTER' | 'CONSENTS' | 'BREACH_REGISTER' | 'PRODUCTS' | 'PROPOSAL' | 'REQUESTS' | 'DPO' | 'DOWNLOADS' | 'KEEP' | 'SETTINGS';
 
 const EXTRA_LABEL: Record<Extra, string> = {
   INBOX: 'Inbox',
@@ -100,12 +101,14 @@ export function PdpaView() {
       />
       {!data.settings.enabled && (
         <div className="notice" data-tone="warn" role="status">
-          PDPA is switched off by the Chief of Staff: PDPA alerts do not show on the leaders' screens. Records are kept and the legal duties still apply.
+          PDPA is switched off by the Chief of Staff: PDPA alerts do not show on the leaders' screens. Records are kept and the legal duties
+          still apply.
         </div>
       )}
       {covering && (
         <div className="notice" data-tone="warn" role="status" style={{ marginBottom: 12 }}>
-          The PDPA officer is away today. You act on breaches, data requests and the inbox until the officer is back; every step you take is marked as cover and shown to the officer.
+          The PDPA officer is away today. You act on breaches, data requests and the inbox until the officer is back; every step you take is
+          marked as cover and shown to the officer.
         </div>
       )}
       <PdpaTodayPanel />
@@ -208,11 +211,20 @@ export function PdpaView() {
               const t = caseChip(c, Date.now())[0];
               return t === 'crit' ? 'crit' : t === 'warn' ? 'warn' : undefined;
             }}
-            actions={(c) => [{ label: (officer || (covering && c.kind === 'BREACH')) && c.status === 'open' ? 'Act' : 'Steps', onClick: () => setOpenId(c.id) }]}
+            actions={(c) => [
+              {
+                label: (officer || (covering && c.kind === 'BREACH')) && c.status === 'open' ? 'Act' : 'Steps',
+                onClick: () => setOpenId(c.id),
+              },
+            ]}
             empty={<Empty title="Nothing here." />}
           />
           {openCase && (
-            <Drawer title={openCase.title} sub={`${openCase.companyName} · opened ${dateTimeLabel(openCase.openedAt)} by ${openCase.openedBy}`} onClose={() => setOpenId(null)}>
+            <Drawer
+              title={openCase.title}
+              sub={`${openCase.companyName} · opened ${dateTimeLabel(openCase.openedAt)} by ${openCase.openedBy}`}
+              onClose={() => setOpenId(null)}
+            >
               <CaseDetail c={openCase} officer={officer || (covering && openCase.kind === 'BREACH')} />
             </Drawer>
           )}
@@ -295,7 +307,13 @@ function caseColumns(kind: Kind): DtColumn<Case>[] {
     kind === 'BREACH'
       ? [
           { id: 'affected', label: 'People', value: (c) => c.breach?.affected, sort: 'number' },
-          { id: 'harm', label: 'Significant harm', value: (c) => (c.breach?.significantHarm ? 'Yes' : 'No'), translate: true, hideBelow: 1100 },
+          {
+            id: 'harm',
+            label: 'Significant harm',
+            value: (c) => (c.breach?.significantHarm ? 'Yes' : 'No'),
+            translate: true,
+            hideBelow: 1100,
+          },
         ]
       : kind === 'CLIENT_CONSENT'
         ? [
@@ -313,7 +331,15 @@ function caseColumns(kind: Kind): DtColumn<Case>[] {
   ];
 }
 const CASE_FILTERS: DtFilter<Case>[] = [
-  { id: 'status', label: 'Status', value: (c) => (c.status === 'closed' ? 'closed' : 'open'), options: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }] },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (c) => (c.status === 'closed' ? 'closed' : 'open'),
+    options: [
+      { value: 'open', label: 'Open' },
+      { value: 'closed', label: 'Closed' },
+    ],
+  },
   { id: 'company', label: 'Company', value: (c) => c.companyName },
   { id: 'platform', label: 'Platform', value: (c) => c.social?.platform },
 ];
@@ -354,7 +380,9 @@ function CaseDetail({ c, officer }: { c: Case; officer: boolean }) {
         <p className="hx-row-meta">
           Found {dateTimeLabel(c.breach!.detectedAt)}. Commissioner due {dateTimeLabel(k.commissionerDue)}
           {c.breach!.commissionerAt ? `, notified ${dateTimeLabel(c.breach!.commissionerAt)}` : ''}.
-          {k.subjectsDue ? ` People due ${dateLabel(k.subjectsDue)}${c.breach!.subjectsAt ? `, notified ${dateTimeLabel(c.breach!.subjectsAt)}` : ''}.` : ''}
+          {k.subjectsDue
+            ? ` People due ${dateLabel(k.subjectsDue)}${c.breach!.subjectsAt ? `, notified ${dateTimeLabel(c.breach!.subjectsAt)}` : ''}.`
+            : ''}
         </p>
       )}
       <div className="pd-sec">
@@ -385,7 +413,13 @@ function CaseDetail({ c, officer }: { c: Case; officer: boolean }) {
           <ProofPicker site={null} refText="PDPA" items={proof} onChange={setProof} documentsOnly />
           <label className="field">
             <span className="label">Note</span>
-            <input className="input" aria-label="Note" placeholder="Note (required to close)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="input"
+              aria-label="Note"
+              placeholder="Note (required to close)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </label>
           <ErrorNotice error={act.error} />
           <div className="hx-form-actions">
@@ -429,7 +463,9 @@ function SettingsPanel({ s }: { s: PdpaBoard['settings'] }) {
         <li className="hx-row">
           <div className="hx-row-main">
             <span className="hx-row-title">PDPA on or off</span>
-            <span className="hx-row-meta">Only the Chief of Staff switches this. When off, PDPA alerts do not show on the leaders' screens. Records are kept.</span>
+            <span className="hx-row-meta">
+              Only the Chief of Staff switches this. When off, PDPA alerts do not show on the leaders' screens. Records are kept.
+            </span>
           </div>
         </li>
         <li className="hx-row">
@@ -443,7 +479,13 @@ function SettingsPanel({ s }: { s: PdpaBoard['settings'] }) {
         <div className="hx-form">
           <label className="field">
             <span className="label">Reason for the change</span>
-            <input className="input" aria-label="Reason for the change" placeholder="Reason for the change" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input
+              className="input"
+              aria-label="Reason for the change"
+              placeholder="Reason for the change"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </label>
           <ErrorNotice error={act.error} />
           <div className="hx-form-actions">
@@ -458,16 +500,18 @@ function SettingsPanel({ s }: { s: PdpaBoard['settings'] }) {
             )}
             {s.canSetKeep && (
               <>
-                <Named label="Years to keep the breach register"><input
-                  className="input"
-                  style={{ width: 90 }}
-                  type="number"
-                  min={2}
-                  max={20}
-                  aria-label="Years to keep the breach register"
-                  value={years}
-                  onChange={(e) => setYears(e.target.value)}
-                /></Named>
+                <Named label="Years to keep the breach register">
+                  <input
+                    className="input"
+                    style={{ width: 90 }}
+                    type="number"
+                    min={2}
+                    max={20}
+                    aria-label="Years to keep the breach register"
+                    value={years}
+                    onChange={(e) => setYears(e.target.value)}
+                  />
+                </Named>
                 <button
                   className="btn btn-sm"
                   disabled={act.busy || !yearsOk || reason.trim().length < 3}
@@ -518,15 +562,33 @@ function BreachDetails({ c }: { c: Case }) {
       <div className="hx-form-grid">
         <label className="field">
           <span className="label">Data involved</span>
-          <input className="input" aria-label="Data involved" placeholder="Personal data involved, e.g. names and IC numbers" value={f.dataKinds} onChange={(e) => setF({ ...f, dataKinds: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Data involved"
+            placeholder="Personal data involved, e.g. names and IC numbers"
+            value={f.dataKinds}
+            onChange={(e) => setF({ ...f, dataKinds: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Cause</span>
-          <input className="input" aria-label="Cause" placeholder="How it happened" value={f.cause} onChange={(e) => setF({ ...f, cause: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Cause"
+            placeholder="How it happened"
+            value={f.cause}
+            onChange={(e) => setF({ ...f, cause: e.target.value })}
+          />
         </label>
         <label className="field hx-form-wide">
           <span className="label">Action taken</span>
-          <input className="input" aria-label="Action taken" placeholder="What was done so it does not happen again" value={f.remedy} onChange={(e) => setF({ ...f, remedy: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Action taken"
+            placeholder="What was done so it does not happen again"
+            value={f.remedy}
+            onChange={(e) => setF({ ...f, remedy: e.target.value })}
+          />
         </label>
       </div>
       <ErrorNotice error={act.error} />
@@ -547,7 +609,15 @@ function BreachDetails({ c }: { c: Case }) {
 }
 
 function NewCase({ kind, companies, onDone }: { kind: Kind; companies: PdpaBoard['companies']; onDone: () => void }) {
-  const [f, setF] = useState<PdpaCaseInput>({ kind, companyId: null, title: '', detail: '', affected: 0, significantHarm: false, risk: 'low' });
+  const [f, setF] = useState<PdpaCaseInput>({
+    kind,
+    companyId: null,
+    title: '',
+    detail: '',
+    affected: 0,
+    significantHarm: false,
+    risk: 'low',
+  });
   const act = useAction();
   const set = (p: Partial<PdpaCaseInput>) => setF({ ...f, ...p });
   return (
@@ -556,7 +626,12 @@ function NewCase({ kind, companies, onDone }: { kind: Kind; companies: PdpaBoard
       <div className="hx-form-grid">
         <label className="field">
           <span className="label">Company</span>
-          <Select className="select" aria-label="Company" value={f.companyId ?? ''} onChange={(e) => set({ companyId: e.target.value || null })}>
+          <Select
+            className="select"
+            aria-label="Company"
+            value={f.companyId ?? ''}
+            onChange={(e) => set({ companyId: e.target.value || null })}
+          >
             <option value="">PWVSB (group)</option>
             {companies.map((c) => (
               <option key={c.id} value={c.id}>
@@ -567,11 +642,23 @@ function NewCase({ kind, companies, onDone }: { kind: Kind; companies: PdpaBoard
         </label>
         <label className="field">
           <span className="label">Title</span>
-          <input className="input" aria-label="Title" placeholder="Title" value={f.title} onChange={(e) => set({ title: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Title"
+            placeholder="Title"
+            value={f.title}
+            onChange={(e) => set({ title: e.target.value })}
+          />
         </label>
         <label className="field hx-form-wide">
           <span className="label">What happened</span>
-          <textarea className="textarea" aria-label="What happened" placeholder="What happened" value={f.detail} onChange={(e) => set({ detail: e.target.value })} />
+          <textarea
+            className="textarea"
+            aria-label="What happened"
+            placeholder="What happened"
+            value={f.detail}
+            onChange={(e) => set({ detail: e.target.value })}
+          />
         </label>
         {kind === 'BREACH' && (
           <>
@@ -597,15 +684,28 @@ function NewCase({ kind, companies, onDone }: { kind: Kind; companies: PdpaBoard
               />
             </label>
             <label className="pd-check hx-form-wide">
-              <input type="checkbox" checked={!!f.significantHarm} onChange={(e) => set({ significantHarm: e.target.checked })} /> Significant harm likely
+              <input type="checkbox" checked={!!f.significantHarm} onChange={(e) => set({ significantHarm: e.target.checked })} />{' '}
+              Significant harm likely
             </label>
             <label className="field">
               <span className="label">Data involved</span>
-              <input className="input" aria-label="Data involved" placeholder="Personal data involved" value={f.dataKinds ?? ''} onChange={(e) => set({ dataKinds: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Data involved"
+                placeholder="Personal data involved"
+                value={f.dataKinds ?? ''}
+                onChange={(e) => set({ dataKinds: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Cause</span>
-              <input className="input" aria-label="Cause" placeholder="How it happened (if known)" value={f.cause ?? ''} onChange={(e) => set({ cause: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Cause"
+                placeholder="How it happened (if known)"
+                value={f.cause ?? ''}
+                onChange={(e) => set({ cause: e.target.value })}
+              />
             </label>
           </>
         )}
@@ -613,11 +713,23 @@ function NewCase({ kind, companies, onDone }: { kind: Kind; companies: PdpaBoard
           <>
             <label className="field">
               <span className="label">Client</span>
-              <input className="input" aria-label="Client" placeholder="Client" value={f.client ?? ''} onChange={(e) => set({ client: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Client"
+                placeholder="Client"
+                value={f.client ?? ''}
+                onChange={(e) => set({ client: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Product</span>
-              <input className="input" aria-label="Product" placeholder="Product, e.g. CCTV" value={f.product ?? ''} onChange={(e) => set({ product: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Product"
+                placeholder="Product, e.g. CCTV"
+                value={f.product ?? ''}
+                onChange={(e) => set({ product: e.target.value })}
+              />
             </label>
           </>
         )}
@@ -625,15 +737,32 @@ function NewCase({ kind, companies, onDone }: { kind: Kind; companies: PdpaBoard
           <>
             <label className="field">
               <span className="label">Platform</span>
-              <input className="input" aria-label="Platform" placeholder="Platform" value={f.platform ?? ''} onChange={(e) => set({ platform: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Platform"
+                placeholder="Platform"
+                value={f.platform ?? ''}
+                onChange={(e) => set({ platform: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Link</span>
-              <input className="input" aria-label="Link" placeholder="Link" value={f.link ?? ''} onChange={(e) => set({ link: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Link"
+                placeholder="Link"
+                value={f.link ?? ''}
+                onChange={(e) => set({ link: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Risk</span>
-              <select className="select" aria-label="Risk" value={f.risk} onChange={(e) => set({ risk: e.target.value as 'low' | 'medium' | 'high' })}>
+              <select
+                className="select"
+                aria-label="Risk"
+                value={f.risk}
+                onChange={(e) => set({ risk: e.target.value as 'low' | 'medium' | 'high' })}
+              >
                 <option value="low">Low risk</option>
                 <option value="medium">Medium risk</option>
                 <option value="high">High risk</option>

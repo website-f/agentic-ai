@@ -9,7 +9,18 @@ import { Drawer, ErrorNotice, Loading, humanize, useAction, useLoad } from '../u
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { useApp } from '../App';
 import { ProofPicker } from './Proof';
-import { PickBox, defaultFor, paperKindOf, paperMapFor, pickKindOf, readLast, usePickLists, writeLast, type PickKind, type PickOption } from './form-fill';
+import {
+  PickBox,
+  defaultFor,
+  paperKindOf,
+  paperMapFor,
+  pickKindOf,
+  readLast,
+  usePickLists,
+  writeLast,
+  type PickKind,
+  type PickOption,
+} from './form-fill';
 
 /**
  * "Polisi IT" (Merdeka Network IT policies, Part Q6-Q24, effective 18 Nov 2026): equipment requests from any
@@ -19,7 +30,21 @@ import { PickBox, defaultFor, paperKindOf, paperMapFor, pickKindOf, readLast, us
  * domain security, and the IP register. Every rule is checked again on the server.
  */
 
-type Rec = { id: string; kind: string; ref: string; status: string; at: string; by: string; requesterId?: string; lineManagerId?: string; purchaseId?: string; assetId?: string; companyId?: string | null; d: Record<string, unknown>; history?: { at: string; by: string; action: string; note: string }[] };
+type Rec = {
+  id: string;
+  kind: string;
+  ref: string;
+  status: string;
+  at: string;
+  by: string;
+  requesterId?: string;
+  lineManagerId?: string;
+  purchaseId?: string;
+  assetId?: string;
+  companyId?: string | null;
+  d: Record<string, unknown>;
+  history?: { at: string; by: string; action: string; note: string }[];
+};
 type PurchaseRow = {
   purchaseId: string;
   ref: string;
@@ -27,7 +52,17 @@ type PurchaseRow = {
   daysInStage: number;
   late: boolean;
   quotes: { physical: number; online: number; ok: boolean; expired: number; problems?: string[] } & Record<string, unknown>;
-  comparison: { supplier: string; type: string; price: number; warrantyMonths: number; leadDays: number; technicalFit: string; capability: string; expired: boolean; payFirst: boolean }[];
+  comparison: {
+    supplier: string;
+    type: string;
+    price: number;
+    warrantyMonths: number;
+    leadDays: number;
+    technicalFit: string;
+    capability: string;
+    expired: boolean;
+    payFirst: boolean;
+  }[];
   recommendation: { supplier: string; reason: string } | null;
   route: string;
   paidFirstUndelivered: boolean;
@@ -54,7 +89,15 @@ type Board = {
   settings?: Record<string, unknown>;
   stageDays?: Record<string, number>;
   retentionYears?: number;
-  disposalTimes?: { id: string; ref: string; stage: string; days: number; target: number; late: boolean; whole: { days: number; target: number; late: boolean } }[];
+  disposalTimes?: {
+    id: string;
+    ref: string;
+    stage: string;
+    days: number;
+    target: number;
+    late: boolean;
+    whole: { days: number; target: number; late: boolean };
+  }[];
   accountsLate?: { id: string; ref: string; days: number }[];
   ipLate?: { id: string; name: string; days: number }[];
   webProjects?: (Rec & { late: string | null })[];
@@ -87,7 +130,10 @@ function LateSection({ b }: { b: Board }) {
       <ul className="small">
         {late.map((p) => (
           <li key={p.purchaseId}>
-            {p.ref}: {p.stage ?? 'purchase'} {p.daysInStage} working day(s){(p as PurchaseRow & { whole?: { days: number; target: number; late: boolean } }).whole?.late ? `; whole purchase ${(p as PurchaseRow & { whole: { days: number; target: number } }).whole.days} of ${(p as PurchaseRow & { whole: { days: number; target: number } }).whole.target}` : ''}
+            {p.ref}: {p.stage ?? 'purchase'} {p.daysInStage} working day(s)
+            {(p as PurchaseRow & { whole?: { days: number; target: number; late: boolean } }).whole?.late
+              ? `; whole purchase ${(p as PurchaseRow & { whole: { days: number; target: number } }).whole.days} of ${(p as PurchaseRow & { whole: { days: number; target: number } }).whole.target}`
+              : ''}
           </li>
         ))}
         {disp.map((x) => (
@@ -96,10 +142,14 @@ function LateSection({ b }: { b: Board }) {
           </li>
         ))}
         {(b.accountsLate ?? []).map((x) => (
-          <li key={x.id}>{x.ref}: Microsoft 365 account not ready, {x.days} working days after approval</li>
+          <li key={x.id}>
+            {x.ref}: Microsoft 365 account not ready, {x.days} working days after approval
+          </li>
         ))}
         {(b.ipLate ?? []).map((x) => (
-          <li key={x.id}>{x.name}: not in the IP register, {x.days} working days after the change</li>
+          <li key={x.id}>
+            {x.name}: not in the IP register, {x.days} working days after the change
+          </li>
         ))}
         {web.map((x) => (
           <li key={x.id}>
@@ -120,7 +170,13 @@ const IT_FORBIDDEN_BM = [
 ];
 
 /** `labels` (P105): what a select shows for each value (a name for an id, plain words for a code); the value sent is unchanged. */
-export type Field = { k: string; l: string; t?: 'text' | 'number' | 'date' | 'select' | 'yn' | 'check' | 'proof' | 'photos' | 'list' | 'area' | 'company'; o?: readonly string[]; labels?: Readonly<Record<string, string>>; /** Shown text for a select value (the value still travels). */ ol?: Record<string, string>;
+export type Field = {
+  k: string;
+  l: string;
+  t?: 'text' | 'number' | 'date' | 'select' | 'yn' | 'check' | 'proof' | 'photos' | 'list' | 'area' | 'company';
+  o?: readonly string[];
+  labels?: Readonly<Record<string, string>>;
+  /** Shown text for a select value (the value still travels). */ ol?: Record<string, string>;
   /** Names to pick from when the box takes a record's id (the id still travels). The engine fills company, staff, guard and site lists itself. */
   pick?: PickOption[];
   /** The value the box starts with; Prima also fills today, this month and the working company itself (form-fill.tsx). */
@@ -140,7 +196,8 @@ const isAssetField = (f: Field) => !f.t && f.k === 'assetId';
 
 function AssetPick({ value, onChange, label = 'Asset' }: { value: string; onChange: (v: string) => void; label?: string }) {
   const assets = useContext(ItAssetChoices);
-  if (!assets.length) return <input className="input" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />;
+  if (!assets.length)
+    return <input className="input" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />;
   return (
     <Select className="select" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">Choose the asset (tag)</option>
@@ -199,7 +256,23 @@ function answerText(r: unknown): string | null {
 /** "Isi automatik" on a form: the kind of paper, and which form field takes which value read from it. */
 export type FormKeyIn = { paper: KeyInAnyPaper; map: Record<string, string> };
 
-export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: sendTo, keyIn }: { title: string; op: string; fields: Field[]; fixed?: Record<string, unknown>; done?: string; send?: (input: Record<string, unknown>) => Promise<unknown>; keyIn?: FormKeyIn }) {
+export function OpForm({
+  title,
+  op,
+  fields,
+  fixed = {},
+  done = 'Saved.',
+  send: sendTo,
+  keyIn,
+}: {
+  title: string;
+  op: string;
+  fields: Field[];
+  fixed?: Record<string, unknown>;
+  done?: string;
+  send?: (input: Record<string, unknown>) => Promise<unknown>;
+  keyIn?: FormKeyIn;
+}) {
   const act = useAction();
   const app = useApp() as ReturnType<typeof useApp> | null;
   const me = app?.me;
@@ -211,20 +284,36 @@ export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: s
   const companies = me?.companies ?? [];
   // Boxes that take a record's id show names instead (form-fill.tsx); a screen's own list wins over the engine's.
   const kindOf = (f: Field): PickKind | null => (f.t || f.pick ? null : pickKindOf(f.k, f.l));
-  const lists = usePickLists(fields.map(kindOf).filter((x): x is PickKind => x !== null), me, companyId, open);
+  const lists = usePickLists(
+    fields.map(kindOf).filter((x): x is PickKind => x !== null),
+    me,
+    companyId,
+    open,
+  );
   // Isi automatik on any form that takes a paper, when the screen did not set its own.
   const autoPaper = paperKindOf(op, title);
   const autoMap = keyIn || !fields.some((f) => f.t === 'proof' || f.t === 'photos') ? {} : paperMapFor(autoPaper, fields);
   const paper: FormKeyIn | undefined = keyIn ?? (Object.keys(autoMap).length ? { paper: autoPaper, map: autoMap } : undefined);
   // Remembered: picked names and plain choices, never a decision, an outcome or a yes/no (those are the person's each time).
-  const remembers = (f: Field) => !!(kindOf(f) || f.pick || (f.t === 'select' && !/(decision|outcome|action|result|status|verdict|^ok$|approv|cause|level|severity|condition|keputusan)/i.test(f.k)));
+  const remembers = (f: Field) =>
+    !!(
+      kindOf(f) ||
+      f.pick ||
+      (f.t === 'select' &&
+        !/(decision|outcome|action|result|status|verdict|^ok$|approv|cause|level|severity|condition|keputusan)/i.test(f.k))
+    );
   const workingCompany = me?.companies.some((c) => c.id === companyId) ? companyId : undefined;
   const start = () => {
     const first: Record<string, unknown> = {};
     for (const f of fields) {
       if (f.k in fixed) continue;
       const remembered = remembers(f) && userId ? readLast(userId, op, f.k) : undefined;
-      const x = f.def !== undefined ? f.def : remembered !== undefined && remembered !== '' ? remembered : defaultFor(f, { companyId: workingCompany });
+      const x =
+        f.def !== undefined
+          ? f.def
+          : remembered !== undefined && remembered !== ''
+            ? remembered
+            : defaultFor(f, { companyId: workingCompany });
       if (x !== undefined && (f.t !== 'select' || (f.o ?? []).includes(String(x)))) first[f.k] = x;
     }
     setV(first);
@@ -248,17 +337,26 @@ export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: s
     const out: Record<string, unknown> = { op, ...fixed };
     for (const f of fields) {
       const x = v[f.k];
-      if (f.t === 'list') out[f.k] = String(x ?? '').split(',').map((y) => y.trim()).filter(Boolean);
+      if (f.t === 'list')
+        out[f.k] = String(x ?? '')
+          .split(',')
+          .map((y) => y.trim())
+          .filter(Boolean);
       else if (f.t === 'check') out[f.k] = x === true;
       else if (f.t === 'proof' || f.t === 'photos') out[f.k] = (x as ProofInput[] | undefined) ?? [];
       else if (x !== undefined) out[f.k] = x;
     }
-    void act.run(() => (sendTo ? sendTo(out) : api.itAct('policyAct', out)), (r: unknown) => answerText(r) ?? done).then((r) => {
-      if (!r) return;
-      if (userId) for (const f of fields) if (remembers(f) && typeof v[f.k] === 'string') writeLast(userId, op, f.k, v[f.k] as string);
-      setV({});
-      setOpen(false);
-    });
+    void act
+      .run(
+        () => (sendTo ? sendTo(out) : api.itAct('policyAct', out)),
+        (r: unknown) => answerText(r) ?? done,
+      )
+      .then((r) => {
+        if (!r) return;
+        if (userId) for (const f of fields) if (remembers(f) && typeof v[f.k] === 'string') writeLast(userId, op, f.k, v[f.k] as string);
+        setV({});
+        setOpen(false);
+      });
   };
   if (!open)
     return (
@@ -269,7 +367,14 @@ export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: s
   return (
     <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
       <strong>{title}</strong>
-      {paper && <KeyIn paper={paper.paper} only={Object.values(paper.map)} typed={Object.fromEntries(Object.entries(paper.map).map(([formKey, name]) => [name, v[formKey]]))} onFields={fromPaper} />}
+      {paper && (
+        <KeyIn
+          paper={paper.paper}
+          only={Object.values(paper.map)}
+          typed={Object.fromEntries(Object.entries(paper.map).map(([formKey, name]) => [name, v[formKey]]))}
+          onFields={fromPaper}
+        />
+      )}
       {fields.map((f) =>
         f.pick || kindOf(f) ? (
           <PickBox key={f.k} label={f.l} value={String(v[f.k] ?? '')} options={f.pick ?? lists[kindOf(f)!]} onChange={(x) => set(f.k, x)} />
@@ -278,7 +383,7 @@ export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: s
             {f.l}{' '}
             <Select className="select" aria-label={f.l} value={String(v[f.k] ?? '')} onChange={(e) => set(f.k, e.target.value)}>
               <option value="">-</option>
-              {(f.t === 'yn' ? ['yes', 'no', 'unknown'] : f.o ?? []).map((o) => (
+              {(f.t === 'yn' ? ['yes', 'no', 'unknown'] : (f.o ?? [])).map((o) => (
                 <option key={o} value={o}>
                   {f.ol?.[o] ?? f.labels?.[o] ?? optionLabel(o)}
                 </option>
@@ -307,9 +412,24 @@ export function OpForm({ title, op, fields, fixed = {}, done = 'Saved.', send: s
             <input type="checkbox" checked={v[f.k] === true} onChange={(e) => set(f.k, e.target.checked)} /> {f.l}
           </label>
         ) : f.t === 'proof' || f.t === 'photos' ? (
-          <ProofPicker key={f.k} site={null} refText={f.l} items={(v[f.k] as ProofInput[]) ?? []} onChange={(x) => set(f.k, x)} documentsOnly={f.t === 'proof'} />
+          <ProofPicker
+            key={f.k}
+            site={null}
+            refText={f.l}
+            items={(v[f.k] as ProofInput[]) ?? []}
+            onChange={(x) => set(f.k, x)}
+            documentsOnly={f.t === 'proof'}
+          />
         ) : f.t === 'area' ? (
-          <Named key={f.k} label={f.l}><textarea className="input" aria-label={f.l} placeholder={f.l} value={String(v[f.k] ?? '')} onChange={(e) => set(f.k, e.target.value)} /></Named>
+          <Named key={f.k} label={f.l}>
+            <textarea
+              className="input"
+              aria-label={f.l}
+              placeholder={f.l}
+              value={String(v[f.k] ?? '')}
+              onChange={(e) => set(f.k, e.target.value)}
+            />
+          </Named>
         ) : (
           <input
             key={f.k}
@@ -370,7 +490,17 @@ function MineSection({ b }: { b: Board }) {
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <OpForm title="Mohon peralatan IT" op="request" fields={REQUEST_FIELDS} done="Request sent to IT." />
         <OpForm title="Mohon akaun Microsoft 365" op="acctReq" fields={ACCT_FIELDS} done="Sent to your line manager." />
-        <OpForm title="Mohon domain baharu" op="domainReq" fields={[{ k: 'name', l: 'Proposed domain' }, { k: 'purpose', l: 'Purpose' }, { k: 'justification', l: 'Business justification' }, { k: 'users', l: 'Expected users', t: 'number' }]} done="Sent to the CEO." />
+        <OpForm
+          title="Mohon domain baharu"
+          op="domainReq"
+          fields={[
+            { k: 'name', l: 'Proposed domain' },
+            { k: 'purpose', l: 'Purpose' },
+            { k: 'justification', l: 'Business justification' },
+            { k: 'users', l: 'Expected users', t: 'number' },
+          ]}
+          done="Sent to the CEO."
+        />
         <OpForm title="Mohon laman web baharu (ketua syarikat)" op="webProject" fields={WEB_FIELDS} done="Sent to IT." />
       </div>
       {b.mine.length ? (
@@ -385,17 +515,34 @@ function MineSection({ b }: { b: Board }) {
                 </td>
                 <td>
                   {humanize(r.status)}
-                  {/^(declined|rejected|returned)$/.test(r.status) && r.history?.length ? <div className="muted small">{r.history[r.history.length - 1].by}: {r.history[r.history.length - 1].note}</div> : null}
+                  {/^(declined|rejected|returned)$/.test(r.status) && r.history?.length ? (
+                    <div className="muted small">
+                      {r.history[r.history.length - 1].by}: {r.history[r.history.length - 1].note}
+                    </div>
+                  ) : null}
                 </td>
                 <td>
                   {r.kind === 'acctReq' && r.status === 'submitted' && r.lineManagerId && r.requesterId !== r.lineManagerId && (
-                    <OpForm title="Support as line manager" op="acctStep" fixed={{ id: r.id, step: 'support' }} fields={[DECISION, REASON]} />
+                    <OpForm
+                      title="Support as line manager"
+                      op="acctStep"
+                      fixed={{ id: r.id, step: 'support' }}
+                      fields={[DECISION, REASON]}
+                    />
                   )}
                   {r.kind === 'webProject' && (r.status === 'approved' || r.status === 'built') && <WebOwnerStep r={r} />}
                   {r.kind === 'webProject' && r.status === 'uat_ok' && (
-                    <OpForm title="Lulus terbit / approve publishing" op="webStep" fixed={{ id: r.id, step: 'publish' }} fields={[{ k: 'https', l: 'HTTPS is on', t: 'check' }, { k: 'liveUrl', l: 'Live address (https://)' }, REASON]} done="Live." />
+                    <OpForm
+                      title="Lulus terbit / approve publishing"
+                      op="webStep"
+                      fixed={{ id: r.id, step: 'publish' }}
+                      fields={[{ k: 'https', l: 'HTTPS is on', t: 'check' }, { k: 'liveUrl', l: 'Live address (https://)' }, REASON]}
+                      done="Live."
+                    />
                   )}
-                  {r.kind === 'wipe' && !r.d.backup && <OpForm title="Tick: my business data was backed up" op="wipeBackup" fixed={{ id: r.id }} fields={[]} />}
+                  {r.kind === 'wipe' && !r.d.backup && (
+                    <OpForm title="Tick: my business data was backed up" op="wipeBackup" fixed={{ id: r.id }} fields={[]} />
+                  )}
                 </td>
               </tr>
             ))}
@@ -409,13 +556,51 @@ function MineSection({ b }: { b: Board }) {
 }
 
 function WebOwnerStep({ r }: { r: Rec }) {
-  if (r.status === 'approved') return <OpForm title="Sahkan reka bentuk dan kandungan" op="webStep" fixed={{ id: r.id, step: 'content' }} fields={[REASON]} done="Confirmed." />;
-  return <OpForm title="UAT: uji sebelum terbit" op="webStep" fixed={{ id: r.id, step: 'uat' }} fields={[{ k: 'pass', l: 'UAT passed', t: 'check' }, REASON]} done="UAT recorded." />;
+  if (r.status === 'approved')
+    return (
+      <OpForm
+        title="Sahkan reka bentuk dan kandungan"
+        op="webStep"
+        fixed={{ id: r.id, step: 'content' }}
+        fields={[REASON]}
+        done="Confirmed."
+      />
+    );
+  return (
+    <OpForm
+      title="UAT: uji sebelum terbit"
+      op="webStep"
+      fixed={{ id: r.id, step: 'uat' }}
+      fields={[{ k: 'pass', l: 'UAT passed', t: 'check' }, REASON]}
+      done="UAT recorded."
+    />
+  );
 }
 
 function summary(r: Rec): string {
   const d = r.d;
-  const pick = ['item', 'qty', 'brandModel', 'reason', 'condition', 'method', 'outcome', 'email', 'type', 'fullName', 'name', 'domain', 'lock', 'twoFa', 'doNo', 'available', 'billing', 'start', 'missing', 'registrantFlag'];
+  const pick = [
+    'item',
+    'qty',
+    'brandModel',
+    'reason',
+    'condition',
+    'method',
+    'outcome',
+    'email',
+    'type',
+    'fullName',
+    'name',
+    'domain',
+    'lock',
+    'twoFa',
+    'doNo',
+    'available',
+    'billing',
+    'start',
+    'missing',
+    'registrantFlag',
+  ];
   return pick
     .filter((k) => d[k] != null && d[k] !== '' && !(Array.isArray(d[k]) && !(d[k] as unknown[]).length))
     .map((k) => `${humanize(k)}: ${Array.isArray(d[k]) ? (d[k] as unknown[]).join(', ') : String(d[k])}`)
@@ -439,14 +624,47 @@ function RecordActions({ r, b }: { r: Rec; b: Board }) {
   const assets = useContext(ItAssetChoices);
   const out: JSX.Element[] = [];
   if (r.kind === 'request' && r.status === 'submitted' && it) {
-    out.push(<OpForm key="p" title="Jadikan pembelian IT" op="requestToPurchase" fixed={{ id: r.id }} fields={[{ k: 'kind', l: 'Asset kind', t: 'select', o: ['LAPTOP', 'DESKTOP', 'PHONE', 'TABLET', 'PRINTER', 'NETWORK', 'CCTV', 'OTHER'] }, { k: 'unitPrice', l: 'Estimated unit price (RM)', t: 'number' }, { k: 'ownerId', l: 'Owner company (blank = Merdeka Network)' }]} done="IT purchase opened." />);
+    out.push(
+      <OpForm
+        key="p"
+        title="Jadikan pembelian IT"
+        op="requestToPurchase"
+        fixed={{ id: r.id }}
+        fields={[
+          { k: 'kind', l: 'Asset kind', t: 'select', o: ['LAPTOP', 'DESKTOP', 'PHONE', 'TABLET', 'PRINTER', 'NETWORK', 'CCTV', 'OTHER'] },
+          { k: 'unitPrice', l: 'Estimated unit price (RM)', t: 'number' },
+          { k: 'ownerId', l: 'Owner company (blank = Merdeka Network)' },
+        ]}
+        done="IT purchase opened."
+      />,
+    );
     out.push(<OpForm key="d" title="Decline" op="requestDecline" fixed={{ id: r.id }} fields={[REASON]} />);
   }
   if (r.kind === 'disposal') {
     // P105: the IT Manager approves first and nobody approves what they inspected, so the Lead or an Executive inspects.
-    if (r.status === 'asked' && b.role === 'manager') out.push(<p key="hint" className="muted small">You approve first: the IT Lead or an IT Executive records the inspection.</p>);
-    if (r.status === 'asked' && it) out.push(<OpForm key="i" title="Record the inspection" op="disposalInspect" fixed={{ id: r.id }} fields={[{ k: 'repairable', l: 'Repairable', t: 'check' }, { k: 'repairOptions', l: 'Repair options' }, { k: 'repairCost', l: 'Repair cost (RM)', t: 'number' }, { k: 'photos', l: 'Photos of the device', t: 'photos' }]} />);
-    if (['inspected', 'manager', 'head'].includes(r.status)) out.push(<OpForm key="a" title="Approve or reject" op="disposalDecide" fixed={{ id: r.id }} fields={[DECISION, REASON]} />);
+    if (r.status === 'asked' && b.role === 'manager')
+      out.push(
+        <p key="hint" className="muted small">
+          You approve first: the IT Lead or an IT Executive records the inspection.
+        </p>,
+      );
+    if (r.status === 'asked' && it)
+      out.push(
+        <OpForm
+          key="i"
+          title="Record the inspection"
+          op="disposalInspect"
+          fixed={{ id: r.id }}
+          fields={[
+            { k: 'repairable', l: 'Repairable', t: 'check' },
+            { k: 'repairOptions', l: 'Repair options' },
+            { k: 'repairCost', l: 'Repair cost (RM)', t: 'number' },
+            { k: 'photos', l: 'Photos of the device', t: 'photos' },
+          ]}
+        />,
+      );
+    if (['inspected', 'manager', 'head'].includes(r.status))
+      out.push(<OpForm key="a" title="Approve or reject" op="disposalDecide" fixed={{ id: r.id }} fields={[DECISION, REASON]} />);
     if (r.status === 'approved' && b.role === 'manager')
       out.push(
         <OpForm
@@ -454,37 +672,162 @@ function RecordActions({ r, b }: { r: Rec; b: Board }) {
           title="Record the disposal as done"
           op="disposalDone"
           fixed={{ id: r.id }}
-          fields={[{ k: 'method', l: 'Method', t: 'select', o: ['ewaste', 'tradein', 'salvage', 'takeback'] }, { k: 'vendor', l: 'Vendor' }, { k: 'certNo', l: 'Disposal certificate number' }, { k: 'value', l: 'Disposal value (RM, 0 allowed)', t: 'number' }, { k: 'tradeInRef', l: 'Trade-in reference' }, { k: 'vendorAck', l: 'Vendor acknowledgement' }, { k: 'certificate', l: 'Disposal certificate', t: 'proof' }, { k: 'photos', l: 'Photos of the equipment', t: 'photos' }]}
+          fields={[
+            { k: 'method', l: 'Method', t: 'select', o: ['ewaste', 'tradein', 'salvage', 'takeback'] },
+            { k: 'vendor', l: 'Vendor' },
+            { k: 'certNo', l: 'Disposal certificate number' },
+            { k: 'value', l: 'Disposal value (RM, 0 allowed)', t: 'number' },
+            { k: 'tradeInRef', l: 'Trade-in reference' },
+            { k: 'vendorAck', l: 'Vendor acknowledgement' },
+            { k: 'certificate', l: 'Disposal certificate', t: 'proof' },
+            { k: 'photos', l: 'Photos of the equipment', t: 'photos' },
+          ]}
         />,
       );
   }
-  if (r.kind === 'wipe' && r.status === 'done' && it) out.push(<OpForm key="c" title="Check the wipe" op="wipeCheck" fixed={{ id: r.id }} fields={[{ k: 'reason', l: 'What you checked' }]} />);
+  if (r.kind === 'wipe' && r.status === 'done' && it)
+    out.push(
+      <OpForm key="c" title="Check the wipe" op="wipeCheck" fixed={{ id: r.id }} fields={[{ k: 'reason', l: 'What you checked' }]} />,
+    );
   if (r.kind === 'grn' && (r.d.quarantine as string[] | undefined)?.length && it)
-    out.push(<OpForm key="r" title="Release a unit from quarantine" op="grnRelease" fixed={{ id: r.id }} fields={[{ k: 'assetId', l: 'Unit in quarantine', t: 'select', o: r.d.quarantine as string[], labels: Object.fromEntries(assets.map((a) => [a.id, a.label])) }, REASON]} />);
+    out.push(
+      <OpForm
+        key="r"
+        title="Release a unit from quarantine"
+        op="grnRelease"
+        fixed={{ id: r.id }}
+        fields={[
+          {
+            k: 'assetId',
+            l: 'Unit in quarantine',
+            t: 'select',
+            o: r.d.quarantine as string[],
+            labels: Object.fromEntries(assets.map((a) => [a.id, a.label])),
+          },
+          REASON,
+        ]}
+      />,
+    );
   if (r.kind === 'agreement' && r.status !== 'signed' && b.role === 'manager')
-    out.push(<OpForm key="s" title="Record the signed copy" op="agreementSigned" fixed={{ id: r.id }} fields={[{ k: 'link', l: 'SharePoint link (https://)' }, { k: 'signedOn', l: 'Signed on', t: 'date' }, { k: 'forA', l: 'Signed for Merdeka (Pihak A), by role' }, { k: 'forB', l: 'Signed for the company (Pihak B), by role' }, { k: 'witness', l: 'Witness (role)' }]} />);
+    out.push(
+      <OpForm
+        key="s"
+        title="Record the signed copy"
+        op="agreementSigned"
+        fixed={{ id: r.id }}
+        fields={[
+          { k: 'link', l: 'SharePoint link (https://)' },
+          { k: 'signedOn', l: 'Signed on', t: 'date' },
+          { k: 'forA', l: 'Signed for Merdeka (Pihak A), by role' },
+          { k: 'forB', l: 'Signed for the company (Pihak B), by role' },
+          { k: 'witness', l: 'Witness (role)' },
+        ]}
+      />,
+    );
   if (r.kind === 'agreement') out.push(<AgreementPrint key="pr" r={r} />);
   if (r.kind === 'acctReq') {
-    if (r.status === 'supported' && it) out.push(<OpForm key="v" title="IT verify" op="acctStep" fixed={{ id: r.id, step: 'verify' }} fields={[DECISION, { k: 'existingUser', l: 'Existing user found', t: 'yn' }, { k: 'duplicate', l: 'Duplicate account', t: 'yn' }, { k: 'licenceFree', l: 'Licence available', t: 'yn' }, { k: 'domainOk', l: 'Domain correct', t: 'yn' }, REASON]} />);
-    if (r.status === 'verified') out.push(<OpForm key="cos" title="CoS approve" op="acctStep" fixed={{ id: r.id, step: 'cos' }} fields={[DECISION, REASON]} />);
+    if (r.status === 'supported' && it)
+      out.push(
+        <OpForm
+          key="v"
+          title="IT verify"
+          op="acctStep"
+          fixed={{ id: r.id, step: 'verify' }}
+          fields={[
+            DECISION,
+            { k: 'existingUser', l: 'Existing user found', t: 'yn' },
+            { k: 'duplicate', l: 'Duplicate account', t: 'yn' },
+            { k: 'licenceFree', l: 'Licence available', t: 'yn' },
+            { k: 'domainOk', l: 'Domain correct', t: 'yn' },
+            REASON,
+          ]}
+        />,
+      );
+    if (r.status === 'verified')
+      out.push(<OpForm key="cos" title="CoS approve" op="acctStep" fixed={{ id: r.id, step: 'cos' }} fields={[DECISION, REASON]} />);
   }
   if (r.kind === 'domainReq') {
-    if (r.status === 'submitted') out.push(<OpForm key="ceo" title="CEO approve" op="domainStep" fixed={{ id: r.id, step: 'ceo' }} fields={[DECISION, REASON]} />);
+    if (r.status === 'submitted')
+      out.push(<OpForm key="ceo" title="CEO approve" op="domainStep" fixed={{ id: r.id, step: 'ceo' }} fields={[DECISION, REASON]} />);
     if (r.status === 'approved' && it)
-      out.push(<OpForm key="b" title="Record the purchase" op="domainStep" fixed={{ id: r.id, step: 'bought' }} fields={[{ k: 'registrar', l: 'Registrar', t: 'select', o: ((b.settings?.registrars as string[]) ?? []) }, { k: 'registrant', l: 'Registrant (the company)' }, { k: 'autoRenew', l: 'Auto-renew', t: 'yn' }, { k: 'lock', l: 'Registrar lock', t: 'yn' }, { k: 'twoFa', l: 'Registrar 2FA', t: 'yn' }, { k: 'dns', l: 'DNS set', t: 'yn' }, { k: 'handover', l: 'Handover note' }]} />);
-    if (r.status === 'bought' && it) out.push(<OpForm key="ac" title="Activate (M365 verification)" op="domainStep" fixed={{ id: r.id, step: 'active' }} fields={[{ k: 'verification', l: 'Microsoft 365 domain verification screenshot', t: 'photos' }]} />);
+      out.push(
+        <OpForm
+          key="b"
+          title="Record the purchase"
+          op="domainStep"
+          fixed={{ id: r.id, step: 'bought' }}
+          fields={[
+            { k: 'registrar', l: 'Registrar', t: 'select', o: (b.settings?.registrars as string[]) ?? [] },
+            { k: 'registrant', l: 'Registrant (the company)' },
+            { k: 'autoRenew', l: 'Auto-renew', t: 'yn' },
+            { k: 'lock', l: 'Registrar lock', t: 'yn' },
+            { k: 'twoFa', l: 'Registrar 2FA', t: 'yn' },
+            { k: 'dns', l: 'DNS set', t: 'yn' },
+            { k: 'handover', l: 'Handover note' },
+          ]}
+        />,
+      );
+    if (r.status === 'bought' && it)
+      out.push(
+        <OpForm
+          key="ac"
+          title="Activate (M365 verification)"
+          op="domainStep"
+          fixed={{ id: r.id, step: 'active' }}
+          fields={[{ k: 'verification', l: 'Microsoft 365 domain verification screenshot', t: 'photos' }]}
+        />,
+      );
   }
   if (r.kind === 'webProject') {
-    if (r.status === 'submitted' && it) out.push(<OpForm key="wc" title="IT check" op="webStep" fixed={{ id: r.id, step: 'check' }} fields={[REASON]} />);
-    if (r.status === 'checked' && it) out.push(<OpForm key="we" title="Scope and cost estimate" op="webStep" fixed={{ id: r.id, step: 'estimate' }} fields={[{ k: 'scope', l: 'IT scope', t: 'area' }, { k: 'cost', l: 'Estimated cost (RM)', t: 'number' }, { k: 'buildDays', l: 'Build time (working days)', t: 'number' }, REASON]} />);
-    if (r.status === 'estimated') out.push(<OpForm key="wceo" title="CEO approve cost and scope" op="webStep" fixed={{ id: r.id, step: 'ceo' }} fields={[DECISION, REASON]} />);
-    if (r.status === 'content_ok' && it) out.push(<OpForm key="wb" title="Built and tested inside" op="webStep" fixed={{ id: r.id, step: 'built' }} fields={[{ k: 'previewUrl', l: 'Preview address (https://)' }, { k: 'internalTest', l: 'Internal test passed', t: 'check' }, REASON]} />);
+    if (r.status === 'submitted' && it)
+      out.push(<OpForm key="wc" title="IT check" op="webStep" fixed={{ id: r.id, step: 'check' }} fields={[REASON]} />);
+    if (r.status === 'checked' && it)
+      out.push(
+        <OpForm
+          key="we"
+          title="Scope and cost estimate"
+          op="webStep"
+          fixed={{ id: r.id, step: 'estimate' }}
+          fields={[
+            { k: 'scope', l: 'IT scope', t: 'area' },
+            { k: 'cost', l: 'Estimated cost (RM)', t: 'number' },
+            { k: 'buildDays', l: 'Build time (working days)', t: 'number' },
+            REASON,
+          ]}
+        />,
+      );
+    if (r.status === 'estimated')
+      out.push(
+        <OpForm key="wceo" title="CEO approve cost and scope" op="webStep" fixed={{ id: r.id, step: 'ceo' }} fields={[DECISION, REASON]} />,
+      );
+    if (r.status === 'content_ok' && it)
+      out.push(
+        <OpForm
+          key="wb"
+          title="Built and tested inside"
+          op="webStep"
+          fixed={{ id: r.id, step: 'built' }}
+          fields={[
+            { k: 'previewUrl', l: 'Preview address (https://)' },
+            { k: 'internalTest', l: 'Internal test passed', t: 'check' },
+            REASON,
+          ]}
+        />,
+      );
   }
   if (r.kind === 'ip') {
-    if (r.status === 'active' && it) out.push(<OpForm key="ia" title="Ask to decommission" op="ipDecommission" fixed={{ id: r.id, step: 'ask' }} fields={[REASON]} />);
-    if (r.status === 'decommission_asked') out.push(<OpForm key="ic" title="CEO approve decommission" op="ipDecommission" fixed={{ id: r.id, step: 'ceo' }} fields={[REASON]} />);
+    if (r.status === 'active' && it)
+      out.push(<OpForm key="ia" title="Ask to decommission" op="ipDecommission" fixed={{ id: r.id, step: 'ask' }} fields={[REASON]} />);
+    if (r.status === 'decommission_asked')
+      out.push(
+        <OpForm key="ic" title="CEO approve decommission" op="ipDecommission" fixed={{ id: r.id, step: 'ceo' }} fields={[REASON]} />,
+      );
   }
-  return out.length ? <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{out}</div> : null;
+  return out.length ? (
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      {out}
+    </div>
+  ) : null;
 }
 
 /** The rental agreement terms as a page to print and sign outside Prima. */
@@ -501,15 +844,30 @@ function AgreementPrint({ r }: { r: Rec }) {
           <h3>Perjanjian Sewaan Peralatan IT {String(d.agreementNo || r.ref)}</h3>
           <p>Pihak A: Merdeka Network Sdn Bhd · Pihak B: syarikat {String(r.companyId ?? '')}</p>
           <ul className="small">
-            <li>Mula {String(d.start)}{d.end ? `, tamat ${String(d.end)}` : ', berterusan sehingga ditamatkan'}</li>
-            <li>Kadar: mengikut jadual kadar sewaan yang diluluskan ({d.rateBasis === 'year' ? 'setahun' : 'sebulan'}), dibilkan {String(d.billing)}</li>
+            <li>
+              Mula {String(d.start)}
+              {d.end ? `, tamat ${String(d.end)}` : ', berterusan sehingga ditamatkan'}
+            </li>
+            <li>
+              Kadar: mengikut jadual kadar sewaan yang diluluskan ({d.rateBasis === 'year' ? 'setahun' : 'sebulan'}), dibilkan{' '}
+              {String(d.billing)}
+            </li>
             <li>Bayaran dalam {String(d.paymentDays)} hari dari invois</li>
-            <li>Notis penamatan {String(d.noticeDays)} hari; tempoh membetulkan pelanggaran {String(d.cureDays ?? '-')} hari</li>
-            <li>Penggantian peranti rosak dalam {String(d.replaceAfterDays ?? '-')} hari kerja; laporan kecacatan dalam {String(d.defectDays ?? '-')} hari</li>
+            <li>
+              Notis penamatan {String(d.noticeDays)} hari; tempoh membetulkan pelanggaran {String(d.cureDays ?? '-')} hari
+            </li>
+            <li>
+              Penggantian peranti rosak dalam {String(d.replaceAfterDays ?? '-')} hari kerja; laporan kecacatan dalam{' '}
+              {String(d.defectDays ?? '-')} hari
+            </li>
             <li>Peranti dan aksesori dipulangkan dalam keadaan baik; yang hilang dicaj mengikut nilai buku</li>
           </ul>
-          <Help className="small">Ditandatangani untuk Pihak A: ______________ &nbsp; Pihak B: ______________ &nbsp; Saksi: ______________</Help>
-          <Help className="muted small">Signed copies are filed in SharePoint and linked here. Prima does not sign or send the agreement.</Help>
+          <Help className="small">
+            Ditandatangani untuk Pihak A: ______________ &nbsp; Pihak B: ______________ &nbsp; Saksi: ______________
+          </Help>
+          <Help className="muted small">
+            Signed copies are filed in SharePoint and linked here. Prima does not sign or send the agreement.
+          </Help>
           <button className="btn btn-sm" onClick={() => window.print()}>
             Print
           </button>
@@ -534,8 +892,16 @@ function PurchaseFile({ p, b }: { p: PurchaseRow; b: Board }) {
         <span className="chip" data-tone={p.quotes.ok ? 'ok' : 'warn'}>
           {p.quotes.physical} physical + {p.quotes.online} online quote(s)
         </span>
-        {p.route === 'b' && <span className="chip" data-tone={p.paidFirstUndelivered ? 'crit' : 'warn'}>bayaran dahulu{p.paidFirstUndelivered ? ' · not delivered yet' : ''}</span>}
-        {p.budgetMissing && <span className="chip" data-tone="warn">no budget check</span>}
+        {p.route === 'b' && (
+          <span className="chip" data-tone={p.paidFirstUndelivered ? 'crit' : 'warn'}>
+            bayaran dahulu{p.paidFirstUndelivered ? ' · not delivered yet' : ''}
+          </span>
+        )}
+        {p.budgetMissing && (
+          <span className="chip" data-tone="warn">
+            no budget check
+          </span>
+        )}
         {p.budget && <span className="chip">bajet {p.budget.available}</span>}
       </div>
       {p.comparison.length > 0 && (
@@ -573,17 +939,75 @@ function PurchaseFile({ p, b }: { p: PurchaseRow; b: Board }) {
           </table>
         </div>
       )}
-      {p.docsMissing.length > 0 && <div className="muted small">Documents still missing: {p.docsMissing.map(docLabel).join(', ')} · keep until {p.keepUntil}</div>}
+      {p.docsMissing.length > 0 && (
+        <div className="muted small">
+          Documents still missing: {p.docsMissing.map(docLabel).join(', ')} · keep until {p.keepUntil}
+        </div>
+      )}
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {it && (
           <>
-            <OpForm title="Technical assessment" op="assess" fixed={{ purchaseId: p.purchaseId }} fields={[{ k: 'brandModel', l: 'Recommended brand or model' }, { k: 'spec', l: 'Specification', t: 'area' }, { k: 'compatible', l: 'Compatible with our systems', t: 'yn' }, { k: 'compatibleNote', l: 'Compatibility note' }, { k: 'estCost', l: 'Estimated cost (RM)', t: 'number' }, { k: 'alternatives', l: 'Alternatives' }, { k: 'leadTime', l: 'Lead time' }, { k: 'security', l: 'Security notes' }, { k: 'buyAnywayReason', l: 'Reason to buy although spares exist' }]} />
+            <OpForm
+              title="Technical assessment"
+              op="assess"
+              fixed={{ purchaseId: p.purchaseId }}
+              fields={[
+                { k: 'brandModel', l: 'Recommended brand or model' },
+                { k: 'spec', l: 'Specification', t: 'area' },
+                { k: 'compatible', l: 'Compatible with our systems', t: 'yn' },
+                { k: 'compatibleNote', l: 'Compatibility note' },
+                { k: 'estCost', l: 'Estimated cost (RM)', t: 'number' },
+                { k: 'alternatives', l: 'Alternatives' },
+                { k: 'leadTime', l: 'Lead time' },
+                { k: 'security', l: 'Security notes' },
+                { k: 'buyAnywayReason', l: 'Reason to buy although spares exist' },
+              ]}
+            />
             <QuotesForm purchaseId={p.purchaseId} />
-            {p.comparison.length > 0 && <OpForm title="Recommend a supplier" op="recommend" fixed={{ purchaseId: p.purchaseId }} fields={[{ k: 'supplier', l: 'Supplier', t: 'select', o: [...new Set(p.comparison.map((q) => q.supplier))] }, { k: 'reason', l: 'Reason for the recommendation' }]} />}
-            <OpForm title="Receive and inspect (GRN)" op="grn" fixed={{ purchaseId: p.purchaseId }} fields={[{ k: 'doNo', l: 'Delivery order number' }, { k: 'invoiceNo', l: 'Tax invoice number' }, { k: 'qty', l: 'Quantity received', t: 'number' }, { k: 'inspectedOn', l: 'Inspected on', t: 'date' }, { k: 'packageOk', l: 'Packaging intact', t: 'yn' }, { k: 'specOk', l: 'Matches the specification', t: 'yn' }, { k: 'physicalOk', l: 'No physical damage', t: 'yn' }, { k: 'functionOk', l: 'Works (function test)', t: 'yn' }, { k: 'accessoriesOk', l: 'Accessories complete', t: 'yn' }, { k: 'failedAssetIds', l: 'Asset ids that failed', t: 'list' }, { k: 'warrantyCert', l: 'Warranty certificate reference' }, { k: 'note', l: 'What does not match' }]} />
+            {p.comparison.length > 0 && (
+              <OpForm
+                title="Recommend a supplier"
+                op="recommend"
+                fixed={{ purchaseId: p.purchaseId }}
+                fields={[
+                  { k: 'supplier', l: 'Supplier', t: 'select', o: [...new Set(p.comparison.map((q) => q.supplier))] },
+                  { k: 'reason', l: 'Reason for the recommendation' },
+                ]}
+              />
+            )}
+            <OpForm
+              title="Receive and inspect (GRN)"
+              op="grn"
+              fixed={{ purchaseId: p.purchaseId }}
+              fields={[
+                { k: 'doNo', l: 'Delivery order number' },
+                { k: 'invoiceNo', l: 'Tax invoice number' },
+                { k: 'qty', l: 'Quantity received', t: 'number' },
+                { k: 'inspectedOn', l: 'Inspected on', t: 'date' },
+                { k: 'packageOk', l: 'Packaging intact', t: 'yn' },
+                { k: 'specOk', l: 'Matches the specification', t: 'yn' },
+                { k: 'physicalOk', l: 'No physical damage', t: 'yn' },
+                { k: 'functionOk', l: 'Works (function test)', t: 'yn' },
+                { k: 'accessoriesOk', l: 'Accessories complete', t: 'yn' },
+                { k: 'failedAssetIds', l: 'Asset ids that failed', t: 'list' },
+                { k: 'warrantyCert', l: 'Warranty certificate reference' },
+                { k: 'note', l: 'What does not match' },
+              ]}
+            />
           </>
         )}
-        {b.role === 'party' && <OpForm title="Budget check (Finance)" op="budget" fixed={{ purchaseId: p.purchaseId }} fields={[{ k: 'available', l: 'Budget available', t: 'select', o: ['yes', 'no'] }, { k: 'allocation', l: 'Budget line or allocation' }, { k: 'comment', l: 'Comment' }]} />}
+        {b.role === 'party' && (
+          <OpForm
+            title="Budget check (Finance)"
+            op="budget"
+            fixed={{ purchaseId: p.purchaseId }}
+            fields={[
+              { k: 'available', l: 'Budget available', t: 'select', o: ['yes', 'no'] },
+              { k: 'allocation', l: 'Budget line or allocation' },
+              { k: 'comment', l: 'Comment' },
+            ]}
+          />
+        )}
       </div>
     </div>
   );
@@ -593,16 +1017,42 @@ function PurchaseFile({ p, b }: { p: PurchaseRow; b: Board }) {
 const POLICY_PURCHASE_COLUMNS: DtColumn<PurchaseRow>[] = [
   { id: 'ref', label: 'Reference', value: (p) => p.ref, render: (p) => <strong>{p.ref}</strong>, phone: 'title' },
   { id: 'stage', label: 'Stage', value: (p) => p.stage ?? '', phone: 'sub' },
-  { id: 'days', label: 'Working days in stage', value: (p) => (p.stage ? p.daysInStage : null), sort: 'number', render: (p) => (p.stage ? <span className="chip" data-tone={p.late ? 'crit' : 'ok'}>{`${p.daysInStage}${p.late ? ' · lewat' : ''}`}</span> : '–') },
-  { id: 'quotes', label: 'Quotes', value: (p) => p.quotes.physical + p.quotes.online, sort: 'number', render: (p) => <span className="chip" data-tone={p.quotes.ok ? 'ok' : 'warn'}>{`${p.quotes.physical} physical + ${p.quotes.online} online quote(s)`}</span> },
+  {
+    id: 'days',
+    label: 'Working days in stage',
+    value: (p) => (p.stage ? p.daysInStage : null),
+    sort: 'number',
+    render: (p) =>
+      p.stage ? <span className="chip" data-tone={p.late ? 'crit' : 'ok'}>{`${p.daysInStage}${p.late ? ' · lewat' : ''}`}</span> : '–',
+  },
+  {
+    id: 'quotes',
+    label: 'Quotes',
+    value: (p) => p.quotes.physical + p.quotes.online,
+    sort: 'number',
+    render: (p) => (
+      <span
+        className="chip"
+        data-tone={p.quotes.ok ? 'ok' : 'warn'}
+      >{`${p.quotes.physical} physical + ${p.quotes.online} online quote(s)`}</span>
+    ),
+  },
   {
     id: 'budget',
     label: 'Budget',
     value: (p) => (p.budgetMissing ? 'no budget check' : p.budget ? `bajet ${p.budget.available}` : ''),
     render: (p) => (
       <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-        {p.route === 'b' && <span className="chip" data-tone={p.paidFirstUndelivered ? 'crit' : 'warn'}>bayaran dahulu{p.paidFirstUndelivered ? ' · not delivered yet' : ''}</span>}
-        {p.budgetMissing && <span className="chip" data-tone="warn">no budget check</span>}
+        {p.route === 'b' && (
+          <span className="chip" data-tone={p.paidFirstUndelivered ? 'crit' : 'warn'}>
+            bayaran dahulu{p.paidFirstUndelivered ? ' · not delivered yet' : ''}
+          </span>
+        )}
+        {p.budgetMissing && (
+          <span className="chip" data-tone="warn">
+            no budget check
+          </span>
+        )}
         {p.budget && <span className="chip">bajet {p.budget.available}</span>}
       </span>
     ),
@@ -611,8 +1061,24 @@ const POLICY_PURCHASE_COLUMNS: DtColumn<PurchaseRow>[] = [
 ];
 const POLICY_PURCHASE_FILTERS: DtFilter<PurchaseRow>[] = [
   { id: 'stage', label: 'Stage', value: (p) => p.stage ?? '' },
-  { id: 'late', label: 'Late', value: (p) => (p.late ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Late' }, { value: 'no', label: 'On time' }] },
-  { id: 'budget', label: 'Budget', value: (p) => (p.budgetMissing ? 'missing' : 'ok'), options: [{ value: 'missing', label: 'No budget check' }, { value: 'ok', label: 'Budget checked' }] },
+  {
+    id: 'late',
+    label: 'Late',
+    value: (p) => (p.late ? 'yes' : 'no'),
+    options: [
+      { value: 'yes', label: 'Late' },
+      { value: 'no', label: 'On time' },
+    ],
+  },
+  {
+    id: 'budget',
+    label: 'Budget',
+    value: (p) => (p.budgetMissing ? 'missing' : 'ok'),
+    options: [
+      { value: 'missing', label: 'No budget check' },
+      { value: 'ok', label: 'Budget checked' },
+    ],
+  },
 ];
 
 function PurchasesSection({ b }: { b: Board }) {
@@ -647,7 +1113,21 @@ type QuoteRow = Record<string, string | number | boolean>;
 function QuotesForm({ purchaseId }: { purchaseId: string }) {
   const act = useAction();
   const [open, setOpen] = useState(false);
-  const blank = (): QuoteRow => ({ supplier: '', type: 'physical', quoteNo: '', quoteDate: '', price: '', warrantyMonths: '', leadDays: '', expiresOn: '', technicalFit: '', capability: '', link: '', payFirst: false, payFirstTerms: '' });
+  const blank = (): QuoteRow => ({
+    supplier: '',
+    type: 'physical',
+    quoteNo: '',
+    quoteDate: '',
+    price: '',
+    warrantyMonths: '',
+    leadDays: '',
+    expiresOn: '',
+    technicalFit: '',
+    capability: '',
+    link: '',
+    payFirst: false,
+    payFirstTerms: '',
+  });
   const [rows, setRows] = useState<QuoteRow[]>([blank(), blank(), blank(), { ...blank(), type: 'online' }]);
   const set = (i: number, k: string, x: string | boolean) => setRows((p) => p.map((r, j) => (j === i ? { ...r, [k]: x } : r)));
   // "Isi automatik" (rule KEY-IN) per quote: the quote number, date, price and validity are read from the supplier's
@@ -661,24 +1141,61 @@ function QuotesForm({ purchaseId }: { purchaseId: string }) {
         Record quotes
       </button>
     );
-  const cols: [string, string, string?][] = [['supplier', 'Supplier'], ['quoteNo', 'Quote no.'], ['quoteDate', 'Date', 'date'], ['price', 'RM', 'number'], ['warrantyMonths', 'Warranty (mo)', 'number'], ['leadDays', 'Lead (days)', 'number'], ['expiresOn', 'Valid until', 'date'], ['technicalFit', 'Technical fit'], ['capability', 'Supplier capability'], ['link', 'Online link']];
+  const cols: [string, string, string?][] = [
+    ['supplier', 'Supplier'],
+    ['quoteNo', 'Quote no.'],
+    ['quoteDate', 'Date', 'date'],
+    ['price', 'RM', 'number'],
+    ['warrantyMonths', 'Warranty (mo)', 'number'],
+    ['leadDays', 'Lead (days)', 'number'],
+    ['expiresOn', 'Valid until', 'date'],
+    ['technicalFit', 'Technical fit'],
+    ['capability', 'Supplier capability'],
+    ['link', 'Online link'],
+  ];
   return (
     <div className="panel" style={{ overflowX: 'auto' }}>
       <strong>Quotes (3 physical + 1 online, rule IT-BUY)</strong>
       {rows.map((r, i) => (
         <div key={i} className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
-          <Named label="Quote type"><Select className="select" aria-label="Quote type" value={String(r.type)} onChange={(e) => set(i, 'type', e.target.value)}>
-            <option>physical</option>
-            <option>online</option>
-          </Select></Named>
+          <Named label="Quote type">
+            <Select className="select" aria-label="Quote type" value={String(r.type)} onChange={(e) => set(i, 'type', e.target.value)}>
+              <option>physical</option>
+              <option>online</option>
+            </Select>
+          </Named>
           {cols.map(([k, l, t]) => (
-            <input key={k} className="input" style={{ maxWidth: 140 }} type={t ?? 'text'} aria-label={l} placeholder={l} value={String(r[k])} onChange={(e) => set(i, k, e.target.value)} />
+            <input
+              key={k}
+              className="input"
+              style={{ maxWidth: 140 }}
+              type={t ?? 'text'}
+              aria-label={l}
+              placeholder={l}
+              value={String(r[k])}
+              onChange={(e) => set(i, k, e.target.value)}
+            />
           ))}
           <label className="small">
             <input type="checkbox" checked={r.payFirst === true} onChange={(e) => set(i, 'payFirst', e.target.checked)} /> pay first
           </label>
-          {r.payFirst === true && <Named label="Payment terms"><input className="input" aria-label="Payment terms" placeholder="Supplier's payment terms" value={String(r.payFirstTerms)} onChange={(e) => set(i, 'payFirstTerms', e.target.value)} /></Named>}
-          <button className="btn btn-sm" aria-expanded={paperOf === i} aria-label={`Auto-fill quote ${i + 1}`} onClick={() => setPaperOf(paperOf === i ? null : i)}>
+          {r.payFirst === true && (
+            <Named label="Payment terms">
+              <input
+                className="input"
+                aria-label="Payment terms"
+                placeholder="Supplier's payment terms"
+                value={String(r.payFirstTerms)}
+                onChange={(e) => set(i, 'payFirstTerms', e.target.value)}
+              />
+            </Named>
+          )}
+          <button
+            className="btn btn-sm"
+            aria-expanded={paperOf === i}
+            aria-label={`Auto-fill quote ${i + 1}`}
+            onClick={() => setPaperOf(paperOf === i ? null : i)}
+          >
             Isi automatik{unchecked[i] ? ' •' : ''}
           </button>
           {paperOf === i && (
@@ -688,7 +1205,21 @@ function QuotesForm({ purchaseId }: { purchaseId: string }) {
                 typed={Object.fromEntries(Object.entries(QUOTE_MAP).map(([formKey, name]) => [name, r[formKey]]))}
                 onFields={(read, ok) => {
                   setUnchecked((u) => ({ ...u, [i]: !ok }));
-                  setRows((p) => p.map((row, j) => (j === i ? { ...row, ...Object.fromEntries(Object.entries(QUOTE_MAP).map(([formKey, name]) => [formKey, String(read.find((x) => x.name === name)?.value ?? '')])) } : row)));
+                  setRows((p) =>
+                    p.map((row, j) =>
+                      j === i
+                        ? {
+                            ...row,
+                            ...Object.fromEntries(
+                              Object.entries(QUOTE_MAP).map(([formKey, name]) => [
+                                formKey,
+                                String(read.find((x) => x.name === name)?.value ?? ''),
+                              ]),
+                            ),
+                          }
+                        : row,
+                    ),
+                  );
                 }}
               />
             </div>
@@ -704,7 +1235,22 @@ function QuotesForm({ purchaseId }: { purchaseId: string }) {
           disabled={act.busy || Object.values(unchecked).some(Boolean)}
           onClick={() =>
             void act
-              .run(() => api.itAct('policyAct', { op: 'quoteInfo', purchaseId, quotes: rows.filter((r) => String(r.supplier).trim()).map((r) => ({ ...r, price: Number(r.price), warrantyMonths: Number(r.warrantyMonths), leadDays: Number(r.leadDays) })) }), 'Quotes saved.')
+              .run(
+                () =>
+                  api.itAct('policyAct', {
+                    op: 'quoteInfo',
+                    purchaseId,
+                    quotes: rows
+                      .filter((r) => String(r.supplier).trim())
+                      .map((r) => ({
+                        ...r,
+                        price: Number(r.price),
+                        warrantyMonths: Number(r.warrantyMonths),
+                        leadDays: Number(r.leadDays),
+                      })),
+                  }),
+                'Quotes saved.',
+              )
               .then((x) => x && setOpen(false))
           }
         >
@@ -751,22 +1297,162 @@ function ItTools({ b }: { b: Board }) {
       <h3>Rekod IT</h3>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <OpForm title="Butiran daftar aset" op="assetDetail" fields={ASSET_FIELDS} />
-        <OpForm title="Mohon pelupusan" op="disposalAsk" fields={[{ k: 'assetId', l: 'Asset id' }, { k: 'reason', l: 'Reason', t: 'select', o: ['beyond_repair', 'end_of_life', 'obsolete', 'physical_damage'] }, { k: 'condition', l: 'Condition found' }]} />
-        <OpForm title="Log pemadaman data" op="wipe" fields={[{ k: 'assetId', l: 'Asset id' }, { k: 'reason', l: 'Why', t: 'select', o: ['dispose', 'return', 'reissue', 'refurbish'] }, { k: 'method', l: 'Method', t: 'select', o: ['secure_erase', 'disk_destroyed', 'factory_reset', 'not_applicable'] }, { k: 'storageSerial', l: 'Disk serial' }, { k: 'evidence', l: 'Wipe tool report or photo', t: 'photos' }]} />
+        <OpForm
+          title="Mohon pelupusan"
+          op="disposalAsk"
+          fields={[
+            { k: 'assetId', l: 'Asset id' },
+            { k: 'reason', l: 'Reason', t: 'select', o: ['beyond_repair', 'end_of_life', 'obsolete', 'physical_damage'] },
+            { k: 'condition', l: 'Condition found' },
+          ]}
+        />
+        <OpForm
+          title="Log pemadaman data"
+          op="wipe"
+          fields={[
+            { k: 'assetId', l: 'Asset id' },
+            { k: 'reason', l: 'Why', t: 'select', o: ['dispose', 'return', 'reissue', 'refurbish'] },
+            { k: 'method', l: 'Method', t: 'select', o: ['secure_erase', 'disk_destroyed', 'factory_reset', 'not_applicable'] },
+            { k: 'storageSerial', l: 'Disk serial' },
+            { k: 'evidence', l: 'Wipe tool report or photo', t: 'photos' },
+          ]}
+        />
         <RefurbForm />
-        <OpForm title="Penilaian akhir hayat" op="eol" fields={[{ k: 'assetId', l: 'Asset id' }, { k: 'outcome', l: 'Outcome', t: 'select', o: ['keep', 'refurbish', 'reassign', 'retire'] }, REASON]} />
+        <OpForm
+          title="Penilaian akhir hayat"
+          op="eol"
+          fields={[
+            { k: 'assetId', l: 'Asset id' },
+            { k: 'outcome', l: 'Outcome', t: 'select', o: ['keep', 'refurbish', 'reassign', 'retire'] },
+            REASON,
+          ]}
+        />
         <ReturnForm />
-        {mgr && <OpForm title="Perjanjian sewaan baharu" op="agreement" fields={[{ k: 'companyId', l: 'Company' }, { k: 'agreementNo', l: 'Agreement number' }, { k: 'start', l: 'Start', t: 'date' }, { k: 'end', l: 'End (blank = until ended)', t: 'date' }, { k: 'rateBasis', l: 'Rate basis', t: 'select', o: ['month', 'year'] }, { k: 'billing', l: 'Billing', t: 'select', o: ['monthly', 'quarterly', 'yearly'] }, { k: 'paymentDays', l: 'Payment days (30)', t: 'number' }, { k: 'noticeDays', l: 'Notice days (30)', t: 'number' }, { k: 'cureDays', l: 'Days to fix a breach', t: 'number' }, { k: 'replaceAfterDays', l: 'Replace a faulty device within (working days)', t: 'number' }, { k: 'defectDays', l: 'Report a defect within (days)', t: 'number' }, REASON]} />}
-        <OpForm title="Akaun M365 (daftar)" op="m365" fields={[{ k: 'type', l: 'Type', t: 'select', o: ['licensed', 'shared', 'service', 'guest'] }, { k: 'email', l: 'Email' }, { k: 'displayName', l: 'Display name' }, { k: 'ownerName', l: 'Owner (a person, by role)' }, { k: 'ownerUserId', l: 'Owner Prima user id' }, { k: 'department', l: 'Department' }, { k: 'licence', l: 'Licence', t: 'select', o: ((b.settings?.licences as string[]) ?? ['Business Basic', 'Business Standard', 'Business Premium', 'E3', 'none']) }, { k: 'createdOn', l: 'Created on', t: 'date' }, { k: 'approvalRef', l: 'Approval reference' }, { k: 'mfa', l: 'MFA registered', t: 'yn' }, { k: 'guestExpiry', l: 'Guest expiry', t: 'date' }, { k: 'onboardingId', l: 'Joiner checklist id' }, { k: 'trainingOn', l: 'Training given on', t: 'date' }, { k: 'status', l: 'Status', t: 'select', o: ['active', 'blocked', 'deleted'] }, { k: 'companyId', l: 'Company' }, { k: 'note', l: 'Note' }]} />
-        <OpForm title="Keselamatan domain" op="domainSec" fields={[{ k: 'domain', l: 'Domain' }, { k: 'lock', l: 'Registrar lock', t: 'yn' }, { k: 'twoFa', l: 'Registrar 2FA', t: 'yn' }, { k: 'note', l: 'Note' }]} />
-        <OpForm title="Daftar harta intelek" op="ip" fields={[{ k: 'name', l: 'Asset name' }, { k: 'type', l: 'Type', t: 'select', o: ['logo', 'brand_guidelines', 'company_profile', 'presentation', 'brochure', 'template', 'marketing', 'digital_media', 'source_code', 'trademark', 'copyright', 'other'] }, { k: 'companyId', l: 'Owner company' }, { k: 'description', l: 'Description' }, { k: 'custodian', l: 'Custodian (role)' }, { k: 'provider', l: 'Provider' }, { k: 'registeredOn', l: 'Registered on', t: 'date' }, { k: 'expiresOn', l: 'Expires on', t: 'date' }, { k: 'storageLink', l: 'SharePoint link' }, { k: 'accessWhere', l: 'Where access is kept (never the password)' }, { k: 'docs', l: 'Documents' }, { k: 'outsideApproved', l: 'Outside use approved', t: 'check' }]} />
-        {mgr && <OpForm title="Tetapan polisi IT" op="setSettings" fields={[{ k: 'namingConvention', l: 'Asset naming convention' }, { k: 'licences', l: 'Microsoft 365 licence names', t: 'list' }, { k: 'registrars', l: 'Approved registrars', t: 'list' }, REASON]} />}
+        {mgr && (
+          <OpForm
+            title="Perjanjian sewaan baharu"
+            op="agreement"
+            fields={[
+              { k: 'companyId', l: 'Company' },
+              { k: 'agreementNo', l: 'Agreement number' },
+              { k: 'start', l: 'Start', t: 'date' },
+              { k: 'end', l: 'End (blank = until ended)', t: 'date' },
+              { k: 'rateBasis', l: 'Rate basis', t: 'select', o: ['month', 'year'] },
+              { k: 'billing', l: 'Billing', t: 'select', o: ['monthly', 'quarterly', 'yearly'] },
+              { k: 'paymentDays', l: 'Payment days (30)', t: 'number' },
+              { k: 'noticeDays', l: 'Notice days (30)', t: 'number' },
+              { k: 'cureDays', l: 'Days to fix a breach', t: 'number' },
+              { k: 'replaceAfterDays', l: 'Replace a faulty device within (working days)', t: 'number' },
+              { k: 'defectDays', l: 'Report a defect within (days)', t: 'number' },
+              REASON,
+            ]}
+          />
+        )}
+        <OpForm
+          title="Akaun M365 (daftar)"
+          op="m365"
+          fields={[
+            { k: 'type', l: 'Type', t: 'select', o: ['licensed', 'shared', 'service', 'guest'] },
+            { k: 'email', l: 'Email' },
+            { k: 'displayName', l: 'Display name' },
+            { k: 'ownerName', l: 'Owner (a person, by role)' },
+            { k: 'ownerUserId', l: 'Owner Prima user id' },
+            { k: 'department', l: 'Department' },
+            {
+              k: 'licence',
+              l: 'Licence',
+              t: 'select',
+              o: (b.settings?.licences as string[]) ?? ['Business Basic', 'Business Standard', 'Business Premium', 'E3', 'none'],
+            },
+            { k: 'createdOn', l: 'Created on', t: 'date' },
+            { k: 'approvalRef', l: 'Approval reference' },
+            { k: 'mfa', l: 'MFA registered', t: 'yn' },
+            { k: 'guestExpiry', l: 'Guest expiry', t: 'date' },
+            { k: 'onboardingId', l: 'Joiner checklist id' },
+            { k: 'trainingOn', l: 'Training given on', t: 'date' },
+            { k: 'status', l: 'Status', t: 'select', o: ['active', 'blocked', 'deleted'] },
+            { k: 'companyId', l: 'Company' },
+            { k: 'note', l: 'Note' },
+          ]}
+        />
+        <OpForm
+          title="Keselamatan domain"
+          op="domainSec"
+          fields={[
+            { k: 'domain', l: 'Domain' },
+            { k: 'lock', l: 'Registrar lock', t: 'yn' },
+            { k: 'twoFa', l: 'Registrar 2FA', t: 'yn' },
+            { k: 'note', l: 'Note' },
+          ]}
+        />
+        <OpForm
+          title="Daftar harta intelek"
+          op="ip"
+          fields={[
+            { k: 'name', l: 'Asset name' },
+            {
+              k: 'type',
+              l: 'Type',
+              t: 'select',
+              o: [
+                'logo',
+                'brand_guidelines',
+                'company_profile',
+                'presentation',
+                'brochure',
+                'template',
+                'marketing',
+                'digital_media',
+                'source_code',
+                'trademark',
+                'copyright',
+                'other',
+              ],
+            },
+            { k: 'companyId', l: 'Owner company' },
+            { k: 'description', l: 'Description' },
+            { k: 'custodian', l: 'Custodian (role)' },
+            { k: 'provider', l: 'Provider' },
+            { k: 'registeredOn', l: 'Registered on', t: 'date' },
+            { k: 'expiresOn', l: 'Expires on', t: 'date' },
+            { k: 'storageLink', l: 'SharePoint link' },
+            { k: 'accessWhere', l: 'Where access is kept (never the password)' },
+            { k: 'docs', l: 'Documents' },
+            { k: 'outsideApproved', l: 'Outside use approved', t: 'check' },
+          ]}
+        />
+        {mgr && (
+          <OpForm
+            title="Tetapan polisi IT"
+            op="setSettings"
+            fields={[
+              { k: 'namingConvention', l: 'Asset naming convention' },
+              { k: 'licences', l: 'Microsoft 365 licence names', t: 'list' },
+              { k: 'registrars', l: 'Approved registrars', t: 'list' },
+              REASON,
+            ]}
+          />
+        )}
       </div>
     </div>
   );
 }
 
-const REFURB = ['hardware', 'cleaning', 'battery', 'disk', 'ramCpu', 'screenKeyboard', 'chargingPort', 'osReinstalled', 'securityUpdates', 'accountsRemoved', 'dataWiped', 'companySoftware', 'functionTest'] as const;
+const REFURB = [
+  'hardware',
+  'cleaning',
+  'battery',
+  'disk',
+  'ramCpu',
+  'screenKeyboard',
+  'chargingPort',
+  'osReinstalled',
+  'securityUpdates',
+  'accountsRemoved',
+  'dataWiped',
+  'companySoftware',
+  'functionTest',
+] as const;
 function RefurbForm() {
   const act = useAction();
   const [open, setOpen] = useState(false);
@@ -781,14 +1467,26 @@ function RefurbForm() {
     );
   return (
     <div className="panel">
-      <Named label="Asset"><AssetPick value={assetId} onChange={setAssetId} /></Named>
+      <Named label="Asset">
+        <AssetPick value={assetId} onChange={setAssetId} />
+      </Named>
       {REFURB.map((k) => (
         <label key={k} className="small" style={{ marginRight: 8 }}>
           <input type="checkbox" checked={!!checks[k]} onChange={(e) => setChecks((p) => ({ ...p, [k]: e.target.checked }))} /> {k}
         </label>
       ))}
-      <Named label="Parts replaced"><input className="input" aria-label="Parts replaced" value={parts} onChange={(e) => setParts(e.target.value)} /></Named>
-      <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => void act.run(() => api.itAct('policyAct', { op: 'refurb', assetId, checks, partsReplaced: parts }), 'Saved.').then((x) => x && setOpen(false))}>
+      <Named label="Parts replaced">
+        <input className="input" aria-label="Parts replaced" value={parts} onChange={(e) => setParts(e.target.value)} />
+      </Named>
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy}
+        onClick={() =>
+          void act
+            .run(() => api.itAct('policyAct', { op: 'refurb', assetId, checks, partsReplaced: parts }), 'Saved.')
+            .then((x) => x && setOpen(false))
+        }
+      >
         Save
       </button>
       <ErrorNotice error={act.error} />
@@ -811,14 +1509,33 @@ function ReturnForm() {
     );
   return (
     <div className="panel">
-      <Named label="Asset"><AssetPick value={assetId} onChange={setAssetId} /></Named>
+      <Named label="Asset">
+        <AssetPick value={assetId} onChange={setAssetId} />
+      </Named>
       {ACC.map((k) => (
         <label key={k} className="small" style={{ marginRight: 8 }}>
-          <input type="checkbox" checked={!!returned[k]} onChange={(e) => setReturned((p) => ({ ...p, [k]: e.target.checked }))} /> {k} returned
+          <input type="checkbox" checked={!!returned[k]} onChange={(e) => setReturned((p) => ({ ...p, [k]: e.target.checked }))} /> {k}{' '}
+          returned
         </label>
       ))}
-      <Named label="Condition"><input className="input" aria-label="Condition" placeholder="Condition found" value={condition} onChange={(e) => setCondition(e.target.value)} /></Named>
-      <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => void act.run(() => api.itAct('policyAct', { op: 'rentalReturn', assetId, returned, condition }), 'Return recorded.').then((x) => x && setOpen(false))}>
+      <Named label="Condition">
+        <input
+          className="input"
+          aria-label="Condition"
+          placeholder="Condition found"
+          value={condition}
+          onChange={(e) => setCondition(e.target.value)}
+        />
+      </Named>
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy}
+        onClick={() =>
+          void act
+            .run(() => api.itAct('policyAct', { op: 'rentalReturn', assetId, returned, condition }), 'Return recorded.')
+            .then((x) => x && setOpen(false))
+        }
+      >
         Save
       </button>
       <ErrorNotice error={act.error} />
@@ -893,7 +1610,13 @@ function DomainSecuritySection({ rows }: { rows: NonNullable<Board['domainSecuri
         rows={rows}
         rowKey={(d) => d.domain}
         columns={[
-          { id: 'domain', label: 'Domain', value: (d: DomainRow) => d.domain, render: (d: DomainRow) => <strong>{d.domain}</strong>, phone: 'title' },
+          {
+            id: 'domain',
+            label: 'Domain',
+            value: (d: DomainRow) => d.domain,
+            render: (d: DomainRow) => <strong>{d.domain}</strong>,
+            phone: 'title',
+          },
           { id: 'lock', label: 'Registrar lock', value: (d: DomainRow) => d.lock },
           { id: 'twoFa', label: 'Registrar 2FA', value: (d: DomainRow) => d.twoFa },
           {
@@ -948,7 +1671,13 @@ function M365ReviewTable({ rows }: { rows: M365Row[] }) {
 }
 
 /** "Polisi IT". `assets` (P105): the IT register from the IT screen, so asset fields are pick-lists by tag. */
-export function ItPolicyPanel({ assets = [], companyNames = {} }: { assets?: { id: string; label: string }[]; companyNames?: Record<string, string> }) {
+export function ItPolicyPanel({
+  assets = [],
+  companyNames = {},
+}: {
+  assets?: { id: string; label: string }[];
+  companyNames?: Record<string, string>;
+}) {
   const { data: b, error } = useLoad(() => api.itAct('policyAct', { op: 'board' }) as Promise<Board>, []);
   const { me } = useApp();
   if (error) return <ErrorNotice error={error} />;
@@ -970,7 +1699,9 @@ export function ItPolicyPanel({ assets = [], companyNames = {} }: { assets?: { i
               </li>
             ))}
           </ul>
-          <Help className="muted small">The signed BM copy and the checked English copy are kept in the HR policy library; staff acknowledge them there.</Help>
+          <Help className="muted small">
+            The signed BM copy and the checked English copy are kept in the HR policy library; staff acknowledge them there.
+          </Help>
         </details>
         <div className="panel">
           <h3>Dilarang / not allowed</h3>
@@ -1027,7 +1758,14 @@ export function ItPolicyPanel({ assets = [], companyNames = {} }: { assets?: { i
                   { id: 'summary', label: 'Details', value: (r: Rec) => summary(r), sort: false },
                 ]}
                 filters={[
-                  { id: 'kind', label: 'Record kind', value: (r: Rec) => r.kind, options: Object.entries(KIND_BM).filter(([k]) => k !== 'settings').map(([k, l]) => ({ value: k, label: l })) },
+                  {
+                    id: 'kind',
+                    label: 'Record kind',
+                    value: (r: Rec) => r.kind,
+                    options: Object.entries(KIND_BM)
+                      .filter(([k]) => k !== 'settings')
+                      .map(([k, l]) => ({ value: k, label: l })),
+                  },
                   { id: 'status', label: 'Status', value: (r: Rec) => statusLabel(r) },
                 ]}
                 searchPlaceholder="Reference, record or detail"

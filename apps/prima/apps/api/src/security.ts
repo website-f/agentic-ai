@@ -72,7 +72,8 @@ export function rateLimit(
     const g = gates.get(ip);
     if (!g) return;
     const nextUp = g.waiting.shift();
-    if (nextUp) nextUp(); // the slot passes straight to the next waiting request
+    if (nextUp)
+      nextUp(); // the slot passes straight to the next waiting request
     else if (--g.running <= 0) gates.delete(ip);
   };
   return (req: Request, res: Response, next: NextFunction): void => {

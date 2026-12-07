@@ -1,72 +1,22 @@
-import type { MetricStream } from "./it-workflow-metrics-types";
-import type { KkmAnswers } from "./kkm-tender";
-import type { MetricReceipt } from "./it-workflow-metrics-types";
-import type { MetricTarget } from "./it-workflow-metrics-types";
-import type { MetricCalendar } from "./it-workflow-metrics-types";
-import type { ProcurementAuthority } from "./it-procurement-types";
-import type { ProcurementPacket } from "./it-procurement-types";
-import type { ProcurementReceipt } from "./it-procurement-types";
-import type { RentalCorrectionRequest } from "./rental-correction-types";
-import type { RentalCorrectionReview } from "./rental-correction-types";
-import type { RentalBillReplacement } from "./rental-correction-types";
-import type { RentalReplacementPayment } from "./rental-correction-types";
-import type { RentalCorrectionReceipt } from "./rental-correction-types";
-import type { HrItRequest } from "./hr-it-types";
-import type { HrItApproval } from "./hr-it-types";
-import type { HrItDelegation } from "./hr-it-types";
-import type { HrItAuthorityMapping } from "./hr-it-types";
-import type { HrItReceipt } from "./hr-it-types";
-import type { FwAck } from "./fw";
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+import type { MetricStream } from './it-workflow-metrics-types';
+import type { KkmAnswers } from './kkm-tender';
+import type { MetricReceipt } from './it-workflow-metrics-types';
+import type { MetricTarget } from './it-workflow-metrics-types';
+import type { MetricCalendar } from './it-workflow-metrics-types';
+import type { ProcurementAuthority } from './it-procurement-types';
+import type { ProcurementPacket } from './it-procurement-types';
+import type { ProcurementReceipt } from './it-procurement-types';
+import type { RentalCorrectionRequest } from './rental-correction-types';
+import type { RentalCorrectionReview } from './rental-correction-types';
+import type { RentalBillReplacement } from './rental-correction-types';
+import type { RentalReplacementPayment } from './rental-correction-types';
+import type { RentalCorrectionReceipt } from './rental-correction-types';
+import type { HrItRequest } from './hr-it-types';
+import type { HrItApproval } from './hr-it-types';
+import type { HrItDelegation } from './hr-it-types';
+import type { HrItAuthorityMapping } from './hr-it-types';
+import type { HrItReceipt } from './hr-it-types';
+import type { FwAck } from './fw';
 
 // Domain types for Wave 1. Every record that belongs to a company carries companyId:
 // records never span two companies (master plan, rule 2).
@@ -129,7 +79,13 @@ export interface Company {
 export type CompanyStatus = 'live' | 'not_live' | 'paused' | 'closing' | 'closed';
 /** The closing steps a person confirms: KDN licence surrendered, bank accounts closed, SSM strike-off or winding-up lodged. */
 export type CompanyCloseTick = 'licence' | 'bank' | 'ssm';
-export const COMPANY_STATUS_LABEL: Record<CompanyStatus, string> = { live: 'Live', not_live: 'Not yet live', paused: 'Paused', closing: 'Closing', closed: 'Closed' };
+export const COMPANY_STATUS_LABEL: Record<CompanyStatus, string> = {
+  live: 'Live',
+  not_live: 'Not yet live',
+  paused: 'Paused',
+  closing: 'Closing',
+  closed: 'Closed',
+};
 
 export interface Branch {
   id: Id;
@@ -403,7 +359,16 @@ export interface Person {
    * rostered only with this exception in force and a valid yearly medical. The HR Director or the CEO decides it with a
    * reason; it lapses on its own date and never runs past the person's 66th birthday.
    */
-  ageException?: { until: IsoDate; reason: string; by: string; byId: Id; at: IsoDateTime; endedAt?: IsoDateTime | null; endedBy?: string | null; endReason?: string | null } | null;
+  ageException?: {
+    until: IsoDate;
+    reason: string;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    endedAt?: IsoDateTime | null;
+    endedBy?: string | null;
+    endReason?: string | null;
+  } | null;
   /**
    * The utility clause in the worker's contract of employment (Fauzan, 26 Oct 2026): without it, utility excess is a
    * notice only, never a deduction.
@@ -648,7 +613,15 @@ export interface LeaveRequest {
     panel: import('./hr-lists').McPanelType | null;
     flags: ('not_on_panel' | 'long_mc' | 'next_to_rest_day' | 'panel_not_set')[];
     needsClinicCheck: boolean;
-    checked: { how: 'phone' | 'email' | 'portal' | 'visit'; contact: string; result: 'confirmed' | 'not_confirmed'; note: string; by: string; byId: Id; at: IsoDateTime } | null;
+    checked: {
+      how: 'phone' | 'email' | 'portal' | 'visit';
+      contact: string;
+      result: 'confirmed' | 'not_confirmed';
+      note: string;
+      by: string;
+      byId: Id;
+      at: IsoDateTime;
+    } | null;
   };
   /** The staff member's own refused request this one corrects; its MC documents are reused (Arisha review, 3 Nov 2026). */
   correctsId?: Id;
@@ -696,7 +669,8 @@ export interface HiringDoc {
   at: IsoDateTime;
 }
 
-export type HospitalDocItem = 'ADMISSION_LETTER' | 'GUARANTEE_LETTER' | 'MEDICAL_CERT' | 'DISCHARGE_SUMMARY' | 'ITEMISED_BILL' | 'CLAIM_FORM';
+export type HospitalDocItem =
+  'ADMISSION_LETTER' | 'GUARANTEE_LETTER' | 'MEDICAL_CERT' | 'DISCHARGE_SUMMARY' | 'ITEMISED_BILL' | 'CLAIM_FORM';
 export type HospitalDocStatus = 'missing' | 'received' | 'not_needed';
 export type HospitalClaimStage = 'collecting' | 'submitted' | 'approved' | 'paid' | 'rejected';
 export interface HospitalClaim {
@@ -770,7 +744,13 @@ export interface Credential {
   /** Acknowledgements at 30 days or less (rule FWM-ACK). */
   fwAcks?: FwAck[];
   /** Corrections of a typing mistake: the old values, who and why. */
-  corrections?: { at: IsoDateTime; by: string; byId: Id; reason: string; before: { number: string; issuedOn: IsoDate; expiresOn: IsoDate | null } }[];
+  corrections?: {
+    at: IsoDateTime;
+    by: string;
+    byId: Id;
+    reason: string;
+    before: { number: string; issuedOn: IsoDate; expiresOn: IsoDate | null };
+  }[];
 }
 
 export type LicenceType =
@@ -870,14 +850,7 @@ export type FollowUpKind = 'STAFF_ALERTED' | 'REPLACEMENT' | 'DISCIPLINE' | 'EXC
  * labour law). The company records them; the app never decides or issues discipline itself.
  */
 export type DisciplineStep =
-  | 'VERBAL_WARNING'
-  | 'WRITTEN_WARNING'
-  | 'FINAL_WARNING'
-  | 'SHOW_CAUSE'
-  | 'DOMESTIC_INQUIRY'
-  | 'SUSPENSION'
-  | 'DOWNGRADE'
-  | 'DISMISSAL';
+  'VERBAL_WARNING' | 'WRITTEN_WARNING' | 'FINAL_WARNING' | 'SHOW_CAUSE' | 'DOMESTIC_INQUIRY' | 'SUSPENSION' | 'DOWNGRADE' | 'DISMISSAL';
 
 /** What the PIC or CMS did about an attendance problem. Kept as the absence and discipline record. */
 export interface AttendanceFollowUp {
@@ -1129,7 +1102,16 @@ export interface Case {
   /** Flow gap 4: the client's claim for a loss on site (theft, damage), from agreed to paid and recovered. */
   clientClaim?: CaseClientClaim | null;
   /** 06 (W4.11): a resident's report from Prima Home, answered to the resident with case.reply. */
-  homeReport?: { reportId: string; estateId: string; kind: string; place: string; unitLabel: string | null; photoRef: string | null; lastStatus: string; lastCaseStatus: CaseStatus } | null;
+  homeReport?: {
+    reportId: string;
+    estateId: string;
+    kind: string;
+    place: string;
+    unitLabel: string | null;
+    photoRef: string | null;
+    lastStatus: string;
+    lastCaseStatus: CaseStatus;
+  } | null;
 }
 
 /**
@@ -1146,7 +1128,18 @@ export interface CaseClientClaim {
   decided: { by: string; byId: Id; at: IsoDateTime; note: string; amount: number } | null;
   settled: { how: 'paid' | 'credit_note'; ref: string; on: IsoDate; by: string; byId: Id; at: IsoDateTime } | null;
   /** personId and chargeId (3 Dec 2026): the guard picked from the list and the charge HR reviews for the recovery. */
-  recovery: { from: 'insurer' | 'guard' | 'none'; ref: string; amount: number; note: string; consentDocIds: Id[]; personId?: Id; chargeId?: Id; by: string; byId: Id; at: IsoDateTime } | null;
+  recovery: {
+    from: 'insurer' | 'guard' | 'none';
+    ref: string;
+    amount: number;
+    note: string;
+    consentDocIds: Id[];
+    personId?: Id;
+    chargeId?: Id;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+  } | null;
 }
 
 export interface PatrolCheckpoint {
@@ -1178,9 +1171,28 @@ export interface PatrolScan {
  * DAMAGED, IN_REPAIR and UNUSABLE are out of use ("ROSAK - JANGAN DIGUNAKAN") until the reuse confirmation. MAINTENANCE
  * stays for old rows ("dalam penyelenggaraan").
  */
-export type FirearmStatus = 'IN_VAULT' | 'ISSUED' | 'MAINTENANCE' | 'UNVERIFIED' | 'LOST' | 'DEPOSITED' | 'OFF_REGISTER' | 'NEEDS_MAINTENANCE' | 'UNDER_INSPECTION' | 'DAMAGED' | 'IN_REPAIR' | 'UNUSABLE';
+export type FirearmStatus =
+  | 'IN_VAULT'
+  | 'ISSUED'
+  | 'MAINTENANCE'
+  | 'UNVERIFIED'
+  | 'LOST'
+  | 'DEPOSITED'
+  | 'OFF_REGISTER'
+  | 'NEEDS_MAINTENANCE'
+  | 'UNDER_INSPECTION'
+  | 'DAMAGED'
+  | 'IN_REPAIR'
+  | 'UNUSABLE';
 /** Firearm statuses that are out of use until the reuse confirmation (Part R5). */
-export const FIREARM_OUT_OF_USE: FirearmStatus[] = ['MAINTENANCE', 'NEEDS_MAINTENANCE', 'UNDER_INSPECTION', 'DAMAGED', 'IN_REPAIR', 'UNUSABLE'];
+export const FIREARM_OUT_OF_USE: FirearmStatus[] = [
+  'MAINTENANCE',
+  'NEEDS_MAINTENANCE',
+  'UNDER_INSPECTION',
+  'DAMAGED',
+  'IN_REPAIR',
+  'UNUSABLE',
+];
 /** Arms licence categories (Part R7, R-X4): the named licence holder, vault keeper, armed field duty, bodyguard. */
 export type ArmsLicenceCategory = 'PELESEN_A' | 'AMRA' | 'CNU' | 'BODYGUARD' | 'OTHER';
 
@@ -1216,7 +1228,17 @@ export interface Vault {
    * Part R10: access by written authorisation. Each entry has the letter, who gave it (never the person themselves) and
    * why; removal keeps the entry with its date and reason. When present, the active names here are the authorised list.
    */
-  authorisedStaff?: { personId: Id | null; name: string; letterRef: string; letterOn: IsoDate; givenBy: string; givenById: Id; reason: string; removedOn?: IsoDate | null; removedReason?: string | null }[];
+  authorisedStaff?: {
+    personId: Id | null;
+    name: string;
+    letterRef: string;
+    letterOn: IsoDate;
+    givenBy: string;
+    givenById: Id;
+    reason: string;
+    removedOn?: IsoDate | null;
+    removedReason?: string | null;
+  }[];
   /** Part R30: a police approval to keep dealer trade stock in this vault, for one place of business. */
   tradeStoreApproval?: { ref: string; on: IsoDate; docId: Id | null; placeOfBusiness: string } | null;
   /** Holder of this vault's A licence, usually a director or manager of the company (Fauzan, 25 Oct 2026). */
@@ -1349,9 +1371,30 @@ export interface ArmsRequest {
    * Part R16: the police approval letter's details. Purchase, receipt and reconcile stay within it (type, quantity,
    * calibre, rounds) and within 14 days of its date (R-X6).
    */
-  approvalLetter?: { permitNo: string; on: IsoDate; validUntil: IsoDate | null; firearmKind: string | null; firearmQty: number; calibre: string | null; rounds: number; conditions: string; holderName: string; docId: Id | null } | null;
+  approvalLetter?: {
+    permitNo: string;
+    on: IsoDate;
+    validUntil: IsoDate | null;
+    firearmKind: string | null;
+    firearmQty: number;
+    calibre: string | null;
+    rounds: number;
+    conditions: string;
+    holderName: string;
+    docId: Id | null;
+  } | null;
   /** Part R12: the internal purchase request form (ACQUIRE). */
-  buyForm?: { purpose: string; firearmKind: string | null; firearmQty: number; calibre: string | null; rounds: number; location: string; namedPersonIds: Id[]; justification: string; extraReason: string } | null;
+  buyForm?: {
+    purpose: string;
+    firearmKind: string | null;
+    firearmQty: number;
+    calibre: string | null;
+    rounds: number;
+    location: string;
+    namedPersonIds: Id[];
+    justification: string;
+    extraReason: string;
+  } | null;
 }
 
 export interface Firearm {
@@ -1421,7 +1464,8 @@ export interface ArmsMovement {
 
 // ---------- SOCSO claims (Fauzan, 26 Oct 2026) ----------
 
-export type SocsoCaseType = 'WORK_ACCIDENT' | 'COMMUTING' | 'EMERGENCY' | 'OCCUPATIONAL_DISEASE' | 'NON_WORK_ACCIDENT' | 'INVALIDITY' | 'DEATH';
+export type SocsoCaseType =
+  'WORK_ACCIDENT' | 'COMMUTING' | 'EMERGENCY' | 'OCCUPATIONAL_DISEASE' | 'NON_WORK_ACCIDENT' | 'INVALIDITY' | 'DEATH';
 export type SocsoStatus = 'DRAFT' | 'REPORTED' | 'DOCS_COMPLETE' | 'UNDER_REVIEW' | 'APPROVED' | 'REJECTED' | 'APPEAL' | 'CLOSED';
 
 /**
@@ -1918,7 +1962,15 @@ export interface Tender {
    * What the tender bot read from the papers (Fauzan, 1 Dec 2026), each find with its words, so a person checks it.
    * Only empty record fields and an empty file list are filled.
    */
-  botRead?: { at: IsoDateTime; by: string; read: string[]; unread: string[]; filled: string[]; warnings?: string[]; finds: { field: string; value: string; quote: string; paper: string }[] } | null;
+  botRead?: {
+    at: IsoDateTime;
+    by: string;
+    read: string[];
+    unread: string[];
+    filled: string[];
+    warnings?: string[];
+    finds: { field: string; value: string; quote: string; paper: string }[];
+  } | null;
   /** What to do on this tender, drafted by the AI agent from the papers or added by the Director Office. */
   checklist?: TenderCheckItem[];
   /**
@@ -2607,7 +2659,8 @@ export interface SiteAlarm {
   id: Id;
   companyId: Id;
   siteId: Id;
-  kind: 'GUARD_SOS' | 'PANIC' | 'INTRUSION' | 'FIRE' | 'CAMERA_TAMPER' | 'LINK_LOST' | 'AI_CCTV' | 'AI_SENSOR' | 'VEHICLE_WATCH' | 'CMS_EVENT';
+  kind:
+    'GUARD_SOS' | 'PANIC' | 'INTRUSION' | 'FIRE' | 'CAMERA_TAMPER' | 'LINK_LOST' | 'AI_CCTV' | 'AI_SENSOR' | 'VEHICLE_WATCH' | 'CMS_EVENT';
 
   source: string;
   at: IsoDateTime;
@@ -3189,7 +3242,19 @@ export interface GateHome {
 }
 
 /** A step a guard took for Prima Home's estate life (link additions 15 to 22), or a resident's thanks to the guard on duty. */
-export type HomeEstateOp = 'booking_checkin' | 'return_dropped' | 'return_collected' | 'lobby_food' | 'rollcall_start' | 'rollcall_mark' | 'parking_offence' | 'lost_item' | 'thanks' | 'task_step' | 'child_stop' | 'face_check';
+export type HomeEstateOp =
+  | 'booking_checkin'
+  | 'return_dropped'
+  | 'return_collected'
+  | 'lobby_food'
+  | 'rollcall_start'
+  | 'rollcall_mark'
+  | 'parking_offence'
+  | 'lost_item'
+  | 'thanks'
+  | 'task_step'
+  | 'child_stop'
+  | 'face_check';
 /** Written once (module primahome-link-v1, table home_estate_events); the guard's details are kept here only. */
 export interface HomeEstateEvent {
   id: Id;
@@ -3416,7 +3481,14 @@ export interface Quotation {
   /** C10: the cost check worked out when it was drafted and again when it was submitted. */
   costCheck?: import('./quotation-cost').QuotationCostCheck;
   /** Build 6 (Fauzan, 28 Nov 2026): the margin floor at submit or approval; under it the CEO approved. */
-  marginFloor?: { floorPct: number; overheadPct: number; marginPct: number | null; needsCeo: boolean; text: string; ceo?: { by: string; at: IsoDateTime; reason: string } };
+  marginFloor?: {
+    floorPct: number;
+    overheadPct: number;
+    marginPct: number | null;
+    needsCeo: boolean;
+    text: string;
+    ceo?: { by: string; at: IsoDateTime; reason: string };
+  };
   /** The OM's deployment proposal this quotation was made from (Fauzan, 3 Dec 2026: "Yes carry through"). */
   deployment?: import('./deployment-proposal').CarriedDeployment;
 }
@@ -3427,7 +3499,17 @@ export interface Quotation {
  * is shown as a conflict, so two of our companies do not chase the same client unknowingly.
  */
 export type LeavingCause = 'pay' | 'better_offer' | 'hours' | 'site' | 'supervisor' | 'personal' | 'health' | 'discipline' | 'other';
-export const LEAVING_CAUSE_LABEL: Record<LeavingCause, string> = { pay: 'Pay', better_offer: 'Better offer elsewhere', hours: 'Hours or shifts', site: 'Site conditions', supervisor: 'Supervisor or OM', personal: 'Personal or family', health: 'Health', discipline: 'Discipline', other: 'Other' };
+export const LEAVING_CAUSE_LABEL: Record<LeavingCause, string> = {
+  pay: 'Pay',
+  better_offer: 'Better offer elsewhere',
+  hours: 'Hours or shifts',
+  site: 'Site conditions',
+  supervisor: 'Supervisor or OM',
+  personal: 'Personal or family',
+  health: 'Health',
+  discipline: 'Discipline',
+  other: 'Other',
+};
 
 export interface SalesLead {
   id: Id;
@@ -3607,7 +3689,21 @@ export interface User {
    */
   monthlySalary?: number;
   /** A system sign-in for a connected app (the JA Group app feed), never a person; it cannot sign in to screens. */
-  integration?: 'ja' | 'door' | 'planner' | 'analytics' | 'inhouse' | 'cms' | 'tracker' | 'am' | 'whatsapp' | 'tender_watcher' | 'teams_approvals' | 'report_maker' | 'sql_connector' | 'primahome';
+  integration?:
+    | 'ja'
+    | 'door'
+    | 'planner'
+    | 'analytics'
+    | 'inhouse'
+    | 'cms'
+    | 'tracker'
+    | 'am'
+    | 'whatsapp'
+    | 'tender_watcher'
+    | 'teams_approvals'
+    | 'report_maker'
+    | 'sql_connector'
+    | 'primahome';
 
   /** For a far-branch manager (Fauzan, 27 Oct 2026): the branch they run. */
   branchId?: Id;
@@ -3773,10 +3869,10 @@ export interface InsuranceGuarantee {
 }
 
 export interface Dataset {
-  itMetricStreams:MetricStream[];
-  itMetricReceipts:{id:string;receipt:MetricReceipt}[];
-  itMetricTargets:{id:string;target:MetricTarget}[];
-  itMetricCalendars:{id:string;calendar:MetricCalendar}[];
+  itMetricStreams: MetricStream[];
+  itMetricReceipts: { id: string; receipt: MetricReceipt }[];
+  itMetricTargets: { id: string; target: MetricTarget }[];
+  itMetricCalendars: { id: string; calendar: MetricCalendar }[];
   arishaDrafts: import('./arisha-policy').ArishaReviewDraft[];
   /** One item register for the whole group (Fauzan, 6 Nov 2026; Fitri's paper v1.0): catalogue, units, stock, movements, cases, counts, SQL outbox. */
   itemSkus: import('./items').ItemSku[];
@@ -3982,18 +4078,18 @@ export interface Dataset {
   itCodeHolders: ItCodeHolder[];
   itSettings: ItSettings[];
   /** Pay formulas and where each is used, set by ACT (Fauzan, 5 Nov 2026). */
-  payFormulas: import("./pay-formulas").PayFormula[];
-  payFormulaUses: import("./pay-formulas").PayFormulaUse[];
-  siteHoursApprovals: import("./site-hours").SiteHoursApproval[];
-  publicHolidayLists: import("./public-holidays").PublicHolidayList[];
+  payFormulas: import('./pay-formulas').PayFormula[];
+  payFormulaUses: import('./pay-formulas').PayFormulaUse[];
+  siteHoursApprovals: import('./site-hours').SiteHoursApproval[];
+  publicHolidayLists: import('./public-holidays').PublicHolidayList[];
   /** Prima's own guard pay runs (Fauzan, 5 Nov 2026). */
-  guardPayRuns: import("./guard-pay").GuardPayRun[];
+  guardPayRuns: import('./guard-pay').GuardPayRun[];
   /** Wage advances set by the OM and approved by the OD or OGM (Fauzan, 6 Nov 2026). */
-  guardPayAdvances: import("./guard-pay").GuardPayAdvance[];
-  guardLoans: import("./guard-pay").GuardLoan[];
+  guardPayAdvances: import('./guard-pay').GuardPayAdvance[];
+  guardLoans: import('./guard-pay').GuardLoan[];
   /** Statutory rates and new contribution types the CEO sets by month (Fauzan, 6 Nov 2026). */
-  statutoryVersions: import("./statutory").StatutoryVersion[];
-  payLawVersions: import("./pay-formulas").PayLawVersion[];
+  statutoryVersions: import('./statutory').StatutoryVersion[];
+  payLawVersions: import('./pay-formulas').PayLawVersion[];
   itManualReceipts: ItManualReceipt[];
   itRentalBills: ItRentalBill[];
   itRentalCorrectionRequests: RentalCorrectionRequest[];
@@ -4010,7 +4106,7 @@ export interface Dataset {
   itCleanupNominations: import('./it-cleanup-types').CleanupNomination[];
   itCleanupArchives: import('./it-cleanup-types').CleanupArchive[];
   itCleanupReceipts: import('./it-cleanup-types').CleanupReceipt[];
-  itCleanupPlanBindings: {id:string;jobId:string;planKey:string;refsHash:string}[];
+  itCleanupPlanBindings: { id: string; jobId: string; planKey: string; refsHash: string }[];
   hrItRequests: HrItRequest[];
   hrItApprovals: HrItApproval[];
   hrItDelegations: HrItDelegation[];
@@ -4085,6 +4181,7 @@ export interface Dataset {
   /** Staff posts (Fauzan, 28 Nov 2026; module staff-posts-v1): each post change, and HR's job description lines per post. */
   postChanges: import('./staff-posts').PostChange[];
   postNotes: import('./staff-posts').PostNote[];
+  postCustoms: import('./staff-posts').CustomPost[];
   postSectors: import('./sectors').PostSector[];
   postPlans: import('./staff-posts').PostPlan[];
   /** Train my team (Fauzan, 28 Nov 2026; module team-training-v1): coaching signs, new manager tracks, handovers. */
@@ -4158,7 +4255,14 @@ export interface Dataset {
   cmsClips: import('./cms-clips').CmsClip[];
   cmsClipParts: import('./cms-clips').CmsClipPart[];
   /** Keep periods for the data and file manager's folders (rule ARCHIVE-KEEP; module archive-keep-v1). One row, id 'keep'. */
-  archiveKeep: { id: 'keep'; years: import('./archive').ArchiveKeepYears; by: string; byId: Id; at: IsoDateTime; history: { at: IsoDateTime; by: string; what: string; reason: string }[] }[];
+  archiveKeep: {
+    id: 'keep';
+    years: import('./archive').ArchiveKeepYears;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    history: { at: IsoDateTime; by: string; what: string; reason: string }[];
+  }[];
   lostItems: LostItem[];
   mandatoryLeave: MandatoryLeaveSetting[];
   warrantyClaims: import('./warranty-claims').WarrantyClaim[];
@@ -4405,7 +4509,14 @@ export interface FleetRecord {
    * After the company paid a summons, how it is recovered from the driver at the wheel (rule FLEET-SUMMONS): the driver
    * paid back (receipt), HR deducts it with the driver's signed consent, or the company bears it with a reason. Set once.
    */
-  recovery?: { how: 'DRIVER_PAID' | 'DEDUCT' | 'COMPANY_BEARS'; amountRm: number | null; note: string; docId: Id | null; by: string; at: IsoDateTime } | null;
+  recovery?: {
+    how: 'DRIVER_PAID' | 'DEDUCT' | 'COMPANY_BEARS';
+    amountRm: number | null;
+    note: string;
+    docId: Id | null;
+    by: string;
+    at: IsoDateTime;
+  } | null;
   history: { at: IsoDateTime; by: string; byId: Id; what: string }[];
   by: string;
   byId: Id;
@@ -4578,7 +4689,13 @@ export interface PdpaCase {
   closedAt?: IsoDateTime | null;
   keepUntil?: IsoDate | null;
   /** Client consent only: the product needing the client's approval, e.g. CCTV, body camera or visitor records. */
-  consent?: { client: string; product: string; advisedAt: IsoDateTime | null; decision: 'pending' | 'given' | 'refused'; decidedAt: IsoDateTime | null };
+  consent?: {
+    client: string;
+    product: string;
+    advisedAt: IsoDateTime | null;
+    decision: 'pending' | 'given' | 'refused';
+    decidedAt: IsoDateTime | null;
+  };
   /** Social media only. */
   social?: { platform: string; link: string; risk: 'low' | 'medium' | 'high' };
 }
@@ -4657,7 +4774,14 @@ export interface ClientComplaint {
    * Flow gaps batch 4 (29 Nov 2026): the client said it is not fixed. Each reopening keeps the earlier resolution here
    * and clears resolvedAt, so the complaint is open again.
    */
-  reopened?: { at: IsoDateTime; by: string; byId: Id; via: ClientFeedbackVia; reason: string; earlier: { at: IsoDateTime; by: string | null; resolution: string | null } }[];
+  reopened?: {
+    at: IsoDateTime;
+    by: string;
+    byId: Id;
+    via: ClientFeedbackVia;
+    reason: string;
+    earlier: { at: IsoDateTime; by: string | null; resolution: string | null };
+  }[];
 }
 
 export interface ClientAccount {
@@ -5021,7 +5145,16 @@ export interface StaffPayLine {
   age: number;
   nationality: Nationality;
   basic: number;
-  allowanceLines: { label: string; amount: number; fixed: boolean; typeId?: Id; epf?: boolean; socso?: boolean; pcb?: boolean; hrd?: boolean }[];
+  allowanceLines: {
+    label: string;
+    amount: number;
+    fixed: boolean;
+    typeId?: Id;
+    epf?: boolean;
+    socso?: boolean;
+    pcb?: boolean;
+    hrd?: boolean;
+  }[];
   allowances: number;
   unpaidDays: number;
   unpaidDeduction: number;
@@ -5132,7 +5265,16 @@ export interface StaffPayFiling {
   byId: Id;
   at: IsoDateTime;
   note: string;
-  earlier?: { reference: string; date: IsoDate; by: string; at: IsoDateTime; note: string; replacedBy: string; replacedAt: IsoDateTime; reason: string }[];
+  earlier?: {
+    reference: string;
+    date: IsoDate;
+    by: string;
+    at: IsoDateTime;
+    note: string;
+    replacedBy: string;
+    replacedAt: IsoDateTime;
+    reason: string;
+  }[];
 }
 
 /**
@@ -5339,13 +5481,20 @@ export interface ConfidentialityAck {
 
 export interface ItRentalBill {
   /** Derived only; original stored bill remains unchanged. */
-  originalBillId?: string; correctionReplacementId?: string; rentalCorrectionState?: 'current'|'replacement'|'unverified';
+  originalBillId?: string;
+  correctionReplacementId?: string;
+  rentalCorrectionState?: 'current' | 'replacement' | 'unverified';
   /** buying_price: rent from the device's buying price (rule IT-RENT-PRICE, Fauzan 2 Dec 2026). */
-  source?: "configured_rates"|"historical_record"|"buying_price";
-  currency?: "MYR";
-  rateId?: string|null; rateVersion?:number|null; rateEffectiveOn?:string|null;
-  assetSnapshot?: {id:string;tag:string;kind:ItAssetKind;ownerId:string;status:string;version:string}[];
-  evidence?:string; note?:string; requestId?:string; createdById?:string;
+  source?: 'configured_rates' | 'historical_record' | 'buying_price';
+  currency?: 'MYR';
+  rateId?: string | null;
+  rateVersion?: number | null;
+  rateEffectiveOn?: string | null;
+  assetSnapshot?: { id: string; tag: string; kind: ItAssetKind; ownerId: string; status: string; version: string }[];
+  evidence?: string;
+  note?: string;
+  requestId?: string;
+  createdById?: string;
   id: Id;
   companyId: Id;
   /** YYYY-MM */
@@ -5424,7 +5573,14 @@ export interface ItPurchase {
   online?: { source: string; amount: number; ref: string; proof: ItProof[]; by: string; at: IsoDateTime }[];
   chosen?: { index: number; reason: string } | null;
   /** Passed to Finance to pay, and Finance's payment reference once paid. */
-  finance?: { sentBy: string; sentAt: IsoDateTime; ref: string; paidRef: string | null; paidOn: IsoDate | null; recordedBy: string | null } | null;
+  finance?: {
+    sentBy: string;
+    sentAt: IsoDateTime;
+    ref: string;
+    paidRef: string | null;
+    paidOn: IsoDate | null;
+    recordedBy: string | null;
+  } | null;
   delivery?: { ref: string; proof: ItProof[]; by: string; at: IsoDateTime } | null;
   /** The Procurement request that buys it. */
   purRequestId: Id | null;
@@ -5444,7 +5600,8 @@ export interface ItDomain {
   up: boolean | null;
 }
 
-export type ItTicketCategory = 'ACCOUNT' | 'DEVICE' | 'M365' | 'NETWORK' | 'PRIMA' | 'WEBSITE' | 'SOCIAL' | 'EMAIL' | 'OTHER' | 'SOFTWARE' | 'SECURITY' | 'PROCUREMENT';
+export type ItTicketCategory =
+  'ACCOUNT' | 'DEVICE' | 'M365' | 'NETWORK' | 'PRIMA' | 'WEBSITE' | 'SOCIAL' | 'EMAIL' | 'OTHER' | 'SOFTWARE' | 'SECURITY' | 'PROCUREMENT';
 /** Help request priority. P4 (Rendah) added by the Merdeka ticket policy IT-POL-004 (13 Nov 2026); IT jobs stay P1-P3. */
 export type ItTicketPriority = 'P1' | 'P2' | 'P3' | 'P4';
 /** The receipt of one approved IT import batch. */
@@ -5457,8 +5614,17 @@ export interface ItImportReceipt {
 export interface ItTicket {
   /** Linked website policy only. Legacy absent snapshots are not inferred. */
   webResolutionVersion?: number;
-  webResolution?: { version:number; resolverId:Id; resolverRole:'manager'|'lead'|'executive'; at:IsoDateTime } | null;
-  webHistory?: { at:IsoDateTime; actorId:Id; action:string; note:string; resolutionVersion:number; resolution:string; resolverId:Id|null; resolverRole:string|null }[];
+  webResolution?: { version: number; resolverId: Id; resolverRole: 'manager' | 'lead' | 'executive'; at: IsoDateTime } | null;
+  webHistory?: {
+    at: IsoDateTime;
+    actorId: Id;
+    action: string;
+    note: string;
+    resolutionVersion: number;
+    resolution: string;
+    resolverId: Id | null;
+    resolverRole: string | null;
+  }[];
   id: Id;
   ref: string;
   raisedBy: string;
@@ -5479,7 +5645,12 @@ export interface ItTicket {
   /** Root cause on resolve; required for P1 and SECURITY (Q4). */
   rootCause?: string | null;
   /** A device report from the person's items (lost, stolen, damaged, not working), linked to the IT asset (Q12). */
-  deviceReport?: { assetId: Id; kind: 'lost' | 'stolen' | 'damaged' | 'not_working'; policeReportNo?: string | null; policePhoto?: ItProof[] } | null;
+  deviceReport?: {
+    assetId: Id;
+    kind: 'lost' | 'stolen' | 'damaged' | 'not_working';
+    policeReportNo?: string | null;
+    policePhoto?: ItProof[];
+  } | null;
   /** Priority changes by IT, each with a reason (a SECURITY request lowered below P2, for example). */
   priorityChanges?: { at: IsoDateTime; byId: Id; from: ItTicketPriority; to: ItTicketPriority; reason: string }[];
   /** Notes added by the person (a repeat of the same problem) and by IT (vendor referral and answers). */
@@ -5533,13 +5704,28 @@ export interface ItApproval {
 /** Joining or leaving: accounts, device, Prima access and Microsoft 365 training, done by the start or last day. */
 export type ItManualKind = 'intake' | 'system' | 'guidance' | 'asset';
 export interface ItManualMetadata {
-  kind: ItManualKind; createdById: Id; createdAt: IsoDateTime; companyId: Id | null; unitLabel: string;
-  version: number; state: 'recorded' | 'guidance_given' | 'manually_checked'; connection: 'not_connected';
+  kind: ItManualKind;
+  createdById: Id;
+  createdAt: IsoDateTime;
+  companyId: Id | null;
+  unitLabel: string;
+  version: number;
+  state: 'recorded' | 'guidance_given' | 'manually_checked';
+  connection: 'not_connected';
   receipts: { requestId: string; userId: Id; hash: string; version: number }[];
-  personUserId?: Id | null; siteOwnerUserId?: Id | null; itResponsibleId?: Id;
-  siteUrl?: string | null; nextReviewOn?: IsoDate | null; jobId?: Id | null;
-  evidence?: string; guidanceNote?: string; guidanceById?: Id | null; checkedById?: Id | null; updatedAt?: IsoDateTime;
-  provenance?: 'existing_stock'; purchaseDateUnknown?: boolean;
+  personUserId?: Id | null;
+  siteOwnerUserId?: Id | null;
+  itResponsibleId?: Id;
+  siteUrl?: string | null;
+  nextReviewOn?: IsoDate | null;
+  jobId?: Id | null;
+  evidence?: string;
+  guidanceNote?: string;
+  guidanceById?: Id | null;
+  checkedById?: Id | null;
+  updatedAt?: IsoDateTime;
+  provenance?: 'existing_stock';
+  purchaseDateUnknown?: boolean;
 }
 
 export interface ItOnboarding {
@@ -5552,7 +5738,18 @@ export interface ItOnboarding {
   jobTitle: string;
   ownerId: Id;
   on: IsoDate;
-  steps: { key: string; label: string; doneAt: IsoDateTime | null; by: string | null; byId?: Id | null; evidenceRef?: string | null; version?: number; changedById?: Id; changedAt?: IsoDateTime; reopenReason?: string | null }[];
+  steps: {
+    key: string;
+    label: string;
+    doneAt: IsoDateTime | null;
+    by: string | null;
+    byId?: Id | null;
+    evidenceRef?: string | null;
+    version?: number;
+    changedById?: Id;
+    changedAt?: IsoDateTime;
+    reopenReason?: string | null;
+  }[];
   /** Who in IT owns it (given by the IT Manager or IT Lead). */
   ownerStaffId?: Id | null;
 }
@@ -5646,7 +5843,13 @@ export interface ItJob {
   dueOn: IsoDate;
   status: 'todo' | 'doing' | 'submitted' | 'checked' | 'accepted' | 'returned' | 'cancelled';
   /** Progress notes, submissions, checks, returns and edits, oldest first. */
-  log: { at: IsoDateTime; by: string; byId: Id; what: 'start' | 'note' | 'submit' | 'check' | 'accept' | 'return' | 'edit' | 'cancel'; note: string }[];
+  log: {
+    at: IsoDateTime;
+    by: string;
+    byId: Id;
+    what: 'start' | 'note' | 'submit' | 'check' | 'accept' | 'return' | 'edit' | 'cancel';
+    note: string;
+  }[];
   proof: ItProof[];
   submittedAt: IsoDateTime | null;
   checkedBy: string | null;
@@ -5657,7 +5860,7 @@ export interface ItJob {
   /** The regular work in the IT plan this job covers (servicing, checks, renewals, access reviews). */
   planKey?: string | null;
   /** Immutable server-derived protective inventory scope, not inspection completion evidence. */
-  planAssetRefs?: {asOf:IsoDate;assets:{id:Id;hash:string}[]};
+  planAssetRefs?: { asOf: IsoDate; assets: { id: Id; hash: string }[] };
   /** Brought in by the CEO's batch import (task T9): the batch and where the row came from. */
   importBatchId?: string | null;
   /** The fingerprints of the preview the CEO approved for that batch, and of its input. */
@@ -5908,7 +6111,13 @@ export interface FinStatus {
   /** PWVSB's row only: EPF and PERKESO contribution tables loaded from the published schedules, every version kept. */
   statutoryTables?: import('./statutory-tables').StatTable[];
   /** The employer's own registration numbers for the contribution files (EPF, PERKESO, LHDN E number, HRD Corp). */
-  employerNos?: { epf: string | null; socso: string | null; lhdnE: string | null; hrd: string | null; set: { by: string; byId: Id; at: IsoDateTime } } | null;
+  employerNos?: {
+    epf: string | null;
+    socso: string | null;
+    lhdnE: string | null;
+    hrd: string | null;
+    set: { by: string; byId: Id; at: IsoDateTime };
+  } | null;
   /** P128: contribution files made from an uploaded salary sheet (PERKESO text file and converter, EPF list), newest first. */
   contributionFiles?: import('./contribution-files').ContribFileRecord[];
   /** Group board pay settings set by the Finance Director (kept on PWVSB's own row only; board-pay.ts). */
@@ -5965,7 +6174,9 @@ export interface FinStatus {
    * percent of a site's income before SST, each set from the start of a quarter by the FD or the CEO; locked once the
    * quarter starts. Group settings only (on the group Finance row).
    */
-  siteOverheadRates?: { history: { from: string; rates: { hqAdminPct: number | null; badDebtPct: number | null; financingPct: number | null }; set: FinSign }[] };
+  siteOverheadRates?: {
+    history: { from: string; rates: { hqAdminPct: number | null; badDebtPct: number | null; financingPct: number | null }; set: FinSign }[];
+  };
   /** Claims submitted to government clients and their follow-up until paid (Fauzan, 2 Nov 2026). */
   govtClaims?: import('./finance-billing').FinGovtClaim[];
   /** Agreements to stamp, their STAMPS certificates, and refunds of duty on cancelled agreements (Fauzan, 2 Nov 2026). */
@@ -5978,7 +6189,19 @@ export interface FinStatus {
   intercompany?: import('./finance-intercompany').FinIcEntry[];
   icExplained?: import('./finance-intercompany').FinIcExplain[];
   /** Shared patrol officer recharges recorded from the split, on the home company's row (item 11, Fauzan 3 Dec 2026). */
-  sharedOfficerRecharges?: { period: string; officerId: Id; officerName: string; fromCompanyId: Id; toCompanyId: Id; guards: number; pct: number; amount: number; basis: string; sqlRef: string; sign: FinSign }[];
+  sharedOfficerRecharges?: {
+    period: string;
+    officerId: Id;
+    officerName: string;
+    fromCompanyId: Id;
+    toCompanyId: Id;
+    guards: number;
+    pct: number;
+    amount: number;
+    basis: string;
+    sqlRef: string;
+    sign: FinSign;
+  }[];
   /** 13-week cash forecast: Finance's own lines and the weekly reviews (Fauzan, 2 Nov 2026). */
   cash13?: import('./finance-forecast13').FinCash13Line[];
   cash13Reviews?: (FinSign & { lowest: number; firstShortWeek: number | null })[];
@@ -6007,7 +6230,6 @@ export interface FinStatus {
 // Prima by API; Prima shows it read-only and never edits it.
 
 export type JaDataset = 'payroll' | 'worker' | 'incident' | 'guard' | 'paySummary';
-
 
 /** One company's guard and officer payroll for one month, totals only (no payslip lines). */
 export interface JaPayroll {
@@ -6255,7 +6477,18 @@ export interface AmUnit {
   use?: 'RENTAL' | 'OWN_USE';
   ownUse?: { companyId: Id; department: string } | null;
   /** Part S59: from the building purchase file (S51-S58), never typed twice. */
-  purchase?: { buyingCompanyId: Id; fileId: Id; price: number; on: IsoDate; spaRef: string; titleNo: string; bank: string; loanRegularId: Id | null; keyOn: IsoDate | null; vaultRef: string | null } | null;
+  purchase?: {
+    buyingCompanyId: Id;
+    fileId: Id;
+    price: number;
+    on: IsoDate;
+    spaRef: string;
+    titleNo: string;
+    bank: string;
+    loanRegularId: Id | null;
+    keyOn: IsoDate | null;
+    vaultRef: string | null;
+  } | null;
   /** Part S46: strata details (entered, never assumed). Service charge and sinking fund are paid through Finance regular payments. */
   strata?: { strata: boolean; jmbName: string; jmbContact: string; serviceCharge: number | null; sinkingFund: number | null } | null;
   /** Part S63: an office let to a company (Rekod Sewa Pejabat). */
@@ -6336,7 +6569,15 @@ export interface AmAsset {
     decidedAt: IsoDateTime | null;
     decisionReason: string | null;
     /** Earlier approvals replaced by a re-approval at a new amount (the receipt is bound to the approved amount). */
-    history?: { estCost: number; decidedBy: string | null; decidedAt: IsoDateTime | null; decisionReason: string | null; changedBy: string; changedAt: IsoDateTime; reason: string }[];
+    history?: {
+      estCost: number;
+      decidedBy: string | null;
+      decidedAt: IsoDateTime | null;
+      decisionReason: string | null;
+      changedBy: string;
+      changedAt: IsoDateTime;
+      reason: string;
+    }[];
   } | null;
 }
 
@@ -6435,7 +6676,14 @@ export interface AmProperty {
   state: string;
   detail: string;
   licences: { name: string; expiresOn: IsoDate }[];
-  months: { period: string; income: number; cost: number; occupancyPct: number | null; harvestKg: number | null; bookings: number | null }[];
+  months: {
+    period: string;
+    income: number;
+    cost: number;
+    occupancyPct: number | null;
+    harvestKg: number | null;
+    bookings: number | null;
+  }[];
   /** A resort's rooms and approved price list (Fauzan, 5 Nov 2026, rule AM-EXTRAS). */
   stay?: (import('./am-extras').AmStaySetup & { house?: import('./short-stays').SsHouse }) | null;
 }
@@ -6743,7 +6991,15 @@ export interface CreditLoan {
    */
   lenderLicence?: { ref: string; validTo: IsoDate; validOnLoanDate: boolean; by: string; byId: Id; at: IsoDateTime; note: string } | null;
   /** Audited corrections to the recorded collateral (Central Admin 5G review fix): what changed, from what, and why. */
-  corrections?: { at: IsoDateTime; by: string; byId: Id; field: 'collateral' | 'stamp' | 'charge' | 'signedOn'; from: string; to: string; reason: string }[];
+  corrections?: {
+    at: IsoDateTime;
+    by: string;
+    byId: Id;
+    field: 'collateral' | 'stamp' | 'charge' | 'signedOn';
+    from: string;
+    to: string;
+    reason: string;
+  }[];
 }
 
 export interface CreditStep {
@@ -6880,7 +7136,16 @@ export interface PurRequest {
   /** When Procurement sent it for approval (23 Nov 2026, for the Work KPIs); older requests have none. */
   submitted?: PurStep | null;
   /** Goods received note: quantity received per line. */
-  grn: (PurStep & { /** D4: the item register units made for the serial items received (one ID each). */ itemIds?: Id[]; qty: number[]; condition?: { good: number; damaged: number; wrong: number; note: string }[]; docIds?: Id[]; /** Part U16: the supplier's delivery order number and a photo of it. */ doNo?: string; doDocIds?: Id[] }) | null;
+  grn:
+    | (PurStep & {
+        /** D4: the item register units made for the serial items received (one ID each). */ itemIds?: Id[];
+        qty: number[];
+        condition?: { good: number; damaged: number; wrong: number; note: string }[];
+        docIds?: Id[];
+        /** Part U16: the supplier's delivery order number and a photo of it. */ doNo?: string;
+        doDocIds?: Id[];
+      })
+    | null;
   /** Part U-X14: an office purchase (3 shop quotes AND 2 online prices). */
   forOffice?: boolean;
   /** Part T3d: the site supplies requests whose "buy" lines this purchase covers. */
@@ -6945,7 +7210,13 @@ export interface StockItem {
    * An opening figure typed when the item was first added waits for a storekeeper's witnessed count before anything is
    * issued from it (go-live readiness, 2 Nov 2026). Missing means the stock came in through goods received.
    */
-  opening?: { qty: number; by: string; byId: Id; at: IsoDateTime; confirmed: { on: IsoDate; by: string; witness: string; counted: number } | null } | null;
+  opening?: {
+    qty: number;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    confirmed: { on: IsoDate; by: string; witness: string; counted: number } | null;
+  } | null;
   /**
    * How Goodwill charges the company whose guard holds the item (Fauzan, 2 Nov 2026): a monthly rental, or a one-off
    * sale. Prices are set by Goodwill's Inventory Manager, and the Finance Director may set them too (Fauzan, 23 Nov
@@ -7142,7 +7413,8 @@ export interface GovMandate {
 // One register of what each company must do and prove, by workstream. The company records evidence (maker); internal
 // audit checks it (checker, never the same person). No evidence is UNKNOWN, never green.
 
-export type GrcStream = 'OSH' | 'EMPLOYEE_RELATIONS' | 'ANTI_BRIBERY' | 'TAX' | 'CONTINUITY' | 'PRIVACY' | 'INTERNAL_AUDIT' | 'SUPPLIER' | 'WELFARE' | 'FRAUD';
+export type GrcStream =
+  'OSH' | 'EMPLOYEE_RELATIONS' | 'ANTI_BRIBERY' | 'TAX' | 'CONTINUITY' | 'PRIVACY' | 'INTERNAL_AUDIT' | 'SUPPLIER' | 'WELFARE' | 'FRAUD';
 
 export interface GrcObligation {
   id: Id;
@@ -7220,7 +7492,6 @@ export interface OshAssessment {
   nextReviewOn: IsoDate;
 }
 
-
 /**
  * A public holiday HR keeps for the year (Fauzan, 2 Nov 2026: "HR can set the holiday days more than what the Act
  * says"). Employment Act s.60D: at least 11 paid public holidays a year, five of them fixed (National Day, the Agong's
@@ -7297,12 +7568,48 @@ export interface FlexRequest {
   decidedAt: IsoDateTime | null;
   note: string;
 }
-export interface ItManualReceipt { id:string; userId:string; requestId:string; kind:ItManualKind; hash:string; outcome:"committed"|"rejected"; recordId:string|null; version:number|null; message:string|null; at:string; }
+export interface ItManualReceipt {
+  id: string;
+  userId: string;
+  requestId: string;
+  kind: ItManualKind;
+  hash: string;
+  outcome: 'committed' | 'rejected';
+  recordId: string | null;
+  version: number | null;
+  message: string | null;
+  at: string;
+}
 
-export type ItOperationKind='rental_rates'|'rental_bill'|'rental_history'|'asset_inspection';
-export interface ItRentalRate {id:string;version:number;effectiveOn:string;currency:'MYR';monthly:Partial<Record<ItAssetKind,number>>;evidence:string;note:string;byId:string;at:string;}
-export interface ItAssetInspection {id:string;assetId:string;jobId:string;version:number;inspectedOn:string;nextDueOn:string;condition:'healthy'|'attention'|'unsafe';findings:string;evidence:string;followUp:string;byId:string;at:string;}
-export interface ItOperationalReceipt extends Omit<ItManualReceipt,'kind'>{kind:ItOperationKind;}
+export type ItOperationKind = 'rental_rates' | 'rental_bill' | 'rental_history' | 'asset_inspection';
+export interface ItRentalRate {
+  id: string;
+  version: number;
+  effectiveOn: string;
+  currency: 'MYR';
+  monthly: Partial<Record<ItAssetKind, number>>;
+  evidence: string;
+  note: string;
+  byId: string;
+  at: string;
+}
+export interface ItAssetInspection {
+  id: string;
+  assetId: string;
+  jobId: string;
+  version: number;
+  inspectedOn: string;
+  nextDueOn: string;
+  condition: 'healthy' | 'attention' | 'unsafe';
+  findings: string;
+  evidence: string;
+  followUp: string;
+  byId: string;
+  at: string;
+}
+export interface ItOperationalReceipt extends Omit<ItManualReceipt, 'kind'> {
+  kind: ItOperationKind;
+}
 
 /** A request to fill a post (slice 3B, rule HR-VACANCY): the CEO approves, then the company head signs. */
 export interface Vacancy {
@@ -7494,7 +7801,14 @@ export interface StaffMovement {
   effectiveOn: IsoDate;
   reason: string;
   /** Promotion and transfer: the new post. A blank field keeps the current value. */
-  post: { jobTitle: string | null; department: string | null; reportsTo: string | null; basicPay: number | null; branchId: Id | null; staffNo: string | null };
+  post: {
+    jobTitle: string | null;
+    department: string | null;
+    reportsTo: string | null;
+    basicPay: number | null;
+    branchId: Id | null;
+    staffNo: string | null;
+  };
   /** Secondment: the last day at the host company. */
   until: IsoDate | null;
   preparedBy: string;
@@ -7557,7 +7871,8 @@ export type HrCaseStepKind =
   | 'closed';
 /** What the appeal decided: the decision stands, is reduced, or is set aside. */
 export type AppealResult = 'upheld' | 'varied' | 'overturned';
-export type HrAppealVariedTo = 'no_action' | 'verbal_warning' | 'written_warning' | 'final_warning' | 'warning' | 'suspension' | 'downgrade';
+export type HrAppealVariedTo =
+  'no_action' | 'verbal_warning' | 'written_warning' | 'final_warning' | 'warning' | 'suspension' | 'downgrade';
 export interface HrCaseStep {
   kind: HrCaseStepKind;
   at: IsoDateTime;
@@ -7720,7 +8035,14 @@ export interface HrLegalCheck {
   id: string;
   status: 'unresolved' | 'in_review' | 'resolved';
   director: { id: Id; name: string } | null;
-  history: { at: IsoDateTime; by: string; byId: Id; status: 'unresolved' | 'in_review' | 'resolved'; director: string | null; note: string }[];
+  history: {
+    at: IsoDateTime;
+    by: string;
+    byId: Id;
+    status: 'unresolved' | 'in_review' | 'resolved';
+    director: string | null;
+    note: string;
+  }[];
 }
 
 /**
@@ -7738,7 +8060,16 @@ export interface StaffOvertimeSetting {
   by: string;
   byId: Id;
   at: IsoDateTime;
-  history: { enabled: boolean; normal: number; restDay: number; publicHoliday: number; personIds: Id[]; comment: string; by: string; at: IsoDateTime }[];
+  history: {
+    enabled: boolean;
+    normal: number;
+    restDay: number;
+    publicHoliday: number;
+    personIds: Id[];
+    comment: string;
+    by: string;
+    at: IsoDateTime;
+  }[];
 }
 
 /** A staff handbook, code of conduct or IT-use policy that every office staff member acknowledges. Group-wide. */
@@ -7862,7 +8193,8 @@ export type FinApprover = 'leader' | 'director' | 'ceo' | 'coo';
  */
 export type FinSubject = 'finance' | 'operations' | 'it' | 'fwm' | 'inventory' | 'transport' | 'goodwill';
 export interface FinStep {
-  step: 'prepared' | 'resubmitted' | 'reviewed' | 'approved' | 'released' | 'returned' | 'cancelled' | 'reopened' | 'evidence' | 'explained';
+  step:
+    'prepared' | 'resubmitted' | 'reviewed' | 'approved' | 'released' | 'returned' | 'cancelled' | 'reopened' | 'evidence' | 'explained';
   by: string;
   byId: Id;
   at: IsoDateTime;
@@ -8151,7 +8483,17 @@ export interface FinStatementLine {
     /** A government claim paid (Fauzan, 2 Nov 2026), found by Prima or linked by Finance. */
     | { kind: 'govt'; claimId: Id; by: string; byId?: Id; at: IsoDateTime }
     /** Money in that came with no invoice, allocated by Finance within 7 days and checked by someone else (Fauzan, 2 Nov 2026). */
-    | { kind: 'allocated'; to: 'invoice' | 'intercompany' | 'refund' | 'other'; ref: string; payer: string; note: string; by: string; byId: Id; at: IsoDateTime; checked: FinSign | null }
+    | {
+        kind: 'allocated';
+        to: 'invoice' | 'intercompany' | 'refund' | 'other';
+        ref: string;
+        payer: string;
+        note: string;
+        by: string;
+        byId: Id;
+        at: IsoDateTime;
+        checked: FinSign | null;
+      }
     | null;
 }
 
@@ -8196,7 +8538,15 @@ export interface FinBankRec {
   ledger: FinLedgerLine[];
   /** Bank lines from earlier months still not in SQL Account (charges posted late), carried so they can match a later posting. */
   carriedBank?: (FinStatementLine & { carriedFrom: string })[];
-  pairs: { lineIds: Id[]; ledgerIds: Id[]; how: 'reference' | 'amount_date' | 'hand'; by: string; byId: Id; at: IsoDateTime; note?: string }[];
+  pairs: {
+    lineIds: Id[];
+    ledgerIds: Id[];
+    how: 'reference' | 'amount_date' | 'hand';
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    note?: string;
+  }[];
   /** Bank-only items (charges, interest, standing orders) explained: posted in SQL Account under this reference, or why not. */
   explained: { lineId: Id; note: string; by: string; byId: Id; at: IsoDateTime }[];
   run: FinSign & { source: string };
@@ -8360,7 +8710,7 @@ export interface FinPlan {
     figures?: { budget: number; actual: number | null };
     /** The FD's or CEO's acceptance, bound to the same figures. */
     accepted?: (FinSign & { figures: { budget: number; actual: number | null } }) | null;
-  }[];  /** Approved budget revisions (FD and CEO both approve) and drafts; the budget itself is never changed (item 76/78, 3 Nov 2026). */
+  }[]; /** Approved budget revisions (FD and CEO both approve) and drafts; the budget itself is never changed (item 76/78, 3 Nov 2026). */
   revisions?: import('./finance-plan3').FinBudgetRevision[];
   /** Three-statement forecasts: P&L, balance sheet and cash flow linked, by scenario and version (item 78, 3 Nov 2026). */
   threeStatements?: import('./finance-plan3').FinThreeStatement[];
@@ -8420,7 +8770,8 @@ export interface FinEInvoice {
 
 /** Why a customer invoice is stuck (Fauzan, 1 Nov 2026). */
 export type FinArReason = 'wrong_payer' | 'site_changed' | 'dispute' | 'refused' | 'insolvent' | 'govt_late' | 'other';
-export type FinArStatus = 'open' | 'reissue_pending' | 'provision_pending' | 'writeoff_pending' | 'reissued' | 'written_off' | 'recovered' | 'closed';
+export type FinArStatus =
+  'open' | 'reissue_pending' | 'provision_pending' | 'writeoff_pending' | 'reissued' | 'written_off' | 'recovered' | 'closed';
 /** One customer invoice that is not being paid, and what Finance does about it. Nothing is ever deleted. */
 export interface FinArCase {
   id: Id;
@@ -8446,7 +8797,17 @@ export interface FinArCase {
    * A receipt reduces what is unpaid only once Prima finds it on the loaded bank statement (same account, same amount,
    * within the matching days); until then it is waiting, and after the uncleared days it is a close exception.
    */
-  receipts?: { id: Id; amount: number; ref: string; on: IsoDate; bankId: Id; by: string; byId: Id; at: IsoDateTime; matched: { statementId: Id; lineId: Id; date: IsoDate } | null }[];
+  receipts?: {
+    id: Id;
+    amount: number;
+    ref: string;
+    on: IsoDate;
+    bankId: Id;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    matched: { statementId: Id; lineId: Id; date: IsoDate } | null;
+  }[];
   /** Re-issue to the right payer: credit note (or cancellation within 72 hours) and the new invoice. */
   reissue: {
     method: 'credit_note' | 'cancel72h';
@@ -8740,7 +9101,6 @@ export interface FinCard {
   statements: FinCardStatement[];
 }
 
-
 /**
  * The sections of Finance's Checks tab (staff-eye review, Fauzan 2 Nov 2026): one section at a time instead of every
  * panel on one page. Paying out, the bank, money in, cash and cards, tax and month-end.
@@ -8896,7 +9256,14 @@ export interface Delegation {
    * Why the person who acts is fit to: a reference to an HR training or appraisal record, or another document. HR rows
    * stay behind the HR wall; only the reference and a summary are kept here.
    */
-  competency?: { kind: 'hr_training' | 'hr_appraisal' | 'document'; ref: string; note: string; by: string; byId: Id; at: IsoDateTime } | null;
+  competency?: {
+    kind: 'hr_training' | 'hr_appraisal' | 'document';
+    ref: string;
+    note: string;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+  } | null;
   /** Board evidence: the resolution appointing or naming the successor. Needed before a succession line is approved. */
   board?: { resolutionRef: string; on: IsoDate; by: string; byId: Id; at: IsoDateTime } | null;
   /**
@@ -8914,7 +9281,15 @@ export interface Delegation {
     removal: { by: string; byId: Id; at: IsoDateTime; ticketId: Id; ticketRef: string; why: string } | null;
   } | null;
   /** Open work handed from the post holder to the person who acts, and handed back. */
-  transfers?: { taskId: Id; title: string; fromId: Id; fromName: string; by: string; at: IsoDateTime; returned: { by: string; at: IsoDateTime } | null }[];
+  transfers?: {
+    taskId: Id;
+    title: string;
+    fromId: Id;
+    fromName: string;
+    by: string;
+    at: IsoDateTime;
+    returned: { by: string; at: IsoDateTime } | null;
+  }[];
 }
 
 /**
@@ -9115,14 +9490,30 @@ export interface CmsService {
   recordedBy: string;
   recordedById: Id;
   recordedAt: IsoDateTime;
-  contacts: { role: 'site_supervisor' | 'company_manager' | 'regional_om'; siteId: Id | null; userId: Id; name: string; verifiedAt: IsoDateTime | null; verifiedBy: string | null; note: string }[];
+  contacts: {
+    role: 'site_supervisor' | 'company_manager' | 'regional_om';
+    siteId: Id | null;
+    userId: Id;
+    name: string;
+    verifiedAt: IsoDateTime | null;
+    verifiedBy: string | null;
+    note: string;
+  }[];
   operatorAcceptance: { by: string; byId: Id; at: IsoDateTime; note: string } | null;
   clientAcceptance: { clientName: string; ref: string; recordedBy: string; at: IsoDateTime } | null;
   /**
    * Acceptance tests per service and site, recorded by the CMS desk. CCTV and alarm are checked against Prima's own records
    * (prima_record); attendance and patrol run in the JA app, which Prima cannot see, so the operator attests them.
    */
-  tests?: { service: CmsServiceKind; siteId: Id; at: IsoDateTime; by: string; byId: Id; basis: 'prima_record' | 'operator_attested'; evidence: string }[];
+  tests?: {
+    service: CmsServiceKind;
+    siteId: Id;
+    at: IsoDateTime;
+    by: string;
+    byId: Id;
+    basis: 'prima_record' | 'operator_attested';
+    evidence: string;
+  }[];
 }
 
 export interface AmRentReminder {
@@ -9253,7 +9644,13 @@ export interface ActInvestigation {
   custody: ActCustodyEntry[];
   notes: { at: IsoDateTime; by: string; text: string }[];
   /** Closed by the ACT Director only. Referral goes to HR or Legal; Prima never disciplines anyone itself. */
-  conclusion: { outcome: 'substantiated' | 'not_substantiated' | 'referred'; summary: string; referredTo: string | null; by: string; at: IsoDateTime } | null;
+  conclusion: {
+    outcome: 'substantiated' | 'not_substantiated' | 'referred';
+    summary: string;
+    referredTo: string | null;
+    by: string;
+    at: IsoDateTime;
+  } | null;
 }
 
 export interface WorkTaskChange {
@@ -9541,7 +9938,17 @@ export interface FwCostCharge {
   month: string;
   rate: number;
   /** share: the part of the month this charge carries for the worker (1, or 0.5 when two hosts split the month); amount in RM. */
-  lines: { personId: Id; staffNo: string; name: string; ownerCompanyId: Id; hostCompanyId: Id; hostBranchId: Id | null; placementIds: Id[]; share: number; amount: number }[];
+  lines: {
+    personId: Id;
+    staffNo: string;
+    name: string;
+    ownerCompanyId: Id;
+    hostCompanyId: Id;
+    hostBranchId: Id | null;
+    placementIds: Id[];
+    share: number;
+    amount: number;
+  }[];
   total: number;
   status: FwCostChargeStatus;
   draftedBy: string;
@@ -10058,7 +10465,14 @@ export interface FuelFill {
   /** Checks raised when it was recorded. A fill-up with no flag needs no review. */
   flags: FuelFlag[];
   /** CASE = referred for investigation; recording it here does not open a case by itself. */
-  review: { by: string; byId: Id; at: IsoDateTime; outcome: 'EXPLAINED' | 'RECOVER' | 'CASE'; reason: string; recoverRm: number | null } | null;
+  review: {
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    outcome: 'EXPLAINED' | 'RECOVER' | 'CASE';
+    reason: string;
+    recoverRm: number | null;
+  } | null;
 }
 
 /**
@@ -10093,14 +10507,7 @@ export interface ManagementFeeChange {
 
 /** A kind of site device CMS may later read from. The brand is the client's choice (Fauzan, 5 Nov 2026). */
 export type CmsDeviceKind =
-  | 'CCTV_RECORDER'
-  | 'ALARM_PANEL'
-  | 'BARRIER_GATE'
-  | 'ANPR_CAMERA'
-  | 'ACCESS_CONTROL'
-  | 'VISITOR_SYSTEM'
-  | 'INTERCOM'
-  | 'PANIC_BUTTON';
+  'CCTV_RECORDER' | 'ALARM_PANEL' | 'BARRIER_GATE' | 'ANPR_CAMERA' | 'ACCESS_CONTROL' | 'VISITOR_SYSTEM' | 'INTERCOM' | 'PANIC_BUTTON';
 
 /** Yes, no, or not known yet. Not known never counts as done. */
 export type CmsReadinessValue = 'yes' | 'no' | 'unknown';
@@ -10923,7 +11330,15 @@ export interface LostItem {
   keptAt: string;
   docIds: Id[];
   status: 'held' | 'returned' | 'to_police' | 'disposed';
-  closed: { action: 'returned' | 'to_police' | 'disposed'; to: string; note: string; docIds: Id[]; by: string; byId: Id; at: IsoDateTime } | null;
+  closed: {
+    action: 'returned' | 'to_police' | 'disposed';
+    to: string;
+    note: string;
+    docIds: Id[];
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+  } | null;
   by: string;
   byId: Id;
   at: IsoDateTime;

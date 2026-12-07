@@ -10,7 +10,10 @@ import type { AiBudget } from '@prima/core';
 export class PgAiBudget implements AiBudget {
   readonly durable = true;
   private installed = false;
-  constructor(private readonly pool: Pick<Pool, 'connect'>, private readonly capUsd: number) {}
+  constructor(
+    private readonly pool: Pick<Pool, 'connect'>,
+    private readonly capUsd: number,
+  ) {}
 
   private async run<T>(sql: string, params: unknown[], pick: (row: Record<string, unknown>) => T): Promise<T> {
     const client = await this.pool.connect();
@@ -30,7 +33,11 @@ export class PgAiBudget implements AiBudget {
 
   async ready(): Promise<boolean> {
     if (this.installed) return true;
-    this.installed = await this.run(`SELECT to_regprocedure('prima.ai_spend_reserve(text,text,text,numeric,numeric)') IS NOT NULL AND to_regprocedure('prima.ai_spend_settle(text,text,text,numeric,numeric)') IS NOT NULL AS ok`, [], (r) => r.ok === true);
+    this.installed = await this.run(
+      `SELECT to_regprocedure('prima.ai_spend_reserve(text,text,text,numeric,numeric)') IS NOT NULL AND to_regprocedure('prima.ai_spend_settle(text,text,text,numeric,numeric)') IS NOT NULL AS ok`,
+      [],
+      (r) => r.ok === true,
+    );
     return this.installed;
   }
 
@@ -40,10 +47,18 @@ export class PgAiBudget implements AiBudget {
 
   reserve(kind: string, team: string, month: string, worstUsd: number): Promise<boolean> {
     if (!(worstUsd >= 0)) return Promise.resolve(false);
-    return this.run('SELECT prima.ai_spend_reserve($1, $2, $3, $4, $5) AS ok', [kind, team, month, worstUsd.toFixed(6), this.capUsd], (r) => r.ok === true);
+    return this.run(
+      'SELECT prima.ai_spend_reserve($1, $2, $3, $4, $5) AS ok',
+      [kind, team, month, worstUsd.toFixed(6), this.capUsd],
+      (r) => r.ok === true,
+    );
   }
 
   async settle(kind: string, team: string, month: string, reservedUsd: number, actualUsd: number): Promise<void> {
-    await this.run('SELECT prima.ai_spend_settle($1, $2, $3, $4, $5)', [kind, team, month, Math.max(0, reservedUsd).toFixed(6), Math.max(0, actualUsd).toFixed(6)], () => undefined);
+    await this.run(
+      'SELECT prima.ai_spend_settle($1, $2, $3, $4, $5)',
+      [kind, team, month, Math.max(0, reservedUsd).toFixed(6), Math.max(0, actualUsd).toFixed(6)],
+      () => undefined,
+    );
   }
 }

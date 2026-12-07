@@ -34,21 +34,57 @@ describe('Guard training and legal papers', () => {
     const row = async () => (await svc.guardTraining(await svc.user('u-pwvsb-hr'))).rows.find((r) => r.personId === g.id)!;
     expect((await row()).csg.status).toBe('OVERDUE');
     await expect(
-      svc.recordGuardPaper(await svc.user('u-cm-arsh'), { personId: g.id, type: 'CSG_TRAINING', number: 'CSG-1234', issuedOn: TODAY, expiresOn: null }),
+      svc.recordGuardPaper(await svc.user('u-cm-arsh'), {
+        personId: g.id,
+        type: 'CSG_TRAINING',
+        number: 'CSG-1234',
+        issuedOn: TODAY,
+        expiresOn: null,
+      }),
     ).rejects.toBeInstanceOf(AccessDenied);
     await expect(
-      svc.recordGuardPaper(await svc.user('u-cm-sasa'), { personId: g.id, type: 'FIREARM_PERMIT', number: 'FP-1', issuedOn: TODAY, expiresOn: addDays(TODAY, 365) }),
+      svc.recordGuardPaper(await svc.user('u-cm-sasa'), {
+        personId: g.id,
+        type: 'FIREARM_PERMIT',
+        number: 'FP-1',
+        issuedOn: TODAY,
+        expiresOn: addDays(TODAY, 365),
+      }),
     ).rejects.toThrow(/Arms Control/);
     await expect(
-      svc.recordGuardPaper(await svc.user('u-fd'), { personId: g.id, type: 'CSG_TRAINING', number: 'CSG-1234', issuedOn: TODAY, expiresOn: null }),
+      svc.recordGuardPaper(await svc.user('u-fd'), {
+        personId: g.id,
+        type: 'CSG_TRAINING',
+        number: 'CSG-1234',
+        issuedOn: TODAY,
+        expiresOn: null,
+      }),
     ).rejects.toBeInstanceOf(AccessDenied);
-    const c = await svc.recordGuardPaper(await svc.user('u-cm-sasa'), { personId: g.id, type: 'CSG_TRAINING', number: 'CSG-1234', issuedOn: TODAY, expiresOn: null });
+    const c = await svc.recordGuardPaper(await svc.user('u-cm-sasa'), {
+      personId: g.id,
+      type: 'CSG_TRAINING',
+      number: 'CSG-1234',
+      issuedOn: TODAY,
+      expiresOn: null,
+    });
     expect(c.recordedBy).toBeTruthy();
     expect((await row()).csg.level).toBe('ok');
     await expect(
-      svc.recordGuardPaper(await svc.user('u-pwvsb-hr'), { personId: g.id, type: 'KDN_GUARD_CARD', number: 'KDN-9', issuedOn: TODAY, expiresOn: null }),
+      svc.recordGuardPaper(await svc.user('u-pwvsb-hr'), {
+        personId: g.id,
+        type: 'KDN_GUARD_CARD',
+        number: 'KDN-9',
+        issuedOn: TODAY,
+        expiresOn: null,
+      }),
     ).rejects.toThrow(/expiry/);
-    await svc.recordGuardPaper(await svc.user('u-pwvsb-hr'), { personId: g.id, type: 'KDN_GUARD_CARD', number: 'KDN-9', issuedOn: TODAY, expiresOn: addDays(TODAY, 730) });
+    await svc.recordGuardPaper(await svc.user('u-pwvsb-hr'), {
+      personId: g.id,
+      type: 'KDN_GUARD_CARD',
+      number: 'KDN-9',
+      issuedOn: TODAY,
+      expiresOn: addDays(TODAY, 730),
+    });
     expect((await row()).kdn.level).toBe('ok');
   });
 
@@ -66,7 +102,17 @@ describe('Guard training and legal papers', () => {
     ).rejects.toBeInstanceOf(AccessDenied);
     const inside = ds.people.find((p) => p.id === b.rows[0].personId)!;
     await svc.recordGuardPaper(om, { personId: inside.id, type: 'CSG_TRAINING', number: 'CSG-IN', issuedOn: TODAY, expiresOn: null });
-    await svc.recordTraining(om, { personId: inside.id, course: 'Patrol refresher', provider: 'In-house', from: TODAY, to: TODAY, hours: 4, cost: null, hrdRef: null, certificateRef: null });
+    await svc.recordTraining(om, {
+      personId: inside.id,
+      course: 'Patrol refresher',
+      provider: 'In-house',
+      from: TODAY,
+      to: TODAY,
+      hours: 4,
+      cost: null,
+      hrdRef: null,
+      certificateRef: null,
+    });
     expect((await svc.trainingRecords(om)).rows.some((r) => r.personId === inside.id)).toBe(true);
     const od = await svc.guardTraining(await svc.user('u-opsdir'));
     expect(od.total).toBeGreaterThan(b.total);
@@ -77,12 +123,32 @@ describe('Guard training and legal papers', () => {
     const { svc, ds } = fresh();
     const cm = await svc.user('u-cm-sasa');
     const g = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active')!;
-    await svc.recordTraining(cm, { personId: g.id, course: 'CCTV operator', provider: 'In-house', from: TODAY, to: TODAY, hours: 8, cost: null, hrdRef: null, certificateRef: null });
+    await svc.recordTraining(cm, {
+      personId: g.id,
+      course: 'CCTV operator',
+      provider: 'In-house',
+      from: TODAY,
+      to: TODAY,
+      hours: 8,
+      cost: null,
+      hrdRef: null,
+      certificateRef: null,
+    });
     expect((await svc.trainingRecords(cm)).rows.some((r) => r.personId === g.id)).toBe(true);
     const office = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'office' && p.status === 'active');
     if (office)
       await expect(
-        svc.recordTraining(cm, { personId: office.id, course: 'Excel', provider: '', from: TODAY, to: TODAY, hours: 4, cost: null, hrdRef: null, certificateRef: null }),
+        svc.recordTraining(cm, {
+          personId: office.id,
+          course: 'Excel',
+          provider: '',
+          from: TODAY,
+          to: TODAY,
+          hours: 4,
+          cost: null,
+          hrdRef: null,
+          certificateRef: null,
+        }),
       ).rejects.toBeInstanceOf(AccessDenied);
   });
 });

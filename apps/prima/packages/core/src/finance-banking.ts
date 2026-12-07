@@ -1,20 +1,19 @@
-import { AccessDenied } from "./access";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinCashCtx } from "./finance-cash";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { FinSign } from "./types";
-import type { FinStatement } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-
+import { AccessDenied } from './access';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinCashCtx } from './finance-cash';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { FinSign } from './types';
+import type { FinStatement } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
 
 export interface FinFixedDeposit {
   id: Id;
@@ -73,7 +72,9 @@ export function finFdInterest(amount: number, rate: number, from: IsoDate, to: I
 export function finFdAction(ctx: FinCashCtx, f: FinStatus, action: string, input: Record<string, unknown>): Out<unknown> {
   if (!ctx.a || ctx.a.kind === 'viewer' || ctx.a.kind === 'coo') throw new AccessDenied('view', '(Finance staff keep fixed deposits)');
   const list = f.fixedDeposits ?? [];
-  const save = (d: FinFixedDeposit) => ({ fixedDeposits: list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? d : x)) : [...list, d] });
+  const save = (d: FinFixedDeposit) => ({
+    fixedDeposits: list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? d : x)) : [...list, d],
+  });
   if (action === 'add') {
     if (!f.banks.some((b) => b.id === input.bankId)) throw new BadRequest('Choose the current account it was placed from.');
     const placedOn = isoDate(input.placedOn, 'Placed on');
@@ -133,7 +134,10 @@ export function finFdAction(ctx: FinCashCtx, f: FinStatus, action: string, input
       amount,
       rate,
       maturesOn: to,
-      renewals: [...d.renewals, { ...ctx.sign(text(input.doc, 'Renewal advice (file name)', 3, 200)), from: d.maturesOn, to, rate, amount }],
+      renewals: [
+        ...d.renewals,
+        { ...ctx.sign(text(input.doc, 'Renewal advice (file name)', 3, 200)), from: d.maturesOn, to, rate, amount },
+      ],
     };
     return {
       patch: save(next),
@@ -159,7 +163,12 @@ export function finFdAction(ctx: FinCashCtx, f: FinStatus, action: string, input
     if (d.status !== 'uplifted') throw new BadRequest('Uplift it first.');
     const why = d.upliftSeen ? '' : requireReason(input.comment, 'close it without the money seen on the statement');
     const next: FinFixedDeposit = { ...d, status: 'closed' };
-    return { patch: save(next), action: 'finance.fd.closed', summary: `Fixed deposit ${d.bank} ${d.refMasked} closed${why ? `: ${why}` : ''}.`, result: next };
+    return {
+      patch: save(next),
+      action: 'finance.fd.closed',
+      summary: `Fixed deposit ${d.bank} ${d.refMasked} closed${why ? `: ${why}` : ''}.`,
+      result: next,
+    };
   }
   throw new BadRequest('Unknown action.');
 }
@@ -187,9 +196,15 @@ export function finMatchFds(statements: FinStatement[], fds: FinFixedDeposit[], 
     }
     if (!d.upliftSeen && d.status === 'uplifted') {
       const from = d.uplift!.on < d.maturesOn ? d.uplift!.on : d.maturesOn;
-      const most = d.amount + finFdInterest(d.amount, d.rate, d.renewals.length ? d.renewals[d.renewals.length - 1].from : d.placedOn, d.maturesOn) + 0.005;
+      const most =
+        d.amount +
+        finFdInterest(d.amount, d.rate, d.renewals.length ? d.renewals[d.renewals.length - 1].from : d.placedOn, d.maturesOn) +
+        0.005;
       // At least the principal (less if broken early is not expected); at most principal plus full interest.
-      const p = take(d.bankId, (l) => l.amount >= d.amount - 0.005 && l.amount <= most && l.date >= addDays(from, -3) && l.date <= addDays(from, 30));
+      const p = take(
+        d.bankId,
+        (l) => l.amount >= d.amount - 0.005 && l.amount <= most && l.date >= addDays(from, -3) && l.date <= addDays(from, 30),
+      );
       if (p) {
         const line = p.st.lines[p.i];
         p.st.lines[p.i] = { ...line, match: { kind: 'fd', fdId: d.id, by: 'Prima', at } };
@@ -239,7 +254,13 @@ export function finCharges(f: FinStatus, period: string) {
   });
 }
 
-export function finChargeAction(ctx: FinCashCtx, f: FinStatus, openPeriod: string, action: string, input: Record<string, unknown>): Out<unknown> {
+export function finChargeAction(
+  ctx: FinCashCtx,
+  f: FinStatus,
+  openPeriod: string,
+  action: string,
+  input: Record<string, unknown>,
+): Out<unknown> {
   const b = f.banks.find((x) => x.id === input.bankId);
   if (!b) throw new BadRequest("Choose one of the company's bank accounts.");
   if (action === 'terms') {

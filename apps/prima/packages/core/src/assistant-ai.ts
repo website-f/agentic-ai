@@ -33,7 +33,12 @@ export const ASSISTANT_AI_SCHEMA = {
     job: { type: ['string', 'null'] },
     values: {
       type: 'array',
-      items: { type: 'object', additionalProperties: false, required: ['name', 'value'], properties: { name: { type: 'string' }, value: { type: 'string' } } },
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['name', 'value'],
+        properties: { name: { type: 'string' }, value: { type: 'string' } },
+      },
     },
   },
 } as const;
@@ -50,17 +55,29 @@ export function assistantAiScrub(text: string): string {
 }
 
 /** What to ask the reader, or null when the rules already did all a reader could (or there is nothing to read). */
-export function assistantAiInput(input: { text: string; today: IsoDate; actions: AssistantAction[]; draft: AssistantDraft; actionChosen: boolean }): AssistantAiInput | null {
+export function assistantAiInput(input: {
+  text: string;
+  today: IsoDate;
+  actions: AssistantAction[];
+  draft: AssistantDraft;
+  actionChosen: boolean;
+}): AssistantAiInput | null {
   const text = assistantAiScrub(input.text).trim();
   if (text.length < 3) return null;
-  const action = input.draft.actionId ? input.actions.find((a) => a.id === input.draft.actionId) ?? null : null;
+  const action = input.draft.actionId ? (input.actions.find((a) => a.id === input.draft.actionId) ?? null) : null;
   if (!action) {
     if (input.actionChosen || !input.actions.length) return null;
     return { today: input.today, text, jobs: input.actions.map((a) => ({ id: a.id, name: a.label.en })), fields: [] };
   }
   const fields = action.fields
     .filter((f) => AI_FIELD_TYPES.has(f.type) && !(f.name in input.draft.values) && !f.fromText)
-    .map((f) => ({ name: f.name, type: f.type, label: f.label.en, ...(f.options ? { options: f.options.map((o) => o.value) } : {}), ...(f.unit ? { unit: f.unit } : {}) }));
+    .map((f) => ({
+      name: f.name,
+      type: f.type,
+      label: f.label.en,
+      ...(f.options ? { options: f.options.map((o) => o.value) } : {}),
+      ...(f.unit ? { unit: f.unit } : {}),
+    }));
   return fields.length ? { today: input.today, text, jobs: [], fields } : null;
 }
 
@@ -105,7 +122,9 @@ export function assistantAiJob(input: AssistantAiInput, raw: unknown): string | 
 
 /** The draft with the reader's values filled where the rules left a gap, each marked 'ai' for the person to check. */
 export function assistantAiFill(draft: AssistantDraft, action: AssistantAction, input: AssistantAiInput, raw: unknown): AssistantDraft {
-  const values = Array.isArray((raw as { values?: unknown } | null)?.values) ? ((raw as { values: unknown[] }).values as { name?: unknown; value?: unknown }[]) : [];
+  const values = Array.isArray((raw as { values?: unknown } | null)?.values)
+    ? ((raw as { values: unknown[] }).values as { name?: unknown; value?: unknown }[])
+    : [];
   const asked = new Set(input.fields.map((f) => f.name));
   const next: AssistantDraft = { ...draft, values: { ...draft.values }, origins: { ...draft.origins }, notes: [...draft.notes] };
   let filled = 0;
@@ -121,9 +140,13 @@ export function assistantAiFill(draft: AssistantDraft, action: AssistantAction, 
     next.origins[x.name] = 'ai';
     filled++;
   }
-  if (filled) next.notes.push(`The online reader filled ${filled} field${filled === 1 ? '' : 's'}: check ${filled === 1 ? 'it' : 'them'} before Send.`);
+  if (filled)
+    next.notes.push(
+      `The online reader filled ${filled} field${filled === 1 ? '' : 's'}: check ${filled === 1 ? 'it' : 'them'} before Send.`,
+    );
   next.missing = action.fields.filter((f) => f.required && !(f.name in next.values)).map((f) => f.name);
   return next;
 }
 
-export const assistantAiOutTokens = (input: AssistantAiInput): number => Math.min(800, 60 + 40 * input.fields.length + (input.jobs.length ? 20 : 0));
+export const assistantAiOutTokens = (input: AssistantAiInput): number =>
+  Math.min(800, 60 + 40 * input.fields.length + (input.jobs.length ? 20 : 0));

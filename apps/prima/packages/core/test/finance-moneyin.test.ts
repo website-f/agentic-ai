@@ -99,9 +99,17 @@ describe('Billing to invoice (suggestion 1)', () => {
       period: '2026-09',
       reason: 'Site suspended all of September (client letter on file)',
     });
-    await expect(svc.financeControls.billingAction(de1, C, 'check', { contractId: 'ct-mock-m1', period: '2026-09', comment: 'ok' })).rejects.toThrow();
-    expect(finMoneyInExceptions(F(), ds.contracts, '2026-09', TODAY).map((e) => e.text)).toEqual([expect.stringMatching(/waiting for someone else to check/)]);
-    await svc.financeControls.billingAction(dep, C, 'check', { contractId: 'ct-mock-m1', period: '2026-09', comment: 'Suspension letter seen' });
+    await expect(
+      svc.financeControls.billingAction(de1, C, 'check', { contractId: 'ct-mock-m1', period: '2026-09', comment: 'ok' }),
+    ).rejects.toThrow();
+    expect(finMoneyInExceptions(F(), ds.contracts, '2026-09', TODAY).map((e) => e.text)).toEqual([
+      expect.stringMatching(/waiting for someone else to check/),
+    ]);
+    await svc.financeControls.billingAction(dep, C, 'check', {
+      contractId: 'ct-mock-m1',
+      period: '2026-09',
+      comment: 'Suspension letter seen',
+    });
     expect(finMoneyInExceptions(F(), ds.contracts, '2026-09', TODAY)).toEqual([]);
     view = (await svc.financeControls.view(de1, C)).moneyIn;
     expect(view.billing.map((r) => r.status).sort()).toEqual(['invoiced', 'none_checked']);
@@ -127,7 +135,10 @@ describe('Government claims (suggestion 2)', () => {
     expect(home.some((t) => /late government claim\(s\) not followed up/.test(t.title))).toBe(true);
     expect(finMoneyInExceptions(F(), null, '2026-09', TODAY).some((e) => e.key === `govt:${c.id}`)).toBe(true);
     await expect(svc.financeControls.govtAction(de1, C, 'follow', { claimId: c.id, comment: 'ok' })).rejects.toThrow(/Say why|at least/);
-    await svc.financeControls.govtAction(de1, C, 'follow', { claimId: c.id, comment: 'Called Puan Aminah at JKR finance: in iGFMAS for payment next week' });
+    await svc.financeControls.govtAction(de1, C, 'follow', {
+      claimId: c.id,
+      comment: 'Called Puan Aminah at JKR finance: in iGFMAS for payment next week',
+    });
     expect(finMoneyInExceptions(F(), null, '2026-09', TODAY).some((e) => e.key === `govt:${c.id}`)).toBe(false);
     // The payment arrives: loading the statement finds it by the invoice number.
     const bankId = F().banks[0].id;
@@ -136,7 +147,14 @@ describe('Government claims (suggestion 2)', () => {
       '2026-09-15,CASH DEP UNKNOWN,,1200.00',
       '2026-09-16,IBG CREDIT KLIENT XYZ,,780.00',
     ].join('\n');
-    await svc.financeControls.statementAction(de2, C, 'load', { bankId, period: '2026-09', opening: 1000, closing: 57301.5, csv, source: 'm2u-oct.csv' });
+    await svc.financeControls.statementAction(de2, C, 'load', {
+      bankId,
+      period: '2026-09',
+      opening: 1000,
+      closing: 57301.5,
+      csv,
+      source: 'm2u-oct.csv',
+    });
     const claim = F().govtClaims!.find((x) => x.id === c.id)!;
     expect(claim.status).toBe('paid');
     expect(claim.paid).toMatchObject({ how: 'auto', amount: 54321.5, date: '2026-09-14' });
@@ -144,7 +162,11 @@ describe('Government claims (suggestion 2)', () => {
     const st = F().statements!.find((s) => s.bankId === bankId && s.period === '2026-09')!;
     const line = st.lines.find((l) => l.match?.kind === 'govt')!;
     const lead = await svc.user('u-fin-t1-lead');
-    await svc.financeControls.statementAction(lead, C, 'unmatch', { statementId: st.id, lineId: line.id, comment: 'Wrong account, testing the unmatch' });
+    await svc.financeControls.statementAction(lead, C, 'unmatch', {
+      statementId: st.id,
+      lineId: line.id,
+      comment: 'Wrong account, testing the unmatch',
+    });
     expect(F().govtClaims!.find((x) => x.id === c.id)!.status).toBe('submitted');
   });
 });
@@ -155,17 +177,33 @@ describe('Unidentified money in (suggestion 5)', () => {
     const [de1, de2, dep] = await who(svc, 'u-fin-t1-de1', 'u-fin-t1-de2', 'u-fin-t1-dep');
     const bankId = F().banks[0].id;
     const csv = ['2026-09-15,CASH DEP UNKNOWN,,1200.00', '2026-09-28,IBG CREDIT KLIENT XYZ,,780.00'].join('\n');
-    await svc.financeControls.statementAction(de2, C, 'load', { bankId, period: '2026-09', opening: 1000, closing: 2980, csv, source: 'm2u-oct.csv' });
+    await svc.financeControls.statementAction(de2, C, 'load', {
+      bankId,
+      period: '2026-09',
+      opening: 1000,
+      closing: 2980,
+      csv,
+      source: 'm2u-oct.csv',
+    });
     let mi = (await svc.financeControls.view(de1, C)).moneyIn;
     expect(mi.unidentified.map((u) => [u.amount, u.late])).toEqual([
       [1200, true],
       [780, true],
     ]);
     expect(mi.unidentified[1].allocateBy).toBe('2026-10-05');
-    expect(finMoneyInExceptions(F(), null, '2026-09', TODAY).map((e) => e.key)).toEqual([expect.stringMatching(/^unid:/), expect.stringMatching(/^unid:/)]);
+    expect(finMoneyInExceptions(F(), null, '2026-09', TODAY).map((e) => e.key)).toEqual([
+      expect.stringMatching(/^unid:/),
+      expect.stringMatching(/^unid:/),
+    ]);
     const u = mi.unidentified[0];
     await expect(
-      svc.financeControls.moneyInAction(de1, C, 'allocate', { statementId: u.statementId, lineId: u.lineId, to: 'other', ref: 'x1', payer: 'Unknown' }),
+      svc.financeControls.moneyInAction(de1, C, 'allocate', {
+        statementId: u.statementId,
+        lineId: u.lineId,
+        to: 'other',
+        ref: 'x1',
+        payer: 'Unknown',
+      }),
     ).rejects.toThrow();
     await svc.financeControls.moneyInAction(de1, C, 'allocate', {
       statementId: u.statementId,
@@ -176,9 +214,13 @@ describe('Unidentified money in (suggestion 5)', () => {
     });
     // Waiting for a check: named at the close; the allocator cannot check it.
     expect(finMoneyInExceptions(F(), null, '2026-09', TODAY).map((e) => e.key.split(':')[0])).toEqual(['unid', 'alloc']);
-    await expect(svc.financeControls.moneyInAction(de1, C, 'check', { statementId: u.statementId, lineId: u.lineId, comment: 'ok' })).rejects.toThrow();
+    await expect(
+      svc.financeControls.moneyInAction(de1, C, 'check', { statementId: u.statementId, lineId: u.lineId, comment: 'ok' }),
+    ).rejects.toThrow();
     // A data entry clerk is not a checker.
-    await expect(svc.financeControls.moneyInAction(de2, C, 'check', { statementId: u.statementId, lineId: u.lineId, comment: 'ok' })).rejects.toThrow();
+    await expect(
+      svc.financeControls.moneyInAction(de2, C, 'check', { statementId: u.statementId, lineId: u.lineId, comment: 'ok' }),
+    ).rejects.toThrow();
     expect((await svc.financeControls.home(dep)).some((t) => /allocation\(s\) to check/.test(t.title))).toBe(true);
     await svc.financeControls.moneyInAction(dep, C, 'check', {
       statementId: u.statementId,
@@ -206,10 +248,22 @@ describe('Stamp duty and the refund of a cancelled agreement (suggestion 19)', (
     // Past the 30 days: late on home and at the close.
     expect((await svc.financeControls.home(dep)).some((t) => /past the 30-day stamping limit/.test(t.title))).toBe(true);
     await expect(
-      svc.financeControls.stampAction(de1, C, 'stamped', { stampId: it0.id, certNo: 'ADJ-2026-0001', on: '2026-10-20', duty: 600, penalty: 0 }),
+      svc.financeControls.stampAction(de1, C, 'stamped', {
+        stampId: it0.id,
+        certNo: 'ADJ-2026-0001',
+        on: '2026-10-20',
+        duty: 600,
+        penalty: 0,
+      }),
     ).rejects.toThrow(/law's penalty is RM60\.00/);
     // s.47A(1): within 3 months of the deadline, RM50 or 10% of the duty (RM60 here); the law's figure needs no reason.
-    await svc.financeControls.stampAction(de1, C, 'stamped', { stampId: it0.id, certNo: 'ADJ-2026-0001', on: '2026-10-20', duty: 600, penalty: 60 });
+    await svc.financeControls.stampAction(de1, C, 'stamped', {
+      stampId: it0.id,
+      certNo: 'ADJ-2026-0001',
+      on: '2026-10-20',
+      duty: 600,
+      penalty: 60,
+    });
     await expect(svc.financeControls.stampAction(de1, C, 'check', { stampId: it0.id, comment: 'mine' })).rejects.toThrow();
     await svc.financeControls.stampAction(dep, C, 'check', { stampId: it0.id, comment: 'Certificate matches STAMPS' });
     // Cancelled: the refund ("unstamp") procedure.
@@ -220,17 +274,22 @@ describe('Stamp duty and the refund of a cancelled agreement (suggestion 19)', (
     });
     // s.57: the law allows 12 months from the agreement's date; Prima's target is 30 days from the cancellation.
     expect(F().stampDuty!.find((x) => x.id === it0.id)!.refund).toMatchObject({ claimBy: '2026-11-24', lawBy: '2027-09-15' });
-    await expect(svc.financeControls.stampAction(de1, C, 'docs', { stampId: it0.id, docs: ['Stamped agreement', 'Termination letter'] })).rejects.toThrow(
-      /at least 3/,
-    );
+    await expect(
+      svc.financeControls.stampAction(de1, C, 'docs', { stampId: it0.id, docs: ['Stamped agreement', 'Termination letter'] }),
+    ).rejects.toThrow(/at least 3/);
     await svc.financeControls.stampAction(de1, C, 'docs', {
       stampId: it0.id,
-      docs: ['Stamped agreement + certificate ADJ-2026-0001', 'Mutual termination letter', 'Receipt for duty paid', 'Statutory declaration'],
+      docs: [
+        'Stamped agreement + certificate ADJ-2026-0001',
+        'Mutual termination letter',
+        'Receipt for duty paid',
+        'Statutory declaration',
+      ],
     });
     // Neither the opener nor the preparer submits.
-    await expect(svc.financeControls.stampAction(de1, C, 'submit', { stampId: it0.id, on: '2026-10-28', ref: 'STAMPS-RF-01' })).rejects.toThrow(
-      /someone other/,
-    );
+    await expect(
+      svc.financeControls.stampAction(de1, C, 'submit', { stampId: it0.id, on: '2026-10-28', ref: 'STAMPS-RF-01' }),
+    ).rejects.toThrow(/someone other/);
     await svc.financeControls.stampAction(de2, C, 'submit', { stampId: it0.id, on: '2026-10-28', ref: 'STAMPS-RF-01' });
     await svc.financeControls.stampAction(lead, C, 'outcome', {
       stampId: it0.id,

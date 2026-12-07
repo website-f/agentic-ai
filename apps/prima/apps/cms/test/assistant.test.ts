@@ -21,17 +21,46 @@ function clock() {
 /** The demo directory plus three more sample sites of a second sample company, so group-wide patterns can be tested. */
 function bigDirectory(): Directory {
   const d = demoDirectory(T0);
-  d.companies.push({ id: 'co-sample', name: 'Sample Security Sdn Bhd', contacts: { company_manager: { name: 'Sample CM 2', phone: '+60 3-0000 0201' } } });
+  d.companies.push({
+    id: 'co-sample',
+    name: 'Sample Security Sdn Bhd',
+    contacts: { company_manager: { name: 'Sample CM 2', phone: '+60 3-0000 0201' } },
+  });
   for (const n of [1, 2, 3]) {
-    d.sites.push({ id: `site-s${n}`, companyId: 'co-sample', name: `Sample Site ${n}`, sector: 'private', contacts: { site_supervisor: { name: `Sample Supervisor ${n}`, phone: `+60 3-0000 03${n}0` } } });
+    d.sites.push({
+      id: `site-s${n}`,
+      companyId: 'co-sample',
+      name: `Sample Site ${n}`,
+      sector: 'private',
+      contacts: { site_supervisor: { name: `Sample Supervisor ${n}`, phone: `+60 3-0000 03${n}0` } },
+    });
     d.devices.push({ id: `cam-s${n}`, siteId: `site-s${n}`, kind: 'camera', silentAfterMin: 10 });
-    d.shifts.push({ id: `sh-s${n}`, siteId: `site-s${n}`, postName: 'Gate', guardId: `g-s${n}`, guardName: `Sample Guard S${n}`, start: new Date(T0.getTime() + 60 * 60_000).toISOString(), end: new Date(T0.getTime() + 13 * 60 * 60_000).toISOString() });
+    d.shifts.push({
+      id: `sh-s${n}`,
+      siteId: `site-s${n}`,
+      postName: 'Gate',
+      guardId: `g-s${n}`,
+      guardName: `Sample Guard S${n}`,
+      start: new Date(T0.getTime() + 60 * 60_000).toISOString(),
+      end: new Date(T0.getTime() + 13 * 60 * 60_000).toISOString(),
+    });
   }
   return d;
 }
 
 function ev(id: string, kind: EventKind, siteId: string, deviceId: string, at: Date, companyId = 'co-jbk'): CmsEvent {
-  return makeEvent({ id, kind, companyId, siteId, deviceId, source: 'test', summary: `${kind} sample`, detail: {}, occurredAt: at.toISOString(), receivedAt: at.toISOString() });
+  return makeEvent({
+    id,
+    kind,
+    companyId,
+    siteId,
+    deviceId,
+    source: 'test',
+    summary: `${kind} sample`,
+    detail: {},
+    occurredAt: at.toISOString(),
+    receivedAt: at.toISOString(),
+  });
 }
 
 function setup(d: Directory = demoDirectory(T0)) {
@@ -48,7 +77,8 @@ describe('monitoring assistant: groups alarms that belong together', () => {
     c.add(5);
     hub.ingest(ev('e-gate', 'GATE_PLATE_UNKNOWN', 'site-jbk-plaza', 'anpr-gate-in', c.now()));
     c.add(6); // cam-vault-1 silent for 11 minutes, others heard
-    for (const id of ['nvr-vault', 'panel-vault', 'cam-gate-1', 'anpr-gate-in', 'gate-main', 'panel-plaza', 'trk-cit-1']) hub.heartbeat(id, c.now());
+    for (const id of ['nvr-vault', 'panel-vault', 'cam-gate-1', 'anpr-gate-in', 'gate-main', 'panel-plaza', 'trk-cit-1'])
+      hub.heartbeat(id, c.now());
     hub.tick();
     hub.ingest(ev('e-vault', 'VAULT_DOOR_UNMATCHED', 'site-jbk-vault', 'panel-vault', c.now()));
     const v = view();
@@ -99,13 +129,19 @@ describe('monitoring assistant: groups alarms that belong together', () => {
     hub.ingest(ev('e1', 'INTRUSION', 'site-jbk-plaza', 'panel-plaza', c.now()));
     c.add(ASSISTANT_RULES.sameSiteWindowMin + 1);
     hub.ingest(ev('e2', 'DOOR_FORCED', 'site-jbk-plaza', 'gate-main', c.now()));
-    assert.deepEqual(view().findings.map((f) => f.pattern).sort(), ['single', 'single']);
+    assert.deepEqual(
+      view()
+        .findings.map((f) => f.pattern)
+        .sort(),
+      ['single', 'single'],
+    );
   });
 
   it('reads two devices going silent together at one site as a likely power or network cut', () => {
     const { c, hub, view } = setup();
     c.add(11);
-    for (const id of ['cam-vault-1', 'nvr-vault', 'panel-vault', 'anpr-gate-in', 'gate-main', 'panel-plaza', 'trk-cit-1']) hub.heartbeat(id, c.now());
+    for (const id of ['cam-vault-1', 'nvr-vault', 'panel-vault', 'anpr-gate-in', 'gate-main', 'panel-plaza', 'trk-cit-1'])
+      hub.heartbeat(id, c.now());
     // Only cam-gate-1 is silent so far: one device is not a site cut.
     hub.tick();
     assert.equal(view().findings[0].pattern, 'single');
@@ -130,7 +166,10 @@ describe('monitoring assistant: groups alarms that belong together', () => {
     assert.ok(f.siteIds.length >= ASSISTANT_RULES.wideMinSites);
     assert.ok(f.suggestions[0].includes('suapan kehadiran dan rondaan JA'));
     for (const id of f.alarmIds) assert.equal(hub.alarms.get(id)?.state, 'open');
-    assert.equal(hub.queue().length, v.findings.reduce((n, x) => n + x.alarmIds.length, 0));
+    assert.equal(
+      hub.queue().length,
+      v.findings.reduce((n, x) => n + x.alarmIds.length, 0),
+    );
   });
 });
 
@@ -160,7 +199,13 @@ describe('monitoring assistant: ranks with reasons and never decides', () => {
     view();
     view();
     assert.equal(JSON.stringify({ alarms: [...hub.alarms.values()], n: hub.notifications, a: hub.audit, q: hub.toPrima.length }), before);
-    assert.deepEqual(view().limits, { decides: false, commands: false, hidesAlarms: false, outsideService: false, thresholdsProposed: true });
+    assert.deepEqual(view().limits, {
+      decides: false,
+      commands: false,
+      hidesAlarms: false,
+      outsideService: false,
+      thresholdsProposed: true,
+    });
   });
 
   it('suggests maintenance for a device with many false alarms but never lowers its new alarm', () => {
@@ -238,12 +283,18 @@ describe('monitoring assistant: watches the connected systems', () => {
 
 describe('monitoring assistant: operator screen routes', () => {
   const OP = 'operator-key-for-tests-only-0001';
-  const cfg: ServerConfig = { operators: new Map([[OP, 'Test Operator']]), gateway: { key: 'gw', secret: 'gw-secret' }, prima: { key: 'pr', secret: 'pr-secret' } };
+  const cfg: ServerConfig = {
+    operators: new Map([[OP, 'Test Operator']]),
+    gateway: { key: 'gw', secret: 'gw-secret' },
+    prima: { key: 'pr', secret: 'pr-secret' },
+  };
 
   it('needs an operator key, and records feedback without changing any alarm', async () => {
     const hub = new Hub(demoDirectory(T0), () => T0);
     hub.ingest(ev('e1', 'INTRUSION', 'site-jbk-plaza', 'panel-plaza', T0));
-    const srv = createServer((req, res) => void handler(cfg, { hub, lists: new GateLists(), routes: new Map() }, () => T0.getTime())(req, res));
+    const srv = createServer(
+      (req, res) => void handler(cfg, { hub, lists: new GateLists(), routes: new Map() }, () => T0.getTime())(req, res),
+    );
     await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
     const auth = { authorization: `Bearer ${OP}`, 'content-type': 'application/json' };
@@ -252,7 +303,8 @@ describe('monitoring assistant: operator screen routes', () => {
       const v = (await (await fetch(`${base}/api/assistant`, { headers: auth })).json()) as { findings: { key: string }[] };
       assert.equal(v.findings.length, 1);
       const before = JSON.stringify([...hub.alarms.values()]);
-      const post = (body: unknown, headers: Record<string, string> = auth) => fetch(`${base}/api/assistant/feedback`, { method: 'POST', headers, body: JSON.stringify(body) });
+      const post = (body: unknown, headers: Record<string, string> = auth) =>
+        fetch(`${base}/api/assistant/feedback`, { method: 'POST', headers, body: JSON.stringify(body) });
       assert.equal((await post({ key: v.findings[0].key, useful: true }, { 'content-type': 'application/json' })).status, 401);
       assert.equal((await post({ key: v.findings[0].key })).status, 400);
       assert.equal((await post({ key: 'not a key', useful: false })).status, 400);

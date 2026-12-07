@@ -5,14 +5,22 @@ const { openPersonaChooser } = require('./browser-persona.cjs');
 function fixture(initial = 'loading') {
   let state = initial;
   let wake;
-  const ready = new Promise(resolve => { wake = resolve; });
+  const ready = new Promise((resolve) => {
+    wake = resolve;
+  });
   const calls = [];
   const selectors = [];
   let waitError;
-  const locator = kinds => ({
-    first() { return this; },
-    last() { return this; },
-    or(other) { return locator([...kinds, ...other.kinds]); },
+  const locator = (kinds) => ({
+    first() {
+      return this;
+    },
+    last() {
+      return this;
+    },
+    or(other) {
+      return locator([...kinds, ...other.kinds]);
+    },
     kinds,
     async waitFor(options) {
       assert.deepEqual(options, { state: 'visible' });
@@ -21,8 +29,12 @@ function fixture(initial = 'loading') {
       if (waitError) throw waitError;
       assert(kinds.includes(state), `Expected ${kinds} while state is ${state}`);
     },
-    async isVisible() { return kinds.includes(state); },
-    async count() { return kinds.includes(state) ? 1 : 0; },
+    async isVisible() {
+      return kinds.includes(state);
+    },
+    async count() {
+      return kinds.includes(state) ? 1 : 0;
+    },
     async click() {
       calls.push(`click:${kinds.join('|')}`);
       assert(kinds.includes(state), 'Must not click a switch that does not exist during bootstrap');
@@ -31,7 +43,8 @@ function fixture(initial = 'loading') {
     },
   });
   return {
-    calls, selectors,
+    calls,
+    selectors,
     page: {
       async waitForTimeout() {},
       locator(selector, options) {
@@ -48,13 +61,21 @@ function fixture(initial = 'loading') {
         return locator(['more']);
       },
     },
-    show(next) { state = next; wake(); },
-    fail(error) { waitError = error; wake(); },
+    show(next) {
+      state = next;
+      wake();
+    },
+    fail(error) {
+      waitError = error;
+      wake();
+    },
   };
 }
 
 // Let the helper reach its readiness wait (it pauses briefly before looking).
-async function settle() { for (let i = 0; i < 20; i += 1) await new Promise(resolve => setImmediate(resolve)); }
+async function settle() {
+  for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setImmediate(resolve));
+}
 
 function assertExactSwitch(selectors, name) {
   assert.equal(selectors.length, 1);
@@ -77,7 +98,7 @@ test('delayed initial chooser does not attempt to switch an unsigned-in user', a
 test('already visible chooser requires no switch action', async () => {
   const f = fixture('chooser');
   await openPersonaChooser(f.page, 'Switch person');
-  assert(!f.calls.some(call => call.startsWith('click:')));
+  assert(!f.calls.some((call) => call.startsWith('click:')));
 });
 
 test('signed-in screen opens chooser exactly once and waits for it', async () => {
@@ -91,10 +112,10 @@ test('a delayed signed-in screen still switches after the actual UI is ready', a
   const f = fixture();
   const pending = openPersonaChooser(f.page, 'Tukar user');
   await settle();
-  assert(!f.calls.some(call => call.startsWith('click:')));
+  assert(!f.calls.some((call) => call.startsWith('click:')));
   f.show('switch');
   await pending;
-  assert.equal(f.calls.filter(call => call.startsWith('click:')).length, 1);
+  assert.equal(f.calls.filter((call) => call.startsWith('click:')).length, 1);
 });
 
 test('readiness timeout is reported, never swallowed or treated as a pass', async () => {
@@ -103,12 +124,12 @@ test('readiness timeout is reported, never swallowed or treated as a pass', asyn
   const pending = openPersonaChooser(f.page, 'Switch person');
   await settle();
   f.fail(failure);
-  await assert.rejects(pending, error => {
+  await assert.rejects(pending, (error) => {
     assert.match(error.message, /Persona UI readiness failed.*Switch person/);
     assert.equal(error.cause, failure);
     return true;
   });
-  assert(!f.calls.some(call => call.startsWith('click:')));
+  assert(!f.calls.some((call) => call.startsWith('click:')));
 });
 
 // Regression for the combined CRM dictionary: mixed-locale Reason now correctly becomes Sebab.
@@ -124,19 +145,43 @@ function sourceModule(file, overrides = {}) {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
   }).outputText;
   const module = { exports: {} };
-  new Function('require', 'module', 'exports', code)(id => Object.hasOwn(overrides, id) ? overrides[id] : require(id), module, module.exports);
+  new Function('require', 'module', 'exports', code)(
+    (id) => (Object.hasOwn(overrides, id) ? overrides[id] : require(id)),
+    module,
+    module.exports,
+  );
   return module.exports;
 }
 const leaveScript = () => fs.readFileSync(path.join(__dirname, 'hr-leave-browser-uat.cjs'), 'utf8');
 
 test('HR leave journey pins English before reload and uses its English account controls', async () => {
   const source = leaveScript();
-  const setup = source.match(/await p\.evaluate\(\(\) => \{ localStorage\.clear\(\); localStorage\.setItem\('prima\.lang', 'en'\); \}\); await p\.reload\(\);/);
+  const setup = source.match(
+    /await p\.evaluate\(\(\) => \{ localStorage\.clear\(\); localStorage\.setItem\('prima\.lang', 'en'\); \}\); await p\.reload\(\);/,
+  );
   assert(setup, 'English locale must be stored after clear and before reload');
-  const state = new Map([['prima.lang', 'mix'], ['prima-demo-user', 'stale-user']]);
+  const state = new Map([
+    ['prima.lang', 'mix'],
+    ['prima-demo-user', 'stale-user'],
+  ]);
   const events = [];
-  const localStorage = { clear() { events.push('clear'); state.clear(); }, setItem(k, v) { events.push(`set:${k}:${v}`); state.set(k, v); } };
-  const p = { evaluate: async fn => fn(), reload: async () => { events.push('reload'); assert.equal(state.get('prima.lang'), 'en'); } };
+  const localStorage = {
+    clear() {
+      events.push('clear');
+      state.clear();
+    },
+    setItem(k, v) {
+      events.push(`set:${k}:${v}`);
+      state.set(k, v);
+    },
+  };
+  const p = {
+    evaluate: async (fn) => fn(),
+    reload: async () => {
+      events.push('reload');
+      assert.equal(state.get('prima.lang'), 'en');
+    },
+  };
   await new Function('p', 'localStorage', 'return (async()=>{' + setup[0] + '})()')(p, localStorage);
   assert.deepEqual(events, ['clear', 'set:prima.lang:en', 'reload']);
   assert.match(source, /openPersonaChooser\(p, 'Switch person'\)/);
@@ -149,8 +194,8 @@ test('every literal HR leave role/label locator stays unchanged in English, incl
   assert.equal(tr('Reason', 'mix'), 'Sebab');
   assert.equal(tr('Reason', 'en'), 'Reason');
   const source = leaveScript();
-  const labels = [...source.matchAll(/getByLabel\('([^']+)'/g)].map(m => m[1]);
-  const roles = [...source.matchAll(/getByRole\('[^']+', \{ name: '([^']+)'/g)].map(m => m[1]);
+  const labels = [...source.matchAll(/getByLabel\('([^']+)'/g)].map((m) => m[1]);
+  const roles = [...source.matchAll(/getByRole\('[^']+', \{ name: '([^']+)'/g)].map((m) => m[1]);
   const names = new Set([...labels, ...roles, 'My details', 'HR monitor', 'HR', 'Clock', 'Approve', 'Consent', 'Switch person']);
   assert(names.size >= 20);
   for (const name of names) assert.equal(tr(name, 'en'), name, `English locator translated: ${name}`);
@@ -161,20 +206,61 @@ function leaveComponents(openDecision = false) {
     Chip: ({ children }) => React.createElement('span', null, children),
     ErrorNotice: () => null,
     Loading: () => null,
-    notify: () => { throw Error('No effects in render contract'); },
-    dateLabel: x => x,
-    dateTimeLabel: x => x,
-    useAction: () => ({ busy: false, error: null, run: () => { throw Error('No actions in render contract'); } }),
-    useLoad: () => ({ data: { rule: { id: 'test', value: 12 }, rows: [{
-      request: { id: 'synthetic', kind: 'ANNUAL', from: '2026-11-16', to: '2026-11-17', days: 2, reason: 'Synthetic', requestedAt: '2026-11-06', requestedBy: 'Synthetic', proofIds: [] },
-      person: { name: 'Synthetic', staffNo: 'TEST' }, companyName: 'Synthetic', canDecide: true, staffLeave: true,
-    }] }, error: null }),
+    notify: () => {
+      throw Error('No effects in render contract');
+    },
+    dateLabel: (x) => x,
+    dateTimeLabel: (x) => x,
+    useAction: () => ({
+      busy: false,
+      error: null,
+      run: () => {
+        throw Error('No actions in render contract');
+      },
+    }),
+    useLoad: () => ({
+      data: {
+        rule: { id: 'test', value: 12 },
+        rows: [
+          {
+            request: {
+              id: 'synthetic',
+              kind: 'ANNUAL',
+              from: '2026-11-16',
+              to: '2026-11-17',
+              days: 2,
+              reason: 'Synthetic',
+              requestedAt: '2026-11-06',
+              requestedBy: 'Synthetic',
+              proofIds: [],
+            },
+            person: { name: 'Synthetic', staffNo: 'TEST' },
+            companyName: 'Synthetic',
+            canDecide: true,
+            staffLeave: true,
+          },
+        ],
+      },
+      error: null,
+    }),
   };
-  const proof = sourceModule('apps/web/src/views/Proof.tsx', { '../api': { api: { mode: 'demo' } }, '../save': { saveFile: () => {} }, '../ui': ui, './Camera': { EvidenceCamera: () => null } });
-  const vcRecord = sourceModule('apps/web/src/views/VcRecord.tsx', { '../named': sourceModule('apps/web/src/named.tsx'), '../ui': ui, './Proof': proof });
+  const proof = sourceModule('apps/web/src/views/Proof.tsx', {
+    '../api': { api: { mode: 'demo' } },
+    '../save': { saveFile: () => {} },
+    '../ui': ui,
+    './Camera': { EvidenceCamera: () => null },
+  });
+  const vcRecord = sourceModule('apps/web/src/views/VcRecord.tsx', {
+    '../named': sourceModule('apps/web/src/named.tsx'),
+    '../ui': ui,
+    './Proof': proof,
+  });
   return sourceModule('apps/web/src/views/Leave.tsx', {
-    '../api': { api: {} }, '../ui': ui, './Proof': proof, './VcRecord': vcRecord,
-    react: openDecision ? { ...React, useState: initial => React.useState(initial === false ? true : initial) } : React,
+    '../api': { api: {} },
+    '../ui': ui,
+    './Proof': proof,
+    './VcRecord': vcRecord,
+    react: openDecision ? { ...React, useState: (initial) => React.useState(initial === false ? true : initial) } : React,
   });
 }
 
@@ -182,12 +268,28 @@ test('annual, sick, corrected sick and HR decision renders expose every leave la
   const { LeaveForm } = leaveComponents();
   const prefill = { kind: 'ANNUAL', from: '2026-11-16', to: '2026-11-17', reason: 'Synthetic' };
   const annual = renderToStaticMarkup(React.createElement(LeaveForm, { personId: 'synthetic', prefill, onDone() {} }));
-  const sick = renderToStaticMarkup(React.createElement(LeaveForm, { personId: 'synthetic', prefill: { ...prefill, kind: 'SICK' }, onDone() {} }));
-  const correction = renderToStaticMarkup(React.createElement(LeaveForm, { personId: 'synthetic', prefill: { ...prefill, kind: 'SICK', correctsId: 'refused', reusedDocs: 1, clinic: 'Synthetic Clinic', illness: 'Synthetic illness', mcNo: 'MC-TEST' }, onDone() {} }));
+  const sick = renderToStaticMarkup(
+    React.createElement(LeaveForm, { personId: 'synthetic', prefill: { ...prefill, kind: 'SICK' }, onDone() {} }),
+  );
+  const correction = renderToStaticMarkup(
+    React.createElement(LeaveForm, {
+      personId: 'synthetic',
+      prefill: {
+        ...prefill,
+        kind: 'SICK',
+        correctsId: 'refused',
+        reusedDocs: 1,
+        clinic: 'Synthetic Clinic',
+        illness: 'Synthetic illness',
+        mcNo: 'MC-TEST',
+      },
+      onDone() {},
+    }),
+  );
   const { LeavePanel } = leaveComponents(true);
   const decision = renderToStaticMarkup(React.createElement(LeavePanel));
   const rendered = annual + sick + correction + decision;
-  const labels = new Set([...leaveScript().matchAll(/getByLabel\('([^']+)'/g)].map(m => m[1]));
+  const labels = new Set([...leaveScript().matchAll(/getByLabel\('([^']+)'/g)].map((m) => m[1]));
   for (const label of labels) assert(rendered.includes(`aria-label="${label}"`), `Missing rendered accessible label: ${label}`);
   assert.match(sick, /type="file"/);
   assert.match(sick, />Send request<\/button>/);

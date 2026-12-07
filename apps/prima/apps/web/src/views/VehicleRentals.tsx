@@ -5,12 +5,14 @@ import { useState } from 'react';
 import { api, type VehicleRentals } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
+import { rmOr } from '../money';
+
+const rm = rmOr('Unknown');
 
 /** Today in Malaysia, whatever the device's clock zone (the app keeps Malaysian dates). */
 const mytNow = () => new Date(Date.now() + 8 * 3_600_000).toISOString();
 
 type Row = VehicleRentals['vehicles'][number];
-const rm = (n: number | null) => (n == null ? 'Unknown' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const monthsAround = (m: string, back: number, ahead: number) =>
   Array.from({ length: back + ahead + 1 }, (_, i) => {
     const d = new Date(`${m}-15T00:00:00Z`);
@@ -35,26 +37,29 @@ export function VehicleRentalsPanel() {
         <div className="panel-head" style={{ flexWrap: 'wrap', gap: 6 }}>
           <h3>Rented vehicles</h3>
           <Select className="select" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
-            {monthsAround(today, 6, 0).reverse().map((m) => (
-              <option key={m} value={m}>
-                {m}
-              </option>
-            ))}
+            {monthsAround(today, 6, 0)
+              .reverse()
+              .map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
           </Select>
         </div>
         <div className="panel-body">
-        <Help className="muted small">
-          Perfect Global Logistics manages the group&apos;s vehicles and rents them to each company. A vehicle owned by one company can be used by another:
-          the Transport department records which vehicles are rented, from when, and which company uses each one; the rent goes to the company using it on
-          the month&apos;s last day. The Finance Director or the CEO sets each rent from the agreement. Every change needs a reason and is kept.
-        </Help>
-        {data.canRecord && <StartRental data={data} />}
-        <div className="list">
-          {data.vehicles.length === 0 && <div className="empty">No rented vehicles recorded.</div>}
-          {data.vehicles.map((v) => (
-            <RentalLine key={v.vehicleId} v={v} data={data} />
-          ))}
-        </div>
+          <Help className="muted small">
+            Perfect Global Logistics manages the group&apos;s vehicles and rents them to each company. A vehicle owned by one company can be
+            used by another: the Transport department records which vehicles are rented, from when, and which company uses each one; the
+            rent goes to the company using it on the month&apos;s last day. The Finance Director or the CEO sets each rent from the
+            agreement. Every change needs a reason and is kept.
+          </Help>
+          {data.canRecord && <StartRental data={data} />}
+          <div className="list">
+            {data.vehicles.length === 0 && <div className="empty">No rented vehicles recorded.</div>}
+            {data.vehicles.map((v) => (
+              <RentalLine key={v.vehicleId} v={v} data={data} />
+            ))}
+          </div>
         </div>
       </section>
       <section className="panel">
@@ -62,7 +67,12 @@ export function VehicleRentalsPanel() {
           <h3>Vehicle rent bills {data.month} (draft)</h3>
         </div>
         <Kpis>
-          <Kpi label="Known rent" value={rm(data.total.known)} tone={data.total.unknownBills ? 'warn' : 'ok'} note={data.total.unknownBills ? `plus ${data.total.unknownBills} bill(s) Unknown` : 'all known'} />
+          <Kpi
+            label="Known rent"
+            value={rm(data.total.known)}
+            tone={data.total.unknownBills ? 'warn' : 'ok'}
+            note={data.total.unknownBills ? `plus ${data.total.unknownBills} bill(s) Unknown` : 'all known'}
+          />
         </Kpis>
         <div className="table-wrap" tabIndex={0}>
           <table className="table">
@@ -119,24 +129,57 @@ function StartRental({ data }: { data: VehicleRentals }) {
   return (
     <div style={{ display: 'grid', gap: 6, marginBottom: 8 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Named label="Vehicle"><Select className="input" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)} style={{ width: 'auto' }}>
-          <option value="">Vehicle…</option>
-          {data.notRented.map((v) => (
-            <option key={v.vehicleId} value={v.vehicleId}>
-              {v.plate} · {v.companyName}
-            </option>
-          ))}
-        </Select></Named>
-        <Named label="Rented from"><Select className="input" aria-label="Rented from" value={ownerId} onChange={(e) => setOwnerId(e.target.value)} style={{ width: 'auto' }}>
-          {data.owners.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </Select></Named>
-        <Named label="Rented from date"><input className="input" type="date" aria-label="Rented from date" value={since} onChange={(e) => setSince(e.target.value)} style={{ width: 'auto' }} /></Named>
+        <Named label="Vehicle">
+          <Select
+            className="input"
+            aria-label="Vehicle"
+            value={vehicleId}
+            onChange={(e) => setVehicleId(e.target.value)}
+            style={{ width: 'auto' }}
+          >
+            <option value="">Vehicle…</option>
+            {data.notRented.map((v) => (
+              <option key={v.vehicleId} value={v.vehicleId}>
+                {v.plate} · {v.companyName}
+              </option>
+            ))}
+          </Select>
+        </Named>
+        <Named label="Rented from">
+          <Select
+            className="input"
+            aria-label="Rented from"
+            value={ownerId}
+            onChange={(e) => setOwnerId(e.target.value)}
+            style={{ width: 'auto' }}
+          >
+            {data.owners.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
+        <Named label="Rented from date">
+          <input
+            className="input"
+            type="date"
+            aria-label="Rented from date"
+            value={since}
+            onChange={(e) => setSince(e.target.value)}
+            style={{ width: 'auto' }}
+          />
+        </Named>
       </div>
-      <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+      <Named label="Reason">
+        <input
+          className="input"
+          aria-label="Reason"
+          placeholder="Reason (required)"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Named>
       <div>
         <button
           className="btn btn-sm btn-primary"
@@ -205,7 +248,7 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
             </button>
           )}
           {data.canRecord && v.endedOn == null && (
-            <button className="btn btn-sm" onClick={() => toggle('end')}>
+            <button data-no-confirm className="btn btn-sm" onClick={() => toggle('end')}>
               End rental
             </button>
           )}
@@ -227,20 +270,56 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
       )}
       {open === 'rent' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Monthly rent"><input className="input" aria-label="Monthly rent" inputMode="decimal" placeholder="RM a month" value={monthly} onChange={(e) => setMonthly(e.target.value)} style={{ width: 120 }} /></Named>
-          <Named label="Agreement reference"><input className="input" aria-label="Agreement reference" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
-          <Named label="Applies from"><Select className="input" aria-label="Applies from" value={from} onChange={(e) => setFrom(e.target.value)} style={{ width: 'auto' }}>
-            {monthsAround(mytNow().slice(0, 7), 1, 11).map((m) => (
-              <option key={m} value={m}>
-                From {m}
-              </option>
-            ))}
-          </Select></Named>
-          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <Named label="Monthly rent">
+            <input
+              className="input"
+              aria-label="Monthly rent"
+              inputMode="decimal"
+              placeholder="RM a month"
+              value={monthly}
+              onChange={(e) => setMonthly(e.target.value)}
+              style={{ width: 120 }}
+            />
+          </Named>
+          <Named label="Agreement reference">
+            <input className="input" aria-label="Agreement reference" value={ref} onChange={(e) => setRef(e.target.value)} />
+          </Named>
+          <Named label="Applies from">
+            <Select
+              className="input"
+              aria-label="Applies from"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              style={{ width: 'auto' }}
+            >
+              {monthsAround(mytNow().slice(0, 7), 1, 11).map((m) => (
+                <option key={m} value={m}>
+                  From {m}
+                </option>
+              ))}
+            </Select>
+          </Named>
+          <Named label="Reason">
+            <input
+              className="input"
+              aria-label="Reason"
+              placeholder="Reason (required)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || !monthly || !ref.trim() || reason.trim().length < 3}
-            onClick={() => act.run(async () => (await api.setVehicleRent(v.vehicleId, { monthly: Number(monthly), agreementRef: ref, reason, from }), setOpen(null)), 'Rent saved.')}
+            onClick={() =>
+              act.run(
+                async () => (
+                  await api.setVehicleRent(v.vehicleId, { monthly: Number(monthly), agreementRef: ref, reason, from }),
+                  setOpen(null)
+                ),
+                'Rent saved.',
+              )
+            }
           >
             Save rent
           </button>
@@ -248,22 +327,52 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
       )}
       {open === 'move' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Company that will use it"><Select className="input" aria-label="Company that will use it" value={moveTo} onChange={(e) => setMoveTo(e.target.value)} style={{ width: 'auto' }}>
-            <option value="">Used by…</option>
-            {data.companies
-              .filter((c) => c.id !== v.companyId)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-          </Select></Named>
-          <Named label="From date"><input className="input" type="date" aria-label="From date" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 'auto' }} /></Named>
-          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <Named label="Company that will use it">
+            <Select
+              className="input"
+              aria-label="Company that will use it"
+              value={moveTo}
+              onChange={(e) => setMoveTo(e.target.value)}
+              style={{ width: 'auto' }}
+            >
+              <option value="">Used by…</option>
+              {data.companies
+                .filter((c) => c.id !== v.companyId)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+            </Select>
+          </Named>
+          <Named label="From date">
+            <input
+              className="input"
+              type="date"
+              aria-label="From date"
+              value={on}
+              onChange={(e) => setOn(e.target.value)}
+              style={{ width: 'auto' }}
+            />
+          </Named>
+          <Named label="Reason">
+            <input
+              className="input"
+              aria-label="Reason"
+              placeholder="Reason (required)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Named>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || !moveTo || !on || reason.trim().length < 3}
-            onClick={() => act.run(async () => (await api.moveVehicleUse(v.vehicleId, { companyId: moveTo, from: on, reason }), setOpen(null)), 'Vehicle moved.')}
+            onClick={() =>
+              act.run(
+                async () => (await api.moveVehicleUse(v.vehicleId, { companyId: moveTo, from: on, reason }), setOpen(null)),
+                'Vehicle moved.',
+              )
+            }
           >
             Move
           </button>
@@ -271,9 +380,27 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
       )}
       {open === 'end' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Last rented day"><input className="input" type="date" aria-label="Last rented day" value={on} onChange={(e) => setOn(e.target.value)} style={{ width: 'auto' }} /></Named>
-          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (required)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <Named label="Last rented day">
+            <input
+              className="input"
+              type="date"
+              aria-label="Last rented day"
+              value={on}
+              onChange={(e) => setOn(e.target.value)}
+              style={{ width: 'auto' }}
+            />
+          </Named>
+          <Named label="Reason">
+            <input
+              className="input"
+              aria-label="Reason"
+              placeholder="Reason (required)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Named>
           <button
+            data-step="final"
             className="btn btn-sm btn-danger"
             disabled={act.busy || !on || reason.trim().length < 3}
             onClick={() => act.run(async () => (await api.endVehicleRental(v.vehicleId, { on, reason }), setOpen(null)), 'Rental ended.')}

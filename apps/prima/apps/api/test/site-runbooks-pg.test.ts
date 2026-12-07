@@ -29,7 +29,12 @@ describe('Site runbooks (PostgreSQL)', () => {
   let db: Db;
   const as = <R>(id: string, fn: (svc: PrimaService, u: User) => Promise<R>) => db.asUser(id, fn, () => NOW);
   const entries = [
-    { event: 'INTRUSION', steps: ['Send the site device to check the zone with a photo', 'Call the company PIC'], maxLevel: 'alert', cmsCallsAuthorities: false },
+    {
+      event: 'INTRUSION',
+      steps: ['Send the site device to check the zone with a photo', 'Call the company PIC'],
+      maxLevel: 'alert',
+      cmsCallsAuthorities: false,
+    },
     { event: 'GENERAL', steps: ['Instructions only for routine checks'], maxLevel: 'instruction' },
   ];
 
@@ -45,27 +50,64 @@ describe('Site runbooks (PostgreSQL)', () => {
     const siteId = await as('u-dev-sasa-001', async (_svc, u) => u.siteIds[0]);
     const view = await as('u-om-klang', (svc, u) => svc.siteRunbook(u, siteId));
     assert.equal(view.installed, false);
-    await assert.rejects(as('u-om-klang', (svc, u) => svc.siteRunbookAct(u, siteId, { op: 'send', entries })), /not (installed|switched on)/);
-    const free = await as('u-cms-head', (svc, u) => svc.sendDispatch(u, { siteId, level: 'alert', title: 'Check the gate', message: 'Check the main gate and send a photo.', proof: 'photo' }));
+    await assert.rejects(
+      as('u-om-klang', (svc, u) => svc.siteRunbookAct(u, siteId, { op: 'send', entries })),
+      /not (installed|switched on)/,
+    );
+    const free = await as('u-cms-head', (svc, u) =>
+      svc.sendDispatch(u, {
+        siteId,
+        level: 'alert',
+        title: 'Check the gate',
+        message: 'Check the main gate and send a photo.',
+        proof: 'photo',
+      }),
+    );
     assert.equal(free.runbook, null);
 
     await admin(mod('site-runbooks-v1.sql'));
     await admin(mod('site-runbooks-v1.sql'));
-    const sent = (await as('u-om-klang', (svc, u) => svc.siteRunbookAct(u, siteId, { op: 'send', entries }))) as { draft: { writtenAt: string } };
+    const sent = (await as('u-om-klang', (svc, u) => svc.siteRunbookAct(u, siteId, { op: 'send', entries }))) as {
+      draft: { writtenAt: string };
+    };
     const writtenAt = sent.draft.writtenAt;
-    await assert.rejects(as('u-om-klang', (svc, u) => svc.siteRunbookAct(u, siteId, { op: 'approve', comment: 'Mine (synthetic)', writtenAt })));
-    await as('u-cm-sasa', (svc, u) => svc.siteRunbookAct(u, siteId, { op: 'approve', comment: 'Agreed with the client (synthetic)', writtenAt }));
     await assert.rejects(
-      as('u-cms-head', (svc, u) => svc.sendDispatch(u, { siteId, level: 'alert', title: 'Check the gate', message: 'Check the main gate and send a photo.', proof: 'photo' })),
+      as('u-om-klang', (svc, u) => svc.siteRunbookAct(u, siteId, { op: 'approve', comment: 'Mine (synthetic)', writtenAt })),
+    );
+    await as('u-cm-sasa', (svc, u) =>
+      svc.siteRunbookAct(u, siteId, { op: 'approve', comment: 'Agreed with the client (synthetic)', writtenAt }),
+    );
+    await assert.rejects(
+      as('u-cms-head', (svc, u) =>
+        svc.sendDispatch(u, {
+          siteId,
+          level: 'alert',
+          title: 'Check the gate',
+          message: 'Check the main gate and send a photo.',
+          proof: 'photo',
+        }),
+      ),
       /allows up to an instruction/,
     );
-    const d = await as('u-cms-head', (svc, u) => svc.sendDispatch(u, { siteId, level: 'instruction', title: 'Gate check', message: 'Walk past the main gate on the next round.', proof: 'none' }));
+    const d = await as('u-cms-head', (svc, u) =>
+      svc.sendDispatch(u, {
+        siteId,
+        level: 'instruction',
+        title: 'Gate check',
+        message: 'Walk past the main gate on the next round.',
+        proof: 'none',
+      }),
+    );
     assert.deepEqual(d.runbook, { version: 1, event: 'GENERAL' });
     const board = await as('u-cms-head', (svc, u) => svc.cmsDispatches(u));
     assert.equal(board.runbooks!.find((r) => r.siteId === siteId)!.version, 1);
 
     // Another company's manager cannot read the row; the database refuses an approval by the writer and any DELETE.
-    const other = await db.asUser('u-cm-arsh', async (_svc, _u, store) => store.get('siteRunbooks', `rbk-${siteId}`), () => NOW);
+    const other = await db.asUser(
+      'u-cm-arsh',
+      async (_svc, _u, store) => store.get('siteRunbooks', `rbk-${siteId}`),
+      () => NOW,
+    );
     assert.equal(other ?? null, null);
     await assert.rejects(
       admin(

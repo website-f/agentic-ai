@@ -16,18 +16,73 @@ import { Card, Empty, PageHead, Stat, Stats } from '../kit';
 import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad, type Tone } from '../ui';
 
 type Day = GuardRosterBoard['days'][number];
-type Line = { personId: string; date: string; planned: RosterStatus; plannedStart?: string | null; plannedEnd?: string | null; shiftCode?: string | null };
+type Line = {
+  personId: string;
+  date: string;
+  planned: RosterStatus;
+  plannedStart?: string | null;
+  plannedEnd?: string | null;
+  shiftCode?: string | null;
+};
 /** A grid cell: a roster status, or `S:<code>` for a duty on one of the site's own shifts (3 x 8 h, split shifts). */
 type Cell = RosterStatus | `S:${string}`;
 
-const CODES: RosterStatus[] = ['WORK_D', 'WORK_N', 'OFF_REST', 'OFF_ADD', 'AL', 'MC', 'HOSP', 'PH', 'UPL', 'ABS', 'RELIEF_D', 'RELIEF_N', 'TRF', 'END', 'PENDING'];
-const SHORT: Record<RosterStatus, string> = { WORK_D: 'D', WORK_N: 'N', OFF_REST: 'OFF', OFF_ADD: 'OFF+', AL: 'AL', MC: 'MC', HOSP: 'HOS', PH: 'PH', UPL: 'UPL', ABS: 'ABS', RELIEF_D: 'RD', RELIEF_N: 'RN', TRF: 'TRF', END: 'END', PENDING: '?' };
+const CODES: RosterStatus[] = [
+  'WORK_D',
+  'WORK_N',
+  'OFF_REST',
+  'OFF_ADD',
+  'AL',
+  'MC',
+  'HOSP',
+  'PH',
+  'UPL',
+  'ABS',
+  'RELIEF_D',
+  'RELIEF_N',
+  'TRF',
+  'END',
+  'PENDING',
+];
+const SHORT: Record<RosterStatus, string> = {
+  WORK_D: 'D',
+  WORK_N: 'N',
+  OFF_REST: 'OFF',
+  OFF_ADD: 'OFF+',
+  AL: 'AL',
+  MC: 'MC',
+  HOSP: 'HOS',
+  PH: 'PH',
+  UPL: 'UPL',
+  ABS: 'ABS',
+  RELIEF_D: 'RD',
+  RELIEF_N: 'RN',
+  TRF: 'TRF',
+  END: 'END',
+  PENDING: '?',
+};
 const LEVEL_TONE: Record<string, Tone> = { block: 'crit', red: 'crit', amber: 'warn', info: 'info' };
 const STATUS_TONE: Record<string, Tone> = { draft: 'neutral', submitted: 'warn', verified: 'warn', published: 'ok', replaced: 'unknown' };
-const ROLE_LABEL: Record<string, string> = { om: 'OM (prepares)', area_supervisor: 'Area/Zone Supervisor (verifies)', ops_director: 'Operations Director (publishes)', ogm: 'OGM (publishes)', act: 'ACT (reads all)', coo: 'COO', ceo: 'CEO', view: 'View only' };
+const ROLE_LABEL: Record<string, string> = {
+  om: 'OM (prepares)',
+  area_supervisor: 'Area/Zone Supervisor (verifies)',
+  ops_director: 'Operations Director (publishes)',
+  ogm: 'OGM (publishes)',
+  act: 'ACT (reads all)',
+  coo: 'COO',
+  ceo: 'CEO',
+  view: 'View only',
+};
 
 // P105: plain names for the codes the server keeps (the codes themselves are unchanged).
-const ALLOWANCE_TYPE: Record<string, string> = { armed: 'Armed', transport: 'Transport', supervisor: 'Supervisor', night: 'Night', remote: 'Remote or rural', custom: 'Other (custom)' };
+const ALLOWANCE_TYPE: Record<string, string> = {
+  armed: 'Armed',
+  transport: 'Transport',
+  supervisor: 'Supervisor',
+  night: 'Night',
+  remote: 'Remote or rural',
+  custom: 'Other (custom)',
+};
 const ALLOWANCE_BASIS: Record<string, string> = { monthly: 'A month', per_duty: 'Per duty', per_night: 'Per night', per_trip: 'Per trip' };
 const LAW_POINT: Record<string, string> = {
   weekly_rest: 'Weekly rest day',
@@ -37,8 +92,18 @@ const LAW_POINT: Record<string, string> = {
   break_after_5h: 'Break after 5 hours',
   normal_hours: 'Normal hours',
 };
-const EVIDENCE_KIND: Record<string, string> = { jtk_permit: 'Labour department permit', client_permission: 'Client permission', other_document: 'Other document' };
-const VERSION_STATUS: Record<string, string> = { draft: 'draft', submitted: 'submitted', verified: 'verified', published: 'published', replaced: 'replaced' };
+const EVIDENCE_KIND: Record<string, string> = {
+  jtk_permit: 'Labour department permit',
+  client_permission: 'Client permission',
+  other_document: 'Other document',
+};
+const VERSION_STATUS: Record<string, string> = {
+  draft: 'draft',
+  submitted: 'submitted',
+  verified: 'verified',
+  published: 'published',
+  replaced: 'replaced',
+};
 const REASON_HINT = 'Reason (needed, 5 characters or more)';
 
 const isDutyCode = (s: RosterStatus) => s === 'WORK_D' || s === 'WORK_N' || s === 'RELIEF_D' || s === 'RELIEF_N';
@@ -51,11 +116,17 @@ function thisMonth(): string {
 const ownShifts = (b: GuardRosterBoard) => (b.coverage?.shifts ?? []).filter((s) => s.code !== 'D' && s.code !== 'N');
 /** A night shift starts from 18:00 or before 05:00 (as the server counts it). */
 const nightShift = (s: { code: string; start: string }) => s.code === 'N' || (s.code !== 'D' && (s.start >= '18:00' || s.start < '05:00'));
-const cellOf = (d: { planned: RosterStatus; shiftCode?: string | null }): Cell => (d.shiftCode && d.shiftCode !== 'D' && d.shiftCode !== 'N' ? `S:${d.shiftCode}` : d.planned);
+const cellOf = (d: { planned: RosterStatus; shiftCode?: string | null }): Cell =>
+  d.shiftCode && d.shiftCode !== 'D' && d.shiftCode !== 'N' ? `S:${d.shiftCode}` : d.planned;
 const cellShort = (c: Cell) => (c.startsWith('S:') ? c.slice(2) : SHORT[c as RosterStatus]);
 
 /** Duty times from the site's coverage shift (local +08:00); a night end before its start ends the next day. */
-function dutyTimes(b: GuardRosterBoard, date: string, code: RosterStatus, shiftCode?: string | null): { plannedStart: string; plannedEnd: string } | null {
+function dutyTimes(
+  b: GuardRosterBoard,
+  date: string,
+  code: RosterStatus,
+  shiftCode?: string | null,
+): { plannedStart: string; plannedEnd: string } | null {
   const shift = b.coverage?.shifts.find((s) => s.code === (shiftCode || (code === 'WORK_N' || code === 'RELIEF_N' ? 'N' : 'D')));
   if (!shift) return null;
   const start = `${date}T${shift.start}:00+08:00`;
@@ -99,7 +170,13 @@ export function GuardRosterView() {
           </label>
           <label className="field">
             <span className="label">Month</span>
-            <input className="input" type="month" aria-label="Month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+            <input
+              className="input"
+              type="month"
+              aria-label="Month"
+              value={month}
+              onChange={(e) => e.target.value && setMonth(e.target.value)}
+            />
           </label>
         </div>
       </Card>
@@ -134,16 +211,27 @@ function Board({ b }: { b: GuardRosterBoard }) {
     <>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <Chip tone="info">{ROLE_LABEL[b.role] ?? b.role}</Chip>
-        <Chip tone="neutral">{b.site.sector === 'government' ? 'Government site: OGM publishes' : 'Private site: Operations Director publishes'}</Chip>
+        <Chip tone="neutral">
+          {b.site.sector === 'government' ? 'Government site: OGM publishes' : 'Private site: Operations Director publishes'}
+        </Chip>
         {b.coverage?.lumpSumSwitch?.on ? <Chip tone="warn">Lump-sum pay ON (CEO)</Chip> : <Chip tone="neutral">Lump-sum pay off</Chip>}
       </div>
-      {!b.coverage && <div className="notice" data-tone="warn">Coverage for this site is not set yet. The {b.publisher === 'ogm' ? 'OGM' : 'Operations Director'} enters it from the signed contract.</div>}
+      {!b.coverage && (
+        <div className="notice" data-tone="warn">
+          Coverage for this site is not set yet. The {b.publisher === 'ogm' ? 'OGM' : 'Operations Director'} enters it from the signed
+          contract.
+        </div>
+      )}
       {d && (
         <Stats>
           <Stat label="Coverage" value={`${d.coveragePct ?? 0}%`} tone={(d.coveragePct ?? 0) >= 100 ? 'ok' : 'crit'} />
           <Stat label="Open exceptions" value={b.exceptions.length} tone={b.exceptions.length ? 'warn' : 'ok'} />
           <Stat label="Late changes" value={d.lateChanges} />
-          <Stat label="Version" value={v ? `v${v.version} ${VERSION_STATUS[v.status] ?? v.status}` : 'none'} tone={v ? STATUS_TONE[v.status] : 'unknown'} />
+          <Stat
+            label="Version"
+            value={v ? `v${v.version} ${VERSION_STATUS[v.status] ?? v.status}` : 'none'}
+            tone={v ? STATUS_TONE[v.status] : 'unknown'}
+          />
         </Stats>
       )}
       <div className="seg hx-tabs" role="group" aria-label="Roster part">
@@ -157,15 +245,54 @@ function Board({ b }: { b: GuardRosterBoard }) {
       {panel === 'grid' && (
         <>
           {v && ((b.can.prepare && v.status === 'draft') || b.can.verify || b.can.publish) && (
-            <Card title="Next step" sub={b.can.prepare ? 'Send the draft on with a reason. Nobody approves their own roster.' : 'Check the month below, then decide with a reason. Nobody approves their own roster.'}>
+            <Card
+              title="Next step"
+              sub={
+                b.can.prepare
+                  ? 'Send the draft on with a reason. Nobody approves their own roster.'
+                  : 'Check the month below, then decide with a reason. Nobody approves their own roster.'
+              }
+            >
               <div className="hx-form-grid">
                 <Reason value={reason} onChange={setReason} />
               </div>
               <div className="hx-form-actions" style={{ marginTop: 12 }}>
-                {b.can.prepare && v.status === 'draft' && <button className="btn btn-primary" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'submit', reason], 'Roster submitted.')}>Submit</button>}
-                {b.can.verify && <button className="btn btn-primary" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'verify', reason], 'Roster verified.')}>Verify</button>}
-                {b.can.publish && <button className="btn btn-primary" disabled={act.busy || !b.canPublish || !ready} onClick={() => run('rosterStep', [v.id, 'publish', reason], 'Roster published.')}>Publish</button>}
-                {(b.can.verify || b.can.publish) && <button className="btn btn-decide-no" disabled={act.busy || !ready} onClick={() => run('rosterStep', [v.id, 'return', reason], 'Roster returned to the OM.')}>Send back</button>}
+                {b.can.prepare && v.status === 'draft' && (
+                  <button
+                    className="btn btn-primary"
+                    disabled={act.busy || !ready}
+                    onClick={() => run('rosterStep', [v.id, 'submit', reason], 'Roster submitted.')}
+                  >
+                    Submit
+                  </button>
+                )}
+                {b.can.verify && (
+                  <button
+                    className="btn btn-primary"
+                    disabled={act.busy || !ready}
+                    onClick={() => run('rosterStep', [v.id, 'verify', reason], 'Roster verified.')}
+                  >
+                    Verify
+                  </button>
+                )}
+                {b.can.publish && (
+                  <button
+                    className="btn btn-primary"
+                    disabled={act.busy || !b.canPublish || !ready}
+                    onClick={() => run('rosterStep', [v.id, 'publish', reason], 'Roster published.')}
+                  >
+                    Publish
+                  </button>
+                )}
+                {(b.can.verify || b.can.publish) && (
+                  <button
+                    className="btn btn-decide-no"
+                    disabled={act.busy || !ready}
+                    onClick={() => run('rosterStep', [v.id, 'return', reason], 'Roster returned to the OM.')}
+                  >
+                    Send back
+                  </button>
+                )}
                 {b.can.publish && !b.canPublish && <span className="small muted">A problem below blocks publishing.</span>}
               </div>
             </Card>
@@ -229,7 +356,10 @@ function Findings({ b }: { b: GuardRosterBoard }) {
       <ul className="list" aria-label="Roster checks">
         {shown.map(({ f, dates }, i) => (
           <li key={i}>
-            <Chip tone={LEVEL_TONE[f.level] ?? 'neutral'}>{f.level === 'block' ? 'Blocks publishing' : f.level === 'red' ? 'Red flag' : f.level === 'amber' ? 'Amber flag' : 'Note'}</Chip> {span(dates)}
+            <Chip tone={LEVEL_TONE[f.level] ?? 'neutral'}>
+              {f.level === 'block' ? 'Blocks publishing' : f.level === 'red' ? 'Red flag' : f.level === 'amber' ? 'Amber flag' : 'Note'}
+            </Chip>{' '}
+            {span(dates)}
             {f.message} <span className="muted">({f.owner === 'OM' ? 'OM to fix' : 'OD/OGM to follow up'})</span>
           </li>
         ))}
@@ -266,7 +396,13 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
     setProposeError(null);
     let r: Awaited<ReturnType<typeof api.proposeGuardRoster>>;
     try {
-      r = await api.proposeGuardRoster(b.site.id, b.month, { pattern, personIds: pick, teams, teamOf, restDayOf: pattern === '4on2off' ? {} : restDayOf });
+      r = await api.proposeGuardRoster(b.site.id, b.month, {
+        pattern,
+        personIds: pick,
+        teams,
+        teamOf,
+        restDayOf: pattern === '4on2off' ? {} : restDayOf,
+      });
     } catch (e) {
       setProposeError(e instanceof Error ? e.message : String(e));
       return;
@@ -274,7 +410,9 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
     setLines(new Map(r.lines.map((l) => [`${l.personId}|${l.date}`, cellOf(l)])));
     setExtra(pick);
     const blocks = r.findings.filter((f) => f.level === 'block').length;
-    setNote(`${r.note} ${r.uncovered.length ? `${r.uncovered.length} shift(s) still short of guards.` : 'Every post is covered.'} ${blocks ? `${blocks} problem(s) block publishing.` : ''}`);
+    setNote(
+      `${r.note} ${r.uncovered.length ? `${r.uncovered.length} shift(s) still short of guards.` : 'Every post is covered.'} ${blocks ? `${blocks} problem(s) block publishing.` : ''}`,
+    );
   };
   useEffect(() => {
     setLines(new Map(b.days.map((d) => [`${d.personId}|${d.date}`, cellOf(d)])));
@@ -298,7 +436,7 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
         continue;
       }
       const planned = cell as RosterStatus;
-      days.push({ personId, date, planned, ...(isDutyCode(planned) ? dutyTimes(b, date, planned) ?? {} : {}) });
+      days.push({ personId, date, planned, ...(isDutyCode(planned) ? (dutyTimes(b, date, planned) ?? {}) : {}) });
     }
     return act.run(() => api.rosterAct('saveRosterDraft', [b.site.id, b.month, { days, changeReason: why }]), 'Draft saved and checked.');
   };
@@ -320,7 +458,17 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
               <tr key={pid}>
                 <th title={full(pid)}>
                   {name(pid)}
-                  <span className="small muted" style={{ display: 'block', fontWeight: 400, maxWidth: 140, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span
+                    className="small muted"
+                    style={{
+                      display: 'block',
+                      fontWeight: 400,
+                      maxWidth: 140,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
                     {full(pid)}
                   </span>
                 </th>
@@ -331,7 +479,11 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
                   if (editable && (!published || changing))
                     return (
                       <td key={date}>
-                        <Select aria-label={`${name(pid)} ${date}`} value={code ?? ''} onChange={(e) => setLines((m) => new Map(m).set(k, e.target.value as Cell))}>
+                        <Select
+                          aria-label={`${name(pid)} ${date}`}
+                          value={code ?? ''}
+                          onChange={(e) => setLines((m) => new Map(m).set(k, e.target.value as Cell))}
+                        >
                           <option value="">–</option>
                           {ownShifts(b).map((s) => (
                             <option key={s.code} value={`S:${s.code}`}>
@@ -354,7 +506,11 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
                           {day.actual && day.actual !== day.planned ? `→${SHORT[day.actual]}` : day.actual ? '✓' : ''}
                         </button>
                       ) : (
-                        <span title={code && !code.startsWith('S:') ? b.statuses[code as RosterStatus] : code ? `Shift ${code.slice(2)}` : ''}>{code ? cellShort(code) : '–'}</span>
+                        <span
+                          title={code && !code.startsWith('S:') ? b.statuses[code as RosterStatus] : code ? `Shift ${code.slice(2)}` : ''}
+                        >
+                          {code ? cellShort(code) : '–'}
+                        </span>
                       )}
                     </td>
                   );
@@ -365,7 +521,11 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
           </tbody>
         </table>
       </div>
-      {people.length === 0 && <Empty title={editable ? 'No guards on this month yet.' : 'No published roster for this month yet.'}>{editable ? 'Add guards below, or let Prima suggest a month.' : undefined}</Empty>}
+      {people.length === 0 && (
+        <Empty title={editable ? 'No guards on this month yet.' : 'No published roster for this month yet.'}>
+          {editable ? 'Add guards below, or let Prima suggest a month.' : undefined}
+        </Empty>
+      )}
       {editable && published && (
         <div className="hx-form-actions">
           <button className="btn btn-sm" onClick={() => setChanging((x) => !x)}>
@@ -376,10 +536,19 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
       {editable && (!published || changing) && b.can.autoRoster && (
         <details style={{ margin: '8px 0' }}>
           <summary>Auto-roster suggestion</summary>
-          <Help className="muted">Prima suggests a month. You choose the pattern, fixed teams or a weekly day and night swap, and for any guard the team and the rest day; Prima fills the rest with staggered OFF days. Nothing is saved until you press Save draft, and it still goes through the approval chain.</Help>
+          <Help className="muted">
+            Prima suggests a month. You choose the pattern, fixed teams or a weekly day and night swap, and for any guard the team and the
+            rest day; Prima fills the rest with staggered OFF days. Nothing is saved until you press Save draft, and it still goes through
+            the approval chain.
+          </Help>
           <label className="field">
             <span className="label">Pattern</span>
-            <Select className="select" aria-label="Pattern" value={pattern} onChange={(e) => setPattern(e.target.value as '5on2off' | '6on1off' | '4on2off')}>
+            <Select
+              className="select"
+              aria-label="Pattern"
+              value={pattern}
+              onChange={(e) => setPattern(e.target.value as '5on2off' | '6on1off' | '4on2off')}
+            >
               <option value="5on2off">5 on / 2 off</option>
               <option value="6on1off">6 on / 1 off</option>
               <option value="4on2off">4 on / 2 off</option>
@@ -387,7 +556,12 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
           </label>
           <label className="field">
             <span className="label">Day and night teams</span>
-            <Select className="select" aria-label="Day and night teams" value={teams} onChange={(e) => setTeams(e.target.value as 'fixed' | 'swap_weekly')}>
+            <Select
+              className="select"
+              aria-label="Day and night teams"
+              value={teams}
+              onChange={(e) => setTeams(e.target.value as 'fixed' | 'swap_weekly')}
+            >
               <option value="fixed">Fixed teams</option>
               <option value="swap_weekly">Swap day and night every week</option>
             </Select>
@@ -396,23 +570,56 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
             {b.people.map((p) => (
               <div key={p.id} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                 <label className="row" style={{ gap: 4, minWidth: 110 }}>
-                  <input type="checkbox" checked={pick.includes(p.id)} onChange={(e) => setPick((x) => (e.target.checked ? [...x, p.id] : x.filter((y) => y !== p.id)))} /> {p.staffNo} {p.name}
+                  <input
+                    type="checkbox"
+                    checked={pick.includes(p.id)}
+                    onChange={(e) => setPick((x) => (e.target.checked ? [...x, p.id] : x.filter((y) => y !== p.id)))}
+                  />{' '}
+                  {p.staffNo} {p.name}
                 </label>
                 {pick.includes(p.id) && (
                   <>
-                    <Select className="select" aria-label={`Team for ${p.staffNo}`} value={teamOf[p.id] ?? ''} onChange={(e) => setTeamOf((x) => { const n = { ...x }; if (e.target.value) n[p.id] = e.target.value; else delete n[p.id]; return n; })}>
+                    <Select
+                      className="select"
+                      aria-label={`Team for ${p.staffNo}`}
+                      value={teamOf[p.id] ?? ''}
+                      onChange={(e) =>
+                        setTeamOf((x) => {
+                          const n = { ...x };
+                          if (e.target.value) n[p.id] = e.target.value;
+                          else delete n[p.id];
+                          return n;
+                        })
+                      }
+                    >
                       <option value="">Team: Prima picks</option>
                       <option value="D">Always day</option>
                       <option value="N">Always night</option>
                       {ownShifts(b).map((s) => (
-                        <option key={s.code} value={s.code}>Always shift {s.code} ({s.start}–{s.end})</option>
+                        <option key={s.code} value={s.code}>
+                          Always shift {s.code} ({s.start}–{s.end})
+                        </option>
                       ))}
                     </Select>
                     {pattern !== '4on2off' && (
-                      <Select className="select" aria-label={`Rest day for ${p.staffNo}`} value={restDayOf[p.id] ?? ''} onChange={(e) => setRestDayOf((x) => { const n = { ...x }; if (e.target.value !== '') n[p.id] = Number(e.target.value); else delete n[p.id]; return n; })}>
+                      <Select
+                        className="select"
+                        aria-label={`Rest day for ${p.staffNo}`}
+                        value={restDayOf[p.id] ?? ''}
+                        onChange={(e) =>
+                          setRestDayOf((x) => {
+                            const n = { ...x };
+                            if (e.target.value !== '') n[p.id] = Number(e.target.value);
+                            else delete n[p.id];
+                            return n;
+                          })
+                        }
+                      >
                         <option value="">Rest day: Prima spreads</option>
                         {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((w, k) => (
-                          <option key={w} value={k}>Rest day {w}</option>
+                          <option key={w} value={k}>
+                            Rest day {w}
+                          </option>
                         ))}
                       </Select>
                     )}
@@ -421,8 +628,14 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
               </div>
             ))}
           </div>
-          <button className="btn btn-sm" disabled={act.busy || !pick.length} onClick={propose}>Suggest a month</button>
-          {note && <p className="notice" data-tone="info">{note}</p>}
+          <button className="btn btn-sm" disabled={act.busy || !pick.length} onClick={propose}>
+            Suggest a month
+          </button>
+          {note && (
+            <p className="notice" data-tone="info">
+              {note}
+            </p>
+          )}
           <ErrorNotice error={proposeError} />
         </details>
       )}
@@ -430,23 +643,42 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 8 }}>
           <label className="field">
             <span className="label">Add a guard</span>
-            <Select className="select" aria-label="Add a guard" value="" onChange={(e) => e.target.value && setExtra((x) => [...x, e.target.value])}>
+            <Select
+              className="select"
+              aria-label="Add a guard"
+              value=""
+              onChange={(e) => e.target.value && setExtra((x) => [...x, e.target.value])}
+            >
               <option value="">Choose…</option>
-              {b.people.filter((p) => !people.includes(p.id)).map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.staffNo} {p.name}
-                </option>
-              ))}
+              {b.people
+                .filter((p) => !people.includes(p.id))
+                .map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.staffNo} {p.name}
+                  </option>
+                ))}
             </Select>
           </label>
           {published && <Reason label="Why the published roster changes (needed)" value={why} onChange={setWhy} />}
-          <button className="btn btn-sm btn-primary" disabled={act.busy || people.length === 0 || (published && why.trim().length < 5)} onClick={save}>
+          <button
+            className="btn btn-sm btn-primary"
+            disabled={act.busy || people.length === 0 || (published && why.trim().length < 5)}
+            onClick={save}
+          >
             {published ? 'Make a new version' : 'Save draft'}
           </button>
         </div>
       )}
       <ErrorNotice error={act.error} />
-      <Help className="muted">D day duty, N night, OFF rest day, OFF+ extra off day, RD/RN relief{ownShifts(b).length ? `, ${ownShifts(b).map((s) => `${s.code} ${s.start}–${s.end}`).join(', ')}` : ''}. On a published roster, tap a day to record what happened.</Help>
+      <Help className="muted">
+        D day duty, N night, OFF rest day, OFF+ extra off day, RD/RN relief
+        {ownShifts(b).length
+          ? `, ${ownShifts(b)
+              .map((s) => `${s.code} ${s.start}–${s.end}`)
+              .join(', ')}`
+          : ''}
+        . On a published roster, tap a day to record what happened.
+      </Help>
     </>
   );
 }
@@ -487,7 +719,11 @@ function DayDrawer({ b, day, onClose }: { b: GuardRosterBoard; day: Day; onClose
   const c = day.actualCorrection;
   const at = (t: string) => `${day.date}T${t}:00+08:00`;
   return (
-    <Drawer title={`${b.people.find((p) => p.id === day.personId)?.staffNo ?? ''} · ${day.date}`} sub={`Planned ${b.statuses[day.planned]}${day.actual ? `, actual ${b.statuses[day.actual]}` : ''}`} onClose={onClose}>
+    <Drawer
+      title={`${b.people.find((p) => p.id === day.personId)?.staffNo ?? ''} · ${day.date}`}
+      sub={`Planned ${b.statuses[day.planned]}${day.actual ? `, actual ${b.statuses[day.actual]}` : ''}`}
+      onClose={onClose}
+    >
       <ErrorNotice error={act.error} />
       <label className="field">
         <span className="label">What happened</span>
@@ -500,7 +736,13 @@ function DayDrawer({ b, day, onClose }: { b: GuardRosterBoard; day: Day; onClose
         </Select>
       </label>
       {!day.actual ? (
-        <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => run('recordRosterActual', [day.id, status], 'Day recorded.')}>Record what happened</button>
+        <button
+          className="btn btn-sm btn-primary"
+          disabled={act.busy}
+          onClick={() => run('recordRosterActual', [day.id, status], 'Day recorded.')}
+        >
+          Record what happened
+        </button>
       ) : (
         <>
           <label className="field">
@@ -508,18 +750,54 @@ function DayDrawer({ b, day, onClose }: { b: GuardRosterBoard; day: Day; onClose
             <input className="input" aria-label="Evidence" value={evidence} maxLength={200} onChange={(e) => setEvidence(e.target.value)} />
           </label>
           <Reason value={reason} onChange={setReason} />
-          {b.can.prepare && <button className="btn btn-sm" disabled={act.busy} onClick={() => run('proposeRosterCorrection', [day.id, { to: status, evidence, reason }], 'Correction proposed to the OD/OGM.')}>Propose a correction</button>}
+          {b.can.prepare && (
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() =>
+                run('proposeRosterCorrection', [day.id, { to: status, evidence, reason }], 'Correction proposed to the OD/OGM.')
+              }
+            >
+              Propose a correction
+            </button>
+          )}
           {c && !c.approvedById && b.can.decide && (
             <div className="row" style={{ gap: 6 }}>
-              <span>Proposed: {b.statuses[c.to]} ({c.evidence}): {c.reason}</span>
-              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => run('decideRosterCorrection', [day.id, true, reason], 'Correction approved.')}>Approve</button>
-              <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => run('decideRosterCorrection', [day.id, false, reason], 'Correction refused.')}>Reject</button>
+              <span>
+                Proposed: {b.statuses[c.to]} ({c.evidence}): {c.reason}
+              </span>
+              <button
+                className="btn btn-sm btn-primary btn-decide-yes"
+                disabled={act.busy}
+                onClick={() => run('decideRosterCorrection', [day.id, true, reason], 'Correction approved.')}
+              >
+                Approve
+              </button>
+              <button
+                className="btn btn-sm btn-decide-no"
+                disabled={act.busy}
+                onClick={() => run('decideRosterCorrection', [day.id, false, reason], 'Correction refused.')}
+              >
+                Reject
+              </button>
             </div>
           )}
           {day.actual === 'ABS' && !day.absDecision && b.can.decide && (
             <div className="row" style={{ gap: 6 }}>
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => run('decideRosterAbsence', [day.id, true, reason], 'Absence decided: unpaid.')}>Absence unpaid</button>
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => run('decideRosterAbsence', [day.id, false, reason], 'Absence decided: paid.')}>Absence paid</button>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() => run('decideRosterAbsence', [day.id, true, reason], 'Absence decided: unpaid.')}
+              >
+                Absence unpaid
+              </button>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() => run('decideRosterAbsence', [day.id, false, reason], 'Absence decided: paid.')}
+              >
+                Absence paid
+              </button>
             </div>
           )}
           {day.actual === 'ABS' && !day.absDecision && !b.can.decide && (
@@ -529,7 +807,8 @@ function DayDrawer({ b, day, onClose }: { b: GuardRosterBoard; day: Day; onClose
           )}
           {day.absDecision && (
             <p>
-              {day.absDecision.unpaid ? 'Absence decided: unpaid.' : 'Absence decided: paid.'} <span className="muted">{day.absDecision.reason}</span>
+              {day.absDecision.unpaid ? 'Absence decided: unpaid.' : 'Absence decided: paid.'}{' '}
+              <span className="muted">{day.absDecision.reason}</span>
             </p>
           )}
         </>
@@ -538,19 +817,90 @@ function DayDrawer({ b, day, onClose }: { b: GuardRosterBoard; day: Day; onClose
         <fieldset>
           <legend>Break taken</legend>
           <div className="hx-form-grid">
-            <label className="field"><span className="label">Slot</span><input className="input" aria-label="Slot" value={brk.slot} maxLength={10} onChange={(e) => setBrk({ ...brk, slot: e.target.value })} /></label>
-            <label className="field"><span className="label">Interrupted (minutes)</span><input className="input" aria-label="Interrupted (minutes)" type="number" min={0} value={brk.interrupted} onChange={(e) => setBrk({ ...brk, interrupted: Number(e.target.value) })} /></label>
-            <label className="field"><span className="label">From</span><input className="input" aria-label="From" type="time" value={brk.from} onChange={(e) => setBrk({ ...brk, from: e.target.value })} /></label>
-            <label className="field"><span className="label">To</span><input className="input" aria-label="To" type="time" value={brk.to} onChange={(e) => setBrk({ ...brk, to: e.target.value })} /></label>
+            <label className="field">
+              <span className="label">Slot</span>
+              <input
+                className="input"
+                aria-label="Slot"
+                value={brk.slot}
+                maxLength={10}
+                onChange={(e) => setBrk({ ...brk, slot: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="label">Interrupted (minutes)</span>
+              <input
+                className="input"
+                aria-label="Interrupted (minutes)"
+                type="number"
+                min={0}
+                value={brk.interrupted}
+                onChange={(e) => setBrk({ ...brk, interrupted: Number(e.target.value) })}
+              />
+            </label>
+            <label className="field">
+              <span className="label">From</span>
+              <input
+                className="input"
+                aria-label="From"
+                type="time"
+                value={brk.from}
+                onChange={(e) => setBrk({ ...brk, from: e.target.value })}
+              />
+            </label>
+            <label className="field">
+              <span className="label">To</span>
+              <input
+                className="input"
+                aria-label="To"
+                type="time"
+                value={brk.to}
+                onChange={(e) => setBrk({ ...brk, to: e.target.value })}
+              />
+            </label>
           </div>
-          <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={brk.relieved} onChange={(e) => setBrk({ ...brk, relieved: e.target.checked })} /> Relieved (free of duty)</label>
-          <button className="btn btn-sm" disabled={act.busy || !brk.from || !brk.to} onClick={() => run('recordRosterBreak', [day.id, { slot: brk.slot, start: at(brk.from), end: at(brk.to), relieved: brk.relieved, interruptedMinutes: brk.interrupted, confirm: true }], 'Break recorded and confirmed.')}>Record and confirm the break</button>
+          <label className="row" style={{ gap: 6 }}>
+            <input type="checkbox" checked={brk.relieved} onChange={(e) => setBrk({ ...brk, relieved: e.target.checked })} /> Relieved (free
+            of duty)
+          </label>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || !brk.from || !brk.to}
+            onClick={() =>
+              run(
+                'recordRosterBreak',
+                [
+                  day.id,
+                  {
+                    slot: brk.slot,
+                    start: at(brk.from),
+                    end: at(brk.to),
+                    relieved: brk.relieved,
+                    interruptedMinutes: brk.interrupted,
+                    confirm: true,
+                  },
+                ],
+                'Break recorded and confirmed.',
+              )
+            }
+          >
+            Record and confirm the break
+          </button>
           <ul className="list">
-            {b.breaks.filter((x) => x.rosterDayId === day.id).map((x) => (
-              <li key={x.id}>
-                {x.slot} {x.start.slice(11, 16)}–{x.end.slice(11, 16)} {x.relieved ? 'relieved' : 'not relieved'} {x.confirmedById ? <Chip tone="ok">confirmed</Chip> : <button className="btn btn-xs" onClick={() => run('confirmRosterBreak', [x.id], 'Break confirmed.')}>Confirm</button>}
-              </li>
-            ))}
+            {b.breaks
+              .filter((x) => x.rosterDayId === day.id)
+              .map((x) => (
+                <li key={x.id}>
+                  {x.slot} {x.start.slice(11, 16)}–{x.end.slice(11, 16)} {x.relieved ? 'relieved' : 'not relieved'}{' '}
+                  {x.confirmedById ? (
+                    <Chip tone="ok">confirmed</Chip>
+                  ) : (
+                    <button className="btn btn-xs" onClick={() => run('confirmRosterBreak', [x.id], 'Break confirmed.')}>
+                      Confirm
+                    </button>
+                  )}
+                </li>
+              ))}
           </ul>
         </fieldset>
       )}
@@ -563,14 +913,28 @@ function Coverage({ b }: { b: GuardRosterBoard }) {
   const c = b.coverage;
   // Any number of shifts a day (gap list fix 3, 3 Dec 2026): day, night, 3 x 8 h, split shifts.
   const [shifts, setShifts] = useState<{ code: string; start: string; end: string; posts: number | string }[]>(
-    c?.shifts.length ? c.shifts.map((s) => ({ ...s })) : [{ code: 'D', start: '08:00', end: '20:00', posts: 1 }, { code: 'N', start: '20:00', end: '08:00', posts: 0 }],
+    c?.shifts.length
+      ? c.shifts.map((s) => ({ ...s }))
+      : [
+          { code: 'D', start: '08:00', end: '20:00', posts: 1 },
+          { code: 'N', start: '20:00', end: '08:00', posts: 0 },
+        ],
   );
-  const setShift = (k: number, key: 'code' | 'start' | 'end' | 'posts', value: string) => setShifts((x) => x.map((s, j) => (j === k ? { ...s, [key]: key === 'code' ? value.toUpperCase() : value } : s)));
+  const setShift = (k: number, key: 'code' | 'start' | 'end' | 'posts', value: string) =>
+    setShifts((x) => x.map((s, j) => (j === k ? { ...s, [key]: key === 'code' ? value.toUpperCase() : value } : s)));
   const [f, setF] = useState({
     effectiveFrom: c?.effectiveFrom ?? `${b.month}-01`,
-    minActive: c?.minActive ?? 1, maxDutyHours: c?.clientLimits.maxDutyHours ?? '', maxHours7d: c?.clientLimits.maxHours7d ?? '', maxDaysInRow: c?.clientLimits.maxDaysInRow ?? '',
-    breakMinutes: c?.breakPlan?.minutesPerShift ?? 0, breakMax: c?.breakPlan?.maxSegmentMinutes ?? 60, breakPaid: c?.breakPlan?.paid ?? true, breakPermissionRef: c?.breakPermissionRef ?? '',
-    areaSupervisorId: c?.areaSupervisorId ?? '', documentRef: c?.documentRef ?? '', reason: '',
+    minActive: c?.minActive ?? 1,
+    maxDutyHours: c?.clientLimits.maxDutyHours ?? '',
+    maxHours7d: c?.clientLimits.maxHours7d ?? '',
+    maxDaysInRow: c?.clientLimits.maxDaysInRow ?? '',
+    breakMinutes: c?.breakPlan?.minutesPerShift ?? 0,
+    breakMax: c?.breakPlan?.maxSegmentMinutes ?? 60,
+    breakPaid: c?.breakPlan?.paid ?? true,
+    breakPermissionRef: c?.breakPermissionRef ?? '',
+    areaSupervisorId: c?.areaSupervisorId ?? '',
+    documentRef: c?.documentRef ?? '',
+    reason: '',
   });
   const [sw, setSw] = useState('');
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
@@ -582,13 +946,23 @@ function Coverage({ b }: { b: GuardRosterBoard }) {
           {
             effectiveFrom: f.effectiveFrom,
             calendar: { kind: 'every_day' },
-            shifts: shifts.filter((s) => Number(s.posts) > 0).map((s) => ({ code: s.code.trim(), start: s.start, end: s.end, posts: Number(s.posts) })),
+            shifts: shifts
+              .filter((s) => Number(s.posts) > 0)
+              .map((s) => ({ code: s.code.trim(), start: s.start, end: s.end, posts: Number(s.posts) })),
             minActive: Number(f.minActive),
             armed: b.site.armed,
             clientLimits: { maxDutyHours: f.maxDutyHours, maxHours7d: f.maxHours7d, maxDaysInRow: f.maxDaysInRow },
             billing: 'fixed_monthly_post',
             breakPermissionRef: f.breakPermissionRef || null,
-            breakPlan: Number(f.breakMinutes) > 0 ? { minutesPerShift: Number(f.breakMinutes), maxSegmentMinutes: Number(f.breakMax), paid: f.breakPaid, permission: 'relief_required' } : null,
+            breakPlan:
+              Number(f.breakMinutes) > 0
+                ? {
+                    minutesPerShift: Number(f.breakMinutes),
+                    maxSegmentMinutes: Number(f.breakMax),
+                    paid: f.breakPaid,
+                    permission: 'relief_required',
+                  }
+                : null,
             areaSupervisorId: f.areaSupervisorId || null,
             documentRef: f.documentRef,
             reason: f.reason,
@@ -602,38 +976,145 @@ function Coverage({ b }: { b: GuardRosterBoard }) {
       <ErrorNotice error={act.error} />
       <fieldset disabled={ro} style={{ border: 0, padding: 0, margin: 0 }}>
         <p className="muted small">
-          {ro ? 'View only: the Operations Director (private) or OGM (government) sets coverage from the signed contract.' : 'From the signed contract or schedule, with a reason. A change starts from its date; the earlier coverage is kept.'}
+          {ro
+            ? 'View only: the Operations Director (private) or OGM (government) sets coverage from the signed contract.'
+            : 'From the signed contract or schedule, with a reason. A change starts from its date; the earlier coverage is kept.'}
         </p>
         <div className="hx-form-grid">
-          <label className="field"><span className="label">From</span><input className="input" aria-label="From" type="date" value={f.effectiveFrom} onChange={set('effectiveFrom')} /></label>
-          <label className="field"><span className="label">Fewest guards on duty at any minute</span><input className="input" aria-label="Fewest guards on duty at any minute" type="number" min={0} value={f.minActive} onChange={set('minActive')} /></label>
+          <label className="field">
+            <span className="label">From</span>
+            <input className="input" aria-label="From" type="date" value={f.effectiveFrom} onChange={set('effectiveFrom')} />
+          </label>
+          <label className="field">
+            <span className="label">Fewest guards on duty at any minute</span>
+            <input
+              className="input"
+              aria-label="Fewest guards on duty at any minute"
+              type="number"
+              min={0}
+              value={f.minActive}
+              onChange={set('minActive')}
+            />
+          </label>
           <div data-shifts style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 4 }}>
             <span className="label">Shifts a day (D day, N night, or your own code such as M, A, S1 for 3 x 8 hours or split shifts)</span>
             {shifts.map((s, k) => (
               <div key={k} className="row" style={{ gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
-                <input className="input" aria-label={`Shift ${k + 1} code`} value={s.code} maxLength={4} style={{ width: 56 }} onChange={(e) => setShift(k, 'code', e.target.value)} />
-                <input className="input" aria-label={`Shift ${k + 1} start`} type="time" value={s.start} onChange={(e) => setShift(k, 'start', e.target.value)} />
-                <input className="input" aria-label={`Shift ${k + 1} end`} type="time" value={s.end} onChange={(e) => setShift(k, 'end', e.target.value)} />
-                <input className="input" aria-label={`Shift ${k + 1} posts`} type="number" min={0} value={s.posts} style={{ width: 64 }} onChange={(e) => setShift(k, 'posts', e.target.value)} />
+                <input
+                  className="input"
+                  aria-label={`Shift ${k + 1} code`}
+                  value={s.code}
+                  maxLength={4}
+                  style={{ width: 56 }}
+                  onChange={(e) => setShift(k, 'code', e.target.value)}
+                />
+                <input
+                  className="input"
+                  aria-label={`Shift ${k + 1} start`}
+                  type="time"
+                  value={s.start}
+                  onChange={(e) => setShift(k, 'start', e.target.value)}
+                />
+                <input
+                  className="input"
+                  aria-label={`Shift ${k + 1} end`}
+                  type="time"
+                  value={s.end}
+                  onChange={(e) => setShift(k, 'end', e.target.value)}
+                />
+                <input
+                  className="input"
+                  aria-label={`Shift ${k + 1} posts`}
+                  type="number"
+                  min={0}
+                  value={s.posts}
+                  style={{ width: 64 }}
+                  onChange={(e) => setShift(k, 'posts', e.target.value)}
+                />
                 <span className="muted small">posts</span>
-                {shifts.length > 1 && <button type="button" className="btn btn-xs" onClick={() => setShifts((x) => x.filter((_, j) => j !== k))}>Remove</button>}
+                {shifts.length > 1 && (
+                  <button type="button" className="btn btn-xs" onClick={() => setShifts((x) => x.filter((_, j) => j !== k))}>
+                    Remove
+                  </button>
+                )}
               </div>
             ))}
             {shifts.length < 8 && (
-              <button type="button" className="btn btn-xs" style={{ alignSelf: 'flex-start' }} onClick={() => setShifts((x) => [...x, { code: '', start: '07:00', end: '15:00', posts: 1 }])}>
+              <button
+                type="button"
+                className="btn btn-xs"
+                style={{ alignSelf: 'flex-start' }}
+                onClick={() => setShifts((x) => [...x, { code: '', start: '07:00', end: '15:00', posts: 1 }])}
+              >
                 Add a shift
               </button>
             )}
           </div>
-          <label className="field"><span className="label">Client: longest duty (hours)</span><input className="input" aria-label="Client: longest duty (hours)" value={f.maxDutyHours} onChange={set('maxDutyHours')} /></label>
-          <label className="field"><span className="label">Client: most hours in 7 days</span><input className="input" aria-label="Client: most hours in 7 days" value={f.maxHours7d} onChange={set('maxHours7d')} /></label>
-          <label className="field"><span className="label">Client: most days in a row</span><input className="input" aria-label="Client: most days in a row" value={f.maxDaysInRow} onChange={set('maxDaysInRow')} /></label>
-          <label className="field"><span className="label">Area/Zone Supervisor's Prima user ID (only if the site has one)</span><input className="input" aria-label="Area/Zone Supervisor's Prima user ID (only if the site has one)" value={f.areaSupervisorId} onChange={set('areaSupervisorId')} /></label>
-          <label className="field"><span className="label">Break minutes a shift (0 = none)</span><input className="input" aria-label="Break minutes a shift (0 = none)" type="number" min={0} value={f.breakMinutes} onChange={set('breakMinutes')} /></label>
-          <label className="field"><span className="label">Longest single break (minutes)</span><input className="input" aria-label="Longest single break (minutes)" type="number" min={1} value={f.breakMax} onChange={set('breakMax')} /></label>
-          <label className="field"><span className="label">Client's written break permission (reference)</span><input className="input" aria-label="Client's written break permission (reference)" value={f.breakPermissionRef} onChange={set('breakPermissionRef')} /></label>
-          <label className="row" style={{ gap: 6 }}><input type="checkbox" checked={f.breakPaid} onChange={(e) => setF({ ...f, breakPaid: e.target.checked })} /> Breaks are paid (by the client)</label>
-          <label className="field"><span className="label">Signed contract or schedule (needed)</span><input className="input" aria-label="Signed contract or schedule (needed)" value={f.documentRef} onChange={set('documentRef')} /></label>
+          <label className="field">
+            <span className="label">Client: longest duty (hours)</span>
+            <input className="input" aria-label="Client: longest duty (hours)" value={f.maxDutyHours} onChange={set('maxDutyHours')} />
+          </label>
+          <label className="field">
+            <span className="label">Client: most hours in 7 days</span>
+            <input className="input" aria-label="Client: most hours in 7 days" value={f.maxHours7d} onChange={set('maxHours7d')} />
+          </label>
+          <label className="field">
+            <span className="label">Client: most days in a row</span>
+            <input className="input" aria-label="Client: most days in a row" value={f.maxDaysInRow} onChange={set('maxDaysInRow')} />
+          </label>
+          <label className="field">
+            <span className="label">Area/Zone Supervisor's Prima user ID (only if the site has one)</span>
+            <input
+              className="input"
+              aria-label="Area/Zone Supervisor's Prima user ID (only if the site has one)"
+              value={f.areaSupervisorId}
+              onChange={set('areaSupervisorId')}
+            />
+          </label>
+          <label className="field">
+            <span className="label">Break minutes a shift (0 = none)</span>
+            <input
+              className="input"
+              aria-label="Break minutes a shift (0 = none)"
+              type="number"
+              min={0}
+              value={f.breakMinutes}
+              onChange={set('breakMinutes')}
+            />
+          </label>
+          <label className="field">
+            <span className="label">Longest single break (minutes)</span>
+            <input
+              className="input"
+              aria-label="Longest single break (minutes)"
+              type="number"
+              min={1}
+              value={f.breakMax}
+              onChange={set('breakMax')}
+            />
+          </label>
+          <label className="field">
+            <span className="label">Client's written break permission (reference)</span>
+            <input
+              className="input"
+              aria-label="Client's written break permission (reference)"
+              value={f.breakPermissionRef}
+              onChange={set('breakPermissionRef')}
+            />
+          </label>
+          <label className="row" style={{ gap: 6 }}>
+            <input type="checkbox" checked={f.breakPaid} onChange={(e) => setF({ ...f, breakPaid: e.target.checked })} /> Breaks are paid
+            (by the client)
+          </label>
+          <label className="field">
+            <span className="label">Signed contract or schedule (needed)</span>
+            <input
+              className="input"
+              aria-label="Signed contract or schedule (needed)"
+              value={f.documentRef}
+              onChange={set('documentRef')}
+            />
+          </label>
           <Reason value={f.reason} onChange={(v) => setF({ ...f, reason: v })} />
         </div>
         {!ro && (
@@ -648,7 +1129,16 @@ function Coverage({ b }: { b: GuardRosterBoard }) {
         <fieldset>
           <legend>CEO: lump-sum pay at this site</legend>
           <Reason value={sw} onChange={setSw} />
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.rosterAct('setLumpSumSwitch', [b.site.id, !c.lumpSumSwitch?.on, sw]), c.lumpSumSwitch?.on ? 'Switched off.' : 'Switched on.')}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() =>
+              act.run(
+                () => api.rosterAct('setLumpSumSwitch', [b.site.id, !c.lumpSumSwitch?.on, sw]),
+                c.lumpSumSwitch?.on ? 'Switched off.' : 'Switched on.',
+              )
+            }
+          >
             {c.lumpSumSwitch?.on ? 'Switch off' : 'Switch on'}
           </button>
         </fieldset>
@@ -679,48 +1169,166 @@ function Pay({ b }: { b: GuardRosterBoard }) {
       <ErrorNotice error={act.error} />
       <Reason label="Reason or comment (for the steps below)" value={why} onChange={setWhy} />
       <h3>Allowances</h3>
-      <Help className="muted">Operations proposes from an approval, the HR Director verifies, the COO approves. Nothing is paid before both.</Help>
+      <Help className="muted">
+        Operations proposes from an approval, the HR Director verifies, the COO approves. Nothing is paid before both.
+      </Help>
       <ul className="list">
         {b.allowances.length === 0 && <li className="muted">No allowances yet.</li>}
         {b.allowances.map((a) => (
           <li key={a.id}>
             {staff(a.personId)}: {ALLOWANCE_TYPE[a.type] ?? a.label} RM{a.amount} ({ALLOWANCE_BASIS[a.basis] ?? a.basis}) from {a.from}{' '}
-            {a.refused ? <Chip tone="crit">refused</Chip> : a.approvedById ? <Chip tone="ok">approved</Chip> : a.verifiedById ? <Chip tone="warn">verified, COO to approve</Chip> : <Chip tone="warn">HR Director to verify</Chip>}
-            {!a.refused && !a.verifiedById && b.can.allowanceVerify && <button className="btn btn-xs" onClick={() => run('decideGuardAllowance', [a.id, 'verify', true, why], 'Verified.')}>Verify</button>}
-            {!a.refused && a.verifiedById && !a.approvedById && b.can.allowanceApprove && <button className="btn btn-xs btn-decide-yes" onClick={() => run('decideGuardAllowance', [a.id, 'approve', true, why], 'Approved.')}>Approve</button>}
-            {!a.refused && !a.approvedById && (b.can.allowanceVerify || b.can.allowanceApprove) && <button className="btn btn-xs btn-decide-no" onClick={() => run('decideGuardAllowance', [a.id, a.verifiedById ? 'approve' : 'verify', false, why], 'Refused.')}>Reject</button>}
+            {a.refused ? (
+              <Chip tone="crit">refused</Chip>
+            ) : a.approvedById ? (
+              <Chip tone="ok">approved</Chip>
+            ) : a.verifiedById ? (
+              <Chip tone="warn">verified, COO to approve</Chip>
+            ) : (
+              <Chip tone="warn">HR Director to verify</Chip>
+            )}
+            {!a.refused && !a.verifiedById && b.can.allowanceVerify && (
+              <button className="btn btn-xs" onClick={() => run('decideGuardAllowance', [a.id, 'verify', true, why], 'Verified.')}>
+                Verify
+              </button>
+            )}
+            {!a.refused && a.verifiedById && !a.approvedById && b.can.allowanceApprove && (
+              <button
+                className="btn btn-xs btn-decide-yes"
+                onClick={() => run('decideGuardAllowance', [a.id, 'approve', true, why], 'Approved.')}
+              >
+                Approve
+              </button>
+            )}
+            {!a.refused && !a.approvedById && (b.can.allowanceVerify || b.can.allowanceApprove) && (
+              <button
+                className="btn btn-xs btn-decide-no"
+                onClick={() => run('decideGuardAllowance', [a.id, a.verifiedById ? 'approve' : 'verify', false, why], 'Refused.')}
+              >
+                Reject
+              </button>
+            )}
           </li>
         ))}
       </ul>
       {(b.can.prepare || b.can.decide) && (
         <div className="hx-form-grid">
-          <label className="field"><span className="label">Guard</span>{pick(al.personId, (v) => setAl({ ...al, personId: v }))}</label>
-          <label className="field"><span className="label">Type</span><Select value={al.type} onChange={(e) => setAl({ ...al, type: e.target.value })}>{['armed', 'transport', 'supervisor', 'night', 'remote', 'custom'].map((t) => <option key={t} value={t}>{ALLOWANCE_TYPE[t]}</option>)}</Select></label>
-          <label className="field"><span className="label">Counted</span><Select value={al.basis} onChange={(e) => setAl({ ...al, basis: e.target.value })}>{['monthly', 'per_duty', 'per_night', 'per_trip'].map((t) => <option key={t} value={t}>{ALLOWANCE_BASIS[t]}</option>)}</Select></label>
-          <label className="field"><span className="label">Amount (RM, from the approval)</span><input className="input" aria-label="Amount (RM, from the approval)" value={al.amount} onChange={(e) => setAl({ ...al, amount: e.target.value })} /></label>
-          <label className="field"><span className="label">From</span><input className="input" aria-label="From" type="date" value={al.from} onChange={(e) => setAl({ ...al, from: e.target.value })} /></label>
+          <label className="field">
+            <span className="label">Guard</span>
+            {pick(al.personId, (v) => setAl({ ...al, personId: v }))}
+          </label>
+          <label className="field">
+            <span className="label">Type</span>
+            <Select value={al.type} onChange={(e) => setAl({ ...al, type: e.target.value })}>
+              {['armed', 'transport', 'supervisor', 'night', 'remote', 'custom'].map((t) => (
+                <option key={t} value={t}>
+                  {ALLOWANCE_TYPE[t]}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="field">
+            <span className="label">Counted</span>
+            <Select value={al.basis} onChange={(e) => setAl({ ...al, basis: e.target.value })}>
+              {['monthly', 'per_duty', 'per_night', 'per_trip'].map((t) => (
+                <option key={t} value={t}>
+                  {ALLOWANCE_BASIS[t]}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="field">
+            <span className="label">Amount (RM, from the approval)</span>
+            <input
+              className="input"
+              aria-label="Amount (RM, from the approval)"
+              value={al.amount}
+              onChange={(e) => setAl({ ...al, amount: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span className="label">From</span>
+            <input
+              className="input"
+              aria-label="From"
+              type="date"
+              value={al.from}
+              onChange={(e) => setAl({ ...al, from: e.target.value })}
+            />
+          </label>
           <Reason label="Approval it comes from" value={al.reason} onChange={(v) => setAl({ ...al, reason: v })} />
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => run('proposeGuardAllowance', [b.site.id, { ...al, amount: Number(al.amount) }], 'Allowance proposed.')}>Propose allowance</button>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() => run('proposeGuardAllowance', [b.site.id, { ...al, amount: Number(al.amount) }], 'Allowance proposed.')}
+          >
+            Propose allowance
+          </button>
         </div>
       )}
       <h3>Agreed lump-sum pay</h3>
-      <Help className="muted">The guard is always paid at least what the law and the formula make due. The guard signs in the app; it counts only after the CEO switches it on at the site.</Help>
+      <Help className="muted">
+        The guard is always paid at least what the law and the formula make due. The guard signs in the app; it counts only after the CEO
+        switches it on at the site.
+      </Help>
       <ul className="list">
         {b.lumpSums.length === 0 && <li className="muted">No agreements yet.</li>}
         {b.lumpSums.map((l) => (
           <li key={l.id}>
-            {staff(l.personId)}: RM{l.target} from {l.from} <Chip tone={l.status === 'signed' ? 'ok' : l.status === 'proposed' ? 'warn' : 'neutral'}>{l.status}{l.status === 'proposed' ? (l.approvedById ? ', guard to sign' : ', COO to approve') : ''}</Chip>
-            {l.status === 'proposed' && !l.approvedById && b.can.lumpSumApprove && <button className="btn btn-xs btn-decide-yes" onClick={() => run('approveLumpSum', [l.id, why], 'Approved; the guard can now sign.')}>Approve</button>}
+            {staff(l.personId)}: RM{l.target} from {l.from}{' '}
+            <Chip tone={l.status === 'signed' ? 'ok' : l.status === 'proposed' ? 'warn' : 'neutral'}>
+              {l.status}
+              {l.status === 'proposed' ? (l.approvedById ? ', guard to sign' : ', COO to approve') : ''}
+            </Chip>
+            {l.status === 'proposed' && !l.approvedById && b.can.lumpSumApprove && (
+              <button
+                className="btn btn-xs btn-decide-yes"
+                onClick={() => run('approveLumpSum', [l.id, why], 'Approved; the guard can now sign.')}
+              >
+                Approve
+              </button>
+            )}
           </li>
         ))}
       </ul>
       {b.can.lumpSumPropose && (
         <div className="hx-form-grid">
-          <label className="field"><span className="label">Guard</span>{pick(ls.personId, (v) => setLs({ ...ls, personId: v }))}</label>
-          <label className="field"><span className="label">Target a month (RM)</span><input className="input" aria-label="Target a month (RM)" value={ls.target} onChange={(e) => setLs({ ...ls, target: e.target.value })} /></label>
-          <label className="field"><span className="label">First month</span><input className="input" aria-label="First month" type="month" value={ls.from} onChange={(e) => setLs({ ...ls, from: e.target.value })} /></label>
-          <label className="field"><span className="label">Agreement language</span><Select value={ls.language} onChange={(e) => setLs({ ...ls, language: e.target.value })}><option value="ms">Bahasa Melayu</option><option value="en">English</option></Select></label>
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => run('proposeLumpSum', [b.site.id, { ...ls, target: Number(ls.target) }], 'Agreement proposed.')}>Propose agreement</button>
+          <label className="field">
+            <span className="label">Guard</span>
+            {pick(ls.personId, (v) => setLs({ ...ls, personId: v }))}
+          </label>
+          <label className="field">
+            <span className="label">Target a month (RM)</span>
+            <input
+              className="input"
+              aria-label="Target a month (RM)"
+              value={ls.target}
+              onChange={(e) => setLs({ ...ls, target: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span className="label">First month</span>
+            <input
+              className="input"
+              aria-label="First month"
+              type="month"
+              value={ls.from}
+              onChange={(e) => setLs({ ...ls, from: e.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span className="label">Agreement language</span>
+            <Select value={ls.language} onChange={(e) => setLs({ ...ls, language: e.target.value })}>
+              <option value="ms">Bahasa Melayu</option>
+              <option value="en">English</option>
+            </Select>
+          </label>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() => run('proposeLumpSum', [b.site.id, { ...ls, target: Number(ls.target) }], 'Agreement proposed.')}
+          >
+            Propose agreement
+          </button>
         </div>
       )}
     </>
@@ -730,22 +1338,51 @@ function Pay({ b }: { b: GuardRosterBoard }) {
 function Evidence({ b }: { b: GuardRosterBoard }) {
   const act = useAction();
   const [actNote, setActNote] = useState('');
-  const [e, setE] = useState({ rule: 'weekly_rest', kind: 'jtk_permit', documentRef: '', from: `${b.month}-01`, to: `${b.month}-28`, conditions: '' });
+  const [e, setE] = useState({
+    rule: 'weekly_rest',
+    kind: 'jtk_permit',
+    documentRef: '',
+    from: `${b.month}-01`,
+    to: `${b.month}-28`,
+    conditions: '',
+  });
   return (
     <>
       <ErrorNotice error={act.error} />
       {b.can.actCheck && <Reason label="ACT note" value={actNote} onChange={setActNote} />}
-      <p className="muted">A permit or permission for a schedule the law needs one for. Recorded by the Operations Director / OGM, checked by ACT, never edited. No waiver without the document.</p>
+      <p className="muted">
+        A permit or permission for a schedule the law needs one for. Recorded by the Operations Director / OGM, checked by ACT, never
+        edited. No waiver without the document.
+      </p>
       <ul className="list">
         {b.evidence.length === 0 && <li className="muted">No permits or permissions recorded.</li>}
         {b.evidence.map((x) => (
           <li key={x.id}>
-            {LAW_POINT[x.rule] ?? x.rule} · {EVIDENCE_KIND[x.kind] ?? x.kind} · {x.documentRef} · {x.from} to {x.to} {x.personIds.length ? `(${x.personIds.length} guards)` : '(whole site)'}{' '}
-            {x.actCheck ? <Chip tone={x.actCheck.result === 'ok' ? 'ok' : 'warn'}>ACT {x.actCheck.result === 'ok' ? 'checked' : 'queried'}: {x.actCheck.note}</Chip> : <Chip tone="neutral">ACT to check</Chip>}
+            {LAW_POINT[x.rule] ?? x.rule} · {EVIDENCE_KIND[x.kind] ?? x.kind} · {x.documentRef} · {x.from} to {x.to}{' '}
+            {x.personIds.length ? `(${x.personIds.length} guards)` : '(whole site)'}{' '}
+            {x.actCheck ? (
+              <Chip tone={x.actCheck.result === 'ok' ? 'ok' : 'warn'}>
+                ACT {x.actCheck.result === 'ok' ? 'checked' : 'queried'}: {x.actCheck.note}
+              </Chip>
+            ) : (
+              <Chip tone="neutral">ACT to check</Chip>
+            )}
             {!x.actCheck && b.can.actCheck && (
               <>
-                <button className="btn btn-xs" disabled={act.busy} onClick={() => act.run(() => api.rosterAct('checkRosterEvidence', [x.id, 'ok', actNote]), 'Checked.')}>Checked</button>
-                <button className="btn btn-xs" disabled={act.busy} onClick={() => act.run(() => api.rosterAct('checkRosterEvidence', [x.id, 'query', actNote]), 'Queried.')}>Query</button>
+                <button
+                  className="btn btn-xs"
+                  disabled={act.busy}
+                  onClick={() => act.run(() => api.rosterAct('checkRosterEvidence', [x.id, 'ok', actNote]), 'Checked.')}
+                >
+                  Checked
+                </button>
+                <button
+                  className="btn btn-xs"
+                  disabled={act.busy}
+                  onClick={() => act.run(() => api.rosterAct('checkRosterEvidence', [x.id, 'query', actNote]), 'Queried.')}
+                >
+                  Query
+                </button>
               </>
             )}
           </li>
@@ -753,13 +1390,57 @@ function Evidence({ b }: { b: GuardRosterBoard }) {
       </ul>
       {b.can.evidence && (
         <div className="hx-form-grid">
-          <label className="field"><span className="label">Law point</span><Select value={e.rule} onChange={(v) => setE({ ...e, rule: v.target.value })}>{['weekly_rest', 'daily_12h', 'spread_over', 'ot_104', 'break_after_5h', 'normal_hours'].map((r) => <option key={r} value={r}>{LAW_POINT[r]}</option>)}</Select></label>
-          <label className="field"><span className="label">Document</span><Select value={e.kind} onChange={(v) => setE({ ...e, kind: v.target.value })}><option value="jtk_permit">Labour department permit</option><option value="client_permission">Client permission</option><option value="other_document">Other document</option></Select></label>
-          <label className="field"><span className="label">Reference</span><input className="input" aria-label="Reference" value={e.documentRef} onChange={(v) => setE({ ...e, documentRef: v.target.value })} /></label>
-          <label className="field"><span className="label">From</span><input className="input" aria-label="From" type="date" value={e.from} onChange={(v) => setE({ ...e, from: v.target.value })} /></label>
-          <label className="field"><span className="label">To</span><input className="input" aria-label="To" type="date" value={e.to} onChange={(v) => setE({ ...e, to: v.target.value })} /></label>
-          <label className="field"><span className="label">Conditions</span><input className="input" aria-label="Conditions" value={e.conditions} onChange={(v) => setE({ ...e, conditions: v.target.value })} /></label>
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.rosterAct('recordRosterEvidence', [b.site.id, e]), 'Evidence recorded.')}>Record</button>
+          <label className="field">
+            <span className="label">Law point</span>
+            <Select value={e.rule} onChange={(v) => setE({ ...e, rule: v.target.value })}>
+              {['weekly_rest', 'daily_12h', 'spread_over', 'ot_104', 'break_after_5h', 'normal_hours'].map((r) => (
+                <option key={r} value={r}>
+                  {LAW_POINT[r]}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="field">
+            <span className="label">Document</span>
+            <Select value={e.kind} onChange={(v) => setE({ ...e, kind: v.target.value })}>
+              <option value="jtk_permit">Labour department permit</option>
+              <option value="client_permission">Client permission</option>
+              <option value="other_document">Other document</option>
+            </Select>
+          </label>
+          <label className="field">
+            <span className="label">Reference</span>
+            <input
+              className="input"
+              aria-label="Reference"
+              value={e.documentRef}
+              onChange={(v) => setE({ ...e, documentRef: v.target.value })}
+            />
+          </label>
+          <label className="field">
+            <span className="label">From</span>
+            <input className="input" aria-label="From" type="date" value={e.from} onChange={(v) => setE({ ...e, from: v.target.value })} />
+          </label>
+          <label className="field">
+            <span className="label">To</span>
+            <input className="input" aria-label="To" type="date" value={e.to} onChange={(v) => setE({ ...e, to: v.target.value })} />
+          </label>
+          <label className="field">
+            <span className="label">Conditions</span>
+            <input
+              className="input"
+              aria-label="Conditions"
+              value={e.conditions}
+              onChange={(v) => setE({ ...e, conditions: v.target.value })}
+            />
+          </label>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() => act.run(() => api.rosterAct('recordRosterEvidence', [b.site.id, e]), 'Evidence recorded.')}
+          >
+            Record
+          </button>
         </div>
       )}
     </>
@@ -777,18 +1458,30 @@ function PrintSheet({ b }: { b: GuardRosterBoard }) {
   return (
     <>
       <div className="row" style={{ gap: 6, marginTop: 8 }}>
-        <button className="btn btn-sm" onClick={() => setShow((x) => !x)}>{show ? 'Hide printable roster' : 'Printable roster'}</button>
-        {show && <button className="btn btn-sm" onClick={() => window.print()}>Print</button>}
+        <button className="btn btn-sm" onClick={() => setShow((x) => !x)}>
+          {show ? 'Hide printable roster' : 'Printable roster'}
+        </button>
+        {show && (
+          <button className="btn btn-sm" onClick={() => window.print()}>
+            Print
+          </button>
+        )}
       </div>
       {show && (
         <div className="print-sheet">
-          <h3>{b.site.name} · {b.month} · version {v.version} ({v.status})</h3>
-          <p>{pub ? `Published ${pub.at.slice(0, 10)} (${ROLE_LABEL[pub.role] ?? pub.role})` : 'Not published: draft for checking only.'}</p>
+          <h3>
+            {b.site.name} · {b.month} · version {v.version} ({v.status})
+          </h3>
+          <p>
+            {pub ? `Published ${pub.at.slice(0, 10)} (${ROLE_LABEL[pub.role] ?? pub.role})` : 'Not published: draft for checking only.'}
+          </p>
           <table className="table compact" data-no-translate>
             <thead>
               <tr>
                 <th>Guard</th>
-                {dates.map((d) => <th key={d}>{Number(d.slice(8))}</th>)}
+                {dates.map((d) => (
+                  <th key={d}>{Number(d.slice(8))}</th>
+                ))}
                 <th>Duties</th>
               </tr>
             </thead>
@@ -822,18 +1515,23 @@ export function MyGuardRosterPanel() {
     <section className="panel">
       <div className="panel-head">
         <h2>My roster</h2>
-        <Named label="Month"><input type="month" aria-label="Month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></Named>
+        <Named label="Month">
+          <input type="month" aria-label="Month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        </Named>
       </div>
       <ErrorNotice error={data.error ?? act.error} />
       {!d ? (
-        data.loading ? <Loading what="your roster" /> : null
+        data.loading ? (
+          <Loading what="your roster" />
+        ) : null
       ) : (
         <>
           {d.days.length ? (
             <ul className="list">
               {d.days.map((x) => (
                 <li key={x.date}>
-                  {x.date}: {d.statuses[x.planned]} {x.plannedStart ? `${x.plannedStart.slice(11, 16)}–${x.plannedEnd?.slice(11, 16)}` : ''} {x.actual && x.actual !== x.planned ? `(recorded: ${d.statuses[x.actual]})` : ''}
+                  {x.date}: {d.statuses[x.planned]} {x.plannedStart ? `${x.plannedStart.slice(11, 16)}–${x.plannedEnd?.slice(11, 16)}` : ''}{' '}
+                  {x.actual && x.actual !== x.planned ? `(recorded: ${d.statuses[x.actual]})` : ''}
                 </li>
               ))}
             </ul>
@@ -845,14 +1543,42 @@ export function MyGuardRosterPanel() {
               <p>{a.text}</p>
               {a.status === 'proposed' && (
                 <div className="row" style={{ gap: 6 }}>
-                  <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.rosterAct('decideMyLumpSum', [a.id, 'sign']), 'Signed. A copy is kept with the time you signed.')}>I agree and sign</button>
-                  <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.rosterAct('decideMyLumpSum', [a.id, 'refuse']), 'Refused. Your pay follows the site formula.')}>I do not agree</button>
+                  <button
+                    className="btn btn-sm btn-primary"
+                    disabled={act.busy}
+                    onClick={() =>
+                      act.run(() => api.rosterAct('decideMyLumpSum', [a.id, 'sign']), 'Signed. A copy is kept with the time you signed.')
+                    }
+                  >
+                    I agree and sign
+                  </button>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() =>
+                      act.run(() => api.rosterAct('decideMyLumpSum', [a.id, 'refuse']), 'Refused. Your pay follows the site formula.')
+                    }
+                  >
+                    I do not agree
+                  </button>
                 </div>
               )}
               {a.status === 'signed' && (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.rosterAct('decideMyLumpSum', [a.id, 'withdraw']), 'Withdrawn for the following month.')}>Withdraw my agreement</button>
+                <button
+                  data-step="final"
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() => act.run(() => api.rosterAct('decideMyLumpSum', [a.id, 'withdraw']), 'Withdrawn for the following month.')}
+                >
+                  Withdraw my agreement
+                </button>
               )}
-              {a.status !== 'proposed' && <Chip tone="neutral">{a.status}{a.signedAt ? ` ${a.signedAt.slice(0, 16).replace('T', ' ')}` : ''}</Chip>}
+              {a.status !== 'proposed' && (
+                <Chip tone="neutral">
+                  {a.status}
+                  {a.signedAt ? ` ${a.signedAt.slice(0, 16).replace('T', ' ')}` : ''}
+                </Chip>
+              )}
             </div>
           ))}
         </>

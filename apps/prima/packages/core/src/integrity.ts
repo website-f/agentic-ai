@@ -199,11 +199,15 @@ export const MONEY_POSTS = [
   'asset_staff',
 ];
 
-const s = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max);
+const s = (v: unknown, max = 300) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 const digits = (v: unknown) => String(v ?? '').replace(/\D/g, '');
 const last4 = (v: string | null | undefined) => (v ? digits(v).slice(-4) || null : null);
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+const isDate = (v: unknown): v is IsoDate =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(v);
 const money = (v: unknown) => {
   const n = typeof v === 'number' ? v : Number(String(v ?? '').replace(/[^0-9.-]/g, ''));
@@ -240,9 +244,17 @@ export interface BankFileRow {
  * Match the bank's result rows with the approved run lines, by full account number (digits only) and amount. Every run
  * line must be paid once to its own account at its own amount; anything else is a problem line.
  */
-export function matchBankResult(run: { staffNo: string; name: string; account: string | null; net: number }[], rows: BankFileRow[]): BankResultLine[] {
+export function matchBankResult(
+  run: { staffNo: string; name: string; account: string | null; net: number }[],
+  rows: BankFileRow[],
+): BankResultLine[] {
   const out: BankResultLine[] = [];
-  const left = rows.map((r) => ({ account: digits(r.account), amount: money(r.amount), staffNo: s(r.staffNo, 40).toUpperCase(), name: s(r.name, 120) }));
+  const left = rows.map((r) => ({
+    account: digits(r.account),
+    amount: money(r.amount),
+    staffNo: s(r.staffNo, 40).toUpperCase(),
+    name: s(r.name, 120),
+  }));
   const used = new Set<number>();
   for (const l of run) {
     const acc = digits(l.account);
@@ -250,7 +262,15 @@ export function matchBankResult(run: { staffNo: string; name: string; account: s
     let i = left.findIndex((r, k) => !used.has(k) && acc && r.account === acc && Math.abs(r.amount - want) < 0.005);
     if (i >= 0) {
       used.add(i);
-      out.push({ staffNo: l.staffNo, name: l.name, runAmount: want, bankAmount: left[i].amount, runAccount4: last4(acc), bankAccount4: last4(left[i].account), problem: null });
+      out.push({
+        staffNo: l.staffNo,
+        name: l.name,
+        runAmount: want,
+        bankAmount: left[i].amount,
+        runAccount4: last4(acc),
+        bankAccount4: last4(left[i].account),
+        problem: null,
+      });
       continue;
     }
     // Same staff number or same account, but something differs: say what.
@@ -258,18 +278,57 @@ export function matchBankResult(run: { staffNo: string; name: string; account: s
     if (i >= 0) {
       used.add(i);
       const r = left[i];
-      out.push({ staffNo: l.staffNo, name: l.name, runAmount: want, bankAmount: r.amount, runAccount4: last4(acc), bankAccount4: last4(r.account), problem: acc && r.account === acc ? 'amount' : 'account' });
+      out.push({
+        staffNo: l.staffNo,
+        name: l.name,
+        runAmount: want,
+        bankAmount: r.amount,
+        runAccount4: last4(acc),
+        bankAccount4: last4(r.account),
+        problem: acc && r.account === acc ? 'amount' : 'account',
+      });
       continue;
     }
-    out.push({ staffNo: l.staffNo, name: l.name, runAmount: want, bankAmount: null, runAccount4: last4(acc), bankAccount4: null, problem: 'missing' });
+    out.push({
+      staffNo: l.staffNo,
+      name: l.name,
+      runAmount: want,
+      bankAmount: null,
+      runAccount4: last4(acc),
+      bankAccount4: null,
+      problem: 'missing',
+    });
   }
   left.forEach((r, k) => {
-    if (!used.has(k)) out.push({ staffNo: r.staffNo, name: r.name, runAmount: null, bankAmount: Number.isFinite(r.amount) ? r.amount : null, runAccount4: null, bankAccount4: last4(r.account), problem: 'extra' });
+    if (!used.has(k))
+      out.push({
+        staffNo: r.staffNo,
+        name: r.name,
+        runAmount: null,
+        bankAmount: Number.isFinite(r.amount) ? r.amount : null,
+        runAccount4: null,
+        bankAccount4: last4(r.account),
+        problem: 'extra',
+      });
   });
   return out;
 }
 /** Words a photo editor or receipt maker leaves in a file (T11 edit signs). Read from the file bytes; flag only. */
-const EDIT_SIGNS = ['photoshop', 'gimp', 'snapseed', 'picsart', 'canva', 'lightroom', 'pixlr', 'fotor', 'receipt maker', 'fake receipt', 'paint.net', 'ilovepdf edit', 'pdf editor'];
+const EDIT_SIGNS = [
+  'photoshop',
+  'gimp',
+  'snapseed',
+  'picsart',
+  'canva',
+  'lightroom',
+  'pixlr',
+  'fotor',
+  'receipt maker',
+  'fake receipt',
+  'paint.net',
+  'ilovepdf edit',
+  'pdf editor',
+];
 export function editSignsIn(data: string): string[] {
   const b64 = String(data ?? '').replace(/^data:[^,]*,/, '');
   let text = '';
@@ -328,11 +387,25 @@ export class IntegrityService {
   private async insert(rec: IntegrityRec, user: User, action: string, summary: string) {
     return this.store.transaction(async (tx) => {
       await tx.insert('integrityRecs', rec);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: rec.companyId, action: `integrity.${action}`, entity: 'integrity', entityId: rec.id, summary: summary.slice(0, 900) });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: rec.companyId,
+        action: `integrity.${action}`,
+        entity: 'integrity',
+        entityId: rec.id,
+        summary: summary.slice(0, 900),
+      });
       return rec;
     });
   }
-  private async patch<T extends IntegrityRec>(user: User, id: Id, kind: T['kind'], action: string, fn: (r: T) => { patch: Partial<T>; summary: string }) {
+  private async patch<T extends IntegrityRec>(
+    user: User,
+    id: Id,
+    kind: T['kind'],
+    action: string,
+    fn: (r: T) => { patch: Partial<T>; summary: string },
+  ) {
     await this.need();
     return this.store.transaction(async (tx) => {
       await tx.lock?.('integrityRecs', id);
@@ -341,7 +414,15 @@ export class IntegrityService {
       const { patch, summary } = fn(r as T);
       const history = [...r.history, this.step(user, summary)];
       const updated = await tx.update('integrityRecs', id, { ...patch, history } as Partial<IntegrityRec>);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: r.companyId, action: `integrity.${action}`, entity: 'integrity', entityId: id, summary: summary.slice(0, 900) });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: r.companyId,
+        action: `integrity.${action}`,
+        entity: 'integrity',
+        entityId: id,
+        summary: summary.slice(0, 900),
+      });
       return updated;
     });
   }
@@ -381,7 +462,8 @@ export class IntegrityService {
   /** Full salary accounts: behind the HR wall, or on the person's record for a change keyed before the wall (legacy). */
   private async accounts(companyId: Id, personIds: Id[]) {
     const acc = new Map<Id, string | null>();
-    for (const p of await this.store.list('people', { companyId: [companyId] })) if (personIds.includes(p.id) && p.bankAccountFull) acc.set(p.id, p.bankAccountFull);
+    for (const p of await this.store.list('people', { companyId: [companyId] }))
+      if (personIds.includes(p.id) && p.bankAccountFull) acc.set(p.id, p.bankAccountFull);
     for (const a of await this.store.list('staffAccounts', { personId: personIds })) if (a.accountFull) acc.set(a.personId, a.accountFull);
     return acc;
   }
@@ -392,14 +474,28 @@ export class IntegrityService {
       const run = await this.store.get('staffPayRuns', runId);
       if (!run) throw new NotFound('Pay run');
       if (!run.paid) throw new BadRequest('Record the month as paid first, then load what the bank paid.');
-      const acc = await this.accounts(run.companyId, run.lines.map((l) => l.personId));
-      return { run: { companyId: run.companyId, period: run.period, paidById: run.paid.byId }, lines: run.lines.map((l) => ({ staffNo: l.staffNo, name: l.name, account: acc.get(l.personId) ?? null, net: l.net })) };
+      const acc = await this.accounts(
+        run.companyId,
+        run.lines.map((l) => l.personId),
+      );
+      return {
+        run: { companyId: run.companyId, period: run.period, paidById: run.paid.byId },
+        lines: run.lines.map((l) => ({ staffNo: l.staffNo, name: l.name, account: acc.get(l.personId) ?? null, net: l.net })),
+      };
     }
     const run = await this.store.get('guardPayRuns', runId);
     if (!run) throw new NotFound('Pay run');
     if (!run.paid) throw new BadRequest('Record the month as paid first, then load what the bank paid.');
-    const acc = await this.accounts(run.companyId, run.lines.map((l) => l.personId));
-    return { run: { companyId: run.companyId, period: run.period, paidById: run.paid.byId }, lines: run.lines.filter((l) => l.net > 0).map((l) => ({ staffNo: l.staffNo, name: l.name, account: acc.get(l.personId) ?? null, net: l.net })) };
+    const acc = await this.accounts(
+      run.companyId,
+      run.lines.map((l) => l.personId),
+    );
+    return {
+      run: { companyId: run.companyId, period: run.period, paidById: run.paid.byId },
+      lines: run.lines
+        .filter((l) => l.net > 0)
+        .map((l) => ({ staffNo: l.staffNo, name: l.name, account: acc.get(l.personId) ?? null, net: l.net })),
+    };
   }
 
   private async bankResult(user: User, i: Record<string, unknown>) {
@@ -409,7 +505,8 @@ export class IntegrityService {
     const runId = s(i.runId, 120);
     const { run, lines } = await this.runLines(user, runKind, runId);
     if (!(await this.companies(user)).includes(run.companyId)) throw new AccessDenied('view', run.companyId);
-    if (run.paidById === user.id) throw new BadRequest('You recorded this month as paid, so another Finance person loads what the bank paid.');
+    if (run.paidById === user.id)
+      throw new BadRequest('You recorded this month as paid, so another Finance person loads what the bank paid.');
     const rows = Array.isArray(i.rows) ? (i.rows as BankFileRow[]) : [];
     if (!rows.length || rows.length > 6000) throw new BadRequest("Load the bank's result file (1 to 6,000 lines: account, amount).");
     const fileName = s(i.fileName, 120) || 'Bank result file';
@@ -433,7 +530,12 @@ export class IntegrityService {
       createdBy: user.name,
       createdById: user.id,
     };
-    return this.insert(rec, user, 'bank_result', `${runKind === 'staff_pay' ? 'Staff' : 'Guard'} pay ${run.period}: bank result ${fileName} loaded, ${rec.matched} match, ${problems} do not.${problems ? ' The Finance Director reviews it; ACT sees it.' : ''}`);
+    return this.insert(
+      rec,
+      user,
+      'bank_result',
+      `${runKind === 'staff_pay' ? 'Staff' : 'Guard'} pay ${run.period}: bank result ${fileName} loaded, ${rec.matched} match, ${problems} do not.${problems ? ' The Finance Director reviews it; ACT sees it.' : ''}`,
+    );
   }
 
   private async bankReview(user: User, i: Record<string, unknown>) {
@@ -444,7 +546,10 @@ export class IntegrityService {
       if (!r.problems) throw new BadRequest('Every line matched; nothing to review.');
       if (r.review) throw new BadRequest('Already reviewed.');
       if (r.createdById === user.id) throw new BadRequest('You loaded this file, so someone else reviews it.');
-      return { patch: { review: { ...this.step(user, note), outcome } }, summary: `Bank mismatch ${r.period} ${outcome === 'refer_act' ? 'referred to ACT' : 'explained'}: ${note}` };
+      return {
+        patch: { review: { ...this.step(user, note), outcome } },
+        summary: `Bank mismatch ${r.period} ${outcome === 'refer_act' ? 'referred to ACT' : 'explained'}: ${note}`,
+      };
     });
   }
 
@@ -461,11 +566,14 @@ export class IntegrityService {
         .filter((r) => r.period < period && r.stage === 'paid')
         .flatMap((r) => r.lines.map((l) => l.personId)),
     );
-    return people.filter((p) => personIds.includes(p.id) && p.role === 'office' && p.hiredOn >= from && !paidBefore.has(p.id) && !done.has(p.id));
+    return people.filter(
+      (p) => personIds.includes(p.id) && p.role === 'office' && p.hiredOn >= from && !paidBefore.has(p.id) && !done.has(p.id),
+    );
   }
 
   private async firstPay(user: User, i: Record<string, unknown>) {
-    if (!this.hrDir(user)) throw new AccessDenied('hr.pay', '(the HR Director confirms a new staff member is real before the first salary)');
+    if (!this.hrDir(user))
+      throw new AccessDenied('hr.pay', '(the HR Director confirms a new staff member is real before the first salary)');
     await this.need();
     const p = await this.store.get('people', s(i.personId, 120));
     if (!p) throw new NotFound('Staff member');
@@ -499,7 +607,15 @@ export class IntegrityService {
         createdById: user.id,
       };
       await tx.insert('integrityRecs', rec);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: p.companyId, action: 'integrity.first_pay', entity: 'integrity', entityId: rec.id, summary: `${p.name} (${p.staffNo}) confirmed real before the first salary (${how === 'applicant' ? 'hired applicant of a CEO-approved vacancy' : 'seen in person'}): ${note}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: p.companyId,
+        action: 'integrity.first_pay',
+        entity: 'integrity',
+        entityId: rec.id,
+        summary: `${p.name} (${p.staffNo}) confirmed real before the first salary (${how === 'applicant' ? 'hired applicant of a CEO-approved vacancy' : 'seen in person'}): ${note}`,
+      });
       return rec;
     });
   }
@@ -533,7 +649,12 @@ export class IntegrityService {
       createdBy: user.name,
       createdById: user.id,
     };
-    return this.insert(rec, user, 'headcount.start', `${quarter} proof-of-life sample: ${pick.length} of ${people.length} people drawn by Prima. The company manager or OM sees each one in person.`);
+    return this.insert(
+      rec,
+      user,
+      'headcount.start',
+      `${quarter} proof-of-life sample: ${pick.length} of ${people.length} people drawn by Prima. The company manager or OM sees each one in person.`,
+    );
   }
 
   private async headcountSeen(user: User, i: Record<string, unknown>) {
@@ -542,7 +663,8 @@ export class IntegrityService {
     const r = (await this.store.get('integrityRecs', id)) as HeadcountRec | undefined;
     if (!r || r.kind !== 'headcount') throw new NotFound('Sample');
     const om = user.opsTier === 'om' && (await this.companies(user)).includes(r.companyId);
-    if (!this.cm(user, r.companyId) && !om) throw new AccessDenied('view', '(the company manager or the OM confirms each person in the sample)');
+    if (!this.cm(user, r.companyId) && !om)
+      throw new AccessDenied('view', '(the company manager or the OM confirms each person in the sample)');
     const personId = s(i.personId, 120);
     const row = r.rows.find((x) => x.personId === personId);
     if (!row) throw new NotFound('Person in the sample');
@@ -554,8 +676,19 @@ export class IntegrityService {
       await tx.lock?.('integrityRecs', id);
       const docIds = await this.docs(tx, user, r.companyId, i.proof, 'a photo taken with the person today', seen);
       const rows = r.rows.map((x) => (x.personId === personId ? { ...x, seen: { ...this.step(user, note), seen, docIds } } : x));
-      await tx.update('integrityRecs', id, { rows, history: [...r.history, this.step(user, `${row.name}: ${seen ? 'seen' : 'NOT seen'}`)] } as Partial<IntegrityRec>);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: r.companyId, action: 'integrity.headcount.seen', entity: 'integrity', entityId: id, summary: `${r.quarter} sample: ${row.name} (${row.staffNo}) ${seen ? 'seen in person' : 'NOT seen'}: ${note}` });
+      await tx.update('integrityRecs', id, {
+        rows,
+        history: [...r.history, this.step(user, `${row.name}: ${seen ? 'seen' : 'NOT seen'}`)],
+      } as Partial<IntegrityRec>);
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: r.companyId,
+        action: 'integrity.headcount.seen',
+        entity: 'integrity',
+        entityId: id,
+        summary: `${r.quarter} sample: ${row.name} (${row.staffNo}) ${seen ? 'seen in person' : 'NOT seen'}: ${note}`,
+      });
       return tx.get('integrityRecs', id);
     });
   }
@@ -566,9 +699,24 @@ export class IntegrityService {
   private async slipsOf(companyId: Id, month: string) {
     const out: { key: string; label: string; by: string }[] = [];
     for (const a of await this.store.list('clientAccounts', { companyId }))
-      for (const w of a.workAcks ?? []) if (w.period === month) out.push({ key: `clientAck:${a.id}:${month}`, label: `${a.name}: ${month} work acknowledgement signed by ${w.signer}`, by: w.by });
-    const entries = (await this.store.list('cleaningStock', { companyId }).catch(() => [])) as { id: Id; kind: string; date: IsoDate; by: string; ack?: { signer: string } | null; siteId: Id }[];
-    for (const e of entries) if (e.kind === 'client_ack' && e.date.slice(0, 7) === month) out.push({ key: `cleanAck:${e.id}`, label: `Cleaning slip ${e.date} signed by ${e.ack?.signer ?? 'client'}`, by: e.by });
+      for (const w of a.workAcks ?? [])
+        if (w.period === month)
+          out.push({
+            key: `clientAck:${a.id}:${month}`,
+            label: `${a.name}: ${month} work acknowledgement signed by ${w.signer}`,
+            by: w.by,
+          });
+    const entries = (await this.store.list('cleaningStock', { companyId }).catch(() => [])) as {
+      id: Id;
+      kind: string;
+      date: IsoDate;
+      by: string;
+      ack?: { signer: string } | null;
+      siteId: Id;
+    }[];
+    for (const e of entries)
+      if (e.kind === 'client_ack' && e.date.slice(0, 7) === month)
+        out.push({ key: `cleanAck:${e.id}`, label: `Cleaning slip ${e.date} signed by ${e.ack?.signer ?? 'client'}`, by: e.by });
     return out;
   }
 
@@ -587,7 +735,7 @@ export class IntegrityService {
     const month = s(i.month, 7);
     if (!isMonth(month) || month >= this.today().slice(0, 7)) throw new BadRequest('Choose a finished month.');
     const slip = (await this.callbackSample(companyId, month)).find((x) => x.key === s(i.slipKey, 200));
-    if (!slip) throw new BadRequest('That slip is not in this month\'s sample.');
+    if (!slip) throw new BadRequest("That slip is not in this month's sample.");
     if (slip.by === user.name && !coo) throw new BadRequest('You uploaded this slip yourself, so the COO confirms it with the client.');
     const id = `icb-${sha256Hex(slip.key).slice(0, 20)}`;
     if (await this.store.get('integrityRecs', id)) throw new BadRequest('Already recorded.');
@@ -595,14 +743,34 @@ export class IntegrityService {
     if (spokeTo.length < 2) throw new BadRequest('Say who you spoke to at the client, with their post.');
     const confirmed = i.confirmed === true;
     const note = this.reason(i.note, 3);
-    const rec: CallbackRec = { id, companyId, kind: 'callback', month, slipKey: slip.key, slipLabel: slip.label, confirmed, spokeTo, history: [this.step(user, note)], createdAt: this.now(), createdBy: user.name, createdById: user.id };
-    return this.insert(rec, user, 'callback', `${slip.label}: ${confirmed ? 'confirmed' : 'NOT confirmed'} by ${spokeTo} at the client. ${note}`);
+    const rec: CallbackRec = {
+      id,
+      companyId,
+      kind: 'callback',
+      month,
+      slipKey: slip.key,
+      slipLabel: slip.label,
+      confirmed,
+      spokeTo,
+      history: [this.step(user, note)],
+      createdAt: this.now(),
+      createdBy: user.name,
+      createdById: user.id,
+    };
+    return this.insert(
+      rec,
+      user,
+      'callback',
+      `${slip.label}: ${confirmed ? 'confirmed' : 'NOT confirmed'} by ${spokeTo} at the client. ${note}`,
+    );
   }
 
   // ---------- T13 clock photo spot check ----------
 
   async faceSample(companyId: Id, month: string) {
-    const clocks = (await this.store.list('staffClocks', { companyId })).filter((c) => dateOf(c.in.receivedAt).slice(0, 7) === month && (c.faceCheck?.image || c.in.image));
+    const clocks = (await this.store.list('staffClocks', { companyId })).filter(
+      (c) => dateOf(c.in.receivedAt).slice(0, 7) === month && (c.faceCheck?.image || c.in.image),
+    );
     const cfg = RULES.integrityChecks.value;
     return samplePick(clocks, (c) => c.id, `face|${companyId}|${month}`, sampleSize(clocks.length, cfg.faceSpotPct, cfg.faceSpotMin));
   }
@@ -614,14 +782,31 @@ export class IntegrityService {
     const month = s(i.month, 7);
     if (!isMonth(month) || month >= this.today().slice(0, 7)) throw new BadRequest('Choose a finished month.');
     const clock = (await this.faceSample(companyId, month)).find((c) => c.id === s(i.clockId, 200));
-    if (!clock) throw new BadRequest('That clock is not in this month\'s sample.');
+    if (!clock) throw new BadRequest("That clock is not in this month's sample.");
     if (clock.userId === user.id) throw new BadRequest('Someone else checks your own clock photo.');
     const id = `ifs-${sha256Hex(clock.id).slice(0, 20)}`;
     if (await this.store.get('integrityRecs', id)) throw new BadRequest('Already checked.');
     const same = i.same === true;
     const note = this.reason(i.note, 3);
-    const rec: FaceSpotRec = { id, companyId, kind: 'face_spot', month, clockId: clock.id, personName: clock.userName, same, history: [this.step(user, note)], createdAt: this.now(), createdBy: user.name, createdById: user.id };
-    return this.insert(rec, user, 'face_spot', `Clock photo of ${clock.userName} (${dateOf(clock.in.receivedAt)}): ${same ? 'the same person' : 'NOT the same person or not a live photo'}. ${note}`);
+    const rec: FaceSpotRec = {
+      id,
+      companyId,
+      kind: 'face_spot',
+      month,
+      clockId: clock.id,
+      personName: clock.userName,
+      same,
+      history: [this.step(user, note)],
+      createdAt: this.now(),
+      createdBy: user.name,
+      createdById: user.id,
+    };
+    return this.insert(
+      rec,
+      user,
+      'face_spot',
+      `Clock photo of ${clock.userName} (${dateOf(clock.in.receivedAt)}): ${same ? 'the same person' : 'NOT the same person or not a live photo'}. ${note}`,
+    );
   }
 
   // ---------- T12 code for the day ----------
@@ -629,7 +814,8 @@ export class IntegrityService {
   /** Today's office code: made the first time the company manager or an admin executive opens it. */
   private async placeCode(user: User, i: Record<string, unknown>) {
     const companyId = s(i.companyId, 80) || user.companyIds[0] || '';
-    const office = !user.integration && (user.role === 'company_manager' || user.role === 'admin_exec') && user.companyIds.includes(companyId);
+    const office =
+      !user.integration && (user.role === 'company_manager' || user.role === 'admin_exec') && user.companyIds.includes(companyId);
     if (!office && !this.hrStaff(user)) throw new AccessDenied('view', '(the company office shows the code for the day)');
     await this.need();
     const day = this.today();
@@ -637,7 +823,17 @@ export class IntegrityService {
     const cur = (await this.store.get('integrityRecs', id)) as PlaceCodeRec | undefined;
     if (cur) return { day, code: cur.code };
     const code = String(parseInt(sha256Hex(`${id}|${this.now()}|${Math.random()}`).slice(0, 8), 16) % 1_000_000).padStart(6, '0');
-    const rec: PlaceCodeRec = { id, companyId, kind: 'place_code', day, code, history: [this.step(user, 'Code for the day shown')], createdAt: this.now(), createdBy: user.name, createdById: user.id };
+    const rec: PlaceCodeRec = {
+      id,
+      companyId,
+      kind: 'place_code',
+      day,
+      code,
+      history: [this.step(user, 'Code for the day shown')],
+      createdAt: this.now(),
+      createdBy: user.name,
+      createdById: user.id,
+    };
     await this.insert(rec, user, 'place_code', `Office code for ${day} shown by ${user.name}.`);
     return { day, code };
   }
@@ -649,11 +845,17 @@ export class IntegrityService {
   }
 
   /** Flags for a clock-in: the code for the day when the office shows one, and a location that looks set by an app. */
-  async clockFlags(companyId: Id, placeCode: unknown, accuracyM: number | null, hasFix: boolean): Promise<('NO_PLACE_CODE' | 'PLACE_CODE_WRONG' | 'GPS_TOO_EXACT')[]> {
+  async clockFlags(
+    companyId: Id,
+    placeCode: unknown,
+    accuracyM: number | null,
+    hasFix: boolean,
+  ): Promise<('NO_PLACE_CODE' | 'PLACE_CODE_WRONG' | 'GPS_TOO_EXACT')[]> {
     const out: ('NO_PLACE_CODE' | 'PLACE_CODE_WRONG' | 'GPS_TOO_EXACT')[] = [];
     if (hasFix && accuracyM !== null && accuracyM <= RULES.integrityChecks.value.gpsTooExactM) out.push('GPS_TOO_EXACT');
     if (!(await this.installed())) return out;
-    const cur = (await this.store.get('integrityRecs', `ipc-${companyId}-${this.today()}`).catch(() => undefined)) as PlaceCodeRec | undefined;
+    const cur = (await this.store.get('integrityRecs', `ipc-${companyId}-${this.today()}`).catch(() => undefined)) as
+      PlaceCodeRec | undefined;
     if (!cur) return out;
     const typed = digits(placeCode);
     if (!typed) out.push('NO_PLACE_CODE');
@@ -666,7 +868,9 @@ export class IntegrityService {
   /** A money post change by the CoS, DCoS or CEO waits here for another of them. */
   async askPost(user: User, target: User, post: string, postLabel: string, input: Record<string, unknown>, reason: string) {
     await this.need();
-    const open = (await this.recs()).find((r): r is PostAskRec => r.kind === 'post_ask' && r.status === 'waiting' && r.userId === target.id);
+    const open = (await this.recs()).find(
+      (r): r is PostAskRec => r.kind === 'post_ask' && r.status === 'waiting' && r.userId === target.id,
+    );
     if (open) throw new BadRequest(`A post change for ${target.name} is already waiting (asked by ${open.createdBy}).`);
     const { askId: _a, ...rest } = input;
     const rec: PostAskRec = {
@@ -686,7 +890,12 @@ export class IntegrityService {
       createdBy: user.name,
       createdById: user.id,
     };
-    await this.insert(rec, user, 'post_ask', `${target.name}: post change to ${postLabel} asked by ${user.name}; it handles money, pay, stock or controlled items, so another of the CoS, DCoS or CEO confirms it. Reason: ${reason}`);
+    await this.insert(
+      rec,
+      user,
+      'post_ask',
+      `${target.name}: post change to ${postLabel} asked by ${user.name}; it handles money, pay, stock or controlled items, so another of the CoS, DCoS or CEO confirms it. Reason: ${reason}`,
+    );
     return rec;
   }
 
@@ -701,7 +910,11 @@ export class IntegrityService {
   }
 
   async closeAsk(tx: Store, user: User, r: PostAskRec, status: 'done' | 'refused' | 'withdrawn', note: string) {
-    await tx.update('integrityRecs', r.id, { status, decided: this.step(user, note), history: [...r.history, this.step(user, `${status}: ${note}`)] } as Partial<IntegrityRec>);
+    await tx.update('integrityRecs', r.id, {
+      status,
+      decided: this.step(user, note),
+      history: [...r.history, this.step(user, `${status}: ${note}`)],
+    } as Partial<IntegrityRec>);
   }
 
   private async postAskStep(user: User, i: Record<string, unknown>) {
@@ -712,12 +925,21 @@ export class IntegrityService {
     if (!setter) throw new AccessDenied('hr.monitor', '(the CoS, DCoS or CEO)');
     const withdraw = i.action === 'withdraw';
     if (withdraw && r.createdById !== user.id) throw new BadRequest('Only the person who asked withdraws it.');
-    if (!withdraw && r.createdById === user.id) throw new BadRequest('You asked for this change, so another of the CoS, DCoS or CEO decides it.');
+    if (!withdraw && r.createdById === user.id)
+      throw new BadRequest('You asked for this change, so another of the CoS, DCoS or CEO decides it.');
     const note = this.reason(i.note, 3);
     return this.store.transaction(async (tx) => {
       await tx.lock?.('integrityRecs', id);
       await this.closeAsk(tx, user, r, withdraw ? 'withdrawn' : 'refused', note);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'integrity.post_ask', entity: 'integrity', entityId: id, summary: `${r.userName}: post change to ${r.postLabel} ${withdraw ? 'withdrawn' : 'refused'}: ${note}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'integrity.post_ask',
+        entity: 'integrity',
+        entityId: id,
+        summary: `${r.userName}: post change to ${r.postLabel} ${withdraw ? 'withdrawn' : 'refused'}: ${note}`,
+      });
       return tx.get('integrityRecs', id);
     });
   }
@@ -729,16 +951,22 @@ export class IntegrityService {
     const out: string[] = [];
     const users = (await this.store.list('users', {})).filter((u) => u.personId === p.id);
     const today = this.today();
-    for (const u of users) if (!accessClosed(u, addDays(p.leaving?.lastDayOn ?? today, 1))) out.push(`Prima account ${u.name} is still open after the last day (IT closes it).`);
+    for (const u of users)
+      if (!accessClosed(u, addDays(p.leaving?.lastDayOn ?? today, 1)))
+        out.push(`Prima account ${u.name} is still open after the last day (IT closes it).`);
     const names = new Set([p.name, p.staffNo, ...users.map((u) => u.id), ...users.map((u) => u.name)].map((x) => x.toUpperCase()));
     for (const a of await this.store.list('itAssets', {}))
-      if (a.assignedTo && names.has(a.assignedTo.toUpperCase()) && a.status !== 'disposed' && a.status !== 'lost' && a.status !== 'stolen') out.push(`IT device ${a.tag} (${a.model}) still assigned.`);
+      if (a.assignedTo && names.has(a.assignedTo.toUpperCase()) && a.status !== 'disposed' && a.status !== 'lost' && a.status !== 'stolen')
+        out.push(`IT device ${a.tag} (${a.model}) still assigned.`);
     for (const x of await this.store.list('stockIssues', { companyId: [p.companyId] }))
       if (x.personId === p.id && !x.returned) out.push(`${x.qty} x store item ${x.itemId} not returned.`);
     for (const f of await this.store.list('finStatus', {}))
-      for (const a of f.advances ?? []) if (users.some((u) => u.id === a.userId) && (a.status === 'open' || a.status === 'submitted')) out.push(`Cash advance RM${a.amount.toFixed(2)} (${a.purpose}) not settled.`);
+      for (const a of f.advances ?? [])
+        if (users.some((u) => u.id === a.userId) && (a.status === 'open' || a.status === 'submitted'))
+          out.push(`Cash advance RM${a.amount.toFixed(2)} (${a.purpose}) not settled.`);
     for (const r of (await this.recs()).filter((r): r is OverpayRec => r.kind === 'overpay'))
-      if (r.personId === p.id && (r.status === 'open' || r.status === 'agreed')) out.push(`Overpayment RM${(r.amount - r.repaid.reduce((n, x) => n + x.amount, 0)).toFixed(2)} not repaid.`);
+      if (r.personId === p.id && (r.status === 'open' || r.status === 'agreed'))
+        out.push(`Overpayment RM${(r.amount - r.repaid.reduce((n, x) => n + x.amount, 0)).toFixed(2)} not repaid.`);
     return out;
   }
 
@@ -748,7 +976,9 @@ export class IntegrityService {
     if (!p.leaving || p.leaving.lastDayOn < RULES.integrityChecks.value.exitFrom) return null;
     if ((await this.recs()).some((r) => r.kind === 'exit' && r.personId === p.id)) return null;
     const items = await this.exitItems(p);
-    return items.length ? `Exit clearance is not done: ${items.join(' ')} Clear them, or the HR Director releases final pay with a reason.` : null;
+    return items.length
+      ? `Exit clearance is not done: ${items.join(' ')} Clear them, or the HR Director releases final pay with a reason.`
+      : null;
   }
 
   private async exitRelease(user: User, i: Record<string, unknown>) {
@@ -760,8 +990,24 @@ export class IntegrityService {
     if ((await this.recs()).some((r) => r.kind === 'exit' && r.personId === p.id)) throw new BadRequest('Already released.');
     const note = this.reason(i.note, 10);
     const open = await this.exitItems(p);
-    const rec: ExitRec = { id: this.newId('iex', p.id), companyId: p.companyId, kind: 'exit', personId: p.id, name: p.name, openAtRelease: open, history: [this.step(user, note)], createdAt: this.now(), createdBy: user.name, createdById: user.id };
-    return this.insert(rec, user, 'exit.release', `${p.name}: final pay released by the HR Director with ${open.length} item(s) still open (${open.join(' ')}). Reason: ${note}`);
+    const rec: ExitRec = {
+      id: this.newId('iex', p.id),
+      companyId: p.companyId,
+      kind: 'exit',
+      personId: p.id,
+      name: p.name,
+      openAtRelease: open,
+      history: [this.step(user, note)],
+      createdAt: this.now(),
+      createdBy: user.name,
+      createdById: user.id,
+    };
+    return this.insert(
+      rec,
+      user,
+      'exit.release',
+      `${p.name}: final pay released by the HR Director with ${open.length} item(s) still open (${open.join(' ')}). Reason: ${note}`,
+    );
   }
 
   // ---------- W3 overpayments ----------
@@ -780,9 +1026,36 @@ export class IntegrityService {
       const foundOn = isDate(i.foundOn) && i.foundOn <= this.today() ? i.foundOn : this.today();
       return this.store.transaction(async (tx) => {
         const docIds = await this.docs(tx, user, p.companyId, i.proof, 'the working or payslip', false);
-        const rec: OverpayRec = { id: this.newId('iop', p.id), companyId: p.companyId, kind: 'overpay', personId: p.id, staffNo: p.staffNo, name: p.name, amount, cause, foundOn, docIds, plan: null, repaid: [], writtenOff: null, status: 'open', history: [this.step(user, cause)], createdAt: this.now(), createdBy: user.name, createdById: user.id };
+        const rec: OverpayRec = {
+          id: this.newId('iop', p.id),
+          companyId: p.companyId,
+          kind: 'overpay',
+          personId: p.id,
+          staffNo: p.staffNo,
+          name: p.name,
+          amount,
+          cause,
+          foundOn,
+          docIds,
+          plan: null,
+          repaid: [],
+          writtenOff: null,
+          status: 'open',
+          history: [this.step(user, cause)],
+          createdAt: this.now(),
+          createdBy: user.name,
+          createdById: user.id,
+        };
         await tx.insert('integrityRecs', rec);
-        await tx.audit({ at: this.now(), actor: user.name, companyId: p.companyId, action: 'integrity.overpay', entity: 'integrity', entityId: rec.id, summary: `${p.name} (${p.staffNo}): overpaid RM${amount.toFixed(2)} found ${foundOn}: ${cause}. The staff member is told and agrees a repayment plan.` });
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: p.companyId,
+          action: 'integrity.overpay',
+          entity: 'integrity',
+          entityId: rec.id,
+          summary: `${p.name} (${p.staffNo}): overpaid RM${amount.toFixed(2)} found ${foundOn}: ${cause}. The staff member is told and agrees a repayment plan.`,
+        });
         return rec;
       });
     }
@@ -803,8 +1076,20 @@ export class IntegrityService {
         if (monthly > r.amount) throw new BadRequest('The monthly amount is more than what is owed.');
         const docIds = await this.docs(tx, user, r.companyId, i.proof, "the staff member's signed agreement", true);
         const note = `Plan RM${monthly.toFixed(2)} a month from ${fromMonth}, agreed ${agreedOn}. Deductions stay within the Employment Act limits; HR checks the month's total.`;
-        await tx.update('integrityRecs', id, { plan: { ...this.step(user, note), monthly, fromMonth, agreedOn, docIds }, status: 'agreed', history: [...r.history, this.step(user, note)] } as Partial<IntegrityRec>);
-        await tx.audit({ at: this.now(), actor: user.name, companyId: r.companyId, action: 'integrity.overpay.plan', entity: 'integrity', entityId: id, summary: `${r.name}: ${note}` });
+        await tx.update('integrityRecs', id, {
+          plan: { ...this.step(user, note), monthly, fromMonth, agreedOn, docIds },
+          status: 'agreed',
+          history: [...r.history, this.step(user, note)],
+        } as Partial<IntegrityRec>);
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: r.companyId,
+          action: 'integrity.overpay.plan',
+          entity: 'integrity',
+          entityId: id,
+          summary: `${r.name}: ${note}`,
+        });
         return tx.get('integrityRecs', id);
       });
     }
@@ -821,7 +1106,10 @@ export class IntegrityService {
         if (amount > owed + 0.005) throw new BadRequest(`Only RM${owed.toFixed(2)} is owed.`);
         const repaid = [...r.repaid, { on, amount, ref, by: user.name, at: this.now() }];
         const done = Math.abs(owed - amount) < 0.005;
-        return { patch: { repaid, ...(done ? { status: 'repaid' as const } : {}) }, summary: `${r.name}: RM${amount.toFixed(2)} repaid (${ref})${done ? ', all repaid' : `, RM${(owed - amount).toFixed(2)} left`}` };
+        return {
+          patch: { repaid, ...(done ? { status: 'repaid' as const } : {}) },
+          summary: `${r.name}: RM${amount.toFixed(2)} repaid (${ref})${done ? ', all repaid' : `, RM${(owed - amount).toFixed(2)} left`}`,
+        };
       });
     }
     if (op === 'overpay.write_off') {
@@ -830,7 +1118,10 @@ export class IntegrityService {
       return this.patch<OverpayRec>(user, id, 'overpay', 'overpay.write_off', (r) => {
         if (r.status === 'repaid' || r.status === 'written_off') throw new BadRequest('This overpayment is closed.');
         if (r.createdById === user.id) throw new BadRequest('You recorded it, so someone else writes it off.');
-        return { patch: { writtenOff: this.step(user, note), status: 'written_off' }, summary: `${r.name}: overpayment written off: ${note}` };
+        return {
+          patch: { writtenOff: this.step(user, note), status: 'written_off' },
+          summary: `${r.name}: overpayment written off: ${note}`,
+        };
       });
     }
     throw new BadRequest('Unknown overpayment step.');
@@ -842,7 +1133,8 @@ export class IntegrityService {
     if (op === 'price_rev.add') {
       const a = await this.store.get('clientAccounts', s(i.accountId, 120));
       if (!a) throw new NotFound('Client');
-      if (!this.cm(user, a.companyId) && !actsAsCoo(user) && !this.ceo(user)) throw new AccessDenied('view', '(the company manager, the COO or the CEO)');
+      if (!this.cm(user, a.companyId) && !actsAsCoo(user) && !this.ceo(user))
+        throw new AccessDenied('view', '(the company manager, the COO or the CEO)');
       await this.need();
       const cause = i.cause === 'min_wage' || i.cause === 'statutory' ? i.cause : 'other';
       if (!isDate(i.effectiveOn)) throw new BadRequest('Give the date the new rate should start.');
@@ -850,14 +1142,37 @@ export class IntegrityService {
       const newRate = money(i.newRate);
       if (!(oldRate > 0) || !(newRate > 0)) throw new BadRequest('Give the current rate and the new rate.');
       const note = this.reason(i.note, 5);
-      const rec: PriceRevRec = { id: this.newId('ipr', a.id), companyId: a.companyId, kind: 'price_rev', accountId: a.id, clientName: a.name, cause, effectiveOn: i.effectiveOn, oldRate, newRate, sent: null, answer: null, status: 'draft', history: [this.step(user, note)], createdAt: this.now(), createdBy: user.name, createdById: user.id };
-      return this.insert(rec, user, 'price_rev', `${a.name}: price revision RM${oldRate.toFixed(2)} -> RM${newRate.toFixed(2)} from ${i.effectiveOn} (${cause === 'min_wage' ? 'minimum wage' : cause === 'statutory' ? 'statutory cost' : 'other'}): ${note}`);
+      const rec: PriceRevRec = {
+        id: this.newId('ipr', a.id),
+        companyId: a.companyId,
+        kind: 'price_rev',
+        accountId: a.id,
+        clientName: a.name,
+        cause,
+        effectiveOn: i.effectiveOn,
+        oldRate,
+        newRate,
+        sent: null,
+        answer: null,
+        status: 'draft',
+        history: [this.step(user, note)],
+        createdAt: this.now(),
+        createdBy: user.name,
+        createdById: user.id,
+      };
+      return this.insert(
+        rec,
+        user,
+        'price_rev',
+        `${a.name}: price revision RM${oldRate.toFixed(2)} -> RM${newRate.toFixed(2)} from ${i.effectiveOn} (${cause === 'min_wage' ? 'minimum wage' : cause === 'statutory' ? 'statutory cost' : 'other'}): ${note}`,
+      );
     }
     const id = s(i.id, 160);
     await this.need();
     const r = (await this.store.get('integrityRecs', id)) as PriceRevRec | undefined;
     if (!r || r.kind !== 'price_rev') throw new NotFound('Price revision');
-    if (!this.cm(user, r.companyId) && !actsAsCoo(user) && !this.ceo(user)) throw new AccessDenied('view', '(the company manager, the COO or the CEO)');
+    if (!this.cm(user, r.companyId) && !actsAsCoo(user) && !this.ceo(user))
+      throw new AccessDenied('view', '(the company manager, the COO or the CEO)');
     if (op === 'price_rev.sent') {
       if (r.status !== 'draft') throw new BadRequest('The letter is already sent.');
       const ref = s(i.ref, 80);
@@ -866,8 +1181,20 @@ export class IntegrityService {
       return this.store.transaction(async (tx) => {
         await tx.lock?.('integrityRecs', id);
         const docIds = await this.docs(tx, user, r.companyId, i.proof, 'the letter sent to the client', true);
-        await tx.update('integrityRecs', id, { sent: { ...this.step(user, ref), on, ref, docIds }, status: 'sent', history: [...r.history, this.step(user, `Letter ${ref} sent ${on}`)] } as Partial<IntegrityRec>);
-        await tx.audit({ at: this.now(), actor: user.name, companyId: r.companyId, action: 'integrity.price_rev.sent', entity: 'integrity', entityId: id, summary: `${r.clientName}: price revision letter ${ref} sent ${on}.` });
+        await tx.update('integrityRecs', id, {
+          sent: { ...this.step(user, ref), on, ref, docIds },
+          status: 'sent',
+          history: [...r.history, this.step(user, `Letter ${ref} sent ${on}`)],
+        } as Partial<IntegrityRec>);
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: r.companyId,
+          action: 'integrity.price_rev.sent',
+          entity: 'integrity',
+          entityId: id,
+          summary: `${r.clientName}: price revision letter ${ref} sent ${on}.`,
+        });
         return tx.get('integrityRecs', id);
       });
     }
@@ -880,8 +1207,20 @@ export class IntegrityService {
       return this.store.transaction(async (tx) => {
         await tx.lock?.('integrityRecs', id);
         const docIds = await this.docs(tx, user, r.companyId, i.proof, "the client's answer", result === 'accepted');
-        await tx.update('integrityRecs', id, { answer: { ...this.step(user, note), result, on, docIds }, status: result, history: [...r.history, this.step(user, `${result}: ${note}`)] } as Partial<IntegrityRec>);
-        await tx.audit({ at: this.now(), actor: user.name, companyId: r.companyId, action: 'integrity.price_rev.answer', entity: 'integrity', entityId: id, summary: `${r.clientName}: client ${result} the price revision (${on}). ${result === 'accepted' ? 'Record the new rate as a signed contract variation.' : ''} ${note}` });
+        await tx.update('integrityRecs', id, {
+          answer: { ...this.step(user, note), result, on, docIds },
+          status: result,
+          history: [...r.history, this.step(user, `${result}: ${note}`)],
+        } as Partial<IntegrityRec>);
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: r.companyId,
+          action: 'integrity.price_rev.answer',
+          entity: 'integrity',
+          entityId: id,
+          summary: `${r.clientName}: client ${result} the price revision (${on}). ${result === 'accepted' ? 'Record the new rate as a signed contract variation.' : ''} ${note}`,
+        });
         return tx.get('integrityRecs', id);
       });
     }
@@ -900,8 +1239,24 @@ export class IntegrityService {
     if (leader && !this.ceo(user)) throw new BadRequest("A leader's access is reviewed by the CEO.");
     const outcome = i.outcome === 'change' ? 'change' : 'keep';
     const note = this.reason(i.note, outcome === 'change' ? 5 : 3);
-    const rec: AccessReviewRec = { id: this.newId('iar', u.id), companyId: u.companyIds[0] ?? 'pwvsb', kind: 'access_review', userId: u.id, userName: u.name, outcome, history: [this.step(user, note)], createdAt: this.now(), createdBy: user.name, createdById: user.id };
-    return this.insert(rec, user, 'access_review', `${u.name}: access reviewed, ${outcome === 'keep' ? 'kept as it is' : 'to change (raise it in Accounts and Access)'}: ${note}`);
+    const rec: AccessReviewRec = {
+      id: this.newId('iar', u.id),
+      companyId: u.companyIds[0] ?? 'pwvsb',
+      kind: 'access_review',
+      userId: u.id,
+      userName: u.name,
+      outcome,
+      history: [this.step(user, note)],
+      createdAt: this.now(),
+      createdBy: user.name,
+      createdById: user.id,
+    };
+    return this.insert(
+      rec,
+      user,
+      'access_review',
+      `${u.name}: access reviewed, ${outcome === 'keep' ? 'kept as it is' : 'to change (raise it in Accounts and Access)'}: ${note}`,
+    );
   }
 
   // ---------- T6 done as the CEO ----------
@@ -916,8 +1271,15 @@ export class IntegrityService {
         if (toMs(a.at) >= toMs(since)) rows.push({ at: a.at, actor: a.actor, action: a.action, summary: a.summary });
     rows.sort((a, b) => b.at.localeCompare(a.at));
     const byKind = new Map<string, number>();
-    for (const r of rows) byKind.set(r.action.split('.').slice(0, 2).join('.'), (byKind.get(r.action.split('.').slice(0, 2).join('.')) ?? 0) + 1);
-    return { from: addDays(this.today(), -7), to: this.today(), total: rows.length, byKind: [...byKind.entries()].map(([k, n]) => ({ kind: k, count: n })).sort((a, b) => b.count - a.count), rows: rows.slice(0, 300) };
+    for (const r of rows)
+      byKind.set(r.action.split('.').slice(0, 2).join('.'), (byKind.get(r.action.split('.').slice(0, 2).join('.')) ?? 0) + 1);
+    return {
+      from: addDays(this.today(), -7),
+      to: this.today(),
+      total: rows.length,
+      byKind: [...byKind.entries()].map(([k, n]) => ({ kind: k, count: n })).sort((a, b) => b.count - a.count),
+      rows: rows.slice(0, 300),
+    };
   }
 
   // ---------- the board ----------
@@ -931,8 +1293,15 @@ export class IntegrityService {
       const [y, m] = today.slice(0, 7).split('-').map(Number);
       return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
     })();
-    const mine = <T extends IntegrityRec>(k: T['kind']) => recs.filter((r): r is T => r.kind === k && (ids.has(r.companyId) || r.companyId === 'pwvsb'));
-    const out: Record<string, unknown> = { installed, missing: installed ? null : INTEGRITY_MISSING, today, lastMonth, roles: [] as string[] };
+    const mine = <T extends IntegrityRec>(k: T['kind']) =>
+      recs.filter((r): r is T => r.kind === k && (ids.has(r.companyId) || r.companyId === 'pwvsb'));
+    const out: Record<string, unknown> = {
+      installed,
+      missing: installed ? null : INTEGRITY_MISSING,
+      today,
+      lastMonth,
+      roles: [] as string[],
+    };
     const roles = out.roles as string[];
     if (this.finance(user) || this.fd(user)) {
       roles.push('finance');
@@ -941,10 +1310,16 @@ export class IntegrityService {
       const loaded = new Set(mine<BankResultRec>('bank_result').map((r) => r.runId));
       out.bank = {
         due: [
-          ...staffRuns.filter((r) => !loaded.has(r.id)).map((r) => ({ runKind: 'staff_pay', runId: r.id, companyId: r.companyId, period: r.period, paidBy: r.paid?.by ?? '' })),
-          ...guardRuns.filter((r) => !loaded.has(r.id)).map((r) => ({ runKind: 'guard_pay', runId: r.id, companyId: r.companyId, period: r.period, paidBy: r.paid?.by ?? '' })),
+          ...staffRuns
+            .filter((r) => !loaded.has(r.id))
+            .map((r) => ({ runKind: 'staff_pay', runId: r.id, companyId: r.companyId, period: r.period, paidBy: r.paid?.by ?? '' })),
+          ...guardRuns
+            .filter((r) => !loaded.has(r.id))
+            .map((r) => ({ runKind: 'guard_pay', runId: r.id, companyId: r.companyId, period: r.period, paidBy: r.paid?.by ?? '' })),
         ],
-        results: mine<BankResultRec>('bank_result').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 60),
+        results: mine<BankResultRec>('bank_result')
+          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          .slice(0, 60),
         canReview: this.fd(user),
       };
     }
@@ -953,14 +1328,31 @@ export class IntegrityService {
       const people = (await this.store.list('people', { companyId: [...ids] })).filter((p) => p.role === 'office');
       const firstDone = new Set(mine<FirstPayRec>('first_pay').map((r) => r.personId));
       const from = RULES.integrityChecks.value.firstPayFrom;
-      out.firstPay = people.filter((p) => p.hiredOn >= from && !firstDone.has(p.id) && p.status === 'active').map((p) => ({ personId: p.id, staffNo: p.staffNo, name: p.name, companyId: p.companyId, hiredOn: p.hiredOn }));
-      const hired = (await this.store.list('applicants', {})).filter((a) => a.status === 'hired' && ids.has(a.companyId)).map((a) => ({ id: a.id, name: a.name, companyId: a.companyId, vacancyId: a.vacancyId }));
+      out.firstPay = people
+        .filter((p) => p.hiredOn >= from && !firstDone.has(p.id) && p.status === 'active')
+        .map((p) => ({ personId: p.id, staffNo: p.staffNo, name: p.name, companyId: p.companyId, hiredOn: p.hiredOn }));
+      const hired = (await this.store.list('applicants', {}))
+        .filter((a) => a.status === 'hired' && ids.has(a.companyId))
+        .map((a) => ({ id: a.id, name: a.name, companyId: a.companyId, vacancyId: a.vacancyId }));
       out.hiredApplicants = hired;
       const released = new Set(mine<ExitRec>('exit').map((r) => r.personId));
-      const leavers = people.filter((p) => p.leaving && p.leaving.lastDayOn >= addDays(today, -60) && p.leaving.lastDayOn >= RULES.integrityChecks.value.exitFrom);
-      out.exits = await Promise.all(leavers.map(async (p) => ({ personId: p.id, name: p.name, staffNo: p.staffNo, lastDay: p.leaving!.lastDayOn, items: await this.exitItems(p), released: released.has(p.id) })));
+      const leavers = people.filter(
+        (p) => p.leaving && p.leaving.lastDayOn >= addDays(today, -60) && p.leaving.lastDayOn >= RULES.integrityChecks.value.exitFrom,
+      );
+      out.exits = await Promise.all(
+        leavers.map(async (p) => ({
+          personId: p.id,
+          name: p.name,
+          staffNo: p.staffNo,
+          lastDay: p.leaving!.lastDayOn,
+          items: await this.exitItems(p),
+          released: released.has(p.id),
+        })),
+      );
       out.overpays = mine<OverpayRec>('overpay').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      out.staff = people.filter((p) => p.status === 'active').map((p) => ({ personId: p.id, name: p.name, staffNo: p.staffNo, companyId: p.companyId }));
+      out.staff = people
+        .filter((p) => p.status === 'active')
+        .map((p) => ({ personId: p.id, name: p.name, staffNo: p.staffNo, companyId: p.companyId }));
       out.canHrDirector = this.hrDir(user);
     }
     if (this.hrDir(user)) {
@@ -970,7 +1362,13 @@ export class IntegrityService {
       const due = addDays(today, -RULES.integrityChecks.value.accessReviewDays);
       out.access = (await this.store.list('users', {}))
         .filter((u) => !u.integration && !accessClosed(u, today) && u.id !== user.id)
-        .map((u) => ({ userId: u.id, name: u.name, title: u.title, last: last.get(u.id) ?? null, due: !last.get(u.id) || dateOf(last.get(u.id)!) < due }))
+        .map((u) => ({
+          userId: u.id,
+          name: u.name,
+          title: u.title,
+          last: last.get(u.id) ?? null,
+          due: !last.get(u.id) || dateOf(last.get(u.id)!) < due,
+        }))
         .sort((a, b) => Number(b.due) - Number(a.due) || a.name.localeCompare(b.name));
     }
     const cmCompanies = user.role === 'company_manager' ? user.companyIds.filter((c) => ids.has(c)) : [];
@@ -983,11 +1381,30 @@ export class IntegrityService {
       out.callbacks = [];
       out.faceSpots = [];
       for (const c of list.slice(0, 60)) {
-        for (const x of await this.callbackSample(c, lastMonth)) (out.callbacks as unknown[]).push({ companyId: c, month: lastMonth, slipKey: x.key, label: x.label, uploadedBy: x.by, done: done.get(x.key) ?? null });
-        for (const k of await this.faceSample(c, lastMonth)) (out.faceSpots as unknown[]).push({ companyId: c, month: lastMonth, clockId: k.id, name: k.userName, at: k.in.receivedAt, image: k.faceCheck?.image || k.in.image, done: faceDone.get(k.id) ?? null });
+        for (const x of await this.callbackSample(c, lastMonth))
+          (out.callbacks as unknown[]).push({
+            companyId: c,
+            month: lastMonth,
+            slipKey: x.key,
+            label: x.label,
+            uploadedBy: x.by,
+            done: done.get(x.key) ?? null,
+          });
+        for (const k of await this.faceSample(c, lastMonth))
+          (out.faceSpots as unknown[]).push({
+            companyId: c,
+            month: lastMonth,
+            clockId: k.id,
+            name: k.userName,
+            at: k.in.receivedAt,
+            image: k.faceCheck?.image || k.in.image,
+            done: faceDone.get(k.id) ?? null,
+          });
       }
       out.priceRevs = mine<PriceRevRec>('price_rev').sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      out.clients = (await this.store.list('clientAccounts', {})).filter((a) => list.includes(a.companyId)).map((a) => ({ id: a.id, name: a.name, companyId: a.companyId }));
+      out.clients = (await this.store.list('clientAccounts', {}))
+        .filter((a) => list.includes(a.companyId))
+        .map((a) => ({ id: a.id, name: a.name, companyId: a.companyId }));
       out.headcounts = mine<HeadcountRec>('headcount').filter((r) => list.includes(r.companyId));
     }
     if (user.role === 'company_manager' || user.role === 'admin_exec') roles.push('office_code');
@@ -998,7 +1415,10 @@ export class IntegrityService {
     }
     if (this.ceo(user) || isHrDirector(user)) {
       roles.push('posts');
-      out.postAsks = recs.filter((r): r is PostAskRec => r.kind === 'post_ask').sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 40);
+      out.postAsks = recs
+        .filter((r): r is PostAskRec => r.kind === 'post_ask')
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .slice(0, 40);
     }
     if (this.boardWatcher(user)) roles.push('ceo_week');
     return out;
@@ -1012,13 +1432,34 @@ export class IntegrityService {
     const go = { view: 'integrity' as const };
     if (this.fd(user)) {
       const n = recs.filter((r) => r.kind === 'bank_result' && r.problems > 0 && !r.review).length;
-      if (n) out.push({ tone: 'warn', tag: 'Bank', title: `${n} bank result file${n === 1 ? '' : 's'} do not match the approved pay`, detail: 'Review each line that differs; ACT sees it too.', go });
+      if (n)
+        out.push({
+          tone: 'warn',
+          tag: 'Bank',
+          title: `${n} bank result file${n === 1 ? '' : 's'} do not match the approved pay`,
+          detail: 'Review each line that differs; ACT sees it too.',
+          go,
+        });
     }
     if (this.ceo(user) || isHrDirector(user)) {
       const n = recs.filter((r) => r.kind === 'post_ask' && r.status === 'waiting' && r.createdById !== user.id).length;
-      if (n) out.push({ tone: 'warn', tag: 'Posts', title: `${n} post change${n === 1 ? '' : 's'} wait for a second person`, detail: 'Money posts need another of the CoS, DCoS or CEO.', go });
+      if (n)
+        out.push({
+          tone: 'warn',
+          tag: 'Posts',
+          title: `${n} post change${n === 1 ? '' : 's'} wait for a second person`,
+          detail: 'Money posts need another of the CoS, DCoS or CEO.',
+          go,
+        });
     }
-    if (user.leadership === 'chairman' || user.leadership === 'vice_chairman') out.push({ tone: 'info', tag: 'Weekly', title: 'What was done as the CEO this week', detail: 'Read the list of the CEO account’s actions.', go });
+    if (user.leadership === 'chairman' || user.leadership === 'vice_chairman')
+      out.push({
+        tone: 'info',
+        tag: 'Weekly',
+        title: 'What was done as the CEO this week',
+        detail: 'Read the list of the CEO account’s actions.',
+        go,
+      });
     return out;
   }
 
@@ -1027,20 +1468,21 @@ export class IntegrityService {
   async anomalies(): Promise<AnomalyGroup[]> {
     const cfg = RULES.integrityChecks.value;
     const since = addDays(this.today(), -RULES.actFraud.value.lookBackDays);
-    const [people, accounts, suppliers, purchases, expenses, decls, jaRecs, attendance, approvals, claims, docs, leaves] = await Promise.all([
-      this.store.list('people', {}),
-      this.store.list('staffAccounts', {}).catch(() => []),
-      this.store.list('purSuppliers', {}),
-      this.store.list('purRequests', {}),
-      this.store.list('expenseRequests', {}),
-      this.store.list('ethicsDeclarations', {}).catch(() => []),
-      this.store.list('jaRecords', {}).catch(() => []),
-      this.store.list('attendance', {}),
-      this.store.list('siteHoursApprovals', {}).catch(() => []),
-      this.store.list('staffClaims', {}),
-      this.store.list('evidenceDocs', {}).catch(() => []),
-      this.store.list('leaveRequests', {}),
-    ]);
+    const [people, accounts, suppliers, purchases, expenses, decls, jaRecs, attendance, approvals, claims, docs, leaves] =
+      await Promise.all([
+        this.store.list('people', {}),
+        this.store.list('staffAccounts', {}).catch(() => []),
+        this.store.list('purSuppliers', {}),
+        this.store.list('purRequests', {}),
+        this.store.list('expenseRequests', {}),
+        this.store.list('ethicsDeclarations', {}).catch(() => []),
+        this.store.list('jaRecords', {}).catch(() => []),
+        this.store.list('attendance', {}),
+        this.store.list('siteHoursApprovals', {}).catch(() => []),
+        this.store.list('staffClaims', {}),
+        this.store.list('evidenceDocs', {}).catch(() => []),
+        this.store.list('leaveRequests', {}),
+      ]);
     const photos = await this.store.list('evidencePhotos', {}).catch(() => [] as EvidencePhoto[]);
     const recs = await this.recs();
     const groups: AnomalyGroup[] = [];
@@ -1055,7 +1497,8 @@ export class IntegrityService {
     }
     for (const p of people) {
       const d = digits(p.bankAccountFull);
-      if (d.length >= 6 && p.status === 'active' && !(byAcc.get(d) ?? []).some((x) => x.id === p.id)) byAcc.set(d, [...(byAcc.get(d) ?? []), p]);
+      if (d.length >= 6 && p.status === 'active' && !(byAcc.get(d) ?? []).some((x) => x.id === p.id))
+        byAcc.set(d, [...(byAcc.get(d) ?? []), p]);
     }
     groups.push({
       key: 'staff_shared_account',
@@ -1063,7 +1506,12 @@ export class IntegrityService {
       why: 'More than one active staff or guard record lists the same salary account. A family account can be genuine; a person checks the bank letter of each.',
       items: [...byAcc.entries()]
         .filter(([, ps]) => ps.length > 1)
-        .map(([d, ps]) => ({ id: `acct:${sha256Hex(d).slice(0, 16)}`, ref: ps.map((p) => p.staffNo).join(', '), text: `${ps.map((p) => `${p.name} (${p.staffNo})`).join(' and ')} share a salary account ending ${d.slice(-4)}.`, at: this.today() })),
+        .map(([d, ps]) => ({
+          id: `acct:${sha256Hex(d).slice(0, 16)}`,
+          ref: ps.map((p) => p.staffNo).join(', '),
+          text: `${ps.map((p) => `${p.name} (${p.staffNo})`).join(' and ')} share a salary account ending ${d.slice(-4)}.`,
+          at: this.today(),
+        })),
     });
 
     // W2/T1: bank result lines that do not match.
@@ -1073,7 +1521,16 @@ export class IntegrityService {
       why: "The bank's result file differs from the approved pay run on these lines (amount, account, missing or extra). The Finance Director explains each; a person in ACT checks the explanation.",
       items: recs
         .filter((r): r is BankResultRec => r.kind === 'bank_result' && r.problems > 0)
-        .map((r) => ({ id: `bank:${r.id}`, ref: `${r.runKind === 'staff_pay' ? 'Staff' : 'Guard'} pay ${r.period}`, text: `${r.problems} line(s) differ: ${r.lines.filter((l) => l.problem).slice(0, 6).map((l) => `${l.staffNo || l.name || 'unknown'} ${l.problem}`).join(', ')}${r.review ? `. FD: ${r.review.note}` : '. Not reviewed yet.'}`, at: dateOf(r.createdAt) })),
+        .map((r) => ({
+          id: `bank:${r.id}`,
+          ref: `${r.runKind === 'staff_pay' ? 'Staff' : 'Guard'} pay ${r.period}`,
+          text: `${r.problems} line(s) differ: ${r.lines
+            .filter((l) => l.problem)
+            .slice(0, 6)
+            .map((l) => `${l.staffNo || l.name || 'unknown'} ${l.problem}`)
+            .join(', ')}${r.review ? `. FD: ${r.review.note}` : '. Not reviewed yet.'}`,
+          at: dateOf(r.createdAt),
+        })),
     });
 
     // T9: guards paid by JA with no attendance in Prima that month.
@@ -1083,9 +1540,20 @@ export class IntegrityService {
     for (const j of jaRecs as { id: Id; companyId: Id; dataset: string; paySummary?: { staffNo: string; period: string; net: number } }[]) {
       if (j.dataset !== 'paySummary' || !j.paySummary || !(j.paySummary.net > 0) || `${j.paySummary.period}-28` < since) continue;
       const p = peopleByNo.get(`${j.companyId}|${j.paySummary.staffNo.trim().toUpperCase()}`);
-      if (p && !attended.has(`${p.id}|${j.paySummary.period}`)) ghosts.push({ id: `ja:${j.id}`, ref: `${p.staffNo} ${j.paySummary.period}`, text: `${p.name} (${p.staffNo}) paid RM${j.paySummary.net.toFixed(2)} by the JA app for ${j.paySummary.period} with no clock-in recorded in Prima that month.`, at: `${j.paySummary.period}-28` });
+      if (p && !attended.has(`${p.id}|${j.paySummary.period}`))
+        ghosts.push({
+          id: `ja:${j.id}`,
+          ref: `${p.staffNo} ${j.paySummary.period}`,
+          text: `${p.name} (${p.staffNo}) paid RM${j.paySummary.net.toFixed(2)} by the JA app for ${j.paySummary.period} with no clock-in recorded in Prima that month.`,
+          at: `${j.paySummary.period}-28`,
+        });
     }
-    groups.push({ key: 'ja_paid_no_attendance', title: 'Paid by JA with no attendance in Prima', why: 'The JA salary file pays a guard who has no clock-in in Prima that month. The attendance may be only in JA; a person checks the roster and the site.', items: ghosts });
+    groups.push({
+      key: 'ja_paid_no_attendance',
+      title: 'Paid by JA with no attendance in Prima',
+      why: 'The JA salary file pays a guard who has no clock-in in Prima that month. The attendance may be only in JA; a person checks the roster and the site.',
+      items: ghosts,
+    });
 
     // T10: big or repeated extra site hours (Fauzan, 28 Nov 2026: the OD or OGM sets them on their own lines; flag only).
     const bySiteMonth = new Map<string, { extra: number; n: number; by: Set<string>; companyId: Id; siteId: Id; month: string }>();
@@ -1104,7 +1572,12 @@ export class IntegrityService {
       why: `Extra man-hours of more than ${cfg.siteHoursFlag} in a month at one site, or approved ${cfg.siteHoursRepeat} or more times in a month. They silence the over-hours flag on the pay run; a person checks the client request or VO behind them.`,
       items: [...bySiteMonth.values()]
         .filter((x) => x.extra > cfg.siteHoursFlag || x.n >= cfg.siteHoursRepeat)
-        .map((x) => ({ id: `hours:${x.siteId}:${x.month}`, ref: `${x.siteId} ${x.month}`, text: `${x.extra} extra hours in ${x.n} approval(s) by ${[...x.by].join(', ')}.`, at: `${x.month}-28` })),
+        .map((x) => ({
+          id: `hours:${x.siteId}:${x.month}`,
+          ref: `${x.siteId} ${x.month}`,
+          text: `${x.extra} extra hours in ${x.n} approval(s) by ${[...x.by].join(', ')}.`,
+          at: `${x.month}-28`,
+        })),
     });
 
     // T14: quotes from linked suppliers, and the same winner over the same losers.
@@ -1120,12 +1593,23 @@ export class IntegrityService {
           const x = qs[a];
           const y = qs[b];
           if (x.id === y.id) continue;
-          const why = digits(x.bank?.account).length >= 6 && digits(x.bank?.account) === digits(y.bank?.account) ? 'the same bank account' : x.ssmNo && x.ssmNo.replace(/\W/g, '') === y.ssmNo.replace(/\W/g, '') ? 'the same SSM number' : plainName(x.name).length >= 4 && plainName(x.name) === plainName(y.name) ? 'nearly the same name' : '';
+          const why =
+            digits(x.bank?.account).length >= 6 && digits(x.bank?.account) === digits(y.bank?.account)
+              ? 'the same bank account'
+              : x.ssmNo && x.ssmNo.replace(/\W/g, '') === y.ssmNo.replace(/\W/g, '')
+                ? 'the same SSM number'
+                : plainName(x.name).length >= 4 && plainName(x.name) === plainName(y.name)
+                  ? 'nearly the same name'
+                  : '';
           if (why) pairs.push(`${x.name} and ${y.name} (${why})`);
         }
-      if (pairs.length) linkItems.push({ id: `quotes:${r.id}`, ref: r.ref, text: `${r.title}: quotes from ${pairs.join('; ')}.`, at: dateOf(r.at) });
+      if (pairs.length)
+        linkItems.push({ id: `quotes:${r.id}`, ref: r.ref, text: `${r.title}: quotes from ${pairs.join('; ')}.`, at: dateOf(r.at) });
       if (r.chosenSupplierId && qs.length >= 3) {
-        const k = qs.map((x) => x.id).sort().join('+');
+        const k = qs
+          .map((x) => x.id)
+          .sort()
+          .join('+');
         sets.set(k, [...(sets.get(k) ?? []), { winner: r.chosenSupplierId, refs: [r.ref] }]);
       }
     }
@@ -1133,9 +1617,23 @@ export class IntegrityService {
       const wins = new Map<string, number>();
       for (const l of list) wins.set(l.winner, (wins.get(l.winner) ?? 0) + 1);
       for (const [w, n] of wins)
-        if (n >= cfg.repeatWinner) linkItems.push({ id: `rotation:${k}:${w}`, ref: list.flatMap((l) => l.refs).join(', '), text: `${supById.get(w)?.name ?? w} won ${n} times against the same suppliers (${k.split('+').map((id) => supById.get(id)?.name ?? id).join(', ')}).`, at: this.today() });
+        if (n >= cfg.repeatWinner)
+          linkItems.push({
+            id: `rotation:${k}:${w}`,
+            ref: list.flatMap((l) => l.refs).join(', '),
+            text: `${supById.get(w)?.name ?? w} won ${n} times against the same suppliers (${k
+              .split('+')
+              .map((id) => supById.get(id)?.name ?? id)
+              .join(', ')}).`,
+            at: this.today(),
+          });
     }
-    groups.push({ key: 'quote_links', title: 'Quotes from linked suppliers', why: 'Quotes in one purchase come from suppliers that share a bank account, SSM number or name, or one supplier keeps winning against the same others. A person checks whether the quotes were independent.', items: linkItems });
+    groups.push({
+      key: 'quote_links',
+      title: 'Quotes from linked suppliers',
+      why: 'Quotes in one purchase come from suppliers that share a bank account, SSM number or name, or one supplier keeps winning against the same others. A person checks whether the quotes were independent.',
+      items: linkItems,
+    });
 
     // T15: a purchase decided by someone who declared an interest in the chosen supplier.
     const interestItems: AnomalyGroup['items'] = [];
@@ -1148,10 +1646,21 @@ export class IntegrityService {
         const n = sup ? plainName(sup.name) : '';
         if (n.length < 4 || !text.includes(n)) continue;
         const involved = r.raisedById === d.userId || r.approvals.some((a) => a.byId === d.userId);
-        if (involved) interestItems.push({ id: `interest:${r.id}:${d.userId}`, ref: r.ref, text: `${d.name} declared an interest naming ${sup!.name} and ${r.raisedById === d.userId ? 'raised' : 'approved'} ${r.ref} (${r.title}) that chose it.`, at: dateOf(r.at) });
+        if (involved)
+          interestItems.push({
+            id: `interest:${r.id}:${d.userId}`,
+            ref: r.ref,
+            text: `${d.name} declared an interest naming ${sup!.name} and ${r.raisedById === d.userId ? 'raised' : 'approved'} ${r.ref} (${r.title}) that chose it.`,
+            at: dateOf(r.at),
+          });
       }
     }
-    groups.push({ key: 'interest_purchase', title: 'Purchase decided by someone with a declared interest', why: 'The person declared an interest naming the supplier, then raised or approved a purchase from it. A declared interest can be managed; a person checks it was.', items: interestItems });
+    groups.push({
+      key: 'interest_purchase',
+      title: 'Purchase decided by someone with a declared interest',
+      why: 'The person declared an interest naming the supplier, then raised or approved a purchase from it. A declared interest can be managed; a person checks it was.',
+      items: interestItems,
+    });
 
     // T18: two people who approve for each other.
     const pair = new Map<string, number>();
@@ -1161,16 +1670,28 @@ export class IntegrityService {
     for (const r of purchases) if (dateOf(r.at) >= since) for (const a of r.approvals) add(r.raisedById, a.byId);
     for (const e of expenses)
       if ((e.submittedAt ?? e.createdAt ?? '') >= since)
-        for (const st of [e.headCheck, e.cosApproval, e.cooDecision]) if (st && (st as { userId?: Id }).userId) add(e.userId, (st as { userId: Id }).userId);
+        for (const st of [e.headCheck, e.cosApproval, e.cooDecision])
+          if (st && (st as { userId?: Id }).userId) add(e.userId, (st as { userId: Id }).userId);
     const userName = new Map((await this.store.list('users', {})).map((u) => [u.id, u.name]));
     const pairItems: AnomalyGroup['items'] = [];
     for (const [k, n] of pair) {
       const [a, b] = k.split('>');
       if (a > b) continue;
       const back = pair.get(`${b}>${a}`) ?? 0;
-      if (n >= cfg.pairMin && back >= cfg.pairMin) pairItems.push({ id: `pair:${a}:${b}`, ref: `${userName.get(a) ?? a} / ${userName.get(b) ?? b}`, text: `${userName.get(a) ?? a} and ${userName.get(b) ?? b} approve each other's requests (${n} one way, ${back} the other).`, at: this.today() });
+      if (n >= cfg.pairMin && back >= cfg.pairMin)
+        pairItems.push({
+          id: `pair:${a}:${b}`,
+          ref: `${userName.get(a) ?? a} / ${userName.get(b) ?? b}`,
+          text: `${userName.get(a) ?? a} and ${userName.get(b) ?? b} approve each other's requests (${n} one way, ${back} the other).`,
+          at: this.today(),
+        });
     }
-    groups.push({ key: 'approval_pairs', title: 'Two people who approve for each other', why: 'Each raises requests the other approves, again and again. Small teams do this honestly; a person checks the requests.', items: pairItems });
+    groups.push({
+      key: 'approval_pairs',
+      title: 'Two people who approve for each other',
+      why: 'Each raises requests the other approves, again and again. Small teams do this honestly; a person checks the requests.',
+      items: pairItems,
+    });
 
     // T21: big approvals at night or within minutes of being sent.
     const fast: AnomalyGroup['items'] = [];
@@ -1181,22 +1702,47 @@ export class IntegrityService {
         const night = hour >= cfg.nightFrom || hour < cfg.nightTo;
         const sentAt = r.submitted?.at ?? null;
         const quick = sentAt ? (toMs(a.at) - toMs(sentAt)) / 60_000 < cfg.fastMinutes : false;
-        if (night || quick) fast.push({ id: `fast:${r.id}:${a.byId}:${a.tier}`, ref: r.ref, text: `${a.by} approved ${r.ref} RM${r.total.toFixed(2)} ${night ? `at ${a.at.slice(11, 16)}` : ''}${night && quick ? ', ' : ''}${quick ? `${Math.max(0, Math.round((toMs(a.at) - toMs(sentAt!)) / 60_000))} min after it was sent` : ''}.`, at: dateOf(a.at) });
+        if (night || quick)
+          fast.push({
+            id: `fast:${r.id}:${a.byId}:${a.tier}`,
+            ref: r.ref,
+            text: `${a.by} approved ${r.ref} RM${r.total.toFixed(2)} ${night ? `at ${a.at.slice(11, 16)}` : ''}${night && quick ? ', ' : ''}${quick ? `${Math.max(0, Math.round((toMs(a.at) - toMs(sentAt!)) / 60_000))} min after it was sent` : ''}.`,
+            at: dateOf(a.at),
+          });
       }
     }
-    groups.push({ key: 'fast_approvals', title: 'Large approvals at night or in minutes', why: `Purchases of RM${cfg.fastAmount.toLocaleString('en-MY')} or more approved between ${cfg.nightFrom}:00 and ${cfg.nightTo}:00, or within ${cfg.fastMinutes} minutes of being sent. Often genuine; a person checks the approver read the papers.`, items: fast });
+    groups.push({
+      key: 'fast_approvals',
+      title: 'Large approvals at night or in minutes',
+      why: `Purchases of RM${cfg.fastAmount.toLocaleString('en-MY')} or more approved between ${cfg.nightFrom}:00 and ${cfg.nightTo}:00, or within ${cfg.fastMinutes} minutes of being sent. Often genuine; a person checks the approver read the papers.`,
+      items: fast,
+    });
 
     // T11: receipt signs (date clashes, edit signs, read vs typed, round amounts).
     const leaveDays = new Map<Id, { from: IsoDate; to: IsoDate }[]>();
-    for (const l of leaves) if (l.status === 'approved') leaveDays.set(l.personId, [...(leaveDays.get(l.personId) ?? []), { from: l.from, to: l.to }]);
-    const docById = new Map((docs as { id: Id; data?: string; name: string; wallet?: { read: { amount: number | null; date: IsoDate | null } | null; confirmed: { amount: number; date: IsoDate } | null } | null }[]).map((d) => [d.id, d]));
+    for (const l of leaves)
+      if (l.status === 'approved') leaveDays.set(l.personId, [...(leaveDays.get(l.personId) ?? []), { from: l.from, to: l.to }]);
+    const docById = new Map(
+      (
+        docs as {
+          id: Id;
+          data?: string;
+          name: string;
+          wallet?: {
+            read: { amount: number | null; date: IsoDate | null } | null;
+            confirmed: { amount: number; date: IsoDate } | null;
+          } | null;
+        }[]
+      ).map((d) => [d.id, d]),
+    );
     const receipt: AnomalyGroup['items'] = [];
     for (const c of claims) {
       if (c.date < since || c.status === 'rejected') continue;
       const p = personById.get(c.personId);
       const why: string[] = [];
       if (p && c.date < p.hiredOn) why.push(`dated before the hire date ${p.hiredOn}`);
-      if (c.travel && (leaveDays.get(c.personId) ?? []).some((l) => c.date >= l.from && c.date <= l.to)) why.push('a travel claim dated on approved leave');
+      if (c.travel && (leaveDays.get(c.personId) ?? []).some((l) => c.date >= l.from && c.date <= l.to))
+        why.push('a travel claim dated on approved leave');
       if (c.amount >= cfg.roundFrom && c.amount % 50 === 0) why.push(`a round amount RM${c.amount}`);
       for (const id of c.receiptIds ?? []) {
         const d = docById.get(id);
@@ -1204,10 +1750,18 @@ export class IntegrityService {
         const signs = d.data ? editSignsIn(d.data) : [];
         if (signs.length) why.push(`file ${d.name} carries editor marks (${signs.join(', ')})`);
         const w = d.wallet;
-        if (w?.read?.amount != null && w.confirmed && Math.abs(w.read.amount - w.confirmed.amount) > Math.max(1, w.read.amount * 0.05)) why.push(`the phone read RM${w.read.amount} but RM${w.confirmed.amount} was typed`);
-        if (w?.read?.date && w.confirmed && w.read.date !== w.confirmed.date) why.push(`the phone read ${w.read.date} but ${w.confirmed.date} was typed`);
+        if (w?.read?.amount != null && w.confirmed && Math.abs(w.read.amount - w.confirmed.amount) > Math.max(1, w.read.amount * 0.05))
+          why.push(`the phone read RM${w.read.amount} but RM${w.confirmed.amount} was typed`);
+        if (w?.read?.date && w.confirmed && w.read.date !== w.confirmed.date)
+          why.push(`the phone read ${w.read.date} but ${w.confirmed.date} was typed`);
       }
-      if (why.length) receipt.push({ id: `receipt:${c.id}`, ref: c.id, text: `${c.personName}: ${c.kind.toLowerCase()} claim RM${c.amount} on ${c.date}: ${why.join('; ')}.`, at: c.date });
+      if (why.length)
+        receipt.push({
+          id: `receipt:${c.id}`,
+          ref: c.id,
+          text: `${c.personName}: ${c.kind.toLowerCase()} claim RM${c.amount} on ${c.date}: ${why.join('; ')}.`,
+          at: c.date,
+        });
     }
     // The same receipt file on two claims, by one person or two (Fauzan, 2 Dec 2026: "I want all is built").
     const claimsByFile = new Map<string, { claim: (typeof claims)[number]; name: string }[]>();
@@ -1223,7 +1777,10 @@ export class IntegrityService {
     const twice: AnomalyGroup['items'] = [];
     for (const [sha, list] of claimsByFile) {
       if (list.length < 2) continue;
-      const last = list.map((x) => x.claim.date).sort().at(-1)!;
+      const last = list
+        .map((x) => x.claim.date)
+        .sort()
+        .at(-1)!;
       twice.push({
         id: `receipt_file:${sha.slice(0, 16)}`,
         ref: list.map((x) => x.claim.id).join(', '),
@@ -1231,13 +1788,25 @@ export class IntegrityService {
         at: last,
       });
     }
-    groups.push({ key: 'receipt_file_twice', title: 'One receipt file on two claims', why: 'The very same receipt file is attached to more than one claim. A shared bill or a mistake is possible; a person checks who paid it.', items: twice });
+    groups.push({
+      key: 'receipt_file_twice',
+      title: 'One receipt file on two claims',
+      why: 'The very same receipt file is attached to more than one claim. A shared bill or a mistake is possible; a person checks who paid it.',
+      items: twice,
+    });
 
     // Reused photos: a camera photo that looks the same as one on another record (picture fingerprint, not the file).
     const hashed: HashedPhoto[] = [];
     for (const ph of photos as EvidencePhoto[]) {
       if (ph.source === 'test_picture' || !ph.phash || dateOf(ph.receivedAt) < since) continue;
-      const record = ph.caseId ?? ph.visitId ?? ph.siteTaskLogId ?? ph.dispatchId ?? ph.gateEntryId ?? ph.postLogId ?? `${ph.siteId}:${dateOf(ph.receivedAt)}`;
+      const record =
+        ph.caseId ??
+        ph.visitId ??
+        ph.siteTaskLogId ??
+        ph.dispatchId ??
+        ph.gateEntryId ??
+        ph.postLogId ??
+        `${ph.siteId}:${dateOf(ph.receivedAt)}`;
       hashed.push({ id: ph.id, record, phash: ph.phash, at: ph.receivedAt, label: `${ph.takenBy} at site ${ph.siteId}` });
     }
     const similar: AnomalyGroup['items'] = similarPhotoPairs(hashed).map((pr) => ({
@@ -1246,9 +1815,19 @@ export class IntegrityService {
       text: `A photo by ${pr.b.label} on ${dateOf(pr.b.at)} looks the same as one by ${pr.a.label} on ${dateOf(pr.a.at)} (${pr.bits} of 64 points differ).`,
       at: dateOf(pr.b.at),
     }));
-    groups.push({ key: 'similar_photos', title: 'Photos that look reused', why: 'A camera photo on one record looks the same as a photo on another record or day. The same view from the same post can look alike; a person opens both photos.', items: similar });
+    groups.push({
+      key: 'similar_photos',
+      title: 'Photos that look reused',
+      why: 'A camera photo on one record looks the same as a photo on another record or day. The same view from the same post can look alike; a person opens both photos.',
+      items: similar,
+    });
 
-    groups.push({ key: 'receipt_signs', title: 'Receipt signs worth a look', why: 'A claim dated on leave or before joining, a receipt file carrying photo-editor marks, figures typed differently from what the phone read, or a round amount. Each has innocent reasons; a person checks the receipt.', items: receipt });
+    groups.push({
+      key: 'receipt_signs',
+      title: 'Receipt signs worth a look',
+      why: 'A claim dated on leave or before joining, a receipt file carrying photo-editor marks, figures typed differently from what the phone read, or a round amount. Each has innocent reasons; a person checks the receipt.',
+      items: receipt,
+    });
 
     // P174 (go-live checklist W15, 3 Dec 2026): the weekly receipt patterns over the receipt marks (module
     // receipt-marks-v1): look-alikes, the same shop and amount from 3 or more staff, amounts just under a limit, repeated
@@ -1268,17 +1847,47 @@ export class IntegrityService {
         ],
         roundFrom: cfg.roundFrom,
       }))
-        groups.push({ key: `receipt_${g.key}`, title: `${g.title} (last 7 days)`, why: /person/.test(g.why) ? g.why : `${g.why} A person checks each one.`, items: g.items.map((i) => ({ id: i.id, ref: i.refs[0] ?? '', text: i.text, at: dayOf.get(i.refs[0] ?? '') ?? this.today() })) });
+        groups.push({
+          key: `receipt_${g.key}`,
+          title: `${g.title} (last 7 days)`,
+          why: /person/.test(g.why) ? g.why : `${g.why} A person checks each one.`,
+          items: g.items.map((i) => ({ id: i.id, ref: i.refs[0] ?? '', text: i.text, at: dayOf.get(i.refs[0] ?? '') ?? this.today() })),
+        });
     }
 
     // T4, T13, W6: the samples that came back "not confirmed".
     const failed: AnomalyGroup['items'] = [];
     for (const r of recs) {
-      if (r.kind === 'callback' && !r.confirmed) failed.push({ id: `cb:${r.id}`, ref: r.slipLabel, text: `The client (${r.spokeTo}) did not confirm: ${r.history[0]?.note ?? ''}`, at: dateOf(r.createdAt) });
-      if (r.kind === 'face_spot' && !r.same) failed.push({ id: `fs:${r.id}`, ref: r.clockId, text: `Clock photo of ${r.personName} is not the same person or not live: ${r.history[0]?.note ?? ''}`, at: dateOf(r.createdAt) });
-      if (r.kind === 'headcount') for (const x of r.rows) if (x.seen && !x.seen.seen) failed.push({ id: `hc:${r.id}:${x.personId}`, ref: `${r.quarter} ${x.staffNo}`, text: `${x.name} (${x.staffNo}) was not seen in person: ${x.seen.note}`, at: dateOf(x.seen.at) });
+      if (r.kind === 'callback' && !r.confirmed)
+        failed.push({
+          id: `cb:${r.id}`,
+          ref: r.slipLabel,
+          text: `The client (${r.spokeTo}) did not confirm: ${r.history[0]?.note ?? ''}`,
+          at: dateOf(r.createdAt),
+        });
+      if (r.kind === 'face_spot' && !r.same)
+        failed.push({
+          id: `fs:${r.id}`,
+          ref: r.clockId,
+          text: `Clock photo of ${r.personName} is not the same person or not live: ${r.history[0]?.note ?? ''}`,
+          at: dateOf(r.createdAt),
+        });
+      if (r.kind === 'headcount')
+        for (const x of r.rows)
+          if (x.seen && !x.seen.seen)
+            failed.push({
+              id: `hc:${r.id}:${x.personId}`,
+              ref: `${r.quarter} ${x.staffNo}`,
+              text: `${x.name} (${x.staffNo}) was not seen in person: ${x.seen.note}`,
+              at: dateOf(x.seen.at),
+            });
     }
-    groups.push({ key: 'samples_not_confirmed', title: 'Samples not confirmed', why: 'A client did not confirm a slip, a clock photo did not show the person, or someone in the proof-of-life sample was not seen. A person in ACT follows each up.', items: failed });
+    groups.push({
+      key: 'samples_not_confirmed',
+      title: 'Samples not confirmed',
+      why: 'A client did not confirm a slip, a clock photo did not show the person, or someone in the proof-of-life sample was not seen. A person in ACT follows each up.',
+      items: failed,
+    });
 
     return groups;
   }

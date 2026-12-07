@@ -1,11 +1,35 @@
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, MemoryStore, PrimaService, amountsFromLearnt, formulaOtRate, generateDataset, learnJaPay, learntChanges, learntVsFormula, myt, standardGuardAmounts, type JaPayLearnLine, type JaRecord } from '../src';
+import {
+  AccessDenied,
+  MemoryStore,
+  PrimaService,
+  amountsFromLearnt,
+  formulaOtRate,
+  generateDataset,
+  learnJaPay,
+  learntChanges,
+  learntVsFormula,
+  myt,
+  standardGuardAmounts,
+  type JaPayLearnLine,
+  type JaRecord,
+} from '../src';
 
 // Guard pay learnt from JA's salary file (Fauzan, 2 Dec 2026: "Calculate guard pay to learn it from uploaded ja document
 // monthly"). Synthetic guards and amounts only.
-const line = (n: number, over: Partial<JaPayLearnLine> = {}): JaPayLearnLine => ({ personId: `p${n}`, staffNo: `SYN${n}`, name: `Guard ${n}`, siteId: 's1', basic: 1800, otHours: 60, otPay: 60 * 15.6, allowances: 150, ...over });
+const line = (n: number, over: Partial<JaPayLearnLine> = {}): JaPayLearnLine => ({
+  personId: `p${n}`,
+  staffNo: `SYN${n}`,
+  name: `Guard ${n}`,
+  siteId: 's1',
+  basic: 1800,
+  otHours: 60,
+  otPay: 60 * 15.6,
+  allowances: 150,
+  ...over,
+});
 
-describe('learning a site\'s pay from JA\'s lines', () => {
+describe("learning a site's pay from JA's lines", () => {
   it('takes the basic, overtime rate and allowances most guards get, and lists who does not fit', () => {
     const p = learnJaPay([line(1), line(2), line(3), line(4, { basic: 900 }), line(5, { otPay: 60 * 13 }), line(6, { allowances: 0 })]);
     expect(p.guards).toBe(6);
@@ -16,7 +40,7 @@ describe('learning a site\'s pay from JA\'s lines', () => {
     expect(p.outliers[0].why[0]).toMatch(/part month/);
   });
 
-  it('gives no overtime rate when JA\'s file has no overtime hours (the Monthly Salary Type 2 report)', () => {
+  it("gives no overtime rate when JA's file has no overtime hours (the Monthly Salary Type 2 report)", () => {
     const p = learnJaPay([line(1, { otHours: 0 }), line(2, { otHours: 0 })]);
     expect(p.otRate).toBeNull();
     expect(amountsFromLearnt(standardGuardAmounts(2), p).notes.join(' ')).toMatch(/no overtime hours/);
@@ -28,7 +52,9 @@ describe('learning a site\'s pay from JA\'s lines', () => {
     const p = learnJaPay([line(1), line(2)]);
     expect(learntVsFormula(p, std)).toHaveLength(3);
     expect(learntVsFormula(p, null)).toEqual(['No pay formula is set for this site yet.']);
-    expect(learntChanges(p, learnJaPay([line(1, { basic: 1700 }), line(2, { basic: 1700 })]))).toEqual(['Basic RM1700.00 last month, RM1800.00 now.']);
+    expect(learntChanges(p, learnJaPay([line(1, { basic: 1700 }), line(2, { basic: 1700 })]))).toEqual([
+      'Basic RM1700.00 last month, RM1800.00 now.',
+    ]);
     const made = amountsFromLearnt(std, p);
     expect(made.amounts.basicMonthly).toBe(1800);
     expect(made.amounts.otRateBase).toBe('fixed'); // 15.60 is above the statutory 1800/26/7.5 x 1.5 = 13.85
@@ -50,20 +76,43 @@ describe('Pay learnt from JA on the pay formulas screen', () => {
     const companyId = 'co-sasa';
     const site = (await store.list('sites', { companyId }))[0];
     // Guards with no clock-ins in November, so their work site is the site the line counts for.
-    const clocked = new Set((await store.list('attendance', { companyId })).filter((a) => a.clockIn?.startsWith('2026-11')).map((a) => a.personId));
-    const guards = (await store.list('people', { companyId: [companyId] })).filter((p) => p.role === 'guard' && !clocked.has(p.id)).slice(0, 4);
+    const clocked = new Set(
+      (await store.list('attendance', { companyId })).filter((a) => a.clockIn?.startsWith('2026-11')).map((a) => a.personId),
+    );
+    const guards = (await store.list('people', { companyId: [companyId] }))
+      .filter((p) => p.role === 'guard' && !clocked.has(p.id))
+      .slice(0, 4);
     expect(guards).toHaveLength(4);
     let i = 0;
     for (const g of guards) {
       await store.update('people', g.id, { workSiteId: site.id });
       const basic = i++ === 3 ? 950 : 1800;
-      const rec = { id: `ja:paySummary:${companyId}:upload:2026-11:${g.staffNo}`, companyId, dataset: 'paySummary', externalId: `upload:2026-11:${g.staffNo}`, sourceUpdatedAt: '2026-12-01T02:00:00.000Z', receivedAt: '2026-12-01T02:00:00.000Z', paySummary: { staffNo: g.staffNo, period: '2026-11', basic, otHours: 60, otPay: 936, allowances: 150, deductions: [], gross: basic + 936 + 150, net: basic + 936 + 150, paidOn: null } } as unknown as JaRecord;
+      const rec = {
+        id: `ja:paySummary:${companyId}:upload:2026-11:${g.staffNo}`,
+        companyId,
+        dataset: 'paySummary',
+        externalId: `upload:2026-11:${g.staffNo}`,
+        sourceUpdatedAt: '2026-12-01T02:00:00.000Z',
+        receivedAt: '2026-12-01T02:00:00.000Z',
+        paySummary: {
+          staffNo: g.staffNo,
+          period: '2026-11',
+          basic,
+          otHours: 60,
+          otPay: 936,
+          allowances: 150,
+          deductions: [],
+          gross: basic + 936 + 150,
+          net: basic + 936 + 150,
+          paidOn: null,
+        },
+      } as unknown as JaRecord;
       await store.insert('jaRecords', rec);
     }
     return { svc, store, companyId, site };
   };
 
-  it('shows ACT each site\'s learnt pay beside its formula, last month by default; others are refused', async () => {
+  it("shows ACT each site's learnt pay beside its formula, last month by default; others are refused", async () => {
     const { svc, companyId, site } = await setup();
     const r = await svc.jaPayLearn(await svc.user('u-audit'), { companyId });
     expect(r.month).toBe('2026-11');
@@ -83,8 +132,16 @@ describe('Pay learnt from JA on the pay formulas screen', () => {
     await svc.jaPayLearn(await svc.user('u-audit'), { companyId });
     expect((await store.list('payFormulas', {})).length).toBe(before);
     const director = await svc.user('u-audit');
-    await expect(svc.jaPayLearnUse(director, { companyId, month: '2026-11', siteId: site.id, effectiveFrom: '2027-01', reason: 'short' })).rejects.toThrow(/10 characters/);
-    const r = await svc.jaPayLearnUse(director, { companyId, month: '2026-11', siteId: site.id, effectiveFrom: '2027-01', reason: 'Synthetic: matches what JA pays this site' });
+    await expect(
+      svc.jaPayLearnUse(director, { companyId, month: '2026-11', siteId: site.id, effectiveFrom: '2027-01', reason: 'short' }),
+    ).rejects.toThrow(/10 characters/);
+    const r = await svc.jaPayLearnUse(director, {
+      companyId,
+      month: '2026-11',
+      siteId: site.id,
+      effectiveFrom: '2027-01',
+      reason: 'Synthetic: matches what JA pays this site',
+    });
     expect(r.formula.status).toBe('live');
     expect(r.formula.amounts.basicMonthly).toBe(1800);
     expect(r.used).toBe(true);
@@ -92,7 +149,13 @@ describe('Pay learnt from JA on the pay formulas screen', () => {
     expect(at.formula?.code).toBe(r.formula.code);
     // An ACT auditor's is a draft for the Director, and is not put to use.
     const team = await svc.user('u-act-aud1');
-    const d = await svc.jaPayLearnUse(team, { companyId, month: '2026-11', siteId: site.id, effectiveFrom: '2027-02', reason: 'Synthetic: prepared from the JA file' });
+    const d = await svc.jaPayLearnUse(team, {
+      companyId,
+      month: '2026-11',
+      siteId: site.id,
+      effectiveFrom: '2027-02',
+      reason: 'Synthetic: prepared from the JA file',
+    });
     expect(d.formula.status).toBe('draft');
     expect(d.used).toBe(false);
   });

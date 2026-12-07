@@ -1,10 +1,9 @@
-import { FIN_GUIDES } from "./finance-guides";
-import { finGuidesFor } from "./finance-guides";
-import type { FinGuide } from "./finance-guides";
-import type { FinGuideRole } from "./finance-guides";
-import type { FinText } from "./finance-guides";
-import type { User } from "./types";
-
+import { FIN_GUIDES } from './finance-guides';
+import { finGuidesFor } from './finance-guides';
+import type { FinGuide } from './finance-guides';
+import type { FinGuideRole } from './finance-guides';
+import type { FinText } from './finance-guides';
+import type { User } from './types';
 
 // ---- Local copy of the shared shape (PR #56). Replace with `import type { GuideCardSpec } from './guide-cards'` at merge.
 interface GuideText {
@@ -76,7 +75,8 @@ const ROLE: Record<FinGuideRole, FinText> = {
   company_head: { ms: 'Pengurus syarikat', en: 'Company manager' },
   dept_head: { ms: 'Ketua jabatan', en: 'Department head' },
 };
-const example = (v: FinGuide['fields'][number]['example']) => (typeof v === 'string' || typeof v === 'number' ? String(v) : JSON.stringify(v));
+const example = (v: FinGuide['fields'][number]['example']) =>
+  typeof v === 'string' || typeof v === 'number' ? String(v) : JSON.stringify(v);
 
 function spec(c: FinGuide): FinanceGuideCardSpec {
   const steps = join(c.steps);
@@ -88,7 +88,13 @@ function spec(c: FinGuide): FinanceGuideCardSpec {
     purpose: g(c.purpose),
     who: join(c.for.map((r) => ROLE[r])),
     screen: { view: c.id.startsWith('fin.request.') ? 'payreq' : 'finance', name: c.where.en, action: g(c.where) },
-    fields: c.fields.map((f) => ({ key: f.key, label: f.label.en, required: f.required, format: g(f.format), example: example(f.example) })),
+    fields: c.fields.map((f) => ({
+      key: f.key,
+      label: f.label.en,
+      required: f.required,
+      format: g(f.format),
+      example: example(f.example),
+    })),
     sources: [
       ...c.sources.map((what, i) => ({ what: g(what), ...keeperOf(c.id, i) })),
       ...c.ask.map((what) => ({ what: g(what), askDesk: null, askName: what.en })),

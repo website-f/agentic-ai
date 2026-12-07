@@ -31,13 +31,7 @@ export function DirectorDesk({ instr }: { instr: CeoInstructionsLoad }) {
           <div className="ld-stack">
             <Stats>
               {digest.data.lines.map((l) => (
-                <Stat
-                  key={l.key}
-                  label={l.label}
-                  value={n(l.value)}
-                  tone={l.tone}
-                  onClick={() => go({ view: l.go as never })}
-                />
+                <Stat key={l.key} label={l.label} value={n(l.value)} tone={l.tone} onClick={() => go({ view: l.go as never })} />
               ))}
             </Stats>
             {digest.data.meetings.length > 0 && (
@@ -75,7 +69,13 @@ function ReviewResult({ taskId, reload }: { taskId: string; reload: () => void }
     act.run(() => api.workTaskReview(taskId, accept, note).then(reload), accept ? 'Accepted.' : 'Returned to fix.');
   return (
     <span className="ld-row-full ld-inline-add">
-      <input className="input" aria-label="Reason" placeholder="Reason (to return it, say what to fix)" value={note} onChange={(e) => setNote(e.target.value)} />
+      <input
+        className="input"
+        aria-label="Reason"
+        placeholder="Reason (to return it, say what to fix)"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+      />
       <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => decide(true)}>
         Accept
       </button>
@@ -110,10 +110,24 @@ const INSTRUCTION_COLUMNS: DtColumn<InstructionRow>[] = [
   { id: 'due', label: 'Due', value: (r) => r.dueAt, sort: 'date', render: (r) => <span className="mono small">{when(r.dueAt)}</span> },
   { id: 'done', label: 'Done means', value: (r) => r.task.doneMeans, sort: false, hideBelow: 1200 },
   { id: 'from', label: 'From', value: (r) => r.task.assignedBy, hideBelow: 1300 },
-  { id: 'state', label: 'Status', value: (r) => I_LABEL[r.state], translate: true, render: (r) => <Chip tone={I_TONE[r.state]}>{I_LABEL[r.state]}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (r) => I_LABEL[r.state],
+    translate: true,
+    render: (r) => <Chip tone={I_TONE[r.state]}>{I_LABEL[r.state]}</Chip>,
+  },
 ];
 const INSTRUCTION_FILTERS: DtFilter<InstructionRow>[] = [
-  { id: 'show', label: 'Show', value: (r) => (r.state === 'accepted' ? 'accepted' : 'open'), options: [{ value: 'open', label: 'Not accepted yet' }, { value: 'accepted', label: 'Accepted' }] },
+  {
+    id: 'show',
+    label: 'Show',
+    value: (r) => (r.state === 'accepted' ? 'accepted' : 'open'),
+    options: [
+      { value: 'open', label: 'Not accepted yet' },
+      { value: 'accepted', label: 'Accepted' },
+    ],
+  },
   { id: 'state', label: 'Status', value: (r) => r.state, optionLabel: (v) => I_LABEL[v as InstructionRow['state']] ?? v },
   { id: 'who', label: 'Who', value: (r) => r.task.userName },
 ];
@@ -166,7 +180,13 @@ function Instructions({ data, reload }: { data: NonNullable<Awaited<ReturnType<t
             </label>
             <label className="field">
               <span className="label">Instruction</span>
-              <input className="input" aria-label="Instruction" placeholder="The instruction" value={title} onChange={(e) => setTitle(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Instruction"
+                placeholder="The instruction"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+              />
             </label>
             <label className="field">
               <span className="label">Done means</span>

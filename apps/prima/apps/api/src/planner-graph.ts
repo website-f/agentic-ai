@@ -14,7 +14,12 @@
 //   PLANNER_SYNC_MINUTES         how often the timer runs (default 15, at least 5)
 import type { PlannerGateway } from '@prima/core';
 
-export interface PlannerGraphConfig { tenantId: string; clientId: string; clientSecret: string; planId: string }
+export interface PlannerGraphConfig {
+  tenantId: string;
+  clientId: string;
+  clientSecret: string;
+  planId: string;
+}
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 /** Planner ids are short base64url-like strings. */
@@ -31,7 +36,8 @@ export function plannerGraphConfiguration(env: NodeJS.ProcessEnv = process.env):
   const clientId = env.PLANNER_CLIENT_ID?.trim().toLowerCase() ?? '';
   const clientSecret = env.PLANNER_CLIENT_SECRET ?? '';
   const planId = env.PLANNER_PLAN_ID?.trim() ?? '';
-  if (!GUID.test(tenantId) || !GUID.test(clientId) || !clientSecret.trim() || clientSecret.length > 4096 || !PLANNER_ID.test(planId)) return null;
+  if (!GUID.test(tenantId) || !GUID.test(clientId) || !clientSecret.trim() || clientSecret.length > 4096 || !PLANNER_ID.test(planId))
+    return null;
   return { tenantId, clientId, clientSecret, planId };
 }
 
@@ -50,7 +56,11 @@ export function plannerDue(due: string): string | null {
 export class GraphPlannerGateway implements PlannerGateway {
   readonly mode = 'graph' as const;
   private token: { value: string; until: number } | null = null;
-  constructor(private readonly cfg: PlannerGraphConfig, private readonly http: Fetch = fetch, private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly cfg: PlannerGraphConfig,
+    private readonly http: Fetch = fetch,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   private call(url: string, init: RequestInit = {}) {
     return this.http(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(PLANNER_TIMEOUT_MS) });
@@ -58,8 +68,17 @@ export class GraphPlannerGateway implements PlannerGateway {
 
   private async bearer(): Promise<string> {
     if (this.token && this.token.until > this.now()) return this.token.value;
-    const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: this.cfg.clientId, client_secret: this.cfg.clientSecret, scope: 'https://graph.microsoft.com/.default' });
-    const r = await this.call(`https://login.microsoftonline.com/${this.cfg.tenantId}/oauth2/v2.0/token`, { method: 'POST', body, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: this.cfg.clientId,
+      client_secret: this.cfg.clientSecret,
+      scope: 'https://graph.microsoft.com/.default',
+    });
+    const r = await this.call(`https://login.microsoftonline.com/${this.cfg.tenantId}/oauth2/v2.0/token`, {
+      method: 'POST',
+      body,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
     if (!r.ok) throw new Error('Planner sign-in failed.');
     const j = (await r.json()) as { access_token?: unknown; expires_in?: unknown };
     if (typeof j.access_token !== 'string' || !j.access_token) throw new Error('Planner sign-in failed.');
@@ -74,8 +93,15 @@ export class GraphPlannerGateway implements PlannerGateway {
     const dueDateTime = plannerDue(t.dueAt);
     const percentComplete = t.done ? 100 : 0;
     if (!t.taskId) {
-      const assignments = t.assigneeOid && GUID.test(t.assigneeOid) ? { [t.assigneeOid]: { '@odata.type': '#microsoft.graph.plannerAssignment', orderHint: ' !' } } : {};
-      const r = await this.call(`${GRAPH}/planner/tasks`, { method: 'POST', headers: auth, body: JSON.stringify({ planId: this.cfg.planId, title, dueDateTime, percentComplete, assignments }) });
+      const assignments =
+        t.assigneeOid && GUID.test(t.assigneeOid)
+          ? { [t.assigneeOid]: { '@odata.type': '#microsoft.graph.plannerAssignment', orderHint: ' !' } }
+          : {};
+      const r = await this.call(`${GRAPH}/planner/tasks`, {
+        method: 'POST',
+        headers: auth,
+        body: JSON.stringify({ planId: this.cfg.planId, title, dueDateTime, percentComplete, assignments }),
+      });
       if (!r.ok) throw new Error(`Planner did not take the new task (${r.status}).`);
       const j = (await r.json()) as { id?: unknown };
       if (typeof j.id !== 'string' || !PLANNER_ID.test(j.id)) throw new Error('Planner gave back no task id.');
@@ -89,7 +115,11 @@ export class GraphPlannerGateway implements PlannerGateway {
     if (!g.ok) throw new Error(`Planner task could not be read (${g.status}).`);
     const etag = ((await g.json()) as { '@odata.etag'?: unknown })['@odata.etag'];
     if (typeof etag !== 'string' || !etag) throw new Error('Planner gave back no version for the task.');
-    const p = await this.call(url, { method: 'PATCH', headers: { ...auth, 'if-match': etag }, body: JSON.stringify({ title, dueDateTime, percentComplete }) });
+    const p = await this.call(url, {
+      method: 'PATCH',
+      headers: { ...auth, 'if-match': etag },
+      body: JSON.stringify({ title, dueDateTime, percentComplete }),
+    });
     if (!p.ok) throw new Error(`Planner did not take the change (${p.status}).`);
     return { taskId: t.taskId };
   }

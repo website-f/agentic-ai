@@ -80,8 +80,7 @@ export function ProofPicker({
     setErr(null);
     const got = parseSharePointProofLink(raw);
     if (!got.ok) return setErr(got.reason);
-    if (items.some((it) => it.kind === 'link' && it.url === got.link.url))
-      return setErr('This link is already added.');
+    if (items.some((it) => it.kind === 'link' && it.url === got.link.url)) return setErr('This link is already added.');
     onChange([...items, { kind: 'link', url: got.link.url }]);
     setUrl('');
     setPasting(false);
@@ -111,7 +110,8 @@ export function ProofPicker({
   return (
     <div className="field" style={{ gap: 8 }}>
       <span className="label">
-        Proof{required ? ' (required)' : ''}: {documentsOnly ? 'a document' : site ? 'a photo or a document' : 'a document (no site, so no photo check)'}
+        Proof{required ? ' (required)' : ''}:{' '}
+        {documentsOnly ? 'a document' : site ? 'a photo or a document' : 'a document (no site, so no photo check)'}
         {!noLinks && <span> or a SharePoint link</span>}
       </span>
       {items.length > 0 && (
@@ -214,7 +214,9 @@ export function ProofPicker({
               type="button"
               onClick={() => {
                 testLinks += 1;
-                addLink(`https://example.sharepoint.com/sites/TestSite/Shared%20Documents/Test%20link%20proof%20${testLinks}-${Date.now() % 100000}.pdf`);
+                addLink(
+                  `https://example.sharepoint.com/sites/TestSite/Shared%20Documents/Test%20link%20proof%20${testLinks}-${Date.now() % 100000}.pdf`,
+                );
               }}
             >
               Use a test SharePoint link
@@ -227,8 +229,11 @@ export function ProofPicker({
               type="button"
               onClick={() => {
                 testFiles += 1;
-                const body = `%PDF-1.4\n% Test proof ${testFiles} for ${refText.replace(/[^\x20-\x7e]/g, "")}, ${new Date().toISOString()}\n`;
-                onChange([...items, { kind: 'document', name: `Test proof ${testFiles}.pdf`, data: `data:application/pdf;base64,${btoa(body)}` }]);
+                const body = `%PDF-1.4\n% Test proof ${testFiles} for ${refText.replace(/[^\x20-\x7e]/g, '')}, ${new Date().toISOString()}\n`;
+                onChange([
+                  ...items,
+                  { kind: 'document', name: `Test proof ${testFiles}.pdf`, data: `data:application/pdf;base64,${btoa(body)}` },
+                ]);
               }}
             >
               Use a test file
@@ -253,11 +258,22 @@ export function DocList({ docs }: { docs: EvidenceDoc[] }) {
       {docs.map((d) => (
         <div key={d.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
           {d.link && SAFE_LINK.test(d.link) ? (
-            <a className="link-button" style={{ fontWeight: 600 }} href={d.link} target="_blank" rel="noopener noreferrer" data-no-translate>
+            <a
+              className="link-button"
+              style={{ fontWeight: 600 }}
+              href={d.link}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-no-translate
+            >
               {d.name}
             </a>
           ) : (
-            <button className="link-button" style={{ fontWeight: 600 }} onClick={() => openProofItem(d.name, d).then((m) => m && notify(m))}>
+            <button
+              className="link-button"
+              style={{ fontWeight: 600 }}
+              onClick={() => openProofItem(d.name, d).then((m) => m && notify(m))}
+            >
               {d.name}
             </button>
           )}

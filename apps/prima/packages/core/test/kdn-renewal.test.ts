@@ -8,7 +8,9 @@ import { AccessDenied, MemoryStore, PrimaService, generateDataset, myt, RULES, t
 const TODAY = '2026-11-18';
 const NOW = myt(TODAY, '10:00');
 const LIC = 'lic-co-sasa-kdn_licence';
-const PDF = (n: string) => [{ kind: 'document', name: `${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${n}`).toString('base64')}` }];
+const PDF = (n: string) => [
+  { kind: 'document', name: `${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${n}`).toString('base64')}` },
+];
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -24,7 +26,8 @@ function fresh() {
   const addPi = () => ds.insurancePolicies.push({ ...pl, id: 'ins-test-pi', kind: 'PROFESSIONAL_INDEMNITY', policyNo: 'PI-TEST' });
   return { ds, svc, act, lic, addPi, setClock: (t: string) => (clock = t) };
 }
-const paper = (act: ReturnType<typeof fresh>['act'], item: string, extra: Record<string, unknown> = {}) => act('u-ae-sasa', 'paper', { licenceId: LIC, item, docs: PDF(`p${item}`), ...extra });
+const paper = (act: ReturnType<typeof fresh>['act'], item: string, extra: Record<string, unknown> = {}) =>
+  act('u-ae-sasa', 'paper', { licenceId: LIC, item, docs: PDF(`p${item}`), ...extra });
 
 describe('Part W KDN licence renewal 2027', () => {
   it('W1: opening copies the KDN checklist of the year; a later template change does not touch it', async () => {
@@ -36,10 +39,23 @@ describe('Part W KDN licence renewal 2027', () => {
     expect(r.papers.map((p) => p.kdn!.item)).toEqual(RULES.kdnRenewal.value.template.lines.map((l) => l.item));
     expect(r.papers.length).toBe(15);
     // Central Admin loads a new template with a reason; the open renewal keeps its own copy.
-    await expect(act('u-dcos', 'setSetting', { kind: 'template', year: 2027, value: { lines: [{ item: '9.9', label: '1', name: 'X', form: 'softcopy' }] } })).rejects.toThrow(/reason/);
-    await act('u-dcos', 'setSetting', { kind: 'template', year: 2027, reason: 'KDN letter update (test)', value: { lines: [{ item: '9.9', label: '1', name: 'New paper', form: 'softcopy' }] } });
+    await expect(
+      act('u-dcos', 'setSetting', {
+        kind: 'template',
+        year: 2027,
+        value: { lines: [{ item: '9.9', label: '1', name: 'X', form: 'softcopy' }] },
+      }),
+    ).rejects.toThrow(/reason/);
+    await act('u-dcos', 'setSetting', {
+      kind: 'template',
+      year: 2027,
+      reason: 'KDN letter update (test)',
+      value: { lines: [{ item: '9.9', label: '1', name: 'New paper', form: 'softcopy' }] },
+    });
     expect(lic().renewal!.papers.length).toBe(15);
-    await expect(act('u-cm-sasa', 'setSetting', { kind: 'template', year: 2027, reason: 'try', value: {} })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(act('u-cm-sasa', 'setSetting', { kind: 'template', year: 2027, reason: 'try', value: {} })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
   });
 
   it('W2: each paper needs its file and passes its date check; not applicable needs a reason', async () => {
@@ -69,7 +85,9 @@ describe('Part W KDN licence renewal 2027', () => {
     expect(r.papers.find((p) => p.kdn!.item === '2.1')!.kdn!.na).toMatch(/No firearm/);
     expect(r.papers.find((p) => p.kdn!.item === '1.2')!.kdn!.docIds.length).toBe(1);
     // Another company's staff cannot touch this company's papers.
-    await expect(act('u-cm-arsh', 'paper', { licenceId: LIC, item: '1.3', docs: PDF('x'), docDate: '2026-10-01' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(act('u-cm-arsh', 'paper', { licenceId: LIC, item: '1.3', docs: PDF('x'), docDate: '2026-10-01' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
   });
 
   it('W5-W13: appointment, counts, Nepali eSIMS, SST, check, director signature, pack and accepted result', async () => {
@@ -77,17 +95,39 @@ describe('Part W KDN licence renewal 2027', () => {
     addPi();
     await act('u-ae-sasa', 'open', { licenceId: LIC });
     // Appointment: inside a session, a weekday, session 7 only after papers lacking, an eSIMS reference.
-    await expect(act('u-ae-sasa', 'appointment', { licenceId: LIC, session: 5, on: '2026-11-28', ref: 'JT-1', attendee: 'Admin (test)' })).rejects.toThrow(/sesi 5/);
-    await expect(act('u-ae-sasa', 'appointment', { licenceId: LIC, session: 7, on: '2026-12-14', ref: 'JT-1', attendee: 'Admin (test)' })).rejects.toThrow(/dikembalikan/);
-    await act('u-ae-sasa', 'appointment', { licenceId: LIC, session: 6, on: '2026-12-08', time: '09:00', ref: 'JT-1', attendee: 'Admin (test)' });
-    await expect(act('u-ae-sasa', 'appointment', { licenceId: LIC, session: 6, on: '2026-12-09', ref: 'JT-2', attendee: 'Admin (test)' })).rejects.toThrow(/reason/);
-    await act('u-ae-sasa', 'appointment', { licenceId: LIC, session: 5, on: '2026-11-24', ref: 'JT-2', attendee: 'Admin (test)', reason: 'earlier slot (test)' });
+    await expect(
+      act('u-ae-sasa', 'appointment', { licenceId: LIC, session: 5, on: '2026-11-28', ref: 'JT-1', attendee: 'Admin (test)' }),
+    ).rejects.toThrow(/sesi 5/);
+    await expect(
+      act('u-ae-sasa', 'appointment', { licenceId: LIC, session: 7, on: '2026-12-14', ref: 'JT-1', attendee: 'Admin (test)' }),
+    ).rejects.toThrow(/dikembalikan/);
+    await act('u-ae-sasa', 'appointment', {
+      licenceId: LIC,
+      session: 6,
+      on: '2026-12-08',
+      time: '09:00',
+      ref: 'JT-1',
+      attendee: 'Admin (test)',
+    });
+    await expect(
+      act('u-ae-sasa', 'appointment', { licenceId: LIC, session: 6, on: '2026-12-09', ref: 'JT-2', attendee: 'Admin (test)' }),
+    ).rejects.toThrow(/reason/);
+    await act('u-ae-sasa', 'appointment', {
+      licenceId: LIC,
+      session: 5,
+      on: '2026-11-24',
+      ref: 'JT-2',
+      attendee: 'Admin (test)',
+      reason: 'earlier slot (test)',
+    });
     expect(lic().renewal!.kdn!.appointmentChanges.length).toBe(1);
     // Counts: only the company head confirms, with a reason; local guards only.
     await expect(act('u-ae-sasa', 'counts', { licenceId: LIC, reason: 'checked' })).rejects.toBeInstanceOf(AccessDenied);
     await act('u-cm-sasa', 'counts', { licenceId: LIC, reason: 'checked against JA (test)' });
     const c = lic().renewal!.kdn!.counts!;
-    expect(c.local + c.nepali).toBe(ds.people.filter((p) => p.companyId === 'co-sasa' && p.status === 'active' && p.role !== 'office').length);
+    expect(c.local + c.nepali).toBe(
+      ds.people.filter((p) => p.companyId === 'co-sasa' && p.status === 'active' && p.role !== 'office').length,
+    );
     expect(c.nepali).toBeGreaterThan(0);
     // Papers.
     for (const it of ['1.2', '1.3']) await paper(act, it, { docDate: '2026-10-05' });
@@ -144,7 +184,10 @@ describe('Part W KDN licence renewal 2027', () => {
     await svc.renewalStep(cmU, LIC, 'fee', { ref: 'FIN-TEST-1', amount: 1000 });
     await act('u-ae-sasa', 'result', { licenceId: LIC, kind: 'accepted', on: TODAY, ref: 'KDN-ACK-1' });
     expect(lic().renewal!.submitted).toBeTruthy();
-    const board = (await act('u-dcos', 'board', {})) as { rows: { companyId: string; stage: string; hints: unknown }[]; pledges: { filed: number } };
+    const board = (await act('u-dcos', 'board', {})) as {
+      rows: { companyId: string; stage: string; hints: unknown }[];
+      pledges: { filed: number };
+    };
     const row = board.rows.find((x) => x.companyId === 'co-sasa')!;
     expect(row.stage).toBe('accepted');
     // Central Admin monitors; company-only hints are not shown to it.

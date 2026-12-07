@@ -31,7 +31,11 @@ export function AccountsAccess() {
   if (board.error || !board.data)
     return (
       <div className="page">
-        <PageHead title="Accounts and access" sub="Who can sign in to Prima and which companies they see." actions={<SopHelp id="it-accounts-access" />} />
+        <PageHead
+          title="Accounts and access"
+          sub="Who can sign in to Prima and which companies they see."
+          actions={<SopHelp id="it-accounts-access" />}
+        />
         <Card>
           <ErrorNotice error={board.error} />
         </Card>
@@ -54,7 +58,12 @@ function Screen({ b }: { b: Board }) {
   const changingAccount = changing ? b.accounts.find((a) => a.id === changing) : undefined;
   const closingAccount = closingId ? b.accounts.find((a) => a.id === closingId) : undefined;
   const samples = b.accounts.filter((a) => a.sample);
-  const closeLine = (a: Board['accounts'][number], from: string): Line => ({ op: 'close', label: `Close ${a.name} (${a.title}) from ${dateLabel(from)}`, userId: a.id, from });
+  const closeLine = (a: Board['accounts'][number], from: string): Line => ({
+    op: 'close',
+    label: `Close ${a.name} (${a.title}) from ${dateLabel(from)}`,
+    userId: a.id,
+    from,
+  });
   const closeSamples = () => {
     const today = todayMy();
     const more = samples.filter((a) => a.mayChange && !a.closing && !inRequest(a.id)).map((a) => closeLine(a, today));
@@ -122,11 +131,20 @@ function Screen({ b }: { b: Board }) {
           ]}
           filters={[
             { id: 'kind', label: 'Kind', value: (a) => a.kind },
-            { id: 'company', label: 'Company', value: (a) => [...new Set([...a.companyIds, ...a.access.map((g) => g.companyId)])], optionLabel: company },
+            {
+              id: 'company',
+              label: 'Company',
+              value: (a) => [...new Set([...a.companyIds, ...a.access.map((g) => g.companyId)])],
+              optionLabel: company,
+            },
             {
               id: 'link',
               label: 'Sign-in',
-              value: (a) => [a.closedFrom ? 'closed' : a.linked ? 'linked' : 'not_linked', ...(a.hrRecord ? [] : ['no_hr']), ...(a.sample ? ['sample'] : [])],
+              value: (a) => [
+                a.closedFrom ? 'closed' : a.linked ? 'linked' : 'not_linked',
+                ...(a.hrRecord ? [] : ['no_hr']),
+                ...(a.sample ? ['sample'] : []),
+              ],
               options: [
                 { value: 'sample', label: 'Sample account' },
                 { value: 'linked', label: 'Microsoft linked' },
@@ -215,10 +233,14 @@ function SampleCheck({ b, samples, onClose }: { b: Board; samples: Board['accoun
           <button className="btn btn-primary" onClick={onClose}>
             Close {left.length === 1 ? 'it' : `all ${left.length}`} in one request
           </button>
-          <span className="small muted">The lines go into your request with the reason "{SAMPLE_REASON}". The HR Director approves; leaders' accounts need the CEO.</span>
+          <span className="small muted">
+            The lines go into your request with the reason "{SAMPLE_REASON}". The HR Director approves; leaders' accounts need the CEO.
+          </span>
         </div>
       )}
-      {!b.closeReady && b.me.prepare && <span className="small muted">Closing accounts here needs database module office-accounts-close-v1.</span>}
+      {!b.closeReady && b.me.prepare && (
+        <span className="small muted">Closing accounts here needs database module office-accounts-close-v1.</span>
+      )}
     </Card>
   );
 }
@@ -229,7 +251,8 @@ function CloseAccount({ a, onAdd, onCancel }: { a: Board['accounts'][number]; on
   return (
     <div className="hx-form">
       <p className="small" style={{ margin: 0 }}>
-        {a.name} ({a.title}) can no longer sign in from this day, and their company access ends the day before. The account and its history stay. For a leaver, use HR's leaving steps instead.
+        {a.name} ({a.title}) can no longer sign in from this day, and their company access ends the day before. The account and its history
+        stay. For a leaver, use HR's leaving steps instead.
       </p>
       <label className="field">
         <span className="label">Closed from</span>
@@ -263,10 +286,17 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
   const [comment, setComment] = useState<Record<string, string>>({});
   const name = (id: string) => b.accounts.find((a) => a.id === id)?.name ?? id;
   const decide = (id: string, approve: boolean) =>
-    void act.run(() => api.accountsAct('decide', { requestId: id, approve, comment: comment[id] ?? '' }), approve ? 'Approved: the request is in.' : 'Returned to the preparer.');
+    void act.run(
+      () => api.accountsAct('decide', { requestId: id, approve, comment: comment[id] ?? '' }),
+      approve ? 'Approved: the request is in.' : 'Returned to the preparer.',
+    );
   const waiting = b.requests.filter((r) => r.status === 'waiting').length;
   return (
-    <Card title="Requests" sub="Approve or return each request with a comment. Nobody decides their own request." actions={<span className="hx-count">{waiting} waiting</span>}>
+    <Card
+      title="Requests"
+      sub="Approve or return each request with a comment. Nobody decides their own request."
+      actions={<span className="hx-count">{waiting} waiting</span>}
+    >
       <ErrorNotice error={act.error} />
       {/* P107: every request (no longer only the first 30), searchable, by status, in pages. */}
       <DataTable
@@ -275,7 +305,9 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
         rows={b.requests}
         rowKey={(r) => r.id}
         searchPlaceholder="Find a request"
-        searchText={(r) => `${r.preparedBy} ${r.decidedBy ?? ''} ${r.items.map((i) => (i.op === 'create' ? i.name : i.before.name)).join(' ')}`}
+        searchText={(r) =>
+          `${r.preparedBy} ${r.decidedBy ?? ''} ${r.items.map((i) => (i.op === 'create' ? i.name : i.before.name)).join(' ')}`
+        }
         rowTone={(r) => (r.status === 'returned' ? 'warn' : undefined)}
         filters={[{ id: 'status', label: 'Status', value: (r) => r.status, optionLabel: (v) => STATUS[v] ?? v }]}
         columns={[
@@ -299,9 +331,21 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
             label: 'Status',
             value: (r) => STATUS[r.status] ?? r.status,
             translate: true,
-            render: (r) => <Chip tone={r.status === 'waiting' ? 'info' : r.status === 'approved' ? 'ok' : 'warn'}>{STATUS[r.status] ?? statusWord(r.status)}</Chip>,
+            render: (r) => (
+              <Chip tone={r.status === 'waiting' ? 'info' : r.status === 'approved' ? 'ok' : 'warn'}>
+                {STATUS[r.status] ?? statusWord(r.status)}
+              </Chip>
+            ),
           },
-          { id: 'prepared', label: 'Prepared', value: (r) => r.preparedAt, sort: 'date', phone: 'hidden', hideBelow: 1200, render: (r) => dateLabel(r.preparedAt) },
+          {
+            id: 'prepared',
+            label: 'Prepared',
+            value: (r) => r.preparedAt,
+            sort: 'date',
+            phone: 'hidden',
+            hideBelow: 1200,
+            render: (r) => dateLabel(r.preparedAt),
+          },
         ]}
         rowDetail={(r) => (
           <div className="hx-row-body hx-dt-body">
@@ -315,7 +359,9 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
                   <li key={n}>
                     New: {i.name} ({i.title}), {b.templates.find((t) => t.key === i.template)?.label}
                     {i.companyId ? `, ${company(i.companyId)}` : ''}
-                    {i.access.length ? `, sees ${i.access.map((a) => `${company(a.companyId)} (${SCOPE[a.scope as Access['scope']] ?? a.scope})`).join(', ')}` : ''}
+                    {i.access.length
+                      ? `, sees ${i.access.map((a) => `${company(a.companyId)} (${SCOPE[a.scope as Access['scope']] ?? a.scope})`).join(', ')}`
+                      : ''}
                     {i.entraOid ? ', Microsoft account given' : ''}
                   </li>
                 ) : (
@@ -325,15 +371,18 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
                     {i.title ? `, title to ${i.title}` : ''}
                     {i.entraOid ? ', link Microsoft account' : ''}
                     {i.personId ? ', join HR record' : ''}
-                    {i.addAccess.length ? `, add ${i.addAccess.map((a) => `${company(a.companyId)} (${SCOPE[a.scope as Access['scope']] ?? a.scope})`).join(', ')}` : ''}
+                    {i.addAccess.length
+                      ? `, add ${i.addAccess.map((a) => `${company(a.companyId)} (${SCOPE[a.scope as Access['scope']] ?? a.scope})`).join(', ')}`
+                      : ''}
                     {i.endAccess.length ? `, end ${i.endAccess.length} access` : ''}
                   </li>
                 ),
               )}
             </ul>
-            {r.status === 'waiting' && r.items.some((i) => (i.op === 'create' ? i.access.length : i.op === 'update' ? i.addAccess.length : 0) > 0) && (
-              <span className="small muted">Company access added runs to {dateLabel(r.accessUntil)}.</span>
-            )}
+            {r.status === 'waiting' &&
+              r.items.some((i) => (i.op === 'create' ? i.access.length : i.op === 'update' ? i.addAccess.length : 0) > 0) && (
+                <span className="small muted">Company access added runs to {dateLabel(r.accessUntil)}.</span>
+              )}
             {r.mayDecide && (
               <div className="hx-form">
                 <label className="field">
@@ -356,11 +405,19 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
                 </div>
               </div>
             )}
-            {r.status === 'waiting' && !r.mayDecide && b.me.approve && <span className="small muted">Someone else decides this request (yours, about you, or a leader's account).</span>}
+            {r.status === 'waiting' && !r.mayDecide && b.me.approve && (
+              <span className="small muted">Someone else decides this request (yours, about you, or a leader's account).</span>
+            )}
             {r.status === 'waiting' && !b.me.approve && <span className="small muted">Waiting for the HR Director or the CEO.</span>}
             {r.applied &&
               (r.applied.closed ? (
-                <span className="small muted">Accounts closed: {r.applied.closed.map((id) => r.items.flatMap((i) => (i.op === 'close' && i.userId === id ? [i.before.name] : []))[0] ?? name(id)).join(', ') || 'none'}.</span>
+                <span className="small muted">
+                  Accounts closed:{' '}
+                  {r.applied.closed
+                    .map((id) => r.items.flatMap((i) => (i.op === 'close' && i.userId === id ? [i.before.name] : []))[0] ?? name(id))
+                    .join(', ') || 'none'}
+                  .
+                </span>
               ) : (
                 <span className="small muted">Accounts made: {r.applied.users.map(name).join(', ') || 'none'}.</span>
               ))}
@@ -371,7 +428,17 @@ function Requests({ b, company }: { b: Board; company: (id: string) => string })
   );
 }
 
-function Checks({ label, value, onChange, opts }: { label: string; value: string[]; onChange: (v: string[]) => void; opts: [string, string][] }) {
+function Checks({
+  label,
+  value,
+  onChange,
+  opts,
+}: {
+  label: string;
+  value: string[];
+  onChange: (v: string[]) => void;
+  opts: [string, string][];
+}) {
   return (
     <fieldset className="field hx-form-wide" style={{ border: 0, padding: 0, margin: 0 }}>
       <span className="label">{label}</span>
@@ -379,7 +446,11 @@ function Checks({ label, value, onChange, opts }: { label: string; value: string
         {opts.map(([k, l]) => (
           <li key={k}>
             <label>
-              <input type="checkbox" checked={value.includes(k)} onChange={(e) => onChange(e.target.checked ? [...value, k] : value.filter((x) => x !== k))} />
+              <input
+                type="checkbox"
+                checked={value.includes(k)}
+                onChange={(e) => onChange(e.target.checked ? [...value, k] : value.filter((x) => x !== k))}
+              />
               {l}
             </label>
           </li>
@@ -398,7 +469,12 @@ function AccessPicker({ b, value, onChange }: { b: Board; value: Access[]; onCha
     <div className="field hx-form-wide">
       <span className="label">Companies this person may see ({value.length} chosen)</span>
       <div className="hx-form-actions">
-        <Select className="select hx-filter" aria-label="Act or monitor" value={scope} onChange={(e) => setScope(e.target.value as 'act' | 'monitor')}>
+        <Select
+          className="select hx-filter"
+          aria-label="Act or monitor"
+          value={scope}
+          onChange={(e) => setScope(e.target.value as 'act' | 'monitor')}
+        >
           <option value="act">Act on (work in the company)</option>
           <option value="monitor">Monitor only</option>
         </Select>
@@ -410,14 +486,26 @@ function AccessPicker({ b, value, onChange }: { b: Board; value: Access[]; onCha
         </button>
       </div>
       {b.companies.length > 8 && <Search value={q} onChange={setQ} placeholder="Find a company" label="Find a company" />}
-      <ul className="hx-checks" style={{ maxHeight: 220, overflowY: 'auto', border: '1px solid var(--line)', borderRadius: 'var(--r-md)', padding: 8, background: 'var(--surface)' }}>
+      <ul
+        className="hx-checks"
+        style={{
+          maxHeight: 220,
+          overflowY: 'auto',
+          border: '1px solid var(--line)',
+          borderRadius: 'var(--r-md)',
+          padding: 8,
+          background: 'var(--surface)',
+        }}
+      >
         {list.map((c) => (
           <li key={c.id}>
             <label>
               <input
                 type="checkbox"
                 checked={has(c.id)}
-                onChange={(e) => onChange(e.target.checked ? [...value, { companyId: c.id, scope }] : value.filter((v) => v.companyId !== c.id))}
+                onChange={(e) =>
+                  onChange(e.target.checked ? [...value, { companyId: c.id, scope }] : value.filter((v) => v.companyId !== c.id))
+                }
               />
               <span>
                 {c.name}
@@ -510,16 +598,33 @@ function NewAccount({ b, onAdd }: { b: Board; onAdd: (l: Line) => void }) {
         )}
         <label className="field">
           <span className="label">Full name</span>
-          <input className="input" aria-label="Full name" placeholder="As on the IC" value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Full name"
+            placeholder="As on the IC"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         <label className="field">
           <span className="label">Job title</span>
-          <input className="input" aria-label="Job title" placeholder="For example: Admin Executive" value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Job title"
+            placeholder="For example: Admin Executive"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </label>
         {tpl.where === 'office' ? (
           <label className="field">
             <span className="label">Company</span>
-            <Select className="select" aria-label="Company of the new account" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+            <Select
+              className="select"
+              aria-label="Company of the new account"
+              value={companyId}
+              onChange={(e) => setCompanyId(e.target.value)}
+            >
               <option value="">Choose</option>
               {b.companies.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -564,18 +669,34 @@ function NewAccount({ b, onAdd }: { b: Board; onAdd: (l: Line) => void }) {
             </Select>
           </label>
         )}
-        {needs.includes('regionIds') && <Checks label="Regions covered" value={regionIds} onChange={setRegionIds} opts={b.regions.map((r) => [r.id, r.name])} />}
-        {needs.includes('areaStates') && <Checks label="States covered" value={areaStates} onChange={setAreaStates} opts={b.states.map((s) => [s, s])} />}
+        {needs.includes('regionIds') && (
+          <Checks label="Regions covered" value={regionIds} onChange={setRegionIds} opts={b.regions.map((r) => [r.id, r.name])} />
+        )}
+        {needs.includes('areaStates') && (
+          <Checks label="States covered" value={areaStates} onChange={setAreaStates} opts={b.states.map((s) => [s, s])} />
+        )}
         <label className="field hx-form-wide">
           <span className="label">Microsoft object ID (optional)</span>
-          <input className="input" aria-label="Microsoft object ID" placeholder="From the Entra admin centre" value={entraOid} onChange={(e) => setOid(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Microsoft object ID"
+            placeholder="From the Entra admin centre"
+            value={entraOid}
+            onChange={(e) => setOid(e.target.value)}
+          />
         </label>
       </div>
       <div className="hx-form-actions" style={{ marginTop: 12 }}>
         <button className="btn" disabled={!ready} onClick={addLine}>
           Add to the request
         </button>
-        {!ready && <span className="small muted">{tpl.where === 'office' ? 'Fill in the name, the job title and the company.' : 'Fill in the name and the job title, and choose at least one company.'}</span>}
+        {!ready && (
+          <span className="small muted">
+            {tpl.where === 'office'
+              ? 'Fill in the name, the job title and the company.'
+              : 'Fill in the name and the job title, and choose at least one company.'}
+          </span>
+        )}
       </div>
     </Card>
   );
@@ -622,7 +743,13 @@ function FromDirectory({ b, onAdd, taken }: { b: Board; onAdd: (l: Line[]) => vo
           searchPlaceholder="Find a name, title or unit"
           columns={[
             { id: 'name', label: 'Name', value: (d) => d.name, render: (d) => <strong>{d.name}</strong>, phone: 'title' },
-            { id: 'title', label: 'Job title', value: (d) => d.title, render: (d) => d.title || <span className="muted">no title</span>, phone: 'sub' },
+            {
+              id: 'title',
+              label: 'Job title',
+              value: (d) => d.title,
+              render: (d) => d.title || <span className="muted">no title</span>,
+              phone: 'sub',
+            },
             { id: 'unit', label: 'Unit', value: (d) => d.orgUnit },
             {
               id: 'kind',
@@ -631,7 +758,12 @@ function FromDirectory({ b, onAdd, taken }: { b: Board; onAdd: (l: Line[]) => vo
               sort: false,
               search: false,
               render: (d) => (
-                <Select className="select hx-filter" aria-label={`Kind for ${d.name}`} value={pick[d.id] ?? ''} onChange={(e) => setPick({ ...pick, [d.id]: e.target.value })}>
+                <Select
+                  className="select hx-filter"
+                  aria-label={`Kind for ${d.name}`}
+                  value={pick[d.id] ?? ''}
+                  onChange={(e) => setPick({ ...pick, [d.id]: e.target.value })}
+                >
                   <option value="">Skip</option>
                   {office.map((t) => (
                     <option key={t.key} value={t.key}>
@@ -644,11 +776,18 @@ function FromDirectory({ b, onAdd, taken }: { b: Board; onAdd: (l: Line[]) => vo
           ]}
           filters={[
             { id: 'unit', label: 'Unit', value: (d) => d.orgUnit },
-            { id: 'company', label: 'Company', value: (d) => d.companyId ?? '', optionLabel: (id) => b.companies.find((c) => c.id === id)?.name ?? id },
+            {
+              id: 'company',
+              label: 'Company',
+              value: (d) => d.companyId ?? '',
+              optionLabel: (id) => b.companies.find((c) => c.id === id)?.name ?? id,
+            },
           ]}
         />
       )}
-      {free.some((d) => !d.companyId) && <p className="hx-source">{free.filter((d) => !d.companyId).length} line(s) are not matched to a company; add them by hand above.</p>}
+      {free.some((d) => !d.companyId) && (
+        <p className="hx-source">{free.filter((d) => !d.companyId).length} line(s) are not matched to a company; add them by hand above.</p>
+      )}
       <div className="hx-form-actions" style={{ marginTop: 12 }}>
         <button className="btn" disabled={!picked} onClick={addAll}>
           Add the picked people to the request
@@ -658,7 +797,17 @@ function FromDirectory({ b, onAdd, taken }: { b: Board; onAdd: (l: Line[]) => vo
   );
 }
 
-function ChangeAccount({ b, a, onAdd, onCancel }: { b: Board; a: Board['accounts'][number]; onAdd: (l: Line) => void; onCancel: () => void }) {
+function ChangeAccount({
+  b,
+  a,
+  onAdd,
+  onCancel,
+}: {
+  b: Board;
+  a: Board['accounts'][number];
+  onAdd: (l: Line) => void;
+  onCancel: () => void;
+}) {
   const [name, setName] = useState('');
   const [title, setTitle] = useState('');
   const [entraOid, setOid] = useState('');
@@ -672,16 +821,34 @@ function ChangeAccount({ b, a, onAdd, onCancel }: { b: Board; a: Board['accounts
       <div className="hx-form-grid">
         <label className="field">
           <span className="label">New name</span>
-          <input className="input" aria-label="New name" placeholder={`Now: ${a.name}`} value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="input"
+            aria-label="New name"
+            placeholder={`Now: ${a.name}`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         <label className="field">
           <span className="label">New title</span>
-          <input className="input" aria-label="New title" placeholder={`Now: ${a.title}`} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input
+            className="input"
+            aria-label="New title"
+            placeholder={`Now: ${a.title}`}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
         </label>
         {!a.linked && (
           <label className="field">
             <span className="label">Microsoft object ID to link</span>
-            <input className="input" aria-label="Microsoft object ID" placeholder="From the Entra admin centre" value={entraOid} onChange={(e) => setOid(e.target.value)} />
+            <input
+              className="input"
+              aria-label="Microsoft object ID"
+              placeholder="From the Entra admin centre"
+              value={entraOid}
+              onChange={(e) => setOid(e.target.value)}
+            />
           </label>
         )}
         {!a.hrRecord && b.people.length > 0 && (
@@ -697,7 +864,13 @@ function ChangeAccount({ b, a, onAdd, onCancel }: { b: Board; a: Board['accounts
             </Select>
           </label>
         )}
-        {a.role === 'pwvsb_officer' && <AccessPicker b={{ ...b, companies: b.companies.filter((c) => !a.access.some((g) => g.companyId === c.id)) }} value={addAccess} onChange={setAddAccess} />}
+        {a.role === 'pwvsb_officer' && (
+          <AccessPicker
+            b={{ ...b, companies: b.companies.filter((c) => !a.access.some((g) => g.companyId === c.id)) }}
+            value={addAccess}
+            onChange={setAddAccess}
+          />
+        )}
         {a.access.length > 0 && (
           <fieldset className="field hx-form-wide" style={{ border: 0, padding: 0, margin: 0 }}>
             <span className="label">End access (stops the day before approval)</span>
@@ -705,7 +878,11 @@ function ChangeAccount({ b, a, onAdd, onCancel }: { b: Board; a: Board['accounts
               {a.access.map((g) => (
                 <li key={g.id}>
                   <label>
-                    <input type="checkbox" checked={endAccess.includes(g.id)} onChange={(e) => setEnd(e.target.checked ? [...endAccess, g.id] : endAccess.filter((x) => x !== g.id))} />
+                    <input
+                      type="checkbox"
+                      checked={endAccess.includes(g.id)}
+                      onChange={(e) => setEnd(e.target.checked ? [...endAccess, g.id] : endAccess.filter((x) => x !== g.id))}
+                    />
                     {b.companies.find((c) => c.id === g.companyId)?.name ?? g.companyId}
                   </label>
                 </li>
@@ -719,7 +896,17 @@ function ChangeAccount({ b, a, onAdd, onCancel }: { b: Board; a: Board['accounts
           className="btn btn-primary btn-sm"
           disabled={!something}
           onClick={() =>
-            onAdd({ op: 'update', label: `Change ${a.name}`, userId: a.id, name: name || null, title: title || null, entraOid: entraOid.trim() || null, personId: personId || null, addAccess, endAccess })
+            onAdd({
+              op: 'update',
+              label: `Change ${a.name}`,
+              userId: a.id,
+              name: name || null,
+              title: title || null,
+              entraOid: entraOid.trim() || null,
+              personId: personId || null,
+              addAccess,
+              endAccess,
+            })
           }
         >
           Add to the request
@@ -749,7 +936,10 @@ function Draft({
   const mixed = !closing && lines.some((l) => l.op === 'close');
   const send = () =>
     void act
-      .run(() => api.accountsAct('submit', { items: lines.map(({ label: _l, ...x }) => x), reason, accessUntil: until || undefined }), 'Sent to the HR Director and the CEO for approval.')
+      .run(
+        () => api.accountsAct('submit', { items: lines.map(({ label: _l, ...x }) => x), reason, accessUntil: until || undefined }),
+        'Sent to the HR Director and the CEO for approval.',
+      )
       .then((r) => {
         if (r) {
           setLines(() => []);
@@ -759,8 +949,13 @@ function Draft({
   return (
     <Card
       title="Your request"
-      sub={closing ? 'Check the accounts to close, say why, then send it. Approved, they all close together, or none does.' : 'Check the lines, say why, then send it. Approved lines go in together, or none of them does.'}
-      actions={<span className="hx-count">{lines.length === 1 ? '1 line' : `${lines.length} lines`}</span>}>
+      sub={
+        closing
+          ? 'Check the accounts to close, say why, then send it. Approved, they all close together, or none does.'
+          : 'Check the lines, say why, then send it. Approved lines go in together, or none of them does.'
+      }
+      actions={<span className="hx-count">{lines.length === 1 ? '1 line' : `${lines.length} lines`}</span>}
+    >
       <ul className="hx-rows">
         {lines.map((l, n) => (
           <li key={n} className="hx-row">
@@ -778,16 +973,33 @@ function Draft({
       <div className="hx-form-grid" style={{ marginTop: 12 }}>
         <label className="field">
           <span className="label">Why (needed)</span>
-          <input className="input" aria-label="Why" placeholder="For example: Sasa office staff starting 18 Nov" value={reason} onChange={(e) => setReason(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Why"
+            placeholder="For example: Sasa office staff starting 18 Nov"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
         </label>
         {!closing && (
           <label className="field">
             <span className="label">Company access runs to (empty: one year)</span>
-            <input className="input" type="date" aria-label="Company access runs to" value={until} onChange={(e) => setUntil(e.target.value)} />
+            <input
+              className="input"
+              type="date"
+              aria-label="Company access runs to"
+              value={until}
+              onChange={(e) => setUntil(e.target.value)}
+            />
           </label>
         )}
       </div>
-      {mixed && <p className="small" style={{ margin: '8px 0 0' }}>Closing accounts goes in a request of its own. Remove the close lines or the other lines, send one request, then add the rest again.</p>}
+      {mixed && (
+        <p className="small" style={{ margin: '8px 0 0' }}>
+          Closing accounts goes in a request of its own. Remove the close lines or the other lines, send one request, then add the rest
+          again.
+        </p>
+      )}
       <ErrorNotice error={act.error} />
       <div className="hx-form-actions" style={{ marginTop: 12 }}>
         <button className="btn btn-primary" disabled={act.busy || mixed || reason.trim().length < 3} onClick={send}>

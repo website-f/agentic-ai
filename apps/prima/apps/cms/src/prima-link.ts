@@ -22,7 +22,8 @@ export function primaConfig(env: NodeJS.ProcessEnv = process.env): PrimaLinkConf
   if (!url || !key || !secret) return null;
   if (!/^https:\/\//.test(url)) throw new Error('PRIMA_EVENTS_URL must be https.');
   const directoryUrl = env.PRIMA_DIRECTORY_URL ?? url.replace(/\/events$/, '/directory');
-  if (!/^https:\/\//.test(directoryUrl) || directoryUrl === url) throw new Error('PRIMA_DIRECTORY_URL must be an https URL other than the events URL.');
+  if (!/^https:\/\//.test(directoryUrl) || directoryUrl === url)
+    throw new Error('PRIMA_DIRECTORY_URL must be an https URL other than the events URL.');
   return { url, directoryUrl, key, secret };
 }
 
@@ -31,7 +32,10 @@ export function primaConfig(env: NodeJS.ProcessEnv = process.env): PrimaLinkConf
  * happen but not the camera feed 24/7. Prima secure get what need to be documented as a company"). Video, clip links and
  * the device's raw details stay on the CMS in-house server; Prima is told only whether a clip is held there.
  */
-export type PrimaEventRecord = Pick<CmsEvent, 'id' | 'kind' | 'severity' | 'companyId' | 'siteId' | 'deviceId' | 'source' | 'occurredAt' | 'receivedAt' | 'summary'> & {
+export type PrimaEventRecord = Pick<
+  CmsEvent,
+  'id' | 'kind' | 'severity' | 'companyId' | 'siteId' | 'deviceId' | 'source' | 'occurredAt' | 'receivedAt' | 'summary'
+> & {
   /**
    * True when the CMS server holds a video clip for this event (ask the CMS desk for it). The event batch never carries
    * video or clip links. The one exception (Fauzan, 5 Dec 2026: "Yes. Store for 6 month") is a short clip an operator
@@ -59,7 +63,10 @@ export function recordForPrima(e: CmsEvent): PrimaEventRecord {
 export interface PrimaBatch {
   events: PrimaEventRecord[];
   /** Closed alarms: a real one opens the company's own case in Prima; a false one is kept for the false-alarm rate. */
-  closedAlarms: Pick<Alarm, 'id' | 'kind' | 'companyId' | 'siteId' | 'summary' | 'openedAt' | 'outcome' | 'closingNote' | 'closedBy' | 'closedAt' | 'eventIds'>[];
+  closedAlarms: Pick<
+    Alarm,
+    'id' | 'kind' | 'companyId' | 'siteId' | 'summary' | 'openedAt' | 'outcome' | 'closingNote' | 'closedBy' | 'closedAt' | 'eventIds'
+  >[];
   /**
    * What the hub knows about each device right now. Sent every STATUS_EVERY_MIN minutes even with nothing else queued, so
    * Prima has evidence a device was up; when the snapshots stop, Prima counts the time as Unknown, not covered.
@@ -77,9 +84,16 @@ export interface DeviceStatus {
 /** Decided (Fauzan, 3 Nov 07:42Z): how often the hub sends Prima its device status (Prima holds each up report as evidence for 15 minutes). */
 export const STATUS_EVERY_MIN = 5;
 
-export function signedRequest(batch: PrimaBatch, cfg: PrimaLinkConfig, now = Date.now()): { url: string; init: { method: 'POST'; headers: Record<string, string>; body: string } } {
+export function signedRequest(
+  batch: PrimaBatch,
+  cfg: PrimaLinkConfig,
+  now = Date.now(),
+): { url: string; init: { method: 'POST'; headers: Record<string, string>; body: string } } {
   const body = JSON.stringify(batch);
-  return { url: cfg.url, init: { method: 'POST', headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, now) }, body } };
+  return {
+    url: cfg.url,
+    init: { method: 'POST', headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, now) }, body },
+  };
 }
 
 export interface PrimaLinkState {
@@ -144,7 +158,16 @@ export async function flush(
                 id: h.id,
                 fromShiftId: h.fromShiftId,
                 shiftId: h.shiftId,
-                outgoing: h.outgoing && { ...h.outgoing, openAlarms: h.outgoing.openAlarms.map((a) => ({ id: a.id, kind: a.kind, siteId: a.siteId, summary: a.summary, state: a.state })) },
+                outgoing: h.outgoing && {
+                  ...h.outgoing,
+                  openAlarms: h.outgoing.openAlarms.map((a) => ({
+                    id: a.id,
+                    kind: a.kind,
+                    siteId: a.siteId,
+                    summary: a.summary,
+                    state: a.state,
+                  })),
+                },
                 incoming: h.incoming,
               })),
             }
@@ -162,9 +185,24 @@ export async function flush(
     // A 2xx is an acknowledgement only when Prima says how many of each list it read and names every refusal so it
     // can be matched to an item sent. Anything else (no body, wrong counts, a refusal that matches nothing) keeps the
     // whole batch for the next try: a malformed answer never clears the queue (Arisha main review, round 2).
-    const body = (res.json ? await res.json().catch(() => null) : null) as { received?: { events?: unknown; closedAlarms?: unknown; handovers?: unknown }; refused?: unknown } | null;
-    const malformed = (why: string) => ({ sent: 0, refused: 0, parked: 0, error: `Prima's answer was not a valid acknowledgement (${why}); kept for the next try` });
-    if (!body || typeof body !== 'object' || !body.received || body.received.events !== events.length || body.received.closedAlarms !== alarms.length) return malformed('counts missing or different');
+    const body = (res.json ? await res.json().catch(() => null) : null) as {
+      received?: { events?: unknown; closedAlarms?: unknown; handovers?: unknown };
+      refused?: unknown;
+    } | null;
+    const malformed = (why: string) => ({
+      sent: 0,
+      refused: 0,
+      parked: 0,
+      error: `Prima's answer was not a valid acknowledgement (${why}); kept for the next try`,
+    });
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      !body.received ||
+      body.received.events !== events.length ||
+      body.received.closedAlarms !== alarms.length
+    )
+      return malformed('counts missing or different');
     if (hos.length && body.received.handovers !== hos.length) return malformed('handover count missing or different');
     if (body.refused !== undefined && !Array.isArray(body.refused)) return malformed('refusals not a list');
     const refusedEvents = new Map<CmsEvent, string>();
@@ -190,7 +228,12 @@ export async function flush(
       else refusedEvents.set(hit as CmsEvent, reason);
     }
     let parked = 0;
-    const settle = <T extends { id: string }>(sent: T[], refused: Map<T, string>, kind: 'event' | 'closed alarm' | 'handover', target: T[]) => {
+    const settle = <T extends { id: string }>(
+      sent: T[],
+      refused: Map<T, string>,
+      kind: 'event' | 'closed alarm' | 'handover',
+      target: T[],
+    ) => {
       const drop = new Set<T>();
       for (const x of sent) {
         const reason = refused.get(x);
@@ -233,7 +276,11 @@ export async function pullDirectory(
 ): Promise<{ directory?: Directory; error?: string }> {
   const body = '{}';
   try {
-    const res = await send(cfg.directoryUrl, { method: 'POST', headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, now) }, body });
+    const res = await send(cfg.directoryUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, now) },
+      body,
+    });
     if (!res.ok) return { error: `Prima answered ${res.status}` };
     const d = await res.json();
     const bad = directoryProblems(d);

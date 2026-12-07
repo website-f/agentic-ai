@@ -10,15 +10,28 @@ const fresh = (today: string) => {
   const svc = new PrimaService(store, () => now);
   return { store, svc, at: (d: string) => (now = myt(d, '09:00')) };
 };
-type Row = { id: string; kind: string; owner: boolean; status: string; name: string; period: string; every: 'monthly' | 'weekly'; span: { from: string; to: string } | null };
+type Row = {
+  id: string;
+  kind: string;
+  owner: boolean;
+  status: string;
+  name: string;
+  period: string;
+  every: 'monthly' | 'weekly';
+  span: { from: string; to: string } | null;
+};
 type Mine = { reports: Row[] };
 type View = { sectionsList: { title: string; lines: string[] }[] };
 
 describe('Weekly reports made by Prima', () => {
   // Off by rule since 2 Dec 2026 (Fauzan: "Rpt make it once a month"); these tests switch it on to keep the code checked.
   const weekly = RULES.autoReportsWeekly.value as { on: boolean };
-  beforeAll(() => { weekly.on = true; });
-  afterAll(() => { weekly.on = false; });
+  beforeAll(() => {
+    weekly.on = true;
+  });
+  afterAll(() => {
+    weekly.on = false;
+  });
 
   it('makes the company weekly operations report for the 7 days before its due day, in the words of a week', async () => {
     // Friday 4 Dec 2026 is the due day of week 49 for the weekly operations report (due on Friday).
@@ -85,7 +98,10 @@ describe('Weekly reports made by Prima', () => {
     const doa = await svc.user('u-pwvsb-doa');
     await svc.autoReportAct(await svc.user('u-cm-sasa'), 'mine', {});
     await svc.autoReportAct(doa, 'run', {});
-    const weekly = () => store.list('autoReports', {}).then((x) => (x as AutoReport[]).filter((r) => r.span && r.period === '2026-W49' && r.kind === 'company'));
+    const weekly = () =>
+      store
+        .list('autoReports', {})
+        .then((x) => (x as AutoReport[]).filter((r) => r.span && r.period === '2026-W49' && r.kind === 'company'));
     expect((await weekly()).every((r) => r.status === 'made')).toBe(true);
     at('2026-12-05');
     await svc.autoReportAct(doa, 'run', {});

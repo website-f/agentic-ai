@@ -101,11 +101,7 @@ async function inflate(raw: string): Promise<string | null> {
 function pdfStrings(src: string): string[] {
   const out: string[] = [];
   for (const m of src.matchAll(/\(((?:\\.|[^\\)])*)\)/g))
-    out.push(
-      m[1]
-        .replace(/\\([0-7]{1,3})/g, (_, o: string) => String.fromCharCode(parseInt(o, 8)))
-        .replace(/\\(.)/g, '$1'),
-    );
+    out.push(m[1].replace(/\\([0-7]{1,3})/g, (_, o: string) => String.fromCharCode(parseInt(o, 8))).replace(/\\(.)/g, '$1'));
   for (const m of src.matchAll(/<([0-9a-fA-F\s]{4,})>/g)) {
     const hex = m[1].replace(/\s+/g, '');
     const codes = hex.match(/../g)?.map((h) => parseInt(h, 16)) ?? [];
@@ -122,7 +118,10 @@ function pdfStrings(src: string): string[] {
  * Looks for the company name in a bid file: the PDF's file properties (author, title, creator, XMP) and the text the
  * app can read. Pictures and scanned pages cannot be read, so readText is false and a person must check them.
  */
-export async function scanBidFile(dataUrl: string, forms: { long: string[]; words: string[] }): Promise<{ readText: boolean; where: string[] }> {
+export async function scanBidFile(
+  dataUrl: string,
+  forms: { long: string[]; words: string[] },
+): Promise<{ readText: boolean; where: string[] }> {
   const raw = pdfRaw(dataUrl);
   if (raw === null) return { readText: false, where: [] };
   const where: string[] = [];
@@ -190,8 +189,20 @@ export const TENDER_GUIDE_V1: TenderProtocolStep[] = (
     [S02, '04', 'KDN dan kelulusan operasi menepati syarat', 'Semak lesen, negeri/cawangan, bersenjata/CIT jika diminta.'],
     [S02, '05', 'Sekatan Bumiputera / lokaliti disemak', 'Ikut syarat sebenar; jangan anggap semua syarikat layak.'],
     [S02, '06', 'Pendaftaran portal dan akses dokumen tersedia', 'Semak akaun pembida, sijil digital dan akses yang diperlukan.'],
-    [S02, '07', 'Taklimat / lawatan wajib telah dipenuhi', 'Simpan bukti wakil yang dibenarkan dan rekod kehadiran.', { needsDocument: true }],
-    [S02, '08', 'Pendaftaran / pembelian dokumen dipenuhi', 'Semak tarikh akhir, resit dan hak mendapatkan dokumen.', { needsDocument: true }],
+    [
+      S02,
+      '07',
+      'Taklimat / lawatan wajib telah dipenuhi',
+      'Simpan bukti wakil yang dibenarkan dan rekod kehadiran.',
+      { needsDocument: true },
+    ],
+    [
+      S02,
+      '08',
+      'Pendaftaran / pembelian dokumen dipenuhi',
+      'Semak tarikh akhir, resit dan hak mendapatkan dokumen.',
+      { needsDocument: true },
+    ],
     [S02, '09', 'Dokumen tambahan kelayakan disemak', 'TCC, PIKM, PBT, insurans atau lesen lain hanya jika disyaratkan.'],
     [S03, '01', 'Borang teknikal wajib disenaraikan', 'Rekod nama/nombor borang dan keperluan setiap lampiran.'],
     [S03, '02', 'Pengawal, pos, syif dan jam liputan disahkan', 'Isi mengikut spesifikasi; jelaskan angka yang bercanggah.'],
@@ -201,7 +212,12 @@ export const TENDER_GUIDE_V1: TenderProtocolStep[] = (
     [S03, '06', 'Peralatan dan brosur disediakan', 'Jenis, kuantiti, guard tour, komunikasi dan bukti spesifikasi.'],
     [S03, '07', 'Pengalaman dan bukti kontrak dilampirkan', 'Pilih pengalaman yang memenuhi tempoh/jenis yang diminta.'],
     [S03, '08', 'Dokumen sokongan teknikal lengkap', 'Insurans, KWSP/PERKESO, pejabat operasi jika diminta.'],
-    [S03, '09', 'Identiti, tandatangan dan susunan disemak', 'Teknikal tidak boleh ada nama syarikat di mana-mana: kepala surat, cop, footer, sifat fail; semak saksi.'],
+    [
+      S03,
+      '09',
+      'Identiti, tandatangan dan susunan disemak',
+      'Teknikal tidak boleh ada nama syarikat di mana-mana: kepala surat, cop, footer, sifat fail; semak saksi.',
+    ],
     [S04, '01', 'Penyata bank bagi bulan yang tepat tersedia', 'Rekod bulan, akaun, halaman dan pengesahan yang diminta.'],
     [S04, '02', 'Pengesahan bank / kemudahan kredit lengkap', 'Guna borang sebenar; sertakan pengesahan jika disyaratkan.'],
     [S04, '03', 'Akaun kewangan bagi tahun yang tepat tersedia', 'Semak audit, kunci kira-kira dan borang berkaitan.'],
@@ -220,12 +236,35 @@ export const TENDER_GUIDE_V1: TenderProtocolStep[] = (
     [S05, '01', 'Semua borang dan lampiran dipadankan', 'Bandingkan satu per satu dengan senarai semak rasmi.'],
     [S05, '02', 'Tandatangan, tarikh, cop dan saksi lengkap', 'Semak pihak berkuasa menandatangani dan setiap ruang wajib.'],
     [S05, '03', 'Teknikal dan kewangan dipisahkan dengan betul', 'Semak identiti syarikat dan larangan harga dalam teknikal.'],
-    [S05, '04', 'Fail dan muat naik mematuhi arahan', 'Nama fail ikut nama yang diminta tender, bukan nama syarikat; format, saiz dan ruang muat naik.'],
+    [
+      S05,
+      '04',
+      'Fail dan muat naik mematuhi arahan',
+      'Nama fail ikut nama yang diminta tender, bukan nama syarikat; format, saiz dan ruang muat naik.',
+    ],
     [S05, '05', 'Kaedah dan destinasi hantar telah disahkan', 'Portal/alamat, sampul dan salinan asal; selesaikan percanggahan.'],
-    [S05, '06', 'Orang kedua telah menyemak tawaran penuh', 'Catat nama penyemak dan pembetulan; bukan hanya tanda sendiri.', { auto: 'MANAGER' }],
-    [S05, '07', 'Kelulusan akhir untuk hantar diperoleh', 'Harga dan dokumen lengkap; item wajib belum siap diselesaikan.', { auto: 'MANAGER' }],
+    [
+      S05,
+      '06',
+      'Orang kedua telah menyemak tawaran penuh',
+      'Catat nama penyemak dan pembetulan; bukan hanya tanda sendiri.',
+      { auto: 'MANAGER' },
+    ],
+    [
+      S05,
+      '07',
+      'Kelulusan akhir untuk hantar diperoleh',
+      'Harga dan dokumen lengkap; item wajib belum siap diselesaikan.',
+      { auto: 'MANAGER' },
+    ],
     [S05, '08', 'Penghantaran dibuat sebelum tarikh tutup', 'Tanda Selesai hanya selepas penghantaran sebenar diterima.', { auto: 'SLIP' }],
-    [S05, '09', 'Bukti penerimaan dan versi akhir disimpan', 'Resit/nombor transaksi, masa, fail akhir dan rekod susulan.', { auto: 'SLIP' }],
+    [
+      S05,
+      '09',
+      'Bukti penerimaan dan versi akhir disimpan',
+      'Resit/nombor transaksi, masa, fail akhir dan rekod susulan.',
+      { auto: 'SLIP' },
+    ],
   ] as [string, string, string, string, Partial<TenderProtocolStep>?][]
 ).map(([section, n, label, detail, more]) => ({
   id: `g${section.slice(0, 2)}_${n}`,
@@ -248,14 +287,36 @@ export const PROPOSAL_CHECKLIST: TenderCheckItem[] = (
     ['client', 'Client need and contact recorded', 'Who asked or who we met, what they need, sites and start date.', false],
     ['survey', 'Site survey done or the reason recorded', 'Visit notes or photos; say why if no visit was possible.', false],
     ['scope', 'Posts, shifts, hours and guard numbers set', 'Day and night posts, shift hours, relief, supervisors and equipment.', false],
-    ['price', 'Price worked out from the cost sheet', 'Wages, overtime, contributions, relief, equipment, margin and tax. The company manager approves it at sign-off.', true],
+    [
+      'price',
+      'Price worked out from the cost sheet',
+      'Wages, overtime, contributions, relief, equipment, margin and tax. The company manager approves it at sign-off.',
+      true,
+    ],
     ['profile', 'Company profile attached', 'From the company paper library; latest copy.', false],
     ['licences', 'KDN licence and SSM papers attached', 'In force on the day the proposal is sent.', false],
     ['experience', 'Experience letters chosen', 'Similar sites or clients, if the company has them.', false],
-    ['letter', 'Offer letter on company letterhead, signed by the company head', 'States the offer, the validity period and the start date.', true],
-    ['final', 'Client name, figures and file names checked', 'Same figures in the letter and the price schedule; right client name everywhere.', false],
+    [
+      'letter',
+      'Offer letter on company letterhead, signed by the company head',
+      'States the offer, the validity period and the start date.',
+      true,
+    ],
+    [
+      'final',
+      'Client name, figures and file names checked',
+      'Same figures in the letter and the price schedule; right client name everywhere.',
+      false,
+    ],
   ] as [string, string, string, boolean][]
-).map(([key, label, detail, needsDocument]) => ({ id: `prp_${key}`, label, detail, ref: 'Proposal', source: 'doa' as const, needsDocument }));
+).map(([key, label, detail, needsDocument]) => ({
+  id: `prp_${key}`,
+  label,
+  detail,
+  ref: 'Proposal',
+  source: 'doa' as const,
+  needsDocument,
+}));
 
 /** Days to the nearest of the closing date and the buyer's mandatory dates still ahead: URGENT at 3 or less, SHORT WINDOW at 7. */
 export function tenderPriority(t: Tender, today: IsoDate): { level: 'URGENT' | 'SHORT' | null; days: number; what: string } {
@@ -342,7 +403,12 @@ export const sampleTenderReader: Omit<TenderReader, 'draft'> & { draft(t: Tender
           needsDocument: false,
         },
         { label: 'Audited accounts for 3 years and 3 months of bank statements', detail: '', ref: 'Arahan para 9', needsDocument: false },
-        { label: 'Integrity pledge (Surat Akuan Pembida) signed', detail: 'Signed by the authorised director.', ref: 'Arahan para 11', needsDocument: true },
+        {
+          label: 'Integrity pledge (Surat Akuan Pembida) signed',
+          detail: 'Signed by the authorised director.',
+          ref: 'Arahan para 11',
+          needsDocument: true,
+        },
       );
     } else {
       items.push(
@@ -353,7 +419,12 @@ export const sampleTenderReader: Omit<TenderReader, 'draft'> & { draft(t: Tender
           ref: 'Request for proposal 4',
           needsDocument: false,
         },
-        { label: 'Client references', detail: 'Two or three current clients of a similar size.', ref: 'Request for proposal 5', needsDocument: false },
+        {
+          label: 'Client references',
+          detail: 'Two or three current clients of a similar size.',
+          ref: 'Request for proposal 5',
+          needsDocument: false,
+        },
       );
     }
     items.push(
@@ -371,7 +442,12 @@ export const sampleTenderReader: Omit<TenderReader, 'draft'> & { draft(t: Tender
       },
     );
     if (t.armed)
-      items.push({ label: 'Firearm permits and armed guard list', detail: 'Arms Control checks the list.', ref: 'Specification 4', needsDocument: false });
+      items.push({
+        label: 'Firearm permits and armed guard list',
+        detail: 'Arms Control checks the list.',
+        ref: 'Specification 4',
+        needsDocument: false,
+      });
     return items;
   },
 };

@@ -18,10 +18,14 @@ export function autoReportsOn(env: NodeJS.ProcessEnv = process.env) {
 const userId = () => process.env.AUTO_REPORTS_USER_ID?.trim() || 'u-report-maker';
 
 export async function runAutoReports(db: Db, clock?: () => string) {
-  return db.asUser(userId(), async (svc, u) => {
-    if (!(await svc.autoReports.installed())) return { month: null, made: 0, sent: 0, installed: false };
-    return { ...(await svc.autoReports.run(u)), installed: true };
-  }, clock);
+  return db.asUser(
+    userId(),
+    async (svc, u) => {
+      if (!(await svc.autoReports.installed())) return { month: null, made: 0, sent: 0, installed: false };
+      return { ...(await svc.autoReports.run(u)), installed: true };
+    },
+    clock,
+  );
 }
 
 /** Runs 10 minutes after the server starts, then every 6 hours (a run that finds nothing to do changes nothing). */
@@ -31,7 +35,8 @@ export class AutoReportsRunner implements OnModuleInit, OnModuleDestroy {
   constructor(private db: Db) {}
   onModuleInit() {
     if (!autoReportsOn()) return;
-    const tick = () => void runAutoReports(this.db).catch((e: unknown) => console.error(`Monthly reports: ${e instanceof Error ? e.message : 'failed'}`));
+    const tick = () =>
+      void runAutoReports(this.db).catch((e: unknown) => console.error(`Monthly reports: ${e instanceof Error ? e.message : 'failed'}`));
     const first = setTimeout(tick, 10 * 60_000);
     const every = setInterval(tick, 6 * 3_600_000);
     first.unref();

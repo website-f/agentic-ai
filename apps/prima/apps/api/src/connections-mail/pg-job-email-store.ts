@@ -14,7 +14,8 @@ export function jobEmailStoreSql(): string {
 }
 export const jobEmailStoreSha256 = () => createHash('sha256').update(jobEmailStoreSql()).digest('hex');
 
-const COLUMNS = 'attached_at:timestamp with time zone:true,attached_by:text:true,canonical_message_id:text:true,data:jsonb:true,expires_at:timestamp with time zone:true,id:uuid:true,internet_message_id:text:true,job_id:text:true,mailbox_oid:text:true,removed_at:timestamp with time zone:false,tenant_id:text:true';
+const COLUMNS =
+  'attached_at:timestamp with time zone:true,attached_by:text:true,canonical_message_id:text:true,data:jsonb:true,expires_at:timestamp with time zone:true,id:uuid:true,internet_message_id:text:true,job_id:text:true,mailbox_oid:text:true,removed_at:timestamp with time zone:false,tenant_id:text:true';
 const JOB = `(job_id = current_setting('app.job_email_job'::text, true))`;
 const USER = `(attached_by = current_setting('app.user_id'::text, true))`;
 const may = (need: 'view' | 'attach') => `prima.job_email_job_access(job_id, '${need}'::text)`;
@@ -36,8 +37,10 @@ const schemaBodyMd5 = (name: string) => {
 };
 const VALIDATOR_MD5 = schemaBodyMd5('job_email_row_valid');
 const GUARD_MD5 = schemaBodyMd5('job_email_attachments_guard');
-const ROW_CHECK = 'CHECK (prima.job_email_row_valid(id, job_id, attached_by, tenant_id, mailbox_oid, canonical_message_id, internet_message_id, attached_at, expires_at, removed_at, data))';
-const UNIQUE_INDEX = 'CREATE UNIQUE INDEX job_email_attachments_once ON prima.job_email_attachments USING btree (job_id, tenant_id, mailbox_oid, canonical_message_id) WHERE (removed_at IS NULL)';
+const ROW_CHECK =
+  'CHECK (prima.job_email_row_valid(id, job_id, attached_by, tenant_id, mailbox_oid, canonical_message_id, internet_message_id, attached_at, expires_at, removed_at, data))';
+const UNIQUE_INDEX =
+  'CREATE UNIQUE INDEX job_email_attachments_once ON prima.job_email_attachments USING btree (job_id, tenant_id, mailbox_oid, canonical_message_id) WHERE (removed_at IS NULL)';
 
 const READINESS_SQL = `
 WITH t AS (SELECT c.oid, c.relowner FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -84,28 +87,34 @@ SELECT
     FROM pg_proc p WHERE p.oid=to_regprocedure('prima.job_email_attachments_guard()')) AS guard_ok
 FROM t`;
 
-export async function jobEmailCatalogReadiness(client:Pick<PoolClient,'query'>):Promise<LedgerReadiness>{
- const no=(reason:string):LedgerReadiness=>({ready:false,reason});
- try{
- if(jobEmailStoreSha256()!==JOB_EMAIL_STORE_SHA256)return no('Pinned migration file changed.');
- const rows=(await client.query(READINESS_SQL)).rows;
- if(rows.length!==1)return no('Job email table is not migrated.');
- const r:Record<string,unknown>=rows[0];
+export async function jobEmailCatalogReadiness(client: Pick<PoolClient, 'query'>): Promise<LedgerReadiness> {
+  const no = (reason: string): LedgerReadiness => ({ ready: false, reason });
+  try {
+    if (jobEmailStoreSha256() !== JOB_EMAIL_STORE_SHA256) return no('Pinned migration file changed.');
+    const rows = (await client.query(READINESS_SQL)).rows;
+    if (rows.length !== 1) return no('Job email table is not migrated.');
+    const r: Record<string, unknown> = rows[0];
     if (r.marker !== JOB_EMAIL_STORE_MARKER) return no(`Version marker is not '${JOB_EMAIL_STORE_MARKER}'.`);
     if (r.columns !== COLUMNS) return no('Columns do not match version 2.');
     if (r.rls !== true) return no('Row-level security is not enabled and forced.');
-    if (Number(r.policy_count) !== 5 || r.policies !== POLICIES || r.retention_policies !== RETENTION_POLICIES || r.owner_isolated !== true) return no('Policies are not exactly the version 2 policies.');
-    if (Number(r.guard) !== 1 || Number(r.trigger_count) !== 1 || r.trigger_ok !== true || r.guard_ok !== true) return no('The change guard trigger is missing or disabled.');
+    if (Number(r.policy_count) !== 5 || r.policies !== POLICIES || r.retention_policies !== RETENTION_POLICIES || r.owner_isolated !== true)
+      return no('Policies are not exactly the version 2 policies.');
+    if (Number(r.guard) !== 1 || Number(r.trigger_count) !== 1 || r.trigger_ok !== true || r.guard_ok !== true)
+      return no('The change guard trigger is missing or disabled.');
     if (Number(r.helper_count) !== 2 || r.validator_ok !== true) return no('The row validation function changed.');
-    if (r.constraints !== `job_email_attachments_pkey|PRIMARY KEY (id)\njob_email_row_valid_check|${ROW_CHECK}`) return no('The primary key or CHECK constraints changed.');
+    if (r.constraints !== `job_email_attachments_pkey|PRIMARY KEY (id)\njob_email_row_valid_check|${ROW_CHECK}`)
+      return no('The primary key or CHECK constraints changed.');
     if (Number(r.once) !== 1) return no('The one-attachment-per-email index is missing.');
     if (r.app_role_restricted !== true) return no('prima_app must not be superuser or bypass row-level security.');
     if (r.app_can_use !== true) return no('prima_app lacks SELECT, INSERT or UPDATE.');
     if (r.app_too_broad !== false) return no('prima_app has more than SELECT, INSERT and UPDATE.');
     if (r.login_can_switch !== true) return no('The API login cannot switch to prima_app.');
-    if (Number(r.rule_count) !== 1 || r.rule_ok !== true) return no('The database job rule (prima.job_email_job_access) is missing, changed or open to everyone.');
+    if (Number(r.rule_count) !== 1 || r.rule_ok !== true)
+      return no('The database job rule (prima.job_email_job_access) is missing, changed or open to everyone.');
     return { ready: true };
- }catch{return no('Job email readiness could not be checked.');}
+  } catch {
+    return no('Job email readiness could not be checked.');
+  }
 }
 
 /**
@@ -118,10 +127,25 @@ export class PgJobEmailStore implements JobEmailStore {
 
   async readiness(): Promise<LedgerReadiness> {
     try {
-      const client=await this.pool.connect();
-      try {await client.query('BEGIN READ ONLY');await client.query('SET LOCAL ROLE prima_app');return await jobEmailCatalogReadiness(client);}
-      finally {try{await client.query('ROLLBACK');}catch(error){client.release(error as Error);throw error;}client.release();}
-    } catch{return {ready:false,reason:'Job email readiness could not be checked.'};}
+      const client = await this.pool.connect();
+      try {
+        await client.query('BEGIN READ ONLY');
+        await client.query('SET LOCAL ROLE prima_app');
+        return await jobEmailCatalogReadiness(client);
+      } finally {
+        // A failed rollback throws on purpose: the outer catch then reports not ready, since the answer cannot be trusted.
+        try {
+          await client.query('ROLLBACK');
+        } catch (error) {
+          client.release(error as Error);
+          // eslint-disable-next-line no-unsafe-finally
+          throw error;
+        }
+        client.release();
+      }
+    } catch {
+      return { ready: false, reason: 'Job email readiness could not be checked.' };
+    }
   }
 
   private async as<R>(userId: string, jobId: string, fn: (c: PoolClient) => Promise<R>): Promise<R> {
@@ -136,36 +160,61 @@ export class PgJobEmailStore implements JobEmailStore {
     } catch (error) {
       await client.query('ROLLBACK').catch(() => undefined);
       throw error;
-    } finally { client.release(); }
+    } finally {
+      client.release();
+    }
   }
 
   async insert(userId: string, r: JobEmailRecord): Promise<'ok' | 'duplicate'> {
     try {
-      await this.as(userId, r.jobId, c => c.query(
-        `INSERT INTO prima.job_email_attachments (id, job_id, attached_by, tenant_id, mailbox_oid, canonical_message_id, internet_message_id, attached_at, expires_at, removed_at, data)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10)`, [r.id, r.jobId, r.attachedBy, r.attachedByTenantId, r.attachedByOid, r.canonicalMessageId, r.internetMessageId, r.attachedAt, r.expiresAt, JSON.stringify(r)]));
+      await this.as(userId, r.jobId, (c) =>
+        c.query(
+          `INSERT INTO prima.job_email_attachments (id, job_id, attached_by, tenant_id, mailbox_oid, canonical_message_id, internet_message_id, attached_at, expires_at, removed_at, data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, $10)`,
+          [
+            r.id,
+            r.jobId,
+            r.attachedBy,
+            r.attachedByTenantId,
+            r.attachedByOid,
+            r.canonicalMessageId,
+            r.internetMessageId,
+            r.attachedAt,
+            r.expiresAt,
+            JSON.stringify(r),
+          ],
+        ),
+      );
       return 'ok';
     } catch (e) {
-      if ((e as { code?: string }).code === '23505' && (e as { constraint?: string }).constraint === 'job_email_attachments_once') return 'duplicate';
+      if ((e as { code?: string }).code === '23505' && (e as { constraint?: string }).constraint === 'job_email_attachments_once')
+        return 'duplicate';
       throw e;
     }
   }
 
   async list(userId: string, jobId: string, limit: number) {
-    const r = await this.as(userId, jobId, c => c.query('SELECT data FROM prima.job_email_attachments WHERE job_id = $1 ORDER BY attached_at DESC LIMIT $2', [jobId, limit]));
-    return r.rows.map(row => row.data as JobEmailRecord);
+    const r = await this.as(userId, jobId, (c) =>
+      c.query('SELECT data FROM prima.job_email_attachments WHERE job_id = $1 ORDER BY attached_at DESC LIMIT $2', [jobId, limit]),
+    );
+    return r.rows.map((row) => row.data as JobEmailRecord);
   }
 
   async get(userId: string, jobId: string, id: string) {
-    const r = await this.as(userId, jobId, c => c.query('SELECT data FROM prima.job_email_attachments WHERE id = $1 AND job_id = $2', [id, jobId]));
+    const r = await this.as(userId, jobId, (c) =>
+      c.query('SELECT data FROM prima.job_email_attachments WHERE id = $1 AND job_id = $2', [id, jobId]),
+    );
     return (r.rows[0]?.data as JobEmailRecord | undefined) ?? null;
   }
 
   async remove(userId: string, jobId: string, id: string, next: JobEmailRecord) {
     if (next.id !== id || next.jobId !== jobId || next.attachedBy !== userId || !next.removedAt || next.snapshot !== null) return null;
-    const r = await this.as(userId, jobId, c => c.query(
-      'UPDATE prima.job_email_attachments SET removed_at = $3, data = $4 WHERE id = $1 AND job_id = $2 AND removed_at IS NULL RETURNING data',
-      [id, jobId, next.removedAt, JSON.stringify(next)]));
+    const r = await this.as(userId, jobId, (c) =>
+      c.query(
+        'UPDATE prima.job_email_attachments SET removed_at = $3, data = $4 WHERE id = $1 AND job_id = $2 AND removed_at IS NULL RETURNING data',
+        [id, jobId, next.removedAt, JSON.stringify(next)],
+      ),
+    );
     return (r.rows[0]?.data as JobEmailRecord | undefined) ?? null;
   }
 
@@ -177,7 +226,9 @@ export class PgJobEmailStore implements JobEmailStore {
     const r = await adminPool.query(
       `UPDATE prima.job_email_attachments
           SET data = jsonb_set(data, '{snapshot}', 'null'::jsonb) || jsonb_build_object('events', coalesce(data->'events', '[]'::jsonb) || jsonb_build_array(jsonb_build_object('at', $1::text, 'by', 'retention', 'action', 'expired')))
-        WHERE expires_at <= $1::timestamptz AND removed_at IS NULL AND data->'snapshot' <> 'null'::jsonb`, [now.toISOString()]);
+        WHERE expires_at <= $1::timestamptz AND removed_at IS NULL AND data->'snapshot' <> 'null'::jsonb`,
+      [now.toISOString()],
+    );
     return r.rowCount ?? 0;
   }
 }

@@ -10,7 +10,15 @@ import { myt } from '@prima/core';
 import { Db } from '../src/db';
 import { createApp } from '../src/main';
 import { resetDb } from '../src/reset-db';
-import { parseWhatsAppWebhook, runRentReminders, sendOne, templateRequest, verifyWhatsAppSignature, whatsAppConfig, whatsAppState } from '../src/whatsapp';
+import {
+  parseWhatsAppWebhook,
+  runRentReminders,
+  sendOne,
+  templateRequest,
+  verifyWhatsAppSignature,
+  whatsAppConfig,
+  whatsAppState,
+} from '../src/whatsapp';
 
 const URL_ = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL_;
@@ -40,23 +48,52 @@ describe('WhatsApp connector pieces', () => {
 
   it('builds the template message with the five values and no line breaks', () => {
     const cfg = whatsAppConfig(ENV)!;
-    const req = templateRequest({ claimId: 'c', reminderIds: ['r'], to: '60123456789', stage: 'late', params: { tenant: 'A\nB', unit: 'RES-001 Flat', amount: 'RM1,500.00', period: '2026-11', dueOn: '2026-11-01' } }, cfg);
+    const req = templateRequest(
+      {
+        claimId: 'c',
+        reminderIds: ['r'],
+        to: '60123456789',
+        stage: 'late',
+        params: { tenant: 'A\nB', unit: 'RES-001 Flat', amount: 'RM1,500.00', period: '2026-11', dueOn: '2026-11-01' },
+      },
+      cfg,
+    );
     assert.equal(req.url, 'https://graph.facebook.com/v1.0/1000000001/messages');
     const body = JSON.parse(req.init.body);
     assert.equal(body.template.name, 'rent_late');
     assert.equal(body.template.language.code, 'ms');
-    assert.deepEqual(body.template.components[0].parameters.map((p: { text: string }) => p.text), ['A B', 'RES-001 Flat', 'RM1,500.00', '2026-11', '2026-11-01']);
+    assert.deepEqual(
+      body.template.components[0].parameters.map((p: { text: string }) => p.text),
+      ['A B', 'RES-001 Flat', 'RM1,500.00', '2026-11', '2026-11-01'],
+    );
   });
 
   it('round 2: only a clear refusal (4xx) may be retried; no answer, a 5xx or a success without an id is uncertain', async () => {
     const cfg = whatsAppConfig(ENV)!;
-    const item = { claimId: 'c1', reminderIds: ['r'], to: '60123456789', stage: 'due' as const, params: { tenant: 'T', unit: 'U', amount: 'RM1.00', period: '2026-11', dueOn: '2026-11-01' } };
+    const item = {
+      claimId: 'c1',
+      reminderIds: ['r'],
+      to: '60123456789',
+      stage: 'due' as const,
+      params: { tenant: 'T', unit: 'U', amount: 'RM1.00', period: '2026-11', dueOn: '2026-11-01' },
+    };
     const answer = (status: number, body: unknown) => async () => ({ ok: status < 300, status, json: async () => body });
-    assert.deepEqual(await sendOne(item, cfg, answer(200, { messages: [{ id: 'wamid.X' }] })), { claimId: 'c1', ok: true, providerId: 'wamid.X' });
+    assert.deepEqual(await sendOne(item, cfg, answer(200, { messages: [{ id: 'wamid.X' }] })), {
+      claimId: 'c1',
+      ok: true,
+      providerId: 'wamid.X',
+    });
     assert.equal((await sendOne(item, cfg, answer(400, { error: { code: 131030 } }))).uncertain, false);
     assert.equal((await sendOne(item, cfg, answer(503, {}))).uncertain, true);
     assert.equal((await sendOne(item, cfg, answer(200, {}))).uncertain, true);
-    assert.equal((await sendOne(item, cfg, async () => { throw new Error('socket hang up'); })).uncertain, true);
+    assert.equal(
+      (
+        await sendOne(item, cfg, async () => {
+          throw new Error('socket hang up');
+        })
+      ).uncertain,
+      true,
+    );
   });
 
   it('checks Meta’s signature and reads receipts and text replies only', () => {
@@ -66,9 +103,27 @@ describe('WhatsApp connector pieces', () => {
     assert.equal(verifyWhatsAppSignature(sig, Buffer.from('{"x":2}'), 's3cret'), false);
     assert.equal(verifyWhatsAppSignature(sig, raw, undefined), false);
     const parsed = parseWhatsAppWebhook({
-      entry: [{ changes: [{ field: 'messages', value: { statuses: [{ id: 'wamid.A', status: 'failed', errors: [{ code: 131026, title: 'Undeliverable' }] }], messages: [{ from: '60123456789', type: 'text', text: { body: 'ok' } }, { from: '60123456789', type: 'image' }] } }] }],
+      entry: [
+        {
+          changes: [
+            {
+              field: 'messages',
+              value: {
+                statuses: [{ id: 'wamid.A', status: 'failed', errors: [{ code: 131026, title: 'Undeliverable' }] }],
+                messages: [
+                  { from: '60123456789', type: 'text', text: { body: 'ok' } },
+                  { from: '60123456789', type: 'image' },
+                ],
+              },
+            },
+          ],
+        },
+      ],
     });
-    assert.deepEqual(parsed, { statuses: [{ providerId: 'wamid.A', status: 'failed', error: '131026 Undeliverable' }], replies: [{ from: '60123456789', text: 'ok' }] });
+    assert.deepEqual(parsed, {
+      statuses: [{ providerId: 'wamid.A', status: 'failed', error: '131026 Undeliverable' }],
+      replies: [{ from: '60123456789', text: 'ok' }],
+    });
   });
 });
 
@@ -83,8 +138,9 @@ describe('WhatsApp rent reminders on PostgreSQL', () => {
     Object.assign(process.env, ENV);
   });
   after(async () => {
-    for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k];
-    else process.env[k] = v;
+    for (const [k, v] of Object.entries(saved))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     await db.onModuleDestroy();
   });
 
@@ -98,9 +154,17 @@ describe('WhatsApp rent reminders on PostgreSQL', () => {
       await store.transaction(async (tx) => {
         for (const u of let_)
           await tx.update('amUnits', u.id, {
-            tenancy: u.id === unitId
-              ? { ...u.tenancy!, tenant: 'Test Tenant Sdn Bhd', tenantPhone: '012-345 6789', invoices: [{ period: '2026-11', amount: 1500, paid: 0, paidOn: null }], followUps: [], whatsapp: null }
-              : { ...u.tenancy!, invoices: u.tenancy!.invoices.map((i) => ({ ...i, paid: i.amount })) },
+            tenancy:
+              u.id === unitId
+                ? {
+                    ...u.tenancy!,
+                    tenant: 'Test Tenant Sdn Bhd',
+                    tenantPhone: '012-345 6789',
+                    invoices: [{ period: '2026-11', amount: 1500, paid: 0, paidOn: null }],
+                    followUps: [],
+                    whatsapp: null,
+                  }
+                : { ...u.tenancy!, invoices: u.tenancy!.invoices.map((i) => ({ ...i, paid: i.amount })) },
           });
       });
     });
@@ -121,7 +185,15 @@ describe('WhatsApp rent reminders on PostgreSQL', () => {
     // The WhatsApp sign-in reads no arms or HR rows.
     const firearms = await db.asUser('u-whatsapp-link', async (_s, _u, store) => store.list('firearms'));
     assert.equal(firearms.length, 0);
-    await db.asUser('u-whatsapp-link', (svc, u) => svc.amWhatsAppEvents(u, { statuses: [{ providerId: 'wamid.PG1', status: 'delivered' }], replies: [{ from: '60123456789', text: 'STOP' }] }), clock);
+    await db.asUser(
+      'u-whatsapp-link',
+      (svc, u) =>
+        svc.amWhatsAppEvents(u, {
+          statuses: [{ providerId: 'wamid.PG1', status: 'delivered' }],
+          replies: [{ from: '60123456789', text: 'STOP' }],
+        }),
+      clock,
+    );
     const board = await db.asUser('u-asset-re1', (svc, u) => svc.amWhatsAppBoard(u), clock);
     assert.equal(board.recent[0].status, 'delivered');
     assert.equal(board.agreed, 0);
@@ -139,12 +211,20 @@ describe('WhatsApp rent reminders on PostgreSQL', () => {
         for (const u of units) {
           ids.push(u.id);
           await tx.update('amUnits', u.id, {
-            tenancy: { ...u.tenancy!, tenant: 'Second Test Tenant', tenantPhone: '013-555 0101', invoices: [{ period: '2026-11', amount: 800, paid: 0, paidOn: null }], followUps: [], whatsapp: null },
+            tenancy: {
+              ...u.tenancy!,
+              tenant: 'Second Test Tenant',
+              tenantPhone: '013-555 0101',
+              invoices: [{ period: '2026-11', amount: 800, paid: 0, paidOn: null }],
+              followUps: [],
+              whatsapp: null,
+            },
           });
         }
       });
     });
-    for (const id of ids) await db.asUser('u-asset-re1', (svc, u) => svc.amWhatsAppConsent(u, id, true, 'Signed the reminder consent form'), clock);
+    for (const id of ids)
+      await db.asUser('u-asset-re1', (svc, u) => svc.amWhatsAppConsent(u, id, true, 'Signed the reminder consent form'), clock);
     const calls: string[] = [];
     let n = 0;
     const slow = async (_url: string, init: { body: string }) => {
@@ -152,13 +232,20 @@ describe('WhatsApp rent reminders on PostgreSQL', () => {
       await new Promise((r) => setTimeout(r, 150));
       return { ok: true, status: 200, json: async () => ({ messages: [{ id: `wamid.CC${++n}` }] }) };
     };
-    const [a, b] = await Promise.all([runRentReminders(db, whatsAppConfig(), slow, clock), runRentReminders(db, whatsAppConfig(), slow, clock)]);
+    const [a, b] = await Promise.all([
+      runRentReminders(db, whatsAppConfig(), slow, clock),
+      runRentReminders(db, whatsAppConfig(), slow, clock),
+    ]);
     assert.equal(calls.length, 1, 'only one message leaves for the tenant');
     assert.equal(a.sent + b.sent, 1);
     const params = JSON.parse(calls[0]).template.components[0].parameters.map((p: { text: string }) => p.text);
     assert.equal(params[2], 'RM1,600.00', 'the amount is both units, as owed now');
     // STOP from that number ends reminders for both units.
-    await db.asUser('u-whatsapp-link', (svc, u) => svc.amWhatsAppEvents(u, { statuses: [], replies: [{ from: '60135550101', text: 'stop' }] }), clock);
+    await db.asUser(
+      'u-whatsapp-link',
+      (svc, u) => svc.amWhatsAppEvents(u, { statuses: [], replies: [{ from: '60135550101', text: 'stop' }] }),
+      clock,
+    );
     const after_ = await db.asUser('u-asset-re1', async (_s, _u, store) => Promise.all(ids.map((id) => store.get('amUnits', id))));
     for (const u of after_) assert.equal(u!.tenancy!.whatsapp!.consent!.on, false);
   });
@@ -167,10 +254,21 @@ describe('WhatsApp rent reminders on PostgreSQL', () => {
     const clock = () => myt('2026-11-01', '12:00');
     let id = '';
     await db.asUser('u-asset-re1', async (_svc, _u, store) => {
-      const u = (await store.list('amUnits', {})).find((x) => x.tenancy && !x.tenancy.internal && x.id !== unitId && !['013-555 0101'].includes(x.tenancy.tenantPhone ?? ''))!;
+      const u = (await store.list('amUnits', {})).find(
+        (x) => x.tenancy && !x.tenancy.internal && x.id !== unitId && !['013-555 0101'].includes(x.tenancy.tenantPhone ?? ''),
+      )!;
       id = u.id;
       await store.transaction(async (tx) => {
-        await tx.update('amUnits', u.id, { tenancy: { ...u.tenancy!, tenant: 'Third Test Tenant', tenantPhone: '014-555 0202', invoices: [{ period: '2026-11', amount: 900, paid: 0, paidOn: null }], followUps: [], whatsapp: null } });
+        await tx.update('amUnits', u.id, {
+          tenancy: {
+            ...u.tenancy!,
+            tenant: 'Third Test Tenant',
+            tenantPhone: '014-555 0202',
+            invoices: [{ period: '2026-11', amount: 900, paid: 0, paidOn: null }],
+            followUps: [],
+            whatsapp: null,
+          },
+        });
       });
     });
     await db.asUser('u-asset-re1', (svc, u) => svc.amWhatsAppConsent(u, id, true, 'Signed the reminder consent form'), clock);
@@ -185,7 +283,10 @@ describe('WhatsApp rent reminders on PostgreSQL', () => {
     // Later passes do not send it again.
     await runRentReminders(db, whatsAppConfig(), timeout, () => myt('2026-11-01', '15:00'));
     assert.equal(calls, 1);
-    const rid = await db.asUser('u-asset-re1', async (_s, _u, store) => (await store.get('amUnits', id))!.tenancy!.whatsapp!.reminders.find((r) => r.status === 'uncertain')!.id);
+    const rid = await db.asUser(
+      'u-asset-re1',
+      async (_s, _u, store) => (await store.get('amUnits', id))!.tenancy!.whatsapp!.reminders.find((r) => r.status === 'uncertain')!.id,
+    );
     await assert.rejects(db.asUser('u-whatsapp-link', (svc, u) => svc.amWhatsAppSettle(u, id, rid, 'resend', 'Checked the inbox'), clock));
     await assert.rejects(db.asUser('u-fd', (svc, u) => svc.amWhatsAppSettle(u, id, rid, 'resend', 'Checked the inbox'), clock));
     await db.asUser('u-asset-re1', (svc, u) => svc.amWhatsAppSettle(u, id, rid, 'resend', 'Not in the WhatsApp Business inbox'), clock);
@@ -207,7 +308,11 @@ describe('WhatsApp rent reminders on PostgreSQL', () => {
       const body = JSON.stringify({ entry: [] });
       assert.equal((await fetch(base, { method: 'POST', headers: { 'content-type': 'application/json' }, body })).status, 401);
       const sig = `sha256=${createHmac('sha256', ENV.WHATSAPP_APP_SECRET).update(body).digest('hex')}`;
-      const signed = await fetch(base, { method: 'POST', headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig }, body });
+      const signed = await fetch(base, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': sig },
+        body,
+      });
       assert.equal(signed.status, 201);
     } finally {
       await app.close();

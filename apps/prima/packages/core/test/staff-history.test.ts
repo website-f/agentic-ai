@@ -56,7 +56,13 @@ async function returningGuard() {
   const b = companies.find((c) => c.id === 'co-inas')!;
   const feed = await f.svc.user('u-ja-sync');
   const left = await f.svc.jaIngest(feed, 'guard', [
-    guard(a.code, { status: 'left', hiredOn: '2019-03-01', leftOn: '2022-06-30', leftHow: 'terminated', csg: { certificateNo: 'CSG-H-1', doneOn: '2019-09-01' } }),
+    guard(a.code, {
+      status: 'left',
+      hiredOn: '2019-03-01',
+      leftOn: '2022-06-30',
+      leftHow: 'terminated',
+      csg: { certificateNo: 'CSG-H-1', doneOn: '2019-09-01' },
+    }),
   ]);
   expect(left.rejected).toEqual([]);
   // The number comes without dashes this time: it still matches.
@@ -90,7 +96,12 @@ describe('staff-history helpers', () => {
     expect(continuousSince(rows, '2026-10-26')).toBe('2021-03-01');
     expect(timesJoined(rows)).toBe(2);
     expect(continuousSince(rows.slice(0, 2), '2026-10-26')).toBeNull();
-    expect(timesJoined([{ from: '2020-01-01', to: null, status: 'left' }, { from: '2024-01-01', to: null, status: 'active' }])).toBe(2);
+    expect(
+      timesJoined([
+        { from: '2020-01-01', to: null, status: 'left' },
+        { from: '2024-01-01', to: null, status: 'active' },
+      ]),
+    ).toBe(2);
   });
 
   it('suggests HR looks before a rehire, never decides', () => {
@@ -211,11 +222,19 @@ describe('group employment history', () => {
     const { svc, store, pb } = await returningGuard();
     const hr = await svc.user('u-pwvsb-hr');
     await expect(svc.setRehire(hr, { personId: pb, status: 'check_first', reason: '' })).rejects.toBeInstanceOf(BadRequest);
-    await expect(svc.setRehire(hr, { personId: pb, status: 'do_not_rehire', reason: 'Ditamatkan selepas siasatan dalaman (ujian)' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.setRehire(hr, { personId: pb, status: 'do_not_rehire', reason: 'Ditamatkan selepas siasatan dalaman (ujian)' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await svc.setRehire(hr, { personId: pb, status: 'check_first', reason: 'Semak sebab penamatan 2022 (ujian)' });
-    await svc.setRehire(await svc.user('u-cos'), { personId: pb, status: 'do_not_rehire', reason: 'Ditamatkan selepas siasatan dalaman 2022 (ujian)' });
+    await svc.setRehire(await svc.user('u-cos'), {
+      personId: pb,
+      status: 'do_not_rehire',
+      reason: 'Ditamatkan selepas siasatan dalaman 2022 (ujian)',
+    });
     // An HR officer cannot lift it.
-    await expect(svc.setRehire(hr, { personId: pb, status: 'eligible', reason: 'Boleh diambil semula (ujian)' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.setRehire(hr, { personId: pb, status: 'eligible', reason: 'Boleh diambil semula (ujian)' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     const full = await svc.groupHistory(hr, pb);
     if (!full.linked) throw new Error('not linked');
     expect(full.doNotRehire).toBe(true);
@@ -228,19 +247,42 @@ describe('group employment history', () => {
     expect(JSON.stringify(r)).not.toContain('siasatan');
     // The COO looks up, reads the reasons, and may lift it with a reason; only after a lookup.
     const coo = await svc.user('u-coo');
-    await expect(svc.markByLookup(coo, { idFull: IC, nationality: 'MY', status: 'check_first', reason: 'Disemak semula oleh COO (ujian)' })).rejects.toThrow(/Look the person up/);
+    await expect(
+      svc.markByLookup(coo, { idFull: IC, nationality: 'MY', status: 'check_first', reason: 'Disemak semula oleh COO (ujian)' }),
+    ).rejects.toThrow(/Look the person up/);
     const c = await svc.historyLookup(coo, { idFull: IC, nationality: 'MY' });
     expect(c.can.mark).toBe(true);
     expect(c.rehireNotes!.map((n) => n.reason)).toContain('Ditamatkan selepas siasatan dalaman 2022 (ujian)');
-    await expect(svc.markByLookup(coo, { idFull: IC, nationality: 'MY', status: 'check_first', reason: 'x' })).rejects.toBeInstanceOf(BadRequest);
+    await expect(svc.markByLookup(coo, { idFull: IC, nationality: 'MY', status: 'check_first', reason: 'x' })).rejects.toBeInstanceOf(
+      BadRequest,
+    );
     await svc.markByLookup(coo, { idFull: IC, nationality: 'MY', status: 'check_first', reason: 'Disemak semula oleh COO (ujian)' });
     expect((await svc.historyLookup(coo, { idFull: IC, nationality: 'MY' })).doNotRehire).toBe(false);
     // The OGM marks do not hire again by lookup; the ROM and the Chairman may not decide.
     const ogm = await svc.user('u-ogm');
     await svc.historyLookup(ogm, { idFull: IC, nationality: 'MY' });
-    await svc.markByLookup(ogm, { idFull: IC, nationality: 'MY', status: 'do_not_rehire', reason: 'Salah laku serius di tapak kerajaan (ujian)' });
-    await expect(svc.markByLookup(await svc.user('u-rom-south'), { idFull: IC, nationality: 'MY', status: 'do_not_rehire', reason: 'Salah laku serius di tapak (ujian)' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.markByLookup(await svc.user('u-chair'), { idFull: IC, nationality: 'MY', status: 'do_not_rehire', reason: 'Salah laku serius di tapak (ujian)' })).rejects.toBeInstanceOf(AccessDenied);
+    await svc.markByLookup(ogm, {
+      idFull: IC,
+      nationality: 'MY',
+      status: 'do_not_rehire',
+      reason: 'Salah laku serius di tapak kerajaan (ujian)',
+    });
+    await expect(
+      svc.markByLookup(await svc.user('u-rom-south'), {
+        idFull: IC,
+        nationality: 'MY',
+        status: 'do_not_rehire',
+        reason: 'Salah laku serius di tapak (ujian)',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.markByLookup(await svc.user('u-chair'), {
+        idFull: IC,
+        nationality: 'MY',
+        status: 'do_not_rehire',
+        reason: 'Salah laku serius di tapak (ujian)',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     const after = await svc.groupHistory(hr, pb);
     if (!after.linked) throw new Error('not linked');
     expect(after.detail!.rehireHistory.map((x) => [x.status, x.by])).toEqual([
@@ -263,15 +305,21 @@ describe('group employment history', () => {
     const b = companies.find((c) => c.id === 'co-arsh')!;
     const feed = await svc.user('u-ja-sync');
     const np = { nationality: 'NP', name: 'Test Nepali Guard', dob: '1995-05-05' };
-    await svc.jaIngest(feed, 'guard', [guard(a.code, { ...np, idFull: 'PA1111111', status: 'left', hiredOn: '2020-01-01', leftOn: '2024-12-31', leftHow: 'contract_end' })]);
+    await svc.jaIngest(feed, 'guard', [
+      guard(a.code, { ...np, idFull: 'PA1111111', status: 'left', hiredOn: '2020-01-01', leftOn: '2024-12-31', leftHow: 'contract_end' }),
+    ]);
     await svc.jaIngest(feed, 'guard', [guard(b.code, { ...np, idFull: 'PA2222222', hiredOn: '2026-06-01' })]);
     const pa = (await store.get('jaRecords', `ja:guard:co-sasa:H-${a.code}-1`))!.guard!.personId!;
     const pb = (await store.get('jaRecords', `ja:guard:co-arsh:H-${b.code}-1`))!.guard!.personId!;
     expect((await store.get('personLinks', pa))!.groupPersonId).not.toBe((await store.get('personLinks', pb))!.groupPersonId);
     // Foreign workers: FWM management links, HR officers do not; the reason is needed. FWM opens only what it looked up.
     const fwm = await svc.user('u-fwm-mgr');
-    await expect(svc.linkHistory(await svc.user('u-pwvsb-hr'), { personId: pb, toPersonId: pa, reason: 'Pasport baharu (ujian)' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.linkHistory(fwm, { personId: pb, toPersonId: pa, reason: 'Pasport baharu PA2222222 menggantikan yang lama (ujian)' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.linkHistory(await svc.user('u-pwvsb-hr'), { personId: pb, toPersonId: pa, reason: 'Pasport baharu (ujian)' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.linkHistory(fwm, { personId: pb, toPersonId: pa, reason: 'Pasport baharu PA2222222 menggantikan yang lama (ujian)' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     const lookB = await svc.historyLookup(fwm, { idFull: 'PA2222222', nationality: 'NP' });
     expect(lookB.record).toMatchObject({ personId: pb });
     await svc.historyLookup(fwm, { idFull: 'PA1111111', nationality: 'NP' });
@@ -287,49 +335,109 @@ describe('group employment history', () => {
     const pc = (await store.get('jaRecords', `ja:guard:co-inas:H-3`))!.guard!.personId!;
     expect((await store.get('personLinks', pc))!.groupPersonId).toBe((await store.get('personLinks', pa))!.groupPersonId);
     // Separating takes the hand-linked record and the one sharing its number away together.
-    await expect(svc.separateHistory(fwm, { personId: pa, reason: 'Bukan orang yang sama (ujian)' })).rejects.toThrow(/same IC or passport/);
+    await expect(svc.separateHistory(fwm, { personId: pa, reason: 'Bukan orang yang sama (ujian)' })).rejects.toThrow(
+      /same IC or passport/,
+    );
     await svc.separateHistory(fwm, { personId: pb, reason: 'Salah pautan, orang lain (ujian)' });
     const gb = (await store.get('personLinks', pb))!.groupPersonId;
     expect((await store.get('personLinks', pc))!.groupPersonId).toBe(gb);
     expect((await store.get('personLinks', pa))!.groupPersonId).not.toBe(gb);
     // Different dates of birth are refused.
-    await svc.jaIngest(feed, 'guard', [guard(c.code, { ...np, dob: '1999-01-01', idFull: 'PA3333333', hiredOn: '2026-09-01', externalId: 'H-4', staffNo: 'JA-H-4' })]);
+    await svc.jaIngest(feed, 'guard', [
+      guard(c.code, { ...np, dob: '1999-01-01', idFull: 'PA3333333', hiredOn: '2026-09-01', externalId: 'H-4', staffNo: 'JA-H-4' }),
+    ]);
     const pd = (await store.get('jaRecords', `ja:guard:co-inas:H-4`))!.guard!.personId!;
     await svc.historyLookup(fwm, { idFull: 'PA3333333', nationality: 'NP' });
-    await expect(svc.linkHistory(fwm, { personId: pd, toPersonId: pa, reason: 'Ujian tarikh lahir berbeza' })).rejects.toThrow(/dates of birth/);
+    await expect(svc.linkHistory(fwm, { personId: pd, toPersonId: pa, reason: 'Ujian tarikh lahir berbeza' })).rejects.toThrow(
+      /dates of birth/,
+    );
   });
 
   it('HR adds an employment from an old paper file, and carries a CSG certificate, never the KDN card', async () => {
     const { svc, store, pa, pb } = await returningGuard();
     const hr = await svc.user('u-pwvsb-hr');
-    await expect(svc.addOldEmployment(hr, { personId: pb, companyId: 'co-arsh', role: 'guard', from: '2012-01-01', to: '2011-01-01', ended: 'resigned', sourceRef: 'Fail lama 12/A' })).rejects.toBeInstanceOf(BadRequest);
-    await expect(svc.addOldEmployment(await svc.user('u-cm-inas'), { personId: pb, companyId: 'co-arsh', role: 'guard', from: '2012-01-01', to: '2014-01-01', ended: 'resigned', sourceRef: 'Fail lama 12/A' })).rejects.toBeInstanceOf(AccessDenied);
-    await svc.addOldEmployment(hr, { personId: pb, companyId: 'co-arsh', role: 'guard', from: '2012-01-01', to: '2014-12-31', ended: 'resigned', sourceRef: 'Fail lama 12/A (ujian)' });
+    await expect(
+      svc.addOldEmployment(hr, {
+        personId: pb,
+        companyId: 'co-arsh',
+        role: 'guard',
+        from: '2012-01-01',
+        to: '2011-01-01',
+        ended: 'resigned',
+        sourceRef: 'Fail lama 12/A',
+      }),
+    ).rejects.toBeInstanceOf(BadRequest);
+    await expect(
+      svc.addOldEmployment(await svc.user('u-cm-inas'), {
+        personId: pb,
+        companyId: 'co-arsh',
+        role: 'guard',
+        from: '2012-01-01',
+        to: '2014-01-01',
+        ended: 'resigned',
+        sourceRef: 'Fail lama 12/A',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await svc.addOldEmployment(hr, {
+      personId: pb,
+      companyId: 'co-arsh',
+      role: 'guard',
+      from: '2012-01-01',
+      to: '2014-12-31',
+      ended: 'resigned',
+      sourceRef: 'Fail lama 12/A (ujian)',
+    });
     const cm = await svc.historyLookup(await svc.user('u-rom-central'), { idFull: IC, nationality: 'MY' });
     expect(cm.summary!.employments.map((e) => e.source)).toEqual(['old_file', 'prima', 'prima']);
     expect(cm.summary!.employments[0].companyName).toMatch(/Arrow/);
     expect(cm.summary!.timesJoined).toBe(3);
     expect(JSON.stringify(cm)).not.toContain('Fail lama');
     // A later JA delivery (which cannot read HR's notes) keeps the old-file line.
-    await svc.jaIngest(await svc.user('u-ja-sync'), 'guard', [guard((await store.get('companies', 'co-inas'))!.code, { updatedAt: '2026-10-26T11:00:00+08:00', phone: '012-000 0000' })]);
-    expect((await store.get('groupPeople', (await store.get('personLinks', pb))!.groupPersonId))!.employments.some((e) => e.source === 'old_file')).toBe(true);
+    await svc.jaIngest(await svc.user('u-ja-sync'), 'guard', [
+      guard((await store.get('companies', 'co-inas'))!.code, { updatedAt: '2026-10-26T11:00:00+08:00', phone: '012-000 0000' }),
+    ]);
+    expect(
+      (await store.get('groupPeople', (await store.get('personLinks', pb))!.groupPersonId))!.employments.some(
+        (e) => e.source === 'old_file',
+      ),
+    ).toBe(true);
     // CSG carries from the earlier employment; a KDN card does not.
     const csg = (await store.list('credentials', { personId: pa })).find((c) => c.type === 'CSG_TRAINING')!;
-    await expect(svc.carryHistoryPaper(await svc.user('u-cm-inas'), { personId: pb, credentialId: csg.id })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.carryHistoryPaper(await svc.user('u-cm-inas'), { personId: pb, credentialId: csg.id })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     const row = await svc.carryHistoryPaper(hr, { personId: pb, credentialId: csg.id });
     expect(row).toMatchObject({ personId: pb, companyId: 'co-inas', type: 'CSG_TRAINING', number: 'CSG-H-1', issuedOn: '2019-09-01' });
     await expect(svc.carryHistoryPaper(hr, { personId: pb, credentialId: csg.id })).rejects.toThrow(/already has/);
     const after = await svc.groupHistory(hr, pb);
     expect(after.linked && after.can.carryPaper).toBe(false);
-    await store.insert('credentials', { id: 'cred-kdn-h', companyId: 'co-sasa', personId: pa, type: 'KDN_GUARD_CARD', number: 'KDN-H-1', issuedOn: '2019-04-01', expiresOn: '2021-04-01' });
+    await store.insert('credentials', {
+      id: 'cred-kdn-h',
+      companyId: 'co-sasa',
+      personId: pa,
+      type: 'KDN_GUARD_CARD',
+      number: 'KDN-H-1',
+      issuedOn: '2019-04-01',
+      expiresOn: '2021-04-01',
+    });
     await expect(svc.carryHistoryPaper(hr, { personId: pb, credentialId: 'cred-kdn-h' })).rejects.toThrow(/KDN card/);
   });
 
   it('links existing records once, and the HR board lists returning people for HR; FWM management sees counts only', async () => {
     const { svc, store, pb } = await returningGuard();
     // A record filed before the history existed: an IC behind the wall but no link yet.
-    const someone = (await store.list('people', { companyId: 'co-sasa' })).find((p) => p.role === 'guard' && p.nationality === 'MY' && p.status === 'active')!;
-    await store.insert('staffIds', { id: someone.id, personId: someone.id, companyId: someone.companyId, idFull: '660606-06-6666', guard: true, updatedAt: NOW, updatedBy: 'test' });
+    const someone = (await store.list('people', { companyId: 'co-sasa' })).find(
+      (p) => p.role === 'guard' && p.nationality === 'MY' && p.status === 'active',
+    )!;
+    await store.insert('staffIds', {
+      id: someone.id,
+      personId: someone.id,
+      companyId: someone.companyId,
+      idFull: '660606-06-6666',
+      guard: true,
+      updatedAt: NOW,
+      updatedBy: 'test',
+    });
     const hr = await svc.user('u-pwvsb-hr');
     const before = await svc.groupHistoryBoard(hr);
     expect(before.counts.unlinked).toBeGreaterThan(0);
@@ -373,11 +481,17 @@ describe('group employment history', () => {
     const b = companies.find((c) => c.id === 'co-arsh')!;
     const feed = await svc.user('u-ja-sync');
     const np = { nationality: 'NP', name: 'Test Nepali Guard', dob: '1995-05-05' };
-    await svc.jaIngest(feed, 'guard', [guard(a.code, { ...np, idFull: 'PA1111111', status: 'left', hiredOn: '2020-01-01', leftOn: '2024-12-31', leftHow: 'terminated' })]);
+    await svc.jaIngest(feed, 'guard', [
+      guard(a.code, { ...np, idFull: 'PA1111111', status: 'left', hiredOn: '2020-01-01', leftOn: '2024-12-31', leftHow: 'terminated' }),
+    ]);
     await svc.jaIngest(feed, 'guard', [guard(b.code, { ...np, idFull: 'PA2222222', hiredOn: '2026-06-01' })]);
     const pa = (await store.get('jaRecords', `ja:guard:co-sasa:H-${a.code}-1`))!.guard!.personId!;
     const pb = (await store.get('jaRecords', `ja:guard:co-arsh:H-${b.code}-1`))!.guard!.personId!;
-    await svc.setRehire(await svc.user('u-cos'), { personId: pa, status: 'do_not_rehire', reason: 'Dibuang kerja selepas siasatan (ujian)' });
+    await svc.setRehire(await svc.user('u-cos'), {
+      personId: pa,
+      status: 'do_not_rehire',
+      reason: 'Dibuang kerja selepas siasatan (ujian)',
+    });
     const fwm = await svc.user('u-fwm-mgr');
     await svc.historyLookup(fwm, { idFull: 'PA1111111', nationality: 'NP' });
     await svc.historyLookup(fwm, { idFull: 'PA2222222', nationality: 'NP' });
@@ -403,13 +517,30 @@ describe('group employment history', () => {
     const feed = await svc.user('u-ja-sync');
     await svc.jaIngest(feed, 'guard', [guard(sasa.code)]);
     // Another person whose number ends in the same four digits.
-    await svc.jaIngest(feed, 'guard', [guard(sasa.code, { externalId: 'H-OTHER', staffNo: 'JA-H-OTHER', name: 'Ujian Orang Lain', dob: '1990-01-01', idFull: '900101-01-8888' })]);
+    await svc.jaIngest(feed, 'guard', [
+      guard(sasa.code, {
+        externalId: 'H-OTHER',
+        staffNo: 'JA-H-OTHER',
+        name: 'Ujian Orang Lain',
+        dob: '1990-01-01',
+        idFull: '900101-01-8888',
+      }),
+    ]);
     const coo = await svc.user('u-coo');
     await svc.historyLookup(coo, { idFull: IC, nationality: 'MY' });
-    await expect(svc.markByLookup(coo, { idFull: '900101-01-8888', nationality: 'MY', status: 'do_not_rehire', reason: 'Salah orang, akhiran sama (ujian)' })).rejects.toThrow(/Look the person up/);
+    await expect(
+      svc.markByLookup(coo, {
+        idFull: '900101-01-8888',
+        nationality: 'MY',
+        status: 'do_not_rehire',
+        reason: 'Salah orang, akhiran sama (ujian)',
+      }),
+    ).rejects.toThrow(/Look the person up/);
     // Past the window, even the right number needs a fresh lookup.
     clock.t += 31 * 60_000;
-    await expect(svc.markByLookup(coo, { idFull: IC, nationality: 'MY', status: 'do_not_rehire', reason: 'Salah laku serius di tapak (ujian)' })).rejects.toThrow(/30 minutes/);
+    await expect(
+      svc.markByLookup(coo, { idFull: IC, nationality: 'MY', status: 'do_not_rehire', reason: 'Salah laku serius di tapak (ujian)' }),
+    ).rejects.toThrow(/30 minutes/);
     await svc.historyLookup(coo, { idFull: IC, nationality: 'MY' });
     await svc.markByLookup(coo, { idFull: IC, nationality: 'MY', status: 'do_not_rehire', reason: 'Salah laku serius di tapak (ujian)' });
     expect((await svc.historyLookup(coo, { idFull: '900101-01-8888', nationality: 'MY' })).doNotRehire).toBe(false);
@@ -421,7 +552,9 @@ describe('group employment history', () => {
       await store.update('users', id, { personId: pb });
       const u = await svc.user(id);
       await svc.historyLookup(u, { idFull: IC, nationality: 'MY' });
-      await expect(svc.markByLookup(u, { idFull: IC, nationality: 'MY', status: 'eligible', reason: 'Boleh diambil semula (ujian)' })).rejects.toThrow(/your own history/);
+      await expect(
+        svc.markByLookup(u, { idFull: IC, nationality: 'MY', status: 'eligible', reason: 'Boleh diambil semula (ujian)' }),
+      ).rejects.toThrow(/your own history/);
       await store.update('users', id, { personId: undefined });
     }
   });
@@ -430,7 +563,9 @@ describe('group employment history', () => {
     const { svc, store } = fresh();
     const sasa = (await store.list('companies', {})).find((c) => c.id === 'co-sasa')!;
     const feed = await svc.user('u-ja-sync');
-    await svc.jaIngest(feed, 'guard', [guard(sasa.code, { nationality: 'NP', name: 'Test Nepali Guard', dob: '1995-05-05', idFull: 'PA5555555' })]);
+    await svc.jaIngest(feed, 'guard', [
+      guard(sasa.code, { nationality: 'NP', name: 'Test Nepali Guard', dob: '1995-05-05', idFull: 'PA5555555' }),
+    ]);
     const hr = await svc.user('u-pwvsb-hr');
     await expect(svc.historyLookup(hr, { idFull: 'PA5555555', nationality: 'NP' })).rejects.toThrow(/Malaysians/);
     // Even a foreign group reached under a Malaysian-looking request is not returned to an HR officer.

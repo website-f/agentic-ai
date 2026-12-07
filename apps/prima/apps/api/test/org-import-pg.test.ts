@@ -24,7 +24,15 @@ const path = (f: string) => resolve(process.cwd(), process.cwd().endsWith('/apps
 
 const users = [
   { id: 'it-mgr', name: 'Synthetic IT Manager', role: 'pwvsb_officer', department: 'it', itRole: 'manager', companyIds: [], siteIds: [] },
-  { id: 'it-mgr-2', name: 'Synthetic IT Manager Two', role: 'pwvsb_officer', department: 'it', itRole: 'manager', companyIds: [], siteIds: [] },
+  {
+    id: 'it-mgr-2',
+    name: 'Synthetic IT Manager Two',
+    role: 'pwvsb_officer',
+    department: 'it',
+    itRole: 'manager',
+    companyIds: [],
+    siteIds: [],
+  },
   { id: 'ceo-syn', name: 'Synthetic CEO', role: 'director', opsTier: 'ceo', companyIds: [], siteIds: [] },
 ].map((u) => ({ title: u.name, ...u })) as unknown as User[];
 
@@ -85,7 +93,8 @@ describe('import preview on PostgreSQL keeps nothing', () => {
       await c.query(`DROP DATABASE IF EXISTS ${DB} WITH(FORCE)`);
       if (!(await c.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [OWNER])).rowCount)
         await c.query(`CREATE ROLE ${OWNER} LOGIN CREATEDB CREATEROLE PASSWORD 'local-test-only'`);
-      if ((await c.query("SELECT 1 FROM pg_roles WHERE rolname='prima_app'")).rowCount) await c.query(`GRANT prima_app TO ${OWNER} WITH ADMIN OPTION`);
+      if ((await c.query("SELECT 1 FROM pg_roles WHERE rolname='prima_app'")).rowCount)
+        await c.query(`GRANT prima_app TO ${OWNER} WITH ADMIN OPTION`);
       await c.query(`CREATE DATABASE ${DB} OWNER ${OWNER}`);
     } finally {
       await c.end();
@@ -115,7 +124,14 @@ describe('import preview on PostgreSQL keeps nothing', () => {
       await assert.rejects(
         store.transaction(async (tx) => {
           await tx.insert('itDomains', { id: 'dom-nest-1', name: 'n1.example', kind: 'domain', registrar: 'R' } as never);
-          await assert.rejects(tx.transaction(async (t2) => (await t2.insert('itDomains', { id: 'dom-nest-x', name: 'nx.example' } as never), Promise.reject(new Error('inner refused')))));
+          await assert.rejects(
+            tx.transaction(
+              async (t2) => (
+                await t2.insert('itDomains', { id: 'dom-nest-x', name: 'nx.example' } as never),
+                Promise.reject(new Error('inner refused'))
+              ),
+            ),
+          );
           await tx.insert('itDomains', { id: 'dom-nest-2', name: 'n2.example', kind: 'domain', registrar: 'R' } as never);
           throw new Error('outer refused');
         }),
@@ -136,7 +152,10 @@ describe('import preview on PostgreSQL keeps nothing', () => {
       assert.equal((await store.list('itDomains', {})).length, start.domains);
       return r;
     });
-    assert.deepEqual(p.rows.map((r) => r.ok), [true, false, true]);
+    assert.deepEqual(
+      p.rows.map((r) => r.ok),
+      [true, false, true],
+    );
     assert.match(p.rows[1].problems.join(' '), /160|long|at most/i);
     assert.equal(p.canImport, false);
     assert.deepEqual(await persisted(), start);
@@ -181,11 +200,14 @@ describe('import preview on PostgreSQL keeps nothing', () => {
     assert.ok(again.alreadyImported);
     assert.equal(again.canImport, false);
     const loser = winner === 'it-mgr' ? 'it-mgr-2' : 'it-mgr';
-    await assert.rejects(as(loser, (svc, _s, u) => svc.orgImport.commit(u, 'itDomain', null, CLEAN, b.fingerprint)), /already imported/);
+    await assert.rejects(
+      as(loser, (svc, _s, u) => svc.orgImport.commit(u, 'itDomain', null, CLEAN, b.fingerprint)),
+      /already imported/,
+    );
     assert.deepEqual(await persisted(), end);
   });
 
-  it('N2: with the OK module installed a load needs the backup checked and the CEO OK of the last one; the database refuses anyone else\'s OK', async () => {
+  it("N2: with the OK module installed a load needs the backup checked and the CEO OK of the last one; the database refuses anyone else's OK", async () => {
     const a = await connect(url.toString());
     try {
       await a.query(readFileSync(path('db/modules/bulk-load-ok-v1.sql'), 'utf8'));
@@ -202,18 +224,40 @@ describe('import preview on PostgreSQL keeps nothing', () => {
     assert.deepEqual([first.counts.inFile, first.counts.loaded, first.counts.refused], [2, 2, 0]);
     const who = first.by === 'Synthetic IT Manager' ? 'it-mgr' : 'it-mgr-2';
     const p2 = who === 'it-mgr-2' ? p : await as('it-mgr', (svc, _s, u) => svc.orgImport.preview(u, 'itDomain', null, NEXT));
-    await assert.rejects(as(who, (svc, _s, u) => svc.orgImport.commit(u, 'itDomain', null, NEXT, p2.fingerprint)), /backup/);
-    await assert.rejects(as(who, (svc, _s, u) => svc.orgImport.commit(u, 'itDomain', null, NEXT, p2.fingerprint, { backup: 'Backup 2 Nov (synthetic)' })), /waiting for the CEO/);
-    // An IT Manager cannot OK, in the app or straight into the table.
-    await assert.rejects(as('it-mgr', (svc, _s, u) => svc.orgImport.okLoad(u, first.id, 'Fine')), /Only the CEO/);
     await assert.rejects(
-      as('it-mgr', (_svc, _s, _u, c) => c.query('INSERT INTO prima.org_import_oks(id,data) VALUES($1,$2)', ['x', { id: 'x', receiptId: first.id, importerId: 'it-mgr-2', byId: 'it-mgr' }])),
+      as(who, (svc, _s, u) => svc.orgImport.commit(u, 'itDomain', null, NEXT, p2.fingerprint)),
+      /backup/,
+    );
+    await assert.rejects(
+      as(who, (svc, _s, u) => svc.orgImport.commit(u, 'itDomain', null, NEXT, p2.fingerprint, { backup: 'Backup 2 Nov (synthetic)' })),
+      /waiting for the CEO/,
+    );
+    // An IT Manager cannot OK, in the app or straight into the table.
+    await assert.rejects(
+      as('it-mgr', (svc, _s, u) => svc.orgImport.okLoad(u, first.id, 'Fine')),
+      /Only the CEO/,
+    );
+    await assert.rejects(
+      as('it-mgr', (_svc, _s, _u, c) =>
+        c.query('INSERT INTO prima.org_import_oks(id,data) VALUES($1,$2)', [
+          'x',
+          { id: 'x', receiptId: first.id, importerId: 'it-mgr-2', byId: 'it-mgr' },
+        ]),
+      ),
       /row-level security/,
     );
-    await assert.rejects(as('ceo-syn', (svc, _s, u) => svc.orgImport.okLoad(u, first.id, '')), /comment/);
+    await assert.rejects(
+      as('ceo-syn', (svc, _s, u) => svc.orgImport.okLoad(u, first.id, '')),
+      /comment/,
+    );
     await as('ceo-syn', (svc, _s, u) => svc.orgImport.okLoad(u, first.id, 'Counts match the file (synthetic).'));
-    await assert.rejects(as('ceo-syn', (svc, _s, u) => svc.orgImport.okLoad(u, first.id, 'Again')), /already OK/);
-    const r = await as(who, (svc, _s, u) => svc.orgImport.commit(u, 'itDomain', null, NEXT, p2.fingerprint, { backup: 'Backup 2 Nov (synthetic)' }));
+    await assert.rejects(
+      as('ceo-syn', (svc, _s, u) => svc.orgImport.okLoad(u, first.id, 'Again')),
+      /already OK/,
+    );
+    const r = await as(who, (svc, _s, u) =>
+      svc.orgImport.commit(u, 'itDomain', null, NEXT, p2.fingerprint, { backup: 'Backup 2 Nov (synthetic)' }),
+    );
     assert.equal(r.backup, 'Backup 2 Nov (synthetic)');
     // The importer sees the OK on their own load.
     const mine = await as(who, (svc, _s, u) => svc.orgImport.loads(u));

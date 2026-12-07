@@ -1,7 +1,10 @@
 import type { LedgerReadiness } from './ledger';
 
 /** One recipient as Outlook shows it. */
-export interface EmailAddress { name: string; address: string }
+export interface EmailAddress {
+  name: string;
+  address: string;
+}
 /** The copy Prima keeps of ONE email a staff member chose to attach. Plain text; no files or inline images. */
 export interface EmailSnapshot {
   subject: string;
@@ -16,7 +19,11 @@ export interface EmailSnapshot {
   webLink: string;
   internetMessageId: string;
 }
-export interface JobEmailEvent { at: string; by: string; action: 'attached' | 'removed' | 'expired' }
+export interface JobEmailEvent {
+  at: string;
+  by: string;
+  action: 'attached' | 'removed' | 'expired';
+}
 /**
  * One attached email. `snapshot` becomes null when the person removes it or when the 30-day keep period ends;
  * the stub (who, when, Outlook link) stays so the job still shows that an email was attached.
@@ -60,12 +67,26 @@ export class MemoryJobEmailStore implements JobEmailStore {
   }
   async insert(userId: string, record: JobEmailRecord) {
     if (record.attachedBy !== userId) throw new Error('Owner mismatch.');
-    if ([...this.rows.values()].some(r => r.jobId === record.jobId && r.attachedByTenantId === record.attachedByTenantId && r.attachedByOid === record.attachedByOid && r.canonicalMessageId === record.canonicalMessageId && !r.removedAt)) return 'duplicate';
+    if (
+      [...this.rows.values()].some(
+        (r) =>
+          r.jobId === record.jobId &&
+          r.attachedByTenantId === record.attachedByTenantId &&
+          r.attachedByOid === record.attachedByOid &&
+          r.canonicalMessageId === record.canonicalMessageId &&
+          !r.removedAt,
+      )
+    )
+      return 'duplicate';
     this.rows.set(record.id, structuredClone(record));
     return 'ok';
   }
   async list(_userId: string, jobId: string, limit: number) {
-    return [...this.rows.values()].filter(r => r.jobId === jobId).sort((a, b) => b.attachedAt.localeCompare(a.attachedAt)).slice(0, limit).map(r => structuredClone(r));
+    return [...this.rows.values()]
+      .filter((r) => r.jobId === jobId)
+      .sort((a, b) => b.attachedAt.localeCompare(a.attachedAt))
+      .slice(0, limit)
+      .map((r) => structuredClone(r));
   }
   async get(_userId: string, jobId: string, id: string) {
     const r = this.rows.get(id);
@@ -79,8 +100,10 @@ export class MemoryJobEmailStore implements JobEmailStore {
   }
   /** Test helper mirroring the privileged retention job. */
   expire(now: Date) {
-    for (const r of this.rows.values()) if (r.snapshot && Date.parse(r.expiresAt) <= now.getTime()) {
-      r.snapshot = null; r.events.push({ at: now.toISOString(), by: 'retention', action: 'expired' });
-    }
+    for (const r of this.rows.values())
+      if (r.snapshot && Date.parse(r.expiresAt) <= now.getTime()) {
+        r.snapshot = null;
+        r.events.push({ at: now.toISOString(), by: 'retention', action: 'expired' });
+      }
   }
 }

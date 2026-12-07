@@ -30,10 +30,14 @@ describe('Keep periods and board pay settings (PostgreSQL)', () => {
   let db: Db;
   const bytes = new BackendArchiveBytes(new MemoryFiles());
   const as = <R>(id: string, fn: (svc: PrimaService, u: User) => Promise<R>) =>
-    db.asUser(id, (svc, u) => {
-      svc.archiveBytes = bytes;
-      return fn(svc, u);
-    }, () => NOW);
+    db.asUser(
+      id,
+      (svc, u) => {
+        svc.archiveBytes = bytes;
+        return fn(svc, u);
+      },
+      () => NOW,
+    );
 
   before(async () => {
     await resetDb(URL, NOW);
@@ -48,7 +52,10 @@ describe('Keep periods and board pay settings (PostgreSQL)', () => {
     const before = await as('u-cm-sasa', (svc, u) => svc.archiveKeepBoard(u));
     assert.equal(before.installed, false);
     assert.equal(before.years.finance, 7);
-    await assert.rejects(as('u-pdpa', (svc, u) => svc.setArchiveKeep(u, { folder: 'letters', years: 2 }, 'Letters kept two years')), /not (installed|switched on)/);
+    await assert.rejects(
+      as('u-pdpa', (svc, u) => svc.setArchiveKeep(u, { folder: 'letters', years: 2 }, 'Letters kept two years')),
+      /not (installed|switched on)/,
+    );
     const mod = readFileSync(resolve(__dirname, '../../../../db/modules/archive-keep-v1.sql'), 'utf8');
     await admin(mod);
     await admin(mod);
@@ -61,23 +68,50 @@ describe('Keep periods and board pay settings (PostgreSQL)', () => {
   it('lists a paper past its period for its own unit only, and a taken-out paper is never opened', async () => {
     const f = await as('u-cm-sasa', async (svc, u) => {
       const data = Buffer.from('%PDF-1.4 old letter');
-      const s = await svc.archive.start(u, { fileName: 'old letter.pdf', size: data.length, folder: 'letters', docDate: '2020-01-10', title: 'Old letter' });
+      const s = await svc.archive.start(u, {
+        fileName: 'old letter.pdf',
+        size: data.length,
+        folder: 'letters',
+        docDate: '2020-01-10',
+        title: 'Old letter',
+      });
       await svc.archive.part(u, s.id, 0, data.toString('base64'));
       return (await svc.archive.finish(u, s.id, { checked: true, docDate: '2020-01-10' })).file;
     });
     assert.equal((await as('u-cm-sasa', (svc, u) => svc.archive.list(u, { status: 'past_keep' }))).pastKeep, 1);
     assert.equal((await as('u-cm-arsh', (svc, u) => svc.archive.list(u, { status: 'past_keep' }))).pastKeep, 0);
     await as('u-cm-sasa', (svc, u) => svc.archive.takeOutPastKeep(u, f.id, 'No longer needed (synthetic)'));
-    await assert.rejects(as('u-cm-sasa', (svc, u) => svc.archive.open(u, f.id)), /taken out/);
+    await assert.rejects(
+      as('u-cm-sasa', (svc, u) => svc.archive.open(u, f.id)),
+      /taken out/,
+    );
     const row = (await admin(`SELECT data FROM prima.archive_files WHERE id = $1`, [f.id])).rows[0].data;
     assert.equal(row.status, 'set_aside');
   });
 
-  it('the Finance Director saves board pay on PWVSB\'s Finance record; HR cannot', async () => {
-    await assert.rejects(as('u-pwvsb-hr', (svc, u) => svc.setBoardPay(u, { effectiveFrom: '2026-11', settings: { on: false }, reason: 'Testing it off' })), /Finance Director or the CEO/);
+  it("the Finance Director saves board pay on PWVSB's Finance record; HR cannot", async () => {
+    await assert.rejects(
+      as('u-pwvsb-hr', (svc, u) => svc.setBoardPay(u, { effectiveFrom: '2026-11', settings: { on: false }, reason: 'Testing it off' })),
+      /Finance Director or the CEO/,
+    );
     // The seeded November staff pay is already sent for approval, so the change starts from December.
-    await assert.rejects(as('u-fd', (svc, u) => svc.setBoardPay(u, { effectiveFrom: '2026-11', settings: { epfMode: 'fixed', epfValue: 500 }, reason: 'Board agreed a cap (synthetic)' })), /already sent for approval or paid/);
-    await as('u-fd', (svc, u) => svc.setBoardPay(u, { effectiveFrom: '2026-12', settings: { epfMode: 'fixed', epfValue: 500 }, reason: 'Board agreed a cap (synthetic)' }));
+    await assert.rejects(
+      as('u-fd', (svc, u) =>
+        svc.setBoardPay(u, {
+          effectiveFrom: '2026-11',
+          settings: { epfMode: 'fixed', epfValue: 500 },
+          reason: 'Board agreed a cap (synthetic)',
+        }),
+      ),
+      /already sent for approval or paid/,
+    );
+    await as('u-fd', (svc, u) =>
+      svc.setBoardPay(u, {
+        effectiveFrom: '2026-12',
+        settings: { epfMode: 'fixed', epfValue: 500 },
+        reason: 'Board agreed a cap (synthetic)',
+      }),
+    );
     const row = (await admin(`SELECT data FROM prima.fin_status WHERE id = $1`, [`fin-${GROUP_EMPLOYER_ID}`])).rows[0].data;
     assert.equal(row.boardPay.at(-1).epfMode, 'fixed');
     const view = await as('u-pwvsb-hr', (svc, u) => svc.boardPayBoard(u));

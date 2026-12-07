@@ -73,7 +73,9 @@ export function ReportsView() {
           </>
         }
       />
-      {editing && data.editList && <ReportListEditor list={data.editList} departments={data.departments} onDone={() => setEditing(false)} />}
+      {editing && data.editList && (
+        <ReportListEditor list={data.editList} departments={data.departments} onDone={() => setEditing(false)} />
+      )}
       <AutoReportsPanel />
       {data.mine.length > 0 && (
         <>
@@ -96,7 +98,9 @@ export function ReportsView() {
           <Empty title="No report is due from you." />
         </Card>
       )}
-      <Help className="muted small">The starting list is a proposal; the Director Office Administrator changes it with Change the report list.</Help>
+      <Help className="muted small">
+        The starting list is a proposal; the Director Office Administrator changes it with Change the report list.
+      </Help>
     </div>
   );
 }
@@ -158,7 +162,13 @@ function MineRow({ m }: { m: Reports['mine'][number] }) {
           )}
           <label className="field">
             <span className="label">Note (optional)</span>
-            <input className="input" aria-label="Report note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="input"
+              aria-label="Report note"
+              placeholder="Note (optional)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </label>
           <ErrorNotice error={act.error} />
           <div className="ld-actions">
@@ -203,7 +213,13 @@ const boardFrom = (b: BoardRow) => (b.def.from === 'company' ? 'Every company' :
 
 /** P107: the board as a data table; a row opens who has sent under it, as the old folded rows did. */
 const BOARD_COLUMNS: DtColumn<BoardRow>[] = [
-  { id: 'name', label: 'Report', value: (b) => b.def.name, phone: 'title', render: (b) => <span className="ld-row-title">{b.def.name}</span> },
+  {
+    id: 'name',
+    label: 'Report',
+    value: (b) => b.def.name,
+    phone: 'title',
+    render: (b) => <span className="ld-row-title">{b.def.name}</span>,
+  },
   { id: 'period', label: 'Period', value: (b) => b.period.label, sort: false, phone: 'sub' },
   { id: 'due', label: 'Due', value: (b) => b.period.due, sort: 'date' },
   { id: 'from', label: 'From', value: boardFrom, translate: true, hideBelow: 1100 },
@@ -261,7 +277,13 @@ function Board({ board }: { board: NonNullable<Reports['board']> }) {
         <span className="muted small">Latest period due for each report</span>
       </div>
       <Stats>
-        <Stat label="Reports on the list" value={board.length} icon={<FileTextIcon />} tone="info" onClick={() => table.set({ f: { show: '', from: '' } })} />
+        <Stat
+          label="Reports on the list"
+          value={board.length}
+          icon={<FileTextIcon />}
+          tone="info"
+          onClick={() => table.set({ f: { show: '', from: '' } })}
+        />
         <Stat label="Sent on time" value={onTime} tone="ok" />
         <Stat label="Sent late" value={late} tone={late ? 'warn' : 'ok'} onClick={() => table.set({ f: { show: 'late' } })} />
         <Stat label="Not sent" value={missing} tone={missing ? 'crit' : 'ok'} onClick={() => table.set({ f: { show: 'missing' } })} />
@@ -320,7 +342,9 @@ function BoardDetail({ b }: { b: BoardRow }) {
           </tbody>
         </table>
       </div>
-      {b.totals.unknown > 0 && <p className="muted small ld-pad">{b.totals.unknown} companies are not on the app yet, so their reports are Unknown.</p>}
+      {b.totals.unknown > 0 && (
+        <p className="muted small ld-pad">{b.totals.unknown} companies are not on the app yet, so their reports are Unknown.</p>
+      )}
     </div>
   );
 }
@@ -334,14 +358,24 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
   const [note, setNote] = useState('');
   const set = (i: number, patch: Partial<Def>) => setDefs(defs.map((d, j) => (j === i ? { ...d, ...patch } : d)));
   return (
-    <Drawer title="Report list" sub="Who sends what, how often and when it is due. A report taken off the list keeps its history." onClose={onDone}>
+    <Drawer
+      title="Report list"
+      sub="Who sends what, how often and when it is due. A report taken off the list keeps its history."
+      onClose={onDone}
+    >
       <div className="ld-editor">
         {defs.map((d, i) => (
           <fieldset key={d.id || `new-${i}`} className="ld-def">
             <legend className="ld-def-legend">{d.name || 'New report'}</legend>
             <label className="field">
               <span className="label">Report name</span>
-              <input className="input" aria-label="Report name" placeholder="Report name" value={d.name} onChange={(e) => set(i, { name: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Report name"
+                placeholder="Report name"
+                value={d.name}
+                onChange={(e) => set(i, { name: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">What it covers</span>
@@ -356,7 +390,12 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
             <div className="ld-form">
               <label className="field">
                 <span className="label">Sent by</span>
-                <select className="select" aria-label="Sent by" value={d.from} onChange={(e) => set(i, { from: e.target.value as Def['from'] })}>
+                <select
+                  className="select"
+                  aria-label="Sent by"
+                  value={d.from}
+                  onChange={(e) => set(i, { from: e.target.value as Def['from'] })}
+                >
                   <option value="company">Every company</option>
                   <option value="department">A central department</option>
                 </select>
@@ -407,7 +446,13 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
               {d.frequency === 'yearly' || d.frequency === 'once' ? (
                 <label className="field">
                   <span className="label">Due date</span>
-                  <input className="input" type="date" aria-label="Due date" value={d.dueOn ?? ''} onChange={(e) => set(i, { dueOn: e.target.value })} />
+                  <input
+                    className="input"
+                    type="date"
+                    aria-label="Due date"
+                    value={d.dueOn ?? ''}
+                    onChange={(e) => set(i, { dueOn: e.target.value })}
+                  />
                 </label>
               ) : (
                 <label className="field">
@@ -458,7 +503,13 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
         <div className="ld-sticky">
           <label className="field">
             <span className="label">What changed and why</span>
-            <input className="input" aria-label="What changed" placeholder="What changed and why" value={note} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="input"
+              aria-label="What changed"
+              placeholder="What changed and why"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </label>
           <ErrorNotice error={act.error} />
           <div className="ld-actions">

@@ -1,21 +1,20 @@
-import { can } from "./access";
-import { isGroupRole } from "./access";
-import { seesArmsDetail } from "./access";
-import { registerRollout } from "./rollouts";
-import { RULES } from "./rules";
-import { unitHeadsOf } from "./unit-heads";
-import { registerWall } from "./walls";
-import type { User } from "./types";
-import type { Vault } from "./types";
-import type { ArmsRequest } from "./types";
-import type { ArmsTradeDetail } from "./types";
-import type { Firearm } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { SiteAlarm } from "./types";
-import { addDays } from "./time";
-import { toMs } from "./time";
-
+import { can } from './access';
+import { isGroupRole } from './access';
+import { seesArmsDetail } from './access';
+import { registerRollout } from './rollouts';
+import { RULES } from './rules';
+import { unitHeadsOf } from './unit-heads';
+import { registerWall } from './walls';
+import type { User } from './types';
+import type { Vault } from './types';
+import type { ArmsRequest } from './types';
+import type { ArmsTradeDetail } from './types';
+import type { Firearm } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { SiteAlarm } from './types';
+import { addDays } from './time';
+import { toMs } from './time';
 
 /**
  * Special Operations rollout (slice 4A): the Arms Control, CMS and Transport departments sign in once the CEO starts
@@ -138,7 +137,8 @@ export function armsRequestNeeds(r: Pick<ArmsRequest, 'kind' | 'fromState' | 'to
     // The police are told of every movement, service trip, disposal and loss; they approve buying, crossing a state,
     // transfers, disposal and trade.
     notice: k === 'MOVE' || k === 'SERVICE' || k === 'LOSS_REPORT' || k === 'TRANSFER' || k === 'DISPOSE',
-    approval: k === 'ACQUIRE' || k === 'TRANSFER' || k === 'DISPOSE' || k === 'TRADE_BUY' || k === 'TRADE_SELL' || (k === 'MOVE' && interstate),
+    approval:
+      k === 'ACQUIRE' || k === 'TRANSFER' || k === 'DISPOSE' || k === 'TRADE_BUY' || k === 'TRADE_SELL' || (k === 'MOVE' && interstate),
   };
 }
 
@@ -183,7 +183,10 @@ export const ENDORSED_RETURN_DAYS = 3;
  * import licence, then KDN approval of the papers, then shipping, arrival and declaration, then the endorsed licence
  * back within 3 days. Returns why a step cannot be recorded yet; null means it can.
  */
-export function importStepBlocked(im: NonNullable<ArmsTradeDetail['import']>, step: 'cpo' | 'kdn' | 'customs' | 'shipped' | 'arrived' | 'declared' | 'endorsed'): string | null {
+export function importStepBlocked(
+  im: NonNullable<ArmsTradeDetail['import']>,
+  step: 'cpo' | 'kdn' | 'customs' | 'shipped' | 'arrived' | 'declared' | 'endorsed',
+): string | null {
   if (step === 'cpo') return null;
   if (!im.cpo) return 'Record the CPO import licence first.';
   if (step === 'kdn') return null;
@@ -210,7 +213,15 @@ export function endorsedReturn(im: NonNullable<ArmsTradeDetail['import']>, today
  * How each CMS app event shows on Prima's CMS desk. Info events (clock-ins, checkpoints, plates allowed) are counted,
  * never raised as alarms; everything else becomes an alarm row the operator acknowledges and closes.
  */
-export const CMS_INFO_KINDS = new Set(['GUARD_CLOCKED_IN', 'PATROL_CHECKPOINT', 'GATE_PLATE_ALLOWED', 'GATE_VISITOR_ARRIVED', 'DEVICE_ONLINE', 'ALARM_RESTORED', 'SYSTEM_STATUS']);
+export const CMS_INFO_KINDS = new Set([
+  'GUARD_CLOCKED_IN',
+  'PATROL_CHECKPOINT',
+  'GATE_PLATE_ALLOWED',
+  'GATE_VISITOR_ARRIVED',
+  'DEVICE_ONLINE',
+  'ALARM_RESTORED',
+  'SYSTEM_STATUS',
+]);
 export function cmsAlarmKind(kind: string): SiteAlarm['kind'] | null {
   if (CMS_INFO_KINDS.has(kind)) return null;
   if (kind === 'INTRUSION' || kind === 'DOOR_FORCED') return 'INTRUSION';

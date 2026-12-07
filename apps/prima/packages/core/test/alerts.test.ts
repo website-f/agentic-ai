@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, alertItem, inAppAlerts, generateDataset, myt, planAlerts, renderAlertEmail, renderTeamsCard, type AlertItem, type HomeItem } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  alertItem,
+  inAppAlerts,
+  generateDataset,
+  myt,
+  planAlerts,
+  renderAlertEmail,
+  renderTeamsCard,
+  type AlertItem,
+  type HomeItem,
+} from '../src';
 
 // Alerts to Teams and email (staff usability rule 7, Fauzan 4-5 Nov 2026). Mock data only.
 const TODAY = '2026-11-05';
@@ -8,9 +20,16 @@ const fresh = () => {
   const ds = generateDataset({ today: TODAY, now: NOW });
   return { ds, svc: new PrimaService(new MemoryStore(ds), () => NOW) };
 };
-const item = (over: Partial<HomeItem> = {}): HomeItem => ({ tone: 'crit', tag: 'P1 case', title: 'Fence broken', detail: 'Sasa · C-1', go: { view: 'cases', caseId: 'c1', companyId: 'co1' }, ...over });
+const item = (over: Partial<HomeItem> = {}): HomeItem => ({
+  tone: 'crit',
+  tag: 'P1 case',
+  title: 'Fence broken',
+  detail: 'Sasa · C-1',
+  go: { view: 'cases', caseId: 'c1', companyId: 'co1' },
+  ...over,
+});
 
-describe('alert items come from each person\'s own to-do', () => {
+describe("alert items come from each person's own to-do", () => {
   it('gives an IT executive their own jobs, and the IT Manager the jobs waiting for a check, never their own', async () => {
     const { svc, ds } = fresh();
     const ex1 = await svc.user('u-it-ex1');
@@ -22,7 +41,9 @@ describe('alert items come from each person\'s own to-do', () => {
     const others = ds.itJobs.filter((j) => j.assigneeId !== ex1.id).map((j) => `${j.ref}:`);
     expect(items.filter((i) => i.tag === 'IT job' && others.some((r) => i.title.startsWith(r)))).toEqual([]);
     const mgrItems = await svc.alertItems(mgr);
-    const ownChecks = mgrItems.filter((i) => i.tag === 'IT job to check' && ds.itJobs.some((j) => j.assigneeId === mgr.id && i.title.startsWith(`${j.ref}:`)));
+    const ownChecks = mgrItems.filter(
+      (i) => i.tag === 'IT job to check' && ds.itJobs.some((j) => j.assigneeId === mgr.id && i.title.startsWith(`${j.ref}:`)),
+    );
     expect(ownChecks).toEqual([]);
   });
 
@@ -90,7 +111,11 @@ describe('what is sent and when', () => {
     const ex1 = await svc.user('u-it-ex1');
     const bell = await svc.myAlerts(ex1);
     expect(bell.length).toBeGreaterThan(0);
-    expect(bell.map((i) => i.key).sort()).toEqual(inAppAlerts((await svc.alertItems(ex1)).map(alertItem)).map((i) => i.key).sort());
+    expect(bell.map((i) => i.key).sort()).toEqual(
+      inAppAlerts((await svc.alertItems(ex1)).map(alertItem))
+        .map((i) => i.key)
+        .sort(),
+    );
     expect(bell[0].tone).toBe('crit');
   });
 

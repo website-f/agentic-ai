@@ -1,7 +1,18 @@
 // HR database wall (HR Phase 3, slice 3A part 3, 1 Nov 2026): full IC and salary account numbers live in their own
 // tables behind the wall, never on the person record the company and other departments read. Mock data only.
 import { describe, expect, it } from 'vitest';
-import { BadRequest, GROUP_EMPLOYER_ID, MemoryStore, PrimaService, dataWalls, generateDataset, myt, seesStaffAccounts, seesStaffIds, seesStaffNumbersOf } from '../src';
+import {
+  BadRequest,
+  GROUP_EMPLOYER_ID,
+  MemoryStore,
+  PrimaService,
+  dataWalls,
+  generateDataset,
+  myt,
+  seesStaffAccounts,
+  seesStaffIds,
+  seesStaffNumbersOf,
+} from '../src';
 
 const TODAY = '2026-10-26';
 const NOW = myt(TODAY, '10:30');
@@ -44,7 +55,16 @@ describe('HR database wall', () => {
     // A company manager reads their own company's staff numbers only (Fauzan, 1 Nov 2026), never as part of the HR wall.
     // Part Q (13 Nov 2026): a company manager is also a party to the IT policy register.
     // Shared login list (23 Nov 2026): a company manager reads the shared logins of their own company.
-    expect(dataWalls(u('u-cm-sasa'))).toEqual(['staff_company', 'staff_movements', 'corporate', 'legal', 'mandates', 'arms', 'it_policy_party', 'shared_login_company']);
+    expect(dataWalls(u('u-cm-sasa'))).toEqual([
+      'staff_company',
+      'staff_movements',
+      'corporate',
+      'legal',
+      'mandates',
+      'arms',
+      'it_policy_party',
+      'shared_login_company',
+    ]);
     expect(seesStaffNumbersOf(u('u-cm-sasa'), 'co-sasa', 'ids')).toBe(true);
     expect(seesStaffNumbersOf(u('u-cm-sasa'), 'co-arsh', 'ids')).toBe(false);
     expect(seesStaffNumbersOf(u('u-ae-arsh'), 'co-arsh', 'accounts')).toBe(false);
@@ -67,7 +87,10 @@ describe('HR database wall', () => {
     expect(ds.staffIds.find((r) => r.personId === p.id)?.idFull).toBe('880202-10-1234');
     const bc = ds.payChanges.find((c) => c.personId === p.id && c.kind === 'BANK')!;
     expect(JSON.stringify(bc)).not.toContain('5566778899');
-    expect(ds.staffAccounts.find((r) => r.personId === p.id)).toMatchObject({ accountFull: null, pending: { changeId: bc.id, accountFull: '5566778899' } });
+    expect(ds.staffAccounts.find((r) => r.personId === p.id)).toMatchObject({
+      accountFull: null,
+      pending: { changeId: bc.id, accountFull: '5566778899' },
+    });
     // HR sees the full numbers on the form; a refusal clears the waiting account.
     expect((await svc.recordForm(hr, 'officeStaff', p.id, null)).values.idFull).toBe('880202-10-1234');
     await svc.decidePayChange(await svc.user('u-cos'), bc.id, false, 'Wrong bank letter');
@@ -85,7 +108,9 @@ describe('HR database wall', () => {
     const cmForm = await svc.recordForm(cm, 'officeStaff', staff.id, null).catch((e) => e);
     if (!(cmForm instanceof Error)) {
       expect(cmForm.values.idFull).toBe('770707-07-7777');
-      await expect(svc.saveRecord(cm, 'officeStaff', staff.id, null, { ...cmForm.values, idFull: '770707-07-0000' })).rejects.toBeInstanceOf(Error);
+      await expect(
+        svc.saveRecord(cm, 'officeStaff', staff.id, null, { ...cmForm.values, idFull: '770707-07-0000' }),
+      ).rejects.toBeInstanceOf(Error);
     }
     expect(ds.staffIds.find((r) => r.personId === staff.id)?.idFull).toBe('770707-07-7777');
     // Another company's manager never gets it.
@@ -97,7 +122,15 @@ describe('HR database wall', () => {
   it('still catches a supplier paid into a staff salary account, from behind the wall', async () => {
     const { ds, svc } = fresh();
     const staff = ds.people.find((x) => x.role === 'office' && x.status === 'active')!;
-    ds.staffAccounts.push({ id: staff.id, personId: staff.id, companyId: staff.companyId, accountFull: '9988776655', pending: null, updatedAt: NOW, updatedBy: 'test' });
+    ds.staffAccounts.push({
+      id: staff.id,
+      personId: staff.id,
+      companyId: staff.companyId,
+      accountFull: '9988776655',
+      pending: null,
+      updatedAt: NOW,
+      updatedBy: 'test',
+    });
     const sup = ds.purSuppliers[0];
     if (!sup) return;
     sup.bank = { ...sup.bank, account: '9988776655', verifiedBy: null, verifiedOn: null };

@@ -31,10 +31,22 @@ describe('Intercompany balances agreed on both sides (suggestion 12)', () => {
     expect(ex[0].text).toMatch(/record this company/);
     // A team that does not act on co-09 cannot record its side.
     await expect(
-      svc.financeControls.icAction(t2, 'co-09', 'record', { period: P, withId: 'pwvsb', kind: 'management_fee', balance: -5000, sqlRef: 'x' }),
+      svc.financeControls.icAction(t2, 'co-09', 'record', {
+        period: P,
+        withId: 'pwvsb',
+        kind: 'management_fee',
+        balance: -5000,
+        sqlRef: 'x',
+      }),
     ).rejects.toThrow();
     // co-09 books only RM4,800: the sides differ by RM200.
-    await svc.financeControls.icAction(de2, 'co-09', 'record', { period: P, withId: 'pwvsb', kind: 'management_fee', balance: -4800, sqlRef: 'IC-PWVSB' });
+    await svc.financeControls.icAction(de2, 'co-09', 'record', {
+      period: P,
+      withId: 'pwvsb',
+      kind: 'management_fee',
+      balance: -4800,
+      sqlRef: 'IC-PWVSB',
+    });
     ex = finIcExceptions(F('pwvsb'), 'pwvsb', P);
     expect(ex[0].text).toMatch(/differ by RM200.00/);
     // The close of either company shows it.
@@ -42,7 +54,12 @@ describe('Intercompany balances agreed on both sides (suggestion 12)', () => {
     expect(JSON.stringify(check)).toMatch(/Intercompany management fee/);
     // Nobody who entered a side explains it; a reviewer who entered neither does.
     await expect(
-      svc.financeControls.icAction(de1, 'co-09', 'explain', { period: P, withId: 'pwvsb', kind: 'management_fee', comment: 'Timing difference' }),
+      svc.financeControls.icAction(de1, 'co-09', 'explain', {
+        period: P,
+        withId: 'pwvsb',
+        kind: 'management_fee',
+        comment: 'Timing difference',
+      }),
     ).rejects.toThrow();
     await svc.financeControls.icAction(dep, 'co-09', 'explain', {
       period: P,
@@ -101,7 +118,12 @@ describe('13-week cash forecast (suggestion 13)', () => {
     // A large payment due makes a week short, shown to the FD.
     const big = finCash13({ ...f, cash13: [], payments: [] }, [], TODAY);
     expect(big.opening).toBe(100000);
-    await svc.financeControls.cash13Action(de1, 'pwvsb', 'add', { direction: 'out', on: '2026-11-03', amount: 5000000, label: 'Mock land deposit' });
+    await svc.financeControls.cash13Action(de1, 'pwvsb', 'add', {
+      direction: 'out',
+      on: '2026-11-03',
+      amount: 5000000,
+      label: 'Mock land deposit',
+    });
     expect((await svc.financeControls.home(fd)).some((t) => /short of cash within 13 weeks/.test(t.title))).toBe(true);
     // Reviewing needs a reviewer and a comment.
     await expect(svc.financeControls.cash13Action(de1, 'pwvsb', 'review', { comment: 'ok' })).rejects.toThrow();

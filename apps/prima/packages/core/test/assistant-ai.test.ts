@@ -1,7 +1,17 @@
 // The Prima helper's online reader (kind 'assistant'): only what the rules missed goes online, with private numbers
 // taken out; every value is checked and marked for the person. Synthetic data only; no provider is called.
 import { describe, expect, it } from 'vitest';
-import { ASSISTANT_ACTIONS, MemoryStore, PrimaService, assistantAiFill, assistantAiInput, assistantAiScrub, assistantAiValue, generateDataset, myt } from '../src';
+import {
+  ASSISTANT_ACTIONS,
+  MemoryStore,
+  PrimaService,
+  assistantAiFill,
+  assistantAiInput,
+  assistantAiScrub,
+  assistantAiValue,
+  generateDataset,
+  myt,
+} from '../src';
 
 const TODAY = '2026-11-23';
 const NOW = myt(TODAY, '10:00');
@@ -18,11 +28,34 @@ describe('online reader for the Prima helper', () => {
   });
 
   it('asks only for the empty plain fields, and checks each value', () => {
-    const draft = { actionId: 'leave', alternatives: [], skillId: null, values: { kind: 'ANNUAL' }, origins: { kind: 'said' as const }, missing: ['from', 'to', 'reason'], notes: [] };
-    const ask = assistantAiInput({ text: 'cuti tahunan minggu depan Isnin sampai Rabu', today: TODAY, actions: [leave], draft, actionChosen: false })!;
+    const draft = {
+      actionId: 'leave',
+      alternatives: [],
+      skillId: null,
+      values: { kind: 'ANNUAL' },
+      origins: { kind: 'said' as const },
+      missing: ['from', 'to', 'reason'],
+      notes: [],
+    };
+    const ask = assistantAiInput({
+      text: 'cuti tahunan minggu depan Isnin sampai Rabu',
+      today: TODAY,
+      actions: [leave],
+      draft,
+      actionChosen: false,
+    })!;
     expect(ask.fields.map((f) => f.name)).toEqual(['from', 'to', 'illness', 'clinic', 'mcNo']);
     expect(ask.jobs).toEqual([]);
-    const filled = assistantAiFill(draft, leave, ask, { job: null, values: [{ name: 'from', value: '2026-11-30' }, { name: 'to', value: '2026-12-02' }, { name: 'kind', value: 'SICK' }, { name: 'mcNo', value: '' }, { name: 'clinic', value: '2026-13-40' }] });
+    const filled = assistantAiFill(draft, leave, ask, {
+      job: null,
+      values: [
+        { name: 'from', value: '2026-11-30' },
+        { name: 'to', value: '2026-12-02' },
+        { name: 'kind', value: 'SICK' },
+        { name: 'mcNo', value: '' },
+        { name: 'clinic', value: '2026-13-40' },
+      ],
+    });
     expect(filled.values).toMatchObject({ kind: 'ANNUAL', from: '2026-11-30', to: '2026-12-02' });
     expect(filled.origins.from).toBe('ai');
     expect(filled.origins.kind).toBe('said'); // a value the rules found is never replaced

@@ -29,9 +29,13 @@ Switch date (Fauzan, 8 Nov 2026): Prima takes over guard pay on 1 August 2027 (r
 | View | Group leaders; company manager for their own company | Read only. |
 | Payslips | The guard or officer, on their Duty screen | Paid months only. |
 
-Rule `PAY-GUARD` (`RULES.guardPayroll`): `primaPays: false` until Fauzan picks the JA switch date. While off, every run
-is a trial compared with JA's payroll feed for the same company and month (headcount, gross, net, difference), never
-marked paid. The database refuses a trial stored as paid (`guard_pay_runs_trial_unpaid`).
+Rule `PAY-GUARD` (`RULES.guardPayroll`): `primaPays: true` since Fauzan's go of 7 Dec 2026 (card "Full build, on now
+everywhere"; "Ja app also run. We do parallel. With data import from ja app."). Every company's run is approved, paid
+and gives payslips. JA keeps running beside Prima: each month is still compared with JA's imported salary file (guard by
+guard) or JA's payroll feed. When JA shows a guard of the month already paid (a pay date on the salary file line, or the
+feed's month marked paid), the bank, e-wallet and cash files and "Mark paid" wait until Finance ticks "I checked: nobody
+is paid twice"; the audit records it. With the rule turned off, a run is a trial again, never marked paid; the database
+refuses a trial stored as paid (`guard_pay_runs_trial_unpaid`).
 
 ## Paying out (Fauzan, 6 Nov 2026)
 

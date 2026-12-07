@@ -1631,7 +1631,7 @@ export const SOPS_IT: Sop[] = [
       en: 'The screen works; the recovery targets are proposals for IT and Fauzan to confirm.',
       ms: 'Skrin berfungsi; sasaran pemulihan masih cadangan untuk disahkan oleh IT dan Fauzan.',
     },
-    source: { doc: 'docs/MASTERPLAN_LEDGER_2026-11-03.md', decided: 'Fauzan, 24 Oct 2026 (V15), rule BCM-RTO' },
+    source: { doc: 'docs/archive/MASTERPLAN_LEDGER_2026-11-03.md', decided: 'Fauzan, 24 Oct 2026 (V15), rule BCM-RTO' },
     words: 'backup sandaran restore pulih continuity kesinambungan disaster bencana drill latihan server pelayan',
   },
   {

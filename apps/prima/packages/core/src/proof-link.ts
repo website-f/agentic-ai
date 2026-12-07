@@ -1,4 +1,3 @@
-
 /**
  * SharePoint files as proof, by link (Fauzan, 4 Nov 2026, staff usability rule 6: "SharePoint files by link, no
  * copies"). Staff paste the link of a file that already sits in their department's or company's SharePoint; Prima keeps
@@ -31,8 +30,7 @@ export const PROOF_LINK_REASONS = {
   format: 'Paste the SharePoint link of the file (it starts with https:// and has sharepoint.com in it).',
   personal: 'This link is in a personal OneDrive. Save the file in the department or company SharePoint and paste that link.',
   host: 'This link is not in the group SharePoint. Paste the link from your department or company SharePoint.',
-  sharing:
-    'This is a sharing link. In SharePoint choose Copy link, then "People with existing access", and paste that link.',
+  sharing: 'This is a sharing link. In SharePoint choose Copy link, then "People with existing access", and paste that link.',
   folder: 'Paste the link of the file itself, not the folder or the library.',
   page: 'Paste the link of the file itself, not a SharePoint page or setting.',
 } as const;

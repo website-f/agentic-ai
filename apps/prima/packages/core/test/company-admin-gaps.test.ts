@@ -9,7 +9,11 @@ import { AccessDenied, BadRequest, MemoryStore, OFFICE_DESKS, PrimaService, RULE
 const TODAY = '2026-10-26';
 const NOW = myt(TODAY, '10:30');
 let n = 0;
-const doc = () => ({ kind: 'document' as const, name: `Bill ${++n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 bill ${n}`).toString('base64')}` });
+const doc = () => ({
+  kind: 'document' as const,
+  name: `Bill ${++n}.pdf`,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 bill ${n}`).toString('base64')}`,
+});
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -41,7 +45,11 @@ describe('D1: executives prepare office requests, the head checks and sends', ()
     const board = await svc.expenseBoard(ae);
     expect(board.can.office).toBe(true);
     expect(board.can.sendOffice).toBe(false);
-    const r = await svc.saveExpense(ae, { kind: 'OFFICE', companyId: 'co-arsh', period: '2026-10', category: 'UTILITIES', lines: [{ item: 'Electricity', amount: 412.5 }] }, [doc()]);
+    const r = await svc.saveExpense(
+      ae,
+      { kind: 'OFFICE', companyId: 'co-arsh', period: '2026-10', category: 'UTILITIES', lines: [{ item: 'Electricity', amount: 412.5 }] },
+      [doc()],
+    );
     // The executive's send goes to the head, not the Chief of Staff.
     expect((await svc.submitExpense(ae, r.id)).status).toBe('head_check');
     expect((await svc.expenseBoard(cos)).requests.find((x) => x.id === r.id)!.canCos).toBe(false);
@@ -56,7 +64,18 @@ describe('D1: executives prepare office requests, the head checks and sends', ()
     await expect(svc.decideExpense(cm, r.id, 'approve', ' ')).rejects.toThrow(/reason/);
     await svc.decideExpense(cm, r.id, 'return', 'Attach the full bill, both pages');
     expect((await svc.expenseBoard(ae)).requests.find((x) => x.id === r.id)!.canEdit).toBe(true);
-    await svc.saveExpense(ae, { id: r.id, kind: 'OFFICE', companyId: 'co-arsh', period: '2026-10', category: 'UTILITIES', lines: [{ item: 'Electricity', amount: 412.5 }] }, [doc()]);
+    await svc.saveExpense(
+      ae,
+      {
+        id: r.id,
+        kind: 'OFFICE',
+        companyId: 'co-arsh',
+        period: '2026-10',
+        category: 'UTILITIES',
+        lines: [{ item: 'Electricity', amount: 412.5 }],
+      },
+      [doc()],
+    );
     await svc.submitExpense(ae, r.id);
     const sent = await svc.decideExpense(cm, r.id, 'approve', 'Matches the TNB bill');
     expect(sent.status).toBe('submitted');
@@ -68,17 +87,33 @@ describe('D1: executives prepare office requests, the head checks and sends', ()
   it("keeps the head's own request going straight to the Chief of Staff, and refuses branch managers and other companies", async () => {
     const { svc, ds } = fresh();
     const cm = await svc.user('u-cm-arsh');
-    const r = await svc.saveExpense(cm, { kind: 'OFFICE', companyId: 'co-arsh', period: '2026-10', category: 'RENT', lines: [{ item: 'Office rent', amount: 1800 }] }, [doc()]);
+    const r = await svc.saveExpense(
+      cm,
+      { kind: 'OFFICE', companyId: 'co-arsh', period: '2026-10', category: 'RENT', lines: [{ item: 'Office rent', amount: 1800 }] },
+      [doc()],
+    );
     expect((await svc.submitExpense(cm, r.id)).status).toBe('submitted');
     const ae = await svc.user('u-ae-arsh');
     await expect(
-      svc.saveExpense(ae, { kind: 'OFFICE', companyId: 'co-sasa', period: '2026-10', category: 'RENT', lines: [{ item: 'Rent', amount: 1 }] }),
+      svc.saveExpense(ae, {
+        kind: 'OFFICE',
+        companyId: 'co-sasa',
+        period: '2026-10',
+        category: 'RENT',
+        lines: [{ item: 'Rent', amount: 1 }],
+      }),
     ).rejects.toBeInstanceOf(AccessDenied);
     const bm = ds.users.find((u) => u.role === 'admin_exec' && u.branchId);
     if (bm) {
       const u = await svc.user(bm.id);
       await expect(
-        svc.saveExpense(u, { kind: 'OFFICE', companyId: u.companyIds[0], period: '2026-10', category: 'RENT', lines: [{ item: 'Rent', amount: 1 }] }),
+        svc.saveExpense(u, {
+          kind: 'OFFICE',
+          companyId: u.companyIds[0],
+          period: '2026-10',
+          category: 'RENT',
+          lines: [{ item: 'Rent', amount: 1 }],
+        }),
       ).rejects.toBeInstanceOf(AccessDenied);
     }
     // An executive sees only office requests, never an Operations Manager's claim.
@@ -95,14 +130,26 @@ describe('The company watches operations and HR, and keeps its sign-offs (Fauzan
       expect(can(u, g, TODAY, 'view', 'co-sasa')).toBe(true);
       expect(can(u, g, TODAY, 'hr.profile', 'co-sasa')).toBe(true);
       expect(can(u, g, TODAY, 'case.raise', 'co-sasa')).toBe(true);
-      for (const a of ['roster.edit', 'roster.publish', 'attendance.lock', 'attendance.followup', 'case.update', 'site.patrol', 'site.visit'] as const)
+      for (const a of [
+        'roster.edit',
+        'roster.publish',
+        'attendance.lock',
+        'attendance.followup',
+        'case.update',
+        'site.patrol',
+        'site.visit',
+      ] as const)
         expect(can(u, g, TODAY, a, 'co-sasa')).toBe(false);
     }
     // Sign-offs the head keeps: closing a case, deciding discipline, authorising leave; quotations stay.
-    for (const a of ['case.close', 'attendance.discipline', 'leave.request', 'commercial.approve'] as const) expect(can(cm, g, TODAY, a, 'co-sasa')).toBe(true);
-    for (const a of ['case.close', 'attendance.discipline', 'leave.request', 'commercial.approve'] as const) expect(can(ae, g, TODAY, a, 'co-sasa')).toBe(false);
+    for (const a of ['case.close', 'attendance.discipline', 'leave.request', 'commercial.approve'] as const)
+      expect(can(cm, g, TODAY, a, 'co-sasa')).toBe(true);
+    for (const a of ['case.close', 'attendance.discipline', 'leave.request', 'commercial.approve'] as const)
+      expect(can(ae, g, TODAY, a, 'co-sasa')).toBe(false);
     // The HR file: the company sees it, HR keeps it.
-    const guard = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.nationality === 'MY' && p.status === 'active')!;
+    const guard = ds.people.find(
+      (p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.nationality === 'MY' && p.status === 'active',
+    )!;
     const prof = await svc.guardProfile(cm, guard.id);
     expect(prof.hiring.canUpload).toBe(false);
     await expect(svc.uploadHiringDoc(ae, guard.id, 'AGREEMENT', [doc()])).rejects.toBeInstanceOf(AccessDenied);
@@ -116,7 +163,15 @@ describe('The company watches operations and HR, and keeps its sign-offs (Fauzan
     const { svc } = fresh();
     const [cm, ae] = await Promise.all(['u-cm-sasa', 'u-ae-sasa'].map((id) => svc.user(id)));
     const pdf = doc();
-    const c = await svc.raiseCase(ae, { companyId: 'co-sasa', siteId: null, type: 'COMPLAINT', severity: 'P3', title: 'Invoice query', description: '', proof: [pdf] });
+    const c = await svc.raiseCase(ae, {
+      companyId: 'co-sasa',
+      siteId: null,
+      type: 'COMPLAINT',
+      severity: 'P3',
+      title: 'Invoice query',
+      description: '',
+      proof: [pdf],
+    });
     await svc.updateCase(ae, c.id, 'resolve', 'Credit note sent', [doc()]);
     // Nobody closes what they resolved; the head closes it.
     expect((await svc.updateCase(cm, c.id, 'close', 'Client agreed')).status).toBe('closed');

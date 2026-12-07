@@ -103,7 +103,8 @@ export interface ClipPartIn {
 }
 
 const REF = /^[A-Za-z0-9._:-]{1,80}$/;
-const isTime = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) && Number.isFinite(Date.parse(v));
+const isTime = (v: unknown): v is string =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) && Number.isFinite(Date.parse(v));
 const optRef = (v: unknown) => v === undefined || v === null || (typeof v === 'string' && REF.test(v));
 const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
@@ -120,7 +121,8 @@ export function clipPartIn(b: unknown, r: ClipRules): ClipPartIn | string {
   if (sec <= 0 || sec > r.maxSec) return `A clip is 1 to ${r.maxSec} seconds`;
   if (typeof x.reason !== 'string' || x.reason.trim().length < 3 || x.reason.length > 300) return 'Give a reason (3 to 300 characters)';
   if (!CLIP_MIMES.includes(x.mime as ClipMime)) return 'mime is video/mp4 or video/webm';
-  if (!Number.isInteger(x.sizeBytes) || (x.sizeBytes as number) < 1 || (x.sizeBytes as number) > r.maxBytes) return `A clip is at most ${r.maxBytes} bytes`;
+  if (!Number.isInteger(x.sizeBytes) || (x.sizeBytes as number) < 1 || (x.sizeBytes as number) > r.maxBytes)
+    return `A clip is at most ${r.maxBytes} bytes`;
   if (typeof x.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(x.sha256)) return 'sha256 is 64 hex characters';
   const parts = Math.ceil((x.sizeBytes as number) / r.partBytes);
   if (x.parts !== parts) return `A clip of ${x.sizeBytes} bytes is ${parts} part(s) of ${r.partBytes} bytes`;
@@ -149,7 +151,19 @@ export function clipPartIn(b: unknown, r: ClipRules): ClipPartIn | string {
 
 /** The same export sent again must carry the same description; a part never changes a clip already started. */
 export function sameClip(c: CmsClip, p: ClipPartIn): boolean {
-  return c.siteId === p.siteId && c.gateRef === p.gateRef && c.cmsEventId === p.eventId && c.requestId === p.requestId && c.deviceId === p.deviceId && c.from === p.from && c.to === p.to && c.mime === p.mime && c.sizeBytes === p.sizeBytes && c.sha256 === p.sha256 && c.parts === p.parts;
+  return (
+    c.siteId === p.siteId &&
+    c.gateRef === p.gateRef &&
+    c.cmsEventId === p.eventId &&
+    c.requestId === p.requestId &&
+    c.deviceId === p.deviceId &&
+    c.from === p.from &&
+    c.to === p.to &&
+    c.mime === p.mime &&
+    c.sizeBytes === p.sizeBytes &&
+    c.sha256 === p.sha256 &&
+    c.parts === p.parts
+  );
 }
 
 export function b64Length(s: string): number {
@@ -172,7 +186,10 @@ export function videoKindOf(bytes: Uint8Array): ClipMime | null {
 }
 
 /** Joins the parts in order and checks the whole: size, hash and kind. */
-export function assembleClip(c: Pick<CmsClip, 'sizeBytes' | 'sha256' | 'mime' | 'parts'>, parts: Pick<CmsClipPart, 'n' | 'data'>[]): { bytes: Uint8Array } | { problem: string } {
+export function assembleClip(
+  c: Pick<CmsClip, 'sizeBytes' | 'sha256' | 'mime' | 'parts'>,
+  parts: Pick<CmsClipPart, 'n' | 'data'>[],
+): { bytes: Uint8Array } | { problem: string } {
   const sorted = [...parts].sort((a, b) => a.n - b.n);
   if (sorted.length !== c.parts || sorted.some((p, i) => p.n !== i || !p.data)) return { problem: 'parts missing' };
   const bytes = new Uint8Array(c.sizeBytes);

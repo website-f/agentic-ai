@@ -95,8 +95,16 @@ const PKK_ROWS: FormRow[] = [
 
 /** PKK Nepal guard sites: BORANG PERMOHONAN BARANG (NEPAL GUARD) and its summary (update 5 Nov 2026). */
 const NEPAL_ROWS: FormRow[] = [
-  plain('shirt_ss', 'Baju Biasa / Short Sleeve (White T. Poly)', { sizes: SHIRT, variants: ['Lelaki', 'Perempuan'], aliases: ['White Short Sleeve', 'Short Sleeve'] }),
-  plain('shirt_ls', 'Baju Biasa / Long Sleeve (White T. Poly)', { sizes: JACKET, variants: ['Lelaki', 'Perempuan'], aliases: ['White T Poly Long Sleeve', 'Long Sleeve'] }),
+  plain('shirt_ss', 'Baju Biasa / Short Sleeve (White T. Poly)', {
+    sizes: SHIRT,
+    variants: ['Lelaki', 'Perempuan'],
+    aliases: ['White Short Sleeve', 'Short Sleeve'],
+  }),
+  plain('shirt_ls', 'Baju Biasa / Long Sleeve (White T. Poly)', {
+    sizes: JACKET,
+    variants: ['Lelaki', 'Perempuan'],
+    aliases: ['White T Poly Long Sleeve', 'Long Sleeve'],
+  }),
   plain('pants', 'Seluar T.Poly', { sizes: PANTS, aliases: ['Seluar'] }),
   plain('box_pants', 'Box Pants', { sizes: PANTS, aliases: ['Box Pant'] }),
   plain('shoes', 'Guard Shoes', { sizes: SHOES, aliases: ['Kasut'] }),
@@ -252,7 +260,8 @@ export const STORE_FORMS: Record<FormContract, StoreForm> = {
 };
 
 /** One box on a paper form: the row, the size and the tick (colour or cut). */
-export const formCellKey = (row: string, size: string | null | undefined, variant: string | null | undefined) => `${row}|${size ?? ''}|${variant ?? ''}`;
+export const formCellKey = (row: string, size: string | null | undefined, variant: string | null | undefined) =>
+  `${row}|${size ?? ''}|${variant ?? ''}`;
 
 const norm = (v: string | null | undefined) =>
   String(v ?? '')
@@ -273,7 +282,14 @@ const VARIANT_WORDS: Record<string, string[]> = {
  * name starts with the row's name (or an alias), whose size is the box's size, and whose name carries the tick's word.
  * Two or more candidates, or none, give null: the box stays "Lain-lain" for the store to link. Never a guess.
  */
-export function matchFormCell(row: FormRow, size: string | null, variant: string | null, items: StockItem[], links: Record<string, Id> = {}, contract?: FormContract): StockItem | null {
+export function matchFormCell(
+  row: FormRow,
+  size: string | null,
+  variant: string | null,
+  items: StockItem[],
+  links: Record<string, Id> = {},
+  contract?: FormContract,
+): StockItem | null {
   const linked = contract ? links[`${contract}|${formCellKey(row.key, size, variant)}`] : undefined;
   if (linked) return items.find((x) => x.id === linked) ?? null;
   const names = [row.name, ...(row.aliases ?? [])].map(norm).filter(Boolean);
@@ -308,7 +324,15 @@ export function uomOf(it: Pick<StockItem, 'uom' | 'multiUom' | 'multiRate'>) {
 /** SQL's columns: Qty in the bigger unit, the loose base units left over, the rate, and the base quantity (SQty). */
 export function uomSplit(baseQty: number, it: Pick<StockItem, 'uom' | 'multiUom' | 'multiRate'>) {
   const u = uomOf(it);
-  if (!u.rate || !u.multi) return { qty: null as number | null, uom: null as string | null, loose: null as number | null, rate: null as number | null, sqty: baseQty, suom: u.base };
+  if (!u.rate || !u.multi)
+    return {
+      qty: null as number | null,
+      uom: null as string | null,
+      loose: null as number | null,
+      rate: null as number | null,
+      sqty: baseQty,
+      suom: u.base,
+    };
   const qty = Math.trunc(baseQty / u.rate);
   const loose = Math.round((baseQty - qty * u.rate) * 1000) / 1000;
   return { qty, uom: u.multi, loose: loose || null, rate: u.rate, sqty: baseQty, suom: u.base };
@@ -377,12 +401,14 @@ export async function formsPdf(pages: PdfPage[]): Promise<Uint8Array> {
     let y = H - M;
     let pageNo = 1;
     const foot = () => {
-      if (p.footer !== undefined) page.drawText(latin(`${p.footer}${p.footer ? '   ' : ''}${pageNo}`), { x: W - M - 120, y: M - 18, size: 7, font, color: grey });
+      if (p.footer !== undefined)
+        page.drawText(latin(`${p.footer}${p.footer ? '   ' : ''}${pageNo}`), { x: W - M - 120, y: M - 18, size: 7, font, color: grey });
     };
     const top = (first: boolean) => {
       if (!first && !p.repeatTitle) return;
       page.drawText(latin(p.title), { x: M, y: y - 12, size: 12, font: bold, color: black });
-      if (p.corner) page.drawText(latin(p.corner), { x: W - M - font.widthOfTextAtSize(latin(p.corner), 8), y: y - 10, size: 8, font, color: black });
+      if (p.corner)
+        page.drawText(latin(p.corner), { x: W - M - font.widthOfTextAtSize(latin(p.corner), 8), y: y - 10, size: 8, font, color: black });
       y -= 22;
       const half = (W - 2 * M) / 2;
       for (let k = 0; k < p.header.length; k += 2) {

@@ -11,8 +11,20 @@ type History = Awaited<ReturnType<typeof api.finSettings>>['history'][number];
 const HISTORY_COLUMNS: DtColumn<History>[] = [
   { id: 'by', label: 'Who', value: (h) => h.set.by, render: (h) => <span className="fin-strong">{h.set.by}</span>, phone: 'title' },
   { id: 'why', label: 'Why', value: (h) => h.set.comment, sort: false, phone: 'sub' },
-  { id: 'at', label: 'When', value: (h) => h.set.at, sort: 'date', render: (h) => <span className="fin-nowrap">{dateTimeLabel(h.set.at)}</span> },
-  { id: 'from', label: 'In force from', value: (h) => h.set.effectiveFrom ?? null, sort: 'date', render: (h) => h.set.effectiveFrom ?? '–' },
+  {
+    id: 'at',
+    label: 'When',
+    value: (h) => h.set.at,
+    sort: 'date',
+    render: (h) => <span className="fin-nowrap">{dateTimeLabel(h.set.at)}</span>,
+  },
+  {
+    id: 'from',
+    label: 'In force from',
+    value: (h) => h.set.effectiveFrom ?? null,
+    sort: 'date',
+    render: (h) => h.set.effectiveFrom ?? '–',
+  },
 ];
 
 /**
@@ -31,8 +43,12 @@ export function FinanceSettingsTab() {
   const keys = Object.keys(data.limits) as (keyof typeof data.limits)[];
   const save = async () => {
     const values: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(draft)) if (v.trim() !== '') values[k] = k === 'selfBilledBy' || k === 'approvalMethod' ? v.trim() : Number(v);
-    const r = await act.run(() => api.finSetSettings(values, comment, from || undefined), from ? `Settings saved, in force from ${from}.` : 'Settings saved.');
+    for (const [k, v] of Object.entries(draft))
+      if (v.trim() !== '') values[k] = k === 'selfBilledBy' || k === 'approvalMethod' ? v.trim() : Number(v);
+    const r = await act.run(
+      () => api.finSetSettings(values, comment, from || undefined),
+      from ? `Settings saved, in force from ${from}.` : 'Settings saved.',
+    );
     if (r) {
       setDraft({});
       setComment('');
@@ -44,17 +60,22 @@ export function FinanceSettingsTab() {
     <>
       <p className="notice" data-tone="info">
         The Finance Director (or the CEO) sets these for every company. Each change needs a comment and is kept.
-        {data.set ? ` Last changed by ${data.set.by} on ${dateTimeLabel(data.set.at)}: ${data.set.comment}` : ' Nothing changed yet: the proposed defaults apply.'}
+        {data.set
+          ? ` Last changed by ${data.set.by} on ${dateTimeLabel(data.set.at)}: ${data.set.comment}`
+          : ' Nothing changed yet: the proposed defaults apply.'}
       </p>
       {data.upcoming && (
         <p className="notice" data-tone="warn">
-          A change by {data.upcoming.set.by} takes effect on {data.upcoming.set.effectiveFrom}: {data.upcoming.set.comment}. Until then the values below stay in force.
+          A change by {data.upcoming.set.by} takes effect on {data.upcoming.set.effectiveFrom}: {data.upcoming.set.comment}. Until then the
+          values below stay in force.
         </p>
       )}
       <ErrorNotice error={act.error} />
       <Card
         title="Limits and rules in force"
-        sub={data.canSet ? 'Type a new value only where it changes; the current value shows in grey' : 'Set by the Finance Director or the CEO'}
+        sub={
+          data.canSet ? 'Type a new value only where it changes; the current value shows in grey' : 'Set by the Finance Director or the CEO'
+        }
         flush
         footer={
           data.canSet ? (
@@ -126,7 +147,9 @@ export function FinanceSettingsTab() {
                 className="input fin-w-md"
                 aria-label="Where payments are approved"
                 value={draft.approvalMethod ?? data.values.approvalMethod}
-                onChange={(e) => setDraft((d) => ({ ...d, approvalMethod: e.target.value === data.values.approvalMethod ? '' : e.target.value }))}
+                onChange={(e) =>
+                  setDraft((d) => ({ ...d, approvalMethod: e.target.value === data.values.approvalMethod ? '' : e.target.value }))
+                }
               >
                 <option value="prima">In Prima</option>
                 <option value="teams" disabled={!data.teamsReady}>
@@ -196,14 +219,25 @@ function StartBooks({ rows, onSaved }: { rows: { companyId: string; name: string
                 </label>
                 <label className="field">
                   <span className="label">Year ends (month-day)</span>
-                  <input className="input fin-w-sm" value={fyEnd} onChange={(e) => setFyEnd(e.target.value)} aria-invalid={!fyOk} placeholder="12-31" />
+                  <input
+                    className="input fin-w-sm"
+                    value={fyEnd}
+                    onChange={(e) => setFyEnd(e.target.value)}
+                    aria-invalid={!fyOk}
+                    placeholder="12-31"
+                  />
                   {!fyOk && <span className="help fin-warn">Month and day, such as 12-31 or 06-30.</span>}
                 </label>
                 <button
                   className="btn btn-primary btn-sm"
                   disabled={act.busy || !fyOk}
                   onClick={async () => {
-                    if (await act.run(() => api.finStartBooks(r.companyId, { team: Number(team), fyEnd: fyEnd.trim() }), `Books started for ${r.name}.`)) {
+                    if (
+                      await act.run(
+                        () => api.finStartBooks(r.companyId, { team: Number(team), fyEnd: fyEnd.trim() }),
+                        `Books started for ${r.name}.`,
+                      )
+                    ) {
                       setOpen(null);
                       onSaved();
                     }
@@ -249,7 +283,12 @@ function TeamPanel({ rows, onSaved }: { rows: { companyId: string; name: string;
               className="btn btn-primary btn-sm"
               disabled={act.busy}
               onClick={async () => {
-                if (await act.run(() => api.finSetSettings({ teams: Object.fromEntries(changed) }, comment), `${changed.length} company(ies) moved.`)) {
+                if (
+                  await act.run(
+                    () => api.finSetSettings({ teams: Object.fromEntries(changed) }, comment),
+                    `${changed.length} company(ies) moved.`,
+                  )
+                ) {
                   setMoves({});
                   setComment('');
                   onSaved();
@@ -303,7 +342,18 @@ function TeamPanel({ rows, onSaved }: { rows: { companyId: string; name: string;
  * Financial year ends (Finance 27 M2, Fauzan 2 Nov 2026): every company's year ends 31 December; the Finance Director
  * or the CEO changes one company's year end with a reason, and the change is kept.
  */
-function YearEndPanel({ rows, onSaved }: { rows: { companyId: string; name: string; fyEnd: string; fyEndHistory: { from: string; to: string; by: string; at: string; comment: string }[] }[]; onSaved: () => void }) {
+function YearEndPanel({
+  rows,
+  onSaved,
+}: {
+  rows: {
+    companyId: string;
+    name: string;
+    fyEnd: string;
+    fyEndHistory: { from: string; to: string; by: string; at: string; comment: string }[];
+  }[];
+  onSaved: () => void;
+}) {
   const act = useAction();
   const [ends, setEnds] = useState<Record<string, string>>({});
   const [comment, setComment] = useState('');
@@ -314,7 +364,8 @@ function YearEndPanel({ rows, onSaved }: { rows: { companyId: string; name: stri
       <div className="panel-head">
         <h3>Financial year ends</h3>
         <Help className="muted small">
-          Every company's financial year ends on 31 December. Change one only when its year end really differs (MM-DD, for example 06-30); the reason and the old date are kept.
+          Every company's financial year ends on 31 December. Change one only when its year end really differs (MM-DD, for example 06-30);
+          the reason and the old date are kept.
         </Help>
       </div>
       <ErrorNotice error={act.error} />
@@ -336,7 +387,8 @@ function YearEndPanel({ rows, onSaved }: { rows: { companyId: string; name: stri
                   {r.fyEndHistory.length > 0 && (
                     <span className="muted small">
                       {' '}
-                      · was {r.fyEndHistory[r.fyEndHistory.length - 1].from}, changed by {r.fyEndHistory[r.fyEndHistory.length - 1].by}: {r.fyEndHistory[r.fyEndHistory.length - 1].comment}
+                      · was {r.fyEndHistory[r.fyEndHistory.length - 1].from}, changed by {r.fyEndHistory[r.fyEndHistory.length - 1].by}:{' '}
+                      {r.fyEndHistory[r.fyEndHistory.length - 1].comment}
                     </span>
                   )}
                 </>
@@ -361,7 +413,11 @@ function YearEndPanel({ rows, onSaved }: { rows: { companyId: string; name: stri
           filters={[{ id: 'fyEnd', label: 'Year end', value: (r) => r.fyEnd }]}
         />
       </div>
-      {odd.length === 0 && changed.length === 0 && <p className="muted small" style={{ padding: '0 12px' }}>All companies end their year on 31 December.</p>}
+      {odd.length === 0 && changed.length === 0 && (
+        <p className="muted small" style={{ padding: '0 12px' }}>
+          All companies end their year on 31 December.
+        </p>
+      )}
       {changed.length > 0 && (
         <div style={{ padding: 12 }}>
           <label className="field">
@@ -372,7 +428,12 @@ function YearEndPanel({ rows, onSaved }: { rows: { companyId: string; name: stri
             className="btn btn-primary btn-sm"
             disabled={act.busy}
             onClick={async () => {
-              if (await act.run(() => api.finSetSettings({ yearEnds: Object.fromEntries(changed.map(([id, e]) => [id, e.trim()])) }, comment), `${changed.length} year end(s) changed.`)) {
+              if (
+                await act.run(
+                  () => api.finSetSettings({ yearEnds: Object.fromEntries(changed.map(([id, e]) => [id, e.trim()])) }, comment),
+                  `${changed.length} year end(s) changed.`,
+                )
+              ) {
                 setEnds({});
                 setComment('');
                 onSaved();
@@ -424,7 +485,8 @@ function ConfirmPanel({ data, onSaved }: { data: FinSettingsView; onSaved: () =>
         </p>
       ) : (
         <p className="notice" data-tone="warn">
-          Not confirmed yet. The Finance Director confirms the values above (or changes them first) by {data.confirmBy}. A later change needs a new confirmation.
+          Not confirmed yet. The Finance Director confirms the values above (or changes them first) by {data.confirmBy}. A later change
+          needs a new confirmation.
         </p>
       )}
       <ErrorNotice error={act.error} />
@@ -458,7 +520,13 @@ function BudgetLimitPanel({ rows, onSaved }: { rows: FinSettingsView['budgetLimi
           </label>
           <label className="field">
             <span>Limit RM (empty = none)</span>
-            <input className="input fin-w-sm" inputMode="decimal" placeholder="Limit RM (empty = none)" value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <input
+              className="input fin-w-sm"
+              inputMode="decimal"
+              placeholder="Limit RM (empty = none)"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
           </label>
           <label className="field">
             <span>Why (needed)</span>
@@ -553,13 +621,20 @@ function AccountManagerPanel({ data, onSaved }: { data: FinSettingsView; onSaved
             )}
             <label className="field">
               <span>What is delegated and why (needed)</span>
-              <input className="input" placeholder="What is delegated and why (needed)" value={comment} onChange={(e) => setComment(e.target.value)} />
+              <input
+                className="input"
+                placeholder="What is delegated and why (needed)"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+              />
             </label>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || !userId || !level || !comment.trim() || (!all && !picked.length)}
               onClick={async () => {
-                if (await act.run(() => api.finDelegateAm({ userId, level, companies: all ? 'all' : picked, comment }), 'Delegation saved.')) {
+                if (
+                  await act.run(() => api.finDelegateAm({ userId, level, companies: all ? 'all' : picked, comment }), 'Delegation saved.')
+                ) {
                   setComment('');
                   onSaved();
                 }

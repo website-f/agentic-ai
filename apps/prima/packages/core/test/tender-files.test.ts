@@ -50,11 +50,18 @@ describe('tender bid files (Fauzan, 28 Oct 2026)', () => {
     const up = (id: string, p: ReturnType<typeof pdf>) => svc.uploadTenderBidFile(cm, t.id, id, [p]);
     // Fauzan, 1 Dec 2026 ("Make sure files name correctly follow"): Prima saves the file under the name the tender asks
     // for, whatever it was called, so no name carries the company name; only the kind of file must match.
-    await expect(up(tek.id, { ...pdf('Pelan.docx', 'Pelan operasi'), data: 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,UEsDBA==' })).rejects.toThrow(/asks for a \.pdf file/);
+    await expect(
+      up(tek.id, {
+        ...pdf('Pelan.docx', 'Pelan operasi'),
+        data: 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,UEsDBA==',
+      }),
+    ).rejects.toThrow(/asks for a \.pdf file/);
     await up(tek.id, pdf('Sasa Security Services Sdn Bhd - Teknikal.pdf', 'Pelan operasi asal'));
     const savedId = ds.tenders.find((x) => x.id === t.id)!.bidFiles![0].docId!;
     expect(ds.evidenceDocs.find((d) => d.id === savedId)!.name).toBe('Dokumen Teknikal.pdf');
-    await expect(up(tek.id, pdf('Dokumen Teknikal.pdf', 'Disediakan oleh Sasa Security Services Sdn. Bhd.'))).rejects.toThrow(/technical file \(text\)/);
+    await expect(up(tek.id, pdf('Dokumen Teknikal.pdf', 'Disediakan oleh Sasa Security Services Sdn. Bhd.'))).rejects.toThrow(
+      /technical file \(text\)/,
+    );
     await expect(up(tek.id, pdf('Dokumen Teknikal.pdf', 'Pelan operasi', 'Sasa Security Services'))).rejects.toThrow(/\(file properties\)/);
     await up(tek.id, pdf('dokumen teknikal.PDF', 'Sasaran pelan operasi dan rondaan'));
     let row = ds.tenders.find((x) => x.id === t.id)!.bidFiles!;

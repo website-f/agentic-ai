@@ -10,7 +10,14 @@
  */
 import type { Attendance, Case, GateCheckRecord, Id, IsoDate, IsoDateTime, PatrolCheckpoint, PatrolScan, Shift } from './types';
 
-export const FIGURE_NAMES = ['guards_contracted', 'guards_present', 'shortfall_action', 'patrol_rounds_done', 'patrol_rounds_missed', 'incidents_closed'] as const;
+export const FIGURE_NAMES = [
+  'guards_contracted',
+  'guards_present',
+  'shortfall_action',
+  'patrol_rounds_done',
+  'patrol_rounds_missed',
+  'incidents_closed',
+] as const;
 export type FigureName = (typeof FIGURE_NAMES)[number];
 /** Figures counted per shift (D or N); the others are for the whole site. shortfall_action is text. */
 export const SHIFT_FIGURES: readonly FigureName[] = ['guards_contracted', 'guards_present', 'shortfall_action'];
@@ -74,7 +81,13 @@ export interface HomeFeeds {
   /** Build 4, addition 30: CMS alarms at the site once a CMS operator acknowledged them (no command). */
   cmsEvents?: boolean;
 }
-export const NO_FEEDS: HomeFeeds = { dutyCoverage: false, patrolRounds: false, incidentSummary: false, hardwareStatus: false, cmsEvents: false };
+export const NO_FEEDS: HomeFeeds = {
+  dutyCoverage: false,
+  patrolRounds: false,
+  incidentSummary: false,
+  hardwareStatus: false,
+  cmsEvents: false,
+};
 
 const MYT = 8 * 3_600_000;
 /** D for a shift starting 06:00 to 17:59 Malaysia time, else N. */
@@ -84,13 +97,19 @@ export function shiftCodeOf(start: IsoDateTime): ShiftCode {
 }
 
 /** The input the OM sends; returns the problem in plain words, or null. Values are whole numbers 0 to 999. */
-export function figuresProblem(input: { period?: { kind?: unknown; from?: unknown; to?: unknown }; figures?: unknown; source?: unknown }): string | null {
+export function figuresProblem(input: {
+  period?: { kind?: unknown; from?: unknown; to?: unknown };
+  figures?: unknown;
+  source?: unknown;
+}): string | null {
   const p = input.period;
   if (!p || (p.kind !== 'day' && p.kind !== 'month')) return 'Choose a day or a month.';
   const re = /^\d{4}-\d{2}-\d{2}$/;
-  if (typeof p.from !== 'string' || typeof p.to !== 'string' || !re.test(p.from) || !re.test(p.to) || p.to < p.from) return 'The dates are not valid.';
+  if (typeof p.from !== 'string' || typeof p.to !== 'string' || !re.test(p.from) || !re.test(p.to) || p.to < p.from)
+    return 'The dates are not valid.';
   if (p.kind === 'day' && p.from !== p.to) return 'A day has one date.';
-  if (p.kind === 'month' && (p.from.slice(8) !== '01' || p.from.slice(0, 7) !== p.to.slice(0, 7))) return 'A month runs from its 1st to its last day.';
+  if (p.kind === 'month' && (p.from.slice(8) !== '01' || p.from.slice(0, 7) !== p.to.slice(0, 7)))
+    return 'A month runs from its 1st to its last day.';
   if (!FIGURE_SOURCES.includes(input.source as FigureSource)) return 'Say where the figures come from.';
   if (!Array.isArray(input.figures) || input.figures.length === 0) return 'Enter at least one figure. Leave out what was not recorded.';
   if (input.figures.length > 40) return 'Too many figures.';
@@ -99,7 +118,8 @@ export function figuresProblem(input: { period?: { kind?: unknown; from?: unknow
     if (!f || !FIGURE_NAMES.includes(f.name as FigureName)) return 'Unknown figure.';
     const name = f.name as FigureName;
     const perShift = SHIFT_FIGURES.includes(name);
-    if (perShift ? f.shift !== 'D' && f.shift !== 'N' : f.shift != null) return `${FIGURE_LABEL[name]}: ${perShift ? 'choose the shift' : 'not per shift'}.`;
+    if (perShift ? f.shift !== 'D' && f.shift !== 'N' : f.shift != null)
+      return `${FIGURE_LABEL[name]}: ${perShift ? 'choose the shift' : 'not per shift'}.`;
     const k = `${name}:${f.shift ?? ''}`;
     if (seen.has(k)) return `${FIGURE_LABEL[name]} is entered twice.`;
     seen.add(k);
@@ -107,7 +127,8 @@ export function figuresProblem(input: { period?: { kind?: unknown; from?: unknow
       if (typeof f.text !== 'string' || f.text.trim().length < 3 || f.text.length > 300) return 'Say what was done about the shortfall.';
       if (f.value != null) return 'The shortfall action is words, not a number.';
     } else {
-      if (typeof f.value !== 'number' || !Number.isInteger(f.value) || f.value < 0 || f.value > 999) return `${FIGURE_LABEL[name]} must be a whole number. Leave it out if it was not recorded.`;
+      if (typeof f.value !== 'number' || !Number.isInteger(f.value) || f.value < 0 || f.value > 999)
+        return `${FIGURE_LABEL[name]} must be a whole number. Leave it out if it was not recorded.`;
       if (f.text != null) return `${FIGURE_LABEL[name]} is a number only.`;
     }
   }
@@ -116,7 +137,11 @@ export function figuresProblem(input: { period?: { kind?: unknown; from?: unknow
 
 /** Keeps only the fields a figure carries, in a fixed order. */
 export function cleanFigures(figures: HomeFigure[]): HomeFigure[] {
-  return figures.map((f) => ({ name: f.name, ...(SHIFT_FIGURES.includes(f.name) ? { shift: f.shift } : {}), ...(f.name === 'shortfall_action' ? { text: String(f.text).trim() } : { value: f.value }) }));
+  return figures.map((f) => ({
+    name: f.name,
+    ...(SHIFT_FIGURES.includes(f.name) ? { shift: f.shift } : {}),
+    ...(f.name === 'shortfall_action' ? { text: String(f.text).trim() } : { value: f.value }),
+  }));
 }
 
 const dateOfMyt = (iso: IsoDateTime) => new Date(Date.parse(iso) + MYT).toISOString().slice(0, 10);
@@ -154,9 +179,13 @@ export function suggestFigures(
     let rounds = 0;
     for (const m of days.values()) rounds += Math.min(...data.checkpoints.map((c) => m.get(c.id) ?? 0));
     figures.push({ name: 'patrol_rounds_done', value: rounds });
-    notes.push('Patrol rounds done counts full rounds (every checkpoint tapped). Rounds missed depend on the site plan: enter them yourself.');
+    notes.push(
+      'Patrol rounds done counts full rounds (every checkpoint tapped). Rounds missed depend on the site plan: enter them yourself.',
+    );
   } else notes.push('No patrol checkpoints at this site: patrol rounds are left for you.');
-  const closed = data.cases.filter((c) => (c.status === 'resolved' || c.status === 'closed') && c.events.length && inP(dateOfMyt(c.events[c.events.length - 1].at)));
+  const closed = data.cases.filter(
+    (c) => (c.status === 'resolved' || c.status === 'closed') && c.events.length && inP(dateOfMyt(c.events[c.events.length - 1].at)),
+  );
   figures.push({ name: 'incidents_closed', value: closed.length });
   return { figures, notes };
 }
@@ -170,7 +199,12 @@ export function dutyCoverage(date: IsoDate, shifts: Shift[], attendance: Attenda
     if (!these.length) continue;
     const ids = new Set(these.map((s) => s.id));
     const att = attendance.filter((a) => a.shiftId && ids.has(a.shiftId) && a.clockIn);
-    out.push({ shift: code, contracted: these.length, present: new Set(att.map((a) => a.shiftId)).size, late: att.filter((a) => a.flags.includes('LATE')).length });
+    out.push({
+      shift: code,
+      contracted: these.length,
+      present: new Set(att.map((a) => a.shiftId)).size,
+      late: att.filter((a) => a.flags.includes('LATE')).length,
+    });
   }
   return out;
 }
@@ -188,7 +222,12 @@ export function patrolRoundsByArea(date: IsoDate, checkpoints: PatrolCheckpoint[
 /** The draft lines of a monthly report: security matters only, no guard names. */
 export function monthlyLines(
   month: string,
-  data: { figures: HomeFigures[]; checks: GateCheckRecord[]; cases: Case[]; panics: { times: { received: string; arrived: string | null }; outcome: string | null; test: boolean }[] },
+  data: {
+    figures: HomeFigures[];
+    checks: GateCheckRecord[];
+    cases: Case[];
+    panics: { times: { received: string; arrived: string | null }; outcome: string | null; test: boolean }[];
+  },
 ): string[] {
   const lines: string[] = [];
   // The latest approval of each day.
@@ -198,7 +237,9 @@ export function monthlyLines(
     if (!cur || cur.revision < f.revision) days.set(f.period.from, f);
   }
   const ndays = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
-  lines.push(`Daily figures checked by the OM for ${days.size} of ${ndays} days${days.size < ndays ? '; the other days show as Unknown' : ''}.`);
+  lines.push(
+    `Daily figures checked by the OM for ${days.size} of ${ndays} days${days.size < ndays ? '; the other days show as Unknown' : ''}.`,
+  );
   let short = 0;
   const actions: string[] = [];
   for (const [d, f] of [...days].sort()) {
@@ -216,15 +257,27 @@ export function monthlyLines(
   lines.push(...actions.slice(0, 15));
   const sum = (n: FigureName) => [...days.values()].reduce((t, f) => t + (f.figures.find((x) => x.name === n)?.value ?? 0), 0);
   const has = (n: FigureName) => [...days.values()].some((f) => f.figures.some((x) => x.name === n && x.value != null));
-  if (has('patrol_rounds_done')) lines.push(`Patrol rounds done: ${sum('patrol_rounds_done')}${has('patrol_rounds_missed') ? `; missed: ${sum('patrol_rounds_missed')}` : ''}.`);
-  const closed = data.cases.filter((c) => (c.status === 'resolved' || c.status === 'closed') && c.events.length && dateOfMyt(c.events[c.events.length - 1].at).startsWith(month));
+  if (has('patrol_rounds_done'))
+    lines.push(
+      `Patrol rounds done: ${sum('patrol_rounds_done')}${has('patrol_rounds_missed') ? `; missed: ${sum('patrol_rounds_missed')}` : ''}.`,
+    );
+  const closed = data.cases.filter(
+    (c) =>
+      (c.status === 'resolved' || c.status === 'closed') &&
+      c.events.length &&
+      dateOfMyt(c.events[c.events.length - 1].at).startsWith(month),
+  );
   const bySev = ['P1', 'P2', 'P3', 'P4'].map((s) => [s, closed.filter((c) => c.severity === s).length] as const).filter(([, n]) => n > 0);
-  lines.push(closed.length ? `Incidents closed: ${closed.length} (${bySev.map(([s, n]) => `${s} ${n}`).join(', ')}).` : 'No incidents closed.');
+  lines.push(
+    closed.length ? `Incidents closed: ${closed.length} (${bySev.map(([s, n]) => `${s} ${n}`).join(', ')}).` : 'No incidents closed.',
+  );
   const real = data.panics.filter((p) => !p.test);
   if (real.length) {
     const arrive = real.filter((p) => p.times.arrived).map((p) => (Date.parse(p.times.arrived!) - Date.parse(p.times.received)) / 60_000);
     const avg = arrive.length ? Math.round((arrive.reduce((a, b) => a + b, 0) / arrive.length) * 10) / 10 : null;
-    lines.push(`Resident panics: ${real.length} (${real.filter((p) => p.outcome === 'real').length} real, ${real.filter((p) => p.outcome === 'false').length} false)${avg != null ? `; average ${avg} minutes to arrive` : ''}.`);
+    lines.push(
+      `Resident panics: ${real.length} (${real.filter((p) => p.outcome === 'real').length} real, ${real.filter((p) => p.outcome === 'false').length} false)${avg != null ? `; average ${avg} minutes to arrive` : ''}.`,
+    );
   } else lines.push('No resident panics.');
   const spots = data.checks.filter((c) => c.kind === 'spot');
   const dayChecks = data.checks.filter((c) => c.kind === 'day');

@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction } from '../ui';
 import { DataTable } from '../DataTable';
+import { rm } from '../money';
 
 /**
  * Withholding tax, prepayments and accruals, fixed assets and auditor requests (Fauzan, 2 Nov 2026: suggestions 18, 21,
@@ -11,7 +12,6 @@ import { DataTable } from '../DataTable';
  * and with LHDN. Money to LHDN is checked by a second person; journals are not.
  */
 
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 type Co = FinDesk['companies'][number];
 type Ye = FinControls['yearEnd'];
 type Go = (action: string, input: Record<string, unknown>, msg: string) => Promise<unknown>;
@@ -91,8 +91,8 @@ function WithholdingTax({ v, co }: { v: FinControls; co: Co }) {
       <div className="panel-head">
         <h3>Withholding tax (payments to non-residents)</h3>
         <Help className="muted small fin-intro">
-          When the company pays a non-resident for services, royalty, interest or a contract, tax is withheld and paid to LHDN within one month. Prima works out
-          the tax and the due day; late payment adds 10%.
+          When the company pays a non-resident for services, royalty, interest or a contract, tax is withheld and paid to LHDN within one
+          month. Prima works out the tax and the due day; late payment adds 10%.
         </Help>
         <button className="btn btn-sm" onClick={() => setAdding(!adding)}>
           {adding ? 'Close' : 'Add'}
@@ -197,7 +197,13 @@ function WithholdingTax({ v, co }: { v: FinControls; co: Co }) {
             hideBelow: 1100,
             render: (w) => (w.remitted ? `${dateLabel(w.remitted.on)}, receipt ${w.remitted.receipt}` : '–'),
           },
-          { id: 'status', label: 'Status', value: (w) => whtChip(w)[1], translate: true, render: (w) => <Chip tone={whtChip(w)[0]}>{whtChip(w)[1]}</Chip> },
+          {
+            id: 'status',
+            label: 'Status',
+            value: (w) => whtChip(w)[1],
+            translate: true,
+            render: (w) => <Chip tone={whtChip(w)[0]}>{whtChip(w)[1]}</Chip>,
+          },
         ]}
         filters={[
           {
@@ -230,7 +236,13 @@ function WithholdingTax({ v, co }: { v: FinControls; co: Co }) {
 type Wht = Ye['wht'][number];
 const whtState = (w: Wht) => (w.checked ? 'done' : w.remitted ? 'check' : w.late ? 'late' : 'due');
 const whtChip = (w: Wht): [Parameters<typeof Chip>[0]['tone'], string] =>
-  w.checked ? ['ok', 'Paid and checked'] : w.remitted ? ['warn', 'To check'] : w.late ? ['crit', 'Late'] : ['info', `Due ${dateLabel(w.dueOn)}`];
+  w.checked
+    ? ['ok', 'Paid and checked']
+    : w.remitted
+      ? ['warn', 'To check']
+      : w.late
+        ? ['crit', 'Late']
+        : ['info', `Due ${dateLabel(w.dueOn)}`];
 
 /** The next step for one withholding tax line (pay LHDN, then check), under its row once "Act" is pressed. */
 function WhtLine({ w, go, busy }: { w: Wht; go: Go; busy: boolean }) {
@@ -253,7 +265,13 @@ function WhtLine({ w, go, busy }: { w: Wht; go: Go; busy: boolean }) {
           <button
             className="btn btn-sm btn-primary"
             disabled={busy}
-            onClick={() => go('remit', { whtId: w.id, on: f.on || undefined, receipt: f.receipt, amount: due }, 'Paid to LHDN. Someone else checks it next.')}
+            onClick={() =>
+              go(
+                'remit',
+                { whtId: w.id, on: f.on || undefined, receipt: f.receipt, amount: due },
+                'Paid to LHDN. Someone else checks it next.',
+              )
+            }
           >
             Record payment to LHDN
           </button>
@@ -264,7 +282,11 @@ function WhtLine({ w, go, busy }: { w: Wht; go: Go; busy: boolean }) {
           <Field label="What you checked (receipt, rate, form CP37)">
             <input className="input" value={f.comment ?? ''} onChange={set('comment')} />
           </Field>
-          <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => go('check', { whtId: w.id, comment: f.comment }, 'Checked.')}>
+          <button
+            className="btn btn-sm btn-primary"
+            disabled={busy}
+            onClick={() => go('check', { whtId: w.id, comment: f.comment }, 'Checked.')}
+          >
             Checked
           </button>
         </div>
@@ -288,8 +310,8 @@ function Schedules({ v }: { v: FinControls }) {
       <div className="panel-head">
         <h3>Prepayments and accruals</h3>
         <Help className="muted small fin-intro">
-          A cost paid for many months (insurance, licence, rent ahead) or a cost not yet billed. Prima spreads it month by month; post each month&apos;s journal
-          in SQL Account and type its number here. A month not posted keeps the close open.
+          A cost paid for many months (insurance, licence, rent ahead) or a cost not yet billed. Prima spreads it month by month; post each
+          month&apos;s journal in SQL Account and type its number here. A month not posted keeps the close open.
         </Help>
         <button className="btn btn-sm" onClick={() => setAdding(!adding)}>
           {adding ? 'Close' : 'Add'}
@@ -394,7 +416,7 @@ function ScheduleLine({ s, go, busy, close }: { s: Sched; go: Go; busy: boolean;
   const next = due[0];
   return (
     <div className="fin-block">
-      {(
+      {
         <div className="fin-pt">
           {next && (
             <div className="row fin-end">
@@ -426,12 +448,16 @@ function ScheduleLine({ s, go, busy, close }: { s: Sched; go: Go; busy: boolean;
             <Field label="Stop it (team leader, FD, CEO): reason">
               <input className="input" value={f.why ?? ''} onChange={set('why')} />
             </Field>
-            <button className="btn btn-sm" disabled={busy || !f.why} onClick={() => go('stop', { scheduleId: s.id, comment: f.why }, 'Stopped.')}>
+            <button
+              className="btn btn-sm"
+              disabled={busy || !f.why}
+              onClick={() => go('stop', { scheduleId: s.id, comment: f.why }, 'Stopped.')}
+            >
               Stop
             </button>
           </div>
         </div>
-      )}
+      }
     </div>
   );
 }
@@ -464,11 +490,12 @@ function FixedAssets({ v }: { v: FinControls }) {
         </span>
       </div>
       <p className="muted small fin-intro">
-        {live.length} asset(s), cost {rm(live.reduce((n, a) => n + a.cost, 0))}. Capital allowances for {ca.year}: {rm(ca.total)} (for the tax computation;
-        rates from Schedule 3, to be confirmed by the Finance Director).
+        {live.length} asset(s), cost {rm(live.reduce((n, a) => n + a.cost, 0))}. Capital allowances for {ca.year}: {rm(ca.total)} (for the
+        tax computation; rates from Schedule 3, to be confirmed by the Finance Director).
         {ca.smallValueOverCap > 0 &&
           ` Small value assets are ${rm(ca.smallValueOverCap)} over the RM20,000 yearly cap${ye.taxProfile ? '' : ' (record the tax size: an SME has no cap)'}.`}
-        {ye.agreed[0] && ` Last agreed ${ye.agreed[0].year}: ${ye.agreed[0].diff ? `difference ${rm(ye.agreed[0].diff)} explained` : 'RM0.00 difference'}.`}
+        {ye.agreed[0] &&
+          ` Last agreed ${ye.agreed[0].year}: ${ye.agreed[0].diff ? `difference ${rm(ye.agreed[0].diff)} explained` : 'RM0.00 difference'}.`}
       </p>
       <TaxSize v={v} go={go} busy={act.busy} />
       <ErrorNotice error={act.error} />
@@ -487,7 +514,8 @@ function FixedAssets({ v }: { v: FinControls }) {
             className="btn btn-sm btn-primary"
             disabled={act.busy}
             onClick={async () => {
-              if (await go('agree', { year: Number(g.f.year), sqlCost: Number(g.f.sqlCost), comment: g.f.comment || undefined }, 'Saved.')) setAgree(false);
+              if (await go('agree', { year: Number(g.f.year), sqlCost: Number(g.f.sqlCost), comment: g.f.comment || undefined }, 'Saved.'))
+                setAgree(false);
             }}
           >
             Save
@@ -595,7 +623,7 @@ function AssetLine({ a, go, busy }: { a: Ye['assets'][number]; go: Go; busy: boo
   const { f, set } = useForm();
   return (
     <div className="fin-block">
-      {(
+      {
         <div className="row fin-end">
           <Field label="Disposed on">
             <input className="input" type="date" value={f.on ?? ''} onChange={set('on')} />
@@ -609,12 +637,14 @@ function AssetLine({ a, go, busy }: { a: Ye['assets'][number]; go: Go; busy: boo
           <button
             className="btn btn-sm"
             disabled={busy}
-            onClick={() => go('dispose', { assetId: a.id, on: f.on || undefined, proceeds: Number(f.proceeds || 0), comment: f.comment }, 'Recorded.')}
+            onClick={() =>
+              go('dispose', { assetId: a.id, on: f.on || undefined, proceeds: Number(f.proceeds || 0), comment: f.comment }, 'Recorded.')
+            }
           >
             Save
           </button>
         </div>
-      )}
+      }
     </div>
   );
 }
@@ -634,8 +664,8 @@ function AuditorRequests({ v }: { v: FinControls }) {
       <div className="panel-head">
         <h3>Auditor requests</h3>
         <Help className="muted small fin-intro">
-          Paste the auditor&apos;s list, one item per line, and choose who prepares it. Each item shows on that person&apos;s home until it is sent. {open.length}{' '}
-          open, {ye.audit.length - open.length} sent.
+          Paste the auditor&apos;s list, one item per line, and choose who prepares it. Each item shows on that person&apos;s home until it
+          is sent. {open.length} open, {ye.audit.length - open.length} sent.
         </Help>
         <button className="btn btn-sm" onClick={() => setAdding(!adding)}>
           {adding ? 'Close' : 'Add'}
@@ -696,7 +726,13 @@ function AuditorRequests({ v }: { v: FinControls }) {
             hideBelow: 1100,
             render: (r) => (r.sent ? `${dateLabel(r.sent.on)}: ${r.sent.doc}` : '–'),
           },
-          { id: 'status', label: 'Status', value: auditState, translate: true, render: (r) => <Chip tone={r.sent ? 'ok' : r.late ? 'crit' : 'info'}>{auditState(r)}</Chip> },
+          {
+            id: 'status',
+            label: 'Status',
+            value: auditState,
+            translate: true,
+            render: (r) => <Chip tone={r.sent ? 'ok' : r.late ? 'crit' : 'info'}>{auditState(r)}</Chip>,
+          },
         ]}
         filters={[
           { id: 'year', label: 'Year', value: (r) => String(r.year) },
@@ -713,7 +749,11 @@ function AuditorRequests({ v }: { v: FinControls }) {
                 value={doc[r.id] ?? ''}
                 onChange={(e) => setDoc((x) => ({ ...x, [r.id]: e.target.value }))}
               />
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => go('sent', { requestId: r.id, doc: doc[r.id] }, 'Marked sent.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() => go('sent', { requestId: r.id, doc: doc[r.id] }, 'Marked sent.')}
+              >
                 Sent
               </button>
             </div>
@@ -766,7 +806,12 @@ function TaxSize({ v, go, busy }: { v: FinControls; go: Go; busy: boolean }) {
             onClick={() =>
               go(
                 'profile',
-                { paidUp: Number(f.paidUp), grossIncome: Number(f.grossIncome), bigRelated: f.bigRelated === 'yes', comment: f.comment || undefined },
+                {
+                  paidUp: Number(f.paidUp),
+                  grossIncome: Number(f.grossIncome),
+                  bigRelated: f.bigRelated === 'yes',
+                  comment: f.comment || undefined,
+                },
                 'Saved.',
               )
             }

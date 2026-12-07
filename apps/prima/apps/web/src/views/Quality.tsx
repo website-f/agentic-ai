@@ -36,7 +36,18 @@ import { takeScreenTab } from '../screenTarget';
 
 type Tab = 'register' | 'isopack' | 'procedures' | 'foundation' | 'matrix' | 'faults' | 'suppliers' | 'objectives' | 'documents' | 'review';
 /** P121: the tabs a link may ask for (#quality/faults); the screen still opens only the tabs this person has. */
-const QUALITY_TABS: readonly (Tab | '')[] = ['register', 'isopack', 'procedures', 'foundation', 'matrix', 'faults', 'suppliers', 'objectives', 'documents', 'review'];
+const QUALITY_TABS: readonly (Tab | '')[] = [
+  'register',
+  'isopack',
+  'procedures',
+  'foundation',
+  'matrix',
+  'faults',
+  'suppliers',
+  'objectives',
+  'documents',
+  'review',
+];
 const QUALITY_SOP: Record<Tab, string> = {
   register: 'gov-quality-evidence',
   isopack: 'gov-quality-evidence',
@@ -99,7 +110,9 @@ export function QualityView() {
     return <Loading what="quality and compliance" />;
   }
   const opsTab = tab === 'faults' || tab === 'suppliers' || tab === 'objectives' || tab === 'documents' || tab === 'review';
-  const companies = (opsTab ? (o?.companies ?? []) : (reg.data?.companies ?? mat.data?.companies ?? [])).filter((c) => c.id !== 'pwvsb' || tab === 'register');
+  const companies = (opsTab ? (o?.companies ?? []) : (reg.data?.companies ?? mat.data?.companies ?? [])).filter(
+    (c) => c.id !== 'pwvsb' || tab === 'register',
+  );
   const current = tab === 'register' ? reg.data?.companyId : opsTab ? (o?.companyId ?? undefined) : mat.data?.companyId;
   // Procurement only rates suppliers: a plain screen with no standards or clauses.
   if (o?.role === 'proc' && !hasReg && !hasFnd && !hasMat)
@@ -108,7 +121,9 @@ export function QualityView() {
         <div className="page-head">
           <h1>Supplier ratings</h1>
           <Help className="muted">Rate each supplier on quality, time and paperwork. Prima reminds you when a rating is due.</Help>
-          <span style={{ alignSelf: 'flex-start' }}><SopHelp id="gov-supplier-rating" /></span>
+          <span style={{ alignSelf: 'flex-start' }}>
+            <SopHelp id="gov-supplier-rating" />
+          </span>
         </div>
         <Suppliers data={o} />
       </div>
@@ -120,16 +135,26 @@ export function QualityView() {
         <div className="page-head">
           <h1>Guard skills</h1>
           <Help className="muted">Check that each guard can do the job at their post. Prima reminds you when a check is due.</Help>
-          <span style={{ alignSelf: 'flex-start' }}><SopHelp id="gov-competency" /></span>
+          <span style={{ alignSelf: 'flex-start' }}>
+            <SopHelp id="gov-competency" />
+          </span>
         </div>
         {companies.length > 1 && (
-          <Named label="Company"><Select className="select" aria-label="Company" value={current} onChange={(e) => setCompanyId(e.target.value)} style={{ maxWidth: 360, marginBottom: 8 }}>
-            {companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select></Named>
+          <Named label="Company">
+            <Select
+              className="select"
+              aria-label="Company"
+              value={current}
+              onChange={(e) => setCompanyId(e.target.value)}
+              style={{ maxWidth: 360, marginBottom: 8 }}
+            >
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Named>
         )}
         <Matrix data={mat.data} />
       </div>
@@ -139,23 +164,41 @@ export function QualityView() {
       <div className="page-head">
         <h1>Quality and compliance</h1>
         <p className="muted">
-          One list of what ISO 9001, the PIKM code, ISO 18788, ISO 27001 and ISO 45001 ask for, with the Prima records that show it is done, and what each role needs to be competent. Staff do
-          their normal work once; Prima links it here. Prima never says a company is compliant: a person checks the evidence.
+          One list of what ISO 9001, the PIKM code, ISO 18788, ISO 27001 and ISO 45001 ask for, with the Prima records that show it is done,
+          and what each role needs to be competent. Staff do their normal work once; Prima links it here. Prima never says a company is
+          compliant: a person checks the evidence.
         </p>
         <Help className="notice" data-tone="info">
           Test data. PIKM rows follow the 2022 drafts of Parts 1 and 2. Review and refresher periods approved by the CEO, 8 Nov 2026.
         </Help>
-        <span style={{ alignSelf: 'flex-start' }}><SopHelp id={QUALITY_SOP[tab]} /></span>
+        <span style={{ alignSelf: 'flex-start' }}>
+          <SopHelp id={QUALITY_SOP[tab]} />
+        </span>
       </div>
-      {companies.length > 1 && tab !== 'isopack' && tab !== 'procedures' && tab !== 'foundation' && tab !== 'suppliers' && tab !== 'objectives' && tab !== 'documents' && tab !== 'review' && (
-        <Named label="Company"><Select className="select" aria-label="Company" value={current} onChange={(e) => setCompanyId(e.target.value)} style={{ maxWidth: 360, marginBottom: 8 }}>
-          {companies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select></Named>
-      )}
+      {companies.length > 1 &&
+        tab !== 'isopack' &&
+        tab !== 'procedures' &&
+        tab !== 'foundation' &&
+        tab !== 'suppliers' &&
+        tab !== 'objectives' &&
+        tab !== 'documents' &&
+        tab !== 'review' && (
+          <Named label="Company">
+            <Select
+              className="select"
+              aria-label="Company"
+              value={current}
+              onChange={(e) => setCompanyId(e.target.value)}
+              style={{ maxWidth: 360, marginBottom: 8 }}
+            >
+              {companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </Select>
+          </Named>
+        )}
       {tabs.length > 1 && (
         <div className="tabbar" role="tablist" aria-label="Quality and compliance">
           {tabs.map(([t, l]) => (
@@ -181,7 +224,15 @@ export function QualityView() {
 
 // ---------- Register ----------
 
-function Register({ data, standard, setStandard }: { data: QmsBoard; standard?: QmsStandardCode; setStandard: (s: QmsStandardCode | undefined) => void }) {
+function Register({
+  data,
+  standard,
+  setStandard,
+}: {
+  data: QmsBoard;
+  standard?: QmsStandardCode;
+  setStandard: (s: QmsStandardCode | undefined) => void;
+}) {
   const k = data.kpis;
   const act = useAction();
   const [filter, setFilter] = useState<'open' | 'all'>('open');
@@ -201,26 +252,48 @@ function Register({ data, standard, setStandard }: { data: QmsBoard; standard?: 
       {data.role !== 'company' && data.summary.length > 1 && (
         <details className="panel">
           <summary>All companies at a glance</summary>
-          <DataTable label="All companies at a glance" stateKey="gov.quality.summary" rows={data.summary} rowKey={(s) => s.companyId} columns={SUMMARY_COLUMNS} />
+          <DataTable
+            label="All companies at a glance"
+            stateKey="gov.quality.summary"
+            rows={data.summary}
+            rowKey={(s) => s.companyId}
+            columns={SUMMARY_COLUMNS}
+          />
         </details>
       )}
       <section className="panel">
         <div className="panel-head">
           <h3>{data.companyName}</h3>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <Named label="Standard"><select className="select" aria-label="Standard" value={standard ?? ''} onChange={(e) => setStandard((e.target.value || undefined) as QmsStandardCode | undefined)}>
-              <option value="">All standards</option>
-              {data.standards.map((s) => (
-                <option key={s.code} value={s.code}>
-                  {s.name}
-                </option>
-              ))}
-            </select></Named>
+            <Named label="Standard">
+              <select
+                className="select"
+                aria-label="Standard"
+                value={standard ?? ''}
+                onChange={(e) => setStandard((e.target.value || undefined) as QmsStandardCode | undefined)}
+              >
+                <option value="">All standards</option>
+                {data.standards.map((s) => (
+                  <option key={s.code} value={s.code}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </Named>
             <button className="btn btn-sm" onClick={() => setFilter(filter === 'open' ? 'all' : 'open')}>
               {filter === 'open' ? 'Show all' : 'Show open only'}
             </button>
             {data.role === 'act' && (
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.qualityAction('loadStarter', {}), (r) => `${(r as { added: number }).added} requirements added.`)}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() =>
+                  act.run(
+                    () => api.qualityAction('loadStarter', {}),
+                    (r) => `${(r as { added: number }).added} requirements added.`,
+                  )
+                }
+              >
                 Load starter list
               </button>
             )}
@@ -257,23 +330,47 @@ function Register({ data, standard, setStandard }: { data: QmsBoard; standard?: 
 
 type RegRow = QmsBoard['rows'][number];
 type SummaryRow = QmsBoard['summary'][number];
-const reqTitle = (r: RegRow) => `${r.requirement.standard === 'ISO9001' ? 'ISO 9001' : 'PIKM'} ${r.requirement.ref}: ${r.requirement.title}`;
+const reqTitle = (r: RegRow) =>
+  `${r.requirement.standard === 'ISO9001' ? 'ISO 9001' : 'PIKM'} ${r.requirement.ref}: ${r.requirement.title}`;
 const REG_COLUMNS: DtColumn<RegRow>[] = [
   { id: 'req', label: 'Requirement', value: (r) => reqTitle(r), render: (r) => <strong>{reqTitle(r)}</strong>, phone: 'title' },
   { id: 'owner', label: 'Owner', value: (r) => r.requirement.ownerTitle, phone: 'sub' },
   { id: 'workflow', label: 'Where in Prima', value: (r) => r.requirement.workflow, hideBelow: 1100 },
   { id: 'review', label: 'Review by', value: (r) => r.reviewDueOn, sort: 'date', hideBelow: 900 },
-  { id: 'gaps', label: 'Gaps', value: (r) => r.gaps.length, sort: 'number', render: (r) => (r.gaps.length ? <Chip tone="crit">{r.gaps.length}</Chip> : '–') },
-  { id: 'state', label: 'Status', value: (r) => QMS_STATE_LABEL[r.state], translate: true, render: (r) => <Chip tone={STATE_TONE[r.state]}>{QMS_STATE_LABEL[r.state]}</Chip> },
+  {
+    id: 'gaps',
+    label: 'Gaps',
+    value: (r) => r.gaps.length,
+    sort: 'number',
+    render: (r) => (r.gaps.length ? <Chip tone="crit">{r.gaps.length}</Chip> : '–'),
+  },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (r) => QMS_STATE_LABEL[r.state],
+    translate: true,
+    render: (r) => <Chip tone={STATE_TONE[r.state]}>{QMS_STATE_LABEL[r.state]}</Chip>,
+  },
 ];
 const REG_FILTERS: DtFilter<RegRow>[] = [
   { id: 'state', label: 'Status', value: (r) => r.state, optionLabel: (v) => QMS_STATE_LABEL[v as QmsState] ?? v },
   { id: 'owner', label: 'Owner', value: (r) => r.requirement.ownerTitle },
-  { id: 'standard', label: 'Standard', value: (r) => r.requirement.standard, optionLabel: (v) => (v === 'ISO9001' ? 'ISO 9001:2015' : 'PIKM code') },
+  {
+    id: 'standard',
+    label: 'Standard',
+    value: (r) => r.requirement.standard,
+    optionLabel: (v) => (v === 'ISO9001' ? 'ISO 9001:2015' : 'PIKM code'),
+  },
 ];
 const SUMMARY_COLUMNS: DtColumn<SummaryRow>[] = [
   { id: 'company', label: 'Company', value: (s) => s.companyName, phone: 'title' },
-  { id: 'gap', label: 'Gaps', value: (s) => s.counts.gap, sort: 'number', render: (s) => (s.counts.gap ? <Chip tone="crit">{s.counts.gap}</Chip> : '0') },
+  {
+    id: 'gap',
+    label: 'Gaps',
+    value: (s) => s.counts.gap,
+    sort: 'number',
+    render: (s) => (s.counts.gap ? <Chip tone="crit">{s.counts.gap}</Chip> : '0'),
+  },
   { id: 'unknown', label: 'Unknown', value: (s) => s.counts.unknown, sort: 'number' },
   { id: 'notChecked', label: 'Not checked', value: (s) => s.counts.not_checked, sort: 'number' },
   { id: 'checked', label: 'Checked', value: (s) => s.counts.checked, sort: 'number' },
@@ -303,7 +400,11 @@ function RequirementLine({ row, data, inDrawer }: { row: RegRow; data: QmsBoard;
             {row.reviewDueOn ? ` · review by ${dateLabel(row.reviewDueOn)}` : ''}
           </div>
           {row.signal && <div className="muted small">Prima figures: {row.signal}</div>}
-          {row.entry?.appliesNote && !row.entry.applies && <div className="muted small">Does not apply: {row.entry.appliesNote.note} ({row.entry.appliesNote.by})</div>}
+          {row.entry?.appliesNote && !row.entry.applies && (
+            <div className="muted small">
+              Does not apply: {row.entry.appliesNote.note} ({row.entry.appliesNote.by})
+            </div>
+          )}
           {row.gaps.map((g) => (
             <div key={g.findingId} className="muted small">
               Gap {g.findingRef} ({g.status}): {g.note}
@@ -333,13 +434,32 @@ function RequirementLine({ row, data, inDrawer }: { row: RegRow; data: QmsBoard;
                   {e.check ? ` · ${e.check.ok ? 'checked' : 'not accepted'} by ${e.check.by}: ${e.check.note}` : ''}
                 </div>
               </div>
-              {e.check ? <Chip tone={e.check.ok ? 'ok' : 'crit'}>{e.check.ok ? 'Checked' : 'Not accepted'}</Chip> : <Chip tone="warn">Not checked yet</Chip>}
+              {e.check ? (
+                <Chip tone={e.check.ok ? 'ok' : 'crit'}>{e.check.ok ? 'Checked' : 'Not accepted'}</Chip>
+              ) : (
+                <Chip tone="warn">Not checked yet</Chip>
+              )}
               {row.checkable.includes(e.id) && (
                 <div className="row" style={{ gap: 4 }}>
-                  <button className="btn btn-primary btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.qualityAction('checkEvidence', { ...base, evidenceId: e.id, ok: true, note }), 'Evidence checked.')}>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    disabled={act.busy || note.trim().length < 3}
+                    onClick={() =>
+                      act.run(() => api.qualityAction('checkEvidence', { ...base, evidenceId: e.id, ok: true, note }), 'Evidence checked.')
+                    }
+                  >
                     Evidence is right
                   </button>
-                  <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.qualityAction('checkEvidence', { ...base, evidenceId: e.id, ok: false, note }), 'Evidence not accepted.')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || note.trim().length < 3}
+                    onClick={() =>
+                      act.run(
+                        () => api.qualityAction('checkEvidence', { ...base, evidenceId: e.id, ok: false, note }),
+                        'Evidence not accepted.',
+                      )
+                    }
+                  >
                     Not accepted
                   </button>
                 </div>
@@ -348,19 +468,36 @@ function RequirementLine({ row, data, inDrawer }: { row: RegRow; data: QmsBoard;
           ))}
           {row.canLink && (
             <>
-              <Named label="Kind of evidence"><Select className="select" aria-label="Kind of evidence" value={kind} onChange={(e) => setKind(e.target.value as QmsEvidenceKind)}>
-                {(Object.keys(QMS_EVIDENCE_LABEL) as QmsEvidenceKind[])
-                  .filter((x) => x !== 'prima_signal' || r.signal !== 'none')
-                  .map((x) => (
-                    <option key={x} value={x}>
-                      {QMS_EVIDENCE_LABEL[x]}
-                    </option>
-                  ))}
-              </Select></Named>
+              <Named label="Kind of evidence">
+                <Select
+                  className="select"
+                  aria-label="Kind of evidence"
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value as QmsEvidenceKind)}
+                >
+                  {(Object.keys(QMS_EVIDENCE_LABEL) as QmsEvidenceKind[])
+                    .filter((x) => x !== 'prima_signal' || r.signal !== 'none')
+                    .map((x) => (
+                      <option key={x} value={x}>
+                        {QMS_EVIDENCE_LABEL[x]}
+                      </option>
+                    ))}
+                </Select>
+              </Named>
               {kind !== 'prima_signal' && (
                 <>
-                  <Named label="What it is"><input className="input" aria-label="What it is" value={label} onChange={(e) => setLabel(e.target.value)} /></Named>
-                  <Named label="Reference"><input className="input" aria-label="Reference" placeholder="Record number, document reference or link" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+                  <Named label="What it is">
+                    <input className="input" aria-label="What it is" value={label} onChange={(e) => setLabel(e.target.value)} />
+                  </Named>
+                  <Named label="Reference">
+                    <input
+                      className="input"
+                      aria-label="Reference"
+                      placeholder="Record number, document reference or link"
+                      value={ref}
+                      onChange={(e) => setRef(e.target.value)}
+                    />
+                  </Named>
                 </>
               )}
               {kind === 'prima_signal' && <div className="muted small">Prima fills in today's figures. ACT still checks them.</div>}
@@ -368,12 +505,14 @@ function RequirementLine({ row, data, inDrawer }: { row: RegRow; data: QmsBoard;
                 className="btn btn-sm"
                 disabled={act.busy || (kind !== 'prima_signal' && label.trim().length < 3)}
                 onClick={() =>
-                  act.run(() => api.qualityAction('linkEvidence', { ...base, kind, label, ref }), 'Evidence linked. ACT will check it.').then((x) => {
-                    if (x) {
-                      setLabel('');
-                      setRef('');
-                    }
-                  })
+                  act
+                    .run(() => api.qualityAction('linkEvidence', { ...base, kind, label, ref }), 'Evidence linked. ACT will check it.')
+                    .then((x) => {
+                      if (x) {
+                        setLabel('');
+                        setRef('');
+                      }
+                    })
                 }
               >
                 Link evidence
@@ -382,32 +521,53 @@ function RequirementLine({ row, data, inDrawer }: { row: RegRow; data: QmsBoard;
           )}
           {row.canDecide && (
             <>
-              <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+              <Named label="Reason">
+                <input
+                  className="input"
+                  aria-label="Reason"
+                  placeholder="Reason (needed)"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </Named>
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3 || !evidence.some((e) => e.check?.ok)} onClick={() => act.run(() => api.qualityAction('review', { ...base, note }), 'Review recorded.')}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy || note.trim().length < 3 || !evidence.some((e) => e.check?.ok)}
+                  onClick={() => act.run(() => api.qualityAction('review', { ...base, note }), 'Review recorded.')}
+                >
                   Record review
                 </button>
                 <button
                   className="btn btn-sm"
                   disabled={act.busy || note.trim().length < 3}
-                  onClick={() => act.run(() => api.qualityAction('setApplies', { ...base, applies: !(row.entry?.applies ?? true), note }), 'Saved.')}
+                  onClick={() =>
+                    act.run(() => api.qualityAction('setApplies', { ...base, applies: !(row.entry?.applies ?? true), note }), 'Saved.')
+                  }
                 >
                   {row.entry && !row.entry.applies ? 'Applies again' : 'Does not apply'}
                 </button>
               </div>
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <Named label="Who fixes it"><Select className="select" aria-label="Who fixes it" value={owner} onChange={(e) => setOwner(e.target.value)}>
-                  <option value="">Who fixes the gap</option>
-                  {data.owners.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name} ({o.title})
-                    </option>
-                  ))}
-                </Select></Named>
+                <Named label="Who fixes it">
+                  <Select className="select" aria-label="Who fixes it" value={owner} onChange={(e) => setOwner(e.target.value)}>
+                    <option value="">Who fixes the gap</option>
+                    {data.owners.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.name} ({o.title})
+                      </option>
+                    ))}
+                  </Select>
+                </Named>
                 <button
                   className="btn btn-sm"
                   disabled={act.busy || note.trim().length < 3 || !owner}
-                  onClick={() => act.run(() => api.qualityAction('raiseGap', { ...base, note, ownerUserId: owner }), (x) => `Gap raised as ${(x as { finding: { ref: string } }).finding.ref}.`)}
+                  onClick={() =>
+                    act.run(
+                      () => api.qualityAction('raiseGap', { ...base, note, ownerUserId: owner }),
+                      (x) => `Gap raised as ${(x as { finding: { ref: string } }).finding.ref}.`,
+                    )
+                  }
                 >
                   Raise gap as ACT finding
                 </button>
@@ -438,30 +598,71 @@ function RequirementForm({ data }: { data: QmsBoard }) {
     );
   return (
     <div style={col}>
-      <Named label="Standard"><Select className="select" aria-label="Standard" value={std} onChange={(e) => setStd(e.target.value)}>
-        {data.standards.map((s) => (
-          <option key={s.code} value={s.code}>
-            {s.name} ({s.edition})
-          </option>
-        ))}
-      </Select></Named>
-      <Named label="Clause"><input className="input" aria-label="Clause" placeholder="Clause or section reference" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
-      <Named label="Summary"><input className="input" aria-label="Summary" placeholder="What is needed, in your own words" value={title} onChange={(e) => setTitle(e.target.value)} /></Named>
-      <Named label="Owner"><input className="input" aria-label="Owner" placeholder="Owner by job title" value={ownerTitle} onChange={(e) => setOwnerTitle(e.target.value)} /></Named>
-      <Named label="Where in Prima"><input className="input" aria-label="Where in Prima" placeholder="Where in Prima the evidence comes from" value={workflow} onChange={(e) => setWorkflow(e.target.value)} /></Named>
-      <Named label="ACT area"><Select className="select" aria-label="ACT area" value={area} onChange={(e) => setArea(e.target.value)}>
-        {data.actAreas.map((a) => (
-          <option key={a.id} value={a.id}>
-            {a.name}
-          </option>
-        ))}
-      </Select></Named>
+      <Named label="Standard">
+        <Select className="select" aria-label="Standard" value={std} onChange={(e) => setStd(e.target.value)}>
+          {data.standards.map((s) => (
+            <option key={s.code} value={s.code}>
+              {s.name} ({s.edition})
+            </option>
+          ))}
+        </Select>
+      </Named>
+      <Named label="Clause">
+        <input
+          className="input"
+          aria-label="Clause"
+          placeholder="Clause or section reference"
+          value={ref}
+          onChange={(e) => setRef(e.target.value)}
+        />
+      </Named>
+      <Named label="Summary">
+        <input
+          className="input"
+          aria-label="Summary"
+          placeholder="What is needed, in your own words"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
+      </Named>
+      <Named label="Owner">
+        <input
+          className="input"
+          aria-label="Owner"
+          placeholder="Owner by job title"
+          value={ownerTitle}
+          onChange={(e) => setOwnerTitle(e.target.value)}
+        />
+      </Named>
+      <Named label="Where in Prima">
+        <input
+          className="input"
+          aria-label="Where in Prima"
+          placeholder="Where in Prima the evidence comes from"
+          value={workflow}
+          onChange={(e) => setWorkflow(e.target.value)}
+        />
+      </Named>
+      <Named label="ACT area">
+        <Select className="select" aria-label="ACT area" value={area} onChange={(e) => setArea(e.target.value)}>
+          {data.actAreas.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
+          ))}
+        </Select>
+      </Named>
       <div className="row" style={{ gap: 6 }}>
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !ref.trim() || !title.trim()}
           onClick={() =>
-            act.run(() => api.qualityAction('addRequirement', { standard: std, ref, title, ownerTitle, workflow, actArea: area }), 'Requirement added.').then((x) => x && setOpen(false))
+            act
+              .run(
+                () => api.qualityAction('addRequirement', { standard: std, ref, title, ownerTitle, workflow, actArea: area }),
+                'Requirement added.',
+              )
+              .then((x) => x && setOpen(false))
           }
         >
           Save requirement
@@ -498,7 +699,11 @@ function Matrix({ data }: { data: CompMatrix }) {
         <div className="panel-head">
           <h3>By role</h3>
           {data.canProposeProfile && !data.profiles.length && (
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.qualityAction('loadStarter', {}), 'Starter role profiles sent to the HR Director.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.qualityAction('loadStarter', {}), 'Starter role profiles sent to the HR Director.')}
+            >
               Load starter profiles
             </button>
           )}
@@ -529,7 +734,8 @@ function Matrix({ data }: { data: CompMatrix }) {
           </button>
         </div>
         <p className="muted small">
-          Licences and certificates come from HR records; nobody types them again here. Skills are assessed by a manager or officer, never by the person themselves.
+          Licences and certificates come from HR records; nobody types them again here. Skills are assessed by a manager or officer, never
+          by the person themselves.
         </p>
         {/* P107: everyone in a table (was the first 100); a row opens the person's skills and the assessment form. */}
         <DataTable
@@ -538,14 +744,25 @@ function Matrix({ data }: { data: CompMatrix }) {
           rows={rows}
           rowKey={(r) => r.person.id}
           columns={PEOPLE_COLUMNS}
-          filters={[{ id: 'role', label: 'Role', value: (r) => r.person.role, optionLabel: (v) => COMP_ROLE_LABEL[v as MatRow['person']['role']] ?? v }]}
+          filters={[
+            {
+              id: 'role',
+              label: 'Role',
+              value: (r) => r.person.role,
+              optionLabel: (v) => COMP_ROLE_LABEL[v as MatRow['person']['role']] ?? v,
+            },
+          ]}
           onRowClick={(r) => setOpenId(r.person.id)}
           rowTone={(r) => (r.gaps ? 'warn' : undefined)}
           empty={<div className="empty">Nothing open.</div>}
         />
       </section>
       {opened && (
-        <Drawer title={`${opened.person.name} · ${opened.person.staffNo}`} sub={opened.person.jobTitle ?? COMP_ROLE_LABEL[opened.person.role]} onClose={() => setOpenId(null)}>
+        <Drawer
+          title={`${opened.person.name} · ${opened.person.staffNo}`}
+          sub={opened.person.jobTitle ?? COMP_ROLE_LABEL[opened.person.role]}
+          onClose={() => setOpenId(null)}
+        >
           <PersonLine row={opened} data={data} inDrawer />
         </Drawer>
       )}
@@ -558,7 +775,13 @@ const PEOPLE_COLUMNS: DtColumn<MatRow>[] = [
   { id: 'name', label: 'Name', value: (r) => r.person.name, render: (r) => <strong>{r.person.name}</strong>, phone: 'title' },
   { id: 'staffNo', label: 'Staff number', value: (r) => r.person.staffNo },
   { id: 'job', label: 'Job title', value: (r) => r.person.jobTitle ?? COMP_ROLE_LABEL[r.person.role], phone: 'sub' },
-  { id: 'gaps', label: 'Gaps', value: (r) => r.gaps, sort: 'number', render: (r) => (r.gaps > 0 ? <Chip tone="warn">{r.gaps} gaps</Chip> : <Chip tone="ok">All met</Chip>) },
+  {
+    id: 'gaps',
+    label: 'Gaps',
+    value: (r) => r.gaps,
+    sort: 'number',
+    render: (r) => (r.gaps > 0 ? <Chip tone="warn">{r.gaps} gaps</Chip> : <Chip tone="ok">All met</Chip>),
+  },
   { id: 'dueSoon', label: 'Due soon', value: (r) => r.dueSoon, sort: 'number' },
 ];
 
@@ -605,37 +828,69 @@ function PersonLine({ row, data, inDrawer }: { row: MatRow; data: CompMatrix; in
           ))}
           {row.canAssess && assessable.length > 0 && (
             <>
-              <Named label="Item"><Select className="select" aria-label="Item" value={itemId} onChange={(e) => setItemId(e.target.value)}>
-                <option value="">Choose what you assessed</option>
-                {assessable.map((i) => (
-                  <option key={i.id} value={i.id}>
-                    {i.label}
-                  </option>
-                ))}
-              </Select></Named>
-              <Named label="Result"><select className="select" aria-label="Result" value={result} onChange={(e) => setResult(e.target.value as 'competent' | 'not_yet')}>
-                <option value="competent">Competent</option>
-                <option value="not_yet">Not yet competent</option>
-              </select></Named>
-              <Named label="How"><Select className="select" aria-label="How" value={method} onChange={(e) => setMethod(e.target.value as CompMethod)}>
-                {(Object.keys(COMP_METHOD_LABEL) as CompMethod[]).map((m) => (
-                  <option key={m} value={m}>
-                    {COMP_METHOD_LABEL[m]}
-                  </option>
-                ))}
-              </Select></Named>
-              <Named label="What you saw"><input className="input" aria-label="What you saw" placeholder="What you saw (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
-              <Named label="Course"><input className="input" aria-label="Course" placeholder="Course just attended, if any (optional)" value={course} onChange={(e) => setCourse(e.target.value)} /></Named>
+              <Named label="Item">
+                <Select className="select" aria-label="Item" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+                  <option value="">Choose what you assessed</option>
+                  {assessable.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.label}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
+              <Named label="Result">
+                <select
+                  className="select"
+                  aria-label="Result"
+                  value={result}
+                  onChange={(e) => setResult(e.target.value as 'competent' | 'not_yet')}
+                >
+                  <option value="competent">Competent</option>
+                  <option value="not_yet">Not yet competent</option>
+                </select>
+              </Named>
+              <Named label="How">
+                <Select className="select" aria-label="How" value={method} onChange={(e) => setMethod(e.target.value as CompMethod)}>
+                  {(Object.keys(COMP_METHOD_LABEL) as CompMethod[]).map((m) => (
+                    <option key={m} value={m}>
+                      {COMP_METHOD_LABEL[m]}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
+              <Named label="What you saw">
+                <input
+                  className="input"
+                  aria-label="What you saw"
+                  placeholder="What you saw (needed)"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </Named>
+              <Named label="Course">
+                <input
+                  className="input"
+                  aria-label="Course"
+                  placeholder="Course just attended, if any (optional)"
+                  value={course}
+                  onChange={(e) => setCourse(e.target.value)}
+                />
+              </Named>
               <button
                 className="btn btn-primary btn-sm"
                 disabled={act.busy || !itemId || note.trim().length < 3}
                 onClick={() =>
-                  act.run(() => api.qualityAction('assess', { personId: row.person.id, itemId, result, method, note, afterTraining: course }), 'Assessment saved.').then((x) => {
-                    if (x) {
-                      setNote('');
-                      setCourse('');
-                    }
-                  })
+                  act
+                    .run(
+                      () => api.qualityAction('assess', { personId: row.person.id, itemId, result, method, note, afterTraining: course }),
+                      'Assessment saved.',
+                    )
+                    .then((x) => {
+                      if (x) {
+                        setNote('');
+                        setCourse('');
+                      }
+                    })
                 }
               >
                 Save assessment
@@ -656,7 +911,9 @@ function Profiles({ data }: { data: CompMatrix }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Role profiles</h3>
-        <Help className="muted small">What each role needs. HR proposes a change; the HR Director decides with a reason, because it changes who counts as qualified.</Help>
+        <Help className="muted small">
+          What each role needs. HR proposes a change; the HR Director decides with a reason, because it changes who counts as qualified.
+        </Help>
       </div>
       <div className="list">
         {data.profiles.map((p) => (
@@ -670,7 +927,12 @@ function Profiles({ data }: { data: CompMatrix }) {
               </Chip>
             </div>
             <div className="muted small">
-              {p.items.map((i) => `${i.label} (${COMP_KIND_LABEL[i.kind].toLowerCase()}${i.refreshMonths ? `, every ${i.refreshMonths} months` : ''})`).join(' · ')}
+              {p.items
+                .map(
+                  (i) =>
+                    `${i.label} (${COMP_KIND_LABEL[i.kind].toLowerCase()}${i.refreshMonths ? `, every ${i.refreshMonths} months` : ''})`,
+                )
+                .join(' · ')}
             </div>
             <div className="muted small">
               Proposed by {p.proposed.by}: {p.proposed.note}
@@ -678,12 +940,28 @@ function Profiles({ data }: { data: CompMatrix }) {
             </div>
             {p.status === 'proposed' && data.canDecideProfile && p.proposed.byId !== undefined && (
               <>
-                <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+                <Named label="Reason">
+                  <input
+                    className="input"
+                    aria-label="Reason"
+                    placeholder="Reason (needed)"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                  />
+                </Named>
                 <div className="row" style={{ gap: 6 }}>
-                  <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.qualityAction('decideProfile', { id: p.id, agree: true, note }), 'Profile in use.')}>
+                  <button
+                    className="btn btn-primary btn-sm btn-decide-yes"
+                    disabled={act.busy || note.trim().length < 3}
+                    onClick={() => act.run(() => api.qualityAction('decideProfile', { id: p.id, agree: true, note }), 'Profile in use.')}
+                  >
                     Agree
                   </button>
-                  <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.qualityAction('decideProfile', { id: p.id, agree: false, note }), 'Sent back to HR.')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || note.trim().length < 3}
+                    onClick={() => act.run(() => api.qualityAction('decideProfile', { id: p.id, agree: false, note }), 'Sent back to HR.')}
+                  >
                     Not agreed
                   </button>
                 </div>
@@ -722,8 +1000,8 @@ function Foundation({ data }: { data: QmsFoundationBoard }) {
         <Kpi label="Past review date" value={k.reviewLate} tone={k.reviewLate ? 'warn' : 'ok'} />
       </Kpis>
       <Help className="muted small">
-        The base of the quality system: what it covers, the policy, what affects the business, who we serve and the main processes with their owners. ACT or
-        the Chief of Staff keeps it; the CEO agrees the scope and the policy.
+        The base of the quality system: what it covers, the policy, what affects the business, who we serve and the main processes with
+        their owners. ACT or the Chief of Staff keeps it; the CEO agrees the scope and the policy.
       </Help>
       {(Object.keys(QMS_FOUNDATION_LABEL) as QmsFoundationKind[]).map((kd) => {
         const rows = data.rows.filter((r) => r.item.kind === kd && r.item.status !== 'replaced' && r.item.status !== 'retired');
@@ -766,7 +1044,11 @@ function FoundationLine({ row, data }: { row: FndRow; data: QmsFoundationBoard }
             {i.kind === 'scope' || i.kind === 'policy' ? `, version ${i.version}` : ''}
             {i.side ? ` (${i.side === 'internal' ? 'inside' : 'outside'})` : ''}
           </div>
-          {i.body && <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{i.body}</div>}
+          {i.body && (
+            <div className="small" style={{ whiteSpace: 'pre-wrap' }}>
+              {i.body}
+            </div>
+          )}
           {i.needs && <div className="muted small">Needs: {i.needs}</div>}
           {i.monitor && <div className="muted small">How we keep track: {i.monitor}</div>}
           {i.ownerTitle && (
@@ -783,7 +1065,11 @@ function FoundationLine({ row, data }: { row: FndRow; data: QmsFoundationBoard }
               {i.risks ? `Main risk: ${i.risks}` : ''}
             </div>
           )}
-          {i.kind === 'process' && <div className="muted small">Requirements: {row.requirements.length ? row.requirements.map((r) => r.label).join(', ') : 'none linked'}</div>}
+          {i.kind === 'process' && (
+            <div className="muted small">
+              Requirements: {row.requirements.length ? row.requirements.map((r) => r.label).join(', ') : 'none linked'}
+            </div>
+          )}
           {i.decision && (
             <div className="muted small">
               {i.decision.agree ? 'Agreed' : 'Sent back'} by {i.decision.by}: {i.decision.note}
@@ -797,21 +1083,41 @@ function FoundationLine({ row, data }: { row: FndRow; data: QmsFoundationBoard }
         </div>
       </div>
       {(row.canDecide || row.canReview) && (
-        <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+        <Named label="Reason">
+          <input
+            className="input"
+            aria-label="Reason"
+            placeholder="Reason (needed)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Named>
       )}
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {row.canDecide && (
           <>
-            <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.qualityAction('decideFoundation', { id: i.id, agree: true, note }), 'Agreed.')}>
+            <button
+              className="btn btn-primary btn-sm btn-decide-yes"
+              disabled={act.busy || note.trim().length < 3}
+              onClick={() => act.run(() => api.qualityAction('decideFoundation', { id: i.id, agree: true, note }), 'Agreed.')}
+            >
               Agree
             </button>
-            <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.qualityAction('decideFoundation', { id: i.id, agree: false, note }), 'Sent back.')}>
+            <button
+              className="btn btn-sm btn-decide-no"
+              disabled={act.busy || note.trim().length < 3}
+              onClick={() => act.run(() => api.qualityAction('decideFoundation', { id: i.id, agree: false, note }), 'Sent back.')}
+            >
               Send back
             </button>
           </>
         )}
         {row.canReview && (
-          <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.qualityAction('reviewFoundation', { id: i.id, note }), 'Review recorded.')}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || note.trim().length < 3}
+            onClick={() => act.run(() => api.qualityAction('reviewFoundation', { id: i.id, note }), 'Review recorded.')}
+          >
             Record review
           </button>
         )}
@@ -827,7 +1133,17 @@ function FoundationLine({ row, data }: { row: FndRow; data: QmsFoundationBoard }
   );
 }
 
-function FoundationForm({ data, kind, item, onDone }: { data: QmsFoundationBoard; kind: QmsFoundationKind; item?: FndRow['item']; onDone: () => void }) {
+function FoundationForm({
+  data,
+  kind,
+  item,
+  onDone,
+}: {
+  data: QmsFoundationBoard;
+  kind: QmsFoundationKind;
+  item?: FndRow['item'];
+  onDone: () => void;
+}) {
   const act = useAction();
   const [title, setTitle] = useState(item?.title ?? '');
   const [body, setBody] = useState(item?.body ?? '');
@@ -844,47 +1160,123 @@ function FoundationForm({ data, kind, item, onDone }: { data: QmsFoundationBoard
   const versioned = kind === 'scope' || kind === 'policy';
   return (
     <div style={col}>
-      <Named label="Title"><input className="input" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} /></Named>
+      <Named label="Title">
+        <input className="input" aria-label="Title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Named>
       {kind !== 'party' && (
-        <Named label="Text"><textarea className="input" aria-label="Text" rows={versioned ? 5 : 2} placeholder={versioned ? 'The text' : 'What it is'} value={body} onChange={(e) => setBody(e.target.value)} /></Named>
+        <Named label="Text">
+          <textarea
+            className="input"
+            aria-label="Text"
+            rows={versioned ? 5 : 2}
+            placeholder={versioned ? 'The text' : 'What it is'}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+          />
+        </Named>
       )}
       {kind === 'issue' && (
-        <Named label="Inside or outside"><select className="select" aria-label="Inside or outside" value={side} onChange={(e) => setSide(e.target.value as 'internal' | 'external')}>
-          <option value="external">Outside the business</option>
-          <option value="internal">Inside the business</option>
-        </select></Named>
+        <Named label="Inside or outside">
+          <select
+            className="select"
+            aria-label="Inside or outside"
+            value={side}
+            onChange={(e) => setSide(e.target.value as 'internal' | 'external')}
+          >
+            <option value="external">Outside the business</option>
+            <option value="internal">Inside the business</option>
+          </select>
+        </Named>
       )}
       {kind === 'party' && (
         <>
-          <Named label="Needs"><input className="input" aria-label="Needs" placeholder="What they need from us" value={needs} onChange={(e) => setNeeds(e.target.value)} /></Named>
-          <Named label="How we keep track"><input className="input" aria-label="How we keep track" placeholder="How we keep track of it" value={monitor} onChange={(e) => setMonitor(e.target.value)} /></Named>
+          <Named label="Needs">
+            <input
+              className="input"
+              aria-label="Needs"
+              placeholder="What they need from us"
+              value={needs}
+              onChange={(e) => setNeeds(e.target.value)}
+            />
+          </Named>
+          <Named label="How we keep track">
+            <input
+              className="input"
+              aria-label="How we keep track"
+              placeholder="How we keep track of it"
+              value={monitor}
+              onChange={(e) => setMonitor(e.target.value)}
+            />
+          </Named>
         </>
       )}
       {kind === 'process' && (
         <>
-          <Named label="Owner"><input className="input" aria-label="Owner" placeholder="Owner by job title" value={ownerTitle} onChange={(e) => setOwnerTitle(e.target.value)} /></Named>
-          <Named label="In"><input className="input" aria-label="In" placeholder="What goes in" value={inputs} onChange={(e) => setInputs(e.target.value)} /></Named>
-          <Named label="Out"><input className="input" aria-label="Out" placeholder="What comes out" value={outputs} onChange={(e) => setOutputs(e.target.value)} /></Named>
-          <Named label="Measured by"><input className="input" aria-label="Measured by" placeholder="How it is measured" value={measures} onChange={(e) => setMeasures(e.target.value)} /></Named>
-          <Named label="Main risk"><input className="input" aria-label="Main risk" value={risks} onChange={(e) => setRisks(e.target.value)} /></Named>
-          <Named label="Requirements"><select
-            className="select"
-            multiple
-            aria-label="Requirements"
-            value={reqIds}
-            onChange={(e) => setReqIds(Array.from(e.target.selectedOptions).map((o) => o.value))}
-            style={{ minHeight: 120 }}
-          >
-            {data.requirements.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
-          </select></Named>
+          <Named label="Owner">
+            <input
+              className="input"
+              aria-label="Owner"
+              placeholder="Owner by job title"
+              value={ownerTitle}
+              onChange={(e) => setOwnerTitle(e.target.value)}
+            />
+          </Named>
+          <Named label="In">
+            <input
+              className="input"
+              aria-label="In"
+              placeholder="What goes in"
+              value={inputs}
+              onChange={(e) => setInputs(e.target.value)}
+            />
+          </Named>
+          <Named label="Out">
+            <input
+              className="input"
+              aria-label="Out"
+              placeholder="What comes out"
+              value={outputs}
+              onChange={(e) => setOutputs(e.target.value)}
+            />
+          </Named>
+          <Named label="Measured by">
+            <input
+              className="input"
+              aria-label="Measured by"
+              placeholder="How it is measured"
+              value={measures}
+              onChange={(e) => setMeasures(e.target.value)}
+            />
+          </Named>
+          <Named label="Main risk">
+            <input className="input" aria-label="Main risk" value={risks} onChange={(e) => setRisks(e.target.value)} />
+          </Named>
+          <Named label="Requirements">
+            <select
+              className="select"
+              multiple
+              aria-label="Requirements"
+              value={reqIds}
+              onChange={(e) => setReqIds(Array.from(e.target.selectedOptions).map((o) => o.value))}
+              style={{ minHeight: 120 }}
+            >
+              {data.requirements.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </Named>
         </>
       )}
-      {item && <Named label="What changed"><input className="input" aria-label="What changed" value={note} onChange={(e) => setNote(e.target.value)} /></Named>}
-      {versioned && item?.status === 'approved' && <div className="muted small">Saving makes a new version for the CEO. The current one stays in force until then.</div>}
+      {item && (
+        <Named label="What changed">
+          <input className="input" aria-label="What changed" value={note} onChange={(e) => setNote(e.target.value)} />
+        </Named>
+      )}
+      {versioned && item?.status === 'approved' && (
+        <div className="muted small">Saving makes a new version for the CEO. The current one stays in force until then.</div>
+      )}
       <button
         className="btn btn-primary btn-sm"
         disabled={act.busy || title.trim().length < 3}

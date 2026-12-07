@@ -12,7 +12,15 @@ describe('IT sees guard names and staff numbers only (audit fix 5)', () => {
     // IT sees the guards of a company only where it holds that company's access.
     const before = new PrimaService(new MemoryStore(generateDataset({ today: TODAY, now: NOW })), () => NOW);
     await expect(before.guardNames(await before.user('u-it-mgr'), companyId)).rejects.toThrow(/Not allowed/);
-    ds.grants.push({ id: 'g-it-test', userId: 'u-it-mgr', companyId, scope: 'monitor', basis: 'Synthetic test grant', validFrom: '2026-01-01', validTo: '2027-12-31' } as never);
+    ds.grants.push({
+      id: 'g-it-test',
+      userId: 'u-it-mgr',
+      companyId,
+      scope: 'monitor',
+      basis: 'Synthetic test grant',
+      validFrom: '2026-01-01',
+      validTo: '2027-12-31',
+    } as never);
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const it = await svc.user('u-it-mgr');
     const rows = await svc.guardNames(it, companyId);

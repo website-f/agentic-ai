@@ -10,12 +10,42 @@ function seeded() {
   const ds = generateDataset({ today: TODAY, now: NOW });
   const co = ds.companies[0].id;
   const person = ds.people.find((p) => p.companyId === co)!;
-  const arms = (state: string, i: number) => ({ id: `ar-${i}`, companyId: co, ref: `AR-${i}`, kind: 'SERVICE', title: 'Synthetic service', state, openedAt: NOW, updatedAt: NOW, raisedBy: 'Synthetic', raisedById: 'u-cm-sasa', dueBy: null, note: '', needsLegal: state === 'legal_check' });
+  const arms = (state: string, i: number) => ({
+    id: `ar-${i}`,
+    companyId: co,
+    ref: `AR-${i}`,
+    kind: 'SERVICE',
+    title: 'Synthetic service',
+    state,
+    openedAt: NOW,
+    updatedAt: NOW,
+    raisedBy: 'Synthetic',
+    raisedById: 'u-cm-sasa',
+    dueBy: null,
+    note: '',
+    needsLegal: state === 'legal_check',
+  });
   const d = ds as unknown as Record<string, unknown[]>;
   d.armsRequests = [...(d.armsRequests ?? []), arms('submitted', 1), arms('legal_check', 2)];
   d.payChanges = [
     ...(d.payChanges ?? []),
-    { id: 'pc-syn-1', companyId: co, personId: person.id, from: 2000, to: 2100, reason: 'Synthetic review', effectiveOn: TODAY, requestedBy: 'HR', requestedById: 'u-pwvsb-hr', requestedAt: NOW, status: 'pending', decidedBy: null, decidedAt: null, note: null, kind: 'PAY' },
+    {
+      id: 'pc-syn-1',
+      companyId: co,
+      personId: person.id,
+      from: 2000,
+      to: 2100,
+      reason: 'Synthetic review',
+      effectiveOn: TODAY,
+      requestedBy: 'HR',
+      requestedById: 'u-pwvsb-hr',
+      requestedAt: NOW,
+      status: 'pending',
+      decidedBy: null,
+      decidedAt: null,
+      note: null,
+      kind: 'PAY',
+    },
   ];
   return new PrimaService(new MemoryStore(ds), () => NOW);
 }
@@ -47,7 +77,11 @@ describe('every post hears of its own steps', () => {
   it('every post with a demo holder builds its bell without a fault', async () => {
     const svc = seeded();
     const { POSTS, postOf } = await import('../src');
-    const users = (await Promise.all((await import('../src')).generateDataset({ today: TODAY, now: NOW }).users.map((u) => svc.user(u.id).catch(() => null)))).filter(Boolean);
+    const users = (
+      await Promise.all(
+        (await import('../src')).generateDataset({ today: TODAY, now: NOW }).users.map((u) => svc.user(u.id).catch(() => null)),
+      )
+    ).filter(Boolean);
     for (const p of POSTS) {
       const u = users.find((x) => x && !x.integration && postOf(x) === p.key);
       if (u) await expect(svc.alertItems(u)).resolves.toBeInstanceOf(Array);

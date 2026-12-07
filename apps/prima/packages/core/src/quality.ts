@@ -1,29 +1,27 @@
-import { AccessDenied } from "./access";
-import { GROUP_EMPLOYER_ID } from "./access";
-import { isGroupLeader } from "./access";
-import { isHrDirector } from "./access";
-import { visibleCompanyIds } from "./access";
-import { starterProfiles } from "./quality-seed";
-import { starterRequirements } from "./quality-seed";
-import { CREDENTIAL_LABEL } from "./rules";
-import { RULES } from "./rules";
-import { allProcedures, proceduresFor, readIsoSources, sourcesFor, type IsoPack, type IsoPackClause } from "./iso-pack";
-import { WORKFLOW_CATALOGUE_CHECKED } from "./workflow-catalogue";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import type { Store } from "./store";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { ActFinding } from "./types";
-import type { CredentialType } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { Person } from "./types";
-import type { PersonRole } from "./types";
-import type { User } from "./types";
-
-
+import { AccessDenied } from './access';
+import { GROUP_EMPLOYER_ID } from './access';
+import { isGroupLeader } from './access';
+import { isHrDirector } from './access';
+import { visibleCompanyIds } from './access';
+import { starterProfiles } from './quality-seed';
+import { starterRequirements } from './quality-seed';
+import { CREDENTIAL_LABEL } from './rules';
+import { RULES } from './rules';
+import { allProcedures, proceduresFor, readIsoSources, sourcesFor, type IsoPack, type IsoPackClause } from './iso-pack';
+import { WORKFLOW_CATALOGUE_CHECKED } from './workflow-catalogue';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import type { Store } from './store';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { ActFinding } from './types';
+import type { CredentialType } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { Person } from './types';
+import type { PersonRole } from './types';
+import type { User } from './types';
 
 // ---------- Records ----------
 
@@ -271,11 +269,17 @@ const entryId = (requirementId: Id, companyId: Id) => `${requirementId}--${compa
 const stamp = (at: IsoDateTime) => `${Date.parse(at).toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 
 /** The state of one requirement for one company. Never "compliant": the best is "evidence checked", by a person. */
-export function qmsState(req: QmsRequirement, entry: QmsEntry | undefined, findings: Pick<ActFinding, 'id' | 'status'>[], today: IsoDate): { state: QmsState; reviewDueOn: IsoDate | null } {
+export function qmsState(
+  req: QmsRequirement,
+  entry: QmsEntry | undefined,
+  findings: Pick<ActFinding, 'id' | 'status'>[],
+  today: IsoDate,
+): { state: QmsState; reviewDueOn: IsoDate | null } {
   if (entry && !entry.applies) return { state: 'not_applicable', reviewDueOn: null };
   const openGap = entry?.gaps.some((g) => findings.find((f) => f.id === g.findingId)?.status !== 'closed') ?? false;
   const checked = (entry?.evidence ?? []).filter((e) => e.check?.ok);
-  const lastCheck = [...checked.map((e) => e.check!.at.slice(0, 10)), ...(entry?.reviews ?? []).map((r) => r.at.slice(0, 10))].sort().pop() ?? null;
+  const lastCheck =
+    [...checked.map((e) => e.check!.at.slice(0, 10)), ...(entry?.reviews ?? []).map((r) => r.at.slice(0, 10))].sort().pop() ?? null;
   const reviewDueOn = lastCheck ? addDays(lastCheck, Math.round(RULES.quality.value.reviewEveryMonths * MONTH_DAYS)) : null;
   if (req.placeholder) return { state: 'awaiting_text', reviewDueOn };
   if (openGap) return { state: 'gap', reviewDueOn };
@@ -299,8 +303,10 @@ export function compItemState(
     const mine = credentials.filter((c) => c.personId === person.id && (item.credentialTypes ?? []).includes(c.type));
     if (!mine.length) return { state: 'missing', dueOn: null, detail: 'Not on file' };
     const best = [...mine].sort((a, b) => (b.expiresOn ?? '9999-12-31').localeCompare(a.expiresOn ?? '9999-12-31'))[0];
-    if (best.expiresOn && best.expiresOn < today) return { state: 'expired', dueOn: best.expiresOn, detail: `${CREDENTIAL_LABEL[best.type]} expired` };
-    if (best.expiresOn && daysBetween(today, best.expiresOn) <= soon) return { state: 'due_soon', dueOn: best.expiresOn, detail: `${CREDENTIAL_LABEL[best.type]} expires soon` };
+    if (best.expiresOn && best.expiresOn < today)
+      return { state: 'expired', dueOn: best.expiresOn, detail: `${CREDENTIAL_LABEL[best.type]} expired` };
+    if (best.expiresOn && daysBetween(today, best.expiresOn) <= soon)
+      return { state: 'due_soon', dueOn: best.expiresOn, detail: `${CREDENTIAL_LABEL[best.type]} expires soon` };
     return { state: 'met', dueOn: best.expiresOn, detail: CREDENTIAL_LABEL[best.type] };
   }
   const last = assessments
@@ -309,7 +315,8 @@ export function compItemState(
   if (!last) return { state: 'missing', dueOn: null, detail: 'Not assessed' };
   if (last.result === 'not_yet') return { state: 'not_yet', dueOn: null, detail: `Assessed ${last.assessedOn} by ${last.assessor}` };
   if (last.nextDueOn && last.nextDueOn < today) return { state: 'expired', dueOn: last.nextDueOn, detail: 'Refresher overdue' };
-  if (last.nextDueOn && daysBetween(today, last.nextDueOn) <= soon) return { state: 'due_soon', dueOn: last.nextDueOn, detail: 'Refresher due soon' };
+  if (last.nextDueOn && daysBetween(today, last.nextDueOn) <= soon)
+    return { state: 'due_soon', dueOn: last.nextDueOn, detail: 'Refresher due soon' };
   return { state: 'met', dueOn: last.nextDueOn, detail: `Assessed ${last.assessedOn} by ${last.assessor}` };
 }
 
@@ -355,7 +362,17 @@ export function mayAssess(user: User, person: Pick<Person, 'id' | 'companyId' | 
 
 type RaiseFinding = (
   user: User,
-  input: { companyId: Id | null; area: string; source: ActFinding['source']; title: string; detail: string; severity: ActFinding['severity']; evidence: string; ownerUserId: Id; origin?: 'quality' },
+  input: {
+    companyId: Id | null;
+    area: string;
+    source: ActFinding['source'];
+    title: string;
+    detail: string;
+    severity: ActFinding['severity'];
+    evidence: string;
+    ownerUserId: Id;
+    origin?: 'quality';
+  },
 ) => Promise<ActFinding>;
 
 export class QualityService {
@@ -405,12 +422,33 @@ export class QualityService {
       this.store.list('companies', { id: allowed }),
     ]);
     const name = (id: Id) => (id === GROUP_EMPLOYER_ID ? 'PWVSB (group)' : (companies.find((c) => c.id === id)?.name ?? id));
-    const reqs = reqsAll.filter((r) => !r.retired && (!opts.standard || r.standard === opts.standard)).sort((a, b) => a.standard.localeCompare(b.standard) || refOrder(a.ref, b.ref));
-    const companyId = opts.companyId && allowed.includes(opts.companyId) ? opts.companyId : allowed.filter((id) => id !== GROUP_EMPLOYER_ID)[0] ?? allowed[0];
+    const reqs = reqsAll
+      .filter((r) => !r.retired && (!opts.standard || r.standard === opts.standard))
+      .sort((a, b) => a.standard.localeCompare(b.standard) || refOrder(a.ref, b.ref));
+    const companyId =
+      opts.companyId && allowed.includes(opts.companyId)
+        ? opts.companyId
+        : (allowed.filter((id) => id !== GROUP_EMPLOYER_ID)[0] ?? allowed[0]);
 
     const summary = allowed.map((cid) => {
-      const counts: Record<QmsState, number> = { awaiting_text: 0, not_applicable: 0, gap: 0, unknown: 0, not_checked: 0, review_due: 0, checked: 0 };
-      for (const r of reqs) counts[qmsState(r, entries.find((e) => e.id === entryId(r.id, cid)), findings, today).state]++;
+      const counts: Record<QmsState, number> = {
+        awaiting_text: 0,
+        not_applicable: 0,
+        gap: 0,
+        unknown: 0,
+        not_checked: 0,
+        review_due: 0,
+        checked: 0,
+      };
+      for (const r of reqs)
+        counts[
+          qmsState(
+            r,
+            entries.find((e) => e.id === entryId(r.id, cid)),
+            findings,
+            today,
+          ).state
+        ]++;
       return { companyId: cid, companyName: name(cid), counts };
     });
 
@@ -434,7 +472,12 @@ export class QualityService {
     const owners =
       role === 'act'
         ? (await this.store.list('users', {}))
-            .filter((u) => !u.integration && u.department !== 'audit' && (u.role === 'company_manager' ? u.companyIds.includes(companyId) : u.role === 'pwvsb_officer' || u.role === 'director'))
+            .filter(
+              (u) =>
+                !u.integration &&
+                u.department !== 'audit' &&
+                (u.role === 'company_manager' ? u.companyIds.includes(companyId) : u.role === 'pwvsb_officer' || u.role === 'director'),
+            )
             .map((u) => ({ id: u.id, name: u.name, title: u.title }))
             .slice(0, 80)
         : [];
@@ -463,7 +506,11 @@ export class QualityService {
   /** Figures Prima already has for a company, shown next to a requirement. A hint for ACT, never checked evidence. */
   private async signals(companyId: Id): Promise<Record<Exclude<QmsSignal, 'none'>, string>> {
     const today = this.today();
-    const [findings, licences, foundation] = await Promise.all([this.store.list('actFindings', { companyId }), this.store.list('licences', { companyId }), this.store.list('qmsFoundation', {})]);
+    const [findings, licences, foundation] = await Promise.all([
+      this.store.list('actFindings', { companyId }),
+      this.store.list('licences', { companyId }),
+      this.store.list('qmsFoundation', {}),
+    ]);
     const open = findings.filter((f) => f.status !== 'closed');
     const late = open.filter((f) => f.dueOn < today).length;
     const lic = licences.filter((l) => !l.expiresOn || l.expiresOn < today).length;
@@ -547,14 +594,30 @@ export class QualityService {
         const have = new Set((await tx.list('qmsRequirements', {})).map((r) => r.id));
         const add = starterRequirements({ by: w.by, byId: w.byId }, w.at).filter((r) => !have.has(r.id));
         for (const r of add) await tx.insert('qmsRequirements', r);
-        await tx.audit({ at: w.at, actor: w.by, companyId: null, action: 'quality.requirement.starter', entity: 'qms_requirement', entityId: 'starter', summary: `Starter requirement list loaded: ${add.length} added.` });
+        await tx.audit({
+          at: w.at,
+          actor: w.by,
+          companyId: null,
+          action: 'quality.requirement.starter',
+          entity: 'qms_requirement',
+          entityId: 'starter',
+          summary: `Starter requirement list loaded: ${add.length} added.`,
+        });
         return { added: add.length };
       }
       if (user.role === 'pwvsb_officer' && user.department === 'hr') {
         const have = await tx.list('compProfiles', {});
         const add = starterProfiles(w).filter((p) => !have.some((h) => h.role === p.role));
         for (const p of add) await tx.insert('compProfiles', p);
-        await tx.audit({ at: w.at, actor: w.by, companyId: null, action: 'quality.profile.starter', entity: 'comp_profile', entityId: 'starter', summary: `Starter role profiles proposed: ${add.length}.` });
+        await tx.audit({
+          at: w.at,
+          actor: w.by,
+          companyId: null,
+          action: 'quality.profile.starter',
+          entity: 'comp_profile',
+          entityId: 'starter',
+          summary: `Starter role profiles proposed: ${add.length}.`,
+        });
         return { added: add.length };
       }
       throw new AccessDenied('view', '(ACT loads requirements; HR loads role profiles)');
@@ -576,7 +639,8 @@ export class QualityService {
         const retire = b.retire === true;
         // Leaving placeholder status means someone read the real text: say where.
         const placeholder = b.placeholder === false ? false : r.placeholder;
-        if (r.placeholder && !placeholder && note.length < 3) throw new BadRequest('Say which page or section of the code text you checked this against.');
+        if (r.placeholder && !placeholder && note.length < 3)
+          throw new BadRequest('Say which page or section of the code text you checked this against.');
         if (retire && note.length < 3) throw new BadRequest('Say why this requirement is retired.');
         const patch: Partial<QmsRequirement> = {
           title,
@@ -588,7 +652,15 @@ export class QualityService {
           history: [...r.history, { title: r.title, ref: r.ref, placeholder: r.placeholder, by: w.by, at: w.at, note: note || 'Updated' }],
         };
         await tx.update('qmsRequirements', id, patch);
-        await tx.audit({ at: w.at, actor: w.by, companyId: null, action: retire ? 'quality.requirement.retire' : 'quality.requirement.edit', entity: 'qms_requirement', entityId: id, summary: `${r.standard} ${ref}: ${title}${retire ? ' (retired)' : ''}.` });
+        await tx.audit({
+          at: w.at,
+          actor: w.by,
+          companyId: null,
+          action: retire ? 'quality.requirement.retire' : 'quality.requirement.edit',
+          entity: 'qms_requirement',
+          entityId: id,
+          summary: `${r.standard} ${ref}: ${title}${retire ? ' (retired)' : ''}.`,
+        });
         return (await tx.get('qmsRequirements', id))!;
       }
       const std = RULES.quality.value.standards.find((s) => s.code === b.standard);
@@ -613,7 +685,15 @@ export class QualityService {
         history: [],
       };
       await tx.insert('qmsRequirements', r);
-      await tx.audit({ at: w.at, actor: w.by, companyId: null, action: 'quality.requirement.add', entity: 'qms_requirement', entityId: r.id, summary: `${r.standard} ${r.ref}: ${r.title}.` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: null,
+        action: 'quality.requirement.add',
+        entity: 'qms_requirement',
+        entityId: r.id,
+        summary: `${r.standard} ${r.ref}: ${r.title}.`,
+      });
       return r;
     });
   }
@@ -636,10 +716,19 @@ export class QualityService {
       }
       if (label.length < 3) throw new BadRequest('Say what the evidence is.');
       if (kind !== 'observation' && ref.length < 2) throw new BadRequest('Give the record number, document reference or link.');
-      if (entry.evidence.filter((e) => !e.check || e.check.ok).length >= 20) throw new BadRequest('Twenty pieces of evidence are linked already. Remove old ones by having ACT reject them.');
+      if (entry.evidence.filter((e) => !e.check || e.check.ok).length >= 20)
+        throw new BadRequest('Twenty pieces of evidence are linked already. Remove old ones by having ACT reject them.');
       const ev: QmsEvidence = { id: `qe-${stamp(w.at)}`, kind, label, ref, linkedBy: w.by, linkedById: w.byId, at: w.at, check: null };
       await tx.update('qmsEntries', entry.id, { evidence: [...entry.evidence, ev] });
-      await tx.audit({ at: w.at, actor: w.by, companyId, action: 'quality.evidence.link', entity: 'qms_entry', entityId: entry.id, summary: `${req.standard} ${req.ref}: ${QMS_EVIDENCE_LABEL[kind]} linked (${label}).` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId,
+        action: 'quality.evidence.link',
+        entity: 'qms_entry',
+        entityId: entry.id,
+        summary: `${req.standard} ${req.ref}: ${QMS_EVIDENCE_LABEL[kind]} linked (${label}).`,
+      });
       return (await tx.get('qmsEntries', entry.id))!;
     });
   }
@@ -650,13 +739,24 @@ export class QualityService {
     const w = this.who(user);
     return this.store.transaction(async (tx) => {
       const { req, entry } = await this.entryFor(tx, user, text(b.requirementId, 160), text(b.companyId, 80), 'act');
-      if (req.placeholder && ok) throw new BadRequest('This requirement is still a placeholder. Check it against the code text first, then the evidence.');
+      if (req.placeholder && ok)
+        throw new BadRequest('This requirement is still a placeholder. Check it against the code text first, then the evidence.');
       const ev = entry.evidence.find((e) => e.id === b.evidenceId);
       if (!ev) throw new NotFound('Evidence');
       if (ev.check) throw new BadRequest('This evidence has been checked already.');
       if (ev.linkedById === user.id) throw new BadRequest('You linked this evidence. Another ACT member checks it.');
-      await tx.update('qmsEntries', entry.id, { evidence: entry.evidence.map((e) => (e.id === ev.id ? { ...e, check: { ...w, note, ok } } : e)) });
-      await tx.audit({ at: w.at, actor: w.by, companyId: entry.companyId, action: ok ? 'quality.evidence.ok' : 'quality.evidence.reject', entity: 'qms_entry', entityId: entry.id, summary: `${req.standard} ${req.ref}: evidence "${ev.label}" ${ok ? 'checked' : 'not accepted'} (${note}).` });
+      await tx.update('qmsEntries', entry.id, {
+        evidence: entry.evidence.map((e) => (e.id === ev.id ? { ...e, check: { ...w, note, ok } } : e)),
+      });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: entry.companyId,
+        action: ok ? 'quality.evidence.ok' : 'quality.evidence.reject',
+        entity: 'qms_entry',
+        entityId: entry.id,
+        summary: `${req.standard} ${req.ref}: evidence "${ev.label}" ${ok ? 'checked' : 'not accepted'} (${note}).`,
+      });
       return (await tx.get('qmsEntries', entry.id))!;
     });
   }
@@ -668,7 +768,15 @@ export class QualityService {
     return this.store.transaction(async (tx) => {
       const { req, entry } = await this.entryFor(tx, user, text(b.requirementId, 160), text(b.companyId, 80), 'act');
       await tx.update('qmsEntries', entry.id, { applies, appliesNote: { ...w, note } });
-      await tx.audit({ at: w.at, actor: w.by, companyId: entry.companyId, action: 'quality.applies', entity: 'qms_entry', entityId: entry.id, summary: `${req.standard} ${req.ref}: ${applies ? 'applies' : 'does not apply'} (${note}).` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: entry.companyId,
+        action: 'quality.applies',
+        entity: 'qms_entry',
+        entityId: entry.id,
+        summary: `${req.standard} ${req.ref}: ${applies ? 'applies' : 'does not apply'} (${note}).`,
+      });
       return (await tx.get('qmsEntries', entry.id))!;
     });
   }
@@ -697,7 +805,15 @@ export class QualityService {
     return this.store.transaction(async (tx) => {
       const { entry } = await this.entryFor(tx, user, requirementId, companyId, 'act');
       await tx.update('qmsEntries', entry.id, { gaps: [...entry.gaps, { ...w, note, findingId: finding.id, findingRef: finding.ref }] });
-      await tx.audit({ at: w.at, actor: w.by, companyId: entry.companyId, action: 'quality.gap', entity: 'qms_entry', entityId: entry.id, summary: `${req.standard} ${req.ref}: gap raised as ${finding.ref} (${note}).` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: entry.companyId,
+        action: 'quality.gap',
+        entity: 'qms_entry',
+        entityId: entry.id,
+        summary: `${req.standard} ${req.ref}: gap raised as ${finding.ref} (${note}).`,
+      });
       return { entry: (await tx.get('qmsEntries', entry.id))!, finding };
     });
   }
@@ -709,7 +825,15 @@ export class QualityService {
       const { req, entry } = await this.entryFor(tx, user, text(b.requirementId, 160), text(b.companyId, 80), 'act');
       if (!entry.evidence.some((e) => e.check?.ok)) throw new BadRequest('Nothing checked to review yet. Check the evidence first.');
       await tx.update('qmsEntries', entry.id, { reviews: [...entry.reviews, { ...w, note }] });
-      await tx.audit({ at: w.at, actor: w.by, companyId: entry.companyId, action: 'quality.review', entity: 'qms_entry', entityId: entry.id, summary: `${req.standard} ${req.ref}: reviewed (${note}).` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: entry.companyId,
+        action: 'quality.review',
+        entity: 'qms_entry',
+        entityId: entry.id,
+        summary: `${req.standard} ${req.ref}: reviewed (${note}).`,
+      });
       return (await tx.get('qmsEntries', entry.id))!;
     });
   }
@@ -723,7 +847,9 @@ export class QualityService {
     const today = this.today();
     const [items, reqs] = await Promise.all([this.store.list('qmsFoundation', {}), this.store.list('qmsRequirements', { retired: false })]);
     // Company managers see what is in force, not drafts.
-    const shown = items.filter((i) => role !== 'view' || user.role !== 'company_manager' || i.status === 'approved' || i.status === 'active');
+    const shown = items.filter(
+      (i) => role !== 'view' || user.role !== 'company_manager' || i.status === 'approved' || i.status === 'active',
+    );
     const rows = shown
       .map((i) => {
         const dueOn = addDays(i.lastReviewedOn, Math.round(i.reviewEveryMonths * MONTH_DAYS));
@@ -731,17 +857,30 @@ export class QualityService {
           item: i,
           reviewDueOn: dueOn,
           reviewLate: (i.status === 'approved' || i.status === 'active') && dueOn < today,
-          requirements: (i.requirementIds ?? []).map((id) => reqs.find((r) => r.id === id)).filter(Boolean).map((r) => ({ id: r!.id, label: `${QMS_STANDARD_SHORT[r!.standard]} ${r!.ref}` })),
-          canEdit: role === 'keep' && (i.status === 'active' || i.status === 'approved' || (i.status === 'draft' && i.byId === user.id) || i.status === 'not_agreed'),
+          requirements: (i.requirementIds ?? [])
+            .map((id) => reqs.find((r) => r.id === id))
+            .filter(Boolean)
+            .map((r) => ({ id: r!.id, label: `${QMS_STANDARD_SHORT[r!.standard]} ${r!.ref}` })),
+          canEdit:
+            role === 'keep' &&
+            (i.status === 'active' || i.status === 'approved' || (i.status === 'draft' && i.byId === user.id) || i.status === 'not_agreed'),
           canDecide: role === 'ceo' && i.status === 'draft' && i.byId !== user.id,
           canReview: role === 'keep' && (i.status === 'active' || i.status === 'approved'),
         };
       })
-      .sort((a, b) => KIND_ORDER.indexOf(a.item.kind) - KIND_ORDER.indexOf(b.item.kind) || Number(b.reviewLate) - Number(a.reviewLate) || a.item.title.localeCompare(b.item.title));
+      .sort(
+        (a, b) =>
+          KIND_ORDER.indexOf(a.item.kind) - KIND_ORDER.indexOf(b.item.kind) ||
+          Number(b.reviewLate) - Number(a.reviewLate) ||
+          a.item.title.localeCompare(b.item.title),
+      );
     return {
       role,
       rows,
-      requirements: role === 'keep' ? reqs.map((r) => ({ id: r.id, label: `${QMS_STANDARD_SHORT[r.standard]} ${r.ref}: ${r.title}`.slice(0, 120) })) : [],
+      requirements:
+        role === 'keep'
+          ? reqs.map((r) => ({ id: r.id, label: `${QMS_STANDARD_SHORT[r.standard]} ${r.ref}: ${r.title}`.slice(0, 120) }))
+          : [],
       summary: foundationSummary(items, today),
       kpis: {
         scopeApproved: items.some((i) => i.kind === 'scope' && i.status === 'approved'),
@@ -761,20 +900,30 @@ export class QualityService {
     const title = text(b.title, 160);
     const body = text(b.body, 4000);
     if (title.length < 3) throw new BadRequest('Give it a title.');
-    if ((kind === 'scope' || kind === 'policy') && body.length < 20) throw new BadRequest(`Write the ${kind === 'scope' ? 'scope' : 'policy'} text.`);
+    if ((kind === 'scope' || kind === 'policy') && body.length < 20)
+      throw new BadRequest(`Write the ${kind === 'scope' ? 'scope' : 'policy'} text.`);
     if (kind === 'process' && !text(b.ownerTitle, 120)) throw new BadRequest('Name the process owner by job title.');
     if (kind === 'party' && !text(b.needs, 400)) throw new BadRequest('Say what this party needs from us.');
     const months = Math.round(Number(b.reviewEveryMonths ?? 12));
     if (!Number.isFinite(months) || months < 1 || months > 36) throw new BadRequest('Review every 1 to 36 months.');
     const reqs = await this.store.list('qmsRequirements', {});
-    const requirementIds = (Array.isArray(b.requirementIds) ? b.requirementIds : []).filter((id): id is string => typeof id === 'string' && reqs.some((r) => r.id === id)).slice(0, 30);
+    const requirementIds = (Array.isArray(b.requirementIds) ? b.requirementIds : [])
+      .filter((id): id is string => typeof id === 'string' && reqs.some((r) => r.id === id))
+      .slice(0, 30);
     const fields = {
       title,
       body,
       ...(kind === 'issue' ? { side: b.side === 'internal' ? ('internal' as const) : ('external' as const) } : {}),
       ...(kind === 'party' ? { needs: text(b.needs, 400), monitor: text(b.monitor, 400) } : {}),
       ...(kind === 'process'
-        ? { ownerTitle: text(b.ownerTitle, 120), inputs: text(b.inputs, 400), outputs: text(b.outputs, 400), measures: text(b.measures, 400), risks: text(b.risks, 400), requirementIds }
+        ? {
+            ownerTitle: text(b.ownerTitle, 120),
+            inputs: text(b.inputs, 400),
+            outputs: text(b.outputs, 400),
+            measures: text(b.measures, 400),
+            risks: text(b.risks, 400),
+            requirementIds,
+          }
         : {}),
       reviewEveryMonths: months,
     };
@@ -793,22 +942,57 @@ export class QualityService {
           const all = await tx.list('qmsFoundation', { kind });
           if (all.some((x) => x.status === 'draft')) throw new BadRequest('A new version is already waiting for the CEO.');
           const v = Math.max(...all.map((x) => x.version)) + 1;
-          const draft: QmsFoundationItem = { ...old, ...fields, id: `qf-${kind}-v${v}`, version: v, status: 'draft', decision: null, lastReviewedOn: this.today(), by: w.by, byId: w.byId, at: w.at, history: [{ ...w, note }] };
+          const draft: QmsFoundationItem = {
+            ...old,
+            ...fields,
+            id: `qf-${kind}-v${v}`,
+            version: v,
+            status: 'draft',
+            decision: null,
+            lastReviewedOn: this.today(),
+            by: w.by,
+            byId: w.byId,
+            at: w.at,
+            history: [{ ...w, note }],
+          };
           await tx.insert('qmsFoundation', draft);
-          await tx.audit({ at: w.at, actor: w.by, companyId: null, action: 'quality.foundation.draft', entity: 'qms_foundation', entityId: draft.id, summary: `${QMS_FOUNDATION_LABEL[kind]} version ${v} drafted (${note}).` });
+          await tx.audit({
+            at: w.at,
+            actor: w.by,
+            companyId: null,
+            action: 'quality.foundation.draft',
+            entity: 'qms_foundation',
+            entityId: draft.id,
+            summary: `${QMS_FOUNDATION_LABEL[kind]} version ${v} drafted (${note}).`,
+          });
           return draft;
         }
-        if (versioned && old.byId !== user.id) throw new BadRequest('Another person drafted this version. Ask them to change it, or wait for the CEO.');
+        if (versioned && old.byId !== user.id)
+          throw new BadRequest('Another person drafted this version. Ask them to change it, or wait for the CEO.');
         const retire = !versioned && b.retire === true;
-        await tx.update('qmsFoundation', id, { ...fields, status: retire ? 'retired' : old.status === 'not_agreed' ? 'draft' : old.status, decision: old.status === 'not_agreed' ? null : old.decision, history: [...old.history, { ...w, note }] });
-        await tx.audit({ at: w.at, actor: w.by, companyId: null, action: retire ? 'quality.foundation.retire' : 'quality.foundation.edit', entity: 'qms_foundation', entityId: id, summary: `${QMS_FOUNDATION_LABEL[kind]}: ${title}${retire ? ' retired' : ' updated'} (${note}).` });
+        await tx.update('qmsFoundation', id, {
+          ...fields,
+          status: retire ? 'retired' : old.status === 'not_agreed' ? 'draft' : old.status,
+          decision: old.status === 'not_agreed' ? null : old.decision,
+          history: [...old.history, { ...w, note }],
+        });
+        await tx.audit({
+          at: w.at,
+          actor: w.by,
+          companyId: null,
+          action: retire ? 'quality.foundation.retire' : 'quality.foundation.edit',
+          entity: 'qms_foundation',
+          entityId: id,
+          summary: `${QMS_FOUNDATION_LABEL[kind]}: ${title}${retire ? ' retired' : ' updated'} (${note}).`,
+        });
         return (await tx.get('qmsFoundation', id))!;
       }
       let version = 1;
       if (versioned) {
         const all = await tx.list('qmsFoundation', { kind });
         if (all.some((x) => x.status === 'draft')) throw new BadRequest('A new version is already waiting for the CEO.');
-        if (all.some((x) => x.status === 'approved')) throw new BadRequest('There is one in force already. Change it to draft a new version.');
+        if (all.some((x) => x.status === 'approved'))
+          throw new BadRequest('There is one in force already. Change it to draft a new version.');
         version = Math.max(0, ...all.map((x) => x.version)) + 1;
       }
       const item: QmsFoundationItem = {
@@ -825,7 +1009,15 @@ export class QualityService {
         history: [],
       };
       await tx.insert('qmsFoundation', item);
-      await tx.audit({ at: w.at, actor: w.by, companyId: null, action: 'quality.foundation.add', entity: 'qms_foundation', entityId: item.id, summary: `${QMS_FOUNDATION_LABEL[kind]}: ${title}${versioned ? ` version ${version} drafted` : ''}.` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: null,
+        action: 'quality.foundation.add',
+        entity: 'qms_foundation',
+        entityId: item.id,
+        summary: `${QMS_FOUNDATION_LABEL[kind]}: ${title}${versioned ? ` version ${version} drafted` : ''}.`,
+      });
       return item;
     });
   }
@@ -841,9 +1033,23 @@ export class QualityService {
       if (!it) throw new NotFound('Item');
       if (it.status !== 'draft') throw new BadRequest('This is not waiting for a decision.');
       if (it.byId === user.id) throw new BadRequest('You drafted this version. It needs another person to draft it for your decision.');
-      if (agree) for (const old of await tx.list('qmsFoundation', { kind: it.kind, status: 'approved' })) await tx.update('qmsFoundation', old.id, { status: 'replaced' });
-      await tx.update('qmsFoundation', id, { status: agree ? 'approved' : 'not_agreed', decision: { ...w, note, agree }, lastReviewedOn: this.today() });
-      await tx.audit({ at: w.at, actor: w.by, companyId: null, action: agree ? 'quality.foundation.approve' : 'quality.foundation.return', entity: 'qms_foundation', entityId: id, summary: `${QMS_FOUNDATION_LABEL[it.kind]} version ${it.version} ${agree ? 'agreed' : 'sent back'} (${note}).` });
+      if (agree)
+        for (const old of await tx.list('qmsFoundation', { kind: it.kind, status: 'approved' }))
+          await tx.update('qmsFoundation', old.id, { status: 'replaced' });
+      await tx.update('qmsFoundation', id, {
+        status: agree ? 'approved' : 'not_agreed',
+        decision: { ...w, note, agree },
+        lastReviewedOn: this.today(),
+      });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: null,
+        action: agree ? 'quality.foundation.approve' : 'quality.foundation.return',
+        entity: 'qms_foundation',
+        entityId: id,
+        summary: `${QMS_FOUNDATION_LABEL[it.kind]} version ${it.version} ${agree ? 'agreed' : 'sent back'} (${note}).`,
+      });
       return (await tx.get('qmsFoundation', id))!;
     });
   }
@@ -857,7 +1063,15 @@ export class QualityService {
       const it = await tx.get('qmsFoundation', id);
       if (!it || (it.status !== 'active' && it.status !== 'approved')) throw new NotFound('Item in force');
       await tx.update('qmsFoundation', id, { lastReviewedOn: this.today(), history: [...it.history, { ...w, note: `Reviewed: ${note}` }] });
-      await tx.audit({ at: w.at, actor: w.by, companyId: null, action: 'quality.foundation.review', entity: 'qms_foundation', entityId: id, summary: `${QMS_FOUNDATION_LABEL[it.kind]}: ${it.title} reviewed (${note}).` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: null,
+        action: 'quality.foundation.review',
+        entity: 'qms_foundation',
+        entityId: id,
+        summary: `${QMS_FOUNDATION_LABEL[it.kind]}: ${it.title} reviewed (${note}).`,
+      });
       return (await tx.get('qmsFoundation', id))!;
     });
   }
@@ -875,9 +1089,18 @@ export class QualityService {
     const rows = people
       .map((p) => {
         const profile = profiles.find((x) => x.role === p.role) ?? null;
-        const items = (profile?.items ?? []).map((item) => ({ itemId: item.id, ...compItemState(item, p, credentials, assessments, today) }));
+        const items = (profile?.items ?? []).map((item) => ({
+          itemId: item.id,
+          ...compItemState(item, p, credentials, assessments, today),
+        }));
         const gaps = items.filter((i) => i.state === 'missing' || i.state === 'not_yet' || i.state === 'expired').length;
-        return { person: { id: p.id, name: p.name, staffNo: p.staffNo, role: p.role, jobTitle: p.jobTitle ?? null, companyId: p.companyId }, profileId: profile?.id ?? null, items, gaps, dueSoon: items.filter((i) => i.state === 'due_soon').length };
+        return {
+          person: { id: p.id, name: p.name, staffNo: p.staffNo, role: p.role, jobTitle: p.jobTitle ?? null, companyId: p.companyId },
+          profileId: profile?.id ?? null,
+          items,
+          gaps,
+          dueSoon: items.filter((i) => i.state === 'due_soon').length,
+        };
       })
       .sort((a, b) => b.gaps - a.gaps || a.person.name.localeCompare(b.person.name));
     return { people: rows, assessments, profiles };
@@ -890,7 +1113,10 @@ export class QualityService {
     const allowed = (await this.companiesFor(user)).filter((id) => id !== GROUP_EMPLOYER_ID);
     if (!allowed.length) throw new AccessDenied('view', '(competency matrix)');
     const companyId = opts.companyId && allowed.includes(opts.companyId) ? opts.companyId : allowed[0];
-    const [companies, allProfiles] = await Promise.all([this.store.list('companies', { id: allowed }), this.store.list('compProfiles', {})]);
+    const [companies, allProfiles] = await Promise.all([
+      this.store.list('companies', { id: allowed }),
+      this.store.list('compProfiles', {}),
+    ]);
     const m = await this.matrixFor(companyId);
     // A stationed officer sees only the guards of their own company; HR's office side sees only office staff.
     const visible = m.people.filter((r) => {
@@ -913,7 +1139,14 @@ export class QualityService {
       canProposeProfile: role === 'hr' && user.department === 'hr',
       canDecideProfile: isHrDirector(user),
       byRole,
-      rows: visible.slice(0, 400).map((r) => ({ ...r, canAssess: mayAssess(user, people.find((p) => p.id === r.person.id)!, allowed) })),
+      rows: visible.slice(0, 400).map((r) => ({
+        ...r,
+        canAssess: mayAssess(
+          user,
+          people.find((p) => p.id === r.person.id)!,
+          allowed,
+        ),
+      })),
       totalRows: visible.length,
       recent,
       kpis: {
@@ -936,11 +1169,21 @@ export class QualityService {
       const kind = oneOf(x.kind, COMP_KIND_LABEL);
       const label = text(x.label, 120);
       if (!kind || !label) throw new BadRequest(`Item ${i + 1}: give its name and kind.`);
-      const types = (Array.isArray(x.credentialTypes) ? x.credentialTypes : []).filter((t): t is CredentialType => typeof t === 'string').slice(0, 4);
+      const types = (Array.isArray(x.credentialTypes) ? x.credentialTypes : [])
+        .filter((t): t is CredentialType => typeof t === 'string')
+        .slice(0, 4);
       if (kind === 'credential' && !types.length) throw new BadRequest(`Item ${i + 1}: say which licence or certificate on file meets it.`);
-      const months = x.refreshMonths === null || x.refreshMonths === '' || x.refreshMonths === undefined ? null : Math.round(Number(x.refreshMonths));
-      if (months !== null && (!Number.isFinite(months) || months < 1 || months > 120)) throw new BadRequest(`Item ${i + 1}: refresher months must be 1 to 120, or blank.`);
-      return { id: text(x.id, 60) || `ci-${role}-${i + 1}`, label, kind, ...(kind === 'credential' ? { credentialTypes: types } : {}), refreshMonths: kind === 'credential' ? null : months };
+      const months =
+        x.refreshMonths === null || x.refreshMonths === '' || x.refreshMonths === undefined ? null : Math.round(Number(x.refreshMonths));
+      if (months !== null && (!Number.isFinite(months) || months < 1 || months > 120))
+        throw new BadRequest(`Item ${i + 1}: refresher months must be 1 to 120, or blank.`);
+      return {
+        id: text(x.id, 60) || `ci-${role}-${i + 1}`,
+        label,
+        kind,
+        ...(kind === 'credential' ? { credentialTypes: types } : {}),
+        refreshMonths: kind === 'credential' ? null : months,
+      };
     });
     if (!items.length) throw new BadRequest('List at least one item the role needs.');
     if (new Set(items.map((i) => i.id)).size !== items.length) throw new BadRequest('Two items have the same id.');
@@ -950,9 +1193,26 @@ export class QualityService {
       const all = await tx.list('compProfiles', { role });
       if (all.some((p) => p.status === 'proposed')) throw new BadRequest('A change for this role is already waiting for the HR Director.');
       const version = Math.max(0, ...all.map((p) => p.version)) + 1;
-      const p: CompProfile = { id: `cp-${role}-v${version}`, role, name: COMP_ROLE_LABEL[role], version, items, status: 'proposed', proposed: { ...w, note }, decision: null };
+      const p: CompProfile = {
+        id: `cp-${role}-v${version}`,
+        role,
+        name: COMP_ROLE_LABEL[role],
+        version,
+        items,
+        status: 'proposed',
+        proposed: { ...w, note },
+        decision: null,
+      };
       await tx.insert('compProfiles', p);
-      await tx.audit({ at: w.at, actor: w.by, companyId: null, action: 'quality.profile.propose', entity: 'comp_profile', entityId: p.id, summary: `${p.name} version ${version} proposed: ${items.length} items (${note}).` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: null,
+        action: 'quality.profile.propose',
+        entity: 'comp_profile',
+        entityId: p.id,
+        summary: `${p.name} version ${version} proposed: ${items.length} items (${note}).`,
+      });
       return p;
     });
   }
@@ -968,9 +1228,19 @@ export class QualityService {
       if (!p) throw new NotFound('Role profile');
       if (p.status !== 'proposed') throw new BadRequest('This profile is not waiting for a decision.');
       if (p.proposed.byId === user.id) throw new BadRequest('You proposed this change. The other HR Director decides.');
-      if (agree) for (const old of await tx.list('compProfiles', { role: p.role, status: 'approved' })) await tx.update('compProfiles', old.id, { status: 'replaced' });
+      if (agree)
+        for (const old of await tx.list('compProfiles', { role: p.role, status: 'approved' }))
+          await tx.update('compProfiles', old.id, { status: 'replaced' });
       await tx.update('compProfiles', id, { status: agree ? 'approved' : 'not_agreed', decision: { ...w, note, agree } });
-      await tx.audit({ at: w.at, actor: w.by, companyId: null, action: agree ? 'quality.profile.approve' : 'quality.profile.reject', entity: 'comp_profile', entityId: id, summary: `${p.name} version ${p.version} ${agree ? 'approved' : 'not agreed'} (${note}).` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: null,
+        action: agree ? 'quality.profile.approve' : 'quality.profile.reject',
+        entity: 'comp_profile',
+        entityId: id,
+        summary: `${p.name} version ${p.version} ${agree ? 'approved' : 'not agreed'} (${note}).`,
+      });
       return (await tx.get('compProfiles', id))!;
     });
   }
@@ -980,11 +1250,16 @@ export class QualityService {
     const person = await this.store.get('people', text(b.personId, 80));
     if (!person || person.status !== 'active') throw new NotFound('Staff member');
     const allowed = await this.companiesFor(user);
-    if (!mayAssess(user, person, allowed)) throw new AccessDenied('view', user.personId === person.id ? '(nobody assesses themselves)' : '(this person is not in your line of work)');
+    if (!mayAssess(user, person, allowed))
+      throw new AccessDenied(
+        'view',
+        user.personId === person.id ? '(nobody assesses themselves)' : '(this person is not in your line of work)',
+      );
     const profile = (await this.store.list('compProfiles', { role: person.role, status: 'approved' }))[0];
     const item = profile?.items.find((i) => i.id === b.itemId);
     if (!profile || !item) throw new BadRequest('Choose an item from the role profile.');
-    if (item.kind === 'credential') throw new BadRequest('Licences and certificates are read from HR records. Update the record there instead.');
+    if (item.kind === 'credential')
+      throw new BadRequest('Licences and certificates are read from HR records. Update the record there instead.');
     const result = b.result === 'competent' ? 'competent' : b.result === 'not_yet' ? 'not_yet' : null;
     if (!result) throw new BadRequest('Say whether the person is competent or not yet.');
     const method = oneOf(b.method, COMP_METHOD_LABEL);
@@ -1014,7 +1289,15 @@ export class QualityService {
     };
     return this.store.transaction(async (tx) => {
       await tx.insert('compAssessments', a);
-      await tx.audit({ at: w.at, actor: w.by, companyId: person.companyId, action: 'quality.assess', entity: 'comp_assessment', entityId: a.id, summary: `${person.name}: ${item.label} ${result === 'competent' ? 'competent' : 'not yet competent'} (${COMP_METHOD_LABEL[method].toLowerCase()}).` });
+      await tx.audit({
+        at: w.at,
+        actor: w.by,
+        companyId: person.companyId,
+        action: 'quality.assess',
+        entity: 'comp_assessment',
+        entityId: a.id,
+        summary: `${person.name}: ${item.label} ${result === 'competent' ? 'competent' : 'not yet competent'} (${COMP_METHOD_LABEL[method].toLowerCase()}).`,
+      });
       return a;
     });
   }
@@ -1066,8 +1349,15 @@ export class QualityService {
         ownerTitle: r.ownerTitle,
         state,
         stateLabel: QMS_STATE_LABEL[state],
-        linked: (entry?.evidence ?? []).map((e) => ({ label: e.label, kind: QMS_EVIDENCE_LABEL[e.kind], ref: e.ref, checked: e.check ? e.check.ok : null })),
-        found: sourcesFor(r.standard, r.ref).map((id) => found[id]!).filter(Boolean),
+        linked: (entry?.evidence ?? []).map((e) => ({
+          label: e.label,
+          kind: QMS_EVIDENCE_LABEL[e.kind],
+          ref: e.ref,
+          checked: e.check ? e.check.ok : null,
+        })),
+        found: sourcesFor(r.standard, r.ref)
+          .map((id) => found[id]!)
+          .filter(Boolean),
         procedures: procs.map((w) => ({ code: w.code, docCode: `SOP-${w.code}`, title: w.name })),
       };
     });
@@ -1077,7 +1367,10 @@ export class QualityService {
       companyName: company?.name ?? companyId,
       from,
       to,
-      standards: stds.map((code) => ({ code, name: RULES.quality.value.standards.find((s) => s.code === code)?.name ?? QMS_STANDARD_SHORT[code] })),
+      standards: stds.map((code) => ({
+        code,
+        name: RULES.quality.value.standards.find((s) => s.code === code)?.name ?? QMS_STANDARD_SHORT[code],
+      })),
       madeAt: this.clock(),
       madeBy: user.name,
       catalogueChecked: WORKFLOW_CATALOGUE_CHECKED,
@@ -1094,21 +1387,43 @@ export class QualityService {
   }
 
   async homeItems(user: User) {
-    const items: { tone: 'crit' | 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'quality'; tab: string } }[] = [];
+    const items: { tone: 'crit' | 'warn' | 'info'; tag: string; title: string; detail: string; go: { view: 'quality'; tab: string } }[] =
+      [];
     const tag = 'Quality and compliance';
     try {
       if (qmsRoleOf(user) === 'act') {
         const entries = await this.store.list('qmsEntries', {});
         const n = entries.reduce((s, e) => s + e.evidence.filter((x) => !x.check && x.linkedById !== user.id).length, 0);
-        if (n) items.push({ tone: 'info', tag, title: `${n} piece${n === 1 ? '' : 's'} of evidence to check`, detail: 'Requirements register', go: { view: 'quality', tab: 'register' } });
+        if (n)
+          items.push({
+            tone: 'info',
+            tag,
+            title: `${n} piece${n === 1 ? '' : 's'} of evidence to check`,
+            detail: 'Requirements register',
+            go: { view: 'quality', tab: 'register' },
+          });
       }
       if (foundationRole(user) === 'ceo') {
         const d = (await this.store.list('qmsFoundation', { status: 'draft' })).filter((x) => x.byId !== user.id);
-        if (d.length) items.push({ tone: 'warn', tag, title: `${d.length} quality ${d.length === 1 ? 'item' : 'items'} for your decision`, detail: d.map((x) => QMS_FOUNDATION_LABEL[x.kind]).join(', '), go: { view: 'quality', tab: 'foundation' } });
+        if (d.length)
+          items.push({
+            tone: 'warn',
+            tag,
+            title: `${d.length} quality ${d.length === 1 ? 'item' : 'items'} for your decision`,
+            detail: d.map((x) => QMS_FOUNDATION_LABEL[x.kind]).join(', '),
+            go: { view: 'quality', tab: 'foundation' },
+          });
       }
       if (isHrDirector(user)) {
         const p = (await this.store.list('compProfiles', { status: 'proposed' })).filter((x) => x.proposed.byId !== user.id);
-        if (p.length) items.push({ tone: 'warn', tag, title: `${p.length} role profile change${p.length === 1 ? '' : 's'} to decide`, detail: p.map((x) => x.name).join(', '), go: { view: 'quality', tab: 'matrix' } });
+        if (p.length)
+          items.push({
+            tone: 'warn',
+            tag,
+            title: `${p.length} role profile change${p.length === 1 ? '' : 's'} to decide`,
+            detail: p.map((x) => x.name).join(', '),
+            go: { view: 'quality', tab: 'matrix' },
+          });
       }
       // Officers: one grouped line for their own guards whose on-the-job check is overdue or must be done again. Never
       // assessed (the first round) is not nagged here; the officer sees it on the screen.
@@ -1118,15 +1433,32 @@ export class QualityService {
           const m = await this.matrixFor(companyId);
           const kindOf = new Map(m.profiles.flatMap((p) => p.items.map((i) => [i.id, i.kind] as const)));
           n += m.people.filter(
-            (r) => r.person.role === 'guard' && r.person.id !== user.personId && r.items.some((i) => kindOf.get(i.itemId) !== 'credential' && (i.state === 'expired' || i.state === 'not_yet')),
+            (r) =>
+              r.person.role === 'guard' &&
+              r.person.id !== user.personId &&
+              r.items.some((i) => kindOf.get(i.itemId) !== 'credential' && (i.state === 'expired' || i.state === 'not_yet')),
           ).length;
         }
-        if (n) items.push({ tone: 'info', tag: 'Guard skills', title: `${n} guard${n === 1 ? '' : 's'} to check at work again`, detail: 'Refresher overdue or not yet able', go: { view: 'quality', tab: 'matrix' } });
+        if (n)
+          items.push({
+            tone: 'info',
+            tag: 'Guard skills',
+            title: `${n} guard${n === 1 ? '' : 's'} to check at work again`,
+            detail: 'Refresher overdue or not yet able',
+            go: { view: 'quality', tab: 'matrix' },
+          });
       }
       if (user.role === 'company_manager' && user.companyIds.length === 1) {
         const m = await this.matrixFor(user.companyIds[0]);
         const late = m.people.filter((p) => p.items.some((i) => i.state === 'expired')).length;
-        if (late) items.push({ tone: 'warn', tag, title: `${late} staff with an expired licence or overdue refresher`, detail: 'Competency matrix', go: { view: 'quality', tab: 'matrix' } });
+        if (late)
+          items.push({
+            tone: 'warn',
+            tag,
+            title: `${late} staff with an expired licence or overdue refresher`,
+            detail: 'Competency matrix',
+            go: { view: 'quality', tab: 'matrix' },
+          });
       }
     } catch {
       return [];
@@ -1139,8 +1471,14 @@ const isDay = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{
 
 /** Sort clause references the way people read them: 4.1 before 4.10, 7.1.5 after 7.1. */
 function refOrder(a: string, b: string) {
-  const pa = a.split(/[^0-9]+/).filter(Boolean).map(Number);
-  const pb = b.split(/[^0-9]+/).filter(Boolean).map(Number);
+  const pa = a
+    .split(/[^0-9]+/)
+    .filter(Boolean)
+    .map(Number);
+  const pb = b
+    .split(/[^0-9]+/)
+    .filter(Boolean)
+    .map(Number);
   for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
     const d = (pa[i] ?? -1) - (pb[i] ?? -1);
     if (d) return d;

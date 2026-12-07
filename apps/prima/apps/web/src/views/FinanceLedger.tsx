@@ -5,6 +5,9 @@ import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateTimeLabel, useAction, type Tone } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { rmOr } from '../money';
+
+const rm = rmOr('–');
 
 /**
  * The ledger side of Finance (Fauzan, 3 Nov 2026; masterplan section 08 items 71, 72, 76): the twelve statement tests
@@ -14,7 +17,6 @@ import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 
 type Co = FinDesk['companies'][number];
 type L = FinControls['ledger'];
-const rm = (n: number | null | undefined) => (n == null ? '–' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const SCHEDULE: Record<string, string> = {
   income_tax: 'Income tax',
   payroll_deductions: 'Payroll deductions (EPF, PERKESO, PCB)',
@@ -47,7 +49,13 @@ const SYNC_COLUMNS: DtColumn<Sync>[] = [
   { id: 'externalId', label: 'Reference', value: (s) => s.externalId, phone: 'title' },
   { id: 'period', label: 'Month', value: (s) => s.period },
   { id: 'status', label: 'Status', value: (s) => s.status, translate: true },
-  { id: 'reasons', label: 'Reason', value: (s) => s.reasons.join(' '), sort: false, render: (s) => <span className="small">{s.reasons.join(' ') || '–'}</span> },
+  {
+    id: 'reasons',
+    label: 'Reason',
+    value: (s) => s.reasons.join(' '),
+    sort: false,
+    render: (s) => <span className="small">{s.reasons.join(' ') || '–'}</span>,
+  },
 ];
 const SYNC_FILTERS: DtFilter<Sync>[] = [
   { id: 'status', label: 'Status', value: (s) => s.status },
@@ -112,10 +120,10 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
         <div>
           <h3>Statement checks FS-01 to FS-12 ({l.period})</h3>
           <Help className="muted small">
-            Copy the month&apos;s totals from the SQL Account reports (trial balance, balance sheet, profit and loss, cash-flow statement, asset register, stock
-            valuation, schedules). Prima works out each test. Someone else reviews the figures; only reviewed figures count for the close. FS-01, FS-02 and
-            FS-06 must be RM0.00; any other test that does not agree is explained at the close. The cash-flow statement is the historical report, not the
-            13-week forecast.
+            Copy the month&apos;s totals from the SQL Account reports (trial balance, balance sheet, profit and loss, cash-flow statement,
+            asset register, stock valuation, schedules). Prima works out each test. Someone else reviews the figures; only reviewed figures
+            count for the close. FS-01, FS-02 and FS-06 must be RM0.00; any other test that does not agree is explained at the close. The
+            cash-flow statement is the historical report, not the 13-week forecast.
           </Help>
         </div>
       </div>
@@ -142,9 +150,13 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
                 </td>
                 <td className="muted">
                   {
-                    { figures: 'Reviewed figures', reconciliation: 'Bank reconciliation', intercompany: 'Intercompany', reported: 'Reported', none: '–' }[
-                      t.from
-                    ]
+                    {
+                      figures: 'Reviewed figures',
+                      reconciliation: 'Bank reconciliation',
+                      intercompany: 'Intercompany',
+                      reported: 'Reported',
+                      none: '–',
+                    }[t.from]
                   }
                 </td>
                 <td className="muted">{t.na ?? t.detail}</td>
@@ -155,7 +167,8 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
       </table>
       {fig && (
         <div className="small fin-mt">
-          Figures for {fig.period} from {fig.origin === 'connector' ? 'the SQL Account connector' : fig.source}, recorded by {fig.prepared.by} ·{' '}
+          Figures for {fig.period} from {fig.origin === 'connector' ? 'the SQL Account connector' : fig.source}, recorded by{' '}
+          {fig.prepared.by} ·{' '}
           {fig.reviewed ? (
             <Chip tone="ok">Reviewed by {fig.reviewed.by}</Chip>
           ) : !reviewer || fig.prepared.byId === me ? (
@@ -163,11 +176,18 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
           ) : (
             <span className="row fin-inline">
               <Chip tone="warn">Waiting for review</Chip>
-              <Named label="Review comment"><input className="input" aria-label="Review comment" value={comment} onChange={(e) => setComment(e.target.value)} /></Named>
+              <Named label="Review comment">
+                <input className="input" aria-label="Review comment" value={comment} onChange={(e) => setComment(e.target.value)} />
+              </Named>
               <button
                 className="btn"
                 disabled={act.busy}
-                onClick={() => act.run(() => api.finControlAction(co.companyId, 'figures', 'review', { period: fig.period, comment }), 'Figures reviewed.')}
+                onClick={() =>
+                  act.run(
+                    () => api.finControlAction(co.companyId, 'figures', 'review', { period: fig.period, comment }),
+                    'Figures reviewed.',
+                  )
+                }
               >
                 Review figures
               </button>
@@ -180,7 +200,12 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
         <div className="grid-2 fin-gap fin-mt">
           <label className="field">
             <span>SQL Account reports filed (file name or SharePoint link)</span>
-            <input className="input" aria-label="SQL Account reports filed" value={g('source')} onChange={(e) => setF({ ...f, source: e.target.value })} />
+            <input
+              className="input"
+              aria-label="SQL Account reports filed"
+              value={g('source')}
+              onChange={(e) => setF({ ...f, source: e.target.value })}
+            />
           </label>
           {inp('tbDebit', 'Trial balance: total debits')}
           {inp('tbCredit', 'Trial balance: total credits')}
@@ -214,12 +239,22 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
           {g('adj') && Number(g('adj')) !== 0 && (
             <label className="field">
               <span>Why the adjustment</span>
-              <input className="input" aria-label="Why the adjustment" value={g('adjNote')} onChange={(e) => setF({ ...f, adjNote: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Why the adjustment"
+                value={g('adjNote')}
+                onChange={(e) => setF({ ...f, adjNote: e.target.value })}
+              />
             </label>
           )}
           <label className="field">
             <span>Fixed assets not applicable? Say why (leave empty if the company has them)</span>
-            <input className="input" aria-label="Fixed assets not applicable" value={g('faNa')} onChange={(e) => setF({ ...f, faNa: e.target.value })} />
+            <input
+              className="input"
+              aria-label="Fixed assets not applicable"
+              value={g('faNa')}
+              onChange={(e) => setF({ ...f, faNa: e.target.value })}
+            />
           </label>
           {!g('faNa') && (
             <>
@@ -231,7 +266,12 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
           )}
           <label className="field">
             <span>Stock not applicable? Say why (leave empty if the company keeps stock)</span>
-            <input className="input" aria-label="Stock not applicable" value={g('stockNa')} onChange={(e) => setF({ ...f, stockNa: e.target.value })} />
+            <input
+              className="input"
+              aria-label="Stock not applicable"
+              value={g('stockNa')}
+              onChange={(e) => setF({ ...f, stockNa: e.target.value })}
+            />
           </label>
           {!g('stockNa') && (
             <>
@@ -244,39 +284,47 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
           <strong className="small">Schedules (FS-12)</strong>
           {sch.map((s, i) => (
             <div className="row" key={i}>
-              <Named label={`Schedule ${i + 1} kind`}><Select
-                className="select"
-                aria-label={`Schedule ${i + 1} kind`}
-                value={s.kind}
-                onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, kind: e.target.value } : x)))}
-              >
-                {l.scheduleKinds.map((k) => (
-                  <option key={k} value={k}>
-                    {SCHEDULE[k] ?? k}
-                  </option>
-                ))}
-              </Select></Named>
-              <Named label={`Schedule ${i + 1} ledger balance`}><input
-                className="input"
-                aria-label={`Schedule ${i + 1} ledger balance`}
-                placeholder="Ledger balance"
-                value={s.gl}
-                onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, gl: e.target.value } : x)))}
-              /></Named>
-              <Named label={`Schedule ${i + 1} schedule total`}><input
-                className="input"
-                aria-label={`Schedule ${i + 1} schedule total`}
-                placeholder="Schedule total"
-                value={s.schedule}
-                onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, schedule: e.target.value } : x)))}
-              /></Named>
-              <Named label={`Schedule ${i + 1} document`}><input
-                className="input"
-                aria-label={`Schedule ${i + 1} document`}
-                placeholder="Schedule filed"
-                value={s.doc}
-                onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, doc: e.target.value } : x)))}
-              /></Named>
+              <Named label={`Schedule ${i + 1} kind`}>
+                <Select
+                  className="select"
+                  aria-label={`Schedule ${i + 1} kind`}
+                  value={s.kind}
+                  onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, kind: e.target.value } : x)))}
+                >
+                  {l.scheduleKinds.map((k) => (
+                    <option key={k} value={k}>
+                      {SCHEDULE[k] ?? k}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
+              <Named label={`Schedule ${i + 1} ledger balance`}>
+                <input
+                  className="input"
+                  aria-label={`Schedule ${i + 1} ledger balance`}
+                  placeholder="Ledger balance"
+                  value={s.gl}
+                  onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, gl: e.target.value } : x)))}
+                />
+              </Named>
+              <Named label={`Schedule ${i + 1} schedule total`}>
+                <input
+                  className="input"
+                  aria-label={`Schedule ${i + 1} schedule total`}
+                  placeholder="Schedule total"
+                  value={s.schedule}
+                  onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, schedule: e.target.value } : x)))}
+                />
+              </Named>
+              <Named label={`Schedule ${i + 1} document`}>
+                <input
+                  className="input"
+                  aria-label={`Schedule ${i + 1} document`}
+                  placeholder="Schedule filed"
+                  value={s.doc}
+                  onChange={(e) => setSch(sch.map((x, j) => (j === i ? { ...x, doc: e.target.value } : x)))}
+                />
+              </Named>
               <button className="btn btn-ghost" onClick={() => setSch(sch.filter((_, j) => j !== i))}>
                 Remove
               </button>
@@ -303,7 +351,14 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
 
 function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
   const act = useAction();
-  const [f, setF] = useState({ from: l.period, accounts: '', na: '', banks: l.banks.map((b) => `${b.id}, `).join('\n'), projects: '', note: '' });
+  const [f, setF] = useState({
+    from: l.period,
+    accounts: '',
+    na: '',
+    banks: l.banks.map((b) => `${b.id}, `).join('\n'),
+    projects: '',
+    note: '',
+  });
   const [comment, setComment] = useState('');
   const p = l.coaPending;
   return (
@@ -312,9 +367,9 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
         <div>
           <h3>Chart of accounts mapping</h3>
           <div className="muted small">
-            This company&apos;s own SQL Account codes, each put in one group reporting line; each bank account&apos;s own ledger code; and sites or contracts to
-            SQL Account project codes. Finance proposes; the Finance Director or the CEO approves (never the person who proposed). A new version starts from a
-            month that is not closed.
+            This company&apos;s own SQL Account codes, each put in one group reporting line; each bank account&apos;s own ledger code; and
+            sites or contracts to SQL Account project codes. Finance proposes; the Finance Director or the CEO approves (never the person
+            who proposed). A new version starts from a month that is not closed.
           </div>
         </div>
       </div>
@@ -332,8 +387,8 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
       {p && (
         <div className="panel fin-mt">
           <div className="small">
-            Version {p.version} from {p.from}, proposed by {p.proposed.by}: {p.accounts.length} accounts, {p.banks.length} bank account(s), {p.projects.length}{' '}
-            project(s).
+            Version {p.version} from {p.from}, proposed by {p.proposed.by}: {p.accounts.length} accounts, {p.banks.length} bank account(s),{' '}
+            {p.projects.length} project(s).
           </div>
           {p.gaps.length > 0 && (
             <ul className="small">
@@ -344,24 +399,30 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           )}
           {lead && (
             <div className="row fin-mt">
-              <Named label="Mapping comment"><input
-                className="input"
-                aria-label="Mapping comment"
-                placeholder="Comment (a reason to return)"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-              /></Named>
+              <Named label="Mapping comment">
+                <input
+                  className="input"
+                  aria-label="Mapping comment"
+                  placeholder="Comment (a reason to return)"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                />
+              </Named>
               <button
                 className="btn btn-primary btn-decide-yes"
                 disabled={act.busy || p.gaps.length > 0}
-                onClick={() => act.run(() => api.finControlAction(co.companyId, 'coa', 'approve', { version: p.version, comment }), 'Mapping approved.')}
+                onClick={() =>
+                  act.run(() => api.finControlAction(co.companyId, 'coa', 'approve', { version: p.version, comment }), 'Mapping approved.')
+                }
               >
                 Approve mapping
               </button>
               <button
                 className="btn btn-decide-no"
                 disabled={act.busy}
-                onClick={() => act.run(() => api.finControlAction(co.companyId, 'coa', 'return', { version: p.version, comment }), 'Mapping returned.')}
+                onClick={() =>
+                  act.run(() => api.finControlAction(co.companyId, 'coa', 'return', { version: p.version, comment }), 'Mapping returned.')
+                }
               >
                 Send back
               </button>
@@ -375,15 +436,34 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           <div className="stack fin-gap fin-mt">
             <label className="field">
               <span>First month it applies (YYYY-MM)</span>
-              <input className="input" aria-label="First month it applies" value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} />
+              <input
+                className="input"
+                aria-label="First month it applies"
+                value={f.from}
+                onChange={(e) => setF({ ...f, from: e.target.value })}
+              />
             </label>
             <label className="field">
               <span>Accounts: one per line, &quot;code, name, group&quot;. Groups: {l.categories.join(', ')}</span>
-              <textarea className="input" rows={6} aria-label="Accounts" value={f.accounts} onChange={(e) => setF({ ...f, accounts: e.target.value })} />
+              <textarea
+                className="input"
+                rows={6}
+                aria-label="Accounts"
+                value={f.accounts}
+                onChange={(e) => setF({ ...f, accounts: e.target.value })}
+              />
             </label>
             <label className="field">
-              <span>Required groups this company does not have: one per line, &quot;group, reason&quot; (required: {l.required.join(', ')})</span>
-              <textarea className="input" rows={2} aria-label="Not applicable groups" value={f.na} onChange={(e) => setF({ ...f, na: e.target.value })} />
+              <span>
+                Required groups this company does not have: one per line, &quot;group, reason&quot; (required: {l.required.join(', ')})
+              </span>
+              <textarea
+                className="input"
+                rows={2}
+                aria-label="Not applicable groups"
+                value={f.na}
+                onChange={(e) => setF({ ...f, na: e.target.value })}
+              />
             </label>
             <label className="field">
               <span>Bank accounts: &quot;bank account, ledger code&quot; ({l.banks.map((b) => `${b.id} = ${b.label}`).join('; ')})</span>
@@ -397,7 +477,13 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
             </label>
             <label className="field">
               <span>Projects: &quot;contract, SQL Account project code&quot; (optional)</span>
-              <textarea className="input" rows={2} aria-label="Projects" value={f.projects} onChange={(e) => setF({ ...f, projects: e.target.value })} />
+              <textarea
+                className="input"
+                rows={2}
+                aria-label="Projects"
+                value={f.projects}
+                onChange={(e) => setF({ ...f, projects: e.target.value })}
+              />
             </label>
             <button
               className="btn btn-primary"
@@ -462,8 +548,8 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
         <div>
           <h3>SQL Account connection</h3>
           <div className="muted small">
-            Read-only: Prima would only read the month&apos;s figures, never write to SQL Account. It is switched off. Until it is on, Finance records the
-            figures above from the SQL Account reports. The Finance Director owns and makes the connection.
+            Read-only: Prima would only read the month&apos;s figures, never write to SQL Account. It is switched off. Until it is on,
+            Finance records the figures above from the SQL Account reports. The Finance Director owns and makes the connection.
           </div>
         </div>
         <Chip tone="warn">Off</Chip>
@@ -476,13 +562,22 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
       </ul>
       {d && (
         <div className="small">
-          Set-up: {d.companyFile}, {d.deployment.replace('_', ' ')}, version {d.version}; API {d.modules.restApi}, asset module {d.modules.asset}, project
-          module {d.modules.project}, consolidation {d.modules.consolidation}, bank feed {d.modules.bankFeed}. Recorded by {d.recorded.by}.{' '}
+          Set-up: {d.companyFile}, {d.deployment.replace('_', ' ')}, version {d.version}; API {d.modules.restApi}, asset module{' '}
+          {d.modules.asset}, project module {d.modules.project}, consolidation {d.modules.consolidation}, bank feed {d.modules.bankFeed}.
+          Recorded by {d.recorded.by}.{' '}
           {d.confirmed ? (
             <Chip tone="ok">Confirmed by {d.confirmed.by}</Chip>
           ) : lead ? (
             <span className="row fin-inline">
-              <Named label="Set-up comment"><input className="input" aria-label="Set-up comment" placeholder="Comment" value={comment} onChange={(e) => setComment(e.target.value)} /></Named>
+              <Named label="Set-up comment">
+                <input
+                  className="input"
+                  aria-label="Set-up comment"
+                  placeholder="Comment"
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                />
+              </Named>
               <button
                 className="btn"
                 disabled={act.busy}
@@ -514,7 +609,12 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           </label>
           <label className="field">
             <span>Where it runs</span>
-            <select className="select" aria-label="Where it runs" value={f.deployment} onChange={(e) => setF({ ...f, deployment: e.target.value })}>
+            <select
+              className="select"
+              aria-label="Where it runs"
+              value={f.deployment}
+              onChange={(e) => setF({ ...f, deployment: e.target.value })}
+            >
               <option value="unknown">Unknown</option>
               <option value="cloud">Cloud</option>
               <option value="on_premises">In-house server</option>
@@ -523,7 +623,12 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           </label>
           <label className="field">
             <span>SQL Account version</span>
-            <input className="input" aria-label="SQL Account version" value={f.version} onChange={(e) => setF({ ...f, version: e.target.value })} />
+            <input
+              className="input"
+              aria-label="SQL Account version"
+              value={f.version}
+              onChange={(e) => setF({ ...f, version: e.target.value })}
+            />
           </label>
           {yn('restApi', 'API access')}
           {yn('asset', 'Asset module')}
@@ -532,7 +637,12 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           {yn('bankFeed', 'Bank feed')}
           <label className="field">
             <span>SQL Account partner&apos;s confirmation (file name or link)</span>
-            <input className="input" aria-label="Partner confirmation" value={f.partnerDoc} onChange={(e) => setF({ ...f, partnerDoc: e.target.value })} />
+            <input
+              className="input"
+              aria-label="Partner confirmation"
+              value={f.partnerDoc}
+              onChange={(e) => setF({ ...f, partnerDoc: e.target.value })}
+            />
           </label>
         </div>
         <button
@@ -557,7 +667,14 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
         </button>
       </details>
       {l.sql.syncs.length > 0 && (
-        <DataTable label="SQL Account connection" stateKey={`fin.sqlsyncs.${co.companyId}`} rows={l.sql.syncs} rowKey={(s) => s.id} columns={SYNC_COLUMNS} filters={SYNC_FILTERS} />
+        <DataTable
+          label="SQL Account connection"
+          stateKey={`fin.sqlsyncs.${co.companyId}`}
+          rows={l.sql.syncs}
+          rowKey={(s) => s.id}
+          columns={SYNC_COLUMNS}
+          filters={SYNC_FILTERS}
+        />
       )}
     </section>
   );

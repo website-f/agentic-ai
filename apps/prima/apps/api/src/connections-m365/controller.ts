@@ -8,7 +8,8 @@ import { M365Connections } from './service';
 
 function only(body: unknown, keys: string[]): Record<string, unknown> {
   if (body == null) return {};
-  if (typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some(k => !keys.includes(k))) throw new BadRequestException('Unsupported input.');
+  if (typeof body !== 'object' || Array.isArray(body) || Object.keys(body).some((k) => !keys.includes(k)))
+    throw new BadRequestException('Unsupported input.');
   return body as Record<string, unknown>;
 }
 
@@ -19,7 +20,10 @@ function only(body: unknown, keys: string[]): Record<string, unknown> {
 @Controller('api/connections/m365')
 @UseGuards(AuthGuard)
 export class M365ConnectionsController {
-  constructor(private readonly db: Db, private readonly m365: M365Connections) {}
+  constructor(
+    private readonly db: Db,
+    private readonly m365: M365Connections,
+  ) {}
 
   @Get('status')
   async status(@UserId() uid: string, @Req() req: Request, @Query() q: Record<string, unknown>) {
@@ -49,14 +53,26 @@ export class M365ConnectionsController {
   }
 
   @Post(':service/check')
-  async check(@UserId() uid: string, @Req() req: Request, @Param('service') service: string, @Query() q: Record<string, unknown>, @Body() body: unknown) {
+  async check(
+    @UserId() uid: string,
+    @Req() req: Request,
+    @Param('service') service: string,
+    @Query() q: Record<string, unknown>,
+    @Body() body: unknown,
+  ) {
     noQuery(q);
     const { resourceKey } = only(body, ['resourceKey']);
     return this.m365.check(await delegatedActor(this.db, uid, req), service, resourceKey);
   }
 
   @Post(':service/disconnect')
-  async disconnect(@UserId() uid: string, @Req() req: Request, @Param('service') service: string, @Query() q: Record<string, unknown>, @Body() body: unknown) {
+  async disconnect(
+    @UserId() uid: string,
+    @Req() req: Request,
+    @Param('service') service: string,
+    @Query() q: Record<string, unknown>,
+    @Body() body: unknown,
+  ) {
     noQuery(q);
     only(body, []);
     return this.m365.disconnect(await delegatedActor(this.db, uid, req), service);

@@ -28,7 +28,11 @@ function fresh() {
 let n = 0;
 function proof() {
   n += 1;
-  return { kind: 'document' as const, name: `Paper ${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 socso ${n}`).toString('base64')}` };
+  return {
+    kind: 'document' as const,
+    name: `Paper ${n}.pdf`,
+    data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 socso ${n}`).toString('base64')}`,
+  };
 }
 
 describe('LINDUNG 24 Jam claims', () => {
@@ -37,8 +41,12 @@ describe('LINDUNG 24 Jam claims', () => {
     expect(items).toContain('APPLICATION');
     expect(items).not.toContain('FORM34');
     expect(socsoDocItems('NON_WORK_ACCIDENT', 'NP').find((i) => i.id === 'BANK')!.required).toBe(true);
-    expect(socsoForm34Clock({ toldAt: myt(TODAY, '08:00'), reportedAt: null, type: 'NON_WORK_ACCIDENT' }, myt('2026-11-09', '08:00')).state).toBe('not_needed');
-    expect(socsoForm34Clock({ toldAt: myt(TODAY, '08:00'), reportedAt: null, type: 'WORK_ACCIDENT' }, myt('2026-11-09', '08:00')).state).toBe('overdue');
+    expect(
+      socsoForm34Clock({ toldAt: myt(TODAY, '08:00'), reportedAt: null, type: 'NON_WORK_ACCIDENT' }, myt('2026-11-09', '08:00')).state,
+    ).toBe('not_needed');
+    expect(
+      socsoForm34Clock({ toldAt: myt(TODAY, '08:00'), reportedAt: null, type: 'WORK_ACCIDENT' }, myt('2026-11-09', '08:00')).state,
+    ).toBe('overdue');
   });
 
   it('warns when the work pass had expired or the worker was on duty', () => {
@@ -100,7 +108,7 @@ describe('LINDUNG 24 Jam claims', () => {
   });
 });
 
-describe("Dependants of a foreign worker who died", () => {
+describe('Dependants of a foreign worker who died', () => {
   it('shows PERKESO’s published shares only as a guide, and the gaps before payment abroad', () => {
     const s = dependantShareGuide([
       { id: 'a', relation: 'SPOUSE' },
@@ -120,15 +128,43 @@ describe("Dependants of a foreign worker who died", () => {
     const v = await svc.socsoClaimDetail(hr, death.id);
     expect(v.dependants!.record.people.length).toBe(2);
     expect(v.dependants!.gaps.join(' ')).toMatch(/route not yet confirmed/);
-    await expect(svc.addDependantPayment(hr, death.id, { kind: 'FUNERAL', amount: 3000, paidOn: TODAY, perkesoRef: 'PAY-2', proof: [] })).rejects.toThrow(/Attach/);
-    await expect(svc.addDependantPayment(hr, death.id, { kind: 'FUNERAL', amount: -1, paidOn: TODAY, perkesoRef: 'PAY-2', proof: [proof()] })).rejects.toThrow(/amount/);
-    const paid = await svc.addDependantPayment(hr, death.id, { dependantId: 'dp-seed-1', kind: 'FUNERAL', amount: 3000, paidOn: TODAY, perkesoRef: 'PAY-2', proof: [proof()] });
+    await expect(
+      svc.addDependantPayment(hr, death.id, { kind: 'FUNERAL', amount: 3000, paidOn: TODAY, perkesoRef: 'PAY-2', proof: [] }),
+    ).rejects.toThrow(/Attach/);
+    await expect(
+      svc.addDependantPayment(hr, death.id, { kind: 'FUNERAL', amount: -1, paidOn: TODAY, perkesoRef: 'PAY-2', proof: [proof()] }),
+    ).rejects.toThrow(/amount/);
+    const paid = await svc.addDependantPayment(hr, death.id, {
+      dependantId: 'dp-seed-1',
+      kind: 'FUNERAL',
+      amount: 3000,
+      paidOn: TODAY,
+      perkesoRef: 'PAY-2',
+      proof: [proof()],
+    });
     const pay = paid.dependants!.payments.find((p) => p.perkesoRef === 'PAY-2')!;
-    await expect(svc.addDependantPayment(hr, death.id, { dependantId: 'dp-seed-1', kind: 'FUNERAL', amount: 3000, paidOn: TODAY, perkesoRef: 'PAY-2', proof: [proof()] })).rejects.toThrow(/already/);
-    await expect(svc.confirmDependantReceived(hr, death.id, pay.id, { on: addDays(TODAY, -1), proof: [proof()] })).rejects.toThrow(/on or after/);
+    await expect(
+      svc.addDependantPayment(hr, death.id, {
+        dependantId: 'dp-seed-1',
+        kind: 'FUNERAL',
+        amount: 3000,
+        paidOn: TODAY,
+        perkesoRef: 'PAY-2',
+        proof: [proof()],
+      }),
+    ).rejects.toThrow(/already/);
+    await expect(svc.confirmDependantReceived(hr, death.id, pay.id, { on: addDays(TODAY, -1), proof: [proof()] })).rejects.toThrow(
+      /on or after/,
+    );
     await svc.confirmDependantReceived(hr, death.id, pay.id, { on: TODAY, proof: [proof()] });
-    await expect(svc.confirmDependantRoute(hr, death.id, 'dp-seed-1', { route: 'PERKESO_OVERSEAS_BANK', perkesoOfficer: '', on: TODAY })).rejects.toThrow(/officer/);
-    await svc.confirmDependantRoute(hr, death.id, 'dp-seed-1', { route: 'PERKESO_OVERSEAS_BANK', perkesoOfficer: 'Counter officer (test)', on: TODAY });
+    await expect(
+      svc.confirmDependantRoute(hr, death.id, 'dp-seed-1', { route: 'PERKESO_OVERSEAS_BANK', perkesoOfficer: '', on: TODAY }),
+    ).rejects.toThrow(/officer/);
+    await svc.confirmDependantRoute(hr, death.id, 'dp-seed-1', {
+      route: 'PERKESO_OVERSEAS_BANK',
+      perkesoOfficer: 'Counter officer (test)',
+      on: TODAY,
+    });
     await svc.addDependantPaper(hr, death.id, 'dp-seed-1', 'translation', [proof()]);
     await svc.recordDeathNotice(hr, death.id, 'immigration', NOW);
     const after = await svc.socsoClaimDetail(hr, death.id);
@@ -139,7 +175,9 @@ describe("Dependants of a foreign worker who died", () => {
     if (om) {
       const seen = await svc.socsoClaimDetail(om, death.id).catch(() => null);
       if (seen) expect(seen.dependants).toBeNull();
-      await expect(svc.addSocsoDependant(om, death.id, { name: 'X Y', relation: 'CHILD', country: 'Nepal' })).rejects.toBeInstanceOf(AccessDenied);
+      await expect(svc.addSocsoDependant(om, death.id, { name: 'X Y', relation: 'CHILD', country: 'Nepal' })).rejects.toBeInstanceOf(
+        AccessDenied,
+      );
     }
   });
 });
@@ -165,7 +203,9 @@ describe('DOSH accident notice (OSHA 1994 s.32, NADOPOD 2004)', () => {
     await expect(svc.assessDosh(hr, work.id, 'MINOR', 'short MC')).rejects.toThrow(/more detail/);
     await svc.assessDosh(hr, work.id, 'SERIOUS', 'Clinic X-ray shows an ankle fracture');
     await expect(svc.recordDoshForm(hr, work.id, { on: TODAY, ref: 'JKKP-1', proof: [proof()] })).rejects.toThrow(/immediate notice/);
-    await expect(svc.recordDoshImmediate(hr, work.id, { at: NOW, means: 'Phone', office: 'DOSH Selangor (test)', ref: '' })).rejects.toThrow(/officer/);
+    await expect(
+      svc.recordDoshImmediate(hr, work.id, { at: NOW, means: 'Phone', office: 'DOSH Selangor (test)', ref: '' }),
+    ).rejects.toThrow(/officer/);
     await svc.recordDoshImmediate(hr, work.id, { at: NOW, means: 'Phone', office: 'DOSH Selangor (test)', ref: 'Duty officer (test)' });
     await expect(svc.assessDosh(hr, work.id, 'OVER_4_DAYS', 'Lower it after all')).rejects.toThrow(/already been told/);
     const sent = await svc.recordDoshForm(hr, work.id, { on: TODAY, ref: 'JKKP-1', proof: [proof()] });
@@ -177,7 +217,9 @@ describe('DOSH accident notice (OSHA 1994 s.32, NADOPOD 2004)', () => {
     expect(row.clock!.owed).toEqual([]);
     // Commuting cases are not workplace accidents for DOSH.
     const commute = ds.socsoClaims.find((c) => c.type === 'COMMUTING')!;
-    await expect(svc.assessDosh(await svc.user('u-ae-arsh'), commute.id, 'MINOR', 'Road graze only')).rejects.toThrow(/not workplace accidents/);
+    await expect(svc.assessDosh(await svc.user('u-ae-arsh'), commute.id, 'MINOR', 'Road graze only')).rejects.toThrow(
+      /not workplace accidents/,
+    );
     expect(reg.rows.some((r) => r.claimId === commute.id)).toBe(false);
   });
 
@@ -198,7 +240,9 @@ describe('Review fixes (5 Nov 2026)', () => {
     const { svc, ds } = fresh();
     const hr = await svc.user('u-cm-sasa');
     const viewer = ds.users.find((u) => u.role === 'supervisor' && u.companyIds.includes('co-sasa') && !u.opsTier)!;
-    const guard = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active' && !ds.socsoClaims.some((c) => c.personId === p.id))!;
+    const guard = ds.people.find(
+      (p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.status === 'active' && !ds.socsoClaims.some((c) => c.personId === p.id),
+    )!;
     const c = await svc.startSocsoClaim(hr, guard.id, {
       type: 'DEATH',
       incidentAt: myt(TODAY, '03:10'),
@@ -215,7 +259,9 @@ describe('Review fixes (5 Nov 2026)', () => {
     const list = await svc.socsoClaims(viewer);
     const row = list.rows.find((r) => r.claim.id === c.id)!;
     expect(JSON.stringify(row)).not.toMatch(/Wife \(synthetic\)/);
-    await expect(svc.addSocsoDependant(viewer, c.id, { name: 'X Y', relation: 'CHILD', country: 'Malaysia' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.addSocsoDependant(viewer, c.id, { name: 'X Y', relation: 'CHILD', country: 'Malaysia' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     // HR still sees them.
     expect((await svc.socsoClaimDetail(hr, c.id)).dependants!.record.people.length).toBe(1);
   });
@@ -247,7 +293,9 @@ describe('Review fixes (5 Nov 2026)', () => {
     await expect(svc.recordDoshClientTold(sasa, work.id, myt('2026-10-01', '08:00'))).rejects.toThrow(/before the accident/);
     await svc.recordDoshClientTold(sasa, work.id, NOW);
     await expect(svc.recordDoshClientTold(sasa, work.id, NOW)).rejects.toThrow(/Already/);
-    await expect(svc.recordDoshImmediate(hr, death.id, { at: NOW, means: 'Email', office: 'DOSH (test)', ref: 'Officer (test)' })).rejects.toThrow(/already recorded/);
+    await expect(
+      svc.recordDoshImmediate(hr, death.id, { at: NOW, means: 'Email', office: 'DOSH (test)', ref: 'Officer (test)' }),
+    ).rejects.toThrow(/already recorded/);
     const l = ds.socsoClaims.find((c) => c.type === 'NON_WORK_ACCIDENT')!;
     await svc.verifyLindung(sasa, l.id, 'EMPLOYED', '');
     await expect(svc.recordLindung(sasa, l.id, { verifyAskedAt: null })).rejects.toThrow(/already confirmed/);

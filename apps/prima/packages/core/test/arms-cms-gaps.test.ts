@@ -54,14 +54,27 @@ describe('B1 the Amra keeps their own vault', () => {
     const r = await svc.countVault(ae, mine.id, { counted: expected, witness: witnessIn(ds, 'co-sasa', [ae.personId]) });
     expect(r).toBeTruthy();
     const other = vaults.find((v) => v.id !== mine.id);
-    if (other) await expect(svc.countVault(ae, other.id, { counted: 0, witness: witnessIn(ds, 'co-sasa', [ae.personId]) })).rejects.toBeInstanceOf(AccessDenied);
+    if (other)
+      await expect(svc.countVault(ae, other.id, { counted: 0, witness: witnessIn(ds, 'co-sasa', [ae.personId]) })).rejects.toBeInstanceOf(
+        AccessDenied,
+      );
   });
 
   it('a person on the written authorised list keeps the vault; once removed, the right ends', async () => {
     const { ds, svc } = fresh();
     const ae = await svc.user('u-ae-sasa-2');
     const v = ds.vaults.find((x) => x.companyId === 'co-sasa')!;
-    v.authorisedStaff = [{ personId: ae.personId!, name: ae.name, letterRef: 'AUTH-1', letterOn: TODAY, givenBy: 'CM', givenById: 'u-cm-sasa', reason: 'test' }];
+    v.authorisedStaff = [
+      {
+        personId: ae.personId!,
+        name: ae.name,
+        letterRef: 'AUTH-1',
+        letterOn: TODAY,
+        givenBy: 'CM',
+        givenById: 'u-cm-sasa',
+        reason: 'test',
+      },
+    ];
     expect(keepsVault(ae, v)).toBe(true);
     v.authorisedStaff[0].removedOn = TODAY;
     expect(keepsVault(ae, v)).toBe(false);
@@ -83,16 +96,36 @@ describe('B2 the written authorised list goes by staff record', () => {
   it('two staff with the same name are not taken for each other', () => {
     const { ds } = fresh();
     const firearm = ds.firearms.find((f) => f.companyId === 'co-sasa' && f.status === 'IN_VAULT' && f.ownership !== 'TRADE')!;
-    const vault = { ...ds.vaults.find((v) => v.id === firearm.vaultId)!, authorisedStaff: [{ personId: 'p-ali-1', name: 'Ali bin Abu', letterRef: 'L1', letterOn: TODAY, givenBy: 'CM', givenById: 'u', reason: 'r' }] };
+    const vault = {
+      ...ds.vaults.find((v) => v.id === firearm.vaultId)!,
+      authorisedStaff: [
+        { personId: 'p-ali-1', name: 'Ali bin Abu', letterRef: 'L1', letterOn: TODAY, givenBy: 'CM', givenById: 'u', reason: 'r' },
+      ],
+    };
     const site = ds.sites.find((s) => s.companyId === 'co-sasa' && s.armed) ?? ds.sites.find((s) => s.companyId === 'co-sasa')!;
     const person = ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard')!;
-    const base = { person, credentials: [], firearm, vault, site, shift: null, issuer: 'Ali bin Abu', witness: 'W', today: TODAY, firearmBusy: false };
+    const base = {
+      person,
+      credentials: [],
+      firearm,
+      vault,
+      site,
+      shift: null,
+      issuer: 'Ali bin Abu',
+      witness: 'W',
+      today: TODAY,
+      firearmBusy: false,
+    };
     const codes = (pid: string | null) => armsIssueCheck({ ...base, issuerPersonId: pid }).map((f) => f.code);
     expect(codes('p-ali-2')).toContain('NOT_AUTHORISED_USER');
     expect(codes(null)).toContain('NOT_AUTHORISED_USER');
     expect(codes('p-ali-1')).not.toContain('NOT_AUTHORISED_USER');
     // The Amra is always authorised at their own vault.
-    expect(armsIssueCheck({ ...base, vault: { ...vault, custodianPersonId: 'p-amra' }, issuer: 'Amra', issuerPersonId: 'p-amra' }).map((f) => f.code)).not.toContain('NOT_AUTHORISED_USER');
+    expect(
+      armsIssueCheck({ ...base, vault: { ...vault, custodianPersonId: 'p-amra' }, issuer: 'Amra', issuerPersonId: 'p-amra' }).map(
+        (f) => f.code,
+      ),
+    ).not.toContain('NOT_AUTHORISED_USER');
   });
 });
 
@@ -114,8 +147,16 @@ describe('D1 the Arms Control Manager decides, the Assistant prepares', () => {
     const { ds, svc } = fresh();
     Object.assign(ds.armsSuppliers[0], { licenceRef: 'DL-TEST-1', licenceExpiresOn: '2027-12-31' });
     const gm = await svc.user('u-gm-sasa');
-    const r = await svc.raiseArmsRequest(gm, { companyId: 'co-sasa', kind: 'ACQUIRE', title: 'Buy cartridges (test)', note: 'Range practice (test)', quantity: 100 });
-    await expect(svc.armsRequestStep(await svc.user('u-pwvsb-arms-asst'), r.id, 'pass', 'Checked (test)', { supplierId: ds.armsSuppliers[0].id })).rejects.toThrow(/Arms Control Manager/);
+    const r = await svc.raiseArmsRequest(gm, {
+      companyId: 'co-sasa',
+      kind: 'ACQUIRE',
+      title: 'Buy cartridges (test)',
+      note: 'Range practice (test)',
+      quantity: 100,
+    });
+    await expect(
+      svc.armsRequestStep(await svc.user('u-pwvsb-arms-asst'), r.id, 'pass', 'Checked (test)', { supplierId: ds.armsSuppliers[0].id }),
+    ).rejects.toThrow(/Arms Control Manager/);
     await svc.armsRequestStep(await svc.user('u-pwvsb-arms'), r.id, 'pass', 'Checked (test)', { supplierId: ds.armsSuppliers[0].id });
     expect(ds.armsRequests.find((x) => x.id === r.id)!.state).toBe('company_auth');
   });
@@ -133,12 +174,29 @@ describe('D2 and D3 rules', () => {
     const { ds, svc } = fresh();
     const cm = await svc.user('u-cm-sasa');
     const firearm = ds.firearms.find((f) => f.companyId === 'co-sasa' && f.status === 'IN_VAULT' && f.ownership !== 'TRADE')!;
-    for (const [i, f] of ds.firearms.filter((x) => x.vaultId === firearm.vaultId).entries()) f.rfidTag = f.rfidTag ?? `ABCDEF0${String(i).padStart(3, '0')}`;
+    for (const [i, f] of ds.firearms.filter((x) => x.vaultId === firearm.vaultId).entries())
+      f.rfidTag = f.rfidTag ?? `ABCDEF0${String(i).padStart(3, '0')}`;
     const shift = ds.shifts.find((s) => s.companyId === 'co-sasa' && s.personId)!;
-    const m = { id: 'am-test', companyId: 'co-sasa', firearmId: firearm.id, vaultId: firearm.vaultId, personId: shift.personId!, shiftId: shift.id, siteId: shift.siteId, issuedAt: myt(TODAY, '08:00'), dueBack: myt(TODAY, '20:00'), returnedAt: null, issuedBy: 'x', witness: 'y', rounds: 0 };
+    const m = {
+      id: 'am-test',
+      companyId: 'co-sasa',
+      firearmId: firearm.id,
+      vaultId: firearm.vaultId,
+      personId: shift.personId!,
+      shiftId: shift.id,
+      siteId: shift.siteId,
+      issuedAt: myt(TODAY, '08:00'),
+      dueBack: myt(TODAY, '20:00'),
+      returnedAt: null,
+      issuedBy: 'x',
+      witness: 'y',
+      rounds: 0,
+    };
     ds.armsMovements.push(m as never);
     firearm.status = 'ISSUED' as never;
-    await expect(svc.returnFirearm(cm, { movementId: m.id, roundsReturned: 0, witness: witnessIn(ds, 'co-sasa', [cm.personId, shift.personId!]) })).rejects.toThrow(/Scan/);
+    await expect(
+      svc.returnFirearm(cm, { movementId: m.id, roundsReturned: 0, witness: witnessIn(ds, 'co-sasa', [cm.personId, shift.personId!]) }),
+    ).rejects.toThrow(/Scan/);
   });
 });
 
@@ -148,7 +206,8 @@ describe('B3 replacement for the rest of a CMS shift', () => {
     const day = ds.cmsShifts.find((s) => s.id === `cms-${TODAY}-0700-12h-mo-1`)!;
     const mgr = await svc.user('u-pwvsb-arms');
     // Clear the other seats around today so the rest and day checks do not get in the way of this test.
-    for (const s of ds.cmsShifts) if (s.id !== day.id && s.date >= '2026-10-20' && s.date <= '2026-10-30') Object.assign(s, { staffName: null, staffId: null });
+    for (const s of ds.cmsShifts)
+      if (s.id !== day.id && s.date >= '2026-10-20' && s.date <= '2026-10-30') Object.assign(s, { staffName: null, staffId: null });
     const mos = ds.cmsStaff.filter((p) => p.active && p.posts.includes('MONITOR_OFFICER'));
     expect(mos.length).toBeGreaterThan(1);
     Object.assign(day, { staffName: mos[0].name, staffId: mos[0].id, clockIn: myt(TODAY, '06:58'), clockOut: null });
@@ -207,14 +266,19 @@ describe('Review 23 Nov: the company manager names the Amra by staff record', ()
     const v = ds.vaults.find((x) => x.companyId === 'co-sasa')!;
     const act = (u: typeof cm, i: Record<string, unknown>) => svc.armsPolicyAct(u, 'vaultKeeper', i);
     // Only the company head; an admin executive cannot name themselves or anyone.
-    await expect(act(ae, { vaultId: v.id, post: 'amra', personId: ae.personId, reason: 'named by letter' })).rejects.toBeInstanceOf(AccessDenied);
-    if (cm.personId) await expect(act(cm, { vaultId: v.id, post: 'amra', personId: cm.personId, reason: 'self' })).rejects.toThrow(/themselves/);
+    await expect(act(ae, { vaultId: v.id, post: 'amra', personId: ae.personId, reason: 'named by letter' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
+    if (cm.personId)
+      await expect(act(cm, { vaultId: v.id, post: 'amra', personId: cm.personId, reason: 'self' })).rejects.toThrow(/themselves/);
     const outsider = ds.people.find((p) => p.companyId !== 'co-sasa' && p.status === 'active')!;
     await expect(act(cm, { vaultId: v.id, post: 'amra', personId: outsider.id, reason: 'wrong company' })).rejects.toThrow(/this company/);
     await expect(act(cm, { vaultId: v.id, post: 'boss', personId: ae.personId, reason: 'x y z' })).rejects.toThrow(/post/);
     await act(cm, { vaultId: v.id, post: 'amra', personId: ae.personId, reason: 'named by letter L/1' });
     expect(await svc.keptVaultCompanyIds(ae)).toEqual(['co-sasa']);
-    const board = (await svc.armsPolicyAct(cm, 'board', {})) as { tiles: { vaults: { id: string; amraPersonId: string | null; amra: string | null }[] } };
+    const board = (await svc.armsPolicyAct(cm, 'board', {})) as {
+      tiles: { vaults: { id: string; amraPersonId: string | null; amra: string | null }[] };
+    };
     const row = board.tiles.vaults.find((x) => x.id === v.id)!;
     expect(row.amraPersonId).toBe(ae.personId);
     expect(row.amra).toBeTruthy();

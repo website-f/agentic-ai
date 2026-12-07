@@ -1,12 +1,11 @@
-import { IMPORTABLE_KINDS } from "./org-import";
-import { ORG_DESK_LABEL } from "./org-links";
-import { ORG_FLOWS } from "./org-links";
-import type { OrgDesk } from "./org-links";
-import { RECORD_KINDS } from "./records";
-import type { FieldSpec } from "./records";
-import type { RecordKind } from "./records";
-import type { User } from "./types";
-
+import { IMPORTABLE_KINDS } from './org-import';
+import { ORG_DESK_LABEL } from './org-links';
+import { ORG_FLOWS } from './org-links';
+import type { OrgDesk } from './org-links';
+import { RECORD_KINDS } from './records';
+import type { FieldSpec } from './records';
+import type { RecordKind } from './records';
+import type { User } from './types';
 
 /** Bumped whenever a card's meaning changes, so Arisha and the screen can tell they read the same version. */
 export const GUIDE_VERSION = '2026-11-03.2';
@@ -98,7 +97,10 @@ export function registerGuideCards(cards: GuideCardSpec[]): void {
 function fieldFormat(f: FieldSpec): GuideText {
   switch (f.type) {
     case 'date':
-      return t('Tarikh: hh/bb/tttt atau tttt-bb-hh; mesti tarikh sebenar dalam kalendar.', 'Date: dd/mm/yyyy or yyyy-mm-dd; must be a real calendar date.');
+      return t(
+        'Tarikh: hh/bb/tttt atau tttt-bb-hh; mesti tarikh sebenar dalam kalendar.',
+        'Date: dd/mm/yyyy or yyyy-mm-dd; must be a real calendar date.',
+      );
     case 'number':
       return t(
         `Nombor${f.min !== undefined ? `, sekurang-kurangnya ${f.min}` : ''}${f.max !== undefined ? `, paling banyak ${f.max}` : ''}.`,
@@ -150,7 +152,8 @@ function feedsOf(actions: string[]): { desk: string; kind: 'todo' | 'info' }[] {
   const out: { desk: string; kind: 'todo' | 'info' }[] = [];
   for (const f of ORG_FLOWS)
     if (f.actions.some((a) => actions.some((x) => (a.endsWith('.') ? x.startsWith(a) : x === a))))
-      for (const target of f.targets) if (!out.some((o) => o.desk === ORG_DESK_LABEL[target.desk])) out.push({ desk: ORG_DESK_LABEL[target.desk], kind: target.kind });
+      for (const target of f.targets)
+        if (!out.some((o) => o.desk === ORG_DESK_LABEL[target.desk])) out.push({ desk: ORG_DESK_LABEL[target.desk], kind: target.kind });
   return out;
 }
 
@@ -165,8 +168,15 @@ function recordCard(kind: RecordKind): GuideCardSpec {
     dept: spec.keptBy,
     title: t(`Tambah atau ubah: ${spec.label}`, `Add or edit: ${spec.label}`),
     purpose: t(`Simpan ${spec.label.toLowerCase()} sekali, dalam satu tempat.`, `Keep the ${spec.label.toLowerCase()} once, in one place.`),
-    who: t(`Disimpan oleh: ${spec.keptBy}. Butang Tambah hanya muncul untuk mereka.`, `Kept by: ${spec.keptBy}. The Add button shows only for them.`),
-    screen: { view: null, name: spec.screen, action: t('Tekan Tambah (atau Ubah pada rekod sedia ada).', 'Press Add (or Edit on an existing record).') },
+    who: t(
+      `Disimpan oleh: ${spec.keptBy}. Butang Tambah hanya muncul untuk mereka.`,
+      `Kept by: ${spec.keptBy}. The Add button shows only for them.`,
+    ),
+    screen: {
+      view: null,
+      name: spec.screen,
+      action: t('Tekan Tambah (atau Ubah pada rekod sedia ada).', 'Press Add (or Edit on an existing record).'),
+    },
     allowed: () => true, // replaced by the server's own recordKindsFor() in guideCardsFor
     recordKind: kind,
     sources: [
@@ -185,19 +195,42 @@ function recordCard(kind: RecordKind): GuideCardSpec {
     ),
     actions: [`record.add.${kind}`],
     steps: {
-      save: t('Tekan Simpan. Semakan yang sama berlaku di pelayan; jika salah, sebabnya ditunjuk dan tiada apa disimpan.', 'Press Save. The server runs the same checks; if something is wrong it shows why and saves nothing.'),
+      save: t(
+        'Tekan Simpan. Semakan yang sama berlaku di pelayan; jika salah, sebabnya ditunjuk dan tiada apa disimpan.',
+        'Press Save. The server runs the same checks; if something is wrong it shows why and saves nothing.',
+      ),
       review: spec.note
-        ? t(`Simpanan direkod dalam log audit. Sebarang langkah semakan dinyatakan dalam nota borang: "${spec.note}"`, `The save is written to the audit log. Any check step is stated in the form's note: "${spec.note}"`)
-        : t('Borang ini tiada langkah penyemak; simpanan direkod dalam log audit.', 'This form has no reviewer step; the save is written to the audit log.'),
+        ? t(
+            `Simpanan direkod dalam log audit. Sebarang langkah semakan dinyatakan dalam nota borang: "${spec.note}"`,
+            `The save is written to the audit log. Any check step is stated in the form's note: "${spec.note}"`,
+          )
+        : t(
+            'Borang ini tiada langkah penyemak; simpanan direkod dalam log audit.',
+            'This form has no reviewer step; the save is written to the audit log.',
+          ),
       returned: spec.note
-        ? t('Jika langkah semakan memulangkannya, atau untuk membetulkan, buka rekod dan tekan Ubah (perubahan diaudit).', 'If a check step returns it, or to correct it, open the record and press Edit (the change is audited).')
-        : t('Tiada pemulangan pada borang ini. Untuk betulkan, buka rekod dan tekan Ubah (perubahan diaudit).', 'Nothing is returned on this form. To correct it, open the record and press Edit (the change is audited).'),
-      done: t('Selesai apabila rekod muncul dalam senarai skrin itu.', 'Done when the record shows in that screen\'s list.'),
-      recover: t('Jika Simpan gagal, baca sebabnya, betulkan medan itu dan simpan semula. Jangan minta orang lain simpan bagi pihak anda.', 'If Save fails, read the reason, fix that field and save again. Do not ask someone else to save it for you.'),
+        ? t(
+            'Jika langkah semakan memulangkannya, atau untuk membetulkan, buka rekod dan tekan Ubah (perubahan diaudit).',
+            'If a check step returns it, or to correct it, open the record and press Edit (the change is audited).',
+          )
+        : t(
+            'Tiada pemulangan pada borang ini. Untuk betulkan, buka rekod dan tekan Ubah (perubahan diaudit).',
+            'Nothing is returned on this form. To correct it, open the record and press Edit (the change is audited).',
+          ),
+      done: t('Selesai apabila rekod muncul dalam senarai skrin itu.', "Done when the record shows in that screen's list."),
+      recover: t(
+        'Jika Simpan gagal, baca sebabnya, betulkan medan itu dan simpan semula. Jangan minta orang lain simpan bagi pihak anda.',
+        'If Save fails, read the reason, fix that field and save again. Do not ask someone else to save it for you.',
+      ),
     },
     notVerified:
       kind === 'company'
-        ? [t('Rekod induk syarikat ada semakan SSM sendiri; ikut skrin itu.', 'The company master record has its own SSM verification; follow that screen.')]
+        ? [
+            t(
+              'Rekod induk syarikat ada semakan SSM sendiri; ikut skrin itu.',
+              'The company master record has its own SSM verification; follow that screen.',
+            ),
+          ]
         : [],
   };
 }
@@ -210,40 +243,91 @@ const HANDOVER_CARDS: GuideCardSpec[] = [
     status: 'ready',
     dept: 'All departments',
     title: t('Selesaikan serahan dari jabatan lain', 'Finish a hand-over from another department'),
-    purpose: t('Apa yang jabatan lain sudah kunci dan anda perlu buat atau tahu.', 'What another department already keyed that you must act on or know.'),
+    purpose: t(
+      'Apa yang jabatan lain sudah kunci dan anda perlu buat atau tahu.',
+      'What another department already keyed that you must act on or know.',
+    ),
     who: t('Hanya penerima yang dinamakan pada serahan itu.', 'Only the receivers named on that hand-over.'),
-    screen: { view: 'handovers', name: 'Hand-overs', action: t('Serahan saya: buka rekod, kemudian Selesai atau Tidak perlu.', 'My hand-overs: open the record, then Done or Not needed.') },
+    screen: {
+      view: 'handovers',
+      name: 'Hand-overs',
+      action: t('Serahan saya: buka rekod, kemudian Selesai atau Tidak perlu.', 'My hand-overs: open the record, then Done or Not needed.'),
+    },
     allowed: (u) => !u.integration,
-    sources: [{ what: t('Rekod asal, melalui butang Buka pada serahan.', 'The original record, through the Open button on the hand-over.'), askDesk: 'company_office' }],
-    enteredOnce: t('Butirannya sudah dikunci oleh jabatan asal. Jangan taip semula; buka rekod itu.', 'The details were keyed by the sending department. Do not type them again; open that record.'),
+    sources: [
+      {
+        what: t('Rekod asal, melalui butang Buka pada serahan.', 'The original record, through the Open button on the hand-over.'),
+        askDesk: 'company_office',
+      },
+    ],
+    enteredOnce: t(
+      'Butirannya sudah dikunci oleh jabatan asal. Jangan taip semula; buka rekod itu.',
+      'The details were keyed by the sending department. Do not type them again; open that record.',
+    ),
     actions: [],
     steps: {
-      save: t('Tulis apa yang dibuat (rujukan membantu), kemudian Selesai. Serahan penyertaan IT ditutup dari permohonan penyertaan HR/IT, bukan dari nota.', 'Write what was done (a reference helps), then Done. IT\'s joining hand-over closes from the HR/IT joining request, not from a note.'),
+      save: t(
+        'Tulis apa yang dibuat (rujukan membantu), kemudian Selesai. Serahan penyertaan IT ditutup dari permohonan penyertaan HR/IT, bukan dari nota.',
+        "Write what was done (a reference helps), then Done. IT's joining hand-over closes from the HR/IT joining request, not from a note.",
+      ),
       review: t('Tiada penyemak; ACT dan pimpinan kumpulan melihat yang lewat.', 'No reviewer; ACT and group leadership see what is late.'),
       returned: t('Jika bukan untuk anda, tekan Tidak perlu dengan sebab.', 'If it is not for you, press Not needed with the reason.'),
       done: t('Ditutup sekali, atas nama anda.', 'Closed once, under your name.'),
-      recover: t('Jika butang Buka tiada, anda tiada akses ke syarikat itu: minta pejabat syarikat.', 'If there is no Open button, you have no access to that company: ask its company office.'),
+      recover: t(
+        'Jika butang Buka tiada, anda tiada akses ke syarikat itu: minta pejabat syarikat.',
+        'If there is no Open button, you have no access to that company: ask its company office.',
+      ),
     },
-    notVerified: [t('Notis emel dan Teams belum disambung; hanya dalam aplikasi.', 'Email and Teams notices are not connected; in-app only.')],
+    notVerified: [
+      t('Notis emel dan Teams belum disambung; hanya dalam aplikasi.', 'Email and Teams notices are not connected; in-app only.'),
+    ],
   },
   {
     id: 'org.import',
     status: 'ready',
     dept: 'All departments',
     title: t('Import rekod sedia ada dari hamparan', 'Import existing records from a spreadsheet'),
-    purpose: t('Masukkan rekod lama sekali gus, dengan semakan yang sama seperti borang.', 'Load existing records at once, with the same checks as the form.'),
+    purpose: t(
+      'Masukkan rekod lama sekali gus, dengan semakan yang sama seperti borang.',
+      'Load existing records at once, with the same checks as the form.',
+    ),
     who: t('Sesiapa yang boleh menambah jenis rekod itu.', 'Anyone who may add that kind of record.'),
-    screen: { view: 'handovers', name: 'Hand-overs', action: t('Import: pilih jenis, lampirkan CSV, Semak fail, kemudian Import.', 'Import: choose the kind, attach the CSV, Check the file, then Import.') },
+    screen: {
+      view: 'handovers',
+      name: 'Hand-overs',
+      action: t(
+        'Import: pilih jenis, lampirkan CSV, Semak fail, kemudian Import.',
+        'Import: choose the kind, attach the CSV, Check the file, then Import.',
+      ),
+    },
     allowed: (u) => !u.integration,
-    sources: [{ what: t('Hamparan sedia ada jabatan anda, disimpan sebagai CSV.', 'Your department\'s existing spreadsheet, saved as CSV.'), askDesk: null, askName: 'The people who keep that kind of record (shown on the Import tab)' }],
-    enteredOnce: t('Fail yang sama tidak boleh diimport dua kali. Rekod yang diimport tidak menghantar serahan.', 'The same file can never be imported twice. Imported records send no hand-overs.'),
+    sources: [
+      {
+        what: t('Hamparan sedia ada jabatan anda, disimpan sebagai CSV.', "Your department's existing spreadsheet, saved as CSV."),
+        askDesk: null,
+        askName: 'The people who keep that kind of record (shown on the Import tab)',
+      },
+    ],
+    enteredOnce: t(
+      'Fail yang sama tidak boleh diimport dua kali. Rekod yang diimport tidak menghantar serahan.',
+      'The same file can never be imported twice. Imported records send no hand-overs.',
+    ),
     actions: [],
     steps: {
-      save: t('Semak fail dahulu: tiada apa disimpan. Import hanya jika semua baris betul.', 'Check the file first: nothing is kept. Import only when every row is right.'),
+      save: t(
+        'Semak fail dahulu: tiada apa disimpan. Import hanya jika semua baris betul.',
+        'Check the file first: nothing is kept. Import only when every row is right.',
+      ),
       review: t('Tiada penyemak; import direkod dalam log audit dengan resit.', 'No reviewer; the import is audited with a receipt.'),
-      returned: t('Baris yang salah ditunjuk dengan sebab; betulkan dalam hamparan dan semak semula.', 'Wrong rows are shown with the reason; fix them in the spreadsheet and check again.'),
+      returned: t(
+        'Baris yang salah ditunjuk dengan sebab; betulkan dalam hamparan dan semak semula.',
+        'Wrong rows are shown with the reason; fix them in the spreadsheet and check again.',
+      ),
       done: t('Semua baris atau tiada langsung.', 'All rows or none.'),
-      recover: t('Jika diberitahu sudah diimport, semak senarai dahulu; jangan ubah fail untuk mengelak semakan.', 'If told it was already imported, check the list first; do not change the file to get round the check.'),
+      recover: t(
+        'Jika diberitahu sudah diimport, semak senarai dahulu; jangan ubah fail untuk mengelak semakan.',
+        'If told it was already imported, check the list first; do not change the file to get round the check.',
+      ),
     },
     notVerified: [],
   },
@@ -289,7 +373,10 @@ export function guideCardsFor(
           ...c,
           status: 'off' as const,
           notVerified: [
-            t('Serahan dan import dimatikan di sini sehingga pemilik keluaran menghidupkannya; tiada apa sampai lagi.', 'Hand-overs and import are switched off here until the release owner turns them on; nothing arrives yet.'),
+            t(
+              'Serahan dan import dimatikan di sini sehingga pemilik keluaran menghidupkannya; tiada apa sampai lagi.',
+              'Hand-overs and import are switched off here until the release owner turns them on; nothing arrives yet.',
+            ),
             ...c.notVerified,
           ],
         },
@@ -306,7 +393,10 @@ export function guideCardsFor(
       if (v.feeds.length) {
         v.feeds = [];
         v.notVerified = [
-          t('Serahan dimatikan di sini: jabatan lain belum diberitahu secara automatik. Beritahu mereka seperti biasa.', 'Hand-overs are switched off here: other departments are not told automatically yet. Tell them as you do today.'),
+          t(
+            'Serahan dimatikan di sini: jabatan lain belum diberitahu secara automatik. Beritahu mereka seperti biasa.',
+            'Hand-overs are switched off here: other departments are not told automatically yet. Tell them as you do today.',
+          ),
           ...v.notVerified,
         ];
       }
@@ -335,12 +425,23 @@ export function arishaGuideView(g: ReturnType<typeof guideCardsFor>, cardId?: st
     notVerified: c.notVerified,
   });
   if (cardId !== undefined)
-    return { version: g.version, handovers: g.handovers, cards: g.cards.filter((c) => c.id === cardId).map(full), index: [] as GuideIndexRow[] };
+    return {
+      version: g.version,
+      handovers: g.handovers,
+      cards: g.cards.filter((c) => c.id === cardId).map(full),
+      index: [] as GuideIndexRow[],
+    };
   return {
     version: g.version,
     handovers: g.handovers,
     cards: [] as ReturnType<typeof full>[],
-    index: g.cards.map((c): GuideIndexRow => ({ id: c.id, status: c.status, title: c.title.en, screen: c.screen.name, purpose: c.purpose.en })),
+    index: g.cards.map((c): GuideIndexRow => ({
+      id: c.id,
+      status: c.status,
+      title: c.title.en,
+      screen: c.screen.name,
+      purpose: c.purpose.en,
+    })),
   };
 }
 

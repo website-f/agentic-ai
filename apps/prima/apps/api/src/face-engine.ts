@@ -47,12 +47,19 @@ export function issueFaceChallenge(secret: string, userId: string, clockId: stri
   let i = 0;
   const steps = faceChallengeSteps(() => seed[i++ % seed.length] / 256);
   const exp = now + FACE_CHALLENGE_TTL_S * 1000;
-  const body = Buffer.from(JSON.stringify({ u: userId, c: clockId, s: steps, e: exp, n: randomBytes(9).toString('base64url') })).toString('base64url');
+  const body = Buffer.from(JSON.stringify({ u: userId, c: clockId, s: steps, e: exp, n: randomBytes(9).toString('base64url') })).toString(
+    'base64url',
+  );
   return { token: `${body}.${sign(secret, body)}`, steps, expiresAt: new Date(exp).toISOString() };
 }
 
 /** The steps and clock of a challenge this server signed for this user, still open; otherwise null. */
-export function openFaceChallenge(secret: string, token: unknown, userId: string, now = Date.now()): { steps: FaceStep[]; clockId: string } | null {
+export function openFaceChallenge(
+  secret: string,
+  token: unknown,
+  userId: string,
+  now = Date.now(),
+): { steps: FaceStep[]; clockId: string } | null {
   if (typeof token !== 'string' || token.length > 800) return null;
   const [body, mac, extra] = token.split('.');
   if (!body || !mac || extra !== undefined) return null;
@@ -63,7 +70,12 @@ export function openFaceChallenge(secret: string, token: unknown, userId: string
     const c = JSON.parse(Buffer.from(body, 'base64url').toString('utf8')) as { u?: unknown; c?: unknown; s?: unknown; e?: unknown };
     if (c.u !== userId || typeof c.c !== 'string' || typeof c.e !== 'number' || c.e < now) return null;
     const steps = c.s;
-    if (!Array.isArray(steps) || steps.length !== FACE_CHALLENGE_STEPS || !steps.every((s) => s === 'centre' || s === 'left' || s === 'right')) return null;
+    if (
+      !Array.isArray(steps) ||
+      steps.length !== FACE_CHALLENGE_STEPS ||
+      !steps.every((s) => s === 'centre' || s === 'left' || s === 'right')
+    )
+      return null;
     return { steps: steps as FaceStep[], clockId: c.c };
   } catch {
     return null;
@@ -91,7 +103,10 @@ export class FaceEngine {
       await tf.setBackend('wasm');
       await tf.ready();
       const load = (net: { loadFromWeightMap(m: unknown): void }, name: string) => {
-        const manifest = JSON.parse(readFileSync(`${this.modelsDir}/${name}-weights_manifest.json`, 'utf8')) as { paths: string[]; weights: unknown[] }[];
+        const manifest = JSON.parse(readFileSync(`${this.modelsDir}/${name}-weights_manifest.json`, 'utf8')) as {
+          paths: string[];
+          weights: unknown[];
+        }[];
         const buf = Buffer.concat(manifest.flatMap((g) => g.paths.map((p) => readFileSync(`${this.modelsDir}/${p}`))));
         const data = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
         net.loadFromWeightMap(faceapi.tf.io.decodeWeights(data, manifest.flatMap((g) => g.weights) as never));
@@ -127,7 +142,10 @@ export class FaceEngine {
     const t = faceapi.tf.tensor3d(rgb, [raw.height, raw.width, 3], 'int32');
     try {
       const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
-      const all = await faceapi.detectAllFaces(t as never, opts).withFaceLandmarks(true).withFaceDescriptors();
+      const all = await faceapi
+        .detectAllFaces(t as never, opts)
+        .withFaceLandmarks(true)
+        .withFaceDescriptors();
       if (!all.length) return null;
       const best = all.reduce((a, b) => (b.detection.score > a.detection.score ? b : a));
       return { descriptor: Array.from(best.descriptor), turn: turnOf(best.landmarks.positions), faces: all.length };

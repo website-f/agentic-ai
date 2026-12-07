@@ -668,6 +668,28 @@ export const MODULE_OVERLAYS: Record<string, Record<string, string | null>> = {
   "policy:firearms.arms_wall": "*,restrictive,roles=public,using=de7acfb46b4adc2d568e75c68a60a695,check=de7acfb46b4adc2d568e75c68a60a695",
   "policy:vaults.arms_wall": "*,restrictive,roles=public,using=6967d7b013878ba0ebddc58873501cd3,check=6967d7b013878ba0ebddc58873501cd3"
  },
+ "db/modules/qms-lists-walls-v1.sql": {
+  "policy:comp_profiles.group_list": null,
+  "policy:comp_profiles.gw_insert": "a,permissive,roles=public,using=none,check=5af5f622212df518ec1d2bbd756b3235",
+  "policy:comp_profiles.gw_owner": "*,permissive,roles=table-owner,using=b326b5062b2f0e69046810717534cb09,check=b326b5062b2f0e69046810717534cb09",
+  "policy:comp_profiles.gw_read": "r,permissive,roles=public,using=9eb271c3ef6a3280402b1452ec3b64a9,check=none",
+  "policy:comp_profiles.gw_update": "w,permissive,roles=public,using=9eb271c3ef6a3280402b1452ec3b64a9,check=5af5f622212df518ec1d2bbd756b3235",
+  "policy:qms_foundation.group_list": null,
+  "policy:qms_foundation.gw_insert": "a,permissive,roles=public,using=none,check=5af5f622212df518ec1d2bbd756b3235",
+  "policy:qms_foundation.gw_owner": "*,permissive,roles=table-owner,using=b326b5062b2f0e69046810717534cb09,check=b326b5062b2f0e69046810717534cb09",
+  "policy:qms_foundation.gw_read": "r,permissive,roles=public,using=9eb271c3ef6a3280402b1452ec3b64a9,check=none",
+  "policy:qms_foundation.gw_update": "w,permissive,roles=public,using=9eb271c3ef6a3280402b1452ec3b64a9,check=5af5f622212df518ec1d2bbd756b3235",
+  "policy:qms_items.group_list": null,
+  "policy:qms_items.gw_insert": "a,permissive,roles=public,using=none,check=5af5f622212df518ec1d2bbd756b3235",
+  "policy:qms_items.gw_owner": "*,permissive,roles=table-owner,using=b326b5062b2f0e69046810717534cb09,check=b326b5062b2f0e69046810717534cb09",
+  "policy:qms_items.gw_read": "r,permissive,roles=public,using=9eb271c3ef6a3280402b1452ec3b64a9,check=none",
+  "policy:qms_items.gw_update": "w,permissive,roles=public,using=9eb271c3ef6a3280402b1452ec3b64a9,check=5af5f622212df518ec1d2bbd756b3235",
+  "policy:qms_requirements.group_list": null,
+  "policy:qms_requirements.gw_insert": "a,permissive,roles=public,using=none,check=5af5f622212df518ec1d2bbd756b3235",
+  "policy:qms_requirements.gw_owner": "*,permissive,roles=table-owner,using=b326b5062b2f0e69046810717534cb09,check=b326b5062b2f0e69046810717534cb09",
+  "policy:qms_requirements.gw_read": "r,permissive,roles=public,using=9eb271c3ef6a3280402b1452ec3b64a9,check=none",
+  "policy:qms_requirements.gw_update": "w,permissive,roles=public,using=9eb271c3ef6a3280402b1452ec3b64a9,check=5af5f622212df518ec1d2bbd756b3235"
+ },
  "db/modules/bulk-load-ok-v1.sql": {
   "policy:org_imports.org_imports_ceo_read": "r,permissive,roles=public,using=c0642896f46a4bc67af09cf38d2f42f4,check=none"
  },
@@ -680,6 +702,10 @@ export const MODULE_OVERLAYS: Record<string, Record<string, string | null>> = {
  "db/modules/cos-cover-v1.sql": {
   "policy:company_run_links.run_links_cover_insert": "a,permissive,roles=public,using=none,check=748aca9f58944d176139d7c4e4fcce2a",
   "policy:company_run_links.run_links_cover_update": "w,permissive,roles=public,using=37daaa5e01236a840b577358d05ebe6e,check=748aca9f58944d176139d7c4e4fcce2a"
+ },
+ "db/modules/run-by-dcos-v1.sql": {
+  "policy:company_run_links.run_links_dcos_insert": "a,permissive,roles=public,using=none,check=215dc3f875fea963872222525f7d82a8",
+  "policy:company_run_links.run_links_dcos_update": "w,permissive,roles=public,using=903ba8979c937e072bce26e1ee12e293,check=215dc3f875fea963872222525f7d82a8"
  },
  "db/modules/tender-brief-walls-v1.sql": {
   "policy:tender_opportunities.tb_answer": "w,permissive,roles=public,using=c75394233d56bb3dbd0d7e22cb220ce8,check=654839ea85a6f203bc2c96cfce16b234",

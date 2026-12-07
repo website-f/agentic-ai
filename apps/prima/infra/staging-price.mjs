@@ -24,7 +24,11 @@ const ITEMS = [
   {
     name: 'Database disk: 32 GiB',
     filter: `serviceName eq 'Azure Database for PostgreSQL'`,
-    pick: (r) => /flex/i.test(r.productName) && /storage/i.test(r.productName) && /data stored/i.test(r.meterName) && !/backup|snapshot|ssd v2|premium ssd v2/i.test(`${r.productName} ${r.meterName}`),
+    pick: (r) =>
+      /flex/i.test(r.productName) &&
+      /storage/i.test(r.productName) &&
+      /data stored/i.test(r.meterName) &&
+      !/backup|snapshot|ssd v2|premium ssd v2/i.test(`${r.productName} ${r.meterName}`),
     qty: { 'gb/month': 32 },
   },
   {
@@ -150,10 +154,17 @@ for (const item of ITEMS) {
   const u = unitOf(choice[0].unitOfMeasure);
   const qtyUnits = item.qty[u.unit] / u.size;
   const usd = tiered(choice, qtyUnits);
-  lines.push({ name: item.name, usd, meter: `${choice[0].productName} / ${choice[0].meterName}`, price: choice.map((r) => `${r.unitPrice} per ${r.unitOfMeasure}${r.tierMinimumUnits ? ` from ${r.tierMinimumUnits}` : ''}`).join('; ') });
+  lines.push({
+    name: item.name,
+    usd,
+    meter: `${choice[0].productName} / ${choice[0].meterName}`,
+    price: choice.map((r) => `${r.unitPrice} per ${r.unitOfMeasure}${r.tierMinimumUnits ? ` from ${r.tierMinimumUnits}` : ''}`).join('; '),
+  });
 }
 
-console.log(`\nPrima staging, monthly estimate from the Azure Retail Prices API (${REGION}, USD list prices, ${new Date().toISOString().slice(0, 10)})\n`);
+console.log(
+  `\nPrima staging, monthly estimate from the Azure Retail Prices API (${REGION}, USD list prices, ${new Date().toISOString().slice(0, 10)})\n`,
+);
 for (const l of lines) console.log(`${l.usd.toFixed(2).padStart(8)}  ${l.name}\n          meter: ${l.meter}; price: ${l.price}`);
 for (const f of FREE) console.log(`${'0.00'.padStart(8)}  ${f}`);
 const usd = lines.reduce((s, l) => s + l.usd, 0);
@@ -166,7 +177,19 @@ if (process.env.GITHUB_STEP_SUMMARY) {
   const { appendFileSync } = await import('node:fs');
   appendFileSync(
     process.env.GITHUB_STEP_SUMMARY,
-    [`### Prima staging monthly estimate (${REGION})`, '', '| USD | Item |', '| ---: | --- |', ...lines.map((l) => `| ${l.usd.toFixed(2)} | ${l.name} |`), ...FREE.map((f) => `| 0.00 | ${f} |`), `| **${usd.toFixed(2)}** | **Before tax** |`, `| **${withTax.toFixed(2)}** | **With ${TAX * 100}% tax** |`, '', `About **RM ${myr.toFixed(0)}** a month at RM ${USD_MYR.toFixed(2)} per USD; flagged for review above RM ${NOTICE_MYR} (information only).`, ''].join('\n'),
+    [
+      `### Prima staging monthly estimate (${REGION})`,
+      '',
+      '| USD | Item |',
+      '| ---: | --- |',
+      ...lines.map((l) => `| ${l.usd.toFixed(2)} | ${l.name} |`),
+      ...FREE.map((f) => `| 0.00 | ${f} |`),
+      `| **${usd.toFixed(2)}** | **Before tax** |`,
+      `| **${withTax.toFixed(2)}** | **With ${TAX * 100}% tax** |`,
+      '',
+      `About **RM ${myr.toFixed(0)}** a month at RM ${USD_MYR.toFixed(2)} per USD; flagged for review above RM ${NOTICE_MYR} (information only).`,
+      '',
+    ].join('\n'),
   );
 }
 // Information only: nothing here stops a deployment.

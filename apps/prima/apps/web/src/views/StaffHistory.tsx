@@ -17,7 +17,12 @@ import { Kpis } from '../kpis';
  * "do not hire again" shows a red notice.
  */
 
-const ROLE: Record<string, string> = { guard: 'Guard', supervisor: 'Officer', patrol_officer: 'Patrolling officer', office: 'Office staff' };
+const ROLE: Record<string, string> = {
+  guard: 'Guard',
+  supervisor: 'Officer',
+  patrol_officer: 'Patrolling officer',
+  office: 'Office staff',
+};
 const ENDED: Record<string, string> = {
   resigned: 'Resigned',
   terminated: 'Terminated',
@@ -159,7 +164,8 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
       </div>
       {d.papers.length > 0 && (
         <div className="small">
-          <strong>Training that stays with the person:</strong> {d.papers.map((p) => `${p.label} ${dateLabel(p.doneOn)} (${p.companyName})`).join(' · ')}
+          <strong>Training that stays with the person:</strong>{' '}
+          {d.papers.map((p) => `${p.label} ${dateLabel(p.doneOn)} (${p.companyName})`).join(' · ')}
         </div>
       )}
       <div className="muted small">The KDN guard card and eSIMS vetting are applied for again by each employer; they never carry over.</div>
@@ -184,7 +190,10 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                     className="btn btn-sm"
                     disabled={act.busy}
                     onClick={() =>
-                      run(() => api.carryHistoryPaper({ personId: d.personId, credentialId: p.credentialId }), 'Certificate carried to this record.')
+                      run(
+                        () => api.carryHistoryPaper({ personId: d.personId, credentialId: p.credentialId }),
+                        'Certificate carried to this record.',
+                      )
                     }
                   >
                     Carry to this record
@@ -213,11 +222,18 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
             <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
               <label className="field">
                 <span className="label">Decision</span>
-                <Select className="input" aria-label="Rehire decision" value={rehire.status} onChange={(e) => setRehire({ ...rehire, status: e.target.value })}>
+                <Select
+                  className="input"
+                  aria-label="Rehire decision"
+                  value={rehire.status}
+                  onChange={(e) => setRehire({ ...rehire, status: e.target.value })}
+                >
                   <option value="">Choose</option>
                   <option value="eligible">Can be hired again</option>
                   <option value="check_first">Check with HR before hiring</option>
-                  {d.can.setDoNotRehire && <option value="do_not_rehire">Do not hire again (HR Director, COO, OGM, Ops Director or CEO)</option>}
+                  {d.can.setDoNotRehire && (
+                    <option value="do_not_rehire">Do not hire again (HR Director, COO, OGM, Ops Director or CEO)</option>
+                  )}
                 </Select>
               </label>
               <label className="field">
@@ -234,7 +250,10 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                 className="btn btn-sm btn-primary"
                 disabled={act.busy || !rehire.status}
                 onClick={() =>
-                  run(() => api.setRehire({ personId: d.personId, status: rehire.status as never, reason: rehire.reason }), 'Rehire decision saved.')
+                  run(
+                    () => api.setRehire({ personId: d.personId, status: rehire.status as never, reason: rehire.reason }),
+                    'Rehire decision saved.',
+                  )
                 }
               >
                 Save decision
@@ -262,7 +281,12 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                 </label>
                 <label className="field">
                   <span className="label">Job</span>
-                  <Select className="input" aria-label="Old employment job" value={old.role} onChange={(e) => setOld({ ...old, role: e.target.value })}>
+                  <Select
+                    className="input"
+                    aria-label="Old employment job"
+                    value={old.role}
+                    onChange={(e) => setOld({ ...old, role: e.target.value })}
+                  >
                     {Object.entries(ROLE).map(([k, v]) => (
                       <option key={k} value={k}>
                         {v}
@@ -292,7 +316,12 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                 </label>
                 <label className="field">
                   <span className="label">How it ended</span>
-                  <Select className="input" aria-label="Old employment ended" value={old.ended} onChange={(e) => setOld({ ...old, ended: e.target.value })}>
+                  <Select
+                    className="input"
+                    aria-label="Old employment ended"
+                    value={old.ended}
+                    onChange={(e) => setOld({ ...old, ended: e.target.value })}
+                  >
                     {['resigned', 'terminated', 'contract_end', 'retired', 'absconded', 'unknown'].map((k) => (
                       <option key={k} value={k}>
                         {ENDED[k]}
@@ -334,8 +363,8 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
           {open === 'link' && (
             <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
               <Help className="muted small">
-                For a renewed passport or an old IC: give the number on the other record. Prima finds that record and links this one to the same person. The
-                number is not kept.
+                For a renewed passport or an old IC: give the number on the other record. Prima finds that record and links this one to the
+                same person. The number is not kept.
               </Help>
               <div className="grid-2">
                 <label className="field">
@@ -363,7 +392,12 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
               </div>
               <label className="field">
                 <span className="label">Reason</span>
-                <input className="input" aria-label="Link reason" value={link.reason} onChange={(e) => setLink({ ...link, reason: e.target.value })} />
+                <input
+                  className="input"
+                  aria-label="Link reason"
+                  value={link.reason}
+                  onChange={(e) => setLink({ ...link, reason: e.target.value })}
+                />
               </label>
               <button
                 className="btn btn-sm btn-primary"
@@ -386,21 +420,26 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
               {det.links.map((l) => (
                 <div key={l.personId} className="row small" style={{ gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
                   <span>
-                    {l.companyName} {l.staffNo}: {l.method === 'id_match' ? 'same IC or passport' : `linked by ${l.linkedBy}: ${l.note ?? ''}`}
+                    {l.companyName} {l.staffNo}:{' '}
+                    {l.method === 'id_match' ? 'same IC or passport' : `linked by ${l.linkedBy}: ${l.note ?? ''}`}
                   </span>
                   {l.method === 'hr_link' && d.can.link && (
                     <>
-                      <Named label={`Separate reason ${l.staffNo}`}><input
-                        className="input"
-                        aria-label={`Separate reason ${l.staffNo}`}
-                        placeholder="Reason to separate"
-                        value={sep[l.personId] ?? ''}
-                        onChange={(e) => setSep({ ...sep, [l.personId]: e.target.value })}
-                      /></Named>
+                      <Named label={`Separate reason ${l.staffNo}`}>
+                        <input
+                          className="input"
+                          aria-label={`Separate reason ${l.staffNo}`}
+                          placeholder="Reason to separate"
+                          value={sep[l.personId] ?? ''}
+                          onChange={(e) => setSep({ ...sep, [l.personId]: e.target.value })}
+                        />
+                      </Named>
                       <button
                         className="btn btn-sm"
                         disabled={act.busy}
-                        onClick={() => run(() => api.separateHistory({ personId: l.personId, reason: sep[l.personId] ?? '' }), 'Separated.')}
+                        onClick={() =>
+                          run(() => api.separateHistory({ personId: l.personId, reason: sep[l.personId] ?? '' }), 'Separated.')
+                        }
                       >
                         Separate
                       </button>
@@ -419,7 +458,11 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                   <RehireChip
                     r={{
                       status: r.status,
-                      label: { eligible: 'Can be hired again', check_first: 'Check with HR before hiring', do_not_rehire: 'Do not hire again' }[r.status],
+                      label: {
+                        eligible: 'Can be hired again',
+                        check_first: 'Check with HR before hiring',
+                        do_not_rehire: 'Do not hire again',
+                      }[r.status],
                     }}
                   />{' '}
                   {r.reason}
@@ -433,7 +476,11 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
   );
 }
 
-const MARK_LABEL: Record<string, string> = { eligible: 'Can be hired again', check_first: 'Check with HR before hiring', do_not_rehire: 'Do not hire again' };
+const MARK_LABEL: Record<string, string> = {
+  eligible: 'Can be hired again',
+  check_first: 'Check with HR before hiring',
+  do_not_rehire: 'Do not hire again',
+};
 
 /**
  * Look up one person by IC or passport (Fauzan, 4 Nov 2026): the Regional OM and above see a summary of that person;
@@ -465,7 +512,8 @@ export function HistoryLookupPanel() {
         <div>
           <h2>Look up staff history</h2>
           <Help className="muted small">
-            Type the IC or passport to see that one person's history in the group. The number is not kept; each lookup is recorded with the masked number.
+            Type the IC or passport to see that one person's history in the group. The number is not kept; each lookup is recorded with the
+            masked number.
           </Help>
         </div>
       </div>
@@ -482,7 +530,12 @@ export function HistoryLookupPanel() {
         </label>
         <label className="field">
           <span className="label">Nationality</span>
-          <Select className="input" aria-label="Nationality to look up" value={f.nationality} onChange={(e) => setF({ ...f, nationality: e.target.value })}>
+          <Select
+            className="input"
+            aria-label="Nationality to look up"
+            value={f.nationality}
+            onChange={(e) => setF({ ...f, nationality: e.target.value })}
+          >
             {role !== 'fwm' && <option value="MY">Malaysian</option>}
             <option value="NP">Nepali</option>
           </Select>
@@ -502,7 +555,8 @@ export function HistoryLookupPanel() {
                 {s!.employments.length} employment{s!.employments.length === 1 ? '' : 's'} in the group, joined {s!.timesJoined} time
                 {s!.timesJoined === 1 ? '' : 's'}
                 {s!.lastLeftOn ? `, last left ${dateLabel(s!.lastLeftOn)}` : ''}
-                {s!.employedNow ? '; still employed in the group' : ''}. {r.rehire ? <RehireChip r={r.rehire} /> : <Chip tone="neutral">No rehire mark</Chip>}
+                {s!.employedNow ? '; still employed in the group' : ''}.{' '}
+                {r.rehire ? <RehireChip r={r.rehire} /> : <Chip tone="neutral">No rehire mark</Chip>}
               </>
             ) : (
               'not found in the group.'
@@ -591,7 +645,13 @@ export function HistoryLookupPanel() {
                 disabled={act.busy || !mark.status || f.idFull.trim().length < 6}
                 onClick={async () => {
                   const out = await act.run(
-                    () => api.markByLookup({ idFull: f.idFull, nationality: f.nationality as never, status: mark.status as never, reason: mark.reason }),
+                    () =>
+                      api.markByLookup({
+                        idFull: f.idFull,
+                        nationality: f.nationality as never,
+                        status: mark.status as never,
+                        reason: mark.reason,
+                      }),
                     'Decision saved.',
                   );
                   if (out) {
@@ -631,8 +691,8 @@ export function GroupHistoryPanel() {
         <div>
           <h2>Group employment history</h2>
           <Help className="muted small">
-            One person across the group's companies. Each company keeps its own employment record; Prima links them by IC or passport. Rehiring is HR's decision
-            with a reason.
+            One person across the group's companies. Each company keeps its own employment record; Prima links them by IC or passport.
+            Rehiring is HR's decision with a reason.
           </Help>
         </div>
         {d.canLinkExisting && (

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { allocateTeamPool, teamPool } from '../src';
 
 // Model 4B acceptance tests (Team Commission Masterplan 4B v2.0, 25 Nov 2026). Synthetic figures only.
-const pool = (revenue: number, gross: number, net: number, complete = true) => teamPool({ revenue, grossProfit: gross, netProfit: net, complete });
+const pool = (revenue: number, gross: number, net: number, complete = true) =>
+  teamPool({ revenue, grossProfit: gross, netProfit: net, complete });
 
 describe('Model 4B team pool', () => {
   it('pays nothing at exactly 20% gross or exactly 10% net', () => {
@@ -52,7 +53,11 @@ describe('Model 4B allocation', () => {
     expect([by('marketing').amount, by('om').amount, by('supervisor').amount, by('patrol').amount]).toEqual([180, 360, 216, 144]);
     expect(by('patrol').people.map((x) => x.amount)).toEqual([86.4, 57.6]);
     const b = allocateTeamPool(900, team, false);
-    expect(b.allocations.map((x) => [x.role, x.amount])).toEqual([['om', 450], ['supervisor', 270], ['patrol', 180]]);
+    expect(b.allocations.map((x) => [x.role, x.amount])).toEqual([
+      ['om', 450],
+      ['supervisor', 270],
+      ['patrol', 180],
+    ]);
   });
 
   it('keeps a vacant role with the company, never moving it to the OM', () => {
@@ -63,7 +68,11 @@ describe('Model 4B allocation', () => {
   });
 
   it('reconciles a role pool across three people to the cent', () => {
-    const a = allocateTeamPool(100, [1, 2, 3].map((i) => ({ role: 'patrol' as const, personId: `p${i}`, name: `P${i}`, weight: 1 })), false);
+    const a = allocateTeamPool(
+      100,
+      [1, 2, 3].map((i) => ({ role: 'patrol' as const, personId: `p${i}`, name: `P${i}`, weight: 1 })),
+      false,
+    );
     const patrol = a.allocations.find((x) => x.role === 'patrol')!;
     expect(patrol.people.reduce((n, x) => n + x.amount, 0)).toBeCloseTo(20, 10);
   });
@@ -74,7 +83,19 @@ describe('Model 4B checks', () => {
     const { teamKpiScore, creditValidIn } = await import('../src');
     expect(teamKpiScore({ coverage: 1, patrol: 0.5, client: 1, retention: null, cost: 1, collection: 0.8 }).score).toBe(88);
     expect(teamKpiScore({ coverage: 1 }).score).toBeNull();
-    const mark = { id: 'm', companyId: 'c', siteId: 's', kind: 'credit' as const, month: '2026-06', seq: 1, credit: { originators: [{ id: 'u', name: 'U', weight: 1 }], months: 12 }, reason: 'Synthetic reason', by: 'x', byId: 'x', at: '2026-06-01T00:00:00Z' };
+    const mark = {
+      id: 'm',
+      companyId: 'c',
+      siteId: 's',
+      kind: 'credit' as const,
+      month: '2026-06',
+      seq: 1,
+      credit: { originators: [{ id: 'u', name: 'U', weight: 1 }], months: 12 },
+      reason: 'Synthetic reason',
+      by: 'x',
+      byId: 'x',
+      at: '2026-06-01T00:00:00Z',
+    };
     expect(creditValidIn(mark, '2026-06')).toBe(true);
     expect(creditValidIn(mark, '2027-05')).toBe(true);
     expect(creditValidIn(mark, '2027-06')).toBe(false);
@@ -90,7 +111,19 @@ describe('set duty weights', () => {
       { role: 'om', personId: 'b', weight: 1 },
       { role: 'supervisor', personId: 's', weight: 40 },
     ];
-    const mark = { id: 'm', companyId: 'c', siteId: 'x', kind: 'weights' as const, month: '2026-10', seq: 1, weights: { people: [{ id: 'a', name: 'A', role: 'om' as const, weight: 3 }] }, reason: 'Synthetic reason', by: 'x', byId: 'x', at: '2026-10-01T00:00:00Z' };
+    const mark = {
+      id: 'm',
+      companyId: 'c',
+      siteId: 'x',
+      kind: 'weights' as const,
+      month: '2026-10',
+      seq: 1,
+      weights: { people: [{ id: 'a', name: 'A', role: 'om' as const, weight: 3 }] },
+      reason: 'Synthetic reason',
+      by: 'x',
+      byId: 'x',
+      at: '2026-10-01T00:00:00Z',
+    };
     const r = applySetWeights(members, mark);
     expect(r.members.map((m) => m.weight)).toEqual([3, 0, 40]);
     expect(r.unlisted.map((m) => m.personId)).toEqual(['b']);

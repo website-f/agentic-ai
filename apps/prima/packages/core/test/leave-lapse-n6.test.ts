@@ -5,7 +5,13 @@ import { MemoryStore, PrimaService, RULES, generateDataset, myt } from '../src';
 function at(today: string) {
   const ds = generateDataset({ today, now: myt(today, '09:00') });
   const svc = new PrimaService(new MemoryStore(ds), () => myt(today, '09:00'));
-  const u = ds.users.find((x) => x.personId && ds.people.find((p) => p.id === x.personId && p.role === 'office' && p.status === 'active') && x.role === 'pwvsb_officer' && x.opsTier !== 'ceo')!;
+  const u = ds.users.find(
+    (x) =>
+      x.personId &&
+      ds.people.find((p) => p.id === x.personId && p.role === 'office' && p.status === 'active') &&
+      x.role === 'pwvsb_officer' &&
+      x.opsTier !== 'ceo',
+  )!;
   return { svc, u };
 }
 

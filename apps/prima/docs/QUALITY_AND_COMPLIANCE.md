@@ -116,9 +116,9 @@ Control), training and competency (8.x, competency matrix and refreshers), clien
 
 Gaps and owner questions:
 
-1. **5.1, directors' involvement (legal point for directors only).** The code says directors and shareholders of one
-   security company should not be involved in another security company's matters. The group's multi-company
-   ownership may conflict with this. Needs legal advice; Prima does not decide it.
+1. **5.1, directors' involvement (checked by Fauzan, 8 Nov 2026: no conflict).** The code says directors and
+   shareholders of one security company should not be involved in another security company's matters. Fauzan
+   checked that each company has different directors, so there is no conflict and no change in Prima.
 2. **9.5.1, assignment instructions at the site (decided by Fauzan, 8 Nov 2026: signed copy at site).** Prima still
    does not show the instructions to guards. The officer keeps the client-signed copy at the post and briefs the
    guards from it. ACT checks this on site visits as "seen on site" evidence.

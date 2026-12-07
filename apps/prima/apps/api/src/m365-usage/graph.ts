@@ -13,7 +13,12 @@ import { MY_APPS_APP_ID, RULES, parseReportCsv, type IsoDate, type UsageSources 
  * A source that fails is null (its checks show Unknown); errors never carry provider bodies or secrets.
  */
 /** primaAppId: Prima's own sign-in app (ENTRA_SPA_CLIENT_ID or ENTRA_CLIENT_ID), to count Prima sign-ins; null when not set. */
-export interface UsageGraphConfig { tenantId: string; clientId: string; clientSecret: string; primaAppId?: string | null }
+export interface UsageGraphConfig {
+  tenantId: string;
+  clientId: string;
+  clientSecret: string;
+  primaAppId?: string | null;
+}
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,12 +47,26 @@ export function usageGraphConfiguration(env: NodeJS.ProcessEnv): UsageGraphConfi
 
 export class GraphUsageReader {
   private token: { value: string; until: number } | null = null;
-  constructor(private readonly cfg: UsageGraphConfig, private readonly http: Fetch = fetch, private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly cfg: UsageGraphConfig,
+    private readonly http: Fetch = fetch,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   private async bearer(): Promise<string> {
     if (this.token && this.token.until > this.now()) return this.token.value;
-    const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: this.cfg.clientId, client_secret: this.cfg.clientSecret, scope: 'https://graph.microsoft.com/.default' });
-    const r = await call(this.http, `https://login.microsoftonline.com/${this.cfg.tenantId}/oauth2/v2.0/token`, { method: 'POST', body, redirect: 'error', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: this.cfg.clientId,
+      client_secret: this.cfg.clientSecret,
+      scope: 'https://graph.microsoft.com/.default',
+    });
+    const r = await call(this.http, `https://login.microsoftonline.com/${this.cfg.tenantId}/oauth2/v2.0/token`, {
+      method: 'POST',
+      body,
+      redirect: 'error',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
     if (!r.ok) throw new Error('Usage report sign-in failed.');
     const j = (await r.json()) as { access_token?: unknown; expires_in?: unknown };
     if (typeof j.access_token !== 'string' || !j.access_token) throw new Error('Usage report sign-in failed.');
@@ -58,7 +77,10 @@ export class GraphUsageReader {
 
   /** A report file: Graph answers 302 to a short-lived download address that needs no sign-in. */
   private async report(fn: string): Promise<Record<string, string>[]> {
-    const r = await call(this.http, `${GRAPH}/reports/${fn}`, { redirect: 'manual', headers: { authorization: `Bearer ${await this.bearer()}` } });
+    const r = await call(this.http, `${GRAPH}/reports/${fn}`, {
+      redirect: 'manual',
+      headers: { authorization: `Bearer ${await this.bearer()}` },
+    });
     let text: string;
     if (r.status === 302 || r.status === 303 || r.status === 307) {
       const loc = r.headers.get('location') ?? '';
@@ -68,7 +90,8 @@ export class GraphUsageReader {
       } catch {
         throw new Error('Usage report download address not valid.');
       }
-      if (u.protocol !== 'https:' || u.username || u.password || !DOWNLOAD_HOST.test(u.hostname)) throw new Error('Usage report download address not valid.');
+      if (u.protocol !== 'https:' || u.username || u.password || !DOWNLOAD_HOST.test(u.hostname))
+        throw new Error('Usage report download address not valid.');
       const d = await call(this.http, u.toString(), { redirect: 'error' });
       if (!d.ok) throw new Error('Usage report download failed.');
       text = await d.text();
@@ -106,20 +129,30 @@ export class GraphUsageReader {
     const failed: string[] = [];
     const active = await this.safely(async () => this.report("getOffice365ActiveUserDetail(period='D30')"), failed, 'active users');
     const mailbox = await this.safely(async () => this.report("getMailboxUsageDetail(period='D7')"), failed, 'mailbox');
-    const sharePoint = await this.safely(async () => this.report("getSharePointActivityUserDetail(period='D30')"), failed, 'SharePoint activity');
+    const sharePoint = await this.safely(
+      async () => this.report("getSharePointActivityUserDetail(period='D30')"),
+      failed,
+      'SharePoint activity',
+    );
     const appUse = await this.safely(async () => this.report("getM365AppUserDetail(period='D30')"), failed, 'Microsoft 365 apps');
     const activations = await this.safely(async () => this.report('getOffice365ActivationsUserDetail'), failed, 'Office activations');
     const registrations = await this.safely(
-      async () => this.list('/reports/authenticationMethods/userRegistrationDetails?$select=id,userPrincipalName,isMfaRegistered,isSsprRegistered'),
+      async () =>
+        this.list('/reports/authenticationMethods/userRegistrationDetails?$select=id,userPrincipalName,isMfaRegistered,isSsprRegistered'),
       failed,
       'sign-in methods',
     );
-    const devices = await this.safely(async () => this.list('/deviceManagement/managedDevices?$select=userId,complianceState'), failed, 'devices');
+    const devices = await this.safely(
+      async () => this.list('/deviceManagement/managedDevices?$select=userId,complianceState'),
+      failed,
+      'devices',
+    );
     const since = new Date(this.now() - RULES.m365Use.value.activeWithinDays * 86_400_000).toISOString().slice(0, 10);
     const prima = this.cfg.primaAppId ?? null;
     const apps = prima ? `(appId eq '${MY_APPS_APP_ID}' or appId eq '${prima}')` : `appId eq '${MY_APPS_APP_ID}'`;
     const signIns = await this.safely(
-      async () => this.list(`/auditLogs/signIns?$filter=${encodeURIComponent(`${apps} and createdDateTime ge ${since}T00:00:00Z`)}&$top=1000`),
+      async () =>
+        this.list(`/auditLogs/signIns?$filter=${encodeURIComponent(`${apps} and createdDateTime ge ${since}T00:00:00Z`)}&$top=1000`),
       failed,
       'sign-in log',
     );
@@ -128,7 +161,9 @@ export class GraphUsageReader {
       signIns?.flatMap((m) => {
         const day = typeof m.createdDateTime === 'string' ? dateOrNull(m.createdDateTime.slice(0, 10)) : null;
         const ok = (m.status as { errorCode?: unknown } | undefined)?.errorCode === 0;
-        return typeof m.userId === 'string' && m.userId && day && ok && typeof m.appId === 'string' && m.appId.toLowerCase() === appId ? [{ oid: m.userId, day }] : [];
+        return typeof m.userId === 'string' && m.userId && day && ok && typeof m.appId === 'string' && m.appId.toLowerCase() === appId
+          ? [{ oid: m.userId, day }]
+          : [];
       }) ?? null;
     const refreshed = dateOrNull(active?.[0]?.['Report Refresh Date']);
     return {
@@ -137,7 +172,9 @@ export class GraphUsageReader {
         refreshed,
         registrations:
           registrations?.flatMap((r) =>
-            typeof r.id === 'string' && typeof r.userPrincipalName === 'string' ? [{ oid: r.id, upn: r.userPrincipalName, mfa: r.isMfaRegistered === true, sspr: r.isSsprRegistered === true }] : [],
+            typeof r.id === 'string' && typeof r.userPrincipalName === 'string'
+              ? [{ oid: r.id, upn: r.userPrincipalName, mfa: r.isMfaRegistered === true, sspr: r.isSsprRegistered === true }]
+              : [],
           ) ?? null,
         active:
           active
@@ -153,17 +190,36 @@ export class GraphUsageReader {
         mailbox:
           mailbox
             ?.filter((r) => r['Is Deleted'] !== 'True' && r['User Principal Name'])
-            .map((r) => ({ upn: r['User Principal Name'], used: num(r['Storage Used (Byte)']), prohibitSend: num(r['Prohibit Send Quota (Byte)']) })) ?? null,
+            .map((r) => ({
+              upn: r['User Principal Name'],
+              used: num(r['Storage Used (Byte)']),
+              prohibitSend: num(r['Prohibit Send Quota (Byte)']),
+            })) ?? null,
         sharePoint:
           sharePoint
             ?.filter((r) => r['Is Deleted'] !== 'True' && r['User Principal Name'])
-            .map((r) => ({ upn: r['User Principal Name'], last: dateOrNull(r['Last Activity Date']), viewedOrEdited: num(r['Viewed Or Edited File Count']) })) ?? null,
-        apps: appUse?.filter((r) => r['User Principal Name']).map((r) => ({ upn: r['User Principal Name'], oneNote: /^(yes|true|1)$/i.test(r['OneNote'] ?? '') })) ?? null,
+            .map((r) => ({
+              upn: r['User Principal Name'],
+              last: dateOrNull(r['Last Activity Date']),
+              viewedOrEdited: num(r['Viewed Or Edited File Count']),
+            })) ?? null,
+        apps:
+          appUse
+            ?.filter((r) => r['User Principal Name'])
+            .map((r) => ({ upn: r['User Principal Name'], oneNote: /^(yes|true|1)$/i.test(r['OneNote'] ?? '') })) ?? null,
         activations:
           activations
             ?.filter((r) => r['User Principal Name'])
-            .map((r) => ({ upn: r['User Principal Name'], productType: r['Product Type'] ?? '', windows: num(r['Windows']), mac: num(r['Mac']) })) ?? null,
-        devices: devices?.flatMap((d) => (typeof d.userId === 'string' && d.userId ? [{ oid: d.userId, compliant: d.complianceState === 'compliant' }] : [])) ?? null,
+            .map((r) => ({
+              upn: r['User Principal Name'],
+              productType: r['Product Type'] ?? '',
+              windows: num(r['Windows']),
+              mac: num(r['Mac']),
+            })) ?? null,
+        devices:
+          devices?.flatMap((d) =>
+            typeof d.userId === 'string' && d.userId ? [{ oid: d.userId, compliant: d.complianceState === 'compliant' }] : [],
+          ) ?? null,
         myApps: daysFor(MY_APPS_APP_ID),
         primaSignIns: prima ? daysFor(prima) : null,
       },

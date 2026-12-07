@@ -9,9 +9,13 @@ const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';
 
 function pdf(name: string, lines: string[]) {
-  const content = deflateSync(Buffer.from(lines.map((l, i) => `BT /F1 12 Tf 20 ${700 - i * 14} Td (${l.replace(/[()\\]/g, (c) => `\\${c}`)}) Tj ET`).join('\n')));
+  const content = deflateSync(
+    Buffer.from(lines.map((l, i) => `BT /F1 12 Tf 20 ${700 - i * 14} Td (${l.replace(/[()\\]/g, (c) => `\\${c}`)}) Tj ET`).join('\n')),
+  );
   const body = Buffer.concat([
-    Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`),
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`,
+    ),
     content,
     Buffer.from('\nendstream\nendobj\ntrailer<</Root 1 0 R>>\n%%EOF'),
   ]);
@@ -19,8 +23,22 @@ function pdf(name: string, lines: string[]) {
 }
 let n = 0;
 const file = (name?: string) => pdf(name ?? `File ${++n}.pdf`, [`Synthetic file ${++n} (mock)`]);
-const ARAHAN = ['Petender hendaklah berdaftar dengan MOF kod bidang 222301.', 'Sijil keahlian PPKKM yang sah hendaklah dilampirkan.', 'Penyata bank enam (6) bulan terkini.'];
-const base = { kind: 'TENDER' as const, ref: 'CO-0001', title: 'Guarding services, test zone (mock)', buyer: 'Test Utility (mock)', channel: 'GOVERNMENT' as const, source: 'Public portal', closesOn: addDays(TODAY, 20), guards: 10, note: '' };
+const ARAHAN = [
+  'Petender hendaklah berdaftar dengan MOF kod bidang 222301.',
+  'Sijil keahlian PPKKM yang sah hendaklah dilampirkan.',
+  'Penyata bank enam (6) bulan terkini.',
+];
+const base = {
+  kind: 'TENDER' as const,
+  ref: 'CO-0001',
+  title: 'Guarding services, test zone (mock)',
+  buyer: 'Test Utility (mock)',
+  channel: 'GOVERNMENT' as const,
+  source: 'Public portal',
+  closesOn: addDays(TODAY, 20),
+  guards: 10,
+  note: '',
+};
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -49,7 +67,14 @@ describe('Tender work inside each company (rule TENDER-COMPANY-ONLY)', () => {
     await expect(svc.marketingBoard(exec)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.commercial(exec, cid)).rejects.toBeInstanceOf(AccessDenied);
     await expect(
-      svc.startProposal(exec, { companyId: cid, client: 'Client (mock)', title: 'Guarding offer', scope: 'Guards', contact: '', sendBy: addDays(TODAY, 5) }),
+      svc.startProposal(exec, {
+        companyId: cid,
+        client: 'Client (mock)',
+        title: 'Guarding offer',
+        scope: 'Guards',
+        contact: '',
+        sendBy: addDays(TODAY, 5),
+      }),
     ).rejects.toBeInstanceOf(AccessDenied);
   });
 
@@ -66,7 +91,12 @@ describe('Tender work inside each company (rule TENDER-COMPANY-ONLY)', () => {
     // Each company enters by itself; two group companies may both enter.
     await svc.enterTenderOpportunity(arsh, o.id, ['co-arsh']);
     await svc.enterTenderOpportunity(sasa, o.id, ['co-sasa']);
-    expect(ds.tenders.filter((t) => t.ref === base.ref).map((t) => t.companyId).sort()).toEqual(['co-arsh', 'co-sasa']);
+    expect(
+      ds.tenders
+        .filter((t) => t.ref === base.ref)
+        .map((t) => t.companyId)
+        .sort(),
+    ).toEqual(['co-arsh', 'co-sasa']);
     // The Director Office still sees every entry and the board.
     expect((await svc.tenderOpportunities(doa)).rows.find((r) => r.id === o.id)!.entries).toHaveLength(2);
     const board = await svc.tenderBoard(doa);
@@ -136,14 +166,17 @@ describe('Tender work inside each company (rule TENDER-COMPANY-ONLY)', () => {
     await svc.updateTender(ae, id, 'preparing');
     for (const s of (await row()).protocol.filter((s) => !s.done && !s.step.auto))
       await svc.doTenderStep(s.step.managerOnly ? cm : ae, id, s.step.id, 'ok', s.step.needsDocument ? [file()] : []);
-    for (const c of (await row()).checklist.filter((c) => !c.done)) await svc.doTenderStep(ae, id, c.item.id, 'ok', c.item.needsDocument ? [file()] : []);
+    for (const c of (await row()).checklist.filter((c) => !c.done))
+      await svc.doTenderStep(ae, id, c.item.id, 'ok', c.item.needsDocument ? [file()] : []);
     await svc.setTenderBidFiles(ae, id, [{ part: 'HARGA', required: 'Jadual Harga.pdf' }]);
     await svc.uploadTenderBidFile(ae, id, t().bidFiles![0].id, [file('Jadual Harga.pdf')]);
 
     const calls: TenderAiCheckInput[] = [];
     const ai = async (input: TenderAiCheckInput) => {
       calls.push(input);
-      return { flags: [{ kind: 'MISSING', what: 'PPKKM membership certificate', quote: 'Sijil keahlian PPKKM yang sah', paper: 'Arahan.pdf' }] };
+      return {
+        flags: [{ kind: 'MISSING', what: 'PPKKM membership certificate', quote: 'Sijil keahlian PPKKM yang sah', paper: 'Arahan.pdf' }],
+      };
     };
     await svc.verifyTender(ae, id, true, 'All done by the guide', ai);
     expect(calls).toHaveLength(1);

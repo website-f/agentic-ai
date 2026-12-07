@@ -41,7 +41,13 @@ const STATE: Record<Task['state'], { label: string; tone: Tone }> = {
   waiting_review: { label: 'Waiting for review', tone: 'neutral' },
   accepted: { label: 'Accepted', tone: 'ok' },
 };
-const SOURCE: Record<Task['source'], string> = { playbook: 'Playbook', assigned: 'From manager', meeting: 'From a meeting', own: 'Own task', ceo: 'CEO instruction' };
+const SOURCE: Record<Task['source'], string> = {
+  playbook: 'Playbook',
+  assigned: 'From manager',
+  meeting: 'From a meeting',
+  own: 'Own task',
+  ceo: 'CEO instruction',
+};
 const SCORE: Record<ScoreState, { label: string; tone: Tone }> = {
   green: { label: 'Green', tone: 'ok' },
   amber: { label: 'Amber', tone: 'warn' },
@@ -53,7 +59,8 @@ const WEEKDAY = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
 /** A date and time typed in Malaysia time, as an ISO time. */
 const fromLocal = (v: string) => new Date(`${v}:00+08:00`).toISOString();
-const localIn = (days: number, hm = '17:00') => `${new Date(Date.now() + 8 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10)}T${hm}`;
+const localIn = (days: number, hm = '17:00') =>
+  `${new Date(Date.now() + 8 * 3_600_000 + days * 86_400_000).toISOString().slice(0, 10)}T${hm}`;
 const due = (t: Task) => `${dateLabel(t.effectiveDueAt.slice(0, 10))} ${hhmm(t.effectiveDueAt)}`;
 const has = (needle: string, ...xs: (string | null | undefined)[]) => !needle || xs.some((x) => x?.toLowerCase().includes(needle));
 
@@ -143,16 +150,30 @@ const taskTone = (t: Task) => (STATE[t.state].tone === 'crit' ? 'crit' : STATE[t
 /** P107: the open tasks as a data table (search, filters, sort, pages; cards on a phone). */
 const TASK_COLUMNS: DtColumn<Task>[] = [
   { id: 'title', label: 'Task', value: (t) => t.title, render: (t) => <span className="ss-row-title">{t.title}</span>, phone: 'title' },
-  { id: 'state', label: 'Status', value: (t) => STATE[t.state].label, translate: true, render: (t) => <Chip tone={STATE[t.state].tone}>{STATE[t.state].label}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (t) => STATE[t.state].label,
+    translate: true,
+    render: (t) => <Chip tone={STATE[t.state].tone}>{STATE[t.state].label}</Chip>,
+  },
   { id: 'due', label: 'Due', value: (t) => t.effectiveDueAt, sort: 'date', render: (t) => due(t) },
-  { id: 'source', label: 'From', value: (t) => `${SOURCE[t.source]}${t.assignedBy ? ` (${t.assignedBy})` : ''}`, translate: true, hideBelow: 1100, phone: 'sub' },
+  {
+    id: 'source',
+    label: 'From',
+    value: (t) => `${SOURCE[t.source]}${t.assignedBy ? ` (${t.assignedBy})` : ''}`,
+    translate: true,
+    hideBelow: 1100,
+    phone: 'sub',
+  },
   {
     id: 'priority',
     label: 'Priority',
     value: (t) => PRIORITY[t.priority],
     translate: true,
     hideBelow: 1200,
-    render: (t) => (t.priority === 'high' ? <span className="ss-high">High priority</span> : <span className="muted">Normal priority</span>),
+    render: (t) =>
+      t.priority === 'high' ? <span className="ss-high">High priority</span> : <span className="muted">Normal priority</span>,
   },
 ];
 const TASK_FILTERS: DtFilter<Task>[] = [
@@ -195,7 +216,13 @@ function MyWorkTab() {
     <>
       <Stats>
         <Stat label="Open tasks" value={data.open.length} icon={<ListChecksIcon size={16} />} tone="info" />
-        <Stat label="Overdue" value={overdue} tone={overdue ? 'crit' : 'ok'} icon={<WarningIcon size={16} />} onClick={overdue ? () => table.set({ f: { state: 'overdue' } }) : undefined} />
+        <Stat
+          label="Overdue"
+          value={overdue}
+          tone={overdue ? 'crit' : 'ok'}
+          icon={<WarningIcon size={16} />}
+          onClick={overdue ? () => table.set({ f: { state: 'overdue' } }) : undefined}
+        />
         <Stat label="Waiting for review" value={data.waitingReview.length} icon={<HourglassIcon size={16} />} />
         <Stat
           label="On time, last 4 weeks"
@@ -217,7 +244,9 @@ function MyWorkTab() {
         actions={
           <>
             {data.playbook.items.length > 0 && (
-              <Chip tone={data.signoff ? 'ok' : 'warn'}>{data.signoff ? `Playbook signed off by ${data.signoff.by}` : 'Playbook not signed off yet'}</Chip>
+              <Chip tone={data.signoff ? 'ok' : 'warn'}>
+                {data.signoff ? `Playbook signed off by ${data.signoff.by}` : 'Playbook not signed off yet'}
+              </Chip>
             )}
             <Chip tone="info" title="Tasks are kept in both Prima and Microsoft Planner; a newer change in Planner wins.">
               Also in Microsoft Planner{data.planner.mode === 'mock' ? ' (test connection)' : ''}
@@ -252,7 +281,11 @@ function MyWorkTab() {
                 )
               }
               actions={(t) => [
-                { label: 'Ask for more time', hidden: form?.id === t.id || !!t.late || t.state === 'overdue', onClick: () => ask(t, 'time') },
+                {
+                  label: 'Ask for more time',
+                  hidden: form?.id === t.id || !!t.late || t.state === 'overdue',
+                  onClick: () => ask(t, 'time'),
+                },
                 { label: 'Stuck? Ask for help', hidden: form?.id === t.id, onClick: () => ask(t, 'help') },
               ]}
               empty={<Empty title="Nothing open." />}
@@ -357,7 +390,9 @@ function CheckInForm({ data }: { data: MyWork }) {
       </label>
       <ErrorNotice error={act.error} />
       <div className="ss-form-foot">
-        <span className="ss-note">{data.homeToday ? 'Today is a home day: your priorities become your day plan once you are signed in.' : ''}</span>
+        <span className="ss-note">
+          {data.homeToday ? 'Today is a home day: your priorities become your day plan once you are signed in.' : ''}
+        </span>
         <button
           className="btn btn-primary"
           disabled={act.busy || !p.some((x) => x.trim())}
@@ -441,11 +476,23 @@ function TaskForm({ t, mode, onClose }: { t: Task; mode: TaskMode; onClose: () =
         <div className="ss-grid">
           <label className="field">
             <span className="label">Reason</span>
-            <input className="input" placeholder="Why you need more time" aria-label="Reason" value={note} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="input"
+              placeholder="Why you need more time"
+              aria-label="Reason"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </label>
           <label className="field">
             <span className="label">New due time</span>
-            <input className="input" type="datetime-local" aria-label="New due time" value={when} onChange={(e) => setWhen(e.target.value)} />
+            <input
+              className="input"
+              type="datetime-local"
+              aria-label="New due time"
+              value={when}
+              onChange={(e) => setWhen(e.target.value)}
+            />
           </label>
         </div>
       )}
@@ -522,7 +569,10 @@ function OwnTaskForm({ userId }: { userId: string }) {
           className="btn btn-sm btn-primary"
           disabled={act.busy}
           onClick={async () => {
-            const r = await act.run(() => api.workTaskAdd({ userId, title, doneMeans: '', dueAt: fromLocal(when), priority: 'normal' }), 'Task added.');
+            const r = await act.run(
+              () => api.workTaskAdd({ userId, title, doneMeans: '', dueAt: fromLocal(when), priority: 'normal' }),
+              'Task added.',
+            );
             if (r) {
               setTitle('');
               setOpen(false);
@@ -543,10 +593,22 @@ function HelpPanel({ data }: { data: MyWork }) {
   const [text, setText] = useState('');
   const act = useAction();
   return (
-    <Card title="Stuck, need help" sub={`Goes to ${data.manager?.name ?? 'your manager'}. Not answered in 30 minutes, it shows to their manager too.`} flush>
+    <Card
+      title="Stuck, need help"
+      sub={`Goes to ${data.manager?.name ?? 'your manager'}. Not answered in 30 minutes, it shows to their manager too.`}
+      flush
+    >
       <div className="ss-pad ss-form">
         <div className="ss-inline">
-          <Named label="Ask for help"><input className="input" placeholder="What you are stuck on" aria-label="Ask for help" value={text} onChange={(e) => setText(e.target.value)} /></Named>
+          <Named label="Ask for help">
+            <input
+              className="input"
+              placeholder="What you are stuck on"
+              aria-label="Ask for help"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || text.trim().length < 10}
@@ -576,7 +638,9 @@ function HelpPanel({ data }: { data: MyWork }) {
               {h.answer ? (
                 <Chip tone="ok">Answered</Chip>
               ) : (
-                <Chip tone={h.escalated ? 'warn' : 'info'}>{h.escalated ? `Waiting; now also with ${h.escalatedTo}` : `Waiting for ${h.managerName}`}</Chip>
+                <Chip tone={h.escalated ? 'warn' : 'info'}>
+                  {h.escalated ? `Waiting; now also with ${h.escalatedTo}` : `Waiting for ${h.managerName}`}
+                </Chip>
               )}
             </li>
           ))}
@@ -630,8 +694,8 @@ function Results({ m }: { m: MyWork['measures'] }) {
         </table>
       </div>
       <Help className="ss-note ss-foot">
-        Counted from Prima’s own records: tasks finished by their due time, and the work recorded for each measure. The standard is {m.standardPct}% on time and
-        each measure at its weekly standard (proposed, for approval). This week is still running.
+        Counted from Prima’s own records: tasks finished by their due time, and the work recorded for each measure. The standard is{' '}
+        {m.standardPct}% on time and each measure at its weekly standard (proposed, for approval). This week is still running.
       </Help>
     </Card>
   );
@@ -648,7 +712,11 @@ function Playbook({ items }: { items: MyWork['playbook']['items'] }) {
               <div className="ss-task-title">{i.text}</div>
               <Chip tone="neutral">
                 {EVERY[i.every]}
-                {i.every === 'daily' ? `, by ${i.due}` : i.every === 'weekly' ? `, by ${WEEKDAY[Number(i.due)]} 17:00` : `, by the ${i.due}th`}
+                {i.every === 'daily'
+                  ? `, by ${i.due}`
+                  : i.every === 'weekly'
+                    ? `, by ${WEEKDAY[Number(i.due)]} 17:00`
+                    : `, by the ${i.due}th`}
               </Chip>
             </div>
             <DoneMeans text={i.doneMeans} />
@@ -681,8 +749,8 @@ function PlannerSync() {
     >
       <div className="ss-form">
         <Help className="ss-note">
-          Tasks are kept in both Prima and Planner, Planner preferred. New and changed tasks wait here until they are sent; at go-live this runs on a timer once
-          Entra sign-in is approved. Until then the connection is a test one.
+          Tasks are kept in both Prima and Planner, Planner preferred. New and changed tasks wait here until they are sent; at go-live this
+          runs on a timer once Entra sign-in is approved. Until then the connection is a test one.
         </Help>
         <ErrorNotice error={act.error} />
       </div>
@@ -695,9 +763,21 @@ function PlannerSync() {
 type Row = TeamWork['people'][number];
 
 const needsLook = (p: Row) =>
-  p.overdue > 0 || p.returned > 0 || p.waitingReview > 0 || p.openHelp > 0 || p.talk.length > 0 || p.checkInState === 'late' || p.checkInState === 'missing';
+  p.overdue > 0 ||
+  p.returned > 0 ||
+  p.waitingReview > 0 ||
+  p.openHelp > 0 ||
+  p.talk.length > 0 ||
+  p.checkInState === 'late' ||
+  p.checkInState === 'missing';
 
-const CHECK_IN: Record<Row['checkInState'], string> = { done: 'Sent', late: 'Late', missing: 'Missing', not_yet: 'Not yet', not_needed: 'Not needed today' };
+const CHECK_IN: Record<Row['checkInState'], string> = {
+  done: 'Sent',
+  late: 'Late',
+  missing: 'Missing',
+  not_yet: 'Not yet',
+  not_needed: 'Not needed today',
+};
 const WHERE: Record<string, string> = { office: 'Office', home: 'Working from home', branch: 'Branch', field: 'Field' };
 const followUps = (p: Row) => [p.openHelp > 0 ? 'Asked for help' : '', p.oneOnOneDue ? 'One-to-one due' : ''].filter(Boolean);
 
@@ -727,12 +807,21 @@ const TEAM_COLUMNS: DtColumn<Row>[] = [
     value: (p) => CHECK_IN[p.checkInState],
     translate: true,
     render: (p) => (
-      <Chip tone={p.checkInState === 'done' ? 'ok' : p.checkInState === 'late' ? 'warn' : p.checkInState === 'missing' ? 'crit' : 'neutral'}>
-        Check-in: {p.checkInState === 'done' ? 'sent' : p.checkInState === 'late' ? 'late' : p.checkInState === 'missing' ? 'missing' : 'not yet'}
+      <Chip
+        tone={p.checkInState === 'done' ? 'ok' : p.checkInState === 'late' ? 'warn' : p.checkInState === 'missing' ? 'crit' : 'neutral'}
+      >
+        Check-in:{' '}
+        {p.checkInState === 'done' ? 'sent' : p.checkInState === 'late' ? 'late' : p.checkInState === 'missing' ? 'missing' : 'not yet'}
       </Chip>
     ),
   },
-  { id: 'overdue', label: 'Overdue', value: (p) => p.overdue, sort: 'number', render: (p) => (p.overdue > 0 ? <Chip tone="crit">{p.overdue} overdue</Chip> : '0') },
+  {
+    id: 'overdue',
+    label: 'Overdue',
+    value: (p) => p.overdue,
+    sort: 'number',
+    render: (p) => (p.overdue > 0 ? <Chip tone="crit">{p.overdue} overdue</Chip> : '0'),
+  },
   { id: 'dueSoon', label: 'Due soon', value: (p) => p.dueSoon, sort: 'number', hideBelow: 1200, phone: 'hidden' },
   { id: 'returned', label: 'Returned', value: (p) => p.returned, sort: 'number', hideBelow: 1100, phone: 'hidden' },
   { id: 'review', label: 'To review', value: (p) => p.waitingReview, sort: 'number' },
@@ -741,7 +830,11 @@ const TEAM_COLUMNS: DtColumn<Row>[] = [
     label: 'On time',
     value: (p) => p.onTimePct,
     sort: 'number',
-    render: (p) => <Chip tone={p.atStandard === null ? 'neutral' : p.atStandard ? 'ok' : 'warn'}>{p.onTimePct === null ? 'Results unknown' : `${p.onTimePct}% on time`}</Chip>,
+    render: (p) => (
+      <Chip tone={p.atStandard === null ? 'neutral' : p.atStandard ? 'ok' : 'warn'}>
+        {p.onTimePct === null ? 'Results unknown' : `${p.onTimePct}% on time`}
+      </Chip>
+    ),
   },
   {
     id: 'follow',
@@ -779,9 +872,24 @@ function TeamTab({ data }: { data: TeamWork }) {
     <>
       <Stats>
         <Stat label="People" value={data.people.length} icon={<UsersThreeIcon size={16} />} />
-        <Stat label="Overdue tasks" value={sum((p) => p.overdue)} tone={sum((p) => p.overdue) ? 'crit' : 'ok'} icon={<WarningIcon size={16} />} />
-        <Stat label="To review" value={sum((p) => p.waitingReview)} tone={sum((p) => p.waitingReview) ? 'info' : 'ok'} icon={<CheckCircleIcon size={16} />} />
-        <Stat label="Help waiting" value={data.help.length} tone={data.help.length ? 'warn' : 'ok'} icon={<ChatCircleDotsIcon size={16} />} />
+        <Stat
+          label="Overdue tasks"
+          value={sum((p) => p.overdue)}
+          tone={sum((p) => p.overdue) ? 'crit' : 'ok'}
+          icon={<WarningIcon size={16} />}
+        />
+        <Stat
+          label="To review"
+          value={sum((p) => p.waitingReview)}
+          tone={sum((p) => p.waitingReview) ? 'info' : 'ok'}
+          icon={<CheckCircleIcon size={16} />}
+        />
+        <Stat
+          label="Help waiting"
+          value={data.help.length}
+          tone={data.help.length ? 'warn' : 'ok'}
+          icon={<ChatCircleDotsIcon size={16} />}
+        />
         <Stat label="One-to-one due" value={data.people.filter((p) => p.oneOnOneDue).length} icon={<CalendarBlankIcon size={16} />} />
         <Stat
           label="Talk to"
@@ -805,8 +913,8 @@ function TeamTab({ data }: { data: TeamWork }) {
         title="Your team today"
         sub={
           <>
-            Exceptions first. Check-in due by {data.rules.checkInBy}; a one-to-one every {data.rules.oneOnOneDays} days; due soon means within{' '}
-            {data.rules.dueSoonDays} days. “Talk to” is a prompt for you, never a finding.
+            Exceptions first. Check-in due by {data.rules.checkInBy}; a one-to-one every {data.rules.oneOnOneDays} days; due soon means
+            within {data.rules.dueSoonDays} days. “Talk to” is a prompt for you, never a finding.
           </>
         }
         flush
@@ -843,8 +951,20 @@ function HelpAnswerRow({ h }: { h: TeamWork['help'][number] }) {
       </div>
       <div>{h.text}</div>
       <div className="ss-inline">
-        <Named label="Answer"><input className="input" placeholder="Answer or next step" aria-label="Answer" value={text} onChange={(e) => setText(e.target.value)} /></Named>
-        <button className="btn btn-sm btn-primary" disabled={act.busy || text.trim().length < 5} onClick={() => act.run(() => api.helpAnswer(h.id, text), 'Answered.')}>
+        <Named label="Answer">
+          <input
+            className="input"
+            placeholder="Answer or next step"
+            aria-label="Answer"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Named>
+        <button
+          className="btn btn-sm btn-primary"
+          disabled={act.busy || text.trim().length < 5}
+          onClick={() => act.run(() => api.helpAnswer(h.id, text), 'Answered.')}
+        >
           Answer
         </button>
       </div>
@@ -872,7 +992,11 @@ function PersonBody({ p }: { p: PersonWork }) {
         <Readiness r={p.readiness} />
         {!p.signedOff && p.playbookItems.length > 0 && (
           <div className="ss-actions">
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.playbookSignOff(p.userId), 'Playbook signed off.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.playbookSignOff(p.userId), 'Playbook signed off.')}
+            >
               Sign off: they know the {p.playbook} playbook
             </button>
           </div>
@@ -883,11 +1007,14 @@ function PersonBody({ p }: { p: PersonWork }) {
         <h3 className="ss-sec-title">Tasks</h3>
         {p.cooCheck === 'reason' && (
           <p className="ss-note">
-            You are checking in place of their line manager: give the reason (a short one is fine). Their line manager, and whoever gave the task, are told.
+            You are checking in place of their line manager: give the reason (a short one is fine). Their line manager, and whoever gave the
+            task, are told.
           </p>
         )}
         {p.cooCheck === 'own' && <p className="ss-note">Every approval has a reason: a short one is fine.</p>}
-        {p.cooCheck === 'not_monitored' && <p className="ss-note">The COO checks work only in the departments he directly monitors. Their line manager checks this.</p>}
+        {p.cooCheck === 'not_monitored' && (
+          <p className="ss-note">The COO checks work only in the departments he directly monitors. Their line manager checks this.</p>
+        )}
         <div className="ss-boxed">
           <ul className="ss-rows">
             {p.tasks.length === 0 && <li className="empty">Nothing open.</li>}
@@ -930,13 +1057,19 @@ function ReviewTaskRow({ t, cooCheck }: { t: Task; cooCheck: PersonWork['cooChec
       {(t.state === 'open' || t.state === 'overdue' || t.state === 'returned') && <MoveOrAdjust t={t} />}
       {t.state === 'waiting_review' && cooCheck !== 'not_monitored' && (
         <div className="ss-sub-form">
-          <Named label="Review note"><input
-            className="input"
-            placeholder={cooCheck === 'reason' || cooCheck === 'own' ? 'Reason (needed to accept or return it)' : 'Comment (needed to accept or return it)'}
-            aria-label="Review note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          /></Named>
+          <Named label="Review note">
+            <input
+              className="input"
+              placeholder={
+                cooCheck === 'reason' || cooCheck === 'own'
+                  ? 'Reason (needed to accept or return it)'
+                  : 'Comment (needed to accept or return it)'
+              }
+              aria-label="Review note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <div className="ss-actions">
             <button
               className="btn btn-sm btn-primary btn-decide-yes"
@@ -945,7 +1078,11 @@ function ReviewTaskRow({ t, cooCheck }: { t: Task; cooCheck: PersonWork['cooChec
             >
               Accept
             </button>
-            <button className="btn btn-sm" disabled={act.busy || note.trim().length < 10} onClick={() => act.run(() => api.workTaskReview(t.id, false, note), 'Returned to fix.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || note.trim().length < 10}
+              onClick={() => act.run(() => api.workTaskReview(t.id, false, note), 'Returned to fix.')}
+            >
               Return to fix
             </button>
           </div>
@@ -963,7 +1100,10 @@ function LastChange({ t }: { t: Task }) {
   const when = `${dateLabel(c.at.slice(0, 10))} ${hhmm(c.at)}`;
   return (
     <div className="notice small" data-tone="info">
-      {c.kind === 'reassign' ? `${c.by} moved this from ${c.fromName} to ${c.toName}` : `${c.by} changed the ${c.dueTo !== c.dueFrom ? 'due time' : 'priority'}`} ({when}): {c.reason}
+      {c.kind === 'reassign'
+        ? `${c.by} moved this from ${c.fromName} to ${c.toName}`
+        : `${c.by} changed the ${c.dueTo !== c.dueFrom ? 'due time' : 'priority'}`}{' '}
+      ({when}): {c.reason}
     </div>
   );
 }
@@ -1001,7 +1141,13 @@ function MoveOrAdjust({
       .run(
         () =>
           mode === 'reassign'
-            ? api.workTaskReassign(t.id, { toUserId: to, reason, dueAt: when ? fromLocal(when) : null, adviceId: preset?.adviceId ?? null, expectedVersion: t.version })
+            ? api.workTaskReassign(t.id, {
+                toUserId: to,
+                reason,
+                dueAt: when ? fromLocal(when) : null,
+                adviceId: preset?.adviceId ?? null,
+                expectedVersion: t.version,
+              })
             : api.workTaskAdjust(t.id, {
                 dueAt: when ? fromLocal(when) : null,
                 priority: priority || null,
@@ -1046,7 +1192,12 @@ function MoveOrAdjust({
         {mode === 'adjust' && (
           <label className="field">
             <span className="label">Priority</span>
-            <select className="input" aria-label="Priority" value={priority} onChange={(e) => setPriority(e.target.value as '' | 'high' | 'normal')}>
+            <select
+              className="input"
+              aria-label="Priority"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as '' | 'high' | 'normal')}
+            >
               <option value="">Keep the priority{t.priority ? ` (${t.priority})` : ''}</option>
               <option value="high">High priority</option>
               <option value="normal">Normal priority</option>
@@ -1056,10 +1207,20 @@ function MoveOrAdjust({
       </div>
       <label className="field">
         <span className="label">Reason</span>
-        <input className="input" placeholder="Reason (needed; a short one is fine)" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <input
+          className="input"
+          placeholder="Reason (needed; a short one is fine)"
+          aria-label="Reason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
       </label>
       <div className="ss-actions">
-        <button className="btn btn-sm btn-primary" disabled={act.busy || reason.trim().length < 5 || (mode === 'reassign' ? !to : !when && !priority)} onClick={submit}>
+        <button
+          className="btn btn-sm btn-primary"
+          disabled={act.busy || reason.trim().length < 5 || (mode === 'reassign' ? !to : !when && !priority)}
+          onClick={submit}
+        >
           {mode === 'reassign' ? 'Move it' : 'Save the change'}
         </button>
         <button className="btn btn-sm btn-ghost" onClick={() => setOpen(false)}>
@@ -1092,7 +1253,13 @@ type LoadRow = WorkRebalance['people'][number];
 const LOAD_COLUMNS: DtColumn<LoadRow>[] = [
   { id: 'name', label: 'Name', value: (p) => p.name, render: (p) => <Person name={p.name} sub={p.title} size={32} />, phone: 'title' },
   { id: 'open', label: 'Open tasks', value: (p) => p.openTasks, sort: 'number' },
-  { id: 'overdue', label: 'Overdue', value: (p) => p.overdue, sort: 'number', render: (p) => (p.overdue > 0 ? <Chip tone="crit">{p.overdue} overdue</Chip> : '0') },
+  {
+    id: 'overdue',
+    label: 'Overdue',
+    value: (p) => p.overdue,
+    sort: 'number',
+    render: (p) => (p.overdue > 0 ? <Chip tone="crit">{p.overdue} overdue</Chip> : '0'),
+  },
   {
     id: 'usual',
     label: 'Usual time',
@@ -1117,9 +1284,17 @@ const LOAD_COLUMNS: DtColumn<LoadRow>[] = [
         '–'
       ),
   },
-  { id: 'room', label: 'Load', value: (p) => ROOM[p.room].label, translate: true, render: (p) => <Chip tone={ROOM[p.room].tone}>{ROOM[p.room].label}</Chip> },
+  {
+    id: 'room',
+    label: 'Load',
+    value: (p) => ROOM[p.room].label,
+    translate: true,
+    render: (p) => <Chip tone={ROOM[p.room].tone}>{ROOM[p.room].label}</Chip>,
+  },
 ];
-const LOAD_FILTERS: DtFilter<LoadRow>[] = [{ id: 'room', label: 'Load', value: (p) => p.room, optionLabel: (v) => ROOM[v as LoadRow['room']]?.label ?? v }];
+const LOAD_FILTERS: DtFilter<LoadRow>[] = [
+  { id: 'room', label: 'Load', value: (p) => p.room, optionLabel: (v) => ROOM[v as LoadRow['room']]?.label ?? v },
+];
 
 function RebalanceTab() {
   const { data, error } = useLoad(() => api.workRebalance(), []);
@@ -1149,8 +1324,8 @@ function RebalanceTab() {
         title="Your team’s load"
         sub={
           <>
-            Open tasks (high priority counts twice); team average {data.teamLoadAverage ?? 'Unknown'}. Usual time is from getting a task to finishing it, over the
-            last {data.rules.lookBackDays} days; under {data.rules.minFinished} finished tasks it shows as Unknown.
+            Open tasks (high priority counts twice); team average {data.teamLoadAverage ?? 'Unknown'}. Usual time is from getting a task to
+            finishing it, over the last {data.rules.lookBackDays} days; under {data.rules.minFinished} finished tasks it shows as Unknown.
           </>
         }
         flush
@@ -1208,7 +1383,11 @@ function GiveTaskDrawer({ staff, onClose }: { staff: TeamWork['staff']; onClose:
   const needle = q.trim().toLowerCase();
   const shown = staff.filter((s) => !needle || has(needle, s.name, s.title ?? '')).slice(0, 200);
   return (
-    <Drawer title="Give a task" sub="They see it in My work and in Microsoft Planner. You review it when they mark it done." onClose={onClose}>
+    <Drawer
+      title="Give a task"
+      sub="They see it in My work and in Microsoft Planner. You review it when they mark it done."
+      onClose={onClose}
+    >
       <div className="ss-form">
         <Search value={q} onChange={setQ} placeholder="Search name or title" />
         <label className="field">
@@ -1270,7 +1449,10 @@ function AssignForm({ userId }: { userId: string }) {
           className="btn btn-sm btn-primary"
           disabled={act.busy}
           onClick={async () => {
-            const r = await act.run(() => api.workTaskAdd({ userId, title, doneMeans, dueAt: fromLocal(when), priority: high ? 'high' : 'normal' }), 'Task given.');
+            const r = await act.run(
+              () => api.workTaskAdd({ userId, title, doneMeans, dueAt: fromLocal(when), priority: high ? 'high' : 'normal' }),
+              'Task given.',
+            );
             if (r) {
               setTitle('');
               setDoneMeans('');
@@ -1291,14 +1473,30 @@ function OneOnOneForm({ userId, last }: { userId: string; last: PersonWork['oneO
   return (
     <div className="ss-form">
       <h3 className="ss-sec-title">One-to-one</h3>
-      <p className="ss-note">{last ? `Last on ${dateLabel(last.date)} with ${last.managerName}: ${last.notes}` : 'No one-to-one recorded yet.'}</p>
+      <p className="ss-note">
+        {last ? `Last on ${dateLabel(last.date)} with ${last.managerName}: ${last.notes}` : 'No one-to-one recorded yet.'}
+      </p>
       <label className="field">
         <span className="label">Notes</span>
-        <textarea className="textarea" rows={2} placeholder="What you talked about" aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <textarea
+          className="textarea"
+          rows={2}
+          placeholder="What you talked about"
+          aria-label="Notes"
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Agreed</span>
-        <textarea className="textarea" rows={2} placeholder="What was agreed, one per line" aria-label="Agreed" value={agreed} onChange={(e) => setAgreed(e.target.value)} />
+        <textarea
+          className="textarea"
+          rows={2}
+          placeholder="What was agreed, one per line"
+          aria-label="Agreed"
+          value={agreed}
+          onChange={(e) => setAgreed(e.target.value)}
+        />
       </label>
       <ErrorNotice error={act.error} />
       <div className="ss-actions">
@@ -1330,7 +1528,13 @@ const DEPT_COLUMNS: DtColumn<DeptRow>[] = [
   { id: 'name', label: 'Department', value: (d) => d.name, phone: 'title' },
   { id: 'people', label: 'People', value: (d) => d.people, sort: 'number' },
   { id: 'due', label: 'Tasks due', value: (d) => d.due, sort: 'number' },
-  { id: 'onTime', label: 'On time', value: (d) => d.onTimePct, sort: 'number', render: (d) => (d.onTimePct === null ? 'Unknown' : `${d.onTimePct}%`) },
+  {
+    id: 'onTime',
+    label: 'On time',
+    value: (d) => d.onTimePct,
+    sort: 'number',
+    render: (d) => (d.onTimePct === null ? 'Unknown' : `${d.onTimePct}%`),
+  },
   { id: 'returned', label: 'Returned', value: (d) => d.returned, sort: 'number' },
   { id: 'overdue', label: 'Overdue now', value: (d) => d.overdue, sort: 'number' },
   { id: 'oneOnOne', label: 'One-to-one this week', value: (d) => d.oneOnOnePct, sort: 'number', render: (d) => `${d.oneOnOnePct}%` },
@@ -1343,7 +1547,8 @@ function Summary({ s }: { s: WorkSummary }) {
   return (
     <>
       <Help className="ss-lead">
-        Last week (from {dateLabel(s.week)}). At go-live this is sent every Monday at 08:00 (next: {dateTimeLabel(s.sendsAt)}) to the CEO and group leadership.
+        Last week (from {dateLabel(s.week)}). At go-live this is sent every Monday at 08:00 (next: {dateTimeLabel(s.sendsAt)}) to the CEO
+        and group leadership.
       </Help>
       <Stats>
         <Stat
@@ -1357,7 +1562,15 @@ function Summary({ s }: { s: WorkSummary }) {
         <Stat label="Branches red" value={red} tone={red ? 'crit' : 'ok'} icon={<MapPinIcon size={16} />} />
       </Stats>
       <Card title="By department" flush>
-        <DataTable label="By department" stateKey="work.departments" rows={s.departments} rowKey={(d) => d.name} columns={DEPT_COLUMNS} phoneFacts={8} noSearch />
+        <DataTable
+          label="By department"
+          stateKey="work.departments"
+          rows={s.departments}
+          rowKey={(d) => d.name}
+          columns={DEPT_COLUMNS}
+          phoneFacts={8}
+          noSearch
+        />
       </Card>
       <div className="ss-cols" data-even="">
         <Card title="Far branches" flush>
@@ -1399,7 +1612,15 @@ function Summary({ s }: { s: WorkSummary }) {
 
 type BranchRow = BranchWork['branches'][number];
 const KIND_LABEL = { om: 'OM visit', rom: 'Regional OM visit', act: 'ACT unannounced audit', spot: 'Video spot check' } as const;
-const SCORE_SHORT: Record<string, string> = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', om: 'OM', rom: 'ROM', act: 'ACT', spot: 'Spot' };
+const SCORE_SHORT: Record<string, string> = {
+  daily: 'Daily',
+  weekly: 'Weekly',
+  monthly: 'Monthly',
+  om: 'OM',
+  rom: 'ROM',
+  act: 'ACT',
+  spot: 'Spot',
+};
 
 /** P107: the branches as a data table; the scorecard chips and overall chip are the old row's. */
 const BRANCH_COLUMNS: DtColumn<BranchRow>[] = [
@@ -1425,7 +1646,13 @@ const BRANCH_COLUMNS: DtColumn<BranchRow>[] = [
       </span>
     ),
   },
-  { id: 'overall', label: 'Overall', value: (x) => SCORE[x.overall].label, translate: true, render: (x) => <Chip tone={SCORE[x.overall].tone}>{SCORE[x.overall].label}</Chip> },
+  {
+    id: 'overall',
+    label: 'Overall',
+    value: (x) => SCORE[x.overall].label,
+    translate: true,
+    render: (x) => <Chip tone={SCORE[x.overall].tone}>{SCORE[x.overall].label}</Chip>,
+  },
 ];
 const BRANCH_FILTERS: DtFilter<BranchRow>[] = [
   { id: 'company', label: 'Company', value: (x) => x.company },
@@ -1488,7 +1715,9 @@ export function BranchWorkView() {
           rowTone={(x) => (x.overall === 'red' ? 'crit' : x.overall === 'amber' ? 'warn' : undefined)}
           empty={<Empty title="No branches for this sign-in." />}
         />
-        <p className="ss-note ss-foot">A measure with no data shows as Unknown, never green. Visit and spot-check limits are proposals for approval.</p>
+        <p className="ss-note ss-foot">
+          A measure with no data shows as Unknown, never green. Visit and spot-check limits are proposals for approval.
+        </p>
       </Card>
       {b && <BranchDrawer b={b} checklists={data.checklists} onClose={() => setOpen(null)} />}
     </div>
@@ -1584,7 +1813,17 @@ function BranchDrawer({ b, checklists, onClose }: { b: BranchRow; checklists: Br
 
 type Proof = { image: string; capturedAt?: string; lat?: number | null; lng?: number | null };
 
-function ProofCamera({ b, refText, proof, setProof }: { b: BranchRow; refText: string; proof: Proof | null; setProof: (p: Proof | null) => void }) {
+function ProofCamera({
+  b,
+  refText,
+  proof,
+  setProof,
+}: {
+  b: BranchRow;
+  refText: string;
+  proof: Proof | null;
+  setProof: (p: Proof | null) => void;
+}) {
   const [cam, setCam] = useState(false);
   if (proof)
     return (
@@ -1615,8 +1854,18 @@ function ProofCamera({ b, refText, proof, setProof }: { b: BranchRow; refText: s
   );
 }
 
-function ChecklistForm({ b, kind, items }: { b: BranchRow; kind: 'daily' | 'weekly' | 'monthly'; items: { key: string; label: string }[] }) {
-  const [state, setState] = useState<Record<string, { ok: boolean; note: string }>>(Object.fromEntries(items.map((i) => [i.key, { ok: true, note: '' }])));
+function ChecklistForm({
+  b,
+  kind,
+  items,
+}: {
+  b: BranchRow;
+  kind: 'daily' | 'weekly' | 'monthly';
+  items: { key: string; label: string }[];
+}) {
+  const [state, setState] = useState<Record<string, { ok: boolean; note: string }>>(
+    Object.fromEntries(items.map((i) => [i.key, { ok: true, note: '' }])),
+  );
   const [proof, setProof] = useState<Proof | null>(null);
   const act = useAction();
   return (
@@ -1625,17 +1874,23 @@ function ChecklistForm({ b, kind, items }: { b: BranchRow; kind: 'daily' | 'week
         {items.map((i) => (
           <div key={i.key} className="ss-check-item">
             <label className="ss-check">
-              <input type="checkbox" checked={state[i.key].ok} onChange={(e) => setState((s) => ({ ...s, [i.key]: { ...s[i.key], ok: e.target.checked } }))} />
+              <input
+                type="checkbox"
+                checked={state[i.key].ok}
+                onChange={(e) => setState((s) => ({ ...s, [i.key]: { ...s[i.key], ok: e.target.checked } }))}
+              />
               {i.label}
             </label>
             {!state[i.key].ok && (
-              <Named label={`Note for ${i.label}`}><input
-                className="input"
-                placeholder="What is wrong, and what you did"
-                aria-label={`Note for ${i.label}`}
-                value={state[i.key].note}
-                onChange={(e) => setState((s) => ({ ...s, [i.key]: { ...s[i.key], note: e.target.value } }))}
-              /></Named>
+              <Named label={`Note for ${i.label}`}>
+                <input
+                  className="input"
+                  placeholder="What is wrong, and what you did"
+                  aria-label={`Note for ${i.label}`}
+                  value={state[i.key].note}
+                  onChange={(e) => setState((s) => ({ ...s, [i.key]: { ...s[i.key], note: e.target.value } }))}
+                />
+              </Named>
             )}
           </div>
         ))}
@@ -1646,7 +1901,12 @@ function ChecklistForm({ b, kind, items }: { b: BranchRow; kind: 'daily' | 'week
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy || !proof}
-          onClick={() => act.run(() => api.branchCheckSubmit(b.id, { kind, items: items.map((i) => ({ key: i.key, ...state[i.key] })), proof }), 'Checklist sent.')}
+          onClick={() =>
+            act.run(
+              () => api.branchCheckSubmit(b.id, { kind, items: items.map((i) => ({ key: i.key, ...state[i.key] })), proof }),
+              'Checklist sent.',
+            )
+          }
         >
           Send {EVERY[kind].toLowerCase()} checklist
         </button>
@@ -1675,7 +1935,14 @@ function VisitForm({ b, kind }: { b: BranchRow; kind: 'om' | 'rom' | 'act' | 'sp
       <span className="ss-form-title">{KIND_LABEL[kind]}</span>
       <label className="field">
         <span className="label">Findings</span>
-        <textarea className="textarea" rows={3} placeholder="What you found" aria-label="Findings" value={findings} onChange={(e) => setFindings(e.target.value)} />
+        <textarea
+          className="textarea"
+          rows={3}
+          placeholder="What you found"
+          aria-label="Findings"
+          value={findings}
+          onChange={(e) => setFindings(e.target.value)}
+        />
       </label>
       <label className="ss-check">
         <input type="checkbox" checked={issues} onChange={(e) => setIssues(e.target.checked)} />
@@ -1688,7 +1955,10 @@ function VisitForm({ b, kind }: { b: BranchRow; kind: 'om' | 'rom' | 'act' | 'sp
           className="btn btn-sm btn-primary"
           disabled={act.busy || (kind !== 'spot' && !proof)}
           onClick={async () => {
-            const r = await act.run(() => api.branchVisitRecord(b.id, { kind, result: issues ? 'issues' : 'ok', findings, proof }), 'Recorded.');
+            const r = await act.run(
+              () => api.branchVisitRecord(b.id, { kind, result: issues ? 'issues' : 'ok', findings, proof }),
+              'Recorded.',
+            );
             if (r) setOpen(false);
           }}
         >

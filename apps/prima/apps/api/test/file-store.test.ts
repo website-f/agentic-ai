@@ -29,9 +29,19 @@ describe('file store settings', () => {
     assert.throws(() => fileStoreConfig({ FILE_STORE: 's3' }), /off or azure-blob/);
     assert.throws(() => fileStoreConfig({ FILE_STORE: 'azure-blob' }), /FILE_STORE_ACCOUNT/);
     assert.throws(() => fileStoreConfig({ FILE_STORE: 'azure-blob', FILE_STORE_ACCOUNT: 'Bad_Name' }), /FILE_STORE_ACCOUNT/);
-    assert.throws(() => fileStoreConfig({ FILE_STORE: 'azure-blob', FILE_STORE_ACCOUNT: 'stexample', FILE_STORE_CONTAINER: 'Evidence!' }), /CONTAINER/);
-    assert.throws(() => fileStoreConfig({ FILE_STORE: 'azure-blob', FILE_STORE_ACCOUNT: 'stexample', FILE_STORE_CLIENT_ID: 'not-a-guid' }), /CLIENT_ID/);
-    assert.deepEqual(fileStoreConfig({ FILE_STORE: 'azure-blob', FILE_STORE_ACCOUNT: 'stexample' }), { account: 'stexample', container: 'evidence', clientId: null });
+    assert.throws(
+      () => fileStoreConfig({ FILE_STORE: 'azure-blob', FILE_STORE_ACCOUNT: 'stexample', FILE_STORE_CONTAINER: 'Evidence!' }),
+      /CONTAINER/,
+    );
+    assert.throws(
+      () => fileStoreConfig({ FILE_STORE: 'azure-blob', FILE_STORE_ACCOUNT: 'stexample', FILE_STORE_CLIENT_ID: 'not-a-guid' }),
+      /CLIENT_ID/,
+    );
+    assert.deepEqual(fileStoreConfig({ FILE_STORE: 'azure-blob', FILE_STORE_ACCOUNT: 'stexample' }), {
+      account: 'stexample',
+      container: 'evidence',
+      clientId: null,
+    });
     // A mistyped cache size must not turn into an unlimited cache.
     assert.equal(cacheMb(undefined), 64);
     assert.equal(cacheMb('0'), 0);
@@ -68,7 +78,16 @@ describe('photos and documents in cloud storage', () => {
   it('moves files nested inside records and leaves small or other values in place', async () => {
     const { raw, backend, store } = setup();
     const doc = pdf(1);
-    const job = { id: 'job-files-1', companyId: null, note: 'short text', proof: [{ name: 'Form.pdf', mime: 'application/pdf', data: doc }, { name: 'tiny', data: 'data:image/png;base64,AAAA' }], svg: 'data:image/svg+xml;utf8,' + 'x'.repeat(3000) };
+    const job = {
+      id: 'job-files-1',
+      companyId: null,
+      note: 'short text',
+      proof: [
+        { name: 'Form.pdf', mime: 'application/pdf', data: doc },
+        { name: 'tiny', data: 'data:image/png;base64,AAAA' },
+      ],
+      svg: 'data:image/svg+xml;utf8,' + 'x'.repeat(3000),
+    };
     await store.insert('itJobs', job as never);
     const row = (await raw.get('itJobs', 'job-files-1')) as unknown as typeof job;
     assert.match(row.proof[0].data, /^prima-file:v1:itJobs\/group\/[0-9a-f]{64}\.pdf$/);
@@ -85,7 +104,9 @@ describe('photos and documents in cloud storage', () => {
     // Adding a second proof through an update moves only the new file; the first is not sent again.
     const doc2 = pdf(2);
     const puts = backend.puts;
-    const updated = (await store.update('itJobs', 'job-files-1', { proof: [...read.proof, { name: 'Second.pdf', mime: 'application/pdf', data: doc2 }] } as never)) as unknown as typeof job;
+    const updated = (await store.update('itJobs', 'job-files-1', {
+      proof: [...read.proof, { name: 'Second.pdf', mime: 'application/pdf', data: doc2 }],
+    } as never)) as unknown as typeof job;
     assert.equal(updated.proof[2].data, doc2);
     assert.equal(backend.puts, puts + 1);
     assert.equal(backend.blobs.size, 2);
@@ -96,15 +117,31 @@ describe('photos and documents in cloud storage', () => {
 
   it('leaves files in rows that database rules hash (IT purchases), and still refuses forged references there', async () => {
     const { raw, backend, store } = setup();
-    const quote = { supplier: 'Synthetic Supplier', amount: 1, ref: 'Q1', proof: [{ name: 'q.pdf', mime: 'application/pdf', data: pdf(7) }] };
+    const quote = {
+      supplier: 'Synthetic Supplier',
+      amount: 1,
+      ref: 'Q1',
+      proof: [{ name: 'q.pdf', mime: 'application/pdf', data: pdf(7) }],
+    };
     await store.insert('itPurchases', { id: 'pur-files-1', companyId: null, quotes: [quote] } as never);
     const row = (await raw.get('itPurchases', 'pur-files-1')) as unknown as { quotes: (typeof quote)[] };
     // The procurement module hashes the stored purchase in the database, so the file must stay exactly where it was.
     assert.equal(row.quotes[0].proof[0].data, pdf(7));
     assert.equal(backend.blobs.size, 0);
-    await assert.rejects(store.insert('itPurchases', { id: 'pur-forged', companyId: null, note: `${FILE_REF_PREFIX}itJobs/group/${'b'.repeat(64)}.pdf` } as never), BadRequest);
+    await assert.rejects(
+      store.insert('itPurchases', {
+        id: 'pur-forged',
+        companyId: null,
+        note: `${FILE_REF_PREFIX}itJobs/group/${'b'.repeat(64)}.pdf`,
+      } as never),
+      BadRequest,
+    );
     // A reference planted straight into such a row is never opened.
-    await raw.insert('itPurchases', { id: 'pur-planted', companyId: null, note: `${FILE_REF_PREFIX}itJobs/group/${'c'.repeat(64)}.pdf` } as never);
+    await raw.insert('itPurchases', {
+      id: 'pur-planted',
+      companyId: null,
+      note: `${FILE_REF_PREFIX}itJobs/group/${'c'.repeat(64)}.pdf`,
+    } as never);
     assert.equal(((await store.get('itPurchases', 'pur-planted')) as unknown as { note: string }).note.startsWith(FILE_REF_PREFIX), true);
     assert.equal(backend.gets, 0);
   });
@@ -112,7 +149,8 @@ describe('photos and documents in cloud storage', () => {
   it('fetches the files of a whole list together, once per file', async () => {
     const { raw, backend, store } = setup();
     const shared = pdf(20);
-    for (let i = 0; i < 12; i += 1) await store.insert('itJobs', { id: `job-list-${i}`, companyId: null, proof: [{ data: i % 2 ? shared : pdf(30 + i) }] } as never);
+    for (let i = 0; i < 12; i += 1)
+      await store.insert('itJobs', { id: `job-list-${i}`, companyId: null, proof: [{ data: i % 2 ? shared : pdf(30 + i) }] } as never);
     const fresh = new FileStore(backend).wrap(raw);
     backend.gets = 0;
     const rows = (await fresh.list('itJobs')).filter((j) => j.id.startsWith('job-list-')) as unknown as { proof: { data: string }[] }[];
@@ -126,12 +164,32 @@ describe('photos and documents in cloud storage', () => {
   it('refuses a reference sent from outside and a reference moved to another company or record kind', async () => {
     const { raw, store, files } = setup();
     // Nobody can type a file reference into any field to open someone else's file.
-    await assert.rejects(store.insert('itJobs', { id: 'job-forged', companyId: null, note: `${FILE_REF_PREFIX}evidencePhotos/co-sasa/${'a'.repeat(64)}.jpg` } as never), BadRequest);
+    await assert.rejects(
+      store.insert('itJobs', {
+        id: 'job-forged',
+        companyId: null,
+        note: `${FILE_REF_PREFIX}evidencePhotos/co-sasa/${'a'.repeat(64)}.jpg`,
+      } as never),
+      BadRequest,
+    );
     await assert.rejects(store.update('itJobs', 'job-forged', { note: `${FILE_REF_PREFIX}x` } as never), BadRequest);
     // A reference copied straight into another company's row (bypassing the API) does not open.
     const ref = await files.save('evidenceDocs', 'co-sasa', pdf(9));
     assert.ok(ref);
-    await raw.insert('evidenceDocs', { id: 'doc-moved', companyId: 'co-inas', caseId: null, followUpId: null, name: 'x', mime: 'application/pdf', bytes: 1, sha256: 'x', data: ref, caption: '', uploadedBy: 'x', receivedAt: NOW });
+    await raw.insert('evidenceDocs', {
+      id: 'doc-moved',
+      companyId: 'co-inas',
+      caseId: null,
+      followUpId: null,
+      name: 'x',
+      mime: 'application/pdf',
+      bytes: 1,
+      sha256: 'x',
+      data: ref,
+      caption: '',
+      uploadedBy: 'x',
+      receivedAt: NOW,
+    });
     await assert.rejects(store.get('evidenceDocs', 'doc-moved'), /does not belong/);
     await raw.insert('itJobs', { id: 'job-moved', companyId: 'co-sasa', proof: [{ data: ref }] } as never);
     await assert.rejects(store.get('itJobs', 'job-moved'), /does not belong/);
@@ -181,7 +239,10 @@ describe('Azure Blob backend', () => {
   }
   const env = { IDENTITY_ENDPOINT: 'http://localhost:42356/msi/token', IDENTITY_HEADER: 'synthetic-header' };
   const cfg = { account: 'stexample', container: 'evidence', clientId: '00000000-0000-4000-8000-000000000001' };
-  const token = () => new Response(JSON.stringify({ access_token: 'synthetic-token', expires_on: String(Math.floor(Date.now() / 1000) + 3600) }), { status: 200 });
+  const token = () =>
+    new Response(JSON.stringify({ access_token: 'synthetic-token', expires_on: String(Math.floor(Date.now() / 1000) + 3600) }), {
+      status: 200,
+    });
 
   it('signs in with the managed identity and writes once, with a checksum', async () => {
     const { calls, http } = fakeAzure([token, () => new Response(null, { status: 201 }), () => new Response(null, { status: 409 })]);
@@ -228,7 +289,8 @@ describe('Azure Blob backend', () => {
       () => new Response(null, { status: 201 }),
       () => new Response(null, { status: 201 }),
       () => new Response(null, { status: 201 }),
-      () => new Response(new Uint8Array(whole), { status: 206, headers: { 'content-range': `bytes 0-${whole.length - 1}/${whole.length}` } }),
+      () =>
+        new Response(new Uint8Array(whole), { status: 206, headers: { 'content-range': `bytes 0-${whole.length - 1}/${whole.length}` } }),
       () => new Response(null, { status: 400 }),
       () => new Response(null, { status: 409 }),
     ]);
@@ -263,7 +325,11 @@ describe('Azure Blob backend', () => {
 
   it('start-up check writes and reads back a probe', async () => {
     const probe = Buffer.from('prima file store check\n');
-    const { calls, http } = fakeAzure([token, () => new Response(null, { status: 201 }), () => new Response(new Uint8Array(probe), { status: 200 })]);
+    const { calls, http } = fakeAzure([
+      token,
+      () => new Response(null, { status: 201 }),
+      () => new Response(new Uint8Array(probe), { status: 200 }),
+    ]);
     await new AzureBlobFiles(cfg, env, http).check();
     // Written once, like every file, so a write-once container still passes.
     assert.equal((calls[1].init.headers as Record<string, string>)['if-none-match'], '*');

@@ -44,7 +44,17 @@ export function tenderAttendance(t: Tender, today: IsoDate): AttendanceItem[] {
         : entry
           ? 'NAMED'
           : 'NAME';
-    out.push({ kind, label: ATTENDANCE_LABEL[kind], on: ev.on, mandatory: ev.mandatory, mofNamedOnly: !!ev.mofNamedOnly, place: ev.place ?? '', days, state, entry });
+    out.push({
+      kind,
+      label: ATTENDANCE_LABEL[kind],
+      on: ev.on,
+      mandatory: ev.mandatory,
+      mofNamedOnly: !!ev.mofNamedOnly,
+      place: ev.place ?? '',
+      days,
+      state,
+      entry,
+    });
   }
   return out;
 }

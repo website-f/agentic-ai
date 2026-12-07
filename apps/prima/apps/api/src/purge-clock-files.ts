@@ -13,7 +13,8 @@ import { Pool, type PoolClient } from 'pg';
 import { PgStore } from './pg-store';
 import { notePurgeRun, requirePurgeOk } from './purge-ok';
 
-const has = async (client: PoolClient, table: string) => (await client.query(`SELECT to_regclass($1) IS NOT NULL AS ok`, [`prima.${table}`])).rows[0].ok as boolean;
+const has = async (client: PoolClient, table: string) =>
+  (await client.query(`SELECT to_regclass($1) IS NOT NULL AS ok`, [`prima.${table}`])).rows[0].ok as boolean;
 
 export async function purgeClockFiles(client: PoolClient, by: string, apply: boolean, now = Date.now()) {
   if (!by.trim()) throw new Error('Say who is running this (--by).');
@@ -28,7 +29,11 @@ export async function purgeClockFiles(client: PoolClient, by: string, apply: boo
     const ok = apply ? await requirePurgeOk(client, at.slice(0, 10)) : null;
     const openCaseSites = new Set<string>(
       (await has(client, 'cases'))
-        ? (await client.query(`SELECT data->>'siteId' AS s FROM prima.cases WHERE data->>'status' <> 'closed' AND data->>'siteId' IS NOT NULL`)).rows.map((r) => r.s)
+        ? (
+            await client.query(
+              `SELECT data->>'siteId' AS s FROM prima.cases WHERE data->>'status' <> 'closed' AND data->>'siteId' IS NOT NULL`,
+            )
+          ).rows.map((r) => r.s)
         : [],
     );
     const unpaidRuns = new Set<string>(
@@ -42,7 +47,11 @@ export async function purgeClockFiles(client: PoolClient, by: string, apply: boo
             .map((r) => `${r.c}:${r.p}`)
         : [],
     );
-    const rows = (await client.query(`SELECT id, data FROM prima.clock_files WHERE data->>'month' < $1 AND data->'cleared' IS NULL FOR UPDATE`, [clearBefore])).rows as {
+    const rows = (
+      await client.query(`SELECT id, data FROM prima.clock_files WHERE data->>'month' < $1 AND data->'cleared' IS NULL FOR UPDATE`, [
+        clearBefore,
+      ])
+    ).rows as {
       id: string;
       data: ClockFileBatch;
     }[];
@@ -63,7 +72,16 @@ export async function purgeClockFiles(client: PoolClient, by: string, apply: boo
       if (apply)
         await client.query(
           `UPDATE prima.clock_files SET data = data || jsonb_build_object('stints', '[]'::jsonb, 'scans', '[]'::jsonb, 'unreadLines', '[]'::jsonb, 'cleared', $2::jsonb) WHERE id = $1`,
-          [r.id, JSON.stringify({ at, by: by.trim(), stints: (d.stints ?? []).length, scans: (d.scans ?? []).length, unread: (d.unreadLines ?? []).length })],
+          [
+            r.id,
+            JSON.stringify({
+              at,
+              by: by.trim(),
+              stints: (d.stints ?? []).length,
+              scans: (d.scans ?? []).length,
+              unread: (d.unreadLines ?? []).length,
+            }),
+          ],
         );
     }
     if (apply && cleared > 0) {
@@ -96,7 +114,10 @@ if (require.main === module) {
     try {
       const r = await purgeClockFiles(client, by, args.includes('--apply'));
       if (!r.installed) console.log('Clocking files are not installed here (module clocking-files-v1). Nothing to clear.');
-      else console.log(`${r.applied ? 'Cleared' : 'Would clear'} ${r.cleared} clocking file(s) from before ${r.clearBefore}; ${r.held} kept while a case or pay run is open.`);
+      else
+        console.log(
+          `${r.applied ? 'Cleared' : 'Would clear'} ${r.cleared} clocking file(s) from before ${r.clearBefore}; ${r.held} kept while a case or pay run is open.`,
+        );
     } catch (e) {
       console.error(e instanceof Error ? e.message : e);
       process.exitCode = 1;

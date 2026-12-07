@@ -89,7 +89,9 @@ const text = (v: unknown, max: number) =>
 
 /** The PDPA officers on the books today (not closed). */
 async function activeOfficers(store: Store, today: IsoDate): Promise<User[]> {
-  return (await store.list('users', {})).filter((u) => !u.integration && u.role === 'pwvsb_officer' && u.department === 'pdpa' && !accessClosed(u, today));
+  return (await store.list('users', {})).filter(
+    (u) => !u.integration && u.role === 'pwvsb_officer' && u.department === 'pdpa' && !accessClosed(u, today),
+  );
 }
 
 /**
@@ -130,7 +132,8 @@ export class PdpaOfficerService {
   }
 
   private async needInstalled() {
-    if (!(await this.installed())) throw new BadRequest('The PDPA inbox and clean-up OK are not switched on yet. Ask IT (module pdpa-officer-v1).');
+    if (!(await this.installed()))
+      throw new BadRequest('The PDPA inbox and clean-up OK are not switched on yet. Ask IT (module pdpa-officer-v1).');
   }
 
   private monitor(user: User) {
@@ -182,7 +185,13 @@ export class PdpaOfficerService {
           go,
         });
       if (!b.dataKinds?.trim() || !b.cause?.trim())
-        out.push({ tone: 'info', tag: 'Breach register', title: `${c.title}: record the data involved and the cause`, detail: 'Needed before the breach can close', go });
+        out.push({
+          tone: 'info',
+          tag: 'Breach register',
+          title: `${c.title}: record the data involved and the cause`,
+          detail: 'Needed before the breach can close',
+          go,
+        });
     }
     const rights = await this.svc.pdpaRights(user);
     for (const r of rights.requests.filter((x) => x.request.status === 'open')) {
@@ -199,9 +208,21 @@ export class PdpaOfficerService {
     const openAsks = inbox.filter((i) => !i.handled && i.kind === 'ask');
     const openDevices = inbox.filter((i) => !i.handled && i.kind === 'device');
     for (const d of openDevices)
-      out.push({ tone: 'crit', tag: 'Possible breach', title: `${d.detail}: decide if personal data was exposed`, detail: `${d.personName} reported it ${d.at.slice(0, 10)}${d.sourceRef ? ` · ${d.sourceRef}` : ''}`, go });
+      out.push({
+        tone: 'crit',
+        tag: 'Possible breach',
+        title: `${d.detail}: decide if personal data was exposed`,
+        detail: `${d.personName} reported it ${d.at.slice(0, 10)}${d.sourceRef ? ` · ${d.sourceRef}` : ''}`,
+        go,
+      });
     if (openAsks.length)
-      out.push({ tone: 'warn', tag: 'Staff asked', title: `${openAsks.length} question${openAsks.length === 1 ? '' : 's'} from staff about their own data`, detail: 'Log each as a data request; the 21 days count from the day they asked', go });
+      out.push({
+        tone: 'warn',
+        tag: 'Staff asked',
+        title: `${openAsks.length} question${openAsks.length === 1 ? '' : 's'} from staff about their own data`,
+        detail: 'Log each as a data request; the 21 days count from the day they asked',
+        go,
+      });
     if (by === 'cover') return out;
     for (const d of rights.dpos.filter((x) => x.state !== 'ok'))
       out.push({
@@ -219,9 +240,21 @@ export class PdpaOfficerService {
         go,
       });
     for (const c of board.cases.filter((x) => x.status === 'open' && x.kind === 'CLIENT_CONSENT' && x.consent?.decision === 'pending'))
-      out.push({ tone: 'warn', tag: 'Client consent', title: `${c.consent!.client}: ${c.consent!.advisedAt ? 'record the decision' : 'advise the client'} on ${c.consent!.product}`, detail: c.companyName, go });
+      out.push({
+        tone: 'warn',
+        tag: 'Client consent',
+        title: `${c.consent!.client}: ${c.consent!.advisedAt ? 'record the decision' : 'advise the client'} on ${c.consent!.product}`,
+        detail: c.companyName,
+        go,
+      });
     for (const s of await this.clientSteps(user).catch(() => []))
-      out.push({ tone: 'warn', tag: 'Client onboarding', title: `${s.client}: PDPA step open`, detail: `${s.companyName} · close it from the client's consent, or say why none is needed`, go });
+      out.push({
+        tone: 'warn',
+        tag: 'Client onboarding',
+        title: `${s.client}: PDPA step open`,
+        detail: `${s.companyName} · close it from the client's consent, or say why none is needed`,
+        go,
+      });
     const products = await this.svc.productBoard(user);
     for (const c of products.certsDue)
       out.push({
@@ -235,15 +268,38 @@ export class PdpaOfficerService {
     if (reg) {
       const incomplete = reg.rows.filter((r) => r.state === 'incomplete').length;
       const due = reg.rows.filter((r) => r.state === 'review_due').length;
-      if (incomplete) out.push({ tone: 'warn', tag: 'Data register', title: `${incomplete} register entr${incomplete === 1 ? 'y needs' : 'ies need'} details`, detail: 'Keep period, disposal, notice or impact assessment missing', go });
-      if (due) out.push({ tone: 'info', tag: 'Data register', title: `${due} register entr${due === 1 ? 'y is' : 'ies are'} due for the yearly review`, detail: 'Review with the CEO or the Chief of Staff', go });
+      if (incomplete)
+        out.push({
+          tone: 'warn',
+          tag: 'Data register',
+          title: `${incomplete} register entr${incomplete === 1 ? 'y needs' : 'ies need'} details`,
+          detail: 'Keep period, disposal, notice or impact assessment missing',
+          go,
+        });
+      if (due)
+        out.push({
+          tone: 'info',
+          tag: 'Data register',
+          title: `${due} register entr${due === 1 ? 'y is' : 'ies are'} due for the yearly review`,
+          detail: 'Review with the CEO or the Chief of Staff',
+          go,
+        });
     }
     if ((await this.installed()) && !(await this.validOk(today)))
-      out.push({ tone: 'info', tag: 'Clean-up', title: 'Give this week’s OK for the clean-up of data past its keep period', detail: 'Without it the daily clean-up deletes nothing', go });
+      out.push({
+        tone: 'info',
+        tag: 'Clean-up',
+        title: 'Give this week’s OK for the clean-up of data past its keep period',
+        detail: 'Without it the daily clean-up deletes nothing',
+        go,
+      });
     for (const n of await this.coverNotices(user))
       out.push({ tone: 'info', tag: 'Done while away', title: n.summary, detail: `${n.actor} · ${n.at.slice(0, 10)}`, go });
     const rank = { crit: 0, warn: 1, info: 2, neutral: 3, ok: 4 } as const;
-    return out.map((t, i) => ({ t, i })).sort((a, b) => rank[a.t.tone] - rank[b.t.tone] || a.i - b.i).map((x) => x.t);
+    return out
+      .map((t, i) => ({ t, i }))
+      .sort((a, b) => rank[a.t.tone] - rank[b.t.tone] || a.i - b.i)
+      .map((x) => x.t);
   }
 
   /** D3: the Chief of Staff's Home carries the PDPA work only while covering. */
@@ -295,7 +351,10 @@ export class PdpaOfficerService {
     return {
       days: PDPA_OFFICER_RULE.downloadsDays,
       rows,
-      top: [...byPerson.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([by, total]) => ({ by, rows: total })),
+      top: [...byPerson.entries()]
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([by, total]) => ({ by, rows: total })),
     };
   }
 
@@ -314,7 +373,11 @@ export class PdpaOfficerService {
         companyName: companies.find((c) => c.id === a.companyId)?.name ?? a.companyId,
         stage: a.stage,
         consentCases: cases
-          .filter((c) => c.consent!.client.toLowerCase().includes(a.name.toLowerCase().slice(0, 12)) || a.name.toLowerCase().includes(c.consent!.client.toLowerCase().slice(0, 12)))
+          .filter(
+            (c) =>
+              c.consent!.client.toLowerCase().includes(a.name.toLowerCase().slice(0, 12)) ||
+              a.name.toLowerCase().includes(c.consent!.client.toLowerCase().slice(0, 12)),
+          )
           .map((c) => ({ id: c.id, title: c.title, product: c.consent!.product, decision: c.consent!.decision })),
       }))
       .sort((a, b) => a.client.localeCompare(b.client));
@@ -335,21 +398,38 @@ export class PdpaOfficerService {
     if (caseId) {
       const c = await this.store.get('pdpaCases', caseId);
       if (!c || c.kind !== 'CLIENT_CONSENT' || !c.consent) throw new NotFound('Client consent case');
-      if (c.consent.decision !== 'given') throw new BadRequest('The client has not given consent on that case. Record the signed consent first.');
+      if (c.consent.decision !== 'given')
+        throw new BadRequest('The client has not given consent on that case. Record the signed consent first.');
       what = `Client consent on file for ${c.consent.product} (${c.title})${note ? `: ${note}` : ''}`;
     } else {
-      if (note.length < 10) throw new BadRequest('Choose the client’s consent case, or say why no consent is needed (for example: no camera, tracker or other monitoring product at this client).');
+      if (note.length < 10)
+        throw new BadRequest(
+          'Choose the client’s consent case, or say why no consent is needed (for example: no camera, tracker or other monitoring product at this client).',
+        );
       what = `No client consent needed: ${note}`;
     }
     const at = this.now();
-    const done = a.onboarding.map((s) => (s.key === 'pdpa' ? { ...s, doneAt: at, by: user.name, note: what.slice(0, 300), docId: s.docId ?? null } : s));
-    const patch: Partial<ClientAccount> = { onboarding: done, ...(done.every((s) => s.doneAt) && a.stage === 'onboarding' ? { stage: 'active' as const } : {}) };
+    const done = a.onboarding.map((s) =>
+      s.key === 'pdpa' ? { ...s, doneAt: at, by: user.name, note: what.slice(0, 300), docId: s.docId ?? null } : s,
+    );
+    const patch: Partial<ClientAccount> = {
+      onboarding: done,
+      ...(done.every((s) => s.doneAt) && a.stage === 'onboarding' ? { stage: 'active' as const } : {}),
+    };
     return this.store.transaction(async (tx) => {
       await tx.lock?.('clientAccounts', a.id);
       const fresh = await tx.get('clientAccounts', a.id);
       if (fresh?.onboarding.find((s) => s.key === 'pdpa')?.doneAt) throw new BadRequest('Already done.');
       const saved = await tx.update('clientAccounts', a.id, patch);
-      await tx.audit({ at, actor: user.name, companyId: a.companyId, action: 'pdpa.client_step', entity: 'client_account', entityId: a.id, summary: `${a.name}: PDPA onboarding step done. ${what}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: a.companyId,
+        action: 'pdpa.client_step',
+        entity: 'client_account',
+        entityId: a.id,
+        summary: `${a.name}: PDPA onboarding step done. ${what}`,
+      });
       return saved;
     });
   }
@@ -371,7 +451,11 @@ export class PdpaOfficerService {
       installed,
       acts: await this.acts(user),
       companies: companies.map((c) => ({ id: c.id, name: c.name })),
-      rows: rows.map((i) => ({ ...i, companyName: i.companyId ? (companies.find((c) => c.id === i.companyId)?.name ?? i.companyId) : null, daysOpen: daysBetween(dateOf(i.at), this.today()) })),
+      rows: rows.map((i) => ({
+        ...i,
+        companyName: i.companyId ? (companies.find((c) => c.id === i.companyId)?.name ?? i.companyId) : null,
+        daysOpen: daysBetween(dateOf(i.at), this.today()),
+      })),
     };
   }
 
@@ -384,7 +468,8 @@ export class PdpaOfficerService {
     const detail = text(input.detail, 500);
     if (detail.length < 5) throw new BadRequest('Say which data, in a few words.');
     const mine = (await this.store.list('pdpaInbox', {})).filter((i) => i.userId === user.id && !i.handled);
-    if (mine.length >= PDPA_OFFICER_RULE.maxOpenAsks) throw new BadRequest(`You already have ${mine.length} questions waiting. The PDPA officer answers them first.`);
+    if (mine.length >= PDPA_OFFICER_RULE.maxOpenAsks)
+      throw new BadRequest(`You already have ${mine.length} questions waiting. The PDPA officer answers them first.`);
     const at = this.now();
     const row: PdpaInboxItem = {
       id: `pask-${toMs(at)}-${globalThis.crypto.randomUUID().slice(0, 6)}`,
@@ -401,7 +486,15 @@ export class PdpaOfficerService {
     return this.store.transaction(async (tx) => {
       await tx.insert('pdpaInbox', row);
       // The audit line names no data and no reason: only that a question was sent.
-      await tx.audit({ at, actor: user.name, companyId: row.companyId, action: 'pdpa.ask', entity: 'pdpa_inbox', entityId: row.id, summary: 'Asked the PDPA officer about their own personal data.' });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: row.companyId,
+        action: 'pdpa.ask',
+        entity: 'pdpa_inbox',
+        entityId: row.id,
+        summary: 'Asked the PDPA officer about their own personal data.',
+      });
       return row;
     });
   }
@@ -417,7 +510,21 @@ export class PdpaOfficerService {
       days: RULES.pdpaRights.value.requestDays,
       rows: rows
         .sort((a, b) => b.at.localeCompare(a.at))
-        .map((i) => ({ id: i.id, at: i.at, askKind: i.askKind, detail: i.detail, dueOn: addDays(dateOf(i.at), RULES.pdpaRights.value.requestDays), handled: i.handled ? { at: i.handled.at, outcome: i.handled.outcome, ref: i.handled.ref, note: i.handled.outcome === 'closed' ? i.handled.note : '' } : null })),
+        .map((i) => ({
+          id: i.id,
+          at: i.at,
+          askKind: i.askKind,
+          detail: i.detail,
+          dueOn: addDays(dateOf(i.at), RULES.pdpaRights.value.requestDays),
+          handled: i.handled
+            ? {
+                at: i.handled.at,
+                outcome: i.handled.outcome,
+                ref: i.handled.ref,
+                note: i.handled.outcome === 'closed' ? i.handled.note : '',
+              }
+            : null,
+        })),
     };
   }
 
@@ -476,11 +583,17 @@ export class PdpaOfficerService {
         kind: 'BREACH',
         companyId: item.companyId,
         title: `Possible breach: ${item.detail}`.slice(0, 160),
-        detail: `${item.personName} reported the device ${item.sourceRef ? `(${item.sourceRef}) ` : ''}on ${item.at.slice(0, 16).replace('T', ' ')}. ${note}`.trim(),
+        detail:
+          `${item.personName} reported the device ${item.sourceRef ? `(${item.sourceRef}) ` : ''}on ${item.at.slice(0, 16).replace('T', ' ')}. ${note}`.trim(),
         detectedAt: item.at,
       });
       ref = c.id;
-    } else if (note.length < 10) throw new BadRequest(action === 'no_breach' ? 'Say why no personal data was exposed (for example: encrypted and wiped, no data on it).' : 'Say why it is closed (for example: answered, or a duplicate).');
+    } else if (note.length < 10)
+      throw new BadRequest(
+        action === 'no_breach'
+          ? 'Say why no personal data was exposed (for example: encrypted and wiped, no data on it).'
+          : 'Say why it is closed (for example: answered, or a duplicate).',
+      );
     const at = this.now();
     const outcome = action === 'no_breach' ? 'no_breach' : action === 'close' ? 'closed' : action;
     return this.store.transaction(async (tx) => {
@@ -505,7 +618,11 @@ export class PdpaOfficerService {
 
   private async validOk(today: IsoDate): Promise<PdpaPurgeOk | null> {
     if (!(await this.installed())) return null;
-    return (await this.store.list('pdpaPurgeOks', {})).filter((o) => o.okOn <= today && o.validUntil >= today).sort((a, b) => b.okOn.localeCompare(a.okOn))[0] ?? null;
+    return (
+      (await this.store.list('pdpaPurgeOks', {}))
+        .filter((o) => o.okOn <= today && o.validUntil >= today)
+        .sort((a, b) => b.okOn.localeCompare(a.okOn))[0] ?? null
+    );
   }
 
   async keepList(user: User) {
@@ -520,13 +637,55 @@ export class PdpaOfficerService {
     const ping = RULES.guardPhone;
     const job = 'Daily clean-up job, only with the PDPA officer’s OK';
     const rows = [
-      { what: 'Site gate records (visitors and vehicles, ID numbers, IC pictures)', keep: `${gate.value.keepYears} years (law allows ${gate.value.keepYearsMin} to ${gate.value.keepYearsMax})`, rule: gate.id, label: gate.label, how: job, state: 'set' as const },
-      { what: 'CMS proof video clips not on a case', keep: `${vid.value.videoKeepDays} days`, rule: vid.id, label: vid.label, how: job, state: 'set' as const },
+      {
+        what: 'Site gate records (visitors and vehicles, ID numbers, IC pictures)',
+        keep: `${gate.value.keepYears} years (law allows ${gate.value.keepYearsMin} to ${gate.value.keepYearsMax})`,
+        rule: gate.id,
+        label: gate.label,
+        how: job,
+        state: 'set' as const,
+      },
+      {
+        what: 'CMS proof video clips not on a case',
+        keep: `${vid.value.videoKeepDays} days`,
+        rule: vid.id,
+        label: vid.label,
+        how: job,
+        state: 'set' as const,
+      },
       { what: 'Staff clock location readings', keep: `${loc.value} days`, rule: loc.id, label: loc.label, how: job, state: 'set' as const },
-      { what: 'Guard phone location readings', keep: `${ping.value.keepPingsDays} days`, rule: ping.id, label: ping.label, how: job, state: 'set' as const },
-      { what: 'Breach register entries', keep: `${settings.keepYears} years after closing`, rule: RULES.pdpaBreachRegister.id, label: RULES.pdpaBreachRegister.label, how: 'Kept; never deleted by Prima', state: 'set' as const },
-      { what: 'Personnel records after the person leaves', keep: `${RULES.personnelKeepYears.value} years`, rule: RULES.personnelKeepYears.id, label: RULES.personnelKeepYears.label, how: 'HR decides each one; no job deletes them', state: 'set' as const },
-      { what: 'Site survey photos', keep: 'Not set', rule: RULES.siteSurvey.id, label: RULES.siteSurvey.label, how: 'For the PDPA officer to set (Unknown until then)', state: 'unknown' as const },
+      {
+        what: 'Guard phone location readings',
+        keep: `${ping.value.keepPingsDays} days`,
+        rule: ping.id,
+        label: ping.label,
+        how: job,
+        state: 'set' as const,
+      },
+      {
+        what: 'Breach register entries',
+        keep: `${settings.keepYears} years after closing`,
+        rule: RULES.pdpaBreachRegister.id,
+        label: RULES.pdpaBreachRegister.label,
+        how: 'Kept; never deleted by Prima',
+        state: 'set' as const,
+      },
+      {
+        what: 'Personnel records after the person leaves',
+        keep: `${RULES.personnelKeepYears.value} years`,
+        rule: RULES.personnelKeepYears.id,
+        label: RULES.personnelKeepYears.label,
+        how: 'HR decides each one; no job deletes them',
+        state: 'set' as const,
+      },
+      {
+        what: 'Site survey photos',
+        keep: 'Not set',
+        rule: RULES.siteSurvey.id,
+        label: RULES.siteSurvey.label,
+        how: 'For the PDPA officer to set (Unknown until then)',
+        state: 'unknown' as const,
+      },
       {
         what: 'Products sold or rented that collect personal data',
         keep: `${products.filter((p) => p.retentionDays).length} of ${products.length} have a keep period`,
@@ -537,7 +696,9 @@ export class PdpaOfficerService {
       },
       {
         what: 'Personal data register entries',
-        keep: reg ? `${reg.rows.filter((r) => r.state !== 'retired' && r.item.retentionDays).length} of ${reg.rows.filter((r) => r.state !== 'retired').length} have a keep period` : 'Register not installed',
+        keep: reg
+          ? `${reg.rows.filter((r) => r.state !== 'retired' && r.item.retentionDays).length} of ${reg.rows.filter((r) => r.state !== 'retired').length} have a keep period`
+          : 'Register not installed',
         rule: RULES.pdpaRegisterReview.id,
         label: RULES.pdpaRegisterReview.label,
         how: 'Set on each entry (Data register tab)',
@@ -564,11 +725,27 @@ export class PdpaOfficerService {
     const today = this.today();
     if (await this.validOk(today)) throw new BadRequest('This week’s OK is already given.');
     const at = this.now();
-    const row: PdpaPurgeOk = { id: `pok-${today}`, okOn: today, validUntil: addDays(today, PDPA_OFFICER_RULE.purgeOkDays - 1), by: user.name, at, reason, runs: [] };
+    const row: PdpaPurgeOk = {
+      id: `pok-${today}`,
+      okOn: today,
+      validUntil: addDays(today, PDPA_OFFICER_RULE.purgeOkDays - 1),
+      by: user.name,
+      at,
+      reason,
+      runs: [],
+    };
     return this.store.transaction(async (tx) => {
       if (await tx.get('pdpaPurgeOks', row.id)) throw new BadRequest('Today’s OK is already given.');
       await tx.insert('pdpaPurgeOks', row);
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'pdpa.purge_ok', entity: 'pdpa_purge_ok', entityId: row.id, summary: `Clean-up OK until ${row.validUntil}: ${reason}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'pdpa.purge_ok',
+        entity: 'pdpa_purge_ok',
+        entityId: row.id,
+        summary: `Clean-up OK until ${row.validUntil}: ${reason}`,
+      });
       return row;
     });
   }

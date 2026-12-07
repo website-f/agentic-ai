@@ -56,9 +56,14 @@ export function LindungPanel({ d }: { d: SocsoClaimDetail }) {
       <section className="panel" style={{ padding: 12 }}>
         <h3 style={{ marginTop: 0 }}>How LINDUNG 24 Jam is claimed</h3>
         <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
-          <li>The worker applies, online at Portal LINDUNG Faedah or with Form 34 (non-work accident notice) at a PERKESO office. HR helps if needed.</li>
+          <li>
+            The worker applies, online at Portal LINDUNG Faedah or with Form 34 (non-work accident notice) at a PERKESO office. HR helps if
+            needed.
+          </li>
           <li>The worker attaches the MC and a bank statement of their own account, and a police report if there is one.</li>
-          <li>PERKESO emails the company to confirm the worker is employed. HR answers only that: employed, not employed, or on unpaid leave.</li>
+          <li>
+            PERKESO emails the company to confirm the worker is employed. HR answers only that: employed, not employed, or on unpaid leave.
+          </li>
           <li>PERKESO pays the worker directly. MC of 4 days or more: temporary disablement; the company does not pay those days.</li>
         </ol>
         <Help className="muted small" style={{ marginBottom: 0 }}>
@@ -72,7 +77,9 @@ export function LindungPanel({ d }: { d: SocsoClaimDetail }) {
             {d.lindungChecks.map((x, k) => (
               <div key={k} className="list-item small" style={{ justifyContent: 'flex-start', gap: 8 }}>
                 <span style={{ flexShrink: 0 }}>
-                  <Chip tone={x.level === 'ok' ? 'ok' : x.level === 'block' ? 'crit' : 'warn'}>{x.level === 'ok' ? 'OK' : x.level === 'block' ? 'Not covered' : 'Check'}</Chip>
+                  <Chip tone={x.level === 'ok' ? 'ok' : x.level === 'block' ? 'crit' : 'warn'}>
+                    {x.level === 'ok' ? 'OK' : x.level === 'block' ? 'Not covered' : 'Check'}
+                  </Chip>
                 </span>
                 <span>{x.text}</span>
               </div>
@@ -91,7 +98,12 @@ export function LindungPanel({ d }: { d: SocsoClaimDetail }) {
           <div className="grid-2" style={{ marginTop: 6 }}>
             <label className="field">
               <span className="label">How the worker applied</span>
-              <Select className="input" aria-label="How the worker applied" value={channel} onChange={(e) => setChannel(e.target.value as LindungChannel)}>
+              <Select
+                className="input"
+                aria-label="How the worker applied"
+                value={channel}
+                onChange={(e) => setChannel(e.target.value as LindungChannel)}
+              >
                 <option value="">Choose</option>
                 {(Object.keys(LINDUNG_CHANNEL_LABEL) as LindungChannel[]).map((k) => (
                   <option key={k} value={k}>
@@ -102,13 +114,24 @@ export function LindungPanel({ d }: { d: SocsoClaimDetail }) {
             </label>
             <label className="field">
               <span className="label">Date applied</span>
-              <input className="input" type="date" aria-label="Date applied" value={appliedOn} onChange={(e) => setAppliedOn(e.target.value)} />
+              <input
+                className="input"
+                type="date"
+                aria-label="Date applied"
+                value={appliedOn}
+                onChange={(e) => setAppliedOn(e.target.value)}
+              />
             </label>
             <div>
               <button
                 className="btn btn-sm"
                 disabled={act.busy || !channel}
-                onClick={() => act.run(() => api.recordLindung(c.id, { channel: channel as LindungChannel, appliedOn: appliedOn || null }), 'Application recorded.')}
+                onClick={() =>
+                  act.run(
+                    () => api.recordLindung(c.id, { channel: channel as LindungChannel, appliedOn: appliedOn || null }),
+                    'Application recorded.',
+                  )
+                }
               >
                 Save application
               </button>
@@ -133,24 +156,55 @@ export function LindungPanel({ d }: { d: SocsoClaimDetail }) {
         )}
         {manage && !r.verifyAskedAt && (
           <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
-            <Named label="When PERKESO asked"><input className="input" type="datetime-local" aria-label="When PERKESO asked" value={askedAt} onChange={(e) => setAskedAt(e.target.value)} /></Named>
-            <button className="btn btn-sm" disabled={act.busy || !askedAt} onClick={() => act.run(() => api.recordLindung(c.id, { verifyAskedAt: iso(askedAt) }), 'Recorded.')}>
+            <Named label="When PERKESO asked">
+              <input
+                className="input"
+                type="datetime-local"
+                aria-label="When PERKESO asked"
+                value={askedAt}
+                onChange={(e) => setAskedAt(e.target.value)}
+              />
+            </Named>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || !askedAt}
+              onClick={() => act.run(() => api.recordLindung(c.id, { verifyAskedAt: iso(askedAt) }), 'Recorded.')}
+            >
               PERKESO's email came
             </button>
           </div>
         )}
         {manage && r.verifyAskedAt && !r.verify && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
-            <Named label="Answer to PERKESO"><Select className="input" aria-label="Answer to PERKESO" value={answer} onChange={(e) => setAnswer(e.target.value as keyof typeof LINDUNG_VERIFY_LABEL)}>
-              {(Object.keys(LINDUNG_VERIFY_LABEL) as (keyof typeof LINDUNG_VERIFY_LABEL)[]).map((k) => (
-                <option key={k} value={k}>
-                  {LINDUNG_VERIFY_LABEL[k]}
-                </option>
-              ))}
-            </Select></Named>
-            <Named label="Note"><input className="input" aria-label="Note" placeholder="Note (needed unless the answer is employed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="Answer to PERKESO">
+              <Select
+                className="input"
+                aria-label="Answer to PERKESO"
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value as keyof typeof LINDUNG_VERIFY_LABEL)}
+              >
+                {(Object.keys(LINDUNG_VERIFY_LABEL) as (keyof typeof LINDUNG_VERIFY_LABEL)[]).map((k) => (
+                  <option key={k} value={k}>
+                    {LINDUNG_VERIFY_LABEL[k]}
+                  </option>
+                ))}
+              </Select>
+            </Named>
+            <Named label="Note">
+              <input
+                className="input"
+                aria-label="Note"
+                placeholder="Note (needed unless the answer is employed)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
             <div>
-              <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => act.run(() => api.verifyLindung(c.id, answer, note), 'Answer recorded.')}>
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={act.busy}
+                onClick={() => act.run(() => api.verifyLindung(c.id, answer, note), 'Answer recorded.')}
+              >
                 Record the answer given to PERKESO
               </button>
             </div>
@@ -182,12 +236,16 @@ export function FamilyPanel({ d }: { d: SocsoClaimDetail }) {
         <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
           <li>Death from work: dependants' benefit, 90% of the daily wage, shared by the husband or wife and the children.</li>
           <li>Death from other causes: survivors' pension. Funeral benefit in both cases, paid against the receipts.</li>
-          <li>Foreign worker who died in Malaysia and is buried at home: up to RM4,500 to whoever paid to send the body home, and RM3,000 to the family.</li>
+          <li>
+            Foreign worker who died in Malaysia and is buried at home: up to RM4,500 to whoever paid to send the body home, and RM3,000 to
+            the family.
+          </li>
           <li>PERKESO pays the family directly. The company does not collect or hold the money.</li>
         </ul>
         {foreign && (
           <p className="small" style={{ marginBottom: 0 }}>
-            Family abroad: confirm with PERKESO how it pays them and whether the papers need a certified translation, and record who confirmed it.
+            Family abroad: confirm with PERKESO how it pays them and whether the papers need a certified translation, and record who
+            confirmed it.
           </p>
         )}
       </section>
@@ -235,7 +293,19 @@ export function FamilyPanel({ d }: { d: SocsoClaimDetail }) {
   );
 }
 
-function NoticeRow({ d, who, label, at, manage }: { d: SocsoClaimDetail; who: 'family' | 'embassy' | 'immigration'; label: string; at: string | null; manage: boolean }) {
+function NoticeRow({
+  d,
+  who,
+  label,
+  at,
+  manage,
+}: {
+  d: SocsoClaimDetail;
+  who: 'family' | 'embassy' | 'immigration';
+  label: string;
+  at: string | null;
+  manage: boolean;
+}) {
   const [v, setV] = useState(local());
   const act = useAction();
   return (
@@ -244,8 +314,14 @@ function NoticeRow({ d, who, label, at, manage }: { d: SocsoClaimDetail; who: 'f
       {at ? <Chip tone="ok">{dateTimeLabel(at)}</Chip> : <Chip tone="warn">Not yet</Chip>}
       {manage && !at && (
         <>
-          <Named label={label}><input className="input" type="datetime-local" aria-label={label} value={v} onChange={(e) => setV(e.target.value)} /></Named>
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.recordDeathNotice(d.claim.id, who, iso(v)), 'Recorded.')}>
+          <Named label={label}>
+            <input className="input" type="datetime-local" aria-label={label} value={v} onChange={(e) => setV(e.target.value)} />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() => act.run(() => api.recordDeathNotice(d.claim.id, who, iso(v)), 'Recorded.')}
+          >
             Save
           </button>
         </>
@@ -328,21 +404,44 @@ function DependantRow({ d, p, share, manage }: { d: SocsoClaimDetail; p: Dep; sh
       )}
       {mode === 'route' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <Named label="How PERKESO pays"><Select className="input" aria-label="How PERKESO pays" value={route} onChange={(e) => setRoute(e.target.value as DependantPayRoute)}>
-            {ROUTES.map((k) => (
-              <option key={k} value={k}>
-                {DEPENDANT_ROUTE_LABEL[k]}
-              </option>
-            ))}
-          </Select></Named>
-          <Named label="PERKESO officer"><input className="input" aria-label="PERKESO officer" placeholder="PERKESO officer or letter that confirmed it" value={officer} onChange={(e) => setOfficer(e.target.value)} /></Named>
-          <Named label="Date confirmed"><input className="input" type="date" aria-label="Date confirmed" value={on} onChange={(e) => setOn(e.target.value)} /></Named>
+          <Named label="How PERKESO pays">
+            <Select
+              className="input"
+              aria-label="How PERKESO pays"
+              value={route}
+              onChange={(e) => setRoute(e.target.value as DependantPayRoute)}
+            >
+              {ROUTES.map((k) => (
+                <option key={k} value={k}>
+                  {DEPENDANT_ROUTE_LABEL[k]}
+                </option>
+              ))}
+            </Select>
+          </Named>
+          <Named label="PERKESO officer">
+            <input
+              className="input"
+              aria-label="PERKESO officer"
+              placeholder="PERKESO officer or letter that confirmed it"
+              value={officer}
+              onChange={(e) => setOfficer(e.target.value)}
+            />
+          </Named>
+          <Named label="Date confirmed">
+            <input className="input" type="date" aria-label="Date confirmed" value={on} onChange={(e) => setOn(e.target.value)} />
+          </Named>
           <div className="row" style={{ gap: 6 }}>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy}
               onClick={async () => {
-                if (await act.run(() => api.confirmDependantRoute(d.claim.id, p.id, { route, perkesoOfficer: officer, on }), 'Payment route recorded.')) done();
+                if (
+                  await act.run(
+                    () => api.confirmDependantRoute(d.claim.id, p.id, { route, perkesoOfficer: officer, on }),
+                    'Payment route recorded.',
+                  )
+                )
+                  done();
               }}
             >
               Save
@@ -371,19 +470,48 @@ function AddDependant({ claimId }: { claimId: string }) {
     );
   return (
     <div className="panel" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
-      <Named label="Name"><input className="input" aria-label="Name" placeholder="Name as on the papers" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Named>
+      <Named label="Name">
+        <input
+          className="input"
+          aria-label="Name"
+          placeholder="Name as on the papers"
+          value={f.name}
+          onChange={(e) => setF({ ...f, name: e.target.value })}
+        />
+      </Named>
       <div className="grid-2">
-        <Named label="Relationship"><Select className="input" aria-label="Relationship" value={f.relation} onChange={(e) => setF({ ...f, relation: e.target.value as DependantRelation })}>
-          {RELATIONS.map((k) => (
-            <option key={k} value={k}>
-              {DEPENDANT_RELATION_LABEL[k]}
-            </option>
-          ))}
-        </Select></Named>
-        <Named label="Country"><input className="input" aria-label="Country" placeholder="Country they live in" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} /></Named>
+        <Named label="Relationship">
+          <Select
+            className="input"
+            aria-label="Relationship"
+            value={f.relation}
+            onChange={(e) => setF({ ...f, relation: e.target.value as DependantRelation })}
+          >
+            {RELATIONS.map((k) => (
+              <option key={k} value={k}>
+                {DEPENDANT_RELATION_LABEL[k]}
+              </option>
+            ))}
+          </Select>
+        </Named>
+        <Named label="Country">
+          <input
+            className="input"
+            aria-label="Country"
+            placeholder="Country they live in"
+            value={f.country}
+            onChange={(e) => setF({ ...f, country: e.target.value })}
+          />
+        </Named>
         <label className="field">
           <span className="label">Date of birth (children)</span>
-          <input className="input" type="date" aria-label="Date of birth" value={f.bornOn} onChange={(e) => setF({ ...f, bornOn: e.target.value })} />
+          <input
+            className="input"
+            type="date"
+            aria-label="Date of birth"
+            value={f.bornOn}
+            onChange={(e) => setF({ ...f, bornOn: e.target.value })}
+          />
         </label>
       </div>
       <span className="muted small">Birth or marriage certificate (can be added later)</span>
@@ -395,7 +523,14 @@ function AddDependant({ claimId }: { claimId: string }) {
           disabled={act.busy}
           onClick={async () => {
             const r = await act.run(
-              () => api.addSocsoDependant(claimId, { name: f.name, relation: f.relation, country: f.country, bornOn: f.bornOn || null, relationProof: proof }),
+              () =>
+                api.addSocsoDependant(claimId, {
+                  name: f.name,
+                  relation: f.relation,
+                  country: f.country,
+                  bornOn: f.bornOn || null,
+                  relationProof: proof,
+                }),
               'Dependant added.',
             );
             if (r) {
@@ -445,7 +580,9 @@ function PaymentRow({ d, p, manage }: { d: SocsoClaimDetail; p: Pay; manage: boo
       )}
       {open && (
         <>
-          <Named label="Date received"><input className="input" type="date" aria-label="Date received" value={on} onChange={(e) => setOn(e.target.value)} /></Named>
+          <Named label="Date received">
+            <input className="input" type="date" aria-label="Date received" value={on} onChange={(e) => setOn(e.target.value)} />
+          </Named>
           <ProofPicker site={null} refText="SOCSO" items={proof} onChange={setProof} documentsOnly required />
           <div className="row" style={{ gap: 6 }}>
             <button
@@ -482,24 +619,63 @@ function AddPayment({ d }: { d: SocsoClaimDetail }) {
   return (
     <div className="panel" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
       <div className="grid-2">
-        <Named label="What PERKESO paid"><Select className="input" aria-label="What PERKESO paid" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as DependantPayKind })}>
-          {PAYS.map((k) => (
-            <option key={k} value={k}>
-              {DEPENDANT_PAY_LABEL[k]}
-            </option>
-          ))}
-        </Select></Named>
-        <Named label="Paid to"><Select className="input" aria-label="Paid to" value={f.dependantId} onChange={(e) => setF({ ...f, dependantId: e.target.value })}>
-          <option value="">The family / the person who paid</option>
-          {d.dependants!.record.people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select></Named>
-        <Named label="Amount (RM)"><input className="input" type="number" min={0} step="0.01" aria-label="Amount (RM)" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} /></Named>
-        <Named label="Date paid"><input className="input" type="date" aria-label="Date paid" value={f.paidOn} onChange={(e) => setF({ ...f, paidOn: e.target.value })} /></Named>
-        <Named label="PERKESO payment reference"><input className="input" aria-label="PERKESO payment reference" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} /></Named>
+        <Named label="What PERKESO paid">
+          <Select
+            className="input"
+            aria-label="What PERKESO paid"
+            value={f.kind}
+            onChange={(e) => setF({ ...f, kind: e.target.value as DependantPayKind })}
+          >
+            {PAYS.map((k) => (
+              <option key={k} value={k}>
+                {DEPENDANT_PAY_LABEL[k]}
+              </option>
+            ))}
+          </Select>
+        </Named>
+        <Named label="Paid to">
+          <Select
+            className="input"
+            aria-label="Paid to"
+            value={f.dependantId}
+            onChange={(e) => setF({ ...f, dependantId: e.target.value })}
+          >
+            <option value="">The family / the person who paid</option>
+            {d.dependants!.record.people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
+        <Named label="Amount (RM)">
+          <input
+            className="input"
+            type="number"
+            min={0}
+            step="0.01"
+            aria-label="Amount (RM)"
+            value={f.amount}
+            onChange={(e) => setF({ ...f, amount: e.target.value })}
+          />
+        </Named>
+        <Named label="Date paid">
+          <input
+            className="input"
+            type="date"
+            aria-label="Date paid"
+            value={f.paidOn}
+            onChange={(e) => setF({ ...f, paidOn: e.target.value })}
+          />
+        </Named>
+        <Named label="PERKESO payment reference">
+          <input
+            className="input"
+            aria-label="PERKESO payment reference"
+            value={f.ref}
+            onChange={(e) => setF({ ...f, ref: e.target.value })}
+          />
+        </Named>
       </div>
       <span className="muted small">PERKESO's payment advice or the bank slip</span>
       <ProofPicker site={null} refText="SOCSO" items={proof} onChange={setProof} documentsOnly required />
@@ -559,8 +735,9 @@ export function DoshPanel({ d }: { d: SocsoClaimDetail }) {
       <section className="panel" style={{ padding: 12 }}>
         <h3 style={{ marginTop: 0 }}>DOSH notice (separate from the SOCSO claim)</h3>
         <Help className="small" style={{ margin: 0 }}>
-          The law on safety at work asks the employer to tell DOSH (JKKP) about serious workplace accidents. Every accident also goes in the company's yearly
-          register (JKKP 8), sent to DOSH before 31 January and kept for 5 years. On a client's premises the client reports too; the company still sends its own.
+          The law on safety at work asks the employer to tell DOSH (JKKP) about serious workplace accidents. Every accident also goes in the
+          company's yearly register (JKKP 8), sent to DOSH before 31 January and kept for 5 years. On a client's premises the client reports
+          too; the company still sends its own.
         </Help>
       </section>
       <section>
@@ -569,7 +746,9 @@ export function DoshPanel({ d }: { d: SocsoClaimDetail }) {
           <div className="small">
             <div style={{ fontWeight: 600 }}>
               {DOSH_KIND_LABEL[n.kind]}{' '}
-              <Chip tone={clock?.overdue ? 'crit' : clock?.owed.length ? 'warn' : 'ok'}>{clock?.overdue ? 'Overdue' : clock?.owed.length ? 'Owed' : 'Done'}</Chip>
+              <Chip tone={clock?.overdue ? 'crit' : clock?.owed.length ? 'warn' : 'ok'}>
+                {clock?.overdue ? 'Overdue' : clock?.owed.length ? 'Owed' : 'Done'}
+              </Chip>
             </div>
             <div>{n.why}</div>
             <div className="muted">{DOSH_KIND_DETAIL[n.kind]}</div>
@@ -588,17 +767,31 @@ export function DoshPanel({ d }: { d: SocsoClaimDetail }) {
         )}
         {manage && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
-            <Named label="DOSH level"><Select className="input" aria-label="DOSH level" value={kind} onChange={(e) => setKind(e.target.value as DoshKind)}>
-              {KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {DOSH_KIND_LABEL[k]}
-                </option>
-              ))}
-            </Select></Named>
+            <Named label="DOSH level">
+              <Select className="input" aria-label="DOSH level" value={kind} onChange={(e) => setKind(e.target.value as DoshKind)}>
+                {KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {DOSH_KIND_LABEL[k]}
+                  </option>
+                ))}
+              </Select>
+            </Named>
             {kind !== n?.kind && <span className="muted small">{DOSH_KIND_DETAIL[kind]}</span>}
-            <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason: the injury, the MC days, the doctor's finding" value={why} onChange={(e) => setWhy(e.target.value)} /></Named>
+            <Named label="Reason">
+              <input
+                className="input"
+                aria-label="Reason"
+                placeholder="Reason: the injury, the MC days, the doctor's finding"
+                value={why}
+                onChange={(e) => setWhy(e.target.value)}
+              />
+            </Named>
             <div>
-              <button className="btn btn-sm" disabled={act.busy || (n?.kind === kind)} onClick={() => act.run(() => api.assessDosh(c.id, kind, why), 'DOSH level saved.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || n?.kind === kind}
+                onClick={() => act.run(() => api.assessDosh(c.id, kind, why), 'DOSH level saved.')}
+              >
                 {n ? 'Change the level' : 'Save the level'}
               </button>
             </div>
@@ -614,12 +807,48 @@ export function DoshPanel({ d }: { d: SocsoClaimDetail }) {
             </div>
           ) : manage ? (
             <div className="grid-2">
-              <Named label="When DOSH was told"><input className="input" type="datetime-local" aria-label="When DOSH was told" value={imm.at} onChange={(e) => setImm({ ...imm, at: e.target.value })} /></Named>
-              <Named label="How"><input className="input" aria-label="How" placeholder="Phone, email, fax, online" value={imm.means} onChange={(e) => setImm({ ...imm, means: e.target.value })} /></Named>
-              <Named label="DOSH office"><input className="input" aria-label="DOSH office" placeholder="DOSH office (state)" value={imm.office} onChange={(e) => setImm({ ...imm, office: e.target.value })} /></Named>
-              <Named label="DOSH officer or reference"><input className="input" aria-label="DOSH officer or reference" placeholder="Officer's name or reference" value={imm.ref} onChange={(e) => setImm({ ...imm, ref: e.target.value })} /></Named>
+              <Named label="When DOSH was told">
+                <input
+                  className="input"
+                  type="datetime-local"
+                  aria-label="When DOSH was told"
+                  value={imm.at}
+                  onChange={(e) => setImm({ ...imm, at: e.target.value })}
+                />
+              </Named>
+              <Named label="How">
+                <input
+                  className="input"
+                  aria-label="How"
+                  placeholder="Phone, email, fax, online"
+                  value={imm.means}
+                  onChange={(e) => setImm({ ...imm, means: e.target.value })}
+                />
+              </Named>
+              <Named label="DOSH office">
+                <input
+                  className="input"
+                  aria-label="DOSH office"
+                  placeholder="DOSH office (state)"
+                  value={imm.office}
+                  onChange={(e) => setImm({ ...imm, office: e.target.value })}
+                />
+              </Named>
+              <Named label="DOSH officer or reference">
+                <input
+                  className="input"
+                  aria-label="DOSH officer or reference"
+                  placeholder="Officer's name or reference"
+                  value={imm.ref}
+                  onChange={(e) => setImm({ ...imm, ref: e.target.value })}
+                />
+              </Named>
               <div>
-                <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => act.run(() => api.recordDoshImmediate(c.id, { ...imm, at: iso(imm.at) }), 'Notice recorded.')}>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy}
+                  onClick={() => act.run(() => api.recordDoshImmediate(c.id, { ...imm, at: iso(imm.at) }), 'Notice recorded.')}
+                >
                   Save
                 </button>
               </div>
@@ -644,8 +873,23 @@ export function DoshPanel({ d }: { d: SocsoClaimDetail }) {
           ) : manage ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div className="grid-2">
-                <Named label="Date sent"><input className="input" type="date" aria-label="Date sent" value={form.on} onChange={(e) => setForm({ ...form, on: e.target.value })} /></Named>
-                <Named label="DOSH reference"><input className="input" aria-label="DOSH reference" value={form.ref} onChange={(e) => setForm({ ...form, ref: e.target.value })} /></Named>
+                <Named label="Date sent">
+                  <input
+                    className="input"
+                    type="date"
+                    aria-label="Date sent"
+                    value={form.on}
+                    onChange={(e) => setForm({ ...form, on: e.target.value })}
+                  />
+                </Named>
+                <Named label="DOSH reference">
+                  <input
+                    className="input"
+                    aria-label="DOSH reference"
+                    value={form.ref}
+                    onChange={(e) => setForm({ ...form, ref: e.target.value })}
+                  />
+                </Named>
               </div>
               <span className="muted small">A copy of the form as sent</span>
               <ProofPicker site={null} refText="DOSH" items={proof} onChange={setProof} documentsOnly required />
@@ -673,8 +917,20 @@ export function DoshPanel({ d }: { d: SocsoClaimDetail }) {
             <div className="small">{dateTimeLabel(n.clientToldAt)}</div>
           ) : manage ? (
             <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <Named label="When the client was told"><input className="input" type="datetime-local" aria-label="When the client was told" value={clientAt} onChange={(e) => setClientAt(e.target.value)} /></Named>
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.recordDoshClientTold(c.id, iso(clientAt)), 'Recorded.')}>
+              <Named label="When the client was told">
+                <input
+                  className="input"
+                  type="datetime-local"
+                  aria-label="When the client was told"
+                  value={clientAt}
+                  onChange={(e) => setClientAt(e.target.value)}
+                />
+              </Named>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() => act.run(() => api.recordDoshClientTold(c.id, iso(clientAt)), 'Recorded.')}
+              >
                 Save
               </button>
             </div>
@@ -696,23 +952,32 @@ export function DoshRegisterPanel() {
     <section className="panel" style={{ padding: 12 }}>
       <div className="panel-head">
         <h2>DOSH accident register (JKKP 8)</h2>
-        <Named label="Year"><Select className="input" aria-label="Year" value={year} onChange={(e) => setYear(Number(e.target.value))} style={{ width: 'auto' }}>
-          {[0, 1, 2, 3, 4, 5].map((k) => {
-            const y = Number(today().slice(0, 4)) - k;
-            return (
-              <option key={y} value={y}>
-                {y}
-              </option>
-            );
-          })}
-        </Select></Named>
+        <Named label="Year">
+          <Select
+            className="input"
+            aria-label="Year"
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
+            style={{ width: 'auto' }}
+          >
+            {[0, 1, 2, 3, 4, 5].map((k) => {
+              const y = Number(today().slice(0, 4)) - k;
+              return (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              );
+            })}
+          </Select>
+        </Named>
       </div>
       <ErrorNotice error={error ?? null} />
       {!data && !error && <Loading what="register" />}
       {data && (
         <>
           <Help className="muted small">
-            Send to DOSH by {dateLabel(data.due)}; keep until {dateLabel(data.keepUntil)}. Accidents and dangerous occurrences with no SOCSO claim are not listed here yet.
+            Send to DOSH by {dateLabel(data.due)}; keep until {dateLabel(data.keepUntil)}. Accidents and dangerous occurrences with no SOCSO
+            claim are not listed here yet.
           </Help>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
             <Chip tone={data.notAssessed ? 'warn' : 'ok'}>{data.notAssessed} not assessed</Chip>
@@ -748,7 +1013,13 @@ export function DoshRegisterPanel() {
                 label: 'Name',
                 value: (r) => r.person?.name ?? 'Unknown',
                 phone: 'title',
-                render: (r) => <Person name={r.person?.name ?? 'Unknown'} sub={[r.person?.staffNo, r.companyName].filter(Boolean).join(' · ')} size={32} />,
+                render: (r) => (
+                  <Person
+                    name={r.person?.name ?? 'Unknown'}
+                    sub={[r.person?.staffNo, r.companyName].filter(Boolean).join(' · ')}
+                    size={32}
+                  />
+                ),
               },
               { id: 'when', label: 'Incident', value: (r) => r.incidentAt, sort: 'date', render: (r) => dateTimeLabel(r.incidentAt) },
               {

@@ -2,12 +2,73 @@ import type { IsoPack, KkmAnswers, QmsStandardCode } from '@prima/core';
 import { type DraftHelpClient } from './draft-help';
 import { type KeyInClient } from './key-in';
 import { type ExtractionClient } from './it-extraction';
-import { type AlertItem, type ClientShareLink, type ClientShareReport, type ClientLostReason, type ArishaDraft, type CmsServiceKind, type ArishaAnswer, type ArishaFinanceDraft, type ArishaReviewDraft, type ArishaTurn, type DataMode, type ArmedJobStatus, type AttendanceIssue, type Case, type CaseType, type Company, type DisciplineStep, type FaceCapture, type FollowUpKind, type Home, type GrowthPanel, type GrowthMargin, type IsoDate, type PrimaService, type RecordKind, type ReportDef, type RecordValues, type EvidenceDoc, type FwPaper, type SocsoStatus, type ProofInput, type Quotation, type Severity, type Tender, type TenderDecisionChoice, type TenderBidPart, type TenderPaperKind, type TenderQuery, type TenderRecord, type TenderStatus, type User, type CleaningService, type SecurityPlanService, type CleaningProofInput, type CleaningSetupInput, type FinRequestAction, type FinCheckSection, type FinCloseAction, type FinPackKind, type FinPaymentAction, type FwRecruitStep, type TenderAttendanceKind, type ImportKind, type ImportOptions, type OrgImportReceipt, type GuardPayImportRow } from '@prima/core';
+import {
+  type AlertItem,
+  type ClientShareLink,
+  type ClientShareReport,
+  type ClientLostReason,
+  type ArishaDraft,
+  type CmsServiceKind,
+  type ArishaAnswer,
+  type ArishaFinanceDraft,
+  type ArishaReviewDraft,
+  type ArishaTurn,
+  type DataMode,
+  type ArmedJobStatus,
+  type AttendanceIssue,
+  type Case,
+  type CaseType,
+  type Company,
+  type DisciplineStep,
+  type FaceCapture,
+  type FollowUpKind,
+  type Home,
+  type GrowthPanel,
+  type GrowthMargin,
+  type IsoDate,
+  type PrimaService,
+  type RecordKind,
+  type ReportDef,
+  type RecordValues,
+  type EvidenceDoc,
+  type FwPaper,
+  type SocsoStatus,
+  type ProofInput,
+  type Quotation,
+  type Severity,
+  type Tender,
+  type TenderDecisionChoice,
+  type TenderBidPart,
+  type TenderPaperKind,
+  type TenderQuery,
+  type TenderRecord,
+  type TenderStatus,
+  type User,
+  type CleaningService,
+  type SecurityPlanService,
+  type CleaningProofInput,
+  type CleaningSetupInput,
+  type FinRequestAction,
+  type FinCheckSection,
+  type FinCloseAction,
+  type FinPackKind,
+  type FinPaymentAction,
+  type FwRecruitStep,
+  type TenderAttendanceKind,
+  type ImportKind,
+  type ImportOptions,
+  type OrgImportReceipt,
+  type GuardPayImportRow,
+} from '@prima/core';
 import { type ConnectionsClient } from './connections';
 import type { CheckinClient } from './checkin';
 export type * from './checkin';
 
-export interface MyAlerts { items: AlertItem[]; email: boolean; teamsChannel: boolean }
+export interface MyAlerts {
+  items: AlertItem[];
+  email: boolean;
+  teamsChannel: boolean;
+}
 export type { ConnectionsClient, SharePointStatus, SharePointCheck, SharePointLibraries, SharePointItems } from './connections';
 export type { ClientShareLink, ClientShareReport } from '@prima/core';
 /** linksOn is false when the server has no link key or public address set: links cannot be made there. */
@@ -17,7 +78,10 @@ export type ClientShareLinksView = {
   links: (ClientShareLink & { live: boolean })[];
   linksOn: boolean;
   /** Client portal (A7): what the client sent through its links. */
-  fromLink?: { ratings: { at: string; score: number; comment: string; from?: string }[]; requests: { id: string; kind: string; what: string; from: string; at: string; neededBy: string | null; status: string }[] };
+  fromLink?: {
+    ratings: { at: string; score: number; comment: string; from?: string }[];
+    requests: { id: string; kind: string; what: string; from: string; at: string; neededBy: string | null; status: string }[];
+  };
 };
 export type ClientPortalBoard = Awaited<ReturnType<import('@prima/core').PrimaService['clientPortalBoard']>>;
 export type { CleaningProofInput, CleaningSetupInput } from '@prima/core';
@@ -34,8 +98,17 @@ export type CloseOutView = CS<'closeOutList'>;
 export type DutyPostsView = DS<'posts'>;
 export type DutyOfficers = DS<'officers'>;
 export type DutyRouteView = DS<'route'>;
-export interface OfficerHoursInput { start: string; end: string; mealMin: number }
-export interface StockLineInput { supplyId?: string; equipmentId?: string; qty: number; broken?: number }
+export interface OfficerHoursInput {
+  start: string;
+  end: string;
+  mealMin: number;
+}
+export interface StockLineInput {
+  supplyId?: string;
+  equipmentId?: string;
+  qty: number;
+  broken?: number;
+}
 export interface CleaningRecordInput {
   taskIds: string[];
   action: 'done' | 'checked' | 'redo' | 'missed' | 'not_needed';
@@ -55,7 +128,9 @@ export type CashStandInView = R<'cashStandInBoard'>;
 export type TransportBoard = R<'transportBoard'>;
 export type AmRentCheck = R<'amRentCheck'>;
 export type AmBuyInput = Parameters<PrimaService['amBuyRequest']>[1];
-export type AmWhatsAppBoard = R<'amWhatsAppBoard'> & { connector: { configured: boolean; switchedOn: boolean; sending: boolean; missing: string[] } };
+export type AmWhatsAppBoard = R<'amWhatsAppBoard'> & {
+  connector: { configured: boolean; switchedOn: boolean; sending: boolean; missing: string[] };
+};
 
 export type Overview = R<'groupOverview'>;
 export type CompanyDashboard = R<'companyDashboard'>;
@@ -74,7 +149,11 @@ export type MyDuty = R<'myDuty'>;
 export type MyPayslips = R<'myPayslips'>;
 export type MyContributions = R<'myContributions'>;
 export type MyClockRecords = R<'myClockRecords'>;
-type G<K extends keyof import('@prima/core').GuardPhoneService> = import('@prima/core').GuardPhoneService[K] extends (...args: never[]) => Promise<infer T> ? T : never;
+type G<K extends keyof import('@prima/core').GuardPhoneService> = import('@prima/core').GuardPhoneService[K] extends (
+  ...args: never[]
+) => Promise<infer T>
+  ? T
+  : never;
 export type GuardPhoneCode = G<'issueCode'>;
 export type GuardPhoneList = G<'phones'>;
 export type GuardPhoneBoard = G<'board'>;
@@ -91,7 +170,24 @@ export type TimeSlipBoard = R<'timeSlipBoard'>;
 export type GuardRosterBoard = R<'rosterBoard'>;
 export type MyGuardRoster = R<'myRoster'>;
 /** Guard roster writes (Part O); every permission is checked by the server. */
-export type RosterActName = 'saveSiteCoverage' | 'saveRosterDraft' | 'rosterStep' | 'recordRosterActual' | 'proposeRosterCorrection' | 'decideRosterCorrection' | 'decideRosterAbsence' | 'recordRosterBreak' | 'confirmRosterBreak' | 'recordRosterEvidence' | 'proposeGuardAllowance' | 'decideGuardAllowance' | 'proposeLumpSum' | 'approveLumpSum' | 'setLumpSumSwitch' | 'decideMyLumpSum' | 'checkRosterEvidence';
+export type RosterActName =
+  | 'saveSiteCoverage'
+  | 'saveRosterDraft'
+  | 'rosterStep'
+  | 'recordRosterActual'
+  | 'proposeRosterCorrection'
+  | 'decideRosterCorrection'
+  | 'decideRosterAbsence'
+  | 'recordRosterBreak'
+  | 'confirmRosterBreak'
+  | 'recordRosterEvidence'
+  | 'proposeGuardAllowance'
+  | 'decideGuardAllowance'
+  | 'proposeLumpSum'
+  | 'approveLumpSum'
+  | 'setLumpSumSwitch'
+  | 'decideMyLumpSum'
+  | 'checkRosterEvidence';
 export type GuardRosterProposal = R<'proposeRosterMonth'>;
 export type RemoteApplyInput = Parameters<PrimaService['remoteApply']>[1];
 export type MyWork = R<'myWork'>;
@@ -121,7 +217,10 @@ export type FlexRequests = R<'flexRequests'>;
 export type HrJoinLeave = R<'hrJoinLeave'>;
 export type LeaverCases = R<'leaverCases'>;
 export type BoardAnswersWaiting = R<'boardAnswersWaiting'>;
-export interface BoardAnswerBody extends VcRecordBody { who?: 'vice_chairman' | 'chairman'; items: { kind: string; id: string; sub?: string | number }[] }
+export interface BoardAnswerBody extends VcRecordBody {
+  who?: 'vice_chairman' | 'chairman';
+  items: { kind: string; id: string; sub?: string | number }[];
+}
 export type HrCases = R<'hrCases'>;
 export type HrCaseInput = Parameters<PrimaService['openHrCase']>[1];
 export type HrCaseStepInput = Parameters<PrimaService['hrCaseStep']>[2];
@@ -277,7 +376,45 @@ export type ProfitControls = Awaited<ReturnType<PrimaService['profitControls']>>
 export type FinCeoSummary = Awaited<ReturnType<PrimaService['ceoFinanceSummary']>>;
 export type FinSqlPosting = Awaited<ReturnType<PrimaService['financeSqlPosting']['view']>>;
 export type FinPack = Awaited<ReturnType<PrimaService['financeControls']['pack']>>;
-export type FinControlArea = 'payees' | 'statements' | 'ageing' | 'sst' | 'plan' | 'einvoice' | 'ar' | 'bankrec' | 'regular' | 'guarantees' | 'tax' | 'mandates' | 'advances' | 'petty' | 'cards' | 'billing' | 'govt' | 'moneyin' | 'stamp' | 'dailycash' | 'exceptionalcash' | 'arrivalcash' | 'intercompany' | 'cash13' | 'pack' | 'hostel' | 'deposits' | 'fd' | 'charges' | 'wht' | 'schedules' | 'assets' | 'audit' | 'credit' | 'supstatements' | 'figures' | 'coa' | 'sql';
+export type FinControlArea =
+  | 'payees'
+  | 'statements'
+  | 'ageing'
+  | 'sst'
+  | 'plan'
+  | 'einvoice'
+  | 'ar'
+  | 'bankrec'
+  | 'regular'
+  | 'guarantees'
+  | 'tax'
+  | 'mandates'
+  | 'advances'
+  | 'petty'
+  | 'cards'
+  | 'billing'
+  | 'govt'
+  | 'moneyin'
+  | 'stamp'
+  | 'dailycash'
+  | 'exceptionalcash'
+  | 'arrivalcash'
+  | 'intercompany'
+  | 'cash13'
+  | 'pack'
+  | 'hostel'
+  | 'deposits'
+  | 'fd'
+  | 'charges'
+  | 'wht'
+  | 'schedules'
+  | 'assets'
+  | 'audit'
+  | 'credit'
+  | 'supstatements'
+  | 'figures'
+  | 'coa'
+  | 'sql';
 export type ContractBoard = R<'contracts'>;
 export type BranchBoard = R<'branchBoard'>;
 export type BranchJv = R<'branchJv'>;
@@ -295,7 +432,16 @@ export type CompanyFileStart = Parameters<PrimaService['startCompanyFile']>[2];
 export type MeetingActionInput = Parameters<PrimaService['addMeetingAction']>[2];
 export type RenewalBoard = R<'renewalBoard'>;
 export type RenewalAction = 'open' | 'paper' | 'addPaper' | 'sign' | 'fee' | 'submit' | 'agency' | 'return' | 'renewed' | 'confirm';
-export type RenewalBody = { index?: number; name?: string; ref?: string; amount?: number | null; on?: string; note?: string; newExpiresOn?: string; ok?: boolean };
+export type RenewalBody = {
+  index?: number;
+  name?: string;
+  ref?: string;
+  amount?: number | null;
+  on?: string;
+  note?: string;
+  newExpiresOn?: string;
+  ok?: boolean;
+};
 export type CreditBoard = R<'creditBoard'>;
 export type CreditLoanInput = Parameters<PrimaService['addCreditLoan']>[2];
 export type CreditCorrectionInput = Parameters<PrimaService['creditCorrectRecord']>[2];
@@ -411,7 +557,13 @@ export type FuelReviewInput = Parameters<PrimaService['reviewFuel']>[3];
 export type VehicleFuelInput = Parameters<PrimaService['setVehicleFuel']>[2];
 export type PdpaCaseInput = Parameters<PrimaService['openPdpaCase']>[1];
 export type PdpaStepName = Parameters<PrimaService['pdpaStep']>[2];
-export type HostelBillInput = { hostelId: string; kind: 'RENT' | 'ELECTRICITY' | 'WATER' | 'MAINTENANCE'; period: string; amount: number; dueOn: string };
+export type HostelBillInput = {
+  hostelId: string;
+  kind: 'RENT' | 'ELECTRICITY' | 'WATER' | 'MAINTENANCE';
+  period: string;
+  amount: number;
+  dueOn: string;
+};
 export type StaffClaimInput = Parameters<PrimaService['submitStaffClaim']>[1];
 export type FwRenewalInput = Parameters<PrimaService['submitFwRenewal']>[3];
 export type FwmTaskInput = Parameters<PrimaService['createFwmTask']>[2];
@@ -614,7 +766,14 @@ export interface NewQuotation {
 
 /** Everything the screens need. Implemented by the HTTP client and by the in-browser demo. */
 /** P141: add, rename or take away a department, or change who is in an added one (org chart). */
-export type OrgUnitInput = { action: 'add' | 'rename' | 'remove' | 'members'; unit?: string; label?: string; reason?: string; add?: string[]; remove?: string[] };
+export type OrgUnitInput = {
+  action: 'add' | 'rename' | 'remove' | 'members';
+  unit?: string;
+  label?: string;
+  reason?: string;
+  add?: string[];
+  remove?: string[];
+};
 
 export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClient, CheckinClient, KeyInClient {
   /** Hand-overs between departments and real-data import (connect-departments, 2 Nov 2026). */
@@ -630,7 +789,12 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   listUsers(): Promise<User[]>;
   signIn(userId: string): Promise<Me>;
   /** Server only, staging View as: whether this Microsoft account may view as others, and who it is viewing. */
-  viewAsStatus?(): Promise<{ allowed: boolean; viewerId: string | null; viewingId: string | null; posts?: { id: string; name: string; title: string }[] }>;
+  viewAsStatus?(): Promise<{
+    allowed: boolean;
+    viewerId: string | null;
+    viewingId: string | null;
+    posts?: { id: string; name: string; title: string }[];
+  }>;
   /** Server only, staging View as: everyone the viewer may choose. */
   viewAsPeople?(): Promise<Pick<User, 'id' | 'name' | 'title' | 'role' | 'department' | 'companyIds' | 'leadership' | 'opsTier'>[]>;
   /** Server only: which sign-in ways this server offers (Microsoft 365 and/or the development picker). */
@@ -679,7 +843,12 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   addPublicHoliday(input: HolidayInput): Promise<unknown>;
   removePublicHoliday(id: string, note: string): Promise<unknown>;
   hrLeaveSettings(): Promise<HrLeaveSettings>;
-  setLeaveOverride(personId: string, kind: 'ANNUAL' | 'SICK' | 'MATERNITY' | 'PATERNITY', days: number | null, note: string): Promise<unknown>;
+  setLeaveOverride(
+    personId: string,
+    kind: 'ANNUAL' | 'SICK' | 'MATERNITY' | 'PATERNITY',
+    days: number | null,
+    note: string,
+  ): Promise<unknown>;
   paperConsents(): Promise<Awaited<ReturnType<PrimaService['paperConsent']['board']>>>;
   recordPaperConsent(input: Record<string, unknown>): Promise<unknown>;
   setPaperConsentGate(on: boolean, reason: string): Promise<unknown>;
@@ -701,7 +870,9 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   hrJoinLeave(): Promise<HrJoinLeave>;
   leaverCases(): Promise<LeaverCases>;
   boardAnswersWaiting(): Promise<BoardAnswersWaiting>;
-  recordBoardAnswer(body: BoardAnswerBody): Promise<{ done: { kind: string; id: string; title: string }[]; failed: { kind: string; id: string; title: string; error: string }[] }>;
+  recordBoardAnswer(
+    body: BoardAnswerBody,
+  ): Promise<{ done: { kind: string; id: string; title: string }[]; failed: { kind: string; id: string; title: string; error: string }[] }>;
   hrCases(personId?: string): Promise<HrCases>;
   openHrCase(input: HrCaseInput): Promise<unknown>;
   hrCaseStep(id: string, input: HrCaseStepInput): Promise<unknown>;
@@ -746,7 +917,10 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   lodgeDisciplineAppeal(followUpId: string, input: { grounds: string; lang?: StaffLangId | null }): Promise<unknown>;
   decideDisciplineAppeal(followUpId: string, input: DisciplineAppealDecision): Promise<unknown>;
   screening(): Promise<ScreeningBoard>;
-  screeningAct(action: 'open' | 'check' | 'decide' | 'withdraw' | 'vettingResult' | 'employmentEnded', body: Record<string, unknown>): Promise<unknown>;
+  screeningAct(
+    action: 'open' | 'check' | 'decide' | 'withdraw' | 'vettingResult' | 'employmentEnded',
+    body: Record<string, unknown>,
+  ): Promise<unknown>;
   screeningRepeat(id: string): Promise<unknown>;
   recordHrFiling(input: HrFilingInput): Promise<unknown>;
   eaDraft(companyId: string, year: string): Promise<{ filename: string; body: string; note: string }>;
@@ -770,11 +944,24 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   saveAllowanceType(input: Parameters<PrimaService['saveAllowanceType']>[1]): Promise<unknown>;
   requestAllowanceChange(personId: string, input: Parameters<PrimaService['requestAllowanceChange']>[2]): Promise<unknown>;
   raiseVacancy(input: VacancyInput): Promise<unknown>;
-  vacancyStep(id: string, action: 'ceo_approve' | 'ceo_refuse' | 'sign' | 'close' | 'perkeso_vacancy' | 'perkeso_filled', note: string): Promise<unknown>;
+  vacancyStep(
+    id: string,
+    action: 'ceo_approve' | 'ceo_refuse' | 'sign' | 'close' | 'perkeso_vacancy' | 'perkeso_filled',
+    note: string,
+  ): Promise<unknown>;
   applicants(vacancyId: string): Promise<Awaited<ReturnType<PrimaService['applicants']>>>;
   addApplicant(vacancyId: string, input: Parameters<PrimaService['addApplicant']>[2]): Promise<unknown>;
-  applicantStep(id: string, status: Parameters<PrimaService['applicantStep']>[2], note: string, interviewAt: string | null): Promise<unknown>;
-  advertStep(id: string, action: Parameters<PrimaService['advertStep']>[2], input: Parameters<PrimaService['advertStep']>[3]): Promise<unknown>;
+  applicantStep(
+    id: string,
+    status: Parameters<PrimaService['applicantStep']>[2],
+    note: string,
+    interviewAt: string | null,
+  ): Promise<unknown>;
+  advertStep(
+    id: string,
+    action: Parameters<PrimaService['advertStep']>[2],
+    input: Parameters<PrimaService['advertStep']>[3],
+  ): Promise<unknown>;
   setCompanyJobPages(companyId: string, input: { facebook: string; linkedin: string; jobstreet: string; reason: string }): Promise<unknown>;
   staffClockOut(input: StaffShotInput): Promise<unknown>;
   staffPing(input: { lat: number; lng: number; accuracyM: number | null; capturedAt?: string }): Promise<unknown>;
@@ -800,14 +987,33 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   myTimeSlips(): Promise<MyTimeSlips>;
   myOtClaims(): Promise<MyOtClaims>;
   warrantyBoard(): Promise<WarrantyBoard>;
-  reportWarrantyFault(input: { source: 'it_asset' | 'stock'; itemId: string; fault: string; faultOn: string; proof: unknown[] }): Promise<unknown>;
-  checkWarrantyClaim(id: string, input: { supplier: string; warrantyTo?: string | null; note?: string; proof?: unknown[] }): Promise<unknown>;
+  reportWarrantyFault(input: {
+    source: 'it_asset' | 'stock';
+    itemId: string;
+    fault: string;
+    faultOn: string;
+    proof: unknown[];
+  }): Promise<unknown>;
+  checkWarrantyClaim(
+    id: string,
+    input: { supplier: string; warrantyTo?: string | null; note?: string; proof?: unknown[] },
+  ): Promise<unknown>;
   sendWarrantyClaim(id: string, input: { on: string; supplierRef: string }): Promise<unknown>;
-  closeWarrantyClaim(id: string, input: { result: 'repaired' | 'replaced' | 'refused'; note: string; replacementSerial?: string | null }): Promise<unknown>;
+  closeWarrantyClaim(
+    id: string,
+    input: { result: 'repaired' | 'replaced' | 'refused'; note: string; replacementSerial?: string | null },
+  ): Promise<unknown>;
   requestOtClaim(input: { date: string; hours: number; kind: 'normal' | 'restDay' | 'publicHoliday'; reason: string }): Promise<unknown>;
   cancelOtClaim(id: string): Promise<unknown>;
   decideOtClaim(id: string, approve: boolean, note: string): Promise<unknown>;
-  requestTimeSlip(input: { date: string; from: string; to: string; reason: string; purpose?: 'personal' | 'official'; place?: string }): Promise<unknown>;
+  requestTimeSlip(input: {
+    date: string;
+    from: string;
+    to: string;
+    reason: string;
+    purpose?: 'personal' | 'official';
+    place?: string;
+  }): Promise<unknown>;
   cancelTimeSlip(id: string): Promise<unknown>;
   timeSlipBoard(): Promise<TimeSlipBoard>;
   decideTimeSlip(id: string, approve: boolean, note: string): Promise<unknown>;
@@ -854,7 +1060,13 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   addHostelBill(input: HostelBillInput, proof: ProofInput[]): Promise<unknown>;
   hostelCheckIn(hostelId: string, personId: string, from: string): Promise<unknown>;
   hostelCheckOut(stayId: string, input: HostelCheckOutInput): Promise<unknown>;
-  hostelBillStep(billId: string, step: 'request' | 'check' | 'approve' | 'slip', ok: boolean, note: string, proof?: ProofInput[]): Promise<unknown>;
+  hostelBillStep(
+    billId: string,
+    step: 'request' | 'check' | 'approve' | 'slip',
+    ok: boolean,
+    note: string,
+    proof?: ProofInput[],
+  ): Promise<unknown>;
   decideUtilityCharge(chargeId: string, decision: 'NOTICE' | 'DEDUCTION', note: string): Promise<unknown>;
   ackUtilityNotice(chargeId: string): Promise<unknown>;
   fileUtilityPaper(personId: string, what: 'clause' | 'ack', proof: ProofInput[]): Promise<unknown>;
@@ -862,7 +1074,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   submitStaffClaim(input: StaffClaimInput, proof: ProofInput[]): Promise<unknown>;
   myReceipts(): Promise<MyReceipts>;
   addReceipts(proof: ProofInput[], reads?: unknown[]): Promise<unknown>;
-  receiptAction(id: string, action: 'confirm' | 'remove', input: { date?: string; amount?: number; merchant?: string; kind?: string; why?: string }): Promise<unknown>;
+  receiptAction(
+    id: string,
+    action: 'confirm' | 'remove',
+    input: { date?: string; amount?: number; merchant?: string; kind?: string; why?: string },
+  ): Promise<unknown>;
   headVerifyClaim(claimId: string, ok: boolean, note: string): Promise<unknown>;
   decideStaffClaim(claimId: string, by: 'cos' | 'hr' | 'coo' | 'finance', ok: boolean, note: string): Promise<unknown>;
   setClaimRate(month: string, vehicle: 'CAR' | 'MOTORCYCLE' | 'COMPANY_CAR', perKm: number): Promise<unknown>;
@@ -884,7 +1100,12 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   jaUploadRoster(input: { siteId: string; month: string; fileName: string; rows: Record<string, string>[] }): Promise<R<'jaUploadRoster'>>;
   jaSwitchBoard(): Promise<JaSwitchBoard>;
   jaSwitchReport(companyId: string, area: string): Promise<JaSwitchReport>;
-  jaSwitchAct(companyId: string, area: string, action: 'start' | 'cancel' | 'explain' | 'check' | 'switch' | 'undo', body: Record<string, unknown>): Promise<unknown>;
+  jaSwitchAct(
+    companyId: string,
+    area: string,
+    action: 'start' | 'cancel' | 'explain' | 'check' | 'switch' | 'undo',
+    body: Record<string, unknown>,
+  ): Promise<unknown>;
   jaImportStage(body: Record<string, unknown>): Promise<unknown>;
   jaSwitchSettings(body: Record<string, unknown>): Promise<unknown>;
   jaImportDecide(id: string, body: Record<string, unknown>): Promise<unknown>;
@@ -894,14 +1115,35 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   myZakat(): Promise<Awaited<ReturnType<PrimaService['myZakat']>>>;
   setMyZakat(input: { body: string | null; percent?: number }): Promise<unknown>;
   statTables(period?: string): Promise<Awaited<ReturnType<PrimaService['statTables']>>>;
-  loadStatTable(input: { id: string; from: string; source: string; doc: string; rows: string; above?: { erPct: number; eePct: number } }): Promise<Awaited<ReturnType<PrimaService['loadStatTable']>>>;
+  loadStatTable(input: {
+    id: string;
+    from: string;
+    source: string;
+    doc: string;
+    rows: string;
+    above?: { erPct: number; eePct: number };
+  }): Promise<Awaited<ReturnType<PrimaService['loadStatTable']>>>;
   checkStatTable(input: { id: string; version: string; decision: 'check' | 'reject'; comment: string }): Promise<unknown>;
-  setEmployerNos(companyId: string, input: { epf: string | null; socso: string | null; lhdnE: string | null; hrd: string | null }): Promise<unknown>;
+  setEmployerNos(
+    companyId: string,
+    input: { epf: string | null; socso: string | null; lhdnE: string | null; hrd: string | null },
+  ): Promise<unknown>;
   /** P128: contribution files from an uploaded salary sheet. */
   contributionFiles(): Promise<ContribBoard>;
-  saveContributionFile(input: { companyId: string; period: string; fileName: string; employerCode: string; mycoid: string; rows: unknown[] }): Promise<R<'saveContributionFile'>>;
+  saveContributionFile(input: {
+    companyId: string;
+    period: string;
+    fileName: string;
+    employerCode: string;
+    mycoid: string;
+    rows: unknown[];
+  }): Promise<R<'saveContributionFile'>>;
   contributionFile(companyId: string, id: string): Promise<R<'contributionFile'>>;
-  contributionFileDownloaded(companyId: string, id: string, kind: 'perkeso_txt' | 'perkeso_xlsm' | 'check_csv' | 'epf_csv'): Promise<unknown>;
+  contributionFileDownloaded(
+    companyId: string,
+    id: string,
+    kind: 'perkeso_txt' | 'perkeso_xlsm' | 'check_csv' | 'epf_csv',
+  ): Promise<unknown>;
   /** P170: a processed (locked) file is only marked submitted, or withdrawn with a reason for a correction. */
   contributionFileSubmitted(companyId: string, id: string, input: { to: 'perkeso' | 'epf'; ref: string }): Promise<unknown>;
   withdrawContributionFile(companyId: string, id: string, reason: string): Promise<unknown>;
@@ -922,7 +1164,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   panelBoard(): Promise<R<'panelBoard'>>;
   addPanelFirm(input: Parameters<PrimaService['addPanelFirm']>[1]): Promise<unknown>;
   panelFirmStep(id: string, action: 'review' | 'remove', note: string): Promise<unknown>;
-  adviserMoneyStep(id: string, action: Parameters<PrimaService['adviserMoneyStep']>[2], body: Parameters<PrimaService['adviserMoneyStep']>[3]): Promise<unknown>;
+  adviserMoneyStep(
+    id: string,
+    action: Parameters<PrimaService['adviserMoneyStep']>[2],
+    body: Parameters<PrimaService['adviserMoneyStep']>[3],
+  ): Promise<unknown>;
   delegationBoard(): Promise<R<'delegationBoard'>>;
   mandatoryLeaveBoard(year?: string): Promise<R<'mandatoryLeaveBoard'>>;
   lostBoard(companyId: string): Promise<R<'lostBoard'>>;
@@ -935,7 +1181,12 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   endMyOtherWebSessions(): Promise<{ ended: number }>;
   actingBoard(): Promise<R<'actingBoard'>>;
   addDelegation(companyId: string, input: Parameters<PrimaService['addDelegation']>[2]): Promise<unknown>;
-  delegationStep(id: string, action: Parameters<PrimaService['delegationStep']>[2], note: string, body?: Parameters<PrimaService['delegationStep']>[4]): Promise<unknown>;
+  delegationStep(
+    id: string,
+    action: Parameters<PrimaService['delegationStep']>[2],
+    note: string,
+    body?: Parameters<PrimaService['delegationStep']>[4],
+  ): Promise<unknown>;
   legalHoldBoard(): Promise<R<'legalHoldBoard'>>;
   placeLegalHold(matterId: string, input: Parameters<PrimaService['placeLegalHold']>[2]): Promise<unknown>;
   releaseLegalHold(id: string, reason: string): Promise<unknown>;
@@ -965,7 +1216,12 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   creditRepayment(loanId: string, no: number, amount: number, bankRef: string, paidOn: string): Promise<unknown>;
   creditChargeLodged(loanId: string, ssmRef: string, lodgedOn: string): Promise<unknown>;
   creditStamped(loanId: string, ref: string, on: string): Promise<unknown>;
-  creditCorrectCollateral(loanId: string, kind: CreditLoanInput['collateral'], agreementRef: string | null, reason: string): Promise<unknown>;
+  creditCorrectCollateral(
+    loanId: string,
+    kind: CreditLoanInput['collateral'],
+    agreementRef: string | null,
+    reason: string,
+  ): Promise<unknown>;
   creditCorrectRecord(loanId: string, input: CreditCorrectionInput): Promise<unknown>;
   creditDispute(loanId: string, action: 'raise' | 'close', note: string): Promise<unknown>;
   addCreditLoan(companyId: string, input: CreditLoanInput): Promise<unknown>;
@@ -980,7 +1236,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   /** One change; the request id makes a retry or a double tap safe. */
   itemAct(requestId: string, action: import('@prima/core').ItemAction): Promise<{ replay: boolean; result: unknown }>;
   /** P85: judge one scan before anything is saved; an item you may not see is "not found". */
-  itemScanCheck(purpose: import('@prima/core').ScanPurpose, contextId: string | null, entry: import('@prima/core').ScanEntry): Promise<ItemScanVerdict>;
+  itemScanCheck(
+    purpose: import('@prima/core').ScanPurpose,
+    contextId: string | null,
+    entry: import('@prima/core').ScanEntry,
+  ): Promise<ItemScanVerdict>;
   /** P85: find an item by a scanned code (sent in the body, never in the URL). */
   itemResolve(code: string): Promise<ItemPassport>;
   /** P98: an item list or stock report PDF (base64) read into rows and columns on the server, for the person to check. */
@@ -1002,7 +1262,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   actBoard(): Promise<ActBoard>;
   actMonthSummary(month?: string): Promise<ActMonthSummary>;
   raiseActFinding(input: ActFindingInput): Promise<unknown>;
-  actFindingStep(id: string, action: 'plan' | 'fixed' | 'check' | 'follow_up' | 'assign' | 'defer' | 'resume', body: ActFindingBody): Promise<unknown>;
+  actFindingStep(
+    id: string,
+    action: 'plan' | 'fixed' | 'check' | 'follow_up' | 'assign' | 'defer' | 'resume',
+    body: ActFindingBody,
+  ): Promise<unknown>;
   recordActAudit(input: ActAuditInput): Promise<unknown>;
   assignActWork(input: Parameters<PrimaService['assignActWork']>[1]): Promise<unknown>;
   setActReportForm(input: Parameters<PrimaService['setActReportForm']>[1]): Promise<unknown>;
@@ -1063,11 +1327,22 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   restoreRecord(kind: string, id: string, reason: string): Promise<unknown>;
   /** The Prima agent: fills a form from the person's words; Send runs the same action as its screen, as the person. */
   assistantHome(): Promise<Awaited<ReturnType<PrimaService['assistant']['home']>>>;
-  assistantUnderstand(input: { text: string; actionId?: string | null; lang?: string }): Promise<Awaited<ReturnType<PrimaService['assistant']['understand']>>>;
+  assistantUnderstand(input: {
+    text: string;
+    actionId?: string | null;
+    lang?: string;
+  }): Promise<Awaited<ReturnType<PrimaService['assistant']['understand']>>>;
   /** The online reader (kind 'assistant'): a filled draft, or why nothing was read ('off', 'limit', 'failed', 'not-needed'). */
-  assistantOnline(input: { text: string; actionId?: string | null; lang?: string }): Promise<{ online: string } & Partial<Omit<Awaited<ReturnType<PrimaService['assistant']['aiApply']>>, 'online'>>>;
+  assistantOnline(input: {
+    text: string;
+    actionId?: string | null;
+    lang?: string;
+  }): Promise<{ online: string } & Partial<Omit<Awaited<ReturnType<PrimaService['assistant']['aiApply']>>, 'online'>>>;
   assistantAct(op: 'send' | 'style' | 'forget' | 'skills' | 'retire', input: Record<string, unknown>): Promise<any>;
-  assistantLists(input: { actionId: string; values: Record<string, unknown> }): Promise<Awaited<ReturnType<PrimaService['assistant']['listsFor']>>>;
+  assistantLists(input: {
+    actionId: string;
+    values: Record<string, unknown>;
+  }): Promise<Awaited<ReturnType<PrimaService['assistant']['listsFor']>>>;
   archive(query: import('@prima/core').ArchiveQuery): Promise<Awaited<ReturnType<PrimaService['archive']['list']>>>;
   archiveStart(input: Record<string, unknown>): Promise<Awaited<ReturnType<PrimaService['archive']['start']>>>;
   archivePart(id: string, index: number, base64: string): Promise<unknown>;
@@ -1086,11 +1361,20 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   orgChart(): Promise<Awaited<ReturnType<PrimaService['org']['chart']>>>;
   /** Staff posts (Fauzan, 28 Nov 2026): the post map; the CoS, DCoS or CEO sets a post or job description lines. */
   orgPosts(): Promise<Awaited<ReturnType<PrimaService['posts']['map']>>>;
-  orgPostsAct(action: 'set' | 'clear' | 'note' | 'sector' | 'plan', input: Record<string, unknown>): Promise<unknown>;
+  orgPostsAct(
+    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end',
+    input: Record<string, unknown>,
+  ): Promise<unknown>;
   orgTraining(): Promise<Awaited<ReturnType<PrimaService['training']['board']>>>;
   orgTrainingAct(action: TrainingAction, input: Record<string, unknown>): Promise<unknown>;
   orgSetLine(input: { userId: string; managerId: string | null; reason: string; until?: string | null }): Promise<unknown>;
-  orgSetHead(input: { unit: string; headId: string | null; deputyId: string | null; reason: string; until?: string | null }): Promise<unknown>;
+  orgSetHead(input: {
+    unit: string;
+    headId: string | null;
+    deputyId: string | null;
+    reason: string;
+    until?: string | null;
+  }): Promise<unknown>;
   /** P141: add, rename or take away a department, or change who is in an added one. */
   orgSetUnit(input: OrgUnitInput): Promise<unknown>;
   accountsAct(action: 'submit' | 'decide', input: Record<string, unknown>): Promise<unknown>;
@@ -1114,7 +1398,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   amDecideLetter(unitId: string, followUpId: string, approve: boolean, note: string): Promise<unknown>;
   addSalesLead(companyId: string, input: SalesLeadInput): Promise<unknown>;
   salesLeadStep(id: string, action: SalesLeadAction, body: SalesLeadBody): Promise<unknown>;
-  corpAuditStep(id: string, action: 'planning' | 'pbc_received' | 'add_adjustment' | 'agree_adjustment' | 'signed', body: AuditStepBody): Promise<unknown>;
+  corpAuditStep(
+    id: string,
+    action: 'planning' | 'pbc_received' | 'add_adjustment' | 'agree_adjustment' | 'signed',
+    body: AuditStepBody,
+  ): Promise<unknown>;
   addLegalMatter(companyId: string, input: LegalMatterInput): Promise<unknown>;
   addCorpAudit(companyId: string, input: Parameters<PrimaService['addCorpAudit']>[2]): Promise<unknown>;
   addBcmSystem(input: Parameters<PrimaService['addBcmSystem']>[1]): Promise<unknown>;
@@ -1132,7 +1420,10 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   pdpaRequestStep(id: string, action: 'verify' | 'done' | 'refuse', note: string): Promise<unknown>;
   grcEvidence(id: string, on: string, ref: string): Promise<unknown>;
   grcCheck(id: string, ok: boolean, note: string): Promise<unknown>;
-  recordOshAssessment(siteId: string, input: { assessedOn: string; hazards: number; highRisks: number; controlsRef: string }): Promise<unknown>;
+  recordOshAssessment(
+    siteId: string,
+    input: { assessedOn: string; hazards: number; highRisks: number; controlsRef: string },
+  ): Promise<unknown>;
   submitWhistle(input: WhistleInput): Promise<{ code: string; handledBy: string }>;
   whistleStatus(code: string): Promise<R<'whistleStatus'>>;
   whistleReply(code: string, text: string, retaliation: boolean): Promise<unknown>;
@@ -1146,7 +1437,23 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   purStoreItems(companyId: string): Promise<PurStoreItems>;
   purStep(
     id: string,
-    action: 'quote' | 'online' | 'submit' | 'approve' | 'reject' | 'reopen' | 'order' | 'receive' | 'invoice' | 'post' | 'pay_online' | 'urgent_seen' | 'cancel' | 'return_open' | 'return_replaced' | 'return_credited',
+    action:
+      | 'quote'
+      | 'online'
+      | 'submit'
+      | 'approve'
+      | 'reject'
+      | 'reopen'
+      | 'order'
+      | 'receive'
+      | 'invoice'
+      | 'post'
+      | 'pay_online'
+      | 'urgent_seen'
+      | 'cancel'
+      | 'return_open'
+      | 'return_replaced'
+      | 'return_credited',
     body: PurStepBody,
   ): Promise<unknown>;
   purLinkItemSku(stockItemId: string, skuId: string | null, reason: string): Promise<unknown>;
@@ -1156,10 +1463,23 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   purOrderPdf(id: string): Promise<{ name: string; base64: string }>;
   confirmMyItem(id: string, received: boolean, note: string): Promise<unknown>;
   addPurSupplier(companyId: string, input: PurSupplierInput): Promise<unknown>;
-  purSupplierStep(id: string, action: 'verify_bank' | 'review' | 'coi' | 'abc' | 'block' | 'unblock', note: string, proof?: ProofInput[]): Promise<unknown>;
+  purSupplierStep(
+    id: string,
+    action: 'verify_bank' | 'review' | 'coi' | 'abc' | 'block' | 'unblock',
+    note: string,
+    proof?: ProofInput[],
+  ): Promise<unknown>;
   stockIssue(
     companyId: string,
-    input: { itemId: string; personId: string; qty: number; serial?: string; slip?: ProofInput[]; omUserId?: string; patrolPersonId?: string },
+    input: {
+      itemId: string;
+      personId: string;
+      qty: number;
+      serial?: string;
+      slip?: ProofInput[];
+      omUserId?: string;
+      patrolPersonId?: string;
+    },
   ): Promise<unknown>;
   handoverStep(
     id: string,
@@ -1175,9 +1495,28 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   ): Promise<unknown>;
   stockReturn(id: string, condition: 'good' | 'worn' | 'damaged' | 'lost', note: string): Promise<unknown>;
   uniformRequests(): Promise<UniformRequests>;
-  requestUniform(input: { staffNo: string; stockItemId: string; qty: number; reason: string; guardPays?: { receiptNo: string; amount: number } | null }): Promise<unknown>;
-  decideUniformRequest(id: string, action: 'issue' | 'refuse' | 'cancel', input: { note?: string; patrolPersonId?: string }): Promise<unknown>;
-  setGoodwillPrice(itemId: string, input: { charge?: 'rental' | 'sale'; rentalMonthly?: number | null; salePrice?: number | null; unitCost?: number | null; reason: string }): Promise<unknown>;
+  requestUniform(input: {
+    staffNo: string;
+    stockItemId: string;
+    qty: number;
+    reason: string;
+    guardPays?: { receiptNo: string; amount: number } | null;
+  }): Promise<unknown>;
+  decideUniformRequest(
+    id: string,
+    action: 'issue' | 'refuse' | 'cancel',
+    input: { note?: string; patrolPersonId?: string },
+  ): Promise<unknown>;
+  setGoodwillPrice(
+    itemId: string,
+    input: {
+      charge?: 'rental' | 'sale';
+      rentalMonthly?: number | null;
+      salePrice?: number | null;
+      unitCost?: number | null;
+      reason: string;
+    },
+  ): Promise<unknown>;
   decideGoodwillSale(itemId: string, input: { approve: boolean; reason: string }): Promise<unknown>;
   corpFilingStep(id: string, action: 'prepare' | 'lodge' | 'receipt', body: { ref?: string; on?: string }): Promise<unknown>;
   openCorpFiling(input: { companyId: string; title: string; dueOn: string; basis: string }): Promise<unknown>;
@@ -1190,16 +1529,22 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   raiseItTicket(input: ItTicketInput): Promise<unknown>;
   itTicketStep(id: string, action: 'take' | 'resolve', note: string): Promise<unknown>;
   itAct(action: string, input: Record<string, unknown>): Promise<unknown>;
-  hrItAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>;
-  itCleanupAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>;
-  itMetricsAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>;
-  itProcurementAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>;
-  itFinanceAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>;
-  itGuidanceBoard(expectedUserId: string): Promise<{userId:string;observedAt:string;board:ItBoard}>;
+  hrItAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown>;
+  itCleanupAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown>;
+  itMetricsAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown>;
+  itProcurementAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown>;
+  itFinanceAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown>;
+  itGuidanceBoard(expectedUserId: string): Promise<{ userId: string; observedAt: string; board: ItBoard }>;
   itManualAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown>;
   setItOnboardingStep(id: string, key: string, done: boolean, evidenceRef: string, expectedVersion: number): Promise<unknown>;
   setItTenderItem(id: string, index: number, done: boolean): Promise<unknown>;
-  setItAsset(id: string, status: 'in_use' | 'spare' | 'repair' | 'disposal_pending' | 'disposed', assignedTo: string | null, note: string, ewaste?: ItEwaste | null): Promise<unknown>;
+  setItAsset(
+    id: string,
+    status: 'in_use' | 'spare' | 'repair' | 'disposal_pending' | 'disposed',
+    assignedTo: string | null,
+    note: string,
+    ewaste?: ItEwaste | null,
+  ): Promise<unknown>;
   itMaintenance(id: string, kind: 'service' | 'repair', note: string, cost: number): Promise<unknown>;
   raiseItPurchase(input: ItPurchaseInput): Promise<unknown>;
   itPurchaseStep(id: string, action: 'approve' | 'reject' | 'receive', body: { note?: string }): Promise<unknown>;
@@ -1211,19 +1556,41 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   branchSettlementAct(id: string, action: 'approve' | 'return' | 'validate' | 'paid', body: Record<string, unknown>): Promise<unknown>;
   reviewBranchAction(id: string, decision: 'accepted' | 'reversed', note: string): Promise<unknown>;
   addBranchAgreement(branchId: string, input: BranchAgreementInput): Promise<unknown>;
-  setMobItem(id: string, itemId: string, status: 'open' | 'done' | 'risk_accepted', note: string, acceptedUntil: string | null, proof?: ProofInput[]): Promise<unknown>;
+  setMobItem(
+    id: string,
+    itemId: string,
+    status: 'open' | 'done' | 'risk_accepted',
+    note: string,
+    acceptedUntil: string | null,
+    proof?: ProofInput[],
+  ): Promise<unknown>;
   setCmsService(contractId: string, input: CmsServiceInput): Promise<unknown>;
   verifyCmsContact(contractId: string, index: number, version: number, note: string): Promise<unknown>;
   recordCmsTest(contractId: string, version: number, service: CmsServiceKind, siteId: string, note: string): Promise<unknown>;
-  acceptCmsService(contractId: string, who: 'operator' | 'client', version: number, input: { note?: string; clientName?: string; ref?: string }): Promise<unknown>;
+  acceptCmsService(
+    contractId: string,
+    who: 'operator' | 'client',
+    version: number,
+    input: { note?: string; clientName?: string; ref?: string },
+  ): Promise<unknown>;
   cmsCommissioning(): Promise<CmsCommissioning>;
-  contractStep(id: string, action: 'mobilise' | 'certify' | 'activate' | 'suspend' | 'resume' | 'terminate', note: string): Promise<unknown>;
+  contractStep(
+    id: string,
+    action: 'mobilise' | 'certify' | 'activate' | 'suspend' | 'resume' | 'terminate',
+    note: string,
+  ): Promise<unknown>;
   contractReview(id: string, day: 1 | 7 | 14 | 30, note: string, invoiceChecked: boolean): Promise<unknown>;
   addContract(input: ContractInput): Promise<unknown>;
   /** The site's posts made from the deployment proposal the contract's quotation carried (3 Dec 2026). */
   sitePostsFromContract(contractId: string, siteId: string): Promise<{ made: string[] }>;
   addContractVariation(id: string, input: VariationInput): Promise<unknown>;
-  setFinPack(companyId: string, pack: FinPackKind, itemId: string, status: 'todo' | 'prepared' | 'reviewed' | 'sent', comment?: string): Promise<unknown>;
+  setFinPack(
+    companyId: string,
+    pack: FinPackKind,
+    itemId: string,
+    status: 'todo' | 'prepared' | 'reviewed' | 'sent',
+    comment?: string,
+  ): Promise<unknown>;
   finDesk(): Promise<FinDesk>;
   financeToday(): Promise<Awaited<ReturnType<PrimaService['financeToday']>>>;
   /** My advances, cards and petty cash (anyone), and overdue staff advances (HR and Finance), 2 Nov 2026. */
@@ -1254,7 +1621,13 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   finControls(companyId: string, billPeriod?: string): Promise<FinControls>;
   finDashboard(): Promise<FinDashboard>;
   finUnbilled(month?: string): Promise<FinUnbilled>;
-  finClearUnbilled(input: { companyId: string; period: string; siteId: string; kind: FinUnbilled['companies'][number]['rows'][number]['flags'][number]['kind']; reason: string }): Promise<unknown>;
+  finClearUnbilled(input: {
+    companyId: string;
+    period: string;
+    siteId: string;
+    kind: FinUnbilled['companies'][number]['rows'][number]['flags'][number]['kind'];
+    reason: string;
+  }): Promise<unknown>;
   finSiteProfit(month?: string): Promise<FinSiteProfit>;
   finSetSiteTarget(input: { companyId: string | null; pct: number | null; reason: string }): Promise<unknown>;
   finSetSiteCosts(input: { rates: Record<string, number | null>; reason: string }): Promise<unknown>;
@@ -1263,19 +1636,68 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   sitePnl(month?: string): Promise<SitePnl>;
   profitControls(month?: string): Promise<ProfitControls>;
   profitControlAct(action: string, input: Record<string, unknown>): Promise<unknown>;
-  addSitePnlEntry(input: { siteId: string; month: string; kind: SitePnl['entryKinds'][number]['kind']; amount: number; ref: string; reason: string; reverses?: string | null; poRef?: string | null }): Promise<unknown>;
-  closeSitePnlMonth(input: { companyId: string; month: string; reason: string; reopen?: boolean; outstandingChecked?: boolean }): Promise<unknown>;
+  addSitePnlEntry(input: {
+    siteId: string;
+    month: string;
+    kind: SitePnl['entryKinds'][number]['kind'];
+    amount: number;
+    ref: string;
+    reason: string;
+    reverses?: string | null;
+    poRef?: string | null;
+  }): Promise<unknown>;
+  closeSitePnlMonth(input: {
+    companyId: string;
+    month: string;
+    reason: string;
+    reopen?: boolean;
+    outstandingChecked?: boolean;
+  }): Promise<unknown>;
   /** The FD or the CEO sets HQ administration, bad debt provision and financing rates (percent of income) from a quarter. */
-  setSiteOverheadRates(input: { rates: { hqAdminPct?: number | null; badDebtPct?: number | null; financingPct?: number | null }; from?: string; reason: string }): Promise<unknown>;
+  setSiteOverheadRates(input: {
+    rates: { hqAdminPct?: number | null; badDebtPct?: number | null; financingPct?: number | null };
+    from?: string;
+    reason: string;
+  }): Promise<unknown>;
   clearSiteCostFlags(input: { siteId: string; month: string; reason: string }): Promise<unknown>;
-  recordActCostCheck(input: { siteId: string; month: string; result: 'clear' | 'bloated'; bloatedRm?: number; people?: string[]; reason: string }): Promise<unknown>;
-  recordSpotCheck(input: { siteId: string; month: string; on: string; seen: number; expected: number; ref: string; reason: string }): Promise<unknown>;
+  recordActCostCheck(input: {
+    siteId: string;
+    month: string;
+    result: 'clear' | 'bloated';
+    bloatedRm?: number;
+    people?: string[];
+    reason: string;
+  }): Promise<unknown>;
+  recordSpotCheck(input: {
+    siteId: string;
+    month: string;
+    on: string;
+    seen: number;
+    expected: number;
+    ref: string;
+    reason: string;
+  }): Promise<unknown>;
   model4bHoldAct(input: { step: 'act_verified' | 'lift' | 'impose'; ref?: string; reason: string }): Promise<unknown>;
   model4bMonthApprove(input: { month: string; reason: string }): Promise<unknown>;
-  recordSiteTeamMark(input: { siteId: string; kind: 'credit' | 'kpi' | 'collection' | 'weights'; people?: { id: string; role: 'om' | 'supervisor' | 'patrol'; weight: number }[]; month: string; reason: string; originators?: { id: string; weight: number }[]; marketingDept?: boolean; parts?: Partial<Record<SitePnl['kpiParts'][number]['key'], number | null>>; patrolRef?: string; paid?: boolean; receiptRef?: string }): Promise<unknown>;
+  recordSiteTeamMark(input: {
+    siteId: string;
+    kind: 'credit' | 'kpi' | 'collection' | 'weights';
+    people?: { id: string; role: 'om' | 'supervisor' | 'patrol'; weight: number }[];
+    month: string;
+    reason: string;
+    originators?: { id: string; weight: number }[];
+    marketingDept?: boolean;
+    parts?: Partial<Record<SitePnl['kpiParts'][number]['key'], number | null>>;
+    patrolRef?: string;
+    paid?: boolean;
+    receiptRef?: string;
+  }): Promise<unknown>;
   /** SQL Account posting link (Build 1, 13 Nov 2026): the queue, codes and exceptions; sending stays off until switched on. */
   finSqlPosting(): Promise<FinSqlPosting>;
-  finSqlPostingAct(kind: 'switch' | 'code' | 'exception' | 'paste' | 'file' | 'send' | 'check', input: Record<string, unknown>): Promise<unknown>;
+  finSqlPostingAct(
+    kind: 'switch' | 'code' | 'exception' | 'paste' | 'file' | 'send' | 'check',
+    input: Record<string, unknown>,
+  ): Promise<unknown>;
   finChecksTodo(): Promise<Record<string, Partial<Record<FinCheckSection, number>>>>;
   finPack(companyId: string, period?: string): Promise<FinPack>;
   finControlAction(companyId: string, area: FinControlArea, action: string, input: Record<string, unknown>): Promise<unknown>;
@@ -1292,12 +1714,21 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   staffPayStep(runId: string, action: StaffPayAction, body: StaffPayStepBody): Promise<unknown>;
   staffPayExport(runId: string, kind: StaffPayFile): Promise<{ filename: string; body: string; note: string; encoding?: 'base64' }>;
   /** My HR: HR records a submission to KWSP, PERKESO, LHDN or the zakat body (with the portal's reference). */
-  staffPayFiled(runId: string, input: { body: import('@prima/core').StaffPayFilingBody; reference: string; date: string; note?: string; reason?: string }): Promise<unknown>;
+  staffPayFiled(
+    runId: string,
+    input: { body: import('@prima/core').StaffPayFilingBody; reference: string; date: string; note?: string; reason?: string },
+  ): Promise<unknown>;
   guardPayroll(): Promise<GuardPayBoard>;
   sharedOfficerPay(period?: string | null): Promise<SharedOfficerPay>;
   mcPanelNames(): Promise<{ names: string[] }>;
   claimKmSuggestion(date: string, vehicle: string): Promise<{ km: number | null; from: string | null }>;
-  recordSharedOfficerRecharge(input: { period: string; officerId: string; companyId: string; sqlRef: string; note?: string }): Promise<unknown>;
+  recordSharedOfficerRecharge(input: {
+    period: string;
+    officerId: string;
+    companyId: string;
+    sqlRef: string;
+    note?: string;
+  }): Promise<unknown>;
   guardPayRun(runId: string): Promise<GuardPayRunView>;
   myGuardPayslips(): Promise<GuardPaySlips>;
   prepareGuardPay(companyId: string, period: string, holidays?: { date: string; label: string }[]): Promise<unknown>;
@@ -1306,8 +1737,25 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   importGuardPayLines(runId: string, body: GuardPayImportBody): Promise<GuardPayImportResult>;
   setGuardPayPreparers(companyId: string, userIds: string[], reason: string): Promise<unknown>;
   guardPayStep(runId: string, action: GuardPayAction, body: GuardPayStepBody): Promise<unknown>;
-  guardPayExport(runId: string, kind: GuardPayFile): Promise<{ filename: string; body: string; note: string }>;
-  guardPayCash(runId: string, personId: string, action: GuardPayCashAction, body: { reason?: string; give?: boolean; on?: string; proof?: ProofInput[]; transactionSpecific?: boolean; amount?: number; signedByPersonId?: string }): Promise<unknown>;
+  guardPayExport(
+    runId: string,
+    kind: GuardPayFile,
+    opts?: { jaPaidChecked?: boolean },
+  ): Promise<{ filename: string; body: string; note: string }>;
+  guardPayCash(
+    runId: string,
+    personId: string,
+    action: GuardPayCashAction,
+    body: {
+      reason?: string;
+      give?: boolean;
+      on?: string;
+      proof?: ProofInput[];
+      transactionSpecific?: boolean;
+      amount?: number;
+      signedByPersonId?: string;
+    },
+  ): Promise<unknown>;
   recordPayConsent(personId: string, body: PayConsentInput): Promise<unknown>;
   payConsentsWaiting(): Promise<R<'payConsentsWaiting'>>;
   statutoryBoard(): Promise<R<'statutoryBoard'>>;
@@ -1322,15 +1770,28 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   payGuardAdvance(id: string, body: { bankRef?: string; paidOn?: string }): Promise<unknown>;
   guardLoans(input: { companyId?: string | null }): Promise<GuardLoanBoard>;
   recordGuardLoan(body: GuardLoanInput): Promise<unknown>;
-  guardLoanStep(id: string, action: 'decide' | 'payout' | 'cancel', body: { decision?: string; note?: string; bankRef?: string; paidOn?: string }): Promise<unknown>;
+  guardLoanStep(
+    id: string,
+    action: 'decide' | 'payout' | 'cancel',
+    body: { decision?: string; note?: string; bankRef?: string; paidOn?: string },
+  ): Promise<unknown>;
   waiveClientSlip(accountId: string, period: string, reason: string): Promise<unknown>;
-  clientInvoice(accountId: string, period: string, channel: 'hand' | 'email' | 'portal', amount: number | null, proof: ProofInput[]): Promise<unknown>;
+  clientInvoice(
+    accountId: string,
+    period: string,
+    channel: 'hand' | 'email' | 'portal',
+    amount: number | null,
+    proof: ProofInput[],
+  ): Promise<unknown>;
   clientWorkAck(accountId: string, input: ClientWorkAckInput): Promise<unknown>;
   setInvoicePortal(accountId: string, portal: string | null): Promise<unknown>;
   /** Client report links (Fauzan, 3 Nov 2026): read-only, expiring, one client's own sites. */
   clientShareLinks(accountId: string): Promise<ClientShareLinksView>;
   clientPortalBoard(): Promise<ClientPortalBoard>;
-  createClientShareLink(accountId: string, input: { recipient: string; from: string; to: string; days: number }): Promise<{ link: ClientShareLink; url: string | null }>;
+  createClientShareLink(
+    accountId: string,
+    input: { recipient: string; from: string; to: string; days: number },
+  ): Promise<{ link: ClientShareLink; url: string | null }>;
   revokeClientShareLink(accountId: string, linkId: string, reason: string): Promise<unknown>;
   previewClientShareLink(accountId: string, linkId: string): Promise<ClientShareReport>;
   expenseBoard(): Promise<ExpenseBoard>;
@@ -1358,8 +1819,22 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   answerClientRenewal(accountId: string, input: Parameters<PrimaService['answerClientRenewal']>[2]): Promise<unknown>;
   clientContact(accountId: string, kind: 'visit' | 'meeting' | 'call', note: string): Promise<unknown>;
   clientReport(accountId: string, period: string, proof: ProofInput[]): Promise<unknown>;
-  clientRating(accountId: string, score: number, comment: string, input: { from: string; via: 'meeting' | 'visit' | 'call' | 'email' | 'form'; proof?: ProofInput[] }): Promise<unknown>;
-  clientComplaint(accountId: string, input: { from: string; via: 'meeting' | 'visit' | 'call' | 'email' | 'form'; what: string; siteId?: string | null; proof?: ProofInput[] }): Promise<unknown>;
+  clientRating(
+    accountId: string,
+    score: number,
+    comment: string,
+    input: { from: string; via: 'meeting' | 'visit' | 'call' | 'email' | 'form'; proof?: ProofInput[] },
+  ): Promise<unknown>;
+  clientComplaint(
+    accountId: string,
+    input: {
+      from: string;
+      via: 'meeting' | 'visit' | 'call' | 'email' | 'form';
+      what: string;
+      siteId?: string | null;
+      proof?: ProofInput[];
+    },
+  ): Promise<unknown>;
   resolveClientComplaint(accountId: string, complaintId: string, resolution: string, proof?: ProofInput[]): Promise<unknown>;
   clientBilling(accountId: string, input: { invoicedTo: string | null; overdueAmount: number; overdueDays: number }): Promise<unknown>;
   fleetBoard(): Promise<FleetBoard>;
@@ -1378,7 +1853,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   decideVehicleRequest(requestId: string, ok: boolean, vehicleId: string | null, note: string): Promise<unknown>;
   vehicleOut(vehicleId: string, requestId: string | null, km: number, driver?: string, driverUserId?: string | null): Promise<unknown>;
   fleetRecords(): Promise<FleetRecordsView>;
-  fleetRecordAct(op: 'accident' | 'summons' | 'licence' | 'close' | 'recover', input: Record<string, unknown>, proof: ProofInput[]): Promise<unknown>;
+  fleetRecordAct(
+    op: 'accident' | 'summons' | 'licence' | 'close' | 'recover',
+    input: Record<string, unknown>,
+    proof: ProofInput[],
+  ): Promise<unknown>;
   vehicleIn(vehicleId: string, km: number, note: string): Promise<unknown>;
   recordVehicleWork(vehicleId: string, input: VehicleWorkInput, proof: ProofInput[]): Promise<unknown>;
   fileMonitoringConsent(personId: string, proof: ProofInput[]): Promise<unknown>;
@@ -1387,12 +1866,18 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   setStaffPin(personId: string, pin: string): Promise<unknown>;
   /** Guards' own phones (GUARD_PHONE=on): a one-time enrolment code, the company's phones, retire one, the CMS board. */
   guardPhoneCode(personId: string): Promise<GuardPhoneCode>;
-  guardPhoneCodes(companyId: string, personIds?: string[]): Promise<{ codes: GuardPhoneCode[]; skipped: { personId: string; name: string; why: string }[] }>;
+  guardPhoneCodes(
+    companyId: string,
+    personIds?: string[],
+  ): Promise<{ codes: GuardPhoneCode[]; skipped: { personId: string; name: string; why: string }[] }>;
   guardPhones(companyId: string): Promise<GuardPhoneList>;
   revokeGuardPhone(phoneId: string, reason: string): Promise<unknown>;
   cmsGuardPhones(): Promise<GuardPhoneBoard>;
   /** Offboarding: HR, the HR Director or the CEO closes a Prima account from today or a later day. */
-  closeAccess(userId: string, input: { from: string | null; reason: string }): Promise<{ userId: string; from: string; grantsEnded: number }>;
+  closeAccess(
+    userId: string,
+    input: { from: string | null; reason: string },
+  ): Promise<{ userId: string; from: string; grantsEnded: number }>;
   pdpaBoard(): Promise<PdpaBoard>;
   openPdpaCase(input: PdpaCaseInput): Promise<unknown>;
   pdpaStep(caseId: string, step: PdpaStepName, note: string, proof: ProofInput[]): Promise<unknown>;
@@ -1455,7 +1940,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   decideLeave(id: string, approve: boolean, note: string): Promise<unknown>;
   setMandatoryLeave(year: string, days: number, staff: { userId: string; post: string }[], reason: string): Promise<unknown>;
   closeLostItem(id: string, action: string, to: string, note: string, proof: unknown[]): Promise<unknown>;
-  logLostItem(companyId: string, input: { siteId: string | null; what: string; where: string; foundOn: string; foundBy: string; keptAt: string }, proof: unknown[]): Promise<unknown>;
+  logLostItem(
+    companyId: string,
+    input: { siteId: string | null; what: string; where: string; foundOn: string; foundBy: string; keptAt: string },
+    proof: unknown[],
+  ): Promise<unknown>;
   keyStep(id: string, action: string, to: string, note: string): Promise<unknown>;
   addKey(companyId: string, siteId: string | null, label: string, copies: number): Promise<unknown>;
   endActing(id: string, note: string): Promise<unknown>;
@@ -1465,17 +1954,40 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   withdrawExpense(id: string, reason: string): Promise<unknown>;
   expenseToProcurement(id: string): Promise<{ ref: string }>;
   callOffTrip(id: string, reason: string): Promise<unknown>;
-  payReviewAct(companyId: string, year: string, action: 'open' | 'line' | 'submit' | 'approve' | 'return' | 'consent' | 'apply', body: Record<string, unknown>): Promise<unknown>;
-  companyStatusAct(companyId: string, action: 'set' | 'tick' | 'close', body: { status?: string; reason?: string; tick?: string; ref?: string }): Promise<unknown>;
+  payReviewAct(
+    companyId: string,
+    year: string,
+    action: 'open' | 'line' | 'submit' | 'approve' | 'return' | 'consent' | 'apply',
+    body: Record<string, unknown>,
+  ): Promise<unknown>;
+  companyStatusAct(
+    companyId: string,
+    action: 'set' | 'tick' | 'close',
+    body: { status?: string; reason?: string; tick?: string; ref?: string },
+  ): Promise<unknown>;
   cancelArmedJob(id: string, reason: string): Promise<unknown>;
-  caseClientClaim(id: string, action: 'record' | 'agree' | 'dispute' | 'drop' | 'settle' | 'recover', body: Record<string, unknown>): Promise<unknown>;
-  caseInsurance(id: string, body: { action: 'claim' | 'no_claim'; policyId?: string; amountClaimed?: number; note?: string }): Promise<unknown>;
+  caseClientClaim(
+    id: string,
+    action: 'record' | 'agree' | 'dispute' | 'drop' | 'settle' | 'recover',
+    body: Record<string, unknown>,
+  ): Promise<unknown>;
+  caseInsurance(
+    id: string,
+    body: { action: 'claim' | 'no_claim'; policyId?: string; amountClaimed?: number; note?: string },
+  ): Promise<unknown>;
   confirmContractPrice(id: string, note: string): Promise<unknown>;
   withdrawFlex(id: string, note: string): Promise<unknown>;
   changeStaffClaim(id: string, action: 'return' | 'withdraw', note: string): Promise<unknown>;
-  staffPayFixAct(runId: string, action: 'arrears' | 'repay' | 'approve' | 'refuse' | 'paid', body: { fixId?: string; personId?: string; amount?: number; reason?: string; note?: string; bankRef?: string; paidOn?: string }): Promise<unknown>;
+  staffPayFixAct(
+    runId: string,
+    action: 'arrears' | 'repay' | 'approve' | 'refuse' | 'paid',
+    body: { fixId?: string; personId?: string; amount?: number; reason?: string; note?: string; bankRef?: string; paidOn?: string },
+  ): Promise<unknown>;
   changeLeave(id: string, action: 'withdrawn' | 'cancelled' | 'cut_short', note: string, lastDay?: string | null): Promise<unknown>;
-  setPatrolInterval(siteId: string, input: { minutes: number | null; note: string }): Promise<{ siteId: string; intervalMin: number; clientSet: boolean }>;
+  setPatrolInterval(
+    siteId: string,
+    input: { minutes: number | null; note: string },
+  ): Promise<{ siteId: string; intervalMin: number; clientSet: boolean }>;
   roster(siteId: string, from: IsoDate, days: number): Promise<Roster>;
   candidates(shiftId: string, q?: string): Promise<Candidates>;
   assign(shiftId: string, personId: string | null): Promise<{ warnings: { message: string }[] }>;
@@ -1495,7 +2007,10 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   raiseCase(input: RaiseCaseInput): Promise<Case>;
   addCasePhoto(caseId: string, input: PhotoInput): Promise<unknown>;
   siteVisits(siteId: string): Promise<SiteVisits>;
-  startSiteVisit(siteId: string, input: { lat: number | null; lng: number | null; accuracyM: number | null; purpose: string }): Promise<unknown>;
+  startSiteVisit(
+    siteId: string,
+    input: { lat: number | null; lng: number | null; accuracyM: number | null; purpose: string },
+  ): Promise<unknown>;
   addVisitPhoto(visitId: string, input: PhotoInput): Promise<unknown>;
   closeSiteVisit(visitId: string, findings: string): Promise<unknown>;
   /** Offline site survey: what the phone keeps for no signal, the list, one survey, and the steps of sending it. */
@@ -1513,11 +2028,20 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   /** P78: enter a new tender for the company. */
   addTender(companyId: string, input: NewTender): Promise<Tender>;
   quotationAction(quotationId: string, action: QuotationAction, note?: string): Promise<Quotation>;
-  correctQuotation(quotationId: string, input: { guards: number; hoursPerDay: 8 | 12; ratePerGuard: number; validUntil: string; reason: string }): Promise<Quotation>;
+  correctQuotation(
+    quotationId: string,
+    input: { guards: number; hoursPerDay: 8 | 12; ratePerGuard: number; validUntil: string; reason: string },
+  ): Promise<Quotation>;
   updateTender(tenderId: string, status: TenderStatus): Promise<Tender>;
   tenderProtocol(): Promise<TenderProtocolView>;
   setTenderProtocol(input: TenderProtocolInput): Promise<unknown>;
-  doTenderStep(tenderId: string, stepId: string, note: string, proof: ProofInput[], opts?: { status?: 'done' | 'na'; ref?: string; paperIds?: string[] }): Promise<unknown>;
+  doTenderStep(
+    tenderId: string,
+    stepId: string,
+    note: string,
+    proof: ProofInput[],
+    opts?: { status?: 'done' | 'na'; ref?: string; paperIds?: string[] },
+  ): Promise<unknown>;
   doTenderSteps(tenderId: string, stepIds: string[], note: string): Promise<unknown>;
   confirmTenderNa(tenderId: string, stepId: string, accept: boolean, note: string): Promise<unknown>;
   undoTenderStep(tenderId: string, stepId: string): Promise<unknown>;
@@ -1533,8 +2057,15 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   confirmTenderBidFile(tenderId: string, fileId: string): Promise<unknown>;
   tenderBotRead(tenderId: string): Promise<{ id: string; ok: true; filled: string[]; warnings: string[]; finds: number }>;
   addTenderKkmChecklist(tenderId: string): Promise<{ id: string; ok: true }>;
-  setTenderKkm(tenderId: string, input: { answers?: KkmAnswers; ourMonthly?: number | null; variancePct?: number | null }): Promise<{ id: string; ok: true }>;
-  tenderBotFile(tenderId: string, fileId: string, source: { paperId?: string; paperIds?: string[]; kind?: 'EXPERIENCE' | 'GUARDS' | 'OPERATION_PLAN' }): Promise<unknown>;
+  setTenderKkm(
+    tenderId: string,
+    input: { answers?: KkmAnswers; ourMonthly?: number | null; variancePct?: number | null },
+  ): Promise<{ id: string; ok: true }>;
+  tenderBotFile(
+    tenderId: string,
+    fileId: string,
+    source: { paperId?: string; paperIds?: string[]; kind?: 'EXPERIENCE' | 'GUARDS' | 'OPERATION_PLAN' },
+  ): Promise<unknown>;
   tenderBidPack(tenderId: string): Promise<{ name: string; data: string; files: number; missing: string[] }>;
   reviewTenderChecklist(tenderId: string, input: Parameters<PrimaService['reviewTenderChecklist']>[2]): Promise<unknown>;
   verifyTender(tenderId: string, approve: boolean, note: string): Promise<unknown>;
@@ -1544,13 +2075,32 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   startMarketingDesk(from: string, note: string): Promise<unknown>;
   setNoEntryReason(companyId: string, reason: string): Promise<unknown>;
   companyPapers(companyId: string): Promise<CompanyPapers>;
-  addCompanyPaper(companyId: string, input: { kind: string; title?: string; period?: string; issuedOn?: string; expiresOn?: string; note?: string }, proof: ProofInput[]): Promise<unknown>;
+  addCompanyPaper(
+    companyId: string,
+    input: { kind: string; title?: string; period?: string; issuedOn?: string; expiresOn?: string; note?: string },
+    proof: ProofInput[],
+  ): Promise<unknown>;
   recordTenderHours(tenderId: string, hours: number, note: string): Promise<unknown>;
   sendTenderToIt(tenderId: string, kind: 'tender' | 'quotation', codes: string[], items: string[]): Promise<unknown>;
   answerTenderAiFlag(tenderId: string, flagId: string, status: 'FIXED' | 'NOT_NEEDED', note: string): Promise<unknown>;
-  startProposal(input: { companyId: string; client: string; title: string; scope: string; contact: string; sendBy: string; guards: number; sites: number }): Promise<unknown>;
+  startProposal(input: {
+    companyId: string;
+    client: string;
+    title: string;
+    scope: string;
+    contact: string;
+    sendBy: string;
+    guards: number;
+    sites: number;
+  }): Promise<unknown>;
   nameTenderAttendee(tenderId: string, kind: TenderAttendanceKind, attendee: string, mofNamed: boolean): Promise<unknown>;
-  recordTenderAttendance(tenderId: string, kind: TenderAttendanceKind, attended: boolean, note: string, proof: ProofInput[]): Promise<unknown>;
+  recordTenderAttendance(
+    tenderId: string,
+    kind: TenderAttendanceKind,
+    attended: boolean,
+    note: string,
+    proof: ProofInput[],
+  ): Promise<unknown>;
   tenderCounter(): Promise<TenderCounter>;
   tenderOpportunities(): Promise<TenderOpportunities>;
   recordTenderOpportunity(input: OpportunityInput): Promise<unknown>;
@@ -1598,7 +2148,12 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   setStaffLeaveVc(body: { on: boolean; scope?: 'all' | 'unpaid'; reason: string }): Promise<unknown>;
   cashStandIn(): Promise<CashStandInView>;
   setCashStandIn(body: Record<string, unknown>): Promise<unknown>;
-  setApprovalLimits(body: { claimsMax: number | null; purchasesMax: number | null; onlineBuyMax?: number | null; comment: string }): Promise<unknown>;
+  setApprovalLimits(body: {
+    claimsMax: number | null;
+    purchasesMax: number | null;
+    onlineBuyMax?: number | null;
+    comment: string;
+  }): Promise<unknown>;
   regionalOps(region?: string): Promise<RegionalOps>;
   govOpsMonitor(month?: string): Promise<GovOpsMonitor>;
   privateOpsMonitor(month?: string): Promise<GovOpsMonitor>;
@@ -1606,7 +2161,15 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   managementFeeBills(month?: string): Promise<ManagementFeeBills>;
   setManagementFee(
     companyId: string,
-    input: { chargedBy: string; kind: 'percent' | 'fixed' | 'end'; value?: number; agreementRef?: string; reason: string; from?: string; inSiteProfit?: boolean },
+    input: {
+      chargedBy: string;
+      kind: 'percent' | 'fixed' | 'end';
+      value?: number;
+      agreementRef?: string;
+      reason: string;
+      from?: string;
+      inSiteProfit?: boolean;
+    },
   ): Promise<unknown>;
   hrMonitor(): Promise<HrMonitor>;
   insurance(): Promise<Insurance>;
@@ -1623,12 +2186,18 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   setCmsReadinessAnswer(siteId: string, key: string, input: CmsAnswerInput): Promise<CmsReadinessResult>;
   saveCmsReadinessDevice(siteId: string, input: CmsDeviceInput): Promise<CmsReadinessResult>;
   removeCmsReadinessDevice(siteId: string, deviceId: string, reason: string): Promise<CmsReadinessResult>;
-  reviewCmsReadiness(siteId: string, input: { decision: 'pass' | 'return'; note: string; fingerprint: string }): Promise<CmsReadinessResult>;
+  reviewCmsReadiness(
+    siteId: string,
+    input: { decision: 'pass' | 'return'; note: string; fingerprint: string },
+  ): Promise<CmsReadinessResult>;
   updateCmsSettings(patch: CmsSettingsPatch): Promise<unknown>;
   cmsOvertime(period: string): Promise<Awaited<ReturnType<PrimaService['cmsOvertime']>>>;
   approveCmsOvertime(body: { period: string; staffId: string; reason: string }): Promise<unknown>;
   planCmsRoster(days: number): Promise<unknown>;
-  uploadCmsRoster(input: { fileName: string; rows: Record<string, string>[] }): Promise<{ fileName: string; assigned: number; rejected: { line: number; staff: string; reason: string }[] }>;
+  uploadCmsRoster(input: {
+    fileName: string;
+    rows: Record<string, string>[];
+  }): Promise<{ fileName: string; assigned: number; rejected: { line: number; staff: string; reason: string }[] }>;
   recordCmsHandover(shiftId: string, note: string, agree?: boolean): Promise<unknown>;
   giveCmsHandover(shiftId: string, note: string): Promise<unknown>;
   cmsSeatClockIn(shiftId: string): Promise<unknown>;
@@ -1680,7 +2249,10 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   homeFiguresBoard(siteId: string, q?: { kind?: 'day' | 'month'; from?: string }): Promise<HomeFiguresBoard>;
   homeFiguresSend(siteId: string, input: HomeFiguresInput): Promise<unknown>;
   homeReportSend(id: string, note: string): Promise<unknown>;
-  gateDrillRecord(siteId: string, input: { kind: 'offline_1h' | 'offline_24h' | 'spare_swap'; passed: boolean; note: string }): Promise<unknown>;
+  gateDrillRecord(
+    siteId: string,
+    input: { kind: 'offline_1h' | 'offline_24h' | 'spare_swap'; passed: boolean; note: string },
+  ): Promise<unknown>;
   gateWalkinAsk(input: GateWalkinInput): Promise<R<'gateWalkinAsk'>>;
   gateCallRequest(input: { requestId: string; unitLabel: string }): Promise<unknown>;
   gateRefuse(input: GateRefuseInput): Promise<R<'gateRefuse'>>;
@@ -1714,7 +2286,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   nameRbaCommittee(input: RbaCommitteeInput): Promise<unknown>;
   rbaTraceBoard(companyId: string): Promise<RbaTraceBoard>;
   runRbaTrace(companyId: string, period: string): Promise<unknown>;
-  settleRbaTraceRow(reviewId: string, personId: string, input: { kind: 'explained' | 'corrected' | 'finding'; note: string }): Promise<unknown>;
+  settleRbaTraceRow(
+    reviewId: string,
+    personId: string,
+    input: { kind: 'explained' | 'corrected' | 'finding'; note: string },
+  ): Promise<unknown>;
   workerFiles(companyId: string): Promise<WorkerFilesBoard>;
   ethicsBoard(companyId?: string | null): Promise<EthicsBoard>;
   signEthicsDeclaration(input: EthicsInput): Promise<unknown>;
@@ -1772,19 +2348,41 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   amWhatsAppSettle(unitId: string, reminderId: string, outcome: 'went' | 'resend' | 'drop', reason: string): Promise<unknown>;
   amWhatsAppRun(): Promise<{ queued: number; cancelled: number; sent: number; failed: number; sending: boolean }>;
   arms(companyId: string): Promise<ArmsDetail>;
-  issueFirearm(input: { shiftId: string; firearmId: string; rounds: number; witness: { staffNo: string; pin: string }; rfidScan?: string | null }): Promise<unknown>;
-  returnFirearm(movementId: string, input: { roundsReturned: number; witness: { staffNo: string; pin: string }; rfidScan?: string | null }): Promise<{ caseRef: string | null }>;
+  issueFirearm(input: {
+    shiftId: string;
+    firearmId: string;
+    rounds: number;
+    witness: { staffNo: string; pin: string };
+    rfidScan?: string | null;
+  }): Promise<unknown>;
+  returnFirearm(
+    movementId: string,
+    input: { roundsReturned: number; witness: { staffNo: string; pin: string }; rfidScan?: string | null },
+  ): Promise<{ caseRef: string | null }>;
   planArmedJob(input: ArmedJobInput): Promise<unknown>;
   updateArmedJob(id: string, status: ArmedJobStatus, note: string): Promise<unknown>;
   escalateFirearm(movementId: string): Promise<Case>;
-  countVault(vaultId: string, input: { counted: number; witness: { staffNo: string; pin: string } }): Promise<{ expected: number; counted: number; ok: boolean; caseRef: string | null }>;
+  countVault(
+    vaultId: string,
+    input: { counted: number; witness: { staffNo: string; pin: string } },
+  ): Promise<{ expected: number; counted: number; ok: boolean; caseRef: string | null }>;
   // Cleaning planner, site fittings, Inventory site board and guard/officer duty plans (4 Nov 2026).
   // Guard roster engine (Part O, 13-14 Nov 2026).
   guardRosterSites(companyId: string): Promise<{ id: string; code: string; name: string }[]>;
   guardRosterBoard(siteId: string, month: string): Promise<GuardRosterBoard>;
   myGuardRoster(month: string): Promise<MyGuardRoster>;
   rosterAct(name: RosterActName, args: unknown[]): Promise<unknown>;
-  proposeGuardRoster(siteId: string, month: string, input: { pattern: '5on2off' | '6on1off' | '4on2off'; personIds: string[]; teams?: 'fixed' | 'swap_weekly'; teamOf?: Record<string, string>; restDayOf?: Record<string, number> }): Promise<GuardRosterProposal>;
+  proposeGuardRoster(
+    siteId: string,
+    month: string,
+    input: {
+      pattern: '5on2off' | '6on1off' | '4on2off';
+      personIds: string[];
+      teams?: 'fixed' | 'swap_weekly';
+      teamOf?: Record<string, string>;
+      restDayOf?: Record<string, number>;
+    },
+  ): Promise<GuardRosterProposal>;
   cleaningBoard(date?: IsoDate): Promise<CleaningBoard>;
   cleaningSite(siteId: string, date?: IsoDate): Promise<CleaningSiteView>;
   cleaningProof(siteId: string, docId: string): Promise<CleaningProofView>;
@@ -1793,22 +2391,41 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   cleaningPlan(siteId: string, date: IsoDate, absentIds: string[]): Promise<unknown>;
   cleaningPublish(siteId: string, date: IsoDate): Promise<unknown>;
   cleaningRecord(siteId: string, date: IsoDate, input: CleaningRecordInput): Promise<unknown>;
-  cleaningDelivery(siteId: string, input: { date: IsoDate; supplies: StockLineInput[]; equipment: StockLineInput[]; note: string }): Promise<unknown>;
-  cleaningReceive(siteId: string, entryId: string, input: { supplies: StockLineInput[]; equipment: StockLineInput[]; note: string; proof: CleaningProofInput }): Promise<unknown>;
-  cleaningStockCheck(siteId: string, input: { date: IsoDate; supplies: StockLineInput[]; equipment: StockLineInput[]; note: string; proof: CleaningProofInput }): Promise<unknown>;
+  cleaningDelivery(
+    siteId: string,
+    input: { date: IsoDate; supplies: StockLineInput[]; equipment: StockLineInput[]; note: string },
+  ): Promise<unknown>;
+  cleaningReceive(
+    siteId: string,
+    entryId: string,
+    input: { supplies: StockLineInput[]; equipment: StockLineInput[]; note: string; proof: CleaningProofInput },
+  ): Promise<unknown>;
+  cleaningStockCheck(
+    siteId: string,
+    input: { date: IsoDate; supplies: StockLineInput[]; equipment: StockLineInput[]; note: string; proof: CleaningProofInput },
+  ): Promise<unknown>;
   cleaningClientSlip(siteId: string, input: CleaningSlipInput): Promise<unknown>;
   cleaningMonthly(siteId: string, month: string): Promise<CleaningMonthly>;
   inventorySites(): Promise<InventorySites>;
   siteKit(siteId: string): Promise<SiteKitView>;
   saveSiteKit(siteId: string, items: unknown[], expectedVersion: number | null): Promise<unknown>;
-  recordSiteKit(siteId: string, input: { kind: 'install' | 'check'; date: IsoDate; lines: unknown[]; note: string; proof: CleaningProofInput }, expectedVersion: number): Promise<unknown>;
+  recordSiteKit(
+    siteId: string,
+    input: { kind: 'install' | 'check'; date: IsoDate; lines: unknown[]; note: string; proof: CleaningProofInput },
+    expectedVersion: number,
+  ): Promise<unknown>;
   approveSiteGift(siteId: string, input: { ref: string; qty: number; reason: string }): Promise<unknown>;
   closeOutList(siteId: string): Promise<CloseOutView>;
   recordTakeBack(siteId: string, input: { date: IsoDate; lines: unknown[]; note: string; proof: CleaningProofInput }): Promise<unknown>;
   confirmTakeBackReceipt(siteId: string, recordId: string, input: { lines: unknown[]; note: string }): Promise<unknown>;
   /** Returned kit (3 Dec 2026): usable or not, gift or destroy, the rest back into store stock. */
   sortTakeBack(siteId: string, recordId: string, input: { lines: unknown[]; note: string }): Promise<unknown>;
-  settleMissing(siteId: string, recordId: string, itemId: string, input: { action: 'explain' | 'recovered' | 'write_off'; note: string; proof?: CleaningProofInput | null }): Promise<unknown>;
+  settleMissing(
+    siteId: string,
+    recordId: string,
+    itemId: string,
+    input: { action: 'explain' | 'recovered' | 'write_off'; note: string; proof?: CleaningProofInput | null },
+  ): Promise<unknown>;
   dutyPosts(siteId: string, date: IsoDate): Promise<DutyPostsView>;
   publishDutyPosts(siteId: string, date: IsoDate): Promise<unknown>;
   saveDutyTerms(siteId: string, terms: GuardTermsInput, expectedVersion: number | null): Promise<unknown>;
@@ -1874,7 +2491,6 @@ export class ApiError extends Error {
   }
 }
 
-
 // ---------- Hand-overs between departments and real-data import (connect-departments, 2 Nov 2026) ----------
 export type OrgInbox = Awaited<ReturnType<PrimaService['orgLinks']['inbox']>>;
 export type OrgMap = Awaited<ReturnType<PrimaService['orgLinks']['map']>> & { rollouts?: { key: string; label: string }[] };
@@ -1892,12 +2508,21 @@ export interface OrgClient {
   map(): Promise<OrgMap>;
   importTemplate(kind: ImportKind): Promise<OrgImportTemplate>;
   importPreview(kind: ImportKind, companyId: string | null, csv: string, opts?: ImportOptions): Promise<OrgImportPreview>;
-  importCommit(kind: ImportKind, companyId: string | null, csv: string, fingerprint: string, opts?: ImportOptions): Promise<OrgImportReceipt>;
+  importCommit(
+    kind: ImportKind,
+    companyId: string | null,
+    csv: string,
+    fingerprint: string,
+    opts?: ImportOptions,
+  ): Promise<OrgImportReceipt>;
   /** P90: whether the optional AI helper is on here, and its suggestions from column names and value shapes only. */
   importAiState(): Promise<{ on: boolean }>;
   importLoads(): Promise<OrgImportLoads>;
   importOk(id: string, comment: string): Promise<unknown>;
-  importAiColumns(kind: ImportKind, columns: { index: number; header: string; shapes: string[] }[]): Promise<{ matches: { index: number; field: string }[]; source: string }>;
+  importAiColumns(
+    kind: ImportKind,
+    columns: { index: number; header: string; shapes: string[] }[],
+  ): Promise<{ matches: { index: number; field: string }[]; source: string }>;
 }
 
 export type CmsCommissioning = R<'cmsCommissioning'>;
@@ -1948,7 +2573,14 @@ export interface GuardTermsInput {
   minCheckpoints: number;
   officerVisitDays: number | null;
   dailyReportBy: string | null;
-  guardRules?: { maxAge: number | null; malaysiansOnly: boolean; csgWithinMonths: number | null; vettingWithinWorkingDays: number | null; urineTestWithinDays: number | null; maxRelatives: number | null } | null;
+  guardRules?: {
+    maxAge: number | null;
+    malaysiansOnly: boolean;
+    csgWithinMonths: number | null;
+    vettingWithinWorkingDays: number | null;
+    urineTestWithinDays: number | null;
+    maxRelatives: number | null;
+  } | null;
 }
 export type CmsReadinessBoard = R<'cmsReadiness'>;
 export type CmsReadinessResult = R<'setCmsReadinessAnswer'>;
@@ -1992,7 +2624,12 @@ export interface StaffLeaveVcView {
 export type TrainingAction = 'step' | 'track-start' | 'track-sign' | 'handover' | 'handover-answer';
 
 /** How a leave decider checked an MC with the clinic (rule LEAVE-MC-CHECK). */
-export interface McClinicCheckInput { how: 'phone' | 'email' | 'portal' | 'visit'; contact: string; result: 'confirmed' | 'not_confirmed'; note?: string }
+export interface McClinicCheckInput {
+  how: 'phone' | 'email' | 'portal' | 'visit';
+  contact: string;
+  result: 'confirmed' | 'not_confirmed';
+  note?: string;
+}
 
 /** What the clocking files online reader did: off, over the month's cap, failed, nothing to do, or used. */
 export type ClockAiResult = { online: 'off' | 'limit' | 'failed' | 'not-needed' | 'used'; linesRead: number; suggested: number };

@@ -8,6 +8,8 @@ import { REGIONS } from './regions';
 import { RULES } from './rules';
 import { MONEY_POSTS } from './integrity';
 import { canHeadSector } from './sectors';
+import { canSetRunBy, companiesRunBy, runByCompanyId } from './company-office';
+import type { RunLink } from './company-office';
 import type { PostSector } from './sectors';
 import { BadRequest, NotFound } from './service';
 import type { Store } from './store';
@@ -89,7 +91,12 @@ const DOTTED: Record<string, { to: string; what: string }[]> = {
   admin_exec: [{ to: 'hr', what: 'People desk: HR records, leave and claims follow HR' }],
   ops_regional: [{ to: 'company_manager', what: "Each company's guards, sites and clients; the company controls" }],
   ops_om: [{ to: 'company_manager', what: "Each company's guards, sites and clients; the company controls" }],
-  patrol_officer: [{ to: 'company_manager', what: 'A shared officer works for every company they patrol; Guard pay shows each company\'s share by its guards' }],
+  patrol_officer: [
+    {
+      to: 'company_manager',
+      what: "A shared officer works for every company they patrol; Guard pay shows each company's share by its guards",
+    },
+  ],
   cms: [{ to: 'company_manager', what: 'Monitors only; the company controls' }],
   hr: [{ to: 'company_manager', what: "Enters HR records for each company's office staff" }],
   finance_leader: [{ to: 'company_manager', what: 'Serves the companies the FD assigns to the team' }],
@@ -109,64 +116,667 @@ const P = (
   duties: string[],
   approves: string[],
   basis: string,
-): PostDef => ({ key, label, unit, group, reportsTo, planned, duties, approves, basis, settable: ACCOUNT_TEMPLATES.some((t) => t.key === key), dotted: DOTTED[key] ?? [] });
+): PostDef => ({
+  key,
+  label,
+  unit,
+  group,
+  reportsTo,
+  planned,
+  duties,
+  approves,
+  basis,
+  settable: ACCOUNT_TEMPLATES.some((t) => t.key === key),
+  dotted: DOTTED[key] ?? [],
+});
 const one = { min: 1, max: 1 };
 const n = (min: number, max = min) => ({ min, max });
 
 /** Every post in the group, top down. */
 export const POSTS: readonly PostDef[] = Object.freeze([
-  P('chairman', 'Chairman', 'Group board', 'leaders', [], one, ['Leads the group board.', 'Sees group data.', 'Consents where a rule names the Chairman (variation orders above the limit).'], ['Board consents'], 'Group data access, Fauzan 26 Oct 2026'),
-  P('vice_chairman', 'Vice Chairman', 'Group board', 'leaders', [], one, ['Sees group data.', 'Consents to staff salary amounts, promotions and allowance changes after the HR Director.'], ['Salary amount consent', 'Promotion consent', 'Allowance consent'], 'Salary approval, Fauzan 26 Oct and 3 Nov 2026'),
-  P('ceo', 'Chief Executive Officer', 'Group', 'leaders', [], one, ['Owner and master admin of every system and domain.', 'Sees everything; Do today and Monitor on the Executive home.', 'Final rung of the escalation ladders (P1 only).', 'Runs the database modules release and the switch-ons.'], ['Payments (with the FD)', 'Vacancies', 'Leaders\' accounts', 'Bulk data loads', 'Procurement (with the COO)'], 'CEO, Fauzan 26 Oct 2026'),
-  P('coo', 'Chief Operating Officer', 'Group', 'leaders', ['ceo'], one, ['Runs operations, IT, Arms Control and Marketing, and the company offices not yet in a sector.', 'Publishes memos to all guards and officers.', 'Oversees Transport.', 'Final approval of office requests and staff payroll after the CoS.'], ['Guard and officer salaries', 'Staff payroll (after the CoS)', 'Office requests (final)', 'IT purchases', 'Procurement (with the CEO)'], 'Salary approval 26 Oct 2026; org chart 23 Nov 2026'),
-  P('finance_director', 'Finance Director', 'Finance', 'leaders', ['ceo'], one, ['Runs Finance and the 7 Finance teams; sets the teams each year and assigns each company to a team.', 'Keeps SQL Account fully used.', 'Statutory payments and zakat.', 'Delegates work to the Account Manager.'], ['Payments (FD or CEO)', 'Daily cash pay', 'Statutory and zakat payments', 'Credit limits (with the CEO)'], 'Finance department, Fauzan 27 Oct 2026'),
-  P('cos', 'Chief of Staff (HR Director)', 'Chief of Staff office', 'leaders', ['ceo'], one, ['HR Director: governs HR in every company.', 'Publishes memos to all staff.', 'Approves staff claims, staff payroll and pay changes.', 'Sets lines and posts in the org chart; names unit heads.', 'Sets which office runs a company.'], ['Staff payroll', 'Pay changes', 'Office leave (HR decides)', 'Office requests', 'Accounts and access', 'Staff posts'], 'HR Director, Fauzan 27 Oct 2026'),
-  P('deputy_cos', 'Deputy Chief of Staff (HR Director)', 'Chief of Staff office', 'leaders', ['cos'], one, ['HR Director with the Chief of Staff.', 'Stands in for what the CoS hands over.'], ['As the Chief of Staff, except their own'], 'HR Director, Fauzan 27 Oct 2026'),
-  P('act_director', 'ACT Director', 'ACT (Audit, Compliance and Transformation)', 'leaders', ['ceo', 'chairman'], one, ['Sees everything, to audit it.', 'Leads audit, compliance and transformation across the group.', 'Reports to the Chairman and the CEO: the audit plan, findings and the ACT Director\'s appointment go to both; day-to-day admin (leave, claims) to the CEO.', 'Publishes ACT timings.'], ['ACT findings and investigations'], 'ACT department, Fauzan 27 Oct and 2 Nov 2026; Fauzan 28 Nov 2026: "Yes. Chairman and ceo also"'),
-  P('sector_head', 'Sector Head (also a Company Manager)', 'Company sector', 'company', ['ceo'], null, ['Leads up to 5 licensed companies\' heads, and still heads their own company.', 'The other company heads in the sector report to them: their work, leave and claims come here.', 'Set on the Staff posts screen by the CEO or the HR Director.'], ['As line manager of the company heads in the sector'], 'Fauzan, 28 Nov 2026: "We create sector head direct to ceo. Sector head cover 5 companies head. Sector head is also companies head"'),
-  P('ogm', 'Operations General Manager (government)', 'Goodwill Empire (government operations)', 'operations', ['coo'], one, ['Runs government operations, 7 regions and the store team.', 'Enters government sites.', 'Heads Procurement and Inventory and Transport.', 'Puts patrolling officers under an OM or Regional OM.'], ['Escalated government cases', 'Goodwill equipment rental and sale'], 'Goodwill Empire, Fauzan 2 Nov 2026'),
-  P('ops_director', 'Operations Director (private)', 'Sasa Team (private operations)', 'operations', ['coo'], one, ['Runs private operations.', 'Puts private-side patrolling officers under an OM or Regional OM.'], ['Escalated private cases'], 'Private operations study, 23 Nov 2026'),
-  P('ops_regional', 'Regional Operations Manager', 'Operations', 'operations', ['ogm', 'ops_director'], null, ['Covers several companies\' sites in their regions.', 'Confirms cases escalated by the OMs.', 'Watches attendance and no-shows across the region.'], ['Case confirmation'], 'Org roles and case escalation, 24-25 Oct 2026'),
-  P('ops_om', 'Operations Manager (OM)', 'Operations', 'operations', ['ops_regional'], null, ['Covers the sites in their states.', 'Acts on a guard no-show after 15 minutes; arranges a replacement.', 'Guard leave and profile for guards and officers.', 'Cleaning and guard duty plans, site stock, monthly client acknowledgement.'], ['Guard leave', 'Officer tasks with proof'], 'Guard profile and attendance, 25-27 Oct 2026'),
-  P('patrol_officer', 'Patrolling officer', 'Operations', 'operations', ['ops_om'], null, ['Patrols up to 60 guards across their sites.', 'Verifies site cases with photo proof.', 'Works in the JA app for guard patrols.'], ['Case verification'], 'Patrol officers, 25 Oct 2026 (stays in the JA app)'),
-  P('site_officer', 'Site officer (stationed)', 'Operations', 'operations', ['patrol_officer'], null, ['Leads the guards at one site.', 'Reports cases first, with photo proof.'], [], 'Case escalation, 25 Oct 2026 (stays in the JA app)'),
-  P('ops_staff', 'Operations staff (head office)', 'Operations', 'operations', ['coo'], null, ['Supports group operations monitoring.'], [], 'Accounts and Access, 15 Nov 2026'),
-  P('it_manager', 'IT Manager', 'IT (Merdeka Network)', 'central', ['coo'], one, ['Supervises IT (non-technical).', 'Checks all IT work, including the IT Lead\'s; nobody checks their own.', 'Prepares accounts and access.'], ['IT work checks', 'IT purchases (then the COO)'], 'IT department, Fauzan 27-31 Oct 2026'),
-  P('it_lead', 'IT Lead', 'IT (Merdeka Network)', 'central', ['it_manager'], one, ['Leads technical IT work: devices, domains, websites, helpdesk.', 'Prepares accounts and access.'], [], 'IT department, Fauzan 27-28 Oct 2026'),
-  P('it_executive', 'IT Executive', 'IT (Merdeka Network)', 'central', ['it_lead'], n(4), ['Helpdesk tickets, devices, staff onboarding, M365 training.', 'Prepares accounts and access.'], [], 'IT department, Fauzan 27 Oct 2026'),
-  P('finance_deputy_director', 'Deputy Finance Director (also leads a Finance team)', 'Finance', 'central', ['finance_director'], one, ['Leads the 7 Finance team leaders for the FD, so the FD keeps the bank, SQL Account, auditor and tax packs.', 'Still leads their own Finance team.', 'Named in the Org chart as deputy of Finance; must be a Finance team leader.'], ['Team leaders\' work before the FD'], 'Fauzan, 28 Nov 2026: "Yes and he also one of finance team"'),
-  P('finance_leader', 'Finance team leader', 'Finance', 'central', ['finance_deputy_director'], n(7), ['Leads one of the 7 Finance teams for the companies the FD assigns.', 'Bank, payments, auditor and tax packs for those companies.'], ['Team checks before the FD'], 'Finance department, Fauzan 27 Oct 2026'),
-  P('finance_deputy', 'Finance team deputy', 'Finance', 'central', ['finance_leader'], n(7), ['Stands in for the team leader; second check on the team\'s work.'], [], 'Finance department, Fauzan 27 Oct 2026'),
-  P('finance_data_entry', 'Finance data entry', 'Finance', 'central', ['finance_deputy'], n(14), ['Keys the team\'s companies into SQL Account.'], [], 'Finance department, Fauzan 27 Oct 2026'),
-  P('finance_account_manager', 'Finance Account Manager', 'Finance', 'central', ['finance_director'], one, ['Does what the FD delegates in Finance Settings, for the companies named there.'], ['Only what the FD delegates'], 'Fauzan 23 Nov 2026: "It sit below FD, it do what FD delegated"'),
-  P('finance_staff', 'Finance staff (no team)', 'Finance', 'central', ['finance_director'], null, ['Finance work outside a team (for example asset finance).'], [], 'Org structure, 23 Nov 2026'),
-  P('credit_officer', 'Credit officer', 'Finance', 'central', ['finance_director'], one, ['Watches PWVSB financing to the companies.'], ['Credit checks'], 'V8 and V10 masterplans'),
-  P('hr', 'HR staff (HR Administrator)', 'HR', 'central', ['cos'], null, ['Enters HR records for office staff in every company; companies monitor only.', 'Prepares pay changes, leave, claims and accounts and access.', 'Sees the whole org chart.'], [], 'HR Phase 3, Fauzan 1 Nov 2026'),
-  P('cos_office', 'Chief of Staff office staff', 'Chief of Staff office', 'central', ['cos'], null, ['Supports the Chief of Staff.'], [], 'Accounts and Access, 15 Nov 2026'),
-  P('fwm_manager', 'FWM Manager', 'Foreign Worker Management', 'central', ['cos'], one, ['Owns permits and renewals for every foreign worker.', 'First rung of the renewal ladder (120, 90, 60 days).'], ['FWM tasks with proof'], 'FWM design, Fauzan 26 Oct 2026'),
-  P('fwm_deputy', 'FWM Deputy Manager', 'Foreign Worker Management', 'central', ['fwm_manager'], one, ['Stands in for the FWM Manager.'], [], 'FWM design, Fauzan 26 Oct 2026'),
-  P('fwm_executive', 'FWM Executive', 'Foreign Worker Management', 'central', ['fwm_deputy'], n(3), ['Permit papers, renewals, FOMEMA, levy and hostel follow-up.'], [], 'FWM design, Fauzan 26 Oct 2026'),
-  P('fwm_despatch', 'FWM driver cum despatch', 'Foreign Worker Management', 'central', ['fwm_manager'], one, ['Carries papers and runs errands; never opens worker records or payslips.'], [], 'FWM design, Fauzan 26 Oct 2026'),
-  P('proc_manager', 'Inventory Manager', 'Procurement and Inventory', 'central', ['ogm'], one, ['Runs procurement and the stores.', 'Sets Goodwill\'s rental and sale prices.'], ['Stock and price changes'], 'Procurement, Fauzan 27 Oct and 2 Nov 2026'),
-  P('proc_executive', 'Procurement executive', 'Procurement and Inventory', 'central', ['proc_manager'], one, ['Gets 3 quotes plus an online price for each purchase.'], [], 'Procurement, Fauzan 27 Oct 2026'),
-  P('proc_storekeeper', 'Storekeeper', 'Procurement and Inventory', 'central', ['proc_executive'], n(2), ['Issues and returns stock; counts the store.'], [], 'Procurement, Fauzan 27 Oct 2026'),
-  P('act_manager', 'ACT Manager', 'ACT (Audit, Compliance and Transformation)', 'central', ['act_director'], one, ['Leads ACT work across both teams; second checker.'], ['Second check on ACT findings'], 'C6, Fauzan 11 Nov 2026'),
-  P('act_auditor', 'ACT Auditor', 'ACT (Audit, Compliance and Transformation)', 'central', ['act_manager'], n(2), ['Audits the workflows of their team (team 1 or 2).'], [], 'ACT department, Fauzan 2 Nov 2026'),
-  P('act_enforcement', 'ACT Enforcement officer', 'ACT (Audit, Compliance and Transformation)', 'central', ['act_manager'], n(2), ['Follows up ACT findings in their team (team 1 or 2).'], [], 'ACT department, Fauzan 2 Nov 2026'),
-  P('arms_control', 'Arms Control', 'Arms Control', 'central', ['coo'], null, ['Arms only: vault, issue and return with RFID, armed jobs, suppliers and price catalogue.', 'Assigns police help and records it with proof.', 'CMS roster and settings.'], ['Armed job plans'], 'Arms Control, Fauzan 25 Oct 2026'),
-  P('cms', 'CMS command centre', 'CMS', 'central', ['arms_control'], null, ['24/7 monitoring: 1 Head Control and 1 Monitor Officer per shift.', 'Monitors only; the company controls.'], [], 'CMS, Fauzan 25 Oct 2026'),
-  P('transport', 'Transport', 'Perfect Global Logistics (transport)', 'central', ['ogm'], null, ['Vehicles, fuel and subsidy cards, fill-up checks.'], ['Vehicle requests'], 'Fleet, 5 Nov 2026; org chart 23 Nov 2026'),
-  P('pdpa', 'PDPA office', 'PDPA', 'central', ['ops_director'], null, ['All PDPA matters, including client advice and paper consent.', 'Turns on the face and location consent gate.'], ['PDPA requests'], 'PDPA officer, 26 Oct 2026; under the Operations Director, Fauzan 28 Nov 2026'),
-  P('legal', 'Legal', 'Legal', 'central', ['cos'], null, ['Legal matters and legal holds for the group companies.'], [], 'V9 corporate admin'),
-  P('director_office', 'Director Office (DOA)', 'Director Office', 'central', ['cos'], null, ['Tender checklists, weekly and monthly reports, meetings, minutes and deadlines.', 'Sets per report which parts must be there.'], [], 'DOA role, 25 Oct 2026; monthly reports 23 Nov 2026'),
-  P('marketing_manager', 'Marketing Manager', 'Marketing', 'central', ['coo'], one, ['Prepares and lodges every tender in each company\'s name.', 'Allows the sites the tender watcher reads.'], ['Tender work (never commercial approval)'], 'Marketing tender desk, Fauzan 22-23 Nov 2026'),
-  P('marketing_deputy', 'Deputy Marketing Manager', 'Marketing', 'central', ['marketing_manager'], one, ['Stands in for the Marketing Manager.'], [], 'Marketing tender desk, Fauzan 22-23 Nov 2026'),
-  P('marketing_executive', 'Tender Executive (Marketing)', 'Marketing', 'central', ['marketing_deputy'], n(7), ['Prepares tenders for the 5 to 6 companies they hold access to.'], [], 'Marketing tender desk, Fauzan 22-23 Nov 2026'),
-  P('asset_director', 'Asset Director', 'Asset Management', 'central', ['coo'], one, ['Runs the rental units, resorts, orchards and training facility.', 'Approves reminder letters and notices of demand.'], ['Rent reminder letters', 'Notices of demand'], 'Asset Management, Fauzan 26 Oct 2026'),
-  P('asset_staff', 'Asset Management staff', 'Asset Management', 'central', ['asset_director'], null, ['Rental units, payments, inspections and works under the Asset Director.'], [], 'Asset Management, Fauzan 26 Oct 2026'),
-  P('company_manager', 'Company Manager or GM', 'Company office', 'company', ['sector_head', 'coo'], { min: 1, max: 1, perCompany: true }, ['Heads one licensed company\'s office.', 'Sets the owner and backup of each office desk.', 'Approves time slips and office leave of their staff; requests office consumables and utilities.', 'Approves the company\'s tenders once.'], ['Company tenders', 'Office requests (first step)', 'Time slips'], 'Company office, Fauzan 2 Nov 2026; under a sector head (the COO where no sector is set), Fauzan 28 Nov 2026'),
-  P('admin_exec', 'Admin executive (company office)', 'Company office', 'company', ['company_manager'], { min: 2, max: 8, perCompany: true }, ['Holds the office desks the head gives: people, clients, tenders, licences, cases, office.'], [], 'Company office, Fauzan 2 Nov 2026'),
-  P('branch_manager', 'Branch Manager', 'Company branch', 'company', ['company_manager'], null, ['Runs one branch: staff HR, purchases the company watches.'], [], 'Branch JV rules, Fauzan 4 Nov 2026'),
+  P(
+    'chairman',
+    'Chairman',
+    'Group board',
+    'leaders',
+    [],
+    one,
+    ['Leads the group board.', 'Sees group data.', 'Consents where a rule names the Chairman (variation orders above the limit).'],
+    ['Board consents'],
+    'Group data access, Fauzan 26 Oct 2026',
+  ),
+  P(
+    'vice_chairman',
+    'Vice Chairman',
+    'Group board',
+    'leaders',
+    [],
+    one,
+    ['Sees group data.', 'Consents to staff salary amounts, promotions and allowance changes after the HR Director.'],
+    ['Salary amount consent', 'Promotion consent', 'Allowance consent'],
+    'Salary approval, Fauzan 26 Oct and 3 Nov 2026',
+  ),
+  P(
+    'ceo',
+    'Chief Executive Officer',
+    'Group',
+    'leaders',
+    [],
+    one,
+    [
+      'Owner and master admin of every system and domain.',
+      'Sees everything; Do today and Monitor on the Executive home.',
+      'Final rung of the escalation ladders (P1 only).',
+      'Runs the database modules release and the switch-ons.',
+    ],
+    ['Payments (with the FD)', 'Vacancies', "Leaders' accounts", 'Bulk data loads', 'Procurement (with the COO)'],
+    'CEO, Fauzan 26 Oct 2026',
+  ),
+  P(
+    'coo',
+    'Chief Operating Officer',
+    'Group',
+    'leaders',
+    ['ceo'],
+    one,
+    [
+      'Runs operations, IT, Arms Control and Marketing, and the company offices not yet in a sector.',
+      'Publishes memos to all guards and officers.',
+      'Oversees Transport.',
+      'Final approval of office requests and staff payroll after the CoS.',
+    ],
+    [
+      'Guard and officer salaries',
+      'Staff payroll (after the CoS)',
+      'Office requests (final)',
+      'IT purchases',
+      'Procurement (with the CEO)',
+    ],
+    'Salary approval 26 Oct 2026; org chart 23 Nov 2026',
+  ),
+  P(
+    'finance_director',
+    'Finance Director',
+    'Finance',
+    'leaders',
+    ['ceo'],
+    one,
+    [
+      'Runs Finance and the 7 Finance teams; sets the teams each year and assigns each company to a team.',
+      'Keeps SQL Account fully used.',
+      'Statutory payments and zakat.',
+      'Delegates work to the Account Manager.',
+    ],
+    ['Payments (FD or CEO)', 'Daily cash pay', 'Statutory and zakat payments', 'Credit limits (with the CEO)'],
+    'Finance department, Fauzan 27 Oct 2026',
+  ),
+  P(
+    'cos',
+    'Chief of Staff (HR Director)',
+    'Chief of Staff office',
+    'leaders',
+    ['ceo'],
+    one,
+    [
+      'HR Director: governs HR in every company.',
+      'Publishes memos to all staff.',
+      'Approves staff claims, staff payroll and pay changes.',
+      'Sets lines and posts in the org chart; names unit heads.',
+      'Sets which office runs a company.',
+    ],
+    ['Staff payroll', 'Pay changes', 'Office leave (HR decides)', 'Office requests', 'Accounts and access', 'Staff posts'],
+    'HR Director, Fauzan 27 Oct 2026',
+  ),
+  P(
+    'deputy_cos',
+    'Deputy Chief of Staff (HR Director)',
+    'Chief of Staff office',
+    'leaders',
+    ['cos'],
+    one,
+    ['HR Director with the Chief of Staff.', 'Stands in for what the CoS hands over.'],
+    ['As the Chief of Staff, except their own'],
+    'HR Director, Fauzan 27 Oct 2026',
+  ),
+  P(
+    'act_director',
+    'ACT Director',
+    'ACT (Audit, Compliance and Transformation)',
+    'leaders',
+    ['ceo', 'chairman'],
+    one,
+    [
+      'Sees everything, to audit it.',
+      'Leads audit, compliance and transformation across the group.',
+      "Reports to the Chairman and the CEO: the audit plan, findings and the ACT Director's appointment go to both; day-to-day admin (leave, claims) to the CEO.",
+      'Publishes ACT timings.',
+    ],
+    ['ACT findings and investigations'],
+    'ACT department, Fauzan 27 Oct and 2 Nov 2026; Fauzan 28 Nov 2026: "Yes. Chairman and ceo also"',
+  ),
+  P(
+    'sector_head',
+    'Sector Head (also a Company Manager)',
+    'Company sector',
+    'company',
+    ['ceo'],
+    null,
+    [
+      "Leads up to 5 licensed companies' heads, and still heads their own company.",
+      'The other company heads in the sector report to them: their work, leave and claims come here.',
+      'Set on the Staff posts screen by the CEO or the HR Director.',
+    ],
+    ['As line manager of the company heads in the sector'],
+    'Fauzan, 28 Nov 2026: "We create sector head direct to ceo. Sector head cover 5 companies head. Sector head is also companies head"',
+  ),
+  P(
+    'ogm',
+    'Operations General Manager (government)',
+    'Goodwill Empire (government operations)',
+    'operations',
+    ['coo'],
+    one,
+    [
+      'Runs government operations, 7 regions and the store team.',
+      'Enters government sites.',
+      'Heads Procurement and Inventory and Transport.',
+      'Puts patrolling officers under an OM or Regional OM.',
+    ],
+    ['Escalated government cases', 'Goodwill equipment rental and sale'],
+    'Goodwill Empire, Fauzan 2 Nov 2026',
+  ),
+  P(
+    'ops_director',
+    'Operations Director (private)',
+    'Sasa Team (private operations)',
+    'operations',
+    ['coo'],
+    one,
+    ['Runs private operations.', 'Puts private-side patrolling officers under an OM or Regional OM.'],
+    ['Escalated private cases'],
+    'Private operations study, 23 Nov 2026',
+  ),
+  P(
+    'ops_regional',
+    'Regional Operations Manager',
+    'Operations',
+    'operations',
+    ['ogm', 'ops_director'],
+    null,
+    [
+      "Covers several companies' sites in their regions.",
+      'Confirms cases escalated by the OMs.',
+      'Watches attendance and no-shows across the region.',
+    ],
+    ['Case confirmation'],
+    'Org roles and case escalation, 24-25 Oct 2026',
+  ),
+  P(
+    'ops_om',
+    'Operations Manager (OM)',
+    'Operations',
+    'operations',
+    ['ops_regional'],
+    null,
+    [
+      'Covers the sites in their states.',
+      'Acts on a guard no-show after 15 minutes; arranges a replacement.',
+      'Guard leave and profile for guards and officers.',
+      'Cleaning and guard duty plans, site stock, monthly client acknowledgement.',
+    ],
+    ['Guard leave', 'Officer tasks with proof'],
+    'Guard profile and attendance, 25-27 Oct 2026',
+  ),
+  P(
+    'patrol_officer',
+    'Patrolling officer',
+    'Operations',
+    'operations',
+    ['ops_om'],
+    null,
+    ['Patrols up to 60 guards across their sites.', 'Verifies site cases with photo proof.', 'Works in the JA app for guard patrols.'],
+    ['Case verification'],
+    'Patrol officers, 25 Oct 2026 (stays in the JA app)',
+  ),
+  P(
+    'site_officer',
+    'Site officer (stationed)',
+    'Operations',
+    'operations',
+    ['patrol_officer'],
+    null,
+    ['Leads the guards at one site.', 'Reports cases first, with photo proof.'],
+    [],
+    'Case escalation, 25 Oct 2026 (stays in the JA app)',
+  ),
+  P(
+    'ops_staff',
+    'Operations staff (head office)',
+    'Operations',
+    'operations',
+    ['coo'],
+    null,
+    ['Supports group operations monitoring.'],
+    [],
+    'Accounts and Access, 15 Nov 2026',
+  ),
+  P(
+    'it_manager',
+    'IT Manager',
+    'IT (Merdeka Network)',
+    'central',
+    ['coo'],
+    one,
+    [
+      'Supervises IT (non-technical).',
+      "Checks all IT work, including the IT Lead's; nobody checks their own.",
+      'Prepares accounts and access.',
+    ],
+    ['IT work checks', 'IT purchases (then the COO)'],
+    'IT department, Fauzan 27-31 Oct 2026',
+  ),
+  P(
+    'it_lead',
+    'IT Lead',
+    'IT (Merdeka Network)',
+    'central',
+    ['it_manager'],
+    one,
+    ['Leads technical IT work: devices, domains, websites, helpdesk.', 'Prepares accounts and access.'],
+    [],
+    'IT department, Fauzan 27-28 Oct 2026',
+  ),
+  P(
+    'it_executive',
+    'IT Executive',
+    'IT (Merdeka Network)',
+    'central',
+    ['it_lead'],
+    n(4),
+    ['Helpdesk tickets, devices, staff onboarding, M365 training.', 'Prepares accounts and access.'],
+    [],
+    'IT department, Fauzan 27 Oct 2026',
+  ),
+  P(
+    'finance_deputy_director',
+    'Deputy Finance Director (also leads a Finance team)',
+    'Finance',
+    'central',
+    ['finance_director'],
+    one,
+    [
+      'Leads the 7 Finance team leaders for the FD, so the FD keeps the bank, SQL Account, auditor and tax packs.',
+      'Still leads their own Finance team.',
+      'Named in the Org chart as deputy of Finance; must be a Finance team leader.',
+    ],
+    ["Team leaders' work before the FD"],
+    'Fauzan, 28 Nov 2026: "Yes and he also one of finance team"',
+  ),
+  P(
+    'finance_leader',
+    'Finance team leader',
+    'Finance',
+    'central',
+    ['finance_deputy_director'],
+    n(7),
+    ['Leads one of the 7 Finance teams for the companies the FD assigns.', 'Bank, payments, auditor and tax packs for those companies.'],
+    ['Team checks before the FD'],
+    'Finance department, Fauzan 27 Oct 2026',
+  ),
+  P(
+    'finance_deputy',
+    'Finance team deputy',
+    'Finance',
+    'central',
+    ['finance_leader'],
+    n(7),
+    ["Stands in for the team leader; second check on the team's work."],
+    [],
+    'Finance department, Fauzan 27 Oct 2026',
+  ),
+  P(
+    'finance_data_entry',
+    'Finance data entry',
+    'Finance',
+    'central',
+    ['finance_deputy'],
+    n(14),
+    ["Keys the team's companies into SQL Account."],
+    [],
+    'Finance department, Fauzan 27 Oct 2026',
+  ),
+  P(
+    'finance_account_manager',
+    'Finance Account Manager',
+    'Finance',
+    'central',
+    ['finance_director'],
+    one,
+    ['Does what the FD delegates in Finance Settings, for the companies named there.'],
+    ['Only what the FD delegates'],
+    'Fauzan 23 Nov 2026: "It sit below FD, it do what FD delegated"',
+  ),
+  P(
+    'finance_staff',
+    'Finance staff (no team)',
+    'Finance',
+    'central',
+    ['finance_director'],
+    null,
+    ['Finance work outside a team (for example asset finance).'],
+    [],
+    'Org structure, 23 Nov 2026',
+  ),
+  P(
+    'credit_officer',
+    'Credit officer',
+    'Finance',
+    'central',
+    ['finance_director'],
+    one,
+    ['Watches PWVSB financing to the companies.'],
+    ['Credit checks'],
+    'V8 and V10 masterplans',
+  ),
+  P(
+    'hr',
+    'HR staff (HR Administrator)',
+    'HR',
+    'central',
+    ['cos'],
+    null,
+    [
+      'Enters HR records for office staff in every company; companies monitor only.',
+      'Prepares pay changes, leave, claims and accounts and access.',
+      'Sees the whole org chart.',
+    ],
+    [],
+    'HR Phase 3, Fauzan 1 Nov 2026',
+  ),
+  P(
+    'cos_office',
+    'Chief of Staff office staff',
+    'Chief of Staff office',
+    'central',
+    ['cos'],
+    null,
+    ['Supports the Chief of Staff.'],
+    [],
+    'Accounts and Access, 15 Nov 2026',
+  ),
+  P(
+    'fwm_manager',
+    'FWM Manager',
+    'Foreign Worker Management',
+    'central',
+    ['cos'],
+    one,
+    ['Owns permits and renewals for every foreign worker.', 'First rung of the renewal ladder (120, 90, 60 days).'],
+    ['FWM tasks with proof'],
+    'FWM design, Fauzan 26 Oct 2026',
+  ),
+  P(
+    'fwm_deputy',
+    'FWM Deputy Manager',
+    'Foreign Worker Management',
+    'central',
+    ['fwm_manager'],
+    one,
+    ['Stands in for the FWM Manager.'],
+    [],
+    'FWM design, Fauzan 26 Oct 2026',
+  ),
+  P(
+    'fwm_executive',
+    'FWM Executive',
+    'Foreign Worker Management',
+    'central',
+    ['fwm_deputy'],
+    n(3),
+    ['Permit papers, renewals, FOMEMA, levy and hostel follow-up.'],
+    [],
+    'FWM design, Fauzan 26 Oct 2026',
+  ),
+  P(
+    'fwm_despatch',
+    'FWM driver cum despatch',
+    'Foreign Worker Management',
+    'central',
+    ['fwm_manager'],
+    one,
+    ['Carries papers and runs errands; never opens worker records or payslips.'],
+    [],
+    'FWM design, Fauzan 26 Oct 2026',
+  ),
+  P(
+    'proc_manager',
+    'Inventory Manager',
+    'Procurement and Inventory',
+    'central',
+    ['ogm'],
+    one,
+    ['Runs procurement and the stores.', "Sets Goodwill's rental and sale prices."],
+    ['Stock and price changes'],
+    'Procurement, Fauzan 27 Oct and 2 Nov 2026',
+  ),
+  P(
+    'proc_executive',
+    'Procurement executive',
+    'Procurement and Inventory',
+    'central',
+    ['proc_manager'],
+    one,
+    ['Gets 3 quotes plus an online price for each purchase.'],
+    [],
+    'Procurement, Fauzan 27 Oct 2026',
+  ),
+  P(
+    'proc_storekeeper',
+    'Storekeeper',
+    'Procurement and Inventory',
+    'central',
+    ['proc_executive'],
+    n(2),
+    ['Issues and returns stock; counts the store.'],
+    [],
+    'Procurement, Fauzan 27 Oct 2026',
+  ),
+  P(
+    'act_manager',
+    'ACT Manager',
+    'ACT (Audit, Compliance and Transformation)',
+    'central',
+    ['act_director'],
+    one,
+    ['Leads ACT work across both teams; second checker.'],
+    ['Second check on ACT findings'],
+    'C6, Fauzan 11 Nov 2026',
+  ),
+  P(
+    'act_auditor',
+    'ACT Auditor',
+    'ACT (Audit, Compliance and Transformation)',
+    'central',
+    ['act_manager'],
+    n(2),
+    ['Audits the workflows of their team (team 1 or 2).'],
+    [],
+    'ACT department, Fauzan 2 Nov 2026',
+  ),
+  P(
+    'act_enforcement',
+    'ACT Enforcement officer',
+    'ACT (Audit, Compliance and Transformation)',
+    'central',
+    ['act_manager'],
+    n(2),
+    ['Follows up ACT findings in their team (team 1 or 2).'],
+    [],
+    'ACT department, Fauzan 2 Nov 2026',
+  ),
+  P(
+    'arms_control',
+    'Arms Control',
+    'Arms Control',
+    'central',
+    ['coo'],
+    null,
+    [
+      'Arms only: vault, issue and return with RFID, armed jobs, suppliers and price catalogue.',
+      'Assigns police help and records it with proof.',
+      'CMS roster and settings.',
+    ],
+    ['Armed job plans'],
+    'Arms Control, Fauzan 25 Oct 2026',
+  ),
+  P(
+    'cms',
+    'CMS command centre',
+    'CMS',
+    'central',
+    ['arms_control'],
+    null,
+    ['24/7 monitoring: 1 Head Control and 1 Monitor Officer per shift.', 'Monitors only; the company controls.'],
+    [],
+    'CMS, Fauzan 25 Oct 2026',
+  ),
+  P(
+    'transport',
+    'Transport',
+    'Perfect Global Logistics (transport)',
+    'central',
+    ['ogm'],
+    null,
+    ['Vehicles, fuel and subsidy cards, fill-up checks.'],
+    ['Vehicle requests'],
+    'Fleet, 5 Nov 2026; org chart 23 Nov 2026',
+  ),
+  P(
+    'pdpa',
+    'PDPA office',
+    'PDPA',
+    'central',
+    ['ops_director'],
+    null,
+    ['All PDPA matters, including client advice and paper consent.', 'Turns on the face and location consent gate.'],
+    ['PDPA requests'],
+    'PDPA officer, 26 Oct 2026; under the Operations Director, Fauzan 28 Nov 2026',
+  ),
+  P(
+    'legal',
+    'Legal',
+    'Legal',
+    'central',
+    ['cos'],
+    null,
+    ['Legal matters and legal holds for the group companies.'],
+    [],
+    'V9 corporate admin',
+  ),
+  P(
+    'director_office',
+    'Director Office (DOA)',
+    'Director Office',
+    'central',
+    ['cos'],
+    null,
+    ['Tender checklists, weekly and monthly reports, meetings, minutes and deadlines.', 'Sets per report which parts must be there.'],
+    [],
+    'DOA role, 25 Oct 2026; monthly reports 23 Nov 2026',
+  ),
+  P(
+    'marketing_manager',
+    'Marketing Manager',
+    'Marketing',
+    'central',
+    ['coo'],
+    one,
+    ["Prepares and lodges every tender in each company's name.", 'Allows the sites the tender watcher reads.'],
+    ['Tender work (never commercial approval)'],
+    'Marketing tender desk, Fauzan 22-23 Nov 2026',
+  ),
+  P(
+    'marketing_deputy',
+    'Deputy Marketing Manager',
+    'Marketing',
+    'central',
+    ['marketing_manager'],
+    one,
+    ['Stands in for the Marketing Manager.'],
+    [],
+    'Marketing tender desk, Fauzan 22-23 Nov 2026',
+  ),
+  P(
+    'marketing_executive',
+    'Tender Executive (Marketing)',
+    'Marketing',
+    'central',
+    ['marketing_deputy'],
+    n(7),
+    ['Prepares tenders for the 5 to 6 companies they hold access to.'],
+    [],
+    'Marketing tender desk, Fauzan 22-23 Nov 2026',
+  ),
+  P(
+    'asset_director',
+    'Asset Director',
+    'Asset Management',
+    'central',
+    ['coo'],
+    one,
+    ['Runs the rental units, resorts, orchards and training facility.', 'Approves reminder letters and notices of demand.'],
+    ['Rent reminder letters', 'Notices of demand'],
+    'Asset Management, Fauzan 26 Oct 2026',
+  ),
+  P(
+    'asset_staff',
+    'Asset Management staff',
+    'Asset Management',
+    'central',
+    ['asset_director'],
+    null,
+    ['Rental units, payments, inspections and works under the Asset Director.'],
+    [],
+    'Asset Management, Fauzan 26 Oct 2026',
+  ),
+  P(
+    'company_manager',
+    'Company Manager or GM',
+    'Company office',
+    'company',
+    ['sector_head', 'coo'],
+    { min: 1, max: 1, perCompany: true },
+    [
+      "Heads one licensed company's office.",
+      'Sets the owner and backup of each office desk.',
+      'Approves time slips and office leave of their staff; requests office consumables and utilities.',
+      "Approves the company's tenders once.",
+    ],
+    ['Company tenders', 'Office requests (first step)', 'Time slips'],
+    'Company office, Fauzan 2 Nov 2026; under a sector head (the COO where no sector is set), Fauzan 28 Nov 2026',
+  ),
+  P(
+    'admin_exec',
+    'Admin executive (company office)',
+    'Company office',
+    'company',
+    ['company_manager'],
+    { min: 2, max: 8, perCompany: true },
+    ['Holds the office desks the head gives: people, clients, tenders, licences, cases, office.'],
+    [],
+    'Company office, Fauzan 2 Nov 2026',
+  ),
+  P(
+    'branch_manager',
+    'Branch Manager',
+    'Company branch',
+    'company',
+    ['company_manager'],
+    null,
+    ['Runs one branch: staff HR, purchases the company watches.'],
+    [],
+    'Branch JV rules, Fauzan 4 Nov 2026',
+  ),
 ]);
 
 /** Posts set by their own decision elsewhere (leaders, ACT Director, Asset Director, credit officer, branch, officers). */
@@ -283,6 +893,45 @@ export interface PostPlan {
 
 export type { PostSector } from './sectors';
 
+/**
+ * A post the CoS, DCoS or CEO adds (Fauzan, 7 Dec 2026, decision card "New post on an existing access"): its own name,
+ * company or unit, reports-to and duties, sitting on the access of an existing post (`basedOn`). It never gives a new
+ * permission: a holder must already hold the base post, and every screen still checks the base post's fields.
+ * Module custom-posts-v1.
+ */
+export interface CustomPost {
+  /** 'cp-' and a short slug. */
+  id: string;
+  label: string;
+  unit: string;
+  /** For a company office post, the one company it belongs to; null for a central one. */
+  companyId: Id | null;
+  /** The existing post (account kind) whose access it uses. */
+  basedOn: string;
+  /** The post it reports to: a post key or another added post's id. */
+  reportsTo: string;
+  duties: string[];
+  holderIds: Id[];
+  /** Set when the post is ended (only with nobody in it). */
+  endedAt: IsoDateTime | null;
+  reason: string;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+}
+
+export const CUSTOM_POSTS_MISSING = 'Adding posts is not switched on yet. Ask IT (module custom-posts-v1, after staff-posts-v1).';
+
+/** The added post a person holds today: in its holder list, still on its base post and, for a company post, in that company. */
+export function customPostOf(u: User, customs: CustomPost[]): CustomPost | null {
+  return customs.find((c) => !c.endedAt && c.holderIds.includes(u.id) && holdsCustomBase(u, c)) ?? null;
+}
+
+export function holdsCustomBase(u: User, c: CustomPost): boolean {
+  const t = ACCOUNT_TEMPLATES.find((x) => x.key === c.basedOn);
+  return !!t && postOf(u) === t.key && (!c.companyId || u.companyIds.includes(c.companyId));
+}
+
 export const STAFF_POSTS_MISSING = 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).';
 
 const STATES = [...new Set(REGIONS.flatMap((r) => r.states))];
@@ -347,6 +996,187 @@ export class StaffPostsService {
     return dateOf(this.clock());
   }
 
+  private async customsInstalled(): Promise<boolean> {
+    if (!(await this.installed())) return false;
+    return this.store.hasTable ? this.store.hasTable('postCustoms') : true;
+  }
+
+  /**
+   * Add or change a post (Fauzan, 7 Dec 2026, card "New post on an existing access"). The CoS, DCoS or CEO gives the
+   * name, the company (for a company office post) or unit, the post it reports to, its duties and the existing post whose
+   * access it uses. Never a leader post's access. A reason is required and every change is audited.
+   */
+  async setCustom(user: User, input: Record<string, unknown>) {
+    if (!(await this.customsInstalled())) throw new BadRequest(CUSTOM_POSTS_MISSING);
+    const reason = tidy(input.reason);
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
+    const name = tidy(input.label);
+    if (name.length < 2 || name.length > 80 || CONTROL.test(String(input.label ?? '')))
+      throw new BadRequest('The post name must be 2 to 80 characters.');
+    const t = ACCOUNT_TEMPLATES.find((x) => x.key === input.basedOn);
+    if (!t) throw new BadRequest('Choose the existing post whose access it uses.');
+    const rawDuties = Array.isArray(input.duties) ? input.duties : String(input.duties ?? '').split('\n');
+    const duties = rawDuties.map(tidy).filter(Boolean);
+    if (!duties.length || duties.length > 12 || duties.some((d) => d.length > 200))
+      throw new BadRequest('Write 1 to 12 duties, each up to 200 characters.');
+    const today = this.today();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('postCustoms', 'posts');
+      const me = await tx.get('users', user.id);
+      if (!me || !setsWholeChart(me) || accessClosed(me, today))
+        throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO adds posts)');
+      const all = await tx.list('postCustoms', {});
+      const id = input.id ? String(input.id) : null;
+      const old = id ? all.find((c) => c.id === id) : undefined;
+      if (id && (!old || old.endedAt)) throw new NotFound('Post');
+      let companyId: Id | null = null;
+      if (t.where === 'office') {
+        const companies = await companyList(tx);
+        companyId = String(input.companyId ?? '');
+        if (!companies.some((c) => c.id === companyId && !CENTRAL_EMPLOYER_IDS.includes(c.id)))
+          throw new BadRequest('A company office post belongs to one licensed company: choose it.');
+      }
+      const unit = tidy(input.unit) || (POSTS.find((p) => p.key === t.key)?.unit ?? '');
+      if (unit.length < 2 || unit.length > 80 || CONTROL.test(String(input.unit ?? '')))
+        throw new BadRequest('The unit must be 2 to 80 characters.');
+      const reportsTo = String(input.reportsTo ?? '');
+      const live = all.filter((c) => !c.endedAt);
+      if (!POSTS.some((p) => p.key === reportsTo) && !live.some((c) => c.id === reportsTo))
+        throw new BadRequest('Choose the post it reports to.');
+      if (id && reportsTo === id) throw new BadRequest('A post cannot report to itself.');
+      // No loop through added posts.
+      for (let cur = live.find((c) => c.id === reportsTo), n = 0; cur && n < 50; cur = live.find((c) => c.id === cur!.reportsTo), n++)
+        if (cur.id === id) throw new BadRequest('That would make the posts report to each other.');
+      const lower = name.toLowerCase();
+      if (
+        POSTS.some((p) => p.label.toLowerCase() === lower) ||
+        live.some((c) => c.id !== id && c.companyId === companyId && c.label.toLowerCase() === lower)
+      )
+        throw new BadRequest('A post with this name is already there.');
+      if (old && old.basedOn !== t.key && old.holderIds.length)
+        throw new BadRequest('Take the people out of the post before changing whose access it uses.');
+      if (old && old.companyId !== companyId && old.holderIds.length)
+        throw new BadRequest('Take the people out of the post before moving it to another company.');
+      const at = this.clock();
+      const newId = id ?? `cp-${sha256Hex(`${name}|${companyId ?? ''}|${at}|${me.id}`).slice(0, 12)}`;
+      const row: CustomPost = {
+        id: newId,
+        label: name,
+        unit,
+        companyId,
+        basedOn: t.key,
+        reportsTo,
+        duties,
+        holderIds: old?.holderIds ?? [],
+        endedAt: null,
+        reason,
+        by: me.name,
+        byId: me.id,
+        at,
+      };
+      if (old) await tx.update('postCustoms', newId, row);
+      else await tx.insert('postCustoms', row);
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId,
+        action: old ? 'org.post_custom_changed' : 'org.post_custom_added',
+        entity: 'hr.monitor',
+        entityId: newId,
+        summary:
+          `${old ? 'Changed' : 'Added'} post ${name} on the access of ${t.label}, reports to ${POSTS.find((p) => p.key === reportsTo)?.label ?? live.find((c) => c.id === reportsTo)?.label ?? reportsTo}. Reason: ${reason}`.slice(
+            0,
+            900,
+          ),
+      });
+      return { id: newId, label: name };
+    });
+  }
+
+  /** Put a person in an added post, or take them out. They must already hold its base post (and be in its company). */
+  async holdCustom(user: User, input: Record<string, unknown>) {
+    if (!(await this.customsInstalled())) throw new BadRequest(CUSTOM_POSTS_MISSING);
+    const reason = tidy(input.reason);
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
+    const today = this.today();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('postCustoms', 'posts');
+      const me = await tx.get('users', user.id);
+      if (!me || !setsWholeChart(me) || accessClosed(me, today))
+        throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets posts)');
+      const all = await tx.list('postCustoms', {});
+      const c = all.find((x) => x.id === String(input.id ?? '') && !x.endedAt);
+      if (!c) throw new NotFound('Post');
+      const target = await tx.get('users', String(input.userId ?? ''));
+      if (!target) throw new NotFound('Staff member');
+      if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post; another of the CoS, DCoS or CEO does)');
+      const why = postSettableReason(target, today);
+      if (why) throw new BadRequest(`${target.name}'s post is not set here: ${why}.`);
+      const hold = input.hold !== false;
+      const at = this.clock();
+      if (hold) {
+        const base = POSTS.find((p) => p.key === c.basedOn)?.label ?? c.basedOn;
+        if (!holdsCustomBase(target, c))
+          throw new BadRequest(
+            `${target.name} must first hold the post ${base}${c.companyId ? ' in this company' : ''} (set it above), then be put in ${c.label}.`,
+          );
+        if (c.holderIds.includes(target.id)) throw new BadRequest(`${target.name} is already in ${c.label}.`);
+        // One added post each: leaving any other one.
+        for (const o of all.filter((x) => x.id !== c.id && x.holderIds.includes(target.id)))
+          await tx.update('postCustoms', o.id, { holderIds: o.holderIds.filter((h) => h !== target.id), by: me.name, byId: me.id, at });
+        await tx.update('postCustoms', c.id, { holderIds: [...c.holderIds, target.id], by: me.name, byId: me.id, at });
+      } else {
+        if (!c.holderIds.includes(target.id)) throw new BadRequest(`${target.name} is not in ${c.label}.`);
+        await tx.update('postCustoms', c.id, { holderIds: c.holderIds.filter((h) => h !== target.id), by: me.name, byId: me.id, at });
+      }
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: c.companyId,
+        action: 'org.post_custom_holder',
+        entity: 'hr.monitor',
+        entityId: c.id,
+        summary: `${target.name} ${hold ? 'put in' : 'taken out of'} ${c.label}. Reason: ${reason}`.slice(0, 900),
+      });
+      return { id: c.id, userId: target.id, hold };
+    });
+  }
+
+  /** End an added post. Only with nobody in it; kept on record. */
+  async endCustom(user: User, input: Record<string, unknown>) {
+    if (!(await this.customsInstalled())) throw new BadRequest(CUSTOM_POSTS_MISSING);
+    const reason = tidy(input.reason);
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
+    const today = this.today();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('postCustoms', 'posts');
+      const me = await tx.get('users', user.id);
+      if (!me || !setsWholeChart(me) || accessClosed(me, today))
+        throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO ends posts)');
+      const all = await tx.list('postCustoms', {});
+      const c = all.find((x) => x.id === String(input.id ?? '') && !x.endedAt);
+      if (!c) throw new NotFound('Post');
+      if (c.holderIds.length) throw new BadRequest('Take the people out of the post first.');
+      if (all.some((x) => !x.endedAt && x.reportsTo === c.id))
+        throw new BadRequest('Another added post reports to this one; change that first.');
+      const at = this.clock();
+      await tx.update('postCustoms', c.id, { endedAt: at, reason, by: me.name, byId: me.id, at });
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: c.companyId,
+        action: 'org.post_custom_ended',
+        entity: 'hr.monitor',
+        entityId: c.id,
+        summary: `Ended post ${c.label}. Reason: ${reason}`.slice(0, 900),
+      });
+      return { id: c.id, ended: true };
+    });
+  }
+
   private async installed(): Promise<boolean> {
     if (!this.store.hasTable) return true;
     for (const t of ['postChanges', 'postNotes', 'postSectors', 'postPlans'] as const) if (!(await this.store.hasTable(t))) return false;
@@ -358,14 +1188,20 @@ export class StaffPostsService {
     const today = this.today();
     if (!onOrgChart(user, today) || user.role === 'supervisor') throw new AccessDenied('view', '(office staff only)');
     const installed = await this.installed();
-    const [all, companies, notes, changes, sectors, plans] = await Promise.all([
+    const [all, companies, notes, changes, sectors, plans, runLinks] = await Promise.all([
       this.store.list('users', {}),
       companyList(this.store),
       installed ? this.store.list('postNotes', {}) : Promise.resolve([] as PostNote[]),
       installed ? this.store.list('postChanges', {}).catch(() => [] as PostChange[]) : Promise.resolve([] as PostChange[]),
       installed ? this.store.list('postSectors', {}).catch(() => [] as PostSector[]) : Promise.resolve([] as PostSector[]),
       installed ? this.store.list('postPlans', {}).catch(() => [] as PostPlan[]) : Promise.resolve([] as PostPlan[]),
+      // Companies run by another office (module company-run-links-v1); empty when it is not installed.
+      this.store.list('companyRunLinks').catch(() => [] as RunLink[]),
     ]);
+    const customsOn = await this.customsInstalled();
+    const customs = customsOn ? await this.store.list('postCustoms', {}).catch(() => [] as CustomPost[]) : [];
+    const live = customs.filter((c) => !c.endedAt);
+    const customOf = (u: User) => customPostOf(u, live);
     const users = all.filter((u) => onOrgChart(u, today));
     const me = users.find((u) => u.id === user.id) ?? user;
     const whole = seesWholeChart(me);
@@ -378,14 +1214,18 @@ export class StaffPostsService {
       above.some((a) => a.id === u.id) ||
       chainOf(u, users).some((a) => a.id === me.id) ||
       unitsOfMember(u).some((k) => heads.includes(k)) ||
-      (me.role === 'company_manager' && u.companyIds.some((c) => me.companyIds.includes(c)) && (u.role === 'admin_exec' || u.role === 'company_manager'));
+      (me.role === 'company_manager' &&
+        u.companyIds.some((c) => me.companyIds.includes(c)) &&
+        (u.role === 'admin_exec' || u.role === 'company_manager'));
     const visible = users.filter(seen);
     const managerOf = new Map(users.map((u) => [u.id, lineManagerOf(u, users)]));
     const under = (id: Id) => users.filter((u) => managerOf.get(u.id)?.manager?.id === id);
     const companyName = new Map(companies.map((c) => [c.id, c.name]));
     const licensed = companies.filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id));
     const noteOf = new Map(notes.map((x) => [x.id, x]));
-    const label = (key: string) => (key === 'none' ? 'No post' : POSTS.find((p) => p.key === key)?.label ?? key);
+    const label = (key: string) =>
+      key === 'none' ? 'No post' : (POSTS.find((p) => p.key === key)?.label ?? customs.find((c) => c.id === key)?.label ?? key);
+    const postLabelOf = (u: User) => customOf(u)?.label ?? label(postOf(u) ?? '');
     const person = (u: User) => {
       const m = managerOf.get(u.id);
       return {
@@ -393,14 +1233,21 @@ export class StaffPostsService {
         name: u.name,
         title: u.title,
         companies: u.companyIds.map((c) => companyName.get(c) ?? c),
+        // Fauzan, 7 Dec 2026: show that a Company Manager or GM also runs another company (Company office, run by).
+        alsoRuns:
+          u.role === 'company_manager' && !u.branchId ? companiesRunBy(runLinks, u.companyIds).map((c) => companyName.get(c) ?? c) : [],
         managerName: m?.manager ? `${m.manager.name} (${m.manager.title})` : null,
         managerAssumed: !!m?.assumed,
-        under: under(u.id).filter(seen).map((x) => ({ id: x.id, name: x.name, title: x.title, post: label(postOf(x) ?? '') })),
+        under: under(u.id)
+          .filter(seen)
+          .map((x) => ({ id: x.id, name: x.name, title: x.title, post: postLabelOf(x) })),
         underCount: under(u.id).length,
         canSet: canSet && u.id !== me.id && postSettableReason(u, today) === null,
       };
     };
-    const holdersOf = (key: string) => users.filter((u) => holdsPost(u, key));
+    // A person in an added post is listed under that post, not again under its base post.
+    const holdersOf = (key: string) => users.filter((u) => holdsPost(u, key) && !customOf(u));
+    const customHolders = (c: CustomPost) => users.filter((u) => customOf(u)?.id === c.id);
     const planOf = new Map(plans.map((x) => [x.id, x]));
     const maxSector = RULES.orgSector.value.maxCompanies;
     const plannedOf = (p: PostDef): PostDef['planned'] => {
@@ -410,7 +1257,7 @@ export class StaffPostsService {
       if (p.key === 'sector_head') return n(Math.ceil(licensed.length / maxSector));
       return p.planned;
     };
-    const rows = postTree().map(({ key, level }) => {
+    const baseRows = postTree().map(({ key, level }) => {
       const p = POSTS.find((x) => x.key === key)!;
       const holders = holdersOf(key);
       const planned = plannedOf(p);
@@ -424,7 +1271,15 @@ export class StaffPostsService {
           status = !holders.length ? 'vacant' : short ? 'short' : over ? 'over' : 'ok';
           target = `${planned.min === planned.max ? planned.min : `${planned.min} to ${planned.max}`} per company (${licensed.length} companies; ${short} short${over ? `, ${over} over` : ''})`;
         } else {
-          status = !holders.length ? (planned.max === 0 ? 'ok' : 'vacant') : holders.length < planned.min ? 'short' : holders.length > planned.max ? 'over' : 'ok';
+          status = !holders.length
+            ? planned.max === 0
+              ? 'ok'
+              : 'vacant'
+            : holders.length < planned.min
+              ? 'short'
+              : holders.length > planned.max
+                ? 'over'
+                : 'ok';
           target = String(planned.min === planned.max ? planned.min : `${planned.min} to ${planned.max}`);
         }
       } else if (holders.length) status = 'ok';
@@ -438,7 +1293,9 @@ export class StaffPostsService {
         group: p.group,
         reportsTo: p.reportsTo.map(label),
         dotted: p.dotted.map((d) => ({ to: label(d.to), what: d.what })),
-        plannedSet: plan ? { min: plan.min, max: plan.max, perCompany: plan.perCompany, by: plan.by, at: plan.at, reason: plan.reason } : null,
+        plannedSet: plan
+          ? { min: plan.min, max: plan.max, perCompany: plan.perCompany, by: plan.by, at: plan.at, reason: plan.reason }
+          : null,
         planEditable: canSet && p.group !== 'leaders' && p.key !== 'sector_head',
         perCompany: !!planned?.perCompany,
         planned: target,
@@ -452,8 +1309,77 @@ export class StaffPostsService {
         settable: p.settable,
         holders: holders.filter(seen).map(person),
         hiddenHolders: holders.filter((h) => !seen(h)).length,
+        custom: null as null | {
+          id: string;
+          basedOn: string;
+          basedOnLabel: string;
+          companyId: Id | null;
+          company: string | null;
+          reportsToKey: string;
+          reason: string;
+          by: string;
+          at: IsoDateTime;
+        },
       };
     });
+    // Added posts sit under the post they report to (Fauzan, 7 Dec 2026).
+    type Row = (typeof baseRows)[number];
+    const customRow = (c: CustomPost, level: number): Row => {
+      const base = POSTS.find((p) => p.key === c.basedOn)!;
+      const holders = customHolders(c);
+      return {
+        ...baseRows.find((r) => r.key === c.basedOn)!,
+        key: c.id,
+        level,
+        label: c.label,
+        unit: c.companyId ? `${c.unit} · ${companyName.get(c.companyId) ?? c.companyId}` : c.unit,
+        reportsTo: [label(c.reportsTo)],
+        dotted: [],
+        plannedSet: null,
+        planEditable: false,
+        perCompany: false,
+        planned: null,
+        filled: holders.length,
+        status: holders.length ? 'ok' : 'open',
+        duties: c.duties,
+        approves: base.approves,
+        hrLines: [],
+        hrLinesBy: null,
+        basis: `Added by ${c.by}: ${c.reason}`,
+        settable: false,
+        holders: holders.filter(seen).map(person),
+        hiddenHolders: holders.filter((h) => !seen(h)).length,
+        custom: {
+          id: c.id,
+          basedOn: c.basedOn,
+          basedOnLabel: base.label,
+          companyId: c.companyId,
+          company: c.companyId ? (companyName.get(c.companyId) ?? c.companyId) : null,
+          reportsToKey: c.reportsTo,
+          reason: c.reason,
+          by: c.by,
+          at: c.at,
+        },
+      };
+    };
+    const rows: Row[] = [];
+    const placed = new Set<string>();
+    const addUnder = (key: string, level: number) => {
+      for (const c of live.filter((x) => x.reportsTo === key && !placed.has(x.id)).sort((a, b) => a.label.localeCompare(b.label))) {
+        placed.add(c.id);
+        rows.push(customRow(c, level + 1));
+        addUnder(c.id, level + 1);
+      }
+    };
+    for (const r of baseRows) {
+      rows.push(r);
+      addUnder(r.key, r.level);
+    }
+    for (const c of live)
+      if (!placed.has(c.id)) {
+        placed.add(c.id);
+        rows.push(customRow(c, (baseRows.find((r) => r.key === c.basedOn)?.level ?? 0) + 1));
+      }
     const myPost = postOf(me);
     const t = (k: AccountTemplate) => ({ key: k.key, label: k.label, where: k.where, needs: k.needs ?? [] });
     return {
@@ -464,29 +1390,87 @@ export class StaffPostsService {
         id: me.id,
         name: me.name,
         title: me.title,
-        post: myPost ? label(myPost) : null,
+        post: customOf(me)?.label ?? (myPost ? label(myPost) : null),
         postKey: myPost,
         manager: (() => {
           const m = managerOf.get(me.id)?.manager;
           return m ? { name: m.name, title: m.title, post: label(postOf(m) ?? '') } : null;
         })(),
-        under: under(me.id).map((x) => ({ id: x.id, name: x.name, title: x.title, post: label(postOf(x) ?? '') })),
+        under: under(me.id).map((x) => ({ id: x.id, name: x.name, title: x.title, post: postLabelOf(x) })),
       },
       rows,
       unmatched: whole ? users.filter((u) => !postOf(u)).map((u) => ({ id: u.id, name: u.name, title: u.title })) : [],
-      people: canSet ? visible.filter((u) => u.id !== me.id && postSettableReason(u, today) === null).map((u) => ({ id: u.id, name: u.name, title: u.title, post: label(postOf(u) ?? '') })) : [],
+      people: canSet
+        ? visible
+            .filter((u) => u.id !== me.id && postSettableReason(u, today) === null)
+            .map((u) => ({
+              id: u.id,
+              name: u.name,
+              title: u.title,
+              post: postLabelOf(u),
+              postKey: postOf(u),
+              companyIds: u.companyIds,
+              customId: customOf(u)?.id ?? null,
+            }))
+        : [],
+      customs: {
+        installed: customsOn,
+        canSet: canSet && customsOn,
+        // The existing posts a new post may sit on: any settable kind of account (never a leader post).
+        bases: canSet ? ACCOUNT_TEMPLATES.map((t) => ({ key: t.key, label: label(t.key), office: t.where === 'office' })) : [],
+        reportsTo: canSet
+          ? [
+              ...POSTS.map((p) => ({ key: p.key, label: p.label })),
+              ...live.map((c) => ({
+                key: c.id,
+                label: c.companyId ? `${c.label} (${companyName.get(c.companyId) ?? c.companyId})` : c.label,
+              })),
+            ]
+          : [],
+      },
       templates: canSet ? ACCOUNT_TEMPLATES.map(t) : [],
       companies: canSet ? licensed.map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)) : [],
       regions: canSet ? REGIONS.map((r) => ({ id: r.id, name: r.name })) : [],
+      runBy: (() => {
+        // Fauzan, 7 Dec 2026: "Let cos or dcos also set this" (which office runs a company), here as on Company office.
+        const may = canSetRunBy(me) && !accessClosed(me, today);
+        const rowOf = (c: { id: Id; name: string }) => {
+          const parent = runByCompanyId(runLinks, c.id);
+          return {
+            company: { id: c.id, name: c.name },
+            runBy: parent ? { id: parent, name: companyName.get(parent) ?? parent } : null,
+            runs: companiesRunBy(runLinks, [c.id]).map((id) => ({ id, name: companyName.get(id) ?? id })),
+          };
+        };
+        return {
+          canSet: may,
+          rows:
+            may || whole
+              ? companies
+                  .filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id))
+                  .map(rowOf)
+                  .sort((a, b) => a.company.name.localeCompare(b.company.name))
+              : [],
+        };
+      })(),
       sectors: this.sectorView(sectors, users, licensed, companyName, whole || canSet, me, today),
       checks: whole ? await this.checks(users, managerOf) : [],
       raci: RACI.map((r) => {
-        const who = (keys: string[]) => keys.map((k) => ({ post: label(k), names: holdersOf(k).filter(seen).map((h) => h.name), hidden: holdersOf(k).filter((h) => !seen(h)).length, vacant: !holdersOf(k).length }));
+        const who = (keys: string[]) =>
+          keys.map((k) => ({
+            post: label(k),
+            names: holdersOf(k)
+              .filter(seen)
+              .map((h) => h.name),
+            hidden: holdersOf(k).filter((h) => !seen(h)).length,
+            vacant: !holdersOf(k).length,
+          }));
         const flags: string[] = [];
         if (r.a.every((k) => !holdersOf(k).length)) flags.push('Nobody holds the post that decides.');
         const rIds = new Set(r.r.flatMap((k) => holdersOf(k).map((h) => h.id)));
         const aHolders = r.a.flatMap((k) => holdersOf(k));
-        if (aHolders.length && aHolders.every((h) => rIds.has(h.id)) && !r.r.every((k) => r.a.includes(k))) flags.push('The same person would prepare and decide; Prima refuses self-approval.');
+        if (aHolders.length && aHolders.every((h) => rIds.has(h.id)) && !r.r.every((k) => r.a.includes(k)))
+          flags.push('The same person would prepare and decide; Prima refuses self-approval.');
         return { key: r.key, decision: r.decision, r: who(r.r), a: who(r.a), c: who(r.c), i: who(r.i), basis: r.basis, flags };
       }),
       states: canSet ? STATES : [],
@@ -495,7 +1479,17 @@ export class StaffPostsService {
             .slice()
             .sort((a, b) => b.at.localeCompare(a.at))
             .slice(0, 60)
-            .map((c) => ({ id: c.id, name: c.name, from: postLabelOfFields(c.before.fields), to: label(c.post), title: c.title, reason: c.reason, by: c.by, at: c.at, endedGrants: c.endedGrants.length }))
+            .map((c) => ({
+              id: c.id,
+              name: c.name,
+              from: postLabelOfFields(c.before.fields),
+              to: label(c.post),
+              title: c.title,
+              reason: c.reason,
+              by: c.by,
+              at: c.at,
+              endedGrants: c.endedGrants.length,
+            }))
         : [],
     };
   }
@@ -555,14 +1549,21 @@ export class StaffPostsService {
     }
   }
 
-  private async setPostNow(user: User, input: Record<string, unknown>, gated: boolean, ask: { id: Id; input: Record<string, unknown> } | null) {
+  private async setPostNow(
+    user: User,
+    input: Record<string, unknown>,
+    gated: boolean,
+    ask: { id: Id; input: Record<string, unknown> } | null,
+  ) {
     const reason = tidy(input.reason);
-    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? ''))) throw new BadRequest('Give the reason (3 to 300 characters).');
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
     return this.store.transaction(async (tx) => {
       await tx.lock?.('postChanges', 'posts');
       const today = this.today();
       const me = await tx.get('users', user.id);
-      if (!me || !setsWholeChart(me) || accessClosed(me, today)) throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets staff posts)');
+      if (!me || !setsWholeChart(me) || accessClosed(me, today))
+        throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets staff posts)');
       const target = await tx.get('users', String(input.userId ?? ''));
       if (!target) throw new NotFound('Staff member');
       if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post; another of the CoS, DCoS or CEO does)');
@@ -573,10 +1574,13 @@ export class StaffPostsService {
       const companies = await companyList(tx);
       const detail = this.detailOf(t, input, new Set(companies.filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id)).map((c) => c.id)));
       const title = tidy(input.title) || t.label;
-      if (title.length < 2 || title.length > 160 || CONTROL.test(String(input.title ?? ''))) throw new BadRequest('The job title must be 2 to 160 characters.');
+      if (title.length < 2 || title.length > 160 || CONTROL.test(String(input.title ?? '')))
+        throw new BadRequest('The job title must be 2 to 160 characters.');
       const after = withPost(target, t, detail, title);
       const rec = (u: User) => u as unknown as Record<string, unknown>;
-      const same = [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].every((f) => JSON.stringify(rec(after)[f] ?? null) === JSON.stringify(rec(target)[f] ?? null));
+      const same = [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].every(
+        (f) => JSON.stringify(rec(after)[f] ?? null) === JSON.stringify(rec(target)[f] ?? null),
+      );
       if (same) throw new BadRequest(`${target.name} already holds this post.`);
       if (gated && !ask) throw new NeedsSecond(target, t.key, t.label);
       const at = this.clock();
@@ -585,7 +1589,9 @@ export class StaffPostsService {
       if (tx.setStaffPost) {
         change = await tx.setStaffPost({ id, userId: target.id, post: t.key, detail, title, reason });
       } else {
-        const before = Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS].filter((f) => rec(target)[f] !== undefined).map((f) => [f, rec(target)[f]]));
+        const before = Object.fromEntries(
+          [...POST_FIELDS, ...POST_DETAIL_FIELDS].filter((f) => rec(target)[f] !== undefined).map((f) => [f, rec(target)[f]]),
+        );
         const patch = Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].map((f) => [f, rec(after)[f]]));
         await tx.update('users', target.id, patch as Partial<User>);
         const endedGrants: Id[] = [];
@@ -597,7 +1603,20 @@ export class StaffPostsService {
               endedGrants.push(g.id);
             }
         }
-        change = { id, userId: target.id, name: target.name, before: { fields: before, title: target.title }, post: t.key, title, detail, reason, by: me.name, byId: me.id, at, endedGrants };
+        change = {
+          id,
+          userId: target.id,
+          name: target.name,
+          before: { fields: before, title: target.title },
+          post: t.key,
+          title,
+          detail,
+          reason,
+          by: me.name,
+          byId: me.id,
+          at,
+          endedGrants,
+        };
         await tx.insert('postChanges', change);
       }
       await tx.audit({
@@ -607,7 +1626,11 @@ export class StaffPostsService {
         action: 'org.post_set',
         entity: 'hr.monitor',
         entityId: id,
-        summary: `${target.name}: post ${postLabelOfFields(change.before.fields)} -> ${t.label} (${title})${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}${ask ? ' (second person confirmed the ask)' : ''}. Reason: ${reason}`.slice(0, 900),
+        summary:
+          `${target.name}: post ${postLabelOfFields(change.before.fields)} -> ${t.label} (${title})${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}${ask ? ' (second person confirmed the ask)' : ''}. Reason: ${reason}`.slice(
+            0,
+            900,
+          ),
       });
       if (ask) await this.second!.closeAsk(tx, me, ask, 'done', reason);
       return { id, post: t.key, title, endedGrants: change.endedGrants.length, headOf: chartHeadsOf(target) };
@@ -623,12 +1646,14 @@ export class StaffPostsService {
   async clearPost(user: User, input: Record<string, unknown>) {
     if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
     const reason = tidy(input.reason);
-    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? ''))) throw new BadRequest('Give the reason (3 to 300 characters).');
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
     return this.store.transaction(async (tx) => {
       await tx.lock?.('postChanges', 'posts');
       const today = this.today();
       const me = await tx.get('users', user.id);
-      if (!me || !setsWholeChart(me) || accessClosed(me, today)) throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets staff posts)');
+      if (!me || !setsWholeChart(me) || accessClosed(me, today))
+        throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets staff posts)');
       const target = await tx.get('users', String(input.userId ?? ''));
       if (!target) throw new NotFound('Staff member');
       if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post; another of the CoS, DCoS or CEO does)');
@@ -643,11 +1668,17 @@ export class StaffPostsService {
       if (tx.clearStaffPost) {
         change = await tx.clearStaffPost({ id, userId: target.id, reason });
       } else {
-        const before = Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS].filter((f) => rec(target)[f] !== undefined).map((f) => [f, rec(target)[f]]));
+        const before = Object.fromEntries(
+          [...POST_FIELDS, ...POST_DETAIL_FIELDS].filter((f) => rec(target)[f] !== undefined).map((f) => [f, rec(target)[f]]),
+        );
         const out = { ...target } as Record<string, unknown>;
         for (const f of [...POST_FIELDS, ...POST_DETAIL_FIELDS]) delete out[f];
         Object.assign(out, { role: 'pwvsb_officer', title: 'Staff' }, office ? { companyIds: [] } : {});
-        if ([...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].every((f) => JSON.stringify(out[f] ?? null) === JSON.stringify(rec(target)[f] ?? null)))
+        if (
+          [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].every(
+            (f) => JSON.stringify(out[f] ?? null) === JSON.stringify(rec(target)[f] ?? null),
+          )
+        )
           throw new BadRequest(`${target.name} holds no post.`);
         const patch = Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].map((f) => [f, out[f]]));
         await tx.update('users', target.id, patch as Partial<User>);
@@ -659,7 +1690,20 @@ export class StaffPostsService {
               await tx.update('grants', g.id, { validTo: end < g.validFrom ? g.validFrom : end });
               endedGrants.push(g.id);
             }
-        change = { id, userId: target.id, name: target.name, before: { fields: before, title: target.title }, post: 'none', title: 'Staff', detail: {}, reason, by: me.name, byId: me.id, at, endedGrants };
+        change = {
+          id,
+          userId: target.id,
+          name: target.name,
+          before: { fields: before, title: target.title },
+          post: 'none',
+          title: 'Staff',
+          detail: {},
+          reason,
+          by: me.name,
+          byId: me.id,
+          at,
+          endedGrants,
+        };
         await tx.insert('postChanges', change);
       }
       await tx.audit({
@@ -669,15 +1713,29 @@ export class StaffPostsService {
         action: 'org.post_set',
         entity: 'hr.monitor',
         entityId: id,
-        summary: `${target.name}: post ${postLabelOfFields(change.before.fields)} -> no post${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}. Reason: ${reason}`.slice(0, 900),
+        summary:
+          `${target.name}: post ${postLabelOfFields(change.before.fields)} -> no post${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}. Reason: ${reason}`.slice(
+            0,
+            900,
+          ),
       });
       return { id, post: 'none', was, endedGrants: change.endedGrants.length };
     });
   }
 
   /** The sectors as the map shows them: companies, head, and the licensed companies in no sector. */
-  private sectorView(sectors: PostSector[], users: User[], licensed: { id: Id; name: string }[], companyName: Map<Id, string>, show: boolean, me: User, today: IsoDate) {
-    const mine = sectors.filter((s) => s.headId === me.id || s.companyIds.some((c) => me.role === 'company_manager' && me.companyIds.includes(c)));
+  private sectorView(
+    sectors: PostSector[],
+    users: User[],
+    licensed: { id: Id; name: string }[],
+    companyName: Map<Id, string>,
+    show: boolean,
+    me: User,
+    today: IsoDate,
+  ) {
+    const mine = sectors.filter(
+      (s) => s.headId === me.id || s.companyIds.some((c) => me.role === 'company_manager' && me.companyIds.includes(c)),
+    );
     const list = show ? sectors : mine;
     const inSector = new Set(sectors.flatMap((s) => s.companyIds));
     return {
@@ -691,7 +1749,12 @@ export class StaffPostsService {
           return {
             id: s.id,
             name: s.name,
-            companies: s.companyIds.map((c) => ({ id: c, name: companyName.get(c) ?? c, head: users.find((u) => u.role === 'company_manager' && u.companyIds[0] === c && !u.title.startsWith('General'))?.name ?? null })),
+            companies: s.companyIds.map((c) => ({
+              id: c,
+              name: companyName.get(c) ?? c,
+              head:
+                users.find((u) => u.role === 'company_manager' && u.companyIds[0] === c && !u.title.startsWith('General'))?.name ?? null,
+            })),
             head: head ? { id: head.id, name: head.name, title: head.title, valid } : null,
             reason: s.reason,
             by: s.by,
@@ -699,7 +1762,11 @@ export class StaffPostsService {
           };
         }),
       notInSector: show ? licensed.filter((c) => !inSector.has(c.id)).map((c) => ({ id: c.id, name: c.name })) : [],
-      heads: show ? users.filter((u) => u.role === 'company_manager' && !u.integration).map((u) => ({ id: u.id, name: u.name, title: u.title, companyId: u.companyIds[0] ?? null })) : [],
+      heads: show
+        ? users
+            .filter((u) => u.role === 'company_manager' && !u.integration)
+            .map((u) => ({ id: u.id, name: u.name, title: u.title, companyId: u.companyIds[0] ?? null }))
+        : [],
     };
   }
 
@@ -739,7 +1806,9 @@ export class StaffPostsService {
     const officers = users.filter((u) => u.opsTier === 'patrol');
     const heavy: string[] = [];
     for (const o of officers) {
-      const shifts = (await this.store.list('shifts', { companyId: o.companyIds, siteId: o.siteIds }).catch(() => [])).filter((x) => x.date === today && x.personId);
+      const shifts = (await this.store.list('shifts', { companyId: o.companyIds, siteId: o.siteIds }).catch(() => [])).filter(
+        (x) => x.date === today && x.personId,
+      );
       const guards = new Set(shifts.map((x) => x.personId)).size;
       if (guards <= siteOfficerOverGuards) continue;
       const covered = users.filter((u) => u.role === 'supervisor' && u.siteIds.some((sid) => o.siteIds.includes(sid))).length;
@@ -772,9 +1841,11 @@ export class StaffPostsService {
   async setSector(user: User, input: Record<string, unknown>) {
     if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
     const reason = tidy(input.reason);
-    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? ''))) throw new BadRequest('Give the reason (3 to 300 characters).');
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
     const name = tidy(input.name);
-    if (name.length < 2 || name.length > 80 || CONTROL.test(String(input.name ?? ''))) throw new BadRequest('The sector name must be 2 to 80 characters.');
+    if (name.length < 2 || name.length > 80 || CONTROL.test(String(input.name ?? '')))
+      throw new BadRequest('The sector name must be 2 to 80 characters.');
     const max = RULES.orgSector.value.maxCompanies;
     const companyIds = Array.isArray(input.companyIds) ? [...new Set((input.companyIds as unknown[]).map(String))].sort() : [];
     if (!companyIds.length || companyIds.length > max) throw new BadRequest(`Choose 1 to ${max} companies for the sector (ORG-SECTOR).`);
@@ -782,7 +1853,8 @@ export class StaffPostsService {
       await tx.lock?.('postChanges', 'sectors');
       const today = this.today();
       const me = await tx.get('users', user.id);
-      if (!me || !setsWholeChart(me) || accessClosed(me, today)) throw new AccessDenied('hr.monitor', '(the CEO or the HR Director sets company sectors)');
+      if (!me || !setsWholeChart(me) || accessClosed(me, today))
+        throw new AccessDenied('hr.monitor', '(the CEO or the HR Director sets company sectors)');
       const licensed = new Set((await companyList(tx)).filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id)).map((c) => c.id));
       if (companyIds.some((c) => !licensed.has(c))) throw new BadRequest('A sector holds licensed companies only.');
       const rawId = tidy(input.id);
@@ -791,12 +1863,17 @@ export class StaffPostsService {
       const all = await tx.list('postSectors', {});
       const existing = all.find((s) => s.id === id);
       if (rawId && !existing) throw new NotFound('Sector');
-      const taken = all.filter((s) => s.id !== id).flatMap((s) => s.companyIds.filter((c) => companyIds.includes(c)).map((c) => `${c} (${s.name})`));
+      const taken = all
+        .filter((s) => s.id !== id)
+        .flatMap((s) => s.companyIds.filter((c) => companyIds.includes(c)).map((c) => `${c} (${s.name})`));
       if (taken.length) throw new BadRequest(`A company sits in one sector only: ${taken.join(', ')}.`);
       const headId = input.headId == null || input.headId === '' ? null : String(input.headId);
       if (headId) {
         const head = await tx.get('users', headId);
-        if (!canHeadSector(head, companyIds, today)) throw new BadRequest('The sector head must be the Company Manager of one of the sector\'s companies (Fauzan, 28 Nov 2026: "Sector head is also companies head").');
+        if (!canHeadSector(head, companyIds, today))
+          throw new BadRequest(
+            'The sector head must be the Company Manager of one of the sector\'s companies (Fauzan, 28 Nov 2026: "Sector head is also companies head").',
+          );
         if (all.some((s) => s.id !== id && s.headId === headId)) throw new BadRequest('This person already heads another sector.');
       }
       const at = this.clock();
@@ -820,7 +1897,8 @@ export class StaffPostsService {
   async setPlan(user: User, input: Record<string, unknown>) {
     if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
     const reason = tidy(input.reason);
-    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? ''))) throw new BadRequest('Give the reason (3 to 300 characters).');
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
     const key = String(input.post ?? '');
     const p = POSTS.find((x) => x.key === key);
     if (!p) throw new BadRequest('Choose the post.');
@@ -828,17 +1906,31 @@ export class StaffPostsService {
     if (p.key === 'sector_head') throw new BadRequest('Sector heads follow the companies: one for every 5 (ORG-SECTOR).');
     const min = Number(input.min);
     const max = input.max == null || input.max === '' ? min : Number(input.max);
-    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < min || max > 5000) throw new BadRequest('The planned number is a whole number from 0 to 5000 (and the most is not below the least).');
+    if (!Number.isInteger(min) || !Number.isInteger(max) || min < 0 || max < min || max > 5000)
+      throw new BadRequest('The planned number is a whole number from 0 to 5000 (and the most is not below the least).');
     const perCompany = !!p.planned?.perCompany;
     const today = this.today();
     const me = await this.store.get('users', user.id);
-    if (!me || !setsWholeChart(me) || accessClosed(me, today)) throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets planned numbers)');
+    if (!me || !setsWholeChart(me) || accessClosed(me, today))
+      throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets planned numbers)');
     return this.store.transaction(async (tx) => {
       const at = this.clock();
       const row: PostPlan = { id: key, min, max, perCompany, reason, by: me.name, byId: me.id, at };
       if (await tx.get('postPlans', key)) await tx.update('postPlans', key, row);
       else await tx.insert('postPlans', row);
-      await tx.audit({ at, actor: me.name, companyId: null, action: 'org.post_plan', entity: 'hr.monitor', entityId: key, summary: `Planned number for ${p.label}: ${min === max ? min : `${min} to ${max}`}${perCompany ? ' per company' : ''}. Reason: ${reason}`.slice(0, 900) });
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'org.post_plan',
+        entity: 'hr.monitor',
+        entityId: key,
+        summary:
+          `Planned number for ${p.label}: ${min === max ? min : `${min} to ${max}`}${perCompany ? ' per company' : ''}. Reason: ${reason}`.slice(
+            0,
+            900,
+          ),
+      });
       return row;
     });
   }
@@ -848,7 +1940,8 @@ export class StaffPostsService {
     if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
     const today = this.today();
     const me = await this.store.get('users', user.id);
-    if (!me || !setsWholeChart(me) || accessClosed(me, today)) throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO writes job descriptions)');
+    if (!me || !setsWholeChart(me) || accessClosed(me, today))
+      throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO writes job descriptions)');
     const key = String(input.post ?? '');
     if (!POSTS.some((p) => p.key === key)) throw new BadRequest('Choose the post.');
     const raw = Array.isArray(input.lines) ? (input.lines as unknown[]) : typeof input.lines === 'string' ? input.lines.split('\n') : [];
@@ -861,12 +1954,19 @@ export class StaffPostsService {
       const row: PostNote = { id: key, lines, reason, by: me.name, byId: me.id, at };
       if (await tx.get('postNotes', key)) await tx.update('postNotes', key, row);
       else await tx.insert('postNotes', row);
-      await tx.audit({ at, actor: me.name, companyId: null, action: 'org.post_note', entity: 'hr.monitor', entityId: key, summary: `Job description for ${POSTS.find((p) => p.key === key)!.label}: ${lines.length} line(s). Reason: ${reason}`.slice(0, 900) });
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'org.post_note',
+        entity: 'hr.monitor',
+        entityId: key,
+        summary: `Job description for ${POSTS.find((p) => p.key === key)!.label}: ${lines.length} line(s). Reason: ${reason}`.slice(0, 900),
+      });
       return row;
     });
   }
 }
-
 
 /** Every company's id and name (the database store reads them through prima.acc_companies, past the company wall). */
 async function companyList(s: Store): Promise<{ id: Id; name: string }[]> {

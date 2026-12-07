@@ -18,7 +18,14 @@ const HOLD_COLUMNS: DtColumn<HoldRow>[] = [
   { id: 'by', label: 'Placed by', value: (r) => r.hold.by, hideBelow: 1100 },
   { id: 'at', label: 'Placed', value: (r) => r.hold.at, sort: 'date', render: (r) => dateTimeLabel(r.hold.at) },
   { id: 'versions', label: 'Earlier versions kept', value: (r) => r.versions, sort: 'number', hideBelow: 1200 },
-  { id: 'released', label: 'Released', value: (r) => r.hold.released?.at, sort: 'date', render: (r) => (r.hold.released ? `${r.hold.released.by} ${dateTimeLabel(r.hold.released.at)}` : '–'), hideBelow: 1200 },
+  {
+    id: 'released',
+    label: 'Released',
+    value: (r) => r.hold.released?.at,
+    sort: 'date',
+    render: (r) => (r.hold.released ? `${r.hold.released.by} ${dateTimeLabel(r.hold.released.at)}` : '–'),
+    hideBelow: 1200,
+  },
   {
     id: 'status',
     label: 'Status',
@@ -28,7 +35,15 @@ const HOLD_COLUMNS: DtColumn<HoldRow>[] = [
   },
 ];
 const HOLD_FILTERS: DtFilter<HoldRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => (r.hold.released ? 'released' : 'held'), options: [{ value: 'held', label: 'On hold' }, { value: 'released', label: 'Released' }] },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => (r.hold.released ? 'released' : 'held'),
+    options: [
+      { value: 'held', label: 'On hold' },
+      { value: 'released', label: 'Released' },
+    ],
+  },
   { id: 'matter', label: 'Matter', value: (r) => r.matter },
 ];
 
@@ -59,29 +74,53 @@ export function LegalHoldsPanel() {
       )}
       {data.canPlace && data.matters.length > 0 && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} aria-label="Place a legal hold">
-          <Named label="Legal matter"><Select className="select" aria-label="Legal matter" value={matterId} onChange={(e) => setF({ ...f, matterId: e.target.value, refId: '' })}>
-            {data.matters.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.ref} {m.title}
-              </option>
-            ))}
-          </Select></Named>
-          <Named label="Kind of record"><Select className="select" aria-label="Kind of record" value={f.tbl} onChange={(e) => setF({ ...f, tbl: e.target.value as LegalHoldTable, refId: '' })}>
-            {data.kinds.map((k) => (
-              <option key={k.tbl} value={k.tbl}>
-                {k.label}
-              </option>
-            ))}
-          </Select></Named>
-          <Named label="Record to hold"><Select className="select" aria-label="Record to hold" value={f.refId} onChange={(e) => setF({ ...f, refId: e.target.value })}>
-            <option value="">Choose the record</option>
-            {records.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.label}
-              </option>
-            ))}
-          </Select></Named>
-          <Named label="Why held"><input className="input" aria-label="Why held" placeholder="Why it is held" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} /></Named>
+          <Named label="Legal matter">
+            <Select
+              className="select"
+              aria-label="Legal matter"
+              value={matterId}
+              onChange={(e) => setF({ ...f, matterId: e.target.value, refId: '' })}
+            >
+              {data.matters.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.ref} {m.title}
+                </option>
+              ))}
+            </Select>
+          </Named>
+          <Named label="Kind of record">
+            <Select
+              className="select"
+              aria-label="Kind of record"
+              value={f.tbl}
+              onChange={(e) => setF({ ...f, tbl: e.target.value as LegalHoldTable, refId: '' })}
+            >
+              {data.kinds.map((k) => (
+                <option key={k.tbl} value={k.tbl}>
+                  {k.label}
+                </option>
+              ))}
+            </Select>
+          </Named>
+          <Named label="Record to hold">
+            <Select className="select" aria-label="Record to hold" value={f.refId} onChange={(e) => setF({ ...f, refId: e.target.value })}>
+              <option value="">Choose the record</option>
+              {records.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.label}
+                </option>
+              ))}
+            </Select>
+          </Named>
+          <Named label="Why held">
+            <input
+              className="input"
+              aria-label="Why held"
+              placeholder="Why it is held"
+              value={f.reason}
+              onChange={(e) => setF({ ...f, reason: e.target.value })}
+            />
+          </Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !f.refId || f.reason.trim().length < 5}
@@ -100,7 +139,9 @@ export function LegalHoldsPanel() {
           </button>
         </div>
       )}
-      {data.canPlace && !data.matters.length && <p className="muted small">A hold is placed for an open legal matter. Open the matter first, then hold its records here.</p>}
+      {data.canPlace && !data.matters.length && (
+        <p className="muted small">A hold is placed for an open legal matter. Open the matter first, then hold its records here.</p>
+      )}
       {act.error && <p className="error small">{act.error.message}</p>}
       <DataTable
         details
@@ -114,20 +155,28 @@ export function LegalHoldsPanel() {
         empty={<div className="empty">No legal holds.</div>}
       />
       {rel && (
-        <Drawer title={rel.label} sub={`${rel.matter} · placed by ${rel.hold.by} ${dateTimeLabel(rel.hold.at)}`} onClose={() => setReleasing(null)}>
+        <Drawer
+          title={rel.label}
+          sub={`${rel.matter} · placed by ${rel.hold.by} ${dateTimeLabel(rel.hold.at)}`}
+          onClose={() => setReleasing(null)}
+        >
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <Named label={`Why release ${rel.label}`}><input
-              className="input"
-              aria-label={`Why release ${rel.label}`}
-              placeholder="Why it is released"
-              value={why[rel.hold.id] ?? ''}
-              onChange={(e) => setWhy({ ...why, [rel.hold.id]: e.target.value })}
-            /></Named>
+            <Named label={`Why release ${rel.label}`}>
+              <input
+                className="input"
+                aria-label={`Why release ${rel.label}`}
+                placeholder="Why it is released"
+                value={why[rel.hold.id] ?? ''}
+                onChange={(e) => setWhy({ ...why, [rel.hold.id]: e.target.value })}
+              />
+            </Named>
             <button
               className="btn btn-sm btn-ghost"
               disabled={act.busy || (why[rel.hold.id] ?? '').trim().length < 5}
               onClick={() =>
-                act.run(() => api.releaseLegalHold(rel.hold.id, why[rel.hold.id]).then(reload), 'Hold released.').then((x) => x !== undefined && setReleasing(null))
+                act
+                  .run(() => api.releaseLegalHold(rel.hold.id, why[rel.hold.id]).then(reload), 'Hold released.')
+                  .then((x) => x !== undefined && setReleasing(null))
               }
             >
               Release hold

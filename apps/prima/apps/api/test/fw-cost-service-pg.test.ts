@@ -12,7 +12,8 @@ import { resetDb } from '../src/reset-db';
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;
 process.env.DEV_TOKEN_SECRET = process.env.DEV_TOKEN_SECRET ?? 'test-secret';
-const mod = (f: string) => readFileSync(resolve(process.cwd(), process.cwd().endsWith('/apps/api') ? `../../db/modules/${f}` : `db/modules/${f}`), 'utf8');
+const mod = (f: string) =>
+  readFileSync(resolve(process.cwd(), process.cwd().endsWith('/apps/api') ? `../../db/modules/${f}` : `db/modules/${f}`), 'utf8');
 // Placements also check the EPF and SOCSO recharge locks (rule FW-RECHARGE), so both modules are applied together.
 const moduleSql = () => mod('fw-recruitment-cost-v1.sql') + '\n' + mod('fw-epf-socso-recharge-v1.sql');
 
@@ -24,13 +25,21 @@ describe('recruitment cost on PostgreSQL', () => {
     await resetDb(URL);
     db = new Db();
     await db.pool.query(moduleSql());
-    workers = (await db.pool.query("SELECT id FROM prima.people WHERE company_id='co-sasa' AND data->>'nationality'='NP' AND data->>'status'<>'left' ORDER BY id LIMIT 3")).rows.map((r) => r.id);
+    workers = (
+      await db.pool.query(
+        "SELECT id FROM prima.people WHERE company_id='co-sasa' AND data->>'nationality'='NP' AND data->>'status'<>'left' ORDER BY id LIMIT 3",
+      )
+    ).rows.map((r) => r.id);
     const today = await db.asUser('u-fd', async (svc) => svc.today());
     const [y, m] = today.slice(0, 7).split('-').map(Number);
     last = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
     await db.asUser('u-fwm-ex1', (svc, u) => svc.recordFwPlacement(u, workers[0], { hostCompanyId: 'co-arsh', from: `${last}-02` }, []));
-    await db.asUser('u-fd', (svc, u) => svc.setFwCostRate(u, { kind: 'charge', monthlyPerWorker: 250, from: last, note: 'Synthetic charge rate' }));
-    await db.asUser('u-fd', (svc, u) => svc.setFwCostRate(u, { kind: 'payback', monthlyPerWorker: 200, from: last, note: 'Synthetic payback rate' }));
+    await db.asUser('u-fd', (svc, u) =>
+      svc.setFwCostRate(u, { kind: 'charge', monthlyPerWorker: 250, from: last, note: 'Synthetic charge rate' }),
+    );
+    await db.asUser('u-fd', (svc, u) =>
+      svc.setFwCostRate(u, { kind: 'payback', monthlyPerWorker: 200, from: last, note: 'Synthetic payback rate' }),
+    );
   });
   after(async () => {
     await db.onModuleDestroy();
@@ -42,13 +51,20 @@ describe('recruitment cost on PostgreSQL', () => {
       db.asUser('u-fwm-ex2', (svc, u) => svc.recordFwPlacement(u, workers[1], { hostCompanyId: 'co-arsh', from: `${last}-05` }, [])),
     ]);
     assert.equal(r[0].status, 'fulfilled');
-    const host = (await db.pool.query("SELECT data FROM prima.fw_cost_charges WHERE data->>'direction'='host_pays_fwm' AND data->>'month'=$1 AND data->>'status'<>'rejected'", [last])).rows.map((x) => x.data);
+    const host = (
+      await db.pool.query(
+        "SELECT data FROM prima.fw_cost_charges WHERE data->>'direction'='host_pays_fwm' AND data->>'month'=$1 AND data->>'status'<>'rejected'",
+        [last],
+      )
+    ).rows.map((x) => x.data);
     const people = host.flatMap((c) => c.lines.map((l: { personId: string }) => l.personId));
     if (r[1].status === 'fulfilled') assert.ok(people.includes(workers[1]), 'placement saved before the draft is in the draft');
     else assert.match(String((r[1] as PromiseRejectedResult).reason?.message), /already drafted/);
     assert.ok(people.includes(workers[0]));
     // Whatever the order, no live placement in that month is left out of its charges.
-    const placed = (await db.pool.query("SELECT data->>'personId' AS p FROM prima.fw_placements WHERE data->>'from' <= $1", [`${last}-31`])).rows.map((x) => x.p);
+    const placed = (
+      await db.pool.query("SELECT data->>'personId' AS p FROM prima.fw_placements WHERE data->>'from' <= $1", [`${last}-31`])
+    ).rows.map((x) => x.p);
     for (const p of placed) assert.ok(people.includes(p), p);
   });
 
@@ -71,21 +87,33 @@ describe('recruitment cost on PostgreSQL', () => {
     await c.query("SELECT pg_advisory_xact_lock(hashtext('fw-cost:fwrate'))");
     return c;
   };
-  const pending = async <T,>(p: Promise<T>) => {
+  const pending = async <T>(p: Promise<T>) => {
     let done = false;
-    p.then(() => (done = true), () => (done = true));
+    p.then(
+      () => (done = true),
+      () => (done = true),
+    );
     await new Promise((r) => setTimeout(r, 400));
     return done;
   };
-  const rejectLive = () => db.pool.query("UPDATE prima.fw_cost_charges SET data = data || '{\"status\":\"rejected\",\"decidedById\":\"u-test\"}'::jsonb WHERE data->>'month'=$1 AND data->>'status'<>'rejected'", [last]);
+  const rejectLive = () =>
+    db.pool.query(
+      'UPDATE prima.fw_cost_charges SET data = data || \'{"status":"rejected","decidedById":"u-test"}\'::jsonb WHERE data->>\'month\'=$1 AND data->>\'status\'<>\'rejected\'',
+      [last],
+    );
 
   it('order 1: a draft lands while the backdated rate waits; the rate then sees it and is refused', async () => {
     await rejectLive();
     const holder = await holdLock();
-    const setter = db.asUser('u-fd', (svc, u) => svc.setFwCostRate(u, { kind: 'charge', monthlyPerWorker: 150, from: last, note: 'Synthetic backdated rate' }));
+    const setter = db.asUser('u-fd', (svc, u) =>
+      svc.setFwCostRate(u, { kind: 'charge', monthlyPerWorker: 150, from: last, note: 'Synthetic backdated rate' }),
+    );
     assert.equal(await pending(setter), false, 'the rate waits on the shared lock');
     // The "draft" commits while the setter waits.
-    await holder.query("INSERT INTO prima.fw_cost_charges (id, company_id, data) VALUES ('fwcc-host-co-arsh-race', 'co-arsh', jsonb_build_object('id','fwcc-host-co-arsh-race','direction','host_pays_fwm','companyId','co-arsh','branchId',null,'month',$1::text,'rate',100,'lines','[]'::jsonb,'total',100,'status','draft','draftedById','u-fin-t1-lead','paidDocIds','[]'::jsonb))", [last]);
+    await holder.query(
+      "INSERT INTO prima.fw_cost_charges (id, company_id, data) VALUES ('fwcc-host-co-arsh-race', 'co-arsh', jsonb_build_object('id','fwcc-host-co-arsh-race','direction','host_pays_fwm','companyId','co-arsh','branchId',null,'month',$1::text,'rate',100,'lines','[]'::jsonb,'total',100,'status','draft','draftedById','u-fin-t1-lead','paidDocIds','[]'::jsonb))",
+      [last],
+    );
     await holder.query('COMMIT');
     holder.release();
     await assert.rejects(setter, /already charged/);
@@ -114,10 +142,21 @@ describe('recruitment cost on PostgreSQL', () => {
       await rejectLive();
       await Promise.allSettled([
         db.asUser('u-fin-t1-lead', (svc, u) => svc.draftFwCostMonth(u, last)),
-        db.asUser('u-fd', (svc, u) => svc.setFwCostRate(u, { kind: 'charge', monthlyPerWorker: 200 + i, from: last, note: 'Synthetic race rate' })),
+        db.asUser('u-fd', (svc, u) =>
+          svc.setFwCostRate(u, { kind: 'charge', monthlyPerWorker: 200 + i, from: last, note: 'Synthetic race rate' }),
+        ),
       ]);
-      const inForce = await db.asUser('u-fd', async (svc, u) => (await svc.fwCostBoard(u)).rates!.history!.charge.filter((s) => s.from <= last).sort((a, b) => b.from.localeCompare(a.from) || b.at.localeCompare(a.at)));
-      const live = (await db.pool.query("SELECT data FROM prima.fw_cost_charges WHERE data->>'month'=$1 AND data->>'status'<>'rejected' AND data->>'direction'='host_pays_fwm'", [last])).rows.map((x) => x.data);
+      const inForce = await db.asUser('u-fd', async (svc, u) =>
+        (await svc.fwCostBoard(u))
+          .rates!.history!.charge.filter((s) => s.from <= last)
+          .sort((a, b) => b.from.localeCompare(a.from) || b.at.localeCompare(a.at)),
+      );
+      const live = (
+        await db.pool.query(
+          "SELECT data FROM prima.fw_cost_charges WHERE data->>'month'=$1 AND data->>'status'<>'rejected' AND data->>'direction'='host_pays_fwm'",
+          [last],
+        )
+      ).rows.map((x) => x.data);
       for (const c of live) assert.equal(c.rate, inForce[0].monthlyPerWorker, `run ${i}: charge ${c.id} priced at ${c.rate}`);
     }
   });
@@ -136,13 +175,30 @@ describe('recruitment cost on PostgreSQL', () => {
     // The owner's placement row and staff record stay out of the host's reach at the database: the host reads only
     // its own fw_placement_hosts rows, which cannot hold notes, papers or the recorder.
     assert.equal(await db.asUser('u-cm-arsh', (_svc, _u, store) => store.get('fwPlacements', mine[0].id)), undefined);
-    assert.equal((await db.asUser('u-cm-arsh', (_svc, _u, store) => store.list('fwPlacements', {}))).filter((p) => p.companyId !== 'co-arsh').length, 0);
+    assert.equal(
+      (await db.asUser('u-cm-arsh', (_svc, _u, store) => store.list('fwPlacements', {}))).filter((p) => p.companyId !== 'co-arsh').length,
+      0,
+    );
     assert.equal(await db.asUser('u-cm-arsh', (_svc, _u, store) => store.get('people', mine[0].personId)), undefined);
     const hv = await db.asUser('u-cm-arsh', (_svc, _u, store) => store.get('fwPlacementHosts', mine[0].id));
-    assert.deepEqual(Object.keys(hv!).sort(), ['companyId', 'from', 'hostBranchId', 'id', 'ownerCompanyId', 'ownerName', 'personId', 'staffNo', 'to', 'workerName']);
+    assert.deepEqual(Object.keys(hv!).sort(), [
+      'companyId',
+      'from',
+      'hostBranchId',
+      'id',
+      'ownerCompanyId',
+      'ownerName',
+      'personId',
+      'staffNo',
+      'to',
+      'workerName',
+    ]);
     // Inserted directly (no update trigger in the way), any shape but the exact ten fields is refused.
     const bad = (patch: string, minus = '') =>
-      db.pool.query(`INSERT INTO prima.fw_placement_hosts (id, company_id, data) SELECT 'fwp-shape', company_id, (data || jsonb_build_object('id','fwp-shape') || '${patch}'::jsonb)${minus} FROM prima.fw_placement_hosts WHERE id=$1`, [mine[0].id]);
+      db.pool.query(
+        `INSERT INTO prima.fw_placement_hosts (id, company_id, data) SELECT 'fwp-shape', company_id, (data || jsonb_build_object('id','fwp-shape') || '${patch}'::jsonb)${minus} FROM prima.fw_placement_hosts WHERE id=$1`,
+        [mine[0].id],
+      );
     await assert.rejects(bad('{"note":"leak"}'), /fw_placement_hosts_shape/);
     await assert.rejects(db.asUser('u-cm-inas', (_svc, _u, store) => store.update('fwPlacementHosts', mine[0].id, { to: '2026-01-01' })));
     // Exact ten-field allowlist: an extra key or a missing key is refused at the database.
@@ -151,24 +207,39 @@ describe('recruitment cost on PostgreSQL', () => {
     await bad('{}').then(() => db.pool.query("DELETE FROM prima.fw_placement_hosts WHERE id='fwp-shape'")); // the exact ten fields pass
     // The host's own sign-in reads its rows but cannot change or add them; only FWM writes, and only the last day, once.
     await assert.rejects(db.asUser('u-cm-arsh', (_svc, _u, store) => store.update('fwPlacementHosts', mine[0].id, { to: '2026-01-01' })));
-    await assert.rejects(db.asUser('u-cm-arsh', (_svc, _u, store) => store.insert('fwPlacementHosts', { ...(hv as object), id: 'fwp-host-forged' } as never)));
-    await assert.rejects(db.asUser('u-fwm-ex1', (_svc, _u, store) => store.update('fwPlacementHosts', mine[0].id, { workerName: 'Changed' } as never)), /only the last day/);
-    const open = (await db.pool.query("SELECT id FROM prima.fw_placement_hosts WHERE company_id='co-arsh' AND data->'to' = 'null'::jsonb LIMIT 1")).rows[0]?.id;
+    await assert.rejects(
+      db.asUser('u-cm-arsh', (_svc, _u, store) => store.insert('fwPlacementHosts', { ...(hv as object), id: 'fwp-host-forged' } as never)),
+    );
+    await assert.rejects(
+      db.asUser('u-fwm-ex1', (_svc, _u, store) => store.update('fwPlacementHosts', mine[0].id, { workerName: 'Changed' } as never)),
+      /only the last day/,
+    );
+    const open = (
+      await db.pool.query("SELECT id FROM prima.fw_placement_hosts WHERE company_id='co-arsh' AND data->'to' = 'null'::jsonb LIMIT 1")
+    ).rows[0]?.id;
     if (open) {
       await db.asUser('u-fwm-ex1', (_svc, _u, store) => store.update('fwPlacementHosts', open, { to: '2026-01-02' }));
-      await assert.rejects(db.asUser('u-fwm-ex1', (_svc, _u, store) => store.update('fwPlacementHosts', open, { to: '2026-01-03' })), /only the last day/);
+      await assert.rejects(
+        db.asUser('u-fwm-ex1', (_svc, _u, store) => store.update('fwPlacementHosts', open, { to: '2026-01-03' })),
+        /only the last day/,
+      );
     }
   });
 
-  it('only the CEO reads the CEO log; every other role\'s board response carries none of it', async () => {
+  it("only the CEO reads the CEO log; every other role's board response carries none of it", async () => {
     await db.asUser('u-fauzan', (svc, u) => svc.addFwCostLegalNote(u, { note: 'Synthetic CEO-only legal detail' }));
     for (const id of ['u-fd', 'u-fin-t1-lead', 'u-fwm-mgr', 'u-cm-arsh', 'u-cm-sasa']) {
       const text = JSON.stringify(await db.asUser(id, (svc, u) => svc.fwCostBoard(u)));
       assert.ok(!/Synthetic CEO-only legal detail|legalNotes|Private Agencies Act/.test(text), id);
-      await assert.rejects(db.asUser(id, (svc, u) => svc.addFwCostLegalNote(u, { note: 'Not my log' })), id);
+      await assert.rejects(
+        db.asUser(id, (svc, u) => svc.addFwCostLegalNote(u, { note: 'Not my log' })),
+        id,
+      );
     }
     // Write responses too: the FD setting a rate gets the rate steps back, never the CEO's notes.
-    const res = await db.asUser('u-fd', (svc, u) => svc.setFwCostRate(u, { kind: 'payback', monthlyPerWorker: 210, from: '2099-01', note: 'Synthetic future rate' }));
+    const res = await db.asUser('u-fd', (svc, u) =>
+      svc.setFwCostRate(u, { kind: 'payback', monthlyPerWorker: 210, from: '2099-01', note: 'Synthetic future rate' }),
+    );
     assert.ok(!/Synthetic CEO-only legal detail|legalNotes/.test(JSON.stringify(res)));
     const ceo = await db.asUser('u-fauzan', (svc, u) => svc.fwCostBoard(u));
     assert.equal(ceo.legal?.notes[0].note, 'Synthetic CEO-only legal detail');

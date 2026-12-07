@@ -28,15 +28,18 @@ describe('company office packaging proposal (files)', () => {
     assert.equal(sha(read(proposal.base.path)), proposal.base.sha256);
     for (const m of proposal.modules) assert.equal(sha(read(m.path)), m.sha256, `${m.id} bytes differ from the proposal`);
   });
-  it('is on the release list (A3, Fauzan 11 Nov 2026) with the proposal\'s bytes, dependencies and order', () => {
+  it("is on the release list (A3, Fauzan 11 Nov 2026) with the proposal's bytes, dependencies and order", () => {
     const order = manifest.modules.map((m) => m.id);
     for (const m of proposal.modules) {
-      const entry = (manifest.modules as unknown as { id: string; path: string; sha256: string; requires: string[] }[]).find((x) => x.id === m.id);
+      const entry = (manifest.modules as unknown as { id: string; path: string; sha256: string; requires: string[] }[]).find(
+        (x) => x.id === m.id,
+      );
       assert.ok(entry, `${m.id} is on the release list`);
       assert.equal(entry.path, m.path);
       assert.equal(entry.sha256, m.sha256);
       assert.deepEqual(entry.requires, m.requires);
-      for (const a of (proposal as { after?: string[] }).after ?? []) assert.ok(order.indexOf(a) < order.indexOf(m.id), `${m.id} installs after ${a}`);
+      for (const a of (proposal as { after?: string[] }).after ?? [])
+        assert.ok(order.indexOf(a) < order.indexOf(m.id), `${m.id} installs after ${a}`);
     }
   });
   it('has no destructive or grant-widening statement; it drops only its own policy', () => {
@@ -94,7 +97,8 @@ describe('company office packaging proposal (throwaway database)', () => {
       await c.query(`DROP DATABASE IF EXISTS ${DB} WITH(FORCE)`);
       if (!(await c.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [OWNER])).rowCount)
         await c.query(`CREATE ROLE ${OWNER} LOGIN CREATEDB CREATEROLE PASSWORD 'local-test-only'`);
-      if ((await c.query("SELECT 1 FROM pg_roles WHERE rolname='prima_app'")).rowCount) await c.query(`GRANT prima_app TO ${OWNER} WITH ADMIN OPTION`);
+      if ((await c.query("SELECT 1 FROM pg_roles WHERE rolname='prima_app'")).rowCount)
+        await c.query(`GRANT prima_app TO ${OWNER} WITH ADMIN OPTION`);
       await c.query(`CREATE DATABASE ${DB} OWNER ${OWNER}`);
     } finally {
       await c.end();

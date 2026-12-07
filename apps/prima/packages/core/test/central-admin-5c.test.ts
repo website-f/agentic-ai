@@ -26,7 +26,8 @@ describe('Renewals: each company renews, Central Admin monitors', () => {
     const dcos = await svc.renewalBoard(await svc.user('u-dcos'));
     expect(new Set(dcos.rows.map((r) => r.licence.companyId)).size).toBeGreaterThan(1);
     expect(dcos.rows.every((r) => !r.can.open)).toBe(true);
-    for (const id of ['u-fwm-ex1', 'u-pwvsb-hr', 'u-transport']) await expect(svc.renewalBoard(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
+    for (const id of ['u-fwm-ex1', 'u-pwvsb-hr', 'u-transport'])
+      await expect(svc.renewalBoard(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.renewalStep(await svc.user('u-cm-arsh'), KDN, 'open')).rejects.toThrow(/not found/i);
   });
 
@@ -51,7 +52,9 @@ describe('Renewals: each company renews, Central Admin monitors', () => {
     await svc.renewalStep(ae, KDN, 'fee', { ref: 'FIN-PAY-0042', amount: 1500 });
     await svc.renewalStep(ae, KDN, 'submit', { ref: 'KDN-ONLINE-1' });
     await svc.renewalStep(dcos, KDN, 'agency', { note: 'KDN asked for the CSG list again (mock)' });
-    await expect(svc.renewalStep(ae, KDN, 'renewed', { newExpiresOn: '2026-01-01', ref: 'KDN/PA/8235/2027' })).rejects.toThrow(/new expiry/);
+    await expect(svc.renewalStep(ae, KDN, 'renewed', { newExpiresOn: '2026-01-01', ref: 'KDN/PA/8235/2027' })).rejects.toThrow(
+      /new expiry/,
+    );
     l = await svc.renewalStep(ae, KDN, 'renewed', { newExpiresOn: '2027-12-31', ref: 'KDN/PA/8235/2027' });
     expect(l.expiresOn).toBe('2027-12-31');
     // Central Admin confirms with a note; the company never confirms its own renewal.
@@ -117,7 +120,13 @@ describe('Master plan W15: an expired security licence goes to the directors, ne
       rate: 11.5,
       fixedFee: null,
       signedRef: 'SASA/CT/NEW-W15',
-      proof: [{ kind: 'document' as const, name: 'signed-contract.pdf', data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 Synthetic signed contract').toString('base64')}` }],
+      proof: [
+        {
+          kind: 'document' as const,
+          name: 'signed-contract.pdf',
+          data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 Synthetic signed contract').toString('base64')}`,
+        },
+      ],
     };
     await store.update('licences', KDN, { expiresOn: '2026-10-31' });
     const c = await svc.addContract(cm, input);

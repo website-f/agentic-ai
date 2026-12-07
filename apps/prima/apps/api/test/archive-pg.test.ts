@@ -33,10 +33,14 @@ describe('Data and file manager (PostgreSQL)', () => {
   const files = new MemoryFiles();
   const bytes = new BackendArchiveBytes(files);
   const as = <R>(id: string, fn: (svc: PrimaService, u: User) => Promise<R>) =>
-    db.asUser(id, (svc, u) => {
-      svc.archiveBytes = bytes;
-      return fn(svc, u);
-    }, () => NOW);
+    db.asUser(
+      id,
+      (svc, u) => {
+        svc.archiveBytes = bytes;
+        return fn(svc, u);
+      },
+      () => NOW,
+    );
   const add = (id: string, fileName: string, data: Buffer, details: Record<string, unknown> = {}) =>
     as(id, async (svc, u) => {
       const s = await svc.archive.start(u, { fileName, size: data.length, ...details });
@@ -53,7 +57,10 @@ describe('Data and file manager (PostgreSQL)', () => {
   });
 
   it('says it is not installed before the module, and lists nothing', async () => {
-    await assert.rejects(as('u-finance-am', (svc, u) => svc.archive.start(u, { fileName: 'a.pdf', size: 10 })), /archive-v1/);
+    await assert.rejects(
+      as('u-finance-am', (svc, u) => svc.archive.start(u, { fileName: 'a.pdf', size: 10 })),
+      /archive-v1/,
+    );
     const l = await as('u-finance-am', (svc, u) => svc.archive.list(u));
     assert.equal(l.installed, false);
   });
@@ -76,7 +83,8 @@ describe('Data and file manager (PostgreSQL)', () => {
   });
 
   it('the database itself keeps units apart, with the application bypassed', async () => {
-    const ids = (id: string) => as(id, async (svc) => (await (svc as any).store.list('archiveFiles', {})).map((f: { id: string }) => f.id).sort());
+    const ids = (id: string) =>
+      as(id, async (svc) => (await (svc as any).store.list('archiveFiles', {})).map((f: { id: string }) => f.id).sort());
     assert.deepEqual(await ids('u-finance-am'), [finId]);
     assert.deepEqual(await ids('u-transport'), [payId]);
     // Central HR reads the restricted pay file, not Finance's ordinary file. A group leader reads both.
@@ -86,15 +94,51 @@ describe('Data and file manager (PostgreSQL)', () => {
     assert.deepEqual(await ids('u-guard-sasa-1'), []);
   });
 
-  it('refuses a forged insert, a delete, and a change to a kept file\'s fingerprint, unit or uploader', async () => {
+  it("refuses a forged insert, a delete, and a change to a kept file's fingerprint, unit or uploader", async () => {
     const row = (await admin('SELECT data FROM prima.archive_files WHERE id = $1', [finId])).rows[0].data;
     // For another unit, or in another person's name, or already "filed".
-    await assert.rejects(as('u-transport', (svc) => (svc as any).store.insert('archiveFiles', { ...row, id: 'arc-forged-1', key: row.key.replace(/arc-[a-z0-9-]+/, 'arc-forged-1'), status: 'uploading', uploadedById: 'u-transport' })), /row-level security/);
-    await assert.rejects(as('u-finance-am', (svc) => (svc as any).store.insert('archiveFiles', { ...row, id: 'arc-forged-2', key: row.key.replace(/arc-[a-z0-9-]+/, 'arc-forged-2'), status: 'uploading', uploadedById: 'u-fauzan' })), /row-level security/);
-    await assert.rejects(as('u-finance-am', (svc) => (svc as any).store.insert('archiveFiles', { ...row, id: 'arc-forged-3', key: row.key.replace(/arc-[a-z0-9-]+/, 'arc-forged-3') })), /row-level security/);
-    await assert.rejects(as('u-finance-am', (svc) => (svc as any).store.update('archiveFiles', finId, { sha256: 'a'.repeat(64) })), /fingerprint never change/);
-    await assert.rejects(as('u-finance-am', (svc) => (svc as any).store.update('archiveFiles', finId, { owner: 'dept:hr' })), /never change/);
-    await assert.rejects(as('u-finance-am', (svc) => (svc as any).store.update('archiveFiles', finId, { uploadedById: 'u-fauzan' })), /never change/);
+    await assert.rejects(
+      as('u-transport', (svc) =>
+        (svc as any).store.insert('archiveFiles', {
+          ...row,
+          id: 'arc-forged-1',
+          key: row.key.replace(/arc-[a-z0-9-]+/, 'arc-forged-1'),
+          status: 'uploading',
+          uploadedById: 'u-transport',
+        }),
+      ),
+      /row-level security/,
+    );
+    await assert.rejects(
+      as('u-finance-am', (svc) =>
+        (svc as any).store.insert('archiveFiles', {
+          ...row,
+          id: 'arc-forged-2',
+          key: row.key.replace(/arc-[a-z0-9-]+/, 'arc-forged-2'),
+          status: 'uploading',
+          uploadedById: 'u-fauzan',
+        }),
+      ),
+      /row-level security/,
+    );
+    await assert.rejects(
+      as('u-finance-am', (svc) =>
+        (svc as any).store.insert('archiveFiles', { ...row, id: 'arc-forged-3', key: row.key.replace(/arc-[a-z0-9-]+/, 'arc-forged-3') }),
+      ),
+      /row-level security/,
+    );
+    await assert.rejects(
+      as('u-finance-am', (svc) => (svc as any).store.update('archiveFiles', finId, { sha256: 'a'.repeat(64) })),
+      /fingerprint never change/,
+    );
+    await assert.rejects(
+      as('u-finance-am', (svc) => (svc as any).store.update('archiveFiles', finId, { owner: 'dept:hr' })),
+      /never change/,
+    );
+    await assert.rejects(
+      as('u-finance-am', (svc) => (svc as any).store.update('archiveFiles', finId, { uploadedById: 'u-fauzan' })),
+      /never change/,
+    );
     // Transport cannot touch Finance's row at all: the update finds nothing.
     await assert.rejects(as('u-transport', (svc) => (svc as any).store.update('archiveFiles', finId, { title: 'Mine' })));
     const del = new Client({ connectionString: URL });
@@ -113,15 +157,31 @@ describe('Data and file manager (PostgreSQL)', () => {
     const o = await as('u-finance-am', (svc, u) => svc.archive.open(u, finId));
     const piece = await as('u-finance-am', (svc, u) => svc.archive.openPart(u, o.id, 0, o.pass));
     assert.equal(Buffer.from(piece).toString(), PDF.toString());
-    await assert.rejects(as('u-finance-am', (svc, u) => svc.archive.openPart(u, o.id, 0, 'guess')), /not opened first/);
-    await assert.rejects(as('u-transport', (svc, u) => svc.archive.openPart(u, o.id, 0, o.pass)), /not found/i);
-    await assert.rejects(as('u-transport', (svc, u) => svc.archive.open(u, finId)), /not found/i);
-    const v = await as('u-finance-am', (svc, u) => svc.archive.setDetails(u, finId, { title: 'Bank letter June 2019 (mock)', docDate: '2019-06-30' }));
+    await assert.rejects(
+      as('u-finance-am', (svc, u) => svc.archive.openPart(u, o.id, 0, 'guess')),
+      /not opened first/,
+    );
+    await assert.rejects(
+      as('u-transport', (svc, u) => svc.archive.openPart(u, o.id, 0, o.pass)),
+      /not found/i,
+    );
+    await assert.rejects(
+      as('u-transport', (svc, u) => svc.archive.open(u, finId)),
+      /not found/i,
+    );
+    const v = await as('u-finance-am', (svc, u) =>
+      svc.archive.setDetails(u, finId, { title: 'Bank letter June 2019 (mock)', docDate: '2019-06-30' }),
+    );
     assert.equal(v.year, 2019);
     await as('u-finance-am', (svc, u) => svc.archive.setAside(u, finId, 'Belongs to another company (mock)'));
-    await assert.rejects(as('u-finance-am', (svc) => (svc as any).store.update('archiveFiles', finId, { title: 'Changed after' })), /set aside or marked duplicate/);
+    await assert.rejects(
+      as('u-finance-am', (svc) => (svc as any).store.update('archiveFiles', finId, { title: 'Changed after' })),
+      /set aside or marked duplicate/,
+    );
     assert.equal((await admin('SELECT count(*)::int AS n FROM prima.archive_files')).rows[0].n, 2);
-    const acts = (await admin(`SELECT data->>'action' AS a FROM prima.audit WHERE data->>'action' LIKE 'archive.%' ORDER BY seq`)).rows.map((r) => r.a);
+    const acts = (await admin(`SELECT data->>'action' AS a FROM prima.audit WHERE data->>'action' LIKE 'archive.%' ORDER BY seq`)).rows.map(
+      (r) => r.a,
+    );
     assert.deepEqual(acts, ['archive.filed', 'archive.filed', 'archive.opened', 'archive.details', 'archive.set_aside']);
   });
 });

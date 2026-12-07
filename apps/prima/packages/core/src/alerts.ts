@@ -1,6 +1,5 @@
-import type { HomeItem } from "./service";
-import type { HomeTone } from "./service";
-
+import type { HomeItem } from './service';
+import type { HomeTone } from './service';
 
 export type AlertChannel = 'email' | 'teams';
 export type AlertMode = 'urgent' | 'digest';
@@ -22,7 +21,9 @@ export const ALERT_MAX_LINES = 15;
 /** The key leaves out the wording that changes daily (counts of days, "overdue") so one piece of work alerts once. */
 export function alertItem(item: HomeItem): AlertItem {
   const go = item.go as unknown as Record<string, unknown>;
-  const ref = ['companyId', 'caseId', 'siteId', 'personId', 'tenderId'].map((k) => (typeof go[k] === 'string' ? `${k}=${go[k]}` : '')).join('|');
+  const ref = ['companyId', 'caseId', 'siteId', 'personId', 'tenderId']
+    .map((k) => (typeof go[k] === 'string' ? `${k}=${go[k]}` : ''))
+    .join('|');
   return {
     key: [item.tag, item.title, String(go.view ?? ''), ref].join('␟'),
     tone: item.tone,
@@ -66,7 +67,13 @@ export interface AlertMessage {
   html: string;
 }
 
-const TONE_BM: Record<HomeTone, string> = { crit: 'SEGERA', warn: 'Perlu tindakan', info: 'Untuk makluman', neutral: 'Makluman', ok: 'Selesai' };
+const TONE_BM: Record<HomeTone, string> = {
+  crit: 'SEGERA',
+  warn: 'Perlu tindakan',
+  info: 'Untuk makluman',
+  neutral: 'Makluman',
+  ok: 'Selesai',
+};
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
@@ -89,12 +96,15 @@ export function renderAlertEmail(mode: AlertMode, items: AlertItem[], opts: { ap
     mode === 'urgent'
       ? 'Perkara segera ini baru muncul dalam senarai kerja anda di Prima Secure.'
       : 'Ini senarai kerja anda yang masih menunggu di Prima Secure.';
-  const foot = 'Buka Prima Secure untuk bertindak. E-mel ini dihantar secara automatik; jangan balas. Soalan: hubungi Pengarah Projek atau Jabatan IT.';
+  const foot =
+    'Buka Prima Secure untuk bertindak. E-mel ini dihantar secara automatik; jangan balas. Soalan: hubungi Pengarah Projek atau Jabatan IT.';
   const lines = shown.map((i) => {
     const url = link(opts.appUrl, i.view);
     return { i, url, text: `- [${TONE_BM[i.tone]}] ${i.tag}: ${i.title}${i.detail ? ` (${i.detail})` : ''}${url ? `\n  ${url}` : ''}` };
   });
-  const text = [lead, '', ...lines.map((l) => l.text), ...(more > 0 ? [`- dan ${more} lagi dalam Prima Secure.`] : []), '', foot].join('\n');
+  const text = [lead, '', ...lines.map((l) => l.text), ...(more > 0 ? [`- dan ${more} lagi dalam Prima Secure.`] : []), '', foot].join(
+    '\n',
+  );
   const html = [
     `<p>${esc(lead)}</p>`,
     '<ul>',
@@ -121,11 +131,23 @@ export function renderTeamsCard(department: string, items: AlertItem[], opts: { 
   const kinds = [...byTag].slice(0, ALERT_MAX_LINES);
   const more = byTag.size - kinds.length;
   const body: Record<string, unknown>[] = [
-    { type: 'TextBlock', size: 'Medium', weight: 'Bolder', wrap: true, text: `Prima Secure: ${items.length} perkara SEGERA baharu (${department})` },
+    {
+      type: 'TextBlock',
+      size: 'Medium',
+      weight: 'Bolder',
+      wrap: true,
+      text: `Prima Secure: ${items.length} perkara SEGERA baharu (${department})`,
+    },
     ...kinds.map(([tag, n]) => ({ type: 'TextBlock', wrap: true, text: `**${tag}**: ${n}` })),
     ...(more > 0 ? [{ type: 'TextBlock', wrap: true, isSubtle: true, text: `dan ${more} jenis lagi dalam Prima Secure.` }] : []),
     { type: 'TextBlock', wrap: true, text: 'Butiran ada dalam e-mel setiap orang dan loceng amaran dalam Prima Secure.' },
-    { type: 'TextBlock', wrap: true, isSubtle: true, size: 'Small', text: 'Dihantar secara automatik oleh Prima Secure. Tindakan dibuat dalam Prima Secure.' },
+    {
+      type: 'TextBlock',
+      wrap: true,
+      isSubtle: true,
+      size: 'Small',
+      text: 'Dihantar secara automatik oleh Prima Secure. Tindakan dibuat dalam Prima Secure.',
+    },
   ];
   const url = link(opts.appUrl, 'home');
   return {

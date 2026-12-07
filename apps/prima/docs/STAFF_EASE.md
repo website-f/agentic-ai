@@ -64,3 +64,23 @@ Tests:
 
 Fauzan confirmed the numbers on 29 Nov 2026 ("Proceed comfirm"): 30 minutes (ATT-ESCALATE-CM), carrying rates forward
 (CLAIM-RATE-CARRY), 60/30/14 days and the Monday 14-day list (PAPER-REMIND). All three are Policy.
+
+## Bahasa Melayu coverage (retest of 6 Dec 2026, step 4)
+
+The screens are written in English and the screen translator swaps what its table knows. `scripts/bm-coverage.cjs`
+(run in CI) reads every screen file and fails when a file gains English text the table cannot translate; the known
+remaining pieces are listed in `apps/web/i18n-gaps.json`, which should only shrink. Add the Malay to
+`apps/web/src/i18n.ts`, or mark text that must stay English with `data-no-translate`. `--top 20` lists the files with
+the most English left. The 20 busiest screen files (My work, Clock, Leave, Claims, Guards, Attendance, Roster, Sites,
+Cases, the site device, My duty, Company office, Company today, Reports, Meetings, Memos, Requests, Report a problem,
+the guide card and Group) now have no English left in their own text; panels from other files and text the server sends
+are still being worked through.
+
+## No dead-end screens (retest of 6 Dec 2026, step 2)
+
+A menu screen or tab that only ever opened to a refusal is no longer offered (`apps/web/src/quiet-screens.ts`):
+Marketing and Tenders & quotes for Marketing staff while the desk is paused, Guards for IT staff with no company access
+line, Org chart, Staff posts and Train my team for the company secretary, and the Agreement papers tab for company
+managers (PWVSB credit). A first screen that turns out empty gives way to the person's next screen. The IT policy board
+(Polisi IT) is read only, so ACT, HR and the Finance Director now open it. Any refusal that still shows reads as one plain
+sentence in the screen language (`apps/web/src/refusal.ts`); the server's message is unchanged. No module.

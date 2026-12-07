@@ -12,7 +12,10 @@ describe('Finance work KPI adapter', () => {
 
   it('times review and rework from arrival, leaves approvals and automatic lapses untimed, and keeps preparation Unknown', () => {
     const payment = {
-      id: 'p1', companyId: 'co-a', evidence: ['invoice.pdf'], status: 'released',
+      id: 'p1',
+      companyId: 'co-a',
+      evidence: ['invoice.pdf'],
+      status: 'released',
       steps: [
         st('prepared', 'Exec (mock)', '09:00'),
         st('reviewed', 'Leader (mock)', '09:10'),
@@ -25,14 +28,31 @@ describe('Finance work KPI adapter', () => {
       ],
     };
     const close = {
-      id: 'c1', status: 'approved', bankRecRefs: [], explanations: [],
-      steps: [st('prepared', 'Exec (mock)', '09:00'), st('returned', 'Leader (mock)', '09:30'), st('prepared', 'Exec (mock)', '10:00'), st('reviewed', 'Leader (mock)', '11:00'), st('approved', 'FD (mock)', '15:00')],
+      id: 'c1',
+      status: 'approved',
+      bankRecRefs: [],
+      explanations: [],
+      steps: [
+        st('prepared', 'Exec (mock)', '09:00'),
+        st('returned', 'Leader (mock)', '09:30'),
+        st('prepared', 'Exec (mock)', '10:00'),
+        st('reviewed', 'Leader (mock)', '11:00'),
+        st('approved', 'FD (mock)', '15:00'),
+      ],
     };
-    const data = { finStatus: [{ id: 'fin-co-a', companyId: 'co-a', team: 1, payments: [payment], closes: [close] }] } as unknown as Partial<Dataset>;
+    const data = {
+      finStatus: [{ id: 'fin-co-a', companyId: 'co-a', team: 1, payments: [payment], closes: [close] }],
+    } as unknown as Partial<Dataset>;
     const fin = buildWorkKpi(data, SCOPE, '2026-11').departments[0];
 
     expect(fin.checking).toEqual([
-      expect.objectContaining({ workflow: 'close', stage: 'review', count: 1, medianMinutes: 60, target: expect.stringMatching(/90 office minutes \(proposed\)/) }),
+      expect.objectContaining({
+        workflow: 'close',
+        stage: 'review',
+        count: 1,
+        medianMinutes: 60,
+        target: expect.stringMatching(/90 office minutes \(proposed\)/),
+      }),
       expect.objectContaining({ workflow: 'payment', stage: 'release', count: 1, medianMinutes: 15 }),
       expect.objectContaining({ workflow: 'payment', stage: 'review', count: 2, medianMinutes: 10, onTimePct: 100 }),
     ]);
@@ -45,7 +65,15 @@ describe('Finance work KPI adapter', () => {
     // The lapse is not a return; the close's return counts against the preparer.
     expect(fin.quality).toEqual([
       expect.objectContaining({ workflow: 'close', finished: 1, returns: 1, reopens: 0, firstPassPct: 0, evidenceCompletePct: 0 }),
-      expect.objectContaining({ workflow: 'payment', finished: 1, returns: 0, reopens: null, firstPassPct: 100, evidenceCompletePct: 100, requesterConfirmedPct: null }),
+      expect.objectContaining({
+        workflow: 'payment',
+        finished: 1,
+        returns: 0,
+        reopens: null,
+        firstPassPct: 100,
+        evidenceCompletePct: 100,
+        requesterConfirmedPct: null,
+      }),
     ]);
   });
 });

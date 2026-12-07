@@ -86,7 +86,8 @@ describe('staging database setup', () => {
         assert.equal(await n('companies'), 38);
         assert.ok((await n('users')) > 10);
         assert.ok((await n('grants')) > 0);
-        for (const t of ['people', 'sites', 'shifts', 'cases', 'it_tickets', 'it_assets', 'contracts', 'firearms']) assert.equal(await n(t), 0, t);
+        for (const t of ['people', 'sites', 'shifts', 'cases', 'it_tickets', 'it_assets', 'contracts', 'firearms'])
+          assert.equal(await n(t), 0, t);
         const audit = (await s.query('SELECT data FROM prima.audit ORDER BY seq')).rows.map((x) => x.data as AuditEntry);
         assert.deepEqual(
           audit.map((a) => a.action),
@@ -104,7 +105,9 @@ describe('staging database setup', () => {
   it('never wipes or reloads a database that is already set up, and never moves an existing link', async () => {
     const c = await admin.connect();
     try {
-      await inspect((s) => s.query(`INSERT INTO prima.people (id, company_id, data) VALUES ('pr-kept', 'co-sasa', '{"id":"pr-kept","companyId":"co-sasa"}')`));
+      await inspect((s) =>
+        s.query(`INSERT INTO prima.people (id, company_id, data) VALUES ('pr-kept', 'co-sasa', '{"id":"pr-kept","companyId":"co-sasa"}')`),
+      );
       const r = await setupDb(c, { ...env, ENTRA_BOOTSTRAP_LINKS: 'u-fauzan=0b0b0b0b-0000-4000-8000-0000000000ff' });
       assert.equal(r.created, false);
       assert.deepEqual(r.linked, []);
@@ -124,7 +127,9 @@ describe('staging database setup', () => {
     const c = new Client({ connectionString: urlAs(RUNTIME, env.PRIMA_API_DB_PASSWORD) });
     await c.connect();
     try {
-      const role = await c.query(`SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolinherit FROM pg_roles WHERE rolname = current_user`);
+      const role = await c.query(
+        `SELECT rolsuper, rolcreaterole, rolcreatedb, rolbypassrls, rolinherit FROM pg_roles WHERE rolname = current_user`,
+      );
       assert.deepEqual(role.rows[0], { rolsuper: false, rolcreaterole: false, rolcreatedb: false, rolbypassrls: false, rolinherit: false });
       assert.ok((await c.query('SELECT count(*) FROM prima.users')).rowCount);
       await assert.rejects(c.query('SELECT * FROM prima.people'), /permission denied/);
@@ -147,7 +152,9 @@ describe('staging database setup', () => {
       assert.deepEqual(seen, ['co-sasa']);
       await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.companyDashboard(u, 'co-arsh')));
       await db.asUser('u-fauzan', (svc, u) => svc.acceptConfidentiality(u));
-      const audit = await inspect(async (s) => (await s.query('SELECT data FROM prima.audit ORDER BY seq')).rows.map((x) => x.data as AuditEntry));
+      const audit = await inspect(async (s) =>
+        (await s.query('SELECT data FROM prima.audit ORDER BY seq')).rows.map((x) => x.data as AuditEntry),
+      );
       assert.deepEqual(
         audit.map((a) => a.action),
         ['ENTRA_LINK', 'confidentiality.accept'],
@@ -163,7 +170,24 @@ describe('staging database setup', () => {
     const id = '22222222-2222-4222-8222-222222222222';
     // Expired an hour ago: expired now, cleared 30 days from that expiry.
     const t = new Date(Date.now() - 3_600_000).toISOString();
-    const review = { id, actorId: 'u-fauzan', kind: 'tickets', parts: [], counts: { rows: 0 }, reviewedHash: '0'.repeat(64), previewToken: 'p', status: 'reviewing', version: 1, receipt: null, createdAt: t, updatedAt: t, expiresAt: t, purgeAfter: null, purged: false, requestHash: '1'.repeat(64) };
+    const review = {
+      id,
+      actorId: 'u-fauzan',
+      kind: 'tickets',
+      parts: [],
+      counts: { rows: 0 },
+      reviewedHash: '0'.repeat(64),
+      previewToken: 'p',
+      status: 'reviewing',
+      version: 1,
+      receipt: null,
+      createdAt: t,
+      updatedAt: t,
+      expiresAt: t,
+      purgeAfter: null,
+      purged: false,
+      requestHash: '1'.repeat(64),
+    };
     const a = await admin.connect();
     try {
       await a.query('INSERT INTO prima.it_import_reviews (id, data) VALUES ($1, $2)', [id, review]);
@@ -197,11 +221,19 @@ describe('staging database setup', () => {
     });
   });
 
-  it('a staff member who sees one company still appends after another company\'s audit entry (true chain head)', async () => {
+  it("a staff member who sees one company still appends after another company's audit entry (true chain head)", async () => {
     // Another company's entry is the newest; a Sasa company manager cannot read it.
     await inspect(async (s) => {
       const head = (await s.query('SELECT data FROM prima.audit ORDER BY seq DESC LIMIT 1')).rows[0].data as AuditEntry;
-      const e = chainEntry(head.seq, head.hash, { at: '2026-10-31T22:00:00+08:00', actor: 'UAT', companyId: 'co-arsh', action: 'uat.other.company', entity: 'uat', entityId: 'x', summary: 'UAT entry for another company' });
+      const e = chainEntry(head.seq, head.hash, {
+        at: '2026-10-31T22:00:00+08:00',
+        actor: 'UAT',
+        companyId: 'co-arsh',
+        action: 'uat.other.company',
+        entity: 'uat',
+        entityId: 'x',
+        summary: 'UAT entry for another company',
+      });
       await s.query('INSERT INTO prima.audit (seq, company_id, data) VALUES ($1, $2, $3)', [e.seq, e.companyId, e]);
     });
     const saved = process.env.DATABASE_URL;
@@ -213,8 +245,13 @@ describe('staging database setup', () => {
     } finally {
       await db.onModuleDestroy();
     }
-    const audit = await inspect(async (s) => (await s.query('SELECT data FROM prima.audit ORDER BY seq')).rows.map((x) => x.data as AuditEntry));
-    assert.deepEqual(audit.slice(-2).map((a) => a.action), ['uat.other.company', 'confidentiality.accept']);
+    const audit = await inspect(async (s) =>
+      (await s.query('SELECT data FROM prima.audit ORDER BY seq')).rows.map((x) => x.data as AuditEntry),
+    );
+    assert.deepEqual(
+      audit.slice(-2).map((a) => a.action),
+      ['uat.other.company', 'confidentiality.accept'],
+    );
     assert.equal(verifyChain(audit), null);
   });
 
@@ -302,7 +339,10 @@ describe('production start-up', () => {
 
   it('refuses to start on an older schema until the database setup job has run, without a new password', async () => {
     await inspect((s) => s.query(`UPDATE prima.schema_info SET migration_sha256 = 'older'`));
-    await assert.rejects(startAs(urlAs(RUNTIME, env.PRIMA_API_DB_PASSWORD), RUNTIME), /schema is version older.*Run the database setup job/);
+    await assert.rejects(
+      startAs(urlAs(RUNTIME, env.PRIMA_API_DB_PASSWORD), RUNTIME),
+      /schema is version older.*Run the database setup job/,
+    );
     const runtime = new Pool({ connectionString: urlAs(RUNTIME, env.PRIMA_API_DB_PASSWORD), max: 1 });
     try {
       assert.deepEqual(await schemaState(runtime), { current: false, expected: migrationSha(), applied: 'older' });

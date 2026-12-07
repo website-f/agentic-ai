@@ -1,21 +1,30 @@
 import { isOgm, isOpsDirector } from './ops-access';
-import { AccessDenied, actsAsCoo } from "./access";
-import { isGroupLeader } from "./access";
-import { sha256Hex } from "./audit";
-import { RULES } from "./rules";
-import type { PrimaService } from "./service";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import type { Store } from "./store";
-import { dateOf } from "./time";
-import { toMs } from "./time";
-import type { Id } from "./types";
-import type { IsoDateTime } from "./types";
-import type { User } from "./types";
-
+import { AccessDenied, actsAsCoo } from './access';
+import { isGroupLeader } from './access';
+import { sha256Hex } from './audit';
+import { RULES } from './rules';
+import type { PrimaService } from './service';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import type { Store } from './store';
+import { dateOf } from './time';
+import { toMs } from './time';
+import type { Id } from './types';
+import type { IsoDateTime } from './types';
+import type { User } from './types';
 
 export type SurveyRisk = 'theft' | 'trespass' | 'vandalism' | 'dark_areas' | 'crowd' | 'cash' | 'vehicles' | 'flood' | 'armed_threat';
-export const SURVEY_RISKS: SurveyRisk[] = ['theft', 'trespass', 'vandalism', 'dark_areas', 'crowd', 'cash', 'vehicles', 'flood', 'armed_threat'];
+export const SURVEY_RISKS: SurveyRisk[] = [
+  'theft',
+  'trespass',
+  'vandalism',
+  'dark_areas',
+  'crowd',
+  'cash',
+  'vehicles',
+  'flood',
+  'armed_threat',
+];
 export const SURVEY_RISK_LABEL: Record<SurveyRisk, string> = {
   theft: 'Theft',
   trespass: 'Trespassing',
@@ -28,8 +37,20 @@ export const SURVEY_RISK_LABEL: Record<SurveyRisk, string> = {
   armed_threat: 'Armed threat',
 };
 
-export type SurveySiteType = 'office' | 'factory' | 'warehouse' | 'residential' | 'school' | 'hospital' | 'government' | 'construction' | 'retail' | 'other';
-export const SURVEY_SITE_TYPES: SurveySiteType[] = ['office', 'factory', 'warehouse', 'residential', 'school', 'hospital', 'government', 'construction', 'retail', 'other'];
+export type SurveySiteType =
+  'office' | 'factory' | 'warehouse' | 'residential' | 'school' | 'hospital' | 'government' | 'construction' | 'retail' | 'other';
+export const SURVEY_SITE_TYPES: SurveySiteType[] = [
+  'office',
+  'factory',
+  'warehouse',
+  'residential',
+  'school',
+  'hospital',
+  'government',
+  'construction',
+  'retail',
+  'other',
+];
 export const SURVEY_SITE_TYPE_LABEL: Record<SurveySiteType, string> = {
   office: 'Office',
   factory: 'Factory',
@@ -200,7 +221,8 @@ const when = (v: unknown, what: string): IsoDateTime => {
   if (typeof v !== 'string' || !ISO.test(v) || Number.isNaN(toMs(v))) throw new BadRequest(`${what} is not a valid time.`);
   return v;
 };
-const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed as readonly unknown[]).includes(v) ? (v as T) : fallback;
+const pick = <T extends string>(v: unknown, allowed: readonly T[], fallback: T): T =>
+  (allowed as readonly unknown[]).includes(v) ? (v as T) : fallback;
 
 export interface SurveyContent {
   companyId: Id;
@@ -292,7 +314,9 @@ export function readSurveyContent(raw: unknown): { id: Id; content: SurveyConten
     };
   });
 
-  const risks = [...new Set((Array.isArray(b.risks) ? b.risks : []).filter((x): x is SurveyRisk => SURVEY_RISKS.includes(x as SurveyRisk)))];
+  const risks = [
+    ...new Set((Array.isArray(b.risks) ? b.risks : []).filter((x): x is SurveyRisk => SURVEY_RISKS.includes(x as SurveyRisk))),
+  ];
   const findings = longText(b.findings, 2000);
   if (findings.length < 3) throw new BadRequest('Write what you found at the site.');
   const redoOf = typeof b.redoOf === 'string' && SURVEY_ID.test(b.redoOf) ? b.redoOf : null;
@@ -406,7 +430,13 @@ export class SiteSurveyService {
   async setup(user: User) {
     await this.storage();
     const companies = await this.svc.visibleCompanies(user);
-    const out: { id: Id; name: string; code: string; leads: { id: Id; ref: string; prospect: string }[]; sites: { id: Id; code: string; name: string }[] }[] = [];
+    const out: {
+      id: Id;
+      name: string;
+      code: string;
+      leads: { id: Id; ref: string; prospect: string }[];
+      sites: { id: Id; code: string; name: string }[];
+    }[] = [];
     for (const c of companies) {
       if (!(await this.maySurvey(user, c.id))) continue;
       const leads = (await this.can(user, 'commercial.view', c.id))
@@ -458,9 +488,11 @@ export class SiteSurveyService {
     if (!place) throw new BadRequest('Name the place you surveyed.');
     if (c.redoOf) {
       const before = await this.store.get('siteSurveys', c.redoOf);
-      if (!before || before.companyId !== c.companyId || before.status !== 'returned') throw new BadRequest('Only a returned survey can be redone.');
+      if (!before || before.companyId !== c.companyId || before.status !== 'returned')
+        throw new BadRequest('Only a returned survey can be redone.');
       if (before.surveyorId !== user.id) throw new BadRequest('Only the person who made the returned survey redoes it.');
-      if ((await this.store.list('siteSurveys', { companyId: c.companyId, redoOf: c.redoOf })).length) throw new BadRequest('This returned survey has already been redone.');
+      if ((await this.store.list('siteSurveys', { companyId: c.companyId, redoOf: c.redoOf })).length)
+        throw new BadRequest('This returned survey has already been redone.');
     }
     // The same picture cannot be proof in two surveys of the company.
     for (const p of c.photos) {
@@ -509,7 +541,12 @@ export class SiteSurveyService {
       review: null,
       leadNote: null,
       log: [
-        { at: now, by: user.name, what: 'received', note: time === 'sent_later' ? 'Sent later from the phone (no signal at the site)' : undefined },
+        {
+          at: now,
+          by: user.name,
+          what: 'received',
+          note: time === 'sent_later' ? 'Sent later from the phone (no signal at the site)' : undefined,
+        },
         ...(c.photos.length ? [] : [{ at: now, by: user.name, what: 'submitted', note: `No photos: ${c.noPhotoReason}` }]),
       ],
     };
@@ -550,7 +587,17 @@ export class SiteSurveyService {
     const photos = s.photos.map((p) => (p.n === n ? { ...p, received: true } : p));
     const complete = photos.every((p) => p.received);
     return this.store.transaction(async (tx) => {
-      await tx.insert('siteSurveyPhotos', { id: `svp-${s.id.slice(4)}-${n}`, companyId: s.companyId, surveyId: s.id, n, sha256, bytes, image, takenBy: user.name, receivedAt: now });
+      await tx.insert('siteSurveyPhotos', {
+        id: `svp-${s.id.slice(4)}-${n}`,
+        companyId: s.companyId,
+        surveyId: s.id,
+        n,
+        sha256,
+        bytes,
+        image,
+        takenBy: user.name,
+        receivedAt: now,
+      });
       const patch: Partial<SiteSurvey> = { photos };
       if (complete) {
         patch.status = 'submitted';
@@ -572,7 +619,13 @@ export class SiteSurveyService {
   }
 
   private receipt(s: SiteSurvey) {
-    return { id: s.id, ref: s.ref, status: s.status, missing: s.photos.filter((p) => !p.received).map((p) => p.n), receivedAt: s.receivedAt };
+    return {
+      id: s.id,
+      ref: s.ref,
+      status: s.status,
+      missing: s.photos.filter((p) => !p.received).map((p) => p.n),
+      receivedAt: s.receivedAt,
+    };
   }
 
   /** The surveys this person may see, newest first, and which of them wait for their decision. */
@@ -627,10 +680,16 @@ export class SiteSurveyService {
     if (!s || !(await this.maySee(user, s))) throw new NotFound('Survey');
     if (!(await this.mayReview(user, s.companyId))) throw new AccessDenied('view', `${s.companyId} (Project Director only)`);
     if (s.surveyorId === user.id) throw new BadRequest('You made this survey, so another Project Director decides it.');
-    if (s.status !== 'submitted') throw new BadRequest(s.status === 'receiving_photos' ? 'Photos are still coming from the phone.' : 'This survey has already been decided.');
+    if (s.status !== 'submitted')
+      throw new BadRequest(
+        s.status === 'receiving_photos' ? 'Photos are still coming from the phone.' : 'This survey has already been decided.',
+      );
     if (outcome !== 'accepted' && outcome !== 'returned') throw new BadRequest('Accept or return the survey.');
     const reason = (reasonIn ?? '').trim().slice(0, 500);
-    if (reason.length < 3) throw new BadRequest(outcome === 'accepted' ? 'Give a short comment with your acceptance.' : 'Say what the surveyor must check or redo.');
+    if (reason.length < 3)
+      throw new BadRequest(
+        outcome === 'accepted' ? 'Give a short comment with your acceptance.' : 'Say what the surveyor must check or redo.',
+      );
     const now = this.svc.now();
     return this.store.transaction(async (tx) => {
       let leadNote: string | null = null;
@@ -639,19 +698,39 @@ export class SiteSurveyService {
         const lead = await tx.get('salesLeads', s.leadId);
         if (lead && lead.companyId === s.companyId && !lead.closed) {
           const hours = s.posts.filter((p) => p.shiftHours === 8).length > s.posts.length / 2 ? 8 : 12;
-          const note = { at: now, by: user.name, text: `Site survey ${s.ref} accepted by ${user.name}: ${s.guardsPerDay} guard(s) a day over ${s.posts.length} post(s).` };
+          const note = {
+            at: now,
+            by: user.name,
+            text: `Site survey ${s.ref} accepted by ${user.name}: ${s.guardsPerDay} guard(s) a day over ${s.posts.length} post(s).`,
+          };
           if (lead.research && (lead.stage === 'researched' || lead.stage === 'surveyed')) {
             await tx.update('salesLeads', lead.id, {
-              survey: { on: dateOf(s.finishedAt), by: s.surveyorName, guardsNeeded: Math.min(1000, Math.max(1, s.guardsPerDay)), hoursPerDay: hours, note: `From ${s.ref}. ${s.findings}`.slice(0, 500) },
+              survey: {
+                on: dateOf(s.finishedAt),
+                by: s.surveyorName,
+                guardsNeeded: Math.min(1000, Math.max(1, s.guardsPerDay)),
+                hoursPerDay: hours,
+                note: `From ${s.ref}. ${s.findings}`.slice(0, 500),
+              },
               stage: 'surveyed',
               notes: [...lead.notes, note],
             });
             leadNote = `Filled the survey step of ${lead.ref}.`;
           } else {
             await tx.update('salesLeads', lead.id, { notes: [...lead.notes, note] });
-            leadNote = lead.research ? `Noted on ${lead.ref}; its stage was not changed.` : `Noted on ${lead.ref}; research the prospect before the survey step can be filled.`;
+            leadNote = lead.research
+              ? `Noted on ${lead.ref}; its stage was not changed.`
+              : `Noted on ${lead.ref}; research the prospect before the survey step can be filled.`;
           }
-          await tx.audit({ at: now, actor: user.name, companyId: s.companyId, action: 'lead.survey', entity: 'sales_lead', entityId: lead.id, summary: `${s.ref}: ${leadNote}` });
+          await tx.audit({
+            at: now,
+            actor: user.name,
+            companyId: s.companyId,
+            action: 'lead.survey',
+            entity: 'sales_lead',
+            entityId: lead.id,
+            summary: `${s.ref}: ${leadNote}`,
+          });
         }
       }
       const updated = await tx.update('siteSurveys', s.id, {

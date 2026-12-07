@@ -58,7 +58,13 @@ export function Kpis({ children, style, ...rest }: { children?: ReactNode; style
         </button>
       )}
       {calmNames.length >= 2 && (
-        <button type="button" className={fold ? 'kpis-clear' : 'kpis-more'} data-kpis-clear="" aria-expanded={!fold} onClick={() => setShowCalm(!showCalm)}>
+        <button
+          type="button"
+          className={fold ? 'kpis-clear' : 'kpis-more'}
+          data-kpis-clear=""
+          aria-expanded={!fold}
+          onClick={() => setShowCalm(!showCalm)}
+        >
           {fold ? (
             <>
               <b aria-hidden="true">✓</b>

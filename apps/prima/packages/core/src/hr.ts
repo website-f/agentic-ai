@@ -55,7 +55,11 @@ export function vcConsents(user: User): boolean {
 export function guardPaperKeeper(user: User): boolean {
   if (user.integration) return false;
   if (hrKeeps(user) || user.role === 'company_manager') return true;
-  return user.role === 'pwvsb_officer' && user.department === 'operations' && ['om', 'regional', 'ops_director', 'ogm', 'coo'].includes(user.opsTier ?? '');
+  return (
+    user.role === 'pwvsb_officer' &&
+    user.department === 'operations' &&
+    ['om', 'regional', 'ops_director', 'ogm', 'coo'].includes(user.opsTier ?? '')
+  );
 }
 
 /** What a user does in staff payroll. 'view' is group leadership and a company manager for their own company. */
@@ -131,7 +135,11 @@ export function coverKindOf(user: User): CosCoverTo | null {
 
 /** The delegation in force for an item on a day: the latest row, while its last day has not passed. */
 export function cosCoverInForce(rows: CosCoverRow[], item: CosCoverItem, today: string): CosCoverRow | null {
-  const last = rows.filter((r) => r.item === item).sort((a, b) => a.at.localeCompare(b.at)).at(-1) ?? null;
+  const last =
+    rows
+      .filter((r) => r.item === item)
+      .sort((a, b) => a.at.localeCompare(b.at))
+      .at(-1) ?? null;
   if (!last || !last.to.length || (last.until && last.until < today)) return null;
   return last;
 }

@@ -26,20 +26,31 @@ type PostHours = Pick<Post, 'shiftStructure'> & Partial<Pick<Post, 'shiftHours' 
 /** What is wrong with a post's own hours (pattern X), or null. Shifts of any length up to 24 hours. */
 export function postHoursProblem(p: PostHours): string | null {
   if (p.shiftStructure !== 'X') return null;
-  const h = Number(p.shiftHours), n = Number(p.shiftsPerDay ?? 1), r = Number(p.restHours ?? 0);
+  const h = Number(p.shiftHours),
+    n = Number(p.shiftsPerDay ?? 1),
+    r = Number(p.restHours ?? 0);
   if (!Number.isFinite(h) || h < 1 || h > 24) return 'Own hours: give the shift length, 1 to 24 hours.';
   if (!Number.isInteger(n) || n < 1 || n > 6) return 'Own hours: give the shifts a day, 1 to 6.';
   if (Math.round(h * n * 100) > 2400) return `Own hours: ${n} shifts of ${h} hours is more than 24 hours a day.`;
   if (!Number.isFinite(r) || r < 0 || r > 3.5 || r >= h) return 'Own hours: rest inside a shift is 0 to 3.5 hours and less than the shift.';
-  if (p.firstStart != null && p.firstStart !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.firstStart)) return 'Own hours: the first shift starts at a time like 07:00.';
+  if (p.firstStart != null && p.firstStart !== '' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(p.firstStart))
+    return 'Own hours: the first shift starts at a time like 07:00.';
   return null;
 }
 
 /** Shifts a day, hours covered a day and a label for a post: the fixed pattern, or the post's own hours. */
 export function postCover(p: PostHours): { shifts: number; hoursPerDay: number; shiftHours: number; restHours: number; label: string } {
   if (p.shiftStructure === 'X' && !postHoursProblem(p)) {
-    const h = Number(p.shiftHours), n = Number(p.shiftsPerDay ?? 1), r = Number(p.restHours ?? 0);
-    return { shifts: n, hoursPerDay: Math.round(h * n * 100) / 100, shiftHours: h, restHours: r, label: `${n > 1 ? `${n} x ` : ''}${h} h${r ? `, ${r} h rest` : ''}` };
+    const h = Number(p.shiftHours),
+      n = Number(p.shiftsPerDay ?? 1),
+      r = Number(p.restHours ?? 0);
+    return {
+      shifts: n,
+      hoursPerDay: Math.round(h * n * 100) / 100,
+      shiftHours: h,
+      restHours: r,
+      label: `${n > 1 ? `${n} x ` : ''}${h} h${r ? `, ${r} h rest` : ''}`,
+    };
   }
   const c = STRUCTURE_COVER[p.shiftStructure] ?? STRUCTURE_COVER.A;
   return { ...c, shiftHours: c.hoursPerDay / c.shifts, restHours: 0 };
@@ -125,7 +136,11 @@ const round1 = (n: number) => Math.round(n * 10) / 10;
  * late clock-out are not extra hours). A record with no shift (not rostered) counts its whole clocked time, since those
  * are exactly the extra hours to watch. A record still open counts up to now, no later than the shift end.
  */
-export function attendanceHours(a: Pick<Attendance, 'clockIn' | 'clockOut'>, shift: Pick<Shift, 'start' | 'end'> | null, now: IsoDateTime): number {
+export function attendanceHours(
+  a: Pick<Attendance, 'clockIn' | 'clockOut'>,
+  shift: Pick<Shift, 'start' | 'end'> | null,
+  now: IsoDateTime,
+): number {
   if (!a.clockIn) return 0;
   let from = toMs(a.clockIn);
   let to = a.clockOut ? toMs(a.clockOut) : toMs(now);
@@ -171,7 +186,8 @@ export function siteHoursCheck(input: {
   const overBy = round1(Math.max(0, worked - ceiling));
   const rosterOverBy = round1(Math.max(0, rostered - ceiling));
   const aboveAllowance = worked > input.allowedHours || rostered > input.allowedHours || (current && worked > allowedSoFar);
-  const status: SiteHoursStatus = overBy > 0 ? 'over' : rosterOverBy > 0 ? 'roster_over' : paceOverBy > 0 ? 'pace' : aboveAllowance ? 'approved' : 'within';
+  const status: SiteHoursStatus =
+    overBy > 0 ? 'over' : rosterOverBy > 0 ? 'roster_over' : paceOverBy > 0 ? 'pace' : aboveAllowance ? 'approved' : 'within';
   return {
     allowedHours: input.allowedHours,
     approvedExtra,

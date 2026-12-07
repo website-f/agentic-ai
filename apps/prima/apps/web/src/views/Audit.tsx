@@ -21,7 +21,19 @@ export function AuditView() {
   const actors = useMemo(() => [...new Set((data?.entries ?? []).map((e) => e.actor))].sort((a, b) => a.localeCompare(b)), [data]);
   const company = (e: Entry) => (e.companyId ? (companyName.get(e.companyId) ?? 'Company') : 'Group-wide');
   const columns: DtColumn<Entry>[] = [
-    { id: 'at', label: 'When', value: (e) => e.at, sort: 'date', render: (e) => <span className="gv-ev-time">{dayLabel(e.at.slice(0, 10))} {e.at.slice(0, 4)} · {hhmm(e.at)}</span>, phone: 'sub', width: '11rem' },
+    {
+      id: 'at',
+      label: 'When',
+      value: (e) => e.at,
+      sort: 'date',
+      render: (e) => (
+        <span className="gv-ev-time">
+          {dayLabel(e.at.slice(0, 10))} {e.at.slice(0, 4)} · {hhmm(e.at)}
+        </span>
+      ),
+      phone: 'sub',
+      width: '11rem',
+    },
     { id: 'who', label: 'Who', value: (e) => e.actor, render: (e) => <Person name={e.actor} sub={company(e)} size={32} />, phone: 'fact' },
     {
       id: 'what',
@@ -47,12 +59,28 @@ export function AuditView() {
       ),
       hideBelow: 1100,
     },
-    { id: 'seal', label: 'Seal', value: (e) => e.seq, sort: 'number', render: (e) => <span className="gv-ev-seal mono" title={e.hash}>#{e.seq} · {e.hash.slice(0, 6)}…</span>, align: 'right' },
+    {
+      id: 'seal',
+      label: 'Seal',
+      value: (e) => e.seq,
+      sort: 'number',
+      render: (e) => (
+        <span className="gv-ev-seal mono" title={e.hash}>
+          #{e.seq} · {e.hash.slice(0, 6)}…
+        </span>
+      ),
+      align: 'right',
+    },
   ];
   const filters: DtFilter<Entry>[] = [
     { id: 'who', label: 'Who', value: (e) => e.actor, allLabel: 'Everyone' },
     { id: 'area', label: 'Area', value: (e) => areaOf(e.action), optionLabel: humanize, allLabel: 'All areas' },
-    { id: 'company', label: 'Company', value: (e) => e.companyId ?? '-', optionLabel: (v) => (v === '-' ? 'Group-wide' : (companyName.get(v) ?? v)) },
+    {
+      id: 'company',
+      label: 'Company',
+      value: (e) => e.companyId ?? '-',
+      optionLabel: (v) => (v === '-' ? 'Group-wide' : (companyName.get(v) ?? v)),
+    },
   ];
 
   if (error)
@@ -96,7 +124,13 @@ export function AuditView() {
         <Stat
           label="Seal"
           value={data.verified ? (data.chainIntact ? 'Intact' : 'Broken') : 'PWVSB'}
-          note={data.verified ? (data.chainIntact ? `Checked across ${data.total} entries` : `Broken at entry ${data.brokenAt}`) : 'Seal checked by PWVSB'}
+          note={
+            data.verified
+              ? data.chainIntact
+                ? `Checked across ${data.total} entries`
+                : `Broken at entry ${data.brokenAt}`
+              : 'Seal checked by PWVSB'
+          }
           tone={data.verified ? (data.chainIntact ? 'ok' : 'crit') : undefined}
           icon={<SealCheckIcon size={16} />}
         />
@@ -131,8 +165,18 @@ export function AuditView() {
             items={[
               ['Who', open.actor],
               ['When', dateTimeLabel(open.at)],
-              ['What', <>{humanize(open.action)} <span className="mono muted small">({open.action})</span></>],
-              ['Record', <>{humanize(open.entity)} <span className="mono">{open.entityId}</span></>],
+              [
+                'What',
+                <>
+                  {humanize(open.action)} <span className="mono muted small">({open.action})</span>
+                </>,
+              ],
+              [
+                'Record',
+                <>
+                  {humanize(open.entity)} <span className="mono">{open.entityId}</span>
+                </>,
+              ],
               ['Company', open.companyId ? (companyName.get(open.companyId) ?? open.companyId) : 'Group-wide'],
               ['Entry', `#${open.seq} of ${data.total}`],
             ]}
@@ -147,9 +191,7 @@ export function AuditView() {
               <div className="label">Seal of the entry before</div>
               <div className="gv-hash">{open.prevHash}</div>
             </div>
-            <p className="muted small">
-              Each entry is sealed with the one before it, so any later edit breaks the seal and shows here.
-            </p>
+            <p className="muted small">Each entry is sealed with the one before it, so any later edit breaks the seal and shows here.</p>
           </div>
         </Drawer>
       )}

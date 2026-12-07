@@ -18,7 +18,10 @@ import { endOfOfficeDay, registerWorkKpiAdapter } from './work-kpi';
 const HR_DAY_START = (d: IsoDate): IsoDateTime => `${d}T${RULES.staffHours.value.start}:00+08:00`;
 
 /** When the duty to file arose and the legal latest day, for a filing HR has recorded; null when Prima cannot tell. */
-export function hrFilingWindow(f: HrFiling, people: Pick<Person, 'id' | 'hiredOn' | 'leaving'>[]): { arose: IsoDate; latestBy: IsoDate } | null {
+export function hrFilingWindow(
+  f: HrFiling,
+  people: Pick<Person, 'id' | 'hiredOn' | 'leaving'>[],
+): { arose: IsoDate; latestBy: IsoDate } | null {
   const r = RULES.hrJoinLeave.value;
   const p = f.personId ? people.find((x) => x.id === f.personId) : null;
   const year = Number(f.period.slice(0, 4));
@@ -69,7 +72,11 @@ registerWorkKpiAdapter({
         'Preparing a staff movement: Prima does not record when HR was asked, so only the approvals and the apply are kept',
         'HR cases (misconduct, complaints, grievances) are left out: they hold confidential matters and legal waits that are not HR’s speed',
       ],
-      notTimed: ['CEO and company head approval of a vacancy', 'Every approval and consent on a promotion, transfer or secondment', 'Decisions on flexible-work requests (the 60-day legal answer is shown on the HR screen)'],
+      notTimed: [
+        'CEO and company head approval of a vacancy',
+        'Every approval and consent on a promotion, transfer or secondment',
+        'Decisions on flexible-work requests (the 60-day legal answer is shown on the HR screen)',
+      ],
     },
     it: { unknown: [], notTimed: ['HR Director or CEO authorisation of a login move after a transfer'] },
   },
@@ -80,21 +87,77 @@ registerWorkKpiAdapter({
       if (!w) continue;
       // A filing made before the computed day the duty arose (filed early) waited nothing: it still counts, on time.
       const arose = HR_DAY_START(w.arose);
-      put.step({ dept: 'hr', workflow: 'filing', stage: 'file', kind: 'work', recordId: f.id, companyId: f.companyId, byId: f.byId, by: f.by, arrivedAt: toMs(arose) > toMs(f.at) ? f.at : arose, doneAt: f.at, dueAt: endOfOfficeDay(w.latestBy) });
+      put.step({
+        dept: 'hr',
+        workflow: 'filing',
+        stage: 'file',
+        kind: 'work',
+        recordId: f.id,
+        companyId: f.companyId,
+        byId: f.byId,
+        by: f.by,
+        arrivedAt: toMs(arose) > toMs(f.at) ? f.at : arose,
+        doneAt: f.at,
+        dueAt: endOfOfficeDay(w.latestBy),
+      });
     }
     for (const v of data.vacancies ?? []) {
       if (v.head && v.closed && v.status === 'filled') {
-        put.step({ dept: 'hr', workflow: 'vacancy', stage: 'fill', kind: 'work', recordId: v.id, companyId: v.companyId, byId: v.closed.byId, by: v.closed.by, arrivedAt: v.head.at, doneAt: v.closed.at });
-        put.finished({ dept: 'hr', workflow: 'vacancy', recordId: v.id, companyId: v.companyId, preparer: v.closed.by, finishedAt: v.closed.at, returns: null, reopens: null, evidenceComplete: null, requesterConfirmed: null });
+        put.step({
+          dept: 'hr',
+          workflow: 'vacancy',
+          stage: 'fill',
+          kind: 'work',
+          recordId: v.id,
+          companyId: v.companyId,
+          byId: v.closed.byId,
+          by: v.closed.by,
+          arrivedAt: v.head.at,
+          doneAt: v.closed.at,
+        });
+        put.finished({
+          dept: 'hr',
+          workflow: 'vacancy',
+          recordId: v.id,
+          companyId: v.companyId,
+          preparer: v.closed.by,
+          finishedAt: v.closed.at,
+          returns: null,
+          reopens: null,
+          evidenceComplete: null,
+          requesterConfirmed: null,
+        });
       }
     }
     for (const h of data.loginHandovers ?? []) {
       if (!h.authorised || !h.done) continue;
       const effective = HR_DAY_START(h.effectiveOn);
       const arrived = toMs(h.authorised.at) > toMs(effective) ? h.authorised.at : effective;
-      put.step({ dept: 'it', workflow: 'login_handover', stage: 'move', kind: 'work', recordId: h.id, companyId: h.toCompanyId, byId: h.done.byId, by: h.done.by, arrivedAt: arrived, doneAt: h.done.at });
+      put.step({
+        dept: 'it',
+        workflow: 'login_handover',
+        stage: 'move',
+        kind: 'work',
+        recordId: h.id,
+        companyId: h.toCompanyId,
+        byId: h.done.byId,
+        by: h.done.by,
+        arrivedAt: arrived,
+        doneAt: h.done.at,
+      });
       // Prima accepts IT's confirmation only once every account points to the new record, so it is complete when done.
-      put.finished({ dept: 'it', workflow: 'login_handover', recordId: h.id, companyId: h.toCompanyId, preparer: h.done.by, finishedAt: h.done.at, returns: null, reopens: null, evidenceComplete: null, requesterConfirmed: null });
+      put.finished({
+        dept: 'it',
+        workflow: 'login_handover',
+        recordId: h.id,
+        companyId: h.toCompanyId,
+        preparer: h.done.by,
+        finishedAt: h.done.at,
+        returns: null,
+        reopens: null,
+        evidenceComplete: null,
+        requesterConfirmed: null,
+      });
     }
   },
 });

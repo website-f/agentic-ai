@@ -29,7 +29,17 @@ async function setup() {
   const store = new MemoryStore(ds);
   const svc = new PrimaService(store, () => NOW);
   const site = ds.sites.find((s) => s.id === GUARD_SITE)!;
-  return { ds, store, svc, site, a: svc.assistant, im: await svc.user('u-proc-manager'), om: await svc.user('u-om-klang'), ogm: await svc.user('u-ogm'), sk: await svc.user('u-proc-store1') };
+  return {
+    ds,
+    store,
+    svc,
+    site,
+    a: svc.assistant,
+    im: await svc.user('u-proc-manager'),
+    om: await svc.user('u-om-klang'),
+    ogm: await svc.user('u-ogm'),
+    sk: await svc.user('u-proc-store1'),
+  };
 }
 
 describe('Understanding plain words (fixed rules)', () => {
@@ -54,20 +64,51 @@ describe('Understanding plain words (fixed rules)', () => {
 
   it('never swaps a size the store does not have for another size', () => {
     expect(assistantItems('2 seluar saiz 34', [{ id: 'a', name: 'Uniform trousers (32)', size: '32' }])).toEqual([]);
-    expect(assistantItems('2 seluar saiz 32', [{ id: 'a', name: 'Uniform trousers (32)', size: '32' }])).toEqual([{ stockItemId: 'a', qty: 2, said: 'trousers' }]);
+    expect(assistantItems('2 seluar saiz 32', [{ id: 'a', name: 'Uniform trousers (32)', size: '32' }])).toEqual([
+      { stockItemId: 'a', qty: 2, said: 'trousers' },
+    ]);
   });
 
   it('fills a leave form and marks what came from the words', () => {
-    const d = assistantUnderstand({ text: 'Saya nak cuti tahunan esok hingga lusa sebab urusan keluarga', today: TODAY, actions: ASSISTANT_ACTIONS, skills: [], style: null, lists: {}, actionId: null });
+    const d = assistantUnderstand({
+      text: 'Saya nak cuti tahunan esok hingga lusa sebab urusan keluarga',
+      today: TODAY,
+      actions: ASSISTANT_ACTIONS,
+      skills: [],
+      style: null,
+      lists: {},
+      actionId: null,
+    });
     expect(d.actionId).toBe('leave');
     expect(d.values).toMatchObject({ kind: 'ANNUAL', from: '2026-11-24', to: '2026-11-25' });
     expect(d.missing).toEqual([]);
   });
 
-  it('a skill fills the usual choices; a person\'s own words for an item are learned', () => {
-    const skill = { id: 's1', scope: 'team' as const, owner: 'dept:procurement', name: 'New site start-up', words: ['tapak baharu', 'new site'], actionId: 'site-supplies', values: { forNewSite: true }, note: '', by: 'x', byId: 'x', at: NOW, retired: null };
+  it("a skill fills the usual choices; a person's own words for an item are learned", () => {
+    const skill = {
+      id: 's1',
+      scope: 'team' as const,
+      owner: 'dept:procurement',
+      name: 'New site start-up',
+      words: ['tapak baharu', 'new site'],
+      actionId: 'site-supplies',
+      values: { forNewSite: true },
+      note: '',
+      by: 'x',
+      byId: 'x',
+      at: NOW,
+      retired: null,
+    };
     const style = { ...emptyStyle('u', NOW), words: [{ field: 'items', said: 'pants', value: 'a', label: 'Uniform trousers (32)' }] };
-    const d = assistantUnderstand({ text: 'new site: 10 pants', today: TODAY, actions: ASSISTANT_ACTIONS, skills: [skill], style, lists: { items: [{ id: 'a', name: 'Uniform trousers (32)', size: '32' }] }, actionId: null });
+    const d = assistantUnderstand({
+      text: 'new site: 10 pants',
+      today: TODAY,
+      actions: ASSISTANT_ACTIONS,
+      skills: [skill],
+      style,
+      lists: { items: [{ id: 'a', name: 'Uniform trousers (32)', size: '32' }] },
+      actionId: null,
+    });
     expect(d.actionId).toBe('site-supplies');
     expect(d.skillId).toBe('s1');
     expect(d.values.forNewSite).toBe(true);
@@ -85,7 +126,7 @@ describe('Who the agent helps, and with what', () => {
     if (device) expect(assistantAllowed(device)).toBe(false);
   });
 
-  it('only a unit\'s head publishes a team skill', async () => {
+  it("only a unit's head publishes a team skill", async () => {
     const { im, sk, svc } = await setup();
     expect(assistantMayPublish(im, 'dept:procurement')).toBe(true);
     expect(assistantMayPublish(sk, 'dept:procurement')).toBe(false);
@@ -95,8 +136,11 @@ describe('Who the agent helps, and with what', () => {
 });
 
 describe('Starting a site supplies request when the OGM says so', () => {
-  it('the Inventory Manager types the OGM\'s instruction; the agent fills it; the server checks it on Send', async () => {
-    const { a, ss, im, om, site, store } = await (async () => { const x = await setup(); return { ...x, ss: x.svc.siteSupplies }; })();
+  it("the Inventory Manager types the OGM's instruction; the agent fills it; the server checks it on Send", async () => {
+    const { a, ss, im, om, site, store } = await (async () => {
+      const x = await setup();
+      return { ...x, ss: x.svc.siteSupplies };
+    })();
     await ss.act(om, 'siteType', { siteId: GUARD_SITE, contract: 'PKK', reason: 'Local guards' });
     const u = await a.understand(im, { text: `OGM minta 5 uniform trousers saiz 32 untuk ${site.name}, tapak baharu`, lang: 'bm' });
     expect(u.sent).toBe(false);
@@ -107,7 +151,12 @@ describe('Starting a site supplies request when the OGM says so', () => {
     expect(u.lists.receivers!.map((r) => r.id)).toContain(om.id);
     await expect(a.send(im, { actionId: 'site-supplies', values: { ...u.draft.values } })).rejects.toThrow(/Choose the OM/);
     const before = (await store.list('stockRequests', {})).length;
-    const r = await a.send(im, { actionId: 'site-supplies', values: { ...u.draft.values, receiverUserId: om.id }, text: 'x', draft: u.draft });
+    const r = await a.send(im, {
+      actionId: 'site-supplies',
+      values: { ...u.draft.values, receiverUserId: om.id },
+      text: 'x',
+      draft: u.draft,
+    });
     expect(r.sent).toBe(true);
     expect((await store.list('stockRequests', {})).length).toBe(before + 1);
     expect(r.result).toMatchObject({ status: 'kelulusan', startedBy: { role: 'office', name: im.name }, receiverId: om.id });
@@ -117,19 +166,27 @@ describe('Starting a site supplies request when the OGM says so', () => {
 
   it('the agent adds no right: a storekeeper cannot send one through it', async () => {
     const { a, sk, om } = await setup();
-    await expect(a.send(sk, { actionId: 'site-supplies', values: { siteId: GUARD_SITE, receiverUserId: om.id, lines: [{ stockItemId: TROUSERS, qty: 1 }] } })).rejects.toThrow(/not one the agent fills/);
+    await expect(
+      a.send(sk, {
+        actionId: 'site-supplies',
+        values: { siteId: GUARD_SITE, receiverUserId: om.id, lines: [{ stockItemId: TROUSERS, qty: 1 }] },
+      }),
+    ).rejects.toThrow(/not one the agent fills/);
   });
 
-  it('an OM\'s request is entered and submitted in one Send', async () => {
+  it("an OM's request is entered and submitted in one Send", async () => {
     const { a, svc, om } = await setup();
     await svc.siteSupplies.act(om, 'siteType', { siteId: GUARD_SITE, contract: 'PKK', reason: 'Local guards' });
-    const r = await a.send(om, { actionId: 'site-supplies', values: { siteId: GUARD_SITE, lines: [{ stockItemId: TROUSERS, qty: 1 }], notes: 'Torn trousers' } });
+    const r = await a.send(om, {
+      actionId: 'site-supplies',
+      values: { siteId: GUARD_SITE, lines: [{ stockItemId: TROUSERS, qty: 1 }], notes: 'Torn trousers' },
+    });
     expect((r.result as { status: string }).status).not.toBe('baharu');
   });
 });
 
 describe('Other jobs through the same server actions', () => {
-  it('raises an IT help request and adds the person\'s own task', async () => {
+  it("raises an IT help request and adds the person's own task", async () => {
     const { a, svc, store } = await setup();
     const me = await svc.user('u-finance-am');
     const u = await a.understand(me, { text: 'Laptop saya rosak, tidak boleh on. Segera.' });
@@ -143,7 +200,7 @@ describe('Other jobs through the same server actions', () => {
     await a.send(me, { actionId: 'my-task', values: t.draft.values });
   });
 
-  it('says where to go for a job it does not fill, from the person\'s own guide', async () => {
+  it("says where to go for a job it does not fill, from the person's own guide", async () => {
     const { a, svc } = await setup();
     const me = await svc.user('u-finance-am');
     const u = await a.understand(me, { text: 'How do I approve a payment voucher?' });
@@ -156,10 +213,19 @@ describe('Skill library and personal style', () => {
     const { ds, svc, im, sk } = await setup();
     const a = svc.assistant;
     expect((await a.home(im)).installed).toBe(true); // the memory store has every table
-    const skill = await a.saveSkill(im, { scope: 'team', owner: 'dept:procurement', name: 'New site start-up', words: ['tapak baharu'], actionId: 'site-supplies', values: { forNewSite: true, siteId: GUARD_SITE, date: '2026-11-24' } });
+    const skill = await a.saveSkill(im, {
+      scope: 'team',
+      owner: 'dept:procurement',
+      name: 'New site start-up',
+      words: ['tapak baharu'],
+      actionId: 'site-supplies',
+      values: { forNewSite: true, siteId: GUARD_SITE, date: '2026-11-24' },
+    });
     // A skill keeps choices, never dates.
     expect(skill.values).toEqual({ forNewSite: true, siteId: GUARD_SITE });
-    await expect(a.saveSkill(sk, { scope: 'team', owner: 'dept:procurement', name: 'Not mine', actionId: 'leave' })).rejects.toThrow(/head or manager/);
+    await expect(a.saveSkill(sk, { scope: 'team', owner: 'dept:procurement', name: 'Not mine', actionId: 'leave' })).rejects.toThrow(
+      /head or manager/,
+    );
     // The storekeeper's agent uses the team skill.
     expect((await a.skills(sk)).map((s) => s.id)).toContain(skill.id);
     // Style: own only.
@@ -174,14 +240,19 @@ describe('Skill library and personal style', () => {
     expect(ds.assistantMemory.length).toBeGreaterThan(0);
   });
 
-  it('learns the person\'s own word for an item from what they sent, and uses it next time', async () => {
+  it("learns the person's own word for an item from what they sent, and uses it next time", async () => {
     const { svc, im, om } = await setup();
     const a = svc.assistant;
     await svc.siteSupplies.act(om, 'siteType', { siteId: GUARD_SITE, contract: 'PKK', reason: 'Local guards' });
     const site = (await svc.store.get('sites', GUARD_SITE))!;
     const u = await a.understand(im, { text: `10 pants for ${site.name}`, actionId: 'site-supplies' });
     expect(u.draft.values.lines).toBeUndefined();
-    await a.send(im, { actionId: 'site-supplies', text: `10 pants for ${site.name}`, draft: u.draft, values: { ...u.draft.values, receiverUserId: om.id, lines: [{ stockItemId: TROUSERS, qty: 10 }] } });
+    await a.send(im, {
+      actionId: 'site-supplies',
+      text: `10 pants for ${site.name}`,
+      draft: u.draft,
+      values: { ...u.draft.values, receiverUserId: om.id, lines: [{ stockItemId: TROUSERS, qty: 10 }] },
+    });
     expect((await a.style(im)).words).toEqual([expect.objectContaining({ field: 'items', said: 'pants', value: TROUSERS })]);
     const again = await a.understand(im, { text: `3 pants for ${site.name}`, actionId: 'site-supplies' });
     expect(again.draft.values.lines).toEqual([{ stockItemId: TROUSERS, qty: 3 }]);

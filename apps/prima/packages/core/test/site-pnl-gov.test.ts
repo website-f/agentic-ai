@@ -14,10 +14,14 @@ async function govSite(opts: { contractStart?: string } = {}) {
   const store = new MemoryStore(ds);
   const svc = new PrimaService(store, () => NOW);
   const branches = new Map(ds.branches.map((b) => [b.id, b.state]));
-  const site = ds.sites.find((s) => s.sector === 'government' && ['Selangor', 'Kuala Lumpur'].includes(s.state ?? branches.get(s.branchId) ?? ''))!;
+  const site = ds.sites.find(
+    (s) => s.sector === 'government' && ['Selangor', 'Kuala Lumpur'].includes(s.state ?? branches.get(s.branchId) ?? ''),
+  )!;
   if (site.branchId) await store.update('branches', site.branchId, { agreements: [] });
-  for (const c of ds.contracts.filter((c) => c.siteIds.includes(site.id))) await store.update('contracts', c.id, { siteIds: c.siteIds.filter((x) => x !== site.id) });
-  for (const a of ds.clientAccounts.filter((a) => a.siteIds.includes(site.id))) await store.update('clientAccounts', a.id, { siteIds: a.siteIds.filter((x) => x !== site.id) });
+  for (const c of ds.contracts.filter((c) => c.siteIds.includes(site.id)))
+    await store.update('contracts', c.id, { siteIds: c.siteIds.filter((x) => x !== site.id) });
+  for (const a of ds.clientAccounts.filter((a) => a.siteIds.includes(site.id)))
+    await store.update('clientAccounts', a.id, { siteIds: a.siteIds.filter((x) => x !== site.id) });
   const base = ds.contracts[0];
   const start = opts.contractStart ?? '2026-09-01';
   const contract: Contract = {
@@ -41,9 +45,26 @@ async function govSite(opts: { contractStart?: string } = {}) {
   for (const x of ds.shifts.filter((x) => x.personId === guard.id)) await store.update('shifts', x.id, { personId: null });
   for (let d = 1; d <= 27; d++) {
     const day = `${M}-${String(d).padStart(2, '0')}`;
-    await store.insert('attendance', { id: `att-gov-${d}`, companyId: site.companyId, siteId: site.id, shiftId: null, personId: guard.id, deviceId: 'synthetic', clockIn: myt(day, '07:00'), clockOut: myt(day, '19:00'), lat: null, lng: null, distanceM: null, photo: true, flags: [], locked: true });
+    await store.insert('attendance', {
+      id: `att-gov-${d}`,
+      companyId: site.companyId,
+      siteId: site.id,
+      shiftId: null,
+      personId: guard.id,
+      deviceId: 'synthetic',
+      clockIn: myt(day, '07:00'),
+      clockOut: myt(day, '19:00'),
+      lat: null,
+      lng: null,
+      distanceM: null,
+      photo: true,
+      flags: [],
+      locked: true,
+    });
   }
-  await store.update('finStatus', `fin-${site.companyId}`, { managementFees: { goodwill: { kind: 'percent', value: 10, agreementRef: 'SYN-MA-1', by: 'Synthetic', at: NOW } } });
+  await store.update('finStatus', `fin-${site.companyId}`, {
+    managementFees: { goodwill: { kind: 'percent', value: 10, agreementRef: 'SYN-MA-1', by: 'Synthetic', at: NOW } },
+  });
   for (const h of ds.hostelStays.filter((x) => x.personId === guard.id)) await store.update('hostelStays', h.id, { personId: 'elsewhere' });
   // A won Marketing desk tender in the company's name, and the client account that came from it.
   await store.insert('tenders', {
@@ -69,11 +90,18 @@ async function govSite(opts: { contractStart?: string } = {}) {
   });
   const fd = await svc.user('u-fd');
   await svc.setSiteCostRates(fd, { rates: { uniform: 0, equipment: 0, transport_foreign: 0 }, reason: 'Synthetic rates for the test' });
-  await svc.setSiteOverheadRates(fd, { rates: { hqAdminPct: 0, badDebtPct: 0, financingPct: 0 }, reason: 'Synthetic overhead rates for the test' });
-  const marketing = ds.users.filter((u) => u.department === 'marketing' && u.role === 'pwvsb_officer' && !u.integration).map((u) => u.id).sort();
+  await svc.setSiteOverheadRates(fd, {
+    rates: { hqAdminPct: 0, badDebtPct: 0, financingPct: 0 },
+    reason: 'Synthetic overhead rates for the test',
+  });
+  const marketing = ds.users
+    .filter((u) => u.department === 'marketing' && u.role === 'pwvsb_officer' && !u.integration)
+    .map((u) => u.id)
+    .sort();
   return { ds, store, svc, fd, site, marketing };
 }
-const teamOf = async (svc: PrimaService, who: Awaited<ReturnType<PrimaService['user']>>, siteId: string, month = M) => (await svc.sitePnl(who, month)).team.find((x) => x.siteId === siteId)!;
+const teamOf = async (svc: PrimaService, who: Awaited<ReturnType<PrimaService['user']>>, siteId: string, month = M) =>
+  (await svc.sitePnl(who, month)).team.find((x) => x.siteId === siteId)!;
 
 describe('government sites in the team award (28 Nov 2026)', () => {
   it('pays government sites half the private rate', () => {
@@ -104,9 +132,23 @@ describe('government sites in the team award (28 Nov 2026)', () => {
     expect((await teamOf(svc, fd, site.id)).creditSuggestion).toMatchObject({ marketingDept: true, startMonth: '2026-09' });
     // The Operations Director heads private sites only: not this government site.
     const od = (await svc.store.list('users')).find((u) => u.opsTier === 'ops_director')!;
-    await expect(svc.recordSiteTeamMark(od, { siteId: site.id, kind: 'credit', month: M, reason: 'Won through the Marketing desk', marketingDept: true })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.recordSiteTeamMark(od, {
+        siteId: site.id,
+        kind: 'credit',
+        month: M,
+        reason: 'Won through the Marketing desk',
+        marketingDept: true,
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     const ogm = await svc.user('u-ogm');
-    await svc.recordSiteTeamMark(ogm, { siteId: site.id, kind: 'credit', month: M, reason: 'Won through the Marketing desk', marketingDept: true });
+    await svc.recordSiteTeamMark(ogm, {
+      siteId: site.id,
+      kind: 'credit',
+      month: M,
+      reason: 'Won through the Marketing desk',
+      marketingDept: true,
+    });
     const t = await teamOf(svc, fd, site.id);
     expect(t.hasCredit).toBe(true);
     expect(t.credit).toMatchObject({ from: '2026-09', months: 3, marketingDept: { tenderRef: 'SYN-TENDER-GOV' } });
@@ -120,7 +162,13 @@ describe('government sites in the team award (28 Nov 2026)', () => {
   it('ends the government credit after 3 service months', async () => {
     const { svc, fd, site } = await govSite({ contractStart: '2026-07-01' });
     const ogm = await svc.user('u-ogm');
-    await svc.recordSiteTeamMark(ogm, { siteId: site.id, kind: 'credit', month: M, reason: 'Won through the Marketing desk', marketingDept: true });
+    await svc.recordSiteTeamMark(ogm, {
+      siteId: site.id,
+      kind: 'credit',
+      month: M,
+      reason: 'Won through the Marketing desk',
+      marketingDept: true,
+    });
     // July, August, September: October is the 4th service month.
     const t = await teamOf(svc, fd, site.id);
     expect(t.hasCredit).toBe(false);
@@ -130,19 +178,50 @@ describe('government sites in the team award (28 Nov 2026)', () => {
   it('refuses a Marketing department credit when the client did not come from a won Marketing tender, or on a private site', async () => {
     const { svc, store, site } = await govSite();
     const ogm = await svc.user('u-ogm');
-    await store.update('tenders', 'tn-syn-gov', { outcome: { status: 'lost', userId: 'u-mkt-mgr', by: 'Marketing Manager (mock)', at: NOW } } as never);
-    await expect(svc.recordSiteTeamMark(ogm, { siteId: site.id, kind: 'credit', month: M, reason: 'Won through the Marketing desk', marketingDept: true })).rejects.toThrow(/won Marketing desk tender/);
-    await store.update('tenders', 'tn-syn-gov', { outcome: { status: 'won', userId: 'u-mkt-mgr', by: 'Marketing Manager (mock)', at: NOW } } as never);
+    await store.update('tenders', 'tn-syn-gov', {
+      outcome: { status: 'lost', userId: 'u-mkt-mgr', by: 'Marketing Manager (mock)', at: NOW },
+    } as never);
+    await expect(
+      svc.recordSiteTeamMark(ogm, {
+        siteId: site.id,
+        kind: 'credit',
+        month: M,
+        reason: 'Won through the Marketing desk',
+        marketingDept: true,
+      }),
+    ).rejects.toThrow(/won Marketing desk tender/);
+    await store.update('tenders', 'tn-syn-gov', {
+      outcome: { status: 'won', userId: 'u-mkt-mgr', by: 'Marketing Manager (mock)', at: NOW },
+    } as never);
     await store.update('sites', site.id, { sector: 'private' });
     const coo = (await store.list('users')).find((u) => u.opsTier === 'coo')!;
-    await expect(svc.recordSiteTeamMark(coo, { siteId: site.id, kind: 'credit', month: M, reason: 'Won through the Marketing desk', marketingDept: true })).rejects.toThrow(/government sites/);
+    await expect(
+      svc.recordSiteTeamMark(coo, {
+        siteId: site.id,
+        kind: 'credit',
+        month: M,
+        reason: 'Won through the Marketing desk',
+        marketingDept: true,
+      }),
+    ).rejects.toThrow(/government sites/);
   });
 
   it('freezes the Marketing department of the month when Finance closes it', async () => {
     const { svc, store, fd, site, marketing } = await govSite();
     const ogm = await svc.user('u-ogm');
-    await svc.recordSiteTeamMark(ogm, { siteId: site.id, kind: 'credit', month: M, reason: 'Won through the Marketing desk', marketingDept: true });
-    await svc.closeSitePnlMonth(fd, { outstandingChecked: true, companyId: site.companyId, month: M, reason: 'October books closed in SQL Account' });
+    await svc.recordSiteTeamMark(ogm, {
+      siteId: site.id,
+      kind: 'credit',
+      month: M,
+      reason: 'Won through the Marketing desk',
+      marketingDept: true,
+    });
+    await svc.closeSitePnlMonth(fd, {
+      outstandingChecked: true,
+      companyId: site.companyId,
+      month: M,
+      reason: 'October books closed in SQL Account',
+    });
     // Someone joins Marketing after the close: October's share does not move.
     const mgr = await svc.user('u-mkt-mgr');
     await store.insert('users', { ...mgr, id: 'u-mkt-new', name: 'New Tender Executive (mock)', marketingRole: 'executive' });

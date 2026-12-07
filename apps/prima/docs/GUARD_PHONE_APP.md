@@ -1,6 +1,6 @@
 # Guard phone app (Android and iPhone)
 
-Fauzan, 28 Nov 2026: "We build. Publish can wait." This replaces the earlier hand-over to Fitri (`docs/FITRI_PHONE_APP_HANDOVER.md`, 5 Nov 2026); since 23 Nov the team builds every change directly.
+Fauzan, 28 Nov 2026: "We build. Publish can wait." This replaces the earlier hand-over to Fitri (`docs/archive/FITRI_PHONE_APP_HANDOVER.md`, 5 Nov 2026); since 23 Nov the team builds every change directly.
 
 **Status: source only.** Nothing is compiled, signed, installed on a real phone, published or switched on. The app is useless until a server has `GUARD_PHONE=on` (see `docs/GUARD_PHONE.md`).
 

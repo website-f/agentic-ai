@@ -91,7 +91,20 @@ export interface ItemSqlCode {
  * months, or null for no limit (Fauzan, 13 Nov 2026 23:52Z: "uniform 6th piece allowed, paid", no upper limit, kept as a
  * setting; earlier 5).
  */
-export const UNIFORM_RULE: { readonly minPerYear: 2; readonly maxPerYear: 3; readonly paidMaxPerYear: number | null; readonly everyMonths: 6; readonly source: string } = { minPerYear: 2, maxPerYear: 3, paidMaxPerYear: null, everyMonths: 6, source: 'Fauzan, 6 Nov 2026; paid pieces without an upper limit 13 Nov 2026; a piece is a full suit from shoes to cap, 2 compulsory a year, 23 Nov 2026' };
+export const UNIFORM_RULE: {
+  readonly minPerYear: 2;
+  readonly maxPerYear: 3;
+  readonly paidMaxPerYear: number | null;
+  readonly everyMonths: 6;
+  readonly source: string;
+} = {
+  minPerYear: 2,
+  maxPerYear: 3,
+  paidMaxPerYear: null,
+  everyMonths: 6,
+  source:
+    'Fauzan, 6 Nov 2026; paid pieces without an upper limit 13 Nov 2026; a piece is a full suit from shoes to cap, 2 compulsory a year, 23 Nov 2026',
+};
 
 /**
  * A uniform record that is not a labelled handover (Fauzan, 6 Nov 2026):
@@ -180,7 +193,16 @@ export interface ItemSkuLegacy {
   qtyAsOf: IsoDate | null;
   /** The opening stock Prima recorded from it (null when none: below zero, not whole, already stocked, or tracked by unit). */
   stocked: { partyId: Id; qty: number } | null;
-  card: { from: IsoDate | null; to: IsoDate | null; opening: number | null; in: number; out: number; balance: number | null; lines: number; docs: Record<string, number> } | null;
+  card: {
+    from: IsoDate | null;
+    to: IsoDate | null;
+    opening: number | null;
+    in: number;
+    out: number;
+    balance: number | null;
+    lines: number;
+    docs: Record<string, number>;
+  } | null;
   location: string | null;
   batch: string | null;
   note: string | null;
@@ -415,7 +437,14 @@ export interface SalePaper {
   /** The scanned or photographed paper (item_docs); for the acknowledgement, the signed copy when one is attached. */
   docId: Id | null;
   /** Acknowledgement only: what the letter states, made from the receipt at the time of signing. */
-  letter?: { received: number; damaged: number; missing: number; wrongItem: number; lots: { skuId: Id; qty: number }[]; text: string } | null;
+  letter?: {
+    received: number;
+    damaged: number;
+    missing: number;
+    wrongItem: number;
+    lots: { skuId: Id; qty: number }[];
+    text: string;
+  } | null;
   partyId: Id;
   reason: string;
   by: string;
@@ -600,9 +629,23 @@ export interface ItemSyncJob {
   /** What still stops this job from being exported. Empty means ready. */
   blockers?: SyncBlocker[];
   batchId?: Id | null;
-  attempts?: { at: IsoDateTime; byId: Id; by: string; channel: 'export'; result: 'generated' | 'sent' | 'rejected' | 'unknown' | 'acknowledged' | 'absent' | 'review'; note: string }[];
+  attempts?: {
+    at: IsoDateTime;
+    byId: Id;
+    by: string;
+    channel: 'export';
+    result: 'generated' | 'sent' | 'rejected' | 'unknown' | 'acknowledged' | 'absent' | 'review';
+    note: string;
+  }[];
   /** What SQL Account returned, typed by Finance from the SQL screen, with the evidence. Never guessed. */
-  dest?: { docNo: string; totals: { net: Sen; tax: Sen; gross: Sen } | null; evidenceDocId: Id; by: string; byId: Id; at: IsoDateTime } | null;
+  dest?: {
+    docNo: string;
+    totals: { net: Sen; tax: Sen; gross: Sen } | null;
+    evidenceDocId: Id;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+  } | null;
   reconciledAt?: IsoDateTime | null;
   version?: number;
   partyIds: Id[];
@@ -682,7 +725,17 @@ export interface ItemSqlSnapshot {
   kind: 'stock_balance' | 'doc_listing';
   asOf: IsoDate;
   sha256: string;
-  rows: { itemCode?: string; uom?: string; qty?: number; docType?: string; docNo?: string; ref?: string; net?: Sen; tax?: Sen; gross?: Sen }[];
+  rows: {
+    itemCode?: string;
+    uom?: string;
+    qty?: number;
+    docType?: string;
+    docNo?: string;
+    ref?: string;
+    net?: Sen;
+    tax?: Sen;
+    gross?: Sen;
+  }[];
   by: string;
   byId: Id;
   at: IsoDateTime;
@@ -869,8 +922,7 @@ export function sampleLabelToken(seed: string): string {
 
 export type LabelParse =
   /** gen: the label generation printed in the code (1 when the code has none); null for a typed display ID. */
-  | { ok: true; token: string; gen: number | null }
-  | { ok: false; reason: 'empty' | 'too_long' | 'link' | 'unknown_format' | 'bad_check' };
+  { ok: true; token: string; gen: number | null } | { ok: false; reason: 'empty' | 'too_long' | 'link' | 'unknown_format' | 'bad_check' };
 
 /**
  * Read a scanned or typed label. A scan only finds a record; it never grants access. Links, other payloads and
@@ -934,7 +986,10 @@ export function parseRfid(raw: unknown): string | null {
   return c;
 }
 
-export type ScanParse = { ok: true; by: 'label'; token: string; gen: number | null } | { ok: true; by: 'rfid'; tag: string } | { ok: false; reason: Exclude<LabelParse, { ok: true }>['reason'] };
+export type ScanParse =
+  | { ok: true; by: 'label'; token: string; gen: number | null }
+  | { ok: true; by: 'rfid'; tag: string }
+  | { ok: false; reason: Exclude<LabelParse, { ok: true }>['reason'] };
 
 /** One scan box for both: a printed label (P1-...) or an RFID tag read. */
 export function parseScan(raw: unknown): ScanParse {
@@ -956,7 +1011,8 @@ export function labelDisplay(token: string): string {
 // ---------- Rules ----------
 
 /** Words that mean an arms-controlled item: these stay in the Arms Control vault records, never here. */
-const CONTROLLED = /\b(fire ?arms?|senjata( api)?|pistol|revolver|shotgun|senapang|rifle|raifal|peluru|ammunition|ammo|bullets?|cartridges?|magazines?|holster)\b/i;
+const CONTROLLED =
+  /\b(fire ?arms?|senjata( api)?|pistol|revolver|shotgun|senapang|rifle|raifal|peluru|ammunition|ammo|bullets?|cartridges?|magazines?|holster)\b/i;
 export function isControlledItem(text: string): boolean {
   return CONTROLLED.test(text);
 }
@@ -988,7 +1044,10 @@ export const BOOK_UNSET = 'book-unset';
 
 /** Whole sen from a ringgit amount typed as text ("45", "45.5", "45.50"); null when it is not a plain amount. */
 export function senFromText(v: unknown): Sen | null {
-  const s = String(v ?? '').trim().replace(/^RM\s*/i, '').replace(/,/g, '');
+  const s = String(v ?? '')
+    .trim()
+    .replace(/^RM\s*/i, '')
+    .replace(/,/g, '');
   const m = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(s);
   if (!m) return null;
   const sen = BigInt(m[1]) * 100n + BigInt((m[2] ?? '').padEnd(2, '0') || '0');
@@ -1000,7 +1059,10 @@ export function senLabel(sen: Sen | null | undefined): string {
   if (sen == null || !/^-?\d+$/.test(sen)) return '';
   const neg = sen.startsWith('-');
   const d = (neg ? sen.slice(1) : sen).padStart(3, '0');
-  const whole = d.slice(0, -2).replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const whole = d
+    .slice(0, -2)
+    .replace(/^0+(?=\d)/, '')
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   return `${neg ? '-' : ''}RM${whole}.${d.slice(-2)}`;
 }
 

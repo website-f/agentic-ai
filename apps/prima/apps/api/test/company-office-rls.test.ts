@@ -40,7 +40,10 @@ describe('company office desks in PostgreSQL', () => {
 
   it('saves the head’s split behind the company wall', async () => {
     const r = await db.asUser('u-cm-arsh', (svc, u) =>
-      svc.setOfficeDesks(u, 'co-arsh', { desks: [{ desk: 'people', ownerUserId: 'u-ae-arsh', backupUserId: 'u-ae-arsh-2' }], note: 'Synthetic test' }),
+      svc.setOfficeDesks(u, 'co-arsh', {
+        desks: [{ desk: 'people', ownerUserId: 'u-ae-arsh', backupUserId: 'u-ae-arsh-2' }],
+        note: 'Synthetic test',
+      }),
     );
     assert.equal(r.changed, 1);
     assert.equal((await asApp('co-arsh', "SELECT 1 FROM prima.company_desks WHERE company_id = 'co-arsh'")).rowCount, 1);
@@ -58,18 +61,29 @@ describe('company office desks in PostgreSQL', () => {
 
   it('refuses an executive and another company’s head through the API path', async () => {
     const desks = [{ desk: 'cases', ownerUserId: 'u-ae-arsh' }];
-    await assert.rejects(db.asUser('u-ae-arsh', (svc, u) => svc.setOfficeDesks(u, 'co-arsh', { desks })), /Not allowed/);
-    await assert.rejects(db.asUser('u-cm-inas', (svc, u) => svc.setOfficeDesks(u, 'co-arsh', { desks })), /Not allowed/);
+    await assert.rejects(
+      db.asUser('u-ae-arsh', (svc, u) => svc.setOfficeDesks(u, 'co-arsh', { desks })),
+      /Not allowed/,
+    );
+    await assert.rejects(
+      db.asUser('u-cm-inas', (svc, u) => svc.setOfficeDesks(u, 'co-arsh', { desks })),
+      /Not allowed/,
+    );
   });
 
   it('serializes two saves of the first split so neither is lost', async () => {
     const save = (owner: string, backup: string) =>
-      db.asUser('u-gm-sasa', (svc, u) => svc.setOfficeDesks(u, 'co-sasa', { desks: [{ desk: 'tenders', ownerUserId: owner, backupUserId: backup }] }));
+      db.asUser('u-gm-sasa', (svc, u) =>
+        svc.setOfficeDesks(u, 'co-sasa', { desks: [{ desk: 'tenders', ownerUserId: owner, backupUserId: backup }] }),
+      );
     const results = await Promise.allSettled([save('u-ae-sasa', 'u-ae-sasa-2'), save('u-ae-sasa-2', 'u-ae-sasa-3')]);
     assert.equal(results.filter((x) => x.status === 'fulfilled').length, 2);
     const rows = await asApp('co-sasa', "SELECT data FROM prima.company_desks WHERE id = 'desk-co-sasa-tenders'");
     assert.equal(rows.rowCount, 1);
-    const audit = await asApp('co-sasa', "SELECT data FROM prima.audit WHERE data->>'action' = 'office.desks' AND data->>'companyId' = 'co-sasa'");
+    const audit = await asApp(
+      'co-sasa',
+      "SELECT data FROM prima.audit WHERE data->>'action' = 'office.desks' AND data->>'companyId' = 'co-sasa'",
+    );
     assert.equal(audit.rowCount, 2);
   });
 

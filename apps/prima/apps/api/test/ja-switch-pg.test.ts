@@ -48,45 +48,93 @@ describe('switch-over from JA on PostgreSQL', () => {
         from,
         to,
         fileName: 'arsh.csv',
-        rows: [{ externalId: 'PG-1', occurredAt: `${addDays(from, 2)}T03:00:00+08:00`, siteCode: 'NOSITE', category: 'Theft', severity: 'P2', status: 'closed', summary: 'Synthetic' }],
+        rows: [
+          {
+            externalId: 'PG-1',
+            occurredAt: `${addDays(from, 2)}T03:00:00+08:00`,
+            siteCode: 'NOSITE',
+            category: 'Theft',
+            severity: 'P2',
+            status: 'closed',
+            summary: 'Synthetic',
+          },
+        ],
       }),
     );
     await assert.rejects(
-      db.asUser('u-act-aud1', (svc, u) => svc.jaImportDecide(u, staged.id, { decision: 'approve', fileHash: staged.fileHash, note: 'Checked' })),
+      db.asUser('u-act-aud1', (svc, u) =>
+        svc.jaImportDecide(u, staged.id, { decision: 'approve', fileHash: staged.fileHash, note: 'Checked' }),
+      ),
       /Not allowed/,
     );
-    await db.asUser('u-audit', (svc, u) => svc.jaImportDecide(u, staged.id, { decision: 'approve', fileHash: staged.fileHash, note: 'Checked' }));
+    await db.asUser('u-audit', (svc, u) =>
+      svc.jaImportDecide(u, staged.id, { decision: 'approve', fileHash: staged.fileHash, note: 'Checked' }),
+    );
     let r = await db.asUser('u-audit', (svc, u) => svc.jaSwitchReport(u, 'co-arsh', 'incidents'));
     assert.deepEqual(r.comparison!.jaMissingDays, []);
     const keys = r.comparison!.differences.map((d) => d.key);
     assert.ok(keys.includes('incidents:PG-1'));
     for (const key of keys)
-      await db.asUser('u-coo', (svc, u) => svc.jaSwitchAct(u, 'co-arsh', 'incidents', 'explain', { key, kind: 'explained', note: 'Synthetic difference explained' }));
+      await db.asUser('u-coo', (svc, u) =>
+        svc.jaSwitchAct(u, 'co-arsh', 'incidents', 'explain', { key, kind: 'explained', note: 'Synthetic difference explained' }),
+      );
     r = await db.asUser('u-audit', (svc, u) => svc.jaSwitchReport(u, 'co-arsh', 'incidents'));
-    await db.asUser('u-audit', (svc, u) => svc.jaSwitchAct(u, 'co-arsh', 'incidents', 'check', { reportHash: r.reportHash, note: 'Checked on PG' }));
-    const done = await db.asUser('u-fauzan', (svc, u) => svc.jaSwitchAct(u, 'co-arsh', 'incidents', 'switch', { reportHash: r.reportHash, reason: 'Synthetic switch on PG' }));
+    await db.asUser('u-audit', (svc, u) =>
+      svc.jaSwitchAct(u, 'co-arsh', 'incidents', 'check', { reportHash: r.reportHash, note: 'Checked on PG' }),
+    );
+    const done = await db.asUser('u-fauzan', (svc, u) =>
+      svc.jaSwitchAct(u, 'co-arsh', 'incidents', 'switch', { reportHash: r.reportHash, reason: 'Synthetic switch on PG' }),
+    );
     assert.equal(done.state, 'prima');
 
     // The wall: Sasa's sign-in cannot read Arrow Shield's switch or history rows, Arrow Shield's can.
-    const sasa = await asApp('co-sasa', `SELECT id FROM prima.ja_records WHERE id LIKE 'ja:switch:co-arsh:%' OR id LIKE 'ja:hist:incidents:co-arsh:%'`);
+    const sasa = await asApp(
+      'co-sasa',
+      `SELECT id FROM prima.ja_records WHERE id LIKE 'ja:switch:co-arsh:%' OR id LIKE 'ja:hist:incidents:co-arsh:%'`,
+    );
     assert.equal(sasa.rowCount, 0);
-    const arsh = await asApp('co-arsh', `SELECT id FROM prima.ja_records WHERE id LIKE 'ja:switch:co-arsh:%' OR id LIKE 'ja:hist:incidents:co-arsh:%'`);
+    const arsh = await asApp(
+      'co-arsh',
+      `SELECT id FROM prima.ja_records WHERE id LIKE 'ja:switch:co-arsh:%' OR id LIKE 'ja:hist:incidents:co-arsh:%'`,
+    );
     assert.equal(arsh.rowCount, 2);
-    await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.jaSwitchReport(u, 'co-arsh', 'incidents')), /Not allowed/);
+    await assert.rejects(
+      db.asUser('u-cm-sasa', (svc, u) => svc.jaSwitchReport(u, 'co-arsh', 'incidents')),
+      /Not allowed/,
+    );
 
-    const back = await db.asUser('u-fauzan', (svc, u) => svc.jaSwitchAct(u, 'co-arsh', 'incidents', 'undo', { reason: 'Synthetic undo on PG' }));
+    const back = await db.asUser('u-fauzan', (svc, u) =>
+      svc.jaSwitchAct(u, 'co-arsh', 'incidents', 'undo', { reason: 'Synthetic undo on PG' }),
+    );
     assert.equal(back.state, 'ja');
-    const audit = await db.asUser('u-fauzan', async (_svc, _u, store) => (await store.list('audit', {})).filter((a) => a.action.startsWith('ja.')));
+    const audit = await db.asUser('u-fauzan', async (_svc, _u, store) =>
+      (await store.list('audit', {})).filter((a) => a.action.startsWith('ja.')),
+    );
     assert.deepEqual(
       audit.map((a) => a.action).filter((a) => a !== 'ja.ingest'),
-      ['ja.switch.start', 'ja.import.stage', 'ja.import.approve', ...keys.map(() => 'ja.switch.explain'), 'ja.switch.check', 'ja.switch.switch', 'ja.switch.undo'],
+      [
+        'ja.switch.start',
+        'ja.import.stage',
+        'ja.import.approve',
+        ...keys.map(() => 'ja.switch.explain'),
+        'ja.switch.check',
+        'ja.switch.switch',
+        'ja.switch.undo',
+      ],
     );
   });
 
   it('keeps the numbers the ACT Director sets on the database; the COO reads them, a company sign-in does not', async () => {
-    await assert.rejects(db.asUser('u-coo', (svc, u) => svc.jaSwitchSettings(u, { values: { sideBySideDays: 14 }, reason: 'Shorter pilot please' })), /Not allowed/);
-    await db.asUser('u-audit', (svc, u) => svc.jaSwitchSettings(u, { values: { sideBySideDays: 14 }, reason: 'Two weeks for the PG test' }));
-    await db.asUser('u-audit', (svc, u) => svc.jaSwitchSettings(u, { values: { incidentMatchMin: 45 }, reason: 'Second change on the PG test' }));
+    await assert.rejects(
+      db.asUser('u-coo', (svc, u) => svc.jaSwitchSettings(u, { values: { sideBySideDays: 14 }, reason: 'Shorter pilot please' })),
+      /Not allowed/,
+    );
+    await db.asUser('u-audit', (svc, u) =>
+      svc.jaSwitchSettings(u, { values: { sideBySideDays: 14 }, reason: 'Two weeks for the PG test' }),
+    );
+    await db.asUser('u-audit', (svc, u) =>
+      svc.jaSwitchSettings(u, { values: { incidentMatchMin: 45 }, reason: 'Second change on the PG test' }),
+    );
     const lead = await db.asUser('u-audit', (svc, u) => svc.jaSwitchBoard(u));
     assert.equal(lead.settings.sideBySideDays, 14);
     assert.equal(lead.settings.incidentMatchMin, 45);
@@ -107,7 +155,18 @@ describe('switch-over from JA on PostgreSQL', () => {
         svc.jaIngest(
           u,
           'incident',
-          [{ externalId: 'PG-FEED-1', company: 'ARSH', updatedAt, occurredAt: '2026-10-01T03:00:00+08:00', category: 'Theft', severity, status: 'open', summary: 'Synthetic' }],
+          [
+            {
+              externalId: 'PG-FEED-1',
+              company: 'ARSH',
+              updatedAt,
+              occurredAt: '2026-10-01T03:00:00+08:00',
+              category: 'Theft',
+              severity,
+              status: 'open',
+              summary: 'Synthetic',
+            },
+          ],
           [],
         ),
       );

@@ -35,17 +35,47 @@ describe('N4 add a company (PostgreSQL)', () => {
   });
 
   it('the CEO adds a draft only once the module is installed; nobody else can insert a company', async () => {
-    const input = { code: 'SYNPG', name: 'Synthetic PG Guarding Sdn Bhd', ssmNo: '202601001111 (7654321-A)', state: 'Johor', sourceRef: 'SSM profile (mock)', reason: 'Joins the group (mock).' };
-    await assert.rejects(db.asUser('u-fauzan', (svc, u) => svc.addCompany(u, input), () => NOW), /company-add-v1/);
+    const input = {
+      code: 'SYNPG',
+      name: 'Synthetic PG Guarding Sdn Bhd',
+      ssmNo: '202601001111 (7654321-A)',
+      state: 'Johor',
+      sourceRef: 'SSM profile (mock)',
+      reason: 'Joins the group (mock).',
+    };
+    await assert.rejects(
+      db.asUser(
+        'u-fauzan',
+        (svc, u) => svc.addCompany(u, input),
+        () => NOW,
+      ),
+      /company-add-v1/,
+    );
     await admin(readFileSync(resolve(__dirname, '../../../../db/modules/company-add-v1.sql'), 'utf8'));
-    await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.addCompany(u, input), () => NOW), /only the CEO/);
-    const c = await db.asUser('u-fauzan', (svc, u) => svc.addCompany(u, input), () => NOW);
+    await assert.rejects(
+      db.asUser(
+        'u-cm-sasa',
+        (svc, u) => svc.addCompany(u, input),
+        () => NOW,
+      ),
+      /only the CEO/,
+    );
+    const c = await db.asUser(
+      'u-fauzan',
+      (svc, u) => svc.addCompany(u, input),
+      () => NOW,
+    );
     assert.equal(c.id, 'co-synpg');
     const row = await admin(`SELECT data->>'verificationStatus' AS s FROM prima.companies WHERE id = 'co-synpg'`);
     assert.equal(row.rows[0].s, 'draft');
     // Straight into the table as a company manager: refused by the database wall.
     await assert.rejects(
-      db.asUser('u-cm-sasa', (svc) => (svc as any).store.insert('companies', { id: 'co-x', code: 'X', name: 'X', verificationStatus: 'draft', draftById: 'u-cm-sasa' }), () => NOW),
+      db.asUser(
+        'u-cm-sasa',
+        (svc) =>
+          (svc as any).store.insert('companies', { id: 'co-x', code: 'X', name: 'X', verificationStatus: 'draft', draftById: 'u-cm-sasa' }),
+        () => NOW,
+      ),
       /row-level security|permission denied/,
     );
   });

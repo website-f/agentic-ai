@@ -35,14 +35,41 @@ describe('Prima Home parcel desk on PostgreSQL', () => {
   let sign: { staffNo: string; pin: string };
   const saved = { ...process.env };
   const photo = (n: number) => ({ image: jpeg(n), lat: site.lat, lng: site.lng, accuracyM: 8 });
-  const visitor = (name = 'Sample Guest') => ({ name, idKind: 'driving_licence' as const, idLast4: '5678', idRead: 'scan' as const, host: '', purpose: 'Dinner', face: { score: 0.95, live: true } });
+  const visitor = (name = 'Sample Guest') => ({
+    name,
+    idKind: 'driving_licence' as const,
+    idLast4: '5678',
+    idRead: 'scan' as const,
+    host: '',
+    purpose: 'Dinner',
+    face: { score: 0.95, live: true },
+  });
   const dev = <R>(fn: Parameters<Db['asUser']>[1]) => db.asUser('u-dev-sasa-001', fn) as Promise<R>;
   const office = <R>(fn: Parameters<Db['asUser']>[1]) => db.asUser('u-fauzan', fn) as Promise<R>;
 
   /** Sends one message from Prima Home over the signed link route. */
   const send = async (kind: string, subjectId: string, payload: Record<string, unknown>, revision = 1) => {
     const now = new Date().toISOString();
-    const body = JSON.stringify({ messages: [{ messageId: randomUUID(), kind, version: 1, estateId: 'est-pg', companyId: site.companyId, siteId: site.id, source: 'prima-home', subjectId, revision, correlationId: null, occurredAt: now, sentAt: now, keyId: KEY, payload }] });
+    const body = JSON.stringify({
+      messages: [
+        {
+          messageId: randomUUID(),
+          kind,
+          version: 1,
+          estateId: 'est-pg',
+          companyId: site.companyId,
+          siteId: site.id,
+          source: 'prima-home',
+          subjectId,
+          revision,
+          correlationId: null,
+          occurredAt: now,
+          sentAt: now,
+          keyId: KEY,
+          payload,
+        },
+      ],
+    });
     const path = '/api/integrations/primahome/v1/messages';
     const headers = await gateKit.signFeedRequest({ method: 'POST', path, body, keyId: KEY, secret: gateKit.utf8(SECRET) });
     const res = await fetch(`${base}${path}`, { method: 'POST', headers, body });
@@ -74,12 +101,57 @@ describe('Prima Home parcel desk on PostgreSQL', () => {
     for (const f of ['site-log-lock-v1.sql', 'primahome-link-v1.sql', 'gate-home-v1.sql']) await owner.query(moduleSql(f));
     const d = (await owner.query("SELECT data FROM prima.users WHERE id = 'u-dev-sasa-001'")).rows[0].data as User;
     site = (await owner.query('SELECT data FROM prima.sites WHERE id = $1', [d.siteIds[0]])).rows[0].data;
-    const guard = (await owner.query("SELECT data FROM prima.people WHERE data->>'companyId' = $1 AND data->>'status' = 'active' AND data->>'staffNo' IS NOT NULL AND data->>'pinHash' IS NOT NULL LIMIT 1", [site.companyId])).rows[0].data as { staffNo: string };
+    const guard = (
+      await owner.query(
+        "SELECT data FROM prima.people WHERE data->>'companyId' = $1 AND data->>'status' = 'active' AND data->>'staffNo' IS NOT NULL AND data->>'pinHash' IS NOT NULL LIMIT 1",
+        [site.companyId],
+      )
+    ).rows[0].data as { staffNo: string };
     sign = { staffNo: guard.staffNo, pin: demoPin(guard.staffNo) };
-    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', ['gr-ph-pcl', site.companyId, { id: 'gr-ph-pcl', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic link test only', validFrom: '2026-01-01', validTo: '2027-12-31' }]);
-    const tie = { id: 'phs-PCPGXXXX', companyId: site.companyId, siteId: site.id, siteCode: 'S', siteName: 'Site', estateId: 'est-pg', from: '2026-01-01', until: null, status: 'active', reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om', requestedAt: '2026-01-01T09:00:00+08:00', decidedBy: 'CM', decidedById: 'u-cm', decidedAt: '2026-01-01T10:00:00+08:00', decisionNote: 'ok', screensOn: true, screensLog: [], endedBy: null, endedById: null, endedAt: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null };
+    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', [
+      'gr-ph-pcl',
+      site.companyId,
+      {
+        id: 'gr-ph-pcl',
+        userId: 'u-primahome-link',
+        companyId: site.companyId,
+        scope: 'monitor',
+        basis: 'Synthetic link test only',
+        validFrom: '2026-01-01',
+        validTo: '2027-12-31',
+      },
+    ]);
+    const tie = {
+      id: 'phs-PCPGXXXX',
+      companyId: site.companyId,
+      siteId: site.id,
+      siteCode: 'S',
+      siteName: 'Site',
+      estateId: 'est-pg',
+      from: '2026-01-01',
+      until: null,
+      status: 'active',
+      reason: 'Synthetic tie',
+      requestedBy: 'OM',
+      requestedById: 'u-om',
+      requestedAt: '2026-01-01T09:00:00+08:00',
+      decidedBy: 'CM',
+      decidedById: 'u-cm',
+      decidedAt: '2026-01-01T10:00:00+08:00',
+      decisionNote: 'ok',
+      screensOn: true,
+      screensLog: [],
+      endedBy: null,
+      endedById: null,
+      endedAt: null,
+      endReason: null,
+      keyScopeRemovedAt: null,
+      keyScopeRemovedBy: null,
+    };
     await owner.query('INSERT INTO prima.primahome_sites (id, company_id, data) VALUES ($1, $2, $3)', [tie.id, site.companyId, tie]);
-    const keys = [{ keyId: KEY, secret: SECRET, companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-pg' }], notAfter: null }];
+    const keys = [
+      { keyId: KEY, secret: SECRET, companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-pg' }], notAfter: null },
+    ];
     Object.assign(process.env, { PRIMAHOME_LINK: 'on', PRIMAHOME_IN_KEYS_JSON: JSON.stringify(keys) });
     db = new Db();
     app = await createApp();
@@ -96,20 +168,65 @@ describe('Prima Home parcel desk on PostgreSQL', () => {
   });
 
   it('a parcel in, its code and the hand-over; records are written once and never sent with the guard', async () => {
-    assert.equal((await send('units.roll', 'roll', { units: [{ unitLabel: 'B-3-1', noApp: false, empty: false, plates: [] }], serviceVehicles: [], services: ['parcels'] })).status, 'saved');
-    const r = await dev<{ events: { id: string; parcelId: string }[] }>((svc, u) => svc.homeParcelAct(u, 'in', { ...sign, clientRef: cref(), unitLabel: 'B-3-1', shelf: 'S1', photo: photo(1) }));
+    assert.equal(
+      (
+        await send('units.roll', 'roll', {
+          units: [{ unitLabel: 'B-3-1', noApp: false, empty: false, plates: [] }],
+          serviceVehicles: [],
+          services: ['parcels'],
+        })
+      ).status,
+      'saved',
+    );
+    const r = await dev<{ events: { id: string; parcelId: string }[] }>((svc, u) =>
+      svc.homeParcelAct(u, 'in', { ...sign, clientRef: cref(), unitLabel: 'B-3-1', shelf: 'S1', photo: photo(1) }),
+    );
     const e = r.events[0];
     const salt = 'pg-salt';
-    assert.equal((await send('parcel.code', 'ph-pg-1', { parcelId: 'ph-pg-1', intakeId: e.parcelId, unitLabel: 'B-3-1', salt, codeHash: await gateKit.hashPassCode(salt, '246810'), attemptsLeft: 5 })).status, 'saved');
+    assert.equal(
+      (
+        await send('parcel.code', 'ph-pg-1', {
+          parcelId: 'ph-pg-1',
+          intakeId: e.parcelId,
+          unitLabel: 'B-3-1',
+          salt,
+          codeHash: await gateKit.hashPassCode(salt, '246810'),
+          attemptsLeft: 5,
+        })
+      ).status,
+      'saved',
+    );
     const s = await dev<{ parcels: { id: string; code: { codeHash: string } | null }[] }>((svc, u) => svc.primaHomeGateSync(u, {}));
     assert.equal(s.parcels[0].id, 'ph-pg-1');
     assert.equal(s.parcels[0].code?.codeHash, await gateKit.hashPassCode(salt, '246810'));
-    await dev((svc, u) => svc.homeParcelAct(u, 'collect', { ...sign, clientRef: cref(), parcelId: 'ph-pg-1', collectedByRole: 'resident', collectedByName: 'Sample Owner' }));
-    await assert.rejects(dev((svc, u) => svc.homeParcelAct(u, 'collect', { ...sign, clientRef: cref(), parcelId: 'ph-pg-1', collectedByRole: 'resident', collectedByName: 'Sample Owner' })), /already left/);
+    await dev((svc, u) =>
+      svc.homeParcelAct(u, 'collect', {
+        ...sign,
+        clientRef: cref(),
+        parcelId: 'ph-pg-1',
+        collectedByRole: 'resident',
+        collectedByName: 'Sample Owner',
+      }),
+    );
+    await assert.rejects(
+      dev((svc, u) =>
+        svc.homeParcelAct(u, 'collect', {
+          ...sign,
+          clientRef: cref(),
+          parcelId: 'ph-pg-1',
+          collectedByRole: 'resident',
+          collectedByName: 'Sample Owner',
+        }),
+      ),
+      /already left/,
+    );
     const out = (await owner.query(`SELECT data->'envelope' AS e FROM prima.primahome_outbox WHERE data->>'kind' = 'parcel.event'`)).rows;
     assert.equal(out.length, 2);
     for (const o of out) assert.ok(!JSON.stringify(o.e).includes(sign.staffNo));
-    await assert.rejects(owner.query(`UPDATE prima.home_parcel_events SET data = jsonb_set(data, '{shelf}', '"S9"') WHERE id = $1`, [e.id]), /written once/);
+    await assert.rejects(
+      owner.query(`UPDATE prima.home_parcel_events SET data = jsonb_set(data, '{shelf}', '"S9"') WHERE id = $1`, [e.id]),
+      /written once/,
+    );
     await assert.rejects(owner.query('DELETE FROM prima.home_parcel_events WHERE id = $1', [e.id]), /keep date/);
     // Past its keep date the clean-up job may delete it.
     await owner.query('ALTER TABLE prima.home_parcel_events DISABLE TRIGGER home_parcel_events_guard');
@@ -118,7 +235,7 @@ describe('Prima Home parcel desk on PostgreSQL', () => {
     assert.equal((await owner.query('DELETE FROM prima.home_parcel_events WHERE id = $1', [e.id])).rowCount, 1);
   });
 
-  it('another company never sees the site\'s parcels; its own manager does', async () => {
+  it("another company never sees the site's parcels; its own manager does", async () => {
     const mineSeen = await db.asUser('u-cm-sasa', (_svc, _u, store) => store.list('homeParcelEvents', {}));
     assert.ok(mineSeen.length > 0);
     const seen = await db.asUser('u-cm-arsh', (_svc, _u, store) => store.list('homeParcelEvents', {}));

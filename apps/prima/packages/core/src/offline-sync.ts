@@ -1,14 +1,13 @@
-import { sha256Hex } from "./audit";
-import { AccessDenied } from "./access";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import type { PrimaService } from "./service";
-import type { Store } from "./store";
-import type { Id } from "./types";
-import type { IsoDateTime } from "./types";
-import type { ItTicketCategory } from "./types";
-import type { User } from "./types";
-
+import { sha256Hex } from './audit';
+import { AccessDenied } from './access';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import type { PrimaService } from './service';
+import type { Store } from './store';
+import type { Id } from './types';
+import type { IsoDateTime } from './types';
+import type { ItTicketCategory } from './types';
+import type { User } from './types';
 
 /** The server-issued offline window: work saved offline must reach the server within 72 hours of the lease. */
 export const OFFLINE_LEASE_HOURS = 72;
@@ -20,13 +19,7 @@ export const OFFLINE_MAX_LEASES = 5;
 export type OfflineKind = 'helpRequest' | 'jobNote';
 export type OfflineStatus = 'applied' | 'needs_review' | 'rejected' | 'discarded';
 export type OfflineReason =
-  | 'duplicate_suspected'
-  | 'job_changed'
-  | 'not_allowed'
-  | 'not_found'
-  | 'bad_payload'
-  | 'lease_expired'
-  | 'lease_not_valid';
+  'duplicate_suspected' | 'job_changed' | 'not_allowed' | 'not_found' | 'bad_payload' | 'lease_expired' | 'lease_not_valid';
 
 /** A window for offline work, issued by the server to one person for one device label. */
 export interface OfflineLease {
@@ -75,12 +68,20 @@ const CATEGORIES: ItTicketCategory[] = ['ACCOUNT', 'DEVICE', 'M365', 'NETWORK', 
 const isObj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
 const exactKeys = (x: unknown, keys: readonly string[]): x is Record<string, unknown> =>
   isObj(x) && keys.every((k) => k in x) && Object.keys(x).every((k) => keys.includes(k));
-const squash = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const squash = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim();
 
 /** JSON with keys sorted, so the same payload always has the same fingerprint. */
 function stableJson(x: unknown): string {
   if (Array.isArray(x)) return `[${x.map(stableJson).join(',')}]`;
-  if (isObj(x)) return `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${stableJson(x[k])}`).join(',')}}`;
+  if (isObj(x))
+    return `{${Object.keys(x)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJson(x[k])}`)
+      .join(',')}}`;
   return JSON.stringify(x ?? null);
 }
 
@@ -96,7 +97,11 @@ export function offlineAllowed(user: User, allowed: readonly string[]): boolean 
 type OpIn = { opId: string; leaseId: string; kind: unknown; createdAt: unknown; payload: unknown };
 
 class Held extends Error {
-  constructor(public status: OfflineStatus, public reason: OfflineReason, public resultId: Id | null = null) {
+  constructor(
+    public status: OfflineStatus,
+    public reason: OfflineReason,
+    public resultId: Id | null = null,
+  ) {
     super(reason);
   }
 }
@@ -121,13 +126,15 @@ export class OfflineSyncService {
     this.gate(user);
     if (!exactKeys(body, ['deviceLabel'])) throw new BadRequest('Send the device label.');
     const label = typeof body.deviceLabel === 'string' ? body.deviceLabel.trim() : '';
-    if (label.length < 3 || label.length > 80 || /[\u0000-\u001f\u007f]/.test(label)) throw new BadRequest('Give the device a label of 3 to 80 characters.');
+    if (label.length < 3 || label.length > 80 || /[\u0000-\u001f\u007f]/.test(label))
+      throw new BadRequest('Give the device a label of 3 to 80 characters.');
     return this.store.transaction(async (tx) => {
       // Serialize this person's lease count, so two requests at once cannot both take the last slot.
       await tx.lock?.('offlineLeases', `user:${user.id}`);
       const now = this.svc.now();
       const open = (await tx.list('offlineLeases', { userId: user.id })).filter((l) => Date.parse(l.expiresAt) > Date.parse(now));
-      if (open.length >= OFFLINE_MAX_LEASES) throw new BadRequest(`At most ${OFFLINE_MAX_LEASES} devices can work offline at once. Wait for one to end.`);
+      if (open.length >= OFFLINE_MAX_LEASES)
+        throw new BadRequest(`At most ${OFFLINE_MAX_LEASES} devices can work offline at once. Wait for one to end.`);
       const lease: OfflineLease = {
         id: crypto.randomUUID(),
         userId: user.id,
@@ -136,7 +143,15 @@ export class OfflineSyncService {
         expiresAt: new Date(Date.parse(now) + OFFLINE_LEASE_HOURS * 3_600_000).toISOString(),
       };
       await tx.insert('offlineLeases', lease);
-      await tx.audit({ at: now, actor: user.name, companyId: null, action: 'offline.lease', entity: 'offline_lease', entityId: lease.id, summary: JSON.stringify({ expiresAt: lease.expiresAt }) });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: null,
+        action: 'offline.lease',
+        entity: 'offline_lease',
+        entityId: lease.id,
+        summary: JSON.stringify({ expiresAt: lease.expiresAt }),
+      });
       return lease;
     });
   }
@@ -162,10 +177,17 @@ export class OfflineSyncService {
   async sync(user: User, body: unknown): Promise<{ receipts: OfflineReceipt[] }> {
     this.gate(user);
     if (!exactKeys(body, ['ops'])) throw new BadRequest('Send the operations.');
-    if (!Array.isArray(body.ops) || body.ops.length === 0 || body.ops.length > OFFLINE_MAX_OPS) throw new BadRequest(`Send 1 to ${OFFLINE_MAX_OPS} operations.`);
+    if (!Array.isArray(body.ops) || body.ops.length === 0 || body.ops.length > OFFLINE_MAX_OPS)
+      throw new BadRequest(`Send 1 to ${OFFLINE_MAX_OPS} operations.`);
     const seen = new Set<string>();
     for (const op of body.ops) {
-      if (!exactKeys(op, ['opId', 'leaseId', 'kind', 'createdAt', 'payload']) || typeof op.opId !== 'string' || !UUID4.test(op.opId) || typeof op.leaseId !== 'string' || !UUID4.test(op.leaseId))
+      if (
+        !exactKeys(op, ['opId', 'leaseId', 'kind', 'createdAt', 'payload']) ||
+        typeof op.opId !== 'string' ||
+        !UUID4.test(op.opId) ||
+        typeof op.leaseId !== 'string' ||
+        !UUID4.test(op.leaseId)
+      )
         throw new BadRequest('Each operation needs its ID (UUID v4), the lease it was saved under, kind, time and content.');
       if (seen.has(op.opId)) throw new BadRequest('The same operation is in this batch twice.');
       seen.add(op.opId);
@@ -197,7 +219,8 @@ export class OfflineSyncService {
     const hash = offlinePayloadHash(String(kind), op.payload);
     const prior = await tx.get('offlineOps', key);
     if (prior) {
-      if (prior.payloadHash !== hash || prior.kind !== kind) return { opId: op.opId, status: 'conflict', reason: 'op_id_reused', resultId: null, replayed: false, serverAt: this.svc.now() };
+      if (prior.payloadHash !== hash || prior.kind !== kind)
+        return { opId: op.opId, status: 'conflict', reason: 'op_id_reused', resultId: null, replayed: false, serverAt: this.svc.now() };
       return this.receipt(prior, true);
     }
     const now = this.svc.now();
@@ -209,7 +232,10 @@ export class OfflineSyncService {
       const lease = await tx.get('offlineLeases', leaseId);
       if (!lease || lease.userId !== user.id) throw new Held('rejected', 'lease_not_valid');
       if (Date.parse(now) >= Date.parse(lease.expiresAt)) throw new Held('rejected', 'lease_expired');
-      resultId = kind === 'helpRequest' ? await this.helpRequest(tx, user, op.payload, op.opId, false) : await this.jobNote(tx, user, op.payload, false);
+      resultId =
+        kind === 'helpRequest'
+          ? await this.helpRequest(tx, user, op.payload, op.opId, false)
+          : await this.jobNote(tx, user, op.payload, false);
     } catch (e) {
       if (!(e instanceof Held)) throw e;
       status = e.status;
@@ -256,9 +282,13 @@ export class OfflineSyncService {
         patch = { status: 'discarded', decidedAt: now };
       } else {
         if (!exactKeys(body, ['action', 'payload'])) throw new BadRequest('Send the same content again.');
-        if (offlinePayloadHash(r.kind, body.payload) !== r.payloadHash) throw new BadRequest('That is not the content that was held. Nothing was sent.');
+        if (offlinePayloadHash(r.kind, body.payload) !== r.payloadHash)
+          throw new BadRequest('That is not the content that was held. Nothing was sent.');
         try {
-          const id = r.kind === 'helpRequest' ? await this.helpRequest(tx, user, body.payload, r.opId, true) : await this.jobNote(tx, user, body.payload, true);
+          const id =
+            r.kind === 'helpRequest'
+              ? await this.helpRequest(tx, user, body.payload, r.opId, true)
+              : await this.jobNote(tx, user, body.payload, true);
           patch = { status: 'applied', reason: null, resultId: id, decidedAt: now };
         } catch (e) {
           if (!(e instanceof Held)) throw e;
@@ -287,17 +317,26 @@ export class OfflineSyncService {
   private async helpRequest(tx: Store, user: User, payload: unknown, opId: string, confirmed: boolean): Promise<Id> {
     if (!exactKeys(payload, ['title', 'category', 'priority', 'detail'])) throw new Held('rejected', 'bad_payload');
     const { title, category, priority, detail } = payload;
-    if (typeof title !== 'string' || !title.trim() || title.length > 120 || typeof detail !== 'string' || detail.length > 1000) throw new Held('rejected', 'bad_payload');
-    if (!CATEGORIES.includes(category as ItTicketCategory) || !['P1', 'P2', 'P3'].includes(priority as string)) throw new Held('rejected', 'bad_payload');
+    if (typeof title !== 'string' || !title.trim() || title.length > 120 || typeof detail !== 'string' || detail.length > 1000)
+      throw new Held('rejected', 'bad_payload');
+    if (!CATEGORIES.includes(category as ItTicketCategory) || !['P1', 'P2', 'P3'].includes(priority as string))
+      throw new Held('rejected', 'bad_payload');
     if (!confirmed) {
       // Serialize this person's duplicate check: two different operations with the same title, sent at once from two
       // devices, cannot both pass it. The lock is held until the request's transaction ends.
       await tx.lock?.('offlineOps', `help:${user.id}`);
-      const open = (await tx.list('itTickets', {})).find((t) => t.raisedById === user.id && t.status !== 'resolved' && squash(t.title) === squash(title));
+      const open = (await tx.list('itTickets', {})).find(
+        (t) => t.raisedById === user.id && t.status !== 'resolved' && squash(t.title) === squash(title),
+      );
       if (open) throw new Held('needs_review', 'duplicate_suspected', open.id);
     }
     try {
-      const t = await this.svc.raiseItTicket(user, { category: category as ItTicketCategory, priority: priority as 'P1' | 'P2' | 'P3', title, detail });
+      const t = await this.svc.raiseItTicket(user, {
+        category: category as ItTicketCategory,
+        priority: priority as 'P1' | 'P2' | 'P3',
+        title,
+        detail,
+      });
       await tx.update('itTickets', t.id, { offlineOpId: opId });
       return t.id;
     } catch (e) {
@@ -314,11 +353,20 @@ export class OfflineSyncService {
   private async jobNote(tx: Store, user: User, payload: unknown, confirmed: boolean): Promise<Id> {
     if (!exactKeys(payload, ['targetId', 'baseVersion', 'note'])) throw new Held('rejected', 'bad_payload');
     const { targetId, baseVersion, note } = payload;
-    if (typeof targetId !== 'string' || !Number.isInteger(baseVersion) || (baseVersion as number) < 0 || typeof note !== 'string' || !note.trim() || note.length > 500) throw new Held('rejected', 'bad_payload');
+    if (
+      typeof targetId !== 'string' ||
+      !Number.isInteger(baseVersion) ||
+      (baseVersion as number) < 0 ||
+      typeof note !== 'string' ||
+      !note.trim() ||
+      note.length > 500
+    )
+      throw new Held('rejected', 'bad_payload');
     await tx.lock?.('itJobs', targetId);
     const j = await tx.get('itJobs', targetId);
     if (!j) throw new Held('rejected', 'not_found');
-    if (!confirmed && (j.log.length !== baseVersion || ['accepted', 'cancelled'].includes(j.status))) throw new Held('needs_review', 'job_changed', j.id);
+    if (!confirmed && (j.log.length !== baseVersion || ['accepted', 'cancelled'].includes(j.status)))
+      throw new Held('needs_review', 'job_changed', j.id);
     try {
       await this.svc.itJobStep(user, j.id, 'note', note);
       return j.id;

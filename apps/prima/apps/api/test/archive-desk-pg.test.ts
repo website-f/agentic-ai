@@ -31,10 +31,14 @@ describe('Document desk (PostgreSQL)', () => {
   let db: Db;
   const bytes = new BackendArchiveBytes(new MemoryFiles());
   const as = <R>(id: string, fn: (svc: PrimaService, u: User) => Promise<R>) =>
-    db.asUser(id, (svc, u) => {
-      svc.archiveBytes = bytes;
-      return fn(svc, u);
-    }, () => NOW);
+    db.asUser(
+      id,
+      (svc, u) => {
+        svc.archiveBytes = bytes;
+        return fn(svc, u);
+      },
+      () => NOW,
+    );
   const add = (id: string, fileName: string, words: string, folder: string) =>
     as(id, async (svc, u) => {
       const data = Buffer.from(`%PDF-1.4 ${words}`);
@@ -53,7 +57,11 @@ describe('Document desk (PostgreSQL)', () => {
   });
 
   it('files a paper with a staff number itself, and the unit sorts a name-only paper', async () => {
-    const p = (await admin(`SELECT data FROM prima.people WHERE data->>'companyId' = 'co-sasa' AND data->>'idMasked' IS NOT NULL ORDER BY id LIMIT 1`)).rows[0].data as { id: string; name: string; staffNo: string; idMasked: string };
+    const p = (
+      await admin(
+        `SELECT data FROM prima.people WHERE data->>'companyId' = 'co-sasa' AND data->>'idMasked' IS NOT NULL ORDER BY id LIMIT 1`,
+      )
+    ).rows[0].data as { id: string; name: string; staffNo: string; idMasked: string };
     const ic = `${p.idMasked.slice(0, 6)}-10-123${p.idMasked.slice(-1)}`;
     const sure = await add('u-cm-sasa', 'offer letter.pdf', `SURAT TAWARAN ${p.name} No. Pekerja ${p.staffNo} No. KP ${ic}`, 'staff');
     assert.ok(sure.about?.some((a) => a.kind === 'person' && a.id === p.id && a.confirmed));
@@ -61,9 +69,15 @@ describe('Document desk (PostgreSQL)', () => {
     const unsure = await add('u-ae-sasa', 'memo.pdf', `Memo about ${p.name}`, 'letters');
     assert.equal(unsure.toSort, true);
     const queue = await as('u-cm-sasa', (svc, u) => svc.archive.list(u, { status: 'to_sort' }));
-    assert.ok(queue.files.some((f) => f.id === unsure.id), 'the Company Manager sees the executive\'s paper to sort');
+    assert.ok(
+      queue.files.some((f) => f.id === unsure.id),
+      "the Company Manager sees the executive's paper to sort",
+    );
     assert.equal((await as('u-cm-arsh', (svc, u) => svc.archive.list(u, { status: 'to_sort' }))).total, 0);
-    await assert.rejects(as('u-cm-arsh', (svc, u) => svc.archive.setAbout(u, unsure.id, { about: [] })), /not found/i);
+    await assert.rejects(
+      as('u-cm-arsh', (svc, u) => svc.archive.setAbout(u, unsure.id, { about: [] })),
+      /not found/i,
+    );
     const sorted = await as('u-cm-sasa', (svc, u) => svc.archive.setAbout(u, unsure.id, { about: [{ kind: 'person', id: p.id }] }));
     assert.equal(sorted.toSort, false);
     const file = await as('u-cm-sasa', (svc, u) => svc.archive.list(u, { about: `person:${p.id}` }));

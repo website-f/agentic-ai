@@ -49,7 +49,13 @@ async function race<A, B>(first: (release: Promise<void>) => { at: Promise<void>
   const a = first(release);
   await a.at;
   const b = second();
-  const early = await Promise.race([b.then(() => 'done', () => 'done'), wait(400).then(() => 'waiting')]);
+  const early = await Promise.race([
+    b.then(
+      () => 'done',
+      () => 'done',
+    ),
+    wait(400).then(() => 'waiting'),
+  ]);
   open();
   const [ra, rb] = await Promise.allSettled([a.run, b]);
   return { ra, rb, secondFinishedWhileFirstHeld: early === 'done' };
@@ -108,13 +114,23 @@ describe('branch ledger cross-action races on PostgreSQL', () => {
       const p = pick[0];
       const month = order === 'preparation first' ? period : prevOf(period);
       const prep = (billing: number) => (svc: PrimaService, u: User) =>
-        svc.prepareBranchSettlement(u, p.branchId, { period: month, payrollRef: 'JA-RACE', lines: lines(p.siteId, `IV-RACE-${order}-${billing}`, billing) });
+        svc.prepareBranchSettlement(u, p.branchId, {
+          period: month,
+          payrollRef: 'JA-RACE',
+          lines: lines(p.siteId, `IV-RACE-${order}-${billing}`, billing),
+        });
       const draft = await db.asUser(bmOf(p.branchId), prep(40_000));
       const approve = (svc: PrimaService, u: User) => svc.approveBranchSettlement(u, draft.id, 'Checked the draft');
       const r =
         order === 'preparation first'
-          ? await race((rel) => paused(db, bmOf(p.branchId), prep(55_000), rel), () => db.asUser('u-cm-sasa', approve))
-          : await race((rel) => paused(db, 'u-cm-sasa', approve, rel), () => db.asUser(bmOf(p.branchId), prep(55_000)));
+          ? await race(
+              (rel) => paused(db, bmOf(p.branchId), prep(55_000), rel),
+              () => db.asUser('u-cm-sasa', approve),
+            )
+          : await race(
+              (rel) => paused(db, 'u-cm-sasa', approve, rel),
+              () => db.asUser(bmOf(p.branchId), prep(55_000)),
+            );
       assert.equal(r.secondFinishedWhileFirstHeld, false, 'the second request waited for the first');
       const cur = await db.asUser('u-cm-sasa', async (_svc, _u, store) => (await store.get('branchSettlements', draft.id))!);
       const billing = cur.lines!.filter((l) => l.kind === 'billing').reduce((t, l) => t + l.amount, 0);
@@ -141,14 +157,23 @@ describe('branch ledger cross-action races on PostgreSQL', () => {
       const [x, y] = order === 'A first' ? [pick[1], pick[2]] : [pick[2], pick[1]];
       const invoice = `IV-SHARED-${order}`;
       const prep = (q: { branchId: string; siteId: string }) => (svc: PrimaService, u: User) =>
-        svc.prepareBranchSettlement(u, q.branchId, { period: prevOf(prevOf(order === 'A first' ? period : prevOf(period))), payrollRef: 'JA-RACE', lines: lines(q.siteId, invoice, 20_000) });
-      const r = await race((rel) => paused(db, bmOf(x.branchId), prep(x), rel), () => db.asUser(bmOf(y.branchId), prep(y)));
+        svc.prepareBranchSettlement(u, q.branchId, {
+          period: prevOf(prevOf(order === 'A first' ? period : prevOf(period))),
+          payrollRef: 'JA-RACE',
+          lines: lines(q.siteId, invoice, 20_000),
+        });
+      const r = await race(
+        (rel) => paused(db, bmOf(x.branchId), prep(x), rel),
+        () => db.asUser(bmOf(y.branchId), prep(y)),
+      );
       assert.equal(r.secondFinishedWhileFirstHeld, false, 'the second branch waited for the first');
       assert.equal(r.ra.status, 'fulfilled');
       assert.equal(r.rb.status, 'rejected');
       assert.match(String((r.rb as PromiseRejectedResult).reason), /already in/);
       const holders = await db.asUser('u-cm-sasa', async (_svc, _u, store) =>
-        (await store.list('branchSettlements', { companyId: ['co-sasa'] })).filter((s) => (s.lines ?? []).some((l) => l.ref.toUpperCase() === invoice.toUpperCase())),
+        (await store.list('branchSettlements', { companyId: ['co-sasa'] })).filter((s) =>
+          (s.lines ?? []).some((l) => l.ref.toUpperCase() === invoice.toUpperCase()),
+        ),
       );
       assert.equal(holders.length, 1);
     });
@@ -159,20 +184,29 @@ describe('branch ledger cross-action races on PostgreSQL', () => {
       const [x, y] = order === 'A first' ? [pick[0], pick[1]] : [pick[1], pick[0]];
       const code = `RACE-CODE-${order === 'A first' ? 'A' : 'B'}`;
       const set = (q: { branchId: string }) => (svc: PrimaService, u: User) => svc.setBranchProjectCode(u, q.branchId, code);
-      const r = await race((rel) => paused(db, fin, set(x), rel), () => db.asUser(fin, set(y)));
+      const r = await race(
+        (rel) => paused(db, fin, set(x), rel),
+        () => db.asUser(fin, set(y)),
+      );
       assert.equal(r.secondFinishedWhileFirstHeld, false, 'the second branch waited for the first');
       assert.equal(r.ra.status, 'fulfilled');
       assert.equal(r.rb.status, 'rejected');
       assert.match(String((r.rb as PromiseRejectedResult).reason), /already uses project code/);
-      const using = await db.asUser('u-cm-sasa', async (_svc, _u, store) => (await store.list('branches', { companyId: ['co-sasa'] })).filter((b) => b.setup?.sqlProjectCode === code));
+      const using = await db.asUser('u-cm-sasa', async (_svc, _u, store) =>
+        (await store.list('branches', { companyId: ['co-sasa'] })).filter((b) => b.setup?.sqlProjectCode === code),
+      );
       assert.equal(using.length, 1);
     });
   }
-  it('approving an older draft month checks that month\'s own holds and split (Arisha main, 4 Nov 2026)', async () => {
+  it("approving an older draft month checks that month's own holds and split (Arisha main, 4 Nov 2026)", async () => {
     const p = pick[0];
     const month = prevOf(prevOf(prevOf(prevOf(period))));
     const draft = await db.asUser(bmOf(p.branchId), (svc, u) =>
-      svc.prepareBranchSettlement(u, p.branchId, { period: month, payrollRef: 'JA-RACE', lines: lines(p.siteId, `IV-OLD-${month}`, 30_000) }),
+      svc.prepareBranchSettlement(u, p.branchId, {
+        period: month,
+        payrollRef: 'JA-RACE',
+        lines: lines(p.siteId, `IV-OLD-${month}`, 30_000),
+      }),
     );
     // The board shows only the latest month of this branch, not this older draft.
     const board = await db.asUser('u-cm-sasa', (svc, u) => svc.branchBoard(u));
@@ -184,14 +218,23 @@ describe('branch ledger cross-action races on PostgreSQL', () => {
       JSON.stringify(banks.map((b: Record<string, unknown>) => ({ ...b, reconciledTo: '2020-01-31' }))),
     ]);
     try {
-      await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.approveBranchSettlement(u, draft.id, 'Older month')), /Held: .*not reconciled/);
+      await assert.rejects(
+        db.asUser('u-cm-sasa', (svc, u) => svc.approveBranchSettlement(u, draft.id, 'Older month')),
+        /Held: .*not reconciled/,
+      );
     } finally {
-      await admin.query(`UPDATE prima.fin_status SET data = jsonb_set(data, '{banks}', $1::jsonb) WHERE company_id = 'co-sasa'`, [JSON.stringify(banks)]);
+      await admin.query(`UPDATE prima.fin_status SET data = jsonb_set(data, '{banks}', $1::jsonb) WHERE company_id = 'co-sasa'`, [
+        JSON.stringify(banks),
+      ]);
       await admin.end();
     }
     const ok = await db.asUser('u-cm-sasa', (svc, u) => svc.approveBranchSettlement(u, draft.id, 'Older month, holds cleared'));
     assert.equal(ok.status, 'approved');
-    const summary = await db.asUser('u-fauzan', async (_svc, _u, store) => (await store.list('audit', {})).find((a) => a.entityId === draft.id && a.action === 'branch.settlement')!.summary);
+    const summary = await db.asUser(
+      'u-fauzan',
+      async (_svc, _u, store) =>
+        (await store.list('audit', {})).find((a) => a.entityId === draft.id && a.action === 'branch.settlement')!.summary,
+    );
     assert.doesNotMatch(summary, /undefined|NaN/);
     assert.match(summary, /company RM\d/);
   });
@@ -203,18 +246,39 @@ describe('branch ledger cross-action races on PostgreSQL', () => {
       // The seed has settled later months on every branch, which would refuse any back-dated agreement; clear this
       // branch's settled seed months in the synthetic database so the race itself decides the outcome.
       const admin = new Pool({ connectionString: URL });
-      await admin.query(`DELETE FROM prima.branch_settlements WHERE company_id = 'co-sasa' AND data->>'branchId' = $1 AND data->>'status' IN ('approved', 'validated', 'paid')`, [p.branchId]);
+      await admin.query(
+        `DELETE FROM prima.branch_settlements WHERE company_id = 'co-sasa' AND data->>'branchId' = $1 AND data->>'status' IN ('approved', 'validated', 'paid')`,
+        [p.branchId],
+      );
       await admin.end();
       const draft = await db.asUser(bmOf(p.branchId), (svc, u) =>
-        svc.prepareBranchSettlement(u, p.branchId, { period: month, payrollRef: 'JA-RACE', lines: lines(p.siteId, `IV-AGR-${order}`, 40_000) }),
+        svc.prepareBranchSettlement(u, p.branchId, {
+          period: month,
+          payrollRef: 'JA-RACE',
+          lines: lines(p.siteId, `IV-AGR-${order}`, 40_000),
+        }),
       );
       const agreement = (svc: PrimaService, u: User) =>
-        svc.addBranchAgreement(u, p.branchId, { effectiveFrom: `${month}-01`, model: 'A', managerName: 'Synthetic Manager', managerKind: 'employee', pct: 70, managerSalary: null, signedRef: `AGR-RACE-${order}` });
+        svc.addBranchAgreement(u, p.branchId, {
+          effectiveFrom: `${month}-01`,
+          model: 'A',
+          managerName: 'Synthetic Manager',
+          managerKind: 'employee',
+          pct: 70,
+          managerSalary: null,
+          signedRef: `AGR-RACE-${order}`,
+        });
       const approve = (svc: PrimaService, u: User) => svc.approveBranchSettlement(u, draft.id, 'Checked the split');
       const r =
         order === 'approval first'
-          ? await race((rel) => paused(db, 'u-cm-sasa', approve, rel), () => db.asUser('u-cm-sasa', agreement))
-          : await race((rel) => paused(db, 'u-cm-sasa', agreement, rel), () => db.asUser('u-cm-sasa', approve));
+          ? await race(
+              (rel) => paused(db, 'u-cm-sasa', approve, rel),
+              () => db.asUser('u-cm-sasa', agreement),
+            )
+          : await race(
+              (rel) => paused(db, 'u-cm-sasa', agreement, rel),
+              () => db.asUser('u-cm-sasa', approve),
+            );
       assert.equal(r.secondFinishedWhileFirstHeld, false, 'the second request waited for the first');
       assert.equal(r.ra.status, 'fulfilled');
       const { branch, settlement, summary } = await db.asUser('u-fauzan', async (_svc, _u, store) => ({

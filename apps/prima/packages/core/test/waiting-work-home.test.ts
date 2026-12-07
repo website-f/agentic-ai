@@ -26,7 +26,9 @@ describe('wage advances reach the OM, the approver and Finance', () => {
     expect(line.go.view).toBe('advances');
     // The approver's own work is never theirs to approve, and the OM sees no approve line.
     expect((await tags(svc, om.id)).some((t) => /to approve/.test(t))).toBe(false);
-    const pending = (await svc.guardAdvances(await svc.user(approver), { companyId: board.companyId })).advances.filter((x) => x.can.approve).map((x) => x.id);
+    const pending = (await svc.guardAdvances(await svc.user(approver), { companyId: board.companyId })).advances
+      .filter((x) => x.can.approve)
+      .map((x) => x.id);
     await svc.approveGuardAdvances(await svc.user(approver), pending, 'Approved for the 20th (synthetic)');
     // Before the 20th Finance has nothing to pay yet; on the 20th it does.
     expect((await tags(svc, 'u-fd')).some((t) => /approved wage advance/.test(t))).toBe(false);
@@ -59,7 +61,7 @@ describe('site runbooks reach the company manager and the OM', () => {
 });
 
 describe('shared patrol officer pay reaches Finance', () => {
-  it('in the first 10 days, tells Finance what last month\'s shares are to bill', async () => {
+  it("in the first 10 days, tells Finance what last month's shares are to bill", async () => {
     const { svc, setNow } = fresh('2026-12-05');
     const fd = await svc.user('u-fd');
     const r = await svc.sharedOfficerPay(fd, {});

@@ -4,7 +4,18 @@
 import { inflateRawSync, deflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { PDFDocument } from 'pdf-lib';
-import { AccessDenied, MemoryStore, NotFound, PrimaService, addDays, generateDataset, joinPdfs, namedAsAsked, readTenderPapers, timeIn } from '../src';
+import {
+  AccessDenied,
+  MemoryStore,
+  NotFound,
+  PrimaService,
+  addDays,
+  generateDataset,
+  joinPdfs,
+  namedAsAsked,
+  readTenderPapers,
+  timeIn,
+} from '../src';
 
 const TODAY = '2026-11-23';
 const NOW = '2026-11-23T03:00:00.000Z';
@@ -12,7 +23,9 @@ const NOW = '2026-11-23T03:00:00.000Z';
 function pdf(name: string, lines: string[]) {
   const content = deflateSync(Buffer.from(lines.map((l, i) => `BT /F1 12 Tf 20 ${700 - i * 14} Td (${l}) Tj ET`).join('\n')));
   const body = Buffer.concat([
-    Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`),
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`,
+    ),
     content,
     Buffer.from('\nendstream\nendobj\ntrailer<</Root 1 0 R>>\n%%EOF'),
   ]);
@@ -29,7 +42,17 @@ const ARAHAN = [
   'Tawaran hendaklah dihantar melalui ePerolehan.',
   'Fail yang perlu dimuat naik: Dokumen Teknikal.pdf, Penyata Kewangan.pdf dan Jadual Harga.pdf.',
 ];
-const base = { kind: 'TENDER' as const, ref: 'BOT-0001', title: 'Guarding services, bot zone (mock)', buyer: 'Test Council (mock)', channel: 'GOVERNMENT' as const, source: 'Tender watcher', closesOn: CLOSES, guards: 8, note: '' };
+const base = {
+  kind: 'TENDER' as const,
+  ref: 'BOT-0001',
+  title: 'Guarding services, bot zone (mock)',
+  buyer: 'Test Council (mock)',
+  channel: 'GOVERNMENT' as const,
+  source: 'Tender watcher',
+  closesOn: CLOSES,
+  guards: 8,
+  note: '',
+};
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -59,7 +82,12 @@ describe('The tender bot reads the papers (rules, no AI)', () => {
   it('finds the closing time, briefing, MOF codes, contract length, how to submit and the file names, each with its words', () => {
     const r = readTenderPapers([{ name: 'Arahan.pdf', text: ARAHAN.join('\n') }]);
     expect(r.closesOn).toBe(CLOSES);
-    expect(r.record).toMatchObject({ closesAt: '12:00', mofCodes: ['220801', '220802'], contractMonths: 24, submissionMethod: 'ePerolehan online' });
+    expect(r.record).toMatchObject({
+      closesAt: '12:00',
+      mofCodes: ['220801', '220802'],
+      contractMonths: 24,
+      submissionMethod: 'ePerolehan online',
+    });
     expect(r.record.briefing).toMatchObject({ on: addDays(TODAY, 5), mandatory: true });
     expect(r.bidFiles).toEqual([
       { part: 'TEKNIKAL', required: 'Dokumen Teknikal.pdf' },
@@ -73,7 +101,16 @@ describe('The tender bot reads the papers (rules, no AI)', () => {
 
   it('saves every file under the name the tender asks for and refuses a different kind of file', () => {
     expect(namedAsAsked(pdf('scan 0001 final v2.pdf', ['x']), 'Jadual Harga.pdf').name).toBe('Jadual Harga.pdf');
-    expect(() => namedAsAsked({ kind: 'document', name: 'harga.docx', data: 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,UEsDBA==' }, 'Jadual Harga.pdf')).toThrow(/\.pdf/);
+    expect(() =>
+      namedAsAsked(
+        {
+          kind: 'document',
+          name: 'harga.docx',
+          data: 'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,UEsDBA==',
+        },
+        'Jadual Harga.pdf',
+      ),
+    ).toThrow(/\.pdf/);
   });
 });
 
@@ -136,9 +173,13 @@ describe('The tender bot on a company bid', () => {
     expect(doc!.name).toBe('Dokumen Teknikal.pdf');
 
     // The library: own current paper only; another company's paper is not found.
-    await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'AUDITED_ACCOUNTS', period: '2025', issuedOn: addDays(TODAY, -30) }, [pdf('Akaun 2025.pdf', ['Akaun beraudit 2025 mock'])]);
+    await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'AUDITED_ACCOUNTS', period: '2025', issuedOn: addDays(TODAY, -30) }, [
+      pdf('Akaun 2025.pdf', ['Akaun beraudit 2025 mock']),
+    ]);
     const arshAe = await svc.user('u-ae-arsh');
-    await svc.addCompanyPaper(arshAe, 'co-arsh', { kind: 'AUDITED_ACCOUNTS', period: '2025', issuedOn: addDays(TODAY, -30) }, [pdf('Akaun Arsh.pdf', ['Akaun Arsh mock'])]);
+    await svc.addCompanyPaper(arshAe, 'co-arsh', { kind: 'AUDITED_ACCOUNTS', period: '2025', issuedOn: addDays(TODAY, -30) }, [
+      pdf('Akaun Arsh.pdf', ['Akaun Arsh mock']),
+    ]);
     const own = (await svc.companyPapers(ae, 'co-sasa')).papers.find((p) => p.kind === 'AUDITED_ACCOUNTS')!;
     const other = (await svc.companyPapers(arshAe, 'co-arsh')).papers.find((p) => p.kind === 'AUDITED_ACCOUNTS')!;
     await expect(svc.tenderBotFile(ae, t().id, kew.id, { paperId: other.id })).rejects.toBeInstanceOf(NotFound);
@@ -165,7 +206,11 @@ describe('The tender bot on a company bid', () => {
     expect(pack).toMatchObject({ name: 'BOT-0001 bid files.zip', files: 2, missing: ['Penyata Kewangan.pdf'] });
     expect(pack.data.startsWith('data:application/zip;base64,')).toBe(true);
     const entries = unzip(Buffer.from(pack.data.split(',')[1], 'base64'));
-    expect(entries.map((e) => e.name)).toEqual(['1 Teknikal/Dokumen Teknikal.pdf', '3 Harga/Jadual Harga.pdf', '0 SENARAI FAIL - file list.txt']);
+    expect(entries.map((e) => e.name)).toEqual([
+      '1 Teknikal/Dokumen Teknikal.pdf',
+      '3 Harga/Jadual Harga.pdf',
+      '0 SENARAI FAIL - file list.txt',
+    ]);
     expect(entries[1].data.subarray(0, 5).toString()).toBe('%PDF-');
     const list = entries[2].data.toString('utf8');
     expect(list).toMatch(/BOT-0001/);
@@ -177,25 +222,39 @@ describe('The tender bot on a company bid', () => {
     const { ds, svc, ae, t } = await entered();
     await svc.tenderBotRead(ae, t().id);
     const [tek, kew, harga] = t().bidFiles!;
-    const pages = async (docId: string) => (await PDFDocument.load(Buffer.from((await svc['store'].get('evidenceDocs', docId))!.data!.split(',')[1], 'base64'))).getPageCount();
+    const pages = async (docId: string) =>
+      (await PDFDocument.load(Buffer.from((await svc['store'].get('evidenceDocs', docId))!.data!.split(',')[1], 'base64'))).getPageCount();
 
     // Uploads: two PDFs become one file under the asked name.
-    await svc.uploadTenderBidFile(ae, t().id, harga.id, [pdf('harga 1.pdf', ['Harga bahagian 1']), pdf('harga 2.pdf', ['Harga bahagian 2'])]);
+    await svc.uploadTenderBidFile(ae, t().id, harga.id, [
+      pdf('harga 1.pdf', ['Harga bahagian 1']),
+      pdf('harga 2.pdf', ['Harga bahagian 2']),
+    ]);
     const h = t().bidFiles!.find((f) => f.id === harga.id)!;
     expect(h.made!.what).toBe('joined from 2 files: harga 1.pdf, harga 2.pdf');
     expect((await svc['store'].get('evidenceDocs', h.docId!))!.name).toBe('Jadual Harga.pdf');
     expect(await pages(h.docId!)).toBe(2);
     // A file that is not a PDF is refused by its name.
-    const notPdf = { kind: 'document' as const, name: 'nota.pdf', data: 'data:application/pdf;base64,' + Buffer.from('hello').toString('base64') };
+    const notPdf = {
+      kind: 'document' as const,
+      name: 'nota.pdf',
+      data: 'data:application/pdf;base64,' + Buffer.from('hello').toString('base64'),
+    };
     await expect(svc.uploadTenderBidFile(ae, t().id, tek.id, [pdf('a.pdf', ['A']), notPdf])).rejects.toThrow(/"nota\.pdf" is not a PDF/);
     await expect(joinPdfs([pdf('a.pdf', ['A'])])).rejects.toThrow(/at least two/);
     // A joined technical file is still read for the company name, on every page.
     const name = ds.companies.find((c) => c.id === 'co-sasa')!.name;
-    await expect(svc.uploadTenderBidFile(ae, t().id, tek.id, [pdf('p1.pdf', ['Pelan operasi']), pdf('p2.pdf', [`Disediakan oleh ${name}`])])).rejects.toThrow(/company name is in this technical file/);
+    await expect(
+      svc.uploadTenderBidFile(ae, t().id, tek.id, [pdf('p1.pdf', ['Pelan operasi']), pdf('p2.pdf', [`Disediakan oleh ${name}`])]),
+    ).rejects.toThrow(/company name is in this technical file/);
 
     // The library: two papers joined, in the order ticked.
-    await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'SSM_PROFILE', issuedOn: addDays(TODAY, -2) }, [pdf('SSM join.pdf', ['SSM join mock'])]);
-    await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'AUDITED_ACCOUNTS', period: '2025', issuedOn: addDays(TODAY, -30) }, [pdf('Akaun join.pdf', ['Akaun join mock'])]);
+    await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'SSM_PROFILE', issuedOn: addDays(TODAY, -2) }, [
+      pdf('SSM join.pdf', ['SSM join mock']),
+    ]);
+    await svc.addCompanyPaper(ae, 'co-sasa', { kind: 'AUDITED_ACCOUNTS', period: '2025', issuedOn: addDays(TODAY, -30) }, [
+      pdf('Akaun join.pdf', ['Akaun join mock']),
+    ]);
     const lib = (await svc.companyPapers(ae, 'co-sasa')).papers.filter((p) => !p.replacedBy);
     const ssm = lib.find((p) => p.kind === 'SSM_PROFILE')!;
     const acc = lib.find((p) => p.kind === 'AUDITED_ACCOUNTS' && p.period === '2025')!;
@@ -204,6 +263,8 @@ describe('The tender bot on a company bid', () => {
     expect(k.made!.what).toBe(`library: ${acc.title} + ${ssm.title}`);
     expect(k.docId).not.toBe(acc.docIds[0]);
     expect(await pages(k.docId!)).toBe(acc.docIds.length + ssm.docIds.length);
-    await expect(svc.tenderBotFile(await svc.user('u-ae-arsh'), t().id, kew.id, { paperIds: [acc.id, ssm.id] })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.tenderBotFile(await svc.user('u-ae-arsh'), t().id, kew.id, { paperIds: [acc.id, ssm.id] })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
   });
 });

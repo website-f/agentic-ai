@@ -35,7 +35,13 @@ const PRODUCT_COLUMNS: DtColumn<Product>[] = [
   { id: 'name', label: 'Product', value: (p) => p.name, render: (p) => <strong>{p.name}</strong>, phone: 'title' },
   { id: 'category', label: 'Category', value: (p) => p.category, phone: 'sub' },
   { id: 'mode', label: 'Sold or rented', value: (p) => MODE[p.mode], translate: true },
-  { id: 'data', label: 'Personal data', value: (p) => (p.personalData.length ? p.personalData.join(', ') : 'no personal data'), sort: false, hideBelow: 1200 },
+  {
+    id: 'data',
+    label: 'Personal data',
+    value: (p) => (p.personalData.length ? p.personalData.join(', ') : 'no personal data'),
+    sort: false,
+    hideBelow: 1200,
+  },
   { id: 'supplier', label: 'Supplier', value: (p) => p.supplier, hideBelow: 1100 },
   { id: 'kept', label: 'Kept (days)', value: (p) => p.retentionDays, sort: 'number', hideBelow: 1300 },
   {
@@ -46,7 +52,11 @@ const PRODUCT_COLUMNS: DtColumn<Product>[] = [
     align: 'left',
     render: (p) => {
       const w = worstCert(p);
-      return w ? <Chip tone={CERT_TONE[w][0]}>{`${p.certs.length} · ${CERT_TONE[w][1]}`}</Chip> : <span className="muted">None recorded.</span>;
+      return w ? (
+        <Chip tone={CERT_TONE[w][0]}>{`${p.certs.length} · ${CERT_TONE[w][1]}`}</Chip>
+      ) : (
+        <span className="muted">None recorded.</span>
+      );
     },
     hideBelow: 1100,
   },
@@ -59,7 +69,15 @@ const PRODUCT_COLUMNS: DtColumn<Product>[] = [
   },
 ];
 const PRODUCT_FILTERS: DtFilter<Product>[] = [
-  { id: 'ready', label: 'Proposals', value: (p) => (p.readiness.ready ? 'ready' : 'not'), options: [{ value: 'ready', label: 'Ready for proposals' }, { value: 'not', label: 'Not ready' }] },
+  {
+    id: 'ready',
+    label: 'Proposals',
+    value: (p) => (p.readiness.ready ? 'ready' : 'not'),
+    options: [
+      { value: 'ready', label: 'Ready for proposals' },
+      { value: 'not', label: 'Not ready' },
+    ],
+  },
   { id: 'category', label: 'Category', value: (p) => p.category },
   { id: 'mode', label: 'Sold or rented', value: (p) => p.mode, optionLabel: (v) => MODE[v as Product['mode']] ?? v },
 ];
@@ -105,7 +123,12 @@ export function ProductsPanel() {
           onRowClick={(p) => setOpenId(p.id)}
           rowTone={(p) => (p.readiness.ready ? undefined : 'crit')}
           actions={(p) => [{ label: 'Details', onClick: () => setOpenId(p.id) }]}
-          empty={<div className="empty">No products yet.{officer ? ' Use Add product to record what is sold or rented to clients.' : ' The PDPA officer records them.'}</div>}
+          empty={
+            <div className="empty">
+              No products yet.
+              {officer ? ' Use Add product to record what is sold or rented to clients.' : ' The PDPA officer records them.'}
+            </div>
+          }
         />
         {open && (
           <Drawer title={open.name} sub={`${open.category} · ${MODE[open.mode]}`} onClose={() => setOpenId(null)}>
@@ -144,7 +167,9 @@ function ProductLine({ p, officer, startOpen }: { p: Product; officer: boolean; 
             {p.clientConsent ? 'client consent needed before use' : 'no client consent needed'}
           </div>
           {p.notes && <div>{p.notes}</div>}
-          {p.readiness.blockers.length > 0 && <div style={{ color: 'var(--crit)' }}>Blocks proposals: {p.readiness.blockers.join(' ')}</div>}
+          {p.readiness.blockers.length > 0 && (
+            <div style={{ color: 'var(--crit)' }}>Blocks proposals: {p.readiness.blockers.join(' ')}</div>
+          )}
           <div style={{ fontWeight: 600 }}>Certificates</div>
           {p.certs.length === 0 && <div className="muted">None recorded.</div>}
           {p.certs.map((c) => (
@@ -170,7 +195,7 @@ function ProductLine({ p, officer, startOpen }: { p: Product; officer: boolean; 
               <button className="btn btn-sm" onClick={() => setCert('new')}>
                 Add certificate
               </button>
-              <button className="btn btn-ghost btn-sm" onClick={() => setEditing(!editing)}>
+              <button data-no-confirm className="btn btn-ghost btn-sm" onClick={() => setEditing(!editing)}>
                 {editing ? 'Cancel edit' : 'Edit product'}
               </button>
             </div>
@@ -200,44 +225,70 @@ function ProductForm({ product, onDone }: { product?: Product; onDone: () => voi
   const set = (p: Partial<ProductInput>) => setF({ ...f, ...p });
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-      <Named label="Name"><input className="input" aria-label="Name" placeholder="Product name" value={f.name} onChange={(e) => set({ name: e.target.value })} /></Named>
+      <Named label="Name">
+        <input
+          className="input"
+          aria-label="Name"
+          placeholder="Product name"
+          value={f.name}
+          onChange={(e) => set({ name: e.target.value })}
+        />
+      </Named>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Named label="Category"><input
-          className="input"
-          aria-label="Category"
-          placeholder="Category, e.g. CCTV"
-          value={f.category}
-          onChange={(e) => set({ category: e.target.value })}
-        /></Named>
-        <Named label="Sold or rented"><select className="select" aria-label="Sold or rented" value={f.mode} onChange={(e) => set({ mode: e.target.value as ProductInput['mode'] })}>
-          <option value="SALE">Sold</option>
-          <option value="RENTAL">Rented</option>
-          <option value="BOTH">Sold or rented</option>
-        </select></Named>
-        <Named label="Supplier"><input className="input" aria-label="Supplier" value={f.supplier} onChange={(e) => set({ supplier: e.target.value })} /></Named>
+        <Named label="Category">
+          <input
+            className="input"
+            aria-label="Category"
+            placeholder="Category, e.g. CCTV"
+            value={f.category}
+            onChange={(e) => set({ category: e.target.value })}
+          />
+        </Named>
+        <Named label="Sold or rented">
+          <select
+            className="select"
+            aria-label="Sold or rented"
+            value={f.mode}
+            onChange={(e) => set({ mode: e.target.value as ProductInput['mode'] })}
+          >
+            <option value="SALE">Sold</option>
+            <option value="RENTAL">Rented</option>
+            <option value="BOTH">Sold or rented</option>
+          </select>
+        </Named>
+        <Named label="Supplier">
+          <input className="input" aria-label="Supplier" value={f.supplier} onChange={(e) => set({ supplier: e.target.value })} />
+        </Named>
       </div>
-      <Named label="Personal data collected"><input
-        className="input"
-        aria-label="Personal data collected"
-        placeholder="Personal data collected, comma separated (empty if none)"
-        value={data}
-        onChange={(e) => setData(e.target.value)}
-      /></Named>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Named label="Days kept"><input
+      <Named label="Personal data collected">
+        <input
           className="input"
-          type="number"
-          min={0}
-          aria-label="Days kept"
-          placeholder="Days the data is kept"
-          value={f.retentionDays ?? ''}
-          onChange={(e) => set({ retentionDays: Number(e.target.value) || null })}
-        /></Named>
+          aria-label="Personal data collected"
+          placeholder="Personal data collected, comma separated (empty if none)"
+          value={data}
+          onChange={(e) => setData(e.target.value)}
+        />
+      </Named>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Named label="Days kept">
+          <input
+            className="input"
+            type="number"
+            min={0}
+            aria-label="Days kept"
+            placeholder="Days the data is kept"
+            value={f.retentionDays ?? ''}
+            onChange={(e) => set({ retentionDays: Number(e.target.value) || null })}
+          />
+        </Named>
         <label className="small">
-          <input type="checkbox" checked={f.clientConsent} onChange={(e) => set({ clientConsent: e.target.checked })} /> Client must agree before use
+          <input type="checkbox" checked={f.clientConsent} onChange={(e) => set({ clientConsent: e.target.checked })} /> Client must agree
+          before use
         </label>
       </div>
-      <Named label="Notes"><textarea className="textarea" aria-label="Notes" value={f.notes} onChange={(e) => set({ notes: e.target.value })} /></Named>
+      <Named label="Notes">
+        <textarea className="textarea" aria-label="Notes" value={f.notes} onChange={(e) => set({ notes: e.target.value })} />
+      </Named>
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
         <button
@@ -285,36 +336,58 @@ function CertForm({ productId, cert, onDone }: { productId: string; cert: Cert |
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Named label="Body"><select className="select" aria-label="Body" value={f.body} onChange={(e) => set({ body: e.target.value as CertBody })}>
-          <option value="MySTI">MySTI</option>
-          <option value="SIRIM">SIRIM</option>
-          <option value="MCMC">MCMC</option>
-          <option value="OTHER">Other body</option>
-        </select></Named>
-        <Named label="Scheme"><input
-          className="input"
-          aria-label="Scheme"
-          placeholder={f.body === 'OTHER' ? 'Body and scheme' : 'Scheme (optional)'}
-          value={f.scheme}
-          onChange={(e) => set({ scheme: e.target.value })}
-        /></Named>
-        <Named label="Reference"><input className="input" aria-label="Reference" placeholder="Certificate no." value={f.ref} onChange={(e) => set({ ref: e.target.value })} /></Named>
-        <Named label="Status"><select className="select" aria-label="Status" value={f.status} onChange={(e) => set({ status: e.target.value as ProductCertInput['status'] })}>
-          <option value="valid">Valid</option>
-          <option value="applying">Applying</option>
-          <option value="not_started">Not obtained</option>
-        </select></Named>
+        <Named label="Body">
+          <select className="select" aria-label="Body" value={f.body} onChange={(e) => set({ body: e.target.value as CertBody })}>
+            <option value="MySTI">MySTI</option>
+            <option value="SIRIM">SIRIM</option>
+            <option value="MCMC">MCMC</option>
+            <option value="OTHER">Other body</option>
+          </select>
+        </Named>
+        <Named label="Scheme">
+          <input
+            className="input"
+            aria-label="Scheme"
+            placeholder={f.body === 'OTHER' ? 'Body and scheme' : 'Scheme (optional)'}
+            value={f.scheme}
+            onChange={(e) => set({ scheme: e.target.value })}
+          />
+        </Named>
+        <Named label="Reference">
+          <input
+            className="input"
+            aria-label="Reference"
+            placeholder="Certificate no."
+            value={f.ref}
+            onChange={(e) => set({ ref: e.target.value })}
+          />
+        </Named>
+        <Named label="Status">
+          <select
+            className="select"
+            aria-label="Status"
+            value={f.status}
+            onChange={(e) => set({ status: e.target.value as ProductCertInput['status'] })}
+          >
+            <option value="valid">Valid</option>
+            <option value="applying">Applying</option>
+            <option value="not_started">Not obtained</option>
+          </select>
+        </Named>
         <label className="small">
-          Expires <input className="input" type="date" value={f.expiresOn ?? ''} onChange={(e) => set({ expiresOn: e.target.value || null })} />
+          Expires{' '}
+          <input className="input" type="date" value={f.expiresOn ?? ''} onChange={(e) => set({ expiresOn: e.target.value || null })} />
         </label>
       </div>
-      <Named label="Procedure"><textarea
-        className="textarea"
-        aria-label="Procedure"
-        placeholder="How to renew or obtain it: steps, documents, who to contact"
-        value={f.procedure}
-        onChange={(e) => set({ procedure: e.target.value })}
-      /></Named>
+      <Named label="Procedure">
+        <textarea
+          className="textarea"
+          aria-label="Procedure"
+          placeholder="How to renew or obtain it: steps, documents, who to contact"
+          value={f.procedure}
+          onChange={(e) => set({ procedure: e.target.value })}
+        />
+      </Named>
       <ProofPicker site={null} refText="Certificate" items={proof} onChange={setProof} documentsOnly required={f.status === 'valid'} />
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>

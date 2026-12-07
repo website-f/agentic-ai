@@ -39,7 +39,8 @@ const rm = (n: number) => `RM ${n.toLocaleString('en-MY')}`;
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const toneOf = (t: string) => (t === 'crit' ? 'crit' : t === 'warn' ? 'warn' : undefined);
 /** P91: the companies an import may name, as the page's own Add offers them. */
-const companyChoices = (data: CorpAuditLegal, ids: string[]): [string, string][] => ids.map((id) => [id, data.companies.find((c) => c.id === id)?.name ?? id]);
+const companyChoices = (data: CorpAuditLegal, ids: string[]): [string, string][] =>
+  ids.map((id) => [id, data.companies.find((c) => c.id === id)?.name ?? id]);
 
 export function AuditLegalKpis({ data }: { data: CorpAuditLegal }) {
   const k = data.kpis;
@@ -47,7 +48,13 @@ export function AuditLegalKpis({ data }: { data: CorpAuditLegal }) {
     <Stats>
       <Stat label="Audits past sign-by" value={k.auditsLate} tone={k.auditsLate ? 'crit' : 'ok'} icon={<SignatureIcon size={16} />} />
       <Stat label="Modified opinions" value={k.modified} tone={k.modified ? 'crit' : 'ok'} icon={<FileXIcon size={16} />} />
-      <Stat label="Legal matters open" value={k.mattersOpen} note={`${rm(k.exposure)} claimed against us`} icon={<ScalesIcon size={16} />} tone="info" />
+      <Stat
+        label="Legal matters open"
+        value={k.mattersOpen}
+        note={`${rm(k.exposure)} claimed against us`}
+        icon={<ScalesIcon size={16} />}
+        tone="info"
+      />
       <Stat
         label={`Dates in ${data.rule.legalSoonDays} days or missed`}
         value={k.datesSoon}
@@ -59,7 +66,11 @@ export function AuditLegalKpis({ data }: { data: CorpAuditLegal }) {
 }
 
 const auditLabel = (r: AuditRow) =>
-  r.audit.signed ? `${OPINION[r.audit.signed.opinion]} opinion` : r.daysLeft < 0 ? `${-r.daysLeft} days past sign-by` : `${STAGE[r.stage]}, ${r.daysLeft} days left`;
+  r.audit.signed
+    ? `${OPINION[r.audit.signed.opinion]} opinion`
+    : r.daysLeft < 0
+      ? `${-r.daysLeft} days past sign-by`
+      : `${STAGE[r.stage]}, ${r.daysLeft} days left`;
 const AUDIT_COLUMNS: DtColumn<AuditRow>[] = [
   { id: 'company', label: 'Company', value: (r) => r.companyName, render: (r) => <strong>{r.companyName}</strong>, phone: 'title' },
   { id: 'fy', label: 'Year ended', value: (r) => r.audit.fyEnd, sort: 'date', phone: 'sub' },
@@ -70,10 +81,26 @@ const AUDIT_COLUMNS: DtColumn<AuditRow>[] = [
   { id: 'status', label: 'Status', value: auditLabel, translate: true, render: (r) => <Chip tone={r.tone}>{auditLabel(r)}</Chip> },
 ];
 const AUDIT_FILTERS: DtFilter<AuditRow>[] = [
-  { id: 'show', label: 'Show', value: (r) => (!r.audit.signed || r.tone !== 'ok' ? 'open' : 'clean'), options: [{ value: 'open', label: 'Outstanding' }, { value: 'clean', label: 'Clean signed' }] },
+  {
+    id: 'show',
+    label: 'Show',
+    value: (r) => (!r.audit.signed || r.tone !== 'ok' ? 'open' : 'clean'),
+    options: [
+      { value: 'open', label: 'Outstanding' },
+      { value: 'clean', label: 'Clean signed' },
+    ],
+  },
   { id: 'stage', label: 'Stage', value: (r) => r.stage, optionLabel: (v) => STAGE[v as AuditRow['stage']] ?? v },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
-  { id: 'signed', label: 'Signed', value: (r) => (r.audit.signed ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Signed' }, { value: 'no', label: 'Not signed yet' }] },
+  {
+    id: 'signed',
+    label: 'Signed',
+    value: (r) => (r.audit.signed ? 'yes' : 'no'),
+    options: [
+      { value: 'yes', label: 'Signed' },
+      { value: 'no', label: 'Not signed yet' },
+    ],
+  },
 ];
 
 export function AuditPanel({ data }: { data: CorpAuditLegal }) {
@@ -97,14 +124,18 @@ export function AuditPanel({ data }: { data: CorpAuditLegal }) {
       }
     >
       {form && (
-        <Drawer title="Register a statutory audit" sub="The year end, the audit firm and the documents the auditor asked for." onClose={() => setForm(false)}>
+        <Drawer
+          title="Register a statutory audit"
+          sub="The year end, the audit firm and the documents the auditor asked for."
+          onClose={() => setForm(false)}
+        >
           <NewAudit data={data} onDone={() => setForm(false)} />
         </Drawer>
       )}
       <Help>
-        The audited accounts are signed within {data.rule.auditSignMonths} months of the year end so they can be circulated and lodged in time (Companies Act
-        2016 s.258 and s.259). The company hands over each document, the manager agrees each adjustment, then the auditor signs. A qualified, adverse or
-        disclaimer opinion is red.
+        The audited accounts are signed within {data.rule.auditSignMonths} months of the year end so they can be circulated and lodged in
+        time (Companies Act 2016 s.258 and s.259). The company hands over each document, the manager agrees each adjustment, then the
+        auditor signs. A qualified, adverse or disclaimer opinion is red.
       </Help>
       <DataTable
         label="Statutory audit"
@@ -117,10 +148,16 @@ export function AuditPanel({ data }: { data: CorpAuditLegal }) {
         onView={(r) => setOpenId(r.audit.id)}
         rowTone={(r) => toneOf(r.tone)}
         actions={(r) => [{ label: r.canWork && !r.audit.signed ? 'Next step' : 'Open', onClick: () => setOpenId(r.audit.id) }]}
-        empty={<Empty title="Nothing outstanding.">{canAdd ? 'Register the audit for a year end with "Register an audit".' : undefined}</Empty>}
+        empty={
+          <Empty title="Nothing outstanding.">{canAdd ? 'Register the audit for a year end with "Register an audit".' : undefined}</Empty>
+        }
       />
       {open && (
-        <Drawer title={`${open.companyName}: year ended ${dateLabel(open.audit.fyEnd)}`} sub={open.audit.auditorFirm} onClose={() => setOpenId(null)}>
+        <Drawer
+          title={`${open.companyName}: year ended ${dateLabel(open.audit.fyEnd)}`}
+          sub={open.audit.auditorFirm}
+          onClose={() => setOpenId(null)}
+        >
           <AuditLine r={open} />
         </Drawer>
       )}
@@ -169,7 +206,11 @@ function AuditLine({ r }: { r: AuditRow }) {
       <Steps
         steps={[
           { label: 'Planning', state: st(0), note: a.planningOn ? dateLabel(a.planningOn) : undefined },
-          { label: 'Documents', state: st(1), note: a.pbc.length ? `${a.pbc.length - r.pbcOpen} of ${a.pbc.length} handed over` : undefined },
+          {
+            label: 'Documents',
+            state: st(1),
+            note: a.pbc.length ? `${a.pbc.length - r.pbcOpen} of ${a.pbc.length} handed over` : undefined,
+          },
           { label: 'Adjustments', state: st(2) },
           { label: 'Signed', state: a.signed ? 'done' : st(3), note: `By ${dateLabel(r.signBy)}` },
         ]}
@@ -267,7 +308,12 @@ function AuditLine({ r }: { r: AuditRow }) {
               <button
                 className="btn btn-sm"
                 disabled={act.busy}
-                onClick={() => act.run(() => api.corpAuditStep(a.id, 'add_adjustment', { desc: adj.desc, amount: Number(adj.amount) }), 'Adjustment added.')}
+                onClick={() =>
+                  act.run(
+                    () => api.corpAuditStep(a.id, 'add_adjustment', { desc: adj.desc, amount: Number(adj.amount) }),
+                    'Adjustment added.',
+                  )
+                }
               >
                 Add adjustment
               </button>
@@ -303,7 +349,9 @@ function AuditLine({ r }: { r: AuditRow }) {
               <button
                 className="btn btn-sm btn-primary"
                 disabled={act.busy}
-                onClick={() => act.run(() => api.corpAuditStep(a.id, 'signed', { on, opinion: sign.opinion, ref: sign.ref }), 'Signed report recorded.')}
+                onClick={() =>
+                  act.run(() => api.corpAuditStep(a.id, 'signed', { on, opinion: sign.opinion, ref: sign.ref }), 'Signed report recorded.')
+                }
               >
                 Report signed
               </button>
@@ -317,9 +365,23 @@ function AuditLine({ r }: { r: AuditRow }) {
 }
 
 const matterLabel = (r: MatterRow) =>
-  r.matter.status === 'closed' ? 'Closed' : r.missed ? 'Date missed' : r.soon ? `Due ${dateLabel(r.matter.nextDate!.on)}` : r.stale ? 'No recent update' : 'Open';
+  r.matter.status === 'closed'
+    ? 'Closed'
+    : r.missed
+      ? 'Date missed'
+      : r.soon
+        ? `Due ${dateLabel(r.matter.nextDate!.on)}`
+        : r.stale
+          ? 'No recent update'
+          : 'Open';
 const MATTER_COLUMNS: DtColumn<MatterRow>[] = [
-  { id: 'ref', label: 'Reference', value: (r) => r.matter.ref, render: (r) => <span className="mono small">{r.matter.ref}</span>, hideBelow: 1100 },
+  {
+    id: 'ref',
+    label: 'Reference',
+    value: (r) => r.matter.ref,
+    render: (r) => <span className="mono small">{r.matter.ref}</span>,
+    hideBelow: 1100,
+  },
   { id: 'title', label: 'Matter', value: (r) => r.matter.title, render: (r) => <strong>{r.matter.title}</strong>, phone: 'title' },
   { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
   { id: 'kind', label: 'Kind', value: (r) => KIND[r.matter.kind], translate: true, hideBelow: 1200 },
@@ -335,7 +397,15 @@ const MATTER_COLUMNS: DtColumn<MatterRow>[] = [
   { id: 'status', label: 'Status', value: matterLabel, translate: true, render: (r) => <Chip tone={r.tone}>{matterLabel(r)}</Chip> },
 ];
 const MATTER_FILTERS: DtFilter<MatterRow>[] = [
-  { id: 'show', label: 'Show', value: (r) => (r.matter.status === 'open' ? 'open' : 'closed'), options: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }] },
+  {
+    id: 'show',
+    label: 'Show',
+    value: (r) => (r.matter.status === 'open' ? 'open' : 'closed'),
+    options: [
+      { value: 'open', label: 'Open' },
+      { value: 'closed', label: 'Closed' },
+    ],
+  },
   { id: 'kind', label: 'Kind', value: (r) => r.matter.kind, optionLabel: (v) => KIND[v as LegalMatterInput['kind']] ?? v },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
   { id: 'lawyer', label: 'Lawyers', value: (r) => r.matter.lawyer },
@@ -362,11 +432,15 @@ export function LegalPanel({ data }: { data: CorpAuditLegal }) {
       }
     >
       <Help>
-        Each company keeps its own lawyers. A missed date is red; a date within {data.rule.legalSoonDays} days, or no update for {data.rule.legalStaleDays}{' '}
-        days, needs attention. Fees so far {rm(data.kpis.fees)}.
+        Each company keeps its own lawyers. A missed date is red; a date within {data.rule.legalSoonDays} days, or no update for{' '}
+        {data.rule.legalStaleDays} days, needs attention. Fees so far {rm(data.kpis.fees)}.
       </Help>
       {form && (
-        <Drawer title="Open a legal matter" sub="A claim, demand, labour case, regulator matter or contract dispute." onClose={() => setForm(false)}>
+        <Drawer
+          title="Open a legal matter"
+          sub="A claim, demand, labour case, regulator matter or contract dispute."
+          onClose={() => setForm(false)}
+        >
           <NewMatter data={data} onDone={() => setForm(false)} />
         </Drawer>
       )}
@@ -400,7 +474,15 @@ function MatterLine({ r }: { r: MatterRow }) {
   const [mode, setMode] = useState<'' | 'update' | 'fee' | 'close'>('');
   const [f, setF] = useState({ text: '', nextOn: '', nextWhat: '', amount: '', invoiceRef: '', on: '' });
   const label =
-    m.status === 'closed' ? 'Closed' : r.missed ? 'Date missed' : r.soon ? `Due ${dateLabel(m.nextDate!.on)}` : r.stale ? 'No recent update' : 'Open';
+    m.status === 'closed'
+      ? 'Closed'
+      : r.missed
+        ? 'Date missed'
+        : r.soon
+          ? `Due ${dateLabel(m.nextDate!.on)}`
+          : r.stale
+            ? 'No recent update'
+            : 'Open';
   const last = m.updates[m.updates.length - 1];
   const tone = toneOf(r.tone);
   return (
@@ -427,7 +509,11 @@ function MatterLine({ r }: { r: MatterRow }) {
       </div>
       <div className="gv-lines">
         <div>
-          {m.nextDate ? `Next: ${m.nextDate.what}, ${dateLabel(m.nextDate.on)}` : m.status === 'open' ? 'No next date set' : `Outcome: ${m.outcome}`}
+          {m.nextDate
+            ? `Next: ${m.nextDate.what}, ${dateLabel(m.nextDate.on)}`
+            : m.status === 'open'
+              ? 'No next date set'
+              : `Outcome: ${m.outcome}`}
           {r.feesTotal ? ` · fees ${rm(r.feesTotal)}` : ''}
         </div>
         {last && (
@@ -484,7 +570,10 @@ function MatterLine({ r }: { r: MatterRow }) {
               className="btn btn-sm btn-primary"
               disabled={act.busy}
               onClick={() =>
-                act.run(() => api.legalMatterStep(m.id, 'update', { text: f.text, nextOn: f.nextOn || undefined, nextWhat: f.nextWhat }), 'Update saved.')
+                act.run(
+                  () => api.legalMatterStep(m.id, 'update', { text: f.text, nextOn: f.nextOn || undefined, nextWhat: f.nextWhat }),
+                  'Update saved.',
+                )
               }
             >
               Save update
@@ -497,7 +586,13 @@ function MatterLine({ r }: { r: MatterRow }) {
           <div className="gv-form">
             <label className="field">
               <span className="label">Invoice date</span>
-              <input className="input" type="date" aria-label="Invoice date" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} />
+              <input
+                className="input"
+                type="date"
+                aria-label="Invoice date"
+                value={f.on}
+                onChange={(e) => setF({ ...f, on: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Amount (RM)</span>
@@ -525,7 +620,12 @@ function MatterLine({ r }: { r: MatterRow }) {
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy}
-              onClick={() => act.run(() => api.legalMatterStep(m.id, 'fee', { on: f.on, amount: Number(f.amount), invoiceRef: f.invoiceRef }), 'Fee recorded.')}
+              onClick={() =>
+                act.run(
+                  () => api.legalMatterStep(m.id, 'fee', { on: f.on, amount: Number(f.amount), invoiceRef: f.invoiceRef }),
+                  'Fee recorded.',
+                )
+              }
             >
               Save fee
             </button>
@@ -535,7 +635,13 @@ function MatterLine({ r }: { r: MatterRow }) {
       {mode === 'close' && (
         <div className="gv-box">
           <div className="gv-inline">
-            <input className="input" aria-label="Outcome" placeholder="Outcome" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} />
+            <input
+              className="input"
+              aria-label="Outcome"
+              placeholder="Outcome"
+              value={f.text}
+              onChange={(e) => setF({ ...f, text: e.target.value })}
+            />
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy}
@@ -580,7 +686,12 @@ function NewMatter({ data, onDone }: { data: CorpAuditLegal; onDone: () => void 
         </label>
         <label className="field">
           <span className="label">Kind</span>
-          <Select className="select" aria-label="Kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as LegalMatterInput['kind'] })}>
+          <Select
+            className="select"
+            aria-label="Kind"
+            value={f.kind}
+            onChange={(e) => setF({ ...f, kind: e.target.value as LegalMatterInput['kind'] })}
+          >
             {Object.entries(KIND).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
@@ -590,11 +701,22 @@ function NewMatter({ data, onDone }: { data: CorpAuditLegal; onDone: () => void 
         </label>
         <label className="field gv-span">
           <span className="label">Matter</span>
-          <input className="input" aria-label="Matter" placeholder="What the matter is" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Matter"
+            placeholder="What the matter is"
+            value={f.title}
+            onChange={(e) => setF({ ...f, title: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Side</span>
-          <select className="select" aria-label="Side" value={f.side} onChange={(e) => setF({ ...f, side: e.target.value as LegalMatterInput['side'] })}>
+          <select
+            className="select"
+            aria-label="Side"
+            value={f.side}
+            onChange={(e) => setF({ ...f, side: e.target.value as LegalMatterInput['side'] })}
+          >
             <option value="respondent">Claim against the company</option>
             <option value="claimant">Company's claim against them</option>
           </select>
@@ -636,7 +758,13 @@ function NewMatter({ data, onDone }: { data: CorpAuditLegal; onDone: () => void 
         </label>
         <label className="field">
           <span className="label">Next step</span>
-          <input className="input" aria-label="Next step" placeholder="Next step" value={f.nextWhat} onChange={(e) => setF({ ...f, nextWhat: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Next step"
+            placeholder="Next step"
+            value={f.nextWhat}
+            onChange={(e) => setF({ ...f, nextWhat: e.target.value })}
+          />
         </label>
       </div>
       <ErrorNotice error={act.error} />
@@ -647,7 +775,12 @@ function NewMatter({ data, onDone }: { data: CorpAuditLegal; onDone: () => void 
           onClick={() =>
             act
               .run(
-                () => api.addLegalMatter(companyId, { ...f, exposure: f.exposure.trim() ? Number(f.exposure) : null, nextOn: f.nextOn || null }),
+                () =>
+                  api.addLegalMatter(companyId, {
+                    ...f,
+                    exposure: f.exposure.trim() ? Number(f.exposure) : null,
+                    nextOn: f.nextOn || null,
+                  }),
                 'Matter opened.',
               )
               .then((x) => {
@@ -666,7 +799,13 @@ function NewMatter({ data, onDone }: { data: CorpAuditLegal; onDone: () => void 
 }
 
 /** Documents an auditor usually asks for; the form starts with these and the company edits them to match the request. */
-const PBC_DEFAULT = ['Trial balance and general ledger', 'Bank confirmations', 'Fixed asset register', 'Payroll and statutory contributions', 'Debtor ageing and contracts'];
+const PBC_DEFAULT = [
+  'Trial balance and general ledger',
+  'Bank confirmations',
+  'Fixed asset register',
+  'Payroll and statutory contributions',
+  'Debtor ageing and contracts',
+];
 
 function NewAudit({ data, onDone }: { data: CorpAuditLegal; onDone: () => void }) {
   const act = useAction();
@@ -699,7 +838,13 @@ function NewAudit({ data, onDone }: { data: CorpAuditLegal; onDone: () => void }
       </label>
       <label className="field">
         <span className="label">Financial year end</span>
-        <input className="input" type="date" aria-label="Financial year end" value={f.fyEnd} onChange={(e) => setF({ ...f, fyEnd: e.target.value })} />
+        <input
+          className="input"
+          type="date"
+          aria-label="Financial year end"
+          value={f.fyEnd}
+          onChange={(e) => setF({ ...f, fyEnd: e.target.value })}
+        />
       </label>
       <label className="field">
         <span className="label">Audit firm</span>
@@ -714,11 +859,23 @@ function NewAudit({ data, onDone }: { data: CorpAuditLegal; onDone: () => void }
       </label>
       <label className="field">
         <span className="label">Audit fee in RM (optional)</span>
-        <input className="input" aria-label="Audit fee" inputMode="decimal" value={f.fee} onChange={(e) => setF({ ...f, fee: e.target.value })} />
+        <input
+          className="input"
+          aria-label="Audit fee"
+          inputMode="decimal"
+          value={f.fee}
+          onChange={(e) => setF({ ...f, fee: e.target.value })}
+        />
       </label>
       <label className="field">
         <span className="label">Documents the auditor asked for, one per line</span>
-        <textarea className="textarea" aria-label="Documents" rows={6} value={f.pbc} onChange={(e) => setF({ ...f, pbc: e.target.value })} />
+        <textarea
+          className="textarea"
+          aria-label="Documents"
+          rows={6}
+          value={f.pbc}
+          onChange={(e) => setF({ ...f, pbc: e.target.value })}
+        />
         <span className="help">The first is due 40 days after the year end, each next one a week later.</span>
       </label>
       {missing && <p className="help">{missing}</p>}
@@ -730,7 +887,13 @@ function NewAudit({ data, onDone }: { data: CorpAuditLegal; onDone: () => void }
           onClick={() =>
             act
               .run(
-                () => api.addCorpAudit(f.companyId, { fyEnd: f.fyEnd, auditorFirm: f.auditorFirm, fee: f.fee.trim() ? Number(f.fee) : null, pbc }),
+                () =>
+                  api.addCorpAudit(f.companyId, {
+                    fyEnd: f.fyEnd,
+                    auditorFirm: f.auditorFirm,
+                    fee: f.fee.trim() ? Number(f.fee) : null,
+                    pbc,
+                  }),
                 'Audit registered. Record the planning meeting next.',
               )
               .then((x) => {

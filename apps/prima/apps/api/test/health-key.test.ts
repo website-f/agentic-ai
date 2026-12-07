@@ -8,8 +8,7 @@ import { OrgHealthController } from '../src/org.controller';
 import { HEALTH_KEY_HEADER, HealthDetailGuard, healthDetailAllowed, healthDetailKey } from '../src/health-key';
 
 const KEY = 'synthetic-health-key-0001';
-const ctx = (headers: Record<string, string | string[]>) =>
-  ({ switchToHttp: () => ({ getRequest: () => ({ headers }) }) }) as never;
+const ctx = (headers: Record<string, string | string[]>) => ({ switchToHttp: () => ({ getRequest: () => ({ headers }) }) }) as never;
 
 describe('health detail key', () => {
   it('is off unless a real key is set, so nothing changes before the deploy job has it', () => {
@@ -23,7 +22,8 @@ describe('health detail key', () => {
   it('once set, only the same key opens the detail pages', () => {
     const env = { HEALTH_DETAIL_KEY: KEY };
     assert.equal(healthDetailAllowed(KEY, env), true);
-    for (const wrong of [undefined, '', 'nope', KEY + 'x', KEY.slice(1), ['a'] as unknown]) assert.equal(healthDetailAllowed(wrong, env), false);
+    for (const wrong of [undefined, '', 'nope', KEY + 'x', KEY.slice(1), ['a'] as unknown])
+      assert.equal(healthDetailAllowed(wrong, env), false);
   });
 
   it('the guard answers Not found without the key and lets the key through', () => {
@@ -42,7 +42,9 @@ describe('health detail key', () => {
 
   it('guards every detail page but not the plain health check the probes use', () => {
     const guarded = (cls: { prototype: object }, m: string) =>
-      ((Reflect.getMetadata(GUARDS_METADATA, (cls.prototype as Record<string, unknown>)[m] as object) ?? []) as unknown[]).includes(HealthDetailGuard);
+      ((Reflect.getMetadata(GUARDS_METADATA, (cls.prototype as Record<string, unknown>)[m] as object) ?? []) as unknown[]).includes(
+        HealthDetailGuard,
+      );
     for (const m of ['release', 'files', 'companyOffice', 'schema']) assert.ok(guarded(HealthController, m), m);
     assert.ok(guarded(OrgHealthController, 'orgLinks'));
     assert.equal(guarded(HealthController, 'health'), false);

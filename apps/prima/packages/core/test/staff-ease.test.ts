@@ -10,7 +10,13 @@ async function homeAt(time: string) {
   const now = myt(TODAY, time);
   const ds = generateDataset({ today: TODAY, now });
   const svc = new PrimaService(new MemoryStore(ds), () => now);
-  const issues = (await (svc as unknown as { attendanceIssues: (c: string[], f: string, t: string) => Promise<Issue[]> }).attendanceIssues(['co-sasa'], TODAY, TODAY)).filter((i) => i.repeating);
+  const issues = (
+    await (svc as unknown as { attendanceIssues: (c: string[], f: string, t: string) => Promise<Issue[]> }).attendanceIssues(
+      ['co-sasa'],
+      TODAY,
+      TODAY,
+    )
+  ).filter((i) => i.repeating);
   const cm = await svc.user('u-cm-sasa');
   const home = await svc.home(cm, 'co-sasa');
   return { now, issues, todo: home.todo };
@@ -31,11 +37,13 @@ describe('guard clock alerts on the Company Manager home (rule ATT-ESCALATE-CM)'
       const named = todo.filter((t) => /^Alert ×/.test(t.tag));
       expect(named.length, time).toBe(late.length);
       const count = todo.find((t) => t.tag === 'Guard alerts');
-      if (fresh.length) expect(count?.title, time).toBe(`${fresh.length} guard alert${fresh.length === 1 ? '' : 's'} with the officers now`);
+      if (fresh.length)
+        expect(count?.title, time).toBe(`${fresh.length} guard alert${fresh.length === 1 ? '' : 's'} with the officers now`);
       else expect(count, time).toBeUndefined();
       // A guard already alerting is not listed a second time as a no-show.
       const alerted = new Set(issues.map((i) => i.personName).filter(Boolean));
-      for (const t of todo.filter((x) => x.tag === 'No-show')) expect(alerted.has(t.title.replace(/^Call (.+): not clocked in$/, '$1')), t.title).toBe(false);
+      for (const t of todo.filter((x) => x.tag === 'No-show'))
+        expect(alerted.has(t.title.replace(/^Call (.+): not clocked in$/, '$1')), t.title).toBe(false);
     }
   });
 });
@@ -72,7 +80,9 @@ describe('guard paper reminders (rule PAPER-REMIND)', () => {
     const now = myt(TODAY, '10:00'); // 30 Nov 2026 is a Monday
     const ds = generateDataset({ today: TODAY, now });
     const svc = new PrimaService(new MemoryStore(ds), () => now);
-    const officers = (await svc.store.list('users', { role: 'supervisor' })).filter((u) => u.siteIds.length && u.companyIds.includes('co-sasa'));
+    const officers = (await svc.store.list('users', { role: 'supervisor' })).filter(
+      (u) => u.siteIds.length && u.companyIds.includes('co-sasa'),
+    );
     expect(officers.length).toBeGreaterThan(0);
     let seen = 0;
     for (const o of officers.slice(0, 6)) {

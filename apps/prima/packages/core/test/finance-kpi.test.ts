@@ -32,7 +32,11 @@ describe('Finance KPIs: speed from when the work reaches each person, and qualit
     setNow(at('2026-11-02', '09:50'));
     await svc.finance.paymentStep(fd, T1, a.id, 'approve', { comment: 'ok' });
     setNow(at('2026-11-02', '10:05'));
-    await svc.finance.paymentStep(de2, T1, a.id, 'release', { bankRef: 'M2U-KPI-A', accountLast4: '1000', accountName: 'SYARIKAT BEKALAN PEJABAT' });
+    await svc.finance.paymentStep(de2, T1, a.id, 'release', {
+      bankRef: 'M2U-KPI-A',
+      accountLast4: '1000',
+      accountName: 'SYARIKAT BEKALAN PEJABAT',
+    });
     // B: returned once (reason kept), reworked in 15 min, reviewed the next morning (500 office minutes: late), then quick.
     setNow(at('2026-11-04', '09:00'));
     const b = await svc.finance.createPayment(de, T1, { ...base, amount: 20, sqlRef: 'PI-KPI-B' });
@@ -45,7 +49,11 @@ describe('Finance KPIs: speed from when the work reaches each person, and qualit
     setNow(at('2026-11-05', '08:50'));
     await svc.finance.paymentStep(fd, T1, b.id, 'approve', { comment: 'ok' });
     setNow(at('2026-11-05', '09:00'));
-    await svc.finance.paymentStep(de2, T1, b.id, 'release', { bankRef: 'M2U-KPI-B', accountLast4: '1000', accountName: 'SYARIKAT BEKALAN PEJABAT' });
+    await svc.finance.paymentStep(de2, T1, b.id, 'release', {
+      bankRef: 'M2U-KPI-B',
+      accountLast4: '1000',
+      accountName: 'SYARIKAT BEKALAN PEJABAT',
+    });
 
     const v = await svc.financeKpi.view(fd, '2026-11');
     expect(v.provisional).toBe(true);
@@ -56,7 +64,17 @@ describe('Finance KPIs: speed from when the work reaches each person, and qualit
     expect(st.release).toMatchObject({ count: 2, medianMinutes: 12.5, onTimePct: 100 });
     expect(st.rework).toMatchObject({ count: 1, checking: false, medianMinutes: 15, targetMinutes: 20, onTimePct: 100 }); // staff work
     expect(v.overall.quality.payments).toEqual({ finished: 2, firstPassPct: 50, returnCycles: 1, lapses: 0 });
-    expect(v.preparers).toEqual([{ id: 'u-fin-t1-de1', by: expect.any(String), team: 1, finished: 2, firstPassPct: 50, returns: 1, reasons: ['Attach the delivery order.'] }]);
+    expect(v.preparers).toEqual([
+      {
+        id: 'u-fin-t1-de1',
+        by: expect.any(String),
+        team: 1,
+        finished: 2,
+        firstPassPct: 50,
+        returns: 1,
+        reasons: ['Attach the delivery order.'],
+      },
+    ]);
     // The reviewer's figures are about checking; the return did not count against the reviewer's first pass.
     const rev = v.people.find((p) => p.id === 'u-fin-t1-dep')!;
     expect(rev.stages.map((x) => x.stage)).toEqual(['review']);
@@ -70,10 +88,12 @@ describe('Finance KPIs: speed from when the work reaches each person, and qualit
 
   it('is seen by the team leader (own team), FD, CEO, COO, ACT Director and HR department only', async () => {
     const { svc } = setup();
-    for (const id of ['u-fd', 'u-fauzan', 'u-coo', 'u-audit', 'u-pwvsb-hr', 'u-cos', 'u-dcos']) expect((await svc.financeKpi.view(await svc.user(id))).scope).toBe('all');
+    for (const id of ['u-fd', 'u-fauzan', 'u-coo', 'u-audit', 'u-pwvsb-hr', 'u-cos', 'u-dcos'])
+      expect((await svc.financeKpi.view(await svc.user(id))).scope).toBe('all');
     expect((await svc.financeKpi.view(await svc.user('u-fin-t1-lead'))).scope).toBe('team 1');
     // No standing self-view: staff, including the people timed, are refused (they see results only in an HR review).
-    for (const id of ['u-fin-t1-de1', 'u-fin-t1-de2', 'u-fin-t1-dep', 'u-it-mgr', 'u-chair']) await expect(svc.financeKpi.view(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
+    for (const id of ['u-fin-t1-de1', 'u-fin-t1-de2', 'u-fin-t1-dep', 'u-it-mgr', 'u-chair'])
+      await expect(svc.financeKpi.view(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
   });
 
   it('holds each step against the target version in force when it happened; targets are FD/CEO settings', async () => {
@@ -81,7 +101,9 @@ describe('Finance KPIs: speed from when the work reaches each person, and qualit
     const fd = await svc.user('u-fd');
     setNow(at('2026-11-10', '09:00'));
     await svc.finance.setSettings(fd, { values: { kpiReviewMinutes: 10 }, comment: 'Provisional, to calibrate in the pilot.' });
-    await expect(svc.finance.setSettings(await svc.user('u-fin-t1-lead'), { values: { kpiReviewMinutes: 100 }, comment: 'x' })).rejects.toThrow(/Finance Director or the CEO/);
+    await expect(
+      svc.finance.setSettings(await svc.user('u-fin-t1-lead'), { values: { kpiReviewMinutes: 100 }, comment: 'x' }),
+    ).rejects.toThrow(/Finance Director or the CEO/);
     const g = ds.finStatus.find((x) => x.companyId === T1)!;
     expect(finSettingsAt(g, at('2026-11-09', '09:00')).kpiReviewMinutes).toBe(15);
     expect(finSettingsAt(g, at('2026-11-11', '09:00')).kpiReviewMinutes).toBe(10);

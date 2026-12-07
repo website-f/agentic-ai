@@ -74,9 +74,22 @@ const LICENCE_COLUMNS: DtColumn<Licence>[] = [
     phone: 'title',
   },
   { id: 'licence', label: 'Licence', value: (l) => l.label, translate: true, phone: 'sub' },
-  { id: 'expires', label: 'Expires', value: (l) => l.expiresOn, sort: 'date', render: (l) => (l.expiresOn ? dateLabel(l.expiresOn) : 'No record') },
+  {
+    id: 'expires',
+    label: 'Expires',
+    value: (l) => l.expiresOn,
+    sort: 'date',
+    render: (l) => (l.expiresOn ? dateLabel(l.expiresOn) : 'No record'),
+  },
   { id: 'days', label: 'Days left', value: (l) => l.daysLeft, sort: 'number', hideBelow: 900 },
-  { id: 'status', label: 'Status', value: (l) => urgencyOf(l.status), sort: 'number', search: false, render: (l) => <ExpiryChip status={l.status} daysLeft={l.daysLeft} /> },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (l) => urgencyOf(l.status),
+    sort: 'number',
+    search: false,
+    render: (l) => <ExpiryChip status={l.status} daysLeft={l.daysLeft} />,
+  },
 ];
 const LICENCE_FILTERS: DtFilter<Licence>[] = [
   { id: 'status', label: 'Status', value: (l) => l.status, options: URGENCY.map((u) => ({ value: u.status, label: u.title })) },
@@ -189,7 +202,11 @@ export function ComplianceView() {
           searchPlaceholder="Search company or licence"
           rowTone={(l) => (l.status === 'OVERDUE' ? 'crit' : l.status === 'DUE' || l.status === 'UNKNOWN' ? 'warn' : undefined)}
           rowEnd={(l) =>
-            l.id ? <RecordButton kind="licence" id={l.id} label="Update" /> : <RecordButton kind="licence" companyId={l.companyId} label="Add record" />
+            l.id ? (
+              <RecordButton kind="licence" id={l.id} label="Update" />
+            ) : (
+              <RecordButton kind="licence" companyId={l.companyId} label="Add record" />
+            )
           }
           empty={<Empty title="Nothing needs action." />}
         />

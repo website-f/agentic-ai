@@ -62,7 +62,15 @@ function survey(images: string[], over: Record<string, unknown> = {}) {
     details: { siteType: 'warehouse', lighting: 'poor', fence: 'partial' },
     posts: [{ name: 'Gate', coverHours: 24, shiftHours: 12, guardsPerShift: 1 }],
     findings: 'Synthetic findings for the database test.',
-    photos: images.map((i) => ({ sha256: sha256Hex(i), bytes: 40, caption: '', capturedAt: fromMs(t - 2.5 * 3600_000), lat: 1.47, lng: 103.9, accuracyM: 10 })),
+    photos: images.map((i) => ({
+      sha256: sha256Hex(i),
+      bytes: 40,
+      caption: '',
+      capturedAt: fromMs(t - 2.5 * 3600_000),
+      lat: 1.47,
+      lng: 103.9,
+      accuracyM: 10,
+    })),
     ...over,
   };
 }
@@ -106,12 +114,19 @@ it('answers "not switched on" before the module is installed, so phones keep the
 });
 
 it('receives, takes photos, keeps the company wall and lets the Project Director fill the lead', async () => {
-  const lead = await asApp('u-cm-sasa', 'co-sasa', async (c) => (await c.query(`SELECT data FROM prima.sales_leads WHERE data->>'stage' = 'researched' LIMIT 1`)).rows[0].data);
+  const lead = await asApp(
+    'u-cm-sasa',
+    'co-sasa',
+    async (c) => (await c.query(`SELECT data FROM prima.sales_leads WHERE data->>'stage' = 'researched' LIMIT 1`)).rows[0].data,
+  );
   // Two first sends of a new survey at once: one row, both get the same receipt, no server error.
   const twice = survey([img('t')]);
   const both = await Promise.all([1, 2].map(() => db.asUser('u-cm-sasa', (svc, u) => svc.siteSurveys.receive(u, twice))));
   assert.ok(both.every((r) => r.id === twice.id && r.missing.length === 1));
-  assert.equal((await asApp('u-cm-sasa', 'co-sasa', (c) => c.query('SELECT 1 FROM prima.site_surveys WHERE id = $1', [twice.id]))).rowCount, 1);
+  assert.equal(
+    (await asApp('u-cm-sasa', 'co-sasa', (c) => c.query('SELECT 1 FROM prima.site_surveys WHERE id = $1', [twice.id]))).rowCount,
+    1,
+  );
   const images = [img('a'), img('b')];
   const body = survey(images, { leadId: lead.id, place: '' });
   const first = await db.asUser('u-cm-sasa', (svc, u) => svc.siteSurveys.receive(u, body));
@@ -119,17 +134,35 @@ it('receives, takes photos, keeps the company wall and lets the Project Director
   // Two resends at once (the phone lost the answer twice): one row, same receipt.
   const again = await Promise.all([1, 2].map(() => db.asUser('u-cm-sasa', (svc, u) => svc.siteSurveys.receive(u, body))));
   assert.ok(again.every((r) => r.id === body.id));
-  for (const [i, image] of images.entries()) await db.asUser('u-cm-sasa', (svc, u) => svc.siteSurveys.addPhoto(u, body.id, { n: i + 1, image }));
+  for (const [i, image] of images.entries())
+    await db.asUser('u-cm-sasa', (svc, u) => svc.siteSurveys.addPhoto(u, body.id, { n: i + 1, image }));
 
   // Another company's sign-in reads nothing of it at the database.
-  assert.equal((await asApp('u-cm-arsh', 'co-arsh', (c) => c.query('SELECT 1 FROM prima.site_surveys WHERE id = $1', [body.id]))).rowCount, 0);
-  assert.equal((await asApp('u-cm-arsh', 'co-arsh', (c) => c.query(`SELECT 1 FROM prima.site_survey_photos WHERE data->>'surveyId' = $1`, [body.id]))).rowCount, 0);
-  await assert.rejects(db.asUser('u-cm-arsh', (svc, u) => svc.siteSurveys.detail(u, body.id)), /not found/i);
+  assert.equal(
+    (await asApp('u-cm-arsh', 'co-arsh', (c) => c.query('SELECT 1 FROM prima.site_surveys WHERE id = $1', [body.id]))).rowCount,
+    0,
+  );
+  assert.equal(
+    (await asApp('u-cm-arsh', 'co-arsh', (c) => c.query(`SELECT 1 FROM prima.site_survey_photos WHERE data->>'surveyId' = $1`, [body.id])))
+      .rowCount,
+    0,
+  );
+  await assert.rejects(
+    db.asUser('u-cm-arsh', (svc, u) => svc.siteSurveys.detail(u, body.id)),
+    /not found/i,
+  );
 
-  await assert.rejects(db.asUser('u-gm-sasa', (svc, u) => svc.siteSurveys.review(u, body.id, 'accepted', 'fine')), /Project Director only/);
+  await assert.rejects(
+    db.asUser('u-gm-sasa', (svc, u) => svc.siteSurveys.review(u, body.id, 'accepted', 'fine')),
+    /Project Director only/,
+  );
   const done = await db.asUser('u-coo', (svc, u) => svc.siteSurveys.review(u, body.id, 'accepted', 'Synthetic acceptance'));
   assert.equal(done.status, 'accepted');
-  const l = await asApp('u-coo', 'co-sasa', async (c) => (await c.query('SELECT data FROM prima.sales_leads WHERE id = $1', [lead.id])).rows[0].data);
+  const l = await asApp(
+    'u-coo',
+    'co-sasa',
+    async (c) => (await c.query('SELECT data FROM prima.sales_leads WHERE id = $1', [lead.id])).rows[0].data,
+  );
   assert.equal(l.stage, 'surveyed');
   assert.equal(l.survey.guardsNeeded, 2);
 });
@@ -144,34 +177,70 @@ it('the database refuses a changed survey, a second decision, a forged surveyor 
   await assert.rejects(upd(JSON.stringify({ findings: 'rewritten afterwards' })), /cannot be changed/);
   await assert.rejects(upd(JSON.stringify({ contentSha256: 'f'.repeat(64) })), /cannot be changed/);
   await assert.rejects(upd(JSON.stringify({ status: 'receiving_photos' })), /only moves forward/);
-  await assert.rejects(upd(JSON.stringify({ status: 'accepted', review: { byId: 'u-cm-sasa', by: 'x', at: fromMs(Date.now()), outcome: 'accepted', reason: 'self' } })), /own survey/);
   await assert.rejects(
-    asApp('u-cm-sasa', 'co-sasa', (c) => c.query(`UPDATE prima.site_survey_photos SET data = data WHERE data->>'surveyId' = $1`, [body.id])),
+    upd(
+      JSON.stringify({
+        status: 'accepted',
+        review: { byId: 'u-cm-sasa', by: 'x', at: fromMs(Date.now()), outcome: 'accepted', reason: 'self' },
+      }),
+    ),
+    /own survey/,
+  );
+  await assert.rejects(
+    asApp('u-cm-sasa', 'co-sasa', (c) =>
+      c.query(`UPDATE prima.site_survey_photos SET data = data WHERE data->>'surveyId' = $1`, [body.id]),
+    ),
     /permission denied/,
   );
-  await assert.rejects(asApp('u-cm-sasa', 'co-sasa', (c) => c.query(`DELETE FROM prima.site_survey_photos WHERE data->>'surveyId' = $1`, [body.id])), /permission denied/);
-  await assert.rejects(asApp('u-cm-sasa', 'co-sasa', (c) => c.query(`DELETE FROM prima.site_surveys WHERE id = $1`, [body.id])), /permission denied/);
+  await assert.rejects(
+    asApp('u-cm-sasa', 'co-sasa', (c) => c.query(`DELETE FROM prima.site_survey_photos WHERE data->>'surveyId' = $1`, [body.id])),
+    /permission denied/,
+  );
+  await assert.rejects(
+    asApp('u-cm-sasa', 'co-sasa', (c) => c.query(`DELETE FROM prima.site_surveys WHERE id = $1`, [body.id])),
+    /permission denied/,
+  );
 
   const forged = { ...survey([img('f')]) };
   const row = { ...forged, surveyorId: 'u-coo', status: 'receiving_photos', review: null, contentSha256: 'a'.repeat(64) };
   await assert.rejects(
-    asApp('u-cm-sasa', 'co-sasa', (c) => c.query('INSERT INTO prima.site_surveys (id, company_id, data) VALUES ($1, $2, $3)', [row.id, 'co-sasa', row])),
+    asApp('u-cm-sasa', 'co-sasa', (c) =>
+      c.query('INSERT INTO prima.site_surveys (id, company_id, data) VALUES ($1, $2, $3)', [row.id, 'co-sasa', row]),
+    ),
     /only as the person who made it/,
   );
 
   // A survey with no photos (photography not allowed) may start with the Project Director, but only with a reason.
   const none = survey([], { noPhotoReason: 'Protected place, no photography' });
   assert.equal((await db.asUser('u-cm-sasa', (svc, u) => svc.siteSurveys.receive(u, none))).status, 'submitted');
-  const bare = { ...survey([]), surveyorId: 'u-cm-sasa', status: 'submitted', review: null, noPhotoReason: '', photos: [], contentSha256: 'b'.repeat(64) };
+  const bare = {
+    ...survey([]),
+    surveyorId: 'u-cm-sasa',
+    status: 'submitted',
+    review: null,
+    noPhotoReason: '',
+    photos: [],
+    contentSha256: 'b'.repeat(64),
+  };
   await assert.rejects(
-    asApp('u-cm-sasa', 'co-sasa', (c) => c.query('INSERT INTO prima.site_surveys (id, company_id, data) VALUES ($1, $2, $3)', [bare.id, 'co-sasa', bare])),
+    asApp('u-cm-sasa', 'co-sasa', (c) =>
+      c.query('INSERT INTO prima.site_surveys (id, company_id, data) VALUES ($1, $2, $3)', [bare.id, 'co-sasa', bare]),
+    ),
     /photos still coming/,
   );
 
   await db.asUser('u-coo', (svc, u) => svc.siteSurveys.review(u, body.id, 'returned', 'Synthetic return'));
-  await assert.rejects(db.asUser('u-opsdir', (svc, u) => svc.siteSurveys.review(u, body.id, 'accepted', 'Second decision')), /already been decided/);
   await assert.rejects(
-    upd(JSON.stringify({ status: 'accepted', review: { byId: 'u-opsdir', by: 'x', at: fromMs(Date.now()), outcome: 'accepted', reason: 'again' } })),
+    db.asUser('u-opsdir', (svc, u) => svc.siteSurveys.review(u, body.id, 'accepted', 'Second decision')),
+    /already been decided/,
+  );
+  await assert.rejects(
+    upd(
+      JSON.stringify({
+        status: 'accepted',
+        review: { byId: 'u-opsdir', by: 'x', at: fromMs(Date.now()), outcome: 'accepted', reason: 'again' },
+      }),
+    ),
     /cannot be decided again|only moves forward/,
   );
 });

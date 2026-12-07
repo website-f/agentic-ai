@@ -88,8 +88,15 @@ describe('staff posts: the CoS, DCoS or CEO sets a post directly', () => {
     const ask = await svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', companyId: company.id, reason: 'Synthetic move' });
     expect(ask).toMatchObject({ pending: true });
     expect((await store.get('users', 'u-it-ex3'))!.role).not.toBe('admin_exec');
-    await expect(svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', askId: (ask as { askId: string }).askId, reason: 'Own ask' })).rejects.toThrow(/another of the CoS/);
-    const r = await svc.posts.setPost(await svc.user('u-dcos'), { userId: 'u-it-ex3', post: 'admin_exec', askId: (ask as { askId: string }).askId, reason: 'Synthetic second check' });
+    await expect(
+      svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', askId: (ask as { askId: string }).askId, reason: 'Own ask' }),
+    ).rejects.toThrow(/another of the CoS/);
+    const r = await svc.posts.setPost(await svc.user('u-dcos'), {
+      userId: 'u-it-ex3',
+      post: 'admin_exec',
+      askId: (ask as { askId: string }).askId,
+      reason: 'Synthetic second check',
+    });
     expect(r.endedGrants).toBe(before.length);
     const u = await store.get('users', 'u-it-ex3');
     expect(u!.role).toBe('admin_exec');
@@ -102,20 +109,37 @@ describe('staff posts: the CoS, DCoS or CEO sets a post directly', () => {
   it('needs the details a post needs', async () => {
     const { svc } = setup();
     const ceo = await svc.user('u-fauzan');
-    await expect(svc.posts.setPost(ceo, { userId: 'u-it-ex2', post: 'finance_leader', reason: 'Synthetic' })).rejects.toThrow(/Finance team/);
+    await expect(svc.posts.setPost(ceo, { userId: 'u-it-ex2', post: 'finance_leader', reason: 'Synthetic' })).rejects.toThrow(
+      /Finance team/,
+    );
     await expect(svc.posts.setPost(ceo, { userId: 'u-it-ex2', post: 'ops_om', reason: 'Synthetic' })).rejects.toThrow(/region/);
     await expect(svc.posts.setPost(ceo, { userId: 'u-it-ex2', post: 'act_auditor', reason: 'Synthetic' })).rejects.toThrow(/ACT team/);
     const asked = await svc.posts.setPost(ceo, { userId: 'u-it-ex2', post: 'finance_leader', financeTeam: 3, reason: 'Synthetic' });
-    const ok = await svc.posts.setPost(await svc.user('u-cos'), { userId: 'u-it-ex2', post: 'finance_leader', askId: (asked as { askId: string }).askId, reason: 'Synthetic second check' });
+    const ok = await svc.posts.setPost(await svc.user('u-cos'), {
+      userId: 'u-it-ex2',
+      post: 'finance_leader',
+      askId: (asked as { askId: string }).askId,
+      reason: 'Synthetic second check',
+    });
     expect(ok.post).toBe('finance_leader');
-    await expect(svc.posts.setPost(ceo, { userId: 'u-it-ex2', post: 'finance_leader', financeTeam: 3, title: 'Finance team leader', reason: 'Synthetic' })).rejects.toThrow(/already holds/);
+    await expect(
+      svc.posts.setPost(ceo, {
+        userId: 'u-it-ex2',
+        post: 'finance_leader',
+        financeTeam: 3,
+        title: 'Finance team leader',
+        reason: 'Synthetic',
+      }),
+    ).rejects.toThrow(/already holds/);
   });
 
   it('refuses anyone else, their own post, leaders, the CEO and posts set by their own decision', async () => {
     const { svc } = setup();
     const cos = await svc.user('u-cos');
     for (const id of ['u-it-mgr', 'u-pwvsb-hr', 'u-cm-sasa', 'u-coo', 'u-fd'])
-      await expect(svc.posts.setPost(await svc.user(id), { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic' })).rejects.toThrow(/Chief of Staff/);
+      await expect(svc.posts.setPost(await svc.user(id), { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic' })).rejects.toThrow(
+        /Chief of Staff/,
+      );
     await expect(svc.posts.setPost(cos, { userId: 'u-cos', post: 'hr', reason: 'Synthetic' })).rejects.toThrow(/own post/);
     await expect(svc.posts.setPost(cos, { userId: 'u-fauzan', post: 'hr', reason: 'Synthetic' })).rejects.toThrow(/CEO/);
     await expect(svc.posts.setPost(cos, { userId: 'u-chair', post: 'hr', reason: 'Synthetic' })).rejects.toThrow(/leader/);
@@ -126,7 +150,11 @@ describe('staff posts: the CoS, DCoS or CEO sets a post directly', () => {
   it('the CoS writes HR job description lines; others cannot', async () => {
     const { svc } = setup();
     const cos = await svc.user('u-cos');
-    await svc.posts.setNote(cos, { post: 'it_lead', lines: 'Keeps the domain list current\nOn call one weekend a month', reason: 'Synthetic JD' });
+    await svc.posts.setNote(cos, {
+      post: 'it_lead',
+      lines: 'Keeps the domain list current\nOn call one weekend a month',
+      reason: 'Synthetic JD',
+    });
     const m = await svc.posts.map(await svc.user('u-it-ex1'));
     expect(m.rows.find((r) => r.key === 'it_lead')!.hrLines).toEqual(['Keeps the domain list current', 'On call one weekend a month']);
     await expect(svc.posts.setNote(await svc.user('u-it-mgr'), { post: 'it_lead', lines: 'x', reason: 'Synthetic' })).rejects.toThrow();
@@ -138,7 +166,12 @@ describe('structure changes from the best-practice comparison (Fauzan, 28 Nov 20
     const { svc } = setup();
     const ceo = await svc.user('u-fauzan');
     const companies = ['co-sasa', 'co-arsh', 'co-inas', 'co-04'];
-    const s = await svc.posts.setSector(ceo, { name: 'Central sector', companyIds: companies, headId: 'u-cm-arsh', reason: 'Synthetic sector' });
+    const s = await svc.posts.setSector(ceo, {
+      name: 'Central sector',
+      companyIds: companies,
+      headId: 'u-cm-arsh',
+      reason: 'Synthetic sector',
+    });
     const users = await svc.posts.map(ceo);
     const head = users.rows.find((r) => r.key === 'sector_head')!;
     expect(head.holders.map((h) => h.id)).toEqual(['u-cm-arsh']);
@@ -152,12 +185,16 @@ describe('structure changes from the best-practice comparison (Fauzan, 28 Nov 20
     expect(users.sectors.list[0]).toMatchObject({ id: s.id, name: 'Central sector' });
     expect(users.sectors.notInSector.length).toBe(users.companies.length - 4);
     // A sector head's own post is not changed from here until another head is named.
-    await expect(svc.posts.setPost(ceo, { userId: 'u-cm-arsh', post: 'admin_exec', companyId: 'co-arsh', reason: 'Synthetic' })).rejects.toThrow(/sector/);
+    await expect(
+      svc.posts.setPost(ceo, { userId: 'u-cm-arsh', post: 'admin_exec', companyId: 'co-arsh', reason: 'Synthetic' }),
+    ).rejects.toThrow(/sector/);
     // Editing the same sector to drop the head sends the company heads back to the COO.
     await svc.posts.setSector(ceo, { id: s.id, name: 'Central sector', companyIds: companies, headId: null, reason: 'Synthetic no head' });
     const again = await svc.posts.map(ceo);
     expect(again.rows.find((r) => r.key === 'sector_head')!.holders).toEqual([]);
-    expect(again.rows.find((r) => r.key === 'company_manager')!.holders.find((h) => h.id === 'u-cm-inas')!.managerName).toMatch(/Operating|COO/);
+    expect(again.rows.find((r) => r.key === 'company_manager')!.holders.find((h) => h.id === 'u-cm-inas')!.managerName).toMatch(
+      /Operating|COO/,
+    );
   });
 
   it('sector rules: at most 5 companies, one sector per company, the head is a Company Manager of one of them, CEO or HR Director only', async () => {
@@ -165,14 +202,24 @@ describe('structure changes from the best-practice comparison (Fauzan, 28 Nov 20
     const ceo = await svc.user('u-fauzan');
     const cos = await svc.user('u-cos');
     const licensed = ds.companies.filter((c) => !['pwvsb', 'merdeka', 'goodwill', 'sasateam', 'pgl'].includes(c.id)).map((c) => c.id);
-    await expect(svc.posts.setSector(ceo, { name: 'Too big', companyIds: licensed.slice(0, 6), reason: 'Synthetic' })).rejects.toThrow(/1 to 5/);
+    await expect(svc.posts.setSector(ceo, { name: 'Too big', companyIds: licensed.slice(0, 6), reason: 'Synthetic' })).rejects.toThrow(
+      /1 to 5/,
+    );
     await expect(svc.posts.setSector(ceo, { name: 'Central', companyIds: ['pwvsb'], reason: 'Synthetic' })).rejects.toThrow(/licensed/);
-    await expect(svc.posts.setSector(ceo, { name: 'North', companyIds: ['co-sasa', 'co-inas'], headId: 'u-cm-arsh', reason: 'Synthetic' })).rejects.toThrow(/Company Manager of one/);
-    await expect(svc.posts.setSector(ceo, { name: 'North', companyIds: ['co-sasa'], headId: 'u-it-ex1', reason: 'Synthetic' })).rejects.toThrow(/Company Manager of one/);
+    await expect(
+      svc.posts.setSector(ceo, { name: 'North', companyIds: ['co-sasa', 'co-inas'], headId: 'u-cm-arsh', reason: 'Synthetic' }),
+    ).rejects.toThrow(/Company Manager of one/);
+    await expect(
+      svc.posts.setSector(ceo, { name: 'North', companyIds: ['co-sasa'], headId: 'u-it-ex1', reason: 'Synthetic' }),
+    ).rejects.toThrow(/Company Manager of one/);
     await svc.posts.setSector(cos, { name: 'North', companyIds: ['co-sasa', 'co-inas'], headId: 'u-cm-inas', reason: 'Synthetic' });
-    await expect(svc.posts.setSector(ceo, { name: 'South', companyIds: ['co-inas', 'co-arsh'], reason: 'Synthetic' })).rejects.toThrow(/one sector only/);
+    await expect(svc.posts.setSector(ceo, { name: 'South', companyIds: ['co-inas', 'co-arsh'], reason: 'Synthetic' })).rejects.toThrow(
+      /one sector only/,
+    );
     for (const id of ['u-coo', 'u-it-mgr', 'u-cm-sasa'])
-      await expect(svc.posts.setSector(await svc.user(id), { name: 'South', companyIds: ['co-arsh'], reason: 'Synthetic' })).rejects.toThrow(/CEO or the HR Director/);
+      await expect(
+        svc.posts.setSector(await svc.user(id), { name: 'South', companyIds: ['co-arsh'], reason: 'Synthetic' }),
+      ).rejects.toThrow(/CEO or the HR Director/);
   });
 
   it('ACT reports to the Chairman and the CEO, PDPA sits under the Operations Director, dotted lines are drawn', async () => {
@@ -182,7 +229,9 @@ describe('structure changes from the best-practice comparison (Fauzan, 28 Nov 20
     expect(m.rows.find((r) => r.key === 'pdpa')!.reportsTo).toEqual(['Operations Director (private)']);
     const cm = m.rows.find((r) => r.key === 'company_manager')!;
     expect(cm.reportsTo[0]).toMatch(/Sector Head/);
-    expect(cm.dotted.map((d) => d.to)).toEqual(expect.arrayContaining(['HR staff (HR Administrator)', 'Finance team leader', 'Arms Control']));
+    expect(cm.dotted.map((d) => d.to)).toEqual(
+      expect.arrayContaining(['HR staff (HR Administrator)', 'Finance team leader', 'Arms Control']),
+    );
     for (const p of POSTS) for (const d of p.dotted) expect(POSTS.some((x) => x.key === d.to)).toBe(true);
   });
 

@@ -15,7 +15,12 @@ async function fresh() {
   const count = new Map<string, number>();
   for (const c of ds.cases) if (c.companyId === 'co-sasa' && c.siteId) count.set(c.siteId, (count.get(c.siteId) ?? 0) + 1);
   const siteId = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0];
-  const acct = await svc.addClientAccount(cm, { companyId: 'co-sasa', name: 'Synthetic Client Bhd', siteIds: [siteId], contractEndsOn: null });
+  const acct = await svc.addClientAccount(cm, {
+    companyId: 'co-sasa',
+    name: 'Synthetic Client Bhd',
+    siteIds: [siteId],
+    contractEndsOn: null,
+  });
   return { ds, store, svc, cm, acct, siteId };
 }
 
@@ -42,12 +47,18 @@ describe('Client report links', () => {
 
   it('shows only the client own sites and client-facing cases, counts views, and stops when revoked or expired', async () => {
     const { ds, store, svc, cm, acct, siteId } = await fresh();
-    const { link } = await svc.createClientShareLink(cm, acct.id, { recipient: 'Facilities manager', from: addDays(TODAY, -60), to: TODAY, days: 3 });
+    const { link } = await svc.createClientShareLink(cm, acct.id, {
+      recipient: 'Facilities manager',
+      from: addDays(TODAY, -60),
+      to: TODAY,
+      days: 3,
+    });
     const rep = await svc.clientShareReport('co-sasa', acct.id, link.id);
     expect(rep.sites.map((s) => s.name)).toEqual([ds.sites.find((s) => s.id === siteId)!.name]);
     for (const c of rep.incidents) expect(['Incident', 'Emergency alert', 'Complaint']).toContain(c.kind);
     const text = JSON.stringify(rep);
-    for (const c of ds.cases.filter((x) => x.siteId === siteId)) if (c.description && c.description.length > 12) expect(text).not.toContain(c.description);
+    for (const c of ds.cases.filter((x) => x.siteId === siteId))
+      if (c.description && c.description.length > 12) expect(text).not.toContain(c.description);
     for (const g of ds.people.slice(0, 200)) expect(text).not.toContain(g.name);
     expect(text).not.toMatch(/overdue|paid/i);
     // Wrong company in the link: not found.
@@ -64,7 +75,12 @@ describe('Client report links', () => {
     await svc.revokeClientShareLink(cm, acct.id, link.id, 'Recipient left the client');
     await expect(svc.clientShareReport('co-sasa', acct.id, link.id)).rejects.toThrow(/not found/i);
     // Expiry: a later clock refuses it.
-    const { link: l2 } = await svc.createClientShareLink(cm, acct.id, { recipient: 'Facilities manager', from: addDays(TODAY, -10), to: TODAY, days: 1 });
+    const { link: l2 } = await svc.createClientShareLink(cm, acct.id, {
+      recipient: 'Facilities manager',
+      from: addDays(TODAY, -10),
+      to: TODAY,
+      days: 1,
+    });
     const later = new PrimaService(store, () => myt(addDays(TODAY, 2), '09:00'));
     await expect(later.clientShareReport('co-sasa', acct.id, l2.id)).rejects.toThrow(/not found/i);
     const list = await svc.clientShareLinks(cm, acct.id);
@@ -75,14 +91,21 @@ describe('Client report links', () => {
   it('keeps other companies out of the list', async () => {
     const { svc, acct } = await fresh();
     const other = await svc.user('u-cm-inas');
-    await expect(svc.clientShareLinks(other, acct.id)).rejects.toSatisfy((e: unknown) => e instanceof AccessDenied || /not found/i.test(String(e)));
+    await expect(svc.clientShareLinks(other, acct.id)).rejects.toSatisfy(
+      (e: unknown) => e instanceof AccessDenied || /not found/i.test(String(e)),
+    );
   });
 });
 
 describe('Client report links: review fixes (Arisha main, 3 Nov 2026)', () => {
   it('a revoke that lands while a view is being counted stays revoked and the page is refused', async () => {
     const { store, svc, cm, acct } = await fresh();
-    const { link } = await svc.createClientShareLink(cm, acct.id, { recipient: 'Facilities manager', from: addDays(TODAY, -20), to: TODAY, days: 5 });
+    const { link } = await svc.createClientShareLink(cm, acct.id, {
+      recipient: 'Facilities manager',
+      from: addDays(TODAY, -20),
+      to: TODAY,
+      days: 5,
+    });
     // The view reads the link as open; the revoke commits just as the view takes its hold.
     store.lock = async (table, id) => {
       if (table === 'clientAccounts' && id === acct.id) {

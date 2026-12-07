@@ -1,22 +1,21 @@
-import { AccessDenied } from "./access";
-import { isLead } from "./finance";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinCashCtx } from "./finance-cash";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { Contract } from "./types";
-import type { FinSign } from "./types";
-import type { FinStatement } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-
+import { AccessDenied } from './access';
+import { isLead } from './finance';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinCashCtx } from './finance-cash';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { Contract } from './types';
+import type { FinSign } from './types';
+import type { FinStatement } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
 
 export interface FinClientDeposit {
   id: Id;
@@ -53,9 +52,15 @@ function addMonthsOn(d: IsoDate, k: number): IsoDate {
  * from the last update, the check or the day it was entered, until the money is back or written off. Null when none
  * is needed (a deposit, or retention already settled).
  */
-export function finRetentionUpdateBy(d: FinClientDeposit, months: number = RULES.financeContractEnd.value.retentionPromptMonths): IsoDate | null {
+export function finRetentionUpdateBy(
+  d: FinClientDeposit,
+  months: number = RULES.financeContractEnd.value.retentionPromptMonths,
+): IsoDate | null {
   if (d.kind !== 'retention' || !['held', 'claimed'].includes(d.status)) return null;
-  const last = [d.added.at, d.checked?.at, d.claim?.at, ...(d.updates ?? []).map((u) => u.at)].filter((x): x is string => !!x).sort().pop()!;
+  const last = [d.added.at, d.checked?.at, d.claim?.at, ...(d.updates ?? []).map((u) => u.at)]
+    .filter((x): x is string => !!x)
+    .sort()
+    .pop()!;
   return addMonthsOn(last.slice(0, 10), Math.max(1, Math.round(months)));
 }
 
@@ -80,10 +85,19 @@ const money = (v: unknown, what: string): number => {
 };
 
 /** Add (from the contract or the client's letter), check (someone else), claim back, write off (FD or CEO). */
-export function finDepositAction(ctx: FinCashCtx, f: FinStatus, contracts: Contract[], action: string, input: Record<string, unknown>): Out<unknown> {
-  if (!ctx.a || ctx.a.kind === 'viewer' || ctx.a.kind === 'coo') throw new AccessDenied('view', '(Finance staff keep deposits and retention)');
+export function finDepositAction(
+  ctx: FinCashCtx,
+  f: FinStatus,
+  contracts: Contract[],
+  action: string,
+  input: Record<string, unknown>,
+): Out<unknown> {
+  if (!ctx.a || ctx.a.kind === 'viewer' || ctx.a.kind === 'coo')
+    throw new AccessDenied('view', '(Finance staff keep deposits and retention)');
   const list = f.clientDeposits ?? [];
-  const save = (d: FinClientDeposit) => ({ clientDeposits: list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? d : x)) : [...list, d] });
+  const save = (d: FinClientDeposit) => ({
+    clientDeposits: list.some((x) => x.id === d.id) ? list.map((x) => (x.id === d.id ? d : x)) : [...list, d],
+  });
   if (action === 'add') {
     const kind = input.kind === 'retention' ? 'retention' : input.kind === 'deposit' ? 'deposit' : null;
     if (!kind) throw new BadRequest('Type: deposit or retention.');
@@ -93,7 +107,10 @@ export function finDepositAction(ctx: FinCashCtx, f: FinStatus, contracts: Contr
     const heldSince = isoDate(input.heldSince, 'Held since');
     if (heldSince > ctx.today) throw new BadRequest('"Held since" cannot be in the future.');
     const dueBackOn = input.dueBackOn ? isoDate(input.dueBackOn, 'Due back on') : null;
-    const tenderRef = typeof input.tenderRef === 'string' && input.tenderRef.trim() ? noSecrets(text(input.tenderRef, 'Tender or contract reference', 2, 80), 'Reference') : null;
+    const tenderRef =
+      typeof input.tenderRef === 'string' && input.tenderRef.trim()
+        ? noSecrets(text(input.tenderRef, 'Tender or contract reference', 2, 80), 'Reference')
+        : null;
     const d: FinClientDeposit = {
       id: `dep-${f.companyId}-${String(list.length + 1).padStart(3, '0')}`,
       companyId: f.companyId,
@@ -134,14 +151,20 @@ export function finDepositAction(ctx: FinCashCtx, f: FinStatus, contracts: Contr
     if (!['held', 'claimed'].includes(d.status)) throw new BadRequest('This retention is already settled.');
     const note = noSecrets(text(input.note ?? input.comment, 'Where the retention stands', 5, 300), 'Note');
     const next: FinClientDeposit = { ...d, updates: [...(d.updates ?? []), { ...ctx.sign(note), note }].slice(-40) };
-    return { patch: save(next), action: 'finance.deposit.update', summary: `Retention RM${d.amount.toFixed(2)} held by ${d.client}: ${note}`, result: next };
+    return {
+      patch: save(next),
+      action: 'finance.deposit.update',
+      summary: `Retention RM${d.amount.toFixed(2)} held by ${d.client}: ${note}`,
+      result: next,
+    };
   }
   if (action === 'claim') {
     if (d.status !== 'held') throw new BadRequest('Only money still held is claimed back.');
     const due = finDepositDueBack(d, contracts);
     const c = d.contractId ? contracts.find((x) => x.id === d.contractId) : null;
     const ended = c ? finContractEndOn(c) <= ctx.today : false;
-    if (!ended && !(due && due <= ctx.today) && !input.comment) throw new BadRequest('The contract has not ended; say why it is claimed back now.');
+    if (!ended && !(due && due <= ctx.today) && !input.comment)
+      throw new BadRequest('The contract has not ended; say why it is claimed back now.');
     const on = isoDate(input.on ?? ctx.today, 'Claim date');
     if (on > ctx.today) throw new BadRequest('The claim date cannot be in the future.');
     const ref = noSecrets(text(input.ref, 'Claim letter reference', 3, 60), 'Reference');
@@ -165,7 +188,8 @@ export function finDepositAction(ctx: FinCashCtx, f: FinStatus, contracts: Contr
   if (action === 'writeOff') {
     if (!isLead(ctx.a)) throw new AccessDenied('view', '(only the Finance Director or the CEO writes it off)');
     if (!['held', 'claimed'].includes(d.status)) throw new BadRequest('Only money not yet paid back is written off.');
-    if (d.added.byId === ctx.user.id || d.claim?.byId === ctx.user.id) throw new AccessDenied('view', '(not by whoever entered or claimed it)');
+    if (d.added.byId === ctx.user.id || d.claim?.byId === ctx.user.id)
+      throw new AccessDenied('view', '(not by whoever entered or claimed it)');
     const why = requireReason(input.comment, 'write it off');
     const next: FinClientDeposit = { ...d, status: 'written_off', writtenOff: { ...ctx.sign(why), amount: d.amount } };
     return {
@@ -208,14 +232,20 @@ export function finMatchDeposits(statements: FinStatement[], deposits: FinClient
     const line = pick.st.lines[pick.i];
     pick.st.lines[pick.i] = { ...line, match: { kind: 'deposit', depositId: d.id, by: 'Prima', at } };
     found += 1;
-    return { ...d, status: 'refunded' as const, refund: { statementId: pick.st.id, lineId: line.id, date: line.date, amount: line.amount } };
+    return {
+      ...d,
+      status: 'refunded' as const,
+      refund: { statementId: pick.st.id, lineId: line.id, date: line.date, amount: line.amount },
+    };
   });
   return { statements: sts, deposits: next, found };
 }
 
 /** Takes back a refund whose statement was replaced or whose line was unmatched. */
 export function finUnmatchDeposits(deposits: FinClientDeposit[], hit: (m: { statementId: Id; lineId: Id }) => boolean): FinClientDeposit[] {
-  return deposits.map((d) => (d.refund && hit(d.refund) ? { ...d, refund: null, status: d.claim ? ('claimed' as const) : ('held' as const) } : d));
+  return deposits.map((d) =>
+    d.refund && hit(d.refund) ? { ...d, refund: null, status: d.claim ? ('claimed' as const) : ('held' as const) } : d,
+  );
 }
 
 export type FinEndStepKind = 'final_invoice' | 'deposit' | 'guarantee' | 'stamp_refund';
@@ -233,7 +263,12 @@ export interface FinEndStep {
  */
 export function finContractEnds(f: FinStatus, contracts: Contract[], today: IsoDate) {
   const rule = RULES.financeContractEnd.value;
-  const out: { contract: { id: Id; ref: string; client: string; endOn: IsoDate; terminated: boolean }; steps: FinEndStep[]; open: number; late: number }[] = [];
+  const out: {
+    contract: { id: Id; ref: string; client: string; endOn: IsoDate; terminated: boolean };
+    steps: FinEndStep[];
+    open: number;
+    late: number;
+  }[] = [];
   for (const c of contracts) {
     if (c.companyId !== f.companyId) continue;
     const end = finContractEndOn(c);
@@ -260,7 +295,8 @@ export function finContractEnds(f: FinStatus, contracts: Contract[], today: IsoD
       });
     }
     for (const g of (f.guarantees ?? []).filter((x) => x.contractId === c.id)) {
-      const done = g.status === 'ended' || g.status === 'refunded' || g.status === 'called' || (g.status === 'released' && g.collateral <= 0);
+      const done =
+        g.status === 'ended' || g.status === 'refunded' || g.status === 'called' || (g.status === 'released' && g.collateral <= 0);
       steps.push({
         kind: 'guarantee',
         text: `${g.kind} ${g.number}: ${done ? 'settled' : g.status === 'active' ? 'ask the client for the release letter' : g.collateral > 0 ? `claim back RM${g.collateral.toFixed(2)} collateral` : 'close it'}`,
@@ -271,7 +307,12 @@ export function finContractEnds(f: FinStatus, contracts: Contract[], today: IsoD
     // An agreement cancelled before the service started: its stamp duty can be refunded (s.57, within 12 months).
     if (c.state === 'terminated' && !ranAtAll)
       for (const s of (f.stampDuty ?? []).filter((x) => x.contractId === c.id && x.status === 'stamped'))
-        steps.push({ kind: 'stamp_refund', text: `Stamp duty refund for ${s.title}: open it under Stamp duty`, done: false, by: addDays(end, 30) });
+        steps.push({
+          kind: 'stamp_refund',
+          text: `Stamp duty refund for ${s.title}: open it under Stamp duty`,
+          done: false,
+          by: addDays(end, 30),
+        });
     for (const s of (f.stampDuty ?? []).filter((x) => x.contractId === c.id && x.refund))
       steps.push({
         kind: 'stamp_refund',
@@ -290,7 +331,14 @@ export function finContractEnds(f: FinStatus, contracts: Contract[], today: IsoD
   return out.sort((a, b) => b.open - a.open || b.contract.endOn.localeCompare(a.contract.endOn));
 }
 
-export function finContractEndHome(f: FinStatus, contracts: Contract[], today: IsoDate, userId: Id, reviewer: boolean, retentionMonths?: number) {
+export function finContractEndHome(
+  f: FinStatus,
+  contracts: Contract[],
+  today: IsoDate,
+  userId: Id,
+  reviewer: boolean,
+  retentionMonths?: number,
+) {
   const ends = finContractEnds(f, contracts, today);
   return {
     retentionToUpdate: (f.clientDeposits ?? []).filter((d) => {
@@ -319,6 +367,8 @@ export function finContractEndView(f: FinStatus, contracts: Contract[], today: I
       contractRef: mine.find((c) => c.id === d.contractId)?.ref ?? null,
     })),
     ends: finContractEnds(f, contracts, today),
-    contracts: mine.map((c) => ({ id: c.id, ref: c.ref, client: c.clientName, endOn: finContractEndOn(c) })).sort((a, b) => a.client.localeCompare(b.client)),
+    contracts: mine
+      .map((c) => ({ id: c.id, ref: c.ref, client: c.clientName, endOn: finContractEndOn(c) }))
+      .sort((a, b) => a.client.localeCompare(b.client)),
   };
 }

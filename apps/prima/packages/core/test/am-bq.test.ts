@@ -32,7 +32,11 @@ const fresh = () => {
     doneOn: null,
   });
   const unit = ds.amUnits[0].id;
-  ds.amWorkOrders.push(job('wo-t1', 'Repaint unit (test)', unit), job('wo-t2', 'Repaint second unit (test)', ds.amUnits[1].id), job('wo-t3', 'Fence repair (test)', unit));
+  ds.amWorkOrders.push(
+    job('wo-t1', 'Repaint unit (test)', unit),
+    job('wo-t2', 'Repaint second unit (test)', ds.amUnits[1].id),
+    job('wo-t3', 'Fence repair (test)', unit),
+  );
   // These tests are about the BQ itself, so the contractors list is empty here (names stay free text, as before the list
   // is in use). The approved-contractors rule has its own test at the end.
   ds.amContractors.length = 0;
@@ -44,7 +48,10 @@ const u = (svc: PrimaService, id: string) => svc.user(id);
 /** Every required job detail answered with synthetic text. */
 const fullAnswers = (kind: AmJobKind) =>
   Object.fromEntries(
-    briefFields(kind).map((f) => [f.key, f.kind === 'choice' ? f.options![0] : f.kind === 'yesno' ? 'no' : f.kind === 'date' ? '2026-11-20' : 'Synthetic answer (test)']),
+    briefFields(kind).map((f) => [
+      f.key,
+      f.kind === 'choice' ? f.options![0] : f.kind === 'yesno' ? 'no' : f.kind === 'date' ? '2026-11-20' : 'Synthetic answer (test)',
+    ]),
   );
 const brief = async (svc: PrimaService, uid: string, woId: string, kind: AmJobKind, measurements: Record<string, number>) =>
   svc.amBqBrief(await svc.user(uid), woId, { jobKind: kind, answers: fullAnswers(kind), measurements, version: 0 });
@@ -79,9 +86,16 @@ const quote = (contractor: string, wall: number, lot: number, stated?: number) =
 
 describe('BQ helpers', () => {
   it('drafts from the template and prices a line only from our own past awards', () => {
-    const rates = pastRates([{ item: 'Wall emulsion paint, two coats', unit: 'M2', rate: 7.5, on: '2026-09-01', contractor: 'Mock A' }], TODAY);
+    const rates = pastRates(
+      [{ item: 'Wall emulsion paint, two coats', unit: 'M2', rate: 7.5, on: '2026-09-01', contractor: 'Mock A' }],
+      TODAY,
+    );
     const lines = draftBqLines('PAINTING', { wallArea: 120, ceilingArea: 0 }, rates);
-    expect(lines.map((l) => l.item)).toEqual(['Surface preparation and sealer coat', 'Wall emulsion paint, two coats', 'Protect floors and fittings, clean up']);
+    expect(lines.map((l) => l.item)).toEqual([
+      'Surface preparation and sealer coat',
+      'Wall emulsion paint, two coats',
+      'Protect floors and fittings, clean up',
+    ]);
     expect(lines.find((l) => l.item.startsWith('Wall'))).toMatchObject({ qty: 120, rate: 7.5, rateFrom: 'past' });
     // No past price: no rate is made up.
     expect(lines.find((l) => l.item.startsWith('Surface'))).toMatchObject({ rate: null, rateFrom: null });
@@ -107,16 +121,32 @@ describe('Job details before the BQ (Fauzan, 5 Nov 2026)', () => {
     const { svc } = fresh();
     const mm = await u(svc, 'u-asset-mm');
     await expect(svc.amBqDraft(mm, 'wo-t1', 'PAINTING', PAINT)).rejects.toThrow(/Fill in the job details first/);
-    const partial = await svc.amBqBrief(mm, 'wo-t1', { jobKind: 'PAINTING', answers: { need: 'Repaint before new tenant (test)', occupied: 'no' }, measurements: {}, version: 0 });
+    const partial = await svc.amBqBrief(mm, 'wo-t1', {
+      jobKind: 'PAINTING',
+      answers: { need: 'Repaint before new tenant (test)', occupied: 'no' },
+      measurements: {},
+      version: 0,
+    });
     expect(partial).toMatchObject({ status: 'draft', lines: [], version: 1 });
     const view = await svc.amBq(mm, 'wo-t1');
     expect(view.briefMissing).toEqual(expect.arrayContaining(['Who asked for it', 'Site visit date', 'Colour and paint brand or grade']));
     expect(view.briefMissing.at(-1)).toMatch(/^Site measurements/);
     await expect(svc.amBqDraft(mm, 'wo-t1', 'PAINTING', PAINT)).rejects.toThrow(/Who asked for it/);
-    await expect(svc.amBqSave(mm, 'wo-t1', { jobKind: 'PAINTING', measurements: PAINT, lines: paintLines, version: 1 })).rejects.toThrow(/Fill in the job details first/);
-    await expect(svc.amBqBrief(mm, 'wo-t1', { jobKind: 'PAINTING', answers: { occupied: 'maybe' }, measurements: {}, version: 1 })).rejects.toThrow(/answer yes or no/);
-    await expect(svc.amBqBrief(mm, 'wo-t1', { jobKind: 'PAINTING', answers: { requestedBy: 'Someone' }, measurements: {}, version: 1 })).rejects.toThrow(/choose one of the options/);
-    const full = await svc.amBqBrief(mm, 'wo-t1', { jobKind: 'PAINTING', answers: fullAnswers('PAINTING'), measurements: PAINT, version: 1 });
+    await expect(svc.amBqSave(mm, 'wo-t1', { jobKind: 'PAINTING', measurements: PAINT, lines: paintLines, version: 1 })).rejects.toThrow(
+      /Fill in the job details first/,
+    );
+    await expect(
+      svc.amBqBrief(mm, 'wo-t1', { jobKind: 'PAINTING', answers: { occupied: 'maybe' }, measurements: {}, version: 1 }),
+    ).rejects.toThrow(/answer yes or no/);
+    await expect(
+      svc.amBqBrief(mm, 'wo-t1', { jobKind: 'PAINTING', answers: { requestedBy: 'Someone' }, measurements: {}, version: 1 }),
+    ).rejects.toThrow(/choose one of the options/);
+    const full = await svc.amBqBrief(mm, 'wo-t1', {
+      jobKind: 'PAINTING',
+      answers: fullAnswers('PAINTING'),
+      measurements: PAINT,
+      version: 1,
+    });
     expect((await svc.amBq(mm, 'wo-t1')).briefMissing).toEqual([]);
     expect(full.brief!.by).toBe(mm.name);
     // A draft for another kind of job than the details is refused.
@@ -131,7 +161,9 @@ describe('BQ, quotes and award', () => {
     await expect(svc.amBq(await u(svc, 'u-it-mgr'), 'wo-t1')).rejects.toBeInstanceOf(AccessDenied);
     const fin = await u(svc, 'u-finance-am');
     expect((await svc.amBq(fin, 'wo-t1')).role).toBe('oversee');
-    await expect(svc.amBqSave(fin, 'wo-t1', { jobKind: 'PAINTING', measurements: PAINT, lines: paintLines, version: 0 })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.amBqSave(fin, 'wo-t1', { jobKind: 'PAINTING', measurements: PAINT, lines: paintLines, version: 0 }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await expect(brief(svc, 'u-finance-am', 'wo-t1', 'PAINTING', PAINT)).rejects.toBeInstanceOf(AccessDenied);
   });
 
@@ -146,7 +178,9 @@ describe('BQ, quotes and award', () => {
     expect(saved).toMatchObject({ status: 'draft', estimate: 1900, version: 2 });
     expect(saved.lines[0].rateFrom).toBe('staff');
     expect(saved.brief!.answers.need).toBe('Synthetic answer (test)');
-    await expect(svc.amBqSave(mm, 'wo-t1', { jobKind: 'PAINTING', measurements: PAINT, lines: paintLines, version: 1 })).rejects.toThrow(/changed by someone else/);
+    await expect(svc.amBqSave(mm, 'wo-t1', { jobKind: 'PAINTING', measurements: PAINT, lines: paintLines, version: 1 })).rejects.toThrow(
+      /changed by someone else/,
+    );
   });
 
   it('the preparer cannot approve their own BQ; the Asset Director approves with a reason', async () => {
@@ -185,11 +219,23 @@ describe('BQ, quotes and award', () => {
     const vc = await u(svc, 'u-vchair');
     const ceo = await u(svc, 'u-fauzan');
     await brief(svc, 'u-asset-mm', 'wo-t1', 'RENOVATION', { floorArea: 1000 });
-    await svc.amBqSave(mm, 'wo-t1', { jobKind: 'RENOVATION', measurements: { floorArea: 1000 }, lines: [{ item: 'Supply and lay floor tiles', unit: 'm2', qty: 1000, rate: 90, note: 'Supplier call, mock' }], version: 1 });
+    await svc.amBqSave(mm, 'wo-t1', {
+      jobKind: 'RENOVATION',
+      measurements: { floorArea: 1000 },
+      lines: [{ item: 'Supply and lay floor tiles', unit: 'm2', qty: 1000, rate: 90, note: 'Supplier call, mock' }],
+      version: 1,
+    });
     expect(await svc.amBqSubmit(mm, 'wo-t1')).toMatchObject({ route: 'TENDER' });
     await expect(svc.amBqDecide(coo, 'wo-t1', true, 'ok')).rejects.toBeInstanceOf(AccessDenied);
     expect(await svc.amBqDecide(dir, 'wo-t1', true, 'Needed before the new tenant')).toMatchObject({ status: 'approved' });
-    const q = (c: string, rate: number) => ({ contractor: c, ref: `T-${c.slice(-1)}`, receivedOn: TODAY, validUntil: '2026-12-31', lines: [{ lineId: 'L1', rate }], statedTotal: 1000 * rate });
+    const q = (c: string, rate: number) => ({
+      contractor: c,
+      ref: `T-${c.slice(-1)}`,
+      receivedOn: TODAY,
+      validUntil: '2026-12-31',
+      lines: [{ lineId: 'L1', rate }],
+      statedTotal: 1000 * rate,
+    });
     await svc.amQuoteAdd(mm, 'wo-t1', q('Tender Bidder A', 85));
     await svc.amQuoteAdd(mm, 'wo-t1', q('Tender Bidder B', 88));
     await svc.amQuoteAdd(mm, 'wo-t1', q('Tender Bidder C', 92));
@@ -210,10 +256,22 @@ describe('BQ, quotes and award', () => {
     const mm = await u(svc, 'u-asset-mm');
     const dir = await u(svc, 'u-asset-dir');
     await brief(svc, 'u-asset-mm', 'wo-t1', 'RENOVATION', { floorArea: 100 });
-    await svc.amBqSave(mm, 'wo-t1', { jobKind: 'RENOVATION', measurements: { floorArea: 100 }, lines: [{ item: 'Supply and lay floor tiles', unit: 'm2', qty: 100, rate: 90, note: 'Supplier call, mock' }], version: 1 });
+    await svc.amBqSave(mm, 'wo-t1', {
+      jobKind: 'RENOVATION',
+      measurements: { floorArea: 100 },
+      lines: [{ item: 'Supply and lay floor tiles', unit: 'm2', qty: 100, rate: 90, note: 'Supplier call, mock' }],
+      version: 1,
+    });
     expect(await svc.amBqSubmit(mm, 'wo-t1')).toMatchObject({ route: 'RFQ' });
     await svc.amBqDecide(dir, 'wo-t1', true, 'ok');
-    await svc.amQuoteAdd(mm, 'wo-t1', { contractor: 'RFQ Bidder A', ref: 'R-A', receivedOn: TODAY, validUntil: '2026-12-31', lines: [{ lineId: 'L1', rate: 80 }], statedTotal: 8000 });
+    await svc.amQuoteAdd(mm, 'wo-t1', {
+      contractor: 'RFQ Bidder A',
+      ref: 'R-A',
+      receivedOn: TODAY,
+      validUntil: '2026-12-31',
+      lines: [{ lineId: 'L1', rate: 80 }],
+      statedTotal: 8000,
+    });
     await svc.amAwardAsk(mm, 'wo-t1', 'Q1', 'Only one bidder so far (test)');
     await svc.amAwardDecide(dir, 'wo-t1', true, 'Fair');
     const r = await svc.amAwardDecide(await u(svc, 'u-vchair'), 'wo-t1', false, 'Too dear');
@@ -311,7 +369,12 @@ describe('BQ, quotes and award', () => {
     expect(re.rounds).toHaveLength(1);
     expect(re.rounds![0].quotes[0].contractor).toBe('Mock Cat A');
     const v = re.version;
-    await svc.amBqSave(mm, 'wo-t1', { jobKind: 'PAINTING', measurements: PAINT, lines: [{ ...paintLines[0], rate: 40 }, paintLines[1]], version: v });
+    await svc.amBqSave(mm, 'wo-t1', {
+      jobKind: 'PAINTING',
+      measurements: PAINT,
+      lines: [{ ...paintLines[0], rate: 40 }, paintLines[1]],
+      version: v,
+    });
     expect(await svc.amBqSubmit(mm, 'wo-t1')).toMatchObject({ route: 'RFQ', rounds: [expect.anything()] });
     await svc.amBqDecide(dir, 'wo-t1', true, 'New estimate from the first round');
   });
@@ -322,10 +385,16 @@ describe('BQ, quotes and award', () => {
     await svc.amQuoteAdd(mm, 'wo-t1', quote('Mock Cat A', 7, 250));
     await svc.amAwardAsk(mm, 'wo-t1', 'Q1', 'Only one contractor so far (test)');
     const form = async () => ({ ...((await svc.recordForm(mm, 'amWorkOrder', 'wo-t1', null)).values as Record<string, unknown>) });
-    await expect(svc.saveRecord(mm, 'amWorkOrder', 'wo-t1', null, { ...(await form()), cost: 1 } as never)).rejects.toThrow(/award is waiting/);
+    await expect(svc.saveRecord(mm, 'amWorkOrder', 'wo-t1', null, { ...(await form()), cost: 1 } as never)).rejects.toThrow(
+      /award is waiting/,
+    );
     await svc.amAwardDecide(dir, 'wo-t1', true, 'Fair price');
-    await expect(svc.saveRecord(mm, 'amWorkOrder', 'wo-t1', null, { ...(await form()), cost: 9999 } as never)).rejects.toThrow(/awarded through its BQ/);
-    await expect(svc.saveRecord(mm, 'amWorkOrder', 'wo-t1', null, { ...(await form()), contractor: 'Other (mock)' } as never)).rejects.toThrow(/awarded through its BQ/);
+    await expect(svc.saveRecord(mm, 'amWorkOrder', 'wo-t1', null, { ...(await form()), cost: 9999 } as never)).rejects.toThrow(
+      /awarded through its BQ/,
+    );
+    await expect(
+      svc.saveRecord(mm, 'amWorkOrder', 'wo-t1', null, { ...(await form()), contractor: 'Other (mock)' } as never),
+    ).rejects.toThrow(/awarded through its BQ/);
     await svc.saveRecord(mm, 'amWorkOrder', 'wo-t1', null, { ...(await form()), status: 'in_progress' } as never);
   });
 });
@@ -343,13 +412,19 @@ describe('Variation orders (Fauzan, 5 Nov 2026: every price change is a VO)', ()
   it('is raised only after a final award, with a reason and the contractor reference', async () => {
     const { svc } = fresh();
     const { mm, dir } = await approvedBq(svc);
-    await expect(svc.amVoAsk(mm, 'wo-t1', { reason: 'More walls', contractorRef: 'VO-1', lines: [add(10)] })).rejects.toThrow(/only after the award/);
+    await expect(svc.amVoAsk(mm, 'wo-t1', { reason: 'More walls', contractorRef: 'VO-1', lines: [add(10)] })).rejects.toThrow(
+      /only after the award/,
+    );
     await svc.amQuoteAdd(mm, 'wo-t1', quote('Mock Cat A', 7, 250));
     await svc.amAwardAsk(mm, 'wo-t1', 'Q1', 'Only one contractor so far (test)');
     await svc.amAwardDecide(dir, 'wo-t1', true, 'Fair price');
-    await expect(svc.amVoAsk(await u(svc, 'u-finance-am'), 'wo-t1', { reason: 'x', contractorRef: 'y', lines: [add(10)] })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.amVoAsk(await u(svc, 'u-finance-am'), 'wo-t1', { reason: 'x', contractorRef: 'y', lines: [add(10)] }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.amVoAsk(mm, 'wo-t1', { reason: ' ', contractorRef: 'VO-1', lines: [add(10)] })).rejects.toThrow(/Say why/);
-    await expect(svc.amVoAsk(mm, 'wo-t1', { reason: 'More walls', contractorRef: '', lines: [add(10)] })).rejects.toThrow(/VO quote or letter/);
+    await expect(svc.amVoAsk(mm, 'wo-t1', { reason: 'More walls', contractorRef: '', lines: [add(10)] })).rejects.toThrow(
+      /VO quote or letter/,
+    );
     const view = await svc.amBq(mm, 'wo-t1');
     expect(view.price).toMatchObject({ awarded: 1650, now: 1650, openVo: null });
     expect(view.can.askVo).toBe(true);
@@ -358,13 +433,19 @@ describe('Variation orders (Fauzan, 5 Nov 2026: every price change is a VO)', ()
   it('checks each line: omit no more than is left, a changed rate needs its reason, new work cannot be negative', async () => {
     const { svc } = fresh();
     const { mm } = await awarded(svc);
-    const ask = (lines: Parameters<PrimaService['amVoAsk']>[2]['lines']) => svc.amVoAsk(mm, 'wo-t1', { reason: 'Scope change (test)', contractorRef: 'VO-1', lines });
+    const ask = (lines: Parameters<PrimaService['amVoAsk']>[2]['lines']) =>
+      svc.amVoAsk(mm, 'wo-t1', { reason: 'Scope change (test)', contractorRef: 'VO-1', lines });
     await expect(ask([add(-201)])).rejects.toThrow(/only 200 m2/);
     await expect(ask([add(10, 9)])).rejects.toThrow(/awarded rate is RM7/);
-    await expect(ask([{ lineId: null, item: 'Gate paint (test)', unit: 'lot', qty: -1, rate: 100 }])).rejects.toThrow(/only BQ lines can be omitted/);
+    await expect(ask([{ lineId: null, item: 'Gate paint (test)', unit: 'lot', qty: -1, rate: 100 }])).rejects.toThrow(
+      /only BQ lines can be omitted/,
+    );
     await expect(ask([{ lineId: 'L9', item: '', unit: '', qty: 1, rate: 1 }])).rejects.toThrow(/not a line of this BQ/);
     await expect(ask([add(10), add(-10)])).rejects.toThrow(/does not change the price/);
-    const vo = await ask([add(10), { lineId: null, item: 'Gate paint (test)', unit: 'lot', qty: 1, rate: 60, note: 'Contractor letter, mock' }]);
+    const vo = await ask([
+      add(10),
+      { lineId: null, item: 'Gate paint (test)', unit: 'lot', qty: 1, rate: 60, note: 'Contractor letter, mock' },
+    ]);
     expect(vo.variations![0]).toMatchObject({ id: 'VO1', amount: 130, final: false });
     await expect(ask([add(5)])).rejects.toThrow(/already waiting/);
   });
@@ -392,10 +473,14 @@ describe('Variation orders (Fauzan, 5 Nov 2026: every price change is a VO)', ()
     expect(ds.amWorkOrders.find((w) => w.id === 'wo-t1')!.cost).toBe(1790);
     expect((await svc.amBq(mm, 'wo-t1')).price).toMatchObject({ awarded: 1650, now: 1790, voPct: 8.5 });
     // Omitting part of a line counts the earlier VO: 220 m2 are now in the job.
-    await expect(svc.amVoAsk(mm, 'wo-t1', { reason: 'Less (test)', contractorRef: 'VO-2', lines: [add(-221)] })).rejects.toThrow(/only 220 m2/);
+    await expect(svc.amVoAsk(mm, 'wo-t1', { reason: 'Less (test)', contractorRef: 'VO-2', lines: [add(-221)] })).rejects.toThrow(
+      /only 220 m2/,
+    );
     // The edit form still cannot change the price.
     const form = { ...((await svc.recordForm(mm, 'amWorkOrder', 'wo-t1', null)).values as Record<string, unknown>) };
-    await expect(svc.saveRecord(mm, 'amWorkOrder', 'wo-t1', null, { ...form, cost: 2000 } as never)).rejects.toThrow(/awarded through its BQ/);
+    await expect(svc.saveRecord(mm, 'amWorkOrder', 'wo-t1', null, { ...form, cost: 2000 } as never)).rejects.toThrow(
+      /awarded through its BQ/,
+    );
   });
 
   it('D3: no COO rung on a VO even past 10% of the award; the Asset Director, then the CEO and the Chairman', async () => {
@@ -460,8 +545,30 @@ describe('Quotes only from approved contractors (department check, 23 Nov 2026)'
   it('once the contractors list is in use, refuses a name not on it, one waiting, suspended or blacklisted, and checks again at the award', async () => {
     const { svc, ds } = fresh();
     const c = (id: string, name: string, status: 'active' | 'pending' | 'suspended' | 'blacklisted') =>
-      ({ id, name, ssm: `SSM-${id}`, trades: ['PAINTING'], cidbGrade: null, cidbExpiry: null, states: ['Selangor'], phone: '', email: '', status, statusNote: '', addedBy: 'Mock', addedById: 'u-asset-mm', on: TODAY, decidedBy: null, ratings: [], version: 1 }) as never;
-    ds.amContractors.push(c('ct-a', 'Approved Painter (mock)', 'active'), c('ct-p', 'Waiting Painter (mock)', 'pending'), c('ct-s', 'Suspended Painter (mock)', 'suspended'));
+      ({
+        id,
+        name,
+        ssm: `SSM-${id}`,
+        trades: ['PAINTING'],
+        cidbGrade: null,
+        cidbExpiry: null,
+        states: ['Selangor'],
+        phone: '',
+        email: '',
+        status,
+        statusNote: '',
+        addedBy: 'Mock',
+        addedById: 'u-asset-mm',
+        on: TODAY,
+        decidedBy: null,
+        ratings: [],
+        version: 1,
+      }) as never;
+    ds.amContractors.push(
+      c('ct-a', 'Approved Painter (mock)', 'active'),
+      c('ct-p', 'Waiting Painter (mock)', 'pending'),
+      c('ct-s', 'Suspended Painter (mock)', 'suspended'),
+    );
     const { mm } = await approvedBq(svc);
     await expect(svc.amQuoteAdd(mm, 'wo-t1', quote('Unknown Painter (mock)', 7, 250))).rejects.toThrow(/not on the contractors list/);
     await expect(svc.amQuoteAdd(mm, 'wo-t1', quote('Waiting Painter (mock)', 7, 250))).rejects.toThrow(/waiting for the Asset Director/);

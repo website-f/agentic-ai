@@ -1,5 +1,4 @@
-import type { IsoDate } from "./types";
-
+import type { IsoDate } from './types';
 
 export type TimeMarkCheck = 'matches' | 'no_camera_time' | 'differs';
 
@@ -41,7 +40,9 @@ export function exifTakenAt(dataUrl: string): string | null {
         const le = b[t] === 0x49;
         const u16 = (o: number) => (le ? b[t + o] | (b[t + o + 1] << 8) : (b[t + o] << 8) | b[t + o + 1]);
         const u32 = (o: number) =>
-          (le ? b[t + o] | (b[t + o + 1] << 8) | (b[t + o + 2] << 16) | (b[t + o + 3] << 24) : (b[t + o] << 24) | (b[t + o + 1] << 16) | (b[t + o + 2] << 8) | b[t + o + 3]) >>> 0;
+          (le
+            ? b[t + o] | (b[t + o + 1] << 8) | (b[t + o + 2] << 16) | (b[t + o + 3] << 24)
+            : (b[t + o] << 24) | (b[t + o + 1] << 16) | (b[t + o + 2] << 8) | b[t + o + 3]) >>> 0;
         const ascii = (o: number, n: number) => {
           let s = '';
           for (let i = 0; i < n && t + o + i < b.length; i++) {
@@ -83,11 +84,13 @@ export function exifTakenAt(dataUrl: string): string | null {
 export function checkTimeMark(dataUrl: string, stampedAt: string, day: IsoDate, now: string): TimeMark {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(stampedAt ?? ''))
     throw new Error('Enter the date and time printed on the photo. Only time-marked photos are accepted as proof.');
-  if (stampedAt.slice(0, 10) !== day) throw new Error(`The time mark on the photo is ${stampedAt.replace('T', ' ')}, not ${day}. Use a photo taken that day.`);
+  if (stampedAt.slice(0, 10) !== day)
+    throw new Error(`The time mark on the photo is ${stampedAt.replace('T', ' ')}, not ${day}. Use a photo taken that day.`);
   if (`${stampedAt}:00` > now.slice(0, 19)) throw new Error('The time mark on the photo is later than now.');
   const cameraAt = exifTakenAt(dataUrl);
   if (!cameraAt) return { stampedAt, cameraAt, check: 'no_camera_time' };
-  if (cameraAt.slice(0, 10) !== day) throw new Error(`This photo was taken on ${cameraAt.slice(0, 10)} by the camera's own clock, not ${day}. Use a photo taken that day.`);
+  if (cameraAt.slice(0, 10) !== day)
+    throw new Error(`This photo was taken on ${cameraAt.slice(0, 10)} by the camera's own clock, not ${day}. Use a photo taken that day.`);
   const diff = Math.abs(Date.parse(`${cameraAt}Z`) - Date.parse(`${stampedAt}:00Z`)) / 60_000;
   return { stampedAt, cameraAt, check: diff <= TIME_MARK_TOLERANCE_MIN ? 'matches' : 'differs' };
 }

@@ -36,13 +36,20 @@ export function OpsGuide({ area }: { area: 'arms' | 'assets' }) {
       <div className="panel-head">
         <div>
           <h2>{en ? 'How to do it' : 'Panduan langkah demi langkah'}</h2>
-          <div className="muted small">{en ? 'Help only: it does not save or approve anything.' : 'Panduan sahaja: ia tidak menyimpan atau meluluskan apa-apa.'}</div>
+          <div className="muted small">
+            {en ? 'Help only: it does not save or approve anything.' : 'Panduan sahaja: ia tidak menyimpan atau meluluskan apa-apa.'}
+          </div>
         </div>
       </div>
       <div className="list">
         {cards.map((c) => (
           <div key={c.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
-            <button className="link-button" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)} style={{ textAlign: 'left' }}>
+            <button
+              className="link-button"
+              aria-expanded={open === c.id}
+              onClick={() => setOpen(open === c.id ? null : c.id)}
+              style={{ textAlign: 'left' }}
+            >
               <span style={{ fontWeight: 600 }}>{en ? c.title.en : c.title.bm}</span>
             </button>
             {open === c.id && (
@@ -55,7 +62,8 @@ export function OpsGuide({ area }: { area: 'arms' | 'assets' }) {
                   <ul style={{ margin: '4px 0 0 18px' }}>
                     {c.fields.map((x) => (
                       <li key={x.key}>
-                        {x.label} {x.required ? '' : en ? '(optional)' : '(pilihan)'} · <span className="muted">{en ? x.format.en : x.format.bm}</span>
+                        {x.label} {x.required ? '' : en ? '(optional)' : '(pilihan)'} ·{' '}
+                        <span className="muted">{en ? x.format.en : x.format.bm}</span>
                       </li>
                     ))}
                   </ul>
@@ -63,7 +71,11 @@ export function OpsGuide({ area }: { area: 'arms' | 'assets' }) {
                 {c.sources.map((s, i) => (
                   <div key={i}>
                     <strong>{en ? 'Documents and whom to ask' : 'Dokumen dan siapa ditanya'}:</strong> {t(s.what)}
-                    {s.askDesk === 'asset' ? <span className="muted"> · Asset Management</span> : s.askName ? <span className="muted"> · {s.askName}</span> : null}
+                    {s.askDesk === 'asset' ? (
+                      <span className="muted"> · Asset Management</span>
+                    ) : s.askName ? (
+                      <span className="muted"> · {s.askName}</span>
+                    ) : null}
                   </div>
                 ))}
                 {row('Diisi sekali sahaja', 'Entered once', c.enteredOnce)}

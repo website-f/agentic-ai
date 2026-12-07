@@ -5,12 +5,147 @@ import type { ClockAiResult, IsoPackQuery, HomeParcelOp, HomeParcelInput, HomeEs
 import { FW_GAP_READS, INTEGRITY_READS } from '@prima/core';
 import { MemoryArchiveBytes, keyInFill, keyInRulesRead, keyInStart, type KeyInAnyPaper } from '@prima/core';
 import { invalidateDutyContext } from '../duty/context';
-import { AccessDenied, BadRequest, MemoryStore, NotFound, PrimaService, RuleBlocked, dateOf, fromMs, demoPin, generateDataset, makeTestInhouseKey, sampleLabelToken, type ItemAction, type User, type ClientLostReason, type ProofInput, type ReportDef, testReceiptReader, type FinCloseAction, type FinPackKind, type FinPaymentAction, type FinRequestAction, type CmsServiceKind, ImportError, OrgLinkError, registeredRollouts, withOrgLinks, RULES, type FwPaper, QUALITY_OPS_ACTIONS, demoFwRecruitFiles, type TenderAttendanceKind, type OrgImportReceipt, type TenderPaperKind } from '@prima/core';
-import { type ExpenseInput, type PdpaCaseInput, type PdpaStepName, type ProductCertInput, type ProductInput, type VehicleRequestInput, type VehicleWorkInput, ApiError, type Api, type GateOpeningInput, type CmsSettingsPatch, type FollowUpInput, type LeaveInput, type Me, type PhotoInput, type TenderProtocolInput, type DispatchInput, type DetectionInput, type VideoInput, type PostLogInput, type GateInInput, type NeedsReviewInput, type SiteTaskInput, type DoSiteTaskInput, type ClientCodeInput, type ClientCheckInput, type ClientInspectionInput, type SelfAuditInput, type RbaCommitteeInput, type EthicsInput, type ItEwaste, type FinControlArea, type ArmsRequestAction, type ArmsRequestStepExtra, type AmBuyInput, type RaiseArmsRequestInput, type OfficeDeskInput, type WorkAdjustInput, type WorkReassignInput, type OfficerHoursInput, type CleaningRecordInput, type CleaningSetupInput, type CleaningProofInput, type StockLineInput, type CleaningSlipInput, type ClientWorkAckInput, type GuardTermsInput, type OpportunityInput, type SourceCheckInput, type WatchFindAnswer, type FwAddFromJaInput, type FwPaperInput, type AmBqActionInput, type PaperReadingResult, type SiteRunbookInput, type OpportunityChecklistReview } from './types';
-import type { TrainingAction, OrgUnitInput, VcRecordBody, DisciplineAppealDecision, PolicyCopyInput, RosterActName, StaffLangId, McClinicCheckInput } from './types';
+import {
+  AccessDenied,
+  BadRequest,
+  MemoryStore,
+  NotFound,
+  PrimaService,
+  RuleBlocked,
+  dateOf,
+  fromMs,
+  demoPin,
+  generateDataset,
+  makeTestInhouseKey,
+  sampleLabelToken,
+  type ItemAction,
+  type User,
+  type ClientLostReason,
+  type ProofInput,
+  type ReportDef,
+  testReceiptReader,
+  type FinCloseAction,
+  type FinPackKind,
+  type FinPaymentAction,
+  type FinRequestAction,
+  type CmsServiceKind,
+  ImportError,
+  OrgLinkError,
+  registeredRollouts,
+  withOrgLinks,
+  RULES,
+  type FwPaper,
+  QUALITY_OPS_ACTIONS,
+  demoFwRecruitFiles,
+  type TenderAttendanceKind,
+  type OrgImportReceipt,
+  type TenderPaperKind,
+} from '@prima/core';
+import {
+  type ExpenseInput,
+  type PdpaCaseInput,
+  type PdpaStepName,
+  type ProductCertInput,
+  type ProductInput,
+  type VehicleRequestInput,
+  type VehicleWorkInput,
+  ApiError,
+  type Api,
+  type GateOpeningInput,
+  type CmsSettingsPatch,
+  type FollowUpInput,
+  type LeaveInput,
+  type Me,
+  type PhotoInput,
+  type TenderProtocolInput,
+  type DispatchInput,
+  type DetectionInput,
+  type VideoInput,
+  type PostLogInput,
+  type GateInInput,
+  type NeedsReviewInput,
+  type SiteTaskInput,
+  type DoSiteTaskInput,
+  type ClientCodeInput,
+  type ClientCheckInput,
+  type ClientInspectionInput,
+  type SelfAuditInput,
+  type RbaCommitteeInput,
+  type EthicsInput,
+  type ItEwaste,
+  type FinControlArea,
+  type ArmsRequestAction,
+  type ArmsRequestStepExtra,
+  type AmBuyInput,
+  type RaiseArmsRequestInput,
+  type OfficeDeskInput,
+  type WorkAdjustInput,
+  type WorkReassignInput,
+  type OfficerHoursInput,
+  type CleaningRecordInput,
+  type CleaningSetupInput,
+  type CleaningProofInput,
+  type StockLineInput,
+  type CleaningSlipInput,
+  type ClientWorkAckInput,
+  type GuardTermsInput,
+  type OpportunityInput,
+  type SourceCheckInput,
+  type WatchFindAnswer,
+  type FwAddFromJaInput,
+  type FwPaperInput,
+  type AmBqActionInput,
+  type PaperReadingResult,
+  type SiteRunbookInput,
+  type OpportunityChecklistReview,
+} from './types';
+import type {
+  TrainingAction,
+  OrgUnitInput,
+  VcRecordBody,
+  DisciplineAppealDecision,
+  PolicyCopyInput,
+  RosterActName,
+  StaffLangId,
+  McClinicCheckInput,
+} from './types';
 
-const ROSTER_WRITES = new Set(['saveSiteCoverage', 'saveRosterDraft', 'rosterStep', 'recordRosterActual', 'proposeRosterCorrection', 'decideRosterCorrection', 'decideRosterAbsence', 'recordRosterBreak', 'confirmRosterBreak', 'recordRosterEvidence', 'proposeGuardAllowance', 'decideGuardAllowance', 'proposeLumpSum', 'approveLumpSum', 'setLumpSumSwitch', 'decideMyLumpSum', 'checkRosterEvidence']);
-const CLEANING_WRITES = new Set(['saveSetup', 'setMap', 'makePlan', 'publish', 'recordTasks', 'recordDelivery', 'receiveDelivery', 'stockCheck', 'recordClientAck', 'saveSiteKit', 'recordSiteKit', 'approveGift', 'recordTakeBack', 'confirmTakeBackReceipt', 'settleMissing']);
+const ROSTER_WRITES = new Set([
+  'saveSiteCoverage',
+  'saveRosterDraft',
+  'rosterStep',
+  'recordRosterActual',
+  'proposeRosterCorrection',
+  'decideRosterCorrection',
+  'decideRosterAbsence',
+  'recordRosterBreak',
+  'confirmRosterBreak',
+  'recordRosterEvidence',
+  'proposeGuardAllowance',
+  'decideGuardAllowance',
+  'proposeLumpSum',
+  'approveLumpSum',
+  'setLumpSumSwitch',
+  'decideMyLumpSum',
+  'checkRosterEvidence',
+]);
+const CLEANING_WRITES = new Set([
+  'saveSetup',
+  'setMap',
+  'makePlan',
+  'publish',
+  'recordTasks',
+  'recordDelivery',
+  'receiveDelivery',
+  'stockCheck',
+  'recordClientAck',
+  'saveSiteKit',
+  'recordSiteKit',
+  'approveGift',
+  'recordTakeBack',
+  'confirmTakeBackReceipt',
+  'settleMissing',
+]);
 
 const LOG_KEY = 'prima-demo-log-v1';
 const USER_KEY = 'prima-demo-user';
@@ -73,33 +208,798 @@ function toApiError(e: unknown): never {
 }
 
 type Mutations =
-  'startMarketingDesk' | 'addCompanyPaper' | 'setNoEntryReason' | 'recordTenderHours' | 'nameTenderAttendee' | 'sendTenderToIt' | 'answerTenderAiFlag' | 'startProposal' | 'recordTenderAttendance' | 'orgClose' | 'orgRead' | 'orgImport' | 'assign' | 'publish' | 'lockAttendance' | 'clockIn' | 'clockOut' | 'scan' | 'raiseCase' | 'addCasePhoto' | 'startSiteVisit' | 'addVisitPhoto' | 'closeSiteVisit' | 'siteSurveyReceive' | 'siteSurveyPhoto' | 'siteSurveyReview' | 'updateCase' | 'signOffCase' | 'createQuotation' | 'quotationAction' | 'correctQuotation' | 'updateTender' | 'setTenderProtocol' | 'doTenderStep' | 'staffClockIn' | 'registerFace' | 'staffFaceCheck' | 'decideFace' | 'removeFace' | 'addPublicHoliday' | 'removePublicHoliday' | 'setLeaveOverride' | 'setWfhAllowed' | 'requestFlex' | 'decideFlex' | 'recordHrFiling' | 'openHrCase' | 'hrCaseStep' | 'appointOshCoordinator' | 'setOshCoordinatorSees' | 'setArmsRfidRequired' | 'recordOfficeAssessment' | 'reportOshIncident' | 'recordOshReport' | 'recordTraining' | 'recordGuardPaper' | 'historyLookup' | 'markByLookup' | 'linkExistingRecords' | 'setRehire' | 'linkHistory' | 'separateHistory' | 'addOldEmployment' | 'carryHistoryPaper' | 'openAppraisal' | 'rateAppraisal' | 'commentAppraisal' | 'closeAppraisal' | 'publishPolicy' | 'setStaffOvertime' | 'updateHrLegalCheck' | 'acknowledgePolicy' | 'recordBriefingAcks' | 'screeningAct' | 'screeningRepeat' | 'decideProbation' | 'raiseVacancy' | 'vacancyStep' | 'advertStep' | 'addApplicant' | 'applicantStep' | 'prepareStaffMovement' | 'staffMovementStep' | 'cancelStaffMovement' | 'applyStaffMovement' | 'authoriseMovementLogin' | 'confirmMovementLogin' | 'applyDueStaffMovements' | 'saveAllowanceType' | 'requestAllowanceChange' | 'eaDraft' | 'employeeRegister' | 'staffSessionStart' | 'acceptConfidentiality' | 'setApprovalLimits' | 'setStaffLeaveVc' | 'recordVcConsent' | 'setCosCover' | 'setCashStandIn' | 'staffSessionEnd' | 'startSocsoClaim' | 'addSocsoDoc' | 'overrideSocsoDoc' | 'advanceSocsoClaim' | 'setSocsoRehab' | 'addSocsoAppointment' | 'addSocsoRestriction' | 'clearSocsoRestriction' | 'addSocsoCheckIn' | 'recordLindung' | 'verifyLindung' | 'addSocsoDependant' | 'addDependantPaper' | 'confirmDependantRoute' | 'recordDeathNotice' | 'addDependantPayment' | 'confirmDependantReceived' | 'assessDosh' | 'recordDoshImmediate' | 'recordDoshForm' | 'recordDoshClientTold' | 'submitFwRenewal' | 'recordFwPaper' | 'ackFwPaper' | 'addFwWorkerFromJa' | 'createTenderGroup' | 'recordTenderOpportunity' | 'enterTenderOpportunity' | 'addTenderSource' | 'loadTenderSourceStarter' | 'updateTenderSource' | 'recordTenderSourceCheck' | 'setTenderSourceWatch' | 'answerTenderWatchFind' | 'uploadHiringDoc' | 'updateHospitalClaim' | 'createFwmTask' | 'doneFwmTask' | 'reviewFwmTask' | 'recordFwCheck' | 'closeFwCheck' | 'openFwRecruitFile' | 'setFwRecruitTravel' | 'recordFwRecruitStep' | 'clearFwRecruitFile' | 'recordFwRecruitArrival' | 'stopFwRecruitFile' | 'addHostelBill' | 'hostelCheckIn' | 'recordRiskBriefing' | 'guardPhoneCodes' | 'setMyAlertPrefs' | 'hostelCheckOut' | 'requestHostelPayment' | 'checkHostelBill' | 'approveHostelBill' | 'uploadHostelSlip' | 'decideUtilityCharge' | 'ackUtilityNotice' | 'fileUtilityPaper' | 'submitStaffClaim' | 'addReceipts' | 'receiptAction' | 'headVerifyClaim' | 'prepareStaffPay' | 'setMyZakat' | 'loadStatTable' | 'checkStatTable' | 'setEmployerNos' | 'setFinPack' | 'finCreatePayment' | 'finPaymentStep' | 'finCooStep' | 'finCreateRequest' | 'finRequestStep' | 'finSetSettings' | 'finGapsAct' | 'finClearUnbilled' | 'finSetSiteTarget' | 'finSetSiteCosts' | 'addSitePnlEntry' | 'closeSitePnlMonth' | 'recordSiteTeamMark' | 'profitControlAct' | 'setSiteOverheadRates' | 'clearSiteCostFlags' | 'recordActCostCheck' | 'model4bHoldAct' | 'recordSpotCheck' | 'finSqlPostingAct' | 'finCloseStep' | 'finControlAction' | 'setMobItem' | 'setCmsService' | 'verifyCmsContact' | 'recordCmsTest' | 'acceptCmsService' | 'approveBranchSettlement' | 'addBranch' | 'branchAct' | 'branchSettlementAct' | 'insuranceClaimAct' | 'raiseItTicket' | 'reportItDevice' | 'websiteAction' | 'registerAction' | 'websiteSyncFeed' | 'corpFilingStep' | 'openCorpFiling' | 'setCorpFilingExec' | 'renewalStep' | 'saveCompanyFile' | 'addPanelFirm' | 'panelFirmStep' | 'adviserMoneyStep' | 'addDelegation' | 'delegationStep' | 'addCriticalRole' | 'placeLegalHold' | 'releaseLegalHold' | 'criticalRoleStep' | 'creditCheckLenderLicence' | 'ceoInstruct' | 'checkCompanyFile' | 'runCreditCheck' | 'creditDecide' | 'creditEnforcementStep' | 'creditRepayment' | 'creditChargeLodged' | 'creditStamped' | 'creditCorrectCollateral' | 'creditCorrectRecord' | 'creditDispute' | 'addCreditLoan' | 'corpAuditStep' | 'addSalesLead' | 'postDepreciation' | 'raiseActFinding' | 'actFindingStep' | 'recordActAudit' | 'assignActWork' | 'setActReportForm' | 'setActTiming' | 'recordActFieldCheck' | 'openActInvestigation' | 'addActEvidence' | 'actEvidence' | 'actInvestigationStep' | 'addActImprovement' | 'actImprovementStep' | 'amDisposalStep' | 'amLifeReview' | 'amBqAction' | 'amRecordPayment' | 'arishaSubmit' | 'arishaCommit' | 'arishaResubmit' | 'arishaReturn' | 'saveRecord' | 'decidePayChange' | 'savePayFormula' | 'decidePayFormula' | 'withdrawPayFormula' | 'setPayFormulaUse' | 'approveSiteHours' | 'savePayLaw' | 'setPublicHolidays' | 'amReversePayment' | 'amBankCash' | 'amFollowUp' | 'amDecideLetter' | 'salesLeadStep' | 'addLegalMatter' | 'legalMatterStep' | 'bcmRecord' | 'bcmDrill' | 'recordPdpaDpo' | 'addPdpaRequest' | 'pdpaRequestStep' | 'grcEvidence' | 'grcCheck' | 'recordOshAssessment' | 'submitWhistle' | 'whistleStep' | 'whistleReply' | 'whistleMessage' | 'declareGift' | 'decideGift' | 'addGovMandate' | 'govMandateStep' | 'raisePurRequest' | 'purStep' | 'purLinkItemSku' | 'addPurSupplier' | 'purSupplierStep' | 'stockIssue' | 'itemAct' | 'confirmMyItem' | 'handoverStep' | 'setManagementFee' | 'stockReturn' | 'raiseCorpChange' | 'decideCorpChange' | 'recordCorpBoard' | 'itTicketStep' | 'itAct' | 'armsPolicyAct' | 'officeAmAct' | 'kdnAct' | 'toolboxAct' | 'groupMonthAct' | 'autoReportAct' | 'registerAct' | 'siteSuppliesAct' | 'inventoryAct' | 'amRentalAct' | 'staffDirectoryAct' | 'setItOnboardingStep' | 'setItTenderItem' | 'setItAsset' | 'itMaintenance' | 'raiseItPurchase' | 'itPurchaseStep' | 'reviewBranchAction' | 'addBranchAgreement' | 'contractStep' | 'contractReview' | 'addContractVariation' | 'addContract' | 'addClientAccount' | 'setStaffPayLine' | 'staffPayStep' | 'staffPayFiled' | 'staffPayExport' | 'prepareGuardPay' | 'prepareGuardPayLater' | 'setGuardPayLine' | 'setGuardPayPreparers' | 'guardPayStep' | 'guardPayExport' | 'guardPayCash' | 'recordPayConsent' | 'approvePayConsent' | 'setStatutory' | 'setGuardAdvances' | 'changeGuardAdvance' | 'approveGuardAdvances' | 'payGuardAdvance' | 'recordGuardLoan' | 'guardLoanStep' | 'cosDecideClaim' | 'hrDecideClaim' | 'cooDecideClaim' | 'financePayClaim' | 'setClaimRate' | 'publishMemo' | 'withdrawMemo' | 'remindMemo' | 'changeMeeting' | 'cancelMeeting' | 'answerMeeting' | 'openPdpaCase' | 'requestVehicle' | 'recordVehicleRental' | 'endVehicleRental' | 'setVehicleRent' | 'moveVehicleUse' | 'setVehicleFuel' | 'addVehicleCard' | 'endVehicleCard' | 'recordFuel' | 'reviewFuel' | 'clientStep' | 'setOfficeDesks' | 'setCompanyRunBy' | 'clientInvoice' | 'clientWorkAck' | 'setInvoicePortal' | 'createClientShareLink' | 'revokeClientShareLink' | 'saveExpense' | 'prefillOfficeRequest' | 'submitExpense' | 'decideExpense' | 'startOffboarding' | 'setClientOwner' | 'addClientPerson' | 'updateClientPerson' | 'addClientRequest' | 'closeClientRequest' | 'decideClientRenewal' | 'sendClientRenewalOffer' | 'answerClientRenewal' | 'clientContact' | 'clientReport' | 'clientRating' | 'clientComplaint' | 'resolveClientComplaint' | 'clientBilling' | 'saveProduct' | 'saveProductCert' | 'decideVehicleRequest' | 'vehicleOut' | 'fleetRecordAct' | 'vehicleIn' | 'recordVehicleWork' | 'fileMonitoringConsent' | 'setLindungChoice' | 'setStaffPin' | 'closeAccess' | 'pdpaStep' | 'savePdpaRegisterItem' | 'setPdpaSettings' | 'pdpaRegisterStep' | 'recordPdpaConsent' | 'withdrawPdpaConsent' | 'pdpaBreachDetails' | 'recordInsurancePremium' | 'renewInsurancePolicy' | 'cancelInsurancePolicy' | 'readMemo' | 'staffClockOut' | 'staffPing' | 'remoteApply' | 'remotePlan' | 'remoteTask' | 'remoteCheckIn' | 'remoteReport' | 'remoteDecide' | 'remoteEnd' | 'remoteReview' | 'requestTimeSlip' | 'cancelTimeSlip' | 'decideTimeSlip' | 'requestOtClaim' | 'setHrList' | 'fwHostelAct' | 'shortStayAct' | 'recordPaperConsent' | 'setPaperConsentGate' | 'setFinalPay' | 'reportProblem' | 'replyProblem' | 'accountsAct' | 'setOpeningBalance' | 'checkOpeningBalance' | 'loadOpeningBalances' | 'addCompany' | 'orgImportOk' | 'decideUniformRequest' | 'requestUniform' | 'reportWarrantyFault' | 'checkWarrantyClaim' | 'sendWarrantyClaim' | 'closeWarrantyClaim' | 'cancelOtClaim' | 'decideOtClaim' | 'seenTimeSlip' | 'setTimeSlipApprover' | 'workCheckIn' | 'workTaskAdd' | 'workTaskDone' | 'workTaskLate' | 'workTaskReview' | 'workTaskReassign' | 'workTaskAdjust' | 'seenCooNotice' | 'helpAsk' | 'helpAnswer' | 'oneOnOneRecord' | 'playbookSignOff' | 'plannerSync' | 'branchCheckSubmit' | 'branchVisitRecord' | 'confirmTenderNa' | 'undoTenderStep' | 'planTenderStep' | 'decideTender' | 'setTenderRecord' | 'addTenderQuery' | 'setTenderQuery' | 'addTenderPapers' | 'setTenderBidFiles' | 'uploadTenderBidFile' | 'confirmTenderBidFile' | 'draftTenderChecklist' | 'reviewTenderChecklist' | 'verifyTender' | 'submitTender' | 'submitReport' | 'setReportDefs' | 'scheduleMeeting' | 'addMinutes' | 'checkMeetingSummary' | 'setMeetingAction' | 'setMeetingPrep' | 'issueFirearm' | 'returnFirearm' | 'planArmedJob' | 'updateArmedJob' | 'escalateFirearm' | 'countVault' | 'setPatrolInterval' | 'assignCmsShift' | 'updateCmsSettings' | 'approveCmsOvertime' | 'setCmsReadinessAnswer' | 'saveCmsReadinessDevice' | 'removeCmsReadinessDevice' | 'reviewCmsReadiness' | 'planCmsRoster' | 'recordCmsHandover' | 'giveCmsHandover' | 'cmsSeatClockIn' | 'cmsSeatClockOut' | 'releaseCmsSeat' | 'logCallback' | 'acknowledgeAlarm' | 'sendDispatch' | 'closeDispatch' | 'cancelDispatch' | 'simulateDetection' | 'dispatchSeen' | 'acknowledgeDispatch' | 'addDispatchPhoto' | 'addDispatchVideo' | 'replyDispatch' | 'addPostLog' | 'gateIn' | 'gateOut' | 'saveNeedsReview' | 'setSiteTask' | 'stopSiteTask' | 'setGateLog' | 'doSiteTask' | 'saveClientCode' | 'stopClientCode' | 'checkClientRequirement' | 'saveClientInspection' | 'fixInspectionLine' | 'saveSelfAudit' | 'nameRbaCommittee' | 'runRbaTrace' | 'settleRbaTraceRow' | 'signEthicsDeclaration' | 'reviewEthicsInterests' | 'fixSelfAuditLine' | 'followUpAttendance' | 'requestLeave' | 'decideLeave' | 'setMandatoryLeave' | 'closeLostItem' | 'logLostItem' | 'keyStep' | 'addKey' | 'endActing' | 'nameActing' | 'endWebSession' | 'endMyOtherWebSessions' | 'linkHiredApplicant' | 'reopenClientComplaint' | 'withdrawExpense' | 'callOffTrip' | 'payReviewAct' | 'companyStatusAct' | 'cancelArmedJob' | 'caseClientClaim' | 'caseInsurance' | 'confirmContractPrice' | 'withdrawFlex' | 'changeStaffClaim' | 'staffPayFixAct' | 'changeLeave' | 'closeAlarm' | 'requestTrip' | 'decideTrip' | 'whistleReview' | 'confirmStockLoss' | 'stockCount' | 'amDecideReversal' | 'reviewFalseAlarm' | 'reviewArmsRequest' | 'armsRequestStep' | 'raiseArmsRequest' | 'setArmsTrading' | 'amBuyRequest' | 'amBuyDecide' | 'amBuyReceived' | 'amBuyReprice' | 'amWhatsAppConsent' | 'amWhatsAppSettle' | 'amQueueRentReminders' | 'recordFwPlacement' | 'endFwPlacement' | 'setFwCostRate' | 'addFwCostLegalNote' | 'draftFwCostMonth' | 'decideFwCostCharges' | 'bookFwCostCharge' | 'askPoliceHelp' | 'assignPoliceHelp' | 'recordPoliceHelpOutcome' | 'answerPoliceHelp' | 'withdrawPoliceHelp' | 'cleaningOp' | 'rosterOp' | 'dutyOp' | 'addMobItem' | 'certifyContractRound' | 'renewContract' | 'linkContractClient' | 'qualityAction' | 'fwStatAct' | 'clientDiligenceAct' | 'siteInstructionsAct' | 'amExtrasAct' | 'jaSwitchAct' | 'jaImportStage' | 'jaSwitchSettings' | 'jaImportDecide' | 'setClientReport' | 'addPolicyCopy' | 'setMotherTongue' | 'lodgeDisciplineAppeal' | 'decideDisciplineAppeal' | 'orgSetLine' | 'orgSetHead' | 'orgPostsAct' | 'orgTrainingAct' | 'sharedLoginsAct' | 'pdpaOfficerAct' | 'assistantAct' | 'exportLog' | 'decideAgeException' | 'setGoodwillPrice' | 'jaUploadPay' | 'jaUploadRoster' | 'decideGoodwillSale' | 'fwGapsAct' | 'integrityAct' | 'staffEnterPlaceCode' | 'replaceCmsSeat' | 'uploadCmsRoster' | 'finSetRequestTypes' | 'finSetRequestSubmitter' | 'removeRecord' | 'restoreRecord' | 'saveContributionFile' | 'contributionFileDownloaded' | 'contributionFileSubmitted' | 'withdrawContributionFile' | 'importGuardPayLines' | 'orgSetUnit' | 'changeStaffJobTitle' | 'addFwWorker' | 'staffPings' | 'addShifts' | 'addTender' | 'finAddBankAccount' | 'finStartBooks' | 'finAddPaper' | 'startCompanyFile' | 'addCorpAudit' | 'addBcmSystem' | 'addGrcObligation' | 'addCorpFiling' | 'checkIn' | 'saveCheckinPlace' | 'ownerTestCheckin' | 'setCheckinPlaceActive' | 'setCheckinPolicy' | 'setCheckinRules' | 'decideCheckin' | 'decideClockPhoto' | 'addMeetingAction' | 'setBoardPay' | 'sitePostsFromContract' | 'sortTakeBack' | 'recordSharedOfficerRecharge' | 'setCompanyJobPages' | 'addLawyerAgreement' | 'recordBoardAnswer' | 'addOpportunityPapers' | 'reviewOpportunityChecklist' | 'setOpportunityFacts' | 'shareOpportunityBrief' | 'passTenderOpportunity' | 'recordTenderWatch' | 'model4bMonthApprove' | 'placeLocationHold' | 'releaseLocationHold' | 'jaPayLearnUse' | 'clockFilesAct' | 'waiveClientSlip' | 'siteRunbookAct' | 'recordMcClinicCheck' | 'setSignInCheck' | 'siteDeviceAct' | 'doTenderSteps' | 'tenderBotRead' | 'addTenderKkmChecklist' | 'setTenderKkm' | 'tenderBotFile' | 'tenderBidPack' | 'expenseToProcurement' | 'gateOpeningAct' | 'primaHomeSiteAct' | 'gateKeepSet' | 'gateRefusalSeen' | 'primaHomeGateSync' | 'gateWalkinAsk' | 'gateCallRequest' | 'gateRefuse' | 'homeParcelAct' | 'homeEstateAct' | 'homePanicStep' | 'setDuressPin' | 'homePanicCheck' | 'homeReportReply' | 'homeFiguresSend' | 'homeReportSend' | 'gateDrillRecord' | 'gateInsideCheck' | 'gateSettingsSet' | 'gateDayCheck' | 'gateSpotCheck';
+  | 'startMarketingDesk'
+  | 'addCompanyPaper'
+  | 'setNoEntryReason'
+  | 'recordTenderHours'
+  | 'nameTenderAttendee'
+  | 'sendTenderToIt'
+  | 'answerTenderAiFlag'
+  | 'startProposal'
+  | 'recordTenderAttendance'
+  | 'orgClose'
+  | 'orgRead'
+  | 'orgImport'
+  | 'assign'
+  | 'publish'
+  | 'lockAttendance'
+  | 'clockIn'
+  | 'clockOut'
+  | 'scan'
+  | 'raiseCase'
+  | 'addCasePhoto'
+  | 'startSiteVisit'
+  | 'addVisitPhoto'
+  | 'closeSiteVisit'
+  | 'siteSurveyReceive'
+  | 'siteSurveyPhoto'
+  | 'siteSurveyReview'
+  | 'updateCase'
+  | 'signOffCase'
+  | 'createQuotation'
+  | 'quotationAction'
+  | 'correctQuotation'
+  | 'updateTender'
+  | 'setTenderProtocol'
+  | 'doTenderStep'
+  | 'staffClockIn'
+  | 'registerFace'
+  | 'staffFaceCheck'
+  | 'decideFace'
+  | 'removeFace'
+  | 'addPublicHoliday'
+  | 'removePublicHoliday'
+  | 'setLeaveOverride'
+  | 'setWfhAllowed'
+  | 'requestFlex'
+  | 'decideFlex'
+  | 'recordHrFiling'
+  | 'openHrCase'
+  | 'hrCaseStep'
+  | 'appointOshCoordinator'
+  | 'setOshCoordinatorSees'
+  | 'setArmsRfidRequired'
+  | 'recordOfficeAssessment'
+  | 'reportOshIncident'
+  | 'recordOshReport'
+  | 'recordTraining'
+  | 'recordGuardPaper'
+  | 'historyLookup'
+  | 'markByLookup'
+  | 'linkExistingRecords'
+  | 'setRehire'
+  | 'linkHistory'
+  | 'separateHistory'
+  | 'addOldEmployment'
+  | 'carryHistoryPaper'
+  | 'openAppraisal'
+  | 'rateAppraisal'
+  | 'commentAppraisal'
+  | 'closeAppraisal'
+  | 'publishPolicy'
+  | 'setStaffOvertime'
+  | 'updateHrLegalCheck'
+  | 'acknowledgePolicy'
+  | 'recordBriefingAcks'
+  | 'screeningAct'
+  | 'screeningRepeat'
+  | 'decideProbation'
+  | 'raiseVacancy'
+  | 'vacancyStep'
+  | 'advertStep'
+  | 'addApplicant'
+  | 'applicantStep'
+  | 'prepareStaffMovement'
+  | 'staffMovementStep'
+  | 'cancelStaffMovement'
+  | 'applyStaffMovement'
+  | 'authoriseMovementLogin'
+  | 'confirmMovementLogin'
+  | 'applyDueStaffMovements'
+  | 'saveAllowanceType'
+  | 'requestAllowanceChange'
+  | 'eaDraft'
+  | 'employeeRegister'
+  | 'staffSessionStart'
+  | 'acceptConfidentiality'
+  | 'setApprovalLimits'
+  | 'setStaffLeaveVc'
+  | 'recordVcConsent'
+  | 'setCosCover'
+  | 'setCashStandIn'
+  | 'staffSessionEnd'
+  | 'startSocsoClaim'
+  | 'addSocsoDoc'
+  | 'overrideSocsoDoc'
+  | 'advanceSocsoClaim'
+  | 'setSocsoRehab'
+  | 'addSocsoAppointment'
+  | 'addSocsoRestriction'
+  | 'clearSocsoRestriction'
+  | 'addSocsoCheckIn'
+  | 'recordLindung'
+  | 'verifyLindung'
+  | 'addSocsoDependant'
+  | 'addDependantPaper'
+  | 'confirmDependantRoute'
+  | 'recordDeathNotice'
+  | 'addDependantPayment'
+  | 'confirmDependantReceived'
+  | 'assessDosh'
+  | 'recordDoshImmediate'
+  | 'recordDoshForm'
+  | 'recordDoshClientTold'
+  | 'submitFwRenewal'
+  | 'recordFwPaper'
+  | 'ackFwPaper'
+  | 'addFwWorkerFromJa'
+  | 'createTenderGroup'
+  | 'recordTenderOpportunity'
+  | 'enterTenderOpportunity'
+  | 'addTenderSource'
+  | 'loadTenderSourceStarter'
+  | 'updateTenderSource'
+  | 'recordTenderSourceCheck'
+  | 'setTenderSourceWatch'
+  | 'answerTenderWatchFind'
+  | 'uploadHiringDoc'
+  | 'updateHospitalClaim'
+  | 'createFwmTask'
+  | 'doneFwmTask'
+  | 'reviewFwmTask'
+  | 'recordFwCheck'
+  | 'closeFwCheck'
+  | 'openFwRecruitFile'
+  | 'setFwRecruitTravel'
+  | 'recordFwRecruitStep'
+  | 'clearFwRecruitFile'
+  | 'recordFwRecruitArrival'
+  | 'stopFwRecruitFile'
+  | 'addHostelBill'
+  | 'hostelCheckIn'
+  | 'recordRiskBriefing'
+  | 'guardPhoneCodes'
+  | 'setMyAlertPrefs'
+  | 'hostelCheckOut'
+  | 'requestHostelPayment'
+  | 'checkHostelBill'
+  | 'approveHostelBill'
+  | 'uploadHostelSlip'
+  | 'decideUtilityCharge'
+  | 'ackUtilityNotice'
+  | 'fileUtilityPaper'
+  | 'submitStaffClaim'
+  | 'addReceipts'
+  | 'receiptAction'
+  | 'headVerifyClaim'
+  | 'prepareStaffPay'
+  | 'setMyZakat'
+  | 'loadStatTable'
+  | 'checkStatTable'
+  | 'setEmployerNos'
+  | 'setFinPack'
+  | 'finCreatePayment'
+  | 'finPaymentStep'
+  | 'finCooStep'
+  | 'finCreateRequest'
+  | 'finRequestStep'
+  | 'finSetSettings'
+  | 'finGapsAct'
+  | 'finClearUnbilled'
+  | 'finSetSiteTarget'
+  | 'finSetSiteCosts'
+  | 'addSitePnlEntry'
+  | 'closeSitePnlMonth'
+  | 'recordSiteTeamMark'
+  | 'profitControlAct'
+  | 'setSiteOverheadRates'
+  | 'clearSiteCostFlags'
+  | 'recordActCostCheck'
+  | 'model4bHoldAct'
+  | 'recordSpotCheck'
+  | 'finSqlPostingAct'
+  | 'finCloseStep'
+  | 'finControlAction'
+  | 'setMobItem'
+  | 'setCmsService'
+  | 'verifyCmsContact'
+  | 'recordCmsTest'
+  | 'acceptCmsService'
+  | 'approveBranchSettlement'
+  | 'addBranch'
+  | 'branchAct'
+  | 'branchSettlementAct'
+  | 'insuranceClaimAct'
+  | 'raiseItTicket'
+  | 'reportItDevice'
+  | 'websiteAction'
+  | 'registerAction'
+  | 'websiteSyncFeed'
+  | 'corpFilingStep'
+  | 'openCorpFiling'
+  | 'setCorpFilingExec'
+  | 'renewalStep'
+  | 'saveCompanyFile'
+  | 'addPanelFirm'
+  | 'panelFirmStep'
+  | 'adviserMoneyStep'
+  | 'addDelegation'
+  | 'delegationStep'
+  | 'addCriticalRole'
+  | 'placeLegalHold'
+  | 'releaseLegalHold'
+  | 'criticalRoleStep'
+  | 'creditCheckLenderLicence'
+  | 'ceoInstruct'
+  | 'checkCompanyFile'
+  | 'runCreditCheck'
+  | 'creditDecide'
+  | 'creditEnforcementStep'
+  | 'creditRepayment'
+  | 'creditChargeLodged'
+  | 'creditStamped'
+  | 'creditCorrectCollateral'
+  | 'creditCorrectRecord'
+  | 'creditDispute'
+  | 'addCreditLoan'
+  | 'corpAuditStep'
+  | 'addSalesLead'
+  | 'postDepreciation'
+  | 'raiseActFinding'
+  | 'actFindingStep'
+  | 'recordActAudit'
+  | 'assignActWork'
+  | 'setActReportForm'
+  | 'setActTiming'
+  | 'recordActFieldCheck'
+  | 'openActInvestigation'
+  | 'addActEvidence'
+  | 'actEvidence'
+  | 'actInvestigationStep'
+  | 'addActImprovement'
+  | 'actImprovementStep'
+  | 'amDisposalStep'
+  | 'amLifeReview'
+  | 'amBqAction'
+  | 'amRecordPayment'
+  | 'arishaSubmit'
+  | 'arishaCommit'
+  | 'arishaResubmit'
+  | 'arishaReturn'
+  | 'saveRecord'
+  | 'decidePayChange'
+  | 'savePayFormula'
+  | 'decidePayFormula'
+  | 'withdrawPayFormula'
+  | 'setPayFormulaUse'
+  | 'approveSiteHours'
+  | 'savePayLaw'
+  | 'setPublicHolidays'
+  | 'amReversePayment'
+  | 'amBankCash'
+  | 'amFollowUp'
+  | 'amDecideLetter'
+  | 'salesLeadStep'
+  | 'addLegalMatter'
+  | 'legalMatterStep'
+  | 'bcmRecord'
+  | 'bcmDrill'
+  | 'recordPdpaDpo'
+  | 'addPdpaRequest'
+  | 'pdpaRequestStep'
+  | 'grcEvidence'
+  | 'grcCheck'
+  | 'recordOshAssessment'
+  | 'submitWhistle'
+  | 'whistleStep'
+  | 'whistleReply'
+  | 'whistleMessage'
+  | 'declareGift'
+  | 'decideGift'
+  | 'addGovMandate'
+  | 'govMandateStep'
+  | 'raisePurRequest'
+  | 'purStep'
+  | 'purLinkItemSku'
+  | 'addPurSupplier'
+  | 'purSupplierStep'
+  | 'stockIssue'
+  | 'itemAct'
+  | 'confirmMyItem'
+  | 'handoverStep'
+  | 'setManagementFee'
+  | 'stockReturn'
+  | 'raiseCorpChange'
+  | 'decideCorpChange'
+  | 'recordCorpBoard'
+  | 'itTicketStep'
+  | 'itAct'
+  | 'armsPolicyAct'
+  | 'officeAmAct'
+  | 'kdnAct'
+  | 'toolboxAct'
+  | 'groupMonthAct'
+  | 'autoReportAct'
+  | 'registerAct'
+  | 'siteSuppliesAct'
+  | 'inventoryAct'
+  | 'amRentalAct'
+  | 'staffDirectoryAct'
+  | 'setItOnboardingStep'
+  | 'setItTenderItem'
+  | 'setItAsset'
+  | 'itMaintenance'
+  | 'raiseItPurchase'
+  | 'itPurchaseStep'
+  | 'reviewBranchAction'
+  | 'addBranchAgreement'
+  | 'contractStep'
+  | 'contractReview'
+  | 'addContractVariation'
+  | 'addContract'
+  | 'addClientAccount'
+  | 'setStaffPayLine'
+  | 'staffPayStep'
+  | 'staffPayFiled'
+  | 'staffPayExport'
+  | 'prepareGuardPay'
+  | 'prepareGuardPayLater'
+  | 'setGuardPayLine'
+  | 'setGuardPayPreparers'
+  | 'guardPayStep'
+  | 'guardPayExport'
+  | 'guardPayCash'
+  | 'recordPayConsent'
+  | 'approvePayConsent'
+  | 'setStatutory'
+  | 'setGuardAdvances'
+  | 'changeGuardAdvance'
+  | 'approveGuardAdvances'
+  | 'payGuardAdvance'
+  | 'recordGuardLoan'
+  | 'guardLoanStep'
+  | 'cosDecideClaim'
+  | 'hrDecideClaim'
+  | 'cooDecideClaim'
+  | 'financePayClaim'
+  | 'setClaimRate'
+  | 'publishMemo'
+  | 'withdrawMemo'
+  | 'remindMemo'
+  | 'changeMeeting'
+  | 'cancelMeeting'
+  | 'answerMeeting'
+  | 'openPdpaCase'
+  | 'requestVehicle'
+  | 'recordVehicleRental'
+  | 'endVehicleRental'
+  | 'setVehicleRent'
+  | 'moveVehicleUse'
+  | 'setVehicleFuel'
+  | 'addVehicleCard'
+  | 'endVehicleCard'
+  | 'recordFuel'
+  | 'reviewFuel'
+  | 'clientStep'
+  | 'setOfficeDesks'
+  | 'setCompanyRunBy'
+  | 'clientInvoice'
+  | 'clientWorkAck'
+  | 'setInvoicePortal'
+  | 'createClientShareLink'
+  | 'revokeClientShareLink'
+  | 'saveExpense'
+  | 'prefillOfficeRequest'
+  | 'submitExpense'
+  | 'decideExpense'
+  | 'startOffboarding'
+  | 'setClientOwner'
+  | 'addClientPerson'
+  | 'updateClientPerson'
+  | 'addClientRequest'
+  | 'closeClientRequest'
+  | 'decideClientRenewal'
+  | 'sendClientRenewalOffer'
+  | 'answerClientRenewal'
+  | 'clientContact'
+  | 'clientReport'
+  | 'clientRating'
+  | 'clientComplaint'
+  | 'resolveClientComplaint'
+  | 'clientBilling'
+  | 'saveProduct'
+  | 'saveProductCert'
+  | 'decideVehicleRequest'
+  | 'vehicleOut'
+  | 'fleetRecordAct'
+  | 'vehicleIn'
+  | 'recordVehicleWork'
+  | 'fileMonitoringConsent'
+  | 'setLindungChoice'
+  | 'setStaffPin'
+  | 'closeAccess'
+  | 'pdpaStep'
+  | 'savePdpaRegisterItem'
+  | 'setPdpaSettings'
+  | 'pdpaRegisterStep'
+  | 'recordPdpaConsent'
+  | 'withdrawPdpaConsent'
+  | 'pdpaBreachDetails'
+  | 'recordInsurancePremium'
+  | 'renewInsurancePolicy'
+  | 'cancelInsurancePolicy'
+  | 'readMemo'
+  | 'staffClockOut'
+  | 'staffPing'
+  | 'remoteApply'
+  | 'remotePlan'
+  | 'remoteTask'
+  | 'remoteCheckIn'
+  | 'remoteReport'
+  | 'remoteDecide'
+  | 'remoteEnd'
+  | 'remoteReview'
+  | 'requestTimeSlip'
+  | 'cancelTimeSlip'
+  | 'decideTimeSlip'
+  | 'requestOtClaim'
+  | 'setHrList'
+  | 'fwHostelAct'
+  | 'shortStayAct'
+  | 'recordPaperConsent'
+  | 'setPaperConsentGate'
+  | 'setFinalPay'
+  | 'reportProblem'
+  | 'replyProblem'
+  | 'accountsAct'
+  | 'setOpeningBalance'
+  | 'checkOpeningBalance'
+  | 'loadOpeningBalances'
+  | 'addCompany'
+  | 'orgImportOk'
+  | 'decideUniformRequest'
+  | 'requestUniform'
+  | 'reportWarrantyFault'
+  | 'checkWarrantyClaim'
+  | 'sendWarrantyClaim'
+  | 'closeWarrantyClaim'
+  | 'cancelOtClaim'
+  | 'decideOtClaim'
+  | 'seenTimeSlip'
+  | 'setTimeSlipApprover'
+  | 'workCheckIn'
+  | 'workTaskAdd'
+  | 'workTaskDone'
+  | 'workTaskLate'
+  | 'workTaskReview'
+  | 'workTaskReassign'
+  | 'workTaskAdjust'
+  | 'seenCooNotice'
+  | 'helpAsk'
+  | 'helpAnswer'
+  | 'oneOnOneRecord'
+  | 'playbookSignOff'
+  | 'plannerSync'
+  | 'branchCheckSubmit'
+  | 'branchVisitRecord'
+  | 'confirmTenderNa'
+  | 'undoTenderStep'
+  | 'planTenderStep'
+  | 'decideTender'
+  | 'setTenderRecord'
+  | 'addTenderQuery'
+  | 'setTenderQuery'
+  | 'addTenderPapers'
+  | 'setTenderBidFiles'
+  | 'uploadTenderBidFile'
+  | 'confirmTenderBidFile'
+  | 'draftTenderChecklist'
+  | 'reviewTenderChecklist'
+  | 'verifyTender'
+  | 'submitTender'
+  | 'submitReport'
+  | 'setReportDefs'
+  | 'scheduleMeeting'
+  | 'addMinutes'
+  | 'checkMeetingSummary'
+  | 'setMeetingAction'
+  | 'setMeetingPrep'
+  | 'issueFirearm'
+  | 'returnFirearm'
+  | 'planArmedJob'
+  | 'updateArmedJob'
+  | 'escalateFirearm'
+  | 'countVault'
+  | 'setPatrolInterval'
+  | 'assignCmsShift'
+  | 'updateCmsSettings'
+  | 'approveCmsOvertime'
+  | 'setCmsReadinessAnswer'
+  | 'saveCmsReadinessDevice'
+  | 'removeCmsReadinessDevice'
+  | 'reviewCmsReadiness'
+  | 'planCmsRoster'
+  | 'recordCmsHandover'
+  | 'giveCmsHandover'
+  | 'cmsSeatClockIn'
+  | 'cmsSeatClockOut'
+  | 'releaseCmsSeat'
+  | 'logCallback'
+  | 'acknowledgeAlarm'
+  | 'sendDispatch'
+  | 'closeDispatch'
+  | 'cancelDispatch'
+  | 'simulateDetection'
+  | 'dispatchSeen'
+  | 'acknowledgeDispatch'
+  | 'addDispatchPhoto'
+  | 'addDispatchVideo'
+  | 'replyDispatch'
+  | 'addPostLog'
+  | 'gateIn'
+  | 'gateOut'
+  | 'saveNeedsReview'
+  | 'setSiteTask'
+  | 'stopSiteTask'
+  | 'setGateLog'
+  | 'doSiteTask'
+  | 'saveClientCode'
+  | 'stopClientCode'
+  | 'checkClientRequirement'
+  | 'saveClientInspection'
+  | 'fixInspectionLine'
+  | 'saveSelfAudit'
+  | 'nameRbaCommittee'
+  | 'runRbaTrace'
+  | 'settleRbaTraceRow'
+  | 'signEthicsDeclaration'
+  | 'reviewEthicsInterests'
+  | 'fixSelfAuditLine'
+  | 'followUpAttendance'
+  | 'requestLeave'
+  | 'decideLeave'
+  | 'setMandatoryLeave'
+  | 'closeLostItem'
+  | 'logLostItem'
+  | 'keyStep'
+  | 'addKey'
+  | 'endActing'
+  | 'nameActing'
+  | 'endWebSession'
+  | 'endMyOtherWebSessions'
+  | 'linkHiredApplicant'
+  | 'reopenClientComplaint'
+  | 'withdrawExpense'
+  | 'callOffTrip'
+  | 'payReviewAct'
+  | 'companyStatusAct'
+  | 'cancelArmedJob'
+  | 'caseClientClaim'
+  | 'caseInsurance'
+  | 'confirmContractPrice'
+  | 'withdrawFlex'
+  | 'changeStaffClaim'
+  | 'staffPayFixAct'
+  | 'changeLeave'
+  | 'closeAlarm'
+  | 'requestTrip'
+  | 'decideTrip'
+  | 'whistleReview'
+  | 'confirmStockLoss'
+  | 'stockCount'
+  | 'amDecideReversal'
+  | 'reviewFalseAlarm'
+  | 'reviewArmsRequest'
+  | 'armsRequestStep'
+  | 'raiseArmsRequest'
+  | 'setArmsTrading'
+  | 'amBuyRequest'
+  | 'amBuyDecide'
+  | 'amBuyReceived'
+  | 'amBuyReprice'
+  | 'amWhatsAppConsent'
+  | 'amWhatsAppSettle'
+  | 'amQueueRentReminders'
+  | 'recordFwPlacement'
+  | 'endFwPlacement'
+  | 'setFwCostRate'
+  | 'addFwCostLegalNote'
+  | 'draftFwCostMonth'
+  | 'decideFwCostCharges'
+  | 'bookFwCostCharge'
+  | 'askPoliceHelp'
+  | 'assignPoliceHelp'
+  | 'recordPoliceHelpOutcome'
+  | 'answerPoliceHelp'
+  | 'withdrawPoliceHelp'
+  | 'cleaningOp'
+  | 'rosterOp'
+  | 'dutyOp'
+  | 'addMobItem'
+  | 'certifyContractRound'
+  | 'renewContract'
+  | 'linkContractClient'
+  | 'qualityAction'
+  | 'fwStatAct'
+  | 'clientDiligenceAct'
+  | 'siteInstructionsAct'
+  | 'amExtrasAct'
+  | 'jaSwitchAct'
+  | 'jaImportStage'
+  | 'jaSwitchSettings'
+  | 'jaImportDecide'
+  | 'setClientReport'
+  | 'addPolicyCopy'
+  | 'setMotherTongue'
+  | 'lodgeDisciplineAppeal'
+  | 'decideDisciplineAppeal'
+  | 'orgSetLine'
+  | 'orgSetHead'
+  | 'orgPostsAct'
+  | 'orgTrainingAct'
+  | 'sharedLoginsAct'
+  | 'pdpaOfficerAct'
+  | 'assistantAct'
+  | 'exportLog'
+  | 'decideAgeException'
+  | 'setGoodwillPrice'
+  | 'jaUploadPay'
+  | 'jaUploadRoster'
+  | 'decideGoodwillSale'
+  | 'fwGapsAct'
+  | 'integrityAct'
+  | 'staffEnterPlaceCode'
+  | 'replaceCmsSeat'
+  | 'uploadCmsRoster'
+  | 'finSetRequestTypes'
+  | 'finSetRequestSubmitter'
+  | 'removeRecord'
+  | 'restoreRecord'
+  | 'saveContributionFile'
+  | 'contributionFileDownloaded'
+  | 'contributionFileSubmitted'
+  | 'withdrawContributionFile'
+  | 'importGuardPayLines'
+  | 'orgSetUnit'
+  | 'changeStaffJobTitle'
+  | 'addFwWorker'
+  | 'staffPings'
+  | 'addShifts'
+  | 'addTender'
+  | 'finAddBankAccount'
+  | 'finStartBooks'
+  | 'finAddPaper'
+  | 'startCompanyFile'
+  | 'addCorpAudit'
+  | 'addBcmSystem'
+  | 'addGrcObligation'
+  | 'addCorpFiling'
+  | 'checkIn'
+  | 'saveCheckinPlace'
+  | 'ownerTestCheckin'
+  | 'setCheckinPlaceActive'
+  | 'setCheckinPolicy'
+  | 'setCheckinRules'
+  | 'decideCheckin'
+  | 'decideClockPhoto'
+  | 'addMeetingAction'
+  | 'setBoardPay'
+  | 'sitePostsFromContract'
+  | 'sortTakeBack'
+  | 'recordSharedOfficerRecharge'
+  | 'setCompanyJobPages'
+  | 'addLawyerAgreement'
+  | 'recordBoardAnswer'
+  | 'addOpportunityPapers'
+  | 'reviewOpportunityChecklist'
+  | 'setOpportunityFacts'
+  | 'shareOpportunityBrief'
+  | 'passTenderOpportunity'
+  | 'recordTenderWatch'
+  | 'model4bMonthApprove'
+  | 'placeLocationHold'
+  | 'releaseLocationHold'
+  | 'jaPayLearnUse'
+  | 'clockFilesAct'
+  | 'waiveClientSlip'
+  | 'siteRunbookAct'
+  | 'recordMcClinicCheck'
+  | 'setSignInCheck'
+  | 'siteDeviceAct'
+  | 'doTenderSteps'
+  | 'tenderBotRead'
+  | 'addTenderKkmChecklist'
+  | 'setTenderKkm'
+  | 'tenderBotFile'
+  | 'tenderBidPack'
+  | 'expenseToProcurement'
+  | 'gateOpeningAct'
+  | 'primaHomeSiteAct'
+  | 'gateKeepSet'
+  | 'gateRefusalSeen'
+  | 'primaHomeGateSync'
+  | 'gateWalkinAsk'
+  | 'gateCallRequest'
+  | 'gateRefuse'
+  | 'homeParcelAct'
+  | 'homeEstateAct'
+  | 'homePanicStep'
+  | 'setDuressPin'
+  | 'homePanicCheck'
+  | 'homeReportReply'
+  | 'homeFiguresSend'
+  | 'homeReportSend'
+  | 'gateDrillRecord'
+  | 'gateInsideCheck'
+  | 'gateSettingsSet'
+  | 'gateDayCheck'
+  | 'gateSpotCheck';
 
 export class DemoApi implements Api {
-  async m365Call(): Promise<unknown> { throw new Error('Microsoft integration requires the signed-in server app.'); }
+  async m365Call(): Promise<unknown> {
+    throw new Error('Microsoft integration requires the signed-in server app.');
+  }
   readonly mode = 'demo' as const;
   // Demo never fabricates access checks or reads a live provider.
-  itExtractionStatus(): ReturnType<Api['itExtractionStatus']> { return Promise.resolve({enabled:false,configured:false,permitted:false,sourceTypes:[],dataClasses:[],previewOnly:true}); }
-  itExtractionPreview(): ReturnType<Api['itExtractionPreview']> { return Promise.reject(new Error('AI extraction is disabled in demo mode.')); }
-  // Suggested drafts are off on the test link: it never calls a model or invents a suggestion.
-  keyInStatus(): ReturnType<Api['keyInStatus']> { return Promise.resolve({ allowed: true, online: false, consentVersion: 'key-in-v1' }); }
-  quoteSheetStatus(): ReturnType<Api['quoteSheetStatus']> { return Promise.resolve({ allowed: true, ai: false, left: 0 }); }
-  quoteSheetAi(): ReturnType<Api['quoteSheetAi']> { return Promise.reject(new Error('The AI is not part of the test link.')); }
-  /** The demo runs the same fixed rules in the browser; the online reader is never part of the demo. */
-  keyInRead(paper: KeyInAnyPaper, ask: { text: string; typed?: Record<string, unknown>; prima?: Record<string, unknown> }): ReturnType<Api['keyInRead']> {
-    return Promise.resolve({ paper, origin: 'suggestion', unverified: true, savedRecords: 0, fields: keyInFill(keyInStart(paper, ask.typed, ask.prima), keyInRulesRead(paper, ask.text)), online: 'off' });
+  itExtractionStatus(): ReturnType<Api['itExtractionStatus']> {
+    return Promise.resolve({ enabled: false, configured: false, permitted: false, sourceTypes: [], dataClasses: [], previewOnly: true });
   }
-  draftHelpStatus(): ReturnType<Api['draftHelpStatus']> { return Promise.resolve({ on: false, kinds: [], consentVersion: 'draft-help-v1' }); }
-  draftHelpSuggest(): ReturnType<Api['draftHelpSuggest']> { return Promise.reject(new Error('Suggested drafts are not switched on.')); }
+  itExtractionPreview(): ReturnType<Api['itExtractionPreview']> {
+    return Promise.reject(new Error('AI extraction is disabled in demo mode.'));
+  }
+  // Suggested drafts are off on the test link: it never calls a model or invents a suggestion.
+  keyInStatus(): ReturnType<Api['keyInStatus']> {
+    return Promise.resolve({ allowed: true, online: false, consentVersion: 'key-in-v1' });
+  }
+  quoteSheetStatus(): ReturnType<Api['quoteSheetStatus']> {
+    return Promise.resolve({ allowed: true, ai: false, left: 0 });
+  }
+  quoteSheetAi(): ReturnType<Api['quoteSheetAi']> {
+    return Promise.reject(new Error('The AI is not part of the test link.'));
+  }
+  /** The demo runs the same fixed rules in the browser; the online reader is never part of the demo. */
+  keyInRead(
+    paper: KeyInAnyPaper,
+    ask: { text: string; typed?: Record<string, unknown>; prima?: Record<string, unknown> },
+  ): ReturnType<Api['keyInRead']> {
+    return Promise.resolve({
+      paper,
+      origin: 'suggestion',
+      unverified: true,
+      savedRecords: 0,
+      fields: keyInFill(keyInStart(paper, ask.typed, ask.prima), keyInRulesRead(paper, ask.text)),
+      online: 'off',
+    });
+  }
+  draftHelpStatus(): ReturnType<Api['draftHelpStatus']> {
+    return Promise.resolve({ on: false, kinds: [], consentVersion: 'draft-help-v1' });
+  }
+  draftHelpSuggest(): ReturnType<Api['draftHelpSuggest']> {
+    return Promise.reject(new Error('Suggested drafts are not switched on.'));
+  }
 
-  async sharePointRequestPreview(_url: string): Promise<import('./connections').ConnectionRequestPreview> { throw new Error('Connection requests require the signed-in server app.'); }
-  async sharePointRequest(_url: string, _requestId: string): Promise<import('./connections').ConnectionRequestReceipt> { throw new Error('Connection requests require the signed-in server app.'); }
-  async sharePointRequests(): Promise<Awaited<ReturnType<Api['sharePointRequests']>>> { return {serviceId:'sharepoint',userId:(await this.user()).id,requests:[]}; }
+  async sharePointRequestPreview(_url: string): Promise<import('./connections').ConnectionRequestPreview> {
+    throw new Error('Connection requests require the signed-in server app.');
+  }
+  async sharePointRequest(_url: string, _requestId: string): Promise<import('./connections').ConnectionRequestReceipt> {
+    throw new Error('Connection requests require the signed-in server app.');
+  }
+  async sharePointRequests(): Promise<Awaited<ReturnType<Api['sharePointRequests']>>> {
+    return { serviceId: 'sharepoint', userId: (await this.user()).id, requests: [] };
+  }
 
-  async sharePointStatus(): ReturnType<Api['sharePointStatus']> { return { serviceId: 'sharepoint', userId: (await this.user()).id, status: 'NotConfigured', sites: [] }; }
-  sharePointCheck(): ReturnType<Api['sharePointCheck']> { return Promise.reject(new ApiError('SharePoint is not configured in the demo.', 503, [])); }
-  sharePointLibraries(): ReturnType<Api['sharePointLibraries']> { return Promise.reject(new ApiError('SharePoint is not configured in the demo.', 503, [])); }
-  sharePointItems(): ReturnType<Api['sharePointItems']> { return Promise.reject(new ApiError('SharePoint is not configured in the demo.', 503, [])); }
+  async sharePointStatus(): ReturnType<Api['sharePointStatus']> {
+    return { serviceId: 'sharepoint', userId: (await this.user()).id, status: 'NotConfigured', sites: [] };
+  }
+  sharePointCheck(): ReturnType<Api['sharePointCheck']> {
+    return Promise.reject(new ApiError('SharePoint is not configured in the demo.', 503, []));
+  }
+  sharePointLibraries(): ReturnType<Api['sharePointLibraries']> {
+    return Promise.reject(new ApiError('SharePoint is not configured in the demo.', 503, []));
+  }
+  sharePointItems(): ReturnType<Api['sharePointItems']> {
+    return Promise.reject(new ApiError('SharePoint is not configured in the demo.', 503, []));
+  }
 
   readonly org: import('./types').OrgClient = {
     guide: () => this.read(async (s, u) => s.guideCards(u)),
@@ -107,10 +1007,14 @@ export class DemoApi implements Api {
     inbox: (offset = 0) => this.read((s, u) => s.orgLinks.inbox(u, { offset })).catch(orgError),
     close: (taskId, outcome, note) => this.write<unknown>('orgClose', [taskId, outcome, note]).catch(orgError),
     read: (taskId) => this.write<unknown>('orgRead', [taskId]).catch(orgError),
-    map: () => this.read((s, u) => s.orgLinks.map(u)).then((m) => ({ ...m, rollouts: registeredRollouts() })).catch(orgError),
+    map: () =>
+      this.read((s, u) => s.orgLinks.map(u))
+        .then((m) => ({ ...m, rollouts: registeredRollouts() }))
+        .catch(orgError),
     importTemplate: (kind) => this.read(async (s) => s.orgImport.template(kind)).catch(orgError),
     importPreview: (kind, companyId, csv, opts) => this.read((s, u) => s.orgImport.preview(u, kind, companyId, csv, opts)).catch(orgError),
-    importCommit: (kind, companyId, csv, fingerprint, opts) => this.write<OrgImportReceipt>('orgImport', [kind, companyId, csv, fingerprint, opts]).catch(orgError),
+    importCommit: (kind, companyId, csv, fingerprint, opts) =>
+      this.write<OrgImportReceipt>('orgImport', [kind, companyId, csv, fingerprint, opts]).catch(orgError),
     // P90: no AI in the demo build; the in-browser matcher does the work.
     importAiState: async () => ({ on: false }),
     importAiColumns: async () => ({ matches: [], source: 'none' }),
@@ -637,7 +1541,10 @@ export class DemoApi implements Api {
       case 'hostelCheckIn':
         return this.svc.hostelCheckIn(u, { hostelId: a[0], personId: a[1], from: a[2] });
       case 'hostelCheckOut':
-        return this.svc.hostelCheckOut(u, Object.assign({ stayId: a[0] as string }, a[1] as object) as unknown as Parameters<PrimaService['hostelCheckOut']>[1]);
+        return this.svc.hostelCheckOut(
+          u,
+          Object.assign({ stayId: a[0] as string }, a[1] as object) as unknown as Parameters<PrimaService['hostelCheckOut']>[1],
+        );
       case 'requestHostelPayment':
         return this.svc.requestHostelPayment(u, a[0], a[1]);
       case 'checkHostelBill':
@@ -711,7 +1618,18 @@ export class DemoApi implements Api {
         return this.svc.training.receiveHandover(u, input);
       }
       case 'orgPostsAct':
-        return a[0] === 'set' ? this.svc.posts.setPost(u, a[1]) : a[0] === 'clear' ? this.svc.posts.clearPost(u, a[1]) : a[0] === 'sector' ? this.svc.posts.setSector(u, a[1]) : a[0] === 'plan' ? this.svc.posts.setPlan(u, a[1]) : this.svc.posts.setNote(u, a[1]);
+        if (a[0] === 'custom') return this.svc.posts.setCustom(u, a[1]);
+        if (a[0] === 'custom-hold') return this.svc.posts.holdCustom(u, a[1]);
+        if (a[0] === 'custom-end') return this.svc.posts.endCustom(u, a[1]);
+        return a[0] === 'set'
+          ? this.svc.posts.setPost(u, a[1])
+          : a[0] === 'clear'
+            ? this.svc.posts.clearPost(u, a[1])
+            : a[0] === 'sector'
+              ? this.svc.posts.setSector(u, a[1])
+              : a[0] === 'plan'
+                ? this.svc.posts.setPlan(u, a[1])
+                : this.svc.posts.setNote(u, a[1]);
       case 'replyProblem':
         return this.svc.problems.reply(u, a[0], a[1]);
       case 'setFinalPay':
@@ -783,10 +1701,15 @@ export class DemoApi implements Api {
           case 'voDecide':
             return this.svc.amVoDecide(u, id, i.voId, i.approve, i.note);
         }
-        throw new Error("Unknown BQ step.");
+        throw new Error('Unknown BQ step.');
       }
       case 'arishaSubmit':
-        return this.svc.arishaDrafts.submit(u, a[0], a[1], (a[0] as Parameters<Api['arishaSubmit']>[0])?.type === 'record' ? 'arisha' : 'human');
+        return this.svc.arishaDrafts.submit(
+          u,
+          a[0],
+          a[1],
+          (a[0] as Parameters<Api['arishaSubmit']>[0])?.type === 'record' ? 'arisha' : 'human',
+        );
       case 'arishaCommit':
         return this.svc.arishaDrafts.commit(u, a[0], a[1]);
       case 'arishaResubmit':
@@ -1105,7 +2028,8 @@ export class DemoApi implements Api {
         if (kind === 'am') return this.svc.finance.delegateToAm(u, b);
         if (kind === 'prepare') return this.svc.financePayouts.prepare(u, b);
         if (kind === 'record') return this.svc.recordPayout(u, b);
-        if (kind === 'journal') return this.svc.financePayouts.journal(u, String(b.companyId), String(b.payoutId), b.action === 'check' ? 'check' : 'enter', b);
+        if (kind === 'journal')
+          return this.svc.financePayouts.journal(u, String(b.companyId), String(b.payoutId), b.action === 'check' ? 'check' : 'enter', b);
         throw new Error('Unknown Finance action');
       }
       case 'finSetSettings':
@@ -1122,7 +2046,46 @@ export class DemoApi implements Api {
         return this.svc.finance.cooStep(u, a[0], a[1], a[2], a[3]);
       case 'finControlAction': {
         const c = this.svc.financeControls;
-        const fn = { payees: c.payeeAction, statements: c.statementAction, ageing: c.ageingAction, figures: c.figuresAction, coa: c.coaAction, sql: c.sqlAction, sst: c.sstAction, plan: c.planAction, einvoice: c.einvoiceAction, ar: c.arAction, bankrec: c.bankRecAction, regular: c.regularAction, guarantees: c.guaranteeAction, tax: c.taxAction, mandates: c.mandateAction, advances: c.advanceAction, petty: c.pettyAction, cards: c.cardAction, billing: c.billingAction, govt: c.govtAction, moneyin: c.moneyInAction, stamp: c.stampAction, dailycash: c.dailyCashAction, exceptionalcash: c.exceptionalCashAction, arrivalcash: c.arrivalCashAction, intercompany: c.icAction, cash13: c.cash13Action, pack: c.packAction, hostel: c.hostelAction, deposits: c.depositAction, fd: c.fdAction, charges: c.chargeAction, wht: c.whtAction, schedules: c.scheduleAction, assets: c.assetAction, audit: c.auditAction, credit: c.creditAction, supstatements: c.supplierStatementAction }[a[1] as 'payees'];
+        const fn = {
+          payees: c.payeeAction,
+          statements: c.statementAction,
+          ageing: c.ageingAction,
+          figures: c.figuresAction,
+          coa: c.coaAction,
+          sql: c.sqlAction,
+          sst: c.sstAction,
+          plan: c.planAction,
+          einvoice: c.einvoiceAction,
+          ar: c.arAction,
+          bankrec: c.bankRecAction,
+          regular: c.regularAction,
+          guarantees: c.guaranteeAction,
+          tax: c.taxAction,
+          mandates: c.mandateAction,
+          advances: c.advanceAction,
+          petty: c.pettyAction,
+          cards: c.cardAction,
+          billing: c.billingAction,
+          govt: c.govtAction,
+          moneyin: c.moneyInAction,
+          stamp: c.stampAction,
+          dailycash: c.dailyCashAction,
+          exceptionalcash: c.exceptionalCashAction,
+          arrivalcash: c.arrivalCashAction,
+          intercompany: c.icAction,
+          cash13: c.cash13Action,
+          pack: c.packAction,
+          hostel: c.hostelAction,
+          deposits: c.depositAction,
+          fd: c.fdAction,
+          charges: c.chargeAction,
+          wht: c.whtAction,
+          schedules: c.scheduleAction,
+          assets: c.assetAction,
+          audit: c.auditAction,
+          credit: c.creditAction,
+          supstatements: c.supplierStatementAction,
+        }[a[1] as 'payees'];
         if (!fn) throw new BadRequest('Unknown area');
         return fn.call(c, u, a[0], a[2], a[3]);
       }
@@ -1165,7 +2128,7 @@ export class DemoApi implements Api {
       case 'guardPayStep':
         return this.svc.guardPayStep(u, a[0], a[1], a[2]);
       case 'guardPayExport':
-        return this.svc.guardPayExport(u, a[0], a[1]);
+        return this.svc.guardPayExport(u, a[0], a[1], a[2]);
       case 'guardPayCash':
         return this.svc.guardPayCash(u, a[0], a[1], a[2], a[3] ?? {});
       case 'recordPayConsent':
@@ -1196,7 +2159,8 @@ export class DemoApi implements Api {
         return this.svc.submitStaffClaim(u, a[0], a[1]);
       case 'addReceipts':
         return this.svc.addReceipts(u, a[0]).then(async (kept) => {
-          for (const r of kept) await this.svc.saveReceiptRead(u, r.id, await this.svc.receiptReader.read(r, this.svc.now()).catch(() => null));
+          for (const r of kept)
+            await this.svc.saveReceiptRead(u, r.id, await this.svc.receiptReader.read(r, this.svc.now()).catch(() => null));
           return kept;
         });
       case 'receiptAction':
@@ -1352,7 +2316,11 @@ export class DemoApi implements Api {
       case 'checkIn':
         return this.svc.checkIn(u, a[0], a[1]);
       case 'ownerTestCheckin':
-        return a[0] === 'in' ? this.svc.ownerTestCheckins.start(u, a[1], a[1]) : a[0] === 'ping' ? this.svc.ownerTestCheckins.ping(u, a[1]) : this.svc.ownerTestCheckins.end(u, a[1], a[1]);
+        return a[0] === 'in'
+          ? this.svc.ownerTestCheckins.start(u, a[1], a[1])
+          : a[0] === 'ping'
+            ? this.svc.ownerTestCheckins.ping(u, a[1])
+            : this.svc.ownerTestCheckins.end(u, a[1], a[1]);
       case 'saveCheckinPlace':
         return this.svc.saveCheckinPlace(u, a[0]);
       case 'setCheckinPlaceActive':
@@ -1774,7 +2742,9 @@ export class DemoApi implements Api {
       case 'withdrawPoliceHelp':
         return this.svc.withdrawPoliceHelp(u, a[0], a[1]);
       case 'qualityAction':
-        return (QUALITY_OPS_ACTIONS.includes(a[0]) ? this.svc.qualityOps.act(u, a[0], a[1]) : this.svc.quality.act(u, a[0], a[1])) as Promise<unknown>;
+        return (
+          QUALITY_OPS_ACTIONS.includes(a[0]) ? this.svc.qualityOps.act(u, a[0], a[1]) : this.svc.quality.act(u, a[0], a[1])
+        ) as Promise<unknown>;
       case 'fwStatAct':
         return this.svc.fwStatAct(u, a[0], a[1]);
       case 'amExtrasAct':
@@ -1783,11 +2753,16 @@ export class DemoApi implements Api {
         const x = this.svc.assistant;
         const b = a[1] as Record<string, unknown>;
         switch (a[0]) {
-          case 'send': return x.send(u, b);
-          case 'style': return x.setStyle(u, b);
-          case 'forget': return x.forget(u, b);
-          case 'skills': return x.saveSkill(u, b);
-          case 'retire': return x.retireSkill(u, b);
+          case 'send':
+            return x.send(u, b);
+          case 'style':
+            return x.setStyle(u, b);
+          case 'forget':
+            return x.forget(u, b);
+          case 'skills':
+            return x.saveSkill(u, b);
+          case 'retire':
+            return x.retireSkill(u, b);
         }
         throw new Error('Unknown action');
       }
@@ -1799,7 +2774,7 @@ export class DemoApi implements Api {
     const hold = (globalThis as { __primaDemoDelayMs?: unknown }).__primaDemoDelayMs;
     if (typeof hold === 'number' && hold > 0) await new Promise((r) => setTimeout(r, Math.min(hold, 5000)));
     const u = await this.user();
-    if (expectedUserId && u.id !== expectedUserId) throw new ApiError('Sign-in changed. Reopen manual IT work.',401);
+    if (expectedUserId && u.id !== expectedUserId) throw new ApiError('Sign-in changed. Reopen manual IT work.', 401);
     try {
       const out = (await this.apply(u, op, args)) as T;
       const now = this.realNow();
@@ -1831,7 +2806,13 @@ export class DemoApi implements Api {
     return this.read((svc, user) => svc.companyNames(user));
   }
   me(): Promise<Me> {
-    return this.read(async (svc, user) => ({ user, companies: await svc.visibleCompanies(user), now: svc.now(), keptVaultCompanyIds: await svc.keptVaultCompanyIds(user), dataMode: 'test' as const }));
+    return this.read(async (svc, user) => ({
+      user,
+      companies: await svc.visibleCompanies(user),
+      now: svc.now(),
+      keptVaultCompanyIds: await svc.keptVaultCompanyIds(user),
+      dataMode: 'test' as const,
+    }));
   }
 
   overview() {
@@ -2454,7 +3435,11 @@ export class DemoApi implements Api {
   closeLostItem(id: string, action: string, to: string, note: string, proof: unknown[]) {
     return this.write<unknown>('closeLostItem', [id, action, to, note, proof]);
   }
-  logLostItem(companyId: string, input: { siteId: string | null; what: string; where: string; foundOn: string; foundBy: string; keptAt: string }, proof: unknown[]) {
+  logLostItem(
+    companyId: string,
+    input: { siteId: string | null; what: string; where: string; foundOn: string; foundBy: string; keptAt: string },
+    proof: unknown[],
+  ) {
     return this.write<unknown>('logLostItem', [companyId, input, proof]);
   }
   keyStep(id: string, action: string, to: string, note: string) {
@@ -2484,10 +3469,19 @@ export class DemoApi implements Api {
   callOffTrip(id: string, reason: string) {
     return this.write<unknown>('callOffTrip', [id, reason]);
   }
-  payReviewAct(companyId: string, year: string, action: 'open' | 'line' | 'submit' | 'approve' | 'return' | 'consent' | 'apply', body: Record<string, unknown>) {
+  payReviewAct(
+    companyId: string,
+    year: string,
+    action: 'open' | 'line' | 'submit' | 'approve' | 'return' | 'consent' | 'apply',
+    body: Record<string, unknown>,
+  ) {
     return this.write<unknown>('payReviewAct', [companyId, year, action, body]);
   }
-  companyStatusAct(companyId: string, action: 'set' | 'tick' | 'close', body: { status?: string; reason?: string; tick?: string; ref?: string }) {
+  companyStatusAct(
+    companyId: string,
+    action: 'set' | 'tick' | 'close',
+    body: { status?: string; reason?: string; tick?: string; ref?: string },
+  ) {
     return this.write<unknown>('companyStatusAct', [companyId, action, body]);
   }
   cancelArmedJob(id: string, reason: string) {
@@ -2508,7 +3502,11 @@ export class DemoApi implements Api {
   changeStaffClaim(id: string, action: 'return' | 'withdraw', note: string) {
     return this.write<unknown>('changeStaffClaim', [id, action, note]);
   }
-  staffPayFixAct(runId: string, action: 'arrears' | 'repay' | 'approve' | 'refuse' | 'paid', body: { fixId?: string; personId?: string; amount?: number; reason?: string; note?: string; bankRef?: string; paidOn?: string }) {
+  staffPayFixAct(
+    runId: string,
+    action: 'arrears' | 'repay' | 'approve' | 'refuse' | 'paid',
+    body: { fixId?: string; personId?: string; amount?: number; reason?: string; note?: string; bankRef?: string; paidOn?: string },
+  ) {
     return this.write<unknown>('staffPayFixAct', [runId, action, body]);
   }
   changeLeave(id: string, action: 'withdrawn' | 'cancelled' | 'cut_short', note: string, lastDay?: string | null) {
@@ -2616,7 +3614,12 @@ export class DemoApi implements Api {
   creditCorrectRecord(loanId: string, input: Parameters<Api['creditCorrectRecord']>[1]) {
     return this.write<unknown>('creditCorrectRecord', [loanId, input]);
   }
-  creditCorrectCollateral(loanId: string, kind: Parameters<Api['creditCorrectCollateral']>[1], agreementRef: string | null, reason: string) {
+  creditCorrectCollateral(
+    loanId: string,
+    kind: Parameters<Api['creditCorrectCollateral']>[1],
+    agreementRef: string | null,
+    reason: string,
+  ) {
     return this.write<unknown>('creditCorrectCollateral', [loanId, kind, agreementRef, reason]);
   }
   creditChargeLodged(loanId: string, ssmRef: string, lodgedOn: string) {
@@ -2741,9 +3744,15 @@ export class DemoApi implements Api {
   arishaDraftForm(kind: Parameters<Api['arishaDraftForm']>[0], companyId: string | null) {
     return this.read((s, u) => s.arishaDrafts.form(u, kind, companyId));
   }
-  arishaPrepare(input: Record<string, unknown>) { return this.read((s, u) => s.arishaDrafts.prepareRecord(u, input)); }
-  arishaDrafts() { return this.read((s, u) => s.arishaDrafts.list(u)); }
-  arishaFinancePapers(companyId: string) { return this.read((s, u) => s.arishaDrafts.financePapers(u, companyId)); }
+  arishaPrepare(input: Record<string, unknown>) {
+    return this.read((s, u) => s.arishaDrafts.prepareRecord(u, input));
+  }
+  arishaDrafts() {
+    return this.read((s, u) => s.arishaDrafts.list(u));
+  }
+  arishaFinancePapers(companyId: string) {
+    return this.read((s, u) => s.arishaDrafts.financePapers(u, companyId));
+  }
   arishaSubmit(payload: Parameters<Api['arishaSubmit']>[0], companyId: string | null) {
     return this.write<Awaited<ReturnType<Api['arishaSubmit']>>>('arishaSubmit', [payload, companyId]);
   }
@@ -2894,7 +3903,7 @@ export class DemoApi implements Api {
   orgPosts() {
     return this.read((s, u) => s.posts.map(u));
   }
-  orgPostsAct(action: 'set' | 'clear' | 'note' | 'sector' | 'plan', input: Record<string, unknown>) {
+  orgPostsAct(action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end', input: Record<string, unknown>) {
     return this.write<unknown>('orgPostsAct', [action, input]);
   }
   orgTraining() {
@@ -2924,7 +3933,12 @@ export class DemoApi implements Api {
   addCompany(input: Record<string, unknown>) {
     return this.write<unknown>('addCompany', [input]);
   }
-  saveRecord(kind: Parameters<Api['saveRecord']>[0], id: string | null, companyId: string | null, values: Parameters<Api['saveRecord']>[3]) {
+  saveRecord(
+    kind: Parameters<Api['saveRecord']>[0],
+    id: string | null,
+    companyId: string | null,
+    values: Parameters<Api['saveRecord']>[3],
+  ) {
     return this.write<unknown>('saveRecord', [kind, id, companyId, values]);
   }
   amRecordPayment(unitId: string, input: Parameters<Api['amRecordPayment']>[1]) {
@@ -3306,7 +4320,11 @@ export class DemoApi implements Api {
     if (!b.allowed) return toApiError(new Error('Only IT runs the website connectors.'));
     const at = this.realNow();
     const live = b.sites.filter((x) => x.site.status === 'live');
-    const host = (url: string) => url.replace(/^[a-z]+:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+    const host = (url: string) =>
+      url
+        .replace(/^[a-z]+:\/\//, '')
+        .replace(/\/.*$/, '')
+        .replace(/^www\./, '');
     const plusDays = (n: number) => dateOf(new Date(Date.parse(at) + n * 86_400_000).toISOString() as typeof at);
     const firstDomain = b.domains[0]?.domain;
     const feed = {
@@ -3323,13 +4341,30 @@ export class DemoApi implements Api {
             name: x.domain.name,
             records: [
               // The first domain shows a change made outside Prima once Prima has seen it before.
-              { type: 'A', name: x.domain.name, content: x.domain.id === firstDomain?.id && x.domain.observed?.dnsBaseline ? '192.0.2.99' : '192.0.2.10' },
+              {
+                type: 'A',
+                name: x.domain.name,
+                content: x.domain.id === firstDomain?.id && x.domain.observed?.dnsBaseline ? '192.0.2.99' : '192.0.2.10',
+              },
               { type: 'MX', name: x.domain.name, content: 'sample.mail.protection.outlook.com' },
             ],
           })),
         },
       },
-      github: { ok: true as const, data: { repos: live.filter((x) => x.site.repoRef && x.site.repoRef !== '(IT only)').map((x) => ({ name: x.site.repoRef.split('/').pop() ?? x.site.repoRef, url: x.site.repoRef, pushedAt: at, branch: 'main', lastCommit: { sha: 'sample', at, message: 'Sample commit' } })) } },
+      github: {
+        ok: true as const,
+        data: {
+          repos: live
+            .filter((x) => x.site.repoRef && x.site.repoRef !== '(IT only)')
+            .map((x) => ({
+              name: x.site.repoRef.split('/').pop() ?? x.site.repoRef,
+              url: x.site.repoRef,
+              pushedAt: at,
+              branch: 'main',
+              lastCommit: { sha: 'sample', at, message: 'Sample commit' },
+            })),
+        },
+      },
       uptime: {
         ok: true as const,
         data: {
@@ -3341,7 +4376,16 @@ export class DemoApi implements Api {
           })),
         },
       },
-      registrar: { ok: true as const, data: { domains: b.domains.map((x, k) => ({ name: x.domain.name, expiresOn: k === 1 ? plusDays(400) : x.domain.expiresOn, registrar: 'Sample registrar' })) } },
+      registrar: {
+        ok: true as const,
+        data: {
+          domains: b.domains.map((x, k) => ({
+            name: x.domain.name,
+            expiresOn: k === 1 ? plusDays(400) : x.domain.expiresOn,
+            registrar: 'Sample registrar',
+          })),
+        },
+      },
       // Email DNS (sample): the first email domain has no DMARC yet and DKIM off, the others are healthy.
       maildns: {
         ok: true as const,
@@ -3361,8 +4405,26 @@ export class DemoApi implements Api {
         ok: true as const,
         data: {
           requests: [
-            { id: 'sp-sample-1', kind: 'change' as const, title: 'Update the office phone number', detail: 'New line 03-0000 0000 (sample)', siteUrl: live[0]?.site.url ?? '', requestedBy: 'Sample company admin', at, link: 'https://example.invalid/sharepoint/1' },
-            { id: 'sp-sample-2', kind: 'proposal' as const, title: 'Add a careers page', detail: 'Proposal from the company manager (sample)', siteUrl: live[1]?.site.url ?? '', requestedBy: 'Sample company manager', at, link: 'https://example.invalid/sharepoint/2' },
+            {
+              id: 'sp-sample-1',
+              kind: 'change' as const,
+              title: 'Update the office phone number',
+              detail: 'New line 03-0000 0000 (sample)',
+              siteUrl: live[0]?.site.url ?? '',
+              requestedBy: 'Sample company admin',
+              at,
+              link: 'https://example.invalid/sharepoint/1',
+            },
+            {
+              id: 'sp-sample-2',
+              kind: 'proposal' as const,
+              title: 'Add a careers page',
+              detail: 'Proposal from the company manager (sample)',
+              siteUrl: live[1]?.site.url ?? '',
+              requestedBy: 'Sample company manager',
+              at,
+              link: 'https://example.invalid/sharepoint/2',
+            },
           ],
         },
       },
@@ -3385,53 +4447,179 @@ export class DemoApi implements Api {
   itTicketStep(id: string, action: 'take' | 'resolve', note: string) {
     return this.write<unknown>('itTicketStep', [id, action, note]);
   }
-  async itCleanupAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>{
-    if(!['cleanupBoard','cleanupReceipt','cleanupAbandon','cleanupNominate','cleanupDecide','cleanupRestore'].includes(action))throw new Error('Unsupported Controlled cleanup action.');
-    if((await this.me()).user.id!==expectedUserId)throw new Error('Sign-in changed. Reopen controlled cleanup.');
-    const result=action==='cleanupBoard'||action==='cleanupReceipt'?await this.read((s,u)=>{if(u.id!==expectedUserId||u.integration)throw new Error('Identity changed.');return s.itAct(u,action,input)}):await this.write<unknown>('itAct',[action,input],expectedUserId);
-    if(this.userId!==expectedUserId)throw new Error('Sign-in changed. Recover with the original account.');
+  async itCleanupAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown> {
+    if (!['cleanupBoard', 'cleanupReceipt', 'cleanupAbandon', 'cleanupNominate', 'cleanupDecide', 'cleanupRestore'].includes(action))
+      throw new Error('Unsupported Controlled cleanup action.');
+    if ((await this.me()).user.id !== expectedUserId) throw new Error('Sign-in changed. Reopen controlled cleanup.');
+    const result =
+      action === 'cleanupBoard' || action === 'cleanupReceipt'
+        ? await this.read((s, u) => {
+            if (u.id !== expectedUserId || u.integration) throw new Error('Identity changed.');
+            return s.itAct(u, action, input);
+          })
+        : await this.write<unknown>('itAct', [action, input], expectedUserId);
+    if (this.userId !== expectedUserId) throw new Error('Sign-in changed. Recover with the original account.');
     return result;
   }
-  async itMetricsAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>{
-    if(!['metricsChoices','metricsBoard','metricsTargets','metricsRecovery','metricsOpen','metricsCommand','metricsSync','metricsReconcile','metricsReviewTarget','metricsReceipt','metricsAbandon'].includes(action))throw new Error('Unsupported Workflow timing action.');
-    if((await this.me()).user.id!==expectedUserId)throw new Error('Sign-in changed. Reopen workflow timing.');
-    const result=['metricsChoices','metricsBoard','metricsTargets','metricsRecovery','metricsReceipt'].includes(action)?await this.read((s,u)=>{if(u.id!==expectedUserId||u.integration)throw new Error('Identity changed.');return s.itAct(u,action,input)}):await this.write<unknown>('itAct',[action,input],expectedUserId);
-    if(this.userId!==expectedUserId)throw new Error('Sign-in changed. Recover with the original account.');
+  async itMetricsAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown> {
+    if (
+      ![
+        'metricsChoices',
+        'metricsBoard',
+        'metricsTargets',
+        'metricsRecovery',
+        'metricsOpen',
+        'metricsCommand',
+        'metricsSync',
+        'metricsReconcile',
+        'metricsReviewTarget',
+        'metricsReceipt',
+        'metricsAbandon',
+      ].includes(action)
+    )
+      throw new Error('Unsupported Workflow timing action.');
+    if ((await this.me()).user.id !== expectedUserId) throw new Error('Sign-in changed. Reopen workflow timing.');
+    const result = ['metricsChoices', 'metricsBoard', 'metricsTargets', 'metricsRecovery', 'metricsReceipt'].includes(action)
+      ? await this.read((s, u) => {
+          if (u.id !== expectedUserId || u.integration) throw new Error('Identity changed.');
+          return s.itAct(u, action, input);
+        })
+      : await this.write<unknown>('itAct', [action, input], expectedUserId);
+    if (this.userId !== expectedUserId) throw new Error('Sign-in changed. Recover with the original account.');
     return result;
   }
-  async itProcurementAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>{
-    if(!['procurementBoard','procurementReceipt','procurementAbandon','issuePurchaseOrder','recordPurchaseReceipt','checkPurchaseInvoice','requestPurchaseAdvance','decidePurchaseAdvance','recordPurchasePayment'].includes(action))throw new Error('Unsupported Procurement action.');
-    if((await this.me()).user.id!==expectedUserId)throw new Error('Sign-in changed. Reopen procurement.');
-    const result=action==='procurementBoard'||action==='procurementReceipt'?await this.read((s,u)=>{if(u.id!==expectedUserId||u.integration)throw new Error('Identity changed.');return s.itAct(u,action,input)}):await this.write<unknown>('itAct',[action,input],expectedUserId);
-    if(this.userId!==expectedUserId)throw new Error('Sign-in changed. Recover with the original account.');
+  async itProcurementAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown> {
+    if (
+      ![
+        'procurementBoard',
+        'procurementReceipt',
+        'procurementAbandon',
+        'issuePurchaseOrder',
+        'recordPurchaseReceipt',
+        'checkPurchaseInvoice',
+        'requestPurchaseAdvance',
+        'decidePurchaseAdvance',
+        'recordPurchasePayment',
+      ].includes(action)
+    )
+      throw new Error('Unsupported Procurement action.');
+    if ((await this.me()).user.id !== expectedUserId) throw new Error('Sign-in changed. Reopen procurement.');
+    const result =
+      action === 'procurementBoard' || action === 'procurementReceipt'
+        ? await this.read((s, u) => {
+            if (u.id !== expectedUserId || u.integration) throw new Error('Identity changed.');
+            return s.itAct(u, action, input);
+          })
+        : await this.write<unknown>('itAct', [action, input], expectedUserId);
+    if (this.userId !== expectedUserId) throw new Error('Sign-in changed. Recover with the original account.');
     return result;
   }
-  async itFinanceAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>{
-    if(!['rentalCorrectionBoard','rentalCorrectionReceipt','rentalCorrectionAbandon','rentalCorrectionPropose','rentalCorrectionManagerReview','rentalCorrectionFinanceReview','rentalCorrectionCancel','rentalCorrectionRecordPayment'].includes(action))throw new Error('Unsupported Rental correction action.');
-    if((await this.me()).user.id!==expectedUserId)throw new Error('Sign-in changed. Reopen rental correction.');
-    const result=action==='rentalCorrectionBoard'||action==='rentalCorrectionReceipt'?await this.read((s,u)=>{if(u.id!==expectedUserId||u.integration)throw new Error('Identity changed.');return s.itAct(u,action,input)}):await this.write<unknown>('itAct',[action,input],expectedUserId);
-    if(this.userId!==expectedUserId)throw new Error('Sign-in changed. Recover with the original account.');
+  async itFinanceAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown> {
+    if (
+      ![
+        'rentalCorrectionBoard',
+        'rentalCorrectionReceipt',
+        'rentalCorrectionAbandon',
+        'rentalCorrectionPropose',
+        'rentalCorrectionManagerReview',
+        'rentalCorrectionFinanceReview',
+        'rentalCorrectionCancel',
+        'rentalCorrectionRecordPayment',
+      ].includes(action)
+    )
+      throw new Error('Unsupported Rental correction action.');
+    if ((await this.me()).user.id !== expectedUserId) throw new Error('Sign-in changed. Reopen rental correction.');
+    const result =
+      action === 'rentalCorrectionBoard' || action === 'rentalCorrectionReceipt'
+        ? await this.read((s, u) => {
+            if (u.id !== expectedUserId || u.integration) throw new Error('Identity changed.');
+            return s.itAct(u, action, input);
+          })
+        : await this.write<unknown>('itAct', [action, input], expectedUserId);
+    if (this.userId !== expectedUserId) throw new Error('Sign-in changed. Recover with the original account.');
     return result;
   }
-  async hrItAct(expectedUserId:string,action:string,input:Record<string,unknown>):Promise<unknown>{
-    if(!['hrItBoard','hrItReceipt','hrItAbandon','hrItCreate','hrItEditScope','hrItSubmit','hrItCancel','hrItTechnical','hrItCollectDetails','hrItSelfDetails','hrItReviewScope','hrItReviewHandoff','hrItRequestDelegation','hrItDecideDelegation'].includes(action))throw new Error('Unsupported HR/IT intake action.');
-    if((await this.me()).user.id!==expectedUserId)throw new Error('Sign-in changed. Reopen HR/IT coordination.');
-    const result=action==='hrItBoard'||action==='hrItReceipt'?await this.read((s,u)=>{if(u.id!==expectedUserId||u.integration)throw new Error('Identity changed.');return s.itAct(u,action,input)}):await this.write<unknown>('itAct',[action,input],expectedUserId);
-    if(this.userId!==expectedUserId)throw new Error('Sign-in changed. Recover with the original account.');
+  async hrItAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown> {
+    if (
+      ![
+        'hrItBoard',
+        'hrItReceipt',
+        'hrItAbandon',
+        'hrItCreate',
+        'hrItEditScope',
+        'hrItSubmit',
+        'hrItCancel',
+        'hrItTechnical',
+        'hrItCollectDetails',
+        'hrItSelfDetails',
+        'hrItReviewScope',
+        'hrItReviewHandoff',
+        'hrItRequestDelegation',
+        'hrItDecideDelegation',
+      ].includes(action)
+    )
+      throw new Error('Unsupported HR/IT intake action.');
+    if ((await this.me()).user.id !== expectedUserId) throw new Error('Sign-in changed. Reopen HR/IT coordination.');
+    const result =
+      action === 'hrItBoard' || action === 'hrItReceipt'
+        ? await this.read((s, u) => {
+            if (u.id !== expectedUserId || u.integration) throw new Error('Identity changed.');
+            return s.itAct(u, action, input);
+          })
+        : await this.write<unknown>('itAct', [action, input], expectedUserId);
+    if (this.userId !== expectedUserId) throw new Error('Sign-in changed. Recover with the original account.');
     return result;
   }
-  async itGuidanceBoard(expectedUserId:string):Promise<{userId:string;observedAt:string;board:Awaited<ReturnType<Api['itBoard']>>}> {
-    if((await this.me()).user.id!==expectedUserId)throw new Error('Sign-in changed. Reopen your workflow guide.');
-    const board=await this.read((s,u)=>{if(u.id!==expectedUserId||u.integration)throw new Error('Guide identity changed.');return s.itBoard(u);});
-    if(this.userId!==expectedUserId)throw new Error('Sign-in changed while reading guidance.');
-    return {userId:expectedUserId,observedAt:new Date().toISOString(),board};
+  async itGuidanceBoard(
+    expectedUserId: string,
+  ): Promise<{ userId: string; observedAt: string; board: Awaited<ReturnType<Api['itBoard']>> }> {
+    if ((await this.me()).user.id !== expectedUserId) throw new Error('Sign-in changed. Reopen your workflow guide.');
+    const board = await this.read((s, u) => {
+      if (u.id !== expectedUserId || u.integration) throw new Error('Guide identity changed.');
+      return s.itBoard(u);
+    });
+    if (this.userId !== expectedUserId) throw new Error('Sign-in changed while reading guidance.');
+    return { userId: expectedUserId, observedAt: new Date().toISOString(), board };
   }
   async itManualAct(expectedUserId: string, action: string, input: Record<string, unknown>): Promise<unknown> {
-    if (!['correctionBoard','correctAsset','correctSystem','correctIntake','manualBoard','manualReceipt','manualAbandon','createIntake','createSystem','createGuidance','updateGuidance','createAsset','operationalBoard','operationalReceipt','operationalAbandon','setRentalRates','prepareRentalBill','recordRentalHistory','recordAssetInspection'].includes(action)) throw new Error('Unsupported manual IT action.');
+    if (
+      ![
+        'correctionBoard',
+        'correctAsset',
+        'correctSystem',
+        'correctIntake',
+        'manualBoard',
+        'manualReceipt',
+        'manualAbandon',
+        'createIntake',
+        'createSystem',
+        'createGuidance',
+        'updateGuidance',
+        'createAsset',
+        'operationalBoard',
+        'operationalReceipt',
+        'operationalAbandon',
+        'setRentalRates',
+        'prepareRentalBill',
+        'recordRentalHistory',
+        'recordAssetInspection',
+      ].includes(action)
+    )
+      throw new Error('Unsupported manual IT action.');
     if ((await this.me()).user.id !== expectedUserId) throw new Error('Sign-in changed. Reopen manual IT work.');
-    if (action === 'correctionBoard' || action === 'manualBoard' || action === 'manualReceipt' || action === 'operationalBoard' || action === 'operationalReceipt') return this.read((s,u)=> { if(u.id!==expectedUserId) throw new Error('Sign-in changed.'); return s.itAct(u,action,input); });
-    const result=await this.write<unknown>('itAct',[action,input],expectedUserId);
-    if(this.userId!==expectedUserId)throw new ApiError('Sign-in changed. Check the original account receipt.',409);
+    if (
+      action === 'correctionBoard' ||
+      action === 'manualBoard' ||
+      action === 'manualReceipt' ||
+      action === 'operationalBoard' ||
+      action === 'operationalReceipt'
+    )
+      return this.read((s, u) => {
+        if (u.id !== expectedUserId) throw new Error('Sign-in changed.');
+        return s.itAct(u, action, input);
+      });
+    const result = await this.write<unknown>('itAct', [action, input], expectedUserId);
+    if (this.userId !== expectedUserId) throw new ApiError('Sign-in changed. Check the original account receipt.', 409);
     return result;
   }
   // Demo only: mock data in this browser. The screen asks for dummy rows here.
@@ -3442,7 +4630,9 @@ export class DemoApi implements Api {
     return this.read((s, u) => s.staffDirectory.board(u));
   }
   staffDirectoryAct(action: 'preview' | 'submit' | 'decide' | 'addOne', input: Record<string, unknown>) {
-    return action === 'preview' ? this.read((s, u) => s.staffDirectory.act(u, action, input)) : this.write<unknown>('staffDirectoryAct', [action, input]);
+    return action === 'preview'
+      ? this.read((s, u) => s.staffDirectory.act(u, action, input))
+      : this.write<unknown>('staffDirectoryAct', [action, input]);
   }
   itAct(action: string, input: Record<string, unknown>) {
     return this.write<unknown>('itAct', [action, input]);
@@ -3501,13 +4691,25 @@ export class DemoApi implements Api {
   verifyCmsContact(contractId: string, index: number, version: number, note: string) {
     return this.write<unknown>('verifyCmsContact', [contractId, index, version, note]);
   }
-  acceptCmsService(contractId: string, who: 'operator' | 'client', version: number, input: { note?: string; clientName?: string; ref?: string }) {
+  acceptCmsService(
+    contractId: string,
+    who: 'operator' | 'client',
+    version: number,
+    input: { note?: string; clientName?: string; ref?: string },
+  ) {
     return this.write<unknown>('acceptCmsService', [contractId, who, version, input]);
   }
   cmsCommissioning() {
     return this.read((s, u) => s.cmsCommissioning(u));
   }
-  setMobItem(id: string, itemId: string, status: 'open' | 'done' | 'risk_accepted', note: string, acceptedUntil: string | null, proof: ProofInput[] = []) {
+  setMobItem(
+    id: string,
+    itemId: string,
+    status: 'open' | 'done' | 'risk_accepted',
+    note: string,
+    acceptedUntil: string | null,
+    proof: ProofInput[] = [],
+  ) {
     return this.write<unknown>('setMobItem', [id, itemId, status, note, acceptedUntil, proof]);
   }
   contractStep(id: string, action: Parameters<Api['contractStep']>[1], note: string) {
@@ -3540,8 +4742,12 @@ export class DemoApi implements Api {
   finExceptionalCashEvidence(companyId: string, docId: string) {
     return this.read((s, u) => s.financeControls.exceptionalCashEvidence(u, companyId, docId));
   }
-  finArrivalCashEvidence(companyId: string, docId: string) { return this.read((s,u)=>s.financeControls.arrivalCashEvidence(u,companyId,docId)); }
-  finArrivalCash(companyId: string) { return this.read((s,u)=>s.financeControls.arrivalCashView(u,companyId)); }
+  finArrivalCashEvidence(companyId: string, docId: string) {
+    return this.read((s, u) => s.financeControls.arrivalCashEvidence(u, companyId, docId));
+  }
+  finArrivalCash(companyId: string) {
+    return this.read((s, u) => s.financeControls.arrivalCashView(u, companyId));
+  }
   finExceptionalCash(companyId: string) {
     return this.read((s, u) => s.financeControls.exceptionalCashView(u, companyId));
   }
@@ -3796,8 +5002,8 @@ export class DemoApi implements Api {
   guardPayStep(runId: string, action: Parameters<Api['guardPayStep']>[1], body: Parameters<Api['guardPayStep']>[2]) {
     return this.write<unknown>('guardPayStep', [runId, action, body]);
   }
-  guardPayExport(runId: string, kind: Parameters<Api['guardPayExport']>[1]) {
-    return this.write<Awaited<ReturnType<Api['guardPayExport']>>>('guardPayExport', [runId, kind]);
+  guardPayExport(runId: string, kind: Parameters<Api['guardPayExport']>[1], opts: { jaPaidChecked?: boolean } = {}) {
+    return this.write<Awaited<ReturnType<Api['guardPayExport']>>>('guardPayExport', [runId, kind, opts]);
   }
   guardPayCash(runId: string, personId: string, action: Parameters<Api['guardPayCash']>[2], body: Parameters<Api['guardPayCash']>[3]) {
     return this.write<unknown>('guardPayCash', [runId, personId, action, body]);
@@ -4021,10 +5227,24 @@ export class DemoApi implements Api {
   clientReport(accountId: string, period: string, proof: ProofInput[]) {
     return this.write<unknown>('clientReport', [accountId, period, proof]);
   }
-  clientRating(accountId: string, score: number, comment: string, input: { from: string; via: 'meeting' | 'visit' | 'call' | 'email' | 'form'; proof?: ProofInput[] }) {
+  clientRating(
+    accountId: string,
+    score: number,
+    comment: string,
+    input: { from: string; via: 'meeting' | 'visit' | 'call' | 'email' | 'form'; proof?: ProofInput[] },
+  ) {
     return this.write<unknown>('clientRating', [accountId, score, comment, input]);
   }
-  clientComplaint(accountId: string, input: { from: string; via: 'meeting' | 'visit' | 'call' | 'email' | 'form'; what: string; siteId?: string | null; proof?: ProofInput[] }) {
+  clientComplaint(
+    accountId: string,
+    input: {
+      from: string;
+      via: 'meeting' | 'visit' | 'call' | 'email' | 'form';
+      what: string;
+      siteId?: string | null;
+      proof?: ProofInput[];
+    },
+  ) {
     return this.write<unknown>('clientComplaint', [accountId, input]);
   }
   resolveClientComplaint(accountId: string, complaintId: string, resolution: string, proof: ProofInput[] = []) {
@@ -4168,7 +5388,13 @@ export class DemoApi implements Api {
   memos() {
     return this.read((s, u) => s.memos(u));
   }
-  publishMemo(audience: 'STAFF' | 'FIELD' | 'TEAM', title: string, body: string, states: string[], opts: { readBy?: string | null; replaces?: string | null } = {}) {
+  publishMemo(
+    audience: 'STAFF' | 'FIELD' | 'TEAM',
+    title: string,
+    body: string,
+    states: string[],
+    opts: { readBy?: string | null; replaces?: string | null } = {},
+  ) {
     return this.write<unknown>('publishMemo', [audience, title, body, states, opts]);
   }
   memoReach(audience: 'STAFF' | 'FIELD' | 'TEAM', states: string[]) {
@@ -4233,7 +5459,12 @@ export class DemoApi implements Api {
   updateHospitalClaim(leaveId: string, input: Parameters<Api['updateHospitalClaim']>[1], proof: ProofInput[]) {
     return this.write<unknown>('updateHospitalClaim', [leaveId, input, proof]);
   }
-  submitFwRenewal(personId: string, paper: Parameters<Api['submitFwRenewal']>[1], input: Parameters<Api['submitFwRenewal']>[2], proof: ProofInput[]) {
+  submitFwRenewal(
+    personId: string,
+    paper: Parameters<Api['submitFwRenewal']>[1],
+    input: Parameters<Api['submitFwRenewal']>[2],
+    proof: ProofInput[],
+  ) {
     return this.write<unknown>('submitFwRenewal', [personId, paper, input, proof]);
   }
   createFwmTask(personId: string, input: Parameters<Api['createFwmTask']>[1]) {
@@ -4275,7 +5506,12 @@ export class DemoApi implements Api {
   setFwRecruitTravel(id: string, input: Parameters<Api['setFwRecruitTravel']>[1]) {
     return this.write<unknown>('setFwRecruitTravel', [id, input]);
   }
-  recordFwRecruitStep(id: string, step: Parameters<Api['recordFwRecruitStep']>[1], input: Parameters<Api['recordFwRecruitStep']>[2], proof: ProofInput[]) {
+  recordFwRecruitStep(
+    id: string,
+    step: Parameters<Api['recordFwRecruitStep']>[1],
+    input: Parameters<Api['recordFwRecruitStep']>[2],
+    proof: ProofInput[],
+  ) {
     return this.write<unknown>('recordFwRecruitStep', [id, step, input, proof]);
   }
   clearFwRecruitFile(id: string, input: Parameters<Api['clearFwRecruitFile']>[1]) {
@@ -4300,7 +5536,17 @@ export class DemoApi implements Api {
   myGuardRoster(month: string) {
     return this.read((s, u) => s.myRoster(u, month));
   }
-  proposeGuardRoster(siteId: string, month: string, input: { pattern: '5on2off' | '6on1off' | '4on2off'; personIds: string[]; teams?: 'fixed' | 'swap_weekly'; teamOf?: Record<string, string>; restDayOf?: Record<string, number> }) {
+  proposeGuardRoster(
+    siteId: string,
+    month: string,
+    input: {
+      pattern: '5on2off' | '6on1off' | '4on2off';
+      personIds: string[];
+      teams?: 'fixed' | 'swap_weekly';
+      teamOf?: Record<string, string>;
+      restDayOf?: Record<string, number>;
+    },
+  ) {
     return this.read((s, u) => s.proposeRosterMonth(u, siteId, month, input));
   }
   rosterAct(name: RosterActName, args: unknown[]) {
@@ -4334,10 +5580,17 @@ export class DemoApi implements Api {
   cleaningDelivery(siteId: string, input: { date: string; supplies: StockLineInput[]; equipment: StockLineInput[]; note: string }) {
     return this.write<unknown>('cleaningOp', ['recordDelivery', siteId, input]);
   }
-  cleaningReceive(siteId: string, entryId: string, input: { supplies: StockLineInput[]; equipment: StockLineInput[]; note: string; proof: CleaningProofInput }) {
+  cleaningReceive(
+    siteId: string,
+    entryId: string,
+    input: { supplies: StockLineInput[]; equipment: StockLineInput[]; note: string; proof: CleaningProofInput },
+  ) {
     return this.write<unknown>('cleaningOp', ['receiveDelivery', siteId, entryId, input]);
   }
-  cleaningStockCheck(siteId: string, input: { date: string; supplies: StockLineInput[]; equipment: StockLineInput[]; note: string; proof: CleaningProofInput }) {
+  cleaningStockCheck(
+    siteId: string,
+    input: { date: string; supplies: StockLineInput[]; equipment: StockLineInput[]; note: string; proof: CleaningProofInput },
+  ) {
     return this.write<unknown>('cleaningOp', ['stockCheck', siteId, input]);
   }
   cleaningClientSlip(siteId: string, input: CleaningSlipInput) {
@@ -4355,7 +5608,11 @@ export class DemoApi implements Api {
   saveSiteKit(siteId: string, items: unknown[], expectedVersion: number | null) {
     return this.write<unknown>('cleaningOp', ['saveSiteKit', siteId, items, expectedVersion]);
   }
-  recordSiteKit(siteId: string, input: { kind: 'install' | 'check'; date: string; lines: unknown[]; note: string; proof: CleaningProofInput }, expectedVersion: number) {
+  recordSiteKit(
+    siteId: string,
+    input: { kind: 'install' | 'check'; date: string; lines: unknown[]; note: string; proof: CleaningProofInput },
+    expectedVersion: number,
+  ) {
     return this.write<unknown>('cleaningOp', ['recordSiteKit', siteId, input, expectedVersion]);
   }
   approveSiteGift(siteId: string, input: { ref: string; qty: number; reason: string }) {
@@ -4373,7 +5630,12 @@ export class DemoApi implements Api {
   confirmTakeBackReceipt(siteId: string, recordId: string, input: { lines: unknown[]; note: string }) {
     return this.write<unknown>('cleaningOp', ['confirmTakeBackReceipt', siteId, recordId, input]);
   }
-  settleMissing(siteId: string, recordId: string, itemId: string, input: { action: 'explain' | 'recovered' | 'write_off'; note: string; proof?: CleaningProofInput | null }) {
+  settleMissing(
+    siteId: string,
+    recordId: string,
+    itemId: string,
+    input: { action: 'explain' | 'recovered' | 'write_off'; note: string; proof?: CleaningProofInput | null },
+  ) {
     return this.write<unknown>('cleaningOp', ['settleMissing', siteId, recordId, itemId, input]);
   }
   dutyPosts(siteId: string, date: string) {
@@ -4485,7 +5747,6 @@ export class DemoApi implements Api {
   setManagementFee(companyId: string, input: Parameters<Api['setManagementFee']>[1]) {
     return this.write<unknown>('setManagementFee', [companyId, input]);
   }
-
 
   insurance() {
     return this.read((s, u) => s.insurance(u));
@@ -4733,7 +5994,9 @@ export class DemoApi implements Api {
   async homeParcelAct(op: HomeParcelOp, input: HomeParcelInput) {
     const r = await this.write<Awaited<ReturnType<PrimaService['homeParcelAct']>>>('homeParcelAct', [op, input]);
     // Test version: the made-up Prima Home sends the parcel's code hash at once (the code is DEMO_PARCEL_CODE).
-    for (const e of r.events) if (e.event === 'received' && e.parcelId && e.unitLabel && e.unitLabel !== 'unit_not_known') await this.phQr?.parcelCode(e.parcelId, e.unitLabel);
+    for (const e of r.events)
+      if (e.event === 'received' && e.parcelId && e.unitLabel && e.unitLabel !== 'unit_not_known')
+        await this.phQr?.parcelCode(e.parcelId, e.unitLabel);
     return r;
   }
   gateRefuse(input: Parameters<PrimaService['gateRefuse']>[1]) {
@@ -4896,49 +6159,71 @@ export class DemoApi implements Api {
     return op === 'board' ? this.read((s, u) => s.kdnAct(u, op, input)) : this.write<unknown>('kdnAct', [op, input]);
   }
   toolboxAct(op: string, input: Record<string, unknown>) {
-    return ['board', 'registers', 'siteTalks'].includes(op) ? this.read((s, u) => s.toolboxAct(u, op, input)) : this.write<unknown>('toolboxAct', [op, input]);
+    return ['board', 'registers', 'siteTalks'].includes(op)
+      ? this.read((s, u) => s.toolboxAct(u, op, input))
+      : this.write<unknown>('toolboxAct', [op, input]);
   }
   groupMonthAct(op: string, input: Record<string, unknown>) {
-    return ['board', 'reportView', 'registers', 'acctTracker', 'ryg', 'duties', 'dutyKpi', 'calendar'].includes(op) ? this.read((s, u) => s.groupMonthAct(u, op, input)) : this.write<unknown>('groupMonthAct', [op, input]);
+    return ['board', 'reportView', 'registers', 'acctTracker', 'ryg', 'duties', 'dutyKpi', 'calendar'].includes(op)
+      ? this.read((s, u) => s.groupMonthAct(u, op, input))
+      : this.write<unknown>('groupMonthAct', [op, input]);
   }
   autoReportAct(op: string, input: Record<string, unknown>) {
     // Opening the list may make the month's reports, so it is a write.
-    return ['view', 'download', 'layouts'].includes(op) ? this.read((s, u) => s.autoReportAct(u, op, input)) : this.write<unknown>('autoReportAct', [op, input]);
+    return ['view', 'download', 'layouts'].includes(op)
+      ? this.read((s, u) => s.autoReportAct(u, op, input))
+      : this.write<unknown>('autoReportAct', [op, input]);
   }
   fwGapsAct(op: string, input: Record<string, unknown>) {
     return FW_GAP_READS.includes(op) ? this.read((s, u) => s.fwGapsAct(u, op, input)) : this.write<unknown>('fwGapsAct', [op, input]);
   }
   siteDeviceAct(op: string, input: Record<string, unknown>) {
-    return op === 'board' || op === 'itBoard' ? this.read((s, u) => s.siteDeviceAct(u, op, input)) : this.write<unknown>('siteDeviceAct', [op, input]);
+    return op === 'board' || op === 'itBoard'
+      ? this.read((s, u) => s.siteDeviceAct(u, op, input))
+      : this.write<unknown>('siteDeviceAct', [op, input]);
   }
   integrityAct(op: string, input: Record<string, unknown>) {
-    return INTEGRITY_READS.includes(op) ? this.read((s, u) => s.integrityAct(u, op, input)) : this.write<unknown>('integrityAct', [op, input]);
+    return INTEGRITY_READS.includes(op)
+      ? this.read((s, u) => s.integrityAct(u, op, input))
+      : this.write<unknown>('integrityAct', [op, input]);
   }
   staffEnterPlaceCode(code: string) {
     return this.write<unknown>('staffEnterPlaceCode', [code]);
   }
   clockFilesAct(op: string, input: Record<string, unknown>) {
-    return ['upload', 'setNumber', 'confirmNumbers', 'numberList'].includes(op) ? this.write<unknown>('clockFilesAct', [op, input]) : this.read((s, u) => s.clockFilesAct(u, op, input));
+    return ['upload', 'setNumber', 'confirmNumbers', 'numberList'].includes(op)
+      ? this.write<unknown>('clockFilesAct', [op, input])
+      : this.read((s, u) => s.clockFilesAct(u, op, input));
   }
   /** The demo has no online reader: the lines the rules could not read stay listed. */
   async clockFilesAi(_input: Record<string, unknown>): Promise<ClockAiResult> {
     return { online: 'off', linesRead: 0, suggested: 0 };
   }
   registerAct(op: string, input: Record<string, unknown>) {
-    return ['board', 'list', 'rentalMonth'].includes(op) ? this.read((s, u) => s.registerAct(u, op, input)) : this.write<unknown>('registerAct', [op, input]);
+    return ['board', 'list', 'rentalMonth'].includes(op)
+      ? this.read((s, u) => s.registerAct(u, op, input))
+      : this.write<unknown>('registerAct', [op, input]);
   }
 
   siteSuppliesAct(op: string, input: Record<string, unknown>) {
-    return ['board', 'view', 'options', 'uniformRecord', 'returns', 'doPdf'].includes(op) ? this.read((s, u) => s.siteSuppliesAct(u, op, input)) : this.write<unknown>('siteSuppliesAct', [op, input]);
+    return ['board', 'view', 'options', 'uniformRecord', 'returns', 'doPdf'].includes(op)
+      ? this.read((s, u) => s.siteSuppliesAct(u, op, input))
+      : this.write<unknown>('siteSuppliesAct', [op, input]);
   }
   amRentalAct(op: string, input: Record<string, unknown>) {
-    return ['board', 'export'].includes(op) ? this.read((s, u) => s.amRentalAct(u, op, input)) : this.write<unknown>('amRentalAct', [op, input]);
+    return ['board', 'export'].includes(op)
+      ? this.read((s, u) => s.amRentalAct(u, op, input))
+      : this.write<unknown>('amRentalAct', [op, input]);
   }
   inventoryAct(op: string, input: Record<string, unknown>) {
-    return ['board', 'card', 'weekReview', 'match', 'myCharges', 'countPdf', 'reportPdf', 'disposalPdf'].includes(op) ? this.read((s, u) => s.inventoryAct(u, op, input)) : this.write<unknown>('inventoryAct', [op, input]);
+    return ['board', 'card', 'weekReview', 'match', 'myCharges', 'countPdf', 'reportPdf', 'disposalPdf'].includes(op)
+      ? this.read((s, u) => s.inventoryAct(u, op, input))
+      : this.write<unknown>('inventoryAct', [op, input]);
   }
   armsPolicyAct(op: string, input: Record<string, unknown>) {
-    return op === 'board' || op === 'buyFile' ? this.read((s, u) => s.armsPolicyAct(u, op, input)) : this.write<unknown>('armsPolicyAct', [op, input]);
+    return op === 'board' || op === 'buyFile'
+      ? this.read((s, u) => s.armsPolicyAct(u, op, input))
+      : this.write<unknown>('armsPolicyAct', [op, input]);
   }
   setArmsTrading(on: boolean, reason: string) {
     return this.write<unknown>('setArmsTrading', [on, reason]);
@@ -4963,7 +6248,10 @@ export class DemoApi implements Api {
   }
   // The demo never sends a WhatsApp message: the connector always shows as not connected.
   amWhatsApp() {
-    return this.read(async (s, u) => ({ ...(await s.amWhatsAppBoard(u)), connector: { configured: false, switchedOn: false, sending: false, missing: [] as string[] } }));
+    return this.read(async (s, u) => ({
+      ...(await s.amWhatsAppBoard(u)),
+      connector: { configured: false, switchedOn: false, sending: false, missing: [] as string[] },
+    }));
   }
   amWhatsAppConsent(unitId: string, on: boolean, how: string) {
     return this.write<unknown>('amWhatsAppConsent', [unitId, on, how]);
@@ -5184,7 +6472,16 @@ export class DemoApi implements Api {
   recordTenderHours(tenderId: string, hours: number, note: string) {
     return this.write('recordTenderHours', [tenderId, hours, note]);
   }
-  startProposal(input: { companyId: string; client: string; title: string; scope: string; contact: string; sendBy: string; guards: number; sites: number }) {
+  startProposal(input: {
+    companyId: string;
+    client: string;
+    title: string;
+    scope: string;
+    contact: string;
+    sendBy: string;
+    guards: number;
+    sites: number;
+  }) {
     return this.write('startProposal', [input]);
   }
   answerTenderAiFlag(tenderId: string, flagId: string, status: 'FIXED' | 'NOT_NEEDED', note: string) {
@@ -5398,4 +6695,3 @@ export class DemoApi implements Api {
     return this.read((s, u) => s.qualityOps.board(u, opts));
   }
 }
-

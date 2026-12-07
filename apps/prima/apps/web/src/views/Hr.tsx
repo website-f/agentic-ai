@@ -33,9 +33,17 @@ import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 const GROUPS: { id: string; title: string; sub: string }[] = [
   { id: 'hr-g-pay', title: 'Pay and allowances', sub: 'Pay and salary account changes, allowances and staff overtime' },
   { id: 'hr-g-move', title: 'Joining, leaving and moving', sub: 'Joiners and leavers, vacancies, staff movement and staff history' },
-  { id: 'hr-g-cases', title: 'Cases, safety and legal', sub: 'Staff HR files, discipline appeals, screening, office safety and legal points for the directors' },
+  {
+    id: 'hr-g-cases',
+    title: 'Cases, safety and legal',
+    sub: 'Staff HR files, discipline appeals, screening, office safety and legal points for the directors',
+  },
   { id: 'hr-g-grow', title: 'Appraisals, training and policies', sub: 'Appraisals, training, the handbook and how to do it' },
-  { id: 'hr-g-leave', title: 'Leave and holidays', sub: 'Leave requests, Chief of Staff cover, flexible work, extra leave, public holidays and CMS staff hours' },
+  {
+    id: 'hr-g-leave',
+    title: 'Leave and holidays',
+    sub: 'Leave requests, Chief of Staff cover, flexible work, extra leave, public holidays and CMS staff hours',
+  },
   // P81: the monthly attendance reports from the attendance system.
   { id: 'hr-g-att', title: 'Attendance reports', sub: 'Import the monthly attendance PDFs and see each month' },
 ];
@@ -77,13 +85,16 @@ function Group({ id, title, sub, marks, children }: { id: string; title: string;
           <CaretDownIcon size={14} weight="bold" aria-hidden="true" />
         </button>
       </div>
-      <div className="hr-group-body" id={`${id}-b`}>{children}</div>
+      <div className="hr-group-body" id={`${id}-b`}>
+        {children}
+      </div>
     </section>
   );
 }
 
 type MonitorRow = Awaited<ReturnType<typeof api.hrMonitor>>['rows'][number];
-type CountKey = 'staff' | 'nepali' | 'blocked' | 'kdnMissing' | 'kdnPending' | 'csgDue' | 'csgPast' | 'foreignPermits' | 'overAge' | 'faceNotEnrolled';
+type CountKey =
+  'staff' | 'nepali' | 'blocked' | 'kdnMissing' | 'kdnPending' | 'csgDue' | 'csgPast' | 'foreignPermits' | 'overAge' | 'faceNotEnrolled';
 const count = (r: MonitorRow, k: CountKey): number => (r.hasDetail ? r[k] : 0);
 /** A figure column; `tone` colours it when it is not zero. */
 const fig = (id: CountKey, label: string, opts: { tone?: 'crit'; hideBelow?: number; phone?: 'hidden' } = {}): DtColumn<MonitorRow> => ({
@@ -163,7 +174,8 @@ export function HrView() {
     );
   const detail = data.rows.filter((r) => r.hasDetail);
   const unknown = data.rows.filter((r) => !r.hasDetail);
-  const sum = (k: 'staff' | 'blocked' | 'kdnMissing' | 'kdnPending' | 'csgPast' | 'foreignPermits') => detail.reduce((n, r) => n + (r.hasDetail ? r[k] : 0), 0);
+  const sum = (k: 'staff' | 'blocked' | 'kdnMissing' | 'kdnPending' | 'csgPast' | 'foreignPermits') =>
+    detail.reduce((n, r) => n + (r.hasDetail ? r[k] : 0), 0);
   const openCompany = (id: string) => {
     setCompanyId(id);
     go({ view: 'people' });
@@ -185,8 +197,19 @@ export function HrView() {
       <FromLibraryPanel topic="staff" title="Staff papers in the Library" />
       <Stats>
         <Stat label="Staff (companies with data)" value={sum('staff')} icon={<UsersThreeIcon />} tone="info" />
-        <Stat label="Cannot work today" value={sum('blocked')} tone={sum('blocked') ? 'crit' : 'ok'} note="A rule blocks them" icon={<ProhibitIcon />} />
-        <Stat label="No KDN card or submission" value={sum('kdnMissing')} tone={sum('kdnMissing') ? 'crit' : 'ok'} icon={<IdentificationCardIcon />} />
+        <Stat
+          label="Cannot work today"
+          value={sum('blocked')}
+          tone={sum('blocked') ? 'crit' : 'ok'}
+          note="A rule blocks them"
+          icon={<ProhibitIcon />}
+        />
+        <Stat
+          label="No KDN card or submission"
+          value={sum('kdnMissing')}
+          tone={sum('kdnMissing') ? 'crit' : 'ok'}
+          icon={<IdentificationCardIcon />}
+        />
         <Stat
           label="Foreign worker papers"
           value={sum('foreignPermits')}
@@ -238,12 +261,29 @@ export function HrView() {
         </Card>
       </section>
 
-      <Group {...pay} marks={<><span data-anchor="hr-pay" aria-hidden="true" /></>}>
+      <Group
+        {...pay}
+        marks={
+          <>
+            <span data-anchor="hr-pay" aria-hidden="true" />
+          </>
+        }
+      >
         <PayChangesPanel />
         <AllowancesPanel />
         <OvertimePanel />
       </Group>
-      <Group {...move} marks={<><span data-anchor="hr-joinleave" aria-hidden="true" /><span data-anchor="hr-leavers" aria-hidden="true" /><span data-anchor="hr-movement" aria-hidden="true" /><span data-anchor="hr-history" aria-hidden="true" /></>}>
+      <Group
+        {...move}
+        marks={
+          <>
+            <span data-anchor="hr-joinleave" aria-hidden="true" />
+            <span data-anchor="hr-leavers" aria-hidden="true" />
+            <span data-anchor="hr-movement" aria-hidden="true" />
+            <span data-anchor="hr-history" aria-hidden="true" />
+          </>
+        }
+      >
         <JoinLeavePanel />
         <LeaverCasesPanel />
         <BoardAnswersPanel />
@@ -252,20 +292,46 @@ export function HrView() {
         <HistoryLookupPanel />
         <GroupHistoryPanel />
       </Group>
-      <Group {...cases} marks={<><span data-anchor="hr-cases" aria-hidden="true" /><span data-anchor="hr-appeals" aria-hidden="true" /><span data-anchor="hr-osh" aria-hidden="true" /></>}>
+      <Group
+        {...cases}
+        marks={
+          <>
+            <span data-anchor="hr-cases" aria-hidden="true" />
+            <span data-anchor="hr-appeals" aria-hidden="true" />
+            <span data-anchor="hr-osh" aria-hidden="true" />
+          </>
+        }
+      >
         <HrCasesPanel />
         <DisciplineAppealsPanel />
         <ScreeningPanel />
         <OfficeOshPanel />
         <HrLegalPanel />
       </Group>
-      <Group {...grow} marks={<><span data-anchor="hr-appraisals" aria-hidden="true" /><span data-anchor="hr-policies" aria-hidden="true" /></>}>
+      <Group
+        {...grow}
+        marks={
+          <>
+            <span data-anchor="hr-appraisals" aria-hidden="true" />
+            <span data-anchor="hr-policies" aria-hidden="true" />
+          </>
+        }
+      >
         <AppraisalsPanel />
         <TrainingPanel />
         <PoliciesPanel />
         <HrGuide />
       </Group>
-      <Group {...leave} marks={<><span data-anchor="hr-leave" aria-hidden="true" /><span data-anchor="hr-flex" aria-hidden="true" /><span data-anchor="hr-signin" aria-hidden="true" /></>}>
+      <Group
+        {...leave}
+        marks={
+          <>
+            <span data-anchor="hr-leave" aria-hidden="true" />
+            <span data-anchor="hr-flex" aria-hidden="true" />
+            <span data-anchor="hr-signin" aria-hidden="true" />
+          </>
+        }
+      >
         {/* P129 (upstream HR gap D1): who covers the Chief of Staff's own items while on leave, and hand-overs. */}
         <CosCoverPanel />
         <LeavePanel />
@@ -298,10 +364,30 @@ function HrAddMenu() {
   return (
     <AddImportMenu
       entries={[
-        { key: 'training', label: 'Training record', onAdd: maker ? () => jumpTo('hr-training-form') : undefined, importKind: p91MayImport(u, 'staffTraining') ? 'staffTraining' : undefined },
-        { key: 'papers', label: 'Guard papers (KDN, CSG, TNG)', onAdd: p91MayImport(u, 'guardPaper') ? () => go({ view: 'people' }) : undefined, importKind: p91MayImport(u, 'guardPaper') ? 'guardPaper' : undefined },
-        { key: 'holiday', label: 'Public holidays', onAdd: maker ? () => jumpTo('hr-holidays') : undefined, importKind: maker ? 'publicHoliday' : undefined },
-        { key: 'leave', label: 'Leave days above the Act', onAdd: maker ? () => jumpTo('hr-leave-settings') : undefined, importKind: maker ? 'leaveEntitlement' : undefined },
+        {
+          key: 'training',
+          label: 'Training record',
+          onAdd: maker ? () => jumpTo('hr-training-form') : undefined,
+          importKind: p91MayImport(u, 'staffTraining') ? 'staffTraining' : undefined,
+        },
+        {
+          key: 'papers',
+          label: 'Guard papers (KDN, CSG, TNG)',
+          onAdd: p91MayImport(u, 'guardPaper') ? () => go({ view: 'people' }) : undefined,
+          importKind: p91MayImport(u, 'guardPaper') ? 'guardPaper' : undefined,
+        },
+        {
+          key: 'holiday',
+          label: 'Public holidays',
+          onAdd: maker ? () => jumpTo('hr-holidays') : undefined,
+          importKind: maker ? 'publicHoliday' : undefined,
+        },
+        {
+          key: 'leave',
+          label: 'Leave days above the Act',
+          onAdd: maker ? () => jumpTo('hr-leave-settings') : undefined,
+          importKind: maker ? 'leaveEntitlement' : undefined,
+        },
         { key: 'staff', label: 'Office staff', onAdd: maker ? () => go({ view: 'people' }) : undefined },
       ]}
     />

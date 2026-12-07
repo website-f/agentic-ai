@@ -41,7 +41,10 @@ const fresh = () => {
 };
 const answers = (kind: AmJobKind) =>
   Object.fromEntries(
-    briefFields(kind).map((f) => [f.key, f.kind === 'choice' ? f.options![0] : f.kind === 'yesno' ? 'no' : f.kind === 'date' ? '2026-11-20' : 'Synthetic answer (test)']),
+    briefFields(kind).map((f) => [
+      f.key,
+      f.kind === 'choice' ? f.options![0] : f.kind === 'yesno' ? 'no' : f.kind === 'date' ? '2026-11-20' : 'Synthetic answer (test)',
+    ]),
   );
 
 /** The measurements of Fauzan's sample job: 7.2m x 6.0m, a 4.0m x 6.0m room at the end, ceiling raised to 3.5m. */
@@ -78,7 +81,14 @@ describe('Building BQ drafts', () => {
     const d = buildingWorksDraft(SAMPLE);
     expect(d.sections.map((s) => s.code)).toEqual(d.sections.map((_, i) => String.fromCharCode(65 + i)));
     expect(d.sections.map((s) => s.title)).toEqual(
-      expect.arrayContaining(['KERJA AWALAN & AM', 'KERJA ROBOH & PEMBUANGAN', 'BILIK TAMBAHAN (4m x 6m)', 'MENAIKKAN DINDING & SILING KE 3.5m', 'KERJA BUMBUNG BARU', 'KEMASAN & CAT']),
+      expect.arrayContaining([
+        'KERJA AWALAN & AM',
+        'KERJA ROBOH & PEMBUANGAN',
+        'BILIK TAMBAHAN (4m x 6m)',
+        'MENAIKKAN DINDING & SILING KE 3.5m',
+        'KERJA BUMBUNG BARU',
+        'KEMASAN & CAT',
+      ]),
     );
     const q = (start: string) => d.lines.find((l) => l.item.startsWith(start));
     // Raised walls (7.2 + 7.2 + 6 + 6) x 1.2 = 31.7 m2, plastered both sides; ceiling 43.2 + 24 = 67.2 m2; ridge 12.4 m.
@@ -104,7 +114,21 @@ describe('Building BQ drafts', () => {
   });
 
   it('new building: quantities come from the measured size, with the factors written in the working', () => {
-    const d = newBuildingDraft({ length: 10, width: 6, wallHeight: 3, roofPitch: 20, eave: 0.6, internalWalls: 6, doors: 3, windows: 4, toilets: 1, toiletArea: 4, columns: 8, lightPoints: 6, powerPoints: 8 });
+    const d = newBuildingDraft({
+      length: 10,
+      width: 6,
+      wallHeight: 3,
+      roofPitch: 20,
+      eave: 0.6,
+      internalWalls: 6,
+      doors: 3,
+      windows: 4,
+      toilets: 1,
+      toiletArea: 4,
+      columns: 8,
+      lightPoints: 6,
+      powerPoints: 8,
+    });
     const q = (start: string) => d.lines.find((l) => l.item.startsWith(start))!;
     expect(q('Lantai konkrit Gred 25')).toMatchObject({ qty: 60 });
     expect(q('Korek tanah')).toMatchObject({ qty: 20.5, calc: '(32 + 6) x 0.6 x 0.9 (anggaran)' }); // 38 x 0.54 = 20.52
@@ -133,7 +157,10 @@ describe('Building BQ drafts', () => {
   it('asks for the ceiling height and both extension sizes once an extension or raised walls are measured', () => {
     const brief = { jobKind: 'BUILDING_WORKS' as const, answers: answers('BUILDING_WORKS') };
     expect(briefMissing(brief, { existLength: 7.2, existWidth: 6, roofRemove: 40 })).toEqual([]);
-    expect(briefMissing(brief, { existLength: 7.2, existWidth: 6, extLength: 4 })).toEqual(['New floor to ceiling height (m)', 'Extension width (m)']);
+    expect(briefMissing(brief, { existLength: 7.2, existWidth: 6, extLength: 4 })).toEqual([
+      'New floor to ceiling height (m)',
+      'Extension width (m)',
+    ]);
     expect(briefMissing(brief, { existLength: 7.2, existWidth: 6, raiseHeight: 1.2 })).toEqual(['New floor to ceiling height (m)']);
   });
 });
@@ -146,7 +173,18 @@ describe('Contingency', () => {
 
   it('accepts a quote total written with the contingency added, but compares the line total', () => {
     const bq = { lines: [{ id: 'L1', item: 'x', unit: 'm2', qty: 10, rate: null, rateFrom: null, note: '' }], contingencyPct: 5 };
-    const q = { id: 'Q1', contractor: 'Mock', ref: 'Q', receivedOn: TODAY, validUntil: null, lines: [{ lineId: 'L1', rate: 100 }], statedTotal: 1050, addedBy: '', addedById: '', at: '' };
+    const q = {
+      id: 'Q1',
+      contractor: 'Mock',
+      ref: 'Q',
+      receivedOn: TODAY,
+      validUntil: null,
+      lines: [{ lineId: 'L1', rate: 100 }],
+      statedTotal: 1050,
+      addedBy: '',
+      addedById: '',
+      at: '',
+    };
     expect(checkQuote(bq, q, new Map(), TODAY)).toMatchObject({ total: 1000, sumOk: true, statedWithContingency: true });
     expect(checkQuote(bq, { ...q, statedTotal: 1000 }, new Map(), TODAY)).toMatchObject({ sumOk: true, statedWithContingency: false });
     expect(checkQuote(bq, { ...q, statedTotal: 1200 }, new Map(), TODAY)).toMatchObject({ sumOk: false });
@@ -175,9 +213,18 @@ describe('Building BQ through the flow', () => {
       notes: [...d.notes!, 'Pokok di atas bumbung: puncak baru tidak melebihi paras sedia ada (test).'],
       drawings: [{ ref: 'L-01', title: 'Pelan lantai (test)' }],
     });
-    expect(saved).toMatchObject({ title: d.title, location: 'Unit A (test)', contingencyPct: 5, estimate: 50_400, drawings: [{ ref: 'L-01', title: 'Pelan lantai (test)' }] });
+    expect(saved).toMatchObject({
+      title: d.title,
+      location: 'Unit A (test)',
+      contingencyPct: 5,
+      estimate: 50_400,
+      drawings: [{ ref: 'L-01', title: 'Pelan lantai (test)' }],
+    });
     expect(saved.lines[0]).toMatchObject({ section: 'A' });
-    expect(saved.lines.find((l) => l.item.startsWith('Rabung'))).toMatchObject({ section: expect.stringMatching(/^[A-Z]$/), calc: '11.2 + 2 x 0.6' });
+    expect(saved.lines.find((l) => l.item.startsWith('Rabung'))).toMatchObject({
+      section: expect.stringMatching(/^[A-Z]$/),
+      calc: '11.2 + 2 x 0.6',
+    });
     expect(saved.lines.filter((l) => l.optional).length).toBeGreaterThan(0);
     const view = await svc.amBq(mm, 'wo-b1');
     expect(view.route).toMatchObject({ route: 'TENDER', cooToo: true });
@@ -192,13 +239,36 @@ describe('Building BQ through the flow', () => {
     const svc = fresh();
     const mm = await svc.user('u-asset-mm');
     await svc.amBqBrief(mm, 'wo-b1', { jobKind: 'BUILDING_WORKS', answers: answers('BUILDING_WORKS'), measurements: SAMPLE, version: 0 });
-    const base = { jobKind: 'BUILDING_WORKS' as const, measurements: SAMPLE, version: 1, sections: [{ code: 'A', title: 'KERJA AWALAN & AM' }] };
+    const base = {
+      jobKind: 'BUILDING_WORKS' as const,
+      measurements: SAMPLE,
+      version: 1,
+      sections: [{ code: 'A', title: 'KERJA AWALAN & AM' }],
+    };
     const line = { item: 'Mobilisasi (test)', unit: 'LS', qty: 1, rate: null };
     await expect(svc.amBqSave(mm, 'wo-b1', { ...base, lines: [{ ...line, section: 'Q' }] })).rejects.toThrow(/section Q is not in/);
     await expect(svc.amBqSave(mm, 'wo-b1', { ...base, lines: [line], contingencyPct: 25 })).rejects.toThrow(/0% to 20%/);
-    await expect(svc.amBqSave(mm, 'wo-b1', { ...base, lines: [line], drawings: [{ ref: '', title: 'Pelan' }] })).rejects.toThrow(/number and its title/);
-    await expect(svc.amBqSave(mm, 'wo-b1', { ...base, lines: [line], sections: [{ code: 'A', title: 'X' }, { code: 'A', title: 'Y' }] })).rejects.toThrow(/not used twice/);
-    await expect(svc.amBqBrief(mm, 'wo-b1', { jobKind: 'BUILDING_WORKS', answers: answers('BUILDING_WORKS'), measurements: { ...SAMPLE, roofPitch: 75 }, version: 1 })).rejects.toThrow(/60 degrees/);
+    await expect(svc.amBqSave(mm, 'wo-b1', { ...base, lines: [line], drawings: [{ ref: '', title: 'Pelan' }] })).rejects.toThrow(
+      /number and its title/,
+    );
+    await expect(
+      svc.amBqSave(mm, 'wo-b1', {
+        ...base,
+        lines: [line],
+        sections: [
+          { code: 'A', title: 'X' },
+          { code: 'A', title: 'Y' },
+        ],
+      }),
+    ).rejects.toThrow(/not used twice/);
+    await expect(
+      svc.amBqBrief(mm, 'wo-b1', {
+        jobKind: 'BUILDING_WORKS',
+        answers: answers('BUILDING_WORKS'),
+        measurements: { ...SAMPLE, roofPitch: 75 },
+        version: 1,
+      }),
+    ).rejects.toThrow(/60 degrees/);
     // A line with no section goes under the first one.
     expect((await svc.amBqSave(mm, 'wo-b1', { ...base, lines: [line] })).lines[0].section).toBe('A');
   });
@@ -206,7 +276,15 @@ describe('Building BQ through the flow', () => {
 
 describe('Excel for contractors', () => {
   const d = buildingWorksDraft(SAMPLE);
-  const input = { title: d.title, location: 'Unit A (test)', sections: d.sections, lines: d.lines, contingencyPct: 5, notes: d.notes, drawings: [{ ref: 'L-01', title: 'Pelan lantai' }] };
+  const input = {
+    title: d.title,
+    location: 'Unit A (test)',
+    sections: d.sections,
+    lines: d.lines,
+    contingencyPct: 5,
+    notes: d.notes,
+    drawings: [{ ref: 'L-01', title: 'Pelan lantai' }],
+  };
 
   it('lays out Ringkasan, BQ and Nota with formulas, an empty yellow Kadar column and no rates of ours', () => {
     const sh = bqWorkbookSheets(input);
@@ -235,7 +313,8 @@ describe('Excel for contractors', () => {
     const bytes = bqWorkbookXlsx(input);
     expect([bytes[0], bytes[1]]).toEqual([0x50, 0x4b]);
     const text = new TextDecoder().decode(bytes);
-    for (const part of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet3.xml']) expect(text).toContain(part);
+    for (const part of ['[Content_Types].xml', 'xl/workbook.xml', 'xl/styles.xml', 'xl/worksheets/sheet1.xml', 'xl/worksheets/sheet3.xml'])
+      expect(text).toContain(part);
     expect(text).toContain('<sheet name="Ringkasan"');
   });
 });

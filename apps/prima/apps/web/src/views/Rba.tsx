@@ -51,7 +51,9 @@ export function RbaView() {
       <div className="page">
         <div className="page-head">
           <h1>RBA readiness</h1>
-          <span style={{ alignSelf: 'flex-start' }}><SopHelp id="gov-rba-ethics" /></span>
+          <span style={{ alignSelf: 'flex-start' }}>
+            <SopHelp id="gov-rba-ethics" />
+          </span>
         </div>
         <EthicsTab companyId={null} />
         {/* P177b: only the person's own declaration here, so the screen toolbar keeps How to use and Download. */}
@@ -67,7 +69,12 @@ export function RbaView() {
   const b = board.data;
   const cid = b.companyId;
   const tabs: [Tab, string][] = [
-    ...(b.role !== 'ops' ? ([['dashboard', 'Dashboard'], ['red', `Red items (${b.red.length})`]] as [Tab, string][]) : []),
+    ...(b.role !== 'ops'
+      ? ([
+          ['dashboard', 'Dashboard'],
+          ['red', `Red items (${b.red.length})`],
+        ] as [Tab, string][])
+      : []),
     ['sites', `Site checks (${b.siteChecks.filter((s) => s.overdue).length} due)`],
     ['committee', 'Committee'],
     ...(b.role !== 'ops' && b.role !== 'fwm' ? ([['trace', 'Trace review']] as [Tab, string][]) : []),
@@ -79,19 +86,24 @@ export function RbaView() {
     <div className="page">
       <div className="page-head">
         <h1>RBA readiness</h1>
-        <span style={{ alignSelf: 'flex-start' }}><SopHelp id={current === 'ethics' || current === 'committee' ? 'gov-rba-ethics' : 'gov-rba-trace'} /></span>
+        <span style={{ alignSelf: 'flex-start' }}>
+          <SopHelp id={current === 'ethics' || current === 'committee' ? 'gov-rba-ethics' : 'gov-rba-trace'} />
+        </span>
         {b.companies.length > 1 && (
-          <Named label="Company"><Select className="select" aria-label="Company" value={cid ?? ''} onChange={(e) => setCompanyId(e.target.value)}>
-            {b.companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.code} {c.name}
-              </option>
-            ))}
-          </Select></Named>
+          <Named label="Company">
+            <Select className="select" aria-label="Company" value={cid ?? ''} onChange={(e) => setCompanyId(e.target.value)}>
+              {b.companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.code} {c.name}
+                </option>
+              ))}
+            </Select>
+          </Named>
         )}
       </div>
       <span className="muted small">
-        You see this as {ROLE_LABEL[b.role] ?? b.role}. Records for the RBA Code v8.0 checklist; this is not a certificate. Unknown means nothing to count yet, never green.
+        You see this as {ROLE_LABEL[b.role] ?? b.role}. Records for the RBA Code v8.0 checklist; this is not a certificate. Unknown means
+        nothing to count yet, never green.
       </span>
       <div className="tabbar" role="tablist" aria-label="RBA" style={{ flexWrap: 'wrap' }}>
         {tabs.map(([t, l]) => (
@@ -120,7 +132,13 @@ function Dashboard({ b }: { b: RbaBoard }) {
       </div>
       <Kpis>
         {b.dashboard.map((k) => (
-          <Kpi key={k.key} label={k.label} value={k.value == null ? 'UNKNOWN' : k.unit === 'pct' ? `${k.value}%` : k.value} note={`${k.unit === 'pct' ? `Target ${k.target}%` : `Target ${k.target}`} · ${k.detail}`} tone={KPI_TONE[k.state]} />
+          <Kpi
+            key={k.key}
+            label={k.label}
+            value={k.value == null ? 'UNKNOWN' : k.unit === 'pct' ? `${k.value}%` : k.value}
+            note={`${k.unit === 'pct' ? `Target ${k.target}%` : `Target ${k.target}`} · ${k.detail}`}
+            tone={KPI_TONE[k.state]}
+          />
         ))}
       </Kpis>
     </section>
@@ -134,7 +152,8 @@ function RedItems({ b }: { b: RbaBoard }) {
         <h3>Red items</h3>
       </div>
       <span className="muted small" style={{ padding: '0 12px' }}>
-        A gap graded red on a site's RBA list goes the same day to ACT, the Chief of Staff and the COO. It clears when the item is checked again as met.
+        A gap graded red on a site's RBA list goes the same day to ACT, the Chief of Staff and the COO. It clears when the item is checked
+        again as met.
       </span>
       {/* P107: red items as a table: search, site and client list filters. */}
       <DataTable
@@ -170,12 +189,32 @@ const SITE_CHECK_COLUMNS: DtColumn<SiteCheck>[] = [
   { id: 'site', label: 'Site', value: (s) => s.site, render: (s) => <strong>{s.site}</strong>, phone: 'title' },
   { id: 'list', label: 'Client list', value: (s) => s.codeName, phone: 'sub' },
   { id: 'every', label: 'Every (days)', value: (s) => s.everyDays, sort: 'number', hideBelow: 1000 },
-  { id: 'last', label: 'Last check', value: (s) => s.lastOn, sort: 'date', render: (s) => (s.lastOn ? dateLabel(s.lastOn) : 'Never checked') },
+  {
+    id: 'last',
+    label: 'Last check',
+    value: (s) => s.lastOn,
+    sort: 'date',
+    render: (s) => (s.lastOn ? dateLabel(s.lastOn) : 'Never checked'),
+  },
   { id: 'due', label: 'Due', value: (s) => s.dueOn, sort: 'date' },
-  { id: 'state', label: 'Status', value: (s) => (s.overdue ? 'Due' : 'Done'), translate: true, render: (s) => <Chip tone={s.overdue ? 'crit' : 'ok'}>{s.overdue ? 'Due' : 'Done'}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (s) => (s.overdue ? 'Due' : 'Done'),
+    translate: true,
+    render: (s) => <Chip tone={s.overdue ? 'crit' : 'ok'}>{s.overdue ? 'Due' : 'Done'}</Chip>,
+  },
 ];
 const SITE_CHECK_FILTERS: DtFilter<SiteCheck>[] = [
-  { id: 'state', label: 'Status', value: (s) => (s.overdue ? 'due' : 'done'), options: [{ value: 'due', label: 'Due' }, { value: 'done', label: 'Done' }] },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (s) => (s.overdue ? 'due' : 'done'),
+    options: [
+      { value: 'due', label: 'Due' },
+      { value: 'done', label: 'Done' },
+    ],
+  },
   { id: 'list', label: 'Client list', value: (s) => s.codeName },
 ];
 
@@ -186,7 +225,8 @@ function SiteChecks({ b }: { b: RbaBoard }) {
         <h3>Monthly site safety check</h3>
       </div>
       <span className="muted small" style={{ padding: '0 12px' }}>
-        The OM who covers the site does the site inspection on the site's client requirements page (Sites, then the site). Sites with an RBA list are checked every 30 days unless the list says otherwise.
+        The OM who covers the site does the site inspection on the site's client requirements page (Sites, then the site). Sites with an RBA
+        list are checked every 30 days unless the list says otherwise.
       </span>
       <DataTable
         label="Monthly site safety check"
@@ -220,7 +260,8 @@ function Committee({ b }: { b: RbaBoard }) {
         )}
       </div>
       <span className="muted small" style={{ padding: '0 12px' }}>
-        The Operations Director and a few company heads; the Chief of Staff chooses up to 6 members every year. Each company head sees their own company here; the Operations Director sees every company.
+        The Operations Director and a few company heads; the Chief of Staff chooses up to 6 members every year. Each company head sees their
+        own company here; the Operations Director sees every company.
       </span>
       <ErrorNotice error={act.error} />
       {!edit && (
@@ -229,7 +270,9 @@ function Committee({ b }: { b: RbaBoard }) {
           {c.current?.members.map((m, i) => (
             <div key={i} className="list-item">
               <span>{m.name}</span>
-              <Chip tone="neutral">{m.seat === 'ops_director' ? 'Operations Director' : m.seat === 'company_head' ? 'Company head' : 'Member'}</Chip>
+              <Chip tone="neutral">
+                {m.seat === 'ops_director' ? 'Operations Director' : m.seat === 'company_head' ? 'Company head' : 'Member'}
+              </Chip>
             </div>
           ))}
           {c.current && (
@@ -244,21 +287,52 @@ function Committee({ b }: { b: RbaBoard }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 12 }}>
           {c.candidates.map((u) => (
             <label key={u.userId} className="row" style={{ gap: 6 }}>
-              <input type="checkbox" checked={picked.includes(u.userId)} onChange={(e) => setPicked(e.target.checked ? [...picked, u.userId] : picked.filter((x) => x !== u.userId))} />
+              <input
+                type="checkbox"
+                checked={picked.includes(u.userId)}
+                onChange={(e) => setPicked(e.target.checked ? [...picked, u.userId] : picked.filter((x) => x !== u.userId))}
+              />
               <span>
-                {u.name} <span className="muted small">({u.seat === 'ops_director' ? 'Operations Director' : `Company head${u.company ? `, ${u.company}` : ''}`})</span>
+                {u.name}{' '}
+                <span className="muted small">
+                  ({u.seat === 'ops_director' ? 'Operations Director' : `Company head${u.company ? `, ${u.company}` : ''}`})
+                </span>
               </span>
             </label>
           ))}
-          <Named label="Other members"><input className="input" aria-label="Other members" placeholder="Other members without a sign-in, separated by commas (optional)" value={others} onChange={(e) => setOthers(e.target.value)} /></Named>
-          <Named label="Note"><input className="input" aria-label="Note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Other members">
+            <input
+              className="input"
+              aria-label="Other members"
+              placeholder="Other members without a sign-in, separated by commas (optional)"
+              value={others}
+              onChange={(e) => setOthers(e.target.value)}
+            />
+          </Named>
+          <Named label="Note">
+            <input
+              className="input"
+              aria-label="Note"
+              placeholder="Note (optional)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <div className="row" style={{ gap: 6 }}>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || !picked.length}
               onClick={async () => {
                 const r = await act.run(
-                  () => api.nameRbaCommittee({ memberUserIds: picked, others: others.split(',').map((x) => ({ name: x.trim() })).filter((x) => x.name), note }),
+                  () =>
+                    api.nameRbaCommittee({
+                      memberUserIds: picked,
+                      others: others
+                        .split(',')
+                        .map((x) => ({ name: x.trim() }))
+                        .filter((x) => x.name),
+                      note,
+                    }),
                   'Committee named.',
                 );
                 if (r) setEdit(false);
@@ -298,13 +372,20 @@ function TraceTab({ companyId }: { companyId: string }) {
         <h3>Trace review: {t.company.name}</h3>
       </div>
       <span className="muted small" style={{ padding: '0 12px' }}>
-        ACT takes {t.rule.value.traceSampleSize} workers for a month, foreign workers first, and checks the roster, the clock, the pay line and the bank proof agree. Guard pay is still in trial, so JA keeps the bank proof.
+        ACT takes {t.rule.value.traceSampleSize} workers for a month, foreign workers first, and checks the roster, the clock, the pay line
+        and the bank proof agree. Guard pay is still in trial, so JA keeps the bank proof.
       </span>
       <ErrorNotice error={act.error} />
       {t.canRun && (
         <div className="row" style={{ gap: 6, padding: 12 }}>
-          <Named label="Month"><input className="input" type="month" aria-label="Month" value={period} onChange={(e) => setPeriod(e.target.value)} /></Named>
-          <button className="btn btn-primary btn-sm" disabled={act.busy || !period} onClick={() => act.run(() => api.runRbaTrace(companyId, period), 'Trace review done.')}>
+          <Named label="Month">
+            <input className="input" type="month" aria-label="Month" value={period} onChange={(e) => setPeriod(e.target.value)} />
+          </Named>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || !period}
+            onClick={() => act.run(() => api.runRbaTrace(companyId, period), 'Trace review done.')}
+          >
             Run the trace
           </button>
         </div>
@@ -334,7 +415,11 @@ function TraceTab({ companyId }: { companyId: string }) {
         />
       )}
       {opened && (
-        <Drawer title={`${opened.row.staffNo} ${opened.row.name}`} sub={`${opened.review.ref} · ${opened.review.period}`} onClose={() => setOpenKey(null)}>
+        <Drawer
+          title={`${opened.row.staffNo} ${opened.row.name}`}
+          sub={`${opened.review.ref} · ${opened.review.period}`}
+          onClose={() => setOpenKey(null)}
+        >
           <TraceRowItem reviewId={opened.review.id} row={opened.row} canSettle={t.canRun} />
         </Drawer>
       )}
@@ -349,14 +434,37 @@ const traceResult = (x: TraceLine['row']): [Tone, string] => [
   !x.mismatches.length ? 'Agrees' : x.outcome ? x.outcome.kind : 'Mismatch',
 ];
 const TRACE_COLUMNS: DtColumn<TraceLine>[] = [
-  { id: 'name', label: 'Name', value: (x) => x.row.name, render: (x) => <span><strong>{x.row.staffNo}</strong> {x.row.name}</span>, phone: 'title' },
+  {
+    id: 'name',
+    label: 'Name',
+    value: (x) => x.row.name,
+    render: (x) => (
+      <span>
+        <strong>{x.row.staffNo}</strong> {x.row.name}
+      </span>
+    ),
+    phone: 'title',
+  },
   { id: 'nationality', label: 'Nationality', value: (x) => x.row.nationality, phone: 'sub' },
   { id: 'review', label: 'Review', value: (x) => `${x.review.ref} · ${x.review.period}`, hideBelow: 1100 },
   { id: 'roster', label: 'Roster hours', value: (x) => x.row.rosterHours, sort: 'number' },
   { id: 'clock', label: 'Clocked hours', value: (x) => x.row.clockedHours, sort: 'number' },
-  { id: 'payDays', label: 'Paid days', value: (x) => x.row.payDays, sort: 'number', render: (x) => x.row.payDays ?? 'none', hideBelow: 1000 },
+  {
+    id: 'payDays',
+    label: 'Paid days',
+    value: (x) => x.row.payDays,
+    sort: 'number',
+    render: (x) => x.row.payDays ?? 'none',
+    hideBelow: 1000,
+  },
   { id: 'paid', label: 'Paid', value: (x) => x.row.paid.replace('_', ' '), hideBelow: 1200 },
-  { id: 'result', label: 'Result', value: (x) => traceResult(x.row)[1], translate: true, render: (x) => <Chip tone={traceResult(x.row)[0]}>{traceResult(x.row)[1]}</Chip> },
+  {
+    id: 'result',
+    label: 'Result',
+    value: (x) => traceResult(x.row)[1],
+    translate: true,
+    render: (x) => <Chip tone={traceResult(x.row)[0]}>{traceResult(x.row)[1]}</Chip>,
+  },
 ];
 const TRACE_FILTERS: DtFilter<TraceLine>[] = [
   { id: 'review', label: 'Review', value: (x) => `${x.review.ref} · ${x.review.period}` },
@@ -364,7 +472,15 @@ const TRACE_FILTERS: DtFilter<TraceLine>[] = [
   { id: 'nationality', label: 'Nationality', value: (x) => x.row.nationality },
 ];
 
-function TraceRowItem({ reviewId, row: x, canSettle }: { reviewId: string; row: RbaTraceBoard['reviews'][number]['rows'][number]; canSettle: boolean }) {
+function TraceRowItem({
+  reviewId,
+  row: x,
+  canSettle,
+}: {
+  reviewId: string;
+  row: RbaTraceBoard['reviews'][number]['rows'][number];
+  canSettle: boolean;
+}) {
   const act = useAction();
   const [note, setNote] = useState('');
   const open = x.mismatches.length > 0 && (!x.outcome || x.outcome.kind === 'finding');
@@ -394,9 +510,23 @@ function TraceRowItem({ reviewId, row: x, canSettle }: { reviewId: string; row: 
       <ErrorNotice error={act.error} />
       {canSettle && open && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="What was found"><input className="input" aria-label="What was found" placeholder="What was found and what was done" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 200 }} /></Named>
+          <Named label="What was found">
+            <input
+              className="input"
+              aria-label="What was found"
+              placeholder="What was found and what was done"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              style={{ flex: 1, minWidth: 200 }}
+            />
+          </Named>
           {(x.outcome?.kind === 'finding' ? (['corrected'] as const) : (['explained', 'corrected', 'finding'] as const)).map((k) => (
-            <button key={k} className="btn btn-sm" disabled={act.busy || note.trim().length < 10} onClick={() => act.run(() => api.settleRbaTraceRow(reviewId, x.personId, { kind: k, note }), 'Recorded.')}>
+            <button
+              key={k}
+              className="btn btn-sm"
+              disabled={act.busy || note.trim().length < 10}
+              onClick={() => act.run(() => api.settleRbaTraceRow(reviewId, x.personId, { kind: k, note }), 'Recorded.')}
+            >
               {k === 'explained' ? 'Explained' : k === 'corrected' ? 'Corrected' : 'Finding'}
             </button>
           ))}
@@ -478,10 +608,25 @@ const FILE_COLUMNS: DtColumn<WorkerFile>[] = [
   { id: 'staffNo', label: 'Staff number', value: (r) => r.staffNo, render: (r) => <strong>{r.staffNo}</strong>, phone: 'sub' },
   { id: 'name', label: 'Name', value: (r) => r.name, phone: 'title' },
   { id: 'status', label: 'Status', value: (r) => r.status, translate: true },
-  { id: 'missing', label: 'Folders', value: (r) => r.missing, sort: 'number', search: false, render: (r) => <Chip tone={r.missing ? 'crit' : 'ok'}>{r.missing ? `${r.missing} missing` : 'Complete'}</Chip> },
+  {
+    id: 'missing',
+    label: 'Folders',
+    value: (r) => r.missing,
+    sort: 'number',
+    search: false,
+    render: (r) => <Chip tone={r.missing ? 'crit' : 'ok'}>{r.missing ? `${r.missing} missing` : 'Complete'}</Chip>,
+  },
 ];
 const FILE_FILTERS: DtFilter<WorkerFile>[] = [
-  { id: 'files', label: 'Folders', value: (r) => (r.missing ? 'missing' : 'complete'), options: [{ value: 'missing', label: 'Something missing' }, { value: 'complete', label: 'Complete' }] },
+  {
+    id: 'files',
+    label: 'Folders',
+    value: (r) => (r.missing ? 'missing' : 'complete'),
+    options: [
+      { value: 'missing', label: 'Something missing' },
+      { value: 'complete', label: 'Complete' },
+    ],
+  },
   { id: 'status', label: 'Status', value: (r) => r.status },
 ];
 
@@ -495,7 +640,14 @@ function EthicsTab({ companyId }: { companyId: string | null }) {
     ? [
         ...e.list.signed
           .filter((d) => !d.interestsNone)
-          .map((d) => ({ key: d.id, name: d.name, title: '', interests: d.interests, state: d.review ? (d.review.action === 'managed' ? 'Managed' : 'No conflict') : 'For ACT review', d })),
+          .map((d) => ({
+            key: d.id,
+            name: d.name,
+            title: '',
+            interests: d.interests,
+            state: d.review ? (d.review.action === 'managed' ? 'Managed' : 'No conflict') : 'For ACT review',
+            d,
+          })),
         ...e.list.missing.map((m) => ({ key: `m-${m.userId}`, name: m.name, title: m.title, interests: '', state: 'Not signed', d: null })),
       ]
     : [];
@@ -555,7 +707,13 @@ const ETHICS_COLUMNS: DtColumn<EthicsLine>[] = [
   { id: 'name', label: 'Name', value: (x) => x.name, render: (x) => <strong>{x.name}</strong>, phone: 'title' },
   { id: 'title', label: 'Job title', value: (x) => x.title, phone: 'sub', hideBelow: 1000 },
   { id: 'interests', label: 'Interests declared', value: (x) => x.interests, sort: false },
-  { id: 'state', label: 'Status', value: (x) => x.state, translate: true, render: (x) => <Chip tone={ETHICS_TONE[x.state] ?? 'neutral'}>{x.state}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (x) => x.state,
+    translate: true,
+    render: (x) => <Chip tone={ETHICS_TONE[x.state] ?? 'neutral'}>{x.state}</Chip>,
+  },
 ];
 const ETHICS_FILTERS: DtFilter<EthicsLine>[] = [{ id: 'state', label: 'Status', value: (x) => x.state }];
 
@@ -568,17 +726,40 @@ function InterestRow({ d, canReview }: { d: NonNullable<EthicsBoard['list']>['si
         <span>
           <strong>{d.name}</strong> declared: {d.interests}
         </span>
-        <Chip tone={d.review ? 'ok' : 'warn'}>{d.review ? (d.review.action === 'managed' ? 'Managed' : 'No conflict') : 'For ACT review'}</Chip>
+        <Chip tone={d.review ? 'ok' : 'warn'}>
+          {d.review ? (d.review.action === 'managed' ? 'Managed' : 'No conflict') : 'For ACT review'}
+        </Chip>
       </div>
-      {d.review && <span className="muted small">{d.review.by}: {d.review.note}</span>}
+      {d.review && (
+        <span className="muted small">
+          {d.review.by}: {d.review.note}
+        </span>
+      )}
       <ErrorNotice error={act.error} />
       {canReview && !d.review && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Review note"><input className="input" aria-label="Review note" placeholder="Reason, and what was put in place if managed" value={note} onChange={(e) => setNote(e.target.value)} style={{ flex: 1, minWidth: 200 }} /></Named>
-          <button className="btn btn-sm" disabled={act.busy || note.trim().length < 10} onClick={() => act.run(() => api.reviewEthicsInterests(d.id, { action: 'no_conflict', note }), 'Recorded.')}>
+          <Named label="Review note">
+            <input
+              className="input"
+              aria-label="Review note"
+              placeholder="Reason, and what was put in place if managed"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              style={{ flex: 1, minWidth: 200 }}
+            />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || note.trim().length < 10}
+            onClick={() => act.run(() => api.reviewEthicsInterests(d.id, { action: 'no_conflict', note }), 'Recorded.')}
+          >
             No conflict
           </button>
-          <button className="btn btn-sm" disabled={act.busy || note.trim().length < 10} onClick={() => act.run(() => api.reviewEthicsInterests(d.id, { action: 'managed', note }), 'Recorded.')}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || note.trim().length < 10}
+            onClick={() => act.run(() => api.reviewEthicsInterests(d.id, { action: 'managed', note }), 'Recorded.')}
+          >
             Managed
           </button>
         </div>

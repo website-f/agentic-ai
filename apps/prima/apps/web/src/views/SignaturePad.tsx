@@ -86,7 +86,14 @@ export function SignaturePad({ label, onChange }: { label: string; onChange: (pn
         onPointerUp={up}
         onPointerCancel={up}
         onPointerLeave={up}
-        style={{ width: '100%', height: 150, border: '1px solid var(--line, #ccc)', borderRadius: 8, background: '#ffffff', touchAction: 'none' }}
+        style={{
+          width: '100%',
+          height: 150,
+          border: '1px solid var(--line, #ccc)',
+          borderRadius: 8,
+          background: '#ffffff',
+          touchAction: 'none',
+        }}
       />
       <div className="row" style={{ gap: 6, justifyContent: 'space-between', flexWrap: 'wrap' }}>
         <span className="muted small">{signed ? 'Signed.' : 'Sign with a finger inside the box.'}</span>

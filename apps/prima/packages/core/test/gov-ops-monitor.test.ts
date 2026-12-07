@@ -17,7 +17,8 @@ async function setup(fee: number, mgmt: { kind: 'percent' | 'fixed'; value: numb
   const site = ds.sites.find(
     (s) => s.sector === 'government' && ['Selangor', 'Kuala Lumpur'].includes(s.state ?? branches.get(s.branchId) ?? ''),
   )!;
-  for (const c of ds.contracts.filter((c) => c.siteIds.includes(site.id))) await store.update('contracts', c.id, { siteIds: c.siteIds.filter((x) => x !== site.id) });
+  for (const c of ds.contracts.filter((c) => c.siteIds.includes(site.id)))
+    await store.update('contracts', c.id, { siteIds: c.siteIds.filter((x) => x !== site.id) });
   const base = ds.contracts[0];
   const contract: Contract = {
     ...base,
@@ -94,7 +95,7 @@ describe('Government Operations monitor', () => {
     expect(r.notes.join(' ')).toMatch(/employer EPF, SOCSO and EIS/);
   });
 
-  it('is Unknown until Finance enters the management fee, and a fixed fee is shared across the company\'s government sites', async () => {
+  it("is Unknown until Finance enters the management fee, and a fixed fee is shared across the company's government sites", async () => {
     const { svc, store, om, site, ds } = await setup(100_000, null);
     let row = (await svc.govOpsMonitor(om, '2026-10')).sites.find((x) => x.siteId === site.id)!;
     expect(row.managementFee).toBeNull();
@@ -114,7 +115,8 @@ describe('Government Operations monitor', () => {
 
   it('uses the invoice for the month when Finance has recorded it, and shares hostel bills by the people staying', async () => {
     const { svc, store, om, site, guard, ds } = await setup(100_000);
-    for (const a of ds.clientAccounts.filter((a) => a.siteIds.includes(site.id))) await store.update('clientAccounts', a.id, { siteIds: a.siteIds.filter((x) => x !== site.id) });
+    for (const a of ds.clientAccounts.filter((a) => a.siteIds.includes(site.id)))
+      await store.update('clientAccounts', a.id, { siteIds: a.siteIds.filter((x) => x !== site.id) });
     const acc = ds.clientAccounts[0];
     await store.insert('clientAccounts', {
       ...acc,
@@ -128,10 +130,28 @@ describe('Government Operations monitor', () => {
       ],
     });
     const hostel = ds.hostels[0];
-    for (const h of ds.hostelStays.filter((x) => x.hostelId === hostel.id)) await store.update('hostelStays', h.id, { hostelId: 'elsewhere' });
-    for (const b of ds.hostelBills.filter((x) => x.hostelId === hostel.id)) await store.update('hostelBills', b.id, { hostelId: 'elsewhere' });
-    await store.insert('hostelStays', { id: 'hst-syn-1', companyId: site.companyId, hostelId: hostel.id, personId: guard.id, personName: guard.name, from: '2026-01-01', to: null });
-    await store.insert('hostelStays', { id: 'hst-syn-2', companyId: site.companyId, hostelId: hostel.id, personId: 'p-synthetic-other', personName: 'Other', from: '2026-01-01', to: null });
+    for (const h of ds.hostelStays.filter((x) => x.hostelId === hostel.id))
+      await store.update('hostelStays', h.id, { hostelId: 'elsewhere' });
+    for (const b of ds.hostelBills.filter((x) => x.hostelId === hostel.id))
+      await store.update('hostelBills', b.id, { hostelId: 'elsewhere' });
+    await store.insert('hostelStays', {
+      id: 'hst-syn-1',
+      companyId: site.companyId,
+      hostelId: hostel.id,
+      personId: guard.id,
+      personName: guard.name,
+      from: '2026-01-01',
+      to: null,
+    });
+    await store.insert('hostelStays', {
+      id: 'hst-syn-2',
+      companyId: site.companyId,
+      hostelId: hostel.id,
+      personId: 'p-synthetic-other',
+      personName: 'Other',
+      from: '2026-01-01',
+      to: null,
+    });
     const bill = {
       id: 'hb-syn-1',
       companyId: site.companyId,
@@ -172,19 +192,82 @@ describe('Government Operations monitor', () => {
     for (const id of ['u-om-klang', 'u-ogm', 'u-coo', 'u-chair']) {
       const u = await svc.user(id).catch(() => null);
       if (!u) continue;
-      await expect(svc.setManagementFee(u, site.companyId, { chargedBy: 'goodwill', kind: 'percent', value: 10, agreementRef: 'SYN', reason: 'Synthetic reason' })).rejects.toThrow();
+      await expect(
+        svc.setManagementFee(u, site.companyId, {
+          chargedBy: 'goodwill',
+          kind: 'percent',
+          value: 10,
+          agreementRef: 'SYN',
+          reason: 'Synthetic reason',
+        }),
+      ).rejects.toThrow();
       await expect(svc.managementFees(u)).rejects.toThrow();
     }
-    await expect(svc.setManagementFee(fd, site.companyId, { chargedBy: 'goodwill', kind: 'percent', value: 120, agreementRef: 'SYN', reason: 'Synthetic reason' })).rejects.toThrow(/between 0 and 100/);
-    await expect(svc.setManagementFee(fd, site.companyId, { chargedBy: 'goodwill', kind: 'fixed', value: 0, agreementRef: 'SYN', reason: 'Synthetic reason' })).rejects.toThrow(/monthly amount/);
-    await expect(svc.setManagementFee(fd, site.companyId, { chargedBy: 'goodwill', kind: 'percent', value: 8, agreementRef: '  ', reason: 'Synthetic reason' })).rejects.toThrow(/agreement reference/);
-    await expect(svc.setManagementFee(fd, site.companyId, { chargedBy: 'goodwill', kind: 'other' as 'fixed', value: 8, agreementRef: 'SYN', reason: 'Synthetic reason' })).rejects.toThrow(/percentage of billing/);
-    await expect(svc.setManagementFee(fd, 'co-nope', { chargedBy: 'goodwill', kind: 'percent', value: 8, agreementRef: 'SYN', reason: 'Synthetic reason' })).rejects.toThrow(/Choose a company/);
-    const f = await svc.setManagementFee(fd, site.companyId, { chargedBy: 'goodwill', kind: 'percent', value: 8, agreementRef: 'SYN-MA-9', reason: 'Synthetic reason' });
+    await expect(
+      svc.setManagementFee(fd, site.companyId, {
+        chargedBy: 'goodwill',
+        kind: 'percent',
+        value: 120,
+        agreementRef: 'SYN',
+        reason: 'Synthetic reason',
+      }),
+    ).rejects.toThrow(/between 0 and 100/);
+    await expect(
+      svc.setManagementFee(fd, site.companyId, {
+        chargedBy: 'goodwill',
+        kind: 'fixed',
+        value: 0,
+        agreementRef: 'SYN',
+        reason: 'Synthetic reason',
+      }),
+    ).rejects.toThrow(/monthly amount/);
+    await expect(
+      svc.setManagementFee(fd, site.companyId, {
+        chargedBy: 'goodwill',
+        kind: 'percent',
+        value: 8,
+        agreementRef: '  ',
+        reason: 'Synthetic reason',
+      }),
+    ).rejects.toThrow(/agreement reference/);
+    await expect(
+      svc.setManagementFee(fd, site.companyId, {
+        chargedBy: 'goodwill',
+        kind: 'other' as 'fixed',
+        value: 8,
+        agreementRef: 'SYN',
+        reason: 'Synthetic reason',
+      }),
+    ).rejects.toThrow(/percentage of billing/);
+    await expect(
+      svc.setManagementFee(fd, 'co-nope', {
+        chargedBy: 'goodwill',
+        kind: 'percent',
+        value: 8,
+        agreementRef: 'SYN',
+        reason: 'Synthetic reason',
+      }),
+    ).rejects.toThrow(/Choose a company/);
+    const f = await svc.setManagementFee(fd, site.companyId, {
+      chargedBy: 'goodwill',
+      kind: 'percent',
+      value: 8,
+      agreementRef: 'SYN-MA-9',
+      reason: 'Synthetic reason',
+    });
     expect(f.managementFees?.goodwill).toMatchObject({ kind: 'percent', value: 8, agreementRef: 'SYN-MA-9', by: fd.name });
-    await svc.setManagementFee(ceo, site.companyId, { chargedBy: 'goodwill', kind: 'fixed', value: 5000, agreementRef: 'SYN-MA-10', reason: 'Synthetic reason' });
+    await svc.setManagementFee(ceo, site.companyId, {
+      chargedBy: 'goodwill',
+      kind: 'fixed',
+      value: 5000,
+      agreementRef: 'SYN-MA-10',
+      reason: 'Synthetic reason',
+    });
     const list = await svc.managementFees(fd);
-    expect(list.companies.find((x) => x.companyId === site.companyId)?.fees.find((x) => x.chargedBy === 'goodwill')?.now).toMatchObject({ kind: 'fixed', value: 5000 });
+    expect(list.companies.find((x) => x.companyId === site.companyId)?.fees.find((x) => x.chargedBy === 'goodwill')?.now).toMatchObject({
+      kind: 'fixed',
+      value: 5000,
+    });
     const audit = (await store.list('audit', {})).filter((a) => a.action === 'fin.management_fee');
     const payer = (await store.get('companies', site.companyId))!.name;
     expect(audit.map((a) => a.summary)).toEqual([
@@ -205,7 +288,7 @@ describe('Government Operations monitor', () => {
     expect(row.notes).toContain('No contract recorded for this site');
   });
 
-  it('checks each guard\'s pay from the hours worked and flags overtime over 104 hours', async () => {
+  it("checks each guard's pay from the hours worked and flags overtime over 104 hours", async () => {
     const { svc, store, om, guard } = await setup(100_000);
     let p = (await svc.govOpsMonitor(om, '2026-10')).pay.find((x) => x.personId === guard.id)!;
     expect(p.overtimeHours).toBe(108);
@@ -219,7 +302,7 @@ describe('Government Operations monitor', () => {
     expect(p.expectedGross).toBeNull();
   });
 
-  it('compares each guard\'s pay from the JA Group app feed with the hours clocked', async () => {
+  it("compares each guard's pay from the JA Group app feed with the hours clocked", async () => {
     const { svc, store, om, guard, ds } = await setup(100_000);
     const ja = await svc.user('u-ja-sync');
     const code = ds.companies.find((c) => c.id === guard.companyId)!.code;
@@ -240,7 +323,10 @@ describe('Government Operations monitor', () => {
       ...over,
     });
     // Bad records are refused with a reason, never kept.
-    const bad = await svc.jaIngest(ja, 'paySummary', [record({ externalId: 'ps-bad', otHours: -1 }), record({ externalId: 'ps-bad2', period: '2026-13' })]);
+    const bad = await svc.jaIngest(ja, 'paySummary', [
+      record({ externalId: 'ps-bad', otHours: -1 }),
+      record({ externalId: 'ps-bad2', period: '2026-13' }),
+    ]);
     expect(bad.accepted).toBe(0);
     expect(bad.rejected.map((r) => r.reason)).toEqual(['otHours must be a number of hours.', 'period must be a month like 2026-10.']);
     // Only the JA feed may send it.
@@ -286,8 +372,15 @@ describe('Government Operations monitor', () => {
     // Leave of someone who never worked or was rostered on these sites is not listed.
     const rostered = new Set((await store.list('shifts', {})).map((x) => x.personId));
     const worked = new Set((await store.list('attendance', {})).map((x) => x.personId));
-    const other = (await store.list('people', {})).find((p) => p.companyId === guard.companyId && !rostered.has(p.id) && !worked.has(p.id))!;
-    await store.insert('leaveRequests', { ...(await store.get('leaveRequests', 'lv-syn-1'))!, id: 'lv-syn-2', personId: other.id, companyId: other.companyId });
+    const other = (await store.list('people', {})).find(
+      (p) => p.companyId === guard.companyId && !rostered.has(p.id) && !worked.has(p.id),
+    )!;
+    await store.insert('leaveRequests', {
+      ...(await store.get('leaveRequests', 'lv-syn-1'))!,
+      id: 'lv-syn-2',
+      personId: other.id,
+      companyId: other.companyId,
+    });
     const r2 = await svc.govOpsMonitor(om, '2026-10');
     expect(r2.leave.find((x) => x.id === 'lv-syn-2')).toBeUndefined();
   });

@@ -76,7 +76,10 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   sitestock: s('operations', { imports: ['siteKitItem'] }),
   // P177b: guards' training records load here too (the company head keeps them), not only on HR.
   people: s('staff', { records: ['officeStaff'], imports: ['guardPaper', 'staffTraining'], sensitive: 'personal' }),
-  attendance: s('operations', { readOnly: 'Attendance comes from the clock and the JA Group app feed. It is corrected through the screen’s own steps, never typed over.' }),
+  attendance: s('operations', {
+    readOnly:
+      'Attendance comes from the clock and the JA Group app feed. It is corrected through the screen’s own steps, never typed over.',
+  }),
   cases: s('operations'),
   compliance: s('licences', { records: ['licence'] }),
   selfaudit: s('operations'),
@@ -85,7 +88,10 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   ops: s('operations', { imports: ['site'] }),
   hr: s('staff', { imports: ['leaveEntitlement', 'publicHoliday', 'staffTraining', 'guardPaper'], sensitive: 'personal' }),
   insurance: s('insurance', { records: ['insurancePolicy', 'insuranceClaim', 'insuranceGuarantee'] }),
-  arms: s('operations', { records: ['vault', 'firearm', 'dealerLicence', 'armsAgreement', 'armsSupplier', 'supplierItem'], sensitive: 'firearms' }),
+  arms: s('operations', {
+    records: ['vault', 'firearm', 'dealerLicence', 'armsAgreement', 'armsSupplier', 'supplierItem'],
+    sensitive: 'firearms',
+  }),
   cms: s('operations', { records: ['phoneExtension', 'siteSystem', 'cmsStaff'] }),
   cmsready: s('operations', { records: ['siteSystem'], imports: ['cmsDevice'] }),
   audit: s('other', { readOnly: 'The audit trail is written by Prima itself and is never typed in or changed.' }),
@@ -118,7 +124,10 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   assets: s('assets', { records: ['amUnit', 'amTenancy', 'amWorkOrder', 'amAsset'] }),
   staffpay: s('pay', { sensitive: 'pay' }),
   // P128: the salary sheet is uploaded on the screen itself (read on the device); its own downloads are audited.
-  contribfiles: s('pay', { sensitive: 'pay', readOnly: 'Upload the salary sheet in New file: Prima reads it and works out the contributions. Nothing is keyed in by hand here.' }),
+  contribfiles: s('pay', {
+    sensitive: 'pay',
+    readOnly: 'Upload the salary sheet in New file: Prima reads it and works out the contributions. Nothing is keyed in by hand here.',
+  }),
   guardpay: s('pay', { sensitive: 'pay' }),
   advances: s('pay', { sensitive: 'pay' }),
   statutory: s('pay'),
@@ -249,10 +258,14 @@ export class ExportService {
     const format = input.format === 'pdf' || input.format === 'xlsx' || input.format === 'csv' ? input.format : null;
     if (!format) throw new BadRequest('Choose Excel, CSV or PDF.');
     const rows = Number(input.rows);
-    if (!Number.isInteger(rows) || rows < 0 || rows > EXPORT_RULE.maxRows) throw new BadRequest(`A download holds at most ${EXPORT_RULE.maxRows} rows.`);
+    if (!Number.isInteger(rows) || rows < 0 || rows > EXPORT_RULE.maxRows)
+      throw new BadRequest(`A download holds at most ${EXPORT_RULE.maxRows} rows.`);
     const sensitivity = exportSensitivity(screen, tab);
     const reason = clean(input.reason, 300);
-    if (sensitivity && reason.length < EXPORT_RULE.reasonMinChars) throw new BadRequest(`Say why you need this ${EXPORT_SENSITIVITY_LABELS[sensitivity].en} download (at least ${EXPORT_RULE.reasonMinChars} letters).`);
+    if (sensitivity && reason.length < EXPORT_RULE.reasonMinChars)
+      throw new BadRequest(
+        `Say why you need this ${EXPORT_SENSITIVITY_LABELS[sensitivity].en} download (at least ${EXPORT_RULE.reasonMinChars} letters).`,
+      );
     const given = clean(input.companyId, 80);
     const companyId = given && (isGroupLeader(user) || user.companyIds.includes(given)) ? given : null;
     const at = this.now();
@@ -318,7 +331,9 @@ function sheetXml(sheet: ExportSheet, stampLines: string[]): string {
     const ref = `${colName(c)}${r}`;
     const st = style ? ` s="${style}"` : '';
     const n = style === 0 ? asNumber(v) : null;
-    return n !== null ? `<c r="${ref}"${st}><v>${n}</v></c>` : `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v.slice(0, EXPORT_RULE.maxCellChars))}</t></is></c>`;
+    return n !== null
+      ? `<c r="${ref}"${st}><v>${n}</v></c>`
+      : `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xmlEsc(v.slice(0, EXPORT_RULE.maxCellChars))}</t></is></c>`;
   };
   for (const line of stampLines) {
     r++;
@@ -332,11 +347,15 @@ function sheetXml(sheet: ExportSheet, stampLines: string[]): string {
     r++;
     rows.push(`<row r="${r}">${row.map((v, i) => cell(i + 1, v)).join('')}</row>`);
   }
-  const widths = sheet.header.map((h, i) => Math.min(60, Math.max(10, h.length + 2, ...sheet.rows.slice(0, 200).map((x) => (x[i] ?? '').length + 2))));
+  const widths = sheet.header.map((h, i) =>
+    Math.min(60, Math.max(10, h.length + 2, ...sheet.rows.slice(0, 200).map((x) => (x[i] ?? '').length + 2))),
+  );
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    (widths.length ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>` : '') +
+    (widths.length
+      ? `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`
+      : '') +
     `<sheetData>${rows.join('')}</sheetData>` +
     '</worksheet>'
   );
@@ -354,7 +373,12 @@ export function exportStampLines(stamp: ExportStamp): string[] {
 }
 
 const sheetName = (n: string, used: Set<string>) => {
-  let base = n.replace(/[\\/?*[\]:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28) || 'Sheet';
+  let base =
+    n
+      .replace(/[\\/?*[\]:]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 28) || 'Sheet';
   let name = base;
   for (let i = 2; used.has(name.toLowerCase()); i++) name = `${base.slice(0, 25)} ${i}`;
   used.add(name.toLowerCase());
@@ -375,7 +399,12 @@ export function exportXlsx(sheets: ExportSheet[], stamp: ExportStamp): Uint8Arra
     '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>' +
     '<Default Extension="xml" ContentType="application/xml"/>' +
     '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
-    names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') +
+    names
+      .map(
+        (_, i) =>
+          `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+      )
+      .join('') +
     '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
     '</Types>';
   const rels =
@@ -391,7 +420,12 @@ export function exportXlsx(sheets: ExportSheet[], stamp: ExportStamp): Uint8Arra
   const wbRels =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-    names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
+    names
+      .map(
+        (_, i) =>
+          `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`,
+      )
+      .join('') +
     `<Relationship Id="rId${names.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
     '</Relationships>';
   const styles =
@@ -430,7 +464,8 @@ export function exportPdf(sheets: ExportSheet[], stamp: ExportStamp): Uint8Array
       if (plain) lines.push(row.filter(Boolean).join('  ·  ').slice(0, EXPORT_RULE.maxCellChars));
       else {
         lines.push(`${i + 1}. ${sh.header[0] ? `${sh.header[0]}: ` : ''}${row[0] ?? ''}`);
-        for (let c = 1; c < row.length; c++) if (row[c]) lines.push(`    ${sh.header[c] ? `${sh.header[c]}: ` : ''}${row[c].slice(0, EXPORT_RULE.maxCellChars)}`);
+        for (let c = 1; c < row.length; c++)
+          if (row[c]) lines.push(`    ${sh.header[c] ? `${sh.header[c]}: ` : ''}${row[c].slice(0, EXPORT_RULE.maxCellChars)}`);
       }
     });
     lines.push('');
@@ -451,7 +486,9 @@ export function exportCsv(sheets: ExportSheet[]): Uint8Array {
     return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
   };
   const line = (r: string[]) => r.map(cell).join(',');
-  const parts = sheets.slice(0, EXPORT_RULE.maxSheets).map((sh) => [...(sheets.length > 1 ? [cell(sh.name)] : []), line(sh.header), ...sh.rows.map(line)].join('\r\n'));
+  const parts = sheets
+    .slice(0, EXPORT_RULE.maxSheets)
+    .map((sh) => [...(sheets.length > 1 ? [cell(sh.name)] : []), line(sh.header), ...sh.rows.map(line)].join('\r\n'));
   // A byte-order mark so Excel opens Malay and other letters correctly.
   return new TextEncoder().encode('﻿' + parts.join('\r\n\r\n') + '\r\n');
 }

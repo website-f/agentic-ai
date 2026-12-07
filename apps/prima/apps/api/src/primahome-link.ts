@@ -31,7 +31,8 @@ export function primaHomeConfig(env: Record<string, string | undefined> = proces
     const u = new URL(base);
     // https only, no user name, password, query or fragment; plain http only to a local test server.
     const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
-    if ((u.protocol === 'https:' || (u.protocol === 'http:' && local)) && !u.username && !u.password && !u.search && !u.hash) baseUrl = base;
+    if ((u.protocol === 'https:' || (u.protocol === 'http:' && local)) && !u.username && !u.password && !u.search && !u.hash)
+      baseUrl = base;
   } catch {
     baseUrl = '';
   }

@@ -6,18 +6,27 @@ import type { PoolClient } from 'pg';
 /** The OK valid on this day, or an error that says what is missing. Call inside the job's transaction. */
 export async function requirePurgeOk(client: PoolClient, today: string): Promise<{ id: string; by: string }> {
   const has = (await client.query(`SELECT to_regclass('prima.pdpa_purge_oks') IS NOT NULL AS ok`)).rows[0].ok;
-  if (!has) throw new Error('The clean-up deletes only with the PDPA officer’s OK, and the OK is not installed yet (module pdpa-officer-v1). Nothing was deleted.');
+  if (!has)
+    throw new Error(
+      'The clean-up deletes only with the PDPA officer’s OK, and the OK is not installed yet (module pdpa-officer-v1). Nothing was deleted.',
+    );
   const r = await client.query(
     `SELECT id, data->>'by' AS by FROM prima.pdpa_purge_oks
       WHERE (data->>'okOn')::date <= $1::date AND (data->>'validUntil')::date >= $1::date
       ORDER BY data->>'okOn' DESC LIMIT 1 FOR UPDATE`,
     [today],
   );
-  if (!r.rows.length) throw new Error('No PDPA officer OK for the clean-up is valid today. Ask the PDPA officer (PDPA screen, Keep periods). Nothing was deleted.');
+  if (!r.rows.length)
+    throw new Error(
+      'No PDPA officer OK for the clean-up is valid today. Ask the PDPA officer (PDPA screen, Keep periods). Nothing was deleted.',
+    );
   return { id: r.rows[0].id, by: r.rows[0].by };
 }
 
 /** Adds this run to the OK it ran under. */
 export async function notePurgeRun(client: PoolClient, okId: string, run: { at: string; by: string; what: string }) {
-  await client.query(`UPDATE prima.pdpa_purge_oks SET data = jsonb_set(data, '{runs}', coalesce(data->'runs', '[]'::jsonb) || $2::jsonb) WHERE id = $1`, [okId, JSON.stringify([run])]);
+  await client.query(
+    `UPDATE prima.pdpa_purge_oks SET data = jsonb_set(data, '{runs}', coalesce(data->'runs', '[]'::jsonb) || $2::jsonb) WHERE id = $1`,
+    [okId, JSON.stringify([run])],
+  );
 }

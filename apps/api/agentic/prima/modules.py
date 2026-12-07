@@ -142,7 +142,8 @@ def _client_calls(http: str) -> dict[str, set[str]]:
 
 
 _IMPORT = re.compile(r"""from\s+['"](\.[^'"]+)['"]""")
-_USE = re.compile(r"\bapi\.(\w+)")
+# Prettier (upstream e5f64fa2) may break a call chain over lines: `api\n  .keyInStatus()`.
+_USE = re.compile(r"\bapi\s*\.\s*(\w+)")
 
 
 def _closure(files: dict[Path, str], start: Path) -> set[Path]:

@@ -44,7 +44,15 @@ export function teamsReaderConfig(env: NodeJS.ProcessEnv = process.env): TeamsRe
   if (!GUID.test(tenantId) || !GUID.test(clientId) || !clientSecret.trim() || clientSecret.length > 4096) return null;
   if (![siteId, resultsListId, requestsListId].every((x) => ID.test(x))) return null;
   if (!env.TEAMS_FLOW_SERVICE_OID?.trim()) return null;
-  return { tenantId, clientId, clientSecret, siteId, resultsListId, requestsListId, userId: env.TEAMS_APPROVALS_USER_ID?.trim() || 'u-teams-approvals' };
+  return {
+    tenantId,
+    clientId,
+    clientSecret,
+    siteId,
+    resultsListId,
+    requestsListId,
+    userId: env.TEAMS_APPROVALS_USER_ID?.trim() || 'u-teams-approvals',
+  };
 }
 
 /** GET on graph.microsoft.com only, with an app token that is cached until shortly before it expires. */
@@ -52,8 +60,18 @@ export function graphReader(cfg: TeamsReaderConfig, http: Fetch = fetch, now: ()
   let token: { value: string; until: number } | null = null;
   const bearer = async () => {
     if (token && token.until > now()) return token.value;
-    const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: cfg.clientId, client_secret: cfg.clientSecret, scope: 'https://graph.microsoft.com/.default' });
-    const r = await http(`https://login.microsoftonline.com/${cfg.tenantId}/oauth2/v2.0/token`, { method: 'POST', body, redirect: 'error', headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: cfg.clientId,
+      client_secret: cfg.clientSecret,
+      scope: 'https://graph.microsoft.com/.default',
+    });
+    const r = await http(`https://login.microsoftonline.com/${cfg.tenantId}/oauth2/v2.0/token`, {
+      method: 'POST',
+      body,
+      redirect: 'error',
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
     if (!r.ok) throw new Error('Teams approvals sign-in failed.');
     const j = (await r.json()) as { access_token?: unknown; expires_in?: unknown };
     if (typeof j.access_token !== 'string' || !j.access_token) throw new Error('Teams approvals sign-in failed.');
@@ -63,7 +81,10 @@ export function graphReader(cfg: TeamsReaderConfig, http: Fetch = fetch, now: ()
   };
   return async (path: string): Promise<unknown> => {
     if (!path.startsWith('/') || path.includes('://')) throw new Error('Not a Graph path.');
-    const r = await http(`${GRAPH}${path}`, { redirect: 'error', headers: { authorization: `Bearer ${await bearer()}`, accept: 'application/json' } });
+    const r = await http(`${GRAPH}${path}`, {
+      redirect: 'error',
+      headers: { authorization: `Bearer ${await bearer()}`, accept: 'application/json' },
+    });
     if (!r.ok) throw new Error(`Graph answered ${r.status}.`);
     return r.json();
   };

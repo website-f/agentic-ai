@@ -1,8 +1,39 @@
 // PERKESO ASSIST combined SOCSO + EIS + LINDUNG text file (Fauzan, 29 Nov 2026: "Yes make that also"). Synthetic only.
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, GROUP_EMPLOYER_ID, KWSP_HEADING, MemoryStore, PrimaService, assistLayout, assistLine, bytesToBase64, generateDataset, hlbBankCode, hlbPayrollXlsx, hlbRow, kwspRow, maybankBankName, maybankCsv, maybankCsvParts, maybankRow, myt } from '../src';
+import {
+  AccessDenied,
+  GROUP_EMPLOYER_ID,
+  KWSP_HEADING,
+  MemoryStore,
+  PrimaService,
+  assistLayout,
+  assistLine,
+  bytesToBase64,
+  generateDataset,
+  hlbBankCode,
+  hlbPayrollXlsx,
+  hlbRow,
+  kwspRow,
+  maybankBankName,
+  maybankCsv,
+  maybankCsvParts,
+  maybankRow,
+  myt,
+} from '../src';
 
-const base = { employerCode: 'E1234567890X', ssmNo: '201901000001', id: '900101-14-5555', name: 'Synthetic Person', period: '2026-10', wage: 3250.5, socsoEr: 56.15, socsoEe: 16.25, eisEr: 6.4, eisEe: 6.4, lindungEe: 24.38 };
+const base = {
+  employerCode: 'E1234567890X',
+  ssmNo: '201901000001',
+  id: '900101-14-5555',
+  name: 'Synthetic Person',
+  period: '2026-10',
+  wage: 3250.5,
+  socsoEr: 56.15,
+  socsoEe: 16.25,
+  eisEr: 6.4,
+  eisEe: 6.4,
+  lindungEe: 24.38,
+};
 
 describe('PERKESO ASSIST line (Versi 2.0 layout)', () => {
   it('writes 278 characters with every field at its PERKESO position', () => {
@@ -45,7 +76,12 @@ describe('Staff payroll ASSIST file', () => {
     await svc.staffPayStep(await svc.user('u-coo'), run, 'coo_approve', { note: 'Approved' });
     await expect(svc.staffPayExport(await svc.user('u-fin-t1-lead'), run, 'assist')).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.staffPayExport(hr, run, 'assist')).rejects.toThrow(/employer code/);
-    await svc.setEmployerNos(await svc.user('u-fd'), GROUP_EMPLOYER_ID, { epf: 'EPF 12345678', socso: 'E1234567890X', lhdnE: 'E 9876543210', hrd: null });
+    await svc.setEmployerNos(await svc.user('u-fd'), GROUP_EMPLOYER_ID, {
+      epf: 'EPF 12345678',
+      socso: 'E1234567890X',
+      lhdnE: 'E 9876543210',
+      hrd: null,
+    });
     const lines = (await store.get('staffPayRuns', run))!.lines;
     // Synthetic full IC and SOCSO numbers, so every line can be written.
     lines.forEach((l, i) => {
@@ -65,7 +101,9 @@ describe('Staff payroll ASSIST file', () => {
 
 describe('KWSP i-Akaun e-Caruman CSV (KWSP Easy Guide, June 2020)', () => {
   it('writes the six columns with the IC as ######-##-####, wages to 2 places and shares in whole ringgit', () => {
-    expect(kwspRow({ memberNo: '1111111', id: '850927026107', name: 'Synthetic, Person', wage: 10000, employer: 1200, employee: 1100 })).toBe('1111111,850927-02-6107,SYNTHETIC PERSON,10000.00,1200,1100');
+    expect(
+      kwspRow({ memberNo: '1111111', id: '850927026107', name: 'Synthetic, Person', wage: 10000, employer: 1200, employee: 1100 }),
+    ).toBe('1111111,850927-02-6107,SYNTHETIC PERSON,10000.00,1200,1100');
     expect(KWSP_HEADING.join(',')).toBe('Member No,IC No,Name,Wages,EM Share,EMP Share');
     expect(() => kwspRow({ memberNo: '', id: '850927026107', name: 'X', wage: 1, employer: 1, employee: 1 })).toThrow(/member number/);
     expect(() => kwspRow({ memberNo: '1', id: '850927026107', name: 'X', wage: 1, employer: 1.5, employee: 1 })).toThrow(/whole ringgit/);
@@ -101,18 +139,40 @@ describe('Hong Leong ConnectPro payroll sheet (FF01 template)', () => {
     expect(hlbBankCode('Maybank')).toBe('MBBB');
     expect(hlbBankCode('Public Bank')).toBe('PBBB');
     expect(hlbBankCode('CIMB Bank')).toBe('CIMB');
-    expect(hlbRow({ bankName: 'Hong Leong Bank', account: '123-4567-8901', name: 'Synthetic Person', amount: 2500.5, reference: 'SALARY 2026-10', details: 'PWV001' }).slice(0, 8)).toEqual(['FT', 'HLBB', '12345678901', 'Synthetic Person', 'MYR', 2500.5, 'SALARY 2026-10', 'PWV001']);
-    const ibg = hlbRow({ bankName: 'Maybank', account: '512345678901', name: 'Synthetic Person With A Long Name', amount: 10, reference: 'SALARY 2026-10', details: '' });
+    expect(
+      hlbRow({
+        bankName: 'Hong Leong Bank',
+        account: '123-4567-8901',
+        name: 'Synthetic Person',
+        amount: 2500.5,
+        reference: 'SALARY 2026-10',
+        details: 'PWV001',
+      }).slice(0, 8),
+    ).toEqual(['FT', 'HLBB', '12345678901', 'Synthetic Person', 'MYR', 2500.5, 'SALARY 2026-10', 'PWV001']);
+    const ibg = hlbRow({
+      bankName: 'Maybank',
+      account: '512345678901',
+      name: 'Synthetic Person With A Long Name',
+      amount: 10,
+      reference: 'SALARY 2026-10',
+      details: '',
+    });
     expect(ibg[0]).toBe('IBG');
     expect(String(ibg[3]).length).toBeLessThanOrEqual(20);
     expect(ibg[8]).toBe('N');
     expect(ibg).toHaveLength(15);
-    expect(() => hlbRow({ bankName: 'Hong Leong Bank', account: '1234', name: 'X', amount: 1, reference: 'R', details: '' })).toThrow(/11 digits/);
-    expect(() => hlbRow({ bankName: 'Unknown Credit Union', account: '123456', name: 'X', amount: 1, reference: 'R', details: '' })).toThrow(/no IBG code/);
+    expect(() => hlbRow({ bankName: 'Hong Leong Bank', account: '1234', name: 'X', amount: 1, reference: 'R', details: '' })).toThrow(
+      /11 digits/,
+    );
+    expect(() =>
+      hlbRow({ bankName: 'Unknown Credit Union', account: '123456', name: 'X', amount: 1, reference: 'R', details: '' }),
+    ).toThrow(/no IBG code/);
   });
 
   it('writes an .xlsx whose Data sheet keeps account numbers as text', () => {
-    const bytes = hlbPayrollXlsx([hlbRow({ bankName: 'Maybank', account: '512345678901234', name: 'Synthetic', amount: 10, reference: 'SALARY', details: '' })]);
+    const bytes = hlbPayrollXlsx([
+      hlbRow({ bankName: 'Maybank', account: '512345678901234', name: 'Synthetic', amount: 10, reference: 'SALARY', details: '' }),
+    ]);
     const text = new TextDecoder().decode(bytes);
     expect(text.slice(0, 2)).toBe('PK');
     expect(text).toContain('<sheet name="Data"');
@@ -143,7 +203,13 @@ describe('Staff payroll Hong Leong sheet', () => {
       if (!l.bank) continue;
       const last4 = l.bank.accountMasked.slice(-4);
       const len = /hong\s*leong/i.test(l.bank.bank) ? 11 : 12;
-      ds.staffAccounts.push({ id: l.personId, personId: l.personId, companyId: GROUP_EMPLOYER_ID, accountFull: `${'1'.repeat(len - 4)}${last4}`, pending: null });
+      ds.staffAccounts.push({
+        id: l.personId,
+        personId: l.personId,
+        companyId: GROUP_EMPLOYER_ID,
+        accountFull: `${'1'.repeat(len - 4)}${last4}`,
+        pending: null,
+      });
     }
     const f = await svc.staffPayExport(fin, run, 'hlb');
     expect(f.encoding).toBe('base64');
@@ -156,24 +222,93 @@ describe('Maybank M2U Biz bulk payment CSV (guide layout)', () => {
   it('writes the employer block, the 8 detail columns and refuses what the bank refuses', () => {
     expect(maybankBankName('Maybank')).toBe('MALAYAN BANKING BERHAD');
     expect(maybankBankName('Bank Islam')).toBe('BANK ISLAM BERHAD');
-    const row = maybankRow({ bankName: 'Maybank', account: '5123-4567-8901', name: "Synthetic O'Person (Test)", idKind: 'ic', idNumber: '900101-14-5555', amount: 2500.5, reference: 'SALARY 2026-10', description: 'PWV001' });
-    expect(row).toEqual(['Synthetic O Person Test', 'MALAYAN BANKING BERHAD', '512345678901', 'NRIC', '900101145555', '2500.50', 'SALARY 2026 10', 'PWV001']);
-    expect(() => maybankRow({ bankName: 'Maybank', account: '12345', name: 'X', idKind: 'ic', idNumber: '900101145555', amount: 1, reference: 'R', description: '' })).toThrow(/12 digits/);
-    expect(() => maybankRow({ bankName: 'CIMB', account: '123456789', name: 'X', idKind: 'ic', idNumber: '1234', amount: 1, reference: 'R', description: '' })).toThrow(/IC must be 12/);
-    const csv = maybankCsv({ employer: 'Synthetic Sdn Bhd', creditOn: '2026-10-27', today: '2026-10-26', reference: 'SALARY 2026-10', description: 'Staff salary', rows: [row] });
+    const row = maybankRow({
+      bankName: 'Maybank',
+      account: '5123-4567-8901',
+      name: "Synthetic O'Person (Test)",
+      idKind: 'ic',
+      idNumber: '900101-14-5555',
+      amount: 2500.5,
+      reference: 'SALARY 2026-10',
+      description: 'PWV001',
+    });
+    expect(row).toEqual([
+      'Synthetic O Person Test',
+      'MALAYAN BANKING BERHAD',
+      '512345678901',
+      'NRIC',
+      '900101145555',
+      '2500.50',
+      'SALARY 2026 10',
+      'PWV001',
+    ]);
+    expect(() =>
+      maybankRow({
+        bankName: 'Maybank',
+        account: '12345',
+        name: 'X',
+        idKind: 'ic',
+        idNumber: '900101145555',
+        amount: 1,
+        reference: 'R',
+        description: '',
+      }),
+    ).toThrow(/12 digits/);
+    expect(() =>
+      maybankRow({
+        bankName: 'CIMB',
+        account: '123456789',
+        name: 'X',
+        idKind: 'ic',
+        idNumber: '1234',
+        amount: 1,
+        reference: 'R',
+        description: '',
+      }),
+    ).toThrow(/IC must be 12/);
+    const csv = maybankCsv({
+      employer: 'Synthetic Sdn Bhd',
+      creditOn: '2026-10-27',
+      today: '2026-10-26',
+      reference: 'SALARY 2026-10',
+      description: 'Staff salary',
+      rows: [row],
+    });
     const lines = csv.split('\r\n');
     expect(lines[1]).toBe('Employer Info :,Synthetic Sdn Bhd');
     expect(lines[2]).toBe('Crediting Date (eg. dd/MM/yyyy),27/10/2026');
     expect(lines[5]).toBe('Bulk Payment Type,Payroll');
-    expect(lines[7]).toBe('Beneficiary Name,Beneficiary Bank,Beneficiary Account No,ID Type,ID Number,Payment Amount,Payment Reference,Payment Description');
+    expect(lines[7]).toBe(
+      'Beneficiary Name,Beneficiary Bank,Beneficiary Account No,ID Type,ID Number,Payment Amount,Payment Reference,Payment Description',
+    );
     expect(lines[8]).toContain(',512345678901,NRIC,900101145555,2500.50,');
     const big = Array.from({ length: 3 }, () => ['A', 'CIMB BANK BERHAD', '123456789', 'NRIC', '900101145555', '90000.00', 'R', '']);
-    expect(() => maybankCsv({ employer: 'S', creditOn: '2026-10-26', today: '2026-10-26', reference: 'R', description: 'D', rows: big })).toThrow(/250,000/);
-    const parts = maybankCsvParts({ employer: 'S', creditOn: '2026-10-26', today: '2026-10-26', reference: 'R', description: 'D', rows: big });
+    expect(() =>
+      maybankCsv({ employer: 'S', creditOn: '2026-10-26', today: '2026-10-26', reference: 'R', description: 'D', rows: big }),
+    ).toThrow(/250,000/);
+    const parts = maybankCsvParts({
+      employer: 'S',
+      creditOn: '2026-10-26',
+      today: '2026-10-26',
+      reference: 'R',
+      description: 'D',
+      rows: big,
+    });
     expect(parts).toHaveLength(2);
     expect(parts[0]).toContain('Crediting Date (eg. dd/MM/yyyy),26/10/2026');
-    expect(() => maybankCsvParts({ employer: 'S', creditOn: '2026-10-26', today: '2026-10-26', reference: 'R', description: 'D', rows: [[...big[0].slice(0, 5), '250000.01', 'R', '']] })).toThrow(/One payment/);
-    expect(() => maybankCsv({ employer: 'S', creditOn: '2026-12-31', today: '2026-10-26', reference: 'R', description: 'D', rows: [row] })).toThrow(/30 days/);
+    expect(() =>
+      maybankCsvParts({
+        employer: 'S',
+        creditOn: '2026-10-26',
+        today: '2026-10-26',
+        reference: 'R',
+        description: 'D',
+        rows: [[...big[0].slice(0, 5), '250000.01', 'R', '']],
+      }),
+    ).toThrow(/One payment/);
+    expect(() =>
+      maybankCsv({ employer: 'S', creditOn: '2026-12-31', today: '2026-10-26', reference: 'R', description: 'D', rows: [row] }),
+    ).toThrow(/30 days/);
   });
 
   it('Finance takes it from a COO-approved run; HR cannot; a missing full ID is named', async () => {
@@ -193,10 +328,22 @@ describe('Maybank M2U Biz bulk payment CSV (guide layout)', () => {
     for (const l of lines) {
       if (!l.bank) continue;
       const last4 = l.bank.accountMasked.slice(-4);
-      ds.staffAccounts.push({ id: l.personId, personId: l.personId, companyId: GROUP_EMPLOYER_ID, accountFull: `${'1'.repeat(8)}${last4}`, pending: null });
+      ds.staffAccounts.push({
+        id: l.personId,
+        personId: l.personId,
+        companyId: GROUP_EMPLOYER_ID,
+        accountFull: `${'1'.repeat(8)}${last4}`,
+        pending: null,
+      });
     }
     await expect(svc.staffPayExport(fin, run, 'maybank')).rejects.toThrow(/Maybank file needs: .*full IC or passport/);
-    for (const [i, l] of lines.entries()) ds.staffIds.push({ id: l.personId, personId: l.personId, companyId: GROUP_EMPLOYER_ID, idFull: `9001011${String(i).padStart(5, '0')}` });
+    for (const [i, l] of lines.entries())
+      ds.staffIds.push({
+        id: l.personId,
+        personId: l.personId,
+        companyId: GROUP_EMPLOYER_ID,
+        idFull: `9001011${String(i).padStart(5, '0')}`,
+      });
     const f = await svc.staffPayExport(fin, run, 'maybank');
     // The synthetic run is over RM250,000, so it comes as a zip of parts that each stay under the limit.
     expect(f.filename).toMatch(/maybank-m2u-biz\.zip$/);

@@ -1,7 +1,4 @@
-import type { User } from "./types";
-
-
-
+import type { User } from './types';
 
 export type RolloutAdmit = (user: User) => boolean;
 

@@ -2,7 +2,21 @@
 // department PRs do not collide in controllers.ts. Every route runs as the signed-in person through Db.asUser, so
 // row-level security and the service's own checks both apply. The three system feeds (CMS app, vehicle trackers, the
 // Asset Management developer system) use signed calls like the JA feed, each with its own key and signing secret.
-import { BadRequestException, Body, CanActivate, Controller, ExecutionContext, Get, HttpCode, Injectable, Param, Post, Query, UnauthorizedException, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  CanActivate,
+  Controller,
+  ExecutionContext,
+  Get,
+  HttpCode,
+  Injectable,
+  Param,
+  Post,
+  Query,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import { TradingOff, type ArmsRequest, type AmAsset, type SupplierPaper } from '@prima/core';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
@@ -51,11 +65,26 @@ function docs(v: unknown) {
   return v.map((x) => {
     const b = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
     if (b.kind !== 'document') throw new BadRequestException('proof must be documents');
-    return { kind: 'document' as const, name: str(b.name, 'proof.name', 120), data: str(b.data, 'proof.data', 1_000_000), caption: typeof b.caption === 'string' ? b.caption.slice(0, 200) : '' };
+    return {
+      kind: 'document' as const,
+      name: str(b.name, 'proof.name', 120),
+      data: str(b.data, 'proof.data', 1_000_000),
+      caption: typeof b.caption === 'string' ? b.caption.slice(0, 200) : '',
+    };
   });
 }
 
-const REQUEST_KINDS: ArmsRequest['kind'][] = ['ACQUIRE', 'MOVE', 'TRANSFER', 'SERVICE', 'DISPOSE', 'LOSS_REPORT', 'TRADE_BUY', 'TRADE_SELL', 'IMPORT'];
+const REQUEST_KINDS: ArmsRequest['kind'][] = [
+  'ACQUIRE',
+  'MOVE',
+  'TRANSFER',
+  'SERVICE',
+  'DISPOSE',
+  'LOSS_REPORT',
+  'TRADE_BUY',
+  'TRADE_SELL',
+  'IMPORT',
+];
 /** What a requester corrected when resubmitting a returned arms request. */
 function changesOf(v: unknown) {
   if (v == null) return undefined;
@@ -69,9 +98,33 @@ function changesOf(v: unknown) {
   };
 }
 
-const REQUEST_ACTIONS = ['resubmit', 'pass', 'return', 'authorise', 'refuse', 'legal_ok', 'legal_stop', 'spend', 'police', 'import', 'verify', 'reconcile', 'close', 'withdraw'] as const;
+const REQUEST_ACTIONS = [
+  'resubmit',
+  'pass',
+  'return',
+  'authorise',
+  'refuse',
+  'legal_ok',
+  'legal_stop',
+  'spend',
+  'police',
+  'import',
+  'verify',
+  'reconcile',
+  'close',
+  'withdraw',
+] as const;
 const IMPORT_STEPS = ['cpo', 'kdn', 'customs', 'shipped', 'arrived', 'declared', 'endorsed'] as const;
-const PAPER_KINDS: SupplierPaper['kind'][] = ['AGREEMENT', 'LETTER', 'QUOTATION', 'DEALER_LICENCE', 'EXPORT_LICENCE', 'END_USER_CERT', 'IMPORT_PERMIT', 'OTHER'];
+const PAPER_KINDS: SupplierPaper['kind'][] = [
+  'AGREEMENT',
+  'LETTER',
+  'QUOTATION',
+  'DEALER_LICENCE',
+  'EXPORT_LICENCE',
+  'END_USER_CERT',
+  'IMPORT_PERMIT',
+  'OTHER',
+];
 const ASSET_CATEGORIES: AmAsset['category'][] = ['FURNITURE', 'FITTING', 'RENOVATION', 'OTHER'];
 
 @Controller('api')
@@ -93,7 +146,13 @@ export class SpecialOpsController {
 
   @Post('vaults/:id/ammo/receive')
   receiveAmmo(@UserId() uid: string, @Param('id') vaultId: string, @Body() b: Record<string, unknown>) {
-    const input = { vaultId: id(vaultId), calibre: str(b.calibre, 'calibre', 40), rounds: num(b.rounds, 'rounds'), ref: str(b.ref, 'ref', 80), witness: witness(b.witness) };
+    const input = {
+      vaultId: id(vaultId),
+      calibre: str(b.calibre, 'calibre', 40),
+      rounds: num(b.rounds, 'rounds'),
+      ref: str(b.ref, 'ref', 80),
+      witness: witness(b.witness),
+    };
     return this.db.asUser(uid, (svc, u) => svc.receiveAmmo(u, input));
   }
 
@@ -150,7 +209,13 @@ export class SpecialOpsController {
   @Post('companies/:id/range-sessions')
   range(@UserId() uid: string, @Param('id') companyId: string, @Body() b: Record<string, unknown>) {
     if (!Array.isArray(b.personIds) || b.personIds.length > 200) throw new BadRequestException('personIds must be a list');
-    const input = { companyId: id(companyId), on: date(b.on, 'on'), range: str(b.range, 'range', 120), instructor: str(b.instructor, 'instructor', 120), personIds: b.personIds.map((x) => id(String(x))) };
+    const input = {
+      companyId: id(companyId),
+      on: date(b.on, 'on'),
+      range: str(b.range, 'range', 120),
+      instructor: str(b.instructor, 'instructor', 120),
+      personIds: b.personIds.map((x) => id(String(x))),
+    };
     return this.db.asUser(uid, (svc, u) => svc.recordRangeSession(u, input));
   }
 
@@ -181,11 +246,27 @@ export class SpecialOpsController {
       fromState: opt(b.fromState, 'fromState', 40) ?? undefined,
       toState: opt(b.toState, 'toState', 40) ?? undefined,
       buyer: buyer
-        ? { name: str(buyer.name, 'buyer.name', 120), licenceRef: str(buyer.licenceRef, 'buyer.licenceRef', 60), licenceExpiresOn: date(buyer.licenceExpiresOn, 'buyer.licenceExpiresOn'), policeApprovalRef: str(buyer.policeApprovalRef, 'buyer.policeApprovalRef', 60), endUserCertRef: str(buyer.endUserCertRef, 'buyer.endUserCertRef', 60) }
+        ? {
+            name: str(buyer.name, 'buyer.name', 120),
+            licenceRef: str(buyer.licenceRef, 'buyer.licenceRef', 60),
+            licenceExpiresOn: date(buyer.licenceExpiresOn, 'buyer.licenceExpiresOn'),
+            policeApprovalRef: str(buyer.policeApprovalRef, 'buyer.policeApprovalRef', 60),
+            endUserCertRef: str(buyer.endUserCertRef, 'buyer.endUserCertRef', 60),
+          }
         : null,
-      importOrder: imp ? { country: str(imp.country, 'importOrder.country', 60), exportLicenceRef: opt(imp.exportLicenceRef, 'importOrder.exportLicenceRef', 60), district: str(imp.district, 'importOrder.district', 80), appliedOn: date(imp.appliedOn, 'importOrder.appliedOn') } : null,
+      importOrder: imp
+        ? {
+            country: str(imp.country, 'importOrder.country', 60),
+            exportLicenceRef: opt(imp.exportLicenceRef, 'importOrder.exportLicenceRef', 60),
+            district: str(imp.district, 'importOrder.district', 80),
+            appliedOn: date(imp.appliedOn, 'importOrder.appliedOn'),
+          }
+        : null,
     };
-    return this.loggingTradeRefusal(uid, this.db.asUser(uid, (svc, u) => svc.raiseArmsRequest(u, input)));
+    return this.loggingTradeRefusal(
+      uid,
+      this.db.asUser(uid, (svc, u) => svc.raiseArmsRequest(u, input)),
+    );
   }
 
   @Post('arms/requests/:id/step')
@@ -209,7 +290,10 @@ export class SpecialOpsController {
       supplierId: b.supplierId == null || b.supplierId === '' ? undefined : id(str(b.supplierId, 'supplierId', 120)),
     };
     const reason = b.reason == null ? '' : str(b.reason, 'reason', 1000);
-    return this.loggingTradeRefusal(uid, this.db.asUser(uid, (svc, u) => svc.armsRequestStep(u, id(rid), action, reason, extra)));
+    return this.loggingTradeRefusal(
+      uid,
+      this.db.asUser(uid, (svc, u) => svc.armsRequestStep(u, id(rid), action, reason, extra)),
+    );
   }
 
   @Get('arms/legal-flags')
@@ -224,9 +308,19 @@ export class SpecialOpsController {
 
   @Post('arms/suppliers/:id/file')
   updateSupplier(@UserId() uid: string, @Param('id') sid: string, @Body() b: Record<string, unknown>) {
-    const list = (v: unknown, n: number) => (Array.isArray(v) ? v.slice(0, n).map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {})) : undefined);
-    const people = list(b.people, 20)?.map((p) => ({ name: String(p.name ?? '').slice(0, 120), role: String(p.role ?? '').slice(0, 80), phone: String(p.phone ?? '').slice(0, 40), email: String(p.email ?? '').slice(0, 120) }));
-    const links = list(b.links, 60)?.map((l) => ({ companyId: id(String(l.companyId ?? '')), relation: String(l.relation ?? '').slice(0, 80), since: typeof l.since === 'string' && DATE.test(l.since) ? l.since : null }));
+    const list = (v: unknown, n: number) =>
+      Array.isArray(v) ? v.slice(0, n).map((x) => (x && typeof x === 'object' ? (x as Record<string, unknown>) : {})) : undefined;
+    const people = list(b.people, 20)?.map((p) => ({
+      name: String(p.name ?? '').slice(0, 120),
+      role: String(p.role ?? '').slice(0, 80),
+      phone: String(p.phone ?? '').slice(0, 40),
+      email: String(p.email ?? '').slice(0, 120),
+    }));
+    const links = list(b.links, 60)?.map((l) => ({
+      companyId: id(String(l.companyId ?? '')),
+      relation: String(l.relation ?? '').slice(0, 80),
+      since: typeof l.since === 'string' && DATE.test(l.since) ? l.since : null,
+    }));
     const input = {
       country: b.country === undefined ? undefined : opt(b.country, 'country', 60),
       registrationNo: b.registrationNo === undefined ? undefined : opt(b.registrationNo, 'registrationNo', 60),
@@ -242,7 +336,14 @@ export class SpecialOpsController {
   addPaper(@UserId() uid: string, @Param('id') sid: string, @Body() b: Record<string, unknown>) {
     const kind = PAPER_KINDS.find((k) => k === b.kind);
     if (!kind) throw new BadRequestException(`kind must be one of ${PAPER_KINDS.join(', ')}`);
-    const input = { kind, title: str(b.title, 'title', 140), ref: opt(b.ref, 'ref', 80), on: date(b.on, 'on'), expiresOn: b.expiresOn ? date(b.expiresOn, 'expiresOn') : null, proof: docs(b.proof) };
+    const input = {
+      kind,
+      title: str(b.title, 'title', 140),
+      ref: opt(b.ref, 'ref', 80),
+      on: date(b.on, 'on'),
+      expiresOn: b.expiresOn ? date(b.expiresOn, 'expiresOn') : null,
+      proof: docs(b.proof),
+    };
     return this.db.asUser(uid, (svc, u) => svc.addSupplierPaper(u, id(sid), input));
   }
 
@@ -288,7 +389,15 @@ export class SpecialOpsController {
   buy(@UserId() uid: string, @Body() b: Record<string, unknown>) {
     const category = ASSET_CATEGORIES.find((c) => c === b.category);
     if (!category) throw new BadRequestException(`category must be one of ${ASSET_CATEGORIES.join(', ')}`);
-    const input = { description: str(b.description, 'description', 140), category, qty: num(b.qty, 'qty'), estCost: num(b.estCost, 'estCost'), location: str(b.location, 'location', 120), ownerEntity: str(b.ownerEntity, 'ownerEntity', 120), reason: str(b.reason, 'reason', 500) };
+    const input = {
+      description: str(b.description, 'description', 140),
+      category,
+      qty: num(b.qty, 'qty'),
+      estCost: num(b.estCost, 'estCost'),
+      location: str(b.location, 'location', 120),
+      ownerEntity: str(b.ownerEntity, 'ownerEntity', 120),
+      reason: str(b.reason, 'reason', 500),
+    };
     return this.db.asUser(uid, (svc, u) => svc.amBuyRequest(u, input));
   }
 
@@ -322,7 +431,10 @@ export class SpecialOpsController {
   armsPolicy(@UserId() uid: string, @Param('op') op: string, @Body() b: Record<string, unknown>) {
     if (!/^[a-zA-Z]{2,30}$/.test(op)) throw new BadRequestException('Unknown arms policy action');
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
-    return this.loggingTradeRefusal(uid, this.db.asUser(uid, (svc, u) => svc.armsPolicyAct(u, op, b)));
+    return this.loggingTradeRefusal(
+      uid,
+      this.db.asUser(uid, (svc, u) => svc.armsPolicyAct(u, op, b)),
+    );
   }
 
   // ---------- Part W: KDN licence renewal 2027 (records only; Prima never logs in to eSIMS, lodges or pays) ----------
@@ -413,7 +525,24 @@ export class SpecialOpsController {
         {
           append: async (e) => {
             await this.db.asUser(e.actorId, async (_svc, _u, store) => {
-              await store.audit({ at: e.at, actor: e.actorId, companyId: null, action: 'clock-files.online', entity: 'clock_files', entityId: e.readId, summary: JSON.stringify({ team: e.team, inputSha256: e.inputSha256, lines: e.lines, unknown: e.unknown, tokensIn: e.tokensIn, tokensOut: e.tokensOut, costUsd: Number(e.costUsd.toFixed(6)), outcome: e.outcome }) });
+              await store.audit({
+                at: e.at,
+                actor: e.actorId,
+                companyId: null,
+                action: 'clock-files.online',
+                entity: 'clock_files',
+                entityId: e.readId,
+                summary: JSON.stringify({
+                  team: e.team,
+                  inputSha256: e.inputSha256,
+                  lines: e.lines,
+                  unknown: e.unknown,
+                  tokensIn: e.tokensIn,
+                  tokensOut: e.tokensOut,
+                  costUsd: Number(e.costUsd.toFixed(6)),
+                  outcome: e.outcome,
+                }),
+              });
             });
           },
         },
@@ -435,7 +564,24 @@ export class SpecialOpsController {
         {
           append: async (e) => {
             await this.db.asUser(e.actorId, async (_svc, _u, store) => {
-              await store.audit({ at: e.at, actor: e.actorId, companyId: null, action: 'assistant.online', entity: 'assistant', entityId: e.readId, summary: JSON.stringify({ team: e.team, inputSha256: e.inputSha256, jobs: e.jobs, fields: e.fields, tokensIn: e.tokensIn, tokensOut: e.tokensOut, costUsd: Number(e.costUsd.toFixed(6)), outcome: e.outcome }) });
+              await store.audit({
+                at: e.at,
+                actor: e.actorId,
+                companyId: null,
+                action: 'assistant.online',
+                entity: 'assistant',
+                entityId: e.readId,
+                summary: JSON.stringify({
+                  team: e.team,
+                  inputSha256: e.inputSha256,
+                  jobs: e.jobs,
+                  fields: e.fields,
+                  tokensIn: e.tokensIn,
+                  tokensOut: e.tokensOut,
+                  costUsd: Number(e.costUsd.toFixed(6)),
+                  outcome: e.outcome,
+                }),
+              });
             });
           },
         },
@@ -552,7 +698,13 @@ const same = (a: string, b: string) => timingSafeEqual(createHash('sha256').upda
  * minutes, and X-Signature = HMAC-SHA256 of "timestamp.body" with the feed's own signing secret, all from the
  * environment. A feed with no key or secret set refuses every call.
  */
-export function verifySpecialOpsFeed(headers: Record<string, unknown>, rawBody: Buffer | undefined, feed: 'CMS_FEED' | 'TRACKER_FEED' | 'AM_FEED' | 'SQL_CONNECTOR', now = Date.now(), env: Record<string, string | undefined> = process.env): boolean {
+export function verifySpecialOpsFeed(
+  headers: Record<string, unknown>,
+  rawBody: Buffer | undefined,
+  feed: 'CMS_FEED' | 'TRACKER_FEED' | 'AM_FEED' | 'SQL_CONNECTOR',
+  now = Date.now(),
+  env: Record<string, string | undefined> = process.env,
+): boolean {
   const key = env[`${feed}_API_KEY`];
   const secret = env[`${feed}_SIGNING_SECRET`];
   if (!key || !secret || !rawBody) return false;
@@ -570,7 +722,8 @@ function feedGuard(feed: 'CMS_FEED' | 'TRACKER_FEED' | 'AM_FEED' | 'SQL_CONNECTO
   class Guard implements CanActivate {
     canActivate(ctx: ExecutionContext): boolean {
       const req = ctx.switchToHttp().getRequest<Request & { rawBody?: Buffer }>();
-      if (!verifySpecialOpsFeed(req.headers as Record<string, unknown>, req.rawBody, feed)) throw new UnauthorizedException('Feed key or signature not valid.');
+      if (!verifySpecialOpsFeed(req.headers as Record<string, unknown>, req.rawBody, feed))
+        throw new UnauthorizedException('Feed key or signature not valid.');
       return true;
     }
   }
@@ -607,14 +760,18 @@ export class CmsFeedController {
   @Post('clips')
   @HttpCode(200)
   clipPart(@Body() body: Record<string, unknown>) {
-    return this.db.asUser(process.env.CMS_FEED_USER_ID ?? 'u-cms-link', (svc, u) => svc.cmsClipPart(u, body, String(body?.exportedBy ?? '')));
+    return this.db.asUser(process.env.CMS_FEED_USER_ID ?? 'u-cms-link', (svc, u) =>
+      svc.cmsClipPart(u, body, String(body?.exportedBy ?? '')),
+    );
   }
 
   /** 11: the operator answers a Prima Home clip request with no clip, and why. */
   @Post('clip-none')
   @HttpCode(200)
   clipNone(@Body() body: Record<string, unknown>) {
-    return this.db.asUser(process.env.CMS_FEED_USER_ID ?? 'u-cms-link', (svc, u) => svc.cmsClipNone(u, body, String(body?.exportedBy ?? '')));
+    return this.db.asUser(process.env.CMS_FEED_USER_ID ?? 'u-cms-link', (svc, u) =>
+      svc.cmsClipNone(u, body, String(body?.exportedBy ?? '')),
+    );
   }
 
   /** 11: Prima Home's clip requests still to answer (a signed POST, the body can be {}). */
@@ -633,7 +790,9 @@ export class TrackerFeedController {
   @Post('positions')
   positions(@Body() body: { records?: unknown }) {
     if (!Array.isArray(body?.records)) throw new BadRequestException('Send { "records": [...] }.');
-    return this.db.asUser(process.env.TRACKER_FEED_USER_ID ?? 'u-tracker-feed', (svc, u) => svc.trackerIngest(u, body.records as unknown[]));
+    return this.db.asUser(process.env.TRACKER_FEED_USER_ID ?? 'u-tracker-feed', (svc, u) =>
+      svc.trackerIngest(u, body.records as unknown[]),
+    );
   }
 }
 
@@ -667,7 +826,9 @@ export class SqlConnectorController {
   /** The next posts, look-ups and read-backs, at most `max` (1 to 20). */
   @Post('next')
   next(@Body() body: { max?: unknown }) {
-    return this.db.asUser(this.uid(), async (svc, u) => svc.financeSqlPosting.connectorNext(Number(body?.max) || 5, await svc.visibleCompanyIdsOf(u)));
+    return this.db.asUser(this.uid(), async (svc, u) =>
+      svc.financeSqlPosting.connectorNext(Number(body?.max) || 5, await svc.visibleCompanyIdsOf(u)),
+    );
   }
 
   /** The answer to one task. */
@@ -678,4 +839,10 @@ export class SqlConnectorController {
   }
 }
 
-export const SPECIAL_OPS_CONTROLLERS = [SpecialOpsController, CmsFeedController, TrackerFeedController, AmFeedController, SqlConnectorController];
+export const SPECIAL_OPS_CONTROLLERS = [
+  SpecialOpsController,
+  CmsFeedController,
+  TrackerFeedController,
+  AmFeedController,
+  SqlConnectorController,
+];

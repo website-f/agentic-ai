@@ -31,7 +31,12 @@ describe('CMS watches patrol officer visits against the route', () => {
     setNow(plus(first.start, 5));
     const officer = await svc.user(o.id);
     const site1 = ds.sites.find((s) => s.id === first.siteId)!;
-    await svc.startSiteVisit(officer, site1.id, { lat: site1.lat, lng: site1.lng, accuracyM: 8, purpose: 'Routine route visit (synthetic)' });
+    await svc.startSiteVisit(officer, site1.id, {
+      lat: site1.lat,
+      lng: site1.lng,
+      accuracyM: 8,
+      purpose: 'Routine route visit (synthetic)',
+    });
     w = await svc.cmsVisits(head);
     expect(w.rows.find((r) => r.taskId === first.id)!.state).toBe('done');
     expect(w.rows.find((r) => r.taskId === first.id)!.visit!.place).toBeTruthy();
@@ -56,15 +61,66 @@ describe('CMS watches patrol officer visits against the route', () => {
 
   it('counts a late check-in as late and a visit off the plan separately (pure rule)', () => {
     const plan = {
-      id: 'route-po-1-2026-11-04', companyId: 'co-x', kind: 'route', siteId: null, officerId: 'po-1', date: TODAY, status: 'published', warnings: [], basis: '', publishedAt: myt(TODAY, '07:00'), publishedBy: 'OM (synthetic)',
+      id: 'route-po-1-2026-11-04',
+      companyId: 'co-x',
+      kind: 'route',
+      siteId: null,
+      officerId: 'po-1',
+      date: TODAY,
+      status: 'published',
+      warnings: [],
+      basis: '',
+      publishedAt: myt(TODAY, '07:00'),
+      publishedBy: 'OM (synthetic)',
       tasks: [
-        { id: 't1', who: 'po-1', whoName: 'Officer (synthetic)', postId: null, siteId: 's-1', kind: 'visit', title: 'Visit', start: myt(TODAY, '09:00'), end: myt(TODAY, '09:30'), minutes: 30 },
-        { id: 't2', who: 'po-1', whoName: 'Officer (synthetic)', postId: null, siteId: 's-2', kind: 'visit', title: 'Visit', start: myt(TODAY, '10:00'), end: myt(TODAY, '10:30'), minutes: 30 },
+        {
+          id: 't1',
+          who: 'po-1',
+          whoName: 'Officer (synthetic)',
+          postId: null,
+          siteId: 's-1',
+          kind: 'visit',
+          title: 'Visit',
+          start: myt(TODAY, '09:00'),
+          end: myt(TODAY, '09:30'),
+          minutes: 30,
+        },
+        {
+          id: 't2',
+          who: 'po-1',
+          whoName: 'Officer (synthetic)',
+          postId: null,
+          siteId: 's-2',
+          kind: 'visit',
+          title: 'Visit',
+          start: myt(TODAY, '10:00'),
+          end: myt(TODAY, '10:30'),
+          minutes: 30,
+        },
       ],
     } as DutyPlan;
-    const v = (id: string, siteId: string, at: string) => ({ id, siteId, userId: 'po-1', companyId: 'co-x', startedAt: myt(TODAY, at), place: 'ON_SITE', distanceM: 10, status: 'closed' });
-    const w = visitWatch({ routes: [plan], visits: [v('v1', 's-1', '10:15'), v('v2', 's-3', '11:00')], date: TODAY, now: myt(TODAY, '10:45'), graceMin: 30, earlyMin: 60 });
-    expect(w.rows.map((r) => [r.taskId, r.state])).toEqual([['t1', 'late'], ['t2', 'due']]);
+    const v = (id: string, siteId: string, at: string) => ({
+      id,
+      siteId,
+      userId: 'po-1',
+      companyId: 'co-x',
+      startedAt: myt(TODAY, at),
+      place: 'ON_SITE',
+      distanceM: 10,
+      status: 'closed',
+    });
+    const w = visitWatch({
+      routes: [plan],
+      visits: [v('v1', 's-1', '10:15'), v('v2', 's-3', '11:00')],
+      date: TODAY,
+      now: myt(TODAY, '10:45'),
+      graceMin: 30,
+      earlyMin: 60,
+    });
+    expect(w.rows.map((r) => [r.taskId, r.state])).toEqual([
+      ['t1', 'late'],
+      ['t2', 'due'],
+    ]);
     expect(w.offPlan.map((x) => x.id)).toEqual(['v2']);
   });
 });
@@ -79,33 +135,76 @@ describe('Site runbook the company approved', () => {
     const head = await svc.user('u-cms-head');
 
     // Before a runbook CMS may still ask the site to check; the message is marked as outside any runbook.
-    const before = await svc.sendDispatch(head, { siteId: site.id, level: 'alert', title: 'Check the gate', message: 'Check the main gate and send a photo.', proof: 'photo' });
+    const before = await svc.sendDispatch(head, {
+      siteId: site.id,
+      level: 'alert',
+      title: 'Check the gate',
+      message: 'Check the main gate and send a photo.',
+      proof: 'photo',
+    });
     expect(before.runbook).toBeNull();
 
     // Only the OM covering the site writes; the Johor OM and the company manager cannot.
     expect((await svc.siteRunbook(om, site.id)).canWrite).toBe(true);
     await expect(svc.siteRunbookAct(await svc.user('u-om-johor'), site.id, { op: 'save', entries: [] })).rejects.toThrow();
-    await expect(svc.siteRunbookAct(cm, site.id, { op: 'save', entries: [{ event: 'INTRUSION', steps: ['Call the guard on post'], maxLevel: 'alert' }] })).rejects.toThrow(/Not allowed/);
-    await expect(svc.siteRunbookAct(om, site.id, { op: 'save', entries: [{ event: 'INTRUSION', steps: [], maxLevel: 'alert' }] })).rejects.toThrow(/at least one step/);
+    await expect(
+      svc.siteRunbookAct(cm, site.id, {
+        op: 'save',
+        entries: [{ event: 'INTRUSION', steps: ['Call the guard on post'], maxLevel: 'alert' }],
+      }),
+    ).rejects.toThrow(/Not allowed/);
+    await expect(
+      svc.siteRunbookAct(om, site.id, { op: 'save', entries: [{ event: 'INTRUSION', steps: [], maxLevel: 'alert' }] }),
+    ).rejects.toThrow(/at least one step/);
     const entries = [
-      { event: 'INTRUSION', steps: ['Send the site device to check the zone with a photo', 'Call the company PIC with what was found'], maxLevel: 'alert', cmsCallsAuthorities: false },
-      { event: 'FIRE', steps: ['Call Bomba on 999 and then the company PIC', 'Send an urgent alert to the site device'], maxLevel: 'urgent', cmsCallsAuthorities: true },
+      {
+        event: 'INTRUSION',
+        steps: ['Send the site device to check the zone with a photo', 'Call the company PIC with what was found'],
+        maxLevel: 'alert',
+        cmsCallsAuthorities: false,
+      },
+      {
+        event: 'FIRE',
+        steps: ['Call Bomba on 999 and then the company PIC', 'Send an urgent alert to the site device'],
+        maxLevel: 'urgent',
+        cmsCallsAuthorities: true,
+      },
       { event: 'GENERAL', steps: ['Instructions only, for routine checks the company asked for'], maxLevel: 'instruction' },
     ];
     const sent = (await svc.siteRunbookAct(om, site.id, { op: 'send', entries })) as SiteRunbook;
     const writtenAt = sent.draft!.writtenAt;
     await expect(svc.siteRunbookAct(om, site.id, { op: 'save', entries })).rejects.toThrow(/with the company manager/);
-    await expect(svc.siteRunbookAct(cm, site.id, { op: 'approve', comment: 'Agreed with the client (synthetic)' })).rejects.toThrow(/changed since you opened it/);
+    await expect(svc.siteRunbookAct(cm, site.id, { op: 'approve', comment: 'Agreed with the client (synthetic)' })).rejects.toThrow(
+      /changed since you opened it/,
+    );
     await expect(svc.siteRunbookAct(om, site.id, { op: 'approve', comment: 'Looks right (synthetic)' })).rejects.toThrow(/Not allowed/);
     await expect(svc.siteRunbookAct(cm, site.id, { op: 'approve', comment: '', writtenAt })).rejects.toThrow(/comment/);
-    const ok = (await svc.siteRunbookAct(cm, site.id, { op: 'approve', comment: 'Agreed with the client (synthetic)', writtenAt })) as SiteRunbook;
+    const ok = (await svc.siteRunbookAct(cm, site.id, {
+      op: 'approve',
+      comment: 'Agreed with the client (synthetic)',
+      writtenAt,
+    })) as SiteRunbook;
     expect(ok.approved!.version).toBe(1);
     expect(ok.approved!.approvedBy.userId).toBe(cm.id);
     expect(ok.draft).toBeNull();
 
     // An alert with no alarm is above the GENERAL line (instruction only): refused, the company decides.
-    await expect(svc.sendDispatch(head, { siteId: site.id, level: 'alert', title: 'Check the gate', message: 'Check the main gate and send a photo.', proof: 'photo' })).rejects.toThrow(/allows up to an instruction/);
-    const d = await svc.sendDispatch(head, { siteId: site.id, level: 'instruction', title: 'Gate check', message: 'Walk past the main gate on the next round.', proof: 'none' });
+    await expect(
+      svc.sendDispatch(head, {
+        siteId: site.id,
+        level: 'alert',
+        title: 'Check the gate',
+        message: 'Check the main gate and send a photo.',
+        proof: 'photo',
+      }),
+    ).rejects.toThrow(/allows up to an instruction/);
+    const d = await svc.sendDispatch(head, {
+      siteId: site.id,
+      level: 'instruction',
+      title: 'Gate check',
+      message: 'Walk past the main gate on the next round.',
+      proof: 'none',
+    });
     expect(d.runbook).toEqual({ version: 1, event: 'GENERAL' });
     const board = await svc.cmsDispatches(head);
     expect(board.runbooks!.find((r) => r.siteId === site.id)!.entries.length).toBe(3);
@@ -120,7 +219,9 @@ describe('Site runbook the company approved', () => {
 
   it('pure rule: nothing for the kind refuses, no runbook allows', () => {
     expect(runbookAllows(null, 'FIRE', 'urgent')).toEqual({ ok: true, entry: null, version: null });
-    const rb = { approved: { version: 2, entries: [{ event: 'PANIC', steps: ['Call the PIC now'], maxLevel: 'none', cmsCallsAuthorities: false }] } } as unknown as SiteRunbook;
+    const rb = {
+      approved: { version: 2, entries: [{ event: 'PANIC', steps: ['Call the PIC now'], maxLevel: 'none', cmsCallsAuthorities: false }] },
+    } as unknown as SiteRunbook;
     expect(runbookAllows(rb, 'FIRE', 'instruction').ok).toBe(false);
     const r = runbookAllows(rb, 'PANIC', 'instruction');
     expect(r.ok === false && /phone the company/.test(r.why)).toBe(true);

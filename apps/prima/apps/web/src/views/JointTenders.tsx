@@ -24,8 +24,8 @@ export function JointTenders({ board }: { board?: TenderBoard }) {
         <div>
           <h3>Joint tenders</h3>
           <Help className="muted small">
-            Several group companies entering the same tender. The Director Office makes the checklist and sends it; each company ticks it, the preparer and the
-            manager sign, then the slip.
+            Several group companies entering the same tender. The Director Office makes the checklist and sends it; each company ticks it,
+            the preparer and the manager sign, then the slip.
           </Help>
         </div>
         {isDesk && board?.canSetCompanies && !creating && (
@@ -71,8 +71,8 @@ export function JointTenders({ board }: { board?: TenderBoard }) {
         </div>
       ))}
       <p className="muted small">
-        The proof never shows prices or the files themselves. Separate companies bidding on the same tender carry a competition-law and procurement risk;
-        counsel to confirm before government tenders.
+        The proof never shows prices or the files themselves. Separate companies bidding on the same tender carry a competition-law and
+        procurement risk; counsel to confirm before government tenders.
       </p>
     </section>
   );
@@ -145,7 +145,9 @@ function EntryRow({ e, canSeeAll }: { e: Entry; canSeeAll: boolean }) {
 function CreateJoint({ board, onDone }: { board: TenderBoard; onDone: () => void }) {
   const { me } = useApp();
   // Only a tender whose checklist the Director Office has made and checked is sent to the companies.
-  const live = board.rows.filter((r) => (r.tender.status === 'open' || r.tender.status === 'preparing') && r.reviewed && r.checklistItems > 0);
+  const live = board.rows.filter(
+    (r) => (r.tender.status === 'open' || r.tender.status === 'preparing') && r.reviewed && r.checklistItems > 0,
+  );
   const [source, setSource] = useState(live[0]?.tender.id ?? '');
   const [picked, setPicked] = useState<string[]>([]);
   const act = useAction();

@@ -25,22 +25,29 @@ describe('client codes packaging proposal (files)', () => {
     assert.equal(sha(read(proposal.base.path)), proposal.base.sha256);
     for (const m of proposal.modules) assert.equal(sha(read(m.path)), m.sha256, `${m.id} bytes differ from the proposal`);
   });
-  it('is on the release list (A3, Fauzan 11 Nov 2026) with the proposal\'s bytes, dependencies and order', () => {
+  it("is on the release list (A3, Fauzan 11 Nov 2026) with the proposal's bytes, dependencies and order", () => {
     const order = manifest.modules.map((m) => m.id);
     for (const m of proposal.modules) {
-      const entry = (manifest.modules as unknown as { id: string; path: string; sha256: string; requires: string[] }[]).find((x) => x.id === m.id);
+      const entry = (manifest.modules as unknown as { id: string; path: string; sha256: string; requires: string[] }[]).find(
+        (x) => x.id === m.id,
+      );
       assert.ok(entry, `${m.id} is on the release list`);
       assert.equal(entry.path, m.path);
       assert.equal(entry.sha256, m.sha256);
       assert.deepEqual(entry.requires, m.requires);
-      for (const a of (proposal as { after?: string[] }).after ?? []) assert.ok(order.indexOf(a) < order.indexOf(m.id), `${m.id} installs after ${a}`);
+      for (const a of (proposal as { after?: string[] }).after ?? [])
+        assert.ok(order.indexOf(a) < order.indexOf(m.id), `${m.id} installs after ${a}`);
     }
   });
   it('has no destructive or grant-widening statement; it drops only its own company wall policy', () => {
     for (const m of proposal.modules) {
       const sql = read(m.path).toString().replace(/--.*$/gm, '');
-      assert.doesNotMatch(sql, /\b(DROP\s+TABLE|DROP\s+FUNCTION|TRUNCATE|DELETE\s+FROM|GRANT\s+ALL|GRANT\s+DELETE|ALTER\s+ROLE|CREATE\s+ROLE|DISABLE\s+ROW|SECURITY\s+DEFINER)\b/i);
-      for (const d of sql.match(/DROP\s+POLICY\s+IF\s+EXISTS\s+\w+\s+ON\s+[\w.%$]+/gi) ?? []) assert.match(d, /company_wall ON prima\.%1\$I$/i, d);
+      assert.doesNotMatch(
+        sql,
+        /\b(DROP\s+TABLE|DROP\s+FUNCTION|TRUNCATE|DELETE\s+FROM|GRANT\s+ALL|GRANT\s+DELETE|ALTER\s+ROLE|CREATE\s+ROLE|DISABLE\s+ROW|SECURITY\s+DEFINER)\b/i,
+      );
+      for (const d of sql.match(/DROP\s+POLICY\s+IF\s+EXISTS\s+\w+\s+ON\s+[\w.%$]+/gi) ?? [])
+        assert.match(d, /company_wall ON prima\.%1\$I$/i, d);
       assert.match(sql, /FORCE ROW LEVEL SECURITY/);
       for (const t of ['client_codes', 'client_code_checks', 'client_inspections', 'self_audits']) assert.ok(sql.includes(`'${t}'`), t);
     }

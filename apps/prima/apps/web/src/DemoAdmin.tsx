@@ -20,14 +20,31 @@ const USER_KEY = 'prima-demo-user';
 const START_AS = 'u-fauzan';
 
 const DEPT: Record<string, string> = {
-  finance: 'Finance', hr: 'HR', fwm: 'Foreign Worker Management', it: 'IT (Merdeka Network)', procurement: 'Procurement and Inventory',
-  transport: 'Transport', arms_control: 'Arms Control', asset: 'Asset Management', audit: 'ACT (Audit, Compliance and Transformation)',
-  operations: 'Operations', cms: 'CMS command centre', chief_of_staff: 'Chief of Staff office', director_office: 'Director Office',
-  pdpa: 'PDPA', legal: 'Legal', marketing: 'Marketing',
+  finance: 'Finance',
+  hr: 'HR',
+  fwm: 'Foreign Worker Management',
+  it: 'IT (Merdeka Network)',
+  procurement: 'Procurement and Inventory',
+  transport: 'Transport',
+  arms_control: 'Arms Control',
+  asset: 'Asset Management',
+  audit: 'ACT (Audit, Compliance and Transformation)',
+  operations: 'Operations',
+  cms: 'CMS command centre',
+  chief_of_staff: 'Chief of Staff office',
+  director_office: 'Director Office',
+  pdpa: 'PDPA',
+  legal: 'Legal',
+  marketing: 'Marketing',
 };
 const ROLE: Record<User['role'], string> = {
-  director: 'Group leadership', pwvsb_officer: 'PWVSB central', company_manager: 'Company managers', admin_exec: 'Company admin executives',
-  supervisor: 'Supervisors and officers', site_device: 'Site devices', guard: 'Guards (own view)',
+  director: 'Group leadership',
+  pwvsb_officer: 'PWVSB central',
+  company_manager: 'Company managers',
+  admin_exec: 'Company admin executives',
+  supervisor: 'Supervisors and officers',
+  site_device: 'Site devices',
+  guard: 'Guards (own view)',
 };
 
 function read(key: string): string | null {
@@ -69,8 +86,12 @@ export function endDemoAdmin(): void {
 }
 
 export function groupOf(u: User): string {
-  if (u.role === 'director' || (u.role === 'pwvsb_officer' && (u.leadership || u.opsTier === 'ceo' || u.opsTier === 'coo'))) return 'Group leadership';
+  if (u.role === 'director' || (u.role === 'pwvsb_officer' && (u.leadership || u.opsTier === 'ceo' || u.opsTier === 'coo')))
+    return 'Group leadership';
   if (u.role === 'pwvsb_officer') return u.department ? (DEPT[u.department] ?? u.department) : ROLE.pwvsb_officer;
+  // A branch's manager signs in as the company's admin account but runs a branch, and the website samples own content.
+  if (u.role === 'admin_exec' && u.branchId) return 'Branch managers';
+  if (u.role === 'admin_exec' && /website content/i.test(u.title ?? '')) return 'Website content owners';
   return ROLE[u.role] ?? u.role;
 }
 
@@ -82,8 +103,8 @@ export function DemoAdminCard() {
       <div>
         <strong>DEMO global admin</strong>
         <div className="small">
-          See how the whole system works: start as the CEO, then switch to any department, company or role from the bar at the top. Made-up data
-          only, this browser only. Not part of the real system.
+          See how the whole system works: start as the CEO, then switch to any department, company or role from the bar at the top. Made-up
+          data only, this browser only. Not part of the real system.
         </div>
       </div>
       <button className="btn btn-primary" onClick={startDemoAdmin}>
@@ -138,7 +159,9 @@ export function DemoAdminBar({ me, onSwitch }: { me: Me; onSwitch: (me: Me) => v
           ))}
         </select>
       </label>
-      <span className="small hide-sm">{people ? `${people.length} made-up people. You see exactly what the chosen person sees.` : 'Loading people…'}</span>
+      <span className="small hide-sm">
+        {people ? `${people.length} made-up people. You see exactly what the chosen person sees.` : 'Loading people…'}
+      </span>
       <span className="grow" />
       {me.user.id !== START_AS && (
         <button className="btn btn-sm" onClick={() => api.signIn(START_AS).then(onSwitch, (err: Error) => setError(err.message))}>
@@ -148,7 +171,11 @@ export function DemoAdminBar({ me, onSwitch }: { me: Me; onSwitch: (me: Me) => v
       <button className="btn btn-sm btn-ghost" onClick={endDemoAdmin}>
         Leave demo admin
       </button>
-      {error && <span className="small" role="alert">{error}</span>}
+      {error && (
+        <span className="small" role="alert">
+          {error}
+        </span>
+      )}
     </div>
   );
 }

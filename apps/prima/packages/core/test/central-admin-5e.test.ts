@@ -43,7 +43,9 @@ describe('Director Office reports and meetings, recurring or one time (5E)', () 
     const { svc } = fresh();
     const doa = await svc.user('u-pwvsb-doa');
     const keep = (await svc.reports(doa)).editList!;
-    await expect(svc.setReportDefs(doa, [...keep, def({ id: '', name: 'Year-end pack', frequency: 'once' })], 'add')).rejects.toThrow(/date it is due/);
+    await expect(svc.setReportDefs(doa, [...keep, def({ id: '', name: 'Year-end pack', frequency: 'once' })], 'add')).rejects.toThrow(
+      /date it is due/,
+    );
     const saved = await svc.setReportDefs(
       doa,
       [
@@ -92,7 +94,9 @@ describe('Director Office reports and meetings, recurring or one time (5E)', () 
     rows = (await svc.meetings(cm)).rows.filter((r) => r.meeting.seriesId === first.id);
     const next = rows.find((r) => r.meeting.start.startsWith('2026-11-17'))!;
     const held = rows.find((r) => r.meeting.id === first.id)!;
-    expect(next.carried).toEqual(held.meeting.summary!.actions.filter((a) => !a.done).map((a) => ({ text: a.text, owner: a.owner, due: a.due })));
+    expect(next.carried).toEqual(
+      held.meeting.summary!.actions.filter((a) => !a.done).map((a) => ({ text: a.text, owner: a.owner, due: a.due })),
+    );
     // A one-time meeting stays one meeting; a monthly one keeps its day, or the month's last day.
     const one = await svc.scheduleMeeting(cm, {
       companyId: 'co-sasa',
@@ -192,10 +196,13 @@ describe('CEO instructions and the weekly digest (5E)', () => {
   it('puts the weekly digest together from what is keyed in, for the CEO and the Director Office only', async () => {
     const { svc } = fresh();
     const d = await svc.directorDigest(await svc.user('u-fauzan'));
-    expect(d.lines.map((l) => l.key)).toEqual(expect.arrayContaining(['meetings', 'reports', 'actions', 'instructions', 'filings', 'renewals', 'owners']));
+    expect(d.lines.map((l) => l.key)).toEqual(
+      expect.arrayContaining(['meetings', 'reports', 'actions', 'instructions', 'filings', 'renewals', 'owners']),
+    );
     const doa = await svc.directorDigest(await svc.user('u-pwvsb-doa'));
     expect(doa.lines.map((l) => l.key)).toEqual(expect.arrayContaining(['meetings', 'reports', 'instructions']));
-    for (const id of ['u-cm-sasa', 'u-fwm-ex1', 'u-transport']) await expect(svc.directorDigest(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
+    for (const id of ['u-cm-sasa', 'u-fwm-ex1', 'u-transport'])
+      await expect(svc.directorDigest(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
     // Monday: the digest is on the CEO's home.
     const h = await svc.home(await svc.user('u-fauzan'));
     expect(JSON.stringify([...h.todo, ...(h.watch ?? [])])).toMatch(/Weekly Director Office digest/);

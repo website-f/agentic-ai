@@ -83,3 +83,14 @@ Before the module is run the table shows the posts from each account and every c
   bypasses (other people, own account, leaders, the CEO, Asset Director, unknown post, missing team, direct writes);
   job description lines; history hidden from IT; sectors (chart follows, sector head's post refused, direct writes by IT,
   a company in two sectors and an outside head refused, more than 5 companies refused); planned numbers.
+
+## New posts on an existing access (Fauzan, 7 Dec 2026)
+
+"Orbit doesnt have assistant post & Nova doesnt has data entry in staff post. Can cos create a new post for this";
+decision card "New post on an existing access". The Chief of Staff, the Deputy or the CEO adds a post (name, company
+or central unit, reports to, duties) under Staff posts > Add a post and picks the existing post whose access it uses.
+It gives no new permission: a person is put in it only if they already hold that post (in that company when one is
+set), and their access still comes from their account. One added post per person; a post with holders keeps its base
+and company; an empty post with nothing under it can be ended. Every change needs a reason and is audited
+(`org.post_custom_added`, `org.post_custom_changed`, `org.post_custom_holder`, `org.post_custom_ended`). Needs module
+`db/modules/custom-posts-v1.sql` after staff-posts-v1 (not on the release list; last on the staging catch-up list).

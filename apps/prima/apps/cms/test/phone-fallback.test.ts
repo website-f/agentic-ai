@@ -27,7 +27,15 @@ describe('CMS phone fallback', () => {
     let t = T0.getTime();
     const hub = new Hub(demoDirectory(T0), () => new Date(t));
     const site = demoDirectory(T0).sites[0].id;
-    const line = { ref: 'c-abcdef12', at: new Date(t - 20 * 60_000).toISOString(), siteId: site, called: 'Site post', phone: '+60 12-000 0000', said: 'Guard confirmed the gate alarm was a delivery lorry', outcome: 'reached' };
+    const line = {
+      ref: 'c-abcdef12',
+      at: new Date(t - 20 * 60_000).toISOString(),
+      siteId: site,
+      called: 'Site post',
+      phone: '+60 12-000 0000',
+      said: 'Guard confirmed the gate alarm was a delivery lorry',
+      outcome: 'reached',
+    };
     t += 30 * 60_000;
     const r = hub.addPhoneCalls('Demo operator', [
       line,
@@ -65,18 +73,32 @@ describe('CMS phone fallback: two operators hand over during an outage', () => {
   const B = 'operator-key-bbbbbbbbbbbbbbbbbbbb';
   const C = 'operator-key-cccccccccccccccccccc';
   const cfg = (on: boolean): ServerConfig => ({
-    operators: new Map([[A, 'Operator A'], [B, 'Operator B'], [C, 'Operator C']]),
+    operators: new Map([
+      [A, 'Operator A'],
+      [B, 'Operator B'],
+      [C, 'Operator C'],
+    ]),
     gateway: { key: 'gw', secret: 'gw-secret' },
     prima: { key: 'pr', secret: 'pr-secret' },
     phoneFallback: on,
   });
   class Desk {
     m = new Map<string, string>();
-    get length() { return this.m.size; }
-    key(i: number) { return [...this.m.keys()][i] ?? null; }
-    getItem(k: string) { return this.m.has(k) ? this.m.get(k)! : null; }
-    setItem(k: string, v: string) { this.m.set(k, String(v)); }
-    removeItem(k: string) { this.m.delete(k); }
+    get length() {
+      return this.m.size;
+    }
+    key(i: number) {
+      return [...this.m.keys()][i] ?? null;
+    }
+    getItem(k: string) {
+      return this.m.has(k) ? this.m.get(k)! : null;
+    }
+    setItem(k: string, v: string) {
+      this.m.set(k, String(v));
+    }
+    removeItem(k: string) {
+      this.m.delete(k);
+    }
   }
   type Q = {
     signIn(token: string, online: boolean): Promise<unknown>;
@@ -87,11 +109,17 @@ describe('CMS phone fallback: two operators hand over during an outage', () => {
     lockedForOthers(): number;
     flush(): Promise<{ sent: number; refused: string[] }>;
   };
-  const make = new Function(`${PHONE_QUEUE_JS}\nreturn phoneQueue;`)() as (s: Desk, subtle: unknown, send: (calls: unknown[], token: string) => Promise<{ refused?: string[] }>) => Q;
+  const make = new Function(`${PHONE_QUEUE_JS}\nreturn phoneQueue;`)() as (
+    s: Desk,
+    subtle: unknown,
+    send: (calls: unknown[], token: string) => Promise<{ refused?: string[] }>,
+  ) => Q;
 
   it('is off unless CMS_PHONE_FALLBACK=on', async () => {
     const hub = new Hub(demoDirectory(T0), () => T0);
-    const srv = createServer((req, res) => void handler(cfg(false), { hub, lists: new GateLists(), routes: new Map() }, () => T0.getTime())(req, res));
+    const srv = createServer(
+      (req, res) => void handler(cfg(false), { hub, lists: new GateLists(), routes: new Map() }, () => T0.getTime())(req, res),
+    );
     await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
     const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
     try {
@@ -99,13 +127,22 @@ describe('CMS phone fallback: two operators hand over during an outage', () => {
       assert.equal(((await (await fetch(`${base}/api/state`, { headers: h })).json()) as { phoneFallback: boolean }).phoneFallback, false);
       assert.equal((await fetch(`${base}/api/callsheet`, { headers: h })).status, 404);
       assert.equal((await fetch(`${base}/api/phone-calls`, { method: 'POST', headers: h, body: '{"calls":[]}' })).status, 404);
-      assert.equal(configFromEnv({ CMS_OPERATOR_KEYS: JSON.stringify({ [A]: 'A' }), CMS_GATEWAY_KEY: 'g', CMS_GATEWAY_SECRET: 'g', PRIMA_TO_CMS_KEY: 'p', PRIMA_TO_CMS_SECRET: 'p' }).phoneFallback, false);
+      assert.equal(
+        configFromEnv({
+          CMS_OPERATOR_KEYS: JSON.stringify({ [A]: 'A' }),
+          CMS_GATEWAY_KEY: 'g',
+          CMS_GATEWAY_SECRET: 'g',
+          PRIMA_TO_CMS_KEY: 'p',
+          PRIMA_TO_CMS_SECRET: 'p',
+        }).phoneFallback,
+        false,
+      );
     } finally {
       await new Promise<void>((r) => srv.close(() => r()));
     }
   });
 
-  it('locks each operator\'s notes, keeps a call written during a send, and sends every call once under its writer', async () => {
+  it("locks each operator's notes, keeps a call written during a send, and sends every call once under its writer", async () => {
     let t = T0.getTime();
     const hub = new Hub(demoDirectory(T0), () => new Date(t));
     const srv = createServer((req, res) => void handler(cfg(true), { hub, lists: new GateLists(), routes: new Map() }, () => t)(req, res));
@@ -118,16 +155,29 @@ describe('CMS phone fallback: two operators hand over during an outage', () => {
       if (!up) throw new TypeError('fetch failed');
       sends++;
       if (hold) await hold;
-      const r = await fetch(`${base}/api/phone-calls`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ calls }) });
+      const r = await fetch(`${base}/api/phone-calls`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ calls }),
+      });
       if (!r.ok) throw new Error(String(r.status));
       return (await r.json()) as { refused?: string[] };
     };
-    const sheetFor = async (token: string) => (await fetch(`${base}/api/callsheet`, { headers: { authorization: `Bearer ${token}` } })).json();
+    const sheetFor = async (token: string) =>
+      (await fetch(`${base}/api/callsheet`, { headers: { authorization: `Bearer ${token}` } })).json();
     const desk = new Desk();
     const q = make(desk, globalThis.crypto.subtle, send);
     const site = demoDirectory(T0).sites[0].id;
     let n = 0;
-    const call = (said: string) => ({ ref: `c-handover-${++n}`, at: new Date(t).toISOString(), siteId: site, called: 'Site post', phone: '+60120000000', said, outcome: 'reached' });
+    const call = (said: string) => ({
+      ref: `c-handover-${++n}`,
+      at: new Date(t).toISOString(),
+      siteId: site,
+      called: 'Site post',
+      phone: '+60120000000',
+      said,
+      outcome: 'reached',
+    });
     try {
       // Both operators have used this desk online before, so each has their own locked sheet here.
       for (const k of [B, A]) {
@@ -143,14 +193,17 @@ describe('CMS phone fallback: two operators hand over during an outage', () => {
       await assert.rejects(q.flush(), /fetch failed/);
       assert.equal(await q.waiting(), 2);
       // Nothing readable is left on the desk.
-      assert.ok(![...desk.m.values()].some((v) => /gate alarm|fence|Site post/.test(v)), 'calls and the sheet are locked, not in plain text');
+      assert.ok(
+        ![...desk.m.values()].some((v) => /gate alarm|fence|Site post/.test(v)),
+        'calls and the sheet are locked, not in plain text',
+      );
       // A hands over to B and signs out during the outage.
       q.signOut();
       await assert.rejects(q.signIn(C, false), /No call sheet of yours/);
       await assert.rejects(q.signIn('operator-key-wrong-wrong-wrong-xx', false), /No call sheet of yours/);
       const bSheet = (await q.signIn(B, false)) as { sites: unknown[] } | null;
-      assert.ok(bSheet && bSheet.sites.length > 0, 'B opens only B\'s own sheet');
-      assert.equal(await q.waiting(), 0, 'B cannot see A\'s calls');
+      assert.ok(bSheet && bSheet.sites.length > 0, "B opens only B's own sheet");
+      assert.equal(await q.waiting(), 0, "B cannot see A's calls");
       assert.equal(q.lockedForOthers(), 2);
       await q.add(call('B: alarm reset by the site supervisor'));
       // The line is back. B's send is slow; a call B writes meanwhile is kept, and a second send waits for the first.
@@ -168,7 +221,7 @@ describe('CMS phone fallback: two operators hand over during an outage', () => {
       assert.equal(await q.waiting(), 1, 'the call written during the send is still there');
       assert.equal((await q.flush()).sent, 1);
       assert.equal(await q.waiting(), 0);
-      assert.equal(q.lockedForOthers(), 2, 'A\'s calls were not sent under B');
+      assert.equal(q.lockedForOthers(), 2, "A's calls were not sent under B");
       q.signOut();
       // A signs in again: A's calls go under A.
       await q.signIn(A, true);
@@ -189,7 +242,9 @@ describe('CMS phone fallback: two operators hand over during an outage', () => {
       assert.match(String(r.refused[0]), /^line 1: say how the call ended/);
       assert.equal(await q.waiting(), 1, 'the refused call is kept, not deleted');
       // With the fallback off the call list cannot be read.
-      const off = createServer((req, res) => void handler(cfg(false), { hub, lists: new GateLists(), routes: new Map() }, () => t)(req, res));
+      const off = createServer(
+        (req, res) => void handler(cfg(false), { hub, lists: new GateLists(), routes: new Map() }, () => t)(req, res),
+      );
       await new Promise<void>((res) => off.listen(0, '127.0.0.1', res));
       try {
         const offBase = `http://127.0.0.1:${(off.address() as AddressInfo).port}`;

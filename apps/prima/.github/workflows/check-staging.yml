@@ -43,6 +43,9 @@ jobs:
           tenant-id: ${{ env.AZURE_TENANT_ID }}
           subscription-id: ${{ env.AZURE_SUBSCRIPTION_ID }}
       - name: Check the staging resources (read only)
+        env:
+          # The API answers its schema page only with this key once it is set there (the deploy job sends the same one).
+          HEALTH_DETAIL_KEY: ${{ secrets.HEALTH_DETAIL_KEY }}
         run: |
           az extension add -n containerapp --upgrade -y --only-show-errors
           infra/check-staging.sh

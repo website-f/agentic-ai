@@ -24,7 +24,10 @@ describe('A12: guard sign-ins and phone codes in bulk', () => {
     const cm = await svc.user('u-cm-sasa');
     const g = await svc.user('u-guard-sasa-1');
     await svc.setStaffPin(cm, g.personId!, '4826');
-    const r = await svc.guardPhone.issueCodes(cm, 'co-sasa', [g.personId!, ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.id !== g.personId)!.id]);
+    const r = await svc.guardPhone.issueCodes(cm, 'co-sasa', [
+      g.personId!,
+      ds.people.find((p) => p.companyId === 'co-sasa' && p.role === 'guard' && p.id !== g.personId)!.id,
+    ]);
     expect(r.codes).toHaveLength(1);
     expect(r.codes[0].code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
     expect(r.skipped).toHaveLength(1);

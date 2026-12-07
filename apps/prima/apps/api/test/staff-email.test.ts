@@ -12,12 +12,30 @@ const tenant = '11111111-2222-3333-4444-555555555555';
 const client = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
 const oid = '99999999-8888-7777-6666-555555555555';
 const now = '2026-10-31T06:00:00.000Z';
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 const token = () => json({ token_type: 'Bearer', access_token: 'GRAPH_TOKEN_PRIVATE', scope: 'Mail.Send' });
 const accepted = () => new Response(null, { status: 202 });
-const config = (over: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({ STAFF_EMAIL_ENABLED: 'true', ENTRA_TENANT_ID: tenant, ENTRA_API_CLIENT_ID: client, STAFF_EMAIL_OBO_CLIENT_SECRET: 'CLIENT_SECRET_PRIVATE', STAFF_EMAIL_ALLOWED_USER_IDS: 'u-it-lead,u-fauzan', STAFF_EMAIL_RECIPIENT_DOMAINS: 'example.com,example.org', ...over });
-const actor = (id = 'u-it-lead', o = oid): DelegatedActor => ({ user: { id, role: 'staff', entraOid: o } as unknown as User, visibleCompanyIds: ['co-example'], assertion: { userId: id, oid: o, tenantId: tenant, accessToken: `ASSERTION_${id}_PRIVATE` } });
-const message = { to: ['client@example.com'], cc: ['ops@example.org'], subject: 'Synthetic site visit summary', body: 'Dummy body.\nLine two.' };
+const config = (over: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
+  STAFF_EMAIL_ENABLED: 'true',
+  ENTRA_TENANT_ID: tenant,
+  ENTRA_API_CLIENT_ID: client,
+  STAFF_EMAIL_OBO_CLIENT_SECRET: 'CLIENT_SECRET_PRIVATE',
+  STAFF_EMAIL_ALLOWED_USER_IDS: 'u-it-lead,u-fauzan',
+  STAFF_EMAIL_RECIPIENT_DOMAINS: 'example.com,example.org',
+  ...over,
+});
+const actor = (id = 'u-it-lead', o = oid): DelegatedActor => ({
+  user: { id, role: 'staff', entraOid: o } as unknown as User,
+  visibleCompanyIds: ['co-example'],
+  assertion: { userId: id, oid: o, tenantId: tenant, accessToken: `ASSERTION_${id}_PRIVATE` },
+});
+const message = {
+  to: ['client@example.com'],
+  cc: ['ops@example.org'],
+  subject: 'Synthetic site visit summary',
+  body: 'Dummy body.\nLine two.',
+};
 
 function fixture(responses: (Response | Error)[] = [], env = config(), ledger: StaffEmailLedger = new MemoryEmailLedger(true)) {
   const calls: { url: string; options: RequestInit }[] = [];
@@ -29,35 +47,71 @@ function fixture(responses: (Response | Error)[] = [], env = config(), ledger: S
     if (response instanceof Error) throw response;
     return response;
   }) as typeof fetch;
-  const service = new StaffEmail(ledger, () => env, http, () => new Date(clock));
-  return { service, calls, responses, ledger, advance: (ms: number) => { clock += ms; },
-    events: async (id: string) => (await ledger.get('u-it-lead', id))!.events.map(e => e.action) as string[] };
+  const service = new StaffEmail(
+    ledger,
+    () => env,
+    http,
+    () => new Date(clock),
+  );
+  return {
+    service,
+    calls,
+    responses,
+    ledger,
+    advance: (ms: number) => {
+      clock += ms;
+    },
+    events: async (id: string) => (await ledger.get('u-it-lead', id))!.events.map((e) => e.action) as string[],
+  };
 }
 
 describe('Staff email: compose, review, explicit Send from own mailbox (Graph mocked)', () => {
   it('is NotConfigured by default, on bad config, and on a non-durable ledger, with no provider calls', async () => {
     for (const [env, ledger] of [
-      [{}, new MemoryEmailLedger(true)], [config({ STAFF_EMAIL_ENABLED: 'false' }), new MemoryEmailLedger(true)],
-      [config({ STAFF_EMAIL_OBO_CLIENT_SECRET: ' ' }), new MemoryEmailLedger(true)], [config({ STAFF_EMAIL_ALLOWED_USER_IDS: '' }), new MemoryEmailLedger(true)],
-      [config({ STAFF_EMAIL_ALLOWED_USER_IDS: '*' }), new MemoryEmailLedger(true)], [config({ ENTRA_TENANT_ID: 'common' }), new MemoryEmailLedger(true)],
-      [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: undefined }), new MemoryEmailLedger(true)], [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: '' }), new MemoryEmailLedger(true)],
-      [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: ' , ' }), new MemoryEmailLedger(true)], [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: '*,example.com' }), new MemoryEmailLedger(true)],
-      [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: '*.example.com' }), new MemoryEmailLedger(true)], [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: 'https://evil.invalid' }), new MemoryEmailLedger(true)],
+      [{}, new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_ENABLED: 'false' }), new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_OBO_CLIENT_SECRET: ' ' }), new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_ALLOWED_USER_IDS: '' }), new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_ALLOWED_USER_IDS: '*' }), new MemoryEmailLedger(true)],
+      [config({ ENTRA_TENANT_ID: 'common' }), new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: undefined }), new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: '' }), new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: ' , ' }), new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: '*,example.com' }), new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: '*.example.com' }), new MemoryEmailLedger(true)],
+      [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: 'https://evil.invalid' }), new MemoryEmailLedger(true)],
       [config({ STAFF_EMAIL_RECIPIENT_DOMAINS: 'example.com,example.com' }), new MemoryEmailLedger(true)],
       [config(), new MemoryEmailLedger(false)],
     ] as [NodeJS.ProcessEnv, StaffEmailLedger][]) {
       const { service, calls } = fixture([], env, ledger);
-      assert.deepEqual(await service.status(actor()), { serviceId: 'mail', userId: 'u-it-lead', status: 'NotConfigured', canCompose: false, resources: [], recipientDomains: [] });
+      assert.deepEqual(await service.status(actor()), {
+        serviceId: 'mail',
+        userId: 'u-it-lead',
+        status: 'NotConfigured',
+        canCompose: false,
+        resources: [],
+        recipientDomains: [],
+      });
       await assert.rejects(service.create(actor(), message), ServiceUnavailableException);
       await assert.rejects(service.check(actor(), 'own-mailbox'), ServiceUnavailableException);
       assert.equal(calls.length, 0);
     }
-    assert.deepEqual(staffEmailConfiguration(config({ STAFF_EMAIL_RECIPIENT_DOMAINS: 'org.example, Example.com' }))?.recipientDomains, ['org.example', 'example.com']);
+    assert.deepEqual(staffEmailConfiguration(config({ STAFF_EMAIL_RECIPIENT_DOMAINS: 'org.example, Example.com' }))?.recipientDomains, [
+      'org.example',
+      'example.com',
+    ]);
   });
 
   it('refuses users who are not allowlisted, integration identities and dev/unlinked sign-in', async () => {
     const { service, calls } = fixture();
-    assert.deepEqual(await service.status(actor()), { serviceId: 'mail', userId: 'u-it-lead', status: 'ConfiguredNotVerified', canCompose: true, resources: [{ key: 'own-mailbox', name: 'Your own mailbox (send only)' }], recipientDomains: ['example.com', 'example.org'] });
+    assert.deepEqual(await service.status(actor()), {
+      serviceId: 'mail',
+      userId: 'u-it-lead',
+      status: 'ConfiguredNotVerified',
+      canCompose: true,
+      resources: [{ key: 'own-mailbox', name: 'Your own mailbox (send only)' }],
+      recipientDomains: ['example.com', 'example.org'],
+    });
     const outsider = actor('u-guard-fifth');
     assert.equal((await service.status(outsider)).canCompose, false);
     assert.deepEqual((await service.status(outsider)).resources, []);
@@ -65,15 +119,24 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
     const feed = { ...actor(), user: { ...actor().user, integration: 'feed' } } as unknown as DelegatedActor;
     await assert.rejects(service.create(feed, message), ForbiddenException);
     const draft = await service.create(actor(), message);
-    for (const who of [{ ...actor(), assertion: null }, { ...actor(), assertion: { ...actor().assertion!, oid: client } }, { ...actor(), assertion: { ...actor().assertion!, tenantId: client } }, { ...actor(), user: { ...actor().user, entraOid: undefined } }]) {
-      await assert.rejects(service.send(who as DelegatedActor, draft.id, { reviewedHash: draft.contentHash }), /Sign in with your linked Microsoft account/);
+    for (const who of [
+      { ...actor(), assertion: null },
+      { ...actor(), assertion: { ...actor().assertion!, oid: client } },
+      { ...actor(), assertion: { ...actor().assertion!, tenantId: client } },
+      { ...actor(), user: { ...actor().user, entraOid: undefined } },
+    ]) {
+      await assert.rejects(
+        service.send(who as DelegatedActor, draft.id, { reviewedHash: draft.contentHash }),
+        /Sign in with your linked Microsoft account/,
+      );
     }
     assert.equal(calls.length, 0);
     assert.equal((await service.get(actor(), draft.id)).state, 'Draft');
   });
 
   it('unset recipient domains gives NotConfigured', async () => {
-    const env = config(); delete env.STAFF_EMAIL_RECIPIENT_DOMAINS;
+    const env = config();
+    delete env.STAFF_EMAIL_RECIPIENT_DOMAINS;
     assert.equal(staffEmailConfiguration(env), null);
     assert.equal((await fixture([], env).service.status(actor())).status, 'NotConfigured');
   });
@@ -87,7 +150,13 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
 
   it('denies recipients outside the approved domains by default, including look-alike and subdomains', async () => {
     const { service, calls } = fixture([], config({ STAFF_EMAIL_RECIPIENT_DOMAINS: 'org.example' }));
-    for (const to of [['someone@example.com'], ['ceo@org.example.evil.invalid'], ['x@mail.org.example'], ['x@org.invalid'], ['x@evilorg.example']]) {
+    for (const to of [
+      ['someone@example.com'],
+      ['ceo@org.example.evil.invalid'],
+      ['x@mail.org.example'],
+      ['x@org.invalid'],
+      ['x@evilorg.example'],
+    ]) {
       await assert.rejects(service.create(actor(), { ...message, to, cc: [] }), /approved domains/);
     }
     await assert.rejects(service.create(actor(), { ...message, to: ['ok@org.example'], cc: ['leak@example.com'] }), /approved domains/);
@@ -101,12 +170,26 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
   it('validates content strictly: no attachments, bcc, HTML, header injection or oversize input', async () => {
     const { service } = fixture([], config({ STAFF_EMAIL_RECIPIENT_DOMAINS: 'example.com,example.org' }));
     for (const bad of [
-      null, [], 'text', { ...message, attachments: [] }, { ...message, bcc: ['x@example.com'] }, { ...message, contentType: 'HTML' },
-      { ...message, to: [] }, { ...message, to: ['not-an-email'] }, { ...message, to: ['a@example.com\r\nBcc: b@example.com'] },
-      { ...message, to: ['someone@outside.invalid'] }, { ...message, cc: ['client@example.com'] }, { ...message, to: Array.from({ length: 11 }, (_, i) => `a${i}@example.com`) },
-      { ...message, subject: 'Hi\r\nBcc: x@example.com' }, { ...message, subject: '' }, { ...message, subject: 'x'.repeat(201) },
-      { ...message, body: '' }, { ...message, body: 'x'.repeat(20_001) }, { ...message, body: 'bad\u0000byte' },
-    ]) await assert.rejects(service.create(actor(), bad), BadRequestException);
+      null,
+      [],
+      'text',
+      { ...message, attachments: [] },
+      { ...message, bcc: ['x@example.com'] },
+      { ...message, contentType: 'HTML' },
+      { ...message, to: [] },
+      { ...message, to: ['not-an-email'] },
+      { ...message, to: ['a@example.com\r\nBcc: b@example.com'] },
+      { ...message, to: ['someone@outside.invalid'] },
+      { ...message, cc: ['client@example.com'] },
+      { ...message, to: Array.from({ length: 11 }, (_, i) => `a${i}@example.com`) },
+      { ...message, subject: 'Hi\r\nBcc: x@example.com' },
+      { ...message, subject: '' },
+      { ...message, subject: 'x'.repeat(201) },
+      { ...message, body: '' },
+      { ...message, body: 'x'.repeat(20_001) },
+      { ...message, body: 'bad\u0000byte' },
+    ])
+      await assert.rejects(service.create(actor(), bad), BadRequestException);
   });
 
   it('is Accepted (not delivered) once from /me/sendMail with only Mail.Send, the reviewed content and a traceable header', async () => {
@@ -115,8 +198,15 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
     const { draft: sent, alreadyHandled } = await service.send(actor(), draft.id, { reviewedHash: draft.contentHash });
     assert.equal(alreadyHandled, false);
     assert.equal(sent.state, 'Accepted');
-    assert.deepEqual((await ledger.get('u-it-lead', draft.id))!.events.map(e => e.action), ['created', 'send-pressed', 'accepted']);
-    assert.equal('events' in sent || 'ownerOid' in sent || 'ownerTenantId' in sent, false, 'The screen never gets the identity binding or event trail');
+    assert.deepEqual(
+      (await ledger.get('u-it-lead', draft.id))!.events.map((e) => e.action),
+      ['created', 'send-pressed', 'accepted'],
+    );
+    assert.equal(
+      'events' in sent || 'ownerOid' in sent || 'ownerTenantId' in sent,
+      false,
+      'The screen never gets the identity binding or event trail',
+    );
     assert.equal(calls.length, 2);
     const form = calls[0].options.body as URLSearchParams;
     assert.equal(calls[0].url, `https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`);
@@ -128,14 +218,22 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
     const payload = JSON.parse(calls[1].options.body as string);
     assert.deepEqual(payload, {
       message: {
-        subject: message.subject, body: { contentType: 'Text', content: message.body },
-        toRecipients: [{ emailAddress: { address: 'client@example.com' } }], ccRecipients: [{ emailAddress: { address: 'ops@example.org' } }],
+        subject: message.subject,
+        body: { contentType: 'Text', content: message.body },
+        toRecipients: [{ emailAddress: { address: 'client@example.com' } }],
+        ccRecipients: [{ emailAddress: { address: 'ops@example.org' } }],
         internetMessageHeaders: [{ name: 'X-Prima-Draft-Id', value: draft.id }],
       },
       saveToSentItems: true,
     });
-    for (const call of calls) { assert.equal(call.options.redirect, 'error'); assert.ok(call.options.signal instanceof AbortSignal); }
-    assert.ok(calls.every(c => !/\/messages|\/mailFolders|\/inbox/i.test(c.url)), 'No mailbox reading');
+    for (const call of calls) {
+      assert.equal(call.options.redirect, 'error');
+      assert.ok(call.options.signal instanceof AbortSignal);
+    }
+    assert.ok(
+      calls.every((c) => !/\/messages|\/mailFolders|\/inbox/i.test(c.url)),
+      'No mailbox reading',
+    );
     assert.doesNotMatch(JSON.stringify(sent), /PRIVATE|token|secret/i);
   });
 
@@ -154,9 +252,12 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
     // Two concurrent presses on a fresh draft: exactly one reaches Microsoft.
     const c = fixture([token(), accepted()]);
     const d = await c.service.create(actor(), message);
-    const results = await Promise.all([c.service.send(actor(), d.id, { reviewedHash: d.contentHash }), c.service.send(actor(), d.id, { reviewedHash: d.contentHash })]);
-    assert.equal(results.filter(r => r.alreadyHandled).length, 1);
-    assert.equal(c.calls.filter(x => x.url.endsWith('/sendMail')).length, 1);
+    const results = await Promise.all([
+      c.service.send(actor(), d.id, { reviewedHash: d.contentHash }),
+      c.service.send(actor(), d.id, { reviewedHash: d.contentHash }),
+    ]);
+    assert.equal(results.filter((r) => r.alreadyHandled).length, 1);
+    assert.equal(c.calls.filter((x) => x.url.endsWith('/sendMail')).length, 1);
   });
 
   it('Send must quote the reviewed hash, so changed content needs a fresh review', async () => {
@@ -206,7 +307,11 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
     assert.equal(still.state, 'Uncertain');
     assert.equal((await f.service.send(actor(), d.id, { reviewedHash: d.contentHash })).alreadyHandled, true);
     await assert.rejects(f.service.edit(actor(), d.id, message), ConflictException);
-    assert.equal((await f.service.resolveUncertain(actor(), d.id, { sentItems: 'not-found' })).state, 'Uncertain', 'Repeated reports never unlock');
+    assert.equal(
+      (await f.service.resolveUncertain(actor(), d.id, { sentItems: 'not-found' })).state,
+      'Uncertain',
+      'Repeated reports never unlock',
+    );
     assert.equal(f.calls.length, 2, 'Reporting never sends');
     assert.deepEqual((await f.events(d.id)).slice(-2), ['reported-not-in-sent-items', 'reported-not-in-sent-items']);
     // Sending again is a deliberate new draft with its own review; the locked one is untouched.
@@ -274,19 +379,32 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
   it('drafts are private to their author and unknown IDs reveal nothing', async () => {
     const { service } = fixture();
     const draft = await service.create(actor(), message);
-    for (const call of [() => service.get(actor('u-fauzan'), draft.id), () => service.edit(actor('u-fauzan'), draft.id, message),
-      () => service.send(actor('u-fauzan'), draft.id, { reviewedHash: draft.contentHash }), () => service.get(actor(), '../etc'), () => service.get(actor(), crypto.randomUUID())]) {
+    for (const call of [
+      () => service.get(actor('u-fauzan'), draft.id),
+      () => service.edit(actor('u-fauzan'), draft.id, message),
+      () => service.send(actor('u-fauzan'), draft.id, { reviewedHash: draft.contentHash }),
+      () => service.get(actor(), '../etc'),
+      () => service.get(actor(), crypto.randomUUID()),
+    ]) {
       await assert.rejects(call(), /not available/);
     }
   });
 
   it('binds each draft and its review hash to the tenant, Microsoft account and sender', async () => {
     const other = '77777777-6666-5555-4444-333333333333';
-    const relinked = (): DelegatedActor => ({ ...actor(), user: { ...actor().user, entraOid: other }, assertion: { ...actor().assertion!, oid: other } });
+    const relinked = (): DelegatedActor => ({
+      ...actor(),
+      user: { ...actor().user, entraOid: other },
+      assertion: { ...actor().assertion!, oid: other },
+    });
     const { service, calls } = fixture([token(), accepted()]);
     const draft = await service.create(actor(), message);
     assert.equal(draft.identityMatches, true);
-    assert.notEqual((await service.create(actor('u-fauzan'), message)).contentHash, draft.contentHash, 'Same content, different sender, different hash');
+    assert.notEqual(
+      (await service.create(actor('u-fauzan'), message)).contentHash,
+      draft.contentHash,
+      'Same content, different sender, different hash',
+    );
     const seen = await service.get(relinked(), draft.id);
     assert.equal(seen.identityMatches, false);
     await assert.rejects(service.send(relinked(), draft.id, { reviewedHash: draft.contentHash }), /different Microsoft account/);
@@ -334,7 +452,7 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
     assert.equal(retryAfterMs('12345678901', at), 60_000, 'Absurd length is not a valid value');
   });
 
-  it('lists the signed-in user\'s own recent drafts for recovery, newest first, without discarded ones', async () => {
+  it("lists the signed-in user's own recent drafts for recovery, newest first, without discarded ones", async () => {
     const f = fixture([token(), new Error('lost response')]);
     const a = await f.service.create(actor(), message);
     f.advance(1000);
@@ -345,7 +463,10 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
     await f.service.create(actor('u-fauzan'), message);
     const mine = await f.service.list(actor());
     assert.equal(mine.userId, 'u-it-lead');
-    assert.deepEqual(mine.drafts.map(d => [d.id, d.state]), [[a.id, 'Uncertain']]);
+    assert.deepEqual(
+      mine.drafts.map((d) => [d.id, d.state]),
+      [[a.id, 'Uncertain']],
+    );
     await assert.rejects(f.service.list({ ...actor(), assertion: null }), /Sign in/);
   });
 
@@ -361,8 +482,13 @@ describe('Staff email: compose, review, explicit Send from own mailbox (Graph mo
 
   it('Arisha has no route to email or Power BI: no Arisha module references them', () => {
     const dir = join(__dirname, '..', 'src');
-    const arisha = readdirSync(dir).filter(f => f.startsWith('arisha') && f.endsWith('.js'));
+    const arisha = readdirSync(dir).filter((f) => f.startsWith('arisha') && f.endsWith('.js'));
     assert.ok(arisha.length > 0);
-    for (const file of arisha) assert.doesNotMatch(readFileSync(join(dir, file), 'utf8'), /staff-email|sendMail|power-bi|powerbi|connections-mail|connections-powerbi/i, file);
+    for (const file of arisha)
+      assert.doesNotMatch(
+        readFileSync(join(dir, file), 'utf8'),
+        /staff-email|sendMail|power-bi|powerbi|connections-mail|connections-powerbi/i,
+        file,
+      );
   });
 });

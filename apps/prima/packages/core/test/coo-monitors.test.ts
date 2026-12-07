@@ -10,13 +10,23 @@ const fresh = () => {
   const at = { now: myt(TODAY, '10:00') };
   return { ds, at, svc: new PrimaService(new MemoryStore(ds), () => at.now) };
 };
-const pdf = (name: string) => ({ kind: 'document' as const, name, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name}`).toString('base64')}` });
+const pdf = (name: string) => ({
+  kind: 'document' as const,
+  name,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name}`).toString('base64')}`,
+});
 
 /** A task given by the line manager and finished by the owner, waiting for review. */
 async function finishedTask(svc: PrimaService, giverId: string, ownerId: string, title: string) {
   const giver = await svc.user(giverId);
   const owner = await svc.user(ownerId);
-  const t = await svc.workTaskAdd(giver, { userId: owner.id, title, doneMeans: 'UAT output attached with the reference number.', dueAt: myt(addDays(TODAY, 2), '17:00'), priority: 'normal' });
+  const t = await svc.workTaskAdd(giver, {
+    userId: owner.id,
+    title,
+    doneMeans: 'UAT output attached with the reference number.',
+    dueAt: myt(addDays(TODAY, 2), '17:00'),
+    priority: 'normal',
+  });
   await svc.workTaskDone(owner, t.id, { note: 'UAT output attached', ref: 'UAT-1' });
   return t;
 }
@@ -118,7 +128,12 @@ describe('COO checks FWM tasks in place of FWM', () => {
     const coo = await svc.user('u-coo');
     const fwm = await svc.user('u-fwm-ex2');
     const np = ds.people.find((p) => p.companyId === 'co-sasa' && p.nationality === 'NP' && p.role === 'guard')!;
-    const t = await svc.createFwmTask(fwm, np.id, { kind: 'JIM', what: 'UAT bring passport to JIM', place: 'JIM Shah Alam', dueOn: addDays(TODAY, 3) });
+    const t = await svc.createFwmTask(fwm, np.id, {
+      kind: 'JIM',
+      what: 'UAT bring passport to JIM',
+      place: 'JIM Shah Alam',
+      dueOn: addDays(TODAY, 3),
+    });
     const om = await svc.user(t.omUserId!);
     await svc.doneFwmTask(om, t.id, 'Endorsed', [pdf('uat-slip.pdf')]);
     const board = await svc.fwmBoard(coo);
@@ -149,8 +164,12 @@ describe('COO checks FWM tasks in place of FWM', () => {
     const np = ds.people.find((p) => p.companyId === 'co-sasa' && p.nationality === 'NP' && p.role === 'guard')!;
     const t = await svc.createFwmTask(fwm, np.id, { kind: 'FOMEMA', what: 'UAT FOMEMA check', place: 'Klang', dueOn: addDays(TODAY, 3) });
     await svc.doneFwmTask(await svc.user(t.omUserId!), t.id, 'Done', [pdf('uat-fomema.pdf')]);
-    await expect(svc.reviewFwmTask(await svc.user('u-fd'), t.id, true, 'Finance check of the FOMEMA slip.')).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.reviewFwmTask(await svc.user('u-fwm-desp'), t.id, true, 'Despatch says it is fine.')).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.reviewFwmTask(await svc.user('u-fd'), t.id, true, 'Finance check of the FOMEMA slip.')).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
+    await expect(svc.reviewFwmTask(await svc.user('u-fwm-desp'), t.id, true, 'Despatch says it is fine.')).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     expect((await svc.reviewFwmTask(fwm, t.id, true, 'ok')).status).toBe('accepted');
   });
 });
@@ -174,10 +193,17 @@ describe('COO checks: whoever is in charge is always told', () => {
     const svc = new PrimaService(new MemoryStore(ds), () => myt(TODAY, '10:00'));
     const fwm = await svc.user('u-fwm-ex2');
     const np = ds.people.find((p) => p.companyId === 'co-sasa' && p.nationality === 'NP' && p.role === 'guard')!;
-    const t = await svc.createFwmTask(fwm, np.id, { kind: 'JIM', what: 'UAT older task', place: 'JIM Shah Alam', dueOn: addDays(TODAY, 3) });
+    const t = await svc.createFwmTask(fwm, np.id, {
+      kind: 'JIM',
+      what: 'UAT older task',
+      place: 'JIM Shah Alam',
+      dueOn: addDays(TODAY, 3),
+    });
     delete ds.fwmTasks.find((x) => x.id === t.id)!.createdById;
     await svc.doneFwmTask(await svc.user(t.omUserId!), t.id, 'Endorsed', [pdf('uat-old.pdf')]);
-    await expect(svc.reviewFwmTask(await svc.user('u-coo'), t.id, true, 'Checked the endorsement myself.')).rejects.toThrow(/Nobody in FWM is set up to be told/);
+    await expect(svc.reviewFwmTask(await svc.user('u-coo'), t.id, true, 'Checked the endorsement myself.')).rejects.toThrow(
+      /Nobody in FWM is set up to be told/,
+    );
     // FWM itself still checks it as before.
     expect((await svc.reviewFwmTask(fwm, t.id, true, 'ok')).status).toBe('accepted');
   });
@@ -218,7 +244,15 @@ describe('The CEO has full authority, still with a reason (Fauzan, 31 Oct 2026)'
     await expect(svc.reviewFwmTask(ceo, t.id, true, '')).rejects.toThrow(/in place of FWM/);
     expect((await svc.reviewFwmTask(ceo, t.id, true, 'Seen')).status).toBe('accepted');
     expect((await svc.fwmBoard(await svc.user('u-fwm-mgr'))).cooNotices).toHaveLength(1);
-    const job = await svc.giveItJob(await svc.user('u-it-mgr'), { kind: 'task', title: 'UAT CEO IT job', detail: '', priority: 'P3', technical: false, assigneeId: 'u-it-ex1', dueOn: addDays(TODAY, 2) });
+    const job = await svc.giveItJob(await svc.user('u-it-mgr'), {
+      kind: 'task',
+      title: 'UAT CEO IT job',
+      detail: '',
+      priority: 'P3',
+      technical: false,
+      assigneeId: 'u-it-ex1',
+      dueOn: addDays(TODAY, 2),
+    });
     const ex1 = await svc.user('u-it-ex1');
     await svc.itJobStep(ex1, job.id, 'submit', 'Done with proof', [pdf('uat-it-ceo.pdf')]);
     await expect(svc.itJobStep(ceo, job.id, 'accept', '')).rejects.toThrow(/Say why you are accepting/);
@@ -235,14 +269,22 @@ describe('Leadership notice and audit correctness', () => {
     const mgr = await svc.user('u-it-mgr');
     const t = await finishedTask(svc, lead.id, 'u-it-ex1', 'Audit identity work');
     await svc.workTaskReview(ceo, t.id, true, 'Verified');
-    const n = (await notices(svc, lead.id)).find(x => x.recId === t.id)!;
+    const n = (await notices(svc, lead.id)).find((x) => x.recId === t.id)!;
     await svc.seenCooNotice(lead, 'work', t.id, n.noticeId);
     expect(ds.audit.at(-1)!.summary).toContain(`decision by ${ceo.name}`);
     expect(ds.audit.at(-1)!.summary).not.toContain("COO's");
-    const j = await svc.giveItJob(mgr, { kind: 'task', title: 'Audit identity IT job', detail: '', priority: 'P3', technical: false, assigneeId: 'u-it-ex1', dueOn: addDays(TODAY, 2) });
+    const j = await svc.giveItJob(mgr, {
+      kind: 'task',
+      title: 'Audit identity IT job',
+      detail: '',
+      priority: 'P3',
+      technical: false,
+      assigneeId: 'u-it-ex1',
+      dueOn: addDays(TODAY, 2),
+    });
     await svc.itJobStep(await svc.user('u-it-ex1'), j.id, 'submit', 'Done with proof', [pdf('audit-ceo.pdf')]);
     await svc.itJobStep(ceo, j.id, 'accept', 'Verified');
-    const notice = (await svc.itBoard(mgr)).myWork!.cooNotices.find(x => x.jobId === j.id)!;
+    const notice = (await svc.itBoard(mgr)).myWork!.cooNotices.find((x) => x.jobId === j.id)!;
     await svc.itAct(mgr, 'seenNotice', { id: j.id, noticeId: notice.noticeId });
     expect(ds.audit.at(-1)!.summary).toContain(`decision by ${ceo.name}`);
     expect(ds.audit.at(-1)!.summary).not.toContain("COO's");
@@ -250,16 +292,24 @@ describe('Leadership notice and audit correctness', () => {
 
   it('refuses IT intervention with no checker to notify, without changing the job', async () => {
     const { svc, ds } = fresh();
-    const j = await svc.giveItJob(await svc.user('u-it-mgr'), { kind: 'task', title: 'No checker IT job', detail: '', priority: 'P3', technical: false, assigneeId: 'u-it-ex1', dueOn: addDays(TODAY, 2) });
+    const j = await svc.giveItJob(await svc.user('u-it-mgr'), {
+      kind: 'task',
+      title: 'No checker IT job',
+      detail: '',
+      priority: 'P3',
+      technical: false,
+      assigneeId: 'u-it-ex1',
+      dueOn: addDays(TODAY, 2),
+    });
     await svc.itJobStep(await svc.user('u-it-ex1'), j.id, 'submit', 'Done with proof', [pdf('no-checker.pdf')]);
     for (const u of ds.users) if (u.itRole === 'manager') u.itRole = 'executive';
-    const before = JSON.stringify(ds.itJobs.find(x => x.id === j.id));
+    const before = JSON.stringify(ds.itJobs.find((x) => x.id === j.id));
     const auditCount = ds.audit.length;
     for (const id of ['u-fauzan', 'u-coo']) {
       await expect(svc.itJobStep(await svc.user(id), j.id, 'accept', 'Verified')).rejects.toThrow(/Nobody in IT/);
       await expect(svc.itJobStep(await svc.user(id), j.id, 'return', 'Needs correction')).rejects.toThrow(/Nobody in IT/);
     }
-    expect(JSON.stringify(ds.itJobs.find(x => x.id === j.id))).toBe(before);
+    expect(JSON.stringify(ds.itJobs.find((x) => x.id === j.id))).toBe(before);
     expect(ds.audit.length).toBe(auditCount);
   });
 

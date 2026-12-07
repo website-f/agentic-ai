@@ -14,7 +14,20 @@ describe('COO work lines', () => {
     const co = ds.companies[0].id;
     const guard = ds.people.find((p) => p.companyId === co)!;
     (ds as unknown as { guardAllowances: unknown[] }).guardAllowances = [
-      { id: 'ga-1', companyId: co, personId: guard.id, siteId: null, label: 'Night post', amount: 50, from: '2026-12', proposedById: 'u-om-klang', verifiedById: 'u-cos', verifiedAt: NOW, approvedById: null, refused: null },
+      {
+        id: 'ga-1',
+        companyId: co,
+        personId: guard.id,
+        siteId: null,
+        label: 'Night post',
+        amount: 50,
+        from: '2026-12',
+        proposedById: 'u-om-klang',
+        verifiedById: 'u-cos',
+        verifiedAt: NOW,
+        approvedById: null,
+        refused: null,
+      },
     ];
     const store = new MemoryStore(ds);
     const s2 = new PrimaService(store, () => NOW);

@@ -19,7 +19,11 @@ const STAFF = 'SASA0002';
   const origin = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch({ headless: true });
   try {
-    const page = await browser.newPage({ viewport: { width: 412, height: 915 }, geolocation: { latitude: 3.1, longitude: 101.6, accuracy: 10 }, permissions: ['geolocation'] });
+    const page = await browser.newPage({
+      viewport: { width: 412, height: 915 },
+      geolocation: { latitude: 3.1, longitude: 101.6, accuracy: 10 },
+      permissions: ['geolocation'],
+    });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     let external = 0;
@@ -38,8 +42,14 @@ const STAFF = 'SASA0002';
         if (on) localStorage.setItem('prima-demo-primahome', '1');
       }, estate);
       await page.reload();
-      await page.getByRole('button', { name: /Saya setuju|I agree/ }).click({ timeout: 2500 }).catch(() => {});
-      await page.getByRole('button', { name: 'EN', exact: true }).click({ timeout: 1000 }).catch(() => {});
+      await page
+        .getByRole('button', { name: /Saya setuju|I agree/ })
+        .click({ timeout: 2500 })
+        .catch(() => {});
+      await page
+        .getByRole('button', { name: 'EN', exact: true })
+        .click({ timeout: 1000 })
+        .catch(() => {});
       await page.getByText('Write in post log').or(page.getByText('Tulis dalam log pos')).first().waitFor();
       await page.waitForTimeout(1500);
     };
@@ -102,7 +112,10 @@ const STAFF = 'SASA0002';
 
     // E/D. Still inside, then Out with fewer people: flagged.
     await gate.getByText('Test Guest One').waitFor();
-    await gate.locator('.list-item', { hasText: 'Test Guest One' }).getByRole('button', { name: /^(Out|Keluar)$/ }).click();
+    await gate
+      .locator('.list-item', { hasText: 'Test Guest One' })
+      .getByRole('button', { name: /^(Out|Keluar)$/ })
+      .click();
     await page.getByLabel('People going out').fill('1');
     await page.getByText(/Differs from the 2 who came in/).waitFor();
     await sign();
@@ -146,7 +159,10 @@ const STAFF = 'SASA0002';
     await page.getByRole('button', { name: 'Sign in at the gate' }).click();
     await page.getByText(/recorded\./).waitFor();
     await page.getByRole('button', { name: /^(Done|Selesai)$/ }).click();
-    await gate.locator('.list-item', { hasText: 'Test Rider' }).getByText(/allowed 20 min/).waitFor();
+    await gate
+      .locator('.list-item', { hasText: 'Test Rider' })
+      .getByText(/allowed 20 min/)
+      .waitFor();
     console.log('PASS rider under the unit standing rule: no ask, 20 minutes allowed');
 
     // Police, Bomba or ambulance: one button, no ID.
@@ -160,21 +176,26 @@ const STAFF = 'SASA0002';
     console.log('PASS emergency service recorded without ID');
 
     // 05. Parcel desk: in with a masked label, no_parcels unit turned back, code hand-over, reopen, count, lock, return.
-    const makeLabel = async (n) => Buffer.from(
-      (await page.evaluate((n) => {
-        const c = document.createElement('canvas');
-        c.width = 320;
-        c.height = 200;
-        const x = c.getContext('2d');
-        x.fillStyle = '#fff';
-        x.fillRect(0, 0, 320, 200);
-        x.fillStyle = '#000';
-        x.font = '20px sans-serif';
-        ['TEST SENDER SDN BHD', `To: Test Resident ${n}`, 'Unit A-1-1', 'Tel 000-0000000'].forEach((t, i) => x.fillText(t, 12, 40 + i * 40));
-        return c.toDataURL('image/png');
-      }, n)).split(',')[1],
-      'base64',
-    );
+    const makeLabel = async (n) =>
+      Buffer.from(
+        (
+          await page.evaluate((n) => {
+            const c = document.createElement('canvas');
+            c.width = 320;
+            c.height = 200;
+            const x = c.getContext('2d');
+            x.fillStyle = '#fff';
+            x.fillRect(0, 0, 320, 200);
+            x.fillStyle = '#000';
+            x.font = '20px sans-serif';
+            ['TEST SENDER SDN BHD', `To: Test Resident ${n}`, 'Unit A-1-1', 'Tel 000-0000000'].forEach((t, i) =>
+              x.fillText(t, 12, 40 + i * 40),
+            );
+            return c.toDataURL('image/png');
+          }, n)
+        ).split(',')[1],
+        'base64',
+      );
     let labels = 0;
     const desk = page.locator('[data-anchor="primahome-parcels"]');
     const parcelIn = async (unit) => {
@@ -182,7 +203,9 @@ const STAFF = 'SASA0002';
       await sign();
       await page.locator('[data-parcel-unit]').fill(unit);
       await page.getByRole('button', { name: 'S2', exact: true }).click();
-      await page.locator('[data-label-photo]').setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: await makeLabel(++labels) });
+      await page
+        .locator('[data-label-photo]')
+        .setInputFiles({ name: 'label.png', mimeType: 'image/png', buffer: await makeLabel(++labels) });
       const cv = page.locator('[data-label-mask]');
       await cv.waitFor();
       const b = await cv.boundingBox();
@@ -284,7 +307,10 @@ const STAFF = 'SASA0002';
     await page.locator('[data-watch-hit="plate"]').waitFor();
     await page.screenshot({ path: `${OUT}/7-watch-hit.png`, fullPage: true });
     console.log('PASS watch list: ID by hash and plate matched on the device');
-    await page.getByRole('button', { name: /^(Back|Kembali)$/ }).first().click();
+    await page
+      .getByRole('button', { name: /^(Back|Kembali)$/ })
+      .first()
+      .click();
     await gate.waitFor();
 
     // 06. A resident presses panic: it shows on the device; the guard goes, arrives, resolves with a note and photo.
@@ -387,7 +413,11 @@ const STAFF = 'SASA0002';
     await estate.locator('[data-estate-open="tasks"]').click();
     await sign();
     await page.locator('[data-task-open="task-demo-watch"]').click();
-    assert.equal(await page.locator('[data-task="task-demo-watch"] [data-task-step="done"]').isDisabled(), true, 'a holiday watch pass needs a photo');
+    assert.equal(
+      await page.locator('[data-task="task-demo-watch"] [data-task-step="done"]').isDisabled(),
+      true,
+      'a holiday watch pass needs a photo',
+    );
     await page.locator('[data-task="task-demo-watch"] [data-estate-photo]').click();
     await page.getByRole('button', { name: 'Take photo', exact: true }).first().click();
     await page.getByRole('button', { name: 'Use this photo' }).click();
@@ -421,7 +451,8 @@ const STAFF = 'SASA0002';
     assert.equal(external, 0);
     console.log('PASS no page errors, no outside requests');
   } catch (e) {
-    for (const p of browser.contexts().flatMap((c) => c.pages())) await p.screenshot({ path: `${OUT}/failed.png`, fullPage: true }).catch(() => {});
+    for (const p of browser.contexts().flatMap((c) => c.pages()))
+      await p.screenshot({ path: `${OUT}/failed.png`, fullPage: true }).catch(() => {});
     throw e;
   } finally {
     await browser.close();

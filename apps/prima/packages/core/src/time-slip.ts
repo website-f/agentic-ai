@@ -1,15 +1,14 @@
 import { isOgm } from './ops-access';
-import { RULES } from "./rules";
-import { addDays } from "./time";
-import { dateOf } from "./time";
-import { myt } from "./time";
-import { toMs } from "./time";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { StaffClock } from "./types";
-import type { TimeSlip } from "./types";
-import type { User } from "./types";
-
+import { RULES } from './rules';
+import { addDays } from './time';
+import { dateOf } from './time';
+import { myt } from './time';
+import { toMs } from './time';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { StaffClock } from './types';
+import type { TimeSlip } from './types';
+import type { User } from './types';
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 

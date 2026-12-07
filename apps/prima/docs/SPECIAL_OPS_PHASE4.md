@@ -118,7 +118,7 @@ All of it is in `packages/core/src/service.ts` (block before "Tenders and quotat
 
 **4H trading and import (OFF).**
 - Kinds `TRADE_BUY`, `TRADE_SELL` and `IMPORT`. While off, every trading request or step is refused and the refusal is logged in its own transaction (it survives the rollback).
-- Only the CEO switches it, with a reason, and only once a dealer licence is approved. Web: Arms Control, "Trading".
+- The CEO or the Chief of Staff switches it (Fauzan, 7 Dec 2026), with a reason, and only once a dealer licence is approved. Web: Arms Control, "Trading" (the CoS sees only that panel).
 - Sale: the buyer's licence, police approval and end-user certificate must be on file. Import: CPO licence, then KDN approval, then customs notice, shipping (Port Klang or KLIA), arrival, declaration, and the endorsed licence back within 3 days. A step cannot be recorded out of order. Dealer return draft per company.
 
 **Feeds and configuration (names only; values are set by an authorized owner, never in the repo).**
@@ -221,7 +221,7 @@ jacket records are also open to the procurement and store team within its compan
 applications and damage reports; Finance reads the purchase pack. History is append-only, identity never changes,
 and nothing is deleted (trigger `arpol_guard`, DELETE and TRUNCATE revoked).
 
-**Still off or outside Prima.** Arms trading stays OFF (CEO switch). Sharing an operational vault with trade stock
+**Still off or outside Prima.** Arms trading stays OFF (CEO or CoS switch). Sharing an operational vault with trade stock
 stays OFF until the police view is recorded (readiness line `policeViewSharedVault`). Police-dependent times are
 "expected" and flagged, never a block. No automatic pay deduction. Dealer names and signers from the papers are
 entered by Arms Control in the app, not in code.

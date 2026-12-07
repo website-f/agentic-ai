@@ -16,10 +16,27 @@ const fresh = () => {
   const [a, b] = ds.itAssets;
   Object.assign(a, { ownerId: co, status: 'in_use', kind: 'LAPTOP', purchaseId: 'pur-syn' });
   Object.assign(b, { ownerId: co, status: 'in_use', kind: 'PHONE', purchaseId: null });
-  ds.itPurchases.push({ ...ds.itPurchases[0], id: 'pur-syn', ownerId: co, status: 'received', items: [{ kind: 'LAPTOP', description: 'Synthetic laptop', qty: 2, unitPrice: 3600 }, { kind: 'LAPTOP', description: 'Synthetic laptop dearer', qty: 1, unitPrice: 4000 }] } as (typeof ds.itPurchases)[number]);
+  ds.itPurchases.push({
+    ...ds.itPurchases[0],
+    id: 'pur-syn',
+    ownerId: co,
+    status: 'received',
+    items: [
+      { kind: 'LAPTOP', description: 'Synthetic laptop', qty: 2, unitPrice: 3600 },
+      { kind: 'LAPTOP', description: 'Synthetic laptop dearer', qty: 1, unitPrice: 4000 },
+    ],
+  } as (typeof ds.itPurchases)[number]);
   return { ds, s, ex, co, a, b };
 };
-const bill = (f: ReturnType<typeof fresh>, period = '2026-11', ids = [f.a, f.b]) => ({ requestId: uuid(), companyId: f.co, period, invoiceRef: `SYN-${period}`, basis: 'buying_price', assetRefs: ids.map((x) => ({ id: x.id, version: assetBillingVersion(x) })), evidence: 'Synthetic rental assignment' });
+const bill = (f: ReturnType<typeof fresh>, period = '2026-11', ids = [f.a, f.b]) => ({
+  requestId: uuid(),
+  companyId: f.co,
+  period,
+  invoiceRef: `SYN-${period}`,
+  basis: 'buying_price',
+  assetRefs: ids.map((x) => ({ id: x.id, version: assetBillingVersion(x) })),
+  evidence: 'Synthetic rental assignment',
+});
 
 describe('IT device rent from the buying price', () => {
   it('is the price over 36 months, the last month taking the remaining sen; old devices RM300 a month', () => {
@@ -30,8 +47,17 @@ describe('IT device rent from the buying price', () => {
     expect(itRentMonth(1000, 36)).toBeNull();
     expect(itRentMonth(null, 0)).toEqual({ basis: 'no_price', monthly: 300, monthNo: 1 });
     expect(itRentMonth(null, 36)).toBeNull();
-    expect(itRentLines([{ kind: 'PHONE', basis: 'no_price', monthly: 300 }, { kind: 'LAPTOP', basis: 'buying_price', monthly: 100 }, { kind: 'LAPTOP', basis: 'buying_price', monthly: 100 }])).toEqual({
-      lines: [{ kind: 'LAPTOP', basis: 'buying_price', count: 2, rate: 100, amount: 200 }, { kind: 'PHONE', basis: 'no_price', count: 1, rate: 300, amount: 300 }],
+    expect(
+      itRentLines([
+        { kind: 'PHONE', basis: 'no_price', monthly: 300 },
+        { kind: 'LAPTOP', basis: 'buying_price', monthly: 100 },
+        { kind: 'LAPTOP', basis: 'buying_price', monthly: 100 },
+      ]),
+    ).toEqual({
+      lines: [
+        { kind: 'LAPTOP', basis: 'buying_price', count: 2, rate: 100, amount: 200 },
+        { kind: 'PHONE', basis: 'no_price', count: 1, rate: 300, amount: 300 },
+      ],
       total: 500,
     });
   });
@@ -48,7 +74,10 @@ describe('IT device rent from the buying price', () => {
       source: 'buying_price',
       rateId: null,
       total: 400,
-      lines: [{ kind: 'LAPTOP', basis: 'buying_price', count: 1, rate: 100, amount: 100 }, { kind: 'PHONE', basis: 'no_price', count: 1, rate: 300, amount: 300 }],
+      lines: [
+        { kind: 'LAPTOP', basis: 'buying_price', count: 1, rate: 100, amount: 100 },
+        { kind: 'PHONE', basis: 'no_price', count: 1, rate: 300, amount: 300 },
+      ],
     });
   });
 
@@ -57,7 +86,23 @@ describe('IT device rent from the buying price', () => {
     for (let i = 0; i < 36; i++) {
       const y = 2023 + Math.floor(i / 12);
       const m = String((i % 12) + 1).padStart(2, '0');
-      f.ds.itRentalBills.push({ id: `old-${i}`, companyId: f.co, period: `${y}-${m}`, lines: [], total: 0, invoiceRef: `OLD-${i}`, issuedBy: 'Synthetic', issuedAt: now, paid: null, source: 'buying_price', currency: 'MYR', rateId: null, rateVersion: null, rateEffectiveOn: null, assetSnapshot: [{ id: f.b.id, tag: f.b.tag, kind: f.b.kind, ownerId: f.co, status: 'in_use', version: 'x' }] });
+      f.ds.itRentalBills.push({
+        id: `old-${i}`,
+        companyId: f.co,
+        period: `${y}-${m}`,
+        lines: [],
+        total: 0,
+        invoiceRef: `OLD-${i}`,
+        issuedBy: 'Synthetic',
+        issuedAt: now,
+        paid: null,
+        source: 'buying_price',
+        currency: 'MYR',
+        rateId: null,
+        rateVersion: null,
+        rateEffectiveOn: null,
+        assetSnapshot: [{ id: f.b.id, tag: f.b.tag, kind: f.b.kind, ownerId: f.co, status: 'in_use', version: 'x' }],
+      });
     }
     const r = await f.s.save(f.ex, 'rental_bill', bill(f, '2026-11', [f.b]));
     expect(r.terminal).toBe('rejected');

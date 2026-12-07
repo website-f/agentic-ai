@@ -30,20 +30,63 @@ describe('Prima Home go-live page on PostgreSQL', () => {
   let base: string;
   let site: { id: string; companyId: string; code: string; name: string };
   const saved = { ...process.env };
-  const page = async (key: string | null, siteId = site.id) => fetch(`${base}/api/health/primahome-site/${siteId}`, { headers: key ? { 'x-prima-health-key': key } : {} });
-  const states = async () => Object.fromEntries(((await (await page(HKEY)).json()) as { items: Item[] }).items.map((i) => [i.key, i.state]));
+  const page = async (key: string | null, siteId = site.id) =>
+    fetch(`${base}/api/health/primahome-site/${siteId}`, { headers: key ? { 'x-prima-health-key': key } : {} });
+  const states = async () =>
+    Object.fromEntries(((await (await page(HKEY)).json()) as { items: Item[] }).items.map((i) => [i.key, i.state]));
 
   before(async () => {
     await resetDb(URL_);
     owner = new Client({ connectionString: URL_ });
     await owner.connect();
-    for (const f of ['site-log-lock-v1.sql', 'site-device-links-v1.sql', 'primahome-link-v1.sql', 'gate-home-v1.sql']) await owner.query(moduleSql(f));
+    for (const f of ['site-log-lock-v1.sql', 'site-device-links-v1.sql', 'primahome-link-v1.sql', 'gate-home-v1.sql'])
+      await owner.query(moduleSql(f));
     const d = (await owner.query("SELECT data FROM prima.users WHERE id = 'u-dev-sasa-001'")).rows[0].data as User;
     site = (await owner.query('SELECT data FROM prima.sites WHERE id = $1', [d.siteIds[0]])).rows[0].data;
-    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', ['gr-ph-gl', site.companyId, { id: 'gr-ph-gl', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic link test only', validFrom: '2026-01-01', validTo: '2027-12-31' }]);
-    const tie = { id: 'phs-GKPGXXXX', companyId: site.companyId, siteId: site.id, siteCode: 'S', siteName: 'Site', estateId: 'est-pg', from: '2026-01-01', until: null, status: 'active', reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om', requestedAt: '2026-01-01T09:00:00+08:00', decidedBy: 'CM', decidedById: 'u-cm', decidedAt: '2026-01-01T10:00:00+08:00', decisionNote: 'ok', screensOn: true, screensLog: [], endedBy: null, endedById: null, endedAt: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null };
+    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', [
+      'gr-ph-gl',
+      site.companyId,
+      {
+        id: 'gr-ph-gl',
+        userId: 'u-primahome-link',
+        companyId: site.companyId,
+        scope: 'monitor',
+        basis: 'Synthetic link test only',
+        validFrom: '2026-01-01',
+        validTo: '2027-12-31',
+      },
+    ]);
+    const tie = {
+      id: 'phs-GKPGXXXX',
+      companyId: site.companyId,
+      siteId: site.id,
+      siteCode: 'S',
+      siteName: 'Site',
+      estateId: 'est-pg',
+      from: '2026-01-01',
+      until: null,
+      status: 'active',
+      reason: 'Synthetic tie',
+      requestedBy: 'OM',
+      requestedById: 'u-om',
+      requestedAt: '2026-01-01T09:00:00+08:00',
+      decidedBy: 'CM',
+      decidedById: 'u-cm',
+      decidedAt: '2026-01-01T10:00:00+08:00',
+      decisionNote: 'ok',
+      screensOn: true,
+      screensLog: [],
+      endedBy: null,
+      endedById: null,
+      endedAt: null,
+      endReason: null,
+      keyScopeRemovedAt: null,
+      keyScopeRemovedBy: null,
+    };
     await owner.query('INSERT INTO prima.primahome_sites (id, company_id, data) VALUES ($1, $2, $3)', [tie.id, site.companyId, tie]);
-    const keys = [{ keyId: KEY, secret: SECRET, companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-pg' }], notAfter: null }];
+    const keys = [
+      { keyId: KEY, secret: SECRET, companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-pg' }], notAfter: null },
+    ];
     Object.assign(process.env, { PRIMAHOME_LINK: 'on', PRIMAHOME_IN_KEYS_JSON: JSON.stringify(keys), HEALTH_DETAIL_KEY: HKEY });
     db = new Db();
     app = await createApp();
@@ -69,8 +112,28 @@ describe('Prima Home go-live page on PostgreSQL', () => {
   it('shows each item pass, fail or unknown, and moves as the heartbeat, phones and drills come in', async () => {
     let s = await states();
     assert.deepEqual(
-      { link: s.link, tie: s.tie, keys_in: s.keys_in, keys_out: s.keys_out, heartbeat_in: s.heartbeat_in, device: s.device, spare: s.spare, drill_offline_1h: s.drill_offline_1h, cms: s.cms },
-      { link: 'pass', tie: 'pass', keys_in: 'pass', keys_out: 'fail', heartbeat_in: 'unknown', device: 'fail', spare: 'fail', drill_offline_1h: 'unknown', cms: 'pass' },
+      {
+        link: s.link,
+        tie: s.tie,
+        keys_in: s.keys_in,
+        keys_out: s.keys_out,
+        heartbeat_in: s.heartbeat_in,
+        device: s.device,
+        spare: s.spare,
+        drill_offline_1h: s.drill_offline_1h,
+        cms: s.cms,
+      },
+      {
+        link: 'pass',
+        tie: 'pass',
+        keys_in: 'pass',
+        keys_out: 'fail',
+        heartbeat_in: 'unknown',
+        device: 'fail',
+        spare: 'fail',
+        drill_offline_1h: 'unknown',
+        cms: 'pass',
+      },
     );
     // A signed heartbeat from Prima Home for the estate.
     const body = JSON.stringify({ sentAt: new Date().toISOString(), estates: ['est-pg'] });
@@ -78,9 +141,48 @@ describe('Prima Home go-live page on PostgreSQL', () => {
     const headers = await gateKit.signFeedRequest({ method: 'POST', path, body, keyId: KEY, secret: gateKit.utf8(SECRET) });
     assert.equal((await fetch(`${base}${path}`, { method: 'POST', headers, body })).status, 200);
     // Two enrolled phones, one seen just now.
-    const link = (n: number, seen: string | null) => ({ id: `sdl-GKPGX${n + 1}`, companyId: site.companyId, siteId: site.id, siteCode: site.code, siteName: site.name, userId: `u-dev-${site.id}`, status: 'enrolled', reason: 'Synthetic', requestedAt: '2026-12-01T09:00:00+08:00', requestedBy: 'OM', requestedById: 'u-om', decidedAt: '2026-12-01T10:00:00+08:00', decidedBy: 'IT', decidedById: 'u-it', decisionNote: 'ok', codeHash: null, codeShownAt: null, codeExpiresAt: null, codeShownCount: 1, tries: 0, phoneKeyHash: 'a'.repeat(64), phoneLabel: `Phone ${n}`, enrolledAt: '2026-12-01T11:00:00+08:00', lastSeenAt: seen, endedAt: null, endedBy: null, endedById: null, endReason: null });
-    for (const [n, seen] of [[1, new Date().toISOString()], [2, '2026-12-01T11:00:00+08:00']] as const) await owner.query('INSERT INTO prima.site_device_links (id, company_id, data) VALUES ($1, $2, $3)', [`sdl-GKPGX${n + 1}`, site.companyId, link(n, seen)]);
-    await db.asUser('u-fauzan', (svc, u) => svc.gateDrillRecord(u, site.id, { kind: 'offline_1h', passed: true, note: 'Line pulled one hour; queue synced after' }));
+    const link = (n: number, seen: string | null) => ({
+      id: `sdl-GKPGX${n + 1}`,
+      companyId: site.companyId,
+      siteId: site.id,
+      siteCode: site.code,
+      siteName: site.name,
+      userId: `u-dev-${site.id}`,
+      status: 'enrolled',
+      reason: 'Synthetic',
+      requestedAt: '2026-12-01T09:00:00+08:00',
+      requestedBy: 'OM',
+      requestedById: 'u-om',
+      decidedAt: '2026-12-01T10:00:00+08:00',
+      decidedBy: 'IT',
+      decidedById: 'u-it',
+      decisionNote: 'ok',
+      codeHash: null,
+      codeShownAt: null,
+      codeExpiresAt: null,
+      codeShownCount: 1,
+      tries: 0,
+      phoneKeyHash: 'a'.repeat(64),
+      phoneLabel: `Phone ${n}`,
+      enrolledAt: '2026-12-01T11:00:00+08:00',
+      lastSeenAt: seen,
+      endedAt: null,
+      endedBy: null,
+      endedById: null,
+      endReason: null,
+    });
+    for (const [n, seen] of [
+      [1, new Date().toISOString()],
+      [2, '2026-12-01T11:00:00+08:00'],
+    ] as const)
+      await owner.query('INSERT INTO prima.site_device_links (id, company_id, data) VALUES ($1, $2, $3)', [
+        `sdl-GKPGX${n + 1}`,
+        site.companyId,
+        link(n, seen),
+      ]);
+    await db.asUser('u-fauzan', (svc, u) =>
+      svc.gateDrillRecord(u, site.id, { kind: 'offline_1h', passed: true, note: 'Line pulled one hour; queue synced after' }),
+    );
     s = await states();
     assert.equal(s.heartbeat_in, 'pass');
     assert.notEqual(s.heartbeat_out, 'pass');

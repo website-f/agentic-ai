@@ -1,0 +1,1230 @@
+{
+ "apps/web/src/App.tsx": [
+  "A proposed new layout: every screen grouped into systems (HR, Payroll, Inventory...). Same screens and data.",
+  "Back to the office",
+  "Prima opens with your Agentic Office sign-in. Sign in to the office, then open Prima again.",
+  "Sign in to the office",
+  "Try the new design"
+ ],
+ "apps/web/src/sop/SopHelp.tsx": [
+  "Open the SOP for this"
+ ],
+ "apps/web/src/sop/WorkflowGuide.tsx": [
+  "Decides or checks",
+  "Every workflow",
+  "Every workflow in Prima",
+  "If something is wrong",
+  "No workflow matches that.",
+  "Only on my screens",
+  "Open one to see each step, who does it, where to click, and who is told.",
+  "Proof kept",
+  "SOPs by app",
+  "Search the workflows",
+  "What you end with",
+  "Where it is done",
+  "Whoever must decide or check is told: it waits on their Prima Home, and the office sends them a message (in the app, and by Telegram, WhatsApp or email as they chose in My notifications) within about 10 minutes.",
+  "Workflows on this screen (",
+  "workflows,",
+  "· orange marks the buttons you press (made-up data)"
+ ],
+ "apps/web/src/systems/CommandSearch.tsx": [
+  "Esc"
+ ],
+ "apps/web/src/systems/SystemsHome.tsx": [
+  "Ctrl K"
+ ],
+ "apps/web/src/systems/SystemsShell.tsx": [
+  "Check your signal, then reload Prima.",
+  "Ctrl K",
+  "This screen could not open."
+ ],
+ "apps/web/src/views/AccountsAccess.tsx": [
+  "\". The HR Director approves; leaders' accounts need the CEO.",
+  ") can no longer sign in from this day, and their company access ends the day before. The account and its history stay. For a leaver, use HR's leaving steps instead.",
+  "Accounts closed:",
+  "Add to my request",
+  "Close account",
+  "Closing accounts goes in a request of its own. Remove the close lines or the other lines, send one request, then add the rest again.",
+  "Closing accounts here needs database module office-accounts-close-v1.",
+  "Closing, waiting for approval",
+  "Companies this person may see (",
+  "Go-live check: sample accounts",
+  "Go-live check: sample accounts still open",
+  "No sample accounts open",
+  "Sample account",
+  "The lines go into your request with the reason \"",
+  "in one request",
+  "with no account"
+ ],
+ "apps/web/src/views/Act.tsx": [
+  "Check the fix",
+  "Could it happen elsewhere? Where did you check",
+  "Enforcement: not assigned",
+  "Give the date and what was checked.",
+  "Give to a team or close",
+  "How we will know the fix worked",
+  "Mark it fixed",
+  "No checks set.",
+  "No signals.",
+  "Open an investigation",
+  "Record a follow-up",
+  "Record an audit",
+  "Steps and the time each may take",
+  "What each step really took",
+  "What was done meanwhile to stop it getting worse",
+  "Who is in ACT",
+  "Who sends the report",
+  "Why this timing",
+  "Worked when",
+  "Your plan for the fix",
+  "if work arrives",
+  "not assigned"
+ ],
+ "apps/web/src/views/Arms.tsx": [
+  "In vault"
+ ],
+ "apps/web/src/views/ArmsControl.tsx": [
+  "In vault",
+  "Today out / back"
+ ],
+ "apps/web/src/views/ArmsPolicyPanel.tsx": [
+  "Pilih rekod"
+ ],
+ "apps/web/src/views/ArrivalCash.tsx": [
+  ".arrival-cash .stack{display:flex;flex-direction:column;gap:12px}.arrival-cash label{display:flex;flex-direction:column;gap:4px}.arrival-cash input:not([type=checkbox]),.arrival-cash select{box-sizing:border-box;max-width:100%;width:100%;min-width:0}.arrival-cash input[type=checkbox]{align-self:flex-start}.arrival-cash .panel{min-width:0;overflow-wrap:anywhere}.arrival-cash button{max-width:100%;white-space:normal}",
+  "Arrival cash is kept in each company's Finance books. Either another Finance team keeps this company's books, or the Finance Director has not started them yet (Finance, Settings). Pick one of your team's companies above, or ask Finance.",
+  "This company's Finance books are not open here"
+ ],
+ "apps/web/src/views/Assets.tsx": [
+  "Arrears by age",
+  "Banked",
+  "Contact the tenant",
+  "Dispose…",
+  "Income, last 6 months",
+  "No figures received yet.",
+  "No work orders.",
+  "None ending soon.",
+  "Resort, orchard and training figures come each month from the Asset Management system. They are read-only here; correct them in that system.",
+  "Reversed"
+ ],
+ "apps/web/src/views/AttendanceReports.tsx": [
+  "). The same file is never imported twice.",
+  "Attendance reports",
+  "Attendance reports are kept on the server",
+  "Choose the company it is saved under first.",
+  "Every person on the imported reports has a staff record.",
+  "Everyone is matched",
+  "No attendance reports yet",
+  "No reports imported yet.",
+  "No staff of this company match “",
+  "Nobody matches these filters.",
+  "Nothing this month.",
+  "On the report",
+  "Open attendance reports",
+  "Page",
+  "Replace it",
+  "Replaces the import of",
+  "Saved under",
+  "The preview has no imported reports. Open Prima from the office to import and see them.",
+  "This file is already imported (",
+  "This is them",
+  "You do not import for this company",
+  "matched to staff",
+  "matched ·",
+  "or Cancel to keep the earlier import.",
+  "pages not readable",
+  "pages unreadable",
+  "people ·",
+  "present days",
+  "present days ·",
+  "rows to check",
+  "times,",
+  "to match",
+  "to match to staff",
+  "totals do not add up"
+ ],
+ "apps/web/src/views/Audit.tsx": [
+  "Audit entries",
+  "Each entry is sealed with the one before it, so any later edit breaks the seal and shows here.",
+  "Seal of the entry before",
+  "Seal of this entry"
+ ],
+ "apps/web/src/views/AuditLegal.tsx": [
+  "Audit fee",
+  "Audit fee in RM (optional)",
+  "Audit firm",
+  "Documents the auditor asked for, one per line",
+  "Financial year end",
+  "On the panel:",
+  "Open a legal matter",
+  "Register a statutory audit",
+  "Register an audit",
+  "The firm appointed",
+  "The first is due 40 days after the year end, each next one a week later.",
+  "year ended"
+ ],
+ "apps/web/src/views/BoardAnswers.tsx": [
+  "'s answer for"
+ ],
+ "apps/web/src/views/Branches.tsx": [
+  "+ Propose a new branch",
+  ": approver",
+  ": consent step",
+  ": no approval needed up to (RM), 0 for none",
+  "A branch works inside its licensed company under a signed agreement. Propose it here; the company manager approves its settlements.",
+  "Branch Manager salary, RM a month",
+  "Company fee, % of",
+  "No signed agreement",
+  "The company has not stepped in and the branch is not closing."
+ ],
+ "apps/web/src/views/Cases.tsx": [
+  "An incident, complaint or alert at a site goes here, with its proof.",
+  "Update this case"
+ ],
+ "apps/web/src/views/CheckIn.tsx": [
+  "For example: meeting at the client's office in Kuantan",
+  "No check-in place is set for you yet. Your check-in is still recorded with its location; HR or your manager sets your place.",
+  "No place set yet",
+  "Outstation today",
+  "Read my location again",
+  "Record this attempt for my manager",
+  "Today's check-ins",
+  "What happened (optional, for your manager)",
+  "Why are you checking",
+  "here? (needed)",
+  "· within"
+ ],
+ "apps/web/src/views/CheckinPlaces.tsx": [
+  "(within",
+  "+ A state capital (50 km)",
+  "Accept the reason",
+  "Add a place first (Offices and places).",
+  "Add a state capital",
+  "Add a trip",
+  "Add at least one working area. They may also check in at any office of the company.",
+  "Add place",
+  "Add the first place",
+  "Allowed radius:",
+  "Big compound or poor GPS indoors? Widen it. Most offices work well at 100 to 200 m.",
+  "Check-in outside the allowed area",
+  "For example: confirmed with the client, meeting at their office",
+  "Head office",
+  "No check-in place yet",
+  "No companies to set up",
+  "Note (optional, kept in the audit trail)",
+  "Offices and places",
+  "Outstation day",
+  "Outstation every week (anywhere allowed, still recorded)",
+  "Outstation trips",
+  "Outstation weekdays",
+  "Remove trip",
+  "Search an address or building",
+  "Set where they check in",
+  "Until a place is set, staff check-ins are recorded with their location but not checked against a place.",
+  "Use where I am",
+  "Where they check in",
+  "Where, why",
+  "Within",
+  "You set check-in places for the companies you manage.",
+  "Your own check-in: someone else reviews it.",
+  "· address lookup is off here; type it",
+  "· changed by",
+  "· looking it up…",
+  "· no address found for the pin; type it"
+ ],
+ "apps/web/src/views/Claims.tsx": [
+  "(warnings only; you decide with a comment)",
+  "Hotel (RM)",
+  "Keep a receipt in your wallet, or start a new claim.",
+  "Km",
+  "Nothing to claim here",
+  "Parking (RM, no valet)",
+  "Receipt amount (RM)",
+  "Receipt checks",
+  "Toll (RM)",
+  "Trip for",
+  "What to enter"
+ ],
+ "apps/web/src/views/Clients.tsx": [
+  "By hand",
+  "Client's invoicing system",
+  "Client's signed acknowledgement and comment on the work",
+  "In system",
+  "None on record.",
+  "Record an update",
+  "Search client or company",
+  "The note and proof go with the action you take here or above: a step marked done, a complaint closed, a contact, a report, a rating or offboarding.",
+  "done:",
+  "· show every company"
+ ],
+ "apps/web/src/views/Cms.tsx": [
+  "90% within",
+  "Acknowledge first, then check the camera and call the guard.",
+  "Alarm detail",
+  "Alarms show here as they come in.",
+  "False alarms",
+  "No alarm chosen.",
+  "No shift is planned for now.",
+  "Plan the roster.",
+  "Waiting over target now",
+  "Which sites"
+ ],
+ "apps/web/src/views/CmsReadiness.tsx": [
+  "Site for the new device"
+ ],
+ "apps/web/src/views/Commercial.tsx": [
+  "'s own name, so its own papers decide whether it can bid. Government tenders are tracked by the Director Office Administrator, private ones by the COO / Private Sector team or a branch. The admin team prepares; the Company Manager approves.",
+  "Add tender",
+  "Can bid",
+  "Estimated value, RM a month (optional)",
+  "Fix the fields marked above.",
+  "Leads the pursuit (optional)",
+  "Ministry, agency or client",
+  "MyProcurement, ePerolehan, invitation",
+  "Tender reference",
+  "Tenders by stage",
+  "The work needs armed guards (bank, cash, close protection). Arms Control follows it.",
+  "Type of tender",
+  "What the buyer wants guarded",
+  "Where it came from (optional)",
+  "You, if left empty",
+  "e.g. JKR/T/2026/114",
+  "h · valid to"
+ ],
+ "apps/web/src/views/Company.tsx": [
+  "All licences",
+  "Incidents and papers",
+  "No guard papers to fix.",
+  "People on duty"
+ ],
+ "apps/web/src/views/CompanyFile.tsx": [
+  "Add a director",
+  "Financial year end month",
+  "No company file yet.",
+  "SSM number from the company record:",
+  "Secretary’s licence number",
+  "Shareholders, beneficial owners and key papers are added after, with Open and edit.",
+  "Start a company file"
+ ],
+ "apps/web/src/views/Compliance.tsx": [
+  "No date",
+  "No date on file",
+  "Renew on Renewals",
+  "Which licences"
+ ],
+ "apps/web/src/views/Continuity.tsx": [
+  "Add a system",
+  "Add system",
+  "Back within",
+  "Back working within (hours)",
+  "Data loss in hours",
+  "For example, payroll",
+  "Kept in Malaysia",
+  "Last backup",
+  "Last restore test",
+  "Losing at most",
+  "Most data we may lose (hours)",
+  "New copies show as unknown until a backup and a restore test are recorded.",
+  "No playbooks yet.",
+  "Recovery time in hours",
+  "What breaks when it is down",
+  "Where it is kept (leave empty if there is none)",
+  "h of data"
+ ],
+ "apps/web/src/views/Contracts.tsx": [
+  "Below the approved price, waits for the COO",
+  "Bond",
+  "Bond amount, RM",
+  "Client in Clients",
+  "Expansion",
+  "Payment and notice",
+  "Rate per guard-hour, RM",
+  "Search client, reference or company",
+  "Sites watched",
+  "Variation",
+  "done, starts",
+  "items done, starts",
+  "review due"
+ ],
+ "apps/web/src/views/ContribFiles.tsx": [
+  ". Every person is in the files.",
+  "12 letters and digits"
+ ],
+ "apps/web/src/views/CooPayments.tsx": [
+  "Decided or with Finance"
+ ],
+ "apps/web/src/views/Corporate.tsx": [
+  "Add a filing",
+  "Add filing",
+  "Ask for a change",
+  "Deadline rule",
+  "Decide for PWVSB",
+  "For example, appoint a new director",
+  "Name the filing executive",
+  "No companies.",
+  "Not keyed in (no annual return can be opened)",
+  "Open another filing",
+  "Record the board resolution",
+  "Resolution reference",
+  "SSM number not keyed in",
+  "Signed clause",
+  "The Deputy Chief of Staff decides it for PWVSB; nobody decides a change they asked for.",
+  "The company secretary confirms the date. Prima never lodges with SSM; it keeps the steps and the receipt.",
+  "What is being filed"
+ ],
+ "apps/web/src/views/Credit.tsx": [
+  "% of the schedule paid",
+  "Add financing",
+  "Charge lodged",
+  "Checks before a default",
+  "Enforcement",
+  "KPKT licence",
+  "Record a repayment",
+  "Record stamping",
+  "Record the SSM charge",
+  "Schedule",
+  "Which cases"
+ ],
+ "apps/web/src/views/Crm.tsx": [
+  "No client has a contract value recorded yet, so none rank here.",
+  "Work on leads (research, risk, won)"
+ ],
+ "apps/web/src/views/Delegations.tsx": [
+  "Left (account closed, not cover):",
+  "Readiness",
+  "Reason for what you do next"
+ ],
+ "apps/web/src/views/Device.tsx": [
+  "Location (test)"
+ ],
+ "apps/web/src/views/DirectorDesk.tsx": [
+  "Give an instruction",
+  "Reason (to return it, say what to fix)",
+  "Responsible:",
+  "pre-brief late"
+ ],
+ "apps/web/src/views/DirectorOffice.tsx": [
+  "Each company works its tenders and quotations on its Tenders and quotations screen; they show here as they move.",
+  "Open Tenders and quotations"
+ ],
+ "apps/web/src/views/DutyDevice.tsx": [
+  "· written offline, received"
+ ],
+ "apps/web/src/views/EquipTools.tsx": [
+  "(now Min",
+  ". Max",
+  "Max",
+  "Nobody rostered at",
+  "Where it is",
+  "in the last 60 days still holds a store item."
+ ],
+ "apps/web/src/views/FaceCheck.tsx": [
+  "Tap the button, then follow each step on the screen"
+ ],
+ "apps/web/src/views/Finance.tsx": [
+  "Add bank account",
+  "Add paper for the auditor or the tax agent",
+  "Cash position",
+  "Closed to",
+  "Collection: money in from clients",
+  "Customers over 90 days",
+  "Dashboard",
+  "Maybank",
+  "No bank accounts on the books yet.",
+  "No company books yet",
+  "No company has Finance books in Prima yet.",
+  "Open items",
+  "Operating: day-to-day payments",
+  "Press a company for its banks, tests, postings and papers",
+  "Reconciled",
+  "SQL figures",
+  "Schedule of other receivables",
+  "Statement",
+  "Suppliers overdue",
+  "The auditor",
+  "The tax agent"
+ ],
+ "apps/web/src/views/FinanceDashboard.tsx": [
+  "(budget",
+  "Cash collateral held for guarantees (",
+  "Invoice problem case(s) open",
+  "Payroll of revenue",
+  "of which over 90 days"
+ ],
+ "apps/web/src/views/FinanceDesk.tsx": [
+  "'s verified details.",
+  "No statement loaded, balance unknown",
+  "One person never approves and releases the same payment. Approval is by subject (only the FD, the CEO and the COO approve anything): Finance payments by the Finance Director or the CEO; payments for the departments the COO monitors by the COO or the CEO. Team leaders and deputies review; Finance releases. The CEO is also reminded of payments of",
+  "Other payments",
+  "Why it is acceptable",
+  "· done (checked by Prima)"
+ ],
+ "apps/web/src/views/FinanceGroup4.tsx": [
+  "not recorded"
+ ],
+ "apps/web/src/views/FinanceKpi.tsx": [
+  "Median",
+  "first time"
+ ],
+ "apps/web/src/views/FinanceMonitor.tsx": [
+  "@media print { .print-sheet .dt-bar, .print-sheet .dt-foot { display: none; } }",
+  "Billed",
+  "Group (",
+  "sites)"
+ ],
+ "apps/web/src/views/FinanceRegular.tsx": [
+  "approved by",
+  "refund seen"
+ ],
+ "apps/web/src/views/FinanceSettings.tsx": [
+  "Companies with no Finance books",
+  "Limits and rules in force",
+  "Month and day, such as 12-31 or 06-30.",
+  "Start books",
+  "Teams is not connected yet, so payments are approved in Prima",
+  "Where payments are approved",
+  "Who issues self-billed e-Invoices",
+  "Year ends (month-day)"
+ ],
+ "apps/web/src/views/FixedAssets.tsx": [
+  "Charge for",
+  "Cost in use",
+  "Months not posted",
+  "Net book value",
+  "These lives are confirmed; the auditors confirm the method. Prima drafts the journal; Finance posts it in SQL Account and records the journal number here. A month with no number is not posted."
+ ],
+ "apps/web/src/views/Fleet.tsx": [
+  "Add each company vehicle with its road tax, insurance and service dates; Prima reminds Transport before they fall due.",
+  "Asked for",
+  "No vehicle chosen.",
+  "No vehicles.",
+  "Out with",
+  "Recent history"
+ ],
+ "apps/web/src/views/FwHostel.tsx": [
+  "Dalam perjalanan",
+  "Kad pekerja",
+  "Lepaskan",
+  "Lepaskan pekerja (PIC tapak asal)",
+  "Pengenalan",
+  "Pengenalan disemak dengan",
+  "Rekod perjalanan",
+  "Tarikh perlu / needed by",
+  "Terima di tapak baru (PIC tapak baru)",
+  "Tutup pindah",
+  "Tutup pindah (FWM, selepas dikemas kini dalam JA)",
+  "Wajah"
+ ],
+ "apps/web/src/views/FwStat.tsx": [
+  "'s Finance to match it to the bank.",
+  ", with the receipt numbers. The figures start from the published rates on the wage; change them to what was paid, and say why when they differ. The user repays its share for the days it used the worker.",
+  "Enter what",
+  "Repay the full",
+  "paid KWSP and PERKESO for each worker for the whole of"
+ ],
+ "apps/web/src/views/Fwm.tsx": [
+  "(12 months left for the PLKS)",
+  "Apply for the fresh permit from",
+  "Back from",
+  "In Prima, missing from the JA app",
+  "In the JA app, not in Prima",
+  "JA status needs a look",
+  "Send a task to the OM",
+  "Send the proof to FWM",
+  "Type at least 2 letters to find one.",
+  "What was wrong",
+  "in Prima"
+ ],
+ "apps/web/src/views/FwmWelfare.tsx": [
+  "Passport",
+  "What the worker raised"
+ ],
+ "apps/web/src/views/Governance.tsx": [
+  "Acting access with no mandate behind it",
+  "Add a mandate",
+  "Add mandate",
+  "End this mandate",
+  "For example, MA/INAS/2026/01",
+  "Leave empty if it runs until it is ended.",
+  "No companies.",
+  "Powers",
+  "Record the board's confirmation",
+  "Runs",
+  "Runs to",
+  "Verify the signed copy",
+  "What the document covers",
+  "needs your confirmation"
+ ],
+ "apps/web/src/views/Grc.tsx": [
+  "Add an obligation",
+  "Add obligation",
+  "For example, OSHA 1994 s.15",
+  "For example, fire drill at head office",
+  "How often (months)",
+  "How often in months",
+  "It shows as unknown until the company records proof; internal audit then checks it.",
+  "Law or policy",
+  "Law or policy behind it",
+  "No reports to handle.",
+  "Proposed outcome",
+  "What must be done"
+ ],
+ "apps/web/src/views/GroupMonthly.tsx": [
+  "Catatan (perlu untuk kembalikan)",
+  "Catatan semakan",
+  "Pilih syarikat atau unit",
+  "Pilih syarikat di atas untuk daftar syarikat; daftar unit dipaparkan di bawah.",
+  "Senarai \"Siapa sudah hantar\" untuk Unit HR, Pejabat Pengarah dan kepimpinan kumpulan. Pilih syarikat atau unit anda di atas, kemudian buka \"Laporan bulanan\" atau \"Senarai tugas\"."
+ ],
+ "apps/web/src/views/GuardPay.tsx": [
+  "From the guard public holiday lists the Operations Director or the OGM set for the year (each site's state, else the whole company). Staff holidays are separate. Change the list under Site man-hours, Public holidays, then recalculate.",
+  "No guards or officers on the pay list yet",
+  "holiday)",
+  "set by"
+ ],
+ "apps/web/src/views/GuardPayImport.tsx": [
+  "Reason for this import",
+  "The first",
+  "rows are shown; every row is checked."
+ ],
+ "apps/web/src/views/GuardPhone.tsx": [
+  "Masuk dan keluar kerja di peranti tapak · Clock in and out on the site device.",
+  "Rekod masuk kerja · My clock-ins",
+  "Syif saya · My shifts",
+  "Tiada syif dalam 14 hari · No shift in the next 14 days."
+ ],
+ "apps/web/src/views/Handovers.tsx": [
+  "Import existing records",
+  "Or paste the CSV",
+  "Rows to fix"
+ ],
+ "apps/web/src/views/Hostels.tsx": [
+  "HR to decide",
+  "New bill",
+  "Search worker, hostel or month",
+  "The company pays from its own bank; when Finance records the payment (account, day, reference) it shows here as paid at once, with no slip needed. Otherwise the company uploads the slip. Once Finance loads the bank statement, the bill shows where the money was seen leaving.",
+  "Which charges"
+ ],
+ "apps/web/src/views/Hr.tsx": [
+  "HR work queues",
+  "Workforce papers"
+ ],
+ "apps/web/src/views/HrAllowances.tsx": [
+  "counts for",
+  "waiting for approval"
+ ],
+ "apps/web/src/views/HrCases.tsx": [
+  "Against",
+  "From the staff member's letter",
+  "Reasons in writing",
+  "Record the next step",
+  "Steps in this file"
+ ],
+ "apps/web/src/views/HrDevelop.tsx": [
+  "Add a translation",
+  "English text",
+  "Guard papers by company",
+  "HRD Corp",
+  "Only for (leave empty for everyone)",
+  "Open an appraisal",
+  "Record a briefing",
+  "Separated by commas (e.g. Admin Executive)",
+  "Set a staff member's mother tongue",
+  "Staff who may claim overtime",
+  "Teks dalam Bahasa Melayu",
+  "To improve",
+  "Went well",
+  "Work out overtime pay"
+ ],
+ "apps/web/src/views/HrItIntake.tsx": [
+  "A step your role can take",
+  "Awaiting two approvals",
+  "CoS and Company Head",
+  "Coordination requests",
+  "Not linked or applied",
+  "Pending directory verification",
+  "visible to your account"
+ ],
+ "apps/web/src/views/HrJoinLeave.tsx": [
+  "New last day"
+ ],
+ "apps/web/src/views/HrLeave.tsx": [
+  "No staff match",
+  "Try another name or staff number."
+ ],
+ "apps/web/src/views/HrOsh.tsx": [
+  "Accidents and DOSH forms",
+  "Assessed",
+  "Office risk assessments",
+  "Staff involved"
+ ],
+ "apps/web/src/views/ImportDrawer.tsx": [
+  ") stops the same file being imported twice. Next time a file with these column names is matched the same way on this device.",
+  ". Choose the column for each below; these are needed.",
+  ". Go back and match them.",
+  "Check the columns of",
+  "Every row went through the Add form's own checks and is in the audit log. The receipt (",
+  "Fields and the columns matched to them",
+  "File to import",
+  "Not found in the file:",
+  "Now used for",
+  "Several: the file has a Company column",
+  "Skip all",
+  "Which company are these records for?",
+  "You do not keep this record for any company.",
+  "rows to fix",
+  "rows)"
+ ],
+ "apps/web/src/views/Insurance.tsx": [
+  "Contract to",
+  "Document name or link",
+  "No steps recorded yet."
+ ],
+ "apps/web/src/views/Inventory.tsx": [
+  "Damage and loss charges to review (HR)",
+  "HR review: keep, reduce, spread or cancel",
+  "No charge waits for HR.",
+  "Semak setiap satu untuk baiki, guna semula atau lupus."
+ ],
+ "apps/web/src/views/It.tsx": [
+  "Back to IT",
+  "Is it fixed?",
+  "No joiners or leavers.",
+  "No purchases yet.",
+  "People joining or leaving appear here with their IT steps. Use Add joining / leaving request above to record one.",
+  "Public holidays are not entered yet, so the P4 working day counts every weekday.",
+  "Requests you send appear here so you can follow them.",
+  "past the time limit",
+  "steps recorded"
+ ],
+ "apps/web/src/views/ItMetrics.tsx": [
+  "Active median / p90",
+  "Cohort",
+  "Completed measured",
+  "Duration unknown",
+  "Elapsed median / p90",
+  "Explicit requester confirmation",
+  "First-pass",
+  "Grouped by workflow, stage, complexity, target version and calendar version",
+  "Jobs being timed",
+  "Jobs you can start timing",
+  "Not all work can be timed yet",
+  "Not zero, not completed",
+  "Open age median / p90",
+  "Stages",
+  "Timers to sort out",
+  "Timing from now on only",
+  "Unknown measurements",
+  "Within snapshotted business-time target (not a domain SLA certification)",
+  "Your own original timers",
+  "in your scope"
+ ],
+ "apps/web/src/views/ItPilot.tsx": [
+  "Exceptions to check",
+  "IT codes asked",
+  "now:",
+  "steps done"
+ ],
+ "apps/web/src/views/ItPlan.tsx": [
+  "Plan suggestions",
+  "Plan suggestions are not switched on here.",
+  "Suggests who could take each piece of regular work that is not given yet, and when."
+ ],
+ "apps/web/src/views/ItPolicyPanel.tsx": [
+  "Kerja berkala aset ("
+ ],
+ "apps/web/src/views/ItProcurement.tsx": [
+  "Purchases to fulfil",
+  "visible to you"
+ ],
+ "apps/web/src/views/ItWork.tsx": [
+  "Job emails use your office Microsoft 365 connection. Open Mail in the office to find the email and file it to",
+  "No IT access recorded; external permissions are not verified",
+  "Recorded access"
+ ],
+ "apps/web/src/views/Ja.tsx": [
+  "Payroll by company",
+  "SOCSO, LINDUNG and EIS",
+  "no expiry date on record"
+ ],
+ "apps/web/src/views/Leads.tsx": [
+  "Company or body",
+  "Next step (optional)",
+  "Next step date (optional)",
+  "Referral, branch, walk-in",
+  "Research the prospect",
+  "Value a month, RM (optional)",
+  "Where it came from (optional)"
+ ],
+ "apps/web/src/views/LegalHolds.tsx": [
+  "A hold is placed for an open legal matter. Open the matter first, then hold its records here."
+ ],
+ "apps/web/src/views/Meetings.tsx": [
+  "Action due date",
+  "Action item",
+  "Action owner",
+  "Add an action item",
+  "By when",
+  "By when (optional)",
+  "Guests and others",
+  "No meetings coming up.",
+  "Past meetings",
+  "Say a little more about what has to be done.",
+  "Upcoming"
+ ],
+ "apps/web/src/views/Memos.tsx": [
+  "The title needs at least 3 characters.",
+  "Write the first memo"
+ ],
+ "apps/web/src/views/MyDuty.tsx": [
+  "Check that your name in the office (Members) is your full name, as on your HR record (for example with bin or binti).",
+  "Open Prima again: the link is made the next time you open it, and My details then shows Apply for leave and My payslips.",
+  "Or ask HR to add the email you sign in with to your staff record (Other emails).",
+  "Prima keeps leave, payslips and clock-in records on your HR staff record. Your sign-in has not been matched to it yet: Prima links them by the email on your HR record, or by your full name when exactly one staff record has it.",
+  "The CEO, Chairman and Vice Chairman have no staff record, so they have no My details.",
+  "Your sign-in is not linked to your staff record yet"
+ ],
+ "apps/web/src/views/Office.tsx": [
+  "All offices in one place: staffing, desk cover and every company's open work. Each company still acts on its own work; totals are a management view, not combined company records.",
+  "Filter by desk",
+  "No head entered"
+ ],
+ "apps/web/src/views/OfficeConnections.tsx": [
+  "Good to know"
+ ],
+ "apps/web/src/views/OfficeMemberCard.tsx": [
+  "nama@syarikat.com.my"
+ ],
+ "apps/web/src/views/Ops.tsx": [
+  "no site data in Prima yet, so their numbers are unknown"
+ ],
+ "apps/web/src/views/OrgCanvas.tsx": [
+  "Add or change posts and who holds them",
+  "By post",
+  "Chart canvas: drag to move, wheel or pinch to zoom",
+  "Chart tools",
+  "Close every box",
+  "Drawn from Staff posts: each department with its posts and the people in them",
+  "Edit posts",
+  "Find me",
+  "Key",
+  "Move (then press Put here)",
+  "Moving",
+  "Open every box",
+  "People found",
+  "Put here",
+  "Zoom",
+  "press Put here on the person they go under."
+ ],
+ "apps/web/src/views/OrgChart.tsx": [
+  "As"
+ ],
+ "apps/web/src/views/OrgStructure.tsx": [
+  "Contoh: Eksekutif Gaji",
+  "Contoh: Komunikasi Korporat"
+ ],
+ "apps/web/src/views/OwnerTestCheckin.tsx": [
+  "readings ·"
+ ],
+ "apps/web/src/views/PaymentRequests.tsx": [
+  "Open Finance › Payments"
+ ],
+ "apps/web/src/views/Pdpa.tsx": [
+  "Breach register details",
+  "New case:",
+  "Record the next step"
+ ],
+ "apps/web/src/views/PdpaRights.tsx": [
+  "No DPO on file"
+ ],
+ "apps/web/src/views/People.tsx": [
+  ". HR adds them with Edit on this record; payroll waits for the birth date, joining date and nationality.",
+  "Can work, papers due",
+  "Not recorded yet:",
+  "Personal and employment",
+  "They register it on their own phone, on the Clock screen."
+ ],
+ "apps/web/src/views/PermissionHelp.tsx": [
+  "Another phone or browser?"
+ ],
+ "apps/web/src/views/PostsEditor.tsx": [
+  ", or put them in another post.",
+  ". Their access changes at once, and the org chart places them under the post above.",
+  ": tick one or more people, then press",
+  "? They lose this post's access now and keep only their own record, clock, leave and claims.",
+  "A money post may need a second person to confirm: it then waits on the Integrity screen.",
+  "Approves or decides:",
+  "Choose the Prima post whose access it carries…",
+  "Choose the post above…",
+  "Edit this post",
+  "For example: 2",
+  "For example: agreed with the CEO",
+  "No posts.",
+  "Nobody holds this post yet.",
+  "Not in the list?",
+  "Open a post",
+  "Open the post and press",
+  "People in this post (",
+  "People put in this post get the access of the post it works like, with this name as their job title.",
+  "People with no post",
+  "Prima's post list could not be read.",
+  "Put in the post",
+  "Put people in",
+  "Search a name, job title or post",
+  "Setting posts is not switched on in this Prima yet (module staff-posts-v1). Ask IT.",
+  "Take",
+  "The post itself and its access are Prima's. You can add your own duty lines and set how many people are planned.",
+  "There is already a post with this name: open it instead.",
+  "They get this post's access straight away.",
+  "They report to",
+  "This account's post is not set here (a leader, an officer, a closed account or a system account).",
+  "What this post does",
+  "What this post does, one line each",
+  "Wrong person?",
+  "You can see the posts. The Chief of Staff, the Deputy Chief of Staff or the CEO puts people in them.",
+  "and choose",
+  "out of",
+  "with its own name, the Prima post whose access it carries, and the post it sits under."
+ ],
+ "apps/web/src/views/Purchasing.tsx": [
+  "A purchase needs quotes from approved suppliers, so add them first.",
+  "Add a supplier quote",
+  "Add the online price",
+  "Approve the online payment",
+  "Attach a photo or scan of the supplier's DO.",
+  "Choose the quote and send for approval",
+  "Chosen",
+  "Delivery due",
+  "Every purchase needs",
+  "Match the invoice",
+  "No purchases yet.",
+  "No store items yet.",
+  "Note (shortages, damage)",
+  "Online payment",
+  "Place the order",
+  "Quotes and online price",
+  "Receive the goods",
+  "Store follow-ups",
+  "Suppliers",
+  "Urgent purchase seen",
+  "Urgent purchase: mark as seen"
+ ],
+ "apps/web/src/views/QuoteSheet.tsx": [
+  "Add quotations",
+  "Could not read this file: type the values in.",
+  "Fill gaps with AI (",
+  "Quotation sheet",
+  "This sheet is for the Asset Management team.",
+  "on this device...",
+  "· blue boxes were filled by the AI: check them before you share the file.",
+  "· totals RM"
+ ],
+ "apps/web/src/views/Renewals.tsx": [
+  "Add each licence, registration or certificate with its expiry date; its renewal opens here when it falls due.",
+  "Now with the",
+  "So far"
+ ],
+ "apps/web/src/views/Reports.tsx": [
+  "No report matches."
+ ],
+ "apps/web/src/views/Requests.tsx": [
+  "Start from last month",
+  "Which requests"
+ ],
+ "apps/web/src/views/Roster.tsx": [
+  "A roster belongs to a site. Add the site and its posts first, then add the shifts here.",
+  "Add shifts",
+  "An end before the start runs past midnight.",
+  "Guards per shift (optional)",
+  "How many days",
+  "Key",
+  "Leave empty to use the post's number.",
+  "No shift",
+  "Nobody assigned",
+  "Not allowed to work",
+  "Past",
+  "Up to 31 days at a time. Shifts already on the roster are not added twice.",
+  "Use other times instead of the post's pattern"
+ ],
+ "apps/web/src/views/ScreenUpload.tsx": [
+  "Clocking files (GEP, TrackerHero, thumbprint, punch cards)"
+ ],
+ "apps/web/src/views/ShortStays.tsx": [
+  "Tambah saya sebagai penghuni / Add me"
+ ],
+ "apps/web/src/views/Sites.tsx": [
+  "Add the site, then its posts and patrol checkpoints. Its roster opens from here.",
+  "Site list",
+  "scans, last"
+ ],
+ "apps/web/src/views/Socso.tsx": [
+  "Add a restriction",
+  "Check-in overdue",
+  "Choose someone else",
+  "Start a SOCSO claim",
+  "Start a claim",
+  "paper(s) missing"
+ ],
+ "apps/web/src/views/Sop.tsx": [
+  "Every workflow"
+ ],
+ "apps/web/src/views/StaffClock.tsx": [
+  "Last reading",
+  "Out of area",
+  "Search name, staff number, job or company"
+ ],
+ "apps/web/src/views/StaffPay.tsx": [
+  "Add office staff on the People screen first; each employer's month lists its active office staff.",
+  "Add office staff on the People screen; each employer with active office staff gets a payroll month here.",
+  "Each line comes from the staff record: basic pay, fixed allowances, unpaid leave and approved claims, with EPF, SOCSO, EIS and an estimated PCB. Add one-off allowances, the PCB from e-PCB and part-month pay on each line after it opens. The Chief of Staff and the COO approve it; whoever prepares or submits a month cannot approve it.",
+  "Load the bank result",
+  "staff)"
+ ],
+ "apps/web/src/views/StaffPosts.tsx": [
+  "Job duties and access",
+  "Posts and people"
+ ],
+ "apps/web/src/views/StatTables.tsx": [
+  "No employer is in your view yet. Each company's EPF, SOCSO, LHDN and HRD Corp numbers are kept here.",
+  "not recorded"
+ ],
+ "apps/web/src/views/Surveys.tsx": [
+  "been on this phone for over",
+  "on the phone; received"
+ ],
+ "apps/web/src/views/TeamTraining.tsx": [
+  "Sign \""
+ ],
+ "apps/web/src/views/Toolbox.tsx": [
+  "Tiada mesyuarat toolbox lagi. Tetapkannya dari tab \"Mesyuarat berkala\".",
+  "Tiada syarikat atau jabatan.",
+  "Tiada tapak dalam kawasan anda.",
+  "belum ada taklimat",
+  "hari ·"
+ ],
+ "apps/web/src/views/Websites.tsx": [
+  "company asked for help"
+ ],
+ "apps/web/src/views/Work.tsx": [
+  "A measure with no data shows as Unknown, never green. Visit and spot-check limits are proposals for approval.",
+  "More time given:",
+  "Nobody on staff has a Prima sign-in yet.",
+  "Scorecard",
+  "Suggested moves",
+  "Where you work today",
+  "Work sections",
+  "finished tasks it shows as Unknown.",
+  "no branch manager sign-in"
+ ],
+ "apps/web/src/views/WorkKpi.tsx": [
+  "Not measured yet",
+  "Not timed by decision",
+  "What is not counted ("
+ ],
+ "apps/web/src/views/items/Counts.tsx": [
+  "Cut-off"
+ ],
+ "apps/web/src/views/items/FinanceBoard.tsx": [
+  "Build export file (",
+  "ItemCode",
+  "document(s) ·",
+  "· rev"
+ ],
+ "apps/web/src/views/items/LabelSheet.tsx": [
+  "Print at 100% (no scaling)."
+ ],
+ "apps/web/src/views/items/Mine.tsx": [
+  ". A 4th or 5th piece is paid by you with your own receipt; never taken from your pay.",
+  "Due back to its owner on"
+ ],
+ "apps/web/src/views/items/Moves.tsx": [
+  "As a manager you may add it with a reason.",
+  "Receiving site",
+  "kept on this phone, not saved yet."
+ ],
+ "apps/web/src/views/items/Reports.tsx": [
+  "Data as of",
+  "row(s)",
+  "· last event",
+  "· scope:"
+ ],
+ "apps/web/src/views/items/SiteBoard.tsx": [
+  "(by quantity)"
+ ],
+ "apps/web/src/views/items/SmartImport.tsx": [
+  ", out",
+  "Guess from each name (mostly",
+  "as at",
+  "card: in",
+  "items ·",
+  "last cost",
+  "· as at"
+ ],
+ "apps/web/src/views/items/Stock.tsx": [
+  "Maker serials (optional, one per unit, comma separated)",
+  "Register and print labels"
+ ],
+ "apps/web/src/views/items/TypeLabels.tsx": [
+  "Old system:",
+  "QR labels",
+  "This item type is not on the screen. Reload the Items screen.",
+  "Tick all shown (",
+  "Units with their own label (",
+  "base units"
+ ],
+ "apps/web/src/views/items/Uniforms.tsx": [
+  "To hand over a piece, open the uniform from Scan or find and choose \"Hand to a person\". The person confirms it in their own sign-in or on the post device."
+ ],
+ "apps/web/src/views/my-hr/MyHr.tsx": [
+  "Hours are from clock in to clock out, as recorded. A day you did not sign out is closed by HR, who confirms the hours; ask HR if a day looks wrong.",
+  "Your payslip for",
+  "is ready",
+  "to date ·"
+ ],
+ "apps/web/src/views/my-hr/RunFilings.tsx": [
+  "submitted to",
+  "· reference"
+ ],
+ "apps/web/src/views/office/CustomRoles.tsx": [
+  "Asset Executive",
+  "This office does not say what each role gives yet; the switches show the changes only."
+ ],
+ "apps/web/src/views/office/Forms.tsx": [
+  "Ready-made",
+  "You have no AI worker yet."
+ ],
+ "apps/web/src/views/office/LibraryEntry.tsx": [
+  "Library units"
+ ],
+ "apps/web/src/views/office/MemberPage.tsx": [
+  ", unless screens are chosen for them here. Screens added or hidden here come on top of the role’s.",
+  ": what it adds and takes away (above) comes on top of their office role, and the changes here come on top of both.",
+  "Contoh: Eksekutif Kanan, Tender",
+  "name@company.com"
+ ],
+ "apps/web/src/views/office/Members.tsx": [
+  ". It is shown only once. They choose their own password the first time they sign in.",
+  ". Their old password stops working. Ask them to look in Junk too.",
+  "Also works in other companies",
+  "Use this when the wrong Microsoft account got linked. They are signed out, their Outlook connection stops, and their next Microsoft sign-in with",
+  "links again, here and in Prima.",
+  "name@company.com"
+ ],
+ "apps/web/src/views/office/OfficeAccess.tsx": [
+  "As",
+  "Make",
+  "Take",
+  "off running the office?"
+ ],
+ "apps/web/src/views/office/Organization.tsx": [
+  ": the department is removed. It cannot be undone."
+ ],
+ "apps/web/src/views/office/Reports.tsx": [
+  ". A search also looks through the older ones."
+ ],
+ "apps/web/src/views/office/SigninUsage.tsx": [
+  "). Printed"
+ ],
+ "apps/web/src/views/office/library/CompanyKit.tsx": [
+  "Logo",
+  "e.g. CIDB grade"
+ ],
+ "apps/web/src/views/office/library/Documents.tsx": [
+  "Agents draft; a person decides. Approve to lock it, or send it back with a note and the agent revises it. Nothing goes out until a person approves.",
+  "Free-form"
+ ],
+ "apps/web/src/views/office/library/FileSearch.tsx": [
+  "A file opens here at its page. Documents, SOPs and templates open in the Library; wiki pages open in the office."
+ ],
+ "apps/web/src/views/office/library/Guidelines.tsx": [
+  "Each file is added once for each of the",
+  "MB each.",
+  "No guideline matches “",
+  "PDF, Word, Excel, text or pictures, up to",
+  "places picked."
+ ],
+ "apps/web/src/views/office/library/Handoffs.tsx": [
+  "MB each.",
+  "Sets every file below; change one file's companies after."
+ ],
+ "apps/web/src/views/office/library/Linked.tsx": [
+  "SOP draft",
+  "This folder is large: only the first",
+  "could not be read (too large or damaged).",
+  "files are read.",
+  "held back: they hold passwords or personal data, so agents never see them.",
+  "to reconnect Microsoft 365, or connect the link again yourself."
+ ],
+ "apps/web/src/views/office/library/Packs.tsx": [
+  "Not here yet?",
+  "The office prepares the pack; a person checks it and submits it.",
+  "e.g. Proposal for 12 months of office cleaning for a government agency; they ask for company registration, 3 months bank statements, a company profile, a quotation and a cover letter.",
+  "matched, confirm",
+  "· updated"
+ ],
+ "apps/web/src/views/office/library/Sops.tsx": [
+  "Built from:",
+  "Upload documents in Files; the AI can write SOP drafts from them"
+ ],
+ "apps/web/src/views/office/library/Templates.tsx": [
+  "), then upload it here.",
+  "); its layout is kept. To change the text, download it, change it in Word and make a new Word template from it.",
+  "); its layout, fonts and letterhead are kept. Download it to see the layout.",
+  ", or a table row with",
+  "Create one, or upload a Word file with",
+  "No fields yet. Add a",
+  "Numbers then read like",
+  "Write a document once with",
+  "for anything people or agents fill in; it appears below.",
+  "into the Word file where values go (for example",
+  "to the text.",
+  "where values go. Company details fill themselves in from the kit.",
+  "{{client_name}}",
+  "{{company.reg_no}}",
+  "{{item.description}} {{item.qty}} {{item.amount}}",
+  "{{placeholders}}",
+  "{{placeholder}}",
+  "{{your_field}}"
+ ],
+ "apps/web/src/views/office/library/ask-ai.tsx": [
+  ". The AI reads the files and says where each answer came from.",
+  "AI worker",
+  "Stopped. The AI may still finish; its answer is kept in your chats with it.",
+  "Uploading",
+  "file(s)…"
+ ],
+ "apps/web/src/views/office/library/browse-common.tsx": [
+  "e.g. OPERATIONS/SOP"
+ ],
+ "apps/web/src/views/office/library/browse-upload.tsx": [
+  "e.g. payroll, nov 2026"
+ ],
+ "apps/web/src/views/office/library/docs-editor.tsx": [
+  "# heading · **bold** · - list · | table | ·",
+  "AI review",
+  "Only what you write (and attached files) is used; nothing is invented.",
+  "fill from the fields and the company kit · \\pagebreak starts a new page.",
+  "{{placeholders}}"
+ ],
+ "apps/web/src/views/office/library/docs-new.tsx": [
+  "Describe the document; AI writes the whole draft."
+ ],
+ "apps/web/src/views/office/library/docs-shared.tsx": [
+  "Looking…"
+ ],
+ "apps/web/src/views/office/library/explorer-area.tsx": [
+  "selected ·",
+  "” in"
+ ],
+ "apps/web/src/views/office/library/explorer-smart-search.tsx": [
+  "Inside files"
+ ],
+ "apps/web/src/views/office/library/file-panel.tsx": [
+  ", where your search found it.",
+  "Made smaller after upload; same file type and quality.",
+  "Opened at page",
+  "Text the AI reads",
+  "characters)",
+  "· workflow"
+ ]
+}

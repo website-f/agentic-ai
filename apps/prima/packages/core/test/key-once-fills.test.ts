@@ -25,8 +25,24 @@ describe('key-once fills (item 12)', () => {
       versions: [{ version: 1, effectiveFrom: '2026-01-01', billingMethod: 'FIXED', posts: [], fixedFee: 12000 }],
     } as unknown as Contract;
     const a = { id: 'ca-1', companyId: 'c1', invoices: [] };
-    const billing = [{ id: 'b1', contractId: 'ct-1', contractRef: 'CT-001', client: 'x', period: '2026-11', expected: 12000, invoice: { no: 'IV-0099', date: '2026-12-01', amount: 12345.6, note: '', by: 'f', byId: 'u', at: 'x' }, none: null, history: [] }];
-    expect(invoiceSuggestion(a as never, [c], '2026-11', billing as never)).toMatchObject({ amount: 12345.6, from: 'finance', invoiceNos: ['IV-0099'] });
+    const billing = [
+      {
+        id: 'b1',
+        contractId: 'ct-1',
+        contractRef: 'CT-001',
+        client: 'x',
+        period: '2026-11',
+        expected: 12000,
+        invoice: { no: 'IV-0099', date: '2026-12-01', amount: 12345.6, note: '', by: 'f', byId: 'u', at: 'x' },
+        none: null,
+        history: [],
+      },
+    ];
+    expect(invoiceSuggestion(a as never, [c], '2026-11', billing as never)).toMatchObject({
+      amount: 12345.6,
+      from: 'finance',
+      invoiceNos: ['IV-0099'],
+    });
     // Not yet invoiced by Finance: the contract's amount as before.
     expect(invoiceSuggestion(a as never, [c], '2026-11', [])).toMatchObject({ amount: 12000, from: 'contract' });
   });
@@ -56,10 +72,23 @@ describe('key-once fills (item 12)', () => {
     const companyId = (await svc.officeOsh(hr)).staff.find((s) => s.personId === coord.personId)!.companyId;
     await svc.appointOshCoordinator(hr, { companyId, personId: coord.personId!, appointedOn: TODAY, trainingRef: null, note: '' });
     const other = (await svc.officeOsh(hr)).staff.find((s) => s.companyId === companyId && s.personId !== coord.personId)!;
-    const i = await svc.reportOshIncident(coord, { companyId, incident: 'accident', occurredOn: TODAY, personId: other.personId, serious: false, description: 'Synthetic slip on a wet floor at the pantry' });
+    const i = await svc.reportOshIncident(coord, {
+      companyId,
+      incident: 'accident',
+      occurredOn: TODAY,
+      personId: other.personId,
+      serious: false,
+      description: 'Synthetic slip on a wet floor at the pantry',
+    });
     const profile = await svc.guardProfile(hr, other.personId);
     expect(profile.socso.oshAccidents.map((o) => o.id)).toContain(i.id);
-    const input = { type: 'WORK_ACCIDENT' as never, incidentAt: `${TODAY}T08:00:00+08:00`, toldAt: `${TODAY}T09:00:00+08:00`, place: 'Office', description: 'Synthetic slip on a wet floor at the pantry' };
+    const input = {
+      type: 'WORK_ACCIDENT' as never,
+      incidentAt: `${TODAY}T08:00:00+08:00`,
+      toldAt: `${TODAY}T09:00:00+08:00`,
+      place: 'Office',
+      description: 'Synthetic slip on a wet floor at the pantry',
+    };
     await expect(svc.startSocsoClaim(hr, coord.personId!, { ...input, oshIncidentId: i.id })).rejects.toThrow(/not this person/);
     const c = await svc.startSocsoClaim(hr, other.personId, { ...input, oshIncidentId: i.id });
     expect(c.oshIncidentId).toBe(i.id);

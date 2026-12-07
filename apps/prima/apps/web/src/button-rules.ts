@@ -5,25 +5,18 @@
  *
  * - A greyed-out button says why (change 4). Pressing a button that is not ready yet shows a short note under it naming
  *   the boxes still empty around it, marks them, and moves to the first one. Nothing is sent.
- * - A step that cannot be taken back asks once, by name (change 6). Ending, cancelling, withdrawing, deleting or cutting
- *   off shows a short sheet that names the item and says it cannot be undone; the safe choice is the default. A payment
- *   shows a review sheet with the amount found on the card, and the go button carries the amount. When the person has
- *   already written a reason next to the button, the reason is their check and no sheet shows.
+ * - A step that cannot be taken back asks once, by name (change 6). A button its screen marked data-step="final"
+ *   (ending, cancelling, withdrawing, deleting or cutting off) shows a short sheet that names the item and says it cannot
+ *   be undone; the safe choice is the default. A button marked data-step="money" shows a review sheet with the amount
+ *   found on the card, and the go button carries the amount. When the person has already written a reason next to the
+ *   button, the reason is their check and no sheet shows. scripts/button-steps.cjs fails CI on an unmarked button whose
+ *   words read like such a step.
  *
  * The sheet only stands in front of the screen's own button: "Yes" presses that same button, so the server's own checks
  * (who may act, reasons, second approver) all stay as they are. A button can opt out with data-no-confirm.
  */
 
 type Lang = () => string;
-
-/** Words that start a step that cannot be put back (English as written, and the Malay the translator shows). */
-const FINAL =
-  /^(end\b|terminate|revoke|cut off|void\b|write off|delete\b|cancel \S|withdraw|sign \S.* out|close (the )?(case|account|contract)|take (it )?out\b|tamatkan|batalkan \S|padam|tarik balik|hapus|putuskan|keluarkan rekod|batal (permohonan|tempahan|kerja|perjalanan))/i;
-/** Words that send money. */
-const MONEY =
-  /^((pay|bayar)( (now|sekarang|it|this|the payment|bayaran|ini))?$|(pay|bayar) RM|release (the )?payment|lepaskan bayaran|send (it )?to (the )?bank|hantar ke bank|pay (the )?(supplier|claim|advance|staff|guards?)\b)/i;
-/** Plain closing words never ask. */
-const PLAIN = /^(cancel|batal|close|tutup|back|kembali|no|tidak|jangan)$/i;
 
 const allowed = new WeakSet<HTMLElement>();
 
@@ -98,9 +91,9 @@ function explain(button: HTMLButtonElement, lang: Lang) {
   let text: string;
   if (own) text = own;
   else if (busy(button)) text = m ? 'Sedang diproses. Tunggu sebentar.' : 'Working on it. Please wait a moment.';
-  else if (names.length)
-    text = m ? `Belum boleh. Isi dahulu: ${names.join(', ')}.` : `Not ready yet. Fill in first: ${names.join(', ')}.`;
-  else if (missing.length) text = m ? 'Belum boleh. Isi kotak yang bertanda merah dahulu.' : 'Not ready yet. Fill in the boxes marked in red first.';
+  else if (names.length) text = m ? `Belum boleh. Isi dahulu: ${names.join(', ')}.` : `Not ready yet. Fill in first: ${names.join(', ')}.`;
+  else if (missing.length)
+    text = m ? 'Belum boleh. Isi kotak yang bertanda merah dahulu.' : 'Not ready yet. Fill in the boxes marked in red first.';
   else
     text = m
       ? 'Belum boleh ditekan: langkah sebelum ini belum selesai, atau anda tiada kuasa untuk langkah ini.'
@@ -205,7 +198,11 @@ function ask(button: HTMLButtonElement, kind: 'final' | 'money', lang: Lang) {
       s.appendChild(ul);
     }
     s.appendChild(
-      el('p', 'muted', m ? 'Bayaran tidak boleh ditarik balik selepas bank menerimanya.' : 'A payment cannot be pulled back once the bank takes it.'),
+      el(
+        'p',
+        'muted',
+        m ? 'Bayaran tidak boleh ditarik balik selepas bank menerimanya.' : 'A payment cannot be pulled back once the bank takes it.',
+      ),
     );
     go.textContent = amt.length === 1 ? `${label} ${amt[0]}` : label;
   }
@@ -246,12 +243,10 @@ function reasonWritten(box: HTMLElement | null): boolean {
   });
 }
 
-export function kindOf(label: string): 'final' | 'money' | null {
-  const t = label.replace(/\s+/g, ' ').trim();
-  if (!t || PLAIN.test(t)) return null;
-  if (MONEY.test(t)) return 'money';
-  if (FINAL.test(t)) return 'final';
-  return null;
+/** The step a button takes, as its screen marked it: data-step="final" or data-step="money" (never guessed from words). */
+export function stepOf(b: Element): 'final' | 'money' | null {
+  const s = b.getAttribute('data-step');
+  return s === 'final' || s === 'money' ? s : null;
 }
 
 /** Start the rules on the page. Returns a stop function. */
@@ -268,7 +263,7 @@ export function startButtonRules(lang: Lang): () => void {
     if (!b || b.disabled || allowed.has(b)) return;
     if (b.closest('[data-act-sheet], [data-no-confirm], [data-screen-tools], .gp, nav')) return;
     if (b.hasAttribute('data-no-confirm') || b.getAttribute('role') === 'tab') return;
-    const kind = kindOf(words(b));
+    const kind = stepOf(b);
     if (!kind) return;
     const box = container(b);
     if (kind === 'final' && reasonWritten(box)) return;

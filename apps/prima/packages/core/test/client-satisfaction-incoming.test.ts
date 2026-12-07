@@ -4,7 +4,11 @@ import { MemoryStore, PrimaService, generateDataset, myt } from '../src';
 // Client satisfaction monitored (Fauzan, 2 Nov 2026). Synthetic data only.
 const TODAY = '2026-11-02';
 const NOW = myt(TODAY, '10:00');
-const doc = (n: number) => ({ kind: 'document' as const, name: `Feedback ${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 feedback ${n}`).toString('base64')}` });
+const doc = (n: number) => ({
+  kind: 'document' as const,
+  name: `Feedback ${n}.pdf`,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 feedback ${n}`).toString('base64')}`,
+});
 
 async function setup() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -14,20 +18,30 @@ async function setup() {
   const acct = (await svc.clientBoard(om)).accounts.find((a) => a.canAct && a.stage === 'active')!;
   // Start from a clean history for this client.
   await store.update('clientAccounts', acct.id, { ratings: [], complaints: [], contacts: [] });
-  for (const v of ds.siteVisits.filter((v) => acct.siteIds.includes(v.siteId))) await store.update('siteVisits', v.id, { siteId: 'elsewhere' });
+  for (const v of ds.siteVisits.filter((v) => acct.siteIds.includes(v.siteId)))
+    await store.update('siteVisits', v.id, { siteId: 'elsewhere' });
   const later = (day: string) => new PrimaService(store, () => myt(day, '10:00'));
   return { ds, store, svc, om, acct, later };
 }
 
-const issuesOf = async (svc: PrimaService, id: string) => (await svc.clientBoard(await svc.user('u-coo'))).accounts.find((a) => a.id === id)!.issues.map((i) => i.what);
+const issuesOf = async (svc: PrimaService, id: string) =>
+  (await svc.clientBoard(await svc.user('u-coo'))).accounts.find((a) => a.id === id)!.issues.map((i) => i.what);
 
 describe('Client satisfaction', () => {
   it('records who at the client gave the rating and how, with the email or form attached when that is how it came', async () => {
     const { svc, om, acct, store } = await setup();
     await expect(svc.clientRating(om, acct.id, 4, '', { via: 'meeting' })).rejects.toThrow(/who at the client/);
-    await expect(svc.clientRating(om, acct.id, 4, '', { from: 'Synthetic PIC', via: 'fax' as 'call' })).rejects.toThrow(/how the client gave it/);
-    await expect(svc.clientRating(om, acct.id, 4, '', { from: 'Synthetic PIC', via: 'email' })).rejects.toThrow(/Attach the client's email/);
-    await svc.clientRating(om, acct.id, 4, 'Happy with the night shift', { from: 'Synthetic PIC, Facilities', via: 'form', proof: [doc(1)] });
+    await expect(svc.clientRating(om, acct.id, 4, '', { from: 'Synthetic PIC', via: 'fax' as 'call' })).rejects.toThrow(
+      /how the client gave it/,
+    );
+    await expect(svc.clientRating(om, acct.id, 4, '', { from: 'Synthetic PIC', via: 'email' })).rejects.toThrow(
+      /Attach the client's email/,
+    );
+    await svc.clientRating(om, acct.id, 4, 'Happy with the night shift', {
+      from: 'Synthetic PIC, Facilities',
+      via: 'form',
+      proof: [doc(1)],
+    });
     const a = (await store.get('clientAccounts', acct.id))!;
     expect(a.ratings.at(-1)).toMatchObject({ score: 4, from: 'Synthetic PIC, Facilities', via: 'form' });
     expect(a.ratings.at(-1)!.docId).toBeTruthy();
@@ -55,9 +69,18 @@ describe('Client satisfaction', () => {
 
   it('keeps complaints open until what was done is recorded, overdue after 7 days, and warns on 3 in 90 days', async () => {
     const { svc, om, acct, later, store } = await setup();
-    await expect(svc.clientComplaint(om, acct.id, { from: 'Synthetic PIC', via: 'call', what: '' })).rejects.toThrow(/what the complaint is/);
-    await expect(svc.clientComplaint(om, acct.id, { from: 'Synthetic PIC', via: 'call', what: 'Late', siteId: 'not-theirs' })).rejects.toThrow(/this client's sites/);
-    await svc.clientComplaint(om, acct.id, { from: 'Synthetic PIC', via: 'call', what: 'Gate left open at night', siteId: acct.siteIds[0] ?? null });
+    await expect(svc.clientComplaint(om, acct.id, { from: 'Synthetic PIC', via: 'call', what: '' })).rejects.toThrow(
+      /what the complaint is/,
+    );
+    await expect(
+      svc.clientComplaint(om, acct.id, { from: 'Synthetic PIC', via: 'call', what: 'Late', siteId: 'not-theirs' }),
+    ).rejects.toThrow(/this client's sites/);
+    await svc.clientComplaint(om, acct.id, {
+      from: 'Synthetic PIC',
+      via: 'call',
+      what: 'Gate left open at night',
+      siteId: acct.siteIds[0] ?? null,
+    });
     expect(await issuesOf(svc, acct.id)).toContain('Open complaint: Gate left open at night');
     const s2 = later('2026-11-12');
     expect((await issuesOf(s2, acct.id)).join(' ')).toMatch(/Complaint open 10 days: Gate left open at night/);
@@ -86,6 +109,7 @@ describe('Client satisfaction', () => {
     expect(r.totals!.openComplaints).toBeGreaterThanOrEqual(1);
     // The other sector's monitor does not list it.
     const other = sector === 'government' ? await svc.privateOpsMonitor(leader) : await svc.govOpsMonitor(leader);
-    if (!acct.siteIds.some((id) => (sites.find((s) => s.id === id)?.sector ?? 'private') !== sector)) expect(other.clients.some((x) => x.id === acct.id)).toBe(false);
+    if (!acct.siteIds.some((id) => (sites.find((s) => s.id === id)?.sector ?? 'private') !== sector))
+      expect(other.clients.some((x) => x.id === acct.id)).toBe(false);
   });
 });

@@ -93,7 +93,13 @@ const RENEWAL_COLUMNS: DtColumn<Row>[] = [
     ),
     hideBelow: 1100,
   },
-  { id: 'expires', label: 'Expires', value: (r) => r.licence.expiresOn, sort: 'date', render: (r) => (r.licence.expiresOn ? dateLabel(r.licence.expiresOn) : 'No expiry on file') },
+  {
+    id: 'expires',
+    label: 'Expires',
+    value: (r) => r.licence.expiresOn,
+    sort: 'date',
+    render: (r) => (r.licence.expiresOn ? dateLabel(r.licence.expiresOn) : 'No expiry on file'),
+  },
   { id: 'days', label: 'Days left', value: (r) => r.daysLeft, sort: 'number', hideBelow: 900 },
   {
     id: 'stage',
@@ -123,7 +129,13 @@ export function RenewalsView() {
   const filters: DtFilter<Row>[] = useMemo(
     () => [
       { id: 'focus', label: 'Show', value: focusOf, options: FOCUS },
-      { id: 'company', label: 'Company', value: (r) => r.licence.companyId, optionLabel: (id) => companies.get(id) ?? id, allLabel: 'All companies' },
+      {
+        id: 'company',
+        label: 'Company',
+        value: (r) => r.licence.companyId,
+        optionLabel: (id) => companies.get(id) ?? id,
+        allLabel: 'All companies',
+      },
       { id: 'stage', label: 'Stage', value: (r) => stageOf(r)[1] },
     ],
     [companies],
@@ -239,7 +251,11 @@ export function RenewalsView() {
         />
       </section>
       {opened && (
-        <Drawer title={`${opened.label}${opened.licence.title ? `: ${opened.licence.title}` : ''}`} sub={opened.companyName} onClose={() => setOpenId(null)}>
+        <Drawer
+          title={`${opened.label}${opened.licence.title ? `: ${opened.licence.title}` : ''}`}
+          sub={opened.companyName}
+          onClose={() => setOpenId(null)}
+        >
           <RenewalRow r={opened} />
         </Drawer>
       )}
@@ -251,7 +267,12 @@ export function RenewalsView() {
 function OpenRenewal({ r }: { r: Row }) {
   const act = useAction();
   return (
-    <button className="btn btn-primary btn-sm" disabled={act.busy} title={act.error?.message} onClick={() => act.run(() => api.renewalStep(r.licence.id, 'open', {}), 'Renewal opened.')}>
+    <button
+      className="btn btn-primary btn-sm"
+      disabled={act.busy}
+      title={act.error?.message}
+      onClick={() => act.run(() => api.renewalStep(r.licence.id, 'open', {}), 'Renewal opened.')}
+    >
       Open renewal
     </button>
   );
@@ -278,7 +299,10 @@ function RenewalRow({ r }: { r: Row }) {
   const needsNote = c.agency || c.returnIt || c.confirm;
   const anyForm = c.papers || needsRef || c.sign;
   return (
-    <div className="hx-row rn-row" data-tone={r.status === 'OVERDUE' ? 'crit' : r.status === 'DUE' ? 'warn' : r.status === 'UNKNOWN' ? 'unknown' : undefined}>
+    <div
+      className="hx-row rn-row"
+      data-tone={r.status === 'OVERDUE' ? 'crit' : r.status === 'DUE' ? 'warn' : r.status === 'UNKNOWN' ? 'unknown' : undefined}
+    >
       <DateLeaf date={r.licence.expiresOn} tone={leafTone} />
       <div className="hx-row-main">
         <span className="hx-row-title">
@@ -318,7 +342,12 @@ function RenewalRow({ r }: { r: Row }) {
                     {rc.papers.map((p, i) => (
                       <li key={i}>
                         <label>
-                          <input type="checkbox" checked={!!p.done} disabled={!c.papers || act.busy} onChange={() => step('paper', { index: i }, 'Updated.')} />
+                          <input
+                            type="checkbox"
+                            checked={!!p.done}
+                            disabled={!c.papers || act.busy}
+                            onChange={() => step('paper', { index: i }, 'Updated.')}
+                          />
                           <span>
                             {p.name}
                             {p.done && <span className="hx-check-by"> · {p.done.by}</span>}
@@ -373,14 +402,20 @@ function RenewalRow({ r }: { r: Row }) {
               <div className="rn-line">
                 {c.papers && (
                   <>
-                    <Named label="Another paper"><input
-                      className="input"
-                      aria-label="Another paper"
-                      placeholder="Another paper the agency asks for"
-                      value={paper}
-                      onChange={(e) => setPaper(e.target.value)}
-                    /></Named>
-                    <button className="btn btn-sm" disabled={act.busy || paper.trim().length < 3} onClick={() => step('addPaper', { name: paper }, 'Paper added.')}>
+                    <Named label="Another paper">
+                      <input
+                        className="input"
+                        aria-label="Another paper"
+                        placeholder="Another paper the agency asks for"
+                        value={paper}
+                        onChange={(e) => setPaper(e.target.value)}
+                      />
+                    </Named>
+                    <button
+                      className="btn btn-sm"
+                      disabled={act.busy || paper.trim().length < 3}
+                      onClick={() => step('addPaper', { name: paper }, 'Paper added.')}
+                    >
                       Add paper
                     </button>
                   </>
@@ -407,19 +442,37 @@ function RenewalRow({ r }: { r: Row }) {
                 {c.fee && (
                   <label className="field">
                     <span className="label">Fee (RM)</span>
-                    <input className="input" aria-label="Fee in RM" placeholder="Fee RM" value={amount} onChange={(e) => setAmount(e.target.value)} />
+                    <input
+                      className="input"
+                      aria-label="Fee in RM"
+                      placeholder="Fee RM"
+                      value={amount}
+                      onChange={(e) => setAmount(e.target.value)}
+                    />
                   </label>
                 )}
                 {c.renewed && (
                   <label className="field">
                     <span className="label">New expiry</span>
-                    <input className="input" type="date" aria-label="New expiry" value={newExp} onChange={(e) => setNewExp(e.target.value)} />
+                    <input
+                      className="input"
+                      type="date"
+                      aria-label="New expiry"
+                      value={newExp}
+                      onChange={(e) => setNewExp(e.target.value)}
+                    />
                   </label>
                 )}
                 {needsNote && (
                   <label className="field">
                     <span className="label">Note</span>
-                    <input className="input" aria-label="Note" placeholder="Note or reason" value={note} onChange={(e) => setNote(e.target.value)} />
+                    <input
+                      className="input"
+                      aria-label="Note"
+                      placeholder="Note or reason"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                    />
                   </label>
                 )}
               </div>
@@ -427,7 +480,11 @@ function RenewalRow({ r }: { r: Row }) {
             {needsRef && (
               <div className="hx-form-actions">
                 {c.fee && (
-                  <button className="btn btn-sm" disabled={act.busy} onClick={() => step('fee', { ref, amount: amount ? Number(amount) : null }, 'Fee recorded.')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() => step('fee', { ref, amount: amount ? Number(amount) : null }, 'Fee recorded.')}
+                  >
                     Record fee
                   </button>
                 )}
@@ -437,7 +494,11 @@ function RenewalRow({ r }: { r: Row }) {
                   </button>
                 )}
                 {c.renewed && (
-                  <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => step('renewed', { newExpiresOn: newExp, ref }, 'Renewal recorded.')}>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    disabled={act.busy}
+                    onClick={() => step('renewed', { newExpiresOn: newExp, ref }, 'Renewal recorded.')}
+                  >
                     Record new certificate
                   </button>
                 )}
@@ -448,7 +509,11 @@ function RenewalRow({ r }: { r: Row }) {
                 )}
                 {c.confirm && (
                   <>
-                    <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => step('confirm', { note, ok: true }, 'Confirmed.')}>
+                    <button
+                      className="btn btn-primary btn-sm"
+                      disabled={act.busy}
+                      onClick={() => step('confirm', { note, ok: true }, 'Confirmed.')}
+                    >
                       Confirm new expiry
                     </button>
                     <button className="btn btn-sm" disabled={act.busy} onClick={() => step('confirm', { note, ok: false }, 'Queried.')}>

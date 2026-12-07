@@ -3,7 +3,8 @@
 // test copy of apps/web/dist-demo/index.html itself). Uses the pre-installed Playwright (or PLAYWRIGHT_MODULE).
 // The mock data holds one Selangor guard at Sasa who worked at Arrow Shield from 2018 to 2022 (seed.ts seedGroupHistory).
 // Access per Fauzan, 4 Nov 2026: only ROM and above (and FWM management) see history, by typing the IC or passport.
-if(process.env.CI_SYNTHETIC_BROWSER!=='true'||!process.env.PLAYWRIGHT_MODULE)throw Error('Synthetic browser opt-in and pinned tooling required');
+if (process.env.CI_SYNTHETIC_BROWSER !== 'true' || !process.env.PLAYWRIGHT_MODULE)
+  throw Error('Synthetic browser opt-in and pinned tooling required');
 const { chromium } = require(process.env.PLAYWRIGHT_MODULE ? require('node:path').dirname(process.env.PLAYWRIGHT_MODULE) : 'playwright');
 const fs = require('node:fs');
 const { findScreen } = require('./browser-nav.cjs');
@@ -13,7 +14,7 @@ const { openPersonaChooser } = require('./browser-persona.cjs');
 const DIST = process.env.DEMO_DIST || require('node:path').resolve(__dirname, '../apps/web/dist-demo/index.html');
 const PORT = 4189;
 const BASE = `http://127.0.0.1:${PORT}`;
-const S = process.argv[2] || 'staff-history-uat';
+const S = require('./browser-shots.cjs').shotDir('staff-history');
 fs.mkdirSync(S, { recursive: true });
 const results = [];
 const step = (name, ok, detail = '') => {
@@ -30,11 +31,15 @@ const step = (name, ok, detail = '') => {
   });
   await new Promise((res) => srv.listen(PORT, '127.0.0.1', res));
   const b = await chromium.launch({ args: ['--no-proxy-server'] });
-  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
     const w = viewport.width;
     console.log(`\n== viewport ${w}px ==`);
     const ctx = await b.newContext({ viewport, deviceScaleFactor: 1 });
-    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
+    const p = await ctx.newPage();
+    require('./phone-tabs.cjs')(p);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     const external = [];
@@ -46,7 +51,10 @@ const step = (name, ok, detail = '') => {
       return r.abort();
     });
     await p.goto(BASE + '/');
-    await p.evaluate(() => { localStorage.clear(); localStorage.setItem('prima.lang', 'en'); });
+    await p.evaluate(() => {
+      localStorage.clear();
+      localStorage.setItem('prima.lang', 'en');
+    });
     await p.reload();
     const shot = (n) => p.screenshot({ path: `${S}/${w}-${n}.png`, fullPage: false });
     const as = async (who) => {
@@ -56,9 +64,14 @@ const step = (name, ok, detail = '') => {
       await p.locator('.persona', { hasText: who }).first().click();
       await p.waitForTimeout(1800);
       const ok = p.locator('.confid-gate button');
-      if (await ok.waitFor({state:'visible',timeout:3000}).then(()=>true,()=>false)) {
+      if (
+        await ok.waitFor({ state: 'visible', timeout: 3000 }).then(
+          () => true,
+          () => false,
+        )
+      ) {
         await ok.click();
-        await p.locator('.confid-gate').waitFor({state:'hidden'});
+        await p.locator('.confid-gate').waitFor({ state: 'hidden' });
       }
     };
     // The first of the names this person's menu offers, in the order given (a later name is only a fallback):
@@ -88,7 +101,10 @@ const step = (name, ok, detail = '') => {
     await row.click();
     await p.waitForTimeout(1200);
     let t = await drawerText();
-    step('HR sees both employments, how the first ended and the suggestion', /2018/.test(t) && /30 Jun 2022|2022/.test(t) && /Terminated/.test(t) && /Suggestion/.test(t));
+    step(
+      'HR sees both employments, how the first ended and the suggestion',
+      /2018/.test(t) && /30 Jun 2022|2022/.test(t) && /Terminated/.test(t) && /Suggestion/.test(t),
+    );
     step('HR sees CSG from the earlier employment, carry button offered', /CSG/.test(t) && /Carry to this record/.test(t));
     await shot('02-hr-history');
     // 2. HR marks "check first" with a reason; do not hire again is not offered to HR officers.
@@ -137,7 +153,14 @@ const step = (name, ok, detail = '') => {
     await nav(['Guards', 'People']);
     await lookupBtn().click();
     let res = await lookup('900515-14-5051');
-    step('ROM lookup: both companies, the mark, masked number only', /Arrow Shield/i.test(res) && /Sasa/i.test(res) && /Check with HR/.test(res) && /\*+5051/.test(res) && !/900515|tidak hadir|Terminated|ARSH-H-0001/.test(res));
+    step(
+      'ROM lookup: both companies, the mark, masked number only',
+      /Arrow Shield/i.test(res) &&
+        /Sasa/i.test(res) &&
+        /Check with HR/.test(res) &&
+        /\*+5051/.test(res) &&
+        !/900515|tidak hadir|Terminated|ARSH-H-0001/.test(res),
+    );
     step('ROM lookup: no red notice yet', !/DO NOT HIRE AGAIN/.test(res));
     res = await lookup('770707-07-7777');
     step('unknown number: not found', /not found in the group/.test(res));
@@ -152,7 +175,10 @@ const step = (name, ok, detail = '') => {
       await p.waitForTimeout(1000);
       await p.getByRole('button', { name: 'Rehire decision' }).click();
       const o2 = await p.getByLabel('Rehire decision').locator('option').allInnerTexts();
-      step('HR Director is offered "do not hire again"', o2.some((o) => /Do not hire/.test(o)));
+      step(
+        'HR Director is offered "do not hire again"',
+        o2.some((o) => /Do not hire/.test(o)),
+      );
       await p.getByLabel('Rehire decision').selectOption('do_not_rehire');
       await p.getByLabel('Rehire reason').fill('Ditamatkan 2022, tidak hadir berulang kali selepas amaran (sintetik)');
       await p.getByRole('button', { name: 'Save decision' }).click();
@@ -176,7 +202,10 @@ const step = (name, ok, detail = '') => {
     if (await lookupBtn().count()) {
       await lookupBtn().click();
       res = await lookup('900515-14-5051');
-      step('COO sees the red notice and the reasons, and may decide', /DO NOT HIRE AGAIN/.test(res) && (await p.getByLabel('Lookup rehire decision').count()) === 1);
+      step(
+        'COO sees the red notice and the reasons, and may decide',
+        /DO NOT HIRE AGAIN/.test(res) && (await p.getByLabel('Lookup rehire decision').count()) === 1,
+      );
       await shot('08-coo-lookup');
     } else step('COO sees the red notice and the reasons, and may decide', false, 'no lookup button on the COO screen');
 

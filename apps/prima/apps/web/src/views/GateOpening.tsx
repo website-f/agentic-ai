@@ -22,14 +22,26 @@ function Body({ data, siteId, reload }: { data: GateOpeningView; siteId?: string
   const act = useAction();
   const [recording, setRecording] = useState(false);
   const [comment, setComment] = useState('');
-  if (!data.installed) return <p className="muted small">Prima Home gate opening is not switched on yet (module gate-open-consent-v1). It stays off for every site.</p>;
+  if (!data.installed)
+    return (
+      <p className="muted small">
+        Prima Home gate opening is not switched on yet (module gate-open-consent-v1). It stays off for every site.
+      </p>
+    );
   const a = data.consent?.active ?? null;
   const p = data.consent?.pending ?? null;
   const here = siteId ? data.sites.find((s) => s.id === siteId) : null;
   const log = siteId ? data.log.filter((x) => x.siteId === siteId) : data.log;
   const decide = (op: 'confirm' | 'return' | 'withdraw') =>
     act
-      .run(() => api.gateOpeningAct(data.companyId, { op, comment, recordedAt: p?.recordedAt }), { confirm: 'Consent confirmed: Prima Home may open gates at the listed sites', return: 'Letter sent back', withdraw: 'Withdrawn: Prima Home may not open any gate of this company' }[op])
+      .run(
+        () => api.gateOpeningAct(data.companyId, { op, comment, recordedAt: p?.recordedAt }),
+        {
+          confirm: 'Consent confirmed: Prima Home may open gates at the listed sites',
+          return: 'Letter sent back',
+          withdraw: 'Withdrawn: Prima Home may not open any gate of this company',
+        }[op],
+      )
       .then((r) => {
         if (r !== undefined) {
           setComment('');
@@ -39,25 +51,38 @@ function Body({ data, siteId, reload }: { data: GateOpeningView; siteId?: string
   return (
     <div data-gate-opening style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <p className="muted small">
-        Prima Home (the residents' app) may open a gate only at sites in {data.companyName}'s signed letter, once a second person has confirmed it. Off until then.
-        Prima Secure answers yes or no and keeps every request; the barrier is moved by the site's own gate system.
+        Prima Home (the residents' app) may open a gate only at sites in {data.companyName}'s signed letter, once a second person has
+        confirmed it. Off until then. Prima Secure answers yes or no and keeps every request; the barrier is moved by the site's own gate
+        system.
       </p>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        {here && <Chip tone={here.covered ? 'ok' : 'neutral'}>{here.covered ? 'This site: Prima Home may open the gate' : 'This site: off'}</Chip>}
-        <Chip tone={a ? 'ok' : 'neutral'}>{a ? `Consent version ${a.version} in force, ${a.siteIds.length} ${a.siteIds.length === 1 ? "site" : "sites"}` : 'No confirmed consent'}</Chip>
+        {here && (
+          <Chip tone={here.covered ? 'ok' : 'neutral'}>{here.covered ? 'This site: Prima Home may open the gate' : 'This site: off'}</Chip>
+        )}
+        <Chip tone={a ? 'ok' : 'neutral'}>
+          {a
+            ? `Consent version ${a.version} in force, ${a.siteIds.length} ${a.siteIds.length === 1 ? 'site' : 'sites'}`
+            : 'No confirmed consent'}
+        </Chip>
         {p && <Chip tone="warn">A letter waits for a second person</Chip>}
       </div>
       {a && (
         <div className="small">
           Signed by {a.signedBy} ({a.signedRole}) on {a.signedOn}
-          {a.until ? `, until ${a.until}` : ''}. Recorded by {a.recordedBy.name}, confirmed by {a.confirmedBy.name} on {a.confirmedAt.slice(0, 10)}: {a.comment}
+          {a.until ? `, until ${a.until}` : ''}. Recorded by {a.recordedBy.name}, confirmed by {a.confirmedBy.name} on{' '}
+          {a.confirmedAt.slice(0, 10)}: {a.comment}
           {a.docs.length > 0 && <span className="muted"> · Letter: {a.docs.map((d) => d.name).join(', ')}</span>}
         </div>
       )}
       {p && (
         <div className="small" data-gate-opening-pending>
           Waiting: signed by {p.signedBy} ({p.signedRole}) on {p.signedOn}
-          {p.until ? `, until ${p.until}` : ''}, for {p.siteIds.length} sites ({data.sites.filter((s) => p.siteIds.includes(s.id)).map((s) => s.code).join(', ')}). Recorded by {p.recordedBy.name}.
+          {p.until ? `, until ${p.until}` : ''}, for {p.siteIds.length} sites (
+          {data.sites
+            .filter((s) => p.siteIds.includes(s.id))
+            .map((s) => s.code)
+            .join(', ')}
+          ). Recorded by {p.recordedBy.name}.
           {p.docs.length > 0 && <span className="muted"> Letter: {p.docs.map((d) => d.name).join(', ')}</span>}
         </div>
       )}
@@ -80,7 +105,12 @@ function Body({ data, siteId, reload }: { data: GateOpeningView; siteId?: string
           </>
         )}
         {data.canWithdraw && !data.canConfirm && (
-          <button className="btn btn-danger" disabled={act.busy || comment.trim().length < 5} onClick={() => void decide('withdraw')}>
+          <button
+            data-step="final"
+            className="btn btn-danger"
+            disabled={act.busy || comment.trim().length < 5}
+            onClick={() => void decide('withdraw')}
+          >
             Withdraw the consent
           </button>
         )}
@@ -140,7 +170,13 @@ function RecordLetter({ data, onDone }: { data: GateOpeningView; onDone: () => v
         </label>
         <label className="field">
           <span className="label">Their post</span>
-          <input className="input" value={signedRole} maxLength={80} onChange={(e) => setSignedRole(e.target.value)} placeholder="e.g. Director" />
+          <input
+            className="input"
+            value={signedRole}
+            maxLength={80}
+            onChange={(e) => setSignedRole(e.target.value)}
+            placeholder="e.g. Director"
+          />
         </label>
         <label className="field">
           <span className="label">Date signed</span>
@@ -163,7 +199,17 @@ function RecordLetter({ data, onDone }: { data: GateOpeningView; onDone: () => v
             disabled={act.busy || !siteIds.length || !signedBy.trim() || !signedRole.trim() || !signedOn || !proof.length}
             onClick={async () => {
               const r = await act.run(
-                () => api.gateOpeningAct(data.companyId, { op: 'record', siteIds, signedBy, signedRole, signedOn, until: until || null, proof, comment: note }),
+                () =>
+                  api.gateOpeningAct(data.companyId, {
+                    op: 'record',
+                    siteIds,
+                    signedBy,
+                    signedRole,
+                    signedOn,
+                    until: until || null,
+                    proof,
+                    comment: note,
+                  }),
                 'Letter recorded: it waits for a second person to confirm',
               );
               if (r !== undefined) onDone();

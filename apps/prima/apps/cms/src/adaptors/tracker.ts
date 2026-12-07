@@ -45,8 +45,14 @@ export function offRouteBy(p: { lat: number; lon: number }, route: Route): numbe
   for (let i = 0; i < route.points.length - 1; i++) {
     const a = route.points[i];
     const b = route.points[i + 1];
-    const ax = a.lon * k, ay = a.lat, bx = b.lon * k, by = b.lat, px = p.lon * k, py = p.lat;
-    const dx = bx - ax, dy = by - ay;
+    const ax = a.lon * k,
+      ay = a.lat,
+      bx = b.lon * k,
+      by = b.lat,
+      px = p.lon * k,
+      py = p.lat;
+    const dx = bx - ax,
+      dy = by - ay;
     const len2 = dx * dx + dy * dy;
     const t = len2 === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
     best = Math.min(best, metres(p, { lat: ay + t * dy, lon: (ax + t * dx) / k }));
@@ -54,7 +60,12 @@ export function offRouteBy(p: { lat: number; lon: number }, route: Route): numbe
   return best;
 }
 
-export function fixEvents(fix: Fix, dir: DirectoryIndex, route: Route | undefined, receivedAt = new Date().toISOString()): CmsEvent[] | { refused: string } {
+export function fixEvents(
+  fix: Fix,
+  dir: DirectoryIndex,
+  route: Route | undefined,
+  receivedAt = new Date().toISOString(),
+): CmsEvent[] | { refused: string } {
   const dev = dir.devices.get(fix.trackerId);
   if (!dev || dev.kind !== 'tracker') return { refused: `tracker ${fix.trackerId} not in the directory` };
   if (Number.isNaN(Date.parse(fix.at))) return { refused: 'time missing' };
@@ -62,13 +73,38 @@ export function fixEvents(fix: Fix, dir: DirectoryIndex, route: Route | undefine
   const base = { companyId: site.companyId, siteId: site.id, deviceId: dev.id, source: 'tracker', occurredAt: fix.at, receivedAt };
   const where = { lat: fix.lat, lon: fix.lon, speedKmh: fix.speedKmh };
   const out: CmsEvent[] = [];
-  if (fix.panic) out.push(makeEvent({ ...base, id: stableId('trk-panic', dev.id, fix.at), kind: 'VEHICLE_PANIC', summary: `Panic from vehicle ${dev.id}`, detail: where }));
+  if (fix.panic)
+    out.push(
+      makeEvent({
+        ...base,
+        id: stableId('trk-panic', dev.id, fix.at),
+        kind: 'VEHICLE_PANIC',
+        summary: `Panic from vehicle ${dev.id}`,
+        detail: where,
+      }),
+    );
   if (fix.speedKmh > SPEED_LIMIT_KMH)
-    out.push(makeEvent({ ...base, id: stableId('trk-speed', dev.id, fix.at), kind: 'VEHICLE_SPEEDING', summary: `Vehicle ${dev.id} at ${Math.round(fix.speedKmh)} km/h`, detail: where }));
+    out.push(
+      makeEvent({
+        ...base,
+        id: stableId('trk-speed', dev.id, fix.at),
+        kind: 'VEHICLE_SPEEDING',
+        summary: `Vehicle ${dev.id} at ${Math.round(fix.speedKmh)} km/h`,
+        detail: where,
+      }),
+    );
   if (route) {
     const off = offRouteBy(fix, route);
     if (off > route.toleranceM)
-      out.push(makeEvent({ ...base, id: stableId('trk-route', dev.id, fix.at), kind: 'VEHICLE_OFF_ROUTE', summary: `Vehicle ${dev.id} ${Math.round(off)} m off its route`, detail: { ...where, offRouteM: Math.round(off) } }));
+      out.push(
+        makeEvent({
+          ...base,
+          id: stableId('trk-route', dev.id, fix.at),
+          kind: 'VEHICLE_OFF_ROUTE',
+          summary: `Vehicle ${dev.id} ${Math.round(off)} m off its route`,
+          detail: { ...where, offRouteM: Math.round(off) },
+        }),
+      );
   }
   return out;
 }
@@ -106,5 +142,10 @@ export function driverHours(drives: Drive[]): HoursCheck {
     longest = Math.max(longest, run);
     lastEnd = Math.max(lastEnd ?? e, e);
   }
-  return { drivingMin: Math.round(total), longestRunMin: Math.round(longest), overDay: total > MAX_DRIVING_MIN_PER_DAY, noBreak: longest > MAX_CONTINUOUS_MIN };
+  return {
+    drivingMin: Math.round(total),
+    longestRunMin: Math.round(longest),
+    overDay: total > MAX_DRIVING_MIN_PER_DAY,
+    noBreak: longest > MAX_CONTINUOUS_MIN,
+  };
 }

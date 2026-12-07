@@ -25,7 +25,18 @@ function unlocked() {
 
 describe('group board pay', () => {
   it('the company pays the EPF employee share: net pay is not reduced, KWSP still gets both shares', () => {
-    const base = { basic: 20000, allowances: [], unpaidDays: 0, unpaidDivisor: 26, claims: 0, age: 50, nationality: 'MY' as const, pcbEntered: 0, period: PERIOD, lindungOptedOut: true };
+    const base = {
+      basic: 20000,
+      allowances: [],
+      unpaidDays: 0,
+      unpaidDivisor: 26,
+      claims: 0,
+      age: 50,
+      nationality: 'MY' as const,
+      pcbEntered: 0,
+      period: PERIOD,
+      lindungOptedOut: true,
+    };
     const staff = staffPaySums(base);
     const board = staffPaySums({ ...base, epfBorne: true });
     expect(board.epfEe).toBe(staff.epfEe);
@@ -60,12 +71,32 @@ describe('group board pay', () => {
 
 describe('group board pay: PERKESO, PCB and EA (gap round, 29 Nov 2026)', () => {
   it('counts the company-paid EPF share as income for the PCB estimate and the EA form', async () => {
-    const base = { basic: 20000, allowances: [], unpaidDays: 0, unpaidDivisor: 26, claims: 0, age: 50, nationality: 'MY' as const, period: PERIOD, lindungOptedOut: true };
+    const base = {
+      basic: 20000,
+      allowances: [],
+      unpaidDays: 0,
+      unpaidDivisor: 26,
+      claims: 0,
+      age: 50,
+      nationality: 'MY' as const,
+      period: PERIOD,
+      lindungOptedOut: true,
+    };
     const staff = staffPaySums(base);
     const board = staffPaySums({ ...base, epfBorne: true, socsoOff: true });
     expect(board.pcb).toBeGreaterThan(staff.pcb);
     const { eaFigures } = await import('../src/hr-joining');
-    const line = { personId: 'p1', staffNo: 'S1', name: 'Synthetic Director', gross: 20000, epfEe: 2200, epfEeBorne: 2200, socsoEe: 0, eisEe: 0, pcb: 0 };
+    const line = {
+      personId: 'p1',
+      staffNo: 'S1',
+      name: 'Synthetic Director',
+      gross: 20000,
+      epfEe: 2200,
+      epfEeBorne: 2200,
+      socsoEe: 0,
+      eisEe: 0,
+      pcb: 0,
+    };
     const ea = eaFigures([{ companyId: 'c1', period: '2026-10', stage: 'paid', lines: [line] } as never], 'c1', '2026');
     expect(ea.rows[0].gross).toBe(22200);
   });
@@ -77,7 +108,14 @@ describe('group board pay: PERKESO, PCB and EA (gap round, 29 Nov 2026)', () => 
     const hr = await svc.user('u-pwvsb-hr');
     const fd = await svc.user('u-fd');
     const fdPerson = fd.personId!;
-    const start = (day: string) => svc.startSocsoClaim(hr, fdPerson, { type: 'WORK_ACCIDENT' as never, incidentAt: `${day}T08:00:00+08:00`, toldAt: `${day}T09:00:00+08:00`, place: 'Office', description: 'Synthetic fall at the office stairs' });
+    const start = (day: string) =>
+      svc.startSocsoClaim(hr, fdPerson, {
+        type: 'WORK_ACCIDENT' as never,
+        incidentAt: `${day}T08:00:00+08:00`,
+        toldAt: `${day}T09:00:00+08:00`,
+        place: 'Office',
+        description: 'Synthetic fall at the office stairs',
+      });
     // The default settings take no SOCSO for the board: the claim opens with a note for HR.
     const a = await start('2026-11-03');
     expect(a.coverageNote).toMatch(/2026-11 board pay settings.*no SOCSO.*Verify SOCSO cover/);
@@ -98,7 +136,12 @@ describe('group board pay: PERKESO, PCB and EA (gap round, 29 Nov 2026)', () => 
     const run = 'sp-pwvsb-2026-10';
     await svc.staffPayStep(await svc.user('u-cos'), run, 'approve', { note: 'Checked' });
     await svc.staffPayStep(await svc.user('u-coo'), run, 'coo_approve', { note: 'Approved' });
-    await svc.setEmployerNos(await svc.user('u-fd'), GROUP_EMPLOYER_ID, { epf: 'EPF 12345678', socso: 'E1234567890X', lhdnE: 'E 9876543210', hrd: null });
+    await svc.setEmployerNos(await svc.user('u-fd'), GROUP_EMPLOYER_ID, {
+      epf: 'EPF 12345678',
+      socso: 'E1234567890X',
+      lhdnE: 'E 9876543210',
+      hrd: null,
+    });
     const lines = (await store.get('staffPayRuns', run))!.lines;
     lines.forEach((l, i) => {
       ds.staffIds.push({ id: l.personId, personId: l.personId, companyId: GROUP_EMPLOYER_ID, idFull: `900101-14-${String(1000 + i)}` });
@@ -129,13 +172,23 @@ describe('board pay settings: the Finance Director switches it and sets the form
     const hr = await svc.user('u-pwvsb-hr');
     const fd = await svc.user('u-fd');
     const fdPerson = fd.personId!;
-    await expect(svc.setBoardPay(hr, { effectiveFrom: PERIOD, settings: { on: false }, reason: 'Testing it off' })).rejects.toThrow(/Finance Director or the CEO/);
-    await expect(svc.setBoardPay(fd, { effectiveFrom: PERIOD, settings: { epfMode: 'percent', epfValue: 150 }, reason: 'Half share' })).rejects.toThrow(/0 to 100/);
-    await expect(svc.setBoardPay(fd, { effectiveFrom: PERIOD, settings: { epfMode: 'percent', epfValue: 50 }, reason: '' })).rejects.toThrow(/why/);
+    await expect(svc.setBoardPay(hr, { effectiveFrom: PERIOD, settings: { on: false }, reason: 'Testing it off' })).rejects.toThrow(
+      /Finance Director or the CEO/,
+    );
+    await expect(
+      svc.setBoardPay(fd, { effectiveFrom: PERIOD, settings: { epfMode: 'percent', epfValue: 150 }, reason: 'Half share' }),
+    ).rejects.toThrow(/0 to 100/);
+    await expect(
+      svc.setBoardPay(fd, { effectiveFrom: PERIOD, settings: { epfMode: 'percent', epfValue: 50 }, reason: '' }),
+    ).rejects.toThrow(/why/);
 
     const before = await svc.prepareStaffPay(hr, GROUP_EMPLOYER_ID, PERIOD);
     const full = before.lines.find((l) => l.personId === fdPerson)!;
-    await svc.setBoardPay(fd, { effectiveFrom: PERIOD, settings: { epfMode: 'percent', epfValue: 50, socso: true }, reason: 'Board agreed half share (synthetic)' });
+    await svc.setBoardPay(fd, {
+      effectiveFrom: PERIOD,
+      settings: { epfMode: 'percent', epfValue: 50, socso: true },
+      reason: 'Board agreed half share (synthetic)',
+    });
     await expect(svc.staffPayStep(hr, before.id, 'submit', { note: 'Ready' })).rejects.toThrow(/Board pay settings changed/);
     const view = await svc.boardPayBoard(fd);
     expect(view.canSet).toBe(true);
@@ -161,10 +214,20 @@ describe('board pay settings: the Finance Director switches it and sets the form
     const row = ds.staffPayRuns.find((r) => r.id === run.id)!;
     row.stage = 'paid';
     expect((await svc.boardPayBoard(fd)).startFrom).toBe('2026-11');
-    await expect(svc.setBoardPay(fd, { effectiveFrom: PERIOD, settings: { epfMode: 'percent', epfValue: 50 }, reason: 'Half share (synthetic)' })).rejects.toThrow(/already sent for approval or paid.*from 2026-11/);
-    await svc.setBoardPay(fd, { effectiveFrom: '2026-11', settings: { epfMode: 'percent', epfValue: 50 }, reason: 'Half share (synthetic)' });
+    await expect(
+      svc.setBoardPay(fd, { effectiveFrom: PERIOD, settings: { epfMode: 'percent', epfValue: 50 }, reason: 'Half share (synthetic)' }),
+    ).rejects.toThrow(/already sent for approval or paid.*from 2026-11/);
+    await svc.setBoardPay(fd, {
+      effectiveFrom: '2026-11',
+      settings: { epfMode: 'percent', epfValue: 50 },
+      reason: 'Half share (synthetic)',
+    });
     row.stage = 'draft';
-    await svc.setBoardPay(fd, { effectiveFrom: PERIOD, settings: { epfMode: 'percent', epfValue: 40 }, reason: 'Draft can still change (synthetic)' });
+    await svc.setBoardPay(fd, {
+      effectiveFrom: PERIOD,
+      settings: { epfMode: 'percent', epfValue: 40 },
+      reason: 'Draft can still change (synthetic)',
+    });
   });
 });
 
@@ -181,19 +244,37 @@ describe('board pay: a change sets only what it changes (review, 30 Nov 2026)', 
     const versions = async () => (await store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`))!.boardPay;
 
     // In November the Finance Director schedules SOCSO for the board from December, then changes only the EPF share.
-    await svc.setBoardPay(fd, { effectiveFrom: '2026-12', settings: { socso: true }, reason: 'SOCSO for the board from December (synthetic)' });
-    const epf = (await svc.setBoardPay(fd, { effectiveFrom: '2026-12', settings: { epfMode: 'percent', epfValue: 50 }, reason: 'Half EPF share from December (synthetic)' })) as { changed?: string[] };
+    await svc.setBoardPay(fd, {
+      effectiveFrom: '2026-12',
+      settings: { socso: true },
+      reason: 'SOCSO for the board from December (synthetic)',
+    });
+    const epf = (await svc.setBoardPay(fd, {
+      effectiveFrom: '2026-12',
+      settings: { epfMode: 'percent', epfValue: 50 },
+      reason: 'Half EPF share from December (synthetic)',
+    })) as { changed?: string[] };
     expect(epf.changed).toEqual(['epfMode', 'epfValue']);
     expect(boardPayFor(await versions(), '2026-12')).toMatchObject({ on: true, epfMode: 'percent', epfValue: 50, socso: true });
     expect(boardPayFor(await versions(), '2026-11')).toMatchObject({ epfMode: 'full', socso: false });
     // An EPF change from November (an earlier month) carries into December but does not undo December's own changes.
     for (const r of ds.staffPayRuns) if (r.period === '2026-11') r.stage = 'draft';
-    await svc.setBoardPay(fd, { effectiveFrom: '2026-11', settings: { epfMode: 'fixed', epfValue: 500 }, reason: 'Capped EPF share from November (synthetic)' });
+    await svc.setBoardPay(fd, {
+      effectiveFrom: '2026-11',
+      settings: { epfMode: 'fixed', epfValue: 500 },
+      reason: 'Capped EPF share from November (synthetic)',
+    });
     expect(boardPayFor(await versions(), '2026-11')).toMatchObject({ epfMode: 'fixed', epfValue: 500, socso: false });
     expect(boardPayFor(await versions(), '2026-12')).toMatchObject({ epfMode: 'percent', epfValue: 50, socso: true });
     expect(boardPayFor(await versions(), '2027-01')).toMatchObject({ epfMode: 'percent', epfValue: 50, socso: true });
     // Sending the December settings unchanged is refused, not saved as a new version.
-    await expect(svc.setBoardPay(fd, { effectiveFrom: '2026-12', settings: { socso: true, epfMode: 'percent', epfValue: 50 }, reason: 'Same again (synthetic)' })).rejects.toThrow(/Nothing changed/);
+    await expect(
+      svc.setBoardPay(fd, {
+        effectiveFrom: '2026-12',
+        settings: { socso: true, epfMode: 'percent', epfValue: 50 },
+        reason: 'Same again (synthetic)',
+      }),
+    ).rejects.toThrow(/Nothing changed/);
     const audit = ds.audit.filter((a) => a.action === 'payroll.board_pay');
     expect(audit[1].summary).toMatch(/From 2026-12, changed EPF share: .*50% of the EPF employee share; SOCSO, EIS and LINDUNG taken/);
     expect(audit[2].summary).toMatch(/Changes already scheduled from 2026-12 keep their own settings/);
@@ -217,7 +298,12 @@ describe('board pay: a change sets only what it changes (review, 30 Nov 2026)', 
     await svc.setEmployerNos(fd, GROUP_EMPLOYER_ID, { epf: 'EPF 12345678', socso: 'E1234567890X', lhdnE: 'E 9876543210', hrd: null });
     run = (await store.get('staffPayRuns', run.id))!;
     run.lines.forEach((l, i) => {
-      ds.staffIds.push({ id: `sid-${l.personId}`, personId: l.personId, companyId: GROUP_EMPLOYER_ID, idFull: `900101-14-${String(1000 + i)}` });
+      ds.staffIds.push({
+        id: `sid-${l.personId}`,
+        personId: l.personId,
+        companyId: GROUP_EMPLOYER_ID,
+        idFull: `900101-14-${String(1000 + i)}`,
+      });
       const p = ds.people.find((x) => x.id === l.personId)!;
       if (p.nationality !== 'MY') p.socsoNo = `SSFW${String(10000000 + i)}`;
     });
@@ -239,11 +325,21 @@ describe('board pay: a change sets only what it changes (review, 30 Nov 2026)', 
     // November: board pay off with no posts. December (already scheduled): back on. Together December would be on with
     // no posts, so the November change is refused.
     await svc.setBoardPay(fd, { effectiveFrom: '2026-11', settings: { on: false }, reason: 'Off in November (synthetic)' });
-    await svc.setBoardPay(fd, { effectiveFrom: '2026-12', settings: { on: true, epfMode: 'percent' }, reason: 'Back on, percent share from December (synthetic)' });
-    await expect(svc.setBoardPay(fd, { effectiveFrom: '2026-11', settings: { posts: [] }, reason: 'No posts (synthetic)' })).rejects.toThrow(/From 2026-12 .*at least one board post/);
+    await svc.setBoardPay(fd, {
+      effectiveFrom: '2026-12',
+      settings: { on: true, epfMode: 'percent' },
+      reason: 'Back on, percent share from December (synthetic)',
+    });
+    await expect(
+      svc.setBoardPay(fd, { effectiveFrom: '2026-11', settings: { posts: [] }, reason: 'No posts (synthetic)' }),
+    ).rejects.toThrow(/From 2026-12 .*at least one board post/);
     // December changed only the kind (percent), but the amount (100) was kept with it, so a ringgit cap set for
     // November does not become a 500% share in December.
-    await svc.setBoardPay(fd, { effectiveFrom: '2026-11', settings: { epfMode: 'fixed', epfValue: 500 }, reason: 'Capped share in November (synthetic)' });
+    await svc.setBoardPay(fd, {
+      effectiveFrom: '2026-11',
+      settings: { epfMode: 'fixed', epfValue: 500 },
+      reason: 'Capped share in November (synthetic)',
+    });
     const { boardPayFor } = await import('../src');
     const view = await svc.boardPayBoard(fd);
     expect(boardPayFor(view.versions, '2026-12')).toMatchObject({ epfMode: 'percent', epfValue: 100 });

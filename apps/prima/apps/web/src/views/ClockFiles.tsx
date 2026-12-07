@@ -76,7 +76,14 @@ const AI_NOTE: Record<ClockAiResult['online'], string> = {
   failed: 'The online reader could not read it this time.',
 };
 
-const STATE_TONE: Record<ClockDutyState, 'ok' | 'warn' | 'crit' | 'info'> = { ok: 'ok', late: 'warn', left_early: 'warn', no_out: 'warn', no_record: 'crit', not_yet: 'info' };
+const STATE_TONE: Record<ClockDutyState, 'ok' | 'warn' | 'crit' | 'info'> = {
+  ok: 'ok',
+  late: 'warn',
+  left_early: 'warn',
+  no_out: 'warn',
+  no_record: 'crit',
+  not_yet: 'info',
+};
 
 const dataUrl = (f: File) =>
   new Promise<string>((resolve, reject) => {
@@ -87,7 +94,10 @@ const dataUrl = (f: File) =>
   });
 
 async function pick(file: File, month: string): Promise<Picked> {
-  const [read, items] = await Promise.all([readPaperWords(file), /\.pdf$/i.test(file.name) || file.type === 'application/pdf' ? readPdfItems(file).catch(() => null) : null]);
+  const [read, items] = await Promise.all([
+    readPaperWords(file),
+    /\.pdf$/i.test(file.name) || file.type === 'application/pdf' ? readPdfItems(file).catch(() => null) : null,
+  ]);
   const picture = read.kind === 'image' || read.kind === 'pdf';
   const source = guessClockSource(file.name, read.words ?? '', read.kind === 'image');
   const lines = read.words ? clockLinesToSend(read.words) : null;
@@ -116,8 +126,14 @@ export function ClockFilesUpload({ onUploaded }: { onUploaded?: (site: { id: str
   const o = opts.data;
   if (opts.error) return <ErrorNotice error={opts.error} />;
   if (!o) return <Loading what="clocking file upload" />;
-  if (!o.sites.length) return <div className="muted small">Only the OM covering a site or the company office uploads its clocking files.</div>;
-  if (!o.installed) return <div className="notice small" data-tone="warn">Clocking files are not switched on yet. Ask IT.</div>;
+  if (!o.sites.length)
+    return <div className="muted small">Only the OM covering a site or the company office uploads its clocking files.</div>;
+  if (!o.installed)
+    return (
+      <div className="notice small" data-tone="warn">
+        Clocking files are not switched on yet. Ask IT.
+      </div>
+    );
   const siteId = site || o.sites[0].id;
   const m = month || o.lastMonth;
 
@@ -125,8 +141,9 @@ export function ClockFilesUpload({ onUploaded }: { onUploaded?: (site: { id: str
     <section className="panel" style={{ padding: 12 }} data-anchor="clock-upload">
       <h2 style={{ marginTop: 0 }}>Upload clocking files</h2>
       <Help className="muted small">
-        Any system: GEP, TrackerHero, the thumbprint machine, a photo or scan of the punch cards, or the clocking device report. Excel, CSV, PDF or a photo all work, as
-        they come out of the machine. Prima finds each guard by staff number and reads the dates and times itself. Upload once a month, by the {RULES.clockFiles.value.dueDay}rd.
+        Any system: GEP, TrackerHero, the thumbprint machine, a photo or scan of the punch cards, or the clocking device report. Excel, CSV,
+        PDF or a photo all work, as they come out of the machine. Prima finds each guard by staff number and reads the dates and times
+        itself. Upload once a month, by the {RULES.clockFiles.value.dueDay}rd.
       </Help>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         <select className="select" aria-label="Site" value={siteId} onChange={(e) => setSite(e.target.value)} style={{ maxWidth: 320 }}>
@@ -136,10 +153,17 @@ export function ClockFilesUpload({ onUploaded }: { onUploaded?: (site: { id: str
             </option>
           ))}
         </select>
-        <input className="input" type="month" aria-label="Month" value={m} onChange={(e) => {
+        <input
+          className="input"
+          type="month"
+          aria-label="Month"
+          value={m}
+          onChange={(e) => {
             setMonth(e.target.value);
             setFiles(files.map((f) => withForm(f, e.target.value)));
-          }} style={{ maxWidth: 160 }} />
+          }}
+          style={{ maxWidth: 160 }}
+        />
         <input
           className="input"
           type="file"
@@ -195,7 +219,15 @@ export function ClockFilesUpload({ onUploaded }: { onUploaded?: (site: { id: str
           const st = o.sites.find((x) => x.id === siteId);
           for (const f of files.filter((x) => x.lines?.length)) {
             const r = (await up.run(
-              () => api.clockFilesAct('upload', { siteId, month: m, source: f.source, fileName: f.file.name, lines: f.lines, scan: f.scan && f.source === 'punchcard' ? [f.scan] : [] }) as Promise<UploadResult>,
+              () =>
+                api.clockFilesAct('upload', {
+                  siteId,
+                  month: m,
+                  source: f.source,
+                  fileName: f.file.name,
+                  lines: f.lines,
+                  scan: f.scan && f.source === 'punchcard' ? [f.scan] : [],
+                }) as Promise<UploadResult>,
               `${f.file.name} uploaded`,
             )) as UploadResult | undefined;
             if (!r) continue;
@@ -229,16 +261,27 @@ export function ClockFilesUpload({ onUploaded }: { onUploaded?: (site: { id: str
       {results.map(({ name, r, ai, library }) => {
         const left = r.unreadCount - (ai?.linesRead ?? 0);
         return (
-          <div key={name} className="notice small" data-tone={left > 0 || r.numbers.unknown.length ? 'warn' : 'ok'} style={{ marginTop: 8 }} data-clock-result>
+          <div
+            key={name}
+            className="notice small"
+            data-tone={left > 0 || r.numbers.unknown.length ? 'warn' : 'ok'}
+            style={{ marginTop: 8 }}
+            data-clock-result
+          >
             <strong>{name}:</strong> {r.stints} clocking(s){r.scans ? `, ${r.scans} patrol scan(s)` : ''} kept.
             {r.ticks ? ` ${r.ticks} roster tick(s) kept as the roster only: a tick is not a clocking and counts zero hours.` : ''}
             {r.numbers.matched > 0 && ` Prima matched ${r.numbers.matched} guard number(s) from this system.`}
-            {ai?.online === 'used' && ` The online reader read ${ai.linesRead} more line(s)${ai.suggested ? ` and suggests ${ai.suggested} guard number(s): confirm them under Guard numbers` : ''}.`}
+            {ai?.online === 'used' &&
+              ` The online reader read ${ai.linesRead} more line(s)${ai.suggested ? ` and suggests ${ai.suggested} guard number(s): confirm them under Guard numbers` : ''}.`}
             {ai && AI_NOTE[ai.online] && ` ${AI_NOTE[ai.online]}`} {library}
-            {r.numbers.unknown.length > 0 && !(ai?.suggested) && (
+            {r.numbers.unknown.length > 0 && !ai?.suggested && (
               <div>
-                {r.numbers.unknown.length} number(s) from this system are not in any guard's numbers file yet ({r.numbers.unknown.slice(0, 5).map((u) => u.id + (u.name ? ` ${u.name}` : '')).join(', ')}). Add them under Guard numbers and
-                Prima reads those lines again by itself.
+                {r.numbers.unknown.length} number(s) from this system are not in any guard's numbers file yet (
+                {r.numbers.unknown
+                  .slice(0, 5)
+                  .map((u) => u.id + (u.name ? ` ${u.name}` : ''))
+                  .join(', ')}
+                ). Add them under Guard numbers and Prima reads those lines again by itself.
               </div>
             )}
             {left > 0 ? <div>{left} line(s) not read yet:</div> : !r.numbers.unknown.length && <div>Every line was read.</div>}
@@ -260,16 +303,55 @@ type MonthView = {
   installed: boolean;
   month: string;
   site: { name: string };
-  files: { id: string; source: ClockSource; fileName: string; by: string; at: string; stints: number; scans: number; unread: number; scanKept: boolean; cleared?: boolean }[];
-  totals: { duties: number; tickedOnly?: number; ok: number; late: number; leftEarly: number; noOut: number; noRecord: number; notYet: number; extra: number };
-  duties: { shiftId: string; date: string; staffNo: string; start: string; end: string; in: string | null; out: string | null; source: ClockSource | null; state: ClockDutyState }[];
+  files: {
+    id: string;
+    source: ClockSource;
+    fileName: string;
+    by: string;
+    at: string;
+    stints: number;
+    scans: number;
+    unread: number;
+    scanKept: boolean;
+    cleared?: boolean;
+  }[];
+  totals: {
+    duties: number;
+    tickedOnly?: number;
+    ok: number;
+    late: number;
+    leftEarly: number;
+    noOut: number;
+    noRecord: number;
+    notYet: number;
+    extra: number;
+  };
+  duties: {
+    shiftId: string;
+    date: string;
+    staffNo: string;
+    start: string;
+    end: string;
+    in: string | null;
+    out: string | null;
+    source: ClockSource | null;
+    state: ClockDutyState;
+  }[];
   extra: { staffNo: string; date: string; in: string | null; out: string | null; source: ClockSource }[];
   hours: { staffNo: string; rosteredH: number; clockedH: number; gapH: number; flagged: boolean; jaOtHours: number | null }[];
   patrol: { date: string; scans: number; checkpoints: number }[];
 };
 
 /** The month at one site: each duty against the clockings, hours per guard, and patrol rounds by day. */
-export function ClockFilesMonth({ siteId, sites, initialMonth = '' }: { siteId: string; sites: { id: string; label: string }[]; initialMonth?: string }) {
+export function ClockFilesMonth({
+  siteId,
+  sites,
+  initialMonth = '',
+}: {
+  siteId: string;
+  sites: { id: string; label: string }[];
+  initialMonth?: string;
+}) {
   const [site, setSite] = useState(siteId);
   const [month, setMonth] = useState(initialMonth);
   const v = useLoad(() => api.clockFilesAct('month', { siteId: site, month }) as Promise<MonthView>, [site, month]);
@@ -278,14 +360,27 @@ export function ClockFilesMonth({ siteId, sites, initialMonth = '' }: { siteId: 
     <section className="panel" style={{ padding: 12, marginTop: 12 }} data-anchor="clock-month">
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <h2 style={{ margin: 0 }}>Clocking against the roster</h2>
-        <select className="select" aria-label="Site to check" value={site} onChange={(e) => setSite(e.target.value)} style={{ maxWidth: 320 }}>
+        <select
+          className="select"
+          aria-label="Site to check"
+          value={site}
+          onChange={(e) => setSite(e.target.value)}
+          style={{ maxWidth: 320 }}
+        >
           {sites.map((s) => (
             <option key={s.id} value={s.id}>
               {s.label}
             </option>
           ))}
         </select>
-        <input className="input" type="month" aria-label="Month to check" value={month || d?.month || ''} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 160 }} />
+        <input
+          className="input"
+          type="month"
+          aria-label="Month to check"
+          value={month || d?.month || ''}
+          onChange={(e) => setMonth(e.target.value)}
+          style={{ maxWidth: 160 }}
+        />
       </div>
       {v.error && <ErrorNotice error={v.error} />}
       {!d ? (
@@ -293,7 +388,9 @@ export function ClockFilesMonth({ siteId, sites, initialMonth = '' }: { siteId: 
       ) : !d.installed ? (
         <div className="muted small">Clocking files are not switched on yet. Ask IT.</div>
       ) : !d.files.length ? (
-        <div className="muted small" style={{ marginTop: 8 }}>No clocking file for {d.site.name} in {d.month} yet.</div>
+        <div className="muted small" style={{ marginTop: 8 }}>
+          No clocking file for {d.site.name} in {d.month} yet.
+        </div>
       ) : (
         <>
           <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
@@ -306,7 +403,14 @@ export function ClockFilesMonth({ siteId, sites, initialMonth = '' }: { siteId: 
             {(d.totals.tickedOnly ?? 0) > 0 && <Chip tone="warn">{d.totals.tickedOnly} ticked on the roster sheet only, zero hours</Chip>}
           </div>
           <div className="muted small" style={{ marginTop: 4 }}>
-            Files: {d.files.map((f) => `${CLOCK_SOURCE_LABEL[f.source]} "${f.fileName}" by ${f.by}${f.scanKept ? ' (scan kept)' : ''}${f.cleared ? ' (read lines cleared after 12 months)' : ''}`).join('; ')}. Nothing here pays, deducts or disciplines anyone.
+            Files:{' '}
+            {d.files
+              .map(
+                (f) =>
+                  `${CLOCK_SOURCE_LABEL[f.source]} "${f.fileName}" by ${f.by}${f.scanKept ? ' (scan kept)' : ''}${f.cleared ? ' (read lines cleared after 12 months)' : ''}`,
+              )
+              .join('; ')}
+            . Nothing here pays, deducts or disciplines anyone.
           </div>
           {d.duties.length > 0 && (
             <table className="table small" style={{ marginTop: 8 }}>
@@ -407,13 +511,29 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
   const v = useLoad(() => api.clockFilesAct('numbers', { companyId: company }) as Promise<NumbersView>, [company]);
   const act = useAction();
   const d = v.data;
-  const waiting = d ? d.rows.flatMap((r) => CLOCK_NUMBER_SYSTEMS.filter((sy) => r.numbers[sy] && !r.numbers[sy]!.checked).map((sy) => ({ personId: r.personId, system: sy }))) : [];
-  const shown = d ? d.rows.filter((r) => !q || `${r.staffNo} ${r.name} ${Object.values(r.numbers).map((e) => e?.value).join(' ')}`.toLowerCase().includes(q.toLowerCase())) : [];
+  const waiting = d
+    ? d.rows.flatMap((r) =>
+        CLOCK_NUMBER_SYSTEMS.filter((sy) => r.numbers[sy] && !r.numbers[sy]!.checked).map((sy) => ({ personId: r.personId, system: sy })),
+      )
+    : [];
+  const shown = d
+    ? d.rows.filter(
+        (r) =>
+          !q ||
+          `${r.staffNo} ${r.name} ${Object.values(r.numbers)
+            .map((e) => e?.value)
+            .join(' ')}`
+            .toLowerCase()
+            .includes(q.toLowerCase()),
+      )
+    : [];
   const csv = () => {
     if (!d) return;
     const cell = (x: string) => `"${x.replace(/"/g, '""')}"`;
     const head = ['Prima staff no.', 'Name', ...CLOCK_NUMBER_SYSTEMS.map((sy) => CLOCK_NUMBER_LABEL[sy])].map(cell).join(',');
-    const body = d.rows.map((r) => [r.staffNo, r.name, ...CLOCK_NUMBER_SYSTEMS.map((sy) => (r.numbers[sy]?.checked ? r.numbers[sy]!.value : ''))].map(cell).join(','));
+    const body = d.rows.map((r) =>
+      [r.staffNo, r.name, ...CLOCK_NUMBER_SYSTEMS.map((sy) => (r.numbers[sy]?.checked ? r.numbers[sy]!.value : ''))].map(cell).join(','),
+    );
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([[head, ...body].join('\r\n')], { type: 'text/csv' }));
     a.download = `guard-numbers-${company}.csv`;
@@ -425,7 +545,13 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <h2 style={{ margin: 0 }}>Guard numbers</h2>
         {companies.length > 1 && (
-          <select className="select" aria-label="Company for guard numbers" value={company} onChange={(e) => setCompany(e.target.value)} style={{ maxWidth: 280 }}>
+          <select
+            className="select"
+            aria-label="Company for guard numbers"
+            value={company}
+            onChange={(e) => setCompany(e.target.value)}
+            style={{ maxWidth: 280 }}
+          >
             {companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -433,14 +559,22 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
             ))}
           </select>
         )}
-        <input className="input" aria-label="Find a guard" placeholder="Find a guard or number" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 220 }} />
+        <input
+          className="input"
+          aria-label="Find a guard"
+          placeholder="Find a guard or number"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          style={{ maxWidth: 220 }}
+        />
         <button className="btn btn-sm" onClick={csv} disabled={!d?.rows.length}>
           Download
         </button>
       </div>
       <Help className="muted small">
-        Each guard's number in the JA Group app, GEP, TrackerHero, the thumbprint machine, the punch card and the clocking device. Prima fills the numbers it is sure of (the same
-        number, or the same full name) from every upload; the online reader suggests the rest, and Prima uses a suggestion only after you confirm it.
+        Each guard's number in the JA Group app, GEP, TrackerHero, the thumbprint machine, the punch card and the clocking device. Prima
+        fills the numbers it is sure of (the same number, or the same full name) from every upload; the online reader suggests the rest, and
+        Prima uses a suggestion only after you confirm it.
       </Help>
       {v.error && <ErrorNotice error={v.error} />}
       <ErrorNotice error={act.error} />
@@ -454,16 +588,40 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
             <div className="row small" style={{ flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
               {waiting.length > 0 && (
                 <>
-                  <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => act.run(() => api.clockFilesAct('confirmNumbers', { companyId: company, items: waiting }), `${waiting.length} number(s) confirmed`)}>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    disabled={act.busy}
+                    onClick={() =>
+                      act.run(
+                        () => api.clockFilesAct('confirmNumbers', { companyId: company, items: waiting }),
+                        `${waiting.length} number(s) confirmed`,
+                      )
+                    }
+                  >
                     Confirm all {waiting.length} suggestion(s)
                   </button>
-                  <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.clockFilesAct('confirmNumbers', { companyId: company, items: waiting, turnDown: true }), 'Suggestions turned down')}>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() =>
+                      act.run(
+                        () => api.clockFilesAct('confirmNumbers', { companyId: company, items: waiting, turnDown: true }),
+                        'Suggestions turned down',
+                      )
+                    }
+                  >
                     Turn all down
                   </button>
                 </>
               )}
               <span>Add numbers from another system's staff list:</span>
-              <select className="select" aria-label="Staff list from" value={listSystem} onChange={(e) => setListSystem(e.target.value as ClockNumberSystem)} style={{ maxWidth: 200 }}>
+              <select
+                className="select"
+                aria-label="Staff list from"
+                value={listSystem}
+                onChange={(e) => setListSystem(e.target.value as ClockNumberSystem)}
+                style={{ maxWidth: 200 }}
+              >
                 {CLOCK_NUMBER_SYSTEMS.map((sy) => (
                   <option key={sy} value={sy}>
                     {CLOCK_NUMBER_LABEL[sy]}
@@ -484,10 +642,25 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
                   setListNote('Reading the list on this device…');
                   const read = await readPaperWords(file).catch(() => null);
                   if (!read?.words) return setListNote('Prima could not read words in this file.');
-                  const lines = read.words.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && /\d/.test(l));
-                  const r = (await act.run(() => api.clockFilesAct('numberList', { companyId: company, system: listSystem, lines }) as Promise<{ total: number; known: number; matched: number; unknown: Unknown[]; linesRead: number }>)) ?? null;
+                  const lines = read.words
+                    .split(/\r?\n/)
+                    .map((l) => l.trim())
+                    .filter((l) => l && /\d/.test(l));
+                  const r =
+                    (await act.run(
+                      () =>
+                        api.clockFilesAct('numberList', { companyId: company, system: listSystem, lines }) as Promise<{
+                          total: number;
+                          known: number;
+                          matched: number;
+                          unknown: Unknown[];
+                          linesRead: number;
+                        }>,
+                    )) ?? null;
                   if (!r) return setListNote('');
-                  const ai = r.unknown.length ? await api.clockFilesAi({ companyId: company, system: listSystem, unknown: r.unknown }).catch(() => null) : null;
+                  const ai = r.unknown.length
+                    ? await api.clockFilesAi({ companyId: company, system: listSystem, unknown: r.unknown }).catch(() => null)
+                    : null;
                   v.reload();
                   setListNote(
                     `${r.total} number(s) in the list: ${r.known} already known, ${r.matched} matched by Prima` +
@@ -508,15 +681,39 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
           {edit && (
             <div className="row small" style={{ flexWrap: 'wrap', gap: 8, marginTop: 6 }} data-number-edit>
               <span>{d.rows.find((r) => r.personId === edit.personId)?.staffNo}</span>
-              <select className="select" aria-label="System" value={edit.system} onChange={(e) => setEdit({ ...edit, system: e.target.value as ClockNumberSystem, value: d.rows.find((r) => r.personId === edit.personId)?.numbers[e.target.value as ClockNumberSystem]?.value ?? '' })} style={{ maxWidth: 200 }}>
+              <select
+                className="select"
+                aria-label="System"
+                value={edit.system}
+                onChange={(e) =>
+                  setEdit({
+                    ...edit,
+                    system: e.target.value as ClockNumberSystem,
+                    value: d.rows.find((r) => r.personId === edit.personId)?.numbers[e.target.value as ClockNumberSystem]?.value ?? '',
+                  })
+                }
+                style={{ maxWidth: 200 }}
+              >
                 {CLOCK_NUMBER_SYSTEMS.map((sy) => (
                   <option key={sy} value={sy}>
                     {CLOCK_NUMBER_LABEL[sy]}
                   </option>
                 ))}
               </select>
-              <input className="input" aria-label="Number in that system" value={edit.value} onChange={(e) => setEdit({ ...edit, value: e.target.value })} style={{ maxWidth: 160 }} />
-              <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={async () => { if (await act.run(() => api.clockFilesAct('setNumber', edit), 'Number saved')) setEdit(null); }}>
+              <input
+                className="input"
+                aria-label="Number in that system"
+                value={edit.value}
+                onChange={(e) => setEdit({ ...edit, value: e.target.value })}
+                style={{ maxWidth: 160 }}
+              />
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={act.busy}
+                onClick={async () => {
+                  if (await act.run(() => api.clockFilesAct('setNumber', edit), 'Number saved')) setEdit(null);
+                }}
+              >
                 Save
               </button>
               <button className="btn btn-sm" onClick={() => setEdit(null)}>
@@ -552,7 +749,20 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
                           <span>
                             {e.value} <Chip tone="warn">AI: check</Chip>
                             {d.mayEdit && (
-                              <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.clockFilesAct('confirmNumbers', { companyId: company, items: [{ personId: r.personId, system: sy }] }), 'Number confirmed')}>
+                              <button
+                                className="btn btn-sm"
+                                disabled={act.busy}
+                                onClick={() =>
+                                  act.run(
+                                    () =>
+                                      api.clockFilesAct('confirmNumbers', {
+                                        companyId: company,
+                                        items: [{ personId: r.personId, system: sy }],
+                                      }),
+                                    'Number confirmed',
+                                  )
+                                }
+                              >
                                 Confirm
                               </button>
                             )}
@@ -563,7 +773,10 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
                   })}
                   {d.mayEdit && (
                     <td>
-                      <button className="btn btn-sm" onClick={() => setEdit({ personId: r.personId, system: 'gep', value: r.numbers.gep?.value ?? '' })}>
+                      <button
+                        className="btn btn-sm"
+                        onClick={() => setEdit({ personId: r.personId, system: 'gep', value: r.numbers.gep?.value ?? '' })}
+                      >
                         Change
                       </button>
                     </td>
@@ -572,7 +785,11 @@ export function ClockNumbersPanel({ companies }: { companies: { id: string; name
               ))}
             </tbody>
           </table>
-          {shown.length > (q ? 200 : 50) && <div className="muted small">Showing {q ? 200 : 50} of {shown.length}. Find a guard to see the rest, or Download the whole list.</div>}
+          {shown.length > (q ? 200 : 50) && (
+            <div className="muted small">
+              Showing {q ? 200 : 50} of {shown.length}. Find a guard to see the rest, or Download the whole list.
+            </div>
+          )}
         </>
       )}
     </section>
@@ -589,7 +806,14 @@ export function ClockFilesTab({ sites }: { sites: { id: string; label: string }[
   return (
     <div>
       <ClockFilesUpload onUploaded={(site, month) => setShown({ site, month })} />
-      {list.length > 0 && <ClockFilesMonth key={shown ? `${shown.site.id}-${shown.month}` : 'first'} siteId={shown?.site.id ?? list[0].id} sites={list} initialMonth={shown?.month} />}
+      {list.length > 0 && (
+        <ClockFilesMonth
+          key={shown ? `${shown.site.id}-${shown.month}` : 'first'}
+          siteId={shown?.site.id ?? list[0].id}
+          sites={list}
+          initialMonth={shown?.month}
+        />
+      )}
       {companies.length > 0 && <ClockNumbersPanel companies={companies} />}
     </div>
   );

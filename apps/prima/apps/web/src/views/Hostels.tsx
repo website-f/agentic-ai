@@ -81,7 +81,13 @@ export function HostelsView() {
       />
       <Stats>
         <Stat label="Waiting for you" value={mine.length} tone={mine.length ? 'warn' : 'ok'} icon={<TrayIcon size={16} />} />
-        <Stat label="Overdue" value={overdue.length} tone={overdue.length ? 'crit' : 'ok'} note="Climbs to CoS, COO, CEO" icon={<ClockCountdownIcon size={16} />} />
+        <Stat
+          label="Overdue"
+          value={overdue.length}
+          tone={overdue.length ? 'crit' : 'ok'}
+          note="Climbs to CoS, COO, CEO"
+          icon={<ClockCountdownIcon size={16} />}
+        />
         {data.charges.length > 0 && (
           <Stat
             label="Utility excess to decide"
@@ -139,8 +145,9 @@ export function HostelsView() {
             <HostelPanel key={h.hostel.id} h={h} canAdd={data.canAddBill} />
           ))}
           <p className="hx-source">
-            The company pays from its own bank; when Finance records the payment (account, day, reference) it shows here as paid at once, with no slip needed.
-            Otherwise the company uploads the slip. Once Finance loads the bank statement, the bill shows where the money was seen leaving.
+            The company pays from its own bank; when Finance records the payment (account, day, reference) it shows here as paid at once,
+            with no slip needed. Otherwise the company uploads the slip. Once Finance loads the bank statement, the bill shows where the
+            money was seen leaving.
           </p>
         </div>
       )}
@@ -219,7 +226,10 @@ function BillItem({ b }: { b: BillRow }) {
     ['FWM checked', bill.fwmCheck],
     ['Operations Director / OGM', bill.sectorApproval],
     ['COO', bill.cooApproval],
-    ['Payment slip', bill.financePaid && !bill.slip ? { by: `not needed, Finance recorded the payment`, at: bill.financePaid.at, note: '' } : bill.slip],
+    [
+      'Payment slip',
+      bill.financePaid && !bill.slip ? { by: `not needed, Finance recorded the payment`, at: bill.financePaid.at, note: '' } : bill.slip,
+    ],
   ] as const;
   const firstOpen = steps.findIndex(([, s]) => !s);
   const tone = billTone(b);
@@ -246,8 +256,8 @@ function BillItem({ b }: { b: BillRow }) {
           <p className="hx-row-text">
             {bill.financePaid && (
               <>
-                Paid by Finance: {rm(bill.financePaid.amount)} from {bill.financePaid.bank} on {dateLabel(bill.financePaid.on)}, ref {bill.financePaid.ref}{' '}
-                (recorded by {bill.financePaid.by}).{' '}
+                Paid by Finance: {rm(bill.financePaid.amount)} from {bill.financePaid.bank} on {dateLabel(bill.financePaid.on)}, ref{' '}
+                {bill.financePaid.ref} (recorded by {bill.financePaid.by}).{' '}
               </>
             )}
             {bill.bankSeen && (
@@ -315,7 +325,10 @@ function BillItem({ b }: { b: BillRow }) {
                         className="btn btn-sm btn-decide-no"
                         disabled={act.busy || note.trim().length < 3}
                         onClick={() =>
-                          act.run(() => api.hostelBillStep(bill.id, b.can.check ? 'check' : 'approve', false, note), 'Sent back to the company.')
+                          act.run(
+                            () => api.hostelBillStep(bill.id, b.can.check ? 'check' : 'approve', false, note),
+                            'Sent back to the company.',
+                          )
                         }
                       >
                         Send back
@@ -326,7 +339,9 @@ function BillItem({ b }: { b: BillRow }) {
                     <button
                       className="btn btn-primary btn-sm"
                       disabled={act.busy || !slip.length}
-                      onClick={() => act.run(() => api.hostelBillStep(bill.id, 'slip', true, note, slip), 'Slip on file. The bill is closed.')}
+                      onClick={() =>
+                        act.run(() => api.hostelBillStep(bill.id, 'slip', true, note, slip), 'Slip on file. The bill is closed.')
+                      }
                     >
                       Upload the payment slip
                     </button>
@@ -366,7 +381,13 @@ function AddBill({ hostelId, onDone }: { hostelId: string; onDone: () => void })
         </label>
         <label className="field">
           <span className="label">Month billed</span>
-          <input className="input" type="month" aria-label="Month billed" value={input.period} onChange={(e) => setInput({ ...input, period: e.target.value })} />
+          <input
+            className="input"
+            type="month"
+            aria-label="Month billed"
+            value={input.period}
+            onChange={(e) => setInput({ ...input, period: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Amount (RM)</span>
@@ -383,7 +404,13 @@ function AddBill({ hostelId, onDone }: { hostelId: string; onDone: () => void })
         </label>
         <label className="field">
           <span className="label">Due date</span>
-          <input className="input" type="date" aria-label="Due date" value={input.dueOn} onChange={(e) => setInput({ ...input, dueOn: e.target.value })} />
+          <input
+            className="input"
+            type="date"
+            aria-label="Due date"
+            value={input.dueOn}
+            onChange={(e) => setInput({ ...input, dueOn: e.target.value })}
+          />
         </label>
       </div>
       <ProofPicker site={null} refText="Bill" items={doc} onChange={setDoc} documentsOnly required />
@@ -414,7 +441,9 @@ function UtilityPanel({ rows, rule }: { rows: ChargeRow[]; rule: string }) {
   const [only, setOnly] = useState<'all' | 'decide'>('all');
   const needle = q.trim().toLowerCase();
   const shown = rows.filter(
-    (r) => (only === 'all' || !r.charge.decision) && (!needle || [r.charge.personName, r.hostelName, r.charge.period].some((v) => v.toLowerCase().includes(needle))),
+    (r) =>
+      (only === 'all' || !r.charge.decision) &&
+      (!needle || [r.charge.personName, r.hostelName, r.charge.period].some((v) => v.toLowerCase().includes(needle))),
   );
   return (
     <div className="hx-stack-tight">
@@ -444,7 +473,13 @@ function UtilityList({ rows, shown, rule }: { rows: ChargeRow[]; shown: ChargeRo
     <Card
       title="Utility excess per worker"
       sub="Above RM30 electricity and RM20 water a head a month, shared by bed-days. The 1st and 2nd time are a notice; from the 3rd HR may choose a deduction, only when the contract has the utility clause. The count never resets."
-      actions={rows.length > 0 ? <span className="hx-count">{shown.length === rows.length ? `${rows.length} charge${rows.length === 1 ? '' : 's'}` : `${shown.length} of ${rows.length}`}</span> : undefined}
+      actions={
+        rows.length > 0 ? (
+          <span className="hx-count">
+            {shown.length === rows.length ? `${rows.length} charge${rows.length === 1 ? '' : 's'}` : `${shown.length} of ${rows.length}`}
+          </span>
+        ) : undefined
+      }
       footer={<p className="hx-source hs-foot">{rule}</p>}
       flush
     >
@@ -478,8 +513,8 @@ function ChargeItem({ r }: { r: ChargeRow }) {
           {c.personName} · {rm(c.share)}
         </span>
         <span className="hx-row-meta">
-          {c.kind === 'ELECTRICITY' ? 'Electricity' : 'Water'} {c.period} at {r.hostelName}: {rm(c.excess)} above the allowance × {c.bedDays} of{' '}
-          {c.totalBedDays} bed-days · excess number {c.count} · contract clause {r.clause ? 'on file' : 'missing'}
+          {c.kind === 'ELECTRICITY' ? 'Electricity' : 'Water'} {c.period} at {r.hostelName}: {rm(c.excess)} above the allowance ×{' '}
+          {c.bedDays} of {c.totalBedDays} bed-days · excess number {c.count} · contract clause {r.clause ? 'on file' : 'missing'}
         </span>
       </div>
       <div className="hx-row-side">
@@ -497,7 +532,15 @@ function ChargeItem({ r }: { r: ChargeRow }) {
         {(r.canDecide || r.canAck) && (
           <>
             {r.canDecide && (
-              <Named label="HR note"><input className="input hs-note" aria-label="HR note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+              <Named label="HR note">
+                <input
+                  className="input hs-note"
+                  aria-label="HR note"
+                  placeholder="Note (optional)"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </Named>
             )}
             <ErrorNotice error={act.error} />
             <div className="hx-row-actions">
@@ -514,21 +557,29 @@ function ChargeItem({ r }: { r: ChargeRow }) {
                 <button
                   className="btn btn-primary btn-sm"
                   disabled={act.busy || !r.deductionAllowed}
-                  title={r.deductionAllowed ? '' : c.count <= 2 ? 'Notices only for the 1st and 2nd time' : 'No utility clause in the contract'}
+                  title={
+                    r.deductionAllowed ? '' : c.count <= 2 ? 'Notices only for the 1st and 2nd time' : 'No utility clause in the contract'
+                  }
                   onClick={() => act.run(() => api.decideUtilityCharge(c.id, 'DEDUCTION', note), 'Deduction goes to this month’s payroll.')}
                 >
                   Deduct from pay
                 </button>
               )}
               {r.canAck && (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.ackUtilityNotice(c.id), 'Signed notice recorded.')}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() => act.run(() => api.ackUtilityNotice(c.id), 'Signed notice recorded.')}
+                >
                   Worker signed the notice
                 </button>
               )}
             </div>
             {r.canDecide && !r.deductionAllowed && (
               <span className="muted small">
-                {c.count <= 2 ? 'Notice only: this is the 1st or 2nd time.' : 'Notice only: the contract has no utility clause yet. FWM gets a task to add it.'}
+                {c.count <= 2
+                  ? 'Notice only: this is the 1st or 2nd time.'
+                  : 'Notice only: the contract has no utility clause yet. FWM gets a task to add it.'}
               </span>
             )}
           </>
@@ -537,7 +588,11 @@ function ChargeItem({ r }: { r: ChargeRow }) {
           <>
             <div className="hx-row-actions">
               {!r.clause && (
-                <button className="btn btn-sm" aria-pressed={filing === 'clause'} onClick={() => setFiling(filing === 'clause' ? null : 'clause')}>
+                <button
+                  className="btn btn-sm"
+                  aria-pressed={filing === 'clause'}
+                  onClick={() => setFiling(filing === 'clause' ? null : 'clause')}
+                >
                   File the signed contract clause
                 </button>
               )}
@@ -589,19 +644,31 @@ function StaysPanel({ data }: { data: HostelBoard }) {
   return (
     <div className="panel">
       <h3>Who lives where</h3>
-      <p className="muted">One hostel at a time, never more people than beds. When a worker leaves, FWM writes the check-out memo: keys, room, utilities and belongings.</p>
+      <p className="muted">
+        One hostel at a time, never more people than beds. When a worker leaves, FWM writes the check-out memo: keys, room, utilities and
+        belongings.
+      </p>
       {data.canManageStays && data.hostels.length > 0 && (
         <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
-          <Named label="Hostel"><Select className="select" value={hostelId} onChange={(e) => setHostelId(e.target.value)} aria-label="Hostel">
-            {data.hostels.map((h) => (
-              <option key={h.hostel.id} value={h.hostel.id}>
-                {h.hostel.name} ({h.residents}/{h.hostel.beds})
-              </option>
-            ))}
-          </Select></Named>
-          <Named label="Worker record ID"><input value={personId} onChange={(e) => setPersonId(e.target.value)} aria-label="Worker record ID" /></Named>
-          <Named label="Check-in date"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Check-in date" /></Named>
-          <button disabled={!hostelId || !personId || !from || checkIn.busy} onClick={() => checkIn.run(() => api.hostelCheckIn(hostelId, personId.trim(), from))}>
+          <Named label="Hostel">
+            <Select className="select" value={hostelId} onChange={(e) => setHostelId(e.target.value)} aria-label="Hostel">
+              {data.hostels.map((h) => (
+                <option key={h.hostel.id} value={h.hostel.id}>
+                  {h.hostel.name} ({h.residents}/{h.hostel.beds})
+                </option>
+              ))}
+            </Select>
+          </Named>
+          <Named label="Worker record ID">
+            <input value={personId} onChange={(e) => setPersonId(e.target.value)} aria-label="Worker record ID" />
+          </Named>
+          <Named label="Check-in date">
+            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Check-in date" />
+          </Named>
+          <button
+            disabled={!hostelId || !personId || !from || checkIn.busy}
+            onClick={() => checkIn.run(() => api.hostelCheckIn(hostelId, personId.trim(), from))}
+          >
             Check in
           </button>
         </div>
@@ -617,7 +684,14 @@ function StaysPanel({ data }: { data: HostelBoard }) {
 
 function StayItem({ r, reasons }: { r: StayRow; reasons: HostelBoard['checkOutReasons'] }) {
   const [open, setOpen] = useState(false);
-  const [f, setF] = useState<HostelCheckOutInput>({ on: '', reason: 'REPATRIATED', keysReturned: true, utilitiesSettled: true, roomCondition: '', belongings: 'none' });
+  const [f, setF] = useState<HostelCheckOutInput>({
+    on: '',
+    reason: 'REPATRIATED',
+    keysReturned: true,
+    utilitiesSettled: true,
+    roomCondition: '',
+    belongings: 'none',
+  });
   const act = useAction();
   const memo = r.stay.checkOut;
   return (
@@ -630,13 +704,23 @@ function StayItem({ r, reasons }: { r: StayRow; reasons: HostelBoard['checkOutRe
             {r.stay.to ? ` to ${dateLabel(r.stay.to)}` : ', living here'}
           </div>
         </div>
-        {memo ? <Chip tone={memo.openPoints.length ? 'warn' : 'ok'}>{memo.openPoints.length ? `${memo.openPoints.length} open` : 'Checked out'}</Chip> : <Chip tone="neutral">In</Chip>}
+        {memo ? (
+          <Chip tone={memo.openPoints.length ? 'warn' : 'ok'}>
+            {memo.openPoints.length ? `${memo.openPoints.length} open` : 'Checked out'}
+          </Chip>
+        ) : (
+          <Chip tone="neutral">In</Chip>
+        )}
       </div>
       {memo && (
         <details>
-          <summary>Check-out memo ({reasons[memo.reason].en}), by {memo.by}, {dateTimeLabel(memo.at)}</summary>
+          <summary>
+            Check-out memo ({reasons[memo.reason].en}), by {memo.by}, {dateTimeLabel(memo.at)}
+          </summary>
           <pre style={{ whiteSpace: 'pre-wrap' }}>{memo.text.en}</pre>
-          <pre style={{ whiteSpace: 'pre-wrap' }} lang="ms">{memo.text.ms}</pre>
+          <pre style={{ whiteSpace: 'pre-wrap' }} lang="ms">
+            {memo.text.ms}
+          </pre>
         </details>
       )}
       {r.canCheckOut && !open && <button onClick={() => setOpen(true)}>Check out</button>}
@@ -647,7 +731,12 @@ function StayItem({ r, reasons }: { r: StayRow; reasons: HostelBoard['checkOutRe
           </label>
           <label>
             Reason
-            <Select className="select" aria-label="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value as HostelCheckOutInput['reason'] })}>
+            <Select
+              className="select"
+              aria-label="Reason"
+              value={f.reason}
+              onChange={(e) => setF({ ...f, reason: e.target.value as HostelCheckOutInput['reason'] })}
+            >
               {Object.entries(reasons).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v.en}
@@ -656,10 +745,12 @@ function StayItem({ r, reasons }: { r: StayRow; reasons: HostelBoard['checkOutRe
             </Select>
           </label>
           <label>
-            <input type="checkbox" checked={f.keysReturned} onChange={(e) => setF({ ...f, keysReturned: e.target.checked })} /> Keys returned
+            <input type="checkbox" checked={f.keysReturned} onChange={(e) => setF({ ...f, keysReturned: e.target.checked })} /> Keys
+            returned
           </label>
           <label>
-            <input type="checkbox" checked={f.utilitiesSettled} onChange={(e) => setF({ ...f, utilitiesSettled: e.target.checked })} /> Utilities for the part month worked out
+            <input type="checkbox" checked={f.utilitiesSettled} onChange={(e) => setF({ ...f, utilitiesSettled: e.target.checked })} />{' '}
+            Utilities for the part month worked out
           </label>
           <label>
             Room and items as found <input value={f.roomCondition} onChange={(e) => setF({ ...f, roomCondition: e.target.value })} />

@@ -1,8 +1,7 @@
-import { DEFAULT_PAY_LAW } from "./pay-formulas";
-import { guardOtHoursPerDay } from "./pay-formulas";
-import type { PayFormulaAmounts } from "./pay-formulas";
-import type { PayLawSettings } from "./pay-formulas";
-
+import { DEFAULT_PAY_LAW } from './pay-formulas';
+import { guardOtHoursPerDay } from './pay-formulas';
+import type { PayFormulaAmounts } from './pay-formulas';
+import type { PayLawSettings } from './pay-formulas';
 
 export interface SalaryCalcInput {
   /** Normal working days actually worked (each with the formula's daily overtime). */
@@ -44,23 +43,56 @@ export function guardSalaryCalc(a: PayFormulaAmounts, input: SalaryCalcInput, la
   const paidDays = worked + leave + paidHolidays;
   const short = a.deductShortDays === false ? 0 : Math.max(0, full - paidDays);
   const lines: SalaryCalcLine[] = [];
-  lines.push({ label: 'Basic pay', how: `Full month of ${full} working days, including paid leave, MC, training and paid public holidays`, amount: r2(a.basicMonthly) });
-  if (short > 0) lines.push({ label: 'Days not worked and not paid', how: `${short} day(s) x daily rate ${rm(daily)}`, amount: -r2(Math.min(a.basicMonthly, short * daily)) });
+  lines.push({
+    label: 'Basic pay',
+    how: `Full month of ${full} working days, including paid leave, MC, training and paid public holidays`,
+    amount: r2(a.basicMonthly),
+  });
+  if (short > 0)
+    lines.push({
+      label: 'Days not worked and not paid',
+      how: `${short} day(s) x daily rate ${rm(daily)}`,
+      amount: -r2(Math.min(a.basicMonthly, short * daily)),
+    });
   if (worked > 0 && perDay > 0)
-    lines.push({ label: 'Overtime, working days', how: `${worked} day(s) x ${perDay} h x ${rm(hourly)} x ${a.otNormalRate}`, amount: r2(worked * perDay * hourly * a.otNormalRate) });
+    lines.push({
+      label: 'Overtime, working days',
+      how: `${worked} day(s) x ${perDay} h x ${rm(hourly)} x ${a.otNormalRate}`,
+      amount: r2(worked * perDay * hourly * a.otNormalRate),
+    });
   if (rest > 0) {
-    lines.push({ label: 'Rest day worked', how: `${rest} day(s) x ${a.restDayDays} x daily rate ${rm(daily)}`, amount: r2(rest * a.restDayDays * daily) });
-    if (perDay > 0) lines.push({ label: 'Overtime, rest days', how: `${rest} day(s) x ${perDay} h x ${rm(hourly)} x ${a.otRestDayRate}`, amount: r2(rest * perDay * hourly * a.otRestDayRate) });
+    lines.push({
+      label: 'Rest day worked',
+      how: `${rest} day(s) x ${a.restDayDays} x daily rate ${rm(daily)}`,
+      amount: r2(rest * a.restDayDays * daily),
+    });
+    if (perDay > 0)
+      lines.push({
+        label: 'Overtime, rest days',
+        how: `${rest} day(s) x ${perDay} h x ${rm(hourly)} x ${a.otRestDayRate}`,
+        amount: r2(rest * perDay * hourly * a.otRestDayRate),
+      });
   }
   if (ph > 0) {
-    lines.push({ label: 'Public holiday worked', how: `${ph} day(s) x ${a.publicHolidayDays} x daily rate ${rm(daily)}, on top of basic`, amount: r2(ph * a.publicHolidayDays * daily) });
+    lines.push({
+      label: 'Public holiday worked',
+      how: `${ph} day(s) x ${a.publicHolidayDays} x daily rate ${rm(daily)}, on top of basic`,
+      amount: r2(ph * a.publicHolidayDays * daily),
+    });
     if (perDay > 0)
-      lines.push({ label: 'Overtime, public holidays', how: `${ph} day(s) x ${perDay} h x ${rm(hourly)} x ${a.otPublicHolidayRate}`, amount: r2(ph * perDay * hourly * a.otPublicHolidayRate) });
+      lines.push({
+        label: 'Overtime, public holidays',
+        how: `${ph} day(s) x ${perDay} h x ${rm(hourly)} x ${a.otPublicHolidayRate}`,
+        amount: r2(ph * perDay * hourly * a.otPublicHolidayRate),
+      });
   }
   for (const x of a.fixedAllowances ?? []) lines.push({ label: x.label, how: 'Fixed allowance', amount: r2(x.amount) });
   const gross = r2(lines.reduce((s, l) => s + l.amount, 0));
   const notes: string[] = [];
-  if (paidDays > full) notes.push(`Working days, leave, MC, training and paid public holidays add up to ${paidDays}, more than the ${full}-day month. Extra days worked are rest days: enter them as rest days worked.`);
+  if (paidDays > full)
+    notes.push(
+      `Working days, leave, MC, training and paid public holidays add up to ${paidDays}, more than the ${full}-day month. Extra days worked are rest days: enter them as rest days worked.`,
+    );
   const totalDays = worked + leave + holidaysOff + rest + ph;
   return {
     divisor: law.ordinaryRateDivisor,

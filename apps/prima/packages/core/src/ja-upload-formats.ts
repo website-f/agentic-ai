@@ -38,7 +38,11 @@ export function isJaSalaryType2(headers: string[]): boolean {
 }
 
 const num = (v: unknown) => {
-  const n = Number(String(v ?? '').replace(/,/g, '').trim() || 0);
+  const n = Number(
+    String(v ?? '')
+      .replace(/,/g, '')
+      .trim() || 0,
+  );
   return Number.isFinite(n) ? n : NaN;
 };
 

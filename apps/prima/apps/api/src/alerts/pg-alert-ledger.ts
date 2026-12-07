@@ -28,7 +28,10 @@ export class PgAlertLedger implements AlertLedger {
   }
 
   async claim(id: string, channel: 'email' | 'teams'): Promise<boolean> {
-    const rows = await this.asApp<{ id: string }>('INSERT INTO prima.alert_deliveries (id, channel) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING RETURNING id', [id, channel]);
+    const rows = await this.asApp<{ id: string }>(
+      'INSERT INTO prima.alert_deliveries (id, channel) VALUES ($1, $2) ON CONFLICT (id) DO NOTHING RETURNING id',
+      [id, channel],
+    );
     return rows.length === 1;
   }
 

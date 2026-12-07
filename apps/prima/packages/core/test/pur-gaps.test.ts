@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, NotFound, PrimaService, buildWorkKpi, generateDataset, myt, nextPurRef, type StockItem, type WorkKpiScope } from '../src';
+import {
+  MemoryStore,
+  NotFound,
+  PrimaService,
+  buildWorkKpi,
+  generateDataset,
+  myt,
+  nextPurRef,
+  type StockItem,
+  type WorkKpiScope,
+} from '../src';
 
 // Procurement and store check (Fauzan, 23 Nov 2026 "Do the gap"). Synthetic data only.
 const TODAY = '2026-11-23';
@@ -7,14 +17,38 @@ const NOW = myt(TODAY, '10:00');
 let n = 0;
 const doc = (what = 'Quote') => {
   n += 1;
-  return { kind: 'document' as const, name: `${what} ${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${what} ${n}`).toString('base64')}` };
+  return {
+    kind: 'document' as const,
+    name: `${what} ${n}.pdf`,
+    data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${what} ${n}`).toString('base64')}`,
+  };
 };
 const ITEM = 'stk-co-sasa-test-torch';
 
 function setup(clock = { now: NOW }) {
   const ds = generateDataset({ today: TODAY, now: NOW });
-  const torch: StockItem = { id: ITEM, companyId: 'co-sasa', sku: 'T-001', name: 'Torch', kind: 'GUARD_EQUIPMENT', size: null, onHand: 2, reorderAt: 5, maxAt: 20 } as StockItem;
-  const radio: StockItem = { id: 'stk-goodwill-test-radio', companyId: 'goodwill', sku: 'R-001', name: 'Radio', kind: 'DEVICE', size: null, onHand: 2, reorderAt: 5, maxAt: 20 } as StockItem;
+  const torch: StockItem = {
+    id: ITEM,
+    companyId: 'co-sasa',
+    sku: 'T-001',
+    name: 'Torch',
+    kind: 'GUARD_EQUIPMENT',
+    size: null,
+    onHand: 2,
+    reorderAt: 5,
+    maxAt: 20,
+  } as StockItem;
+  const radio: StockItem = {
+    id: 'stk-goodwill-test-radio',
+    companyId: 'goodwill',
+    sku: 'R-001',
+    name: 'Radio',
+    kind: 'DEVICE',
+    size: null,
+    onHand: 2,
+    reorderAt: 5,
+    maxAt: 20,
+  } as StockItem;
   ds.stockItems.push(torch, radio);
   const svc = new PrimaService(new MemoryStore(ds), () => clock.now);
   return { ds, svc, clock };
@@ -24,8 +58,16 @@ async function ordered(svc: PrimaService, expectedOn: string | undefined, unitPr
   const proc = await svc.user('u-proc-exec');
   const coo = await svc.user('u-coo');
   const ceo = await svc.user('u-fauzan');
-  const pr = await svc.raisePurRequest(proc, 'co-sasa', { title: 'Synthetic torches', category: 'GUARD_EQUIPMENT', lines: [{ item: 'Torch', stockItemId: ITEM, qty: 10, unitPrice }] });
-  for (const [k, amount] of [[1, 10 * unitPrice + 10], [2, 10 * unitPrice], [3, 10 * unitPrice + 20]] as const)
+  const pr = await svc.raisePurRequest(proc, 'co-sasa', {
+    title: 'Synthetic torches',
+    category: 'GUARD_EQUIPMENT',
+    lines: [{ item: 'Torch', stockItemId: ITEM, qty: 10, unitPrice }],
+  });
+  for (const [k, amount] of [
+    [1, 10 * unitPrice + 10],
+    [2, 10 * unitPrice],
+    [3, 10 * unitPrice + 20],
+  ] as const)
     await svc.purStep(proc, pr.id, 'quote', { supplierId: `sup-co-sasa-${k}`, amount, ref: `Q${k}`, proof: [doc()] });
   await svc.purStep(proc, pr.id, 'online', { source: 'Marketplace', ref: 'listing', amount: 10 * unitPrice, proof: [doc()] });
   await svc.purStep(proc, pr.id, 'submit', { supplierId: 'sup-co-sasa-2' });
@@ -86,7 +128,11 @@ describe('Procurement and store gaps (23 Nov 2026)', () => {
   it('Procurement sees its own work on Home: purchases to quote', async () => {
     const { svc } = setup();
     const proc = await svc.user('u-proc-exec');
-    await svc.raisePurRequest(proc, 'co-sasa', { title: 'Synthetic batteries', category: 'OTHER', lines: [{ item: 'AA battery', stockItemId: null, qty: 10, unitPrice: 2 }] });
+    await svc.raisePurRequest(proc, 'co-sasa', {
+      title: 'Synthetic batteries',
+      category: 'OTHER',
+      lines: [{ item: 'AA battery', stockItemId: null, qty: 10, unitPrice: 2 }],
+    });
     expect(JSON.stringify(await svc.alertItems(proc))).toMatch(/to quote and price online/);
   });
 
@@ -106,7 +152,11 @@ describe('Procurement and store gaps (23 Nov 2026)', () => {
   it('prints the Purchase Order only after ordering, for those who see the purchase', async () => {
     const { svc } = setup();
     const proc = await svc.user('u-proc-exec');
-    const draft = await svc.raisePurRequest(proc, 'co-sasa', { title: 'x', category: 'OTHER', lines: [{ item: 'x', stockItemId: null, qty: 1, unitPrice: 1 }] });
+    const draft = await svc.raisePurRequest(proc, 'co-sasa', {
+      title: 'x',
+      category: 'OTHER',
+      lines: [{ item: 'x', stockItemId: null, qty: 1, unitPrice: 1 }],
+    });
     await expect(svc.purOrderPdf(proc, draft.id)).rejects.toThrow(/not been ordered/);
     const { pr } = await ordered(svc, '2026-11-30');
     const pdf = await svc.purOrderPdf(proc, pr.id);
@@ -124,15 +174,29 @@ describe('Procurement and store gaps (23 Nov 2026)', () => {
     const { proc, pr } = await ordered(svc, '2026-11-30');
     const store = await svc.user('u-proc-store1');
     await expect(svc.purStep(store, pr.id, 'receive', { qty: [10] })).rejects.toThrow(/delivery order/);
-    const r = await svc.purStep(store, pr.id, 'receive', { qty: [10], ref: 'DO-1', proof: [doc('DO')], condition: [{ damaged: 1, wrong: 1, note: 'cracked lens; wrong colour' }] });
+    const r = await svc.purStep(store, pr.id, 'receive', {
+      qty: [10],
+      ref: 'DO-1',
+      proof: [doc('DO')],
+      condition: [{ damaged: 1, wrong: 1, note: 'cracked lens; wrong colour' }],
+    });
     expect(r.grn?.doNo).toBe('DO-1');
     expect((await svc.store.get('stockItems', ITEM))?.onHand).toBe(2 + 8);
     // A second purchase of the same item shows what was paid last time.
-    const next = await svc.raisePurRequest(proc, 'co-sasa', { title: 'More torches', category: 'GUARD_EQUIPMENT', lines: [{ item: 'Torch', stockItemId: ITEM, qty: 5, unitPrice: 31 }] });
+    const next = await svc.raisePurRequest(proc, 'co-sasa', {
+      title: 'More torches',
+      category: 'GUARD_EQUIPMENT',
+      lines: [{ item: 'Torch', stockItemId: ITEM, qty: 5, unitPrice: 31 }],
+    });
     const board = await svc.purBoard(proc);
     expect(board.requests.find((x) => x.req.id === next.id)?.lastPaid[0]).toMatchObject({ unitPrice: 30, ref: pr.ref, on: TODAY });
     // The seeded test data already has orders with this supplier; this order adds one on time, with 1 damaged and 1 wrong.
-    expect(board.suppliers.find((s) => s.supplier.id === 'sup-co-sasa-2')?.record).toMatchObject({ onTime: 1, late: 0, damaged: 1, wrong: 1 });
+    expect(board.suppliers.find((s) => s.supplier.id === 'sup-co-sasa-2')?.record).toMatchObject({
+      onTime: 1,
+      late: 0,
+      damaged: 1,
+      wrong: 1,
+    });
   });
 
   it('times quoting and ordering on the Work KPIs, never the COO or CEO approval', async () => {

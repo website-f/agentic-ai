@@ -21,7 +21,9 @@ const NOW = myt(TODAY, '10:00');
 function pdf(name: string, lines: string[]) {
   const content = deflateSync(Buffer.from(lines.map((l, i) => `BT /F1 12 Tf 20 ${700 - i * 14} Td (${l}) Tj ET`).join('\n')));
   const body = Buffer.concat([
-    Buffer.from(`%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`),
+    Buffer.from(
+      `%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/Contents 4 0 R>>endobj\n4 0 obj<</Length ${content.length}/Filter/FlateDecode>>stream\n`,
+    ),
     content,
     Buffer.from('\nendstream\nendobj\ntrailer<</Root 1 0 R>>\n%%EOF'),
   ]);
@@ -48,22 +50,51 @@ describe('KKM tender guide (PostgreSQL)', () => {
   });
 
   it('carries the KKM checklist from the brief, scores the bid, and keeps other companies out', async () => {
-    const base = { kind: 'TENDER' as const, ref: 'KKM-PG-0001', title: 'Kawalan keselamatan Hospital Mock', buyer: 'Hospital Mock, Kementerian Kesihatan Malaysia', channel: 'GOVERNMENT' as const, source: 'Tender watcher', closesOn: addDays(TODAY, 20), guards: 10, note: '' };
+    const base = {
+      kind: 'TENDER' as const,
+      ref: 'KKM-PG-0001',
+      title: 'Kawalan keselamatan Hospital Mock',
+      buyer: 'Hospital Mock, Kementerian Kesihatan Malaysia',
+      channel: 'GOVERNMENT' as const,
+      source: 'Tender watcher',
+      closesOn: addDays(TODAY, 20),
+      guards: 10,
+      note: '',
+    };
     const { id } = await as('u-pwvsb-doa', (svc, u) => svc.recordTenderOpportunity(u, { ...base, companyIds: [] }));
-    await as('u-pwvsb-doa', (svc, u) => svc.addOpportunityPapers(u, id, 'ARAHAN', [pdf('Arahan.pdf', ['Petender hendaklah berdaftar dengan MOF kod bidang 220801.'])]));
+    await as('u-pwvsb-doa', (svc, u) =>
+      svc.addOpportunityPapers(u, id, 'ARAHAN', [pdf('Arahan.pdf', ['Petender hendaklah berdaftar dengan MOF kod bidang 220801.'])]),
+    );
     await as('u-pwvsb-doa', (svc, u) => svc.reviewOpportunityChecklist(u, id, { note: 'Checked against the arahan' }));
     await as('u-pwvsb-doa', (svc, u) => svc.shareOpportunityBrief(u, id, { note: '' }));
-    assert.deepEqual(await as('u-cm-sasa', (svc, u) => svc.enterTenderOpportunity(u, id, ['co-sasa'], 'Within our area (mock)')), { id, ok: true });
-    const row = async () => (await as('u-ae-sasa', (svc, u) => svc.commercial(u, 'co-sasa'))).tenders.find((r) => r.tender.ref === base.ref)!;
+    assert.deepEqual(await as('u-cm-sasa', (svc, u) => svc.enterTenderOpportunity(u, id, ['co-sasa'], 'Within our area (mock)')), {
+      id,
+      ok: true,
+    });
+    const row = async () =>
+      (await as('u-ae-sasa', (svc, u) => svc.commercial(u, 'co-sasa'))).tenders.find((r) => r.tender.ref === base.ref)!;
     let r = await row();
-    for (const c of KKM_CHECKLIST) assert.ok(r.tender.checklist!.some((x) => x.id === c.id), `checklist has ${c.id}`);
+    for (const c of KKM_CHECKLIST)
+      assert.ok(
+        r.tender.checklist!.some((x) => x.id === c.id),
+        `checklist has ${c.id}`,
+      );
     assert.ok(r.kkm);
     assert.equal(r.kkm!.checklistAdded, true);
     assert.equal(r.kkm!.hij.monthly, 4212.44);
     assert.equal(r.kkm!.score.tccFails, true);
 
     const tid = r.tender.id;
-    assert.deepEqual(await as('u-ae-sasa', (svc, u) => svc.setTenderKkm(u, tid, { answers: { tcc: true, hq: 'same', kdn: true, csg: true, pikm: true }, ourMonthly: 4100, variancePct: 5 })), { id: tid, ok: true });
+    assert.deepEqual(
+      await as('u-ae-sasa', (svc, u) =>
+        svc.setTenderKkm(u, tid, {
+          answers: { tcc: true, hq: 'same', kdn: true, csg: true, pikm: true },
+          ourMonthly: 4100,
+          variancePct: 5,
+        }),
+      ),
+      { id: tid, ok: true },
+    );
     await as('u-ae-sasa', (svc, u) => svc.setTenderBidFiles(u, tid, [{ part: 'TEKNIKAL', required: 'Sijil PIKM.pdf' }]));
     r = await row();
     assert.equal(r.kkm!.score.tccFails, false);

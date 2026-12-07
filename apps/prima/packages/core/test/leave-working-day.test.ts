@@ -6,7 +6,10 @@ import { workingDayDeadlines } from '../src/hr-leave';
 describe('C3: guard leave moves up one level per working day', () => {
   it('skips the weekend', () => {
     // Friday 13 Nov 2026, 10:00: the next level starts Monday 10:00, then Tuesday 10:00.
-    expect(workingDayDeadlines('2026-11-13T10:00:00+08:00', new Set(), 2)).toEqual(['2026-11-16T10:00:00+08:00', '2026-11-17T10:00:00+08:00']);
+    expect(workingDayDeadlines('2026-11-13T10:00:00+08:00', new Set(), 2)).toEqual([
+      '2026-11-16T10:00:00+08:00',
+      '2026-11-17T10:00:00+08:00',
+    ]);
   });
   it('skips a public holiday', () => {
     expect(workingDayDeadlines('2026-11-16T09:00:00+08:00', new Set(['2026-11-17']), 1)).toEqual(['2026-11-18T09:00:00+08:00']);

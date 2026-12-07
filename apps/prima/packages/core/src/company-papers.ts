@@ -109,9 +109,12 @@ export function accountYears(today: IsoDate): string[] {
 
 function dated(expiresOn: IsoDate | null, today: IsoDate, until: IsoDate): { state: PaperReady; detail: string } {
   if (!expiresOn) return { state: 'OK', detail: 'No end date' };
-  if (expiresOn < until) return { state: 'EXPIRED', detail: expiresOn < today ? `Expired ${expiresOn}` : `Expires ${expiresOn}, before the closing date` };
+  if (expiresOn < until)
+    return { state: 'EXPIRED', detail: expiresOn < today ? `Expired ${expiresOn}` : `Expires ${expiresOn}, before the closing date` };
   const left = daysBetween(today, expiresOn);
-  return left <= RULES.tenderPapers.value.warnDays ? { state: 'DUE', detail: `Expires ${expiresOn} (${left} days)` } : { state: 'OK', detail: `Valid to ${expiresOn}` };
+  return left <= RULES.tenderPapers.value.warnDays
+    ? { state: 'DUE', detail: `Expires ${expiresOn} (${left} days)` }
+    : { state: 'OK', detail: `Valid to ${expiresOn}` };
 }
 
 /**
@@ -132,7 +135,15 @@ export function paperNeeds(
   for (const type of channel === 'GOVERNMENT' ? r.governmentLicences : r.privateLicences) {
     const l = licences.find((x) => x.type === type);
     const label = LICENCE_NAME[type] ?? type;
-    if (!l || !l.expiresOn) out.push({ key: `lic-${type}`, label, source: 'licence', state: 'MISSING', detail: 'No record in the licence register', expiresOn: null });
+    if (!l || !l.expiresOn)
+      out.push({
+        key: `lic-${type}`,
+        label,
+        source: 'licence',
+        state: 'MISSING',
+        detail: 'No record in the licence register',
+        expiresOn: null,
+      });
     else out.push({ key: `lic-${type}`, label, source: 'licence', ...dated(l.expiresOn, today, until), expiresOn: l.expiresOn });
   }
   for (const kind of channel === 'GOVERNMENT' ? r.governmentPapers : r.privatePapers) {
@@ -166,9 +177,7 @@ export function paperNeeds(
       });
       continue;
     }
-    const p = live
-      .filter((x) => x.kind === kind)
-      .sort((a, b) => (b.issuedOn ?? b.at).localeCompare(a.issuedOn ?? a.at))[0];
+    const p = live.filter((x) => x.kind === kind).sort((a, b) => (b.issuedOn ?? b.at).localeCompare(a.issuedOn ?? a.at))[0];
     if (!p) {
       out.push({ key: kind, label: PAPER_LABEL[kind], source: 'paper', state: 'MISSING', detail: 'Not in the library', expiresOn: null });
       continue;
@@ -186,5 +195,10 @@ export function paperNeeds(
 
 /** The gaps in words, for a tender row: missing or expired first, then due. */
 export function paperGaps(needs: PaperNeed[]): string[] {
-  return needs.filter((n) => n.state !== 'OK').map((n) => `${n.label}: ${n.state === 'DUE' ? n.detail.toLowerCase() : n.state === 'EXPIRED' ? n.detail.toLowerCase() : 'missing'}${n.state === 'MISSING' && n.detail.startsWith('Missing') ? ` (${n.detail.toLowerCase()})` : ''}`);
+  return needs
+    .filter((n) => n.state !== 'OK')
+    .map(
+      (n) =>
+        `${n.label}: ${n.state === 'DUE' ? n.detail.toLowerCase() : n.state === 'EXPIRED' ? n.detail.toLowerCase() : 'missing'}${n.state === 'MISSING' && n.detail.startsWith('Missing') ? ` (${n.detail.toLowerCase()})` : ''}`,
+    );
 }

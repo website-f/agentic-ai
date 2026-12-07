@@ -1,21 +1,33 @@
-import { RULES } from "./rules";
-import { toMs } from "./time";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { WorkTask } from "./types";
-
+import { RULES } from './rules';
+import { toMs } from './time';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { WorkTask } from './types';
 
 /**
  * The task's record version (Arisha main review, 2 Nov 2026): a move or readjust names the version the manager saw, and
  * the server refuses it when the task changed since, so an older screen cannot undo a newer move. Any change to who
  * holds it, its status, due time, more time asked, priority, review or the change trail gives a new version.
  */
-export function workTaskVersion(t: Pick<WorkTask, 'userId' | 'status' | 'dueAt' | 'priority' | 'late' | 'review' | 'evidence' | 'changes'>): string {
-  const key = [t.userId, t.status, t.dueAt, t.priority, t.late?.at ?? '', t.late?.newDueAt ?? '', t.review?.at ?? '', t.evidence?.at ?? '', String(t.changes?.length ?? 0), t.changes?.at(-1)?.at ?? ''].join('|');
+export function workTaskVersion(
+  t: Pick<WorkTask, 'userId' | 'status' | 'dueAt' | 'priority' | 'late' | 'review' | 'evidence' | 'changes'>,
+): string {
+  const key = [
+    t.userId,
+    t.status,
+    t.dueAt,
+    t.priority,
+    t.late?.at ?? '',
+    t.late?.newDueAt ?? '',
+    t.review?.at ?? '',
+    t.evidence?.at ?? '',
+    String(t.changes?.length ?? 0),
+    t.changes?.at(-1)?.at ?? '',
+  ].join('|');
   let h = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 0x01000193) >>> 0;
-  return `v${(t.changes?.length ?? 0)}-${h.toString(36)}`;
+  return `v${t.changes?.length ?? 0}-${h.toString(36)}`;
 }
 
 /** One open task as the advice sees it. */
@@ -182,7 +194,15 @@ export function rebalanceAdvice(team: RebalanceMember[], now: IsoDateTime, stand
   };
   const advice: RebalanceAdvice[] = [];
   const taken = new Set<Id>();
-  const push = (m: RebalanceMember, t: RebalanceTask, kind: RebalanceKind, level: RebalanceAdvice['level'], why: string[], allowMove: boolean, extendHours: number) => {
+  const push = (
+    m: RebalanceMember,
+    t: RebalanceTask,
+    kind: RebalanceKind,
+    level: RebalanceAdvice['level'],
+    why: string[],
+    allowMove: boolean,
+    extendHours: number,
+  ) => {
     if (taken.has(t.id)) return;
     taken.add(t.id);
     // A fresh due time gives the work ACT's timing for it when set, else the given extension.
@@ -210,7 +230,12 @@ export function rebalanceAdvice(team: RebalanceMember[], now: IsoDateTime, stand
       taskTitle: t.title,
       taskVersion: t.version,
       advice: verb,
-      why: [...why, ...(to ? [`${to.name} has ${planned.get(to.userId)! - w} open (high priority counted twice) and has no leave from today to the due day.`] : [])],
+      why: [
+        ...why,
+        ...(to
+          ? [`${to.name} has ${planned.get(to.userId)! - w} open (high priority counted twice) and has no leave from today to the due day.`]
+          : []),
+      ],
       suggest: { action: to ? 'reassign' : 'adjust', toUserId: to?.userId ?? null, toName: to?.name ?? null, newDueAt },
     });
   };
@@ -228,7 +253,9 @@ export function rebalanceAdvice(team: RebalanceMember[], now: IsoDateTime, stand
         t,
         'cover_leave',
         a.approved ? 'act_now' : 'consider',
-        [`${m.name} is on leave ${a.from}${a.to !== a.from ? ` to ${a.to}` : ''}${a.approved ? '' : ' (asked, not yet approved)'} and the task is due ${mytLabel(t.dueAt)}.`],
+        [
+          `${m.name} is on leave ${a.from}${a.to !== a.from ? ` to ${a.to}` : ''}${a.approved ? '' : ' (asked, not yet approved)'} and the task is due ${mytLabel(t.dueAt)}.`,
+        ],
         true,
         r.extendHours,
       );
@@ -244,7 +271,9 @@ export function rebalanceAdvice(team: RebalanceMember[], now: IsoDateTime, stand
         t,
         'overdue_stuck',
         'act_now',
-        [`Overdue by ${Math.floor(lateH / 24) >= 1 ? `${Math.floor(lateH / 24)} day(s)` : `${Math.round(lateH)} hour(s)`}${t.moreTimeAsked ? ', and more time was already given once' : ', with no more time asked'}.`],
+        [
+          `Overdue by ${Math.floor(lateH / 24) >= 1 ? `${Math.floor(lateH / 24)} day(s)` : `${Math.round(lateH)} hour(s)`}${t.moreTimeAsked ? ', and more time was already given once' : ', with no more time asked'}.`,
+        ],
         (personOf.get(m.userId)?.overdue ?? 0) >= 2,
         r.extendHours,
       );
@@ -303,7 +332,9 @@ export function rebalanceAdvice(team: RebalanceMember[], now: IsoDateTime, stand
   }
 
   const order: Record<RebalanceKind, number> = { cover_leave: 0, overdue_stuck: 1, overloaded: 2, at_risk: 3 };
-  advice.sort((a, b) => (a.level === b.level ? 0 : a.level === 'act_now' ? -1 : 1) || order[a.kind] - order[b.kind] || a.name.localeCompare(b.name));
+  advice.sort(
+    (a, b) => (a.level === b.level ? 0 : a.level === 'act_now' ? -1 : 1) || order[a.kind] - order[b.kind] || a.name.localeCompare(b.name),
+  );
   const openAll = team.flatMap((m) => m.open);
   return {
     asOf: now,
@@ -329,10 +360,17 @@ export function rebalanceAdvice(team: RebalanceMember[], now: IsoDateTime, stand
  * Minimal and pseudonymised: people are Person A, B, C; no names, job titles, task titles or leave details (only whether leave falls in the next days), and
  * no free text typed by staff. The labels are swapped back to names only in the answer shown to the manager.
  */
-export function rebalanceAiBrief(result: RebalanceResult, adviceId: string): { brief: string; labels: { label: string; name: string }[] } | null {
+export function rebalanceAiBrief(
+  result: RebalanceResult,
+  adviceId: string,
+): { brief: string; labels: { label: string; name: string }[] } | null {
   const a = result.advice.find((x) => x.id === adviceId);
   if (!a) return null;
-  const labels = result.people.map((p, i) => ({ userId: p.userId, label: `Person ${String.fromCharCode(65 + (i % 26))}${i >= 26 ? Math.floor(i / 26) : ''}`, name: p.name }));
+  const labels = result.people.map((p, i) => ({
+    userId: p.userId,
+    label: `Person ${String.fromCharCode(65 + (i % 26))}${i >= 26 ? Math.floor(i / 26) : ''}`,
+    name: p.name,
+  }));
   const L = (id: Id | null) => labels.find((x) => x.userId === id)?.label ?? 'nobody';
   const team = result.people.map((p) => ({
     who: L(p.userId),

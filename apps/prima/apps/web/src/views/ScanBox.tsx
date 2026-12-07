@@ -148,7 +148,15 @@ function CameraReader({ onRead }: { onRead: (v: string) => void }) {
 }
 
 /** Many reads at once: an RFID handheld or gate reader's list pasted in, one per line (or separated by spaces). */
-export function ReadsBox({ onSend, busy, button }: { onSend: (reads: string[]) => void | Promise<unknown>; busy: boolean; button: string }) {
+export function ReadsBox({
+  onSend,
+  busy,
+  button,
+}: {
+  onSend: (reads: string[]) => void | Promise<unknown>;
+  busy: boolean;
+  button: string;
+}) {
   const [text, setText] = useState('');
   const reads = text.split(/[\s,;]+/).filter(Boolean);
   const ok = reads.filter((r) => parseScan(r).ok).length;
@@ -180,4 +188,3 @@ export function ReadsBox({ onSend, busy, button }: { onSend: (reads: string[]) =
     </div>
   );
 }
-

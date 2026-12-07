@@ -38,15 +38,22 @@ describe('CMS site readiness on PostgreSQL', () => {
     const siteId = board.sites.find((r) => r.site.companyId === 'co-sasa' && r.view.status === 'not_started')!.site.id;
     await db.asUser('u-cm-sasa', (svc, u) => svc.saveCmsReadinessDevice(u, siteId, DEVICE));
     for (const spec of CMS_READINESS_ITEMS) {
-      await db.asUser('u-cm-sasa', (svc, u) => svc.setCmsReadinessAnswer(u, siteId, spec.key, { value: 'yes', note: 'Synthetic', ref: spec.needsRef ? 'REF-1' : null }));
+      await db.asUser('u-cm-sasa', (svc, u) =>
+        svc.setCmsReadinessAnswer(u, siteId, spec.key, { value: 'yes', note: 'Synthetic', ref: spec.needsRef ? 'REF-1' : null }),
+      );
     }
     // Another company's manager cannot reach the row at all.
-    await assert.rejects(db.asUser('u-cm-arsh', (svc, u) => svc.saveCmsReadinessDevice(u, siteId, DEVICE)), /not found/i);
+    await assert.rejects(
+      db.asUser('u-cm-arsh', (svc, u) => svc.saveCmsReadinessDevice(u, siteId, DEVICE)),
+      /not found/i,
+    );
     const seen = (await db.asUser('u-pwvsb-arms-asst', (svc, u) => svc.cmsReadiness(u))).sites.find((r) => r.site.id === siteId)!;
     assert.equal(seen.view.status, 'ready_for_check');
     assert.equal(seen.canCheck, true);
     await assert.rejects(
-      db.asUser('u-pwvsb-arms-asst', (svc, u) => svc.reviewCmsReadiness(u, siteId, { decision: 'pass', note: 'Checked', fingerprint: 'stale' })),
+      db.asUser('u-pwvsb-arms-asst', (svc, u) =>
+        svc.reviewCmsReadiness(u, siteId, { decision: 'pass', note: 'Checked', fingerprint: 'stale' }),
+      ),
       /changed/i,
     );
     const done = await db.asUser('u-pwvsb-arms-asst', (svc, u) =>

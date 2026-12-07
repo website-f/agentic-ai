@@ -108,9 +108,7 @@ export function AutoReportsPanel() {
       <section className="panel">
         <div className="panel-head">
           <h3>Monthly and weekly reports made by Prima</h3>
-          <Help className="muted small">
-            Prima makes every monthly report on the 1st once IT switches this on.
-          </Help>
+          <Help className="muted small">Prima makes every monthly report on the 1st once IT switches this on.</Help>
           <Chip tone="unknown">Not switched on</Chip>
         </div>
       </section>
@@ -125,8 +123,8 @@ export function AutoReportsPanel() {
         <div>
           <h3>Monthly and weekly reports made by Prima</h3>
           <span className="muted small">
-            Made on the 1st from Prima's records{data.month ? `; latest month ${data.month}` : ''}. Check, key in a note where Prima has no record, then send. Internal reports
-            not sent by the due day are sent by Prima, marked Not checked.
+            Made on the 1st from Prima's records{data.month ? `; latest month ${data.month}` : ''}. Check, key in a note where Prima has no
+            record, then send. Internal reports not sent by the due day are sent by Prima, marked Not checked.
           </span>
         </div>
         <div className="row" style={{ gap: 6 }}>
@@ -136,7 +134,16 @@ export function AutoReportsPanel() {
             </button>
           )}
           {data.canRun && (
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.autoReportAct('run', {}) as Promise<{ made: number; sent: number }>, (r) => `Made ${r.made}, sent ${r.sent} past due.`)}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() =>
+                act.run(
+                  () => api.autoReportAct('run', {}) as Promise<{ made: number; sent: number }>,
+                  (r) => `Made ${r.made}, sent ${r.sent} past due.`,
+                )
+              }
+            >
               Make now
             </button>
           )}
@@ -166,12 +173,17 @@ export function AutoReportsPanel() {
           const st = state(r);
           return (
             <div key={r.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-              <button className="list-button" style={{ textAlign: 'left', background: 'none', border: 0, padding: 0 }} onClick={() => setOpen(open === r.id ? null : r.id)}>
+              <button
+                className="list-button"
+                style={{ textAlign: 'left', background: 'none', border: 0, padding: 0 }}
+                onClick={() => setOpen(open === r.id ? null : r.id)}
+              >
                 <div style={{ fontWeight: 600 }}>
                   {r.name} · {r.span ? `${dateLabel(r.span.from)} to ${dateLabel(r.span.to)}` : r.monthName}
                 </div>
                 <div className="muted small">
-                  {r.scopeName} · {KIND[r.kind]} · due {dateLabel(r.due)} · {r.filled} of {r.sections} parts filled by Prima{r.notes ? `, ${r.notes} notes` : ''}
+                  {r.scopeName} · {KIND[r.kind]} · due {dateLabel(r.due)} · {r.filled} of {r.sections} parts filled by Prima
+                  {r.notes ? `, ${r.notes} notes` : ''}
                 </div>
                 {r.status === 'made' && r.missing.length > 0 && <div className="small">Must have, still empty: {r.missing.join(', ')}</div>}
                 <div style={{ marginTop: 4 }}>
@@ -203,7 +215,10 @@ function AutoReportDetail({ id }: { id: string }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       {data.kind === 'department' && data.toCheck && (
         <div className="small muted" data-testid="act-to-check">
-          {data.toCheck.length ? `ACT checks only the parts a person wrote or added: ${data.toCheck.join(', ')}.` : 'Nothing for ACT to check: every part is Prima’s figures from the records.'} {data.fromRecords ? `${data.fromRecords} part${data.fromRecords === 1 ? ' is' : 's are'} Prima’s figures from the records.` : ''}
+          {data.toCheck.length
+            ? `ACT checks only the parts a person wrote or added: ${data.toCheck.join(', ')}.`
+            : 'Nothing for ACT to check: every part is Prima’s figures from the records.'}{' '}
+          {data.fromRecords ? `${data.fromRecords} part${data.fromRecords === 1 ? ' is' : 's are'} Prima’s figures from the records.` : ''}
         </div>
       )}
       {data.sectionsList.map((s, i) => (
@@ -218,26 +233,58 @@ function AutoReportDetail({ id }: { id: string }) {
             {s.hidden && <Chip tone="unknown">Left out</Chip>}
           </div>
           {s.hint && <div className="muted small">Wanted: {s.hint}</div>}
-          {!s.hidden && s.lines.map((l, j) => (
-            <div key={j} className="small">
-              {l}
-            </div>
-          ))}
+          {!s.hidden &&
+            s.lines.map((l, j) => (
+              <div key={j} className="small">
+                {l}
+              </div>
+            ))}
           {s.note && !s.hidden && <div className="small">Note: {s.note}</div>}
-          {!s.hidden && !s.lines.length && !s.note && <div className="muted small">{s.source === 'prima' || !s.source ? 'Prima has no record for this part.' : 'Key in this part.'}</div>}
-          {can && !s.must && (s.source === 'own' ? (
-            <button className="btn btn-sm" style={{ marginTop: 4, marginRight: 6 }} disabled={act.busy} onClick={() => act.run(() => api.autoReportAct('removePart', { id, index: i }), 'Part taken away.')}>
-              Take away
-            </button>
-          ) : (
-            <button className="btn btn-sm" style={{ marginTop: 4, marginRight: 6 }} disabled={act.busy} onClick={() => act.run(() => api.autoReportAct('hide', { id, index: i, hidden: !s.hidden }), s.hidden ? 'Put back.' : 'Left out; next month too.')}>
-              {s.hidden ? 'Put back' : 'Leave out'}
-            </button>
-          ))}
-          {can && !s.hidden &&
+          {!s.hidden && !s.lines.length && !s.note && (
+            <div className="muted small">
+              {s.source === 'prima' || !s.source ? 'Prima has no record for this part.' : 'Key in this part.'}
+            </div>
+          )}
+          {can &&
+            !s.must &&
+            (s.source === 'own' ? (
+              <button
+                className="btn btn-sm"
+                style={{ marginTop: 4, marginRight: 6 }}
+                disabled={act.busy}
+                onClick={() => act.run(() => api.autoReportAct('removePart', { id, index: i }), 'Part taken away.')}
+              >
+                Take away
+              </button>
+            ) : (
+              <button
+                className="btn btn-sm"
+                style={{ marginTop: 4, marginRight: 6 }}
+                disabled={act.busy}
+                onClick={() =>
+                  act.run(
+                    () => api.autoReportAct('hide', { id, index: i, hidden: !s.hidden }),
+                    s.hidden ? 'Put back.' : 'Left out; next month too.',
+                  )
+                }
+              >
+                {s.hidden ? 'Put back' : 'Leave out'}
+              </button>
+            ))}
+          {can &&
+            !s.hidden &&
             (editing === i ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
-                <Named label={`Note for ${s.title}`}><textarea className="input" aria-label={`Note for ${s.title}`} maxLength={data.noteMax} rows={3} value={text} onChange={(e) => setText(e.target.value)} /></Named>
+                <Named label={`Note for ${s.title}`}>
+                  <textarea
+                    className="input"
+                    aria-label={`Note for ${s.title}`}
+                    maxLength={data.noteMax}
+                    rows={3}
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                  />
+                </Named>
                 <div className="row" style={{ gap: 6 }}>
                   <button
                     className="btn btn-primary btn-sm"
@@ -269,7 +316,16 @@ function AutoReportDetail({ id }: { id: string }) {
       ))}
       {can && data.ownParts && data.sectionsList.filter((s) => s.source === 'own').length < data.maxOwn && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Name of your own part"><input className="input" aria-label="Name of your own part" placeholder="Add a part of your own (kept for next month)" maxLength={80} value={own} onChange={(e) => setOwn(e.target.value)} /></Named>
+          <Named label="Name of your own part">
+            <input
+              className="input"
+              aria-label="Name of your own part"
+              placeholder="Add a part of your own (kept for next month)"
+              maxLength={80}
+              value={own}
+              onChange={(e) => setOwn(e.target.value)}
+            />
+          </Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || own.trim().length < 3}
@@ -313,26 +369,63 @@ function AutoReportDetail({ id }: { id: string }) {
                 e.target.value = '';
                 if (!f) return;
                 const rd = new FileReader();
-                rd.onload = () => void act.run(() => api.autoReportAct('upload', { id, name: f.name, data: String(rd.result) }), 'Paper added.');
+                rd.onload = () =>
+                  void act.run(() => api.autoReportAct('upload', { id, name: f.name, data: String(rd.result) }), 'Paper added.');
                 rd.readAsDataURL(f);
               }}
             />
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.autoReportAct('remake', { id }), 'Made again from today’s records.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.autoReportAct('remake', { id }), 'Made again from today’s records.')}
+            >
               Make again
             </button>
           </>
         )}
       </div>
-      {can && data.missing.length > 0 && <div className="small">Key in these parts before sending (the Director Office says they must be there): {data.missing.join(', ')}</div>}
+      {can && data.missing.length > 0 && (
+        <div className="small">
+          Key in these parts before sending (the Director Office says they must be there): {data.missing.join(', ')}
+        </div>
+      )}
       {can && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Note when sending"><input className="input" aria-label="Note when sending" placeholder="Note when sending (optional)" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></Named>
-          <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => act.run(() => api.autoReportAct('send', { id, note }), data.kind === 'client' ? 'Recorded as sent to the client.' : data.kind === 'group' ? 'Sent to the CEO.' : 'Sent to the Director Office.')}>
-            {data.kind === 'client' ? 'Checked: record as sent to the client' : data.kind === 'group' ? 'Checked: send to the CEO' : 'Checked: send'}
+          <Named label="Note when sending">
+            <input
+              className="input"
+              aria-label="Note when sending"
+              placeholder="Note when sending (optional)"
+              value={note}
+              maxLength={300}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy}
+            onClick={() =>
+              act.run(
+                () => api.autoReportAct('send', { id, note }),
+                data.kind === 'client'
+                  ? 'Recorded as sent to the client.'
+                  : data.kind === 'group'
+                    ? 'Sent to the CEO.'
+                    : 'Sent to the Director Office.',
+              )
+            }
+          >
+            {data.kind === 'client'
+              ? 'Checked: record as sent to the client'
+              : data.kind === 'group'
+                ? 'Checked: send to the CEO'
+                : 'Checked: send'}
           </button>
         </div>
       )}
-      {data.kind === 'client' && can && <div className="muted small">Give the downloaded PDF to the client the usual way; Prima does not email clients.</div>}
+      {data.kind === 'client' && can && (
+        <div className="muted small">Give the downloaded PDF to the client the usual way; Prima does not email clients.</div>
+      )}
     </div>
   );
 }
@@ -342,7 +435,12 @@ function ReportSettings() {
   const { data, error } = useLoad(() => api.autoReportAct('layouts', {}) as Promise<Settings>, []);
   const [open, setOpen] = useState<string | null>(null);
   if (error) return <ErrorNotice error={error} />;
-  if (!data) return <div className="muted small" style={{ padding: 12 }}>Opening the report settings…</div>;
+  if (!data)
+    return (
+      <div className="muted small" style={{ padding: 12 }}>
+        Opening the report settings…
+      </div>
+    );
   return (
     <div style={{ padding: '0 12px 12px', display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="muted small">
@@ -352,7 +450,11 @@ function ReportSettings() {
       </div>
       {data.reports.map((r) => (
         <div key={r.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
-          <button className="list-button" style={{ textAlign: 'left', background: 'none', border: 0, padding: 0 }} onClick={() => setOpen(open === r.id ? null : r.id)}>
+          <button
+            className="list-button"
+            style={{ textAlign: 'left', background: 'none', border: 0, padding: 0 }}
+            onClick={() => setOpen(open === r.id ? null : r.id)}
+          >
             <div style={{ fontWeight: 600 }}>{r.name}</div>
             <div className="muted small">
               {r.from} · {KIND[r.kind]} ·{' '}
@@ -373,7 +475,10 @@ function LayoutEditor({ report, canSet, limits }: { report: Settings['reports'][
   const start = report.layout;
   const [parts, setParts] = useState<{ title: string; use: Use }[]>(() => {
     const got = start?.parts.filter((p) => report.primaParts.includes(p.title)) ?? [];
-    return [...got, ...report.primaParts.filter((t) => !got.some((p) => p.title === t)).map((title) => ({ title, use: 'optional' as Use }))];
+    return [
+      ...got,
+      ...report.primaParts.filter((t) => !got.some((p) => p.title === t)).map((title) => ({ title, use: 'optional' as Use })),
+    ];
   });
   const [added, setAdded] = useState(start?.added ?? []);
   const [ownParts, setOwnParts] = useState(start?.ownParts ?? true);
@@ -381,13 +486,21 @@ function LayoutEditor({ report, canSet, limits }: { report: Settings['reports'][
   const USE: Record<Use, string> = { must: 'Must have', optional: 'Optional', off: 'Left out' };
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div className="small" style={{ fontWeight: 600 }}>Parts Prima fills from its records</div>
+      <div className="small" style={{ fontWeight: 600 }}>
+        Parts Prima fills from its records
+      </div>
       {parts.map((p, i) => (
         <div key={p.title} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <span className="small" style={{ flex: '1 1 200px' }}>
             {i + 1}. {p.title}
           </span>
-          <select className="input" aria-label={`Use of ${p.title}`} disabled={!canSet} value={p.use} onChange={(e) => setParts(parts.map((x, j) => (j === i ? { ...x, use: e.target.value as Use } : x)))}>
+          <select
+            className="input"
+            aria-label={`Use of ${p.title}`}
+            disabled={!canSet}
+            value={p.use}
+            onChange={(e) => setParts(parts.map((x, j) => (j === i ? { ...x, use: e.target.value as Use } : x)))}
+          >
             {(Object.keys(USE) as Use[]).map((u) => (
               <option key={u} value={u}>
                 {USE[u]}
@@ -396,14 +509,42 @@ function LayoutEditor({ report, canSet, limits }: { report: Settings['reports'][
           </select>
         </div>
       ))}
-      <div className="small" style={{ fontWeight: 600 }}>Parts the owner keys in</div>
+      <div className="small" style={{ fontWeight: 600 }}>
+        Parts the owner keys in
+      </div>
       {added.length === 0 && <div className="muted small">None added.</div>}
       {added.map((a, i) => (
         <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <Named label={`Added part ${i + 1} name`}><input className="input" aria-label={`Added part ${i + 1} name`} placeholder="Part name" maxLength={80} disabled={!canSet} value={a.title} onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))} /></Named>
-          <Named label={`Added part ${i + 1} what to write`}><input className="input" aria-label={`Added part ${i + 1} what to write`} placeholder="What the owner should write" maxLength={limits.hintMax} disabled={!canSet} value={a.hint} onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, hint: e.target.value } : x)))} /></Named>
+          <Named label={`Added part ${i + 1} name`}>
+            <input
+              className="input"
+              aria-label={`Added part ${i + 1} name`}
+              placeholder="Part name"
+              maxLength={80}
+              disabled={!canSet}
+              value={a.title}
+              onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
+            />
+          </Named>
+          <Named label={`Added part ${i + 1} what to write`}>
+            <input
+              className="input"
+              aria-label={`Added part ${i + 1} what to write`}
+              placeholder="What the owner should write"
+              maxLength={limits.hintMax}
+              disabled={!canSet}
+              value={a.hint}
+              onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, hint: e.target.value } : x)))}
+            />
+          </Named>
           <label className="small">
-            <input type="checkbox" disabled={!canSet} checked={a.must} onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, must: e.target.checked } : x)))} /> Must have
+            <input
+              type="checkbox"
+              disabled={!canSet}
+              checked={a.must}
+              onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, must: e.target.checked } : x)))}
+            />{' '}
+            Must have
           </label>
           {canSet && (
             <button className="btn btn-sm" onClick={() => setAdded(added.filter((_, j) => j !== i))}>
@@ -420,16 +561,32 @@ function LayoutEditor({ report, canSet, limits }: { report: Settings['reports'][
         </div>
       )}
       <label className="small">
-        <input type="checkbox" disabled={!canSet} checked={ownParts} onChange={(e) => setOwnParts(e.target.checked)} /> Owners may add parts of their own
+        <input type="checkbox" disabled={!canSet} checked={ownParts} onChange={(e) => setOwnParts(e.target.checked)} /> Owners may add parts
+        of their own
       </label>
       {canSet && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="What changed"><input className="input" aria-label="What changed" placeholder="What changed (needed)" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="What changed">
+            <input
+              className="input"
+              aria-label="What changed"
+              placeholder="What changed (needed)"
+              maxLength={300}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy}
             onClick={async () => {
-              if (await act.run(() => api.autoReportAct('setLayout', { reportId: report.id, parts, added, ownParts, note }), 'Saved. Unsent reports follow it now, and every report made from now on.')) setNote('');
+              if (
+                await act.run(
+                  () => api.autoReportAct('setLayout', { reportId: report.id, parts, added, ownParts, note }),
+                  'Saved. Unsent reports follow it now, and every report made from now on.',
+                )
+              )
+                setNote('');
             }}
           >
             Save
@@ -437,7 +594,11 @@ function LayoutEditor({ report, canSet, limits }: { report: Settings['reports'][
         </div>
       )}
       <ErrorNotice error={act.error} />
-      {start && <div className="muted small">Last set by {start.by}: {start.note}</div>}
+      {start && (
+        <div className="muted small">
+          Last set by {start.by}: {start.note}
+        </div>
+      )}
     </div>
   );
 }

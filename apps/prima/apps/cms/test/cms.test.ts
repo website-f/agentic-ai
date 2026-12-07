@@ -142,7 +142,17 @@ describe('barrier gates: ANPR checked against the visitor and vehicle systems', 
       { plate: 'WXX 1234', siteIds: ['site-jbk-plaza'], status: 'registered', owner: 'Tenant A' },
       { plate: 'BAD 1', siteIds: [], status: 'blocked', owner: 'Unknown', reason: 'Banned after an incident' },
     ]);
-    l.setVisitors([{ id: 'v-1', siteId: 'site-jbk-plaza', name: 'Sample Visitor', host: 'Level 3 office', plate: 'VBN-55', from: '2026-11-03T00:00:00Z', to: '2026-11-03T04:00:00Z' }]);
+    l.setVisitors([
+      {
+        id: 'v-1',
+        siteId: 'site-jbk-plaza',
+        name: 'Sample Visitor',
+        host: 'Level 3 office',
+        plate: 'VBN-55',
+        from: '2026-11-03T00:00:00Z',
+        to: '2026-11-03T04:00:00Z',
+      },
+    ]);
     return l;
   }
   const read = (plate: string, confidence = 0.95, at = '2026-11-03T01:00:00Z') => ({ cameraId: 'anpr-gate-in', plate, confidence, at });
@@ -177,15 +187,34 @@ describe('barrier gates: ANPR checked against the visitor and vehicle systems', 
   });
 
   it('maps a brand JSON push through its profile, including 0 to 100 confidence', () => {
-    const r = readFromJson({ plate: 'ABC1', confidence: 87, time: '2026-11-03T01:00:00Z', cameraId: 'anpr-gate-in' }, { ...PROFILES.generic, confidenceScale: 100 });
+    const r = readFromJson(
+      { plate: 'ABC1', confidence: 87, time: '2026-11-03T01:00:00Z', cameraId: 'anpr-gate-in' },
+      { ...PROFILES.generic, confidenceScale: 100 },
+    );
     assert.ok(!('refused' in r) && Math.abs(r.confidence - 0.87) < 1e-9);
     assert.ok('refused' in readFromJson({ plate: 'ABC1' }, PROFILES.generic));
   });
 });
 
 describe('vehicle trackers and JPJ driver hours', () => {
-  const fix = (o: Partial<Parameters<typeof fixEvents>[0]> = {}) => ({ trackerId: 'trk-cit-1', at: '2026-11-03T01:00:00Z', lat: 3.1, lon: 101.6, speedKmh: 60, ignition: true, panic: false, ...o });
-  const route = { trackerId: 'trk-cit-1', points: [{ lat: 3.1, lon: 101.6 }, { lat: 3.1, lon: 101.7 }], toleranceM: 500 };
+  const fix = (o: Partial<Parameters<typeof fixEvents>[0]> = {}) => ({
+    trackerId: 'trk-cit-1',
+    at: '2026-11-03T01:00:00Z',
+    lat: 3.1,
+    lon: 101.6,
+    speedKmh: 60,
+    ignition: true,
+    panic: false,
+    ...o,
+  });
+  const route = {
+    trackerId: 'trk-cit-1',
+    points: [
+      { lat: 3.1, lon: 101.6 },
+      { lat: 3.1, lon: 101.7 },
+    ],
+    toleranceM: 500,
+  };
 
   it('raises panic, speeding and off-route, and nothing on a normal fix on the route', () => {
     const { idx } = setup();
@@ -202,7 +231,12 @@ describe('vehicle trackers and JPJ driver hours', () => {
 
   it('checks 8 hours a day and a 30 minute break after 4 hours', () => {
     const d = (s: string, e: string) => ({ driverId: 'd', start: `2026-11-03T${s}:00Z`, end: `2026-11-03T${e}:00Z` });
-    assert.deepEqual(driverHours([d('00:00', '04:00'), d('04:30', '08:30')]), { drivingMin: 480, longestRunMin: 240, overDay: false, noBreak: false });
+    assert.deepEqual(driverHours([d('00:00', '04:00'), d('04:30', '08:30')]), {
+      drivingMin: 480,
+      longestRunMin: 240,
+      overDay: false,
+      noBreak: false,
+    });
     assert.equal(driverHours([d('00:00', '04:00'), d('04:20', '05:00')]).noBreak, true);
     assert.equal(driverHours([d('00:00', '04:00'), d('04:30', '08:30'), d('09:00', '09:30')]).overDay, true);
   });
@@ -305,7 +339,18 @@ describe('the event hub: who CMS tells, and when', () => {
 
   it('keeps information events out of the alarm queue and out of the Prima queue', () => {
     const { hub } = setup();
-    hub.ingest(makeEvent({ id: 'i1', kind: 'GATE_PLATE_ALLOWED', companyId: 'co-jbk', siteId: 'site-jbk-plaza', deviceId: 'anpr-gate-in', source: 't', summary: 'ok', detail: {} }));
+    hub.ingest(
+      makeEvent({
+        id: 'i1',
+        kind: 'GATE_PLATE_ALLOWED',
+        companyId: 'co-jbk',
+        siteId: 'site-jbk-plaza',
+        deviceId: 'anpr-gate-in',
+        source: 't',
+        summary: 'ok',
+        detail: {},
+      }),
+    );
     assert.equal(hub.alarms.size, 0);
     assert.equal(hub.toPrima.length, 0);
   });
@@ -387,7 +432,12 @@ describe('device health', () => {
 
 describe('link to Prima', () => {
   it('signs the batch so Prima can check it, keeps it on failure and clears it on success', async () => {
-    const cfg = { url: 'https://prima.example.invalid/api/integrations/cms/v1/events', directoryUrl: 'https://prima.example.invalid/api/integrations/cms/v1/directory', key: 'k', secret: 's' };
+    const cfg = {
+      url: 'https://prima.example.invalid/api/integrations/cms/v1/events',
+      directoryUrl: 'https://prima.example.invalid/api/integrations/cms/v1/directory',
+      key: 'k',
+      secret: 's',
+    };
     const q = [intrusion()];
     const req = signedRequest({ events: q.map(recordForPrima), closedAlarms: [] }, cfg, T0.getTime());
     assert.equal(verify(req.init.headers, req.init.body, 'k', 's', T0.getTime()), true);
@@ -399,7 +449,11 @@ describe('link to Prima', () => {
     });
     assert.match(thrown.error!, /network/);
     assert.equal(q.length, 1);
-    const ok = await flush(q, [], cfg, async () => ({ ok: true, status: 200, json: async () => ({ received: { events: 1, closedAlarms: 0 }, refused: [] }) }));
+    const ok = await flush(q, [], cfg, async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ received: { events: 1, closedAlarms: 0 }, refused: [] }),
+    }));
     assert.equal(ok.sent, 1);
     assert.equal(q.length, 0);
   });
@@ -414,12 +468,25 @@ describe('link to Prima', () => {
     assert.equal(hub.statusForPrima().devices.find((d) => d.deviceId === 'cam-vault-1')!.state, 'unknown');
     hub.tick();
     assert.equal(hub.statusForPrima().devices.find((d) => d.deviceId === 'cam-vault-1')!.state, 'offline');
-    const cfg = { url: 'https://prima.example.invalid/api/integrations/cms/v1/events', directoryUrl: 'https://prima.example.invalid/d', key: 'k', secret: 's' };
+    const cfg = {
+      url: 'https://prima.example.invalid/api/integrations/cms/v1/events',
+      directoryUrl: 'https://prima.example.invalid/d',
+      key: 'k',
+      secret: 's',
+    };
     let body: { events: unknown[]; status?: { at: string; devices: unknown[] } } | null = null;
-    const r = await flush([], [], cfg, async (_u, init) => {
-      body = JSON.parse(String(init.body));
-      return { ok: true, status: 200, json: async () => ({ received: { events: 0, closedAlarms: 0 }, refused: [] }) };
-    }, newLinkState(), c.now, () => hub.statusForPrima());
+    const r = await flush(
+      [],
+      [],
+      cfg,
+      async (_u, init) => {
+        body = JSON.parse(String(init.body));
+        return { ok: true, status: 200, json: async () => ({ received: { events: 0, closedAlarms: 0 }, refused: [] }) };
+      },
+      newLinkState(),
+      c.now,
+      () => hub.statusForPrima(),
+    );
     assert.equal(r.error, undefined);
     assert.ok(body!.status!.devices.length > 0);
     assert.equal(body!.events.length, 0);
@@ -430,15 +497,30 @@ describe('link to Prima', () => {
   });
 
   it('pulls the directory signed, takes a good one and refuses a bad one without dropping the copy held', async () => {
-    const cfg = primaConfig({ PRIMA_EVENTS_URL: 'https://prima.example.invalid/api/integrations/cms/v1/events', CMS_TO_PRIMA_KEY: 'k', CMS_TO_PRIMA_SECRET: 's' })!;
+    const cfg = primaConfig({
+      PRIMA_EVENTS_URL: 'https://prima.example.invalid/api/integrations/cms/v1/events',
+      CMS_TO_PRIMA_KEY: 'k',
+      CMS_TO_PRIMA_SECRET: 's',
+    })!;
     assert.equal(cfg.directoryUrl, 'https://prima.example.invalid/api/integrations/cms/v1/directory');
-    assert.throws(() => primaConfig({ PRIMA_EVENTS_URL: 'https://x.invalid/e', PRIMA_DIRECTORY_URL: 'http://x.invalid/d', CMS_TO_PRIMA_KEY: 'k', CMS_TO_PRIMA_SECRET: 's' }));
+    assert.throws(() =>
+      primaConfig({
+        PRIMA_EVENTS_URL: 'https://x.invalid/e',
+        PRIMA_DIRECTORY_URL: 'http://x.invalid/d',
+        CMS_TO_PRIMA_KEY: 'k',
+        CMS_TO_PRIMA_SECRET: 's',
+      }),
+    );
     let seen: RequestInit | undefined;
-    const good = await pullDirectory(cfg, async (url, init) => {
-      assert.equal(url, cfg.directoryUrl);
-      seen = init;
-      return { ok: true, status: 200, json: async () => demoDirectory(T0) };
-    }, T0.getTime());
+    const good = await pullDirectory(
+      cfg,
+      async (url, init) => {
+        assert.equal(url, cfg.directoryUrl);
+        seen = init;
+        return { ok: true, status: 200, json: async () => demoDirectory(T0) };
+      },
+      T0.getTime(),
+    );
     assert.ok(good.directory);
     assert.equal(verify(seen!.headers as Record<string, string>, String(seen!.body), 'k', 's', T0.getTime()), true);
     const bad = await pullDirectory(cfg, async () => ({ ok: true, status: 200, json: async () => ({ asOf: 'never' }) }), T0.getTime());
@@ -449,29 +531,67 @@ describe('link to Prima', () => {
 });
 
 describe('Arisha review fixes (2 Nov 2026)', () => {
-  const cfg = { url: 'https://prima.example.invalid/api/integrations/cms/v1/events', directoryUrl: 'https://prima.example.invalid/api/integrations/cms/v1/directory', key: 'k', secret: 's' };
+  const cfg = {
+    url: 'https://prima.example.invalid/api/integrations/cms/v1/events',
+    directoryUrl: 'https://prima.example.invalid/api/integrations/cms/v1/directory',
+    key: 'k',
+    secret: 's',
+  };
 
   it('defect 1: overlapping sends never drop an event queued while a send is running', async () => {
     const state = newLinkState();
     const q = [intrusion(1)];
     let release!: () => void;
-    const slow = () => new Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>((r) => (release = () => r({ ok: true, status: 200, json: async () => ({ received: { events: 1, closedAlarms: 0 }, refused: [] }) })));
+    const slow = () =>
+      new Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>(
+        (r) =>
+          (release = () => r({ ok: true, status: 200, json: async () => ({ received: { events: 1, closedAlarms: 0 }, refused: [] }) })),
+      );
     const first = flush(q, [], cfg, slow, state);
     // While the first send is out: a new event arrives and a second flush is attempted.
     q.push(intrusion(2));
-    const second = await flush(q, [], cfg, async () => ({ ok: true, status: 200, json: async () => ({ received: { events: 2, closedAlarms: 0 } }) }), state);
+    const second = await flush(
+      q,
+      [],
+      cfg,
+      async () => ({ ok: true, status: 200, json: async () => ({ received: { events: 2, closedAlarms: 0 } }) }),
+      state,
+    );
     assert.equal(second.busy, true);
     release();
     assert.equal((await first).sent, 1);
-    assert.deepEqual(q.map((e) => e.id), ['ev-2']);
+    assert.deepEqual(
+      q.map((e) => e.id),
+      ['ev-2'],
+    );
     // Regression: the next send takes the new one.
-    assert.equal((await flush(q, [], cfg, async () => ({ ok: true, status: 200, json: async () => ({ received: { events: 1, closedAlarms: 0 } }) }), state)).sent, 1);
+    assert.equal(
+      (
+        await flush(
+          q,
+          [],
+          cfg,
+          async () => ({ ok: true, status: 200, json: async () => ({ received: { events: 1, closedAlarms: 0 } }) }),
+          state,
+        )
+      ).sent,
+      1,
+    );
     assert.equal(q.length, 0);
   });
 
   it('defect 2: an event naming another site’s device is refused and does not mark that device online', () => {
     const { hub } = setup();
-    const e = makeEvent({ id: 'ev-cross', kind: 'INTRUSION', companyId: 'co-jbk', siteId: 'site-jbk-plaza', deviceId: 'panel-vault', source: 'test', summary: 'x', detail: {} });
+    const e = makeEvent({
+      id: 'ev-cross',
+      kind: 'INTRUSION',
+      companyId: 'co-jbk',
+      siteId: 'site-jbk-plaza',
+      deviceId: 'panel-vault',
+      source: 'test',
+      summary: 'x',
+      detail: {},
+    });
     const r = hub.ingest(e);
     assert.equal(r.stored, false);
     assert.match(r.refused!.join(), /another site/);
@@ -488,26 +608,58 @@ describe('Arisha review fixes (2 Nov 2026)', () => {
     assert.equal(r.stored, true);
     assert.ok(r.alarm);
     assert.equal(r.alarm!.severity, 'critical');
-    assert.deepEqual(hub.toPrima.map((e) => [e.id, e.severity]), [['ev-7', 'critical']]);
+    assert.deepEqual(
+      hub.toPrima.map((e) => [e.id, e.severity]),
+      [['ev-7', 'critical']],
+    );
   });
 
   it('defect 4: an item Prima refuses on a 2xx is kept and retried, then parked for the operator, never silently dropped', async () => {
     const state = newLinkState();
     const q = [intrusion(1), intrusion(2)];
-    const refuseFirst = async () => ({ ok: true, status: 200, json: async () => ({ received: { events: q.length, closedAlarms: 0 }, refused: [{ list: 'events', id: 'ev-1', index: 0, reason: 'site not known for that company' }] }) });
+    const refuseFirst = async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        received: { events: q.length, closedAlarms: 0 },
+        refused: [{ list: 'events', id: 'ev-1', index: 0, reason: 'site not known for that company' }],
+      }),
+    });
     const r = await flush(q, [], cfg, refuseFirst, state);
     assert.deepEqual({ sent: r.sent, refused: r.refused }, { sent: 1, refused: 1 });
-    assert.deepEqual(q.map((e) => e.id), ['ev-1']);
+    assert.deepEqual(
+      q.map((e) => e.id),
+      ['ev-1'],
+    );
     for (let i = 2; i < MAX_REFUSALS; i++) await flush(q, [], cfg, refuseFirst, state);
-    assert.deepEqual(q.map((e) => e.id), ['ev-1']);
+    assert.deepEqual(
+      q.map((e) => e.id),
+      ['ev-1'],
+    );
     const last = await flush(q, [], cfg, refuseFirst, state);
     assert.equal(last.parked, 1);
     assert.equal(q.length, 0);
-    assert.deepEqual(state.parked.map((p) => [p.id, p.attempts]), [['ev-1', MAX_REFUSALS]]);
+    assert.deepEqual(
+      state.parked.map((p) => [p.id, p.attempts]),
+      [['ev-1', MAX_REFUSALS]],
+    );
     // An older answer that names only the index still keeps the right item.
     const q2 = [intrusion(3), intrusion(4)];
-    await flush(q2, [], cfg, async () => ({ ok: true, status: 200, json: async () => ({ received: { events: 2, closedAlarms: 0 }, refused: [{ list: 'events', index: 1, reason: 'x' }] }) }), state);
-    assert.deepEqual(q2.map((e) => e.id), ['ev-4']);
+    await flush(
+      q2,
+      [],
+      cfg,
+      async () => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ received: { events: 2, closedAlarms: 0 }, refused: [{ list: 'events', index: 1, reason: 'x' }] }),
+      }),
+      state,
+    );
+    assert.deepEqual(
+      q2.map((e) => e.id),
+      ['ev-4'],
+    );
   });
 
   it('round 2: a 2xx that is not a valid acknowledgement never clears the queue, and a good one afterwards does', async () => {
@@ -523,17 +675,39 @@ describe('Arisha review fixes (2 Nov 2026)', () => {
       ['counts as text', { received: { events: '2', closedAlarms: '0' } }],
       ['refused not a list', { received: { events: 2, closedAlarms: 0 }, refused: 'none' }],
       ['a refusal naming no list', { received: { events: 2, closedAlarms: 0 }, refused: [{ id: 'ev-5', reason: 'x' }] }],
-      ['a refusal naming an item never sent', { received: { events: 2, closedAlarms: 0 }, refused: [{ list: 'events', id: 'ev-99', reason: 'x' }] }],
-      ['id and index that disagree', { received: { events: 2, closedAlarms: 0 }, refused: [{ list: 'events', id: 'ev-5', index: 1, reason: 'x' }] }],
+      [
+        'a refusal naming an item never sent',
+        { received: { events: 2, closedAlarms: 0 }, refused: [{ list: 'events', id: 'ev-99', reason: 'x' }] },
+      ],
+      [
+        'id and index that disagree',
+        { received: { events: 2, closedAlarms: 0 }, refused: [{ list: 'events', id: 'ev-5', index: 1, reason: 'x' }] },
+      ],
     ];
     for (const [why, body] of bad) {
       const r = await flush(q, closedQ, cfg, answer(body), state);
       assert.equal(r.sent, 0, why);
       assert.match(r.error ?? '', /not a valid acknowledgement/, why);
-      assert.deepEqual(q.map((e) => e.id), ['ev-5', 'ev-6'], why);
+      assert.deepEqual(
+        q.map((e) => e.id),
+        ['ev-5', 'ev-6'],
+        why,
+      );
     }
     // A body that cannot be read at all is kept too.
-    const unreadable = await flush(q, closedQ, cfg, async () => ({ ok: true, status: 200, json: async () => { throw new Error('bad json'); } }), state);
+    const unreadable = await flush(
+      q,
+      closedQ,
+      cfg,
+      async () => ({
+        ok: true,
+        status: 200,
+        json: async () => {
+          throw new Error('bad json');
+        },
+      }),
+      state,
+    );
     assert.equal(unreadable.sent, 0);
     assert.equal(q.length, 2);
     // Nothing above counted as a refusal, so nothing was parked.
@@ -546,7 +720,11 @@ describe('Arisha review fixes (2 Nov 2026)', () => {
 
 describe('HTTP server', () => {
   const OP = 'operator-key-for-tests-only-0001';
-  const cfg: ServerConfig = { operators: new Map([[OP, 'Test Operator']]), gateway: { key: 'gw', secret: 'gw-secret' }, prima: { key: 'pr', secret: 'pr-secret' } };
+  const cfg: ServerConfig = {
+    operators: new Map([[OP, 'Test Operator']]),
+    gateway: { key: 'gw', secret: 'gw-secret' },
+    prima: { key: 'pr', secret: 'pr-secret' },
+  };
 
   async function serve() {
     const dir: Directory = demoDirectory(T0);
@@ -596,12 +774,18 @@ describe('HTTP server', () => {
       await s.post('/ingest/events', { events: [intrusion()] }, cfg.gateway);
       assert.equal((await fetch(`${s.base}/api/state`)).status, 401);
       assert.equal((await fetch(`${s.base}/api/state`, { headers: { authorization: 'Bearer wrong' } })).status, 401);
-      const st = (await (await fetch(`${s.base}/api/state`, { headers: { authorization: `Bearer ${OP}` } })).json()) as { queue: { id: string }[] };
+      const st = (await (await fetch(`${s.base}/api/state`, { headers: { authorization: `Bearer ${OP}` } })).json()) as {
+        queue: { id: string }[];
+      };
       assert.equal(st.queue.length, 1);
       const id = st.queue[0].id;
       const auth = { authorization: `Bearer ${OP}` };
       assert.equal((await s.post(`/api/alarms/${id}/close`, { outcome: 'real' }, undefined, auth)).status, 400);
-      assert.equal((await s.post(`/api/alarms/${id}/close`, { outcome: 'real', note: 'Intruder seen; police called by the company' }, undefined, auth)).status, 200);
+      assert.equal(
+        (await s.post(`/api/alarms/${id}/close`, { outcome: 'real', note: 'Intruder seen; police called by the company' }, undefined, auth))
+          .status,
+        200,
+      );
       assert.equal(s.hub.audit.at(-1)?.operator, 'Test Operator');
     } finally {
       await s.close();
@@ -612,7 +796,8 @@ describe('HTTP server', () => {
     const s = await serve();
     try {
       const auth = { authorization: `Bearer ${OP}` };
-      for (const p of ['/api/gates/gate-main/open', '/api/commands', '/api/panels/panel-plaza/disarm']) assert.equal((await s.post(p, {}, undefined, auth)).status, 404);
+      for (const p of ['/api/gates/gate-main/open', '/api/commands', '/api/panels/panel-plaza/disarm'])
+        assert.equal((await s.post(p, {}, undefined, auth)).status, 404);
     } finally {
       await s.close();
     }
@@ -621,7 +806,11 @@ describe('HTTP server', () => {
   it('reads an ANPR push through the brand profile and refuses oversize bodies', async () => {
     const s = await serve();
     try {
-      const r = await s.post('/ingest/anpr/generic', { plate: 'ZZZ 9', confidence: 0.9, time: T0.toISOString(), cameraId: 'anpr-gate-in' }, cfg.gateway);
+      const r = await s.post(
+        '/ingest/anpr/generic',
+        { plate: 'ZZZ 9', confidence: 0.9, time: T0.toISOString(), cameraId: 'anpr-gate-in' },
+        cfg.gateway,
+      );
       assert.equal(r.status, 200);
       assert.deepEqual(await r.json(), { verdict: 'unknown', kind: 'GATE_PLATE_UNKNOWN' });
       assert.equal((await s.post('/ingest/anpr/nobrand', { plate: 'A' }, cfg.gateway)).status, 404);
@@ -664,7 +853,10 @@ describe('resilience: saved state and restart (masterplan §193)', () => {
       assert.equal(a.state, 'acknowledged');
       assert.equal(a.acknowledgedBy, 'Sample Operator');
       assert.match(a.notes!.at(-1)!.text, /CMS restarted at/);
-      assert.deepEqual(back.audit.map((e) => e.action), ['acknowledge', 'restart']);
+      assert.deepEqual(
+        back.audit.map((e) => e.action),
+        ['acknowledge', 'restart'],
+      );
       assert.equal(back.notifications.length, hub.notifications.length);
       const again = back.ingest(intrusion());
       assert.equal(again.duplicate, true);
@@ -746,12 +938,21 @@ describe('resilience: saved state and restart (masterplan §193)', () => {
       assert.equal(back.closedToPrima.length, 1);
       assert.equal(back.closedToPrima[0], back.alarms.get(alarm!.id), 'the outbox points at the restored alarm');
       assert.equal(back.primaLink.attempts.get('event:x'), 2);
-      const cfg = { url: 'https://prima.example/api/integrations/cms/v1/events', directoryUrl: 'https://prima.example/d', key: 'k', secret: 's' };
+      const cfg = {
+        url: 'https://prima.example/api/integrations/cms/v1/events',
+        directoryUrl: 'https://prima.example/d',
+        key: 'k',
+        secret: 's',
+      };
       let calls = 0;
       const ack = async (_u: string, init: RequestInit) => {
         calls++;
         const b = JSON.parse(String(init.body));
-        return { ok: true, status: 200, json: async () => ({ received: { events: b.events.length, closedAlarms: b.closedAlarms.length }, refused: [] }) };
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({ received: { events: b.events.length, closedAlarms: b.closedAlarms.length }, refused: [] }),
+        };
       };
       await flush(back.toPrima, back.closedToPrima, cfg, ack, back.primaLink);
       await flush(back.toPrima, back.closedToPrima, cfg, ack, back.primaLink);
@@ -808,8 +1009,14 @@ describe('resilience: saved state and restart (masterplan §193)', () => {
       store.save(hub);
       const back = new StateStore(dir);
       const journal = back.readJournal();
-      assert.deepEqual(journal.map((e) => e.action), ['acknowledge', 'escalate:operations_director', 'close:real']);
-      assert.deepEqual(journal.map((e) => e.seq), [1, 2, 3]);
+      assert.deepEqual(
+        journal.map((e) => e.action),
+        ['acknowledge', 'escalate:operations_director', 'close:real'],
+      );
+      assert.deepEqual(
+        journal.map((e) => e.seq),
+        [1, 2, 3],
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -857,7 +1064,11 @@ describe('resilience: saved state and restart (masterplan §193)', () => {
 
   it('answers a change 2xx only after it is saved, and 503 when the save fails', async () => {
     const OP = 'operator-key-for-tests-only-0001';
-    const cfg: ServerConfig = { operators: new Map([[OP, 'Test Operator']]), gateway: { key: 'gw', secret: 'gw-secret' }, prima: { key: 'pr', secret: 'pr-secret' } };
+    const cfg: ServerConfig = {
+      operators: new Map([[OP, 'Test Operator']]),
+      gateway: { key: 'gw', secret: 'gw-secret' },
+      prima: { key: 'pr', secret: 'pr-secret' },
+    };
     const hub = new Hub(demoDirectory(T0), () => T0);
     let saves = 0;
     let fail = false;
@@ -875,7 +1086,11 @@ describe('resilience: saved state and restart (masterplan §193)', () => {
     const base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
     const post = (path: string, body: unknown) => {
       const text = JSON.stringify(body);
-      return fetch(base + path, { method: 'POST', headers: { 'content-type': 'application/json', ...sign(text, 'gw', 'gw-secret', T0.getTime()) }, body: text });
+      return fetch(base + path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...sign(text, 'gw', 'gw-secret', T0.getTime()) },
+        body: text,
+      });
     };
     try {
       assert.equal((await post('/ingest/events', { events: [intrusion(1)] })).status, 200);
@@ -930,7 +1145,11 @@ describe('coverage and response KPIs (masterplan §195)', () => {
 
   it('serves the KPIs to operators only', async () => {
     const OP = 'operator-key-for-tests-only-0001';
-    const cfg: ServerConfig = { operators: new Map([[OP, 'Test Operator']]), gateway: { key: 'gw', secret: 'gw-secret' }, prima: { key: 'pr', secret: 'pr-secret' } };
+    const cfg: ServerConfig = {
+      operators: new Map([[OP, 'Test Operator']]),
+      gateway: { key: 'gw', secret: 'gw-secret' },
+      prima: { key: 'pr', secret: 'pr-secret' },
+    };
     const state = { hub: new Hub(demoDirectory(T0), () => T0), lists: new GateLists(), routes: new Map() };
     const srv = createServer((req, res) => void handler(cfg, state, () => T0.getTime())(req, res));
     await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));

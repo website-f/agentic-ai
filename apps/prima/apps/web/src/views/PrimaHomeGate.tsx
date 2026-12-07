@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { GATE_REFUSAL_LABEL, GATE_REFUSAL_REASONS, VISITOR_ID_KINDS, VISITOR_ID_LABEL, gateKit, type GateHomeAnswer, type GateRefusalReason, type GateVisitKind, type VisitorIdKind } from '@prima/core';
+import {
+  GATE_REFUSAL_LABEL,
+  GATE_REFUSAL_REASONS,
+  VISITOR_ID_KINDS,
+  VISITOR_ID_LABEL,
+  gateKit,
+  type GateHomeAnswer,
+  type GateRefusalReason,
+  type GateVisitKind,
+  type VisitorIdKind,
+} from '@prima/core';
 import { api, type PhotoInput } from '../api';
 import { Chip, ErrorNotice, hhmm, useAction } from '../ui';
 import { deviceNow, loadHomeGate, newClientRef, submit, type HomeGateHeld } from '../duty/offline';
@@ -124,7 +134,12 @@ export function HomeGatePanel({
   const { state, error } = useHomeGate();
   if (error) return <ErrorNotice error={error instanceof Error ? error.message : 'Cannot read the Prima Home gate.'} />;
   if (!state || state.off || !state.held) {
-    if (state?.offline && !state.held) return <div className="notice" data-tone="warn">Prima Home gate: no internet and nothing held on this device yet. Use the paper book and phone the unit.</div>;
+    if (state?.offline && !state.held)
+      return (
+        <div className="notice" data-tone="warn">
+          Prima Home gate: no internet and nothing held on this device yet. Use the paper book and phone the unit.
+        </div>
+      );
     return null;
   }
   const h = state.held;
@@ -134,12 +149,25 @@ export function HomeGatePanel({
     <section className="panel" data-anchor="primahome-gate">
       <div className="panel-head">
         <h3>Gate (Prima Home)</h3>
-        <span className="muted small">{state.offline ? `No internet · held from ${hhmm(new Date(h.syncedAt).toISOString())}` : `${h.passes.length} passes today and tomorrow`}</span>
+        <span className="muted small">
+          {state.offline
+            ? `No internet · held from ${hhmm(new Date(h.syncedAt).toISOString())}`
+            : `${h.passes.length} passes today and tomorrow`}
+        </span>
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {onPanic && <HomePanicPanel panics={h.panics} onOpen={onPanic} />}
-        {!h.primary && <div className="notice" data-tone="warn">This is not the main gate device. It shows the gate read-only; use the main gate device for Prima Home visitors.</div>}
-        {homeUnsure(h, state.offline) && <div className="notice" data-tone="warn">This device cannot be sure passes are still good (offline too long or the clock is off). Check each visitor with the household; entries are flagged.</div>}
+        {!h.primary && (
+          <div className="notice" data-tone="warn">
+            This is not the main gate device. It shows the gate read-only; use the main gate device for Prima Home visitors.
+          </div>
+        )}
+        {homeUnsure(h, state.offline) && (
+          <div className="notice" data-tone="warn">
+            This device cannot be sure passes are still good (offline too long or the clock is off). Check each visitor with the household;
+            entries are flagged.
+          </div>
+        )}
         {h.primary && (
           <div className="big-actions">
             <button className="btn btn-primary" onClick={() => onStart('guest', h, state.offline)}>
@@ -163,7 +191,11 @@ export function HomeGatePanel({
           <h4 style={{ margin: 0 }}>Still inside</h4>
           <span className="muted small">{h.stillInside.length}</span>
         </div>
-        {h.cutOffDue && h.stillInside.length > 0 && <div className="notice" data-tone="warn">Past the {h.settings.cutOffHour}:00 cut-off: the patrol checks each line below.</div>}
+        {h.cutOffDue && h.stillInside.length > 0 && (
+          <div className="notice" data-tone="warn">
+            Past the {h.settings.cutOffHour}:00 cut-off: the patrol checks each line below.
+          </div>
+        )}
         <div className="list">
           {h.stillInside.length === 0 && <div className="empty">No Prima Home visitors inside.</div>}
           {h.stillInside.map((g) => {
@@ -182,11 +214,15 @@ export function HomeGatePanel({
                   {over && <Chip tone="crit">Over the time allowed</Chip>}
                 </div>
                 <div className="row" style={{ gap: 4 }}>
-                  {onEstate && h.primary && h.estate?.access.faceMatch && nowMs - Date.parse(g.inAt) <= 60 * 60_000 && !h.estate.faceChecked.includes(g.ref) && (
-                    <button className="btn btn-sm" data-face-open={g.ref} onClick={() => onEstate('face', h)}>
-                      Face check
-                    </button>
-                  )}
+                  {onEstate &&
+                    h.primary &&
+                    h.estate?.access.faceMatch &&
+                    nowMs - Date.parse(g.inAt) <= 60 * 60_000 &&
+                    !h.estate.faceChecked.includes(g.ref) && (
+                      <button className="btn btn-sm" data-face-open={g.ref} onClick={() => onEstate('face', h)}>
+                        Face check
+                      </button>
+                    )}
                   {h.cutOffDue && (
                     <button className="btn btn-sm" onClick={() => onCheck(g)}>
                       Patrol check
@@ -210,10 +246,18 @@ export function HomeGatePanel({
         {api.mode === 'demo' && 'primaHomeTestPanic' in api && (
           <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
             <span className="muted">Test only, as the resident in Prima Home:</span>
-            <button className="btn btn-sm" data-test-panic onClick={() => void (api as unknown as { primaHomeTestPanic: () => Promise<boolean> }).primaHomeTestPanic()}>
+            <button
+              className="btn btn-sm"
+              data-test-panic
+              onClick={() => void (api as unknown as { primaHomeTestPanic: () => Promise<boolean> }).primaHomeTestPanic()}
+            >
               Press panic
             </button>
-            <button className="btn btn-sm" data-test-report onClick={() => void (api as unknown as { primaHomeTestReport: () => Promise<boolean> }).primaHomeTestReport()}>
+            <button
+              className="btn btn-sm"
+              data-test-report
+              onClick={() => void (api as unknown as { primaHomeTestReport: () => Promise<boolean> }).primaHomeTestReport()}
+            >
               Send a report
             </button>
           </div>
@@ -225,14 +269,32 @@ export function HomeGatePanel({
 
 /** Reads a QR from a photo with the browser's own reader (Chrome on Android); a handheld scanner types into the box. */
 async function readQr(file: File): Promise<string | null> {
-  const BD = (globalThis as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => { detect: (b: ImageBitmap) => Promise<{ rawValue: string }[]> } }).BarcodeDetector;
+  const BD = (
+    globalThis as unknown as {
+      BarcodeDetector?: new (o: { formats: string[] }) => { detect: (b: ImageBitmap) => Promise<{ rawValue: string }[]> };
+    }
+  ).BarcodeDetector;
   if (!BD) return null;
   const found = await new BD({ formats: ['qr_code'] }).detect(await createImageBitmap(file));
   return found[0]?.rawValue ?? null;
 }
 
 /** Step 1 of every Prima Home visit: what kind, which unit, and for an invited guest, the pass check. */
-export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBack }: { kind: GateVisitKind; held: HomeGateHeld; offline: boolean; onGo: (d: HomeDraft) => void; onRefuse: (d: HomeDraft, reason: GateRefusalReason) => void; onBack: () => void }) {
+export function HomeGateStart({
+  kind: first,
+  held,
+  offline,
+  onGo,
+  onRefuse,
+  onBack,
+}: {
+  kind: GateVisitKind;
+  held: HomeGateHeld;
+  offline: boolean;
+  onGo: (d: HomeDraft) => void;
+  onRefuse: (d: HomeDraft, reason: GateRefusalReason) => void;
+  onBack: () => void;
+}) {
   const [startedAt] = useState(() => Date.now());
   const [kind, setKind] = useState<GateVisitKind>(first);
   const [qrText, setQrText] = useState('');
@@ -242,7 +304,12 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
   const [purpose, setPurpose] = useState('');
   const [plate, setPlate] = useState('');
   const [company, setCompany] = useState('');
-  const [check, setCheck] = useState<{ colour: 'green' | 'amber' | 'red'; reasons: string[]; passId: string | null; via: HomeDraft['qr'] } | null>(null);
+  const [check, setCheck] = useState<{
+    colour: 'green' | 'amber' | 'red';
+    reasons: string[];
+    passId: string | null;
+    via: HomeDraft['qr'];
+  } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const unsure = homeUnsure(held, offline);
   const pass = check?.passId ? held.passes.find((p) => p.passId === check.passId) : undefined;
@@ -276,7 +343,12 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
     const r = await gateKit.checkPassAtGate({
       qr: text,
       estateId: held.estateId,
-      keys: held.keys.map((k) => ({ qrKeyId: k.qrKeyId, publicKey: k.publicKey, validFrom: toSec(k.validFrom)!, validTo: toSec(k.validTo) })),
+      keys: held.keys.map((k) => ({
+        qrKeyId: k.qrKeyId,
+        publicKey: k.publicKey,
+        validFrom: toSec(k.validFrom)!,
+        validTo: toSec(k.validTo),
+      })),
       expected: expected(),
       nowMs: Date.now(),
       secondsSinceSync: Math.floor((Date.now() - held.syncedAt) / 1000),
@@ -286,15 +358,26 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
     if (r.claims?.passId.startsWith('rk-') && r.reasons.includes('unknown_pass')) {
       const nowSec = Math.floor(Date.now() / 1000);
       setCheck(null);
-      if (!held.estate?.access.phoneKey) return setMsg('This is a resident phone key, but phone keys are not switched on for this estate. Check the resident as usual.');
-      return setMsg(r.claims.validFrom <= nowSec && nowSec <= r.claims.validTo ? 'Resident phone key: good. Let the resident in; no visitor record is needed.' : 'Resident phone key: expired. Ask the resident to open a new key.');
+      if (!held.estate?.access.phoneKey)
+        return setMsg('This is a resident phone key, but phone keys are not switched on for this estate. Check the resident as usual.');
+      return setMsg(
+        r.claims.validFrom <= nowSec && nowSec <= r.claims.validTo
+          ? 'Resident phone key: good. Let the resident in; no visitor record is needed.'
+          : 'Resident phone key: expired. Ask the resident to open a new key.',
+      );
     }
-    setCheck({ colour: unsure && r.colour === 'green' ? 'amber' : r.colour, reasons: r.reasons, passId: r.claims?.passId ?? null, via: offline ? 'offline_checked' : 'valid' });
+    setCheck({
+      colour: unsure && r.colour === 'green' ? 'amber' : r.colour,
+      reasons: r.reasons,
+      passId: r.claims?.passId ?? null,
+      via: offline ? 'offline_checked' : 'valid',
+    });
   };
   const checkCode = async () => {
     setMsg(null);
     const now = Date.now();
-    if (codeLock.isLocked(now)) return setMsg(`Too many wrong codes. Wait until ${hhmm(new Date(codeLock.lockedUntilMs()).toISOString())}, or treat as a walk-in.`);
+    if (codeLock.isLocked(now))
+      return setMsg(`Too many wrong codes. Wait until ${hhmm(new Date(codeLock.lockedUntilMs()).toISOString())}, or treat as a walk-in.`);
     if (!gateKit.isSixDigitCode(code)) return setMsg('Type the 6-digit code.');
     for (const p of held.passes) {
       if ((await gateKit.hashPassCode(p.codeSalt, code)) === p.codeHash) {
@@ -302,13 +385,25 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
         const used = (held.passUses[p.passId] ?? 0) >= p.entriesAllowed;
         const live = Date.parse(p.validFrom) <= now && now <= Date.parse(p.validTo) && gateKit.withinDaysAndHours(p, now, 480);
         const reasons = [p.status !== 'active' ? 'revoked' : '', used ? 'used_up' : '', live ? '' : 'expired'].filter(Boolean);
-        setCheck({ colour: p.status !== 'active' || used ? 'red' : !live || unsure ? 'amber' : 'green', reasons: reasons.length ? reasons : ['ok'], passId: p.passId, via: 'typed_code' });
+        setCheck({
+          colour: p.status !== 'active' || used ? 'red' : !live || unsure ? 'amber' : 'green',
+          reasons: reasons.length ? reasons : ['ok'],
+          passId: p.passId,
+          via: 'typed_code',
+        });
         return;
       }
     }
     setMsg(codeLock.fail(now) ? 'Too many wrong codes: the code box is locked for a minute.' : 'No pass has this code.');
   };
-  const matches = find.trim().length >= 2 ? held.passes.filter((p) => p.status === 'active' && (p.unitLabel.toUpperCase().includes(find.toUpperCase()) || (p.plate ?? '').includes(find.toUpperCase().replace(/\s/g, '')))) : [];
+  const matches =
+    find.trim().length >= 2
+      ? held.passes.filter(
+          (p) =>
+            p.status === 'active' &&
+            (p.unitLabel.toUpperCase().includes(find.toUpperCase()) || (p.plate ?? '').includes(find.toUpperCase().replace(/\s/g, ''))),
+        )
+      : [];
 
   const draft = (asWalkin: boolean): HomeDraft => ({
     visitKind: asWalkin && isGuest ? 'party' : kind,
@@ -327,7 +422,14 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
     startedAt,
     held,
   });
-  const refuseReason: GateRefusalReason | null = check?.colour === 'red' ? (check.reasons.includes('revoked') ? 'pass_cancelled' : check.reasons.includes('used_up') ? 'pass_used_up' : 'other') : null;
+  const refuseReason: GateRefusalReason | null =
+    check?.colour === 'red'
+      ? check.reasons.includes('revoked')
+        ? 'pass_cancelled'
+        : check.reasons.includes('used_up')
+          ? 'pass_used_up'
+          : 'other'
+      : null;
 
   return (
     <section className="panel">
@@ -338,7 +440,11 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
         </button>
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {offline && <div className="notice" data-tone="warn">No internet: passes are checked on this device. A walk-in falls back to phoning the unit.</div>}
+        {offline && (
+          <div className="notice" data-tone="warn">
+            No internet: passes are checked on this device. A walk-in falls back to phoning the unit.
+          </div>
+        )}
         <label className="field">
           <span className="label">Kind of visit</span>
           <select className="select" value={kind} onChange={(e) => (setKind(e.target.value as GateVisitKind), setCheck(null))}>
@@ -370,7 +476,14 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
                   }}
                 />
               </label>
-              <input className="input mono" placeholder="Or a handheld scanner types here" value={qrText} onChange={(e) => setQrText(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && void checkQr(qrText)} aria-label="QR text" />
+              <input
+                className="input mono"
+                placeholder="Or a handheld scanner types here"
+                value={qrText}
+                onChange={(e) => setQrText(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && void checkQr(qrText)}
+                aria-label="QR text"
+              />
               {qrText && (
                 <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => void checkQr(qrText)}>
                   Check QR
@@ -399,7 +512,15 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
             <div className="field">
               <span className="label">Or the 6-digit code</span>
               <div className="row">
-                <input className="input mono" inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-label="Pass code" style={{ maxWidth: 140 }} />
+                <input
+                  className="input mono"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                  aria-label="Pass code"
+                  style={{ maxWidth: 140 }}
+                />
                 <button className="btn btn-sm" onClick={() => void checkCode()}>
                   Check code
                 </button>
@@ -424,8 +545,18 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
             ))}
             <ErrorNotice error={msg} />
             {check && (
-              <div className="notice" data-tone={check.colour === 'green' ? 'ok' : check.colour === 'amber' ? 'warn' : 'crit'} data-pass-check={check.colour}>
-                <div style={{ fontWeight: 600 }}>{check.colour === 'green' ? 'Pass good: check the ID' : check.colour === 'amber' ? 'Not sure: treat as a walk-in' : 'Do not let in on this pass'}</div>
+              <div
+                className="notice"
+                data-tone={check.colour === 'green' ? 'ok' : check.colour === 'amber' ? 'warn' : 'crit'}
+                data-pass-check={check.colour}
+              >
+                <div style={{ fontWeight: 600 }}>
+                  {check.colour === 'green'
+                    ? 'Pass good: check the ID'
+                    : check.colour === 'amber'
+                      ? 'Not sure: treat as a walk-in'
+                      : 'Do not let in on this pass'}
+                </div>
                 <div className="small">{check.reasons.map((r) => REASON_LABEL[r] ?? r).join(' · ')}</div>
                 {pass && (
                   <div className="small">
@@ -492,15 +623,24 @@ export function HomeGateStart({ kind: first, held, offline, onGo, onRefuse, onBa
                 A resident's car with plate entry agreed. It is not a visitor: let it through.
               </div>
             )}
-            <button className="btn btn-primary" disabled={!unitLabel.trim() || !held.units.some((u) => u.unitLabel === unitLabel.trim())} onClick={() => onGo(draft(false))}>
+            <button
+              className="btn btn-primary"
+              disabled={!unitLabel.trim() || !held.units.some((u) => u.unitLabel === unitLabel.trim())}
+              onClick={() => onGo(draft(false))}
+            >
               Next: record the ID
             </button>
-            {unitLabel && !held.units.some((u) => u.unitLabel === unitLabel.trim()) && <span className="muted small">Not on the unit list.</span>}
+            {unitLabel && !held.units.some((u) => u.unitLabel === unitLabel.trim()) && (
+              <span className="muted small">Not on the unit list.</span>
+            )}
           </>
         )}
         {unit && (unit.noApp || unit.empty || unit.away) && (
           <div className="notice" data-tone="warn">
-            Unit {unit.unitLabel}: {[unit.noApp && 'no app (call the unit)', unit.empty && 'marked empty', unit.away && 'household away'].filter(Boolean).join(', ')}
+            Unit {unit.unitLabel}:{' '}
+            {[unit.noApp && 'no app (call the unit)', unit.empty && 'marked empty', unit.away && 'household away']
+              .filter(Boolean)
+              .join(', ')}
           </div>
         )}
       </div>
@@ -524,7 +664,15 @@ function SignaturePad({ onDone }: { onDone: (p: PhotoInput | null) => void }) {
         width={480}
         height={160}
         aria-label="Resident signs here"
-        style={{ width: '100%', maxWidth: 480, height: 160, border: '1px solid var(--line)', borderRadius: 6, background: '#fff', touchAction: 'none' }}
+        style={{
+          width: '100%',
+          maxWidth: 480,
+          height: 160,
+          border: '1px solid var(--line)',
+          borderRadius: 6,
+          background: '#fff',
+          touchAction: 'none',
+        }}
         onPointerDown={(e) => {
           drawing.current = true;
           const c = e.currentTarget.getContext('2d')!;
@@ -556,7 +704,15 @@ function SignaturePad({ onDone }: { onDone: (p: PhotoInput | null) => void }) {
             g.fillStyle = '#fff';
             g.fillRect(0, 0, bg.width, bg.height);
             g.drawImage(c, 0, 0);
-            onDone({ image: bg.toDataURL('image/jpeg', 0.8), lat: null, lng: null, accuracyM: null, capturedAt: deviceNow(), caption: 'Resident signature', source: 'in_app_camera' });
+            onDone({
+              image: bg.toDataURL('image/jpeg', 0.8),
+              lat: null,
+              lng: null,
+              accuracyM: null,
+              capturedAt: deviceNow(),
+              caption: 'Resident signature',
+              source: 'in_app_camera',
+            });
           }}
         >
           Signed
@@ -602,15 +758,22 @@ export const emptyHomeParts = (d: HomeDraft): HomeParts => ({
 /** Whether the guard may press In, and if not, why. */
 export function homeReady(d: HomeDraft, p: HomeParts, idOk: boolean, offline: boolean): string | null {
   const needsAsk = !d.passId && d.visitKind !== 'official_emergency';
-  if (!idOk && !(p.residentAtGate && p.signature) && !(d.held.settings.noIdRule === 'household_answer' && p.answer === 'yes')) return 'Record the ID, or the resident comes to the gate and signs.';
+  if (!idOk && !(p.residentAtGate && p.signature) && !(d.held.settings.noIdRule === 'household_answer' && p.answer === 'yes'))
+    return 'Record the ID, or the resident comes to the gate and signs.';
   if (p.residentAtGate && !p.signature) return 'The resident signs on the device.';
   if (p.peopleCount < 1 + p.companions.length) return 'The count is less than the people named.';
-  if (p.companions.some((c) => c.name.trim().length < 2 || (c.idKind !== 'child_under_adult' && c.idLast4.replace(/[^A-Za-z0-9]/g, '').length < 4))) return "Record each adult's name and ID.";
+  if (
+    p.companions.some(
+      (c) => c.name.trim().length < 2 || (c.idKind !== 'child_under_adult' && c.idLast4.replace(/[^A-Za-z0-9]/g, '').length < 4),
+    )
+  )
+    return "Record each adult's name and ID.";
   if (needsAsk && !p.residentAtGate) {
     if (d.visitKind === 'contractor' && p.callback) return null;
     if (p.answer === 'yes' || p.answer === 'standing_rule') return null;
     if (p.answer === 'no') return 'The household said no: refuse entry.';
-    if (p.answer === 'no_answer') return d.held.settings.noAnswerRule === 'turn_back' ? 'Nobody answered and the estate rule is to turn back: refuse entry.' : null;
+    if (p.answer === 'no_answer')
+      return d.held.settings.noAnswerRule === 'turn_back' ? 'Nobody answered and the estate rule is to turn back: refuse entry.' : null;
     return offline ? 'No internet: phone the unit, then record the answer.' : 'Ask the household first.';
   }
   return null;
@@ -662,7 +825,11 @@ export function HomeGateParts({
   const call = parts.requestId ? h.calls.find((c) => c.requestId === parts.requestId) : undefined;
 
   return (
-    <div className="field" style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--line)', paddingTop: 10 }} data-anchor="primahome-parts">
+    <div
+      className="field"
+      style={{ display: 'flex', flexDirection: 'column', gap: 10, borderTop: '1px solid var(--line)', paddingTop: 10 }}
+      data-anchor="primahome-parts"
+    >
       <span className="label">
         Prima Home · {KIND_LABEL[draft.visitKind]} · unit {draft.unitLabel}
         {draft.passId ? ` · pass for ${draft.guestName}` : ''}
@@ -670,12 +837,38 @@ export function HomeGateParts({
       {draft.passFlags.length > 0 && <Chip tone="warn">{draft.passFlags.join(', ')}</Chip>}
       <label className="field">
         <span className="label">Number of people coming in (children too)</span>
-        <input className="input" type="number" min={1} max={60} value={parts.peopleCount} onChange={(e) => setParts((p) => ({ ...p, peopleCount: Math.max(1, Number(e.target.value) || 1) }))} style={{ maxWidth: 100 }} />
+        <input
+          className="input"
+          type="number"
+          min={1}
+          max={60}
+          value={parts.peopleCount}
+          onChange={(e) => setParts((p) => ({ ...p, peopleCount: Math.max(1, Number(e.target.value) || 1) }))}
+          style={{ maxWidth: 100 }}
+        />
       </label>
       {parts.companions.map((c, i) => (
         <div key={i} className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-          <input className="input" placeholder="Name as on the ID" value={c.name} onChange={(e) => setParts((p) => ({ ...p, companions: p.companions.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))} />
-          <select className="select" value={c.idKind} onChange={(e) => setParts((p) => ({ ...p, companions: p.companions.map((x, j) => (j === i ? { ...x, idKind: e.target.value as VisitorIdKind | 'child_under_adult' } : x)) }))}>
+          <input
+            className="input"
+            placeholder="Name as on the ID"
+            value={c.name}
+            onChange={(e) =>
+              setParts((p) => ({ ...p, companions: p.companions.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) }))
+            }
+          />
+          <select
+            className="select"
+            value={c.idKind}
+            onChange={(e) =>
+              setParts((p) => ({
+                ...p,
+                companions: p.companions.map((x, j) =>
+                  j === i ? { ...x, idKind: e.target.value as VisitorIdKind | 'child_under_adult' } : x,
+                ),
+              }))
+            }
+          >
             {VISITOR_ID_KINDS.map((k) => (
               <option key={k} value={k}>
                 {VISITOR_ID_LABEL[k]}
@@ -684,21 +877,62 @@ export function HomeGateParts({
             <option value="child_under_adult">Child (under the adult)</option>
           </select>
           {c.idKind !== 'child_under_adult' && (
-            <input className="input mono" placeholder="Last 4 of the ID" maxLength={4} value={c.idLast4} onChange={(e) => setParts((p) => ({ ...p, companions: p.companions.map((x, j) => (j === i ? { ...x, idLast4: e.target.value.toUpperCase() } : x)) }))} style={{ maxWidth: 110 }} />
+            <input
+              className="input mono"
+              placeholder="Last 4 of the ID"
+              maxLength={4}
+              value={c.idLast4}
+              onChange={(e) =>
+                setParts((p) => ({
+                  ...p,
+                  companions: p.companions.map((x, j) => (j === i ? { ...x, idLast4: e.target.value.toUpperCase() } : x)),
+                }))
+              }
+              style={{ maxWidth: 110 }}
+            />
           )}
-          <button className="btn btn-sm btn-ghost" onClick={() => setParts((p) => ({ ...p, companions: p.companions.filter((_, j) => j !== i) }))}>
+          <button
+            className="btn btn-sm btn-ghost"
+            onClick={() => setParts((p) => ({ ...p, companions: p.companions.filter((_, j) => j !== i) }))}
+          >
             Remove
           </button>
         </div>
       ))}
-      <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setParts((p) => ({ ...p, companions: [...p.companions, { name: '', idKind: 'mykad', idLast4: '' }], peopleCount: Math.max(p.peopleCount, p.companions.length + 2) }))}>
+      <button
+        className="btn btn-sm"
+        style={{ alignSelf: 'flex-start' }}
+        onClick={() =>
+          setParts((p) => ({
+            ...p,
+            companions: [...p.companions, { name: '', idKind: 'mykad', idLast4: '' }],
+            peopleCount: Math.max(p.peopleCount, p.companions.length + 2),
+          }))
+        }
+      >
         Add a person in the vehicle
       </button>
       <label className="row small" style={{ gap: 6 }}>
-        <input type="checkbox" checked={parts.residentAtGate} onChange={(e) => setParts((p) => ({ ...p, residentAtGate: e.target.checked, signature: null, answer: e.target.checked ? 'resident_at_gate' : null }))} />
+        <input
+          type="checkbox"
+          checked={parts.residentAtGate}
+          onChange={(e) =>
+            setParts((p) => ({
+              ...p,
+              residentAtGate: e.target.checked,
+              signature: null,
+              answer: e.target.checked ? 'resident_at_gate' : null,
+            }))
+          }
+        />
         No ID: the resident came to the gate to receive the visitor
       </label>
-      {parts.residentAtGate && (parts.signature ? <Chip tone="ok">Resident signed</Chip> : <SignaturePad onDone={(s) => setParts((p) => ({ ...p, signature: s }))} />)}
+      {parts.residentAtGate &&
+        (parts.signature ? (
+          <Chip tone="ok">Resident signed</Chip>
+        ) : (
+          <SignaturePad onDone={(s) => setParts((p) => ({ ...p, signature: s }))} />
+        ))}
       {needsAsk && !parts.residentAtGate && draft.visitKind !== 'contractor' && (
         <div className="field" data-anchor="primahome-ask">
           {!parts.requestId && !offline && (
@@ -726,14 +960,27 @@ export function HomeGateParts({
               className="btn btn-sm"
               disabled={act.busy || !!call}
               style={{ alignSelf: 'flex-start' }}
-              onClick={() => act.run(() => api.gateCallRequest({ requestId: parts.requestId!, unitLabel: draft.unitLabel }), 'Prima Home is calling the unit')}
+              onClick={() =>
+                act.run(
+                  () => api.gateCallRequest({ requestId: parts.requestId!, unitLabel: draft.unitLabel }),
+                  'Prima Home is calling the unit',
+                )
+              }
             >
               {call ? `Call: ${call.outcome}` : 'Call the unit'}
             </button>
           )}
-          {offline && <div className="notice" data-tone="warn">No internet: phone the unit from the guard house phone. A call the visitor makes on their own phone is never accepted.</div>}
+          {offline && (
+            <div className="notice" data-tone="warn">
+              No internet: phone the unit from the guard house phone. A call the visitor makes on their own phone is never accepted.
+            </div>
+          )}
           {(offline || (parts.requestId && !parts.answer && left === 0)) && (
-            <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setParts((p) => ({ ...p, answer: 'no_answer' }))}>
+            <button
+              className="btn btn-sm"
+              style={{ alignSelf: 'flex-start' }}
+              onClick={() => setParts((p) => ({ ...p, answer: 'no_answer' }))}
+            >
               Nobody answered (estate rule: {h.settings.noAnswerRule.replace('_', ' ')})
             </button>
           )}
@@ -743,9 +990,15 @@ export function HomeGateParts({
               {answer?.answeredByRole ? ` (${answer.answeredByRole})` : ''}
             </Chip>
           )}
-          {answer && answer.later.length > 0 && <span className="muted small">Later answers shown, not used: {answer.later.map((l) => l.answer).join(', ')}</span>}
+          {answer && answer.later.length > 0 && (
+            <span className="muted small">Later answers shown, not used: {answer.later.map((l) => l.answer).join(', ')}</span>
+          )}
           {(parts.answer === 'no' || (parts.answer === 'no_answer' && h.settings.noAnswerRule === 'turn_back')) && (
-            <button className="btn btn-sm btn-danger" style={{ alignSelf: 'flex-start' }} onClick={() => onRefuse(parts.answer === 'no' ? 'household_no' : 'no_answer_estate_rule')}>
+            <button
+              className="btn btn-sm btn-danger"
+              style={{ alignSelf: 'flex-start' }}
+              onClick={() => onRefuse(parts.answer === 'no' ? 'household_no' : 'no_answer_estate_rule')}
+            >
               Record refused entry
             </button>
           )}
@@ -754,10 +1007,17 @@ export function HomeGateParts({
       {draft.visitKind === 'contractor' && !parts.residentAtGate && (
         <div className="field">
           <span className="label">Call-back list (B37): whom you called and the answer</span>
-          {h.settings.callbacks.length === 0 && <span className="muted small">The OM has not set a call-back list for this site. Ask the household instead.</span>}
+          {h.settings.callbacks.length === 0 && (
+            <span className="muted small">The OM has not set a call-back list for this site. Ask the household instead.</span>
+          )}
           {h.settings.callbacks.map((c) => (
             <label key={c.id} className="row small" style={{ gap: 6 }}>
-              <input type="radio" name="callback" checked={parts.callback?.contactId === c.id} onChange={() => setParts((p) => ({ ...p, callback: { contactId: c.id, answer: p.callback?.answer ?? '' } }))} />
+              <input
+                type="radio"
+                name="callback"
+                checked={parts.callback?.contactId === c.id}
+                onChange={() => setParts((p) => ({ ...p, callback: { contactId: c.id, answer: p.callback?.answer ?? '' } }))}
+              />
               {c.name} · {c.org}
               {phones && <span className="mono">{h.callbackPhones.find((x) => x.id === c.id)?.phone}</span>}
             </label>
@@ -767,7 +1027,14 @@ export function HomeGateParts({
               {phones ? 'Hide numbers' : 'Show numbers'}
             </button>
           )}
-          {parts.callback && <input className="input" placeholder="What they said" value={parts.callback.answer} onChange={(e) => setParts((p) => ({ ...p, callback: { ...p.callback!, answer: e.target.value } }))} />}
+          {parts.callback && (
+            <input
+              className="input"
+              placeholder="What they said"
+              value={parts.callback.answer}
+              onChange={(e) => setParts((p) => ({ ...p, callback: { ...p.callback!, answer: e.target.value } }))}
+            />
+          )}
         </div>
       )}
       <ErrorNotice error={act.error} />
@@ -796,7 +1063,9 @@ export function HomeEmergencyForm({ held, onDone }: { held: HomeGateHeld; onDone
         </button>
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div className="notice" data-tone="warn">Let them through first. Record as they pass; no ID is asked.</div>
+        <div className="notice" data-tone="warn">
+          Let them through first. Record as they pass; no ID is asked.
+        </div>
         <div className="seg" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }}>
           {['Police', 'Bomba', 'Ambulance', 'Civil defence'].map((s) => (
             <button key={s} aria-pressed={service === s} onClick={() => setService(s)}>
@@ -810,7 +1079,13 @@ export function HomeEmergencyForm({ held, onDone }: { held: HomeGateHeld; onDone
         </label>
         <label className="field">
           <span className="label">Going to (unit, if known)</span>
-          <input className="input" list="ph-units-em" value={unitLabel} onChange={(e) => setUnitLabel(e.target.value.toUpperCase())} placeholder="ESTATE" />
+          <input
+            className="input"
+            list="ph-units-em"
+            value={unitLabel}
+            onChange={(e) => setUnitLabel(e.target.value.toUpperCase())}
+            placeholder="ESTATE"
+          />
           <datalist id="ph-units-em">
             {held.units.map((u) => (
               <option key={u.unitLabel} value={u.unitLabel} />
@@ -833,7 +1108,14 @@ export function HomeEmergencyForm({ held, onDone }: { held: HomeGateHeld; onDone
                     kind: 'vehicle',
                     vehicle: { plate, plateRead: 'typed' },
                     photo: null,
-                    home: { unitLabel: unitLabel.trim() || 'ESTATE', peopleCount: 1, visitKind: 'official_emergency', qr: 'none', handlingMs: Date.now() - startedAt, companions: [] },
+                    home: {
+                      unitLabel: unitLabel.trim() || 'ESTATE',
+                      peopleCount: 1,
+                      visitKind: 'official_emergency',
+                      qr: 'none',
+                      handlingMs: Date.now() - startedAt,
+                      companions: [],
+                    },
                   },
                 }),
               (x) => (x.sent ? `${service} recorded; the OM is told` : 'No internet: saved on this device and sent later'),
@@ -849,7 +1131,19 @@ export function HomeEmergencyForm({ held, onDone }: { held: HomeGateHeld; onDone
 }
 
 /** Refused entry (03, W2.17): kept as its own record and sent to Prima Home as gate.refused (no guard details). */
-export function HomeRefuseForm({ draft, reason: first, visitor, requestId, onDone }: { draft: HomeDraft; reason: GateRefusalReason; visitor?: { name?: string; idKind?: VisitorIdKind | null; idLast4?: string | null } | null; requestId?: string | null; onDone: () => void }) {
+export function HomeRefuseForm({
+  draft,
+  reason: first,
+  visitor,
+  requestId,
+  onDone,
+}: {
+  draft: HomeDraft;
+  reason: GateRefusalReason;
+  visitor?: { name?: string; idKind?: VisitorIdKind | null; idLast4?: string | null } | null;
+  requestId?: string | null;
+  onDone: () => void;
+}) {
   const [reason, setReason] = useState<GateRefusalReason>(first);
   const [note, setNote] = useState('');
   const [staffNo, setStaffNo] = useState('');
@@ -889,7 +1183,18 @@ export function HomeRefuseForm({ draft, reason: first, visitor, requestId, onDon
               () =>
                 submit({
                   kind: 'gateRefuse',
-                  body: { staffNo, pin, clientRef: newClientRef(), reason, note, visitor: visitor ?? null, plate: draft.plate || null, unitLabel: draft.unitLabel || null, passId: draft.passId, requestId: requestId ?? null },
+                  body: {
+                    staffNo,
+                    pin,
+                    clientRef: newClientRef(),
+                    reason,
+                    note,
+                    visitor: visitor ?? null,
+                    plate: draft.plate || null,
+                    unitLabel: draft.unitLabel || null,
+                    passId: draft.passId,
+                    requestId: requestId ?? null,
+                  },
                 }),
               (x) => (x.sent ? 'Refusal recorded' : 'No internet: saved on this device and sent later'),
             );
@@ -947,7 +1252,10 @@ export function HomeInsideCheckForm({ entry, onDone }: { entry: Inside; onDone: 
           className="btn btn-primary"
           disabled={act.busy || !staffNo || pin.length !== 4 || (needNote && note.trim().length < 3)}
           onClick={async () => {
-            const r = await act.run(() => submit({ kind: 'insideCheck', id: entry.id, body: { staffNo, pin, clientRef: newClientRef(), outcome, note } }), (x) => (x.sent ? 'Check recorded' : 'No internet: saved on this device and sent later'));
+            const r = await act.run(
+              () => submit({ kind: 'insideCheck', id: entry.id, body: { staffNo, pin, clientRef: newClientRef(), outcome, note } }),
+              (x) => (x.sent ? 'Check recorded' : 'No internet: saved on this device and sent later'),
+            );
             if (r) onDone();
           }}
         >
@@ -978,9 +1286,19 @@ export function HomeOutParts({
       </span>
       <label className="field">
         <span className="label">People going out</span>
-        <input className="input" type="number" min={0} max={60} value={value.peopleCountOut} onChange={(e) => setValue({ ...value, peopleCountOut: Math.max(0, Number(e.target.value) || 0) })} style={{ maxWidth: 100 }} />
+        <input
+          className="input"
+          type="number"
+          min={0}
+          max={60}
+          value={value.peopleCountOut}
+          onChange={(e) => setValue({ ...value, peopleCountOut: Math.max(0, Number(e.target.value) || 0) })}
+          style={{ maxWidth: 100 }}
+        />
       </label>
-      {value.peopleCountOut !== entry.peopleCount && <Chip tone="warn">Differs from the {entry.peopleCount} who came in: it is flagged</Chip>}
+      {value.peopleCountOut !== entry.peopleCount && (
+        <Chip tone="warn">Differs from the {entry.peopleCount} who came in: it is flagged</Chip>
+      )}
       <label className="row small" style={{ gap: 6 }}>
         <input type="checkbox" checked={value.goods} onChange={(e) => setValue({ ...value, goods: e.target.checked })} />
         Taking goods out (lorry, mover, large item)
@@ -998,8 +1316,20 @@ export function HomeOutParts({
               ))}
             </select>
           </label>
-          {!value.passId && <input className="input" placeholder="Whom you called and what they said" value={value.calledWho} onChange={(e) => setValue({ ...value, calledWho: e.target.value })} />}
-          <input className="input" placeholder="What is going out" value={value.what} onChange={(e) => setValue({ ...value, what: e.target.value })} />
+          {!value.passId && (
+            <input
+              className="input"
+              placeholder="Whom you called and what they said"
+              value={value.calledWho}
+              onChange={(e) => setValue({ ...value, calledWho: e.target.value })}
+            />
+          )}
+          <input
+            className="input"
+            placeholder="What is going out"
+            value={value.what}
+            onChange={(e) => setValue({ ...value, what: e.target.value })}
+          />
         </>
       )}
     </div>
@@ -1020,7 +1350,11 @@ export function homeInput(d: HomeDraft, p: HomeParts, idName: string) {
     answer: p.residentAtGate ? ('resident_at_gate' as const) : d.passId ? null : p.answer,
     receivedByResident: p.residentAtGate,
     peopleCount: p.peopleCount,
-    companions: p.companions.map((c) => ({ name: c.name.trim(), idKind: c.idKind, idLast4: c.idKind === 'child_under_adult' ? null : c.idLast4.replace(/[^A-Za-z0-9]/g, '').slice(-4) })),
+    companions: p.companions.map((c) => ({
+      name: c.name.trim(),
+      idKind: c.idKind,
+      idLast4: c.idKind === 'child_under_adult' ? null : c.idLast4.replace(/[^A-Za-z0-9]/g, '').slice(-4),
+    })),
     timeAllowedMin: d.timeAllowedMin,
     visitKind: d.visitKind,
     qr: d.qr,
@@ -1030,4 +1364,3 @@ export function homeInput(d: HomeDraft, p: HomeParts, idName: string) {
     unsure: d.unsure,
   };
 }
-

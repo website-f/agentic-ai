@@ -11,7 +11,8 @@ const fresh = () => {
   return { ds, store, svc: new PrimaService(store, () => NOW) };
 };
 const shift = { start: '2026-10-01T07:00:00+08:00', end: '2026-10-01T19:00:00+08:00' } as Shift;
-const att = (inAt: string, outAt: string) => ({ clockIn: `2026-10-01T${inAt}:00+08:00`, clockOut: `2026-10-01T${outAt}:00+08:00` }) as Attendance;
+const att = (inAt: string, outAt: string) =>
+  ({ clockIn: `2026-10-01T${inAt}:00+08:00`, clockOut: `2026-10-01T${outAt}:00+08:00` }) as Attendance;
 
 describe('hours paid must match hours recorded (B1b)', () => {
   it('counts a shift inside its times, with a 10-minute grace, less the unpaid rest', () => {
@@ -30,9 +31,14 @@ describe('hours paid must match hours recorded (B1b)', () => {
     const ok = run0.lines.find((l) => l.daysWorked > 5 && l.hours && !l.hours.notCompared)!;
     expect(ok.hours!.match).toBe(true);
     expect(ok.hours!.paid).toBe(ok.hours!.recorded);
-    expect(ok.hours!.normal + ok.hours!.ot + ok.hours!.restDay + ok.hours!.publicHoliday + ok.hours!.leave + ok.hours!.holiday).toBeCloseTo(ok.hours!.paid, 2);
+    expect(ok.hours!.normal + ok.hours!.ot + ok.hours!.restDay + ok.hours!.publicHoliday + ok.hours!.leave + ok.hours!.holiday).toBeCloseTo(
+      ok.hours!.paid,
+      2,
+    );
     // The guard leaves two hours early on one locked shift.
-    const a = (await store.list('attendance', { companyId: 'co-arsh' })).find((x) => x.personId === ok.personId && x.shiftId && x.locked && (x.clockIn ?? '').startsWith('2026-10'))!;
+    const a = (await store.list('attendance', { companyId: 'co-arsh' })).find(
+      (x) => x.personId === ok.personId && x.shiftId && x.locked && (x.clockIn ?? '').startsWith('2026-10'),
+    )!;
     await store.update('attendance', a.id, { clockOut: new Date(Date.parse(a.clockOut!) - 2 * 3_600_000).toISOString() });
     const run = await svc.prepareGuardPay(prep, 'co-arsh', '2026-10');
     const held = run.lines.find((l) => l.personId === ok.personId)!;
@@ -43,8 +49,20 @@ describe('hours paid must match hours recorded (B1b)', () => {
     await expect(svc.guardPayStep(prep, run.id, 'submit')).rejects.toThrow(/Hours paid/);
     // The company excuses the early leave (its own record, reason and proof): the hours match again.
     await store.insert('attendanceFollowUps', {
-      id: 'fu-test-early', companyId: 'co-arsh', siteId: a.siteId, postId: null, shiftId: a.shiftId, attendanceId: a.id, personId: a.personId, date: '2026-10-01',
-      issue: 'EARLY_LEAVE', kind: 'EXCUSED', note: 'Synthetic: sent to hospital, letter attached', by: 'Test', byId: 'u-cm-arsh', at: NOW,
+      id: 'fu-test-early',
+      companyId: 'co-arsh',
+      siteId: a.siteId,
+      postId: null,
+      shiftId: a.shiftId,
+      attendanceId: a.id,
+      personId: a.personId,
+      date: '2026-10-01',
+      issue: 'EARLY_LEAVE',
+      kind: 'EXCUSED',
+      note: 'Synthetic: sent to hospital, letter attached',
+      by: 'Test',
+      byId: 'u-cm-arsh',
+      at: NOW,
     } as never);
     const fixed = (await svc.prepareGuardPay(prep, 'co-arsh', '2026-10')).lines.find((l) => l.personId === ok.personId)!;
     expect(fixed.hours!.match).toBe(true);

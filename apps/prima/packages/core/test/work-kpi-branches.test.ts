@@ -11,14 +11,47 @@ describe('branches and insurance work KPI adapter', () => {
     const data = {
       branches: [
         {
-          id: 'b1', companyId: 'co-a',
-          purchases: [{ id: 'p1', queries: [{ at: at('05', '09:00'), by: 'CM (mock)', byId: 'u-cm', text: '?', answer: { at: at('05', '10:30'), by: 'Branch Mgr (mock)', text: 'ok' } }, { at: at('05', '11:00'), by: 'CM (mock)', byId: 'u-cm', text: '?', answer: null }] }],
-          businessCases: [{ version: 1, by: 'Branch Mgr (mock)', byId: 'u-bm', at: at('04', '09:00'), reviewedBy: 'Finance (mock)', reviewedById: 'u-fin', reviewedAt: at('04', '11:00'), reviewNote: 'ok' }],
+          id: 'b1',
+          companyId: 'co-a',
+          purchases: [
+            {
+              id: 'p1',
+              queries: [
+                {
+                  at: at('05', '09:00'),
+                  by: 'CM (mock)',
+                  byId: 'u-cm',
+                  text: '?',
+                  answer: { at: at('05', '10:30'), by: 'Branch Mgr (mock)', text: 'ok' },
+                },
+                { at: at('05', '11:00'), by: 'CM (mock)', byId: 'u-cm', text: '?', answer: null },
+              ],
+            },
+          ],
+          businessCases: [
+            {
+              version: 1,
+              by: 'Branch Mgr (mock)',
+              byId: 'u-bm',
+              at: at('04', '09:00'),
+              reviewedBy: 'Finance (mock)',
+              reviewedById: 'u-fin',
+              reviewedAt: at('04', '11:00'),
+              reviewNote: 'ok',
+            },
+          ],
         },
       ],
       insuranceClaims: [
         {
-          id: 'ic1', companyId: 'co-a', incidentOn: '2026-11-02', notifiedOn: '2026-11-03', status: 'settled', openedBy: 'Exec (mock)', openedById: 'u-e', docs: [{ name: 'police report', ref: 'r', by: 'Exec (mock)', at: at('03', '09:00') }],
+          id: 'ic1',
+          companyId: 'co-a',
+          incidentOn: '2026-11-02',
+          notifiedOn: '2026-11-03',
+          status: 'settled',
+          openedBy: 'Exec (mock)',
+          openedById: 'u-e',
+          docs: [{ name: 'police report', ref: 'r', by: 'Exec (mock)', at: at('03', '09:00') }],
           accepted: { by: 'CM (mock)', byId: 'u-cm', at: at('05', '09:00'), note: 'ok' },
           received: { bankRef: 'b', on: '2026-11-05', by: 'Finance Exec (mock)', byId: 'u-f', at: at('05', '15:00') },
         },
@@ -33,9 +66,13 @@ describe('branches and insurance work KPI adapter', () => {
     ]);
     // Finance reviews a branch business case: it is Finance's checking, not the company office's.
     expect(co.checking).toEqual([]);
-    expect(dept(r, 'finance').checking).toEqual([expect.objectContaining({ workflow: 'branch_business_case', stage: 'review', medianMinutes: 120 })]);
+    expect(dept(r, 'finance').checking).toEqual([
+      expect.objectContaining({ workflow: 'branch_business_case', stage: 'review', medianMinutes: 120 }),
+    ]);
     expect(co.people.map((p) => p.name)).toEqual(['Branch Mgr (mock)', 'Exec (mock)']);
     expect(co.notTimed.join(' ')).toMatch(/acceptance of an insurance offer/);
-    expect(dept(r, 'finance').work).toEqual([expect.objectContaining({ workflow: 'insurance_claim', stage: 'receive', medianMinutes: 360 })]);
+    expect(dept(r, 'finance').work).toEqual([
+      expect.objectContaining({ workflow: 'insurance_claim', stage: 'receive', medianMinutes: 360 }),
+    ]);
   });
 });

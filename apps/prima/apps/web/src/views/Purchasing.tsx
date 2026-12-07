@@ -20,7 +20,18 @@ import {
   UserFocusIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
-import { RULES, purFlow, purFlowDraft, purStoreItemText, type ProofInput, type PurCategory, type PurCeoWhy, type PurFlow, type PurFlowStep, type PurStoreChoice } from '@prima/core';
+import {
+  RULES,
+  purFlow,
+  purFlowDraft,
+  purStoreItemText,
+  type ProofInput,
+  type PurCategory,
+  type PurCeoWhy,
+  type PurFlow,
+  type PurFlowStep,
+  type PurStoreChoice,
+} from '@prima/core';
 import { api, type PurBoard, type PurRequestInput, type UniformRequests } from '../api';
 import { ProofPicker } from './Proof';
 import { DeliveryProofPanel } from './DeliveryProof';
@@ -35,6 +46,7 @@ import '../styles/biz.css';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { takeScreenTab } from '../screenTarget';
+import { rm } from '../money';
 
 /**
  * Procurement and Inventory (Fauzan, 27 Oct 2026). A group department under the Operations General Manager, monitored by
@@ -51,8 +63,6 @@ type SupRow = PurBoard['suppliers'][number];
 type BuyLine = { stockItemId: string; item: string; qty: number | null; unitPrice: number | null };
 /** One low item, or (audit fix B6, 1 Dec 2026) every low item of a company at once. */
 type BuyMore = { companyId: string; lines: BuyLine[] };
-
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const CATEGORY: Record<PurCategory, string> = {
   UNIFORM: 'Uniforms',
@@ -193,11 +203,16 @@ function FlowChain({ flow, compact }: { flow: PurFlow; compact?: boolean }) {
               <span className="bz-row-meta">{FLOW_DOES[s.key]}</span>
               {s.done && s.done.by && (
                 <span className="bz-row-meta">
-                  <span>{s.state === 'stopped' ? (flow.stopped?.kind === 'rejected' ? 'Rejected by' : 'Cancelled by') : 'Done by'}</span> {s.done.by}, {dateTimeLabel(s.done.at)}
+                  <span>{s.state === 'stopped' ? (flow.stopped?.kind === 'rejected' ? 'Rejected by' : 'Cancelled by') : 'Done by'}</span>{' '}
+                  {s.done.by}, {dateTimeLabel(s.done.at)}
                   {s.done.note ? ` (${s.done.note})` : ''}
                 </span>
               )}
-              {s.nobody && <span className="bz-row-meta bz-pu-flow-warn">Nobody else holds this post, so no one can give this approval as it stands.</span>}
+              {s.nobody && (
+                <span className="bz-row-meta bz-pu-flow-warn">
+                  Nobody else holds this post, so no one can give this approval as it stands.
+                </span>
+              )}
             </span>
             {!compact && <Chip tone={tone}>{label}</Chip>}
           </li>
@@ -265,29 +280,30 @@ export function PurchasingView() {
         sub="Procurement buys all operational and cleaning equipment for the group, under the Operations General Manager."
         actions={
           <>
-          <SopHelp id="equip-purchase" />
-          {(canRaise(data.roles) || data.raiseFor.length > 0) && (
-            <button
-              className="btn btn-primary"
-              onClick={() => {
-                setTab('requests');
-                setNewReq(true);
-              }}
-            >
-              <PlusIcon size={16} weight="bold" aria-hidden="true" />
-              New purchase
-            </button>
-          )}
+            <SopHelp id="equip-purchase" />
+            {(canRaise(data.roles) || data.raiseFor.length > 0) && (
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  setTab('requests');
+                  setNewReq(true);
+                }}
+              >
+                <PlusIcon size={16} weight="bold" aria-hidden="true" />
+                New purchase
+              </button>
+            )}
           </>
         }
       >
         <Help className="bz-note">
-          Every purchase needs {r.quotesNeeded} quotes from approved suppliers and an online or marketplace price check, then the COO and the CEO approve.
-          Nobody approves their own request, and an approver never receives the goods. Finance matches the order, the goods and the e-Invoice before the bill
-          goes into SQL Account. The person who gets an item confirms it in their own details.
+          Every purchase needs {r.quotesNeeded} quotes from approved suppliers and an online or marketplace price check, then the COO and
+          the CEO approve. Nobody approves their own request, and an approver never receives the goods. Finance matches the order, the goods
+          and the e-Invoice before the bill goes into SQL Account. The person who gets an item confirms it in their own details.
         </Help>
         <p className="notice" data-tone="info">
-          A quote more than {r.onlineTolerancePct}% above the online price needs a reason. Uniforms and equipment are never charged to the guard.
+          A quote more than {r.onlineTolerancePct}% above the online price needs a reason. Uniforms and equipment are never charged to the
+          guard.
         </p>
       </PageHead>
 
@@ -324,7 +340,13 @@ export function PurchasingView() {
           icon={<StorefrontIcon size={16} />}
           onClick={() => setTab('suppliers')}
         />
-        <Stat label="Low stock" value={k.lowStock} tone={k.lowStock ? 'warn' : 'ok'} icon={<PackageIcon size={16} />} onClick={() => setTab('store')} />
+        <Stat
+          label="Low stock"
+          value={k.lowStock}
+          tone={k.lowStock ? 'warn' : 'ok'}
+          icon={<PackageIcon size={16} />}
+          onClick={() => setTab('store')}
+        />
       </Stats>
       <div className="bz-pu-strip" aria-label="Store follow-ups">
         {(
@@ -354,7 +376,18 @@ export function PurchasingView() {
       {tab === 'requests' && !buy && isProc(data.roles) && <RestockAll data={data} onBuyMore={setBuy} />}
       {tab === 'requests' && <Requests data={data} form={newReq} setForm={setNewReq} buy={buy} onBuyDone={() => setBuy(null)} />}
       {tab === 'suppliers' && <Suppliers data={data} />}
-      {tab === 'store' && <><Store data={data} onBuyMore={(b) => { setBuy(b); setTab('requests'); }} /><WarrantyClaimsSection source="stock" /></>}
+      {tab === 'store' && (
+        <>
+          <Store
+            data={data}
+            onBuyMore={(b) => {
+              setBuy(b);
+              setTab('requests');
+            }}
+          />
+          <WarrantyClaimsSection source="stock" />
+        </>
+      )}
     </div>
   );
 }
@@ -423,7 +456,9 @@ const PUR_COLUMNS: DtColumn<ReqRow>[] = [
     render: (r) => (
       <>
         {r.waiting ? r.waiting : paidText(r) ? <span className="muted small">{paidText(r)}</span> : '–'}
-        {r.req.po?.expectedOn && r.req.status === 'ordered' && <div className={r.late ? 'small' : 'muted small'}>Delivery due {dateLabel(r.req.po.expectedOn)}</div>}
+        {r.req.po?.expectedOn && r.req.status === 'ordered' && (
+          <div className={r.late ? 'small' : 'muted small'}>Delivery due {dateLabel(r.req.po.expectedOn)}</div>
+        )}
       </>
     ),
   },
@@ -458,12 +493,29 @@ const PUR_FILTERS: DtFilter<ReqRow>[] = [
     ],
     allLabel: 'All purchases',
   },
-  { id: 'status', label: 'Status', value: (r) => r.req.status, options: (Object.keys(STATUS) as ReqRow['req']['status'][]).map((k) => ({ value: k, label: STATUS[k] })) },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => r.req.status,
+    options: (Object.keys(STATUS) as ReqRow['req']['status'][]).map((k) => ({ value: k, label: STATUS[k] })),
+  },
   { id: 'category', label: 'Category', value: (r) => r.req.category, optionLabel: (v) => CATEGORY[v as PurCategory] ?? v },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
 ];
 
-function Requests({ data, form, setForm, buy, onBuyDone }: { data: PurBoard; form: boolean; setForm: (open: boolean) => void; buy: BuyMore | null; onBuyDone: () => void }) {
+function Requests({
+  data,
+  form,
+  setForm,
+  buy,
+  onBuyDone,
+}: {
+  data: PurBoard;
+  form: boolean;
+  setForm: (open: boolean) => void;
+  buy: BuyMore | null;
+  onBuyDone: () => void;
+}) {
   const [open, setOpen] = useState<string | null>(null);
   // P107: the table keeps the Open / finished choice (open first, as before); the card's title follows it.
   const table = useTableState('purchasing.requests', { f: { show: 'open' } });
@@ -525,7 +577,9 @@ function Requests({ data, form, setForm, buy, onBuyDone }: { data: PurBoard; for
       )}
       {(form || buy) && (
         <Drawer
-          title={buy ? (buy.lines.length === 1 ? `Buy more: ${buy.lines[0].item}` : `Restock ${buy.lines.length} store items`) : 'New purchase'}
+          title={
+            buy ? (buy.lines.length === 1 ? `Buy more: ${buy.lines[0].item}` : `Restock ${buy.lines.length} store items`) : 'New purchase'
+          }
           sub="Procurement collects the quotes and checks the online price after you raise it."
           onClose={() => {
             setForm(false);
@@ -551,7 +605,12 @@ function Requests({ data, form, setForm, buy, onBuyDone }: { data: PurBoard; for
 function RequestRow({ r, onOpen }: { r: ReqRow; onOpen: () => void }) {
   const states = flowStates(r.req.status);
   return (
-    <button type="button" className="bz-row bz-pu-req" data-tone={mismatch(r) ? 'crit' : r.canApprove ? 'warn' : undefined} onClick={onOpen}>
+    <button
+      type="button"
+      className="bz-row bz-pu-req"
+      data-tone={mismatch(r) ? 'crit' : r.canApprove ? 'warn' : undefined}
+      onClick={onOpen}
+    >
       <span className="bz-row-main">
         <span className="bz-row-title">{r.req.title}</span>
         <span className="bz-row-meta">
@@ -562,7 +621,11 @@ function RequestRow({ r, onOpen }: { r: ReqRow; onOpen: () => void }) {
           {r.waiting ? ` · waiting for ${r.waiting}` : ''}
           {r.req.po?.expectedOn && r.req.status === 'ordered' ? ` · due ${dateLabel(r.req.po.expectedOn)}` : ''}
           {r.req.status === 'posted' &&
-            (r.paid ? (r.paid.status === 'released' ? ` · paid by Finance ${r.paid.releasedOn ? dateLabel(r.paid.releasedOn) : ''}` : ' · Finance paying') : ' · Finance to pay')}
+            (r.paid
+              ? r.paid.status === 'released'
+                ? ` · paid by Finance ${r.paid.releasedOn ? dateLabel(r.paid.releasedOn) : ''}`
+                : ' · Finance paying'
+              : ' · Finance to pay')}
         </span>
         <span className="bz-pu-track" aria-hidden="true">
           {states.map((s, i) => (
@@ -611,16 +674,34 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
   const sup = (id: string) => data.suppliers.find((s) => s.supplier.id === id)?.supplier.name ?? id;
   const ready = data.suppliers.filter(
     // D2: the group supplier list (kept under PWVSB) serves every company; older company lists still count.
-    (s) => (s.supplier.companyId === r.companyId || s.supplier.companyId === 'pwvsb') && s.state === 'approved' && !r.quotes.some((q) => q.supplierId === s.supplier.id),
+    (s) =>
+      (s.supplier.companyId === r.companyId || s.supplier.companyId === 'pwvsb') &&
+      s.state === 'approved' &&
+      !r.quotes.some((q) => q.supplierId === s.supplier.id),
   );
   const states = flowStates(r.status);
   const facts: [ReactNode, ReactNode][] = [
-    ['Amount', <strong key="a">{rm(row.chosen?.amount ?? r.total)}{row.chosen ? '' : ' estimated'}</strong>],
+    [
+      'Amount',
+      <strong key="a">
+        {rm(row.chosen?.amount ?? r.total)}
+        {row.chosen ? '' : ' estimated'}
+      </strong>,
+    ],
     ['Raised by', `${r.raisedBy}, ${dateLabel(r.at.slice(0, 10))}`],
-    ['Status', <Chip key="s" tone={row.canApprove ? 'warn' : row.tone}>{purStatusText(row)}</Chip>],
+    [
+      'Status',
+      <Chip key="s" tone={row.canApprove ? 'warn' : row.tone}>
+        {purStatusText(row)}
+      </Chip>,
+    ],
   ];
   if (row.waiting) facts.push(['Waiting for', row.waiting]);
-  if (r.po) facts.push(['Purchase order', `PO ${r.po.ref} ${rm(r.po.amount)}${r.po.expectedOn ? `, delivery promised by ${dateLabel(r.po.expectedOn)}` : ''}`]);
+  if (r.po)
+    facts.push([
+      'Purchase order',
+      `PO ${r.po.ref} ${rm(r.po.amount)}${r.po.expectedOn ? `, delivery promised by ${dateLabel(r.po.expectedOn)}` : ''}`,
+    ]);
   if (r.grn)
     facts.push([
       'Received',
@@ -629,13 +710,20 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
       }`,
     ]);
   if (r.invoice)
-    facts.push(['Invoice', `${r.invoice.number} ${rm(r.invoice.amount)}${r.invoice.eInvoiceUuid ? `, e-Invoice ${r.invoice.eInvoiceUuid}` : ', no e-Invoice'}`]);
+    facts.push([
+      'Invoice',
+      `${r.invoice.number} ${rm(r.invoice.amount)}${r.invoice.eInvoiceUuid ? `, e-Invoice ${r.invoice.eInvoiceUuid}` : ', no e-Invoice'}`,
+    ]);
   if (r.posted) facts.push(['SQL Account', r.posted.sqlRef]);
   const history = [
-    ...r.approvals.map((a) => `${a.tier === 'inventory' ? 'Checked' : 'Approved'} by ${a.by}, ${dateLabel(a.at.slice(0, 10))}${a.note ? ` (${a.note})` : ''}`),
+    ...r.approvals.map(
+      (a) =>
+        `${a.tier === 'inventory' ? 'Checked' : 'Approved'} by ${a.by}, ${dateLabel(a.at.slice(0, 10))}${a.note ? ` (${a.note})` : ''}`,
+    ),
     ...(r.rejected ? [`Rejected by ${r.rejected.by}: ${r.rejected.note}`] : []),
     ...(r.rounds ?? []).map(
-      (x, i) => `Round ${i + 1} (${rm(x.total)}) rejected by ${x.rejected.by}: ${x.rejected.note}; corrected by ${x.reopened.by}: ${x.reopened.note}`,
+      (x, i) =>
+        `Round ${i + 1} (${rm(x.total)}) rejected by ${x.rejected.by}: ${x.rejected.note}; corrected by ${x.reopened.by}: ${x.reopened.note}`,
     ),
   ];
   return (
@@ -664,8 +752,11 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
       </section>
       {r.chosenOnline != null && (r.online ?? [])[r.chosenOnline] && (
         <p className="bz-note">
-          <strong>Buying online:</strong> {(r.online ?? [])[r.chosenOnline]!.source} {rm((r.online ?? [])[r.chosenOnline]!.amount)} ({(r.online ?? [])[r.chosenOnline]!.ref})
-          {r.onlinePay ? ` · payment approved by ${r.onlinePay.by} (${r.onlinePay.note})` : ' · Finance approves the payment before it is ordered'}
+          <strong>Buying online:</strong> {(r.online ?? [])[r.chosenOnline]!.source} {rm((r.online ?? [])[r.chosenOnline]!.amount)} (
+          {(r.online ?? [])[r.chosenOnline]!.ref})
+          {r.onlinePay
+            ? ` · payment approved by ${r.onlinePay.by} (${r.onlinePay.note})`
+            : ' · Finance approves the payment before it is ordered'}
         </p>
       )}
       {r.urgent && (
@@ -694,7 +785,11 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
           </button>
         </div>
       )}
-      {row.late && <div className="notice" data-tone="warn">The supplier promised delivery by {dateLabel(r.po!.expectedOn!)}. The goods are not in yet: chase the supplier.</div>}
+      {row.late && (
+        <div className="notice" data-tone="warn">
+          The supplier promised delivery by {dateLabel(r.po!.expectedOn!)}. The goods are not in yet: chase the supplier.
+        </div>
+      )}
 
       {row.paid && (
         <div className="notice" data-tone={row.paid.status === 'released' ? 'info' : 'warn'}>
@@ -705,7 +800,9 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
       )}
       {r.match && (
         <div className="notice" data-tone={r.match.ok ? 'info' : 'warn'}>
-          {r.match.ok ? 'Three-way match passed: order, goods received and e-Invoice agree.' : `Three-way match failed: ${r.match.notes.join(' ')}`}
+          {r.match.ok
+            ? 'Three-way match passed: order, goods received and e-Invoice agree.'
+            : `Three-way match failed: ${r.match.notes.join(' ')}`}
         </div>
       )}
 
@@ -729,7 +826,11 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
                   <td className="num">{l.qty}</td>
                   <td className="num">{rm(l.unitPrice)}</td>
                   {row.lastPaid.some(Boolean) && (
-                    <td className="num small">{row.lastPaid[i] ? `${rm(row.lastPaid[i]!.unitPrice)} (${row.lastPaid[i]!.ref}, ${dateLabel(row.lastPaid[i]!.on)})` : '-'}</td>
+                    <td className="num small">
+                      {row.lastPaid[i]
+                        ? `${rm(row.lastPaid[i]!.unitPrice)} (${row.lastPaid[i]!.ref}, ${dateLabel(row.lastPaid[i]!.on)})`
+                        : '-'}
+                    </td>
                   )}
                   {r.grn && (
                     <td className="num">
@@ -776,7 +877,8 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
           {r.notLowestReason && <p className="bz-note">Not the lowest because: {r.notLowestReason}</p>}
           {r.splitWith && (
             <p className="bz-note">
-              <Chip tone="warn">Possible split</Chip> With {r.splitWith.refs.join(', ')} in the last 14 days it comes to RM{r.splitWith.together.toFixed(2)}, over the RM{r.splitWith.limit.toFixed(2)} limit, so the CEO approves too.
+              <Chip tone="warn">Possible split</Chip> With {r.splitWith.refs.join(', ')} in the last 14 days it comes to RM
+              {r.splitWith.together.toFixed(2)}, over the RM{r.splitWith.limit.toFixed(2)} limit, so the CEO approves too.
             </p>
           )}
           {r.onlineReason && <p className="bz-note">Dearer than online because: {r.onlineReason}</p>}
@@ -802,7 +904,8 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
             <div className="bz-sec-head">
               <h3>Add a supplier quote</h3>
               <span className="bz-sub">
-                {r.quotes.length} of {data.rule.quotesNeeded} quotes · {(r.online ?? []).length ? 'online price checked' : 'online price not checked yet'}
+                {r.quotes.length} of {data.rule.quotesNeeded} quotes ·{' '}
+                {(r.online ?? []).length ? 'online price checked' : 'online price not checked yet'}
               </span>
             </div>
             <div className="bz-form">
@@ -817,10 +920,21 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
                 </Select>
               </F>
               <F label="Quoted amount">
-                <input className="input" placeholder="Quoted amount" inputMode="decimal" value={quote.amount} onChange={(e) => setQuote({ ...quote, amount: e.target.value })} />
+                <input
+                  className="input"
+                  placeholder="Quoted amount"
+                  inputMode="decimal"
+                  value={quote.amount}
+                  onChange={(e) => setQuote({ ...quote, amount: e.target.value })}
+                />
               </F>
               <F label="Quotation ref">
-                <input className="input" placeholder="Quotation ref" value={quote.ref} onChange={(e) => setQuote({ ...quote, ref: e.target.value })} />
+                <input
+                  className="input"
+                  placeholder="Quotation ref"
+                  value={quote.ref}
+                  onChange={(e) => setQuote({ ...quote, ref: e.target.value })}
+                />
               </F>
             </div>
             <ProofPicker site={null} refText={r.ref} items={quoteDoc} onChange={setQuoteDoc} documentsOnly required />
@@ -831,7 +945,13 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
                 onClick={() =>
                   act
                     .run(
-                      () => api.purStep(r.id, 'quote', { supplierId: quote.supplierId, amount: Number(quote.amount), ref: quote.ref, proof: quoteDoc }),
+                      () =>
+                        api.purStep(r.id, 'quote', {
+                          supplierId: quote.supplierId,
+                          amount: Number(quote.amount),
+                          ref: quote.ref,
+                          proof: quoteDoc,
+                        }),
                       'Quote added with the supplier’s document.',
                     )
                     .then((x) => {
@@ -858,7 +978,12 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
                 />
               </F>
               <F label="Listing link or ref">
-                <input className="input" placeholder="Listing link or ref" value={online.ref} onChange={(e) => setOnline({ ...online, ref: e.target.value })} />
+                <input
+                  className="input"
+                  placeholder="Listing link or ref"
+                  value={online.ref}
+                  onChange={(e) => setOnline({ ...online, ref: e.target.value })}
+                />
               </F>
               <F label="Online price for the same items">
                 <input
@@ -878,7 +1003,13 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
                 onClick={() =>
                   act
                     .run(
-                      () => api.purStep(r.id, 'online', { source: online.source, ref: online.ref, amount: Number(online.amount), proof: onlineDoc }),
+                      () =>
+                        api.purStep(r.id, 'online', {
+                          source: online.source,
+                          ref: online.ref,
+                          amount: Number(online.amount),
+                          proof: onlineDoc,
+                        }),
                       'Online price recorded with its screenshot.',
                     )
                     .then((x) => {
@@ -928,13 +1059,19 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
                 )}
                 {urgent && (
                   <F label="Why urgent" span>
-                    <input className="input" placeholder="Why it is urgent (needed)" value={urgentWhy} onChange={(e) => setUrgentWhy(e.target.value)} />
+                    <input
+                      className="input"
+                      placeholder="Why it is urgent (needed)"
+                      value={urgentWhy}
+                      onChange={(e) => setUrgentWhy(e.target.value)}
+                    />
                   </F>
                 )}
               </div>
               {chosen.startsWith('online:') && (
                 <p className="bz-note">
-                  Buying online is allowed up to {rm(data.onlineBuyMax ?? 0)}. Finance approves the payment before you order, and the platform receipt is attached when the invoice is matched.
+                  Buying online is allowed up to {rm(data.onlineBuyMax ?? 0)}. Finance approves the payment before you order, and the
+                  platform receipt is attached when the invoice is matched.
                 </p>
               )}
               <label className="small row" style={{ gap: 6, alignItems: 'center' }}>
@@ -970,17 +1107,31 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
         <section className="bz-act" aria-label="Your decision">
           <h3 className="bz-pu-acth">{row.nextTier === 'inventory' ? 'Inventory Manager check' : 'Your decision'}</h3>
           <F label="Note">
-            <input className="input" placeholder="Comment (needed to approve or reject)" value={note} onChange={(e) => setNote(e.target.value)} />
+            <input
+              className="input"
+              placeholder="Comment (needed to approve or reject)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
           </F>
           <div className="bz-actions">
             <button
               className="btn btn-primary"
               disabled={act.busy || !note.trim()}
-              onClick={() => act.run(() => api.purStep(r.id, 'approve', { note }), row.nextTier === 'inventory' ? 'Checked; it goes to the COO.' : 'Approved.')}
+              onClick={() =>
+                act.run(
+                  () => api.purStep(r.id, 'approve', { note }),
+                  row.nextTier === 'inventory' ? 'Checked; it goes to the COO.' : 'Approved.',
+                )
+              }
             >
               {row.nextTier === 'inventory' ? 'Checked, send to the COO' : 'Approve'}
             </button>
-            <button className="btn btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.purStep(r.id, 'reject', { note }), 'Rejected.')}>
+            <button
+              className="btn btn-decide-no"
+              disabled={act.busy || !note.trim()}
+              onClick={() => act.run(() => api.purStep(r.id, 'reject', { note }), 'Rejected.')}
+            >
               Reject
             </button>
           </div>
@@ -994,7 +1145,11 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
             <input className="input" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} />
           </F>
           <div className="bz-actions">
-            <button className="btn btn-primary btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.purStep(r.id, 'pay_online', { note }), 'Online payment approved.')}>
+            <button
+              className="btn btn-primary btn-decide-yes"
+              disabled={act.busy || !note.trim()}
+              onClick={() => act.run(() => api.purStep(r.id, 'pay_online', { note }), 'Online payment approved.')}
+            >
               Approve paying the online platform
             </button>
           </div>
@@ -1007,7 +1162,11 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
             <input className="input" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
           </F>
           <div className="bz-actions">
-            <button className="btn" disabled={act.busy} onClick={() => act.run(() => api.purStep(r.id, 'urgent_seen', { note }), 'Marked as seen.')}>
+            <button
+              className="btn"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.purStep(r.id, 'urgent_seen', { note }), 'Marked as seen.')}
+            >
               Seen
             </button>
           </div>
@@ -1028,7 +1187,12 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
             <button
               className="btn btn-sm"
               disabled={act.busy || !po.trim()}
-              onClick={() => act.run(() => api.purStep(r.id, 'order', { ref: po, ...(due ? { expectedOn: due } : {}) }), 'Order recorded. Download the Purchase Order to send to the supplier.')}
+              onClick={() =>
+                act.run(
+                  () => api.purStep(r.id, 'order', { ref: po, ...(due ? { expectedOn: due } : {}) }),
+                  'Order recorded. Download the Purchase Order to send to the supplier.',
+                )
+              }
             >
               Order placed
             </button>
@@ -1061,14 +1225,39 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
           <p className="bz-note">Attach a photo or scan of the supplier's DO.</p>
           <details>
             <summary className="small">Some pieces damaged or the wrong item?</summary>
-            <p className="bz-note">Only good pieces go into the store. Damaged and wrong pieces are kept for return to the supplier and show in Finance's invoice match.</p>
+            <p className="bz-note">
+              Only good pieces go into the store. Damaged and wrong pieces are kept for return to the supplier and show in Finance's invoice
+              match.
+            </p>
             <div className="bz-form">
               {r.lines.map((l, i) => (
                 <F key={i} label={l.item} span>
                   <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                    <input className="input num" style={{ maxWidth: 110 }} inputMode="numeric" placeholder="Damaged" aria-label={`Damaged ${l.item}`} value={bad[i].damaged} onChange={(e) => setBad(bad.map((x, j) => (j === i ? { ...x, damaged: e.target.value } : x)))} />
-                    <input className="input num" style={{ maxWidth: 110 }} inputMode="numeric" placeholder="Wrong item" aria-label={`Wrong item ${l.item}`} value={bad[i].wrong} onChange={(e) => setBad(bad.map((x, j) => (j === i ? { ...x, wrong: e.target.value } : x)))} />
-                    <input className="input" placeholder="What is wrong" aria-label={`What is wrong ${l.item}`} value={bad[i].note} onChange={(e) => setBad(bad.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))} />
+                    <input
+                      className="input num"
+                      style={{ maxWidth: 110 }}
+                      inputMode="numeric"
+                      placeholder="Damaged"
+                      aria-label={`Damaged ${l.item}`}
+                      value={bad[i].damaged}
+                      onChange={(e) => setBad(bad.map((x, j) => (j === i ? { ...x, damaged: e.target.value } : x)))}
+                    />
+                    <input
+                      className="input num"
+                      style={{ maxWidth: 110 }}
+                      inputMode="numeric"
+                      placeholder="Wrong item"
+                      aria-label={`Wrong item ${l.item}`}
+                      value={bad[i].wrong}
+                      onChange={(e) => setBad(bad.map((x, j) => (j === i ? { ...x, wrong: e.target.value } : x)))}
+                    />
+                    <input
+                      className="input"
+                      placeholder="What is wrong"
+                      aria-label={`What is wrong ${l.item}`}
+                      value={bad[i].note}
+                      onChange={(e) => setBad(bad.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))}
+                    />
                   </span>
                 </F>
               ))}
@@ -1103,28 +1292,48 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
           <h3 className="bz-pu-acth">Match the invoice</h3>
           <div className="bz-form">
             <F label="Invoice number">
-              <input className="input" placeholder="Invoice number" value={inv.number} onChange={(e) => setInv({ ...inv, number: e.target.value })} />
+              <input
+                className="input"
+                placeholder="Invoice number"
+                value={inv.number}
+                onChange={(e) => setInv({ ...inv, number: e.target.value })}
+              />
             </F>
             <F label="Invoice amount">
-              <input className="input" placeholder="Invoice amount" inputMode="decimal" value={inv.amount} onChange={(e) => setInv({ ...inv, amount: e.target.value })} />
+              <input
+                className="input"
+                placeholder="Invoice amount"
+                inputMode="decimal"
+                value={inv.amount}
+                onChange={(e) => setInv({ ...inv, amount: e.target.value })}
+              />
             </F>
             {r.chosenOnline == null && (
-              <><F label="e-Invoice UUID" span>
-                <input
-                  className="input"
-                  placeholder="e-Invoice UUID (MyInvois)"
-                  value={inv.eInvoiceUuid}
-                  onChange={(e) => setInv({ ...inv, eInvoiceUuid: e.target.value })}
-                />
-              </F>
-              <EInvoiceScan onValue={(uuid) => setInv((cur) => ({ ...cur, eInvoiceUuid: uuid }))} /></>
+              <>
+                <F label="e-Invoice UUID" span>
+                  <input
+                    className="input"
+                    placeholder="e-Invoice UUID (MyInvois)"
+                    value={inv.eInvoiceUuid}
+                    onChange={(e) => setInv({ ...inv, eInvoiceUuid: e.target.value })}
+                  />
+                </F>
+                <EInvoiceScan onValue={(uuid) => setInv((cur) => ({ ...cur, eInvoiceUuid: uuid }))} />
+              </>
             )}
           </div>
           <div className="bz-actions">
             <button
               className="btn btn-sm"
-              disabled={act.busy || !inv.number.trim() || !inv.amount || (r.chosenOnline != null && !receipt.length && !r.receiptDocIds?.length)}
-              onClick={() => act.run(() => api.purStep(r.id, 'invoice', { ...inv, amount: Number(inv.amount), ...(receipt.length ? { proof: receipt } : {}) }), 'Invoice matched.')}
+              disabled={
+                act.busy || !inv.number.trim() || !inv.amount || (r.chosenOnline != null && !receipt.length && !r.receiptDocIds?.length)
+              }
+              onClick={() =>
+                act.run(
+                  () => api.purStep(r.id, 'invoice', { ...inv, amount: Number(inv.amount), ...(receipt.length ? { proof: receipt } : {}) }),
+                  'Invoice matched.',
+                )
+              }
             >
               Match invoice
             </button>
@@ -1138,7 +1347,12 @@ function RequestDetail({ r: row, data }: { r: ReqRow; data: PurBoard }) {
           {r.match?.ok && (
             <>
               <F label="SQL Account ref">
-                <input className="input" placeholder="SQL Account purchase invoice no." value={sqlRef} onChange={(e) => setSqlRef(e.target.value)} />
+                <input
+                  className="input"
+                  placeholder="SQL Account purchase invoice no."
+                  value={sqlRef}
+                  onChange={(e) => setSqlRef(e.target.value)}
+                />
               </F>
               <div className="bz-actions">
                 <button
@@ -1162,13 +1376,21 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
   const act = useAction();
   const companies = data.raiseFor.length ? data.raiseFor : companiesOf(data);
   const [companyId, setCompanyId] = useState(initial?.companyId ?? companies[0]?.id ?? '');
-  const [title, setTitle] = useState(initial ? (initial.lines.length === 1 ? `Restock ${initial.lines[0].item}` : `Restock ${initial.lines.length} store items`) : '');
+  const [title, setTitle] = useState(
+    initial ? (initial.lines.length === 1 ? `Restock ${initial.lines[0].item}` : `Restock ${initial.lines.length} store items`) : '',
+  );
   const [category, setCategory] = useState<PurCategory>('UNIFORM');
   // choice: the picked store item ('stk:<id>' or 'sku:<id>'); stockItemId only when it is the company's own store item.
   const blank = { item: '', stockItemId: '', choice: '', qty: '', unitPrice: '' };
   const [lines, setLines] = useState<(typeof blank)[]>(
     initial?.lines.length
-      ? initial.lines.map((l) => ({ item: l.item, stockItemId: l.stockItemId, choice: `stk:${l.stockItemId}`, qty: l.qty == null ? '' : String(l.qty), unitPrice: l.unitPrice == null ? '' : String(l.unitPrice) }))
+      ? initial.lines.map((l) => ({
+          item: l.item,
+          stockItemId: l.stockItemId,
+          choice: `stk:${l.stockItemId}`,
+          qty: l.qty == null ? '' : String(l.qty),
+          unitPrice: l.unitPrice == null ? '' : String(l.unitPrice),
+        }))
       : [blank],
   );
   // Fitri, 2 Dec 2026 ("why does the Store item dropdown have no options?"): the list comes from the server for the chosen
@@ -1276,10 +1498,22 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
                   <input className="input" placeholder="Item" value={l.item} onChange={(e) => set({ item: e.target.value })} />
                 </F>
                 <F label="Quantity">
-                  <input className="input num" placeholder="Qty" inputMode="numeric" value={l.qty} onChange={(e) => set({ qty: e.target.value })} />
+                  <input
+                    className="input num"
+                    placeholder="Qty"
+                    inputMode="numeric"
+                    value={l.qty}
+                    onChange={(e) => set({ qty: e.target.value })}
+                  />
                 </F>
                 <F label="Estimated unit price">
-                  <input className="input num" placeholder="Est. unit price" inputMode="decimal" value={l.unitPrice} onChange={(e) => set({ unitPrice: e.target.value })} />
+                  <input
+                    className="input num"
+                    placeholder="Est. unit price"
+                    inputMode="decimal"
+                    value={l.unitPrice}
+                    onChange={(e) => set({ unitPrice: e.target.value })}
+                  />
                 </F>
               </div>
               {chosen && (
@@ -1304,7 +1538,9 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
           );
         })}
         {storeLoad.error && <p className="bz-note">The store item list could not be loaded. Type the item.</p>}
-        {!storeLoad.loading && !storeLoad.error && storeLoad.data && !choices.length && <p className="bz-note">No store items for this company yet. Type the item.</p>}
+        {!storeLoad.loading && !storeLoad.error && storeLoad.data && !choices.length && (
+          <p className="bz-note">No store items for this company yet. Type the item.</p>
+        )}
       </section>
       {preview && (
         <section className="bz-sec" aria-label="After you raise it">
@@ -1313,7 +1549,12 @@ function NewRequest({ data, onDone, initial }: { data: PurBoard; onDone: () => v
           <FlowChain flow={preview} compact />
         </section>
       )}
-      {initial && <p className="bz-note">Filled from the low-stock {initial.lines.length === 1 ? 'row' : 'rows'}. Check the quantity and price; nothing is bought until it is quoted and approved.</p>}
+      {initial && (
+        <p className="bz-note">
+          Filled from the low-stock {initial.lines.length === 1 ? 'row' : 'rows'}. Check the quantity and price; nothing is bought until it
+          is quoted and approved.
+        </p>
+      )}
       <ErrorNotice error={act.error} />
       <div className="bz-form-foot">
         {initial && (
@@ -1357,8 +1598,22 @@ const supHasSteps = (row: SupRow) => {
 const SUP_COLUMNS: DtColumn<SupRow>[] = [
   { id: 'name', label: 'Supplier', value: (r) => r.supplier.name, render: (r) => <strong>{r.supplier.name}</strong>, phone: 'title' },
   { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  { id: 'ssm', label: 'SSM number', value: (r) => r.supplier.ssmNo, render: (r) => <span className="mono">{r.supplier.ssmNo}</span>, hideBelow: 1200, phone: 'hidden' },
-  { id: 'category', label: 'Category', value: (r) => r.supplier.categories.map((c) => CATEGORY[c]).join(', '), translate: true, hideBelow: 1300, phone: 'hidden' },
+  {
+    id: 'ssm',
+    label: 'SSM number',
+    value: (r) => r.supplier.ssmNo,
+    render: (r) => <span className="mono">{r.supplier.ssmNo}</span>,
+    hideBelow: 1200,
+    phone: 'hidden',
+  },
+  {
+    id: 'category',
+    label: 'Category',
+    value: (r) => r.supplier.categories.map((c) => CATEGORY[c]).join(', '),
+    translate: true,
+    hideBelow: 1300,
+    phone: 'hidden',
+  },
   {
     id: 'bank',
     label: 'Bank',
@@ -1391,7 +1646,8 @@ const SUP_COLUMNS: DtColumn<SupRow>[] = [
           <div className="small">
             Record: {r.record.orders} order{r.record.orders === 1 ? '' : 's'} · delivered on time {r.record.onTime}, late {r.record.late}
             {r.record.noDate ? `, no promised date ${r.record.noDate}` : ''}
-            {r.record.lateOpen ? ` · ${r.record.lateOpen} open past the date` : ''} · {r.record.damaged} damaged and {r.record.wrong} wrong of {r.record.pieces} pieces
+            {r.record.lateOpen ? ` · ${r.record.lateOpen} open past the date` : ''} · {r.record.damaged} damaged and {r.record.wrong} wrong
+            of {r.record.pieces} pieces
             {r.record.mismatches ? ` · ${r.record.mismatches} invoice mismatch${r.record.mismatches === 1 ? '' : 'es'}` : ''}
           </div>
         )}
@@ -1411,10 +1667,21 @@ const SUP_COLUMNS: DtColumn<SupRow>[] = [
     hideBelow: 1100,
     render: (r) => (r.supplier.reviewedOn ? dateLabel(r.supplier.reviewedOn) : 'never'),
   },
-  { id: 'status', label: 'Status', value: (r) => SUP_STATE[r.state][1], translate: true, render: (r) => <Chip tone={SUP_STATE[r.state][0]}>{SUP_STATE[r.state][1]}</Chip> },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => SUP_STATE[r.state][1],
+    translate: true,
+    render: (r) => <Chip tone={SUP_STATE[r.state][0]}>{SUP_STATE[r.state][1]}</Chip>,
+  },
 ];
 const SUP_FILTERS: DtFilter<SupRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => r.state, options: (Object.keys(SUP_STATE) as SupRow['state'][]).map((k) => ({ value: k, label: SUP_STATE[k][1] })) },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => r.state,
+    options: (Object.keys(SUP_STATE) as SupRow['state'][]).map((k) => ({ value: k, label: SUP_STATE[k][1] })),
+  },
   { id: 'category', label: 'Category', value: (r) => r.supplier.categories, optionLabel: (v) => CATEGORY[v as PurCategory] ?? v },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
 ];
@@ -1443,9 +1710,9 @@ function Suppliers({ data }: { data: PurBoard }) {
         </Toolbar>
       )}
       <p className="notice" data-tone="info">
-        A supplier can quote only when Finance has verified its bank account against a bank letter, it has signed a conflict-of-interest declaration and the
-        anti-bribery acknowledgement (MACC Act s.17A), and its yearly review is current. New suppliers go on one group list: Finance checks them once and
-        every company can buy from them.
+        A supplier can quote only when Finance has verified its bank account against a bank letter, it has signed a conflict-of-interest
+        declaration and the anti-bribery acknowledgement (MACC Act s.17A), and its yearly review is current. New suppliers go on one group
+        list: Finance checks them once and every company can buy from them.
       </p>
       {!data.suppliers.length && (
         <Card>
@@ -1519,13 +1786,15 @@ function SupplierSteps({ s: row, blocking }: { s: SupRow; blocking: boolean }) {
     <div data-no-row-click>
       <div className="bz-pu-sup-acts">
         {row.role === 'finance' && (!s.bank.verifiedOn || (!s.blocked && row.state !== 'approved')) && (
-          <Named label="Check comment"><input
-            className="input"
-            aria-label="Check comment"
-            placeholder="Comment (needed to verify or review; a short one is fine)"
-            value={checkNote}
-            onChange={(e) => setCheckNote(e.target.value)}
-          /></Named>
+          <Named label="Check comment">
+            <input
+              className="input"
+              aria-label="Check comment"
+              placeholder="Comment (needed to verify or review; a short one is fine)"
+              value={checkNote}
+              onChange={(e) => setCheckNote(e.target.value)}
+            />
+          </Named>
         )}
         {company && !s.blocked && (!s.coiDeclaredOn || !s.abcAckOn) && (
           // Recheck T20 (28 Nov 2026): each date is set only with the supplier's signed form attached.
@@ -1551,7 +1820,11 @@ function SupplierSteps({ s: row, blocking }: { s: SupRow; blocking: boolean }) {
             </button>
           )}
           {company && !s.blocked && !s.abcAckOn && (
-            <button className="btn btn-sm" disabled={act.busy || !formProof.length} onClick={() => act.run(() => api.purSupplierStep(s.id, 'abc', '', formProof), 'Anti-bribery acknowledgement recorded.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || !formProof.length}
+              onClick={() => act.run(() => api.purSupplierStep(s.id, 'abc', '', formProof), 'Anti-bribery acknowledgement recorded.')}
+            >
               Anti-bribery signed
             </button>
           )}
@@ -1566,14 +1839,26 @@ function SupplierSteps({ s: row, blocking }: { s: SupRow; blocking: boolean }) {
             </button>
           )}
           {row.role === 'finance' && s.blocked && (
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.purSupplierStep(s.id, 'unblock', ''), 'Supplier unblocked.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.purSupplierStep(s.id, 'unblock', ''), 'Supplier unblocked.')}
+            >
               Unblock
             </button>
           )}
         </div>
         {canBlock && blocking && (
           <div className="bz-pu-block">
-            <Named label="Reason to block"><input className="input" aria-label="Reason to block" placeholder="Reason to block" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="Reason to block">
+              <input
+                className="input"
+                aria-label="Reason to block"
+                placeholder="Reason to block"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
             <button
               className="btn btn-sm btn-danger"
               disabled={act.busy || !note.trim()}
@@ -1635,13 +1920,21 @@ function NewSupplier({ data, onDone }: { data: PurBoard; onDone: () => void }) {
           <input className="input" placeholder="Bank" value={f.bankName} onChange={(e) => setF({ ...f, bankName: e.target.value })} />
         </F>
         <F label="Bank account number">
-          <input className="input" placeholder="Bank account number" inputMode="numeric" value={f.bankAccount} onChange={(e) => setF({ ...f, bankAccount: e.target.value })} />
+          <input
+            className="input"
+            placeholder="Bank account number"
+            inputMode="numeric"
+            value={f.bankAccount}
+            onChange={(e) => setF({ ...f, bankAccount: e.target.value })}
+          />
         </F>
         <label className="row small bz-span">
-          <input type="checkbox" checked={f.coiDeclared} onChange={(e) => setF({ ...f, coiDeclared: e.target.checked })} /> Conflict-of-interest declaration signed
+          <input type="checkbox" checked={f.coiDeclared} onChange={(e) => setF({ ...f, coiDeclared: e.target.checked })} />{' '}
+          Conflict-of-interest declaration signed
         </label>
         <label className="row small bz-span">
-          <input type="checkbox" checked={f.abcAck} onChange={(e) => setF({ ...f, abcAck: e.target.checked })} /> Anti-bribery acknowledgement signed
+          <input type="checkbox" checked={f.abcAck} onChange={(e) => setF({ ...f, abcAck: e.target.checked })} /> Anti-bribery
+          acknowledgement signed
         </label>
       </div>
       <ErrorNotice error={act.error} />
@@ -1692,7 +1985,12 @@ function GoodwillBilling({ data }: { data: PurBoard }) {
                       <tr key={c.companyId}>
                         <td>{c.companyName}</td>
                         <td className="small">
-                          {c.lines.map((l) => `${l.qty} x ${l.itemName} (${l.kind === 'rental' ? 'rental' : 'sale'}${l.unit == null ? ', price not set' : ''})`).join('; ')}
+                          {c.lines
+                            .map(
+                              (l) =>
+                                `${l.qty} x ${l.itemName} (${l.kind === 'rental' ? 'rental' : 'sale'}${l.unit == null ? ', price not set' : ''})`,
+                            )
+                            .join('; ')}
                           {c.notYetReceived > 0 && (
                             <span className="muted">
                               {c.lines.length ? ' · ' : ''}
@@ -1785,11 +2083,17 @@ const STOCK_COLUMNS: DtColumn<StockRow>[] = [
     className: 'small',
     render: (s) => (
       <>
-        <div>{s.item.lastCount ? `${dateLabel(s.item.lastCount.on)}, counted ${s.item.lastCount.counted}, witness ${s.item.lastCount.witness}` : 'Never'}</div>
+        <div>
+          {s.item.lastCount
+            ? `${dateLabel(s.item.lastCount.on)}, counted ${s.item.lastCount.counted}, witness ${s.item.lastCount.witness}`
+            : 'Never'}
+        </div>
         {(s.item.opening && !s.item.opening.confirmed) || s.countDiff !== 0 || s.countDue ? (
           <div className="bz-chips bz-pu-cellchips">
             {s.item.opening && !s.item.opening.confirmed && <Chip tone="warn">Opening stock to confirm</Chip>}
-            {s.countDiff !== 0 && <Chip tone="crit">{s.countDiff > 0 ? `${s.countDiff} more than the record` : `${-s.countDiff} short`}</Chip>}
+            {s.countDiff !== 0 && (
+              <Chip tone="crit">{s.countDiff > 0 ? `${s.countDiff} more than the record` : `${-s.countDiff} short`}</Chip>
+            )}
             {s.countDue && <Chip tone="warn">Count due</Chip>}
           </div>
         ) : null}
@@ -1838,124 +2142,179 @@ function GoodwillPrices({ data }: { data: PurBoard }) {
     <Card title="Goodwill prices and stock value">
       <p className="bz-note">
         Stock value {rm(v.value)}
-        {v.noCost > 0 && ` (${v.noCost} item(s) in stock with no cost yet, not counted)`}. Cost comes from the purchase orders received, or is entered with a reason
-        for opening stock. Selling at or below cost needs the Finance Director. Each change is kept in the audit log.
+        {v.noCost > 0 && ` (${v.noCost} item(s) in stock with no cost yet, not counted)`}. Cost comes from the purchase orders received, or
+        is entered with a reason for opening stock. Selling at or below cost needs the Finance Director. Each change is kept in the audit
+        log.
       </p>
       {rows.length === 0 ? (
         <Empty title="No Goodwill store items yet." />
       ) : (
         <div className="table-wrap">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Item</th>
-              <th className="num">Unit cost</th>
-              <th className="num">Stock value</th>
-              <th>Charged as</th>
-              <th className="num">Rental a month</th>
-              <th className="num">Sale</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ item }) => {
-              const margin = item.salePrice != null && item.unitCost != null ? item.salePrice - item.unitCost : null;
-              const p = item.pendingSale;
-              return (
-                <tr key={item.id}>
-                  <td>
-                    {item.name}
-                    {item.priceSet && <div className="muted small">Price by {item.priceSet.by}: {item.priceSet.reason}</div>}
-                    {item.belowCostOk && <div className="small"><Chip tone="warn">Below cost, approved by {item.belowCostOk.by}</Chip></div>}
-                  </td>
-                  <td className="num">{rm(item.unitCost)}</td>
-                  <td className="num">{item.unitCost == null ? 'not known' : rm(item.onHand * item.unitCost)}</td>
-                  <td>{item.charge ?? 'not set'}</td>
-                  <td className="num">{rm(item.rentalMonthly)}</td>
-                  <td className="num">
-                    {rm(item.salePrice)}
-                    {margin != null && <div className={margin > 0 ? 'muted small' : 'small'}>{margin > 0 ? `profit ${rm(margin)}` : `loss ${rm(-margin)}`}</div>}
-                  </td>
-                  <td>
-                    {p && (
-                      <div className="stack" style={{ minWidth: 220 }}>
-                        <Chip tone="warn">
-                          Waiting for the FD: sale {rm(p.salePrice)}, cost {rm(p.unitCost)} ({p.by})
-                        </Chip>
-                        {data.canApproveBelowCost && (
-                          <>
-                            <input className="input" placeholder="Reason" value={why} onChange={(e) => setWhy(e.target.value)} />
-                            <div className="row">
-                              <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => act.run(() => api.decideGoodwillSale(item.id, { approve: true, reason: why }), 'Approved.')}>
-                                Approve
-                              </button>
-                              <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.decideGoodwillSale(item.id, { approve: false, reason: why }), 'Refused.')}>
-                                Reject
-                              </button>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
-                    {data.canSetGoodwillPrices &&
-                      (open === item.id ? (
-                        <div className="stack" style={{ minWidth: 220 }}>
-                          <Select className="select" aria-label="Charged as" value={f.charge} onChange={(e) => setF({ ...f, charge: e.target.value as '' | 'rental' | 'sale' })}>
-                            <option value="">Charged as (keep)</option>
-                            <option value="rental">Rental</option>
-                            <option value="sale">Sale</option>
-                          </Select>
-                          <input className="input" inputMode="decimal" placeholder="Rental a month (RM)" value={f.rentalMonthly} onChange={(e) => setF({ ...f, rentalMonthly: e.target.value })} />
-                          <input className="input" inputMode="decimal" placeholder="Sale price (RM)" value={f.salePrice} onChange={(e) => setF({ ...f, salePrice: e.target.value })} />
-                          <input className="input" inputMode="decimal" placeholder="Unit cost (RM), opening stock" value={f.unitCost} onChange={(e) => setF({ ...f, unitCost: e.target.value })} />
-                          <input className="input" placeholder="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
-                          <button
-                            className="btn btn-sm btn-primary"
-                            disabled={act.busy}
-                            onClick={() =>
-                              act
-                                .run(
-                                  () =>
-                                    api.setGoodwillPrice(item.id, {
-                                      ...(f.charge ? { charge: f.charge } : {}),
-                                      rentalMonthly: f.rentalMonthly === '' ? null : Number(f.rentalMonthly),
-                                      salePrice: f.salePrice === '' ? null : Number(f.salePrice),
-                                      ...(f.unitCost === (item.unitCost == null ? '' : String(item.unitCost)) ? {} : { unitCost: f.unitCost === '' ? null : Number(f.unitCost) }),
-                                      reason: f.reason,
-                                    }),
-                                  'Saved.',
-                                )
-                                .then((x) => {
-                                  if (x) setOpen(null);
-                                })
-                            }
-                          >
-                            Save
-                          </button>
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th className="num">Unit cost</th>
+                <th className="num">Stock value</th>
+                <th>Charged as</th>
+                <th className="num">Rental a month</th>
+                <th className="num">Sale</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ item }) => {
+                const margin = item.salePrice != null && item.unitCost != null ? item.salePrice - item.unitCost : null;
+                const p = item.pendingSale;
+                return (
+                  <tr key={item.id}>
+                    <td>
+                      {item.name}
+                      {item.priceSet && (
+                        <div className="muted small">
+                          Price by {item.priceSet.by}: {item.priceSet.reason}
                         </div>
-                      ) : (
-                        <button
-                          className="btn btn-sm"
-                          onClick={() => {
-                            setF({
-                              charge: '',
-                              rentalMonthly: item.rentalMonthly == null ? '' : String(item.rentalMonthly),
-                              salePrice: item.salePrice == null ? '' : String(item.salePrice),
-                              unitCost: item.unitCost == null ? '' : String(item.unitCost),
-                              reason: '',
-                            });
-                            setOpen(item.id);
-                          }}
-                        >
-                          Set price
-                        </button>
-                      ))}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+                      )}
+                      {item.belowCostOk && (
+                        <div className="small">
+                          <Chip tone="warn">Below cost, approved by {item.belowCostOk.by}</Chip>
+                        </div>
+                      )}
+                    </td>
+                    <td className="num">{rm(item.unitCost)}</td>
+                    <td className="num">{item.unitCost == null ? 'not known' : rm(item.onHand * item.unitCost)}</td>
+                    <td>{item.charge ?? 'not set'}</td>
+                    <td className="num">{rm(item.rentalMonthly)}</td>
+                    <td className="num">
+                      {rm(item.salePrice)}
+                      {margin != null && (
+                        <div className={margin > 0 ? 'muted small' : 'small'}>
+                          {margin > 0 ? `profit ${rm(margin)}` : `loss ${rm(-margin)}`}
+                        </div>
+                      )}
+                    </td>
+                    <td>
+                      {p && (
+                        <div className="stack" style={{ minWidth: 220 }}>
+                          <Chip tone="warn">
+                            Waiting for the FD: sale {rm(p.salePrice)}, cost {rm(p.unitCost)} ({p.by})
+                          </Chip>
+                          {data.canApproveBelowCost && (
+                            <>
+                              <input className="input" placeholder="Reason" value={why} onChange={(e) => setWhy(e.target.value)} />
+                              <div className="row">
+                                <button
+                                  className="btn btn-sm btn-primary btn-decide-yes"
+                                  disabled={act.busy}
+                                  onClick={() =>
+                                    act.run(() => api.decideGoodwillSale(item.id, { approve: true, reason: why }), 'Approved.')
+                                  }
+                                >
+                                  Approve
+                                </button>
+                                <button
+                                  className="btn btn-sm btn-decide-no"
+                                  disabled={act.busy}
+                                  onClick={() =>
+                                    act.run(() => api.decideGoodwillSale(item.id, { approve: false, reason: why }), 'Refused.')
+                                  }
+                                >
+                                  Reject
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                      {data.canSetGoodwillPrices &&
+                        (open === item.id ? (
+                          <div className="stack" style={{ minWidth: 220 }}>
+                            <Select
+                              className="select"
+                              aria-label="Charged as"
+                              value={f.charge}
+                              onChange={(e) => setF({ ...f, charge: e.target.value as '' | 'rental' | 'sale' })}
+                            >
+                              <option value="">Charged as (keep)</option>
+                              <option value="rental">Rental</option>
+                              <option value="sale">Sale</option>
+                            </Select>
+                            <input
+                              className="input"
+                              inputMode="decimal"
+                              placeholder="Rental a month (RM)"
+                              value={f.rentalMonthly}
+                              onChange={(e) => setF({ ...f, rentalMonthly: e.target.value })}
+                            />
+                            <input
+                              className="input"
+                              inputMode="decimal"
+                              placeholder="Sale price (RM)"
+                              value={f.salePrice}
+                              onChange={(e) => setF({ ...f, salePrice: e.target.value })}
+                            />
+                            <input
+                              className="input"
+                              inputMode="decimal"
+                              placeholder="Unit cost (RM), opening stock"
+                              value={f.unitCost}
+                              onChange={(e) => setF({ ...f, unitCost: e.target.value })}
+                            />
+                            <input
+                              className="input"
+                              placeholder="Reason"
+                              value={f.reason}
+                              onChange={(e) => setF({ ...f, reason: e.target.value })}
+                            />
+                            <button
+                              className="btn btn-sm btn-primary"
+                              disabled={act.busy}
+                              onClick={() =>
+                                act
+                                  .run(
+                                    () =>
+                                      api.setGoodwillPrice(item.id, {
+                                        ...(f.charge ? { charge: f.charge } : {}),
+                                        rentalMonthly: f.rentalMonthly === '' ? null : Number(f.rentalMonthly),
+                                        salePrice: f.salePrice === '' ? null : Number(f.salePrice),
+                                        ...(f.unitCost === (item.unitCost == null ? '' : String(item.unitCost))
+                                          ? {}
+                                          : { unitCost: f.unitCost === '' ? null : Number(f.unitCost) }),
+                                        reason: f.reason,
+                                      }),
+                                    'Saved.',
+                                  )
+                                  .then((x) => {
+                                    if (x) setOpen(null);
+                                  })
+                              }
+                            >
+                              Save
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            className="btn btn-sm"
+                            onClick={() => {
+                              setF({
+                                charge: '',
+                                rentalMonthly: item.rentalMonthly == null ? '' : String(item.rentalMonthly),
+                                salePrice: item.salePrice == null ? '' : String(item.salePrice),
+                                unitCost: item.unitCost == null ? '' : String(item.unitCost),
+                                reason: '',
+                              });
+                              setOpen(item.id);
+                            }}
+                          >
+                            Set price
+                          </button>
+                        ))}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
       <ErrorNotice error={act.error} />
@@ -1980,20 +2339,37 @@ function SkuLink({ item, skus }: { item: PurBoard['stock'][number]['item']; skus
     );
   return (
     <div style={{ display: 'grid', gap: 4, marginTop: 4 }}>
-      <Named label={`Item register type for ${item.name}`}><Select className="select" aria-label={`Item register type for ${item.name}`} value={sku} onChange={(e) => setSku(e.target.value)}>
-        <option value="">Not linked</option>
-        {skus.map((k) => (
-          <option key={k.id} value={k.id}>
-            {k.code} {k.name}
-          </option>
-        ))}
-      </Select></Named>
-      <Named label="Why the link changes"><input className="input" aria-label="Why the link changes" placeholder="Why (needed)" value={why} onChange={(e) => setWhy(e.target.value)} /></Named>
+      <Named label={`Item register type for ${item.name}`}>
+        <Select className="select" aria-label={`Item register type for ${item.name}`} value={sku} onChange={(e) => setSku(e.target.value)}>
+          <option value="">Not linked</option>
+          {skus.map((k) => (
+            <option key={k.id} value={k.id}>
+              {k.code} {k.name}
+            </option>
+          ))}
+        </Select>
+      </Named>
+      <Named label="Why the link changes">
+        <input
+          className="input"
+          aria-label="Why the link changes"
+          placeholder="Why (needed)"
+          value={why}
+          onChange={(e) => setWhy(e.target.value)}
+        />
+      </Named>
       <div className="row" style={{ gap: 4 }}>
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy || why.trim().length < 3}
-          onClick={() => act.run(() => api.purLinkItemSku(item.id, sku || null, why), sku ? 'Linked: each unit received gets an item register ID.' : 'Unlinked.').then((x) => x && setOpen(false))}
+          onClick={() =>
+            act
+              .run(
+                () => api.purLinkItemSku(item.id, sku || null, why),
+                sku ? 'Linked: each unit received gets an item register ID.' : 'Unlinked.',
+              )
+              .then((x) => x && setOpen(false))
+          }
         >
           Save
         </button>
@@ -2006,7 +2382,12 @@ function SkuLink({ item, skus }: { item: PurBoard['stock'][number]['item']; skus
   );
 }
 
-const buyLine = (s: StockRow): BuyLine => ({ stockItemId: s.item.id, item: `${s.item.name}${s.item.size ? ` ${s.item.size}` : ''}`, qty: s.buyMore?.qty ?? null, unitPrice: s.item.unitCost ?? s.buyMore?.lastPrice ?? null });
+const buyLine = (s: StockRow): BuyLine => ({
+  stockItemId: s.item.id,
+  item: `${s.item.name}${s.item.size ? ` ${s.item.size}` : ''}`,
+  qty: s.buyMore?.qty ?? null,
+  unitPrice: s.item.unitCost ?? s.buyMore?.lastPrice ?? null,
+});
 
 /**
  * Audit fix B6 (Fauzan, 1 Dec 2026, "Let Prima fill it"): every store item at or below its reorder level, per company,
@@ -2029,7 +2410,13 @@ function RestockAll({ data, onBuyMore }: { data: PurBoard; onBuyMore: (b: BuyMor
             <div key={id} className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '6px 12px' }}>
               <span>
                 {rows[0].companyName}: {rows.length} {rows.length === 1 ? 'item is' : 'items are'} at or below the reorder level
-                <div className="muted small">{rows.slice(0, 4).map((s) => `${s.item.name}${s.item.size ? ` ${s.item.size}` : ''} (${s.item.onHand})`).join(' · ')}{rows.length > 4 ? ' · …' : ''}. A blank price is typed in; the quotes set the real price.</div>
+                <div className="muted small">
+                  {rows
+                    .slice(0, 4)
+                    .map((s) => `${s.item.name}${s.item.size ? ` ${s.item.size}` : ''} (${s.item.onHand})`)
+                    .join(' · ')}
+                  {rows.length > 4 ? ' · …' : ''}. A blank price is typed in; the quotes set the real price.
+                </div>
               </span>
               <button className="btn btn-sm btn-primary" onClick={() => onBuyMore({ companyId: id, lines: rows.map(buyLine) })}>
                 Restock all in one purchase ({rows.length})
@@ -2059,7 +2446,8 @@ function Store({ data, onBuyMore }: { data: PurBoard; onBuyMore: (b: BuyMore) =>
             </strong>
             {s.item.itemSkuId && (
               <div className="muted small">
-                Serial item: each unit received gets an item register ID ({data.serialSkus.find((k) => k.id === s.item.itemSkuId)?.code ?? s.item.itemSkuId})
+                Serial item: each unit received gets an item register ID (
+                {data.serialSkus.find((k) => k.id === s.item.itemSkuId)?.code ?? s.item.itemSkuId})
               </div>
             )}
           </>
@@ -2081,9 +2469,7 @@ function Store({ data, onBuyMore }: { data: PurBoard; onBuyMore: (b: BuyMore) =>
                 <button
                   className="btn btn-sm"
                   title={s.buyMore.why}
-                  onClick={() =>
-                    onBuyMore({ companyId: s.item.companyId, lines: [buyLine(s)] })
-                  }
+                  onClick={() => onBuyMore({ companyId: s.item.companyId, lines: [buyLine(s)] })}
                 >
                   <ShoppingCartIcon size={14} aria-hidden="true" /> Buy more{s.buyMore.qty ? ` (${s.buyMore.qty})` : ''}
                 </button>
@@ -2153,7 +2539,9 @@ function Store({ data, onBuyMore }: { data: PurBoard; onBuyMore: (b: BuyMore) =>
           The OGM and the Operations Director monitor the store but may start and confirm site supplies requests (23 Nov 2026). */}
       {companiesOf(data).some((c) => c.id === 'goodwill') && <SiteSuppliesPanel hideIfNothing={!company} />}
       {companiesOf(data).some((c) => c.id === 'goodwill') && (
-        <InventoryPanel items={data.stock.filter((s) => s.item.companyId === 'goodwill').map((s) => ({ id: s.item.id, label: s.item.name }))} />
+        <InventoryPanel
+          items={data.stock.filter((s) => s.item.companyId === 'goodwill').map((s) => ({ id: s.item.id, label: s.item.name }))}
+        />
       )}
       {/* P107: the issue form above the issued list (the list is now a full-width table, not a half-width column). */}
       <div className="bz-stack">
@@ -2192,7 +2580,15 @@ function LossLine({ l }: { l: PurBoard['losses'][number] }) {
       <div className="bz-pu-sup-acts">
         {l.canConfirm ? (
           <div className="bz-pu-block">
-            <Named label="Note"><input className="input" aria-label="Note" placeholder="Note (needed to refuse)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="Note">
+              <input
+                className="input"
+                aria-label="Note"
+                placeholder="Note (needed to refuse)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
             <label className="small">
               Cause (Part U17){' '}
               <Select className="select" aria-label="Cause" value={cause} onChange={(e) => setCause(e.target.value)}>
@@ -2206,17 +2602,31 @@ function LossLine({ l }: { l: PurBoard['losses'][number] }) {
             </label>
             {(cause === 'NEGLIGENCE' || cause === 'MISUSE') && (
               <>
-                <span className="muted small">Employment Act 1955 s.24: a damage deduction generally needs the worker’s written agreement or the Labour Director General’s permission; HR reviews it before the pay run.</span>
+                <span className="muted small">
+                  Employment Act 1955 s.24: a damage deduction generally needs the worker’s written agreement or the Labour Director
+                  General’s permission; HR reviews it before the pay run.
+                </span>
                 <ProofPicker site={null} refText="Photo of the damage" items={photo} onChange={setPhoto} documentsOnly />
               </>
             )}
-            <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.confirmStockLoss(l.issue.id, true, note, { ...(cause ? { cause } : {}), photo }), 'Loss confirmed.')}>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={act.busy || !note.trim()}
+              onClick={() =>
+                act.run(() => api.confirmStockLoss(l.issue.id, true, note, { ...(cause ? { cause } : {}), photo }), 'Loss confirmed.')
+              }
+            >
               Confirm
             </button>
             <button
               className="btn btn-sm btn-decide-no"
               disabled={act.busy || !note.trim()}
-              onClick={() => act.run(() => api.confirmStockLoss(l.issue.id, false, note), 'Refused: the item is back on the person until it is returned.')}
+              onClick={() =>
+                act.run(
+                  () => api.confirmStockLoss(l.issue.id, false, note),
+                  'Refused: the item is back on the person until it is returned.',
+                )
+              }
             >
               Reject
             </button>
@@ -2243,16 +2653,30 @@ function CountButton({ itemId, companyId }: { itemId: string; companyId: string 
     );
   return (
     <div className="bz-pu-count">
-      <Named label="Counted"><input className="input num" aria-label="Counted" placeholder="Counted on the shelf" inputMode="numeric" value={counted} onChange={(e) => setCounted(e.target.value)} /></Named>
+      <Named label="Counted">
+        <input
+          className="input num"
+          aria-label="Counted"
+          placeholder="Counted on the shelf"
+          inputMode="numeric"
+          value={counted}
+          onChange={(e) => setCounted(e.target.value)}
+        />
+      </Named>
       <WitnessField id={`cnt-${itemId}`} companyId={companyId} value={witness} onChange={setWitness} />
       <div className="bz-actions">
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy || counted === ''}
           onClick={() =>
-            act.run(() => api.stockCount(itemId, Number(counted), witness), 'Count recorded. A difference stays shown until it is explained.').then((x) => {
-              if (x) setOpen(false);
-            })
+            act
+              .run(
+                () => api.stockCount(itemId, Number(counted), witness),
+                'Count recorded. A difference stays shown until it is explained.',
+              )
+              .then((x) => {
+                if (x) setOpen(false);
+              })
           }
         >
           Record count
@@ -2291,7 +2715,8 @@ function handoverText(i: Issue): string {
 }
 
 type IssueRow = PurBoard['issues'][number];
-const issueStateText = (i: Issue) => (i.disputed ? 'Disputed' : !i.acknowledged ? (i.handover ? handoverStage(i) : 'Not confirmed') : 'Confirmed');
+const issueStateText = (i: Issue) =>
+  i.disputed ? 'Disputed' : !i.acknowledged ? (i.handover ? handoverStage(i) : 'Not confirmed') : 'Confirmed';
 const issueStateKey = (i: Issue) => (i.disputed ? 'disputed' : !i.acknowledged ? 'unconfirmed' : 'confirmed');
 function IssueChip({ i }: { i: Issue }) {
   return <Chip tone={i.disputed ? 'crit' : !i.acknowledged ? 'warn' : 'ok'}>{issueStateText(i)}</Chip>;
@@ -2314,7 +2739,14 @@ const ISSUE_COLUMNS: DtColumn<IssueRow>[] = [
       </>
     ),
   },
-  { id: 'serial', label: 'Serial', value: (t) => t.issue.serial, render: (t) => (t.issue.serial ? <span className="mono">{t.issue.serial}</span> : '–'), hideBelow: 1300, phone: 'hidden' },
+  {
+    id: 'serial',
+    label: 'Serial',
+    value: (t) => t.issue.serial,
+    render: (t) => (t.issue.serial ? <span className="mono">{t.issue.serial}</span> : '–'),
+    hideBelow: 1300,
+    phone: 'hidden',
+  },
   {
     id: 'state',
     label: 'Status',
@@ -2323,7 +2755,9 @@ const ISSUE_COLUMNS: DtColumn<IssueRow>[] = [
     render: (t) => (
       <>
         <IssueChip i={t.issue} />
-        {t.issue.acknowledged && t.issue.confirmedAt && <div className="muted small">confirmed {dateLabel(t.issue.confirmedAt.slice(0, 10))}</div>}
+        {t.issue.acknowledged && t.issue.confirmedAt && (
+          <div className="muted small">confirmed {dateLabel(t.issue.confirmedAt.slice(0, 10))}</div>
+        )}
         {t.issue.handover && <div className="muted small">{handoverText(t.issue)}</div>}
         {t.issue.disputed && <div className="bz-pu-warn">The person says: {t.issue.disputed.note}</div>}
       </>
@@ -2492,7 +2926,11 @@ function IssueForm({ data }: { data: PurBoard }) {
   const goodwillStore = companyId === 'goodwill';
   const central = new Set(['pwvsb', 'merdeka', 'goodwill']);
   const people = data.people
-    .filter((p) => (goodwillStore ? !central.has(p.companyId) : p.companyId === companyId) && (!find || p.name.toLowerCase().includes(find.toLowerCase())))
+    .filter(
+      (p) =>
+        (goodwillStore ? !central.has(p.companyId) : p.companyId === companyId) &&
+        (!find || p.name.toLowerCase().includes(find.toLowerCase())),
+    )
     .slice(0, 50);
   const stock = data.stock.filter((s) => s.item.companyId === companyId);
   // A Goodwill item goes store -> Operations Manager -> patrolling officer -> guard (Fauzan, 2 Nov 2026).
@@ -2545,7 +2983,12 @@ function IssueForm({ data }: { data: PurBoard }) {
             <input className="input num" placeholder="Qty" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />
           </F>
           <F label="Serial number">
-            <input className="input" placeholder="Serial number (radios, bodycams, devices)" value={serial} onChange={(e) => setSerial(e.target.value)} />
+            <input
+              className="input"
+              placeholder="Serial number (radios, bodycams, devices)"
+              value={serial}
+              onChange={(e) => setSerial(e.target.value)}
+            />
           </F>
           {goodwillStore && (
             <>
@@ -2577,13 +3020,14 @@ function IssueForm({ data }: { data: PurBoard }) {
         </div>
         {goodwillStore ? (
           <p className="bz-note">
-            The Operations Manager confirms receiving it. The patrolling officer and the guard then sign on the OM's screen, or the OM attaches their signed
-            slips and a photo of the guard holding the item. The company is billed once the guard has it.
+            The Operations Manager confirms receiving it. The patrolling officer and the guard then sign on the OM's screen, or the OM
+            attaches their signed slips and a photo of the guard holding the item. The company is billed once the guard has it.
           </p>
         ) : (
           <>
             <Help className="bz-note">
-              Someone with a Prima account confirms receipt in their own details. For a guard with no Prima account, attach the issue slip they signed.
+              Someone with a Prima account confirms receipt in their own details. For a guard with no Prima account, attach the issue slip
+              they signed.
             </Help>
             <ProofPicker site={null} refText="Issue slip" items={slip} onChange={setSlip} documentsOnly />
           </>
@@ -2636,8 +3080,20 @@ function Reopen({ r }: { r: ReqRow['req'] }) {
         {lines.map((l, i) => (
           <div key={i} className="bz-pu-reopen-line">
             <span className="bz-pu-reopen-item">{l.item}</span>
-            <input className="input num" aria-label={`${l.item} quantity`} inputMode="numeric" value={l.qty} onChange={(e) => put(i, 'qty', e.target.value)} />
-            <input className="input num" aria-label={`${l.item} estimated price`} inputMode="decimal" value={l.unitPrice} onChange={(e) => put(i, 'unitPrice', e.target.value)} />
+            <input
+              className="input num"
+              aria-label={`${l.item} quantity`}
+              inputMode="numeric"
+              value={l.qty}
+              onChange={(e) => put(i, 'qty', e.target.value)}
+            />
+            <input
+              className="input num"
+              aria-label={`${l.item} estimated price`}
+              inputMode="decimal"
+              value={l.unitPrice}
+              onChange={(e) => put(i, 'unitPrice', e.target.value)}
+            />
           </div>
         ))}
       </div>
@@ -2650,7 +3106,16 @@ function Reopen({ r }: { r: ReqRow['req'] }) {
           disabled={act.busy || !note.trim()}
           onClick={() =>
             act.run(
-              () => api.purStep(r.id, 'reopen', { note, lines: lines.map((l) => ({ item: l.item, stockItemId: l.stockItemId, qty: Number(l.qty), unitPrice: Number(l.unitPrice) })) }),
+              () =>
+                api.purStep(r.id, 'reopen', {
+                  note,
+                  lines: lines.map((l) => ({
+                    item: l.item,
+                    stockItemId: l.stockItemId,
+                    qty: Number(l.qty),
+                    unitPrice: Number(l.unitPrice),
+                  })),
+                }),
               'Corrected and sent back to Procurement for quotes.',
             )
           }
@@ -2756,7 +3221,12 @@ const UREQ_COLUMNS: DtColumn<UReqRow>[] = [
   },
 ];
 const UREQ_FILTERS: DtFilter<UReqRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => r.status, options: (Object.keys(UREQ_LABEL) as UReqRow['status'][]).map((k) => ({ value: k, label: UREQ_LABEL[k] })) },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => r.status,
+    options: (Object.keys(UREQ_LABEL) as UReqRow['status'][]).map((k) => ({ value: k, label: UREQ_LABEL[k] })),
+  },
   { id: 'item', label: 'Item', value: (r) => r.itemName },
 ];
 
@@ -2770,16 +3240,31 @@ function DecideUniform({ r, data }: { r: { id: string; personId: string; billTo:
   return (
     <div style={{ display: 'grid', gap: 6 }}>
       {needsPatrol && (
-        <Named label="Patrolling officer"><Select className="input" aria-label="Patrolling officer" value={patrolPersonId} onChange={(e) => setPatrolPersonId(e.target.value)}>
-          <option value="">Patrolling officer who hands it to the guard…</option>
-          {patrols.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select></Named>
+        <Named label="Patrolling officer">
+          <Select
+            className="input"
+            aria-label="Patrolling officer"
+            value={patrolPersonId}
+            onChange={(e) => setPatrolPersonId(e.target.value)}
+          >
+            <option value="">Patrolling officer who hands it to the guard…</option>
+            {patrols.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
       )}
-      <Named label="Note"><input className="input" aria-label="Note" placeholder="Note (required to refuse)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+      <Named label="Note">
+        <input
+          className="input"
+          aria-label="Note"
+          placeholder="Note (required to refuse)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </Named>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button
           className="btn btn-sm btn-primary"
@@ -2822,9 +3307,20 @@ function PurCancel({ id, ordered }: { id: string; ordered: boolean }) {
   return (
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
       <Named label="Reason">
-        <input className="input" aria-label="Reason to cancel" placeholder={ordered ? 'Why, and that the supplier was told' : 'Why it is no longer needed'} value={note} onChange={(e) => setNote(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Reason to cancel"
+          placeholder={ordered ? 'Why, and that the supplier was told' : 'Why it is no longer needed'}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </Named>
-      <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 5} onClick={() => act.run(() => api.purStep(id, 'cancel', { note }), 'Purchase cancelled.')}>
+      <button
+        data-step="final"
+        className="btn btn-sm btn-decide-no"
+        disabled={act.busy || note.trim().length < 5}
+        onClick={() => act.run(() => api.purStep(id, 'cancel', { note }), 'Purchase cancelled.')}
+      >
         Cancel purchase
       </button>
       <button className="btn btn-sm" disabled={act.busy} onClick={() => setOpen(false)}>
@@ -2856,23 +3352,62 @@ function PurReturns({ row }: { row: PurBoard['requests'][number] }) {
         <div key={x.id} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <Chip tone={x.status === 'open' ? 'warn' : 'ok'}>{STATUS[x.status]}</Chip>
           <span className="small">
-            Return {x.ref}: {r.lines.map((l, i) => (x.qty[i] ? `${x.qty[i]} ${l.item}` : '')).filter(Boolean).join(', ')} · {x.why}
+            Return {x.ref}:{' '}
+            {r.lines
+              .map((l, i) => (x.qty[i] ? `${x.qty[i]} ${l.item}` : ''))
+              .filter(Boolean)
+              .join(', ')}{' '}
+            · {x.why}
             {x.replaced ? ` · replacement on DO ${x.replaced.doNo}` : ''}
             {x.credited ? ` · credit note ${x.credited.number}, RM${x.credited.amount.toFixed(2)}` : ''}
           </span>
           {x.status === 'open' && row.canReplace && (
             <>
-              <Named label="Replacement DO"><input className="input" aria-label="Replacement delivery order" placeholder="Supplier's DO number" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
-              <button className="btn btn-sm" disabled={act.busy || !ref.trim()} onClick={() => act.run(() => api.purStep(r.id, 'return_replaced', { returnId: x.id, ref }), 'Replacement received into the store.')}>
+              <Named label="Replacement DO">
+                <input
+                  className="input"
+                  aria-label="Replacement delivery order"
+                  placeholder="Supplier's DO number"
+                  value={ref}
+                  onChange={(e) => setRef(e.target.value)}
+                />
+              </Named>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || !ref.trim()}
+                onClick={() =>
+                  act.run(() => api.purStep(r.id, 'return_replaced', { returnId: x.id, ref }), 'Replacement received into the store.')
+                }
+              >
                 Replacement received
               </button>
             </>
           )}
           {x.status === 'open' && row.canCredit && (
             <>
-              <Named label="Credit note number"><input className="input" aria-label="Credit note number" value={number} onChange={(e) => setNumber(e.target.value)} /></Named>
-              <Named label="Credit note amount"><input className="input" inputMode="decimal" aria-label="Credit note amount" placeholder="RM" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
-              <button className="btn btn-sm" disabled={act.busy || !number.trim() || !(Number(amount) > 0)} onClick={() => act.run(() => api.purStep(r.id, 'return_credited', { returnId: x.id, number, amount: Number(amount) }), 'Credit note recorded. Match the invoice again.')}>
+              <Named label="Credit note number">
+                <input className="input" aria-label="Credit note number" value={number} onChange={(e) => setNumber(e.target.value)} />
+              </Named>
+              <Named label="Credit note amount">
+                <input
+                  className="input"
+                  inputMode="decimal"
+                  aria-label="Credit note amount"
+                  placeholder="RM"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                />
+              </Named>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || !number.trim() || !(Number(amount) > 0)}
+                onClick={() =>
+                  act.run(
+                    () => api.purStep(r.id, 'return_credited', { returnId: x.id, number, amount: Number(amount) }),
+                    'Credit note recorded. Match the invoice again.',
+                  )
+                }
+              >
                 Record credit note
               </button>
             </>
@@ -2884,16 +3419,44 @@ function PurReturns({ row }: { row: PurBoard['requests'][number] }) {
           {r.lines.map((l, i) =>
             row.toReturn[i] > 0 ? (
               <Named key={i} label={`${l.item} to send back`}>
-                <input className="input" inputMode="numeric" aria-label={`${l.item} to send back`} value={qty[i] ?? ''} onChange={(e) => setQty(qty.map((q, k) => (k === i ? e.target.value : q)))} style={{ width: 80 }} />
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  aria-label={`${l.item} to send back`}
+                  value={qty[i] ?? ''}
+                  onChange={(e) => setQty(qty.map((q, k) => (k === i ? e.target.value : q)))}
+                  style={{ width: 80 }}
+                />
               </Named>
             ) : null,
           )}
-          <Named label="Return reference"><input className="input" aria-label="Return reference" placeholder="Supplier's return or RMA reference" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
-          <Named label="What is wrong"><input className="input" aria-label="What is wrong" placeholder="What is wrong, and replace or credit" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Return reference">
+            <input
+              className="input"
+              aria-label="Return reference"
+              placeholder="Supplier's return or RMA reference"
+              value={ref}
+              onChange={(e) => setRef(e.target.value)}
+            />
+          </Named>
+          <Named label="What is wrong">
+            <input
+              className="input"
+              aria-label="What is wrong"
+              placeholder="What is wrong, and replace or credit"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !ref.trim() || note.trim().length < 5}
-            onClick={() => act.run(() => api.purStep(r.id, 'return_open', { qty: r.lines.map((_, i) => Number(qty[i] || 0)), ref, note }), 'Return recorded. Payment waits for the replacement or the credit note.')}
+            onClick={() =>
+              act.run(
+                () => api.purStep(r.id, 'return_open', { qty: r.lines.map((_, i) => Number(qty[i] || 0)), ref, note }),
+                'Return recorded. Payment waits for the replacement or the credit note.',
+              )
+            }
           >
             Send back to supplier
           </button>

@@ -35,7 +35,17 @@ import {
   sqlUploadCsv,
   sqlUploadReasons,
 } from './sql-posting';
-import type { FinSqlCode, SqlAccountPoster, SqlAttempt, SqlDocType, SqlExceptionKind, SqlPayload, SqlPostedDoc, SqlPostingException, SqlPostingJob } from './sql-posting';
+import type {
+  FinSqlCode,
+  SqlAccountPoster,
+  SqlAttempt,
+  SqlDocType,
+  SqlExceptionKind,
+  SqlPayload,
+  SqlPostedDoc,
+  SqlPostingException,
+  SqlPostingJob,
+} from './sql-posting';
 import { addDays, dateOf } from './time';
 import type { FinSign, FinStatus, Id, IsoDate, IsoDateTime, User } from './types';
 import type { HomeItem } from './service';
@@ -147,7 +157,11 @@ export class FinanceSqlPostingService {
       const payload = sqlRefreshCodes(job, this.fresh(f, job)) ?? job.payload;
       const reasons = sqlJobReasons(f, { ...job, payload }, this.ctx());
       const status = reasons.length ? 'not_ready' : 'ready';
-      if (status !== job.status || JSON.stringify(reasons) !== JSON.stringify(job.reasons) || JSON.stringify(payload) !== JSON.stringify(job.payload))
+      if (
+        status !== job.status ||
+        JSON.stringify(reasons) !== JSON.stringify(job.reasons) ||
+        JSON.stringify(payload) !== JSON.stringify(job.payload)
+      )
         await tx.update('sqlPostings', job.id, { status, reasons, payload });
     }
   }
@@ -156,14 +170,19 @@ export class FinanceSqlPostingService {
 
   async view(user: User) {
     const a = await this.actor(user);
-    if (!(await this.installed())) return { installed: false as const, enabled: this.opts.enabled, posterInstalled: !!this.opts.poster, companies: [] };
+    if (!(await this.installed()))
+      return { installed: false as const, enabled: this.opts.enabled, posterInstalled: !!this.opts.poster, companies: [] };
     const names = new Map((await this.store.list('companies')).map((c) => [c.id, c.name]));
     const today = this.today();
     const companies = [];
     for (const f of await this.rows(user, a)) {
       const jobs = await this.jobsOf(this.store, f.companyId);
       const exceptions = await this.exceptionsOf(this.store, f.companyId);
-      const live = jobs.map((j) => (j.status === 'not_ready' || j.status === 'ready' ? { ...j, reasons: sqlJobReasons(f, { ...j, payload: sqlRefreshCodes(j, this.fresh(f, j)) ?? j.payload }, this.ctx()) } : j));
+      const live = jobs.map((j) =>
+        j.status === 'not_ready' || j.status === 'ready'
+          ? { ...j, reasons: sqlJobReasons(f, { ...j, payload: sqlRefreshCodes(j, this.fresh(f, j)) ?? j.payload }, this.ctx()) }
+          : j,
+      );
       const posted = jobs.filter((j) => j.postedAt).sort((x, y) => y.postedAt!.localeCompare(x.postedAt!));
       const checked = jobs.filter((j) => j.lastCheckedAt).sort((x, y) => y.lastCheckedAt!.localeCompare(x.lastCheckedAt!));
       companies.push({
@@ -173,12 +192,19 @@ export class FinanceSqlPostingService {
         /** D4 (Fauzan, 23 Nov 2026): posting to the copy book first, then the real book. */
         stage: f.sqlPosting?.stage === 'live' ? ('live' as const) : ('copy' as const),
         on: !!f.sqlPosting?.on,
-        docTypes: SQL_DOC_TYPES.map((t) => ({ docType: t, label: SQL_DOC_LABEL[t], on: !!f.sqlPosting?.docTypes[t], built: SQL_DOC_BUILT.includes(t) })),
+        docTypes: SQL_DOC_TYPES.map((t) => ({
+          docType: t,
+          label: SQL_DOC_LABEL[t],
+          on: !!f.sqlPosting?.docTypes[t],
+          built: SQL_DOC_BUILT.includes(t),
+        })),
         lastPostedAt: posted[0]?.postedAt ?? null,
         lastCheckedAt: checked[0]?.lastCheckedAt ?? null,
         counts: {
           codes: live.filter((j) => j.status === 'not_ready' && sqlWaitsForCodes(j.reasons)).length,
-          waiting: live.filter((j) => j.status === 'not_ready' || j.status === 'ready' || j.status === 'retryable_error' || j.status === 'sending').length,
+          waiting: live.filter(
+            (j) => j.status === 'not_ready' || j.status === 'ready' || j.status === 'retryable_error' || j.status === 'sending',
+          ).length,
           refused: jobs.filter((j) => j.status === 'rejected').length,
           unknown: jobs.filter((j) => j.status === 'outcome_unknown' || j.status === 'manual_review').length,
           differences: jobs.filter((j) => j.status === 'check_failed').length,
@@ -198,8 +224,18 @@ export class FinanceSqlPostingService {
             overdue: sqlExceptionOverdue(e, today),
             may: this.exceptionMay(user, a, e),
           })),
-        payeeCodes: (f.payees ?? []).filter((p) => p.status !== 'blocked').map((p) => ({ payeeId: p.id, payee: p.name, code: p.sqlCode ?? null, mayCheck: !!p.sqlCode && !p.sqlCode.checked && p.sqlCode.entered.byId !== user.id && this.reviewer(a) })),
-        customerCodes: (f.sqlCustomerCodes ?? []).map((c) => ({ ...c, mayCheck: !c.checked && c.entered.byId !== user.id && this.reviewer(a) })),
+        payeeCodes: (f.payees ?? [])
+          .filter((p) => p.status !== 'blocked')
+          .map((p) => ({
+            payeeId: p.id,
+            payee: p.name,
+            code: p.sqlCode ?? null,
+            mayCheck: !!p.sqlCode && !p.sqlCode.checked && p.sqlCode.entered.byId !== user.id && this.reviewer(a),
+          })),
+        customerCodes: (f.sqlCustomerCodes ?? []).map((c) => ({
+          ...c,
+          mayCheck: !c.checked && c.entered.byId !== user.id && this.reviewer(a),
+        })),
         customersWithoutCode: [...new Set((f.arCases ?? []).map((c) => c.customer))].filter((n) => !sqlCustomerCodeOf(f, n)).slice(0, 100),
       });
     }
@@ -226,7 +262,9 @@ export class FinanceSqlPostingService {
     if (!coo && (!a || a.kind === 'viewer')) return null;
     if (!(await this.installed())) return null;
     const ids = await this.desk.companies(user);
-    const rows = (await this.store.list('finStatus', { companyId: ids })).filter((f) => ids.includes(f.companyId) && (coo || actsOn(a!, f)) && f.sqlPosting?.on);
+    const rows = (await this.store.list('finStatus', { companyId: ids })).filter(
+      (f) => ids.includes(f.companyId) && (coo || actsOn(a!, f)) && f.sqlPosting?.on,
+    );
     if (!rows.length) return null;
     let n = 0;
     let checked = false;
@@ -250,30 +288,51 @@ export class FinanceSqlPostingService {
     const docTypes: Partial<Record<SqlDocType, boolean>> = {};
     for (const t of SQL_DOC_TYPES) {
       if (asked[t] !== true) continue;
-      if (!SQL_DOC_BUILT.includes(t)) throw new BadRequest(`${SQL_DOC_LABEL[t]} waits for SQL support's answer on suppliers; it cannot be switched on yet.`);
+      if (!SQL_DOC_BUILT.includes(t))
+        throw new BadRequest(`${SQL_DOC_LABEL[t]} waits for SQL support's answer on suppliers; it cannot be switched on yet.`);
       docTypes[t] = true;
     }
     return this.store.transaction(async (tx) => {
       if (!(await this.installed(tx))) this.notInstalled();
       const f = await this.desk.row(tx, user, a, companyId);
-      if (on && !sqlConfirmedBook(f)) throw new BadRequest("Confirm the company's SQL Account set-up first (Finance > Checks > SQL Account set-up).");
+      if (on && !sqlConfirmedBook(f))
+        throw new BadRequest("Confirm the company's SQL Account set-up first (Finance > Checks > SQL Account set-up).");
       const prev = f.sqlPosting ?? { on: false, docTypes: {}, changes: [] };
       // D4 (Fauzan, 23 Nov 2026): payment vouchers only, one company, a copy book first.
       const stage: 'copy' | 'live' = input.stage === 'live' ? 'live' : input.stage === 'copy' ? 'copy' : (prev.stage ?? 'copy');
-      if (prev.stage === 'live' && stage === 'copy') throw new BadRequest('This company already posts to its real book; it does not go back to the copy.');
+      if (prev.stage === 'live' && stage === 'copy')
+        throw new BadRequest('This company already posts to its real book; it does not go back to the copy.');
       const others = await Promise.all(
-        (await tx.list('finStatus', {})).filter((x) => x.companyId !== f.companyId && x.sqlPosting?.on).map(async (x) => {
-          const real = x.sqlDiscovery?.companyFile.trim();
-          const jobs = await this.jobsOf(tx, x.companyId);
-          return { companyId: x.companyId, on: true, proven: x.sqlPosting?.stage === 'live' && jobs.some((j) => j.docType === 'GL_PV' && j.book === real && j.status === 'checked_ok') };
-        }),
+        (await tx.list('finStatus', {}))
+          .filter((x) => x.companyId !== f.companyId && x.sqlPosting?.on)
+          .map(async (x) => {
+            const real = x.sqlDiscovery?.companyFile.trim();
+            const jobs = await this.jobsOf(tx, x.companyId);
+            return {
+              companyId: x.companyId,
+              on: true,
+              proven:
+                x.sqlPosting?.stage === 'live' && jobs.some((j) => j.docType === 'GL_PV' && j.book === real && j.status === 'checked_ok'),
+            };
+          }),
       );
       const order = sqlSwitchOrderProblem(f, { on, stage, docTypes }, await this.jobsOf(tx, f.companyId), others);
       if (order) throw new BadRequest(order);
-      const sqlPosting = { on, stage, docTypes, changes: [...prev.changes, { ...this.sign(user, reason), on, docTypes, stage }].slice(-100) };
+      const sqlPosting = {
+        on,
+        stage,
+        docTypes,
+        changes: [...prev.changes, { ...this.sign(user, reason), on, docTypes, stage }].slice(-100),
+      };
       await tx.update('finStatus', f.id, { sqlPosting });
       await this.refreshCompany(tx, { ...f, sqlPosting });
-      await this.log(tx, user, f, 'finance.sqlpost.switch', `SQL Account posting ${on ? 'on' : 'off'}, ${stage === 'live' ? 'real book' : 'copy book'} (${Object.keys(docTypes).join(', ') || 'no document types'}): ${reason}`);
+      await this.log(
+        tx,
+        user,
+        f,
+        'finance.sqlpost.switch',
+        `SQL Account posting ${on ? 'on' : 'off'}, ${stage === 'live' ? 'real book' : 'copy book'} (${Object.keys(docTypes).join(', ') || 'no document types'}): ${reason}`,
+      );
       return sqlPosting;
     });
   }
@@ -294,7 +353,8 @@ export class FinanceSqlPostingService {
         if (action === 'payeeCode') {
           const code = sqlCodeText(input.code);
           if (!code) throw new BadRequest('Type the SQL Account code (letters, digits, - / . only, up to 20 characters).');
-          if (payees.some((x) => x.id !== p.id && x.sqlCode?.code === code)) throw new BadRequest(`${code} is already the code of another payee in this company.`);
+          if (payees.some((x) => x.id !== p.id && x.sqlCode?.code === code))
+            throw new BadRequest(`${code} is already the code of another payee in this company.`);
           patch = { payees: payees.map((x) => (x.id === p.id ? { ...x, sqlCode: entered(code) } : x)) };
           summary = `SQL Account code ${code} entered for payee ${p.name}; waits for a second person's check`;
         } else {
@@ -303,7 +363,9 @@ export class FinanceSqlPostingService {
           if (!this.reviewer(a)) throw new AccessDenied('view', '(the team leader, the deputy, the Finance Director or the CEO checks)');
           const comment = typeof input.comment === 'string' ? input.comment.trim() : '';
           if (comment.length < 3) throw new BadRequest('Say how you checked it (for example "matches the supplier list in SQL Account").');
-          patch = { payees: payees.map((x) => (x.id === p.id ? { ...x, sqlCode: { ...p.sqlCode!, checked: this.sign(user, comment) } } : x)) };
+          patch = {
+            payees: payees.map((x) => (x.id === p.id ? { ...x, sqlCode: { ...p.sqlCode!, checked: this.sign(user, comment) } } : x)),
+          };
           summary = `SQL Account code ${p.sqlCode.code} for payee ${p.name} checked: ${comment}`;
         }
       } else if (action === 'customerCode' || action === 'customerCodeCheck') {
@@ -314,7 +376,8 @@ export class FinanceSqlPostingService {
         if (action === 'customerCode') {
           const code = sqlCodeText(input.code);
           if (!code) throw new BadRequest('Type the SQL Account customer code (letters, digits, - / . only, up to 20 characters).');
-          if (list.some((x) => x !== have && x.code === code)) throw new BadRequest(`${code} is already the code of another customer in this company.`);
+          if (list.some((x) => x !== have && x.code === code))
+            throw new BadRequest(`${code} is already the code of another customer in this company.`);
           const row = { customer: have?.customer ?? name, ...entered(code) };
           patch = { sqlCustomerCodes: have ? list.map((x) => (x === have ? row : x)) : [...list, row] };
           summary = `SQL Account customer code ${code} entered for ${row.customer}; waits for a second person's check`;
@@ -351,27 +414,37 @@ export class FinanceSqlPostingService {
    */
   async run(): Promise<{ sent: number; posted: number; refused: number; retry: number; unknown: number; busy?: boolean; off?: string }> {
     const out = { sent: 0, posted: 0, refused: 0, retry: 0, unknown: 0 };
-    if (this.opts.enabled && !this.opts.poster && this.opts.connector) return { ...out, off: 'Documents go through the office connector, which collects them every minute.' };
-    if (!this.opts.enabled || !this.opts.poster) return { ...out, off: !this.opts.enabled ? 'SQL Account posting is switched off in Prima.' : 'No SQL Account posting adapter is installed.' };
+    if (this.opts.enabled && !this.opts.poster && this.opts.connector)
+      return { ...out, off: 'Documents go through the office connector, which collects them every minute.' };
+    if (!this.opts.enabled || !this.opts.poster)
+      return {
+        ...out,
+        off: !this.opts.enabled ? 'SQL Account posting is switched off in Prima.' : 'No SQL Account posting adapter is installed.',
+      };
     if (!(await this.installed())) return { ...out, off: 'The SQL Account posting link is not switched on yet. Ask IT.' };
     if (senderBusy) return { ...out, busy: true };
     senderBusy = true;
     try {
       const poster = this.opts.poster;
-      const rows = (await this.store.list('finStatus')).filter((f) => f.sqlPosting?.on).sort((x, y) => x.companyId.localeCompare(y.companyId));
+      const rows = (await this.store.list('finStatus'))
+        .filter((f) => f.sqlPosting?.on)
+        .sort((x, y) => x.companyId.localeCompare(y.companyId));
       for (const f0 of rows) {
         await this.store.transaction(async (tx) => {
           const f = await tx.get('finStatus', f0.id);
           if (f) await this.refreshCompany(tx, f);
         });
-        const jobs = (await this.jobsOf(this.store, f0.companyId)).sort((x, y) => x.createdAt.localeCompare(y.createdAt) || x.id.localeCompare(y.id));
+        const jobs = (await this.jobsOf(this.store, f0.companyId)).sort(
+          (x, y) => x.createdAt.localeCompare(y.createdAt) || x.id.localeCompare(y.id),
+        );
         for (const j of jobs) {
           if (j.status === 'sending' || j.status === 'outcome_unknown') {
             out.unknown += 1;
             await this.lookUp(j, poster);
             continue;
           }
-          const due = j.status === 'ready' || (j.status === 'retryable_error' && (!j.nextTryAt || Date.parse(j.nextTryAt) <= Date.parse(this.now())));
+          const due =
+            j.status === 'ready' || (j.status === 'retryable_error' && (!j.nextTryAt || Date.parse(j.nextTryAt) <= Date.parse(this.now())));
           if (!due) continue;
           const claimed = await this.claim(j.id);
           if (!claimed) continue;
@@ -396,7 +469,11 @@ export class FinanceSqlPostingService {
       if (!f) return null;
       const change = sqlSourceChange(f, j);
       if (change) {
-        await tx.update('sqlPostings', j.id, { status: 'manual_review', reasons: [`${change} Finance to look (nothing was sent).`], attempts: [...j.attempts, this.attempt('changed', change)] });
+        await tx.update('sqlPostings', j.id, {
+          status: 'manual_review',
+          reasons: [`${change} Finance to look (nothing was sent).`],
+          attempts: [...j.attempts, this.attempt('changed', change)],
+        });
         return null;
       }
       const payload = sqlRefreshCodes(j, this.fresh(f, j)) ?? j.payload;
@@ -420,7 +497,10 @@ export class FinanceSqlPostingService {
       const got = await poster.post(book, j.docType, j.payload, j.payload.ourRef);
       r = { ok: true, docNo: got.docNo, docKey: got.docKey };
     } catch (e) {
-      r = e instanceof SqlPostError ? { ok: false, kind: e.kind, message: e.message } : { ok: false, kind: 'timeout', message: 'No answer from SQL Account after sending' };
+      r =
+        e instanceof SqlPostError
+          ? { ok: false, kind: e.kind, message: e.message }
+          : { ok: false, kind: 'timeout', message: 'No answer from SQL Account after sending' };
     }
     const out = await this.postResult(j, r);
     if (out.unknown) await this.lookUp(out.unknown, poster);
@@ -428,7 +508,10 @@ export class FinanceSqlPostingService {
   }
 
   /** What happened to a post, from the adapter here or from the office connector. An unconfirmed post is never sent again. */
-  private async postResult(j: SqlPostingJob, r: SqlPostResult): Promise<{ result: 'posted' | 'refused' | 'retry' | 'unknown'; unknown?: SqlPostingJob }> {
+  private async postResult(
+    j: SqlPostingJob,
+    r: SqlPostResult,
+  ): Promise<{ result: 'posted' | 'refused' | 'retry' | 'unknown'; unknown?: SqlPostingJob }> {
     if (r.ok) {
       await this.markPosted(j, r.docNo, r.docKey, this.attempt('posted', `Posted as ${r.docNo}`));
       return { result: 'posted' };
@@ -436,8 +519,19 @@ export class FinanceSqlPostingService {
     const { kind, message: msg } = r;
     if (kind === 'rejected' || kind === 'closed_period') {
       await this.store.transaction(async (tx) => {
-        await tx.update('sqlPostings', j.id, { status: 'rejected', reasons: [msg], attempts: [...j.attempts, this.attempt('rejected', msg)] });
-        if (kind === 'closed_period') await this.raise(tx, j, 'closed_period', `${SQL_DOC_LABEL[j.docType]} ${j.payload.ourRef} RM${j.payload.amount.toFixed(2)} dated ${j.payload.date}: ${msg}`, 'fd');
+        await tx.update('sqlPostings', j.id, {
+          status: 'rejected',
+          reasons: [msg],
+          attempts: [...j.attempts, this.attempt('rejected', msg)],
+        });
+        if (kind === 'closed_period')
+          await this.raise(
+            tx,
+            j,
+            'closed_period',
+            `${SQL_DOC_LABEL[j.docType]} ${j.payload.ourRef} RM${j.payload.amount.toFixed(2)} dated ${j.payload.date}: ${msg}`,
+            'fd',
+          );
       });
       return { result: 'refused' };
     }
@@ -448,7 +542,11 @@ export class FinanceSqlPostingService {
         status: next ? 'retryable_error' : 'manual_review',
         tries,
         nextTryAt: next,
-        reasons: [next ? `Network error before SQL Account answered; trying again at ${next.slice(11, 16)} UTC.` : 'Network errors after every retry: Finance to look.'],
+        reasons: [
+          next
+            ? `Network error before SQL Account answered; trying again at ${next.slice(11, 16)} UTC.`
+            : 'Network errors after every retry: Finance to look.',
+        ],
         attempts: [...j.attempts, this.attempt('network', msg)],
       });
       return { result: 'retry' };
@@ -464,7 +562,12 @@ export class FinanceSqlPostingService {
 
   private async lookUp(j: SqlPostingJob, poster: SqlAccountPoster) {
     if (!poster.findByRef) {
-      await this.store.update('sqlPostings', j.id, { status: 'manual_review', reasons: ['SQL Account cannot be searched by our reference: Finance checks in SQL Account whether it went in, then records the document number.'] });
+      await this.store.update('sqlPostings', j.id, {
+        status: 'manual_review',
+        reasons: [
+          'SQL Account cannot be searched by our reference: Finance checks in SQL Account whether it went in, then records the document number.',
+        ],
+      });
       return;
     }
     try {
@@ -483,7 +586,10 @@ export class FinanceSqlPostingService {
    */
   private async foundResult(j: SqlPostingJob, r: { docs: SqlPostedDoc[]; count: number | null } | { error: string }) {
     if ('error' in r) {
-      await this.store.update('sqlPostings', j.id, { status: 'outcome_unknown', attempts: [...j.attempts, this.attempt('lookup_failed', r.error)] });
+      await this.store.update('sqlPostings', j.id, {
+        status: 'outcome_unknown',
+        attempts: [...j.attempts, this.attempt('lookup_failed', r.error)],
+      });
       return;
     }
     const ref = j.payload.ourRef;
@@ -491,11 +597,18 @@ export class FinanceSqlPostingService {
     const total = Math.max(ours.length, r.count ?? 0);
     if (ours.length === 1 && total === 1) {
       const doc = ours[0];
-      await this.markPosted(j, doc.docNo, doc.docKey, this.attempt('found', `Found in SQL Account as ${doc.docNo} (the only document with ${ref} in ${j.book ?? 'this book'})`));
+      await this.markPosted(
+        j,
+        doc.docNo,
+        doc.docKey,
+        this.attempt('found', `Found in SQL Account as ${doc.docNo} (the only document with ${ref} in ${j.book ?? 'this book'})`),
+      );
     } else if (total > 1)
       await this.store.update('sqlPostings', j.id, {
         status: 'manual_review',
-        reasons: [`${total} documents in SQL Account carry our reference ${ref}${ours.length ? ` (${ours.map((d) => d.docNo).join(', ')})` : ''}: Finance checks which one is ours, reverses any extra in SQL Account and records the number. Nothing is sent again.`],
+        reasons: [
+          `${total} documents in SQL Account carry our reference ${ref}${ours.length ? ` (${ours.map((d) => d.docNo).join(', ')})` : ''}: Finance checks which one is ours, reverses any extra in SQL Account and records the number. Nothing is sent again.`,
+        ],
         attempts: [...j.attempts, this.attempt('not_found', `Found ${total} documents by reference`)],
       });
     else
@@ -516,21 +629,29 @@ export class FinanceSqlPostingService {
    * the companies the CEO gave the connector's sign-in a line for (the API always passes them).
    */
   async connectorNext(max = 5, companyIds?: Id[]): Promise<{ tasks: SqlConnectorTask[]; off?: string }> {
-    if (!this.opts.enabled || !this.opts.connector) return { tasks: [], off: !this.opts.enabled ? 'SQL Account posting is switched off in Prima.' : 'The office connector is not set up on the API.' };
+    if (!this.opts.enabled || !this.opts.connector)
+      return {
+        tasks: [],
+        off: !this.opts.enabled ? 'SQL Account posting is switched off in Prima.' : 'The office connector is not set up on the API.',
+      };
     if (!(await this.installed())) return { tasks: [], off: 'The SQL Account posting link is not switched on yet. Ask IT.' };
     const cap = Math.min(Math.max(Math.floor(max) || 1, 1), 20);
     const waitMs = RULES.financeSqlPosting.value.connectorAnswerMinutes * 60_000;
     const now = Date.parse(this.now());
     const today = this.today();
     const tasks: SqlConnectorTask[] = [];
-    const rows = (await this.store.list('finStatus')).filter((f) => f.sqlPosting?.on && (!companyIds || companyIds.includes(f.companyId))).sort((x, y) => x.companyId.localeCompare(y.companyId));
+    const rows = (await this.store.list('finStatus'))
+      .filter((f) => f.sqlPosting?.on && (!companyIds || companyIds.includes(f.companyId)))
+      .sort((x, y) => x.companyId.localeCompare(y.companyId));
     for (const f0 of rows) {
       if (tasks.length >= cap) break;
       await this.store.transaction(async (tx) => {
         const f = await tx.get('finStatus', f0.id);
         if (f) await this.refreshCompany(tx, f);
       });
-      const jobs = (await this.jobsOf(this.store, f0.companyId)).sort((x, y) => x.createdAt.localeCompare(y.createdAt) || x.id.localeCompare(y.id));
+      const jobs = (await this.jobsOf(this.store, f0.companyId)).sort(
+        (x, y) => x.createdAt.localeCompare(y.createdAt) || x.id.localeCompare(y.id),
+      );
       for (const j of jobs) {
         if (tasks.length >= cap) break;
         const handed = j.handedAt ? Date.parse(j.handedAt) : 0;
@@ -539,7 +660,13 @@ export class FinanceSqlPostingService {
           tasks.push({ kind: 'find', jobId: j.id, book: j.book!, docType: j.docType, ourRef: j.payload.ourRef });
           continue;
         }
-        if (j.status === 'posted' && j.postedAt && dateOf(j.postedAt) < today && j.sqlDocNo && (!j.handedAt || dateOf(j.handedAt) < today)) {
+        if (
+          j.status === 'posted' &&
+          j.postedAt &&
+          dateOf(j.postedAt) < today &&
+          j.sqlDocNo &&
+          (!j.handedAt || dateOf(j.handedAt) < today)
+        ) {
           await this.store.update('sqlPostings', j.id, { handedAt: this.now() });
           tasks.push({ kind: 'fetch', jobId: j.id, book: j.book!, docType: j.docType, docNo: j.sqlDocNo });
           continue;
@@ -548,8 +675,18 @@ export class FinanceSqlPostingService {
         if (!due) continue;
         const claimed = await this.claim(j.id);
         if (!claimed) continue;
-        await this.store.update('sqlPostings', claimed.id, { handedAt: this.now(), reasons: ['Handed to the office connector; waiting for its answer.'] });
-        tasks.push({ kind: 'post', jobId: claimed.id, book: claimed.book!, docType: claimed.docType, payload: claimed.payload, ourRef: claimed.payload.ourRef });
+        await this.store.update('sqlPostings', claimed.id, {
+          handedAt: this.now(),
+          reasons: ['Handed to the office connector; waiting for its answer.'],
+        });
+        tasks.push({
+          kind: 'post',
+          jobId: claimed.id,
+          book: claimed.book!,
+          docType: claimed.docType,
+          payload: claimed.payload,
+          ourRef: claimed.payload.ourRef,
+        });
       }
     }
     return { tasks };
@@ -562,7 +699,10 @@ export class FinanceSqlPostingService {
     const id = typeof input.jobId === 'string' ? input.jobId.slice(0, 200) : '';
     const j = id ? await this.store.get('sqlPostings', id) : undefined;
     if (!j || (companyIds && !companyIds.includes(j.companyId))) throw new NotFound('Posting job');
-    const txt = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+    const txt = (v: unknown, max: number) =>
+      String(v ?? '')
+        .trim()
+        .slice(0, max);
     switch (input.kind) {
       case 'post': {
         if (j.status !== 'sending') throw new BadRequest('This job is not waiting for a post answer.');
@@ -571,7 +711,9 @@ export class FinanceSqlPostingService {
         const k = kinds.find((x) => x === input.error) ?? 'timeout';
         const docNo = txt(input.docNo, 40);
         if (ok && !docNo) throw new BadRequest('A posted document needs its SQL Account number.');
-        const r: SqlPostResult = ok ? { ok: true, docNo, docKey: txt(input.docKey, 80) || docNo } : { ok: false, kind: k, message: txt(input.message, 300) || 'No reason given by the connector' };
+        const r: SqlPostResult = ok
+          ? { ok: true, docNo, docKey: txt(input.docKey, 80) || docNo }
+          : { ok: false, kind: k, message: txt(input.message, 300) || 'No reason given by the connector' };
         return { result: (await this.postResult(j, r)).result };
       }
       case 'find': {
@@ -592,7 +734,11 @@ export class FinanceSqlPostingService {
         const doc = this.docOf(input.doc, j);
         const diffs = sqlCompare(j, doc);
         await this.store.transaction(async (tx) => {
-          await tx.update('sqlPostings', j.id, { status: diffs.length ? 'check_failed' : 'checked_ok', lastCheckedAt: this.now(), checkResult: { ok: !diffs.length, at: this.now(), diffs } });
+          await tx.update('sqlPostings', j.id, {
+            status: diffs.length ? 'check_failed' : 'checked_ok',
+            lastCheckedAt: this.now(),
+            checkResult: { ok: !diffs.length, at: this.now(), diffs },
+          });
           if (diffs.length) await this.raise(tx, j, 'differs', `${j.sqlDocNo} (${j.payload.ourRef}): ${diffs.join('; ')}.`, 'finance');
         });
         return { status: diffs.length ? 'check_failed' : 'checked_ok' };
@@ -606,7 +752,9 @@ export class FinanceSqlPostingService {
   private docOf(v: unknown, j: SqlPostingJob): SqlPostedDoc | null {
     if (!v || typeof v !== 'object') return null;
     const d = v as Record<string, unknown>;
-    const docNo = String(d.docNo ?? '').trim().slice(0, 40);
+    const docNo = String(d.docNo ?? '')
+      .trim()
+      .slice(0, 40);
     if (!docNo) return null;
     const amount = Number(d.amount);
     return {
@@ -624,17 +772,39 @@ export class FinanceSqlPostingService {
   /** Posted: keep the SQL document number and show it on the Prima record. A payment that pays a bill needs a knock-off by hand. */
   private async markPosted(j: SqlPostingJob, docNo: string, docKey: string, attempt: SqlAttempt) {
     await this.store.transaction(async (tx) => {
-      await tx.update('sqlPostings', j.id, { status: 'posted', reasons: [], sqlDocNo: docNo.slice(0, 40), sqlDocKey: docKey.slice(0, 80), postedAt: this.now(), attempts: [...j.attempts, attempt] });
+      await tx.update('sqlPostings', j.id, {
+        status: 'posted',
+        reasons: [],
+        sqlDocNo: docNo.slice(0, 40),
+        sqlDocKey: docKey.slice(0, 80),
+        postedAt: this.now(),
+        attempts: [...j.attempts, attempt],
+      });
       const f = await tx.get('finStatus', `fin-${j.companyId}`);
       if (f && j.sourceKind === 'payment') {
-        await tx.update('finStatus', f.id, { payments: (f.payments ?? []).map((p) => (p.id === j.sourceId ? { ...p, sqlPost: { docNo, on: this.today() } } : p)) });
+        await tx.update('finStatus', f.id, {
+          payments: (f.payments ?? []).map((p) => (p.id === j.sourceId ? { ...p, sqlPost: { docNo, on: this.today() } } : p)),
+        });
       }
       if (j.payload.docType === 'GL_PV' && j.payload.paysSqlDoc)
-        await this.raise(tx, { ...j, sqlDocNo: docNo }, 'knock_off', `${docNo} pays ${j.payload.paysSqlDoc} (${j.payload.payee} RM${j.payload.amount.toFixed(2)}): knock off the bill against this voucher in SQL Account by hand. If ${j.payload.paysSqlDoc} is a voucher already typed by hand, reverse one of them.`, 'finance');
+        await this.raise(
+          tx,
+          { ...j, sqlDocNo: docNo },
+          'knock_off',
+          `${docNo} pays ${j.payload.paysSqlDoc} (${j.payload.payee} RM${j.payload.amount.toFixed(2)}): knock off the bill against this voucher in SQL Account by hand. If ${j.payload.paysSqlDoc} is a voucher already typed by hand, reverse one of them.`,
+          'finance',
+        );
     });
   }
 
-  private async raise(tx: Store, j: Pick<SqlPostingJob, 'id' | 'companyId' | 'sourceId' | 'sqlDocNo'> | null, kind: SqlExceptionKind, text: string, actBy: 'finance' | 'fd', opts: { companyId?: Id; key?: string; origin?: 'prima' | 'pasted_export'; sourceId?: string } = {}) {
+  private async raise(
+    tx: Store,
+    j: Pick<SqlPostingJob, 'id' | 'companyId' | 'sourceId' | 'sqlDocNo'> | null,
+    kind: SqlExceptionKind,
+    text: string,
+    actBy: 'finance' | 'fd',
+    opts: { companyId?: Id; key?: string; origin?: 'prima' | 'pasted_export'; sourceId?: string } = {},
+  ) {
     const companyId = j?.companyId ?? opts.companyId!;
     const key = `${companyId}|${kind}|${opts.key ?? j?.id ?? ''}`;
     if ((await tx.list('sqlPostingExceptions', { companyId: [companyId] })).some((e) => e.key === key)) return false;
@@ -693,7 +863,11 @@ export class FinanceSqlPostingService {
           const diffs = sqlCompare(j, doc);
           checked += 1;
           await this.store.transaction(async (tx) => {
-            await tx.update('sqlPostings', j.id, { status: diffs.length ? 'check_failed' : 'checked_ok', lastCheckedAt: this.now(), checkResult: { ok: !diffs.length, at: this.now(), diffs } });
+            await tx.update('sqlPostings', j.id, {
+              status: diffs.length ? 'check_failed' : 'checked_ok',
+              lastCheckedAt: this.now(),
+              checkResult: { ok: !diffs.length, at: this.now(), diffs },
+            });
             if (diffs.length) {
               failed += 1;
               if (await this.raise(tx, j, 'differs', `${j.sqlDocNo} (${j.payload.ourRef}): ${diffs.join('; ')}.`, 'finance')) raised += 1;
@@ -704,21 +878,52 @@ export class FinanceSqlPostingService {
         const now = await this.jobsOf(tx, f.companyId);
         // 2. Not posted after 1 working day.
         for (const j of now.filter((x) => SQL_OPEN.includes(x.status) && today > sqlWorkingDaysAfter(x.createdAt, rule.stuckWorkingDays)))
-          if (await this.raise(tx, j, 'stuck', `${SQL_DOC_LABEL[j.docType]} ${j.payload.ourRef} RM${j.payload.amount.toFixed(2)}: ${SQL_STATUS_LABEL[j.status]}. ${j.reasons.join(' ')}`, j.reasons.some((r) => /closed/.test(r)) ? 'fd' : 'finance')) raised += 1;
+          if (
+            await this.raise(
+              tx,
+              j,
+              'stuck',
+              `${SQL_DOC_LABEL[j.docType]} ${j.payload.ourRef} RM${j.payload.amount.toFixed(2)}: ${SQL_STATUS_LABEL[j.status]}. ${j.reasons.join(' ')}`,
+              j.reasons.some((r) => /closed/.test(r)) ? 'fd' : 'finance',
+            )
+          )
+            raised += 1;
         // 3. Finished records with no job (the outbox is broken: urgent).
         const since = now.reduce<string | null>((m, j) => (!m || j.createdAt < m ? j.createdAt : m), null);
         if (since)
           for (const m of sqlMissingJobs(f, now, dateOf(since)))
-            if (await this.raise(tx, null, 'no_job', m.text, 'finance', { companyId: f.companyId, key: m.source, sourceId: m.source })) raised += 1;
+            if (await this.raise(tx, null, 'no_job', m.text, 'finance', { companyId: f.companyId, key: m.source, sourceId: m.source }))
+              raised += 1;
         // 4. Changed or cancelled in Prima after posting.
         for (const j of now.filter((x) => SQL_IN_BOOK.includes(x.status))) {
           const change = sqlSourceChange(f, j);
-          if (change && (await this.raise(tx, j, 'reverse', `${j.sqlDocNo}: ${change} Reverse or correct it in SQL Account and record the reversing document number.`, 'finance'))) raised += 1;
+          if (
+            change &&
+            (await this.raise(
+              tx,
+              j,
+              'reverse',
+              `${j.sqlDocNo}: ${change} Reverse or correct it in SQL Account and record the reversing document number.`,
+              'finance',
+            ))
+          )
+            raised += 1;
         }
         // 6. Yesterday's totals per document type.
         const day = addDays(today, -1);
         for (const t of sqlDayTotals(now, read, day))
-          if (read.size && Math.abs(t.diff) >= 0.005 && (await this.raise(tx, null, 'totals', `${day} ${SQL_DOC_LABEL[t.docType]}: Prima posted RM${t.prima.toFixed(2)}, SQL Account shows RM${t.sql.toFixed(2)}.`, 'finance', { companyId: f.companyId, key: `${t.docType}-${day}` })))
+          if (
+            read.size &&
+            Math.abs(t.diff) >= 0.005 &&
+            (await this.raise(
+              tx,
+              null,
+              'totals',
+              `${day} ${SQL_DOC_LABEL[t.docType]}: Prima posted RM${t.prima.toFixed(2)}, SQL Account shows RM${t.sql.toFixed(2)}.`,
+              'finance',
+              { companyId: f.companyId, key: `${t.docType}-${day}` },
+            ))
+          )
             raised += 1;
       });
       // 5. Look-alikes typed by hand, when the API can list by date.
@@ -731,10 +936,22 @@ export class FinanceSqlPostingService {
           } catch {
             continue;
           }
-          const hits = sqlLookalikes(jobs.filter((j) => j.docType === t), docs.map((d) => ({ docNo: d.docNo, date: d.date, amount: d.amount, ref: d.ourRef ?? '' })));
+          const hits = sqlLookalikes(
+            jobs.filter((j) => j.docType === t),
+            docs.map((d) => ({ docNo: d.docNo, date: d.date, amount: d.amount, ref: d.ourRef ?? '' })),
+          );
           await this.store.transaction(async (tx) => {
             for (const h of hits)
-              if (await this.raise(tx, null, 'not_from_prima', `${h.docNo} on ${h.date} RM${h.amount.toFixed(2)} was not posted by Prima but matches a Prima posting: typed by hand as well?`, 'finance', { companyId: f.companyId, key: h.docNo }))
+              if (
+                await this.raise(
+                  tx,
+                  null,
+                  'not_from_prima',
+                  `${h.docNo} on ${h.date} RM${h.amount.toFixed(2)} was not posted by Prima but matches a Prima posting: typed by hand as well?`,
+                  'finance',
+                  { companyId: f.companyId, key: h.docNo },
+                )
+              )
                 raised += 1;
           });
         }
@@ -767,15 +984,28 @@ export class FinanceSqlPostingService {
       payloads.sort((x, y) => x.date.localeCompare(y.date) || x.ourRef.localeCompare(y.ourRef));
       const book = sqlConfirmedBook(f) ?? 'book';
       const fileName = `prima-${docType === 'GL_PV' ? 'payment-vouchers' : 'customer-payments'}-${book.replace(/[^A-Za-z0-9-]/g, '')}-${this.today()}.csv`;
-      await this.log(tx, user, f, 'finance.sqlpost.file', `Upload file for SQL Account: ${payloads.length} ${SQL_DOC_LABEL[docType].toLowerCase()} (RM${payloads.reduce((n, p) => n + p.amount, 0).toFixed(2)}); ${skipped.length} left out`);
-      return { fileName, csv: sqlUploadCsv(docType, payloads), included: payloads.length, total: Math.round(payloads.reduce((n, p) => n + p.amount, 0) * 100) / 100, skipped };
+      await this.log(
+        tx,
+        user,
+        f,
+        'finance.sqlpost.file',
+        `Upload file for SQL Account: ${payloads.length} ${SQL_DOC_LABEL[docType].toLowerCase()} (RM${payloads.reduce((n, p) => n + p.amount, 0).toFixed(2)}); ${skipped.length} left out`,
+      );
+      return {
+        fileName,
+        csv: sqlUploadCsv(docType, payloads),
+        included: payloads.length,
+        total: Math.round(payloads.reduce((n, p) => n + p.amount, 0) * 100) / 100,
+        skipped,
+      };
     });
   }
 
   /** Finance pastes SQL Account's daily document listing when the API cannot list (labelled "from a pasted export"). */
   async pasteListing(user: User, companyId: Id, csv: unknown) {
     const a = await this.actor(user);
-    if (typeof csv !== 'string' || csv.length > 500_000) throw new BadRequest('Paste the SQL Account listing as CSV: document number, date (YYYY-MM-DD), amount, reference.');
+    if (typeof csv !== 'string' || csv.length > 500_000)
+      throw new BadRequest('Paste the SQL Account listing as CSV: document number, date (YYYY-MM-DD), amount, reference.');
     const rows = sqlParseListing(csv);
     if (!rows.length) throw new BadRequest('No lines could be read. Each line: document number, date (YYYY-MM-DD), amount, reference.');
     return this.store.transaction(async (tx) => {
@@ -794,12 +1024,32 @@ export class FinanceSqlPostingService {
         if (cur.status !== 'not_ready' && cur.status !== 'ready') continue;
         const docs = [...new Set(hits.map((h) => h.docNo))];
         if (docs.length > 1) {
-          if (await this.raise(tx, cur, 'differs', `${cur.payload.ourRef} is in SQL Account ${docs.length} times (${docs.join(', ')}): imported twice? Reverse the extra one, then paste the listing again.`, 'finance', { origin: 'pasted_export', key: `${cur.id}-twice` })) raised += 1;
+          if (
+            await this.raise(
+              tx,
+              cur,
+              'differs',
+              `${cur.payload.ourRef} is in SQL Account ${docs.length} times (${docs.join(', ')}): imported twice? Reverse the extra one, then paste the listing again.`,
+              'finance',
+              { origin: 'pasted_export', key: `${cur.id}-twice` },
+            )
+          )
+            raised += 1;
           continue;
         }
         const h = hits[0];
         if (h.date !== cur.payload.date || Math.abs(h.amount - cur.payload.amount) >= 0.005) {
-          if (await this.raise(tx, { ...cur, sqlDocNo: h.docNo }, 'differs', `${h.docNo} carries ${cur.payload.ourRef} but shows ${h.date} RM${h.amount.toFixed(2)}; Prima has ${cur.payload.date} RM${cur.payload.amount.toFixed(2)}. Correct it in SQL Account, then paste again.`, 'finance', { origin: 'pasted_export', key: `${cur.id}-${h.docNo}` })) raised += 1;
+          if (
+            await this.raise(
+              tx,
+              { ...cur, sqlDocNo: h.docNo },
+              'differs',
+              `${h.docNo} carries ${cur.payload.ourRef} but shows ${h.date} RM${h.amount.toFixed(2)}; Prima has ${cur.payload.date} RM${cur.payload.amount.toFixed(2)}. Correct it in SQL Account, then paste again.`,
+              'finance',
+              { origin: 'pasted_export', key: `${cur.id}-${h.docNo}` },
+            )
+          )
+            raised += 1;
           continue;
         }
         await tx.update('sqlPostings', cur.id, {
@@ -808,20 +1058,52 @@ export class FinanceSqlPostingService {
           sqlDocNo: h.docNo,
           sqlDocKey: null,
           postedAt: this.now(),
-          attempts: [...cur.attempts, { at: this.now(), outcome: 'posted', note: `Uploaded by file; ${h.docNo} found in the pasted SQL Account listing by ${user.name}.` }],
+          attempts: [
+            ...cur.attempts,
+            {
+              at: this.now(),
+              outcome: 'posted',
+              note: `Uploaded by file; ${h.docNo} found in the pasted SQL Account listing by ${user.name}.`,
+            },
+          ],
         });
         const fNow = cur.sourceKind === 'payment' ? await tx.get('finStatus', f.id) : null;
         if (fNow)
-          await tx.update('finStatus', f.id, { payments: (fNow.payments ?? []).map((p) => (p.id === cur.sourceId ? { ...p, sqlPost: { docNo: h.docNo, on: this.today() } } : p)) });
+          await tx.update('finStatus', f.id, {
+            payments: (fNow.payments ?? []).map((p) =>
+              p.id === cur.sourceId ? { ...p, sqlPost: { docNo: h.docNo, on: this.today() } } : p,
+            ),
+          });
         if (cur.payload.docType === 'GL_PV' && cur.payload.paysSqlDoc)
-          await this.raise(tx, { ...cur, sqlDocNo: h.docNo }, 'knock_off', `${h.docNo} pays ${cur.payload.paysSqlDoc} (${cur.payload.payee} RM${cur.payload.amount.toFixed(2)}): knock off the bill against this voucher in SQL Account by hand.`, 'finance');
+          await this.raise(
+            tx,
+            { ...cur, sqlDocNo: h.docNo },
+            'knock_off',
+            `${h.docNo} pays ${cur.payload.paysSqlDoc} (${cur.payload.payee} RM${cur.payload.amount.toFixed(2)}): knock off the bill against this voucher in SQL Account by hand.`,
+            'finance',
+          );
         uploaded += 1;
       }
       if (uploaded) jobs = await this.jobsOf(tx, f.companyId);
       for (const h of sqlLookalikes(jobs, rows))
-        if (await this.raise(tx, null, 'not_from_prima', `${h.docNo} on ${h.date} RM${h.amount.toFixed(2)} was not posted by Prima but matches a Prima posting: typed by hand as well?`, 'finance', { companyId: f.companyId, key: h.docNo, origin: 'pasted_export' }))
+        if (
+          await this.raise(
+            tx,
+            null,
+            'not_from_prima',
+            `${h.docNo} on ${h.date} RM${h.amount.toFixed(2)} was not posted by Prima but matches a Prima posting: typed by hand as well?`,
+            'finance',
+            { companyId: f.companyId, key: h.docNo, origin: 'pasted_export' },
+          )
+        )
           raised += 1;
-      await this.log(tx, user, f, 'finance.sqlpost.paste', `SQL Account listing pasted (${rows.length} line(s)); ${uploaded} uploaded document(s) matched; ${raised} listed to look at`);
+      await this.log(
+        tx,
+        user,
+        f,
+        'finance.sqlpost.paste',
+        `SQL Account listing pasted (${rows.length} line(s)); ${uploaded} uploaded document(s) matched; ${raised} listed to look at`,
+      );
       return { lines: rows.length, uploaded, raised };
     });
   }
@@ -843,7 +1125,8 @@ export class FinanceSqlPostingService {
         if (e.actBy === 'fd' && !isLead(a)) throw new AccessDenied('view', '(the Finance Director decides a closed SQL Account period)');
         if (comment.length < 10) throw new BadRequest('Say what you found or fixed (at least 10 characters).');
         const reversing = typeof input.reversingDocNo === 'string' ? input.reversingDocNo.trim().slice(0, 40) : '';
-        if (e.kind === 'reverse' && !reversing) throw new BadRequest('Record the SQL Account document number that reverses or corrects it.');
+        if (e.kind === 'reverse' && !reversing)
+          throw new BadRequest('Record the SQL Account document number that reverses or corrects it.');
         next = { ...e, status: 'explained', explained: { ...this.sign(user, comment), reversingDocNo: reversing || null } };
       } else if (action === 'check') {
         if (e.status !== 'explained') throw new BadRequest('Only an explained exception is checked.');
@@ -853,7 +1136,13 @@ export class FinanceSqlPostingService {
         next = { ...e, status: 'checked', checked: this.sign(user, comment) };
       } else throw new BadRequest('Unknown action.');
       const saved = await tx.update('sqlPostingExceptions', e.id, next);
-      await this.log(tx, user, f, `finance.sqlpost.exception.${action}`, `${SQL_EXCEPTION_LABEL[e.kind]}: ${e.text} ${action === 'explain' ? 'explained' : 'checked'}: ${comment}`);
+      await this.log(
+        tx,
+        user,
+        f,
+        `finance.sqlpost.exception.${action}`,
+        `${SQL_EXCEPTION_LABEL[e.kind]}: ${e.text} ${action === 'explain' ? 'explained' : 'checked'}: ${comment}`,
+      );
       return saved;
     });
   }
@@ -868,14 +1157,31 @@ export class FinanceSqlPostingService {
     let overdue = 0;
     for (const f of await this.rows(user, a)) {
       const jobs = await this.jobsOf(this.store, f.companyId);
-      codes += jobs.filter((j) => j.status === 'not_ready' && sqlWaitsForCodes(sqlJobReasons(f, { ...j, payload: sqlRefreshCodes(j, this.fresh(f, j)) ?? j.payload }, this.ctx()))).length;
+      codes += jobs.filter(
+        (j) =>
+          j.status === 'not_ready' &&
+          sqlWaitsForCodes(sqlJobReasons(f, { ...j, payload: sqlRefreshCodes(j, this.fresh(f, j)) ?? j.payload }, this.ctx())),
+      ).length;
       overdue += (await this.exceptionsOf(this.store, f.companyId)).filter((e) => sqlExceptionOverdue(e, today)).length;
     }
     const go = { view: 'finance' as const, tab: 'checks' as const };
     const out: HomeItem[] = [];
-    if (codes) out.push({ tone: 'info', tag: 'Finance', title: `${codes} document(s) waiting for SQL Account codes`, detail: 'Enter the supplier or customer code; a second person checks it', go });
-    if (overdue && isLead(a)) out.push({ tone: 'warn', tag: 'Finance', title: `${overdue} SQL Account link exception(s) not checked after 3 working days`, detail: 'They hold the month-end close', go });
+    if (codes)
+      out.push({
+        tone: 'info',
+        tag: 'Finance',
+        title: `${codes} document(s) waiting for SQL Account codes`,
+        detail: 'Enter the supplier or customer code; a second person checks it',
+        go,
+      });
+    if (overdue && isLead(a))
+      out.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${overdue} SQL Account link exception(s) not checked after 3 working days`,
+        detail: 'They hold the month-end close',
+        go,
+      });
     return out;
   }
 }
-

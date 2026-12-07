@@ -13,7 +13,8 @@ const BEFORE_LABEL = { preparing: 'Before pricing starts', submitted: 'Before su
 const AUTO_LABEL = { MANAGER: "Ticked by the company manager's signature", SLIP: 'Ticked by the submission slip' } as const;
 
 /** Items that ask for a company paper kept in the paper library (SSM, MOF, KDN, bank, accounts, tax, insurance, experience). */
-const LIBRARY_WORDS = /\b(SSM|MOF|KDN|TCC|PPKKM|bank|penyata|akaun|accounts?|statement|insurans|insurance|sijil|certificate|lesen|licen[cs]e|pengalaman|experience|profil|profile|KWSP|PERKESO|EPF|SOCSO)\b/i;
+const LIBRARY_WORDS =
+  /\b(SSM|MOF|KDN|TCC|PPKKM|bank|penyata|akaun|accounts?|statement|insurans|insurance|sijil|certificate|lesen|licen[cs]e|pengalaman|experience|profil|profile|KWSP|PERKESO|EPF|SOCSO)\b/i;
 
 /** Steps in their guide sections, in order. */
 function groupSteps<T extends { section?: string }>(steps: T[]): [string, T[]][] {
@@ -81,8 +82,8 @@ export function ProtocolPanel({ p }: { p: Protocol }) {
       ))}
       {pr.steps.length === 0 && <div className="empty">No protocol set yet.</div>}
       <Help className="muted small">
-        Tick each item when it is done. At the end the person who prepared the bid signs, then the company manager signs that all is verified by the guidelines,
-        and the submission slip is uploaded.
+        Tick each item when it is done. At the end the person who prepared the bid signs, then the company manager signs that all is
+        verified by the guidelines, and the submission slip is uploaded.
       </Help>
       {editing && <ProtocolEditor p={pr} onClose={() => setEditing(false)} />}
     </section>
@@ -107,28 +108,38 @@ function ProtocolEditor({ p, onClose }: { p: Protocol['protocol']; onClose: () =
         <div key={i} className="panel" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <label className="field">
             <span className="label">Step {i + 1}</span>
-            <input className="input" aria-label={`Step ${i + 1} name`} value={s.label} onChange={(e) => patch(i, { label: e.target.value })} />
+            <input
+              className="input"
+              aria-label={`Step ${i + 1} name`}
+              value={s.label}
+              onChange={(e) => patch(i, { label: e.target.value })}
+            />
           </label>
-          <Named label={`Step ${i + 1} detail`}><textarea
-            className="input"
-            rows={2}
-            aria-label={`Step ${i + 1} detail`}
-            placeholder="What to do"
-            value={s.detail}
-            onChange={(e) => patch(i, { detail: e.target.value })}
-          /></Named>
+          <Named label={`Step ${i + 1} detail`}>
+            <textarea
+              className="input"
+              rows={2}
+              aria-label={`Step ${i + 1} detail`}
+              placeholder="What to do"
+              value={s.detail}
+              onChange={(e) => patch(i, { detail: e.target.value })}
+            />
+          </Named>
           <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-            <Named label={`Step ${i + 1} due`}><select
-              className="select"
-              aria-label={`Step ${i + 1} due`}
-              value={s.before}
-              onChange={(e) => patch(i, { before: e.target.value as TenderProtocolStep['before'] })}
-            >
-              <option value="preparing">Before preparing</option>
-              <option value="submitted">Before submitting</option>
-            </select></Named>
+            <Named label={`Step ${i + 1} due`}>
+              <select
+                className="select"
+                aria-label={`Step ${i + 1} due`}
+                value={s.before}
+                onChange={(e) => patch(i, { before: e.target.value as TenderProtocolStep['before'] })}
+              >
+                <option value="preparing">Before preparing</option>
+                <option value="submitted">Before submitting</option>
+              </select>
+            </Named>
             <label className="row small" style={{ gap: 4 }}>
-              <input type="checkbox" checked={s.needsDocument} onChange={(e) => patch(i, { needsDocument: e.target.checked })} /> Needs a document
+              <input type="checkbox" checked={s.needsDocument} onChange={(e) => patch(i, { needsDocument: e.target.checked })} /> Needs a
+              document
             </label>
             <button className="btn btn-sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
               ↑
@@ -165,14 +176,19 @@ function ProtocolEditor({ p, onClose }: { p: Protocol['protocol']; onClose: () =
           className="btn btn-primary"
           disabled={act.busy || note.trim().length < 3 || steps.some((s) => !s.label.trim())}
           onClick={async () => {
-            const r = await act.run(() => api.setTenderProtocol({ steps, note }), 'Tender protocol saved. Every company follows it from now.');
+            const r = await act.run(
+              () => api.setTenderProtocol({ steps, note }),
+              'Tender protocol saved. Every company follows it from now.',
+            );
             if (r) onClose();
           }}
         >
           Save protocol
         </button>
       </div>
-      <Help className="muted small">Steps already done on a tender stay done. A new step applies to tenders that have not passed it yet.</Help>
+      <Help className="muted small">
+        Steps already done on a tender stay done. A new step applies to tenders that have not passed it yet.
+      </Help>
     </Drawer>
   );
 }
@@ -200,7 +216,10 @@ export function TenderSteps({ row, canPrepare, isManager }: { row: Row; canPrepa
           <details
             key={section}
             className="protocol-section"
-            open={(sel.on && n < items.length) || (working && n < items.length && items.some((x) => x.step.before === (t.status === 'open' ? 'preparing' : 'submitted')))}
+            open={
+              (sel.on && n < items.length) ||
+              (working && n < items.length && items.some((x) => x.step.before === (t.status === 'open' ? 'preparing' : 'submitted')))
+            }
           >
             <summary>
               <span style={{ fontWeight: 600 }}>{section}</span>{' '}
@@ -224,7 +243,9 @@ export function TenderSteps({ row, canPrepare, isManager }: { row: Row; canPrepa
                     label: `${s.step.code ? `${s.step.code} ` : ''}${s.step.label}`,
                     detail: s.step.detail,
                     needsDocument: s.step.needsDocument,
-                    sub: s.step.auto ? AUTO_LABEL[s.step.auto] : `${BEFORE_LABEL[s.step.before]}${s.step.managerOnly ? ' · company manager records it' : ''}`,
+                    sub: s.step.auto
+                      ? AUTO_LABEL[s.step.auto]
+                      : `${BEFORE_LABEL[s.step.before]}${s.step.managerOnly ? ' · company manager records it' : ''}`,
                   }}
                   done={s.done}
                   plan={s.plan}
@@ -285,7 +306,10 @@ export function StepRow({
   const close = () => setOpen(null);
   // Fauzan, 26 Oct 2026: just tick when it is done; untick a mistake before the bid is signed.
   const tick = (on: boolean) =>
-    act.run(() => (on ? api.doTenderStep(t, item.id, '', []) : api.undoTenderStep(t, item.id)), on ? `${item.label} done.` : `${item.label} unticked.`);
+    act.run(
+      () => (on ? api.doTenderStep(t, item.id, '', []) : api.undoTenderStep(t, item.id)),
+      on ? `${item.label} done.` : `${item.label} unticked.`,
+    );
   const prima = !!done?.prima;
   // The paper library is offered where an item asks for a company paper, not on every line.
   const library = !!companyId && (item.needsDocument || LIBRARY_WORDS.test(`${item.label} ${item.detail}`));
@@ -300,15 +324,20 @@ export function StepRow({
             aria-label={`Choose: ${item.label}`}
             onChange={(e) => select.toggle(e.target.checked)}
           />
-        ) : canDo && !na && !prima && !select && (
-          <input
-            type="checkbox"
-            style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0 }}
-            checked={!!done}
-            disabled={act.busy}
-            aria-label={`Done: ${item.label}`}
-            onChange={(e) => tick(e.target.checked)}
-          />
+        ) : (
+          canDo &&
+          !na &&
+          !prima &&
+          !select && (
+            <input
+              type="checkbox"
+              style={{ width: 22, height: 22, marginTop: 2, flexShrink: 0 }}
+              checked={!!done}
+              disabled={act.busy}
+              aria-label={`Done: ${item.label}`}
+              onChange={(e) => tick(e.target.checked)}
+            />
+          )
         )}
         <div style={{ minWidth: 0, flex: 1 }}>
           <div style={{ fontWeight: 600 }}>{item.label}</div>
@@ -338,23 +367,27 @@ export function StepRow({
             {na ? 'Not applicable: ' : ''}
             {done.note === 'Done' ? '' : done.note}
             {done.ref ? <span className="muted"> · ref {done.ref}</span> : null}{' '}
-            {!prima && <span className="muted">
-              · {done.by}, {dateTimeLabel(done.at)}
-              {done.naConfirmedBy ? ` · confirmed by ${done.naConfirmedBy}${done.naConfirmNote ? `: ${done.naConfirmNote}` : ''}` : ''}
-            </span>}
+            {!prima && (
+              <span className="muted">
+                · {done.by}, {dateTimeLabel(done.at)}
+                {done.naConfirmedBy ? ` · confirmed by ${done.naConfirmedBy}${done.naConfirmNote ? `: ${done.naConfirmNote}` : ''}` : ''}
+              </span>
+            )}
           </div>
           <DocList docs={docs} />
         </>
       )}
       {naWaiting && canConfirm && (
         <>
-          <Named label="T/B comment"><input
-            className="input"
-            aria-label="T/B comment"
-            placeholder="Comment (needed to confirm; a short one is fine)"
-            value={naNote}
-            onChange={(e) => setNaNote(e.target.value)}
-          /></Named>
+          <Named label="T/B comment">
+            <input
+              className="input"
+              aria-label="T/B comment"
+              placeholder="Comment (needed to confirm; a short one is fine)"
+              value={naNote}
+              onChange={(e) => setNaNote(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={act.error} />
           <div className="row">
             <button
@@ -393,15 +426,19 @@ export function StepRow({
       {open === 'plan' && (
         <>
           <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-            <Named label="Person in charge"><input
-              className="input"
-              style={{ flex: 1, minWidth: 140 }}
-              aria-label="Person in charge"
+            <Named label="Person in charge">
+              <input
+                className="input"
+                style={{ flex: 1, minWidth: 140 }}
+                aria-label="Person in charge"
 
-              value={pic}
-              onChange={(e) => setPic(e.target.value)}
-            /></Named>
-            <Named label="Finish by"><input className="input" type="date" aria-label="Finish by" value={due} onChange={(e) => setDue(e.target.value)} /></Named>
+                value={pic}
+                onChange={(e) => setPic(e.target.value)}
+              />
+            </Named>
+            <Named label="Finish by">
+              <input className="input" type="date" aria-label="Finish by" value={due} onChange={(e) => setDue(e.target.value)} />
+            </Named>
           </div>
           <ErrorNotice error={act.error} />
           <div className="row">
@@ -429,7 +466,17 @@ export function StepRow({
  * Fauzan, 1 Dec 2026: a paper already in the company's paper library (SSM, MOF certificate, bank statements, accounts)
  * is used for the item as it is, not uploaded again. Only current copies are offered.
  */
-function LibraryPick({ tenderId, companyId, item, onClose }: { tenderId: string; companyId: string; item: { id: string; label: string }; onClose: () => void }) {
+function LibraryPick({
+  tenderId,
+  companyId,
+  item,
+  onClose,
+}: {
+  tenderId: string;
+  companyId: string;
+  item: { id: string; label: string };
+  onClose: () => void;
+}) {
   const { data, error } = useLoad(() => api.companyPapers(companyId), [companyId]);
   const [ids, setIds] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -438,8 +485,12 @@ function LibraryPick({ tenderId, companyId, item, onClose }: { tenderId: string;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <ErrorNotice error={error} />
-      {data && !data.installed && <p className="muted small">The company paper library is not switched on yet. Upload the paper on the item instead.</p>}
-      {data?.installed && papers.length === 0 && <p className="muted small">No papers in the library yet. Add them in Company papers once and use them on every bid.</p>}
+      {data && !data.installed && (
+        <p className="muted small">The company paper library is not switched on yet. Upload the paper on the item instead.</p>
+      )}
+      {data?.installed && papers.length === 0 && (
+        <p className="muted small">No papers in the library yet. Add them in Company papers once and use them on every bid.</p>
+      )}
       {papers.map((p) => (
         <label key={p.id} className="row small" style={{ gap: 6 }}>
           <input
@@ -456,7 +507,13 @@ function LibraryPick({ tenderId, companyId, item, onClose }: { tenderId: string;
       ))}
       {papers.length > 0 && (
         <Named label="Note">
-          <input className="input" aria-label="Library note" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Library note"
+            placeholder="Note (optional)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
         </Named>
       )}
       <ErrorNotice error={act.error} />
@@ -465,7 +522,10 @@ function LibraryPick({ tenderId, companyId, item, onClose }: { tenderId: string;
           className="btn btn-primary btn-sm"
           disabled={act.busy || !ids.length}
           onClick={async () => {
-            const r = await act.run(() => api.doTenderStep(tenderId, item.id, note, [], { paperIds: ids }), `${item.label} done with ${ids.length} paper${ids.length === 1 ? '' : 's'} from the library.`);
+            const r = await act.run(
+              () => api.doTenderStep(tenderId, item.id, note, [], { paperIds: ids }),
+              `${item.label} done with ${ids.length} paper${ids.length === 1 ? '' : 's'} from the library.`,
+            );
             if (r) onClose();
           }}
         >
@@ -491,7 +551,8 @@ export function useTickSeveral() {
       setOn(false);
       setIds([]);
     },
-    selectFor: (id: string) => (on ? { on: ids.includes(id), toggle: (v: boolean) => setIds((x) => (v ? [...x, id] : x.filter((y) => y !== id))) } : undefined),
+    selectFor: (id: string) =>
+      on ? { on: ids.includes(id), toggle: (v: boolean) => setIds((x) => (v ? [...x, id] : x.filter((y) => y !== id))) } : undefined,
   };
 }
 
@@ -508,9 +569,17 @@ export function TickSeveralBar({ tenderId, sel, open }: { tenderId: string; sel:
     ) : null;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 6 }} data-tick-several>
-      <Help className="small">Choose the items that are done, then tick them together. One note for all; add papers on an item by itself.</Help>
+      <Help className="small">
+        Choose the items that are done, then tick them together. One note for all; add papers on an item by itself.
+      </Help>
       <Named label="Note for the items">
-        <input className="input" aria-label="Note for the items" placeholder="Note (optional)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Note for the items"
+          placeholder="Note (optional)"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
       </Named>
       <ErrorNotice error={act.error} />
       <div className="row">

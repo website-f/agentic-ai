@@ -19,7 +19,10 @@ import { notePurgeRun, requirePurgeOk } from './purge-ok';
 
 export async function purgeRetention(client: PoolClient, by: string, apply: boolean, now = Date.now()) {
   if (!by.trim()) throw new Error('Say who is running this (--by).');
-  const gateYears = Math.max(RULES.siteGate.value.keepYearsMin, Math.min(RULES.siteGate.value.keepYearsMax, RULES.siteGate.value.keepYears));
+  const gateYears = Math.max(
+    RULES.siteGate.value.keepYearsMin,
+    Math.min(RULES.siteGate.value.keepYearsMax, RULES.siteGate.value.keepYears),
+  );
   const gateCut = new Date(now - Math.round(gateYears * 365.25) * 86_400_000).toISOString();
   const today = fromMs(now).slice(0, 10);
   await client.query('BEGIN');
@@ -35,21 +38,58 @@ export async function purgeRetention(client: PoolClient, by: string, apply: bool
     const run = (sql: string, params: unknown[]) => client.query(apply ? `DELETE FROM ${sql}` : `SELECT 1 FROM ${sql}`, params);
     // A site's own keep period (docs/prima-home/03, module gate-home-v1) is written on each record as keepUntil at the
     // time it was saved; a record past the top of the range goes too. The 2-year lock in the database still holds.
-    const gate = (await run(`prima.gate_entries t WHERE ((t.data->>'inAt')::timestamptz < $1::timestamptz OR (t.data->>'keepUntil')::date < $2::date) ${held('gate_entries')}`, [gateCut, today])).rowCount ?? 0;
+    const gate =
+      (
+        await run(
+          `prima.gate_entries t WHERE ((t.data->>'inAt')::timestamptz < $1::timestamptz OR (t.data->>'keepUntil')::date < $2::date) ${held('gate_entries')}`,
+          [gateCut, today],
+        )
+      ).rowCount ?? 0;
     const hasRefusals = (await client.query(`SELECT to_regclass('prima.gate_refusals') IS NOT NULL AS ok`)).rows[0].ok;
-    const refused = hasRefusals ? ((await run(`prima.gate_refusals t WHERE ((t.data->>'deviceAt')::timestamptz < $1::timestamptz OR (t.data->>'keepUntil')::date < $2::date) ${held('gate_refusals')}`, [gateCut, today])).rowCount ?? 0) : 0;
+    const refused = hasRefusals
+      ? ((
+          await run(
+            `prima.gate_refusals t WHERE ((t.data->>'deviceAt')::timestamptz < $1::timestamptz OR (t.data->>'keepUntil')::date < $2::date) ${held('gate_refusals')}`,
+            [gateCut, today],
+          )
+        ).rowCount ?? 0)
+      : 0;
     // Prima Home parcel events (docs/prima-home/05): kept to their keep date (HOME-PARCEL, 12 months).
     const hasParcels = (await client.query(`SELECT to_regclass('prima.home_parcel_events') IS NOT NULL AS ok`)).rows[0].ok;
-    const parcels = hasParcels ? ((await run(`prima.home_parcel_events t WHERE (t.data->>'keepUntil')::date < $1::date ${held('home_parcel_events')}`, [today])).rowCount ?? 0) : 0;
+    const parcels = hasParcels
+      ? ((await run(`prima.home_parcel_events t WHERE (t.data->>'keepUntil')::date < $1::date ${held('home_parcel_events')}`, [today]))
+          .rowCount ?? 0)
+      : 0;
     // Prima Home estate steps (link additions 15 to 22): kept to their keep date (HOME-ESTATE, 12 months); thanks have none.
     const hasEstate = (await client.query(`SELECT to_regclass('prima.home_estate_events') IS NOT NULL AS ok`)).rows[0].ok;
-    const estate = hasEstate ? ((await run(`prima.home_estate_events t WHERE t.data->>'keepUntil' IS NOT NULL AND (t.data->>'keepUntil')::date < $1::date ${held('home_estate_events')}`, [today])).rowCount ?? 0) : 0;
+    const estate = hasEstate
+      ? ((
+          await run(
+            `prima.home_estate_events t WHERE t.data->>'keepUntil' IS NOT NULL AND (t.data->>'keepUntil')::date < $1::date ${held('home_estate_events')}`,
+            [today],
+          )
+        ).rowCount ?? 0)
+      : 0;
     // Camera clips relayed to Prima Home (11): bytes go once emptied or past relayDays; records after CLIP-KEEP.
     const hasClips = (await client.query(`SELECT to_regclass('prima.cms_clips') IS NOT NULL AS ok`)).rows[0].ok;
     const relayCut = new Date(now - RULES.cmsClips.value.relayDays * 86_400_000).toISOString();
-    const clipParts = hasClips ? ((await run(`prima.cms_clip_parts t WHERE (t.data->>'data' = '' OR (t.data->>'receivedAt')::timestamptz < $1::timestamptz)`, [relayCut])).rowCount ?? 0) : 0;
-    const clips = hasClips ? ((await run(`prima.cms_clips t WHERE (t.data->>'keepUntil')::date < $1::date ${held('cms_clips')}`, [today])).rowCount ?? 0) : 0;
-    const videos = (await run(`prima.evidence_videos t WHERE t.data->>'caseId' IS NULL AND (t.data->>'keepUntil')::date < $1::date ${held('evidence_videos')}`, [today])).rowCount ?? 0;
+    const clipParts = hasClips
+      ? ((
+          await run(`prima.cms_clip_parts t WHERE (t.data->>'data' = '' OR (t.data->>'receivedAt')::timestamptz < $1::timestamptz)`, [
+            relayCut,
+          ])
+        ).rowCount ?? 0)
+      : 0;
+    const clips = hasClips
+      ? ((await run(`prima.cms_clips t WHERE (t.data->>'keepUntil')::date < $1::date ${held('cms_clips')}`, [today])).rowCount ?? 0)
+      : 0;
+    const videos =
+      (
+        await run(
+          `prima.evidence_videos t WHERE t.data->>'caseId' IS NULL AND (t.data->>'keepUntil')::date < $1::date ${held('evidence_videos')}`,
+          [today],
+        )
+      ).rowCount ?? 0;
     if (apply && gate + refused + parcels + estate + videos + clipParts + clips > 0)
       await new PgStore(client).audit({
         at: fromMs(now),
@@ -60,7 +100,12 @@ export async function purgeRetention(client: PoolClient, by: string, apply: bool
         entityId: 'daily',
         summary: `Kept periods ended: ${gate} site gate record(s) before ${gateCut.slice(0, 10)} (${gateYears} years) or past their site's keep date, ${refused} refused-entry record(s), ${parcels} parcel record(s), ${estate} estate record(s), ${videos} CMS clip(s) past their keep date and not on a case, ${clipParts} relayed clip part(s), ${clips} Prima Home clip record(s). Under the PDPA officer's OK ${ok!.id} (${ok!.by})`,
       });
-    if (ok) await notePurgeRun(client, ok.id, { at: fromMs(now), by: by.trim(), what: `${gate} site gate record(s), ${refused} refused-entry record(s), ${parcels} parcel record(s), ${estate} estate record(s), ${videos} CMS clip(s), ${clipParts} relayed clip part(s), ${clips} Prima Home clip record(s)` });
+    if (ok)
+      await notePurgeRun(client, ok.id, {
+        at: fromMs(now),
+        by: by.trim(),
+        what: `${gate} site gate record(s), ${refused} refused-entry record(s), ${parcels} parcel record(s), ${estate} estate record(s), ${videos} CMS clip(s), ${clipParts} relayed clip part(s), ${clips} Prima Home clip record(s)`,
+      });
     await client.query(apply ? 'COMMIT' : 'ROLLBACK');
     return { gate, refused, parcels, estate, videos, clipParts, clips, gateCut, gateYears, applied: apply, okId: ok?.id ?? null };
   } catch (e) {

@@ -20,7 +20,9 @@ function setup() {
 describe('Hostel bill paid in Finance is known in FWM', () => {
   it('records the payment once, shows it to FWM with the record, and needs no slip', async () => {
     const { ds, store, svc } = setup();
-    const [lead, other, coo, fwm, cm] = await Promise.all(['u-fin-t4-lead', 'u-fin-t1-de1', 'u-coo', 'u-fwm-ex1', 'u-cm-sasa'].map((id) => svc.user(id)));
+    const [lead, other, coo, fwm, cm] = await Promise.all(
+      ['u-fin-t4-lead', 'u-fin-t1-de1', 'u-coo', 'u-fwm-ex1', 'u-cm-sasa'].map((id) => svc.user(id)),
+    );
     const bank = ds.finStatus.find((x) => x.companyId === C)!.banks[0];
     const pay = (u: typeof lead, input: Record<string, unknown>) =>
       svc.financeControls.hostelAction(u, C, 'paid', { billId: BILL, bankId: bank.id, on: '2026-10-30', ref: 'IBG 3010-001', ...input });
@@ -77,7 +79,11 @@ describe('Hostel bill paid in Finance is known in FWM', () => {
     // Unmatched by the team leader with a reason: the bill loses its bank record.
     const st = (await store.get('finStatus', `fin-${C}`))!.statements!.find((x) => x.period === '2026-10')!;
     const line = st.lines.find((l) => l.match?.kind === 'hostel')!;
-    await svc.financeControls.statementAction(lead, C, 'unmatch', { statementId: st.id, lineId: line.id, comment: 'Wrong line, this was the deposit' });
+    await svc.financeControls.statementAction(lead, C, 'unmatch', {
+      statementId: st.id,
+      lineId: line.id,
+      comment: 'Wrong line, this was the deposit',
+    });
     expect((await store.get('hostelBills', BILL))?.bankSeen ?? null).toBeNull();
   });
 });
@@ -89,7 +95,8 @@ describe('Staff-eye review: work per company and section', () => {
     const todo = await svc.financeControls.checksTodo(lead);
     // The approved hostel bill waits for payment in co-sasa's "Paying out" section once overdue.
     expect(Object.keys(todo).length).toBeGreaterThan(0);
-    for (const sections of Object.values(todo)) for (const k of Object.keys(sections)) expect(['out', 'bank', 'in', 'cash', 'tax']).toContain(k);
+    for (const sections of Object.values(todo))
+      for (const k of Object.keys(sections)) expect(['out', 'bank', 'in', 'cash', 'tax']).toContain(k);
     const items = await svc.financeControls.home(lead);
     expect(items.length).toBeGreaterThan(0);
     for (const t of items) {
@@ -121,8 +128,18 @@ describe('Payroll sees its contributions paid by Finance', () => {
     const r = f.regular!.find((x) => x.body === 'EPF')!;
     r.dues = [
       ...r.dues.filter((d) => d.period !== '2026-10'),
-      { period: '2026-10', dueOn: '2026-10-15', bill: null, paymentId: null, debited: { statementId: 's', lineId: 'l', date: '2026-10-15' } },
+      {
+        period: '2026-10',
+        dueOn: '2026-10-15',
+        bill: null,
+        paymentId: null,
+        debited: { statementId: 's', lineId: 'l', date: '2026-10-15' },
+      },
     ];
-    expect(finPayrollRemittances(f, '2026-09', TODAY).find((x) => x.body === 'EPF')).toMatchObject({ state: 'paid', paidOn: '2026-10-15', seenInBank: true });
+    expect(finPayrollRemittances(f, '2026-09', TODAY).find((x) => x.body === 'EPF')).toMatchObject({
+      state: 'paid',
+      paidOn: '2026-10-15',
+      seenInBank: true,
+    });
   });
 });

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, GROUP_EMPLOYER_ID, MemoryStore, PrimaService, fin3Compute, fin3Quarters, finOpenRevision, generateDataset, myt } from '../src';
+import {
+  AccessDenied,
+  GROUP_EMPLOYER_ID,
+  MemoryStore,
+  PrimaService,
+  fin3Compute,
+  fin3Quarters,
+  finOpenRevision,
+  generateDataset,
+  myt,
+} from '../src';
 
 // Budget revisions and three-statement forecasts (masterplan section 08, items 76 and 78; Fauzan, 3 Nov 2026: "proceed work";
 // 1 Nov 2026: budget revisions are approved by the FD and the CEO). Dummy data only, never staging.
@@ -32,7 +42,10 @@ function onScreen(f: Fin, action: string, input: Record<string, unknown>): Recor
         ? list.find((y) => y.id === input.id)
         : list.find(
             (y) =>
-              y.kind === kind && y.asOf === input.asOf && y.scenario === (input.scenario ?? 'base') && ['draft', 'returned', 'submitted'].includes(y.status),
+              y.kind === kind &&
+              y.asOf === input.asOf &&
+              y.scenario === (input.scenario ?? 'base') &&
+              ['draft', 'returned', 'submitted'].includes(y.status),
           );
     return x ? { id: x.id, ...input, seq: x.seq ?? 0 } : input;
   }
@@ -69,7 +82,10 @@ async function approvedBudget() {
   const [de, dep, lead, fd, ceo] = await who(env.svc, 'u-fin-t1-de1', 'u-fin-t1-dep', 'u-fin-t1-lead', 'u-fd', 'u-fauzan');
   const plan = (u: typeof de, action: string, input: Record<string, unknown>) =>
     env.svc.financeControls.planAction(u, T1, action, onScreen(env.F(), action, { year: 2026, ...input }));
-  await plan(dep, 'draft', { months: { revenue: months(100_000), guard_cost: months(70_000) }, assumptions: '120 guards at RM2,900; no new contracts' });
+  await plan(dep, 'draft', {
+    months: { revenue: months(100_000), guard_cost: months(70_000) },
+    assumptions: '120 guards at RM2,900; no new contracts',
+  });
   await plan(dep, 'submit', {});
   await plan(fd, 'approve', { comment: 'Approved for 2026.' });
   return { ...env, de, dep, lead, fd, ceo, plan };
@@ -108,11 +124,15 @@ describe('Budget revisions: versioned, from an open month, approved by the FD or
 
   it('lets the FD draft and the CEO approve, but never the drafter; a return needs a reason and the revision is redrafted', async () => {
     const { lead, fd, ceo, plan } = await approvedBudget();
-    await plan(fd, 'revise', { fromMonth: '2026-12', months: { guard_cost: months(75_000) }, reason: 'Minimum wage change in December (mock).' });
+    await plan(fd, 'revise', {
+      fromMonth: '2026-12',
+      months: { guard_cost: months(75_000) },
+      reason: 'Minimum wage change in December (mock).',
+    });
     await plan(fd, 'submitRevision', {});
-    await expect(plan(fd, 'revise', { fromMonth: '2026-12', months: { guard_cost: months(77_000) }, reason: 'Another change (mock).' })).rejects.toThrow(
-      /waiting for approval/,
-    );
+    await expect(
+      plan(fd, 'revise', { fromMonth: '2026-12', months: { guard_cost: months(77_000) }, reason: 'Another change (mock).' }),
+    ).rejects.toThrow(/waiting for approval/);
     await expect(plan(fd, 'approveRevision', { no: 1, comment: 'mine' })).rejects.toBeInstanceOf(AccessDenied);
     await expect(plan(ceo, 'returnRevision', { no: 1, comment: 'no' })).rejects.toThrow(/Say why/);
     const back = (await plan(ceo, 'returnRevision', { no: 1, comment: 'Wait for the gazette before revising.' })) as { status: string };
@@ -174,9 +194,15 @@ describe('Three-statement forecasts: P&L, balance sheet and cash flow linked, re
     expect(a.bs.difference).toBe(0);
     expect(r.rows[1].cf.opening).toBe(a.bs.cash);
     // An opening that does not balance, too much depreciation or over-repaid loans are refused; a shortfall is shown.
-    expect(fin3Compute({ asOf: '2026-09', opening: { ...opening, equity: 149_000 }, periods: [q()] }).problems[0]).toMatch(/does not balance/);
-    expect(fin3Compute({ asOf: '2026-09', opening, periods: [q({ depreciation: 200_000 })] }).problems.join(' ')).toMatch(/more than the fixed assets/);
-    expect(fin3Compute({ asOf: '2026-09', opening, periods: [q({ borrowingsRepaid: 200_000 })] }).problems.join(' ')).toMatch(/more borrowings repaid/);
+    expect(fin3Compute({ asOf: '2026-09', opening: { ...opening, equity: 149_000 }, periods: [q()] }).problems[0]).toMatch(
+      /does not balance/,
+    );
+    expect(fin3Compute({ asOf: '2026-09', opening, periods: [q({ depreciation: 200_000 })] }).problems.join(' ')).toMatch(
+      /more than the fixed assets/,
+    );
+    expect(fin3Compute({ asOf: '2026-09', opening, periods: [q({ borrowingsRepaid: 200_000 })] }).problems.join(' ')).toMatch(
+      /more borrowings repaid/,
+    );
     expect(fin3Compute({ asOf: '2026-09', opening, periods: [q({ receivables: 400_000 })] }).shortfalls).toEqual(['2026-12']);
   });
 
@@ -197,7 +223,10 @@ describe('Three-statement forecasts: P&L, balance sheet and cash flow linked, re
     await expect(plan(dep, 'fc3Save', { ...fc, asOf: '2026-12' })).rejects.toThrow(/closed/);
     await expect(plan(dep, 'fc3Save', { ...fc, scenario: 'best' })).rejects.toThrow(/scenario/);
     // A draft with an unbalanced opening is saved but cannot be sent.
-    const bad = (await plan(dep, 'fc3Save', { ...fc, opening: { ...opening, equity: 1 } })) as { id: string; computed: { problems: string[] } };
+    const bad = (await plan(dep, 'fc3Save', { ...fc, opening: { ...opening, equity: 1 } })) as {
+      id: string;
+      computed: { problems: string[] };
+    };
     expect(bad.computed.problems.length).toBeGreaterThan(0);
     await expect(plan(dep, 'fc3Submit', { id: bad.id })).rejects.toThrow(/Fix the checks/);
     const v1 = (await plan(dep, 'fc3Save', fc)) as { id: string; version: number };
@@ -230,7 +259,11 @@ describe('Three-statement forecasts: P&L, balance sheet and cash flow linked, re
     await plan(fd, 'fc3Approve', { id: down.id, comment: 'Downside agreed.' });
     view = (await svc.financeControls.view(fd, T1)).plan;
     const d = view.threeStatements.find((x) => x.id === down.id)!;
-    expect(d.computed.ledger).toMatchObject({ period: '2026-09', cash: 50_000, differences: { cash: 0, assets: 0, liabilities: 0, equity: 0 } });
+    expect(d.computed.ledger).toMatchObject({
+      period: '2026-09',
+      cash: 50_000,
+      differences: { cash: 0, assets: 0, liabilities: 0, equity: 0 },
+    });
   });
   it('ties the opening cash to the reviewed SQL Account cash, not only the totals, at sending and at approval (Arisha main, 3 Nov 2026)', async () => {
     const { F, dep, lead, fd, plan } = await approvedBudget();
@@ -316,9 +349,9 @@ describe('No two-author deadlock: the FD and the CEO never both write one record
     const plan = (u: typeof fd, action: string, input: Record<string, unknown>) =>
       env.svc.financeControls.planAction(u, T1, action, onScreen(env.F(), action, { year: 2026, ...input }));
     await plan(fd, 'draft', { months: { revenue: months(100_000) }, assumptions: 'Drafted by the FD (mock data)' });
-    await expect(plan(ceo, 'draft', { months: { revenue: months(90_000) }, assumptions: 'Changed by the CEO (mock data)' })).rejects.toThrow(
-      /already wrote this budget/,
-    );
+    await expect(
+      plan(ceo, 'draft', { months: { revenue: months(90_000) }, assumptions: 'Changed by the CEO (mock data)' }),
+    ).rejects.toThrow(/already wrote this budget/);
     await expect(plan(ceo, 'submit', {})).rejects.toThrow(/already wrote this budget/);
     await plan(lead, 'submit', {});
     await plan(ceo, 'approve', { comment: 'Approved (mock).' });
@@ -350,7 +383,9 @@ describe('No two-author deadlock: the FD and the CEO never both write one record
     // An author withdraws a forecast not yet approved.
     const y = (await plan(lead, 'fc3Save', { ...fc, scenario: 'downside' })) as { id: string };
     await expect(plan(fd, 'fc3Withdraw', { id: y.id, comment: 'Not mine to withdraw' })).rejects.toBeInstanceOf(AccessDenied);
-    expect(((await plan(lead, 'fc3Withdraw', { id: y.id, comment: 'Wrong scenario figures.' })) as { status: string }).status).toBe('withdrawn');
+    expect(((await plan(lead, 'fc3Withdraw', { id: y.id, comment: 'Wrong scenario figures.' })) as { status: string }).status).toBe(
+      'withdrawn',
+    );
   });
 });
 
@@ -383,14 +418,18 @@ describe('Stale screens: every step names the exact edit it was shown (Arisha ma
     await plan(dep, 'submitRevision', {});
     // The old tab's approval is refused and changes nothing: RM130,000 was never shown to the FD.
     await expect(plan(fd, 'approveRevision', { no: 1, seq: seen, comment: 'Agreed.' })).rejects.toThrow(/changed after you opened it/);
-    await expect(plan(fd, 'returnRevision', { no: 1, seq: seen, comment: 'Old figures are wrong.' })).rejects.toThrow(/changed after you opened it/);
+    await expect(plan(fd, 'returnRevision', { no: 1, seq: seen, comment: 'Old figures are wrong.' })).rejects.toThrow(
+      /changed after you opened it/,
+    );
     expect(seqOf(F, 1)).toMatchObject({ status: 'submitted', fdApproved: null, ceoApproved: null });
     // Without an edit number nothing is approved either.
     await expect(plan(fd, 'approveRevision', { no: 1, seq: undefined, comment: 'Agreed.' })).rejects.toThrow(/which edit/);
     // Reloaded, the FD approves exactly what is shown now.
     const now = seqOf(F, 1);
     expect(now.months.revenue![11]).toBe(130_000);
-    expect(((await plan(fd, 'approveRevision', { no: 1, seq: now.seq, comment: 'Agreed at RM130,000.' })) as { status: string }).status).toBe('approved');
+    expect(
+      ((await plan(fd, 'approveRevision', { no: 1, seq: now.seq, comment: 'Agreed at RM130,000.' })) as { status: string }).status,
+    ).toBe('approved');
   });
 
   it("refuses an old tab's send, change or withdrawal of a withdrawn revision; it never reaches the new draft", async () => {
@@ -402,7 +441,9 @@ describe('Stale screens: every step names the exact edit it was shown (Arisha ma
     // The old tab still shows revision 1.
     await expect(plan(lead, 'submitRevision', old)).rejects.toThrow(/not the open revision/);
     await expect(plan(lead, 'revise', { ...rev, ...old })).rejects.toThrow(/Revision 2 is already open/);
-    await expect(plan(lead, 'withdrawRevision', { ...old, comment: 'Withdraw again from the old tab.' })).rejects.toThrow(/not yet approved/);
+    await expect(plan(lead, 'withdrawRevision', { ...old, comment: 'Withdraw again from the old tab.' })).rejects.toThrow(
+      /not yet approved/,
+    );
     // A tab that saw no open revision does not overwrite the new draft either.
     await expect(plan(lead, 'revise', { ...rev, no: null, seq: 0 })).rejects.toThrow(/Revision 2 is already open/);
     expect(seqOf(F, 2)).toMatchObject({ status: 'draft', submitted: null });
@@ -410,7 +451,9 @@ describe('Stale screens: every step names the exact edit it was shown (Arisha ma
     // Two tabs on revision 2: the first change wins, the second is refused.
     const two = { no: 2, seq: seqOf(F, 2).seq };
     await plan(lead, 'revise', { ...rev, ...two, months: { revenue: months(126_000) } });
-    await expect(plan(lead, 'revise', { ...rev, ...two, months: { revenue: months(127_000) } })).rejects.toThrow(/changed after you opened it/);
+    await expect(plan(lead, 'revise', { ...rev, ...two, months: { revenue: months(127_000) } })).rejects.toThrow(
+      /changed after you opened it/,
+    );
     await expect(plan(lead, 'submitRevision', two)).rejects.toThrow(/changed after you opened it/);
     expect(seqOf(F, 2).months.revenue![11]).toBe(126_000);
   });
@@ -422,8 +465,12 @@ describe('Stale screens: every step names the exact edit it was shown (Arisha ma
     const both = { no: 1, seq: seqOf(F, 1).seq };
     // The test store runs one step after the other; PostgreSQL holds the row so two requests at once do the same (API test).
     await plan(fd, 'approveRevision', { ...both, comment: 'FD agrees.' });
-    await expect(plan(ceo, 'returnRevision', { ...both, comment: 'CEO wants another look.' })).rejects.toThrow(/not waiting|changed after you opened it/);
-    await expect(plan(ceo, 'approveRevision', { ...both, comment: 'CEO agrees too.' })).rejects.toThrow(/not waiting|changed after you opened it/);
+    await expect(plan(ceo, 'returnRevision', { ...both, comment: 'CEO wants another look.' })).rejects.toThrow(
+      /not waiting|changed after you opened it/,
+    );
+    await expect(plan(ceo, 'approveRevision', { ...both, comment: 'CEO agrees too.' })).rejects.toThrow(
+      /not waiting|changed after you opened it/,
+    );
     const r = seqOf(F, 1);
     // Exactly one decision stands, on the figures both saw.
     expect(r).toMatchObject({ status: 'approved', ceoApproved: null, returned: null });
@@ -444,9 +491,9 @@ describe('Stale screens: every step names the exact edit it was shown (Arisha ma
     await plan(dep, 'submit', {});
     await expect(plan(fd, 'approve', { seq: seen, comment: 'Approved.' })).rejects.toThrow(/budget changed after you opened it/);
     expect(budget()).toMatchObject({ status: 'submitted', approved: null });
-    await expect(plan(lead, 'draft', { seq: seen, months: { revenue: months(90_000) }, assumptions: 'Old tab draft (mock data)' })).rejects.toThrow(
-      /submitted/,
-    );
+    await expect(
+      plan(lead, 'draft', { seq: seen, months: { revenue: months(90_000) }, assumptions: 'Old tab draft (mock data)' }),
+    ).rejects.toThrow(/submitted/);
     await plan(fd, 'approve', { comment: 'Approved at RM110,000 a month.' });
     expect(budget().status).toBe('approved');
 
@@ -498,7 +545,9 @@ describe('Stale screens: every step names the exact edit it was shown (Arisha ma
     await plan(ceo, 'fc3Return', { id: x.id, comment: 'Use the downside collections.' });
     await plan(lead, 'fc3Save', { ...fc, assumptions: 'Collections 90 days now (mock data)' });
     await plan(lead, 'fc3Submit', { id: x.id });
-    await expect(plan(fd, 'fc3Approve', { id: x.id, seq: old, comment: 'Agreed.' })).rejects.toThrow(/forecast changed after you opened it/);
+    await expect(plan(fd, 'fc3Approve', { id: x.id, seq: old, comment: 'Agreed.' })).rejects.toThrow(
+      /forecast changed after you opened it/,
+    );
     expect(fseq()).toMatchObject({ status: 'submitted', approved: null });
     expect(((await plan(fd, 'fc3Approve', { id: x.id, comment: 'Agreed at 90 days.' })) as { status: string }).status).toBe('approved');
   });

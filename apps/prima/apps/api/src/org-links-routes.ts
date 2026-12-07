@@ -37,7 +37,7 @@ export function orgRoutesSql(): string {
     rows(starts),
     "    ) s(f, a) WHERE f = flow AND (a = act OR (right(a, 1) = '.' AND starts_with(act, a))))",
     '$$;',
-    '-- A hand-over may go only to a desk its flow names, with that line\'s kind and words.',
+    "-- A hand-over may go only to a desk its flow names, with that line's kind and words.",
     'CREATE OR REPLACE FUNCTION prima.org_flow_target_ok(flow text, desk text, kind text, task text) RETURNS boolean',
     'LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$',
     '  SELECT EXISTS (',

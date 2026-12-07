@@ -51,5 +51,10 @@ export function languageGaps(p: HrPolicy, due: Pick<Person, 'nationality' | 'mot
     const l = motherTongueOf(o);
     if (!have.has(l)) counts.set(l, (counts.get(l) ?? 0) + 1);
   }
-  return [...counts.entries()].map(([lang, people]) => ({ lang, label: STAFF_LANG_LABEL[lang], people, required: REQUIRED_POLICY_LANGS.includes(lang) }));
+  return [...counts.entries()].map(([lang, people]) => ({
+    lang,
+    label: STAFF_LANG_LABEL[lang],
+    people,
+    required: REQUIRED_POLICY_LANGS.includes(lang),
+  }));
 }

@@ -1,16 +1,15 @@
-import { FW_ACK_FROM } from "./fw";
-import { FW_PAPERS } from "./fw";
-import { addFwWorkingDays } from "./fw";
-import { fwDeadline } from "./fw";
-import { RULES } from "./rules";
-import { addDays } from "./time";
-import { toMs } from "./time";
-import type { FwPaper } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import { endOfOfficeDay } from "./work-kpi";
-import { registerWorkKpiAdapter } from "./work-kpi";
-
+import { FW_ACK_FROM } from './fw';
+import { FW_PAPERS } from './fw';
+import { addFwWorkingDays } from './fw';
+import { fwDeadline } from './fw';
+import { RULES } from './rules';
+import { addDays } from './time';
+import { toMs } from './time';
+import type { FwPaper } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import { endOfOfficeDay } from './work-kpi';
+import { registerWorkKpiAdapter } from './work-kpi';
 
 /**
  * The FWM permit board on the Work KPIs screen (FW design v3; Fauzan, 5 Nov 2026: "Kpi will be done for all").
@@ -49,15 +48,50 @@ registerWorkKpiAdapter({
         if (a.level !== 'FWM') continue;
         const reached = addDays(fwDeadline(c.type, a.expiresOn), -FW_ACK_FROM.FWM);
         const due = addFwWorkingDays(reached, RULES.fwmAck.value.workingDays);
-        put.step({ dept: 'fwm', workflow: 'paper', stage: 'acknowledge', kind: 'work', recordId: `${c.id}:${a.expiresOn}`, companyId: c.companyId, byId: a.byId, by: a.by, arrivedAt: earlier(DAY_START(reached), a.at), doneAt: a.at, dueAt: endOfOfficeDay(due) });
+        put.step({
+          dept: 'fwm',
+          workflow: 'paper',
+          stage: 'acknowledge',
+          kind: 'work',
+          recordId: `${c.id}:${a.expiresOn}`,
+          companyId: c.companyId,
+          byId: a.byId,
+          by: a.by,
+          arrivedAt: earlier(DAY_START(reached), a.at),
+          doneAt: a.at,
+          dueAt: endOfOfficeDay(due),
+        });
       }
     }
     const ladderStart = Math.max(...RULES.fwmLadder.value);
     for (const r of data.fwRenewals ?? []) {
       const deadline = fwDeadline(r.paper, r.expiresOn);
-      put.step({ dept: 'fwm', workflow: 'paper', stage: 'renewal_submit', kind: 'work', recordId: r.id, companyId: r.companyId, byId: null, by: r.by, arrivedAt: earlier(DAY_START(addDays(deadline, -ladderStart)), r.at), doneAt: r.at, dueAt: endOfOfficeDay(deadline) });
+      put.step({
+        dept: 'fwm',
+        workflow: 'paper',
+        stage: 'renewal_submit',
+        kind: 'work',
+        recordId: r.id,
+        companyId: r.companyId,
+        byId: null,
+        by: r.by,
+        arrivedAt: earlier(DAY_START(addDays(deadline, -ladderStart)), r.at),
+        doneAt: r.at,
+        dueAt: endOfOfficeDay(deadline),
+      });
       if (r.doneAt)
-        put.finished({ dept: 'fwm', workflow: 'paper', recordId: r.id, companyId: r.companyId, preparer: r.by, finishedAt: r.doneAt, returns: null, reopens: null, evidenceComplete: r.receiptDocIds.length > 0, requesterConfirmed: null });
+        put.finished({
+          dept: 'fwm',
+          workflow: 'paper',
+          recordId: r.id,
+          companyId: r.companyId,
+          preparer: r.by,
+          finishedAt: r.doneAt,
+          returns: null,
+          reopens: null,
+          evidenceComplete: r.receiptDocIds.length > 0,
+          requesterConfirmed: null,
+        });
     }
   },
 });

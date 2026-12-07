@@ -45,7 +45,11 @@ describe('Camera clips for Prima Home on PostgreSQL', () => {
     const body = JSON.stringify(payload);
     const ts = new Date().toISOString();
     const sig = createHmac('sha256', CMS_SECRET).update(`${ts}.`).update(body).digest('hex');
-    const res = await fetch(`${base}/api/integrations/cms/v1/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': CMS_KEY, 'x-timestamp': ts, 'x-signature': sig }, body });
+    const res = await fetch(`${base}/api/integrations/cms/v1/${path}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': CMS_KEY, 'x-timestamp': ts, 'x-signature': sig },
+      body,
+    });
     return { status: res.status, body: (await res.json()) as Record<string, unknown> };
   };
   const home = async (path: string, payload: unknown) => {
@@ -57,12 +61,45 @@ describe('Camera clips for Prima Home on PostgreSQL', () => {
   };
   const send = async (kind: string, subjectId: string, payload: Record<string, unknown>) => {
     const now = new Date().toISOString();
-    const r = await home('messages', { messages: [{ messageId: randomUUID(), kind, version: 1, estateId: 'est-clip', companyId: site.companyId, siteId: site.id, source: 'prima-home', subjectId, revision: 1, correlationId: null, occurredAt: now, sentAt: now, keyId: KEY, payload }] });
+    const r = await home('messages', {
+      messages: [
+        {
+          messageId: randomUUID(),
+          kind,
+          version: 1,
+          estateId: 'est-clip',
+          companyId: site.companyId,
+          siteId: site.id,
+          source: 'prima-home',
+          subjectId,
+          revision: 1,
+          correlationId: null,
+          occurredAt: now,
+          sentAt: now,
+          keyId: KEY,
+          payload,
+        },
+      ],
+    });
     return (r.body.results as { status: string; reason?: string }[])[0];
   };
   const parts = (bytes: Buffer, over: Record<string, unknown> = {}) => {
     const n = Math.ceil(bytes.length / PART);
-    const meta = { clipId: `pgclip${randomUUID().replace(/-/g, '').slice(0, 20)}`, siteId: site.id, gateRef: 'GE-PG-CLIP', deviceId: 'cam-gate-1', from: '2026-12-05T02:00:00.000Z', to: '2026-12-05T02:00:45.000Z', reason: 'Disputed entry', mime: 'video/mp4', sizeBytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex'), parts: n, exportedBy: 'Operator Synthetic', ...over };
+    const meta = {
+      clipId: `pgclip${randomUUID().replace(/-/g, '').slice(0, 20)}`,
+      siteId: site.id,
+      gateRef: 'GE-PG-CLIP',
+      deviceId: 'cam-gate-1',
+      from: '2026-12-05T02:00:00.000Z',
+      to: '2026-12-05T02:00:45.000Z',
+      reason: 'Disputed entry',
+      mime: 'video/mp4',
+      sizeBytes: bytes.length,
+      sha256: createHash('sha256').update(bytes).digest('hex'),
+      parts: n,
+      exportedBy: 'Operator Synthetic',
+      ...over,
+    };
     return Array.from({ length: n }, (_, i) => ({ ...meta, n: i, data: bytes.subarray(i * PART, (i + 1) * PART).toString('base64') }));
   };
 
@@ -73,13 +110,67 @@ describe('Camera clips for Prima Home on PostgreSQL', () => {
     for (const f of ['site-log-lock-v1.sql', 'primahome-link-v1.sql', 'gate-home-v1.sql']) await owner.query(moduleSql(f));
     const d = (await owner.query("SELECT data FROM prima.users WHERE id = 'u-dev-sasa-001'")).rows[0].data as { siteIds: string[] };
     site = (await owner.query('SELECT data FROM prima.sites WHERE id = $1', [d.siteIds[0]])).rows[0].data;
-    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', ['gr-ph-clip', site.companyId, { id: 'gr-ph-clip', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic link test only', validFrom: '2026-01-01', validTo: '2027-12-31' }]);
-    const tie = { id: 'phs-CKPGXXXX', companyId: site.companyId, siteId: site.id, siteCode: 'S', siteName: 'Site', estateId: 'est-clip', from: '2026-01-01', until: null, status: 'active', reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om', requestedAt: '2026-01-01T09:00:00+08:00', decidedBy: 'CM', decidedById: 'u-cm', decidedAt: '2026-01-01T10:00:00+08:00', decisionNote: 'ok', screensOn: true, screensLog: [], endedBy: null, endedById: null, endedAt: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null };
+    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', [
+      'gr-ph-clip',
+      site.companyId,
+      {
+        id: 'gr-ph-clip',
+        userId: 'u-primahome-link',
+        companyId: site.companyId,
+        scope: 'monitor',
+        basis: 'Synthetic link test only',
+        validFrom: '2026-01-01',
+        validTo: '2027-12-31',
+      },
+    ]);
+    const tie = {
+      id: 'phs-CKPGXXXX',
+      companyId: site.companyId,
+      siteId: site.id,
+      siteCode: 'S',
+      siteName: 'Site',
+      estateId: 'est-clip',
+      from: '2026-01-01',
+      until: null,
+      status: 'active',
+      reason: 'Synthetic tie',
+      requestedBy: 'OM',
+      requestedById: 'u-om',
+      requestedAt: '2026-01-01T09:00:00+08:00',
+      decidedBy: 'CM',
+      decidedById: 'u-cm',
+      decidedAt: '2026-01-01T10:00:00+08:00',
+      decisionNote: 'ok',
+      screensOn: true,
+      screensLog: [],
+      endedBy: null,
+      endedById: null,
+      endedAt: null,
+      endReason: null,
+      keyScopeRemovedAt: null,
+      keyScopeRemovedBy: null,
+    };
     await owner.query('INSERT INTO prima.primahome_sites (id, company_id, data) VALUES ($1, $2, $3)', [tie.id, site.companyId, tie]);
-    const entry = { id: 'ge-pg-clip', ref: 'GE-PG-CLIP', companyId: site.companyId, siteId: site.id, inAt: new Date().toISOString(), outAt: null, kind: 'visitor', home: { estateId: 'est-clip' } };
+    const entry = {
+      id: 'ge-pg-clip',
+      ref: 'GE-PG-CLIP',
+      companyId: site.companyId,
+      siteId: site.id,
+      inAt: new Date().toISOString(),
+      outAt: null,
+      kind: 'visitor',
+      home: { estateId: 'est-clip' },
+    };
     await owner.query('INSERT INTO prima.gate_entries (id, company_id, data) VALUES ($1, $2, $3)', [entry.id, site.companyId, entry]);
-    const keys = [{ keyId: KEY, secret: SECRET, companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-clip' }], notAfter: null }];
-    Object.assign(process.env, { PRIMAHOME_LINK: 'on', PRIMAHOME_IN_KEYS_JSON: JSON.stringify(keys), CMS_FEED_API_KEY: CMS_KEY, CMS_FEED_SIGNING_SECRET: CMS_SECRET });
+    const keys = [
+      { keyId: KEY, secret: SECRET, companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-clip' }], notAfter: null },
+    ];
+    Object.assign(process.env, {
+      PRIMAHOME_LINK: 'on',
+      PRIMAHOME_IN_KEYS_JSON: JSON.stringify(keys),
+      CMS_FEED_API_KEY: CMS_KEY,
+      CMS_FEED_SIGNING_SECRET: CMS_SECRET,
+    });
     db = new Db();
     app = await createApp();
     await app.listen(0, '127.0.0.1');
@@ -99,11 +190,16 @@ describe('Camera clips for Prima Home on PostgreSQL', () => {
     const ps = parts(bytes);
     const clipId = String(ps[0].clipId);
     assert.equal((await cms('clips', { ...ps[0], data: 'x' })).status, 400);
-    const unsigned = await fetch(`${base}/api/integrations/cms/v1/clips`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(ps[0]) });
+    const unsigned = await fetch(`${base}/api/integrations/cms/v1/clips`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(ps[0]),
+    });
     assert.equal(unsigned.status, 401);
     assert.equal((await cms('clips', ps[0])).body.status, 'arriving');
     assert.equal((await cms('clips', ps[1])).body.status, 'sent');
-    const out = (await owner.query(`SELECT data->'envelope'->'payload' AS p FROM prima.primahome_outbox WHERE data->>'kind' = 'gate.clip'`)).rows;
+    const out = (await owner.query(`SELECT data->'envelope'->'payload' AS p FROM prima.primahome_outbox WHERE data->>'kind' = 'gate.clip'`))
+      .rows;
     assert.equal(out.length, 1);
     assert.equal(out[0].p.clipRef, `cms-clip:${clipId}`);
     assert.ok(!JSON.stringify(out[0].p).includes('Operator Synthetic'));
@@ -118,23 +214,57 @@ describe('Camera clips for Prima Home on PostgreSQL', () => {
     assert.equal((await fetch(`${base}${tampered}`)).status, 404);
     assert.equal((await home('clip-link', { clipRef: 'cms-clip:nosuchclip', estateId: 'est-clip' })).status, 404);
     // Stored at Prima Home: the bytes here are emptied, a part can never be changed back, and the link is gone.
-    assert.equal((await send('clip.stored', `clip:${clipId}`, { clipRef: `cms-clip:${clipId}`, storedAt: new Date().toISOString(), keepUntil: '2027-06-05' })).status, 'saved');
+    assert.equal(
+      (
+        await send('clip.stored', `clip:${clipId}`, {
+          clipRef: `cms-clip:${clipId}`,
+          storedAt: new Date().toISOString(),
+          keepUntil: '2027-06-05',
+        })
+      ).status,
+      'saved',
+    );
     const rows = (await owner.query(`SELECT data->>'data' AS d FROM prima.cms_clip_parts WHERE data->>'clipId' = $1`, [clipId])).rows;
     assert.ok(rows.length === 2 && rows.every((r) => r.d === ''));
-    await assert.rejects(owner.query(`UPDATE prima.cms_clip_parts SET data = jsonb_set(data, '{data}', '"AAAA"') WHERE data->>'clipId' = $1`, [clipId]), /only ever emptied/);
-    await assert.rejects(owner.query(`UPDATE prima.cms_clips SET data = jsonb_set(data, '{sha256}', '"x"') WHERE id = $1`, [clipId]), /keeps what it is for/);
+    await assert.rejects(
+      owner.query(`UPDATE prima.cms_clip_parts SET data = jsonb_set(data, '{data}', '"AAAA"') WHERE data->>'clipId' = $1`, [clipId]),
+      /only ever emptied/,
+    );
+    await assert.rejects(
+      owner.query(`UPDATE prima.cms_clips SET data = jsonb_set(data, '{sha256}', '"x"') WHERE id = $1`, [clipId]),
+      /keeps what it is for/,
+    );
     await assert.rejects(owner.query(`DELETE FROM prima.cms_clips WHERE id = $1`, [clipId]), /kept until its keep date/);
     assert.equal((await home('clip-link', { clipRef: `cms-clip:${clipId}`, estateId: 'est-clip' })).status, 404);
   });
 
   it('lists a Prima Home request for the CMS desk and takes a "no clip" answer', async () => {
-    assert.equal((await send('clip.request', 'cr:pg', { requestId: 'CR-PG-1', at: new Date().toISOString(), place: 'Lobby', reason: 'incident' })).status, 'saved');
+    assert.equal(
+      (await send('clip.request', 'cr:pg', { requestId: 'CR-PG-1', at: new Date().toISOString(), place: 'Lobby', reason: 'incident' }))
+        .status,
+      'saved',
+    );
     const list = await cms('clip-requests', {});
     assert.equal(list.status, 200);
-    assert.deepEqual((list.body.requests as { requestId: string }[]).map((r) => r.requestId), ['CR-PG-1']);
-    assert.equal((await cms('clip-none', { siteId: site.id, requestId: 'CR-PG-1', reason: 'not_recorded', note: 'Camera was off', exportedBy: 'Operator Synthetic' })).status, 200);
+    assert.deepEqual(
+      (list.body.requests as { requestId: string }[]).map((r) => r.requestId),
+      ['CR-PG-1'],
+    );
+    assert.equal(
+      (
+        await cms('clip-none', {
+          siteId: site.id,
+          requestId: 'CR-PG-1',
+          reason: 'not_recorded',
+          note: 'Camera was off',
+          exportedBy: 'Operator Synthetic',
+        })
+      ).status,
+      200,
+    );
     assert.deepEqual((await cms('clip-requests', {})).body.requests, []);
-    const none = (await owner.query(`SELECT data->'envelope'->'payload' AS p FROM prima.primahome_outbox WHERE data->>'kind' = 'cms.clip'`)).rows;
+    const none = (await owner.query(`SELECT data->'envelope'->'payload' AS p FROM prima.primahome_outbox WHERE data->>'kind' = 'cms.clip'`))
+      .rows;
     assert.equal(none[0].p.noneReason, 'not_recorded');
   });
 

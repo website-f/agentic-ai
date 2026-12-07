@@ -15,8 +15,16 @@ describe('H3: leave inside the balance can end at HR', () => {
     const ds = generateDataset({ today: TODAY, now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const staff =
-      ds.people.find((p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && ds.users.some((u) => u.personId === p.id && u.department === 'it')) ??
-      ds.people.find((p) => p.role === 'office' && p.status === 'active' && ds.users.some((u) => u.personId === p.id && u.department === 'it'))!;
+      ds.people.find(
+        (p) =>
+          p.companyId === GROUP_EMPLOYER_ID &&
+          p.role === 'office' &&
+          p.status === 'active' &&
+          ds.users.some((u) => u.personId === p.id && u.department === 'it'),
+      ) ??
+      ds.people.find(
+        (p) => p.role === 'office' && p.status === 'active' && ds.users.some((u) => u.personId === p.id && u.department === 'it'),
+      )!;
     const asker = ds.users.find((u) => u.personId === staff.id)!;
     const q = await svc.requestLeave(asker, { personId: staff.id, kind, from: '2026-11-10', to: '2026-11-11', reason: 'Family matter' });
     return { svc, q };
@@ -49,7 +57,8 @@ describe('O1: guard leave stops climbing at the company head (Fauzan, 2 Dec 2026
     const ds = generateDataset({ today: TODAY, now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => later);
     const ceo = await svc.user('u-fauzan');
-    const row = async () => (await svc.leaveRequests(ceo)).rows.find((r) => r.request.kind === 'EMERGENCY' && r.request.status === 'pending')!.waitingWith!;
+    const row = async () =>
+      (await svc.leaveRequests(ceo)).rows.find((r) => r.request.kind === 'EMERGENCY' && r.request.status === 'pending')!.waitingWith!;
     const w = await row();
     expect(w.level).toBe('HEAD');
     expect(w.label).toMatch(/waiting \d+ hours/);

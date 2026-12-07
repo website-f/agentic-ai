@@ -27,7 +27,10 @@ describe('RBA readiness on PostgreSQL', () => {
     owner = new Client({ connectionString: URL });
     await owner.connect();
     // Before the module is installed: the screens say so in words and homes still open.
-    await assert.rejects(db.asUser('u-it-ex3', (svc, u) => svc.ethicsBoard(u)), /not (installed|switched on)/);
+    await assert.rejects(
+      db.asUser('u-it-ex3', (svc, u) => svc.ethicsBoard(u)),
+      /not (installed|switched on)/,
+    );
     const cos = (await owner.query("SELECT data FROM prima.users WHERE id = 'u-cos'")).rows[0].data as User;
     await db.asUser('u-cos', (svc, u) => svc.home(u, cos.companyIds[0]));
     for (const m of ['client-codes-v1', 'rba-readiness-v1']) {
@@ -43,12 +46,22 @@ describe('RBA readiness on PostgreSQL', () => {
 
   it('staff sign the ethics declaration once on entering service; ACT reviews declared interests', async () => {
     const d = await db.asUser('u-it-ex3', (svc, u) =>
-      svc.signEthicsDeclaration(u, { statements: ETHICS_STATEMENTS.map((s) => s.key), interests: 'My cousin works at a synthetic supplier' }),
+      svc.signEthicsDeclaration(u, {
+        statements: ETHICS_STATEMENTS.map((s) => s.key),
+        interests: 'My cousin works at a synthetic supplier',
+      }),
     );
     const row = await owner.query('SELECT company_id FROM prima.ethics_declarations WHERE id = $1', [d.id]);
     assert.equal(row.rowCount, 1);
-    await assert.rejects(db.asUser('u-it-ex3', (svc, u) => svc.signEthicsDeclaration(u, { statements: ETHICS_STATEMENTS.map((s) => s.key), interestsNone: true })), /already signed/);
-    const reviewed = await db.asUser('u-audit', (svc, u) => svc.reviewEthicsInterests(u, d.id, { action: 'managed', note: 'Kept out of that supplier quote (synthetic)' }));
+    await assert.rejects(
+      db.asUser('u-it-ex3', (svc, u) =>
+        svc.signEthicsDeclaration(u, { statements: ETHICS_STATEMENTS.map((s) => s.key), interestsNone: true }),
+      ),
+      /already signed/,
+    );
+    const reviewed = await db.asUser('u-audit', (svc, u) =>
+      svc.reviewEthicsInterests(u, d.id, { action: 'managed', note: 'Kept out of that supplier quote (synthetic)' }),
+    );
     assert.equal(reviewed.review?.action, 'managed');
     const mine = await db.asUser('u-it-ex3', (svc, u) => svc.ethicsBoard(u));
     assert.ok(mine.mine);
@@ -56,7 +69,9 @@ describe('RBA readiness on PostgreSQL', () => {
 
   it('the Chief of Staff names the committee on PWVSB record; nobody else can', async () => {
     await assert.rejects(db.asUser('u-audit', (svc, u) => svc.nameRbaCommittee(u, { memberUserIds: ['u-opsdir', 'u-cm-sasa'] })));
-    const c = await db.asUser('u-cos', (svc, u) => svc.nameRbaCommittee(u, { memberUserIds: ['u-opsdir', 'u-cm-sasa'], note: 'synthetic' }));
+    const c = await db.asUser('u-cos', (svc, u) =>
+      svc.nameRbaCommittee(u, { memberUserIds: ['u-opsdir', 'u-cm-sasa'], note: 'synthetic' }),
+    );
     const row = await owner.query('SELECT company_id FROM prima.rba_committees WHERE id = $1', [c.id]);
     assert.equal(row.rows[0].company_id, 'pwvsb');
     const b = await db.asUser('u-cm-sasa', (svc, u) => svc.rbaBoard(u));
@@ -82,7 +97,9 @@ describe('RBA readiness on PostgreSQL', () => {
     assert.equal(row.rows[0].company_id, companyId);
     const bad = t.rows.find((r) => r.mismatches.length);
     if (bad) {
-      const s = await db.asUser('u-audit', (svc, u) => svc.settleRbaTraceRow(u, t.id, bad.personId, { kind: 'finding', note: 'Clock and roster disagree, to correct (synthetic)' }));
+      const s = await db.asUser('u-audit', (svc, u) =>
+        svc.settleRbaTraceRow(u, t.id, bad.personId, { kind: 'finding', note: 'Clock and roster disagree, to correct (synthetic)' }),
+      );
       assert.equal(s.rows.find((r) => r.personId === bad.personId)?.outcome?.kind, 'finding');
     }
     const seen = await db.asUser('u-cm-sasa', (svc, u) => svc.rbaTraceBoard(u, companyId));
@@ -106,7 +123,13 @@ describe('RBA readiness on PostgreSQL', () => {
 
   it('speak-up: the handler and an anonymous reporter talk by receipt code; retaliation reopens a closed report', async () => {
     const { code } = await db.asUser('u-it-ex3', (svc, u) =>
-      svc.submitWhistle(u, { anonymous: true, companyId: null, category: 'MISCONDUCT', summary: 'A synthetic report: cash asked for better shifts at a site.', implicatedUserIds: [] }),
+      svc.submitWhistle(u, {
+        anonymous: true,
+        companyId: null,
+        category: 'MISCONDUCT',
+        summary: 'A synthetic report: cash asked for better shifts at a site.',
+        implicatedUserIds: [],
+      }),
     );
     const id = (await owner.query("SELECT id FROM prima.whistle_reports WHERE data->>'code' = $1", [code])).rows[0].id as string;
     await db.asUser('u-audit', (svc, u) => svc.whistleMessage(u, id, 'Which site, and roughly when? (synthetic)'));
@@ -119,9 +142,13 @@ describe('RBA readiness on PostgreSQL', () => {
     const st = await db.asUser('u-it-ex3', (svc) => svc.whistleStatus(code));
     assert.equal(st.status, 'investigating');
     assert.equal(st.messages.length, 3);
-    const stored = (await owner.query('SELECT data FROM prima.whistle_reports WHERE id = $1', [id])).rows[0].data as { reporterId: string | null };
+    const stored = (await owner.query('SELECT data FROM prima.whistle_reports WHERE id = $1', [id])).rows[0].data as {
+      reporterId: string | null;
+    };
     assert.equal(stored.reporterId, null);
-    const audit = await owner.query("SELECT actor, summary FROM prima.audit_log WHERE entity_id = $1 AND action LIKE 'grc.whistle.%'", [id]).catch(() => null);
+    const audit = await owner
+      .query("SELECT actor, summary FROM prima.audit_log WHERE entity_id = $1 AND action LIKE 'grc.whistle.%'", [id])
+      .catch(() => null);
     if (audit) for (const r of audit.rows) assert.ok(!/shifts were cut|Port Klang/.test(String(r.summary)));
   });
 

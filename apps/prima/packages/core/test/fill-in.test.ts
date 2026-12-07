@@ -14,7 +14,19 @@ const contract = (over: Partial<Contract>): Contract =>
     startOn: '2026-01-01',
     endOn: '2027-12-31',
     versions: [
-      { version: 1, effectiveFrom: '2026-01-01', billingMethod: 'FIXED', posts: [], fixedFee: 12000, sla: { replaceAbsentMinutes: 60, incidentReportHours: 24, monthlyReportByDay: 10 }, penalties: '', signedRef: 'x', reason: 'x', by: 'x', at: '2026-01-01T00:00:00Z' },
+      {
+        version: 1,
+        effectiveFrom: '2026-01-01',
+        billingMethod: 'FIXED',
+        posts: [],
+        fixedFee: 12000,
+        sla: { replaceAbsentMinutes: 60, incidentReportHours: 24, monthlyReportByDay: 10 },
+        penalties: '',
+        signedRef: 'x',
+        reason: 'x',
+        by: 'x',
+        at: '2026-01-01T00:00:00Z',
+      },
     ],
     mobilisation: [],
     rtoCert: null,
@@ -33,9 +45,24 @@ describe('Invoice amount filled by Prima (audit fix A4)', () => {
   });
 
   it('ignores another client’s contract and falls back to the last invoice when hours decide the amount', () => {
-    const m1 = contract({ versions: [{ ...contract({}).versions[0], billingMethod: 'M1', fixedFee: null, posts: [{ postId: null, label: 'Gate', guards: 1, hoursPerDay: 12, armed: false, rate: 10 }] }] });
+    const m1 = contract({
+      versions: [
+        {
+          ...contract({}).versions[0],
+          billingMethod: 'M1',
+          fixedFee: null,
+          posts: [{ postId: null, label: 'Gate', guards: 1, hoursPerDay: 12, armed: false, rate: 10 }],
+        },
+      ],
+    });
     const other = contract({ id: 'ct-9', clientAccountId: 'ca-9' });
-    const withLast = { ...a, invoices: [{ period: '2026-09', amount: 900 }, { period: '2026-10', amount: 1000 }] };
+    const withLast = {
+      ...a,
+      invoices: [
+        { period: '2026-09', amount: 900 },
+        { period: '2026-10', amount: 1000 },
+      ],
+    };
     expect(invoiceSuggestion(withLast as never, [m1, other], '2026-11')).toMatchObject({ amount: 1000, from: 'last' });
     expect(invoiceSuggestion(a as never, [m1, other], '2026-11')).toBeNull();
   });
@@ -59,13 +86,24 @@ describe('Restock all low items in one purchase (audit fix B6)', () => {
     await svc.raisePurRequest(exec, company, {
       title: `Restock ${mine.length} store items`,
       category: 'UNIFORM',
-      lines: mine.map((s) => ({ item: s.item.name, stockItemId: s.item.id, qty: s.buyMore!.qty ?? 5, unitPrice: s.buyMore!.lastPrice ?? 10 })),
+      lines: mine.map((s) => ({
+        item: s.item.name,
+        stockItemId: s.item.id,
+        qty: s.buyMore!.qty ?? 5,
+        unitPrice: s.buyMore!.lastPrice ?? 10,
+      })),
     });
     const after = (await svc.purBoard(exec)).stock.filter((s) => s.item.companyId === company && s.buyMore);
     expect(after.every((s) => !!s.buyMore!.onOrder)).toBe(true);
     // A storekeeper sees the stock but raises nothing.
     const store = ds.users.find((u) => u.id === 'u-proc-store1')!;
-    await expect(svc.raisePurRequest(store, company, { title: 'x', category: 'UNIFORM', lines: [{ item: 'x', stockItemId: null, qty: 1, unitPrice: 1 }] })).rejects.toThrow();
+    await expect(
+      svc.raisePurRequest(store, company, {
+        title: 'x',
+        category: 'UNIFORM',
+        lines: [{ item: 'x', stockItemId: null, qty: 1, unitPrice: 1 }],
+      }),
+    ).rejects.toThrow();
   });
 });
 
@@ -74,7 +112,14 @@ describe('One leaver case (audit fix H5)', () => {
     const { MemoryStore, PrimaService, generateDataset, AccessDenied } = await import('../src');
     const ds = generateDataset({ today: '2026-12-01', now: '2026-12-01T02:00:00Z' });
     const p = ds.people.find((x) => x.role === 'office' && !x.leaving)!;
-    p.leaving = { kind: 'resigned', noticeOn: null, lastDayOn: '2026-12-10', reason: 'Synthetic leaver', by: 'HR', at: '2026-11-20T00:00:00Z' };
+    p.leaving = {
+      kind: 'resigned',
+      noticeOn: null,
+      lastDayOn: '2026-12-10',
+      reason: 'Synthetic leaver',
+      by: 'HR',
+      at: '2026-11-20T00:00:00Z',
+    };
     const svc = new PrimaService(new MemoryStore(ds), () => '2026-12-01T02:00:00Z');
     const hr = ds.users.find((u) => u.id === 'u-pwvsb-hr')!;
     const row = (await svc.leaverCases(hr)).rows.find((r) => r.personId === p.id)!;

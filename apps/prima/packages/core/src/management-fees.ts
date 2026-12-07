@@ -1,10 +1,9 @@
-import { GOV_OPS_COMPANY_ID } from "./access";
-import { PRIVATE_OPS_COMPANY_ID } from "./access";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { ManagementFee } from "./types";
-import type { ManagementFeeChange } from "./types";
-
+import { GOV_OPS_COMPANY_ID } from './access';
+import { PRIVATE_OPS_COMPANY_ID } from './access';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { ManagementFee } from './types';
+import type { ManagementFeeChange } from './types';
 
 /**
  * Whether a fee comes off site profit and loss (Fauzan, 5 Nov 2026: the FD or the CEO puts any fee in or takes it out).
@@ -32,7 +31,11 @@ export function feeBasisOf(chargedBy: Id): 'government' | 'private' | 'all' {
  * from-month is on or before m wins (ties go to the later change). A fee entered before changes were kept (no log
  * entry for that charging company) applies to every month.
  */
-export function feeInEffect(fin: Pick<FinStatus, 'managementFees' | 'managementFeeLog'> | null | undefined, chargedBy: Id, m: string): ManagementFee | null {
+export function feeInEffect(
+  fin: Pick<FinStatus, 'managementFees' | 'managementFeeLog'> | null | undefined,
+  chargedBy: Id,
+  m: string,
+): ManagementFee | null {
   if (!fin) return null;
   const mine = (fin.managementFeeLog ?? []).filter((e) => e.chargedBy === chargedBy);
   if (!mine.length) return fin.managementFees?.[chargedBy] ?? null;
@@ -41,14 +44,25 @@ export function feeInEffect(fin: Pick<FinStatus, 'managementFees' | 'managementF
 }
 
 /** Changes still to come after month m, for chargedBy (scheduled from a later month). */
-export function feeChangesAfter(fin: Pick<FinStatus, 'managementFeeLog'> | null | undefined, chargedBy: Id, m: string): ManagementFeeChange[] {
-  return (fin?.managementFeeLog ?? []).filter((e) => e.chargedBy === chargedBy && e.from > m).sort((a, b) => a.from.localeCompare(b.from) || a.at.localeCompare(b.at));
+export function feeChangesAfter(
+  fin: Pick<FinStatus, 'managementFeeLog'> | null | undefined,
+  chargedBy: Id,
+  m: string,
+): ManagementFeeChange[] {
+  return (fin?.managementFeeLog ?? [])
+    .filter((e) => e.chargedBy === chargedBy && e.from > m)
+    .sort((a, b) => a.from.localeCompare(b.from) || a.at.localeCompare(b.at));
 }
 
 /** Every company that has ever had a fee from chargedBy recorded on this Finance record. */
 export function feeChargers(fin: Pick<FinStatus, 'managementFees' | 'managementFeeLog'> | null | undefined): Id[] {
   if (!fin) return [];
-  return [...new Set([...Object.keys(fin.managementFees ?? {}).filter((k) => fin.managementFees?.[k]), ...(fin.managementFeeLog ?? []).map((e) => e.chargedBy)])];
+  return [
+    ...new Set([
+      ...Object.keys(fin.managementFees ?? {}).filter((k) => fin.managementFees?.[k]),
+      ...(fin.managementFeeLog ?? []).map((e) => e.chargedBy),
+    ]),
+  ];
 }
 
 export function feeLabel(fee: Pick<ManagementFee, 'kind' | 'value'> | null): string {

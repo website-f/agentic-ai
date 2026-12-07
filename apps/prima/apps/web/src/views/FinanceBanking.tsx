@@ -3,6 +3,9 @@ import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction } from '../ui';
+import { rmOr } from '../money';
+
+const rm = rmOr('–');
 
 /**
  * Where the money sits, fixed deposits and bank charges (Fauzan, 2 Nov 2026: suggestions 15 and 16). Prima finds the
@@ -10,7 +13,6 @@ import { Chip, ErrorNotice, dateLabel, useAction } from '../ui';
  * the bank agreed.
  */
 
-const rm = (n: number | null | undefined) => (n == null ? '–' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 type Fd = FinControls['banking']['fds'][number];
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -28,7 +30,8 @@ export function FixedDeposits({ v }: { v: FinControls }) {
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState<Record<string, string>>({});
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const go = (action: string, input: Record<string, unknown>, msg: string) => act.run(() => api.finControlAction(v.companyId, 'fd', action, input), msg);
+  const go = (action: string, input: Record<string, unknown>, msg: string) =>
+    act.run(() => api.finControlAction(v.companyId, 'fd', action, input), msg);
   return (
     <section className="panel">
       <div className="panel-head">
@@ -100,7 +103,15 @@ export function FixedDeposits({ v }: { v: FinControls }) {
   );
 }
 
-function FdLine({ d, go, busy }: { d: Fd; go: (action: string, input: Record<string, unknown>, msg: string) => Promise<unknown>; busy: boolean }) {
+function FdLine({
+  d,
+  go,
+  busy,
+}: {
+  d: Fd;
+  go: (action: string, input: Record<string, unknown>, msg: string) => Promise<unknown>;
+  busy: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [f, setF] = useState<Record<string, string>>({});
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
@@ -143,7 +154,11 @@ function FdLine({ d, go, busy }: { d: Fd; go: (action: string, input: Record<str
               <Field label="What you checked it against">
                 <input className="input" value={f.comment ?? ''} onChange={set('comment')} />
               </Field>
-              <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => go('check', { fdId: d.id, comment: f.comment }, 'Checked.')}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={busy}
+                onClick={() => go('check', { fdId: d.id, comment: f.comment }, 'Checked.')}
+              >
                 Checked
               </button>
             </>
@@ -165,7 +180,9 @@ function FdLine({ d, go, busy }: { d: Fd; go: (action: string, input: Record<str
               <button
                 className="btn btn-sm"
                 disabled={busy}
-                onClick={() => go('renew', { fdId: d.id, to: f.to, rate: Number(f.rate), amount: Number(f.amount ?? d.amount), doc: f.doc }, 'Renewed.')}
+                onClick={() =>
+                  go('renew', { fdId: d.id, to: f.to, rate: Number(f.rate), amount: Number(f.amount ?? d.amount), doc: f.doc }, 'Renewed.')
+                }
               >
                 Renew
               </button>
@@ -202,14 +219,15 @@ export function BankCharges({ v }: { v: FinControls }) {
   const [edit, setEdit] = useState<string | null>(null);
   const [f, setF] = useState<Record<string, string>>({});
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const go = (action: string, input: Record<string, unknown>, msg: string) => act.run(() => api.finControlAction(v.companyId, 'charges', action, input), msg);
+  const go = (action: string, input: Record<string, unknown>, msg: string) =>
+    act.run(() => api.finControlAction(v.companyId, 'charges', action, input), msg);
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Bank charges, {v.banking.period}</h3>
         <Help className="muted small fin-intro">
-          Prima adds up the charges and fees on each statement. Record what the bank agreed once per account; a month above it is explained by a reviewer (refund
-          asked, or why it is right).
+          Prima adds up the charges and fees on each statement. Record what the bank agreed once per account; a month above it is explained
+          by a reviewer (refund asked, or why it is right).
         </Help>
       </div>
       <ErrorNotice error={act.error} />

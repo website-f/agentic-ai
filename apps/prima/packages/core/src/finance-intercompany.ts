@@ -1,14 +1,13 @@
-import { AccessDenied } from "./access";
-import { noSecrets } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { User } from "./types";
-
+import { AccessDenied } from './access';
+import { noSecrets } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { User } from './types';
 
 const R = () => RULES.financeIntercompany.value;
 const round2 = (n: number) => Math.round(n * 100) / 100;
@@ -104,7 +103,8 @@ export function finIcPairs(g: Pick<FinStatus, 'intercompany' | 'icExplained'>, p
     const [a, b] = [e.companyId, e.withId].sort();
     if (!pairs.has(key(a, b, e.kind))) pairs.set(key(a, b, e.kind), { a, b, kind: e.kind, carried: true });
   }
-  const of = (c: Id, w: Id, k: FinIcKind) => entries.find((x) => x.period === period && x.companyId === c && x.withId === w && x.kind === k) ?? null;
+  const of = (c: Id, w: Id, k: FinIcKind) =>
+    entries.find((x) => x.period === period && x.companyId === c && x.withId === w && x.kind === k) ?? null;
   return [...pairs.values()].map(({ a, b, kind, carried }) => {
     const aEntry = of(a, b, kind);
     const bEntry = of(b, a, kind);
@@ -113,10 +113,17 @@ export function finIcPairs(g: Pick<FinStatus, 'intercompany' | 'icExplained'>, p
     const explained =
       difference == null
         ? null
-        : ((g.icExplained ?? []).find((x) => x.period === period && x.a === a && x.b === b && x.kind === kind && Math.abs(x.difference - difference) < 0.005) ??
-          null);
+        : ((g.icExplained ?? []).find(
+            (x) => x.period === period && x.a === a && x.b === b && x.kind === kind && Math.abs(x.difference - difference) < 0.005,
+          ) ?? null);
     // Both sides at RM0.00 with nothing left between them is agreed too.
-    const status: FinIcPairStatus = missing.length ? 'missing' : Math.abs(difference!) < 0.005 ? 'agreed' : explained ? 'explained' : 'differs';
+    const status: FinIcPairStatus = missing.length
+      ? 'missing'
+      : Math.abs(difference!) < 0.005
+        ? 'agreed'
+        : explained
+          ? 'explained'
+          : 'differs';
     return { period, a, b, kind, aEntry, bEntry, difference, status, missing, explained, carried };
   });
 }
@@ -141,7 +148,10 @@ export function finIcExceptions(
               ? 'there was a balance last month; record this month'
               : 'record this company’s side'
             : `${nameOf(other)} has not recorded its side`;
-      return { key: `ic:${p.a}:${p.b}:${p.kind}:${p.status}`, text: `Intercompany ${KIND_LABEL[p.kind]} with ${nameOf(other)}, ${period}: ${what}` };
+      return {
+        key: `ic:${p.a}:${p.b}:${p.kind}:${p.status}`,
+        text: `Intercompany ${KIND_LABEL[p.kind]} with ${nameOf(other)}, ${period}: ${what}`,
+      };
     });
 }
 
@@ -158,7 +168,8 @@ export function finIcAction(ctx: FinIcCtx, g: FinStatus, companyId: Id, action: 
   const entries = g.intercompany ?? [];
   if (action === 'record') {
     const raw = typeof input.balance === 'number' ? input.balance : Number(input.balance);
-    if (!Number.isFinite(raw) || Math.abs(raw) > 1e9) throw new BadRequest('The balance must be an amount (negative when this company owes the other).');
+    if (!Number.isFinite(raw) || Math.abs(raw) > 1e9)
+      throw new BadRequest('The balance must be an amount (negative when this company owes the other).');
     if (Math.abs(Math.round(raw * 100) - raw * 100) > 1e-6) throw new BadRequest('The balance has at most 2 decimal places (sen).');
     const balance = round2(raw);
     const sqlRef = noSecrets(text(input.sqlRef, 'SQL Account account or document', 2, 80), 'SQL Account reference');
@@ -169,7 +180,13 @@ export function finIcAction(ctx: FinIcCtx, g: FinStatus, companyId: Id, action: 
         .slice(0, 300),
     );
     const e: FinIcEntry = old
-      ? { ...old, balance, sqlRef, sign, history: [...old.history, { balance: old.balance, sqlRef: old.sqlRef, by: old.sign.by, at: old.sign.at }].slice(-20) }
+      ? {
+          ...old,
+          balance,
+          sqlRef,
+          sign,
+          history: [...old.history, { balance: old.balance, sqlRef: old.sqlRef, by: old.sign.by, at: old.sign.at }].slice(-20),
+        }
       : { id: `ic-${period}-${companyId}-${withId}-${kind}`, period, companyId, withId, kind, balance, sqlRef, sign, history: [] };
     const next = old ? entries.map((x) => (x === old ? e : x)) : [...entries, e];
     const pair = finIcPairs({ intercompany: next, icExplained: g.icExplained }, period).find(
@@ -183,7 +200,8 @@ export function finIcAction(ctx: FinIcCtx, g: FinStatus, companyId: Id, action: 
     };
   }
   if (action === 'explain') {
-    if (!ctx.reviewer) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO explains a difference)');
+    if (!ctx.reviewer)
+      throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO explains a difference)');
     const [a, b] = [companyId, withId].sort();
     const pair = finIcPairs(g, period).find((p) => p.a === a && p.b === b && p.kind === kind);
     if (!pair || pair.status !== 'differs') throw new BadRequest('That pair has no difference to explain.');
@@ -206,7 +224,12 @@ export function finIcAction(ctx: FinIcCtx, g: FinStatus, companyId: Id, action: 
 }
 
 /** The pairs a person may see (companies they act on), for the last three months, with names. */
-export function finIcView(g: Pick<FinStatus, 'intercompany' | 'icExplained'> | null | undefined, companyId: Id, periods: string[], nameOf: (id: Id) => string) {
+export function finIcView(
+  g: Pick<FinStatus, 'intercompany' | 'icExplained'> | null | undefined,
+  companyId: Id,
+  periods: string[],
+  nameOf: (id: Id) => string,
+) {
   if (!g) return [];
   return periods.flatMap((period) =>
     finIcPairs(g, period)

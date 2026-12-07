@@ -302,7 +302,10 @@ function FaceCamera({
         try {
           const faceapi = await engine();
           // P150: a wide laptop frame is squeezed into the engine's square; a larger square keeps the face as large.
-          const d = await faceapi.detectSingleFace(v, new faceapi.TinyFaceDetectorOptions({ inputSize: fit === 'contain' && wide(v) ? 320 : 224, scoreThreshold: 0.5 }));
+          const d = await faceapi.detectSingleFace(
+            v,
+            new faceapi.TinyFaceDetectorOptions({ inputSize: fit === 'contain' && wide(v) ? 320 : 224, scoreThreshold: 0.5 }),
+          );
           if (!off && !working.current) {
             const s = judge(d?.box ?? null, v, o.getBoundingClientRect(), mirrored, fit);
             steady.current = s.tone === 'idle' ? steady.current + 1 : 0;
@@ -387,12 +390,24 @@ function FaceCamera({
   const retake = () => {
     steady.current = 0;
     setReview(null);
-    setStatus({ text: 'Centre your face', sub: __DEMO__ || photoOnly ? 'Then tap the button' : 'Look at the screen in good light', tone: 'idle' });
+    setStatus({
+      text: 'Centre your face',
+      sub: __DEMO__ || photoOnly ? 'Then tap the button' : 'Look at the screen in good light',
+      tone: 'idle',
+    });
   };
   const waiting = !blocked && !review && (!ready || (!__DEMO__ && !photoOnly && !engineOk));
 
   return createPortal(
-    <div ref={dialog} className="cam" role="dialog" aria-modal="true" aria-label={title} data-tone={review ? 'ok' : status.tone} tabIndex={-1}>
+    <div
+      ref={dialog}
+      className="cam"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      data-tone={review ? 'ok' : status.tone}
+      tabIndex={-1}
+    >
       <video ref={video} className="cam-video" data-mirror={mirrored ? 'yes' : undefined} data-fit={fit} playsInline muted autoPlay />
       {review && <img className="cam-review" data-fit={fit} src={review.photo} alt="The photo you took" />}
       <div className="cam-frame" aria-hidden="true">
@@ -435,7 +450,9 @@ function FaceCamera({
         ) : (
           <>
             <p className="cam-status-text">{count !== null ? 'Hold still' : status.text}</p>
-            {(count !== null || status.sub) && <p className="cam-status-sub">{count !== null ? 'The photo is taken on its own' : status.sub}</p>}
+            {(count !== null || status.sub) && (
+              <p className="cam-status-sub">{count !== null ? 'The photo is taken on its own' : status.sub}</p>
+            )}
           </>
         )}
       </div>
@@ -457,10 +474,14 @@ function FaceCamera({
                 <PermissionHelp kind="camera" compact />
               </div>
             )}
-            <button type="button" className="btn btn-primary" onClick={() => {
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
                 setBlocked(null);
                 void start(deviceId);
-              }}>
+              }}
+            >
               Try again
             </button>
             <button type="button" className="btn" onClick={onClose}>
@@ -632,7 +653,15 @@ function ChallengeCamera({
   };
 
   return createPortal(
-    <div ref={dialog} className="cam" role="dialog" aria-modal="true" aria-label={title} data-tone={step ? 'ok' : err ? 'adjust' : 'idle'} tabIndex={-1}>
+    <div
+      ref={dialog}
+      className="cam"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      data-tone={step ? 'ok' : err ? 'adjust' : 'idle'}
+      tabIndex={-1}
+    >
       <video ref={video} className="cam-video" data-mirror="yes" data-fit={fit} playsInline muted autoPlay />
       <div className="cam-frame" aria-hidden="true">
         <div className="cam-oval">{!ready && !blocked && <span className="cam-spinner" />}</div>

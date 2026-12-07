@@ -14,12 +14,19 @@ function fresh() {
   return { ds, svc, at };
 }
 
-const seat = (ds: Dataset, date: string, hhmm: string, post: 'hc' | 'mo' = 'hc') => ds.cmsShifts.find((s) => s.id === `cms-${date}-${hhmm}-12h-${post}-1`)!;
+const seat = (ds: Dataset, date: string, hhmm: string, post: 'hc' | 'mo' = 'hc') =>
+  ds.cmsShifts.find((s) => s.id === `cms-${date}-${hhmm}-12h-${post}-1`)!;
 
 /** Today's day shift is Hafiz's (on the desk, no handover written yet); tonight's is Siti's (not clocked in). */
 function twoShifts(ds: Dataset) {
   const day = seat(ds, TODAY, '0700');
-  Object.assign(day, { staffName: 'Hafiz bin Rahman', staffId: 'cms-st-01', clockIn: myt(TODAY, '06:55'), clockOut: null, handoverOut: null });
+  Object.assign(day, {
+    staffName: 'Hafiz bin Rahman',
+    staffId: 'cms-st-01',
+    clockIn: myt(TODAY, '06:55'),
+    clockOut: null,
+    handoverOut: null,
+  });
   const night = seat(ds, TODAY, '1900');
   Object.assign(night, { staffName: 'Siti Aishah binti Omar', staffId: 'cms-st-02', clockIn: null, handoverAt: null, handoverNote: null });
   return { day, night };
@@ -115,7 +122,14 @@ describe('CMS shift handover: two people, two steps', () => {
 describe('CMS roster in real use', () => {
   it('a seat is clocked in by its own account only: a staff member with no account linked cannot clock in', async () => {
     const { ds, svc, at } = fresh();
-    ds.users.push({ id: 'u-cms-imposter', name: 'Siti Aishah binti Omar', role: 'pwvsb_officer', department: 'cms', companyIds: [], siteIds: [] } as unknown as User);
+    ds.users.push({
+      id: 'u-cms-imposter',
+      name: 'Siti Aishah binti Omar',
+      role: 'pwvsb_officer',
+      department: 'cms',
+      companyIds: [],
+      siteIds: [],
+    } as unknown as User);
     const { night } = twoShifts(ds);
     ds.cmsStaff.find((s) => s.id === 'cms-st-02')!.userId = null;
     at('18:45');
@@ -129,17 +143,51 @@ describe('CMS roster in real use', () => {
     const arms = await svc.user('u-pwvsb-arms');
     const form = await svc.recordForm(arms, 'cmsStaff', null, null);
     expect(form.options.userId.map(([id]) => id).sort()).toEqual(['u-cms-head', 'u-cms-head-b']);
-    await expect(svc.saveRecord(arms, 'cmsStaff', null, null, { name: 'New Officer (mock)', post: 'MONITOR_OFFICER', ext: '950', active: true, userId: 'u-cms-head' })).rejects.toThrow(/already linked/);
-    await expect(svc.saveRecord(arms, 'cmsStaff', null, null, { name: 'New Officer (mock)', post: 'MONITOR_OFFICER', ext: '950', active: true, userId: 'u-coo' })).rejects.toThrow(/from the list/);
+    await expect(
+      svc.saveRecord(arms, 'cmsStaff', null, null, {
+        name: 'New Officer (mock)',
+        post: 'MONITOR_OFFICER',
+        ext: '950',
+        active: true,
+        userId: 'u-cms-head',
+      }),
+    ).rejects.toThrow(/already linked/);
+    await expect(
+      svc.saveRecord(arms, 'cmsStaff', null, null, {
+        name: 'New Officer (mock)',
+        post: 'MONITOR_OFFICER',
+        ext: '950',
+        active: true,
+        userId: 'u-coo',
+      }),
+    ).rejects.toThrow(/from the list/);
   });
 
   it('rostering refuses short rest, a 7th day in a row and approved leave', async () => {
     const { ds, svc } = fresh();
-    ds.users.push({ id: 'u-cms-r', name: 'Sample Officer R (mock)', personId: 'p-cms-r', role: 'pwvsb_officer', department: 'cms', companyIds: [], siteIds: [] } as unknown as User);
+    ds.users.push({
+      id: 'u-cms-r',
+      name: 'Sample Officer R (mock)',
+      personId: 'p-cms-r',
+      role: 'pwvsb_officer',
+      department: 'cms',
+      companyIds: [],
+      siteIds: [],
+    } as unknown as User);
     const arms = await svc.user('u-pwvsb-arms');
     const D = addDays(TODAY, 3);
     const add = (name: string, staffId: string, date: string, s: string, e: string, id: string) =>
-      ds.cmsShifts.push({ id, date, start: myt(date, s), end: e < s ? myt(addDays(date, 1), e) : myt(date, e), post: 'MONITOR_OFFICER', seat: 9, staffName: name, staffId, clockIn: null });
+      ds.cmsShifts.push({
+        id,
+        date,
+        start: myt(date, s),
+        end: e < s ? myt(addDays(date, 1), e) : myt(date, e),
+        post: 'MONITOR_OFFICER',
+        seat: 9,
+        staffName: name,
+        staffId,
+        clockIn: null,
+      });
     ds.cmsStaff.push(
       { id: 'cms-st-q', name: 'Sample Officer Q (mock)', posts: ['MONITOR_OFFICER'], ext: '961', active: true, userId: null },
       { id: 'cms-st-r', name: 'Sample Officer R (mock)', posts: ['MONITOR_OFFICER'], ext: '962', active: true, userId: 'u-cms-r' },
@@ -154,10 +202,30 @@ describe('CMS roster in real use', () => {
     add('Sample Officer S (mock)', 'cms-st-s', addDays(D, -1), '21:00', '01:00', 'fake-s-1');
     await expect(svc.assignCmsShift(arms, target.id, 'Sample Officer S (mock)')).rejects.toThrow(/hours' rest/);
     // R: on approved leave that day.
-    ds.leaveRequests.push({ id: 'lv-cms-r', companyId: 'co-pwvsb', personId: 'p-cms-r', kind: 'ANNUAL', from: D, to: D, days: 1, reason: 'Family (mock)', proofIds: [], requestedAt: myt(TODAY, '09:00'), requestedBy: 'Sample Officer R (mock)', via: 'company', status: 'approved', decidedBy: 'HR (mock)', decidedAt: myt(TODAY, '09:30'), decisionNote: null });
+    ds.leaveRequests.push({
+      id: 'lv-cms-r',
+      companyId: 'co-pwvsb',
+      personId: 'p-cms-r',
+      kind: 'ANNUAL',
+      from: D,
+      to: D,
+      days: 1,
+      reason: 'Family (mock)',
+      proofIds: [],
+      requestedAt: myt(TODAY, '09:00'),
+      requestedBy: 'Sample Officer R (mock)',
+      via: 'company',
+      status: 'approved',
+      decidedBy: 'HR (mock)',
+      decidedAt: myt(TODAY, '09:30'),
+      decisionNote: null,
+    });
     await expect(svc.assignCmsShift(arms, target.id, 'Sample Officer R (mock)')).rejects.toThrow(/approved leave/);
     // Once S has had the rest, S is put on, by staff record.
-    ds.cmsShifts.splice(ds.cmsShifts.findIndex((x) => x.id === 'fake-s-1'), 1);
+    ds.cmsShifts.splice(
+      ds.cmsShifts.findIndex((x) => x.id === 'fake-s-1'),
+      1,
+    );
     const put = await svc.assignCmsShift(arms, target.id, 'Sample Officer S (mock)');
     expect(put.staffId).toBe('cms-st-s');
   });
@@ -186,9 +254,26 @@ describe('Rest hours: Arms Control sets them, HR views (Fauzan, 5 Nov 2026)', ()
     const arms = await svc.user('u-pwvsb-arms');
     const hr = await svc.user('u-pwvsb-hr');
     const D = addDays(TODAY, 3);
-    ds.cmsStaff.push({ id: 'cms-st-t', name: 'Sample Officer T (mock)', posts: ['MONITOR_OFFICER'], ext: '964', active: true, userId: null });
+    ds.cmsStaff.push({
+      id: 'cms-st-t',
+      name: 'Sample Officer T (mock)',
+      posts: ['MONITOR_OFFICER'],
+      ext: '964',
+      active: true,
+      userId: null,
+    });
     // T ends a stretch at 21:00 the day before: 10 hours before the 07:00 seat.
-    ds.cmsShifts.push({ id: 'fake-t-1', date: addDays(D, -1), start: myt(addDays(D, -1), '13:00'), end: myt(addDays(D, -1), '21:00'), post: 'MONITOR_OFFICER', seat: 9, staffName: 'Sample Officer T (mock)', staffId: 'cms-st-t', clockIn: null });
+    ds.cmsShifts.push({
+      id: 'fake-t-1',
+      date: addDays(D, -1),
+      start: myt(addDays(D, -1), '13:00'),
+      end: myt(addDays(D, -1), '21:00'),
+      post: 'MONITOR_OFFICER',
+      seat: 9,
+      staffName: 'Sample Officer T (mock)',
+      staffId: 'cms-st-t',
+      clockIn: null,
+    });
     const target = seat(ds, D, '0700', 'mo');
     target.staffName = null;
     await expect(svc.updateCmsSettings(hr, { minRestHours: 12 })).rejects.toBeInstanceOf(AccessDenied);
@@ -217,7 +302,12 @@ describe('CMS desk handover reaches Prima as the company record', () => {
       id: 'handover-abc12345',
       fromShiftId: day.id,
       shiftId: night.id,
-      outgoing: { operator: 'Hafiz bin Rahman', at: '2026-10-26T10:40:00.000Z', note: 'Intrusion at plaza open', openAlarms: [{ id: 'alarm-1', kind: 'INTRUSION', siteId: 'site-x', summary: 'Zone 3', state: 'acknowledged' }] },
+      outgoing: {
+        operator: 'Hafiz bin Rahman',
+        at: '2026-10-26T10:40:00.000Z',
+        note: 'Intrusion at plaza open',
+        openAlarms: [{ id: 'alarm-1', kind: 'INTRUSION', siteId: 'site-x', summary: 'Zone 3', state: 'acknowledged' }],
+      },
       incoming: { operator: 'Siti Aishah binti Omar', at: '2026-10-26T10:45:00.000Z', agree: true, note: 'Board checked, OM on the way' },
     };
     const wrong = { ...h, id: 'handover-wrong123', incoming: { ...h.incoming, operator: 'Someone Else' } };
@@ -245,7 +335,7 @@ describe('CMS desk handover reaches Prima as the company record', () => {
     expect(Object.keys(dir.desk[0]).sort()).toEqual(['end', 'id', 'onDesk', 'post', 'staffName', 'start']);
   });
 
-  it('E7: a seat carries the Microsoft object ID of the rostered person\'s own linked account, and only then', async () => {
+  it("E7: a seat carries the Microsoft object ID of the rostered person's own linked account, and only then", async () => {
     const { ds, svc } = fresh();
     const staff = ds.cmsStaff.find((c) => c.active && c.userId)!;
     const user = ds.users.find((u) => u.id === staff.userId)!;
@@ -264,9 +354,13 @@ describe('CMS desk handover reaches Prima as the company record', () => {
     const link = await svc.user('u-cms-link');
     const inc = { operator: 'Siti Aishah binti Omar', at: '2026-10-26T10:45:00.000Z', agree: true, note: 'Board checked' };
     const base = { fromShiftId: day.id, shiftId: night.id };
-    const early = await svc.cmsIngest(link, { handovers: [{ ...base, id: 'handover-early123', outgoing: null, incoming: { ...inc, at: '2026-10-26T09:00:00.000Z' } }] });
+    const early = await svc.cmsIngest(link, {
+      handovers: [{ ...base, id: 'handover-early123', outgoing: null, incoming: { ...inc, at: '2026-10-26T09:00:00.000Z' } }],
+    });
     expect(early.refused[0].reason).toMatch(/outside that seat/);
-    const junk = await svc.cmsIngest(link, { handovers: [{ ...base, id: 'handover-junk1234', outgoing: null, incoming: { ...inc, at: 'not a time' } }] });
+    const junk = await svc.cmsIngest(link, {
+      handovers: [{ ...base, id: 'handover-junk1234', outgoing: null, incoming: { ...inc, at: 'not a time' } }],
+    });
     expect(junk.refused[0].reason).toMatch(/needs id, shiftId/);
     const noOut = await svc.cmsIngest(link, { handovers: [{ ...base, id: 'handover-noout123', outgoing: null, incoming: inc }] });
     expect(noOut.refused[0].reason).toMatch(/written handover is needed/);
@@ -295,7 +389,17 @@ describe('Rostering picks the person by staff record', () => {
       { id: 'cms-st-u2', name: 'Sample Officer U (mock)', posts: ['MONITOR_OFFICER'], ext: '966', active: true, userId: null },
     );
     // The first U works the night before: only that U would run straight on into the 07:00 seat.
-    ds.cmsShifts.push({ id: 'fake-u1', date: addDays(D, -1), start: myt(addDays(D, -1), '19:00'), end: myt(D, '07:00'), post: 'MONITOR_OFFICER', seat: 9, staffName: 'Sample Officer U (mock)', staffId: 'cms-st-u1', clockIn: null });
+    ds.cmsShifts.push({
+      id: 'fake-u1',
+      date: addDays(D, -1),
+      start: myt(addDays(D, -1), '19:00'),
+      end: myt(D, '07:00'),
+      post: 'MONITOR_OFFICER',
+      seat: 9,
+      staffName: 'Sample Officer U (mock)',
+      staffId: 'cms-st-u1',
+      clockIn: null,
+    });
     const target = seat(ds, D, '0700', 'mo');
     target.staffName = null;
     await expect(svc.assignCmsShift(arms, target.id, 'Sample Officer U (mock)')).rejects.toThrow(/More than one/);

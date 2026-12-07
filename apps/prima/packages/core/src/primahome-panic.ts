@@ -6,8 +6,19 @@
 import type { Id, IsoDateTime } from './types';
 import type { PrimaHomeInboxRow } from './primahome-link';
 
-export type PanicStep = 'received' | 'acknowledged' | 'escalated' | 'assigned' | 'on_the_way' | 'arrived' | 'help_given' | 'resolved' | 'checked';
-export const PANIC_STEPS: PanicStep[] = ['received', 'acknowledged', 'escalated', 'assigned', 'on_the_way', 'arrived', 'help_given', 'resolved', 'checked'];
+export type PanicStep =
+  'received' | 'acknowledged' | 'escalated' | 'assigned' | 'on_the_way' | 'arrived' | 'help_given' | 'resolved' | 'checked';
+export const PANIC_STEPS: PanicStep[] = [
+  'received',
+  'acknowledged',
+  'escalated',
+  'assigned',
+  'on_the_way',
+  'arrived',
+  'help_given',
+  'resolved',
+  'checked',
+];
 /** Who took a step: a role, never a name (panic.progress). */
 export type PanicRole = 'guard' | 'patrol' | 'cms' | 'om';
 export type PanicOutcome = 'real' | 'false' | 'test';
@@ -37,7 +48,13 @@ export interface HomePanic {
   alarmId: Id | null;
   status: 'ringing' | 'taken' | 'resolved' | 'checked' | 'cancelled';
   /** The five times of the quality bar. */
-  times: { received: IsoDateTime; acknowledged: IsoDateTime | null; escalated: IsoDateTime | null; arrived: IsoDateTime | null; resolved: IsoDateTime | null };
+  times: {
+    received: IsoDateTime;
+    acknowledged: IsoDateTime | null;
+    escalated: IsoDateTime | null;
+    arrived: IsoDateTime | null;
+    resolved: IsoDateTime | null;
+  };
   escalation: { secondAt: IsoDateTime | null; omAt: IsoDateTime | null };
   cancel: { at: IsoDateTime; inWindow: boolean } | null;
   steps: { step: PanicStep; at: IsoDateTime; byRole: PanicRole; outcome?: PanicOutcome; note?: string | null; photoId?: Id | null }[];
@@ -61,7 +78,14 @@ export function panicRaisedProblem(p: Record<string, unknown>): string | null {
   if (!str(p.residentName, 120)) return 'residentName';
   if (!optStr(p.phoneMasked, 40) || !optStr(p.callRef, 120)) return 'phoneMasked or callRef';
   const place = p.place as Record<string, unknown> | undefined;
-  if (!place || !['unit', 'common_area', 'gps'].includes(String(place.kind)) || !optStr(place.label, 120) || !optNum(place.lat) || !optNum(place.lng)) return 'place';
+  if (
+    !place ||
+    !['unit', 'common_area', 'gps'].includes(String(place.kind)) ||
+    !optStr(place.label, 120) ||
+    !optNum(place.lat) ||
+    !optNum(place.lng)
+  )
+    return 'place';
   if (p.silent != null && typeof p.silent !== 'boolean') return 'silent';
   if (!optStr(p.medicalNote, 300)) return 'medicalNote';
   if (p.safeContact != null && !['call', 'message', 'do_not_call'].includes(String(p.safeContact))) return 'safeContact';
@@ -71,7 +95,14 @@ export function panicRaisedProblem(p: Record<string, unknown>): string | null {
 }
 
 export type ResidentReportKind = 'suspicious' | 'guard_service' | 'parcel_lost' | 'parcel_damaged' | 'repair_emergency' | 'other';
-export const RESIDENT_REPORT_KINDS: ResidentReportKind[] = ['suspicious', 'guard_service', 'parcel_lost', 'parcel_damaged', 'repair_emergency', 'other'];
+export const RESIDENT_REPORT_KINDS: ResidentReportKind[] = [
+  'suspicious',
+  'guard_service',
+  'parcel_lost',
+  'parcel_damaged',
+  'repair_emergency',
+  'other',
+];
 /** Addition 14 (G1, W7.1 step 3): what the repair emergency is. Guards tell and guide; they never repair. */
 export const REPAIR_EMERGENCIES = ['flood', 'fire_smell', 'lift_trapped', 'power_out', 'gas_smell', 'other'] as const;
 export type RepairEmergency = (typeof REPAIR_EMERGENCIES)[number];
@@ -127,8 +158,10 @@ export function watchEntryProblem(kind: string, p: Record<string, unknown>): str
   if (!optStr(p.plate, 20) || !optStr(p.name, 120)) return 'plate or name';
   if (!str(p.reasonCode, 40)) return 'reasonCode';
   if (p.until != null && !isTime(p.until)) return 'until';
-  if (!optStr(p.idKind, 20) || !(p.idLast4 == null || (typeof p.idLast4 === 'string' && /^[A-Za-z0-9]{1,4}$/.test(p.idLast4)))) return 'idKind or idLast4';
-  if (!optStr(p.idSalt, 64) || !(p.idHash == null || (typeof p.idHash === 'string' && /^[0-9a-f]{64}$/.test(p.idHash)))) return 'idSalt or idHash';
+  if (!optStr(p.idKind, 20) || !(p.idLast4 == null || (typeof p.idLast4 === 'string' && /^[A-Za-z0-9]{1,4}$/.test(p.idLast4))))
+    return 'idKind or idLast4';
+  if (!optStr(p.idSalt, 64) || !(p.idHash == null || (typeof p.idHash === 'string' && /^[0-9a-f]{64}$/.test(p.idHash))))
+    return 'idSalt or idHash';
   if ((p.idHash == null) !== (p.idSalt == null)) return 'idSalt and idHash go together';
   if (!p.plate && !p.name && !p.idHash) return 'an entry needs a plate, a name or an ID';
   return null;
@@ -139,7 +172,9 @@ export const watchPlate = (v: string) => v.toUpperCase().replace(/[^A-Z0-9]/g, '
 
 /** The site's active watch-list entries from Prima Home, from its saved inbox rows. */
 export function homeWatchList(rows: PrimaHomeInboxRow[], nowMs: number): HomeWatchEntry[] {
-  const saved = rows.filter((r) => r.status === 'saved' && (r.kind === 'watchlist.upserted' || r.kind === 'watchlist.ended')).sort((a, b) => a.receivedAt.localeCompare(b.receivedAt) || a.revision - b.revision);
+  const saved = rows
+    .filter((r) => r.status === 'saved' && (r.kind === 'watchlist.upserted' || r.kind === 'watchlist.ended'))
+    .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt) || a.revision - b.revision);
   const live = new Map<string, HomeWatchEntry>();
   const ended = new Map<string, string>();
   for (const r of saved) {

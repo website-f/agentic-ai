@@ -39,7 +39,8 @@ export function simplePdf(lines: string[]): Uint8Array {
   objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
   pages.forEach((p, i) => {
     const body = ['BT', '/F1 9 Tf', '12 TL', '40 800 Td', ...p.map((l) => `(${esc(l)}) '`), 'ET'].join('\n');
-    objs[4 + i * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`;
+    objs[4 + i * 2] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`;
     objs[5 + i * 2] = `<< /Length ${body.length} >>\nstream\n${body}\nendstream`;
   });
   let pdf = '%PDF-1.4\n';

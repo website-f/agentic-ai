@@ -1,10 +1,5 @@
-import { RULES } from "./rules";
-import type {
-  IsoDate,
-  LeaveOverrideKind,
-  Person,
-  PublicHoliday,
-} from "./types";
+import { RULES } from './rules';
+import type { IsoDate, LeaveOverrideKind, Person, PublicHoliday } from './types';
 
 /**
  * HR Phase 3, slice 3C: leave in full (Fauzan, 2 Nov 2026).
@@ -15,19 +10,8 @@ import type {
  */
 
 /** The public holidays that apply in a state, as a set of dates. A removed holiday no longer counts. */
-export function holidayDates(
-  list: PublicHoliday[],
-  state: string | null,
-): Set<IsoDate> {
-  return new Set(
-    list
-      .filter(
-        (h) =>
-          !h.removed &&
-          (h.states === null || (state !== null && h.states.includes(state))),
-      )
-      .map((h) => h.date),
-  );
+export function holidayDates(list: PublicHoliday[], state: string | null): Set<IsoDate> {
+  return new Set(list.filter((h) => !h.removed && (h.states === null || (state !== null && h.states.includes(state)))).map((h) => h.date));
 }
 
 function weekday(d: IsoDate): number {
@@ -35,17 +19,11 @@ function weekday(d: IsoDate): number {
 }
 
 function nextDay(d: IsoDate): IsoDate {
-  return new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000)
-    .toISOString()
-    .slice(0, 10);
+  return new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 }
 
 /** Working days from `from` to `to`, both counted: Monday to Friday, less public holidays (HR-STAFF-HOURS). */
-export function officeLeaveDays(
-  from: IsoDate,
-  to: IsoDate,
-  holidays: Set<IsoDate>,
-): number {
+export function officeLeaveDays(from: IsoDate, to: IsoDate, holidays: Set<IsoDate>): number {
   let n = 0;
   for (let d = from; d <= to; d = nextDay(d)) {
     const w = weekday(d);
@@ -55,27 +33,16 @@ export function officeLeaveDays(
 }
 
 /** Leave counted in calendar days, as the Act gives it in consecutive days. */
-export const CALENDAR_DAY_LEAVE = new Set([
-  "MATERNITY",
-  "PATERNITY",
-  "HOSPITAL",
-]);
+export const CALENDAR_DAY_LEAVE = new Set(['MATERNITY', 'PATERNITY', 'HOSPITAL']);
 
 /**
  * Whether a year's list for a state meets the Act: at least 11 days, and the five fixed ones present. Shown to HR as a
  * check, never a block: HR enters the gazetted dates.
  */
-export function holidayYearCheck(
-  list: PublicHoliday[],
-  state: string | null,
-  year: string,
-) {
+export function holidayYearCheck(list: PublicHoliday[], state: string | null, year: string) {
   const r = RULES.publicHolidays.value;
   const inYear = list.filter(
-    (h) =>
-      !h.removed &&
-      h.date.startsWith(year) &&
-      (h.states === null || (state !== null && h.states.includes(state))),
+    (h) => !h.removed && h.date.startsWith(year) && (h.states === null || (state !== null && h.states.includes(state))),
   );
   const have = new Set(inYear.map((h) => h.compulsory).filter(Boolean));
   const missing = r.compulsory.filter((c) => !have.has(c));
@@ -89,32 +56,22 @@ export function holidayYearCheck(
   };
 }
 
-export const COMPULSORY_HOLIDAY_LABEL: Record<
-  (typeof RULES.publicHolidays.value.compulsory)[number],
-  string
-> = {
-  NATIONAL_DAY: "National Day",
+export const COMPULSORY_HOLIDAY_LABEL: Record<(typeof RULES.publicHolidays.value.compulsory)[number], string> = {
+  NATIONAL_DAY: 'National Day',
   AGONG_BIRTHDAY: "Agong's birthday",
   RULER_BIRTHDAY: "Ruler's birthday or Federal Territory Day",
-  LABOUR_DAY: "Labour Day",
-  MALAYSIA_DAY: "Malaysia Day",
+  LABOUR_DAY: 'Labour Day',
+  MALAYSIA_DAY: 'Malaysia Day',
 };
 
 /** The days the Act gives for maternity and paternity leave, and whether this staff member qualifies. */
 export function familyLeaveEntitlement(p: Person, today: IsoDate) {
   const r = RULES.familyLeave.value;
-  const months = Math.floor(
-    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${p.hiredOn}T00:00:00Z`)) /
-      86_400_000 /
-      30.44,
-  );
-  const serviceDays = Math.floor(
-    (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${p.hiredOn}T00:00:00Z`)) /
-      86_400_000,
-  );
+  const months = Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${p.hiredOn}T00:00:00Z`)) / 86_400_000 / 30.44);
+  const serviceDays = Math.floor((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${p.hiredOn}T00:00:00Z`)) / 86_400_000);
   const maternity =
-    p.gender === "M"
-      ? { days: 0, note: "Not for a male employee." }
+    p.gender === 'M'
+      ? { days: 0, note: 'Not for a male employee.' }
       : {
           days: r.maternityDays,
           note:
@@ -125,10 +82,10 @@ export function familyLeaveEntitlement(p: Person, today: IsoDate) {
                 : null,
         };
   const paternity =
-    p.gender === "F"
-      ? { days: 0, note: "Not for a female employee." }
-      : p.maritalStatus && p.maritalStatus !== "married"
-        ? { days: 0, note: "For a married male employee." }
+    p.gender === 'F'
+      ? { days: 0, note: 'Not for a female employee.' }
+      : p.maritalStatus && p.maritalStatus !== 'married'
+        ? { days: 0, note: 'For a married male employee.' }
         : months < r.paternityMinMonths
           ? {
               days: 0,
@@ -139,14 +96,9 @@ export function familyLeaveEntitlement(p: Person, today: IsoDate) {
 }
 
 /** The days HR gave above the Act, if any: never below the Act's number. */
-export function withOverride(
-  p: Person,
-  kind: LeaveOverrideKind,
-  lawDays: number,
-): { days: number; byHr: boolean; note: string | null } {
+export function withOverride(p: Person, kind: LeaveOverrideKind, lawDays: number): { days: number; byHr: boolean; note: string | null } {
   const o = p.leaveOverrides?.[kind];
-  if (!o || o.days <= lawDays)
-    return { days: lawDays, byHr: false, note: null };
+  if (!o || o.days <= lawDays) return { days: lawDays, byHr: false, note: null };
   return {
     days: o.days,
     byHr: true,
@@ -160,11 +112,7 @@ export function withOverride(
  * starts its clock at the start of the next working day. Returns the moment each level ends (`deadlines[k]` is when
  * step k moves to step k+1), so the ladder step is the number of deadlines already passed.
  */
-export function workingDayDeadlines(
-  startedAt: string,
-  holidays: Set<IsoDate>,
-  steps: number,
-): string[] {
+export function workingDayDeadlines(startedAt: string, holidays: Set<IsoDate>, steps: number): string[] {
   const isWork = (d: IsoDate) => {
     const w = weekday(d);
     return w !== 0 && w !== 6 && !holidays.has(d);
@@ -173,7 +121,7 @@ export function workingDayDeadlines(
   let time = startedAt.slice(10); // "THH:MM:SS+08:00"
   if (!isWork(day)) {
     while (!isWork(day)) day = nextDay(day);
-    time = "T00:00:00+08:00";
+    time = 'T00:00:00+08:00';
   }
   const out: string[] = [];
   for (let k = 0; k < steps; k++) {

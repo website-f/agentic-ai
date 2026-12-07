@@ -20,7 +20,16 @@ function load(): { dir: Directory; cfg: ServerConfig; demo: boolean } {
     const k = () => randomBytes(18).toString('base64url');
     const op = k();
     console.log(`CMS demo mode. Sample data only. Operator key for this run: ${op}`);
-    return { dir: demoDirectory(), demo, cfg: { operators: new Map([[op, 'Demo operator']]), gateway: { key: k(), secret: k() }, prima: { key: k(), secret: k() }, localModel: localModelConfig() } };
+    return {
+      dir: demoDirectory(),
+      demo,
+      cfg: {
+        operators: new Map([[op, 'Demo operator']]),
+        gateway: { key: k(), secret: k() },
+        prima: { key: k(), secret: k() },
+        localModel: localModelConfig(),
+      },
+    };
   }
   const cfg = configFromEnv();
   let dir = emptyDirectory();
@@ -34,7 +43,8 @@ function load(): { dir: Directory; cfg: ServerConfig; demo: boolean } {
 }
 
 const { dir, cfg, demo } = load();
-if (!demo && !process.env.CMS_STATE_DIR) throw new Error('CMS_STATE_DIR is not set: without it a restart loses open alarms and the outbox to Prima.');
+if (!demo && !process.env.CMS_STATE_DIR)
+  throw new Error('CMS_STATE_DIR is not set: without it a restart loses open alarms and the outbox to Prima.');
 const store = process.env.CMS_STATE_DIR ? new StateStore(process.env.CMS_STATE_DIR) : null;
 store?.lock();
 const restored = store?.load() ?? null;
@@ -47,7 +57,9 @@ if (restored) {
   lists.setVehicles(restored.app.vehicles);
   lists.setVisitors(restored.app.visitors);
   for (const r of restored.app.routes) routes.set(r.trackerId, r);
-  console.log(`CMS state restored from ${store!.dir}: ${hub.queue().length} open alarm(s), ${hub.toPrima.length + hub.closedToPrima.length} item(s) to send to Prima.`);
+  console.log(
+    `CMS state restored from ${store!.dir}: ${hub.queue().length} open alarm(s), ${hub.toPrima.length + hub.closedToPrima.length} item(s) to send to Prima.`,
+  );
 }
 const persist = store ? () => store.save(hub, { ...lists.exportLists(), routes: [...routes.values()] }) : undefined;
 const saveQuietly = () => {
@@ -84,7 +96,16 @@ if (prima) {
   }, 30_000);
   // Device status every STATUS_EVERY_MIN minutes, so Prima can tell covered time from Unknown time.
   setInterval(() => {
-    void flush(hub.toPrima, hub.closedToPrima, prima, fetch, hub.primaLink, undefined, () => hub.statusForPrima(), hub.handoversToPrima).then((r) => {
+    void flush(
+      hub.toPrima,
+      hub.closedToPrima,
+      prima,
+      fetch,
+      hub.primaLink,
+      undefined,
+      () => hub.statusForPrima(),
+      hub.handoversToPrima,
+    ).then((r) => {
       saveQuietly();
       if (r.error) console.error(`Prima link (status): ${r.error}`);
     });
@@ -95,8 +116,7 @@ if (prima) {
       if (r.directory) {
         hub.replaceDirectory(r.directory);
         saveQuietly();
-      }
-      else console.error(`Prima directory: ${r.error} (keeping the copy already held)`);
+      } else console.error(`Prima directory: ${r.error} (keeping the copy already held)`);
     });
   pull();
   setInterval(pull, 10 * 60_000);

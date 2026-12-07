@@ -17,7 +17,9 @@ export function CosCoverPanel() {
     <section className="panel">
       <div className="panel-head">
         <h2>Chief of Staff cover</h2>
-        <Chip tone={data.cosOnLeave ? 'warn' : 'ok'}>{data.cosOnLeave ? 'Chief of Staff on leave today: the Deputy covers' : 'Chief of Staff at work'}</Chip>
+        <Chip tone={data.cosOnLeave ? 'warn' : 'ok'}>
+          {data.cosOnLeave ? 'Chief of Staff on leave today: the Deputy covers' : 'Chief of Staff at work'}
+        </Chip>
       </div>
       {!data.installed && (
         <div className="muted small" style={{ padding: '8px 12px' }}>
@@ -50,15 +52,17 @@ export function CosCoverPanel() {
             {data.history.map((h) => (
               <div key={h.id} className="list-item small">
                 {dateTimeLabel(h.at)} · {data.items.find((i) => i.item === h.item)?.label ?? h.item}:{' '}
-                {h.to.length ? `to ${h.to.map((t) => WHO[t]).join(' and ')}${h.until ? ` until ${dateLabel(h.until)}` : ''}` : 'taken back'} by {h.by}. {h.reason}
+                {h.to.length ? `to ${h.to.map((t) => WHO[t]).join(' and ')}${h.until ? ` until ${dateLabel(h.until)}` : ''}` : 'taken back'}{' '}
+                by {h.by}. {h.reason}
               </div>
             ))}
           </div>
         </details>
       )}
       <div className="muted small" style={{ padding: '8px 12px' }}>
-        The Deputy covers everything while the Chief of Staff is on approved leave. The HR Administrator cannot open the PDPA and all-company
-        office screens, so only the Deputy takes those two. Every step taken in cover is recorded as done for the Chief of Staff.
+        The Deputy covers everything while the Chief of Staff is on approved leave. The HR Administrator cannot open the PDPA and
+        all-company office screens, so only the Deputy takes those two. Every step taken in cover is recorded as done for the Chief of
+        Staff.
       </div>
     </section>
   );
@@ -105,7 +109,13 @@ function CoverRow({ it, canSet }: { it: CosCoverView['items'][number]; canSet: b
                 Last day{' '}
                 <input className="input" type="date" aria-label="Last day" value={until} onChange={(e) => setUntil(e.target.value)} />
               </label>
-              <input className="input" aria-label="Reason" placeholder="Reason (needed)" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Reason"
+                placeholder="Reason (needed)"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
             </div>
             <ErrorNotice error={act.error} />
             <div className="row">
@@ -114,7 +124,10 @@ function CoverRow({ it, canSet }: { it: CosCoverView['items'][number]; canSet: b
                 disabled={act.busy || reason.trim().length < 3}
                 onClick={() =>
                   act
-                    .run(() => api.setCosCover({ item: it.item, to, until: until || null, reason }), to.length ? 'Handed over.' : 'Taken back.')
+                    .run(
+                      () => api.setCosCover({ item: it.item, to, until: until || null, reason }),
+                      to.length ? 'Handed over.' : 'Taken back.',
+                    )
                     .then((r) => {
                       if (r !== undefined) setOpen(false);
                     })

@@ -27,7 +27,9 @@ describe('ACT monthly report form on PostgreSQL', () => {
       db.asUser('u-act-aud1', (svc, u) => svc.setActReportForm(u, { department: 'it', sections, checks, note: 'try' })),
       /Only the ACT Director/,
     );
-    const set = await db.asUser('u-audit', (svc, u) => svc.setActReportForm(u, { department: 'it', sections, checks, note: 'IT pilot form' }));
+    const set = await db.asUser('u-audit', (svc, u) =>
+      svc.setActReportForm(u, { department: 'it', sections, checks, note: 'IT pilot form' }),
+    );
     assert.deepEqual(set.sections, sections);
     // The Director Office saves its whole list again (its form never carries sections).
     await db.asUser('u-pwvsb-doa', async (svc, u) => {
@@ -46,14 +48,25 @@ describe('ACT monthly report form on PostgreSQL', () => {
 
   it('keeps team limits and plain refusal wording through the adapter', async () => {
     const f = await db.asUser('u-act-aud1', (svc, u) =>
-      svc.raiseActFinding(u, { companyId: 'co-arsh', area: 'BILLING', source: 'workflow_audit', title: 'Late invoices', detail: '', severity: 'low', evidence: 'October sample', ownerUserId: 'u-cm-arsh' }),
+      svc.raiseActFinding(u, {
+        companyId: 'co-arsh',
+        area: 'BILLING',
+        source: 'workflow_audit',
+        title: 'Late invoices',
+        detail: '',
+        severity: 'low',
+        evidence: 'October sample',
+        ownerUserId: 'u-cm-arsh',
+      }),
     );
     assert.equal(f.team, 1);
     await assert.rejects(
       db.asUser('u-act-enf2', (svc, u) => svc.actFindingStep(u, f.id, 'follow_up', { method: 'call', note: 'x' })),
       (e: Error) => e.name === 'AccessDenied' && /with Team 1/.test(e.message) && !/authority grant/.test(e.message),
     );
-    const done = await db.asUser('u-act-enf1', (svc, u) => svc.actFindingStep(u, f.id, 'follow_up', { method: 'visit', note: 'Owner promised a plan' }));
+    const done = await db.asUser('u-act-enf1', (svc, u) =>
+      svc.actFindingStep(u, f.id, 'follow_up', { method: 'visit', note: 'Owner promised a plan' }),
+    );
     assert.equal(done.followUps?.length, 1);
   });
 });

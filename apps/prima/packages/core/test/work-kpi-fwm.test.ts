@@ -10,22 +10,64 @@ describe('FWM board work KPI adapter', () => {
     const data = {
       credentials: [
         {
-          id: 'cr1', companyId: 'co-a', personId: 'p1', type: 'PLKS_PERMIT', number: 'x', issuedOn: '2025-12-07', expiresOn: '2026-12-07',
+          id: 'cr1',
+          companyId: 'co-a',
+          personId: 'p1',
+          type: 'PLKS_PERMIT',
+          number: 'x',
+          issuedOn: '2025-12-07',
+          expiresOn: '2026-12-07',
           fwAcks: [
             { level: 'FWM', expiresOn: '2026-12-07', by: 'FWM Exec (mock)', byId: 'u-fwm', at: '2026-11-09T10:00:00+08:00', note: '' },
-            { level: 'CHIEF_OF_STAFF', expiresOn: '2026-12-07', by: 'CoS (mock)', byId: 'u-cos', at: '2026-11-12T10:00:00+08:00', note: '' },
+            {
+              level: 'CHIEF_OF_STAFF',
+              expiresOn: '2026-12-07',
+              by: 'CoS (mock)',
+              byId: 'u-cos',
+              at: '2026-11-12T10:00:00+08:00',
+              note: '',
+            },
           ],
         },
         // Not a foreign worker paper: ignored.
-        { id: 'cr2', companyId: 'co-a', personId: 'p2', type: 'KDN_VETTING', number: 'x', issuedOn: '2025-01-01', expiresOn: null, fwAcks: [] },
+        {
+          id: 'cr2',
+          companyId: 'co-a',
+          personId: 'p2',
+          type: 'KDN_VETTING',
+          number: 'x',
+          issuedOn: '2025-01-01',
+          expiresOn: null,
+          fwAcks: [],
+        },
       ],
       fwRenewals: [
-        { id: 'r1', companyId: 'co-a', personId: 'p1', paper: 'FOMEMA', expiresOn: '2026-11-30', submittedOn: '2026-11-05', channel: 'FOMEMA', receiptDocIds: ['rc'], note: '', by: 'FWM Exec (mock)', at: '2026-11-05T11:00:00+08:00', doneAt: '2026-11-20T10:00:00+08:00' },
+        {
+          id: 'r1',
+          companyId: 'co-a',
+          personId: 'p1',
+          paper: 'FOMEMA',
+          expiresOn: '2026-11-30',
+          submittedOn: '2026-11-05',
+          channel: 'FOMEMA',
+          receiptDocIds: ['rc'],
+          note: '',
+          by: 'FWM Exec (mock)',
+          at: '2026-11-05T11:00:00+08:00',
+          doneAt: '2026-11-20T10:00:00+08:00',
+        },
       ],
     } as unknown as Partial<Dataset>;
     const fwm = buildWorkKpi(data, SCOPE, '2026-11').departments[0];
     expect(fwm.work).toEqual([
-      expect.objectContaining({ workflow: 'paper', stage: 'acknowledge', count: 1, medianMinutes: 90, onTimePct: 100, target: expect.stringMatching(/own due time/) }),
+      expect.objectContaining({
+        workflow: 'paper',
+        stage: 'acknowledge',
+        count: 1,
+        medianMinutes: 90,
+        onTimePct: 100,
+        target: expect.stringMatching(/own due time/),
+      }),
       expect.objectContaining({ workflow: 'paper', stage: 'renewal_submit', count: 1, onTimePct: 100 }),
     ]);
     expect(fwm.people.map((p) => p.name)).toEqual(['FWM Exec (mock)']);
@@ -35,11 +77,24 @@ describe('FWM board work KPI adapter', () => {
   it('keeps an acknowledgement made before FWM’s step was reached, with no wait', () => {
     const data = {
       credentials: [
-        { id: 'cr3', companyId: 'co-a', personId: 'p1', type: 'PLKS_PERMIT', number: 'x', issuedOn: '2025-12-07', expiresOn: '2026-12-07', fwAcks: [{ level: 'FWM', expiresOn: '2026-12-07', by: 'FWM Exec (mock)', byId: 'u-fwm', at: '2026-11-03T10:00:00+08:00', note: '' }] },
+        {
+          id: 'cr3',
+          companyId: 'co-a',
+          personId: 'p1',
+          type: 'PLKS_PERMIT',
+          number: 'x',
+          issuedOn: '2025-12-07',
+          expiresOn: '2026-12-07',
+          fwAcks: [
+            { level: 'FWM', expiresOn: '2026-12-07', by: 'FWM Exec (mock)', byId: 'u-fwm', at: '2026-11-03T10:00:00+08:00', note: '' },
+          ],
+        },
       ],
       fwRenewals: [],
     } as unknown as Partial<Dataset>;
     const fwm = buildWorkKpi(data, SCOPE, '2026-11').departments[0];
-    expect(fwm.work).toEqual([expect.objectContaining({ workflow: 'paper', stage: 'acknowledge', count: 1, medianMinutes: 0, onTimePct: 100 })]);
+    expect(fwm.work).toEqual([
+      expect.objectContaining({ workflow: 'paper', stage: 'acknowledge', count: 1, medianMinutes: 0, onTimePct: 100 }),
+    ]);
   });
 });

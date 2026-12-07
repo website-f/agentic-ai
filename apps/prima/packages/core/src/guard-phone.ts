@@ -1,38 +1,37 @@
-import { AccessDenied } from "./access";
-import { PaperConsentService } from "./paper-consent";
-import { sha256Hex } from "./audit";
-import type { FaceFrame } from "./face";
-import type { FaceStep } from "./face";
-import { judgeFaceFrames } from "./face";
-import { faceScore } from "./face";
-import { validFaceDescriptor } from "./face";
-import { RULES } from "./rules";
-import { registerRollout } from "./rollouts";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { isOwnRecord } from "./service";
-import type { PrimaService } from "./service";
-import type { ProofInput } from "./service";
-import type { IsoDate } from "./types";
-import type { LeaveKind } from "./types";
-import type { Store } from "./store";
-import { addDays } from "./time";
-import { fromMs } from "./time";
-import { toMs } from "./time";
-import { distanceM } from "./checks";
-import { publishedRosterShifts } from "./security-plan";
-import type { Company } from "./types";
-import type { GuardPhone } from "./types";
-import type { GuardPhoneSession } from "./types";
-import type { GuardPing } from "./types";
-import type { Id } from "./types";
-import type { IsoDateTime } from "./types";
-import type { Person } from "./types";
-import type { Shift } from "./types";
-import type { SiteAlarm } from "./types";
-import type { StaffFace } from "./types";
-import type { User } from "./types";
-
+import { AccessDenied } from './access';
+import { PaperConsentService } from './paper-consent';
+import { sha256Hex } from './audit';
+import type { FaceFrame } from './face';
+import type { FaceStep } from './face';
+import { judgeFaceFrames } from './face';
+import { faceScore } from './face';
+import { validFaceDescriptor } from './face';
+import { RULES } from './rules';
+import { registerRollout } from './rollouts';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { isOwnRecord } from './service';
+import type { PrimaService } from './service';
+import type { ProofInput } from './service';
+import type { IsoDate } from './types';
+import type { LeaveKind } from './types';
+import type { Store } from './store';
+import { addDays } from './time';
+import { fromMs } from './time';
+import { toMs } from './time';
+import { distanceM } from './checks';
+import { publishedRosterShifts } from './security-plan';
+import type { Company } from './types';
+import type { GuardPhone } from './types';
+import type { GuardPhoneSession } from './types';
+import type { GuardPing } from './types';
+import type { Id } from './types';
+import type { IsoDateTime } from './types';
+import type { Person } from './types';
+import type { Shift } from './types';
+import type { SiteAlarm } from './types';
+import type { StaffFace } from './types';
+import type { User } from './types';
 
 /** What the phone keeps after enrolling: its id, the guard's sign-in id and its own secret. */
 export interface GuardDevice {
@@ -92,7 +91,14 @@ export function dutyShift(shifts: Shift[], nowMs: number): Shift | null {
 }
 
 function coordOk(lat: unknown, lng: unknown): boolean {
-  return typeof lat === 'number' && typeof lng === 'number' && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lng) <= 180
+  );
 }
 
 export class GuardPhoneService {
@@ -128,7 +134,9 @@ export class GuardPhoneService {
 
   /** The guard's own sign-in user, which the phone signs in as. */
   private async guardLogin(p: Person): Promise<User> {
-    const u = (await this.store.list('users', { personId: p.id })).find((x) => (x.role === 'guard' || x.role === 'supervisor') && !x.integration);
+    const u = (await this.store.list('users', { personId: p.id })).find(
+      (x) => (x.role === 'guard' || x.role === 'supervisor') && !x.integration,
+    );
     if (!u) throw new BadRequest(`${p.name} has no guard sign-in yet. Ask IT to create it, then issue the code.`);
     return u;
   }
@@ -140,9 +148,11 @@ export class GuardPhoneService {
   async issueCode(user: User, personId: Id) {
     const p = await this.officePerson(user, personId);
     if (user.personId === p.id) throw new BadRequest('Someone else enrols your phone.');
-    if (p.role === 'office') throw new BadRequest('Phone sign-in with face and PIN is for guards and officers. Office staff use Microsoft.');
-    if (!(await this.svc.guardPinUsable(p))) throw new BadRequest('This person is not active or has left, so their phone cannot be enrolled.');
-    if (!p.pinHash) throw new BadRequest('Set the guard\'s PIN first. The phone signs in with face plus PIN.');
+    if (p.role === 'office')
+      throw new BadRequest('Phone sign-in with face and PIN is for guards and officers. Office staff use Microsoft.');
+    if (!(await this.svc.guardPinUsable(p)))
+      throw new BadRequest('This person is not active or has left, so their phone cannot be enrolled.');
+    if (!p.pinHash) throw new BadRequest("Set the guard's PIN first. The phone signs in with face plus PIN.");
     const login = await this.guardLogin(p);
     const at = this.now();
     const r = RULES.guardPhone.value;
@@ -184,7 +194,14 @@ export class GuardPhoneService {
         summary: `Phone enrolment code issued for ${p.staffNo} ${p.name}, valid ${r.codeValidHours} hours`,
       });
     });
-    return { phoneId: id, userId: login.id, code: `${code.slice(0, 4)}-${code.slice(4)}`, expiresAt: row.codeExpiresAt!, staffNo: p.staffNo, name: p.name };
+    return {
+      phoneId: id,
+      userId: login.id,
+      code: `${code.slice(0, 4)}-${code.slice(4)}`,
+      expiresAt: row.codeExpiresAt!,
+      staffNo: p.staffNo,
+      name: p.name,
+    };
   }
 
   /**
@@ -193,13 +210,23 @@ export class GuardPhoneService {
    * each code is shown once, here only.
    */
   async issueCodes(user: User, companyId: Id, personIds: Id[] = []) {
-    const people = (await this.store.list('people', { companyId })).filter((p) => p.role !== 'office' && this.svc.mayManageGuardPhone(user, p));
+    const people = (await this.store.list('people', { companyId })).filter(
+      (p) => p.role !== 'office' && this.svc.mayManageGuardPhone(user, p),
+    );
     if (!people.length) throw new AccessDenied('view', '(the company office or HR enrols guard phones)');
     const phones = await this.store.list('guardPhones', { companyId });
     const nowMs = toMs(this.now());
     const pick = personIds.length
       ? people.filter((p) => personIds.includes(p.id))
-      : people.filter((p) => p.status === 'active' && !phones.some((x) => x.personId === p.id && (x.status === 'active' || (x.status === 'issued' && x.codeExpiresAt && toMs(x.codeExpiresAt) > nowMs))));
+      : people.filter(
+          (p) =>
+            p.status === 'active' &&
+            !phones.some(
+              (x) =>
+                x.personId === p.id &&
+                (x.status === 'active' || (x.status === 'issued' && x.codeExpiresAt && toMs(x.codeExpiresAt) > nowMs)),
+            ),
+        );
     if (pick.length > 100) throw new BadRequest('At most 100 codes at a time. Pick fewer people.');
     const codes: Awaited<ReturnType<GuardPhoneService['issueCode']>>[] = [];
     const skipped: { personId: Id; name: string; why: string }[] = [];
@@ -252,13 +279,22 @@ export class GuardPhoneService {
     const ph = await this.store.get('guardPhones', phoneId);
     if (!ph) throw new NotFound('Guard phone');
     const p = await this.officePerson(user, ph.personId);
-    const why = String(reason ?? '').trim().slice(0, 300);
+    const why = String(reason ?? '')
+      .trim()
+      .slice(0, 300);
     if (!why) throw new BadRequest('Give a reason for retiring the phone.');
     if (ph.status !== 'active' && ph.status !== 'issued') throw new BadRequest('This phone is already retired.');
     const at = this.now();
     await this.store.transaction(async (tx) => {
       await this.endSessions(tx, ph.id, at, 'revoked');
-      await tx.update('guardPhones', ph.id, { status: 'revoked', codeHash: null, secretHash: null, revokedBy: user.name, revokedAt: at, revokeReason: why });
+      await tx.update('guardPhones', ph.id, {
+        status: 'revoked',
+        codeHash: null,
+        secretHash: null,
+        revokedBy: user.name,
+        revokedAt: at,
+        revokeReason: why,
+      });
       await tx.audit({
         at,
         actor: user.name,
@@ -273,7 +309,8 @@ export class GuardPhoneService {
   }
 
   private async endSessions(tx: Store, phoneId: Id, at: IsoDateTime, why: NonNullable<GuardPhoneSession['endReason']>) {
-    for (const s of await tx.list('guardPhoneSessions', { phoneId, endedAt: null })) await tx.update('guardPhoneSessions', s.id, { endedAt: at, endReason: why });
+    for (const s of await tx.list('guardPhoneSessions', { phoneId, endedAt: null }))
+      await tx.update('guardPhoneSessions', s.id, { endedAt: at, endReason: why });
   }
 
   // ---------- The guard's phone: enrol, register the face, sign in ----------
@@ -282,7 +319,10 @@ export class GuardPhoneService {
    * Enrol this phone with the one-time code and the guard's own staff number. Returns the phone's secret once; the
    * phone keeps it and Prima keeps only its hash. Wrong codes count, and the code expires at the limit.
    */
-  async enrol(user: User, input: { phoneId: Id; code: string; staffNo: string; deviceLabel?: string | null }): Promise<{ ok: true; device: GuardDevice } | { ok: false; message: string }> {
+  async enrol(
+    user: User,
+    input: { phoneId: Id; code: string; staffNo: string; deviceLabel?: string | null },
+  ): Promise<{ ok: true; device: GuardDevice } | { ok: false; message: string }> {
     const p = await this.person(user);
     const ph = await this.store.get('guardPhones', String(input.phoneId ?? ''));
     const at = this.now();
@@ -290,14 +330,35 @@ export class GuardPhoneService {
       return { ok: false, message: 'This enrolment link is not valid any more. Ask the company office for a new code.' };
     const r = RULES.guardPhone.value;
     const codeOk = ph.codeHash === guardCodeHash(ph.id, String(input.code ?? ''));
-    const staffOk = String(input.staffNo ?? '').trim().toUpperCase() === p.staffNo.toUpperCase();
+    const staffOk =
+      String(input.staffNo ?? '')
+        .trim()
+        .toUpperCase() === p.staffNo.toUpperCase();
     if (!codeOk || !staffOk) {
       const tries = ph.codeTries + 1;
       await this.store.transaction(async (tx) => {
-        await tx.update('guardPhones', ph.id, tries >= r.maxFailedTries ? { codeTries: tries, status: 'expired', codeHash: null } : { codeTries: tries });
-        await tx.audit({ at, actor: user.name, companyId: ph.companyId, action: 'guard_phone.enrol_refused', entity: 'person', entityId: p.id, summary: `Phone enrolment refused for ${p.staffNo}: wrong ${codeOk ? 'staff number' : 'code'} (try ${tries})` });
+        await tx.update(
+          'guardPhones',
+          ph.id,
+          tries >= r.maxFailedTries ? { codeTries: tries, status: 'expired', codeHash: null } : { codeTries: tries },
+        );
+        await tx.audit({
+          at,
+          actor: user.name,
+          companyId: ph.companyId,
+          action: 'guard_phone.enrol_refused',
+          entity: 'person',
+          entityId: p.id,
+          summary: `Phone enrolment refused for ${p.staffNo}: wrong ${codeOk ? 'staff number' : 'code'} (try ${tries})`,
+        });
       });
-      return { ok: false, message: tries >= r.maxFailedTries ? 'Too many wrong tries. Ask the company office for a new code.' : 'The code or staff number is not right. Check them and try again.' };
+      return {
+        ok: false,
+        message:
+          tries >= r.maxFailedTries
+            ? 'Too many wrong tries. Ask the company office for a new code.'
+            : 'The code or staff number is not right. Check them and try again.',
+      };
     }
     if (!(await this.svc.guardPinUsable(p))) return { ok: false, message: 'Your record is not active. Ask the company office.' };
     const secret = randomText(32);
@@ -306,9 +367,21 @@ export class GuardPhoneService {
     await this.store.transaction(async (tx) => {
       for (const o of older) {
         await this.endSessions(tx, o.id, at, 'replaced');
-        await tx.update('guardPhones', o.id, { status: 'revoked', secretHash: null, revokedBy: 'Prima', revokedAt: at, revokeReason: 'A new phone was enrolled' });
+        await tx.update('guardPhones', o.id, {
+          status: 'revoked',
+          secretHash: null,
+          revokedBy: 'Prima',
+          revokedAt: at,
+          revokeReason: 'A new phone was enrolled',
+        });
       }
-      await tx.update('guardPhones', ph.id, { status: 'active', codeHash: null, secretHash: guardSecretHash(ph.id, secret), enrolledAt: at, deviceLabel: label });
+      await tx.update('guardPhones', ph.id, {
+        status: 'active',
+        codeHash: null,
+        secretHash: guardSecretHash(ph.id, secret),
+        enrolledAt: at,
+        deviceLabel: label,
+      });
       await tx.audit({
         at,
         actor: user.name,
@@ -325,7 +398,14 @@ export class GuardPhoneService {
   /** The active phone this device credential belongs to; refused otherwise, with nothing said about why. */
   private async device(user: User, d: Pick<GuardDevice, 'phoneId' | 'secret'>): Promise<GuardPhone> {
     const ph = typeof d?.phoneId === 'string' ? await this.store.get('guardPhones', d.phoneId) : undefined;
-    if (!ph || ph.userId !== user.id || ph.status !== 'active' || !ph.secretHash || typeof d.secret !== 'string' || ph.secretHash !== guardSecretHash(ph.id, d.secret))
+    if (
+      !ph ||
+      ph.userId !== user.id ||
+      ph.status !== 'active' ||
+      !ph.secretHash ||
+      typeof d.secret !== 'string' ||
+      ph.secretHash !== guardSecretHash(ph.id, d.secret)
+    )
       throw new AccessDenied('view', '(this phone is not enrolled; ask the company office for a new code)');
     return ph;
   }
@@ -380,17 +460,27 @@ export class GuardPhoneService {
    * Register the guard's face on the enrolled phone, after their PIN (so a found phone cannot register a stranger). HR
    * approves it on the face list. With FACE_ENGINE=server the API has already read the photo itself.
    */
-  async registerFace(user: User, d: GuardDevice, input: { pin: string; photo: string; descriptor: number[]; descriptorBy: 'phone' | 'server' }) {
+  async registerFace(
+    user: User,
+    d: GuardDevice,
+    input: { pin: string; photo: string; descriptor: number[]; descriptorBy: 'phone' | 'server' },
+  ) {
     const p = await this.person(user);
     const ph = await this.device(user, d);
-    if (this.locked(ph)) return { ok: false as const, message: `Too many wrong tries. This phone is locked until ${ph.lockedUntil!.slice(11, 16)}.` };
+    if (this.locked(ph))
+      return { ok: false as const, message: `Too many wrong tries. This phone is locked until ${ph.lockedUntil!.slice(11, 16)}.` };
     if (!this.svc.guardPinMatches(p, String(input.pin ?? ''))) {
       const until = await this.failed(ph, p, user, 'pin', 'at face registration');
-      return { ok: false as const, message: until ? `Too many wrong tries. This phone is locked until ${until.slice(11, 16)}.` : 'The PIN is not right.' };
+      return {
+        ok: false as const,
+        message: until ? `Too many wrong tries. This phone is locked until ${until.slice(11, 16)}.` : 'The PIN is not right.',
+      };
     }
-    if (typeof input.photo !== 'string' || !/^data:image\/jpeg;base64,/.test(input.photo)) throw new BadRequest('Take the photo with the app camera.');
+    if (typeof input.photo !== 'string' || !/^data:image\/jpeg;base64,/.test(input.photo))
+      throw new BadRequest('Take the photo with the app camera.');
     if (input.photo.length > 2_500_000) throw new BadRequest('The photo is too large.');
-    if (!validFaceDescriptor(input.descriptor)) throw new BadRequest('No face was found in the photo. Face the camera in good light and try again.');
+    if (!validFaceDescriptor(input.descriptor))
+      throw new BadRequest('No face was found in the photo. Face the camera in good light and try again.');
     if (!(await this.svc.paperConsent.allowed(p.id, 'face'))) return { ok: false as const, message: PaperConsentService.message('face') };
     const old = await this.store.get('staffFaces', p.id);
     if (old?.status === 'approved') throw new BadRequest('Your face is already registered. Ask HR to remove it before registering again.');
@@ -414,7 +504,15 @@ export class GuardPhoneService {
       if (ph.failedTries) await tx.update('guardPhones', ph.id, { failedTries: 0 });
       if (old) await tx.update('staffFaces', p.id, row);
       else await tx.insert('staffFaces', row);
-      await tx.audit({ at, actor: user.name, companyId: p.companyId, action: 'staff.face_register', entity: 'person', entityId: p.id, summary: `${p.name} registered a face on their own phone for sign-in; waiting for HR` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: p.companyId,
+        action: 'staff.face_register',
+        entity: 'person',
+        entityId: p.id,
+        summary: `${p.name} registered a face on their own phone for sign-in; waiting for HR`,
+      });
     });
     return { ok: true as const, face: 'pending' as const };
   }
@@ -423,19 +521,41 @@ export class GuardPhoneService {
    * Sign in on the enrolled phone with the PIN and the face. Both must pass: a right PIN with a face that does not match
    * or did not move is refused, and counts toward the lock. Each refusal is written to the audit log for HR.
    */
-  async signIn(user: User, d: GuardDevice, input: { pin: string; face: GuardFaceProof }, analyse?: (image: string) => Promise<FaceFrame | null>): Promise<GuardSignInResult> {
+  async signIn(
+    user: User,
+    d: GuardDevice,
+    input: { pin: string; face: GuardFaceProof },
+    analyse?: (image: string) => Promise<FaceFrame | null>,
+  ): Promise<GuardSignInResult> {
     const p = await this.person(user);
     const ph = await this.device(user, d);
-    if (this.locked(ph)) return { ok: false, reason: 'locked', message: `Too many wrong tries. This phone is locked until ${ph.lockedUntil!.slice(11, 16)}.`, lockedUntil: ph.lockedUntil };
+    if (this.locked(ph))
+      return {
+        ok: false,
+        reason: 'locked',
+        message: `Too many wrong tries. This phone is locked until ${ph.lockedUntil!.slice(11, 16)}.`,
+        lockedUntil: ph.lockedUntil,
+      };
     if (!(await this.svc.guardPinUsable(p))) throw new AccessDenied('view', '(your record is not active)');
     // Part N18: with the paper consent gate on, face sign-in needs the person's signed PDPA consent on paper.
-    if (!(await this.svc.paperConsent.allowed(p.id, 'face'))) return { ok: false, reason: 'no_consent', message: PaperConsentService.message('face'), lockedUntil: null };
+    if (!(await this.svc.paperConsent.allowed(p.id, 'face')))
+      return { ok: false, reason: 'no_consent', message: PaperConsentService.message('face'), lockedUntil: null };
     const reg = await this.store.get('staffFaces', p.id);
     if (reg?.status !== 'approved')
-      return { ok: false, reason: 'no_face', message: reg?.status === 'pending' ? 'Your face is waiting for HR to approve it.' : 'Register your face first.', lockedUntil: null };
+      return {
+        ok: false,
+        reason: 'no_face',
+        message: reg?.status === 'pending' ? 'Your face is waiting for HR to approve it.' : 'Register your face first.',
+        lockedUntil: null,
+      };
     if (!this.svc.guardPinMatches(p, String(input.pin ?? ''))) {
       const until = await this.failed(ph, p, user, 'pin', '');
-      return { ok: false, reason: until ? 'locked' : 'pin', message: until ? `Too many wrong tries. This phone is locked until ${until.slice(11, 16)}.` : 'The PIN is not right.', lockedUntil: until };
+      return {
+        ok: false,
+        reason: until ? 'locked' : 'pin',
+        message: until ? `Too many wrong tries. This phone is locked until ${until.slice(11, 16)}.` : 'The PIN is not right.',
+        lockedUntil: until,
+      };
     }
     // The face, judged on the server only.
     const min = RULES.faceMatchMin.value;
@@ -445,11 +565,13 @@ export class GuardPhoneService {
     let picture = '';
     const f = input.face;
     if (f.engine === 'server') {
-      if (f.bind !== `guard-sign-in.${ph.id}.${ph.signIns}`) return { ok: false, reason: 'face', message: 'The face check was for an earlier try. Start it again.', lockedUntil: null };
+      if (f.bind !== `guard-sign-in.${ph.id}.${ph.signIns}`)
+        return { ok: false, reason: 'face', message: 'The face check was for an earlier try. Start it again.', lockedUntil: null };
       if (!analyse) throw new BadRequest('The face engine is not available.');
       const registered = reg.descriptorBy === 'server' ? reg.descriptor : ((await analyse(reg.photo))?.descriptor ?? []);
       const v = judgeFaceFrames(f.steps, f.found, registered);
-      if (!validFaceDescriptor(registered)) v.reasons.push('the approved registration photo has no readable face; HR should ask for a new one');
+      if (!validFaceDescriptor(registered))
+        v.reasons.push('the approved registration photo has no readable face; HR should ask for a new one');
       ({ score, live, reasons } = v);
       const facing = f.steps.indexOf('centre');
       picture = f.frames[facing >= 0 ? facing : 0] ?? '';
@@ -466,7 +588,9 @@ export class GuardPhoneService {
       return {
         ok: false,
         reason: until ? 'locked' : 'face',
-        message: until ? `Too many wrong tries. This phone is locked until ${until.slice(11, 16)}.` : 'Your face was not accepted. Face the camera in good light, follow the steps and try again.',
+        message: until
+          ? `Too many wrong tries. This phone is locked until ${until.slice(11, 16)}.`
+          : 'Your face was not accepted. Face the camera in good light, follow the steps and try again.',
         lockedUntil: until,
       };
     }
@@ -524,7 +648,8 @@ export class GuardPhoneService {
   /** The open, unexpired session on this sign-in; the API checks the same before it lets the token in. */
   async openSession(user: User, sessionId: Id): Promise<GuardPhoneSession> {
     const s = await this.store.get('guardPhoneSessions', sessionId);
-    if (!s || s.userId !== user.id || s.endedAt || toMs(s.expiresAt) <= toMs(this.now())) throw new AccessDenied('view', '(sign in again on your phone)');
+    if (!s || s.userId !== user.id || s.endedAt || toMs(s.expiresAt) <= toMs(this.now()))
+      throw new AccessDenied('view', '(sign in again on your phone)');
     return s;
   }
 
@@ -532,7 +657,11 @@ export class GuardPhoneService {
    * The phone's heartbeat, every minute. It keeps the phone live on the CMS board. A location sent with it is kept only
    * on duty and not more often than the rule; otherwise it is dropped, and the answer says why.
    */
-  async heartbeat(user: User, sessionId: Id, input: { lat?: unknown; lng?: unknown; accuracyM?: unknown; capturedAt?: unknown; battery?: unknown }) {
+  async heartbeat(
+    user: User,
+    sessionId: Id,
+    input: { lat?: unknown; lng?: unknown; accuracyM?: unknown; capturedAt?: unknown; battery?: unknown },
+  ) {
     const s = await this.openSession(user, sessionId);
     const p = await this.person(user);
     const ph = await this.store.get('guardPhones', s.phoneId);
@@ -561,7 +690,8 @@ export class GuardPhoneService {
           companyId: s.companyId,
           siteId: duty.siteId,
           shiftId: duty.id,
-          capturedAt: typeof input.capturedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(input.capturedAt) ? input.capturedAt.slice(0, 40) : at,
+          capturedAt:
+            typeof input.capturedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(input.capturedAt) ? input.capturedAt.slice(0, 40) : at,
           receivedAt: at,
           lat,
           lng,
@@ -572,7 +702,8 @@ export class GuardPhoneService {
       }
     }
     const patch: Partial<GuardPhoneSession> = { lastSeenAt: at, battery, shiftId: duty?.id ?? null, siteId: duty?.siteId ?? null };
-    if (ping) Object.assign(patch, { lastLat: ping.lat, lastLng: ping.lng, lastAccuracyM: ping.accuracyM, lastPingAt: at, pings: s.pings + 1 });
+    if (ping)
+      Object.assign(patch, { lastLat: ping.lat, lastLng: ping.lng, lastAccuracyM: ping.accuracyM, lastPingAt: at, pings: s.pings + 1 });
     // Off duty, the last location is cleared from the board, so nobody follows a guard after the shift.
     if (!duty) Object.assign(patch, { lastLat: null, lastLng: null, lastAccuracyM: null });
     const updated = await this.store.transaction(async (tx) => {
@@ -588,7 +719,9 @@ export class GuardPhoneService {
     const p = await this.person(user);
     const site = s.siteId ? await this.store.get('sites', s.siteId) : undefined;
     const shift = s.shiftId ? ((await this.store.get('shifts', s.shiftId)) ?? (await this.rosterDuty(p, s.shiftId))) : undefined;
-    const sos = (await this.store.list('siteAlarms', { companyId: p.companyId, kind: 'GUARD_SOS' })).filter((a) => a.personId === p.id && a.status !== 'closed');
+    const sos = (await this.store.list('siteAlarms', { companyId: p.companyId, kind: 'GUARD_SOS' })).filter(
+      (a) => a.personId === p.id && a.status !== 'closed',
+    );
     const r = RULES.guardPhone.value;
     return {
       name: p.name,
@@ -603,7 +736,17 @@ export class GuardPhoneService {
   private async rosterDuty(p: Person, id: Id): Promise<Shift | undefined> {
     const d = await this.store.get('rosterDays', id);
     if (!d || d.personId !== p.id || !d.plannedStart || !d.plannedEnd) return undefined;
-    return { id: d.id, companyId: d.companyId, siteId: d.siteId, postId: d.postId ?? `roster-${d.siteId}`, personId: d.personId, date: d.date, start: d.plannedStart, end: d.plannedEnd, status: 'published' };
+    return {
+      id: d.id,
+      companyId: d.companyId,
+      siteId: d.siteId,
+      postId: d.postId ?? `roster-${d.siteId}`,
+      personId: d.personId,
+      date: d.date,
+      start: d.plannedStart,
+      end: d.plannedEnd,
+      status: 'published',
+    };
   }
 
   // ---------- The guard's duty plan on their own phone (Fauzan, 3 Dec 2026: work runs in Prima at every site) ----------
@@ -637,7 +780,17 @@ export class GuardPhoneService {
   async requestLeave(
     user: User,
     sessionId: Id,
-    input: { kind: LeaveKind; from: IsoDate; to: IsoDate; reason: string; illness?: string | null; clinic?: string | null; mcNo?: string | null; proof?: ProofInput[]; correctsId?: Id | null },
+    input: {
+      kind: LeaveKind;
+      from: IsoDate;
+      to: IsoDate;
+      reason: string;
+      illness?: string | null;
+      clinic?: string | null;
+      mcNo?: string | null;
+      proof?: ProofInput[];
+      correctsId?: Id | null;
+    },
   ) {
     await this.openSession(user, sessionId);
     return this.svc.requestLeave(user, { ...input, personId: user.personId ?? null, staffNo: null, face: null }, { guardPhone: true });
@@ -648,8 +801,22 @@ export class GuardPhoneService {
     if (!s || s.userId !== user.id || s.endedAt) return { ended: false };
     const at = this.now();
     await this.store.transaction(async (tx) => {
-      await tx.update('guardPhoneSessions', s.id, { endedAt: at, endReason: 'signed_out', lastLat: null, lastLng: null, lastAccuracyM: null });
-      await tx.audit({ at, actor: user.name, companyId: s.companyId, action: 'guard_phone.sign_out', entity: 'person', entityId: s.personId, summary: `${user.name} signed out on their phone` });
+      await tx.update('guardPhoneSessions', s.id, {
+        endedAt: at,
+        endReason: 'signed_out',
+        lastLat: null,
+        lastLng: null,
+        lastAccuracyM: null,
+      });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: s.companyId,
+        action: 'guard_phone.sign_out',
+        entity: 'person',
+        entityId: s.personId,
+        summary: `${user.name} signed out on their phone`,
+      });
     });
     return { ended: true };
   }
@@ -673,7 +840,11 @@ export class GuardPhoneService {
     const at = this.now();
     const nowMs = toMs(at);
     const loc = coordOk(input.lat, input.lng)
-      ? { lat: input.lat as number, lng: input.lng as number, accuracyM: typeof input.accuracyM === 'number' && Number.isFinite(input.accuracyM) ? Math.round(input.accuracyM) : null }
+      ? {
+          lat: input.lat as number,
+          lng: input.lng as number,
+          accuracyM: typeof input.accuracyM === 'number' && Number.isFinite(input.accuracyM) ? Math.round(input.accuracyM) : null,
+        }
       : { lat: null, lng: null, accuracyM: null };
     const r = RULES.guardPhone.value;
     const open = (await this.store.list('siteAlarms', { companyId: p.companyId, kind: 'GUARD_SOS' })).find(
@@ -689,7 +860,9 @@ export class GuardPhoneService {
     if (!siteId) {
       const today = this.svc.today();
       const recent = (await this.store.list('shifts', { personId: p.id, date: [addDays(today, -1), today] }))
-        .filter((s) => s.companyId === p.companyId && s.status === 'published' && toMs(s.start) <= nowMs && nowMs - toMs(s.end) < 12 * 3_600_000)
+        .filter(
+          (s) => s.companyId === p.companyId && s.status === 'published' && toMs(s.start) <= nowMs && nowMs - toMs(s.end) < 12 * 3_600_000,
+        )
         .sort((a, b) => b.end.localeCompare(a.end));
       siteId = recent[0]?.siteId ?? null;
     }
@@ -737,11 +910,22 @@ export class GuardPhoneService {
     const ids = companies.map((c) => c.id);
     const name = new Map(companies.map((c) => [c.id, c.name]));
     const nowMs = toMs(this.now());
-    const sessions = (await this.store.list('guardPhoneSessions', { companyId: ids, endedAt: null })).filter((s) => toMs(s.expiresAt) > nowMs);
+    const sessions = (await this.store.list('guardPhoneSessions', { companyId: ids, endedAt: null })).filter(
+      (s) => toMs(s.expiresAt) > nowMs,
+    );
     const people = new Map((await this.store.list('people', { id: [...new Set(sessions.map((s) => s.personId))] })).map((p) => [p.id, p]));
-    const sites = new Map((await this.store.list('sites', { id: [...new Set(sessions.map((s) => s.siteId).filter((x): x is Id => !!x))] })).map((x) => [x.id, x]));
-    const sos = (await this.store.list('siteAlarms', { companyId: ids, kind: 'GUARD_SOS' })).filter((a) => a.status !== 'closed' && !!a.personId);
-    const sosSites = new Map((await this.store.list('sites', { id: [...new Set(sos.filter((a) => !a.siteUnknown).map((a) => a.siteId))] })).map((x) => [x.id, x]));
+    const sites = new Map(
+      (await this.store.list('sites', { id: [...new Set(sessions.map((s) => s.siteId).filter((x): x is Id => !!x))] })).map((x) => [
+        x.id,
+        x,
+      ]),
+    );
+    const sos = (await this.store.list('siteAlarms', { companyId: ids, kind: 'GUARD_SOS' })).filter(
+      (a) => a.status !== 'closed' && !!a.personId,
+    );
+    const sosSites = new Map(
+      (await this.store.list('sites', { id: [...new Set(sos.filter((a) => !a.siteUnknown).map((a) => a.siteId))] })).map((x) => [x.id, x]),
+    );
     const rows = sessions
       .map((s) => {
         const p = people.get(s.personId);
@@ -759,14 +943,26 @@ export class GuardPhoneService {
           lastSeenAt: s.lastSeenAt,
           battery: s.battery,
           // Location only while on duty (the heartbeat clears it off duty).
-          location: s.shiftId && s.lastLat !== null && s.lastLng !== null ? { lat: s.lastLat, lng: s.lastLng, accuracyM: s.lastAccuracyM, at: s.lastPingAt } : null,
+          location:
+            s.shiftId && s.lastLat !== null && s.lastLng !== null
+              ? { lat: s.lastLat, lng: s.lastLng, accuracyM: s.lastAccuracyM, at: s.lastPingAt }
+              : null,
           sos: sos.some((a) => a.personId === s.personId),
         };
         return { ...row, ...whereOnSite(row.location, s.siteId ? sites.get(s.siteId) : undefined) };
       })
-      .sort((a, b) => Number(b.sos) - Number(a.sos) || ['offline', 'late', 'live'].indexOf(a.state) - ['offline', 'late', 'live'].indexOf(b.state) || a.name.localeCompare(b.name));
+      .sort(
+        (a, b) =>
+          Number(b.sos) - Number(a.sos) ||
+          ['offline', 'late', 'live'].indexOf(a.state) - ['offline', 'late', 'live'].indexOf(b.state) ||
+          a.name.localeCompare(b.name),
+      );
     return {
-      rule: { id: RULES.guardPhone.id, heartbeatSec: RULES.guardPhone.value.heartbeatSec, offlineAfterMin: RULES.guardPhone.value.offlineAfterMin },
+      rule: {
+        id: RULES.guardPhone.id,
+        heartbeatSec: RULES.guardPhone.value.heartbeatSec,
+        offlineAfterMin: RULES.guardPhone.value.offlineAfterMin,
+      },
       // Street map tiles (Fauzan's review, 2 Dec 2026): none unless IT sets an approved or self-hosted tile service on
       // the server (CMS_MAP_TILE_URL); until then the CMS map is Prima's plain drawing and calls nothing outside.
       mapTiles: null as { url: string; credit: string } | null,
@@ -787,7 +983,10 @@ export class GuardPhoneService {
         source: a.source,
         siteUnknown: !!a.siteUnknown,
         location: a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng, accuracyM: a.accuracyM ?? null } : null,
-        ...whereOnSite(a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng, accuracyM: a.accuracyM ?? null } : null, a.siteUnknown ? undefined : sosSites.get(a.siteId)),
+        ...whereOnSite(
+          a.lat != null && a.lng != null ? { lat: a.lat, lng: a.lng, accuracyM: a.accuracyM ?? null } : null,
+          a.siteUnknown ? undefined : sosSites.get(a.siteId),
+        ),
       })),
     };
   }
@@ -804,7 +1003,9 @@ export function whereOnSite(
   site: { id: Id; name: string; lat: number; lng: number; geofenceM: number } | undefined,
 ): { site: { id: Id; name: string; lat: number; lng: number; geofenceM: number } | null; distanceM: number | null; outsideSite: boolean } {
   const placed = !!site && Number.isFinite(site.lat) && Number.isFinite(site.lng) && !(site.lat === 0 && site.lng === 0);
-  const s = placed ? { id: site!.id, name: site!.name, lat: site!.lat, lng: site!.lng, geofenceM: Math.max(0, site!.geofenceM || 0) } : null;
+  const s = placed
+    ? { id: site!.id, name: site!.name, lat: site!.lat, lng: site!.lng, geofenceM: Math.max(0, site!.geofenceM || 0) }
+    : null;
   if (!s || !location) return { site: s, distanceM: null, outsideSite: false };
   const d = Math.round(distanceM(location.lat, location.lng, s.lat, s.lng));
   return { site: s, distanceM: d, outsideSite: d > s.geofenceM + Math.max(0, location.accuracyM ?? 0) };

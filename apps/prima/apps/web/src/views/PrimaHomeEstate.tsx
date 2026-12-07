@@ -1,5 +1,15 @@
 import { useState } from 'react';
-import { CHILD_OUTCOMES, CHILD_OUTCOME_LABEL, STEPS_OF_WHAT, TASK_STEP_LABEL, TASK_WHAT_LABEL, gateKit, type ChildOutcome, type HomeDuty, type TaskStep } from '@prima/core';
+import {
+  CHILD_OUTCOMES,
+  CHILD_OUTCOME_LABEL,
+  STEPS_OF_WHAT,
+  TASK_STEP_LABEL,
+  TASK_WHAT_LABEL,
+  gateKit,
+  type ChildOutcome,
+  type HomeDuty,
+  type TaskStep,
+} from '@prima/core';
 import type { HomeEstateInput, HomeEstateOpName, PhotoInput } from '../api';
 import { Chip, ErrorNotice, hhmm, useAction } from '../ui';
 import { deviceNow, newClientRef, submit, type HomeGateHeld } from '../duty/offline';
@@ -18,8 +28,28 @@ export type EstateMode = 'booking' | 'returns' | 'food' | 'rollcall' | 'parking'
 type Estate = HomeGateHeld['estate'];
 type Site = { code: string; lat: number; lng: number };
 
-const MODE_DUTY: Record<EstateMode, HomeDuty | null> = { booking: 'facility_checkin', returns: 'returns', food: 'lobby_food', rollcall: null, parking: 'parking', lost: 'lost_found', tasks: null, children: 'child_alone', face: null };
-const MODE_TITLE: Record<EstateMode, string> = { booking: 'Facility check-in', returns: 'Courier returns', food: 'Food at the lobby', rollcall: 'Fire roll call', parking: 'Wrongly parked car', lost: 'Lost and found', tasks: 'Tasks for residents', children: 'Children who may not leave alone', face: 'Face check' };
+const MODE_DUTY: Record<EstateMode, HomeDuty | null> = {
+  booking: 'facility_checkin',
+  returns: 'returns',
+  food: 'lobby_food',
+  rollcall: null,
+  parking: 'parking',
+  lost: 'lost_found',
+  tasks: null,
+  children: 'child_alone',
+  face: null,
+};
+const MODE_TITLE: Record<EstateMode, string> = {
+  booking: 'Facility check-in',
+  returns: 'Courier returns',
+  food: 'Food at the lobby',
+  rollcall: 'Fire roll call',
+  parking: 'Wrongly parked car',
+  lost: 'Lost and found',
+  tasks: 'Tasks for residents',
+  children: 'Children who may not leave alone',
+  face: 'Face check',
+};
 /** Build 4: the jobs whose tasks Prima Home sends as guard.task (addition 25). */
 const TASK_DUTIES: HomeDuty[] = ['holiday_watch', 'elderly_check', 'escort'];
 const ANSWER_LABEL = { safe: 'Safe', need_help: 'Needs help', no_answer: 'No answer' } as const;
@@ -28,7 +58,9 @@ const ANSWER_LABEL = { safe: 'Safe', need_help: 'Needs help', no_answer: 'No ans
 export function HomeEstatePanel({ held, onEstate }: { held: HomeGateHeld; onEstate: (mode: EstateMode) => void }) {
   const e = held.estate;
   if (!e) return null;
-  const modes = (Object.keys(MODE_DUTY) as EstateMode[]).filter((m) => m !== 'rollcall' && m !== 'tasks' && m !== 'face' && e.guardDuties.includes(MODE_DUTY[m]!));
+  const modes = (Object.keys(MODE_DUTY) as EstateMode[]).filter(
+    (m) => m !== 'rollcall' && m !== 'tasks' && m !== 'face' && e.guardDuties.includes(MODE_DUTY[m]!),
+  );
   const tasksOn = TASK_DUTIES.some((d) => e.guardDuties.includes(d));
   const openTasks = e.tasks.filter((t) => !t.closed);
   const waitingReturns = e.returns.filter((r) => r.status === 'dropped').length;
@@ -44,17 +76,28 @@ export function HomeEstatePanel({ held, onEstate }: { held: HomeGateHeld; onEsta
       </div>
       {e.rollCall && (
         <div className="notice" data-tone="crit" data-rollcall-banner={e.rollCall.waiting ? 'waiting' : 'running'}>
-          {e.rollCall.waiting ? 'Roll call asked: waiting for Prima Home to start it.' : `${e.rollCall.drill ? 'Drill: ' : ''}fire roll call running for ${e.rollCall.blocks.join(', ')}.`}{' '}
+          {e.rollCall.waiting
+            ? 'Roll call asked: waiting for Prima Home to start it.'
+            : `${e.rollCall.drill ? 'Drill: ' : ''}fire roll call running for ${e.rollCall.blocks.join(', ')}.`}{' '}
           <button className="btn btn-sm btn-danger" onClick={() => onEstate('rollcall')}>
             Open roll call
           </button>
         </div>
       )}
       {e.landed && <div className="notice">Landed estate on public roads: entry is never refused here.</div>}
-      {!e.access.gateCheckIn && <div className="notice" data-own-gate>This estate's own gate system checks the passes. Use this device for walk-ins, parcels and the estate jobs.</div>}
+      {!e.access.gateCheckIn && (
+        <div className="notice" data-own-gate>
+          This estate's own gate system checks the passes. Use this device for walk-ins, parcels and the estate jobs.
+        </div>
+      )}
       {openTasks.length > 0 && (
         <div className="notice" data-tone="warn" data-tasks-banner>
-          {openTasks.length} task(s) for residents: {openTasks.slice(0, 3).map((t) => `${TASK_WHAT_LABEL[t.what]} ${t.unitLabel}`).join(', ')}.{' '}
+          {openTasks.length} task(s) for residents:{' '}
+          {openTasks
+            .slice(0, 3)
+            .map((t) => `${TASK_WHAT_LABEL[t.what]} ${t.unitLabel}`)
+            .join(', ')}
+          .{' '}
           <button className="btn btn-sm" onClick={() => onEstate('tasks')}>
             Open tasks
           </button>
@@ -103,7 +146,16 @@ export function HomeEstatePanel({ held, onEstate }: { held: HomeGateHeld; onEsta
 
 const sent = (x: { sent: boolean }) => (x.sent ? 'Saved' : 'No internet: saved on this device and sent later');
 type Go = (op: HomeEstateOpName, body: Record<string, unknown>, done?: string) => Promise<unknown>;
-type Shared = { estate: Estate; units: string[]; pinOk: boolean; busy: boolean; go: Go; site: Site; onDone: () => void; held: HomeGateHeld };
+type Shared = {
+  estate: Estate;
+  units: string[];
+  pinOk: boolean;
+  busy: boolean;
+  go: Go;
+  site: Site;
+  onDone: () => void;
+  held: HomeGateHeld;
+};
 
 /** One estate step, with the guard's PIN. */
 export function HomeEstateDesk({ mode, held, site, onDone }: { mode: EstateMode; held: HomeGateHeld; site: Site; onDone: () => void }) {
@@ -111,7 +163,16 @@ export function HomeEstateDesk({ mode, held, site, onDone }: { mode: EstateMode;
   const [pin, setPin] = useState('');
   const act = useAction();
   const pinOk = !!staffNo && pin.length === 4;
-  const go: Go = (op, body, done) => act.run(() => submit({ kind: 'estate', op, body: { staffNo, pin, clientRef: newClientRef(), recordedAt: deviceNow(), ...body } as HomeEstateInput }), done ?? sent);
+  const go: Go = (op, body, done) =>
+    act.run(
+      () =>
+        submit({
+          kind: 'estate',
+          op,
+          body: { staffNo, pin, clientRef: newClientRef(), recordedAt: deviceNow(), ...body } as HomeEstateInput,
+        }),
+      done ?? sent,
+    );
   const shared: Shared = { estate: held.estate, units: held.units.map((u) => u.unitLabel), pinOk, busy: act.busy, go, site, onDone, held };
   return (
     <section className="panel" data-estate-desk={mode}>
@@ -152,7 +213,19 @@ function UnitField({ units, value, set, id }: { units: string[]; value: string; 
   );
 }
 
-function PhotoStep({ site, refText, photo, setPhoto, label }: { site: Site; refText: string; photo: PhotoInput | null; setPhoto: (p: PhotoInput | null) => void; label: string }) {
+function PhotoStep({
+  site,
+  refText,
+  photo,
+  setPhoto,
+  label,
+}: {
+  site: Site;
+  refText: string;
+  photo: PhotoInput | null;
+  setPhoto: (p: PhotoInput | null) => void;
+  label: string;
+}) {
   const [open, setOpen] = useState(false);
   if (photo)
     return (
@@ -241,7 +314,14 @@ function Returns({ estate, pinOk, busy, go, onDone }: Shared) {
           {r.status === 'dropped' &&
             (codeFor === r.returnId ? (
               <div className="row" style={{ gap: 6 }}>
-                <input className="input mono" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.trim())} placeholder="Courier's code" data-estate-code />
+                <input
+                  className="input mono"
+                  inputMode="numeric"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.trim())}
+                  placeholder="Courier's code"
+                  data-estate-code
+                />
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={busy || !pinOk || code.length < 4}
@@ -252,7 +332,14 @@ function Returns({ estate, pinOk, busy, go, onDone }: Shared) {
                       setCode('');
                       return setMsg('Wrong code. Do not hand the parcel over.');
                     }
-                    if (await go('return_collected', { returnId: r.returnId, unitLabel: r.unitLabel, codeChecked: true }, 'Handed to the courier')) onDone();
+                    if (
+                      await go(
+                        'return_collected',
+                        { returnId: r.returnId, unitLabel: r.unitLabel, codeChecked: true },
+                        'Handed to the courier',
+                      )
+                    )
+                      onDone();
                   }}
                 >
                   Check and hand over
@@ -265,7 +352,11 @@ function Returns({ estate, pinOk, busy, go, onDone }: Shared) {
             ))}
         </div>
       ))}
-      {msg && <div className="notice" data-tone="warn">{msg}</div>}
+      {msg && (
+        <div className="notice" data-tone="warn">
+          {msg}
+        </div>
+      )}
     </div>
   );
 }
@@ -292,7 +383,9 @@ function Food({ estate, units, pinOk, busy, go, site, onDone }: Shared) {
       >
         Tell the household
       </button>
-      {estate.food.length > 0 && <span className="muted small">Today: {estate.food.map((f) => `${f.unitLabel} ${hhmm(f.at)}`).join(', ')}</span>}
+      {estate.food.length > 0 && (
+        <span className="muted small">Today: {estate.food.map((f) => `${f.unitLabel} ${hhmm(f.at)}`).join(', ')}</span>
+      )}
     </>
   );
 }
@@ -307,14 +400,24 @@ function RollCall({ estate, units, pinOk, busy, go, onDone }: Shared) {
   if (!rc)
     return (
       <>
-        <div className="notice">Ask Prima Home to start a roll call. It starts only if the estate has its Bomba-approved procedure on record. Never go into smoke or an unsafe area.</div>
+        <div className="notice">
+          Ask Prima Home to start a roll call. It starts only if the estate has its Bomba-approved procedure on record. Never go into smoke
+          or an unsafe area.
+        </div>
         <label className="field">
           <span className="label">Blocks (comma between)</span>
           <input className="input" value={blocks} onChange={(e) => setBlocks(e.target.value)} data-rollcall-blocks />
         </label>
         <label className="field">
           <span className="label">Why</span>
-          <input className="input" value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="Fire alarm, smoke, drill" data-rollcall-reason />
+          <input
+            className="input"
+            value={reason}
+            maxLength={200}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="Fire alarm, smoke, drill"
+            data-rollcall-reason
+          />
         </label>
         <div className="seg">
           <button aria-pressed={drill === false} onClick={() => setDrill(false)} data-rollcall-drill="no">
@@ -329,20 +432,40 @@ function RollCall({ estate, units, pinOk, busy, go, onDone }: Shared) {
           disabled={busy || !pinOk || !blocks.trim() || reason.trim().length < 3 || drill === null}
           data-estate-act="rollcall_start"
           onClick={async () => {
-            if (await go('rollcall_start', { blocks: blocks.split(',').map((b) => b.trim()).filter(Boolean), reason, drill }, 'Asked: Prima Home starts the roll call')) onDone();
+            if (
+              await go(
+                'rollcall_start',
+                {
+                  blocks: blocks
+                    .split(',')
+                    .map((b) => b.trim())
+                    .filter(Boolean),
+                  reason,
+                  drill,
+                },
+                'Asked: Prima Home starts the roll call',
+              )
+            )
+              onDone();
           }}
         >
           Ask Prima Home to start the roll call
         </button>
       </>
     );
-  if (rc.waiting) return <div className="notice" data-tone="warn">Asked at {hhmm(rc.startedAt)}. Waiting for Prima Home to start it. Direct people to the assembly point meanwhile.</div>;
+  if (rc.waiting)
+    return (
+      <div className="notice" data-tone="warn">
+        Asked at {hhmm(rc.startedAt)}. Waiting for Prima Home to start it. Direct people to the assembly point meanwhile.
+      </div>
+    );
   const marked = new Map(rc.marked.map((m) => [m.unitLabel, m.answer]));
   const help = rc.units.filter((u) => u.answer === 'need_help' || u.mayNeedHelp);
   return (
     <>
       <div className="notice" data-tone="crit">
-        {rc.drill ? 'Drill. ' : ''}Roll call for {rc.blocks.join(', ')} since {hhmm(rc.startedAt)}. Guards direct and report; never go into an unsafe area.
+        {rc.drill ? 'Drill. ' : ''}Roll call for {rc.blocks.join(', ')} since {hhmm(rc.startedAt)}. Guards direct and report; never go into
+        an unsafe area.
       </div>
       {help.length > 0 && (
         <div className="notice" data-tone="warn" data-rollcall-help>
@@ -350,12 +473,18 @@ function RollCall({ estate, units, pinOk, busy, go, onDone }: Shared) {
         </div>
       )}
       <span className="muted small">
-        {rc.units.filter((u) => u.answer === 'safe').length} safe · {rc.units.filter((u) => u.answer === 'no_answer').length} no answer in the app
+        {rc.units.filter((u) => u.answer === 'safe').length} safe · {rc.units.filter((u) => u.answer === 'no_answer').length} no answer in
+        the app
       </span>
       <UnitField units={units} value={unit} set={setUnit} id="ph-rollcall-units" />
       <label className="field">
         <span className="label">People from the unit at the assembly point</span>
-        <input className="input" inputMode="numeric" value={people} onChange={(e) => setPeople(e.target.value.replace(/\D/g, '').slice(0, 2))} />
+        <input
+          className="input"
+          inputMode="numeric"
+          value={people}
+          onChange={(e) => setPeople(e.target.value.replace(/\D/g, '').slice(0, 2))}
+        />
       </label>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {(['safe', 'need_help', 'no_answer'] as const).map((a) => (
@@ -366,7 +495,13 @@ function RollCall({ estate, units, pinOk, busy, go, onDone }: Shared) {
             data-estate-act="rollcall_mark"
             data-rollcall-answer={a}
             onClick={async () => {
-              if (await go('rollcall_mark', { rollCallId: rc.rollCallId, unitLabel: unit, answer: a, peopleCount: people ? Number(people) : null }, `${unit}: ${ANSWER_LABEL[a]}`)) {
+              if (
+                await go(
+                  'rollcall_mark',
+                  { rollCallId: rc.rollCallId, unitLabel: unit, answer: a, peopleCount: people ? Number(people) : null },
+                  `${unit}: ${ANSWER_LABEL[a]}`,
+                )
+              ) {
                 setUnit('');
                 setPeople('');
               }
@@ -377,9 +512,7 @@ function RollCall({ estate, units, pinOk, busy, go, onDone }: Shared) {
         ))}
       </div>
       {marked.size > 0 && (
-        <span className="muted small">
-          Marked here: {[...marked].map(([u, a]) => `${u} ${ANSWER_LABEL[a]}`).join(', ')}
-        </span>
+        <span className="muted small">Marked here: {[...marked].map(([u, a]) => `${u} ${ANSWER_LABEL[a]}`).join(', ')}</span>
       )}
     </>
   );
@@ -398,7 +531,14 @@ function Parking({ pinOk, busy, go, site, onDone }: Shared) {
       </label>
       <label className="field">
         <span className="label">Where</span>
-        <input className="input" value={place} maxLength={120} onChange={(e) => setPlace(e.target.value)} placeholder="Fire lane, bay V12" data-estate-place />
+        <input
+          className="input"
+          value={place}
+          maxLength={120}
+          onChange={(e) => setPlace(e.target.value)}
+          placeholder="Fire lane, bay V12"
+          data-estate-place
+        />
       </label>
       <PhotoStep site={site} refText={`${site.code} parked ${plate}`} photo={photo} setPhoto={setPhoto} label="Photo of the car" />
       <button
@@ -461,17 +601,38 @@ function Lost({ estate, pinOk, busy, go, site, onDone }: Shared) {
           {step === 'returned' && (
             <label className="field">
               <span className="label">Name of the person who took it, as signed</span>
-              <input className="input" value={signedName} maxLength={120} onChange={(e) => setSignedName(e.target.value)} data-lost-signed />
+              <input
+                className="input"
+                value={signedName}
+                maxLength={120}
+                onChange={(e) => setSignedName(e.target.value)}
+                data-lost-signed
+              />
             </label>
           )}
         </>
       )}
       <button
         className="btn btn-primary"
-        disabled={busy || !pinOk || (step === 'posted' ? title.trim().length < 2 || place.trim().length < 2 || !photo : !itemId || (step === 'returned' && signedName.trim().length < 2))}
+        disabled={
+          busy ||
+          !pinOk ||
+          (step === 'posted'
+            ? title.trim().length < 2 || place.trim().length < 2 || !photo
+            : !itemId || (step === 'returned' && signedName.trim().length < 2))
+        }
         data-estate-act="lost_item"
         onClick={async () => {
-          if (await go('lost_item', step === 'posted' ? { step, title, place, photo } : { step, itemId, signedName: step === 'returned' ? signedName : undefined }, 'Saved and sent to Prima Home')) onDone();
+          if (
+            await go(
+              'lost_item',
+              step === 'posted'
+                ? { step, title, place, photo }
+                : { step, itemId, signedName: step === 'returned' ? signedName : undefined },
+              'Saved and sent to Prima Home',
+            )
+          )
+            onDone();
         }}
       >
         Save
@@ -479,7 +640,6 @@ function Lost({ estate, pinOk, busy, go, site, onDone }: Shared) {
     </>
   );
 }
-
 
 /** Addition 25: holiday watch passes, elderly check-ins and knocks, walk me home. Roles only go back to Prima Home. */
 function Tasks({ estate, pinOk, busy, go, site, onDone }: Shared) {
@@ -508,12 +668,20 @@ function Tasks({ estate, pinOk, busy, go, site, onDone }: Shared) {
                   {t.how ? ` · ${t.how === 'cctv' ? 'watch on CCTV' : 'walk with them'}` : ''}
                 </div>
                 {t.text && <div className="small">{t.text}</div>}
-                {t.steps.length > 0 && <div className="muted small" data-task-sent={t.steps.map((x) => x.step).join(' ')}>Sent: {t.steps.map((x) => `${TASK_STEP_LABEL[x.step]} ${hhmm(x.at)}`).join(', ')}</div>}
+                {t.steps.length > 0 && (
+                  <div className="muted small" data-task-sent={t.steps.map((x) => x.step).join(' ')}>
+                    Sent: {t.steps.map((x) => `${TASK_STEP_LABEL[x.step]} ${hhmm(x.at)}`).join(', ')}
+                  </div>
+                )}
               </div>
               {t.closed ? (
                 <Chip tone="ok">Finished</Chip>
               ) : (
-                <button className="btn btn-sm" data-task-open={t.taskId} onClick={() => (setOpen(isOpen ? null : t.taskId), setText(''), setPhoto(null))}>
+                <button
+                  className="btn btn-sm"
+                  data-task-open={t.taskId}
+                  onClick={() => (setOpen(isOpen ? null : t.taskId), setText(''), setPhoto(null))}
+                >
                   {isOpen ? 'Close' : 'Act'}
                 </button>
               )}
@@ -524,7 +692,15 @@ function Tasks({ estate, pinOk, busy, go, site, onDone }: Shared) {
                   <span className="label">Note (what you saw; needed for something found or no answer)</span>
                   <input className="input" value={text} maxLength={500} onChange={(e) => setText(e.target.value)} data-task-text />
                 </label>
-                {t.what === 'holiday_watch' && <PhotoStep site={site} refText={`${site.code} watch ${t.unitLabel}`} photo={photo} setPhoto={setPhoto} label="Photo of the door" />}
+                {t.what === 'holiday_watch' && (
+                  <PhotoStep
+                    site={site}
+                    refText={`${site.code} watch ${t.unitLabel}`}
+                    photo={photo}
+                    setPhoto={setPhoto}
+                    label="Photo of the door"
+                  />
+                )}
                 <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   {left.map((st: TaskStep) => {
                     const needText = st === 'finding' || st === 'no_answer';
@@ -536,7 +712,13 @@ function Tasks({ estate, pinOk, busy, go, site, onDone }: Shared) {
                         disabled={busy || !pinOk || (needText && text.trim().length < 3) || (needPhoto && !photo)}
                         data-task-step={st}
                         onClick={async () => {
-                          if (await go('task_step', { taskId: t.taskId, step: st, text: text.trim() || undefined, photo: needPhoto ? photo : null }, 'Sent to Prima Home')) {
+                          if (
+                            await go(
+                              'task_step',
+                              { taskId: t.taskId, step: st, text: text.trim() || undefined, photo: needPhoto ? photo : null },
+                              'Sent to Prima Home',
+                            )
+                          ) {
                             setOpen(null);
                             onDone();
                           }
@@ -566,7 +748,9 @@ function Children({ estate, pinOk, busy, go, onDone }: Shared) {
   const stopsToday = estate.childStops;
   return (
     <>
-      <div className="notice">Keep the child at the guardhouse, kindly, and press what happened. Never hold a child by force; if they go, press Left at once.</div>
+      <div className="notice">
+        Keep the child at the guardhouse, kindly, and press what happened. Never hold a child by force; if they go, press Left at once.
+      </div>
       <label className="field">
         <span className="label">Find by unit or first name</span>
         <input className="input" value={find} onChange={(e) => setFind(e.target.value)} data-child-find />
@@ -604,7 +788,11 @@ function Children({ estate, pinOk, busy, go, onDone }: Shared) {
                     ))}
                 </div>
               </div>
-              <button className="btn btn-sm" data-child-open={c.childId} onClick={() => setChildId(childId === c.childId ? null : c.childId)}>
+              <button
+                className="btn btn-sm"
+                data-child-open={c.childId}
+                onClick={() => setChildId(childId === c.childId ? null : c.childId)}
+              >
                 At the gate
               </button>
             </div>
@@ -617,7 +805,13 @@ function Children({ estate, pinOk, busy, go, onDone }: Shared) {
                     disabled={busy || !pinOk}
                     data-child-outcome={o}
                     onClick={async () => {
-                      if (await go('child_stop', { childId: c.childId, outcome: o, gate: gate || null }, 'Sent to Prima Home: the household is told')) {
+                      if (
+                        await go(
+                          'child_stop',
+                          { childId: c.childId, outcome: o, gate: gate || null },
+                          'Sent to Prima Home: the household is told',
+                        )
+                      ) {
                         setChildId(null);
                         onDone();
                       }
@@ -641,7 +835,9 @@ function FaceCheck({ estate, held, pinOk, busy, go }: Shared) {
   const list = held.stillInside.filter((g) => nowMs - Date.parse(g.inAt) <= 60 * 60_000);
   return (
     <>
-      <div className="notice">Look at the visitor's face and the photo on their ID. You decide at the gate; this only tells the office and the household.</div>
+      <div className="notice">
+        Look at the visitor's face and the photo on their ID. You decide at the gate; this only tells the office and the household.
+      </div>
       <div className="list">
         {list.length === 0 && <div className="empty">No visitor came in during the last hour.</div>}
         {list.map((g) => (
@@ -659,7 +855,13 @@ function FaceCheck({ estate, held, pinOk, busy, go }: Shared) {
             ) : (
               <div className="row" style={{ gap: 4 }}>
                 {(['match', 'no_match', 'unsure'] as const).map((r) => (
-                  <button key={r} className={`btn btn-sm ${r === 'no_match' ? 'btn-danger' : ''}`} disabled={busy || !pinOk} data-face-result={r} onClick={() => void go('face_check', { gateRef: g.ref, result: r }, 'Sent to Prima Home')}>
+                  <button
+                    key={r}
+                    className={`btn btn-sm ${r === 'no_match' ? 'btn-danger' : ''}`}
+                    disabled={busy || !pinOk}
+                    data-face-result={r}
+                    onClick={() => void go('face_check', { gateRef: g.ref, result: r }, 'Sent to Prima Home')}
+                  >
                     {{ match: 'Same person', no_match: 'Not the same', unsure: 'Not sure' }[r]}
                   </button>
                 ))}

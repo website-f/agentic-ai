@@ -11,13 +11,22 @@ const src = resolve(__dirname, '../src');
 const web = resolve(__dirname, '../../../apps/web/src');
 const read = (dir: string, ext: RegExp): { file: string; text: string }[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? read(resolve(dir, e.name), ext) : ext.test(e.name) ? [{ file: e.name, text: readFileSync(resolve(dir, e.name), 'utf8') }] : [],
+    e.isDirectory()
+      ? read(resolve(dir, e.name), ext)
+      : ext.test(e.name)
+        ? [{ file: e.name, text: readFileSync(resolve(dir, e.name), 'utf8') }]
+        : [],
   );
 const core = read(src, /\.ts$/);
 const screens = read(web, /\.tsx?$/);
 
 const links = core.flatMap(({ file, text }) =>
-  [...text.matchAll(/view: ['"]([a-z-]+)['"](?: as const)?, (tab|anchor): ['"]([a-z0-9_-]+)['"]/g)].map((m) => ({ file, view: m[1], kind: m[2], value: m[3] })),
+  [...text.matchAll(/view: ['"]([a-z-]+)['"](?: as const)?, (tab|anchor): ['"]([a-z0-9_-]+)['"]/g)].map((m) => ({
+    file,
+    view: m[1],
+    kind: m[2],
+    value: m[3],
+  })),
 );
 
 describe('Home lines open the place where the work is done', () => {

@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStore, PrimaService, generateDataset, myt } from '../src';
-import { actsAsOpsDirector, inPrivateOpsRollout, isDeputyOpsDirector, isOpsDirector, isOpsDirectorByJob, managementFeeBillScope } from '../src/ops-access';
+import {
+  actsAsOpsDirector,
+  inPrivateOpsRollout,
+  isDeputyOpsDirector,
+  isOpsDirector,
+  isOpsDirectorByJob,
+  managementFeeBillScope,
+} from '../src/ops-access';
 import { finRequestHeadFits } from '../src/finance-requests';
 import { lineManagerOf } from '../src/work';
 import type { User } from '../src/types';
@@ -74,7 +81,12 @@ describe('Operations lines follow the side', () => {
   it('an OM goes to a Regional OM of the same side, not the other side', async () => {
     const { users, om } = await setup();
     const region = om.regionIds![0];
-    const romGov: User = { ...users.find((u) => u.opsTier === 'regional')!, id: 'u-rom-gov-t', regionIds: [region], opsSector: 'government' };
+    const romGov: User = {
+      ...users.find((u) => u.opsTier === 'regional')!,
+      id: 'u-rom-gov-t',
+      regionIds: [region],
+      opsSector: 'government',
+    };
     const romPriv: User = { ...romGov, id: 'u-rom-priv-t', opsSector: 'private' };
     const rest = users.filter((u) => u.opsTier !== 'regional');
     const privOm: User = { ...om, opsSector: 'private' };

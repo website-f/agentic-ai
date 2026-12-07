@@ -28,7 +28,15 @@ export async function linkEntra(client: PoolClient, userId: string, oid: string 
     const summary = id
       ? `${user.name} linked to Microsoft account ${id}${user.entraOid ? ` (was ${user.entraOid})` : ''}`
       : `${user.name} unlinked from Microsoft account ${user.entraOid ?? '(none)'}`;
-    await new PgStore(client).audit({ at: fromMs(now), actor: by.trim(), companyId: null, action: id ? 'ENTRA_LINK' : 'ENTRA_UNLINK', entity: 'user', entityId: userId, summary });
+    await new PgStore(client).audit({
+      at: fromMs(now),
+      actor: by.trim(),
+      companyId: null,
+      action: id ? 'ENTRA_LINK' : 'ENTRA_UNLINK',
+      entity: 'user',
+      entityId: userId,
+      summary,
+    });
     await client.query('COMMIT');
     return summary;
   } catch (e) {

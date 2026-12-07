@@ -1,21 +1,20 @@
-import { AccessDenied } from "./access";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireComment } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinCashCtx } from "./finance-cash";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { Contract } from "./types";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-
+import { AccessDenied } from './access';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireComment } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinCashCtx } from './finance-cash';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { Contract } from './types';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const R = () => RULES.financeStamp.value;
@@ -81,7 +80,8 @@ type Out<T> = { patch: Partial<FinStatus>; action: string; summary: string; resu
 
 function money(v: unknown, field: string, allowZero = false): number {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : Number.NaN;
-  if (!Number.isFinite(n) || n < 0 || (!allowZero && n === 0)) throw new BadRequest(`${field} must be ${allowZero ? 'RM0.00 or more' : 'more than RM0.00'}.`);
+  if (!Number.isFinite(n) || n < 0 || (!allowZero && n === 0))
+    throw new BadRequest(`${field} must be ${allowZero ? 'RM0.00 or more' : 'more than RM0.00'}.`);
   if (Math.abs(Math.round(n * 100) - n * 100) > 1e-6) throw new BadRequest(`${field} has at most 2 decimal places (sen).`);
   return round2(n);
 }
@@ -90,7 +90,13 @@ const finance = (ctx: FinCashCtx) => {
   return ctx.a;
 };
 
-export function finStampAction(ctx: FinCashCtx, f: FinStatus, contracts: Contract[], action: string, input: Record<string, unknown>): Out<unknown> {
+export function finStampAction(
+  ctx: FinCashCtx,
+  f: FinStatus,
+  contracts: Contract[],
+  action: string,
+  input: Record<string, unknown>,
+): Out<unknown> {
   finance(ctx);
   const list = f.stampDuty ?? [];
   const sign = ctx.sign();
@@ -143,12 +149,18 @@ export function finStampAction(ctx: FinCashCtx, f: FinStatus, contracts: Contrac
     const penalty = money(input.penalty ?? 0, 'Late penalty', true);
     const lawPenalty = finStampPenalty(duty, it.stampBy, on);
     if (Math.abs(penalty - lawPenalty) >= 0.005)
-      requireReason(input.comment, `record a penalty of RM${penalty.toFixed(2)} when the law's penalty is RM${lawPenalty.toFixed(2)} (s.47A)`);
+      requireReason(
+        input.comment,
+        `record a penalty of RM${penalty.toFixed(2)} when the law's penalty is RM${lawPenalty.toFixed(2)} (s.47A)`,
+      );
     const n: FinStampItem = {
       ...it,
       status: 'stamped',
       stamped: { certNo, on, duty, penalty, sign, checked: null },
-      log: [...it.log, logOf(`Stamped ${on}, certificate ${certNo}, duty RM${duty.toFixed(2)}${penalty ? `, penalty RM${penalty.toFixed(2)}` : ''}`)],
+      log: [
+        ...it.log,
+        logOf(`Stamped ${on}, certificate ${certNo}, duty RM${duty.toFixed(2)}${penalty ? `, penalty RM${penalty.toFixed(2)}` : ''}`),
+      ],
     };
     return {
       patch: { stampDuty: save(n) },
@@ -158,16 +170,26 @@ export function finStampAction(ctx: FinCashCtx, f: FinStatus, contracts: Contrac
     };
   }
   if (action === 'check') {
-    if (!ctx.reviewer) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO checks a stamp certificate)');
+    if (!ctx.reviewer)
+      throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO checks a stamp certificate)');
     if (!it.stamped || it.stamped.checked) throw new BadRequest('No stamp certificate waiting for a check.');
     if (it.stamped.sign.byId === ctx.user.id) throw new AccessDenied('view', '(someone other than the person who recorded it checks it)');
     if (input.ok === false) {
       const why = requireReason(input.comment, 'send it back');
       const n: FinStampItem = { ...it, status: 'to_stamp', stamped: null, log: [...it.log, logOf(`Certificate sent back: ${why}`)] };
-      return { patch: { stampDuty: save(n) }, action: 'finance.stamp.returned', summary: `Stamp duty: ${it.title} certificate sent back: ${why}`, result: n };
+      return {
+        patch: { stampDuty: save(n) },
+        action: 'finance.stamp.returned',
+        summary: `Stamp duty: ${it.title} certificate sent back: ${why}`,
+        result: n,
+      };
     }
     const comment = requireComment(input.comment, 'check the certificate');
-    const n: FinStampItem = { ...it, stamped: { ...it.stamped, checked: { ...sign, comment } }, log: [...it.log, logOf(`Certificate checked: ${comment}`)] };
+    const n: FinStampItem = {
+      ...it,
+      stamped: { ...it.stamped, checked: { ...sign, comment } },
+      log: [...it.log, logOf(`Certificate checked: ${comment}`)],
+    };
     return {
       patch: { stampDuty: save(n) },
       action: 'finance.stamp.checked',
@@ -182,7 +204,11 @@ export function finStampAction(ctx: FinCashCtx, f: FinStatus, contracts: Contrac
     if (cancelledOn < it.signedOn || cancelledOn > ctx.today) throw new BadRequest('The cancellation date is between signing and today.');
     const reason = requireReason(input.comment, 'record the cancellation');
     if (!it.stamped || it.stamped.duty + it.stamped.penalty === 0) {
-      const n: FinStampItem = { ...it, status: 'closed', log: [...it.log, logOf(`Cancelled ${cancelledOn} before any duty was paid: ${reason}`)] };
+      const n: FinStampItem = {
+        ...it,
+        status: 'closed',
+        log: [...it.log, logOf(`Cancelled ${cancelledOn} before any duty was paid: ${reason}`)],
+      };
       return {
         patch: { stampDuty: save(n) },
         action: 'finance.stamp.closed',
@@ -197,7 +223,12 @@ export function finStampAction(ctx: FinCashCtx, f: FinStatus, contracts: Contrac
       ...it,
       status: 'refund_open',
       refund: { cancelledOn, reason, claimBy, lawBy, docs: [], docsBy: null, opened: sign, submitted: null, outcome: null, received: null },
-      log: [...it.log, logOf(`Cancelled ${cancelledOn}: ${reason}. Refund application to be submitted by ${claimBy} (the law allows until ${lawBy}, s.57)`)],
+      log: [
+        ...it.log,
+        logOf(
+          `Cancelled ${cancelledOn}: ${reason}. Refund application to be submitted by ${claimBy} (the law allows until ${lawBy}, s.57)`,
+        ),
+      ],
     };
     return {
       patch: { stampDuty: save(n) },
@@ -210,9 +241,16 @@ export function finStampAction(ctx: FinCashCtx, f: FinStatus, contracts: Contrac
   if (!r) throw new BadRequest('That agreement has no refund open.');
   if (action === 'docs') {
     if (it.status !== 'refund_open') throw new BadRequest('The documents are prepared before the application is submitted.');
-    const docs = (Array.isArray(input.docs) ? input.docs : []).slice(0, 20).map((d, i) => noSecrets(text(d, `Document ${i + 1}`, 2, 200), 'Document'));
-    if (docs.length < R().refundMinDocs) throw new BadRequest(`List at least ${R().refundMinDocs} documents: ${R().refundDocs.join('; ')}.`);
-    const n: FinStampItem = { ...it, refund: { ...r, docs, docsBy: ctx.user.id }, log: [...it.log, logOf(`Refund pack: ${docs.join('; ')}`)] };
+    const docs = (Array.isArray(input.docs) ? input.docs : [])
+      .slice(0, 20)
+      .map((d, i) => noSecrets(text(d, `Document ${i + 1}`, 2, 200), 'Document'));
+    if (docs.length < R().refundMinDocs)
+      throw new BadRequest(`List at least ${R().refundMinDocs} documents: ${R().refundDocs.join('; ')}.`);
+    const n: FinStampItem = {
+      ...it,
+      refund: { ...r, docs, docsBy: ctx.user.id },
+      log: [...it.log, logOf(`Refund pack: ${docs.join('; ')}`)],
+    };
     return {
       patch: { stampDuty: save(n) },
       action: 'finance.stamp.refund_docs',
@@ -273,7 +311,9 @@ export function finStampAction(ctx: FinCashCtx, f: FinStatus, contracts: Contrac
     if (Math.abs(line.amount - r.outcome!.amount) >= 0.005)
       throw new BadRequest(`The bank line is RM${line.amount.toFixed(2)}; LHDN approved RM${r.outcome!.amount.toFixed(2)}.`);
     const lines = st.lines.map((l) =>
-      l.id === line.id ? { ...l, match: { kind: 'other' as const, note: `Stamp duty refund ${it.id}`, by: sign.by, byId: sign.byId, at: sign.at } } : l,
+      l.id === line.id
+        ? { ...l, match: { kind: 'other' as const, note: `Stamp duty refund ${it.id}`, by: sign.by, byId: sign.byId, at: sign.at } }
+        : l,
     );
     const n: FinStampItem = {
       ...it,
@@ -294,12 +334,18 @@ export function finStampAction(ctx: FinCashCtx, f: FinStatus, contracts: Contrac
 /** What needs doing: unstamped agreements, certificates to check, refunds to submit, LHDN answers and refund money awaited. */
 export function finStampState(it: FinStampItem, today: IsoDate) {
   const r = it.refund;
-  if (it.status === 'to_stamp') return { late: today > it.stampBy, due: daysBetween(today, it.stampBy) <= 7, what: `Stamp by ${it.stampBy}` };
+  if (it.status === 'to_stamp')
+    return { late: today > it.stampBy, due: daysBetween(today, it.stampBy) <= 7, what: `Stamp by ${it.stampBy}` };
   if (it.status === 'stamped' && it.stamped && !it.stamped.checked) return { late: false, due: true, what: 'Certificate to check' };
   if (it.status === 'refund_open' && r) {
     const lawBy = r.lawBy ?? finStampRefundLawBy(it.signedOn);
-    if (today > lawBy) return { late: true, due: true, what: `Refund not submitted within the 12 months the law allows (by ${lawBy}, s.57)` };
-    return { late: today > r.claimBy, due: daysBetween(today, r.claimBy) <= 14, what: `Refund to submit by ${r.claimBy} (law: by ${lawBy})` };
+    if (today > lawBy)
+      return { late: true, due: true, what: `Refund not submitted within the 12 months the law allows (by ${lawBy}, s.57)` };
+    return {
+      late: today > r.claimBy,
+      due: daysBetween(today, r.claimBy) <= 14,
+      what: `Refund to submit by ${r.claimBy} (law: by ${lawBy})`,
+    };
   }
   if (it.status === 'refund_submitted' && r?.submitted) {
     const late = daysBetween(r.submitted.on, today) > R().lhdnAnswerDays;
@@ -335,7 +381,9 @@ export function finStampHome(f: FinStatus, userId: Id, reviewer: boolean, today:
 
 /** The list, plus contracts that look like they need an entry: signed but not listed, or ended early with duty paid. */
 export function finStampView(f: FinStatus, contracts: Contract[], today: IsoDate) {
-  const items = [...(f.stampDuty ?? [])].sort((a, b) => Number(b.status !== 'closed') - Number(a.status !== 'closed') || b.signedOn.localeCompare(a.signedOn));
+  const items = [...(f.stampDuty ?? [])].sort(
+    (a, b) => Number(b.status !== 'closed') - Number(a.status !== 'closed') || b.signedOn.localeCompare(a.signedOn),
+  );
   const listed = new Set(items.map((x) => x.contractId).filter(Boolean));
   const mine = contracts.filter((c) => c.companyId === f.companyId);
   return {

@@ -32,7 +32,9 @@ describe('ACT investigation wall and published timings on PostgreSQL', () => {
   const raw = (uid: string, id: string) => db.asUser(uid, async (_svc, _u, store) => store.get('actAudits', id));
 
   it('B2: before the module a group leader can read an investigation row; after it only ACT staff can', async () => {
-    const row = await db.asUser('u-audit', (svc, u) => svc.openActInvestigation(u, { title: 'Synthetic wall test', team: 1, note: 'Synthetic note' }));
+    const row = await db.asUser('u-audit', (svc, u) =>
+      svc.openActInvestigation(u, { title: 'Synthetic wall test', team: 1, note: 'Synthetic note' }),
+    );
     assert.ok(await raw('u-fauzan', row.id), 'without the module the shared act wall lets the CEO session read the row');
     const sql = moduleSql('act-investigation-wall-v1');
     await owner.query(sql);
@@ -40,9 +42,16 @@ describe('ACT investigation wall and published timings on PostgreSQL', () => {
     assert.equal(await raw('u-fauzan', row.id), undefined, 'the CEO session no longer reads the investigation row');
     assert.equal(await raw('u-fd', row.id), undefined, 'nor the Finance Director');
     assert.equal(await raw('u-cm-sasa', row.id), undefined);
-    for (const uid of ['u-audit', 'u-act-mgr', 'u-act-aud1', 'u-act-enf2']) assert.ok(await raw(uid, row.id), `${uid} (ACT) still reads it`);
+    for (const uid of ['u-audit', 'u-act-mgr', 'u-act-aud1', 'u-act-enf2'])
+      assert.ok(await raw(uid, row.id), `${uid} (ACT) still reads it`);
     // ACT keeps working: evidence and the board, and leaders still see the rest of ACT's records.
-    await db.asUser('u-act-enf1', (svc, u) => svc.addActEvidence(u, row.id, { name: 'a.pdf', data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 a').toString('base64')}`, source: 'Synthetic' }));
+    await db.asUser('u-act-enf1', (svc, u) =>
+      svc.addActEvidence(u, row.id, {
+        name: 'a.pdf',
+        data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 a').toString('base64')}`,
+        source: 'Synthetic',
+      }),
+    );
     const leader = await db.asUser('u-fauzan', (svc, u) => svc.actBoard(u));
     assert.ok(leader.plan.length > 0);
     const summary = await db.asUser('u-fauzan', (svc, u) => svc.actMonthSummary(u));
@@ -63,9 +72,20 @@ describe('ACT investigation wall and published timings on PostgreSQL', () => {
       doneOn: '2026-11-02',
       result: 'clean',
       note: 'Synthetic timing note that must not be published',
-      timing: { auditMonths: 6, segments: [{ step: 'Queue', target: 4, unit: 'hours', key: 'it-ex-queue' }, { step: 'Fix', target: 2, unit: 'days', key: 'assigned' }], reviewId: 'act-a-1', reason: 'Synthetic reason' },
+      timing: {
+        auditMonths: 6,
+        segments: [
+          { step: 'Queue', target: 4, unit: 'hours', key: 'it-ex-queue' },
+          { step: 'Fix', target: 2, unit: 'days', key: 'assigned' },
+        ],
+        reviewId: 'act-a-1',
+        reason: 'Synthetic reason',
+      },
     };
-    await owner.query('INSERT INTO prima.act_audits (id, data) VALUES ($1, $2::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data', [timing.id, JSON.stringify(timing)]);
+    await owner.query(
+      'INSERT INTO prima.act_audits (id, data) VALUES ($1, $2::jsonb) ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data',
+      [timing.id, JSON.stringify(timing)],
+    );
     const staff = () => db.asUser('u-it-ex1', (svc) => svc.workStandardHours());
     assert.deepEqual(await staff(), {}, 'before the module a non-ACT session reads no timings');
     const sql = moduleSql('act-timings-published-v1');

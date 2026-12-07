@@ -7,7 +7,16 @@ describe('ACT guide cards (shared format)', () => {
   it('every card has BM and English, says what is entered once, and names a source and whom to ask (no named person)', () => {
     // The full shared checks (guideCardProblems) run at the combined merge with #56.
     for (const c of ACT_GUIDE_CARDS) {
-      const texts = [c.title, c.purpose, c.who, c.screen.action, c.enteredOnce, ...Object.values(c.steps), ...c.sources.map((s) => s.what), ...c.notVerified];
+      const texts = [
+        c.title,
+        c.purpose,
+        c.who,
+        c.screen.action,
+        c.enteredOnce,
+        ...Object.values(c.steps),
+        ...c.sources.map((s) => s.what),
+        ...c.notVerified,
+      ];
       for (const x of texts) expect(x.bm.trim() && x.en.trim()).toBeTruthy();
       expect(c.enteredOnce.en.length).toBeGreaterThanOrEqual(20);
       expect(c.sources.length).toBeGreaterThan(0);
@@ -23,9 +32,18 @@ describe('ACT guide cards (shared format)', () => {
   it('shows each card only to the jobs the service lets do the task', () => {
     const ids = (id: string) => {
       const u = users.find((x) => x.id === id)!;
-      return ACT_GUIDE_CARDS.filter((c) => c.allowed(u)).map((c) => c.id).sort();
+      return ACT_GUIDE_CARDS.filter((c) => c.allowed(u))
+        .map((c) => c.id)
+        .sort();
     };
-    expect(ids('u-audit')).toEqual(['act.check', 'act.field_check', 'act.follow_up', 'act.investigation', 'act.timing.set', 'act.work.done']);
+    expect(ids('u-audit')).toEqual([
+      'act.check',
+      'act.field_check',
+      'act.follow_up',
+      'act.investigation',
+      'act.timing.set',
+      'act.work.done',
+    ]);
     expect(ids('u-act-aud1')).toEqual(['act.check', 'act.field_check', 'act.follow_up', 'act.investigation', 'act.work.done']);
     expect(ids('u-act-enf2')).toEqual(['act.field_check', 'act.follow_up']);
     expect(ids('u-cm-sasa')).toEqual(['act.owner.fix', 'act.owner.plan']);

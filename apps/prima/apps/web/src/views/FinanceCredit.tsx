@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { api, type FinControls } from '../api';
 import { Chip, ErrorNotice, dateLabel, dateTimeLabel, useAction, type Tone } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { rm } from '../money';
 
 /**
  * Credit limits per private client (Fauzan, 2 Nov 2026: suggestion 4). Finance sets a limit and keeps each client's
@@ -10,7 +11,6 @@ import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
  * unpaid over 90 days; a post added anyway carries Operations' reason, and a Finance reviewer says what Finance does.
  */
 
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 type Row = FinControls['credit']['clients'][number];
 type Go = (action: string, input: Record<string, unknown>, msg: string) => Promise<unknown>;
 
@@ -37,8 +37,8 @@ export function ClientCredit({ v }: { v: FinControls }) {
       <div className="panel-head">
         <h3>Client credit limits</h3>
         <Help className="muted small fin-intro">
-          For private clients. Operations is warned before adding a post for a client over its limit or with an invoice unpaid over {cr.overdueDays} days; they
-          may still add it with a reason, which shows here.
+          For private clients. Operations is warned before adding a post for a client over its limit or with an invoice unpaid over{' '}
+          {cr.overdueDays} days; they may still add it with a reason, which shows here.
         </Help>
       </div>
       <ErrorNotice error={act.error} />
@@ -54,7 +54,11 @@ export function ClientCredit({ v }: { v: FinControls }) {
               value={note[o.id] ?? ''}
               onChange={(e) => setNote((x) => ({ ...x, [o.id]: e.target.value }))}
             />
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => go('seen', { overrideId: o.id, comment: note[o.id] }, 'Recorded.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => go('seen', { overrideId: o.id, comment: note[o.id] }, 'Recorded.')}
+            >
               Seen
             </button>
           </div>
@@ -74,7 +78,13 @@ export function ClientCredit({ v }: { v: FinControls }) {
         )}
         rowDetail={(c) =>
           opened[c.id] ? (
-            <ClientLine c={c} go={go} busy={act.busy} f={forms[c.id] ?? {}} setF={(fn) => setForms((x) => ({ ...x, [c.id]: fn(x[c.id] ?? {}) }))} />
+            <ClientLine
+              c={c}
+              go={go}
+              busy={act.busy}
+              f={forms[c.id] ?? {}}
+              setF={(fn) => setForms((x) => ({ ...x, [c.id]: fn(x[c.id] ?? {}) }))}
+            />
           ) : null
         }
       />
@@ -94,9 +104,36 @@ const CLIENT_STATE: Record<string, [Tone, string]> = {
 /** P107: the clients as a table; Open shows the balance and limit forms under the row, as before. */
 const CLIENT_COLUMNS: DtColumn<Row>[] = [
   { id: 'name', label: 'Client', value: (c) => c.name, phone: 'title' },
-  { id: 'limit', label: 'Credit limit', value: (c) => c.limit, sort: 'money', render: (c) => (c.limit != null ? rm(c.limit) : 'no limit set') },
-  { id: 'owed', label: 'Owed', value: (c) => c.owed, sort: 'money', render: (c) => (c.owed != null ? <>{rm(c.owed)}{c.asOf && <div className="muted small">{dateLabel(c.asOf)}</div>}</> : '–') },
-  { id: 'oldest', label: 'Oldest unpaid', value: (c) => c.oldestUnpaidOn, sort: 'date', render: (c) => (c.oldestUnpaidOn ? dateLabel(c.oldestUnpaidOn) : '–'), hideBelow: 1100 },
+  {
+    id: 'limit',
+    label: 'Credit limit',
+    value: (c) => c.limit,
+    sort: 'money',
+    render: (c) => (c.limit != null ? rm(c.limit) : 'no limit set'),
+  },
+  {
+    id: 'owed',
+    label: 'Owed',
+    value: (c) => c.owed,
+    sort: 'money',
+    render: (c) =>
+      c.owed != null ? (
+        <>
+          {rm(c.owed)}
+          {c.asOf && <div className="muted small">{dateLabel(c.asOf)}</div>}
+        </>
+      ) : (
+        '–'
+      ),
+  },
+  {
+    id: 'oldest',
+    label: 'Oldest unpaid',
+    value: (c) => c.oldestUnpaidOn,
+    sort: 'date',
+    render: (c) => (c.oldestUnpaidOn ? dateLabel(c.oldestUnpaidOn) : '–'),
+    hideBelow: 1100,
+  },
   {
     id: 'status',
     label: 'Status',
@@ -106,7 +143,12 @@ const CLIENT_COLUMNS: DtColumn<Row>[] = [
   },
 ];
 const CLIENT_FILTERS: DtFilter<Row>[] = [
-  { id: 'status', label: 'Status', value: clientState, options: Object.entries(CLIENT_STATE).map(([value, [, label]]) => ({ value, label })) },
+  {
+    id: 'status',
+    label: 'Status',
+    value: clientState,
+    options: Object.entries(CLIENT_STATE).map(([value, [, label]]) => ({ value, label })),
+  },
 ];
 
 function ClientLine({ c, go, busy, f, setF }: { c: Row; go: Go; busy: boolean; f: Form; setF: SetForm }) {
@@ -125,7 +167,13 @@ function ClientLine({ c, go, busy, f, setF }: { c: Row; go: Go; busy: boolean; f
           <button
             className="btn btn-sm btn-primary"
             disabled={busy}
-            onClick={() => go('balance', { clientAccountId: c.id, owed: Number(f.owed), oldestUnpaidOn: f.oldestUnpaidOn || undefined }, 'Balance saved.')}
+            onClick={() =>
+              go(
+                'balance',
+                { clientAccountId: c.id, owed: Number(f.owed), oldestUnpaidOn: f.oldestUnpaidOn || undefined },
+                'Balance saved.',
+              )
+            }
           >
             Save balance
           </button>
@@ -180,8 +228,8 @@ export function SupplierStatements({ v }: { v: FinControls }) {
           Supplier statements, {s.quarter} (ended {dateLabel(s.endOn)})
         </h3>
         <Help className="muted small fin-intro">
-          The {s.rows.length} biggest suppliers by money paid in the last 12 months. Compare each supplier&apos;s statement with its balance in SQL Account by{' '}
-          {dateLabel(s.dueOn)}; after that the close stays open.
+          The {s.rows.length} biggest suppliers by money paid in the last 12 months. Compare each supplier&apos;s statement with its balance
+          in SQL Account by {dateLabel(s.dueOn)}; after that the close stays open.
         </Help>
         <Chip tone={done === s.rows.length ? 'ok' : s.late ? 'crit' : 'warn'}>{`${done} of ${s.rows.length} agreed`}</Chip>
       </div>
@@ -202,7 +250,13 @@ export function SupplierStatements({ v }: { v: FinControls }) {
         }
         rowDetail={(r) =>
           opened[r.payeeId] && !r.check?.reviewed ? (
-            <SupLine r={r} go={go} busy={act.busy} f={forms[r.payeeId] ?? {}} setF={(fn) => setForms((x) => ({ ...x, [r.payeeId]: fn(x[r.payeeId] ?? {}) }))} />
+            <SupLine
+              r={r}
+              go={go}
+              busy={act.busy}
+              f={forms[r.payeeId] ?? {}}
+              setF={(fn) => setForms((x) => ({ ...x, [r.payeeId]: fn(x[r.payeeId] ?? {}) }))}
+            />
           ) : null
         }
       />
@@ -211,21 +265,51 @@ export function SupplierStatements({ v }: { v: FinControls }) {
 }
 
 const supState = (r: Sup) => (r.check?.reviewed ? 'reviewed' : r.check ? 'review' : 'check');
-const SUP_STATE: Record<string, [Tone, string]> = { check: ['neutral', 'To check'], review: ['warn', 'To review'], reviewed: ['ok', 'Agreed and reviewed'] };
+const SUP_STATE: Record<string, [Tone, string]> = {
+  check: ['neutral', 'To check'],
+  review: ['warn', 'To review'],
+  reviewed: ['ok', 'Agreed and reviewed'],
+};
 /** P107: the suppliers as a table; Act shows the record or review form under the row, as before. */
 const SUP_COLUMNS: DtColumn<Sup>[] = [
   { id: 'supplier', label: 'Supplier', value: (r) => r.supplier, phone: 'title' },
   { id: 'paid12m', label: 'Paid in 12 months', value: (r) => r.paid12m, sort: 'money', render: (r) => rm(r.paid12m) },
-  { id: 'statement', label: 'Statement', value: (r) => r.check?.statementBalance, sort: 'money', render: (r) => (r.check ? rm(r.check.statementBalance) : '–') },
-  { id: 'ledger', label: 'SQL Account', value: (r) => r.check?.ledgerBalance, sort: 'money', render: (r) => (r.check ? rm(r.check.ledgerBalance) : '–') },
+  {
+    id: 'statement',
+    label: 'Statement',
+    value: (r) => r.check?.statementBalance,
+    sort: 'money',
+    render: (r) => (r.check ? rm(r.check.statementBalance) : '–'),
+  },
+  {
+    id: 'ledger',
+    label: 'SQL Account',
+    value: (r) => r.check?.ledgerBalance,
+    sort: 'money',
+    render: (r) => (r.check ? rm(r.check.ledgerBalance) : '–'),
+  },
   {
     id: 'diff',
     label: 'Difference',
     value: (r) => (r.check?.diff ? r.check.diff : null),
     sort: 'money',
-    render: (r) => (r.check?.diff ? <>{rm(r.check.diff)}<div className="muted small">{r.check.explanation}</div></> : '–'),
+    render: (r) =>
+      r.check?.diff ? (
+        <>
+          {rm(r.check.diff)}
+          <div className="muted small">{r.check.explanation}</div>
+        </>
+      ) : (
+        '–'
+      ),
   },
-  { id: 'status', label: 'Status', value: (r) => SUP_STATE[supState(r)][1], translate: true, render: (r) => <Chip tone={SUP_STATE[supState(r)][0]}>{SUP_STATE[supState(r)][1]}</Chip> },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => SUP_STATE[supState(r)][1],
+    translate: true,
+    render: (r) => <Chip tone={SUP_STATE[supState(r)][0]}>{SUP_STATE[supState(r)][1]}</Chip>,
+  },
 ];
 const SUP_FILTERS: DtFilter<Sup>[] = [
   { id: 'status', label: 'Status', value: supState, options: Object.entries(SUP_STATE).map(([value, [, label]]) => ({ value, label })) },
@@ -234,7 +318,8 @@ const SUP_FILTERS: DtFilter<Sup>[] = [
 function SupLine({ r, go, busy, f, setF }: { r: Sup; go: Go; busy: boolean; f: Form; setF: SetForm }) {
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const c = r.check;
-  const diff = f.statementBalance && f.ledgerBalance ? Math.round((Number(f.statementBalance) - Number(f.ledgerBalance)) * 100) / 100 : null;
+  const diff =
+    f.statementBalance && f.ledgerBalance ? Math.round((Number(f.statementBalance) - Number(f.ledgerBalance)) * 100) / 100 : null;
   return (
     <>
       {!c && (
@@ -279,7 +364,11 @@ function SupLine({ r, go, busy, f, setF }: { r: Sup; go: Go; busy: boolean; f: F
           <Field label="What you looked at">
             <input className="input" value={f.comment ?? ''} onChange={set('comment')} />
           </Field>
-          <button className="btn btn-sm btn-primary" disabled={busy} onClick={() => go('review', { checkId: c.id, comment: f.comment }, 'Reviewed.')}>
+          <button
+            className="btn btn-sm btn-primary"
+            disabled={busy}
+            onClick={() => go('review', { checkId: c.id, comment: f.comment }, 'Reviewed.')}
+          >
             Reviewed
           </button>
         </div>

@@ -1,11 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { planPeople, dueJobs, kpmSchoolAreas, kpmWeek, minutesFor, nowAndNext, planCleaningDay, setupProblems, toMin, type CleaningSite, type PlanPerson } from '../src/cleaning';
+import {
+  planPeople,
+  dueJobs,
+  kpmSchoolAreas,
+  kpmWeek,
+  minutesFor,
+  nowAndNext,
+  planCleaningDay,
+  setupProblems,
+  toMin,
+  type CleaningSite,
+  type PlanPerson,
+} from '../src/cleaning';
 
 // Synthetic school: 6 acres, 30 toilet cubicles, 5 workers (1 supervisor + 4 cleaners).
 function school(over: Partial<CleaningSite> = {}): CleaningSite {
   const facts = { acres: 6, blocks: 6, floors: 12, toiletCubicles: 30 };
   const areas = kpmSchoolAreas(facts, false).map((a) =>
-    a.id === 'floors' ? { ...a, size: 2400 } : a.id === 'drains' ? { ...a, size: 300 } : a.id === 'rubbish' ? { ...a, size: 25 } : a.id === 'pots' ? { ...a, size: 60 } : a,
+    a.id === 'floors'
+      ? { ...a, size: 2400 }
+      : a.id === 'drains'
+        ? { ...a, size: 300 }
+        : a.id === 'rubbish'
+          ? { ...a, size: 25 }
+          : a.id === 'pots'
+            ? { ...a, size: 60 }
+            : a,
   );
   return {
     id: 'cln-s1',
@@ -90,7 +110,8 @@ describe('cleaning planner (Fauzan, 4 Nov 2026)', () => {
     expect(days.length).toBe(12); // Mon-Sat for two weeks
     // Carpets twice a week, drains once a week.
     const week = ['2026-11-02', '2026-11-03', '2026-11-04', '2026-11-05', '2026-11-06', '2026-11-07'];
-    const count = (id: string) => week.filter((d) => dueJobs(s, d, s.week[new Date(`${d}T00:00:00Z`).getUTCDay()]!).some((j) => j.area.id === id)).length;
+    const count = (id: string) =>
+      week.filter((d) => dueJobs(s, d, s.week[new Date(`${d}T00:00:00Z`).getUTCDay()]!).some((j) => j.area.id === id)).length;
     expect(count('drains')).toBe(1);
     expect(count('carpets')).toBe(0); // carpets not measured yet: size 0 is left out
   });
@@ -120,9 +141,21 @@ describe('cleaning planner (Fauzan, 4 Nov 2026)', () => {
   it('two-session schools: session 2 works 9-6; 4 toilet rounds; 60:40 checked', () => {
     const s = school({ secondSession: { start: '09:00', end: '18:00' } });
     s.areas = kpmSchoolAreas(s.facts, true).map((a) => (a.id === 'floors' ? { ...a, size: 2400 } : a));
-    const out = planCleaningDay({ site: s, date: '2026-11-04', people: people(s).map((p, i) => (i >= 4 ? { ...p, session: 2 as const } : p)), absentIds: [] });
+    const out = planCleaningDay({
+      site: s,
+      date: '2026-11-04',
+      people: people(s).map((p, i) => (i >= 4 ? { ...p, session: 2 as const } : p)),
+      absentIds: [],
+    });
     expect(out.tasks.filter((t) => t.crewId === 'p-c4').every((t) => t.start >= '09:00' && t.end <= '18:00')).toBe(true);
-    expect(new Set([...out.tasks.filter((t) => t.areaId === 'toilets' && t.type === 'work').map((t) => t.jobKey!), ...out.uncovered.filter((u) => u.areaId === 'toilets' && !u.jobKey.startsWith('check:')).map((u) => u.jobKey)].map((k) => k.split(':')[1])).size).toBe(4);
+    expect(
+      new Set(
+        [
+          ...out.tasks.filter((t) => t.areaId === 'toilets' && t.type === 'work').map((t) => t.jobKey!),
+          ...out.uncovered.filter((u) => u.areaId === 'toilets' && !u.jobKey.startsWith('check:')).map((u) => u.jobKey),
+        ].map((k) => k.split(':')[1]),
+      ).size,
+    ).toBe(4);
     expect(setupProblems({ ...s, crew: s.crew.map((c) => ({ ...c, session: 1 })) }).some((p) => /60:40/.test(p))).toBe(true);
     const { now } = nowAndNext(out.tasks, 'p-c1', '07:05');
     expect(now?.type).toBe('briefing');
@@ -137,7 +170,12 @@ describe('cleaning planner (Fauzan, 4 Nov 2026)', () => {
     expect(toMin(brief.end) - toMin(brief.start)).toBe(20);
     const report = p.tasks.find((t) => t.type === 'report')!;
     expect(toMin(report.end) - toMin(report.start)).toBe(30);
-    expect(p.tasks.filter((t) => t.type === 'break').map((t) => t.start).sort()[0]).toBe('12:30');
+    expect(
+      p.tasks
+        .filter((t) => t.type === 'break')
+        .map((t) => t.start)
+        .sort()[0],
+    ).toBe('12:30');
     expect(base.tasks.find((t) => t.type === 'briefing')!.end).not.toBe(brief.end);
   });
 });

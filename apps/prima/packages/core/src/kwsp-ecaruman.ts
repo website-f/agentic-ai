@@ -18,7 +18,13 @@ export interface KwspInput {
 export const KWSP_HEADING = ['Member No', 'IC No', 'Name', 'Wages', 'EM Share', 'EMP Share'] as const;
 
 /** The guide asks for plain values: no commas or quotes inside a field. */
-const plain = (s: string) => s.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/[",]/g, ' ').replace(/\s+/g, ' ').trim();
+const plain = (s: string) =>
+  s
+    .normalize('NFKD')
+    .replace(/[^\x20-\x7e]/g, '')
+    .replace(/[",]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 export function kwspIc(id: string): string {
   const raw = plain(id).replace(/[-\s]/g, '').toUpperCase();
@@ -34,10 +40,14 @@ export function kwspRow(x: KwspInput): string {
   const name = plain(x.name).toUpperCase();
   if (!name) throw new Error('No name.');
   if (!Number.isFinite(x.wage) || x.wage < 0) throw new Error('The wages are not a valid amount.');
-  for (const [label, v] of [['employer share', x.employer], ['employee share', x.employee]] as const) {
+  for (const [label, v] of [
+    ['employer share', x.employer],
+    ['employee share', x.employee],
+  ] as const) {
     if (!Number.isFinite(v) || v < 0) throw new Error(`The ${label} is not a valid amount.`);
     // KWSP's table gives whole ringgit; a share with sen means the figure did not come from the table.
-    if (Math.abs(v - Math.round(v)) > 0.001) throw new Error(`The ${label} RM${v.toFixed(2)} is not in whole ringgit as KWSP's table gives.`);
+    if (Math.abs(v - Math.round(v)) > 0.001)
+      throw new Error(`The ${label} RM${v.toFixed(2)} is not in whole ringgit as KWSP's table gives.`);
   }
   return [member, id, name, x.wage.toFixed(2), String(Math.round(x.employer)), String(Math.round(x.employee))].join(',');
 }

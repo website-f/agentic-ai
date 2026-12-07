@@ -1,5 +1,5 @@
 {
- "source": "bb3da5b00d8088e195f2a8e30748fbb057c7df719756fe21825a53bf33ab6168",
+ "source": "59537791de1b23e2293bf27cd99dde27403c1179215698b6a192d2da14837fa9",
  "profiles": {
   "pwvsb_officer||record": {
    "views": [
@@ -5004,6 +5004,7 @@
     "act",
     "advances",
     "archive",
+    "arms",
     "assets",
     "assistant",
     "attendance",

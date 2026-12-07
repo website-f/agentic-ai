@@ -18,7 +18,11 @@ const todayMy = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0
  */
 
 type Sys = BcmBoard['systems'][number];
-const SITE: Record<Sys['system']['copies'][number]['site'], string> = { CLOUD: 'Cloud copy', OWN_SERVER: 'Own server', EMERGENCY: 'Emergency server' };
+const SITE: Record<Sys['system']['copies'][number]['site'], string> = {
+  CLOUD: 'Cloud copy',
+  OWN_SERVER: 'Own server',
+  EMERGENCY: 'Emergency server',
+};
 const TONE = { crit: 'crit', unknown: 'warn', warn: 'warn', ok: 'ok' } as const;
 const LABEL = { crit: 'Red', unknown: 'Unknown', warn: 'Behind target', ok: 'Tested and current' } as const;
 
@@ -68,7 +72,13 @@ export function ContinuityView() {
       <Stats>
         <Stat label="Systems" value={k.systems} icon={<HardDrivesIcon size={16} />} tone="info" />
         <Stat label="Red" value={k.red} tone={k.red ? 'crit' : 'ok'} icon={<WarningOctagonIcon size={16} />} />
-        <Stat label="Unknown" value={k.unknown} tone={k.unknown ? 'warn' : 'ok'} icon={<QuestionIcon size={16} />} note="No record means unknown" />
+        <Stat
+          label="Unknown"
+          value={k.unknown}
+          tone={k.unknown ? 'warn' : 'ok'}
+          icon={<QuestionIcon size={16} />}
+          note="No record means unknown"
+        />
         <Stat label="Tested and current" value={k.ok} tone="ok" icon={<ArrowsClockwiseIcon size={16} />} />
         <Stat
           label="Drills due"
@@ -90,7 +100,9 @@ export function ContinuityView() {
         <div className="gv-stack">
           {!data.systems.length && (
             <Card>
-              <EmptyStart title="No systems listed.">{it ? 'List each system to protect with "Add system", then record its backups and restore tests.' : undefined}</EmptyStart>
+              <EmptyStart title="No systems listed.">
+                {it ? 'List each system to protect with "Add system", then record its backups and restore tests.' : undefined}
+              </EmptyStart>
             </Card>
           )}
           {data.systems.map((s) => (
@@ -100,7 +112,11 @@ export function ContinuityView() {
       )}
       {tab === 'playbooks' && <Playbooks data={data} />}
       {adding && (
-        <Drawer title="Add a system" sub="A system to protect, its recovery targets and where each copy is kept." onClose={() => setAdding(false)}>
+        <Drawer
+          title="Add a system"
+          sub="A system to protect, its recovery targets and where each copy is kept."
+          onClose={() => setAdding(false)}
+        >
           <NewSystem onDone={() => setAdding(false)} />
         </Drawer>
       )}
@@ -180,11 +196,22 @@ function CopyTile({ s, c, it }: { s: Sys; c: Sys['copies'][number]; it: boolean 
           <div className="gv-form">
             <label className="field">
               <span className="label">Test date</span>
-              <input className="input" type="date" aria-label="Test date" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} />
+              <input
+                className="input"
+                type="date"
+                aria-label="Test date"
+                value={f.on}
+                onChange={(e) => setF({ ...f, on: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Result</span>
-              <select className="select" aria-label="Result" value={f.ok ? 'ok' : 'fail'} onChange={(e) => setF({ ...f, ok: e.target.value === 'ok' })}>
+              <select
+                className="select"
+                aria-label="Result"
+                value={f.ok ? 'ok' : 'fail'}
+                onChange={(e) => setF({ ...f, ok: e.target.value === 'ok' })}
+              >
                 <option value="ok">Passed</option>
                 <option value="fail">Failed</option>
               </select>
@@ -213,7 +240,13 @@ function CopyTile({ s, c, it }: { s: Sys; c: Sys['copies'][number]; it: boolean 
             </label>
             <label className="field gv-span">
               <span className="label">Note</span>
-              <input className="input" aria-label="Note" placeholder="Note (what failed)" value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Note"
+                placeholder="Note (what failed)"
+                value={f.note}
+                onChange={(e) => setF({ ...f, note: e.target.value })}
+              />
             </label>
           </div>
           <div className="gv-form-foot">
@@ -223,7 +256,13 @@ function CopyTile({ s, c, it }: { s: Sys; c: Sys['copies'][number]; it: boolean 
               onClick={() =>
                 act.run(
                   () =>
-                    api.bcmRecord(s.system.id, c.index, 'restore', { on: f.on, ok: f.ok, hours: Number(f.hours), dataLossMinutes: Number(f.loss), note: f.note }),
+                    api.bcmRecord(s.system.id, c.index, 'restore', {
+                      on: f.on,
+                      ok: f.ok,
+                      hours: Number(f.hours),
+                      dataLossMinutes: Number(f.loss),
+                      note: f.note,
+                    }),
                   'Restore test recorded.',
                 )
               }
@@ -243,7 +282,11 @@ function CopyTile({ s, c, it }: { s: Sys; c: Sys['copies'][number]; it: boolean 
 
 function Playbooks({ data }: { data: BcmBoard }) {
   return (
-    <Card title="Playbooks" sub={`Each playbook is drilled at least every ${data.rule.drillMonths} months. Paper fallbacks are kept at every site.`} flush>
+    <Card
+      title="Playbooks"
+      sub={`Each playbook is drilled at least every ${data.rule.drillMonths} months. Paper fallbacks are kept at every site.`}
+      flush
+    >
       {!data.playbooks.length && <Empty title="No playbooks yet." />}
       <ul className="gv-list">
         {data.playbooks.map((p) => (
@@ -293,7 +336,13 @@ function PlaybookLine({ p, it }: { p: BcmBoard['playbooks'][number]; it: boolean
           <div className="gv-form">
             <label className="field">
               <span className="label">Drill date</span>
-              <input className="input" type="date" aria-label="Drill date" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} />
+              <input
+                className="input"
+                type="date"
+                aria-label="Drill date"
+                value={f.on}
+                onChange={(e) => setF({ ...f, on: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Actions open</span>
@@ -322,7 +371,10 @@ function PlaybookLine({ p, it }: { p: BcmBoard['playbooks'][number]; it: boolean
               className="btn btn-sm btn-primary"
               disabled={act.busy}
               onClick={() =>
-                act.run(() => api.bcmDrill(p.playbook.id, { on: f.on, findings: f.findings, actionsOpen: Number(f.actionsOpen) }), 'Drill recorded.')
+                act.run(
+                  () => api.bcmDrill(p.playbook.id, { on: f.on, findings: f.findings, actionsOpen: Number(f.actionsOpen) }),
+                  'Drill recorded.',
+                )
               }
             >
               Save
@@ -364,7 +416,13 @@ function NewSystem({ onDone }: { onDone: () => void }) {
     <div className="gv-stack-sm" aria-label="Add a system">
       <label className="field">
         <span className="label">System</span>
-        <input className="input" aria-label="System" placeholder="For example, payroll" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        <input
+          className="input"
+          aria-label="System"
+          placeholder="For example, payroll"
+          value={f.name}
+          onChange={(e) => setF({ ...f, name: e.target.value })}
+        />
       </label>
       <label className="field">
         <span className="label">What breaks when it is down</span>
@@ -372,11 +430,23 @@ function NewSystem({ onDone }: { onDone: () => void }) {
       </label>
       <label className="field">
         <span className="label">Back working within (hours)</span>
-        <input className="input" aria-label="Recovery time in hours" inputMode="decimal" value={f.rtoHours} onChange={(e) => setF({ ...f, rtoHours: e.target.value })} />
+        <input
+          className="input"
+          aria-label="Recovery time in hours"
+          inputMode="decimal"
+          value={f.rtoHours}
+          onChange={(e) => setF({ ...f, rtoHours: e.target.value })}
+        />
       </label>
       <label className="field">
         <span className="label">Most data we may lose (hours)</span>
-        <input className="input" aria-label="Data loss in hours" inputMode="decimal" value={f.rpoHours} onChange={(e) => setF({ ...f, rpoHours: e.target.value })} />
+        <input
+          className="input"
+          aria-label="Data loss in hours"
+          inputMode="decimal"
+          value={f.rpoHours}
+          onChange={(e) => setF({ ...f, rpoHours: e.target.value })}
+        />
       </label>
       {copies.map((c, i) => (
         <div key={c.site} className="field">
@@ -403,7 +473,14 @@ function NewSystem({ onDone }: { onDone: () => void }) {
           onClick={() =>
             act
               .run(
-                () => api.addBcmSystem({ name: f.name, impact: f.impact, rtoHours: Number(f.rtoHours), rpoHours: Number(f.rpoHours), copies: used }),
+                () =>
+                  api.addBcmSystem({
+                    name: f.name,
+                    impact: f.impact,
+                    rtoHours: Number(f.rtoHours),
+                    rpoHours: Number(f.rpoHours),
+                    copies: used,
+                  }),
                 'System added. Record its backups and restore tests next.',
               )
               .then((x) => {

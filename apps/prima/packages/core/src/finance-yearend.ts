@@ -1,22 +1,21 @@
-import { AccessDenied } from "./access";
-import { isLead } from "./finance";
-import { isoDate } from "./finance";
-import { noSecrets } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import { finYearEndRules } from "./finance";
-import type { FinSettingsValues } from "./types";
-import type { FinCashCtx } from "./finance-cash";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-
+import { AccessDenied } from './access';
+import { isLead } from './finance';
+import { isoDate } from './finance';
+import { noSecrets } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import { finYearEndRules } from './finance';
+import type { FinSettingsValues } from './types';
+import type { FinCashCtx } from './finance-cash';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
 
 type Out<T> = { patch: Partial<FinStatus>; action: string; summary: string; result: T };
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -91,7 +90,9 @@ export function finWhtAction(ctx: FinCashCtx, f: FinStatus, action: string, inpu
     if (treatyRate != null && (!Number.isFinite(treatyRate) || treatyRate < 0 || treatyRate >= rates[type]))
       throw new BadRequest(`A treaty rate is lower than the ${rates[type]}% rate.`);
     const treaty =
-      treatyRate != null ? { rate: treatyRate, doc: noSecrets(text(input.treatyDoc, 'Certificate of residence (file name)', 3, 200), 'Document') } : null;
+      treatyRate != null
+        ? { rate: treatyRate, doc: noSecrets(text(input.treatyDoc, 'Certificate of residence (file name)', 3, 200), 'Document') }
+        : null;
     const rate = treaty ? treaty.rate : rates[type];
     // Paid net (the payee gets the gross less the tax) unless the company bears it; the tax is on the gross.
     const w: FinWht = {
@@ -127,7 +128,9 @@ export function finWhtAction(ctx: FinCashCtx, f: FinStatus, action: string, inpu
     const penalty = finWhtPenalty(w, on);
     const amount = money(input.amount, 'Amount paid to LHDN');
     if (Math.abs(amount - r2(w.tax + penalty)) >= 0.005)
-      throw new BadRequest(`Pay exactly RM${(w.tax + penalty).toFixed(2)} (tax${penalty ? ` and the 10% late penalty RM${penalty.toFixed(2)}` : ''}).`);
+      throw new BadRequest(
+        `Pay exactly RM${(w.tax + penalty).toFixed(2)} (tax${penalty ? ` and the 10% late penalty RM${penalty.toFixed(2)}` : ''}).`,
+      );
     const next: FinWht = {
       ...w,
       remitted: { ...ctx.sign(), on, receipt: noSecrets(text(input.receipt, "LHDN's receipt number", 3, 60), 'Receipt'), amount, penalty },
@@ -183,7 +186,9 @@ export function finScheduleLines(s: FinSchedule) {
 export function finScheduleAction(ctx: FinCashCtx, f: FinStatus, action: string, input: Record<string, unknown>): Out<unknown> {
   staff(ctx);
   const list = f.schedules ?? [];
-  const save = (s: FinSchedule) => ({ schedules: list.some((x) => x.id === s.id) ? list.map((x) => (x.id === s.id ? s : x)) : [...list, s] });
+  const save = (s: FinSchedule) => ({
+    schedules: list.some((x) => x.id === s.id) ? list.map((x) => (x.id === s.id ? s : x)) : [...list, s],
+  });
   if (action === 'add') {
     const kind = input.kind === 'accrual' ? 'accrual' : input.kind === 'prepayment' ? 'prepayment' : null;
     if (!kind) throw new BadRequest('Type: prepayment or accrual.');
@@ -223,7 +228,13 @@ export function finScheduleAction(ctx: FinCashCtx, f: FinStatus, action: string,
       ...s,
       posted: [
         ...s.posted,
-        { period, jv: noSecrets(text(input.jv, 'SQL Account journal number', 2, 40), 'Journal'), by: sign.by, byId: sign.byId, at: sign.at },
+        {
+          period,
+          jv: noSecrets(text(input.jv, 'SQL Account journal number', 2, 40), 'Journal'),
+          by: sign.by,
+          byId: sign.byId,
+          at: sign.at,
+        },
       ],
     };
     return {
@@ -351,7 +362,9 @@ export function finCapitalAllowances(assets: FinAsset[], year: number, sme: bool
 export function finAssetAction(ctx: FinCashCtx, f: FinStatus, action: string, input: Record<string, unknown>): Out<unknown> {
   staff(ctx);
   const list = f.fixedAssets ?? [];
-  const save = (a: FinAsset) => ({ fixedAssets: list.some((x) => x.id === a.id) ? list.map((x) => (x.id === a.id ? a : x)) : [...list, a] });
+  const save = (a: FinAsset) => ({
+    fixedAssets: list.some((x) => x.id === a.id) ? list.map((x) => (x.id === a.id ? a : x)) : [...list, a],
+  });
   const classes = Object.keys(RULES.financeYearEnd.value.annualPct).concat(['small_value', 'building']) as FinAssetClass[];
   if (action === 'add') {
     const cls = classes.find((k) => k === input.cls);
@@ -391,7 +404,11 @@ export function finAssetAction(ctx: FinCashCtx, f: FinStatus, action: string, in
         'Say whether a company above RM2.5 million paid-up owns more than 50% of this one, or this one owns more than 50% of it (yes or no).',
       );
     const p = { paidUp, grossIncome, bigRelated: input.bigRelated };
-    const profile: FinTaxProfile = { ...p, sme: finIsSme(p, ctx.settings), set: ctx.sign(text(input.comment ?? 'From SSM and the accounts', 'Where it comes from', 3, 300)) };
+    const profile: FinTaxProfile = {
+      ...p,
+      sme: finIsSme(p, ctx.settings),
+      set: ctx.sign(text(input.comment ?? 'From SSM and the accounts', 'Where it comes from', 3, 300)),
+    };
     return {
       patch: { taxProfile: profile },
       action: 'finance.tax.profile',
@@ -406,7 +423,9 @@ export function finAssetAction(ctx: FinCashCtx, f: FinStatus, action: string, in
     if (!Number.isInteger(year) || year < 2000 || year > Number(ctx.today.slice(0, 4))) throw new BadRequest('Year end (e.g. 2026).');
     const sqlCost = money(input.sqlCost, "SQL Account register's total cost", true);
     const listCost = r2(
-      list.filter((x) => x.acquiredOn <= `${year}-12-31` && !(x.disposed && x.disposed.on <= `${year}-12-31`)).reduce((n, x) => n + x.cost, 0),
+      list
+        .filter((x) => x.acquiredOn <= `${year}-12-31` && !(x.disposed && x.disposed.on <= `${year}-12-31`))
+        .reduce((n, x) => n + x.cost, 0),
     );
     const diff = r2(sqlCost - listCost);
     const note = Math.abs(diff) >= 0.005 ? requireReason(input.comment, `explain the RM${diff.toFixed(2)} difference`) : '';
@@ -460,13 +479,16 @@ export interface FinAuditRequest {
 export function finAuditRequestAction(ctx: FinCashCtx, f: FinStatus, action: string, input: Record<string, unknown>): Out<unknown> {
   staff(ctx);
   const list = f.auditRequests ?? [];
-  const save = (x: FinAuditRequest) => ({ auditRequests: list.some((y) => y.id === x.id) ? list.map((y) => (y.id === x.id ? x : y)) : [...list, x] });
+  const save = (x: FinAuditRequest) => ({
+    auditRequests: list.some((y) => y.id === x.id) ? list.map((y) => (y.id === x.id ? x : y)) : [...list, x],
+  });
   if (action === 'add') {
     const owner = typeof input.ownerId === 'string' ? ctx.userById(input.ownerId) : undefined;
     if (!owner) throw new BadRequest('Choose who prepares it.');
     const askedOn = isoDate(input.askedOn ?? ctx.today, 'Asked on');
     const year = Number(input.year);
-    if (!Number.isInteger(year) || year < 2000 || year > Number(ctx.today.slice(0, 4))) throw new BadRequest('The year audited (e.g. 2026).');
+    if (!Number.isInteger(year) || year < 2000 || year > Number(ctx.today.slice(0, 4)))
+      throw new BadRequest('The year audited (e.g. 2026).');
     const items = String(input.item ?? '')
       .split('\n')
       .map((x) => x.trim())
@@ -499,7 +521,11 @@ export function finAuditRequestAction(ctx: FinCashCtx, f: FinStatus, action: str
     if (r.sent) throw new BadRequest('Already sent.');
     const next: FinAuditRequest = {
       ...r,
-      sent: { ...ctx.sign(), on: ctx.today, doc: noSecrets(text(input.doc, 'What was sent (file name or SharePoint link)', 3, 300), 'Document') },
+      sent: {
+        ...ctx.sign(),
+        on: ctx.today,
+        doc: noSecrets(text(input.doc, 'What was sent (file name or SharePoint link)', 3, 300), 'Document'),
+      },
     };
     return { patch: save(next), action: 'finance.audit.sent', summary: `Auditor request "${r.item}" sent.`, result: next };
   }
@@ -529,9 +555,12 @@ export function finYearEndHome(f: FinStatus, period: string, today: IsoDate, use
   return {
     whtLate: (f.wht ?? []).filter((w) => !w.remitted && w.dueOn < today).length,
     whtSoon: (f.wht ?? []).filter((w) => !w.remitted && w.dueOn >= today && daysBetween(today, w.dueOn) <= 7).length,
-    whtToCheck: reviewer ? (f.wht ?? []).filter((w) => w.remitted && !w.checked && w.added.byId !== userId && w.remitted.byId !== userId).length : 0,
+    whtToCheck: reviewer
+      ? (f.wht ?? []).filter((w) => w.remitted && !w.checked && w.added.byId !== userId && w.remitted.byId !== userId).length
+      : 0,
     toPost: (f.schedules ?? []).filter(
-      (s) => !s.stopped && finScheduleLines(s).some((l) => l.period <= period && !l.posted && l.period >= addPeriods(today.slice(0, 7), -3)),
+      (s) =>
+        !s.stopped && finScheduleLines(s).some((l) => l.period <= period && !l.posted && l.period >= addPeriods(today.slice(0, 7), -3)),
     ).length,
     auditMine: (f.auditRequests ?? []).filter((r) => !r.sent && r.ownerId === userId).length,
     auditLate: (f.auditRequests ?? []).filter((r) => !r.sent && r.dueOn < today).length,
@@ -541,7 +570,11 @@ export function finYearEndHome(f: FinStatus, period: string, today: IsoDate, use
 export function finYearEndView(f: FinStatus, today: IsoDate, s?: Partial<FinSettingsValues>) {
   const year = Number(today.slice(0, 4)) - (today.slice(5) < '04-01' ? 1 : 0);
   return {
-    wht: (f.wht ?? []).map((w) => ({ ...w, late: !w.remitted && w.dueOn < today, penaltyNow: w.remitted ? w.remitted.penalty : finWhtPenalty(w, today) })),
+    wht: (f.wht ?? []).map((w) => ({
+      ...w,
+      late: !w.remitted && w.dueOn < today,
+      penaltyNow: w.remitted ? w.remitted.penalty : finWhtPenalty(w, today),
+    })),
     whtRates: RULES.financeWht.value.rates,
     schedules: (f.schedules ?? []).map((s) => ({ ...s, lines: finScheduleLines(s) })),
     assets: f.fixedAssets ?? [],

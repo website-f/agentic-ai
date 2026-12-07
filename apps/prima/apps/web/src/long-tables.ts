@@ -18,10 +18,9 @@ const SHOW = 20;
 // first 6 (over 8 rows) instead of 20: twenty cards of a dozen figures were a whole screen each (Site profit and loss).
 const PHONE_CLIP_OVER = 8;
 const PHONE_SHOW = 6;
-const isPhone = () =>
-  typeof window !== "undefined" && !!window.matchMedia?.("(max-width: 640px)").matches;
+const isPhone = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 640px)').matches;
 // P152: long lists drawn as rows (HR and people queues): the same first rows and Show all as a table.
-const LISTS = "ul.hx-rows, ul.list";
+const LISTS = 'ul.hx-rows, ul.list';
 const over = () => (isPhone() ? PHONE_CLIP_OVER : CLIP_OVER);
 const shown = () => (isPhone() ? PHONE_SHOW : SHOW);
 
@@ -32,20 +31,18 @@ function rows(t: HTMLTableElement): HTMLTableRowElement[] {
 
 /** P152: the rows of a long list (ul.hx-rows, ul.list) count like a table's. */
 function items(t: HTMLElement): Element[] {
-  return t instanceof HTMLTableElement ? rows(t) : Array.from(t.children).filter((c) => c.tagName === "LI");
+  return t instanceof HTMLTableElement ? rows(t) : Array.from(t.children).filter((c) => c.tagName === 'LI');
 }
 
 function headers(t: HTMLTableElement): string[] {
   const head = t.tHead?.rows[0];
   if (!head) return [];
-  return Array.from(head.cells).map((c) => (c.textContent ?? "").trim());
+  return Array.from(head.cells).map((c) => (c.textContent ?? '').trim());
 }
 
 function moreButton(t: HTMLElement): HTMLButtonElement | null {
   const n = t.nextElementSibling;
-  return n instanceof HTMLButtonElement && n.dataset.longMore === "1"
-    ? n
-    : null;
+  return n instanceof HTMLButtonElement && n.dataset.longMore === '1' ? n : null;
 }
 
 function label(t: HTMLTableElement) {
@@ -54,8 +51,8 @@ function label(t: HTMLTableElement) {
     if (t.dataset.cards) delete t.dataset.cards;
     return;
   }
-  const sig = hs.join("|");
-  if (t.dataset.cards !== "1") t.dataset.cards = "1";
+  const sig = hs.join('|');
+  if (t.dataset.cards !== '1') t.dataset.cards = '1';
   tappable(t);
   const fresh = t.dataset.cols !== sig;
   if (fresh) t.dataset.cols = sig;
@@ -63,10 +60,9 @@ function label(t: HTMLTableElement) {
     const cells = Array.from(r.cells);
     if (cells.length !== hs.length) continue; // a sub-row or a spanning note keeps its own layout
     cells.forEach((c, i) => {
-      if (fresh || !c.hasAttribute("data-label")) {
+      if (fresh || !c.hasAttribute('data-label')) {
         const want = hs[i];
-        if (c.getAttribute("data-label") !== want)
-          c.setAttribute("data-label", want);
+        if (c.getAttribute('data-label') !== want) c.setAttribute('data-label', want);
       }
     });
   }
@@ -76,21 +72,21 @@ function label(t: HTMLTableElement) {
 const OPEN_WORDS = /^(open|view|lihat|buka|details|butiran|see|semak)\b/i;
 function tappable(t: HTMLTableElement) {
   for (const r of rows(t)) {
-    const btns = Array.from(r.querySelectorAll<HTMLButtonElement>("button"));
-    const open = btns.filter((b) => OPEN_WORDS.test((b.textContent ?? "").trim()));
+    const btns = Array.from(r.querySelectorAll<HTMLButtonElement>('button'));
+    const open = btns.filter((b) => OPEN_WORDS.test((b.textContent ?? '').trim()));
     if (open.length !== 1) {
       if (r.dataset.tap) delete r.dataset.tap;
       continue;
     }
     const b = open[0];
-    if (r.dataset.tap !== "1") r.dataset.tap = "1";
-    if (b.dataset.tapOpen !== "1") b.dataset.tapOpen = "1";
-    if (r.dataset.tapBound === "1") continue;
-    r.dataset.tapBound = "1";
-    r.addEventListener("click", (e) => {
-      if (r.dataset.tap !== "1") return;
+    if (r.dataset.tap !== '1') r.dataset.tap = '1';
+    if (b.dataset.tapOpen !== '1') b.dataset.tapOpen = '1';
+    if (r.dataset.tapBound === '1') continue;
+    r.dataset.tapBound = '1';
+    r.addEventListener('click', (e) => {
+      if (r.dataset.tap !== '1') return;
       const target = e.target as Element;
-      if (target.closest("button, a, input, select, textarea, label, summary")) return;
+      if (target.closest('button, a, input, select, textarea, label, summary')) return;
       const own = r.querySelector<HTMLButtonElement>('button[data-tap-open="1"]');
       if (own && !own.disabled) own.click();
     });
@@ -107,14 +103,14 @@ function clip(t: HTMLElement, lang: () => string) {
     btn?.remove();
     return;
   }
-  if (!t.dataset.clip) t.dataset.clip = "on";
+  if (!t.dataset.clip) t.dataset.clip = 'on';
   if (!btn) {
-    btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "btn btn-sm long-more";
-    btn.dataset.longMore = "1";
-    btn.addEventListener("click", () => {
-      t.dataset.clip = t.dataset.clip === "on" ? "off" : "on";
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-sm long-more';
+    btn.dataset.longMore = '1';
+    btn.addEventListener('click', () => {
+      t.dataset.clip = t.dataset.clip === 'on' ? 'off' : 'on';
       paint(t, btn!, lang());
     });
     t.after(btn);
@@ -124,9 +120,9 @@ function clip(t: HTMLElement, lang: () => string) {
 
 function paint(t: HTMLElement, btn: HTMLButtonElement, lang: string) {
   const n = items(t).length;
-  const ms = lang !== "en";
+  const ms = lang !== 'en';
   const text =
-    t.dataset.clip === "on"
+    t.dataset.clip === 'on'
       ? ms
         ? `Tunjuk semua ${n} baris (${n - shown()} lagi)`
         : `Show all ${n} rows (${n - shown()} more)`
@@ -137,46 +133,27 @@ function paint(t: HTMLElement, btn: HTMLButtonElement, lang: string) {
 }
 
 /** Keep long tables short and wide tables readable on a phone as React updates the page. Returns a stop function. */
-export function startLongTables(
-  root: HTMLElement,
-  lang: () => string,
-): () => void {
+export function startLongTables(root: HTMLElement, lang: () => string): () => void {
   let queued = 0;
   const pass = () => {
     queued = 0;
-    for (const b of Array.from(
-      root.querySelectorAll<HTMLButtonElement>('button[data-long-more="1"]'),
-    )) {
+    for (const b of Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-long-more="1"]'))) {
       const prev = b.previousElementSibling;
       if (!(prev instanceof HTMLTableElement || prev?.matches(LISTS))) b.remove();
     }
-    for (const t of Array.from(
-      root.querySelectorAll<HTMLTableElement>(".main table"),
-    )) {
-      if (
-        t.dataset.keep === "all" ||
-        t.classList.contains("price-table") ||
-        t.closest('.print-sheet, [data-keep="all"]')
-      )
-        continue;
+    for (const t of Array.from(root.querySelectorAll<HTMLTableElement>('.main table'))) {
+      if (t.dataset.keep === 'all' || t.classList.contains('price-table') || t.closest('.print-sheet, [data-keep="all"]')) continue;
       clip(t, lang);
       label(t);
     }
     for (const l of Array.from(root.querySelectorAll<HTMLElement>(`.main :is(${LISTS})`))) {
-      if (l.dataset.keep === "all" || l.closest('.print-sheet, [data-keep="all"], .drawer, [role=dialog]')) continue;
+      if (l.dataset.keep === 'all' || l.closest('.print-sheet, [data-keep="all"], .drawer, [role=dialog]')) continue;
       clip(l, lang);
     }
   };
   const obs = new MutationObserver((list) => {
     // Our own attribute writes are not observed; skip changes that are only our button text.
-    if (
-      list.every(
-        (m) =>
-          m.target instanceof HTMLButtonElement &&
-          (m.target as HTMLElement).dataset.longMore === "1",
-      )
-    )
-      return;
+    if (list.every((m) => m.target instanceof HTMLButtonElement && (m.target as HTMLElement).dataset.longMore === '1')) return;
     if (!queued) queued = requestAnimationFrame(pass);
   });
   pass();

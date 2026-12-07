@@ -82,7 +82,22 @@ export const ACCOUNT_TEMPLATES: AccountTemplate[] = [
 ];
 
 /** Account fields a request may set besides the kind's fixed shape. Everything else stays as it is. */
-export const ACCOUNT_FREE_FIELDS = ['id', 'name', 'title', 'companyIds', 'siteIds', 'personId', 'entraOid', 'directoryId', 'accountRequestId', 'financeTeam', 'actTeam', 'opsSector', 'areaStates', 'regionIds'] as const;
+export const ACCOUNT_FREE_FIELDS = [
+  'id',
+  'name',
+  'title',
+  'companyIds',
+  'siteIds',
+  'personId',
+  'entraOid',
+  'directoryId',
+  'accountRequestId',
+  'financeTeam',
+  'actTeam',
+  'opsSector',
+  'areaStates',
+  'regionIds',
+] as const;
 /** What a change to an existing account may touch. */
 export const ACCOUNT_PATCH_FIELDS = ['name', 'title', 'entraOid', 'personId'] as const;
 
@@ -261,9 +276,13 @@ export class AccountsAccessService {
     ]);
     const live = (g: AuthorityGrant) => g.validFrom <= today && g.validTo >= today;
     const renamed = new Set(
-      requests.filter((q) => q.status === 'approved').flatMap((q) => q.items.flatMap((i) => (i.op === 'update' && i.name ? [i.userId] : []))),
+      requests
+        .filter((q) => q.status === 'approved')
+        .flatMap((q) => q.items.flatMap((i) => (i.op === 'update' && i.name ? [i.userId] : []))),
     );
-    const closing = new Set(requests.filter((q) => q.status === 'waiting').flatMap((q) => q.items.flatMap((i) => (i.op === 'close' ? [i.userId] : []))));
+    const closing = new Set(
+      requests.filter((q) => q.status === 'waiting').flatMap((q) => q.items.flatMap((i) => (i.op === 'close' ? [i.userId] : []))),
+    );
     const accounts = users
       .filter((x) => !x.integration && x.role !== 'site_device' && x.role !== 'guard')
       .map((x) => ({
@@ -282,7 +301,9 @@ export class AccountsAccessService {
         mayChange: x.opsTier !== 'ceo' && x.id !== u.id,
         sample: sampleAccount(x, today, renamed),
         closing: closing.has(x.id),
-        access: grants.filter((g) => g.userId === x.id && live(g)).map((g) => ({ id: g.id, companyId: g.companyId, scope: g.scope, validTo: g.validTo })),
+        access: grants
+          .filter((g) => g.userId === x.id && live(g))
+          .map((g) => ({ id: g.id, companyId: g.companyId, scope: g.scope, validTo: g.validTo })),
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
     // Staff directory lines with no account yet (when the directory is installed and this person may read it).
@@ -322,13 +343,21 @@ export class AccountsAccessService {
         .slice(0, 100)
         .map((q) => ({
           ...q,
-          mayDecide: r.approve && q.status === 'waiting' && q.preparedById !== u.id && !this.touchesSelf(q, u) && (r.ceo || !this.touchesLeader(q, users)),
+          mayDecide:
+            r.approve &&
+            q.status === 'waiting' &&
+            q.preparedById !== u.id &&
+            !this.touchesSelf(q, u) &&
+            (r.ceo || !this.touchesLeader(q, users)),
         })),
     };
   }
 
   private touchesSelf(q: AccountRequest, u: User) {
-    return q.items.some((i) => i.op !== 'create' && i.userId === u.id) || (!!u.personId && q.items.some((i) => i.op !== 'close' && i.personId === u.personId));
+    return (
+      q.items.some((i) => i.op !== 'create' && i.userId === u.id) ||
+      (!!u.personId && q.items.some((i) => i.op !== 'close' && i.personId === u.personId))
+    );
   }
 
   private touchesLeader(q: AccountRequest, users: User[]) {
@@ -353,7 +382,8 @@ export class AccountsAccessService {
     const busy = (pred: (i: AccountItem) => boolean) => waiting.some((q) => q.items.some(pred));
     const name = (v: unknown, what: string, line: number, min: number) => {
       const t = tidy(v);
-      if (t.length < min || t.length > 160 || CONTROL.test(String(v ?? ''))) errors.push(`Line ${line}: ${what} must be ${min} to 160 characters.`);
+      if (t.length < min || t.length > 160 || CONTROL.test(String(v ?? '')))
+        errors.push(`Line ${line}: ${what} must be ${min} to 160 characters.`);
       return t;
     };
     const access = (v: unknown, line: number): AccessLine[] => {
@@ -377,8 +407,10 @@ export class AccountsAccessService {
       if (v == null || v === '') return null;
       const oid = String(v).trim().toLowerCase();
       if (!GUID.test(oid)) errors.push(`Line ${line}: the Microsoft object ID must be a GUID (from the Entra admin centre).`);
-      else if (users.some((x) => x.entraOid?.toLowerCase() === oid && x.id !== userId)) errors.push(`Line ${line}: that Microsoft account is already linked to another Prima account.`);
-      else if (seen.oid.has(oid) || busy((i) => i.op !== 'close' && i.entraOid === oid)) errors.push(`Line ${line}: that Microsoft account is already in this or another waiting request.`);
+      else if (users.some((x) => x.entraOid?.toLowerCase() === oid && x.id !== userId))
+        errors.push(`Line ${line}: that Microsoft account is already linked to another Prima account.`);
+      else if (seen.oid.has(oid) || busy((i) => i.op !== 'close' && i.entraOid === oid))
+        errors.push(`Line ${line}: that Microsoft account is already in this or another waiting request.`);
       seen.oid.add(oid);
       return oid;
     };
@@ -387,8 +419,10 @@ export class AccountsAccessService {
       const id = String(v);
       const p = await tx.get('people', id);
       if (!p || p.role !== 'office') errors.push(`Line ${line}: HR record ${id} is not an office staff record HR can see.`);
-      else if (users.some((x) => x.personId === id && x.id !== userId)) errors.push(`Line ${line}: HR record ${p.staffNo} already has an account.`);
-      else if (seen.person.has(id) || busy((i) => i.op !== 'close' && i.personId === id)) errors.push(`Line ${line}: HR record ${p.staffNo} is already in this or another waiting request.`);
+      else if (users.some((x) => x.personId === id && x.id !== userId))
+        errors.push(`Line ${line}: HR record ${p.staffNo} already has an account.`);
+      else if (seen.person.has(id) || busy((i) => i.op !== 'close' && i.personId === id))
+        errors.push(`Line ${line}: HR record ${p.staffNo} is already in this or another waiting request.`);
       else if (me.personId === id) errors.push(`Line ${line}: you cannot prepare your own account.`);
       seen.person.add(id);
       return id;
@@ -420,7 +454,8 @@ export class AccountsAccessService {
           const c = typeof x.companyId === 'string' ? x.companyId : '';
           if (!companyIds.has(c)) errors.push(`Line ${line}: choose the company this person works for.`);
           else item.companyId = c;
-          if (item.access.length) errors.push(`Line ${line}: company office staff see their own company only; leave other company access empty.`);
+          if (item.access.length)
+            errors.push(`Line ${line}: company office staff see their own company only; leave other company access empty.`);
         } else if (!item.access.length) errors.push(`Line ${line}: give at least one company this person may see (act or monitor).`);
         if (t.needs?.includes('financeTeam')) {
           const ft = Number(x.financeTeam);
@@ -432,7 +467,8 @@ export class AccountsAccessService {
           else item.actTeam = x.actTeam;
         }
         if (t.needs?.includes('opsSector')) {
-          if (x.opsSector != null && x.opsSector !== '' && x.opsSector !== 'government' && x.opsSector !== 'private') errors.push(`Line ${line}: the side is government or private.`);
+          if (x.opsSector != null && x.opsSector !== '' && x.opsSector !== 'government' && x.opsSector !== 'private')
+            errors.push(`Line ${line}: the side is government or private.`);
           else if (x.opsSector) item.opsSector = x.opsSector as 'government' | 'private';
         }
         if (t.needs?.includes('regionIds')) {
@@ -448,7 +484,8 @@ export class AccountsAccessService {
         if (x.directoryId != null && x.directoryId !== '') {
           const d = String(x.directoryId);
           if (users.some((u) => u.directoryId === d)) errors.push(`Line ${line}: that staff directory line already has an account.`);
-          else if (seen.dir.has(d) || busy((i) => i.op === 'create' && i.directoryId === d)) errors.push(`Line ${line}: that staff directory line is already in this or another waiting request.`);
+          else if (seen.dir.has(d) || busy((i) => i.op === 'create' && i.directoryId === d))
+            errors.push(`Line ${line}: that staff directory line is already in this or another waiting request.`);
           seen.dir.add(d);
           item.directoryId = d;
         }
@@ -465,7 +502,8 @@ export class AccountsAccessService {
         if (target.opsTier === 'ceo') errors.push(`Line ${line}: the CEO's own account is not changed from inside Prima.`);
         if (target.id === me.id) errors.push(`Line ${line}: you cannot prepare a change to your own account.`);
         if (accessClosed(target, today)) errors.push(`Line ${line}: ${target.name}'s access is closed.`);
-        if (seen.user.has(id) || busy((i) => i.op !== 'create' && i.userId === id)) errors.push(`Line ${line}: ${target.name} is already in this or another waiting request.`);
+        if (seen.user.has(id) || busy((i) => i.op !== 'create' && i.userId === id))
+          errors.push(`Line ${line}: ${target.name} is already in this or another waiting request.`);
         seen.user.add(id);
         const item: AccountUpdateItem = {
           op: 'update',
@@ -478,18 +516,22 @@ export class AccountsAccessService {
           addAccess: access(x.addAccess, line),
           endAccess: [],
         };
-        if (item.entraOid && target.entraOid) errors.push(`Line ${line}: ${target.name} is already linked to a Microsoft account; IT unlinks it first (entra:link --unlink).`);
+        if (item.entraOid && target.entraOid)
+          errors.push(`Line ${line}: ${target.name} is already linked to a Microsoft account; IT unlinks it first (entra:link --unlink).`);
         if (item.personId && target.personId) errors.push(`Line ${line}: ${target.name} is already joined to an HR record.`);
         const mine = grants.filter((g) => g.userId === id && g.validTo >= today);
         for (const a of item.addAccess)
-          if (mine.some((g) => g.companyId === a.companyId)) errors.push(`Line ${line}: ${target.name} already has access to ${a.companyId}; end it first to change act or monitor.`);
-        if (target.role !== 'pwvsb_officer' && item.addAccess.length) errors.push(`Line ${line}: company office staff see their own company only.`);
+          if (mine.some((g) => g.companyId === a.companyId))
+            errors.push(`Line ${line}: ${target.name} already has access to ${a.companyId}; end it first to change act or monitor.`);
+        if (target.role !== 'pwvsb_officer' && item.addAccess.length)
+          errors.push(`Line ${line}: company office staff see their own company only.`);
         const ends = Array.isArray(x.endAccess) ? (x.endAccess as unknown[]).map(String) : [];
         for (const g of ends) {
           if (!mine.some((m) => m.id === g)) errors.push(`Line ${line}: access ${g} is not a current access of ${target.name}.`);
           else if (!item.endAccess.includes(g)) item.endAccess.push(g);
         }
-        if (!item.name && !item.title && !item.entraOid && !item.personId && !item.addAccess.length && !item.endAccess.length) errors.push(`Line ${line}: nothing to change for ${target.name}.`);
+        if (!item.name && !item.title && !item.entraOid && !item.personId && !item.addAccess.length && !item.endAccess.length)
+          errors.push(`Line ${line}: nothing to change for ${target.name}.`);
         items.push(item);
         continue;
       }
@@ -503,9 +545,12 @@ export class AccountsAccessService {
         const from = typeof x.from === 'string' && x.from ? x.from : today;
         if (target.opsTier === 'ceo') errors.push(`Line ${line}: the CEO's own account is not closed from inside Prima.`);
         if (target.id === me.id) errors.push(`Line ${line}: you cannot prepare closing your own account.`);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || from < today || from > addDays(today, 366)) errors.push(`Line ${line}: the account closes from today to at most a year ahead.`);
-        else if (target.accessClosedFrom && target.accessClosedFrom <= from) errors.push(`Line ${line}: ${target.name}'s access is already closed from ${target.accessClosedFrom}.`);
-        if (seen.user.has(id) || busy((i) => i.op !== 'create' && i.userId === id)) errors.push(`Line ${line}: ${target.name} is already in this or another waiting request.`);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || from < today || from > addDays(today, 366))
+          errors.push(`Line ${line}: the account closes from today to at most a year ahead.`);
+        else if (target.accessClosedFrom && target.accessClosedFrom <= from)
+          errors.push(`Line ${line}: ${target.name}'s access is already closed from ${target.accessClosedFrom}.`);
+        if (seen.user.has(id) || busy((i) => i.op !== 'create' && i.userId === id))
+          errors.push(`Line ${line}: ${target.name} is already in this or another waiting request.`);
         seen.user.add(id);
         items.push({ op: 'close', userId: id, before: { name: target.name, title: target.title }, from });
         continue;
@@ -513,7 +558,8 @@ export class AccountsAccessService {
       errors.push(`Line ${line}: choose "new account", "change an account" or "close an account".`);
     }
     const closes = items.filter((i) => i.op === 'close').length;
-    if (closes && closes !== items.length) errors.push('Closing accounts goes in a request of its own; send the new accounts and changes separately.');
+    if (closes && closes !== items.length)
+      errors.push('Closing accounts goes in a request of its own; send the new accounts and changes separately.');
     if (errors.length) throw new BadRequest(errors.slice(0, 40).join(' '));
     return items;
   }
@@ -526,10 +572,12 @@ export class AccountsAccessService {
       const { u, r } = await this.actor(user, tx);
       if (!r.prepare) throw new AccessDenied('view', '(Accounts and Access: IT or HR prepares a request)');
       const reason = tidy(input.reason);
-      if (reason.length < 3 || reason.length > 500) throw new BadRequest('Say why (3 to 500 characters), for example: Sasa office staff starting 18 Nov.');
+      if (reason.length < 3 || reason.length > 500)
+        throw new BadRequest('Say why (3 to 500 characters), for example: Sasa office staff starting 18 Nov.');
       const today = this.today();
       const until = typeof input.accessUntil === 'string' && input.accessUntil ? input.accessUntil : addDays(today, 365);
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until <= today || until > addDays(today, 3 * 366)) throw new BadRequest('Company access may run from tomorrow to at most 3 years ahead.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until <= today || until > addDays(today, 3 * 366))
+        throw new BadRequest('Company access may run from tomorrow to at most 3 years ahead.');
       const items = await this.check(tx, input.items as unknown[], u);
       const at = this.clock();
       const all = await tx.list('accountRequests', {});
@@ -591,7 +639,13 @@ export class AccountsAccessService {
         const preparer = users.find((x) => x.id === q.preparedById) ?? u;
         await this.check(tx, q.items.map(rawOf), preparer, q.id);
       }
-      await tx.update('accountRequests', q.id, { status: approve ? 'approved' : 'returned', decidedById: u.id, decidedBy: u.name, decidedAt: at, comment });
+      await tx.update('accountRequests', q.id, {
+        status: approve ? 'approved' : 'returned',
+        decidedById: u.id,
+        decidedBy: u.name,
+        decidedAt: at,
+        comment,
+      });
       let applied: AccountRequest['applied'] = null;
       const closing = q.items.every((i) => i.op === 'close');
       if (approve && closing) {
@@ -605,9 +659,16 @@ export class AccountsAccessService {
               action: 'user.access.close',
               entity: 'user',
               entityId: i.userId,
-              summary: `Prima access for ${i.before.name} (${i.before.title}) closed from ${i.from} by Accounts and Access ${q.id}, prepared by ${q.preparedBy}. ${q.reason}`.slice(0, 900),
+              summary:
+                `Prima access for ${i.before.name} (${i.before.title}) closed from ${i.from} by Accounts and Access ${q.id}, prepared by ${q.preparedBy}. ${q.reason}`.slice(
+                  0,
+                  900,
+                ),
             });
-      } else if (approve) applied = tx.applyAccountRequest ? await tx.applyAccountRequest(q.id) : await applyInStore(tx, { ...q, status: 'approved', decidedById: u.id }, at, this.today());
+      } else if (approve)
+        applied = tx.applyAccountRequest
+          ? await tx.applyAccountRequest(q.id)
+          : await applyInStore(tx, { ...q, status: 'approved', decidedById: u.id }, at, this.today());
       await tx.audit({
         at,
         actor: u.name,
@@ -615,11 +676,18 @@ export class AccountsAccessService {
         action: `accounts.request.${approve ? 'approved' : 'returned'}`,
         entity: 'account_request',
         entityId: q.id,
-        summary: approve && closing
-          ? `Accounts and Access request from ${q.preparedBy} approved: ${applied!.closed?.length ?? 0} account(s) closed, ${applied!.ended.length} company access ended. Comment: ${comment}`.slice(0, 900)
-          : approve
-          ? `Accounts and Access request from ${q.preparedBy} approved: ${applied!.users.length} account(s) made, ${q.items.length - applied!.users.length} changed, ${applied!.grants.length} company access added, ${applied!.ended.length} ended. Comment: ${comment}`.slice(0, 900)
-          : `Accounts and Access request from ${q.preparedBy} returned. Comment: ${comment}`.slice(0, 900),
+        summary:
+          approve && closing
+            ? `Accounts and Access request from ${q.preparedBy} approved: ${applied!.closed?.length ?? 0} account(s) closed, ${applied!.ended.length} company access ended. Comment: ${comment}`.slice(
+                0,
+                900,
+              )
+            : approve
+              ? `Accounts and Access request from ${q.preparedBy} approved: ${applied!.users.length} account(s) made, ${q.items.length - applied!.users.length} changed, ${applied!.grants.length} company access added, ${applied!.ended.length} ended. Comment: ${comment}`.slice(
+                  0,
+                  900,
+                )
+              : `Accounts and Access request from ${q.preparedBy} returned. Comment: ${comment}`.slice(0, 900),
       });
       return { id: q.id, status: approve ? 'approved' : 'returned', applied };
     });
@@ -652,13 +720,22 @@ function rawOf(i: AccountItem): Record<string, unknown> {
 /** Whether an account carries exactly the fixed fields of a kind. */
 export function shapeMatches(u: User, t: AccountTemplate): boolean {
   const other = ['base', 'monthlySalary', 'homeCompanyId', 'branchId', 'accessClosedFrom', 'accessClosed', 'dutyEnrollment'];
-  const rest = Object.fromEntries(Object.entries(u).filter(([k, v]) => !(ACCOUNT_FREE_FIELDS as readonly string[]).includes(k) && !other.includes(k) && v !== undefined && v !== null));
+  const rest = Object.fromEntries(
+    Object.entries(u).filter(
+      ([k, v]) => !(ACCOUNT_FREE_FIELDS as readonly string[]).includes(k) && !other.includes(k) && v !== undefined && v !== null,
+    ),
+  );
   const want = t.shape as Record<string, unknown>;
   return Object.keys(rest).length === Object.keys(want).length && Object.entries(want).every(([k, v]) => rest[k] === v);
 }
 
 /** The demonstration and test store's version of prima.apply_account_close (module office-accounts-close-v1). */
-async function closeInStore(tx: Store, q: AccountRequest, approver: User, at: IsoDateTime): Promise<NonNullable<AccountRequest['applied']>> {
+async function closeInStore(
+  tx: Store,
+  q: AccountRequest,
+  approver: User,
+  at: IsoDateTime,
+): Promise<NonNullable<AccountRequest['applied']>> {
   const out = { at, users: [] as Id[], grants: [] as Id[], ended: [] as Id[], closed: [] as Id[] };
   const closed = { by: approver.name, at, reason: `Accounts and Access ${q.id}: ${q.reason}`.slice(0, 300) };
   for (const i of q.items) {
@@ -677,13 +754,26 @@ async function closeInStore(tx: Store, q: AccountRequest, approver: User, at: Is
 }
 
 /** The demonstration and test store's version of prima.apply_account_request. */
-async function applyInStore(tx: Store, q: AccountRequest, at: IsoDateTime, today: IsoDate): Promise<NonNullable<AccountRequest['applied']>> {
+async function applyInStore(
+  tx: Store,
+  q: AccountRequest,
+  at: IsoDateTime,
+  today: IsoDate,
+): Promise<NonNullable<AccountRequest['applied']>> {
   const out = { at, users: [] as Id[], grants: [] as Id[], ended: [] as Id[] };
   let g = 0;
   const grant = async (userId: Id, a: AccessLine) => {
     g += 1;
     const id = `gr-acc-${q.id.slice(4, 16)}-${g}`;
-    await tx.insert('grants', { id, userId, companyId: a.companyId, scope: a.scope, basis: `Accounts and Access ${q.id}`, validFrom: today, validTo: q.accessUntil });
+    await tx.insert('grants', {
+      id,
+      userId,
+      companyId: a.companyId,
+      scope: a.scope,
+      basis: `Accounts and Access ${q.id}`,
+      validFrom: today,
+      validTo: q.accessUntil,
+    });
     out.grants.push(id);
   };
   for (const [n, i] of q.items.entries()) {

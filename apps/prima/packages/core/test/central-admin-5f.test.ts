@@ -92,7 +92,14 @@ describe('Chief of Staff office automations (5F)', () => {
     if (action === 'withdrawn') {
       await svc.withdrawMemo(publisher, old.id, 'Office guidance withdrawn for review');
     } else {
-      const replacement = await svc.publishMemo(publisher, 'STAFF', 'Corrected office guidance', 'This replaces the earlier guidance.', [], { replaces: old.id });
+      const replacement = await svc.publishMemo(
+        publisher,
+        'STAFF',
+        'Corrected office guidance',
+        'This replaces the earlier guidance.',
+        [],
+        { replaces: old.id },
+      );
       await svc.readMemo(reader, replacement.id);
     }
     // The old memo remains unread in history, but is no longer an active instruction to chase.
@@ -103,5 +110,4 @@ describe('Chief of Staff office automations (5F)', () => {
     expect(board.unread).toBe(0);
     expect(JSON.stringify(await svc.home(reader, 'co-sasa'))).not.toMatch(/not read yet/);
   });
-
 });

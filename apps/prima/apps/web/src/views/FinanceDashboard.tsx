@@ -2,7 +2,15 @@ import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api, type FinDashboard, type FinPack } from '../api';
-import { BankIcon, CalendarCheckIcon, ChartLineUpIcon, MapPinIcon, PrinterIcon, ReceiptIcon, WarningOctagonIcon } from '@phosphor-icons/react';
+import {
+  BankIcon,
+  CalendarCheckIcon,
+  ChartLineUpIcon,
+  MapPinIcon,
+  PrinterIcon,
+  ReceiptIcon,
+  WarningOctagonIcon,
+} from '@phosphor-icons/react';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Card, Empty, Stat, Stats } from '../kit';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
@@ -123,13 +131,23 @@ export function FinanceDashboardTab() {
 
 /** P107: the dashboard's company columns: the same figures and chips as the old rows, now sortable. */
 const DASH_COLUMNS: DtColumn<Row>[] = [
-  { id: 'company', label: 'Company', value: (r) => r.company, render: (r) => <span className="fin-strong">{r.company}</span>, phone: 'title' },
+  {
+    id: 'company',
+    label: 'Company',
+    value: (r) => r.company,
+    render: (r) => <span className="fin-strong">{r.company}</span>,
+    phone: 'title',
+  },
   {
     id: 'close',
     label: 'Close',
     value: (r) => (r.closeStatus === 'approved' ? 'Closed' : 'Open'),
     translate: true,
-    render: (r) => <Chip tone={r.closeStatus === 'approved' ? 'ok' : 'warn'}>{r.closeStatus === 'approved' ? 'Closed' : `Open (${r.openExceptions})`}</Chip>,
+    render: (r) => (
+      <Chip tone={r.closeStatus === 'approved' ? 'ok' : 'warn'}>
+        {r.closeStatus === 'approved' ? 'Closed' : `Open (${r.openExceptions})`}
+      </Chip>
+    ),
   },
   { id: 'cash', label: 'Cash', value: (r) => r.cash, sort: 'money', render: (r) => (r.cash == null ? 'no statement' : rm(r.cash)) },
   {
@@ -154,8 +172,22 @@ const DASH_COLUMNS: DtColumn<Row>[] = [
     },
   },
   { id: 'over90', label: 'Over 90 days', value: (r) => r.over90, sort: 'money', render: (r) => rm(r.over90) },
-  { id: 'days', label: 'Days to collect', value: (r) => r.daysToCollect, sort: 'number', render: (r) => r.daysToCollect ?? '–', hideBelow: 1200 },
-  { id: 'payroll', label: 'Payroll % of revenue', value: (r) => r.payrollPct, sort: 'number', render: (r) => (r.payrollPct == null ? '–' : `${r.payrollPct}%`), hideBelow: 1200 },
+  {
+    id: 'days',
+    label: 'Days to collect',
+    value: (r) => r.daysToCollect,
+    sort: 'number',
+    render: (r) => r.daysToCollect ?? '–',
+    hideBelow: 1200,
+  },
+  {
+    id: 'payroll',
+    label: 'Payroll % of revenue',
+    value: (r) => r.payrollPct,
+    sort: 'number',
+    render: (r) => (r.payrollPct == null ? '–' : `${r.payrollPct}%`),
+    hideBelow: 1200,
+  },
   {
     id: 'watch',
     label: 'Watch',
@@ -242,11 +274,13 @@ function PackView({ companyId }: { companyId: string }) {
           </p>
         </div>
         <div className="k-card-actions">
-          <Named label="Month"><Select className="select" aria-label="Month" value={d.period} onChange={(e) => setPeriod(e.target.value)}>
-            {data.periods.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
-          </Select></Named>
+          <Named label="Month">
+            <Select className="select" aria-label="Month" value={d.period} onChange={(e) => setPeriod(e.target.value)}>
+              {data.periods.map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+            </Select>
+          </Named>
           <button type="button" className="btn btn-sm" onClick={() => void printPage('Finance board')}>
             <PrinterIcon size={14} aria-hidden="true" />
             Print
@@ -306,7 +340,9 @@ function PackView({ companyId }: { companyId: string }) {
               {d.cash.banks.map((b) => (
                 <div key={b.bank} className="fin-line">
                   <span>{b.bank}</span>
-                  <span className={b.closing == null ? 'muted small' : 'fin-num'}>{b.closing == null ? 'no statement loaded' : rm(b.closing)}</span>
+                  <span className={b.closing == null ? 'muted small' : 'fin-num'}>
+                    {b.closing == null ? 'no statement loaded' : rm(b.closing)}
+                  </span>
                 </div>
               ))}
               <div className="fin-line fin-line-total">
@@ -386,8 +422,8 @@ function PackView({ companyId }: { companyId: string }) {
         <section className="fin-pane fin-pane-flat">
           <h3>Profit per site (estimate)</h3>
           <p className="muted small">
-            Money collected where Prima knows it (government claims paid), else the month&apos;s invoice; less the guards&apos; cost and shared costs at{' '}
-            {rm(d.health.perGuardCost)} a guard.
+            Money collected where Prima knows it (government claims paid), else the month&apos;s invoice; less the guards&apos; cost and
+            shared costs at {rm(d.health.perGuardCost)} a guard.
           </p>
           {/* P107: a table (search, a loss filter, sortable figures; cards on a phone) in place of the plain table. */}
           <DataTable
@@ -404,17 +440,24 @@ function PackView({ companyId }: { companyId: string }) {
       </div>
       {data.mayReview && (
         <div className="k-card-foot fin-foot-form">
-          <Named label="Review comment"><input
-            className="input"
-            aria-label="Review comment"
-            placeholder="Review comment for the board"
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-          /></Named>
+          <Named label="Review comment">
+            <input
+              className="input"
+              aria-label="Review comment"
+              placeholder="Review comment for the board"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+            />
+          </Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !comment.trim()}
-            onClick={() => act.run(() => api.finControlAction(companyId, 'pack', 'review', { period: d.period, comment }), 'Pack reviewed for the board.')}
+            onClick={() =>
+              act.run(
+                () => api.finControlAction(companyId, 'pack', 'review', { period: d.period, comment }),
+                'Pack reviewed for the board.',
+              )
+            }
           >
             Reviewed for the board
           </button>

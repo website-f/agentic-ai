@@ -3,7 +3,15 @@ import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
 import { ClockCountdownIcon, HandPalmIcon, ListChecksIcon, PlusIcon, StampIcon } from '@phosphor-icons/react';
-import { BRANCH_APPROVER_LABEL, BRANCH_COST_KINDS, BRANCH_COST_LABEL, TERMINATION_LABEL, TERMINATION_STEPS, isOwnerAdmin, type BranchModel } from '@prima/core';
+import {
+  BRANCH_APPROVER_LABEL,
+  BRANCH_COST_KINDS,
+  BRANCH_COST_LABEL,
+  TERMINATION_LABEL,
+  TERMINATION_STEPS,
+  isOwnerAdmin,
+  type BranchModel,
+} from '@prima/core';
 import { api, type BranchBoard, type BranchJv } from '../api';
 import { useApp } from '../App';
 import { Card, Empty, PageHead, Stat, Stats } from '../kit';
@@ -13,6 +21,7 @@ import { ImportButton } from './ImportDrawer';
 import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/biz.css';
+import { rm } from '../money';
 
 /**
  * Branches (V11, V12, V12.1). A branch sits inside its licensed company. The company manager approves each month's
@@ -26,7 +35,6 @@ const MODEL: Record<BranchModel, string> = {
   B: 'Model B: salaried Branch Manager',
   C: 'Model C: company keeps a signed % of net profit',
 };
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** The branch's state in one word, and its tone. */
 function branchState(r: Row): [Tone, string] {
@@ -66,8 +74,21 @@ const BRANCH_COLUMNS: DtColumn<Row>[] = [
   { id: 'manager', label: 'Branch Manager', value: (r) => r.agreement?.managerName ?? '', hideBelow: 1200, phone: 'hidden' },
   { id: 'sites', label: 'Sites', value: (r) => r.sites, sort: 'number', hideBelow: 1200, phone: 'hidden' },
   { id: 'review', label: 'To review', value: (r) => r.queue.length, sort: 'number', render: (r) => todo(r.queue.length) },
-  { id: 'decide', label: 'To decide', value: (r) => r.purchasesAwaiting ?? 0, sort: 'number', render: (r) => todo(r.purchasesAwaiting), phone: 'hidden' },
-  { id: 'keeps', label: 'Company keeps', value: (r) => r.split?.companyShare ?? null, sort: 'money', render: (r) => (r.split ? rm(r.split.companyShare) : '–') },
+  {
+    id: 'decide',
+    label: 'To decide',
+    value: (r) => r.purchasesAwaiting ?? 0,
+    sort: 'number',
+    render: (r) => todo(r.purchasesAwaiting),
+    phone: 'hidden',
+  },
+  {
+    id: 'keeps',
+    label: 'Company keeps',
+    value: (r) => r.split?.companyShare ?? null,
+    sort: 'money',
+    render: (r) => (r.split ? rm(r.split.companyShare) : '–'),
+  },
   {
     id: 'state',
     label: 'Status',
@@ -147,9 +168,26 @@ export function BranchesView() {
         }
       />
       <Stats>
-        <Stat label={`${data.prev} settlements to approve`} value={toApprove} tone={toApprove ? 'warn' : 'ok'} icon={<StampIcon size={16} />} />
-        <Stat label="Settlements held" value={held} tone={held ? 'crit' : 'ok'} note="Agreement, bank, wages or licence" icon={<HandPalmIcon size={16} />} />
-        <Stat label="Branch actions to review" value={waiting} tone={waiting ? 'warn' : 'ok'} note="Done by a branch, checked by the company" icon={<ListChecksIcon size={16} />} />
+        <Stat
+          label={`${data.prev} settlements to approve`}
+          value={toApprove}
+          tone={toApprove ? 'warn' : 'ok'}
+          icon={<StampIcon size={16} />}
+        />
+        <Stat
+          label="Settlements held"
+          value={held}
+          tone={held ? 'crit' : 'ok'}
+          note="Agreement, bank, wages or licence"
+          icon={<HandPalmIcon size={16} />}
+        />
+        <Stat
+          label="Branch actions to review"
+          value={waiting}
+          tone={waiting ? 'warn' : 'ok'}
+          note="Done by a branch, checked by the company"
+          icon={<ListChecksIcon size={16} />}
+        />
         <Stat
           label={`Not reviewed in ${data.rule.reviewDays} days`}
           value={late}
@@ -170,7 +208,8 @@ export function BranchesView() {
               ) : undefined
             }
           >
-            A branch works inside its licensed company under a signed agreement. Propose it here; the company manager approves its settlements.
+            A branch works inside its licensed company under a signed agreement. Propose it here; the company manager approves its
+            settlements.
           </EmptyStart>
         </Card>
       )}
@@ -247,8 +286,14 @@ function BranchDrawer({ row: r, onClose }: { row: Row; onClose: () => void }) {
             </div>
             {sp.model === 'B' ? (
               <div>
-                <dt>{r.agreement?.managerKind === 'partner_company' ? 'Partner company fixed amount, by its invoice (in the costs above)' : 'Branch Manager salary, paid through payroll (in the costs above)'}</dt>
-                <dd>{s.managerSalary ? rm(s.managerSalary.paid) : s.lines?.length ? 'Not on this month' : 'Test figures, no salary line'}</dd>
+                <dt>
+                  {r.agreement?.managerKind === 'partner_company'
+                    ? 'Partner company fixed amount, by its invoice (in the costs above)'
+                    : 'Branch Manager salary, paid through payroll (in the costs above)'}
+                </dt>
+                <dd>
+                  {s.managerSalary ? rm(s.managerSalary.paid) : s.lines?.length ? 'Not on this month' : 'Test figures, no salary line'}
+                </dd>
               </div>
             ) : (
               <div>
@@ -259,7 +304,8 @@ function BranchDrawer({ row: r, onClose }: { row: Row; onClose: () => void }) {
           </dl>
           {r.margin?.low && (
             <div className="notice" data-tone="warn">
-              {r.margin.period}: profit {r.margin.pct == null ? 'with no billing' : `${r.margin.pct}% of billing`}, under {r.lowMarginPct}%. Flagged to the CEO.
+              {r.margin.period}: profit {r.margin.pct == null ? 'with no billing' : `${r.margin.pct}% of billing`}, under {r.lowMarginPct}%.
+              Flagged to the CEO.
             </div>
           )}
           {s.managerSalary && s.managerSalary.paid !== s.managerSalary.signed && (
@@ -269,7 +315,8 @@ function BranchDrawer({ row: r, onClose }: { row: Row; onClose: () => void }) {
           )}
           {sp.shortfall > 0 && (
             <div className="notice" data-tone="warn">
-              Shortfall {rm(sp.shortfall)}: costs ran past the manager's part. Wages are paid in full; the company covers it and records it against the manager.
+              Shortfall {rm(sp.shortfall)}: costs ran past the manager's part. Wages are paid in full; the company covers it and records it
+              against the manager.
             </div>
           )}
           {r.holds.map((h) => (
@@ -324,15 +371,18 @@ function BranchDrawer({ row: r, onClose }: { row: Row; onClose: () => void }) {
             <div className="bz-br-card-top">
               <span>{MODEL[r.agreement.model]}</span>
               <strong className="bz-amt">
-                {r.agreement.model === 'A' && (r.agreement.companyBillingSharePct != null ? `${r.agreement.companyBillingSharePct}%` : 'No % signed')}
-                {r.agreement.model === 'C' && (r.agreement.companyNetProfitSharePct != null ? `${r.agreement.companyNetProfitSharePct}%` : 'No % signed')}
+                {r.agreement.model === 'A' &&
+                  (r.agreement.companyBillingSharePct != null ? `${r.agreement.companyBillingSharePct}%` : 'No % signed')}
+                {r.agreement.model === 'C' &&
+                  (r.agreement.companyNetProfitSharePct != null ? `${r.agreement.companyNetProfitSharePct}%` : 'No % signed')}
                 {r.agreement.model === 'C' && r.agreement.managerSalary != null && ` + salary ${rm(r.agreement.managerSalary)} a month`}
-                {r.agreement.model === 'B' && (r.agreement.managerSalary != null ? `${rm(r.agreement.managerSalary)} a month` : 'No salary signed')}
+                {r.agreement.model === 'B' &&
+                  (r.agreement.managerSalary != null ? `${rm(r.agreement.managerSalary)} a month` : 'No salary signed')}
               </strong>
             </div>
             <div className="bz-sub">
-              v{r.agreement.version} from {dateLabel(r.agreement.effectiveFrom)} · {r.agreement.managerName} ({r.agreement.managerKind === 'employee' ? 'employee' : 'partner company'}) ·{' '}
-              {r.agreement.signedRef}
+              v{r.agreement.version} from {dateLabel(r.agreement.effectiveFrom)} · {r.agreement.managerName} (
+              {r.agreement.managerKind === 'employee' ? 'employee' : 'partner company'}) · {r.agreement.signedRef}
             </div>
           </div>
         ) : (
@@ -371,11 +421,27 @@ function ActionLine({ q, canDecide }: { q: Row['queue'][number]; canDecide: bool
       {canDecide && (
         <>
           <div className="bz-br-inline">
-            <Named label="Note"><input className="input" aria-label="Note" placeholder="Comment (needed to accept or reverse)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
-            <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.reviewBranchAction(a.id, 'accepted', note), 'Accepted.')}>
+            <Named label="Note">
+              <input
+                className="input"
+                aria-label="Note"
+                placeholder="Comment (needed to accept or reverse)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={act.busy || !note.trim()}
+              onClick={() => act.run(() => api.reviewBranchAction(a.id, 'accepted', note), 'Accepted.')}
+            >
               {a.control === 'C' ? 'Approve' : 'Accept'}
             </button>
-            <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.reviewBranchAction(a.id, 'reversed', note), 'Reversed.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || !note.trim()}
+              onClick={() => act.run(() => api.reviewBranchAction(a.id, 'reversed', note), 'Reversed.')}
+            >
               {a.control === 'C' ? 'Refuse' : 'Reverse'}
             </button>
           </div>
@@ -411,7 +477,13 @@ function AgreementForm({ branchId, current, onDone }: { branchId: string; curren
         {model === 'B' ? (
           <label className="field">
             <span className="label">Branch Manager salary, RM a month</span>
-            <input className="input" inputMode="decimal" placeholder="Empty: from the staff record" value={salary} onChange={(e) => setSalary(e.target.value)} />
+            <input
+              className="input"
+              inputMode="decimal"
+              placeholder="Empty: from the staff record"
+              value={salary}
+              onChange={(e) => setSalary(e.target.value)}
+            />
           </label>
         ) : (
           <label className="field">
@@ -474,7 +546,15 @@ function ApproveSettlement({ id }: { id: string }) {
   return (
     <div className="bz-act">
       <div className="bz-br-inline">
-        <Named label="Approval comment"><input className="input" aria-label="Approval comment" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+        <Named label="Approval comment">
+          <input
+            className="input"
+            aria-label="Approval comment"
+            placeholder="Comment (needed)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Named>
         <button
           className="btn btn-primary btn-sm btn-decide-yes"
           disabled={act.busy || note.trim().length < 3}
@@ -488,7 +568,24 @@ function ApproveSettlement({ id }: { id: string }) {
   );
 }
 
-const STATES = ['Johor', 'Kedah', 'Kelantan', 'Melaka', 'Negeri Sembilan', 'Pahang', 'Perak', 'Perlis', 'Pulau Pinang', 'Sabah', 'Sarawak', 'Selangor', 'Terengganu', 'Kuala Lumpur', 'Labuan', 'Putrajaya'];
+const STATES = [
+  'Johor',
+  'Kedah',
+  'Kelantan',
+  'Melaka',
+  'Negeri Sembilan',
+  'Pahang',
+  'Perak',
+  'Perlis',
+  'Pulau Pinang',
+  'Sabah',
+  'Sarawak',
+  'Selangor',
+  'Terengganu',
+  'Kuala Lumpur',
+  'Labuan',
+  'Putrajaya',
+];
 
 function AddBranch({ companies, onClose }: { companies: BranchBoard['canAdd']; onClose: () => void }) {
   const act = useAction();
@@ -496,8 +593,8 @@ function AddBranch({ companies, onClose }: { companies: BranchBoard['canAdd']; o
   return (
     <Drawer title="Propose a new branch" onClose={onClose}>
       <Help className="bz-note">
-        It starts as proposed. You activate it once the signed agreement, KDN and council references, insurance, the SQL project code and a verified company bank
-        account are on record.
+        It starts as proposed. You activate it once the signed agreement, KDN and council references, insurance, the SQL project code and a
+        verified company bank account are on record.
       </Help>
       <div className="bz-form">
         {companies.length > 1 && (
@@ -541,7 +638,8 @@ function AddBranch({ companies, onClose }: { companies: BranchBoard['canAdd']; o
           className="btn btn-primary"
           disabled={act.busy || f.name.trim().length < 3}
           onClick={async () => {
-            if (await act.run(() => api.addBranch(f.companyId, { name: f.name, state: f.state, model: f.model }), 'Branch proposed.')) onClose();
+            if (await act.run(() => api.addBranch(f.companyId, { name: f.name, state: f.state, model: f.model }), 'Branch proposed.'))
+              onClose();
           }}
         >
           Propose
@@ -564,9 +662,20 @@ function SetupPanel({ row: r }: { row: Row }) {
   const act = useAction();
   const b = r.branch;
   const staff = r.role === 'manager' || r.role === 'staff';
-  const [refs, setRefs] = useState({ kdnRef: b.setup?.kdnRef ?? '', premisesRef: b.setup?.premisesRef ?? '', insuranceRef: b.setup?.insuranceRef ?? '' });
+  const [refs, setRefs] = useState({
+    kdnRef: b.setup?.kdnRef ?? '',
+    premisesRef: b.setup?.premisesRef ?? '',
+    insuranceRef: b.setup?.insuranceRef ?? '',
+  });
   const [code, setCode] = useState(b.setup?.sqlProjectCode ?? '');
-  const [acct, setAcct] = useState({ kind: 'company_branch_bank', holder: r.companyName, bank: '', last4: '', ssmRegNo: '', signatories: '' });
+  const [acct, setAcct] = useState({
+    kind: 'company_branch_bank',
+    holder: r.companyName,
+    bank: '',
+    last4: '',
+    ssmRegNo: '',
+    signatories: '',
+  });
   const [verifyNote, setVerifyNote] = useState('');
   const [activateNote, setActivateNote] = useState('');
   return (
@@ -614,15 +723,29 @@ function SetupPanel({ row: r }: { row: Row }) {
                     {a.last4 ? ` · ${a.bank} …${a.last4}` : ''}
                   </span>
                 </div>
-                {a.verifiedBy ? <Chip tone="ok">Verified by {a.verifiedBy}</Chip> : !r.finance && <Chip tone="warn">Finance to verify</Chip>}
+                {a.verifiedBy ? (
+                  <Chip tone="ok">Verified by {a.verifiedBy}</Chip>
+                ) : (
+                  !r.finance && <Chip tone="warn">Finance to verify</Chip>
+                )}
               </div>
               {!a.verifiedBy && r.finance && (
                 <div className="bz-br-inline">
-                  <Named label="Checked against"><input className="input" aria-label="Checked against" placeholder="Checked against (bank letter)" value={verifyNote} onChange={(e) => setVerifyNote(e.target.value)} /></Named>
+                  <Named label="Checked against">
+                    <input
+                      className="input"
+                      aria-label="Checked against"
+                      placeholder="Checked against (bank letter)"
+                      value={verifyNote}
+                      onChange={(e) => setVerifyNote(e.target.value)}
+                    />
+                  </Named>
                   <button
                     className="btn btn-sm"
                     disabled={act.busy || verifyNote.trim().length < 3}
-                    onClick={() => act.run(() => api.branchAct(b.id, 'verify_account', { accountId: a.id, note: verifyNote }), 'Account verified.')}
+                    onClick={() =>
+                      act.run(() => api.branchAct(b.id, 'verify_account', { accountId: a.id, note: verifyNote }), 'Account verified.')
+                    }
                   >
                     Verify
                   </button>
@@ -650,11 +773,19 @@ function SetupPanel({ row: r }: { row: Row }) {
             </label>
           </div>
           <div className="bz-actions">
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.branchAct(b.id, 'setup', refs), 'Papers saved.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.branchAct(b.id, 'setup', refs), 'Papers saved.')}
+            >
               Save papers
             </button>
             {r.role === 'manager' && (
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.branchAct(b.id, 'setup', { legalEmployerConfirmed: true }), 'Employer confirmed.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() => act.run(() => api.branchAct(b.id, 'setup', { legalEmployerConfirmed: true }), 'Employer confirmed.')}
+              >
                 Confirm {r.companyName} is the employer
               </button>
             )}
@@ -687,7 +818,13 @@ function SetupPanel({ row: r }: { row: Row }) {
                 </label>
                 <label className="field">
                   <span className="label">Last 4 digits only</span>
-                  <input className="input" inputMode="numeric" maxLength={4} value={acct.last4} onChange={(e) => setAcct({ ...acct, last4: e.target.value })} />
+                  <input
+                    className="input"
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={acct.last4}
+                    onChange={(e) => setAcct({ ...acct, last4: e.target.value })}
+                  />
                 </label>
                 <label className="field bz-span">
                   <span className="label">Named signatories</span>
@@ -703,7 +840,11 @@ function SetupPanel({ row: r }: { row: Row }) {
             )}
           </div>
           <div className="bz-actions">
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.branchAct(b.id, 'add_account', acct), 'Account added; Finance verifies it.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.branchAct(b.id, 'add_account', acct), 'Account added; Finance verifies it.')}
+            >
               Add account
             </button>
           </div>
@@ -711,8 +852,20 @@ function SetupPanel({ row: r }: { row: Row }) {
       )}
       {r.finance && (
         <div className="bz-br-inline">
-          <Named label="SQL Account project code"><input className="input" aria-label="SQL Account project code" placeholder="SQL Account project code" value={code} onChange={(e) => setCode(e.target.value)} /></Named>
-          <button className="btn btn-sm" disabled={act.busy || code.trim().length < 2} onClick={() => act.run(() => api.branchAct(b.id, 'project_code', { code }), 'Project code set.')}>
+          <Named label="SQL Account project code">
+            <input
+              className="input"
+              aria-label="SQL Account project code"
+              placeholder="SQL Account project code"
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+            />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || code.trim().length < 2}
+            onClick={() => act.run(() => api.branchAct(b.id, 'project_code', { code }), 'Project code set.')}
+          >
             Set project code
           </button>
         </div>
@@ -720,7 +873,15 @@ function SetupPanel({ row: r }: { row: Row }) {
       {r.role === 'manager' && r.status === 'proposed' && (
         <div className="bz-act">
           <div className="bz-br-inline">
-            <Named label="Activation comment"><input className="input" aria-label="Activation comment" placeholder="Comment (needed)" value={activateNote} onChange={(e) => setActivateNote(e.target.value)} /></Named>
+            <Named label="Activation comment">
+              <input
+                className="input"
+                aria-label="Activation comment"
+                placeholder="Comment (needed)"
+                value={activateNote}
+                onChange={(e) => setActivateNote(e.target.value)}
+              />
+            </Named>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || r.activationGaps.length > 0 || activateNote.trim().length < 3}
@@ -748,7 +909,12 @@ const STATUS_LABEL: Record<string, string> = {
 const SALARIED_STATUS_LABEL: Record<string, string> = { validated: 'Validated, Finance Director to decide the payout' };
 
 const LINE_KINDS = ['billing', 'credit_note', 'true_up', ...BRANCH_COST_KINDS] as const;
-const LINE_LABEL: Record<string, string> = { billing: 'Invoice billed (excl. SST)', credit_note: 'Credit note (negative)', true_up: 'True-up for an earlier month', ...BRANCH_COST_LABEL };
+const LINE_LABEL: Record<string, string> = {
+  billing: 'Invoice billed (excl. SST)',
+  credit_note: 'Credit note (negative)',
+  true_up: 'True-up for an earlier month',
+  ...BRANCH_COST_LABEL,
+};
 
 function MonthsPanel({ row: r }: { row: Row }) {
   const [prep, setPrep] = useState<string | null>(null);
@@ -784,7 +950,11 @@ function MonthLine({ row: r, m, onCorrect }: { row: Row; m: Row['months'][number
   const salaried = !!m.noPayout || !!m.payout || r.agreement?.model === 'B';
   const [amount, setAmount] = useState('0');
   const label =
-    (salaried && m.status === 'paid' ? (m.payout && m.payout.amount > 0 ? `Payout ${rm(m.payout.amount)} approved by the Finance Director` : 'Closed, nothing paid out') : undefined) ??
+    (salaried && m.status === 'paid'
+      ? m.payout && m.payout.amount > 0
+        ? `Payout ${rm(m.payout.amount)} approved by the Finance Director`
+        : 'Closed, nothing paid out'
+      : undefined) ??
     (salaried ? SALARIED_STATUS_LABEL[m.status] : undefined) ??
     STATUS_LABEL[m.status] ??
     m.status;
@@ -833,23 +1003,55 @@ function MonthLine({ row: r, m, onCorrect }: { row: Row; m: Row['months'][number
           </button>
         </div>
       )}
-      {((m.status === 'draft' && manager) || (m.status === 'approved' && r.finance) || (m.status === 'validated' && (salaried ? r.canDecidePayout : r.finance))) && (
+      {((m.status === 'draft' && manager) ||
+        (m.status === 'approved' && r.finance) ||
+        (m.status === 'validated' && (salaried ? r.canDecidePayout : r.finance))) && (
         <div className="bz-act">
           {m.status === 'validated' && salaried && (
-            <Named label="Payout amount"><input className="input" aria-label="Payout amount" placeholder="Payout (RM), 0 when nothing is paid out" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
+            <Named label="Payout amount">
+              <input
+                className="input"
+                aria-label="Payout amount"
+                placeholder="Payout (RM), 0 when nothing is paid out"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </Named>
           )}
           {m.status === 'validated' && (!salaried || Number(amount) > 0) && (
-            <Named label="Bank reference"><input className="input" aria-label="Bank reference" placeholder="Bank reference of the payment" value={bankRef} onChange={(e) => setBankRef(e.target.value)} /></Named>
+            <Named label="Bank reference">
+              <input
+                className="input"
+                aria-label="Bank reference"
+                placeholder="Bank reference of the payment"
+                value={bankRef}
+                onChange={(e) => setBankRef(e.target.value)}
+              />
+            </Named>
           )}
-          <Named label="Comment"><input className="input" aria-label="Comment" placeholder="Comment or reason (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Comment">
+            <input
+              className="input"
+              aria-label="Comment"
+              placeholder="Comment or reason (needed)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <div className="bz-actions">
             {m.status === 'approved' && !m.legacy && (
-              <button className="btn btn-sm btn-primary" disabled={act.busy || note.trim().length < 5} onClick={() => act.run(() => api.branchSettlementAct(m.id, 'validate', { note }), 'Validated.')}>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={act.busy || note.trim().length < 5}
+                onClick={() => act.run(() => api.branchSettlementAct(m.id, 'validate', { note }), 'Validated.')}
+              >
                 Agreed to SQL Account
               </button>
             )}
             {m.status === 'validated' && !salaried && (
               <button
+                data-step="money"
                 className="btn btn-sm btn-primary"
                 disabled={act.busy || note.trim().length < 3 || bankRef.trim().length < 3}
                 onClick={() => act.run(() => api.branchSettlementAct(m.id, 'paid', { bankRef, note }), 'Payment recorded.')}
@@ -859,15 +1061,22 @@ function MonthLine({ row: r, m, onCorrect }: { row: Row; m: Row['months'][number
             )}
             {m.status === 'validated' && salaried && (
               <button
+                data-step="money"
                 className="btn btn-sm btn-primary btn-decide-yes"
                 disabled={act.busy || note.trim().length < 3 || amount.trim() === '' || (Number(amount) > 0 && bankRef.trim().length < 3)}
-                onClick={() => act.run(() => api.branchSettlementAct(m.id, 'paid', { note, bankRef, amount: Number(amount) }), 'Payout decided.')}
+                onClick={() =>
+                  act.run(() => api.branchSettlementAct(m.id, 'paid', { note, bankRef, amount: Number(amount) }), 'Payout decided.')
+                }
               >
                 {Number(amount) > 0 ? 'Approve payout' : 'Close month (nothing paid out)'}
               </button>
             )}
             {(m.status === 'draft' || m.status === 'approved') && (
-              <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 5} onClick={() => act.run(() => api.branchSettlementAct(m.id, 'return', { reason: note }), 'Returned.')}>
+              <button
+                className="btn btn-sm btn-decide-no"
+                disabled={act.busy || note.trim().length < 5}
+                onClick={() => act.run(() => api.branchSettlementAct(m.id, 'return', { reason: note }), 'Returned.')}
+              >
                 Return for correction
               </button>
             )}
@@ -898,8 +1107,8 @@ function PrepareMonth({ row: r, period: initial, onDone }: { row: Row; period: s
   return (
     <div className="bz-act">
       <Help className="bz-note">
-        Every line cites its SQL Account document (invoice, credit note, bill or journal) or payroll reference. Billing lines name a site of this branch with a signed
-        contract; one invoice belongs to one branch month.
+        Every line cites its SQL Account document (invoice, credit note, bill or journal) or payroll reference. Billing lines name a site of
+        this branch with a signed contract; one invoice belongs to one branch month.
       </Help>
       <div className="bz-form">
         <label className="field" htmlFor="bm-period">
@@ -926,24 +1135,40 @@ function PrepareMonth({ row: r, period: initial, onDone }: { row: Row; period: s
       {salaried && (
         <Help className="bz-note">
           Salaried branch: the month carries the Branch Manager's salary on its own line
-          {r.agreement?.managerSalary != null ? ` (signed: ${rm(r.agreement.managerSalary)} a month)` : ''}. It comes from the approved staff pay run, or add a
-          &quot;Branch Manager salary&quot; line citing the payroll. Approved purchases that were bought are added by themselves.
+          {r.agreement?.managerSalary != null ? ` (signed: ${rm(r.agreement.managerSalary)} a month)` : ''}. It comes from the approved
+          staff pay run, or add a &quot;Branch Manager salary&quot; line citing the payroll. Approved purchases that were bought are added
+          by themselves.
         </Help>
       )}
       <ol className="bz-br-lines">
         {lines.map((l, i) => (
           <li key={i} className="bz-br-line">
-            <Named label={`Line ${i + 1} kind`}><Select className="select" aria-label={`Line ${i + 1} kind`} value={l.kind} onChange={(e) => set(i, 'kind', e.target.value)}>
-              {LINE_KINDS.filter((k) => salaried || k !== 'manager_salary').map((k) => (
-                <option key={k} value={k}>
-                  {LINE_LABEL[k]}
-                </option>
-              ))}
-            </Select></Named>
-            <Named label={`Line ${i + 1} reference`}><input className="input" aria-label={`Line ${i + 1} reference`} placeholder="SQL doc / payroll ref" value={l.ref} onChange={(e) => set(i, 'ref', e.target.value)} /></Named>
+            <Named label={`Line ${i + 1} kind`}>
+              <Select className="select" aria-label={`Line ${i + 1} kind`} value={l.kind} onChange={(e) => set(i, 'kind', e.target.value)}>
+                {LINE_KINDS.filter((k) => salaried || k !== 'manager_salary').map((k) => (
+                  <option key={k} value={k}>
+                    {LINE_LABEL[k]}
+                  </option>
+                ))}
+              </Select>
+            </Named>
+            <Named label={`Line ${i + 1} reference`}>
+              <input
+                className="input"
+                aria-label={`Line ${i + 1} reference`}
+                placeholder="SQL doc / payroll ref"
+                value={l.ref}
+                onChange={(e) => set(i, 'ref', e.target.value)}
+              />
+            </Named>
             {l.kind === 'billing' && (
               <Named label={`Line ${i + 1} site`}>
-                <Select className="select" aria-label={`Line ${i + 1} site`} value={l.siteId} onChange={(e) => set(i, 'siteId', e.target.value)}>
+                <Select
+                  className="select"
+                  aria-label={`Line ${i + 1} site`}
+                  value={l.siteId}
+                  onChange={(e) => set(i, 'siteId', e.target.value)}
+                >
                   <option value="">Choose the site</option>
                   {r.siteOptions.map((x) => (
                     <option key={x.id} value={x.id}>
@@ -953,8 +1178,21 @@ function PrepareMonth({ row: r, period: initial, onDone }: { row: Row; period: s
                 </Select>
               </Named>
             )}
-            <Named label={`Line ${i + 1} amount`}><input className="input" aria-label={`Line ${i + 1} amount`} placeholder="RM" inputMode="decimal" value={l.amount} onChange={(e) => set(i, 'amount', e.target.value)} /></Named>
-            <button className="btn btn-sm btn-ghost" aria-label={`Remove line ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
+            <Named label={`Line ${i + 1} amount`}>
+              <input
+                className="input"
+                aria-label={`Line ${i + 1} amount`}
+                placeholder="RM"
+                inputMode="decimal"
+                value={l.amount}
+                onChange={(e) => set(i, 'amount', e.target.value)}
+              />
+            </Named>
+            <button
+              className="btn btn-sm btn-ghost"
+              aria-label={`Remove line ${i + 1}`}
+              onClick={() => setLines(lines.filter((_, j) => j !== i))}
+            >
               Remove
             </button>
           </li>
@@ -999,7 +1237,9 @@ function ClosePanel({ row: r }: { row: Row }) {
   return (
     <section className="bz-sec">
       <h3>Step-in and closing</h3>
-      {!b.stepIn && done.length === 0 && r.status === 'active' && r.role !== 'manager' && <p className="muted small">The company has not stepped in and the branch is not closing.</p>}
+      {!b.stepIn && done.length === 0 && r.status === 'active' && r.role !== 'manager' && (
+        <p className="muted small">The company has not stepped in and the branch is not closing.</p>
+      )}
       {b.stepIn && (
         <p className="bz-note">
           Company stepped in {dateTimeLabel(b.stepIn.at)} by {b.stepIn.by}: {b.stepIn.reason}
@@ -1017,19 +1257,33 @@ function ClosePanel({ row: r }: { row: Row }) {
       )}
       {r.role === 'manager' && r.status !== 'closed' && (
         <div className="bz-act">
-          <Named label="Reason or note"><input className="input" aria-label="Reason or note" placeholder="Reason or note (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Reason or note">
+            <input
+              className="input"
+              aria-label="Reason or note"
+              placeholder="Reason or note (needed)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <div className="bz-actions">
             {(r.status === 'active' || r.status === 'step_in') && (
               <button
                 className="btn btn-sm"
                 disabled={act.busy || note.trim().length < 5}
-                onClick={() => act.run(() => api.branchAct(b.id, r.status === 'step_in' ? 'step_out' : 'step_in', { reason: note }), 'Saved.')}
+                onClick={() =>
+                  act.run(() => api.branchAct(b.id, r.status === 'step_in' ? 'step_out' : 'step_in', { reason: note }), 'Saved.')
+                }
               >
                 {r.status === 'step_in' ? 'Hand back to the branch' : 'Company steps in'}
               </button>
             )}
             {next && (
-              <button className="btn btn-sm btn-danger" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.branchAct(b.id, 'terminate', { step: next, note }), 'Step recorded.')}>
+              <button
+                className="btn btn-sm btn-danger"
+                disabled={act.busy || note.trim().length < 3}
+                onClick={() => act.run(() => api.branchAct(b.id, 'terminate', { step: next, note }), 'Step recorded.')}
+              >
                 {done.length ? `Next: ${TERMINATION_LABEL[next]}` : 'Start closing: notice given'}
               </button>
             )}
@@ -1050,7 +1304,16 @@ function BusinessCasePanel({ row: r }: { row: Row }) {
   const [show, setShow] = useState(false);
   const [note, setNote] = useState('');
   const blankWeeks = () => Array.from({ length: 13 }, (_, i) => ({ week: i + 1, inflow: '', outflow: '' }));
-  const [f, setF] = useState({ sites: '', guards: '', monthlyBilling: '', monthlyCosts: '', startupCost: '', openingCash: '', fundingSource: '', assumptions: '' });
+  const [f, setF] = useState({
+    sites: '',
+    guards: '',
+    monthlyBilling: '',
+    monthlyCosts: '',
+    startupCost: '',
+    openingCash: '',
+    fundingSource: '',
+    assumptions: '',
+  });
   const [weeks, setWeeks] = useState(blankWeeks);
   const num = (v: string) => (v.trim() === '' ? NaN : Number(v));
   const field = (k: keyof typeof f, label: string) => (
@@ -1063,7 +1326,11 @@ function BusinessCasePanel({ row: r }: { row: Row }) {
     <section className="bz-sec">
       <div className="bz-sec-head">
         <h3>Business case and 13-week cash</h3>
-        {bc ? <Chip tone={bc.reviewedBy ? 'ok' : 'warn'}>{bc.reviewedBy ? `v${bc.version} reviewed` : `v${bc.version} to review`}</Chip> : <Chip tone="warn">None</Chip>}
+        {bc ? (
+          <Chip tone={bc.reviewedBy ? 'ok' : 'warn'}>{bc.reviewedBy ? `v${bc.version} reviewed` : `v${bc.version} to review`}</Chip>
+        ) : (
+          <Chip tone="warn">None</Chip>
+        )}
       </div>
       <p className="bz-note">The company&apos;s own estimates. They are not payments or approvals of spending.</p>
       {bc && (
@@ -1129,13 +1396,26 @@ function BusinessCasePanel({ row: r }: { row: Row }) {
           </div>
           {bc.summary.firstShortWeek && (
             <div className="notice" data-tone="warn">
-              Cash runs short from week {bc.summary.firstShortWeek} (lowest {rm(bc.summary.lowest)}). The Finance review must say how it is covered.
+              Cash runs short from week {bc.summary.firstShortWeek} (lowest {rm(bc.summary.lowest)}). The Finance review must say how it is
+              covered.
             </div>
           )}
           {r.finance && !bc.reviewedBy && (
             <div className="bz-br-inline">
-              <Named label="Business case review comment"><input className="input" aria-label="Business case review comment" placeholder="Review comment (what you checked)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
-              <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.branchAct(b.id, 'review_business_case', { note }), 'Business case reviewed.')}>
+              <Named label="Business case review comment">
+                <input
+                  className="input"
+                  aria-label="Business case review comment"
+                  placeholder="Review comment (what you checked)"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </Named>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || note.trim().length < 3}
+                onClick={() => act.run(() => api.branchAct(b.id, 'review_business_case', { note }), 'Business case reviewed.')}
+              >
                 Mark reviewed
               </button>
             </div>
@@ -1238,7 +1518,16 @@ function TreasuryPanel({ row: r }: { row: Row }) {
   const act = useAction();
   const b = r.branch;
   const t = r.treasury!;
-  const [f, setF] = useState({ on: '', bankBalance: '', statementRef: '', floatHeld: '', payrollDueOn: '', payrollDueAmount: '', payrollRef: '', paymentsDue7d: '' });
+  const [f, setF] = useState({
+    on: '',
+    bankBalance: '',
+    statementRef: '',
+    floatHeld: '',
+    payrollDueOn: '',
+    payrollDueAmount: '',
+    payrollRef: '',
+    paymentsDue7d: '',
+  });
   const [limit, setLimit] = useState({ amount: '', reason: '' });
   const tone = t.state === 'ok' ? 'ok' : t.state === 'attention' ? 'warn' : 'neutral';
   const label = t.state === 'ok' ? 'Fine' : t.state === 'attention' ? 'Needs attention' : 'Unknown';
@@ -1271,7 +1560,11 @@ function TreasuryPanel({ row: r }: { row: Row }) {
           </div>
           <div>
             <dt>Next payroll</dt>
-            <dd>{t.latest.payrollDueOn ? `${rm(t.latest.payrollDueAmount ?? 0)} on ${dateLabel(t.latest.payrollDueOn)} (${t.latest.payrollRef})` : 'Not recorded'}</dd>
+            <dd>
+              {t.latest.payrollDueOn
+                ? `${rm(t.latest.payrollDueAmount ?? 0)} on ${dateLabel(t.latest.payrollDueOn)} (${t.latest.payrollRef})`
+                : 'Not recorded'}
+            </dd>
           </div>
           <div>
             <dt>Other payments due in 7 days</dt>
@@ -1289,7 +1582,12 @@ function TreasuryPanel({ row: r }: { row: Row }) {
             </label>
             <label className="field">
               <span className="label">Bank balance (RM)</span>
-              <input className="input" inputMode="decimal" value={f.bankBalance} onChange={(e) => setF({ ...f, bankBalance: e.target.value })} />
+              <input
+                className="input"
+                inputMode="decimal"
+                value={f.bankBalance}
+                onChange={(e) => setF({ ...f, bankBalance: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Bank statement reference</span>
@@ -1297,7 +1595,12 @@ function TreasuryPanel({ row: r }: { row: Row }) {
             </label>
             <label className="field">
               <span className="label">Cash float held (RM)</span>
-              <input className="input" inputMode="decimal" value={f.floatHeld} onChange={(e) => setF({ ...f, floatHeld: e.target.value })} />
+              <input
+                className="input"
+                inputMode="decimal"
+                value={f.floatHeld}
+                onChange={(e) => setF({ ...f, floatHeld: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Next payroll date</span>
@@ -1305,7 +1608,12 @@ function TreasuryPanel({ row: r }: { row: Row }) {
             </label>
             <label className="field">
               <span className="label">Payroll amount due (RM)</span>
-              <input className="input" inputMode="decimal" value={f.payrollDueAmount} onChange={(e) => setF({ ...f, payrollDueAmount: e.target.value })} />
+              <input
+                className="input"
+                inputMode="decimal"
+                value={f.payrollDueAmount}
+                onChange={(e) => setF({ ...f, payrollDueAmount: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Payroll run or JA pay summary ref</span>
@@ -1313,7 +1621,12 @@ function TreasuryPanel({ row: r }: { row: Row }) {
             </label>
             <label className="field">
               <span className="label">Other payments due in 7 days (RM)</span>
-              <input className="input" inputMode="decimal" value={f.paymentsDue7d} onChange={(e) => setF({ ...f, paymentsDue7d: e.target.value })} />
+              <input
+                className="input"
+                inputMode="decimal"
+                value={f.paymentsDue7d}
+                onChange={(e) => setF({ ...f, paymentsDue7d: e.target.value })}
+              />
             </label>
           </div>
           <div className="bz-actions">
@@ -1344,19 +1657,31 @@ function TreasuryPanel({ row: r }: { row: Row }) {
       )}
       {r.role === 'manager' && r.status !== 'closed' && (
         <div className="bz-br-inline">
-          <Named label="Float limit"><input
-            className="input"
-            aria-label="Float limit"
-            placeholder={r.floatLimit ? `Float limit (now ${rm(r.floatLimit.amount)})` : 'Cash float limit (RM)'}
-            inputMode="decimal"
-            value={limit.amount}
-            onChange={(e) => setLimit({ ...limit, amount: e.target.value })}
-          /></Named>
-          <Named label="Float limit reason"><input className="input" aria-label="Float limit reason" placeholder="Reason" value={limit.reason} onChange={(e) => setLimit({ ...limit, reason: e.target.value })} /></Named>
+          <Named label="Float limit">
+            <input
+              className="input"
+              aria-label="Float limit"
+              placeholder={r.floatLimit ? `Float limit (now ${rm(r.floatLimit.amount)})` : 'Cash float limit (RM)'}
+              inputMode="decimal"
+              value={limit.amount}
+              onChange={(e) => setLimit({ ...limit, amount: e.target.value })}
+            />
+          </Named>
+          <Named label="Float limit reason">
+            <input
+              className="input"
+              aria-label="Float limit reason"
+              placeholder="Reason"
+              value={limit.reason}
+              onChange={(e) => setLimit({ ...limit, reason: e.target.value })}
+            />
+          </Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !limit.amount.trim() || limit.reason.trim().length < 3}
-            onClick={() => act.run(() => api.branchAct(b.id, 'float_limit', { amount: Number(limit.amount), reason: limit.reason }), 'Float limit set.')}
+            onClick={() =>
+              act.run(() => api.branchAct(b.id, 'float_limit', { amount: Number(limit.amount), reason: limit.reason }), 'Float limit set.')
+            }
           >
             Set float limit
           </button>
@@ -1378,11 +1703,23 @@ function SalaryForm({ row: r }: { row: Row }) {
       <div className="bz-form">
         <label className="field">
           <span className="label">From month</span>
-          <input className="input" type="month" aria-label="Salary from month" value={f.effectiveFrom.slice(0, 7)} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value ? `${e.target.value}-01` : '' })} />
+          <input
+            className="input"
+            type="month"
+            aria-label="Salary from month"
+            value={f.effectiveFrom.slice(0, 7)}
+            onChange={(e) => setF({ ...f, effectiveFrom: e.target.value ? `${e.target.value}-01` : '' })}
+          />
         </label>
         <label className="field">
           <span className="label">Monthly salary (RM)</span>
-          <input className="input" aria-label="Monthly salary" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Monthly salary"
+            inputMode="decimal"
+            value={f.amount}
+            onChange={(e) => setF({ ...f, amount: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Reason</span>
@@ -1390,14 +1727,24 @@ function SalaryForm({ row: r }: { row: Row }) {
         </label>
       </div>
       <p className="bz-note">
-        {r.agreement?.model === 'C' ? 'Model C: the salary is a branch cost before the profit split. 0 ends it. ' : ''}Starts on the first day of the month, never in a settled
-        month. Update the signed agreement to match.
+        {r.agreement?.model === 'C' ? 'Model C: the salary is a branch cost before the profit split. 0 ends it. ' : ''}Starts on the first
+        day of the month, never in a settled month. Update the signed agreement to match.
       </p>
       <div className="bz-actions">
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !f.effectiveFrom || f.amount.trim() === '' || f.reason.trim().length < 5}
-          onClick={() => act.run(() => api.branchAct(r.branch.id, 'manager_salary', { effectiveFrom: f.effectiveFrom, amount: Number(f.amount), reason: f.reason }), 'Salary set.')}
+          onClick={() =>
+            act.run(
+              () =>
+                api.branchAct(r.branch.id, 'manager_salary', {
+                  effectiveFrom: f.effectiveFrom,
+                  amount: Number(f.amount),
+                  reason: f.reason,
+                }),
+              'Salary set.',
+            )
+          }
         >
           Set salary
         </button>
@@ -1418,23 +1765,42 @@ function FeeForm({ row: r }: { row: Row }) {
       <div className="bz-form">
         <label className="field">
           <span className="label">From month</span>
-          <input className="input" type="month" aria-label="From month" value={f.effectiveFrom.slice(0, 7)} onChange={(e) => setF({ ...f, effectiveFrom: e.target.value ? `${e.target.value}-01` : '' })} />
+          <input
+            className="input"
+            type="month"
+            aria-label="From month"
+            value={f.effectiveFrom.slice(0, 7)}
+            onChange={(e) => setF({ ...f, effectiveFrom: e.target.value ? `${e.target.value}-01` : '' })}
+          />
         </label>
         <label className="field">
           <span className="label">Company fee, % of {of}</span>
-          <input className="input" aria-label="Fee percentage" inputMode="decimal" value={f.pct} onChange={(e) => setF({ ...f, pct: e.target.value })} />
+          <input
+            className="input"
+            aria-label="Fee percentage"
+            inputMode="decimal"
+            value={f.pct}
+            onChange={(e) => setF({ ...f, pct: e.target.value })}
+          />
         </label>
         <label className="field">
           <span className="label">Reason</span>
           <input className="input" aria-label="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
         </label>
       </div>
-      <p className="bz-note">Starts on the first day of the month, never in a settled month. Update the signed agreement with the Branch Manager to match.</p>
+      <p className="bz-note">
+        Starts on the first day of the month, never in a settled month. Update the signed agreement with the Branch Manager to match.
+      </p>
       <div className="bz-actions">
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !f.effectiveFrom || f.pct.trim() === '' || f.reason.trim().length < 5}
-          onClick={() => act.run(() => api.branchAct(r.branch.id, 'fee', { effectiveFrom: f.effectiveFrom, pct: Number(f.pct), reason: f.reason }), 'Management fee set.')}
+          onClick={() =>
+            act.run(
+              () => api.branchAct(r.branch.id, 'fee', { effectiveFrom: f.effectiveFrom, pct: Number(f.pct), reason: f.reason }),
+              'Management fee set.',
+            )
+          }
         >
           Set fee
         </button>
@@ -1453,7 +1819,13 @@ const JV_STAFF_COLUMNS: DtColumn<JvStaff>[] = [
   { id: 'no', label: 'Staff number', value: (p) => p.staffNo, phone: 'sub' },
   { id: 'role', label: 'Role', value: (p) => p.role, translate: true },
   { id: 'status', label: 'Status', value: (p) => p.status, translate: true },
-  { id: 'pay', label: 'Basic pay', value: (p) => p.basicPay ?? null, sort: 'money', render: (p) => (p.basicPay != null ? rm(p.basicPay) : '–') },
+  {
+    id: 'pay',
+    label: 'Basic pay',
+    value: (p) => p.basicPay ?? null,
+    sort: 'money',
+    render: (p) => (p.basicPay != null ? rm(p.basicPay) : '–'),
+  },
 ];
 const JV_STAFF_FILTERS: DtFilter<JvStaff>[] = [
   { id: 'role', label: 'Role', value: (p) => p.role },
@@ -1468,7 +1840,13 @@ const JV_PURCHASE_COLUMNS: DtColumn<JvPurchase>[] = [
   { id: 'supplier', label: 'Supplier', value: (p) => p.supplier, phone: 'sub' },
   { id: 'invoice', label: 'Invoice number', value: (p) => p.invoiceRef, hideBelow: 1200, phone: 'hidden' },
   { id: 'by', label: 'Recorded by', value: (p) => p.by, hideBelow: 1100, phone: 'hidden' },
-  { id: 'amount', label: 'Amount', value: (p) => p.amount, sort: 'money', render: (p) => <strong className="bz-amt">{rm(p.amount)}</strong> },
+  {
+    id: 'amount',
+    label: 'Amount',
+    value: (p) => p.amount,
+    sort: 'money',
+    render: (p) => <strong className="bz-amt">{rm(p.amount)}</strong>,
+  },
 ];
 const openQuery = (p: JvPurchase) => p.queries.find((q) => !q.answer);
 const JV_PURCHASE_FILTERS: DtFilter<JvPurchase>[] = [
@@ -1503,11 +1881,15 @@ function JvPanel({ row: r }: { row: Row }) {
     <section className="bz-sec">
       <div className="bz-sec-head">
         <h3>JV branch: staff, pay and purchases</h3>
-        {d.openQueries > 0 && <Chip tone="warn">{d.openQueries} question{d.openQueries === 1 ? '' : 's'} open</Chip>}
+        {d.openQueries > 0 && (
+          <Chip tone="warn">
+            {d.openQueries} question{d.openQueries === 1 ? '' : 's'} open
+          </Chip>
+        )}
       </div>
       <Help className="bz-note">
-        The Branch Manager runs this branch: buys from any supplier, sets branch staff pay and decides their leave. The company and HR see the records and may ask
-        questions. Staff stay employed by the licensed company. Firearms and ammunition go through Arms Control.
+        The Branch Manager runs this branch: buys from any supplier, sets branch staff pay and decides their leave. The company and HR see
+        the records and may ask questions. Staff stay employed by the licensed company. Firearms and ammunition go through Arms Control.
       </Help>
       <h4>Staff ({d.staff.length})</h4>
       {d.staff.length ? (
@@ -1528,7 +1910,12 @@ function JvPanel({ row: r }: { row: Row }) {
           <div className="bz-form">
             <label className="field">
               <span className="label">Staff member</span>
-              <Select className="select" aria-label="Staff member" value={pf.personId} onChange={(e) => setPf({ ...pf, personId: e.target.value })}>
+              <Select
+                className="select"
+                aria-label="Staff member"
+                value={pf.personId}
+                onChange={(e) => setPf({ ...pf, personId: e.target.value })}
+              >
                 <option value="">Choose staff</option>
                 {d.staff
                   .filter((p) => p.role === 'office' && p.status === 'active')
@@ -1541,18 +1928,38 @@ function JvPanel({ row: r }: { row: Row }) {
             </label>
             <label className="field">
               <span className="label">New basic pay (RM)</span>
-              <input className="input" aria-label="New basic pay" inputMode="decimal" value={pf.to} onChange={(e) => setPf({ ...pf, to: e.target.value })} />
+              <input
+                className="input"
+                aria-label="New basic pay"
+                inputMode="decimal"
+                value={pf.to}
+                onChange={(e) => setPf({ ...pf, to: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Pay starts on</span>
-              <input className="input" type="date" aria-label="Pay starts on" value={pf.effectiveOn} onChange={(e) => setPf({ ...pf, effectiveOn: e.target.value })} />
+              <input
+                className="input"
+                type="date"
+                aria-label="Pay starts on"
+                value={pf.effectiveOn}
+                onChange={(e) => setPf({ ...pf, effectiveOn: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Reason</span>
-              <input className="input" aria-label="Pay reason" value={pf.reason} onChange={(e) => setPf({ ...pf, reason: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Pay reason"
+                value={pf.reason}
+                onChange={(e) => setPf({ ...pf, reason: e.target.value })}
+              />
             </label>
           </div>
-          <Help className="bz-note">Applies without company approval; the company and HR see it. Guard pay stays in the JA app; your own pay goes through the company.</Help>
+          <Help className="bz-note">
+            Applies without company approval; the company and HR see it. Guard pay stays in the JA app; your own pay goes through the
+            company.
+          </Help>
           <div className="bz-actions">
             <button
               className="btn btn-primary btn-sm"
@@ -1624,11 +2031,28 @@ function JvPanel({ row: r }: { row: Row }) {
                 )}
                 {canAct && (
                   <div className="bz-br-inline">
-                    <Named label={d.canAnswer ? 'Answer' : 'Question'}><input className="input" aria-label={d.canAnswer ? 'Answer' : 'Question'} placeholder={d.canAnswer ? 'Your answer' : 'Ask about this purchase'} value={ask[p.id] ?? ''} onChange={(e) => setAsk({ ...ask, [p.id]: e.target.value })} /></Named>
+                    <Named label={d.canAnswer ? 'Answer' : 'Question'}>
+                      <input
+                        className="input"
+                        aria-label={d.canAnswer ? 'Answer' : 'Question'}
+                        placeholder={d.canAnswer ? 'Your answer' : 'Ask about this purchase'}
+                        value={ask[p.id] ?? ''}
+                        onChange={(e) => setAsk({ ...ask, [p.id]: e.target.value })}
+                      />
+                    </Named>
                     <button
                       className="btn btn-sm"
                       disabled={act.busy || (ask[p.id] ?? '').trim().length < 3}
-                      onClick={() => act.run(() => api.branchAct(r.branch.id, d.canAnswer ? 'purchase_answer' : 'purchase_query', { purchaseId: p.id, text: ask[p.id] }), d.canAnswer ? 'Answer sent.' : 'Question sent.')}
+                      onClick={() =>
+                        act.run(
+                          () =>
+                            api.branchAct(r.branch.id, d.canAnswer ? 'purchase_answer' : 'purchase_query', {
+                              purchaseId: p.id,
+                              text: ask[p.id],
+                            }),
+                          d.canAnswer ? 'Answer sent.' : 'Question sent.',
+                        )
+                      }
                     >
                       {d.canAnswer ? 'Answer' : 'Ask'}
                     </button>
@@ -1647,11 +2071,22 @@ function JvPanel({ row: r }: { row: Row }) {
           <div className="bz-form">
             <label className="field">
               <span className="label">Invoice date</span>
-              <input className="input" type="date" aria-label="Invoice date" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} />
+              <input
+                className="input"
+                type="date"
+                aria-label="Invoice date"
+                value={f.on}
+                onChange={(e) => setF({ ...f, on: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Supplier</span>
-              <input className="input" aria-label="Supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Supplier"
+                value={f.supplier}
+                onChange={(e) => setF({ ...f, supplier: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">What was bought</span>
@@ -1669,18 +2104,31 @@ function JvPanel({ row: r }: { row: Row }) {
             </label>
             <label className="field">
               <span className="label">Amount (RM)</span>
-              <input className="input" aria-label="Amount" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Amount"
+                inputMode="decimal"
+                value={f.amount}
+                onChange={(e) => setF({ ...f, amount: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Supplier invoice number</span>
-              <input className="input" aria-label="Invoice reference" value={f.invoiceRef} onChange={(e) => setF({ ...f, invoiceRef: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Invoice reference"
+                value={f.invoiceRef}
+                onChange={(e) => setF({ ...f, invoiceRef: e.target.value })}
+              />
             </label>
           </div>
           <div className="bz-actions">
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || !f.on || !f.supplier.trim() || !f.item.trim() || !f.amount.trim() || !f.invoiceRef.trim()}
-              onClick={() => act.run(() => api.branchAct(r.branch.id, 'purchase', { ...f, amount: Number(f.amount) }), 'Purchase recorded.')}
+              onClick={() =>
+                act.run(() => api.branchAct(r.branch.id, 'purchase', { ...f, amount: Number(f.amount) }), 'Purchase recorded.')
+              }
             >
               Record purchase
             </button>
@@ -1711,14 +2159,27 @@ const salariedColumns = (STATE: Record<string, string>): DtColumn<JvPurchase>[] 
     ),
     phone: 'title',
   },
-  { id: 'category', label: 'Category', value: (p) => (p.category === 'expense' ? 'Expense' : 'Purchase'), translate: true, hideBelow: 1200, phone: 'hidden' },
+  {
+    id: 'category',
+    label: 'Category',
+    value: (p) => (p.category === 'expense' ? 'Expense' : 'Purchase'),
+    translate: true,
+    hideBelow: 1200,
+    phone: 'hidden',
+  },
   { id: 'kind', label: 'Kind', value: (p) => p.kind, translate: true, hideBelow: 1100, phone: 'hidden' },
   { id: 'supplier', label: 'Supplier', value: (p) => p.supplier, phone: 'sub' },
   { id: 'ref', label: 'Reference', value: (p) => p.approval!.quoteRef, hideBelow: 1200, phone: 'hidden' },
   { id: 'by', label: 'Asked by', value: (p) => p.approval!.requestedBy, hideBelow: 1100 },
   { id: 'on', label: 'Date', value: (p) => p.approval!.requestedAt.slice(0, 10), sort: 'date' },
   { id: 'state', label: 'Status', value: (p) => requestState(p, STATE), translate: true },
-  { id: 'amount', label: 'Amount', value: requestAmount, sort: 'money', render: (p) => <strong className="bz-amt">{rm(requestAmount(p))}</strong> },
+  {
+    id: 'amount',
+    label: 'Amount',
+    value: requestAmount,
+    sort: 'money',
+    render: (p) => <strong className="bz-amt">{rm(requestAmount(p))}</strong>,
+  },
 ];
 const salariedFilters = (STATE: Record<string, string>, d: BranchJv): DtFilter<JvPurchase>[] => [
   {
@@ -1778,9 +2239,9 @@ function SalariedPanel({ row: r }: { row: Row }) {
       </div>
       <Help className="bz-note">
         The company runs this branch. The Branch Manager is paid a fixed amount
-        {d.managerSalary != null ? ` of ${rm(d.managerSalary)} a month` : ''} (an employee through payroll, a partner company by its invoice), with no share of
-        the result. Purchases and expenses follow the approval style below, which the Finance Director sets. Staff pay and leave follow the company&apos;s usual
-        approvals. Firearms and ammunition go through Arms Control.
+        {d.managerSalary != null ? ` of ${rm(d.managerSalary)} a month` : ''} (an employee through payroll, a partner company by its
+        invoice), with no share of the result. Purchases and expenses follow the approval style below, which the Finance Director sets.
+        Staff pay and leave follow the company&apos;s usual approvals. Firearms and ammunition go through Arms Control.
       </Help>
       <h4>Purchase and expense requests</h4>
       {requests.length ? (
@@ -1810,7 +2271,15 @@ function SalariedPanel({ row: r }: { row: Row }) {
                 {notes && <span className="bz-row-meta">{notes}</span>}
                 {d.actionFor[p.id] && (
                   <div className="bz-br-inline">
-                    <Named label="Decision comment"><input className="input" aria-label="Decision comment" placeholder="Comment or reason (needed)" value={note[p.id] ?? ''} onChange={(e) => setNote({ ...note, [p.id]: e.target.value })} /></Named>
+                    <Named label="Decision comment">
+                      <input
+                        className="input"
+                        aria-label="Decision comment"
+                        placeholder="Comment or reason (needed)"
+                        value={note[p.id] ?? ''}
+                        onChange={(e) => setNote({ ...note, [p.id]: e.target.value })}
+                      />
+                    </Named>
                     <button
                       className="btn btn-sm btn-primary"
                       disabled={act.busy || (note[p.id] ?? '').trim().length < 3}
@@ -1845,13 +2314,49 @@ function SalariedPanel({ row: r }: { row: Row }) {
                 )}
                 {a.status === 'approved' && d.canRecordBought && (
                   <div className="bz-br-inline">
-                    <Named label="Invoice date"><input className="input" type="date" aria-label="Invoice date" value={i.on} onChange={(e) => setInv({ ...inv, [p.id]: { ...i, on: e.target.value } })} /></Named>
-                    <Named label="Invoiced amount"><input className="input" aria-label="Invoiced amount" inputMode="decimal" placeholder="Invoiced amount (RM)" value={i.amount} onChange={(e) => setInv({ ...inv, [p.id]: { ...i, amount: e.target.value } })} /></Named>
-                    <Named label="Invoice number"><input className="input" aria-label="Invoice number" placeholder={p.category === 'expense' ? 'Invoice or receipt number' : 'Supplier invoice number'} value={i.invoiceRef} onChange={(e) => setInv({ ...inv, [p.id]: { ...i, invoiceRef: e.target.value } })} /></Named>
+                    <Named label="Invoice date">
+                      <input
+                        className="input"
+                        type="date"
+                        aria-label="Invoice date"
+                        value={i.on}
+                        onChange={(e) => setInv({ ...inv, [p.id]: { ...i, on: e.target.value } })}
+                      />
+                    </Named>
+                    <Named label="Invoiced amount">
+                      <input
+                        className="input"
+                        aria-label="Invoiced amount"
+                        inputMode="decimal"
+                        placeholder="Invoiced amount (RM)"
+                        value={i.amount}
+                        onChange={(e) => setInv({ ...inv, [p.id]: { ...i, amount: e.target.value } })}
+                      />
+                    </Named>
+                    <Named label="Invoice number">
+                      <input
+                        className="input"
+                        aria-label="Invoice number"
+                        placeholder={p.category === 'expense' ? 'Invoice or receipt number' : 'Supplier invoice number'}
+                        value={i.invoiceRef}
+                        onChange={(e) => setInv({ ...inv, [p.id]: { ...i, invoiceRef: e.target.value } })}
+                      />
+                    </Named>
                     <button
                       className="btn btn-sm btn-primary"
                       disabled={act.busy || !i.on || !i.amount.trim() || i.invoiceRef.trim().length < 2}
-                      onClick={() => act.run(() => api.branchAct(r.branch.id, 'purchase_bought', { purchaseId: p.id, on: i.on, amount: Number(i.amount), invoiceRef: i.invoiceRef }), 'Invoice recorded.')}
+                      onClick={() =>
+                        act.run(
+                          () =>
+                            api.branchAct(r.branch.id, 'purchase_bought', {
+                              purchaseId: p.id,
+                              on: i.on,
+                              amount: Number(i.amount),
+                              invoiceRef: i.invoiceRef,
+                            }),
+                          'Invoice recorded.',
+                        )
+                      }
                     >
                       Record invoice
                     </button>
@@ -1871,14 +2376,24 @@ function SalariedPanel({ row: r }: { row: Row }) {
           <div className="bz-form">
             <label className="field">
               <span className="label">Purchase or expense</span>
-              <select className="select" aria-label="Purchase or expense" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+              <select
+                className="select"
+                aria-label="Purchase or expense"
+                value={f.category}
+                onChange={(e) => setF({ ...f, category: e.target.value })}
+              >
                 <option value="purchase">Purchase (goods to buy)</option>
                 <option value="expense">Expense (a service or cost to pay)</option>
               </select>
             </label>
             <label className="field">
               <span className="label">{exp ? 'Who is to be paid' : 'Supplier'}</span>
-              <input className="input" aria-label="Supplier" value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Supplier"
+                value={f.supplier}
+                onChange={(e) => setF({ ...f, supplier: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">{exp ? 'What the expense is for' : 'What is to be bought'}</span>
@@ -1896,18 +2411,34 @@ function SalariedPanel({ row: r }: { row: Row }) {
             </label>
             <label className="field">
               <span className="label">{exp ? 'Estimated amount (RM)' : 'Quoted amount (RM)'}</span>
-              <input className="input" aria-label="Quoted amount" inputMode="decimal" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Quoted amount"
+                inputMode="decimal"
+                value={f.amount}
+                onChange={(e) => setF({ ...f, amount: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">{exp ? 'Quotation or estimate reference' : 'Supplier quotation number'}</span>
-              <input className="input" aria-label="Quotation number" value={f.quoteRef} onChange={(e) => setF({ ...f, quoteRef: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Quotation number"
+                value={f.quoteRef}
+                onChange={(e) => setF({ ...f, quoteRef: e.target.value })}
+              />
             </label>
           </div>
           <div className="bz-actions">
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || !f.supplier.trim() || !f.item.trim() || !f.amount.trim() || !f.quoteRef.trim()}
-              onClick={() => act.run(() => api.branchAct(r.branch.id, 'purchase_request', { ...f, amount: Number(f.amount) }), 'Request sent to the company manager.')}
+              onClick={() =>
+                act.run(
+                  () => api.branchAct(r.branch.id, 'purchase_request', { ...f, amount: Number(f.amount) }),
+                  'Request sent to the company manager.',
+                )
+              }
             >
               Send request
             </button>
@@ -1935,14 +2466,24 @@ function ApprovalStyle({ row: r, d }: { row: Row; d: BranchJv }) {
     <>
       <label className="field">
         <span className="label">{label}: consent step</span>
-        <select className="select" aria-label={`${label} consent step`} value={f[k].consent} onChange={(e) => setF({ ...f, [k]: { ...f[k], consent: e.target.value } })}>
+        <select
+          className="select"
+          aria-label={`${label} consent step`}
+          value={f[k].consent}
+          onChange={(e) => setF({ ...f, [k]: { ...f[k], consent: e.target.value } })}
+        >
           <option value="company_manager">Company manager consents first</option>
           <option value="none">No consent step</option>
         </select>
       </label>
       <label className="field">
         <span className="label">{label}: approver</span>
-        <Select className="select" aria-label={`${label} approver`} value={f[k].approver} onChange={(e) => setF({ ...f, [k]: { ...f[k], approver: e.target.value } })}>
+        <Select
+          className="select"
+          aria-label={`${label} approver`}
+          value={f[k].approver}
+          onChange={(e) => setF({ ...f, [k]: { ...f[k], approver: e.target.value } })}
+        >
           {Object.entries(BRANCH_APPROVER_LABEL).map(([v, l]) => (
             <option key={v} value={v}>
               {l} approves
@@ -1952,7 +2493,13 @@ function ApprovalStyle({ row: r, d }: { row: Row; d: BranchJv }) {
       </label>
       <label className="field">
         <span className="label">{label}: no approval needed up to (RM), 0 for none</span>
-        <input className="input" aria-label={`${label} no-approval limit`} inputMode="decimal" value={f[k].noApprovalUpTo} onChange={(e) => setF({ ...f, [k]: { ...f[k], noApprovalUpTo: e.target.value } })} />
+        <input
+          className="input"
+          aria-label={`${label} no-approval limit`}
+          inputMode="decimal"
+          value={f[k].noApprovalUpTo}
+          onChange={(e) => setF({ ...f, [k]: { ...f[k], noApprovalUpTo: e.target.value } })}
+        />
       </label>
     </>
   );
@@ -1963,7 +2510,11 @@ function ApprovalStyle({ row: r, d }: { row: Row; d: BranchJv }) {
         <li>Purchases: {say(p.purchase)}.</li>
         <li>Expenses: {say(p.expense)}.</li>
         <li>Payout decided by the {p.payout === 'fd' ? 'Finance Director' : 'Finance Director or CEO'}.</li>
-        <li>{d.approvalPolicySet ? `Set by ${d.approvalPolicySet.by}: ${d.approvalPolicySet.reason}` : 'Default style; the Finance Director can change it.'}</li>
+        <li>
+          {d.approvalPolicySet
+            ? `Set by ${d.approvalPolicySet.by}: ${d.approvalPolicySet.reason}`
+            : 'Default style; the Finance Director can change it.'}
+        </li>
       </ul>
       {d.canSetApproval && (
         <details className="bz-br-more">
@@ -1973,17 +2524,29 @@ function ApprovalStyle({ row: r, d }: { row: Row; d: BranchJv }) {
             {rule('expense', 'Expenses')}
             <label className="field">
               <span className="label">Payout decided by</span>
-              <select className="select" aria-label="Payout decided by" value={f.payout} onChange={(e) => setF({ ...f, payout: e.target.value })}>
+              <select
+                className="select"
+                aria-label="Payout decided by"
+                value={f.payout}
+                onChange={(e) => setF({ ...f, payout: e.target.value })}
+              >
                 <option value="fd">Finance Director decides the payout</option>
                 <option value="fd_or_ceo">Finance Director or CEO decides the payout</option>
               </select>
             </label>
             <label className="field">
               <span className="label">Reason</span>
-              <input className="input" aria-label="Approval style reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Approval style reason"
+                value={f.reason}
+                onChange={(e) => setF({ ...f, reason: e.target.value })}
+              />
             </label>
           </div>
-          <Help className="bz-note">Applies to new requests. Requests already sent keep the style they were sent with. Nobody approves their own request.</Help>
+          <Help className="bz-note">
+            Applies to new requests. Requests already sent keep the style they were sent with. Nobody approves their own request.
+          </Help>
           <div className="bz-actions">
             <button
               className="btn btn-primary btn-sm"

@@ -13,7 +13,8 @@ function fresh() {
   return { ds, svc, user };
 }
 
-const good = 'name,kind,registrar,expiresOn\nsynthetic-one.example,domain,Synthetic Registrar,01/12/2027\n"synthetic-two.example",Domain,"Registrar, Synthetic",2027-06-30\n';
+const good =
+  'name,kind,registrar,expiresOn\nsynthetic-one.example,domain,Synthetic Registrar,01/12/2027\n"synthetic-two.example",Domain,"Registrar, Synthetic",2027-06-30\n';
 
 describe('CSV', () => {
   it('reads quotes, commas inside quotes, doubled quotes and CRLF', () => {
@@ -56,7 +57,12 @@ describe('import', () => {
 
   it('refuses dates that are not on the calendar', async () => {
     const { svc, user } = fresh();
-    const p = await svc.orgImport.preview(user('u-it-mgr'), 'itDomain', null, 'name,kind,registrar,expiresOn\nsynthetic-d.example,domain,R,30/02/2027\nsynthetic-e.example,domain,R,2027-13-01\nsynthetic-f.example,domain,R,29/02/2028\n');
+    const p = await svc.orgImport.preview(
+      user('u-it-mgr'),
+      'itDomain',
+      null,
+      'name,kind,registrar,expiresOn\nsynthetic-d.example,domain,R,30/02/2027\nsynthetic-e.example,domain,R,2027-13-01\nsynthetic-f.example,domain,R,29/02/2028\n',
+    );
     expect(p.rows.map((r) => r.ok)).toEqual([false, false, true]);
     expect(p.rows[0].problems.join(' ')).toMatch(/not a real date/);
   });
@@ -66,7 +72,9 @@ describe('import', () => {
     const it = user('u-it-mgr');
     const p = await svc.orgImport.preview(it, 'itDomain', null, good);
     expect(p.canImport).toBe(true);
-    await expect(svc.orgImport.commit(it, 'itDomain', null, good + 'extra.example,domain,X\n', p.fingerprint)).rejects.toThrow(/changed since the preview/);
+    await expect(svc.orgImport.commit(it, 'itDomain', null, good + 'extra.example,domain,X\n', p.fingerprint)).rejects.toThrow(
+      /changed since the preview/,
+    );
     const r = await svc.orgImport.commit(it, 'itDomain', null, good, p.fingerprint, { backup: 'Backup checked 14 Nov (mock)' });
     expect(r.rows).toBe(2);
     expect(r.recordIds).toHaveLength(2);
@@ -106,7 +114,9 @@ describe('import', () => {
     expect(r.counts).toEqual({ inFile: 2, loaded: 2, refused: 0, ignoredColumns: [] });
     const next = 'name,kind,registrar\nsynthetic-three.example,domain,R\n';
     const p2 = await svc.orgImport.preview(it, 'itDomain', null, next);
-    await expect(svc.orgImport.commit(it, 'itDomain', null, next, p2.fingerprint, { backup: 'Same backup (mock)' })).rejects.toThrow(/waiting for the CEO/);
+    await expect(svc.orgImport.commit(it, 'itDomain', null, next, p2.fingerprint, { backup: 'Same backup (mock)' })).rejects.toThrow(
+      /waiting for the CEO/,
+    );
     const home = await svc.orgImport.homeItems(ceo);
     expect(home[0].title).toMatch(/1 bulk load/);
     expect(home[0].detail).toMatch(/2 loaded of 2/);

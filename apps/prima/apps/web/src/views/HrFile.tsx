@@ -1,5 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { HIRING_DOC_LABEL, HOSPITAL_DOC_LABEL, HOSPITAL_STAGE_LABEL, LEAVE_LABEL, type HospitalClaimStage, type ProofInput } from '@prima/core';
+import {
+  HIRING_DOC_LABEL,
+  HOSPITAL_DOC_LABEL,
+  HOSPITAL_STAGE_LABEL,
+  LEAVE_LABEL,
+  type HospitalClaimStage,
+  type ProofInput,
+} from '@prima/core';
 import { api, type GuardProfile, type HiringDocKind } from '../api';
 import { Chip, ErrorNotice, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { Steps, type StepState } from '../kit';
@@ -53,11 +60,13 @@ export function HiringChecklist({ d }: { d: GuardProfile }) {
           <div>
             <div>Medical certificates (MC)</div>
             <div className="muted small">
-              {h.mc.total} on record, {h.mc.withDoc} with the MC uploaded, {h.mc.approved} approved{h.mc.waiting ? `, ${h.mc.waiting} waiting` : ''}. Approved
-              by the {h.mc.approver}.
+              {h.mc.total} on record, {h.mc.withDoc} with the MC uploaded, {h.mc.approved} approved
+              {h.mc.waiting ? `, ${h.mc.waiting} waiting` : ''}. Approved by the {h.mc.approver}.
             </div>
           </div>
-          <Chip tone={mcGap ? 'crit' : h.mc.waiting ? 'warn' : 'ok'}>{mcGap ? `${mcGap} without MC` : h.mc.waiting ? 'Waiting' : 'Complete'}</Chip>
+          <Chip tone={mcGap ? 'crit' : h.mc.waiting ? 'warn' : 'ok'}>
+            {mcGap ? `${mcGap} without MC` : h.mc.waiting ? 'Waiting' : 'Complete'}
+          </Chip>
         </div>
       </div>
       <div className="pp-bar">
@@ -115,7 +124,11 @@ const STAGE_TONE: Record<HospitalClaimStage, 'info' | 'warn' | 'ok' | 'crit'> = 
   paid: 'ok',
   rejected: 'crit',
 };
-const NEXT_STAGE: Partial<Record<HospitalClaimStage, HospitalClaimStage>> = { collecting: 'submitted', submitted: 'approved', approved: 'paid' };
+const NEXT_STAGE: Partial<Record<HospitalClaimStage, HospitalClaimStage>> = {
+  collecting: 'submitted',
+  submitted: 'approved',
+  approved: 'paid',
+};
 const STAGE_ORDER: HospitalClaimStage[] = ['collecting', 'submitted', 'approved', 'paid'];
 
 /** Where the claim is, drawn as steps; a rejected claim stops after it was sent. */
@@ -127,7 +140,10 @@ function claimSteps(stage: HospitalClaimStage): { label: string; state: StepStat
       { label: HOSPITAL_STAGE_LABEL.rejected, state: 'stopped' },
     ];
   const at = STAGE_ORDER.indexOf(stage);
-  return STAGE_ORDER.map((s, i) => ({ label: HOSPITAL_STAGE_LABEL[s], state: i < at || (s === 'paid' && stage === 'paid') ? 'done' : i === at ? 'now' : 'todo' }));
+  return STAGE_ORDER.map((s, i) => ({
+    label: HOSPITAL_STAGE_LABEL[s],
+    state: i < at || (s === 'paid' && stage === 'paid') ? 'done' : i === at ? 'now' : 'todo',
+  }));
 }
 
 /** Hospitalisation: the claim papers and where the claim is, one card per stay. */
@@ -195,7 +211,11 @@ function HospitalClaimCard({ q, canEdit }: { q: GuardProfile['leave']['requests'
                     Add
                   </button>
                   {x.item === 'GUARANTEE_LETTER' && (
-                    <button className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => update({ item: x.item, status: 'not_needed' })}>
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      disabled={act.busy}
+                      onClick={() => update({ item: x.item, status: 'not_needed' })}
+                    >
                       Not needed
                     </button>
                   )}

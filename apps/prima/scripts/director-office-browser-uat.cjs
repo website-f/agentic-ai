@@ -7,41 +7,89 @@ const { createServer } = require('node:http');
 const { readFileSync, mkdirSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { chromium } = require('playwright');
-const S = resolve(process.argv[2] || 'director-office-uat');
+const S = require('./browser-shots.cjs').shotDir('director-office');
 mkdirSync(S, { recursive: true });
 const html = readFileSync(resolve(__dirname, '../apps/web/dist-demo/index.html'));
 let failed = 0;
-const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`); };
+const step = (name, ok) => {
+  if (!ok) failed++;
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`);
+};
 (async () => {
-  const server = createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end(html); });
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+    res.end(html);
+  });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const origin = `http://127.0.0.1:${server.address().port}`;
   const b = await chromium.launch();
-  for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
+  for (const viewport of [
+    { width: 1280, height: 900 },
+    { width: 390, height: 844 },
+  ]) {
     const w = viewport.width;
     const ctx = await b.newContext({ viewport, serviceWorkers: 'block' });
     await ctx.route('**/*', (r) => (new URL(r.request().url()).origin === origin ? r.continue() : r.abort()));
-    const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
+    const p = await ctx.newPage();
+    require('./phone-tabs.cjs')(p);
     const errors = [];
     p.on('pageerror', (e) => errors.push(e.message));
     p.on('dialog', (d) => d.accept());
     await p.goto(origin);
     const as = async (id) => {
-      await p.evaluate((u) => { localStorage.setItem('prima-demo-user', u); localStorage.setItem('prima.lang', 'en'); }, id);
+      await p.evaluate((u) => {
+        localStorage.setItem('prima-demo-user', u);
+        localStorage.setItem('prima.lang', 'en');
+      }, id);
       await p.reload();
       await p.locator('main, .page, h1').first().waitFor({ timeout: 30000 });
       const ok = p.getByRole('button', { name: 'I agree and will keep it confidential' });
-      if (await ok.waitFor({ state: 'visible', timeout: 2500 }).then(() => true, () => false)) await ok.click();
+      if (
+        await ok.waitFor({ state: 'visible', timeout: 2500 }).then(
+          () => true,
+          () => false,
+        )
+      )
+        await ok.click();
       await p.waitForTimeout(800);
     };
     const nav = async (name) => {
       // The first screen of a sign-in is already open on a phone (it sits on the bottom bar, not in More).
-      if ((await p.locator('h1').first().innerText().catch(() => '')).trim() === name) return;
-      const visible = async () => { for (const x of await p.getByRole('button', { name, exact: true }).all()) if (await x.isVisible()) return x; return null; };
+      if (
+        (
+          await p
+            .locator('h1')
+            .first()
+            .innerText()
+            .catch(() => '')
+        ).trim() === name
+      )
+        return;
+      const visible = async () => {
+        for (const x of await p.getByRole('button', { name, exact: true }).all()) if (await x.isVisible()) return x;
+        return null;
+      };
       let btn = await visible();
-      if (!btn) { const more = p.getByRole('button', { name: 'More', exact: true }); if (await more.count()) { await more.last().click(); await p.waitForTimeout(600); } btn = await visible(); }
-      if (!btn) for (const h of await p.locator('[data-nav-section]').all()) { if (!(await h.isVisible()) || (await h.getAttribute('aria-expanded')) === 'true') continue; await h.click(); await p.waitForTimeout(200); btn = await visible(); if (btn) break; }
-      if (!btn) { await p.screenshot({ path: `${S}/nav-missing-${name.replace(/\W+/g, '-')}.png` }); throw new Error('No visible button ' + name); }
+      if (!btn) {
+        const more = p.getByRole('button', { name: 'More', exact: true });
+        if (await more.count()) {
+          await more.last().click();
+          await p.waitForTimeout(600);
+        }
+        btn = await visible();
+      }
+      if (!btn)
+        for (const h of await p.locator('[data-nav-section]').all()) {
+          if (!(await h.isVisible()) || (await h.getAttribute('aria-expanded')) === 'true') continue;
+          await h.click();
+          await p.waitForTimeout(200);
+          btn = await visible();
+          if (btn) break;
+        }
+      if (!btn) {
+        await p.screenshot({ path: `${S}/nav-missing-${name.replace(/\W+/g, '-')}.png` });
+        throw new Error('No visible button ' + name);
+      }
       await btn.click({ timeout: 3000 }).catch(() => btn.evaluate((e) => e.click()));
       await p.waitForTimeout(1500);
     };
@@ -52,7 +100,13 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
     await nav('Director Office');
     await p.getByText('This week', { exact: true }).first().waitFor({ timeout: 15000 });
     const weekY = (await p.getByRole('heading', { name: 'This week' }).first().boundingBox())?.y ?? Infinity;
-    const tenderY = (await p.getByRole('heading', { name: /^Tenders/ }).first().boundingBox())?.y ?? -1;
+    const tenderY =
+      (
+        await p
+          .getByRole('heading', { name: /^Tenders/ })
+          .first()
+          .boundingBox()
+      )?.y ?? -1;
     step(`${w}: Director Office shows the week before the tenders`, weekY < tenderY);
     await p.screenshot({ path: `${S}/${w}-01-doa-desk.png` });
 
@@ -93,4 +147,7 @@ const step = (name, ok) => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FA
   await b.close();
   server.close();
   process.exitCode = failed ? 1 : 0;
-})().catch((e) => { console.error(e); process.exit(1); });
+})().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

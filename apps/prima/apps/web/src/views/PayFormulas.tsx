@@ -6,7 +6,7 @@ import { api, type JaPayLearn, type PayFormulaBoard, type PayFormulaSaveInput } 
 import { Chip, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { SopHelp } from '../sop/SopHelp';
-
+import { rm } from '../money';
 
 /**
  * Pay formulas (Fauzan, 5 Nov 2026): the ACT Director sets the guard salary formula for the whole group, a region, a
@@ -21,15 +21,25 @@ type Amounts = Formula['amounts'];
 type Scope = PayFormulaBoard['uses'][number]['use']['scope'];
 
 const KIND: Record<Kind, string> = { guard_shift: 'Guard salary (shift)', driver_ot: 'Driver overtime', staff_ot: 'Staff overtime' };
-const SCOPE: Record<Scope, string> = { group: 'Whole group', region: 'Region', company: 'Company', site: 'Site', post: 'Post at a site', person: 'One guard (own shift terms)' };
-const SCOPES: Record<Kind, Scope[]> = { guard_shift: ['group', 'region', 'company', 'site', 'post', 'person'], driver_ot: ['group', 'region', 'company'], staff_ot: ['group', 'region', 'company'] };
+const SCOPE: Record<Scope, string> = {
+  group: 'Whole group',
+  region: 'Region',
+  company: 'Company',
+  site: 'Site',
+  post: 'Post at a site',
+  person: 'One guard (own shift terms)',
+};
+const SCOPES: Record<Kind, Scope[]> = {
+  guard_shift: ['group', 'region', 'company', 'site', 'post', 'person'],
+  driver_ot: ['group', 'region', 'company'],
+  staff_ot: ['group', 'region', 'company'],
+};
 const STATUS: Record<Formula['status'], [string, 'ok' | 'warn' | 'crit' | 'info']> = {
   draft: ['Waiting for the ACT Director', 'warn'],
   live: ['Set live', 'ok'],
   rejected: ['Sent back', 'crit'],
   withdrawn: ['Withdrawn', 'info'],
 };
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const nextMonth = (m: string) => {
   const [y, mo] = m.split('-').map(Number);
   return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
@@ -56,9 +66,9 @@ export function PayFormulasView() {
         <h1>Pay formulas</h1>
         <Help>
           <p>
-            How guard salary and driver overtime are counted. The ACT Director sets each formula and decides where it is used: the whole group, a
-            region, a company or a site. The narrowest one wins. The ACT team can prepare amount changes for the Director. Group leadership sees
-            everything here.
+            How guard salary and driver overtime are counted. The ACT Director sets each formula and decides where it is used: the whole
+            group, a region, a company or a site. The narrowest one wins. The ACT team can prepare amount changes for the Director. Group
+            leadership sees everything here.
           </p>
           <p>
             {data.role === 'director'
@@ -70,8 +80,8 @@ export function PayFormulasView() {
                 : 'You can see the formulas. ACT sets them.'}
           </p>
           <p>
-            Test data. The amounts are placeholders (minimum wage, no allowances) until ACT sets the real ones. The ACT Director&apos;s amounts are
-            saved as chosen; labour law points are flagged here and to the CEO. A formula counts pay; it does not pay anyone.
+            Test data. The amounts are placeholders (minimum wage, no allowances) until ACT sets the real ones. The ACT Director&apos;s
+            amounts are saved as chosen; labour law points are flagged here and to the CEO. A formula counts pay; it does not pay anyone.
           </p>
         </Help>
         <div className="row" style={{ marginTop: 8 }}>
@@ -79,7 +89,8 @@ export function PayFormulasView() {
         </div>
         {!data.ready && (
           <p className="notice" data-tone="warn">
-            Pay formulas are not switched on in this database yet. Nothing can be saved until the pay formulas module is installed with approval.
+            Pay formulas are not switched on in this database yet. Nothing can be saved until the pay formulas module is installed with
+            approval.
           </p>
         )}
       </div>
@@ -158,7 +169,10 @@ function amountSummary(kind: Kind, a: Amounts): string {
           ? `paid by the hour${a.hourlyRate ? ` at ${rm(a.hourlyRate)}` : ''}`
           : `count of days, full month ${a.fullMonthDays} days`
     } · ${base}`;
-  const extras = [a.otMealAllowance ? `meal ${rm(a.otMealAllowance)} after ${a.mealAfterHours} hours` : '', a.outstationPerNight ? `outstation ${rm(a.outstationPerNight)} a night` : '']
+  const extras = [
+    a.otMealAllowance ? `meal ${rm(a.otMealAllowance)} after ${a.mealAfterHours} hours` : '',
+    a.outstationPerNight ? `outstation ${rm(a.outstationPerNight)} a night` : '',
+  ]
     .filter(Boolean)
     .join(' · ');
   return `${base}${extras ? ` · ${extras}` : ''}`;
@@ -167,13 +181,25 @@ function amountSummary(kind: Kind, a: Amounts): string {
 /** P107: whether a formula counts pay this month, for the Formulas table ('' for drafts, sent back and withdrawn). */
 function inForceText(r: Row, month: string): string {
   const f = r.formula;
-  return r.inForce ? 'In force this month' : f.status === 'live' && f.effectiveFrom > month ? 'Starts later' : f.status === 'live' ? 'Replaced' : '';
+  return r.inForce
+    ? 'In force this month'
+    : f.status === 'live' && f.effectiveFrom > month
+      ? 'Starts later'
+      : f.status === 'live'
+        ? 'Replaced'
+        : '';
 }
 
 /** P107: the Formulas table's columns; the rest of each formula (FormulaBody) sits under its row. */
 function formulaColumns(month: string): DtColumn<Row>[] {
   return [
-    { id: 'name', label: 'Name', value: (r) => r.formula.name, render: (r) => <span style={{ fontWeight: 600 }}>{r.formula.name}</span>, phone: 'title' },
+    {
+      id: 'name',
+      label: 'Name',
+      value: (r) => r.formula.name,
+      render: (r) => <span style={{ fontWeight: 600 }}>{r.formula.name}</span>,
+      phone: 'title',
+    },
     { id: 'code', label: 'Code', value: (r) => `${r.formula.code} v${r.formula.version}`, phone: 'sub' },
     { id: 'kind', label: 'Kind', value: (r) => KIND[r.formula.kind], translate: true },
     { id: 'from', label: 'From', value: (r) => r.formula.effectiveFrom, sort: 'date', render: (r) => r.formula.effectiveFrom },
@@ -204,7 +230,13 @@ function FormulaCard({ r, data, onEdit }: { r: Row; data: PayFormulaBoard; onEdi
           </div>
           <div className="muted small">
             {KIND[f.kind]} · from {f.effectiveFrom}
-            {r.inForce ? ' · in force this month' : f.status === 'live' && f.effectiveFrom > data.month ? ' · starts later' : f.status === 'live' ? ' · replaced' : ''}
+            {r.inForce
+              ? ' · in force this month'
+              : f.status === 'live' && f.effectiveFrom > data.month
+                ? ' · starts later'
+                : f.status === 'live'
+                  ? ' · replaced'
+                  : ''}
           </div>
         </div>
         <Chip tone={tone}>{label}</Chip>
@@ -235,7 +267,9 @@ function FormulaBody({ r, data, onEdit }: { r: Row; data: PayFormulaBoard; onEdi
       {usedAt.length > 0 && <div className="small">Used for: {usedAt.join(', ')}</div>}
       <div className="muted small">
         Prepared by {f.preparedBy} {dateTimeLabel(f.preparedAt)}: {f.reason}
-        {f.decidedBy && f.decidedById !== f.preparedById ? ` · ${label} by ${f.decidedBy}${f.decisionNote ? `: ${f.decisionNote}` : ''}` : ''}
+        {f.decidedBy && f.decidedById !== f.preparedById
+          ? ` · ${label} by ${f.decidedBy}${f.decisionNote ? `: ${f.decisionNote}` : ''}`
+          : ''}
       </div>
       {flags.length > 0 && (
         <div className="notice" data-tone="warn" style={{ margin: 0 }}>
@@ -264,19 +298,41 @@ function FormulaBody({ r, data, onEdit }: { r: Row; data: PayFormulaBoard; onEdi
           </button>
         )}
         {r.mine && data.ready && f.status === 'draft' && (
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.withdrawPayFormula(f.id), 'Withdrawn.')}>
+          <button
+            data-step="final"
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() => act.run(() => api.withdrawPayFormula(f.id), 'Withdrawn.')}
+          >
             Withdraw
           </button>
         )}
       </div>
       {deciding && (
         <>
-          <Named label="Reason for your decision"><input className="input" style={{ width: '100%', boxSizing: 'border-box' }} aria-label="Reason for your decision" placeholder="Reason for your decision (required)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Reason for your decision">
+            <input
+              className="input"
+              style={{ width: '100%', boxSizing: 'border-box' }}
+              aria-label="Reason for your decision"
+              placeholder="Reason for your decision (required)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <div className="row" style={{ gap: 6 }}>
-            <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => act.run(() => api.decidePayFormula(f.id, true, note), 'Set. The formula is live from its month.')}>
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.decidePayFormula(f.id, true, note), 'Set. The formula is live from its month.')}
+            >
               Set it live
             </button>
-            <button className="btn btn-sm btn-decide-no" disabled={act.busy} onClick={() => act.run(() => api.decidePayFormula(f.id, false, note), 'Sent back.')}>
+            <button
+              className="btn btn-sm btn-decide-no"
+              disabled={act.busy}
+              onClick={() => act.run(() => api.decidePayFormula(f.id, false, note), 'Sent back.')}
+            >
               Send back
             </button>
             <button className="btn btn-sm btn-ghost" onClick={() => setDeciding(false)}>
@@ -298,7 +354,8 @@ function Worked({ example, kind }: { example: Row['example']; kind: Kind }) {
         {kind === 'guard_shift'
           ? 'A full month: every normal working day, no rest days or public holidays worked.'
           : 'Example: 20 overtime hours on working days and 2 rest days worked.'}{' '}
-        Daily rate {rm(example.dailyRate)} (basic / 26), hourly rate {rm(example.hourlyRate)} (daily / normal hours), {example.otHours} overtime hours.
+        Daily rate {rm(example.dailyRate)} (basic / 26), hourly rate {rm(example.hourlyRate)} (daily / normal hours), {example.otHours}{' '}
+        overtime hours.
       </div>
       <div className="table-wrap" tabIndex={0}>
         <table>
@@ -344,7 +401,12 @@ const NUM_FIELDS: { k: keyof Amounts; label: string; step: string; kinds: Kind[]
   { k: 'otRestDayRate', label: 'Overtime, rest day (x hourly)', step: '0.1', kinds: ['guard_shift', 'driver_ot', 'staff_ot'] },
   { k: 'otPublicHolidayRate', label: 'Overtime, public holiday (x hourly)', step: '0.1', kinds: ['guard_shift', 'driver_ot', 'staff_ot'] },
   { k: 'restDayDays', label: 'Rest day worked (extra days’ wages)', step: '0.5', kinds: ['guard_shift', 'driver_ot', 'staff_ot'] },
-  { k: 'publicHolidayDays', label: 'Public holiday worked (extra days’ wages)', step: '0.5', kinds: ['guard_shift', 'driver_ot', 'staff_ot'] },
+  {
+    k: 'publicHolidayDays',
+    label: 'Public holiday worked (extra days’ wages)',
+    step: '0.5',
+    kinds: ['guard_shift', 'driver_ot', 'staff_ot'],
+  },
   { k: 'fixedOtHoursPerMonth', label: 'Fixed overtime (hours a month, 0 = none)', step: '0.5', kinds: ['guard_shift'] },
   { k: 'dailyRate', label: 'Daily-rated guard: RM a day (0 = monthly basic)', step: '0.01', kinds: ['guard_shift'] },
   { k: 'otMealAllowance', label: 'Overtime meal allowance (RM a day, 0 = none)', step: '0.01', kinds: ['driver_ot', 'staff_ot'] },
@@ -353,14 +415,60 @@ const NUM_FIELDS: { k: keyof Amounts; label: string; step: string; kinds: Kind[]
 ];
 
 const BLANK: Record<Kind, Amounts> = {
-  guard_shift: { basicMonthly: 1700, normalHoursPerDay: 7.5, workDaysPerWeek: 6, otNormalRate: 1.5, otRestDayRate: 2, otPublicHolidayRate: 3, restDayDays: 1, publicHolidayDays: 2, fixedAllowances: [], shiftHours: 12, restHours: 2, restRelieved: true, fullMonthDays: 26, multiSite: 'main_site', holidaysArePaidDays: true, deductShortDays: true, epfOnRestHolidayPay: false },
-  driver_ot: { basicMonthly: 1700, normalHoursPerDay: 8, workDaysPerWeek: 5.5, otNormalRate: 1.5, otRestDayRate: 2, otPublicHolidayRate: 3, restDayDays: 1, publicHolidayDays: 2, fixedAllowances: [], otMealAllowance: 0, mealAfterHours: 3, outstationPerNight: 0 },
-  staff_ot: { basicMonthly: 1700, normalHoursPerDay: 8, workDaysPerWeek: 5.5, otNormalRate: 1.5, otRestDayRate: 2, otPublicHolidayRate: 3, restDayDays: 1, publicHolidayDays: 2, fixedAllowances: [], otMealAllowance: 0, mealAfterHours: 3, outstationPerNight: 0 },
+  guard_shift: {
+    basicMonthly: 1700,
+    normalHoursPerDay: 7.5,
+    workDaysPerWeek: 6,
+    otNormalRate: 1.5,
+    otRestDayRate: 2,
+    otPublicHolidayRate: 3,
+    restDayDays: 1,
+    publicHolidayDays: 2,
+    fixedAllowances: [],
+    shiftHours: 12,
+    restHours: 2,
+    restRelieved: true,
+    fullMonthDays: 26,
+    multiSite: 'main_site',
+    holidaysArePaidDays: true,
+    deductShortDays: true,
+    epfOnRestHolidayPay: false,
+  },
+  driver_ot: {
+    basicMonthly: 1700,
+    normalHoursPerDay: 8,
+    workDaysPerWeek: 5.5,
+    otNormalRate: 1.5,
+    otRestDayRate: 2,
+    otPublicHolidayRate: 3,
+    restDayDays: 1,
+    publicHolidayDays: 2,
+    fixedAllowances: [],
+    otMealAllowance: 0,
+    mealAfterHours: 3,
+    outstationPerNight: 0,
+  },
+  staff_ot: {
+    basicMonthly: 1700,
+    normalHoursPerDay: 8,
+    workDaysPerWeek: 5.5,
+    otNormalRate: 1.5,
+    otRestDayRate: 2,
+    otPublicHolidayRate: 3,
+    restDayDays: 1,
+    publicHolidayDays: 2,
+    fixedAllowances: [],
+    otMealAllowance: 0,
+    mealAfterHours: 3,
+    outstationPerNight: 0,
+  },
 };
 
 function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from: Formula | null; kind: Kind; onDone: () => void }) {
   const [name, setName] = useState(from?.name ?? '');
-  const [month, setMonth] = useState(from ? (from.effectiveFrom > data.month ? from.effectiveFrom : nextMonth(data.month)) : nextMonth(data.month));
+  const [month, setMonth] = useState(
+    from ? (from.effectiveFrom > data.month ? from.effectiveFrom : nextMonth(data.month)) : nextMonth(data.month),
+  );
   const [a, setA] = useState<Amounts>(() => JSON.parse(JSON.stringify(from?.amounts ?? BLANK[kind])) as Amounts);
   const [reason, setReason] = useState('');
   const act = useAction();
@@ -368,9 +476,11 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
   const set = (k: keyof Amounts, v: string) => setA({ ...a, [k]: v === '' ? ('' as unknown as number) : Number(v) });
   const save = () => {
     const input: PayFormulaSaveInput = { code: from?.code ?? null, kind, name, effectiveFrom: month, amounts: a, reason };
-    return act.run(() => api.savePayFormula(input), director ? 'Set. The formula is live from its month.' : 'Saved for the ACT Director to decide.').then((r) => {
-      if (r) onDone();
-    });
+    return act
+      .run(() => api.savePayFormula(input), director ? 'Set. The formula is live from its month.' : 'Saved for the ACT Director to decide.')
+      .then((r) => {
+        if (r) onDone();
+      });
   };
   return (
     <section className="panel">
@@ -389,14 +499,23 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
         {NUM_FIELDS.filter((x) => x.kinds.includes(kind)).map((x) => (
           <label key={x.k} className="small" style={{ display: 'grid', gap: 4 }}>
             {x.label}
-            <input className="input" type="number" inputMode="decimal" min="0" step={x.step} value={String(a[x.k] ?? '')} onChange={(e) => set(x.k, e.target.value)} />
+            <input
+              className="input"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step={x.step}
+              value={String(a[x.k] ?? '')}
+              onChange={(e) => set(x.k, e.target.value)}
+            />
           </label>
         ))}
       </div>
       {kind === 'guard_shift' && (
         <label className="small row" style={{ gap: 6, marginTop: 8 }}>
           <input type="checkbox" checked={!!a.restRelieved} onChange={(e) => setA({ ...a, restRelieved: e.target.checked })} />
-          The guard is relieved from the post during the rest (a relief guard covers, or the guard may leave). Untick if the guard stays at the post: the rest is then paid.
+          The guard is relieved from the post during the rest (a relief guard covers, or the guard may leave). Untick if the guard stays at
+          the post: the rest is then paid.
         </label>
       )}
       {kind === 'guard_shift' && (
@@ -406,17 +525,29 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
           </div>
           <label className="small" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>
             A month at more than one site
-            <select className="input" value={a.multiSite ?? 'main_site'} onChange={(e) => setA({ ...a, multiSite: e.target.value as 'main_site' | 'per_site' })}>
+            <select
+              className="input"
+              value={a.multiSite ?? 'main_site'}
+              onChange={(e) => setA({ ...a, multiSite: e.target.value as 'main_site' | 'per_site' })}
+            >
               <option value="main_site">Pay the whole month on the main site's formula</option>
               <option value="per_site">Pay each day's overtime and extra pay at its own site's formula</option>
             </select>
           </label>
           <label className="small row" style={{ gap: 6 }}>
-            <input type="checkbox" checked={a.holidaysArePaidDays !== false} onChange={(e) => setA({ ...a, holidaysArePaidDays: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={a.holidaysArePaidDays !== false}
+              onChange={(e) => setA({ ...a, holidaysArePaidDays: e.target.checked })}
+            />
             Public holidays are paid days in the month, worked or not
           </label>
           <label className="small row" style={{ gap: 6 }}>
-            <input type="checkbox" checked={a.deductShortDays !== false} onChange={(e) => setA({ ...a, deductShortDays: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={a.deductShortDays !== false}
+              onChange={(e) => setA({ ...a, deductShortDays: e.target.checked })}
+            />
             Deduct days short of the full month at the daily rate (untick: only approved unpaid leave is deducted)
           </label>
           <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }} data-pay-items>
@@ -428,7 +559,12 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
                 min="0"
                 step="0.5"
                 value={String(a.foreignFixedHours?.hoursPerMonth ?? '')}
-                onChange={(e) => setA({ ...a, foreignFixedHours: { hoursPerMonth: Number(e.target.value), ratePerHour: a.foreignFixedHours?.ratePerHour ?? 0 } })}
+                onChange={(e) =>
+                  setA({
+                    ...a,
+                    foreignFixedHours: { hoursPerMonth: Number(e.target.value), ratePerHour: a.foreignFixedHours?.ratePerHour ?? 0 },
+                  })
+                }
               />
             </label>
             <label className="small" style={{ display: 'grid', gap: 4 }}>
@@ -439,7 +575,12 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
                 min="0"
                 step="0.01"
                 value={String(a.foreignFixedHours?.ratePerHour ?? '')}
-                onChange={(e) => setA({ ...a, foreignFixedHours: { hoursPerMonth: a.foreignFixedHours?.hoursPerMonth ?? 0, ratePerHour: Number(e.target.value) } })}
+                onChange={(e) =>
+                  setA({
+                    ...a,
+                    foreignFixedHours: { hoursPerMonth: a.foreignFixedHours?.hoursPerMonth ?? 0, ratePerHour: Number(e.target.value) },
+                  })
+                }
               />
             </label>
           </div>
@@ -452,7 +593,11 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
           </div>
           <label className="small" style={{ display: 'grid', gap: 4, maxWidth: 420 }}>
             Pay method
-            <select className="input" value={a.payMode ?? 'count_days'} onChange={(e) => setA({ ...a, payMode: e.target.value as 'count_days' | 'roster_hybrid' | 'hourly' })}>
+            <select
+              className="input"
+              value={a.payMode ?? 'count_days'}
+              onChange={(e) => setA({ ...a, payMode: e.target.value as 'count_days' | 'roster_hybrid' | 'hourly' })}
+            >
               <option value="count_days">Count of days (the old method)</option>
               <option value="roster_hybrid">Roster engine: basic guaranteed, overtime from verified duty minutes</option>
               <option value="hourly">Paid by the hour</option>
@@ -462,36 +607,69 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
             <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))' }}>
               <label className="small" style={{ display: 'grid', gap: 4 }}>
                 Normal working days a month (part month and unpaid days)
-                <input className="input" type="number" min="20" max="31" step="1" value={String(a.normalWorkingDaysPerMonth ?? 26)} onChange={(e) => set('normalWorkingDaysPerMonth', e.target.value)} />
+                <input
+                  className="input"
+                  type="number"
+                  min="20"
+                  max="31"
+                  step="1"
+                  value={String(a.normalWorkingDaysPerMonth ?? 26)}
+                  onChange={(e) => set('normalWorkingDaysPerMonth', e.target.value)}
+                />
               </label>
               <label className="small" style={{ display: 'grid', gap: 4 }}>
                 Part month counted by
-                <select className="input" value={a.incompleteMonthMethod ?? 'working_days'} onChange={(e) => setA({ ...a, incompleteMonthMethod: e.target.value as 'working_days' | 's18A_calendar' })}>
+                <select
+                  className="input"
+                  value={a.incompleteMonthMethod ?? 'working_days'}
+                  onChange={(e) => setA({ ...a, incompleteMonthMethod: e.target.value as 'working_days' | 's18A_calendar' })}
+                >
                   <option value="working_days">Normal working days</option>
                   <option value="s18A_calendar">Calendar days (EA s.18A)</option>
                 </select>
               </label>
               <label className="small" style={{ display: 'grid', gap: 4 }}>
                 Overtime base
-                <select className="input" value={a.otRateBase ?? 'statutory'} onChange={(e) => setA({ ...a, otRateBase: e.target.value as 'statutory' | 'fixed' })}>
+                <select
+                  className="input"
+                  value={a.otRateBase ?? 'statutory'}
+                  onChange={(e) => setA({ ...a, otRateBase: e.target.value as 'statutory' | 'fixed' })}
+                >
                   <option value="statutory">Statutory (basic / 26 / normal hours)</option>
                   <option value="fixed">Fixed RM an hour (the higher of this and statutory is paid)</option>
                 </select>
               </label>
               <label className="small" style={{ display: 'grid', gap: 4 }}>
                 Fixed base (RM an hour, e.g. 8.72)
-                <input className="input" type="number" min="0" step="0.01" value={String(a.otFixedBase ?? '')} onChange={(e) => set('otFixedBase', e.target.value)} />
+                <input
+                  className="input"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={String(a.otFixedBase ?? '')}
+                  onChange={(e) => set('otFixedBase', e.target.value)}
+                />
               </label>
               <label className="small" style={{ display: 'grid', gap: 4 }}>
                 Overtime rate rounding
-                <select className="input" value={a.otRateRounding ?? 'exact'} onChange={(e) => setA({ ...a, otRateRounding: e.target.value as 'rate_to_sen_first' | 'exact' })}>
+                <select
+                  className="input"
+                  value={a.otRateRounding ?? 'exact'}
+                  onChange={(e) => setA({ ...a, otRateRounding: e.target.value as 'rate_to_sen_first' | 'exact' })}
+                >
                   <option value="rate_to_sen_first">Rate to the sen first (8.72 x 1.5 = 13.08)</option>
                   <option value="exact">Exact until the final sum</option>
                 </select>
               </label>
               <label className="small" style={{ display: 'grid', gap: 4 }}>
                 Work on an extra OFF day
-                <select className="input" value={a.restDayExtraTreatment ?? 'same_as_rest_day'} onChange={(e) => setA({ ...a, restDayExtraTreatment: e.target.value as 'same_as_rest_day' | 'ordinary_ot' | 'ask_each_time' })}>
+                <select
+                  className="input"
+                  value={a.restDayExtraTreatment ?? 'same_as_rest_day'}
+                  onChange={(e) =>
+                    setA({ ...a, restDayExtraTreatment: e.target.value as 'same_as_rest_day' | 'ordinary_ot' | 'ask_each_time' })
+                  }
+                >
                   <option value="same_as_rest_day">Paid like rest-day work</option>
                   <option value="ordinary_ot">Ordinary overtime</option>
                   <option value="ask_each_time">Held for a decision each time</option>
@@ -499,19 +677,37 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
               </label>
               <label className="small" style={{ display: 'grid', gap: 4 }}>
                 Rest-day normal hours paid at
-                <select className="input" value={a.restDayNormalRateBase ?? 'statutory'} onChange={(e) => setA({ ...a, restDayNormalRateBase: e.target.value as 'statutory' | 'fixed' })}>
+                <select
+                  className="input"
+                  value={a.restDayNormalRateBase ?? 'statutory'}
+                  onChange={(e) => setA({ ...a, restDayNormalRateBase: e.target.value as 'statutory' | 'fixed' })}
+                >
                   <option value="statutory">Statutory</option>
                   <option value="fixed">The fixed base (higher of this and statutory)</option>
                 </select>
               </label>
               <label className="small" style={{ display: 'grid', gap: 4 }}>
                 Rest-day hours above normal (x base)
-                <input className="input" type="number" min="2" step="0.1" value={String(a.restDayOtMultiplier ?? a.otRestDayRate)} onChange={(e) => set('restDayOtMultiplier', e.target.value)} />
+                <input
+                  className="input"
+                  type="number"
+                  min="2"
+                  step="0.1"
+                  value={String(a.restDayOtMultiplier ?? a.otRestDayRate)}
+                  onChange={(e) => set('restDayOtMultiplier', e.target.value)}
+                />
               </label>
               {a.payMode === 'hourly' && (
                 <label className="small" style={{ display: 'grid', gap: 4 }}>
                   Hourly rate (RM a normal hour)
-                  <input className="input" type="number" min="0" step="0.01" value={String(a.hourlyRate ?? '')} onChange={(e) => set('hourlyRate', e.target.value)} />
+                  <input
+                    className="input"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={String(a.hourlyRate ?? '')}
+                    onChange={(e) => set('hourlyRate', e.target.value)}
+                  />
                 </label>
               )}
             </div>
@@ -527,29 +723,44 @@ function FormulaForm({ data, from, kind, onDone }: { data: PayFormulaBoard; from
         </div>
         {a.fixedAllowances.map((x, i) => (
           <div key={i} className="row" style={{ gap: 6, marginTop: 4 }}>
-            <Named label="Allowance name"><input
-              className="input"
-              aria-label="Allowance name"
+            <Named label="Allowance name">
+              <input
+                className="input"
+                aria-label="Allowance name"
 
-              value={x.label}
-              onChange={(e) => setA({ ...a, fixedAllowances: a.fixedAllowances.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)) })}
-            /></Named>
-            <Named label="Allowance amount (RM)"><input
-              className="input"
-              aria-label="Allowance amount (RM)"
-              type="number"
-              min="0"
-              step="0.01"
-              value={String(x.amount)}
-              onChange={(e) => setA({ ...a, fixedAllowances: a.fixedAllowances.map((y, j) => (j === i ? { ...y, amount: Number(e.target.value) } : y)) })}
-            /></Named>
-            <button className="btn btn-sm btn-ghost" onClick={() => setA({ ...a, fixedAllowances: a.fixedAllowances.filter((_, j) => j !== i) })}>
+                value={x.label}
+                onChange={(e) =>
+                  setA({ ...a, fixedAllowances: a.fixedAllowances.map((y, j) => (j === i ? { ...y, label: e.target.value } : y)) })
+                }
+              />
+            </Named>
+            <Named label="Allowance amount (RM)">
+              <input
+                className="input"
+                aria-label="Allowance amount (RM)"
+                type="number"
+                min="0"
+                step="0.01"
+                value={String(x.amount)}
+                onChange={(e) =>
+                  setA({ ...a, fixedAllowances: a.fixedAllowances.map((y, j) => (j === i ? { ...y, amount: Number(e.target.value) } : y)) })
+                }
+              />
+            </Named>
+            <button
+              className="btn btn-sm btn-ghost"
+              onClick={() => setA({ ...a, fixedAllowances: a.fixedAllowances.filter((_, j) => j !== i) })}
+            >
               Remove
             </button>
           </div>
         ))}
         {a.fixedAllowances.length < 10 && (
-          <button className="btn btn-sm btn-ghost" style={{ marginTop: 4 }} onClick={() => setA({ ...a, fixedAllowances: [...a.fixedAllowances, { label: '', amount: 0 }] })}>
+          <button
+            className="btn btn-sm btn-ghost"
+            style={{ marginTop: 4 }}
+            onClick={() => setA({ ...a, fixedAllowances: [...a.fixedAllowances, { label: '', amount: 0 }] })}
+          >
             Add allowance
           </button>
         )}
@@ -580,11 +791,26 @@ function Uses({ data }: { data: PayFormulaBoard }) {
   const [reason, setReason] = useState('');
   const act = useAction();
   const director = data.role === 'director' && data.ready;
-  const places = scope === 'region' ? data.places.regions : scope === 'company' ? data.places.companies : scope === 'site' ? data.places.sites : scope === 'post' ? data.places.posts : [];
-  const codes = [...new Map(data.formulas.filter((r) => r.formula.status === 'live' && r.formula.kind === kind).map((r) => [r.formula.code, r.formula.name])).entries()];
+  const places =
+    scope === 'region'
+      ? data.places.regions
+      : scope === 'company'
+        ? data.places.companies
+        : scope === 'site'
+          ? data.places.sites
+          : scope === 'post'
+            ? data.places.posts
+            : [];
+  const codes = [
+    ...new Map(
+      data.formulas.filter((r) => r.formula.status === 'live' && r.formula.kind === kind).map((r) => [r.formula.code, r.formula.name]),
+    ).entries(),
+  ];
   type Use = PayFormulaBoard['uses'][number];
   const statusOf = (u: Use) => (u.current ? (u.use.effectiveFrom > data.month ? `From ${u.use.effectiveFrom}` : 'Current') : 'Replaced');
-  const formulaNames = new Map(data.uses.filter((u) => u.use.formulaCode).map((u) => [u.use.formulaCode as string, `${u.formulaName} (${u.use.formulaCode})`]));
+  const formulaNames = new Map(
+    data.uses.filter((u) => u.use.formulaCode).map((u) => [u.use.formulaCode as string, `${u.formulaName} (${u.use.formulaCode})`]),
+  );
   const columns: DtColumn<Use>[] = [
     {
       id: 'place',
@@ -671,60 +897,94 @@ function Uses({ data }: { data: PayFormulaBoard }) {
             Choose the formula for a place
           </div>
           <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', marginTop: 4 }}>
-            <Named label="Kind of pay"><select
-              className="input"
-              aria-label="Kind of pay"
-              value={kind}
-              onChange={(e) => {
-                const k = e.target.value as Kind;
-                setKind(k);
-                if (!SCOPES[k].includes(scope)) setScope('company');
-                setCode('');
-              }}
-            >
-              <option value="guard_shift">{KIND.guard_shift}</option>
-              <option value="driver_ot">{KIND.driver_ot}</option>
-              <option value="staff_ot">{KIND.staff_ot}</option>
-            </select></Named>
-            <Named label="Applies to"><Select
-              className="input"
-              aria-label="Applies to"
-              value={scope}
-              onChange={(e) => {
-                setScope(e.target.value as Scope);
-                setScopeId('');
-              }}
-            >
-              {SCOPES[kind].map((s) => (
-                <option key={s} value={s}>
-                  {SCOPE[s]}
-                </option>
-              ))}
-            </Select></Named>
-            {scope === 'person' && (
-              <Named label="Guard's staff number"><input className="input" aria-label="Guard's staff number" placeholder="Staff number" value={scopeId} onChange={(e) => setScopeId(e.target.value.trim())} /></Named>
-            )}
-            {scope !== 'group' && scope !== 'person' && (
-              <Named label="Place"><Select className="input" aria-label="Place" value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
-                <option value="">Pick the {SCOPE[scope].toLowerCase()}</option>
-                {places.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
+            <Named label="Kind of pay">
+              <select
+                className="input"
+                aria-label="Kind of pay"
+                value={kind}
+                onChange={(e) => {
+                  const k = e.target.value as Kind;
+                  setKind(k);
+                  if (!SCOPES[k].includes(scope)) setScope('company');
+                  setCode('');
+                }}
+              >
+                <option value="guard_shift">{KIND.guard_shift}</option>
+                <option value="driver_ot">{KIND.driver_ot}</option>
+                <option value="staff_ot">{KIND.staff_ot}</option>
+              </select>
+            </Named>
+            <Named label="Applies to">
+              <Select
+                className="input"
+                aria-label="Applies to"
+                value={scope}
+                onChange={(e) => {
+                  setScope(e.target.value as Scope);
+                  setScopeId('');
+                }}
+              >
+                {SCOPES[kind].map((s) => (
+                  <option key={s} value={s}>
+                    {SCOPE[s]}
                   </option>
                 ))}
-              </Select></Named>
+              </Select>
+            </Named>
+            {scope === 'person' && (
+              <Named label="Guard's staff number">
+                <input
+                  className="input"
+                  aria-label="Guard's staff number"
+                  placeholder="Staff number"
+                  value={scopeId}
+                  onChange={(e) => setScopeId(e.target.value.trim())}
+                />
+              </Named>
             )}
-            <Named label="Formula"><Select className="input" aria-label="Formula" value={code} onChange={(e) => setCode(e.target.value)}>
-              <option value="">{scope === 'group' ? 'Pick the formula' : 'None: use the wider choice'}</option>
-              {codes.map(([c, n]) => (
-                <option key={c} value={c}>
-                  {n} ({c})
-                </option>
-              ))}
-            </Select></Named>
-            <Named label="Starts from (month)"><input className="input" aria-label="Starts from (month)" type="month" min={data.month} value={month} onChange={(e) => setMonth(e.target.value)} /></Named>
+            {scope !== 'group' && scope !== 'person' && (
+              <Named label="Place">
+                <Select className="input" aria-label="Place" value={scopeId} onChange={(e) => setScopeId(e.target.value)}>
+                  <option value="">Pick the {SCOPE[scope].toLowerCase()}</option>
+                  {places.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
+            )}
+            <Named label="Formula">
+              <Select className="input" aria-label="Formula" value={code} onChange={(e) => setCode(e.target.value)}>
+                <option value="">{scope === 'group' ? 'Pick the formula' : 'None: use the wider choice'}</option>
+                {codes.map(([c, n]) => (
+                  <option key={c} value={c}>
+                    {n} ({c})
+                  </option>
+                ))}
+              </Select>
+            </Named>
+            <Named label="Starts from (month)">
+              <input
+                className="input"
+                aria-label="Starts from (month)"
+                type="month"
+                min={data.month}
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+              />
+            </Named>
           </div>
-          <Named label="Reason"><input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="Reason" placeholder="Reason (kept with the choice)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <Named label="Reason">
+            <input
+              className="input"
+              style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }}
+              aria-label="Reason"
+              placeholder="Reason (kept with the choice)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={act.error} />
           <button
             className="btn btn-primary btn-sm"
@@ -732,7 +992,18 @@ function Uses({ data }: { data: PayFormulaBoard }) {
             disabled={act.busy}
             onClick={() =>
               act
-                .run(() => api.setPayFormulaUse({ kind, scope, scopeId: scope === 'group' ? null : scopeId, formulaCode: code || null, effectiveFrom: month, reason }), 'Saved.')
+                .run(
+                  () =>
+                    api.setPayFormulaUse({
+                      kind,
+                      scope,
+                      scopeId: scope === 'group' ? null : scopeId,
+                      formulaCode: code || null,
+                      effectiveFrom: month,
+                      reason,
+                    }),
+                  'Saved.',
+                )
                 .then((r) => {
                   if (r) setReason('');
                 })
@@ -759,38 +1030,60 @@ function Checker({ data }: { data: PayFormulaBoard }) {
         <h2>Which formula pays here?</h2>
       </div>
       <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))' }}>
-        <Named label="Kind of pay"><select className="input" aria-label="Kind of pay" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
-          <option value="guard_shift">{KIND.guard_shift}</option>
-          <option value="driver_ot">{KIND.driver_ot}</option>
-          <option value="staff_ot">{KIND.staff_ot}</option>
-        </select></Named>
-        <Named label="Company"><Select className="input" aria-label="Company" value={companyId} onChange={(e) => { setCompanyId(e.target.value); setSiteId(''); }}>
-          <option value="">Any company</option>
-          {data.places.companies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select></Named>
+        <Named label="Kind of pay">
+          <select className="input" aria-label="Kind of pay" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+            <option value="guard_shift">{KIND.guard_shift}</option>
+            <option value="driver_ot">{KIND.driver_ot}</option>
+            <option value="staff_ot">{KIND.staff_ot}</option>
+          </select>
+        </Named>
+        <Named label="Company">
+          <Select
+            className="input"
+            aria-label="Company"
+            value={companyId}
+            onChange={(e) => {
+              setCompanyId(e.target.value);
+              setSiteId('');
+            }}
+          >
+            <option value="">Any company</option>
+            {data.places.companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
         {kind === 'guard_shift' && (
-          <Named label="Site"><Select className="input" aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
-            <option value="">Any site</option>
-            {data.places.sites
-              .filter((s) => !companyId || s.companyId === companyId)
-              .map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-          </Select></Named>
+          <Named label="Site">
+            <Select className="input" aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+              <option value="">Any site</option>
+              {data.places.sites
+                .filter((s) => !companyId || s.companyId === companyId)
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+            </Select>
+          </Named>
         )}
-        <Named label="Month"><input className="input" aria-label="Month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></Named>
+        <Named label="Month">
+          <input className="input" aria-label="Month" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+        </Named>
       </div>
       <button
         className="btn btn-sm"
         style={{ marginTop: 8 }}
         disabled={act.busy}
-        onClick={() => act.run(() => api.payFormulaAt({ kind, siteId: kind === 'guard_shift' ? siteId || null : null, companyId: companyId || null, month })).then((r) => setResult(r ?? null))}
+        onClick={() =>
+          act
+            .run(() =>
+              api.payFormulaAt({ kind, siteId: kind === 'guard_shift' ? siteId || null : null, companyId: companyId || null, month }),
+            )
+            .then((r) => setResult(r ?? null))
+        }
       >
         Check
       </button>
@@ -801,7 +1094,8 @@ function Checker({ data }: { data: PayFormulaBoard }) {
             <>
               <div className="small">
                 <b>{result.formula.name}</b> ({result.formula.code} v{result.formula.version}), chosen for{' '}
-                {result.use.scope === 'group' ? 'the whole group' : `this ${SCOPE[result.use.scope].toLowerCase()}`} from {result.use.effectiveFrom}.
+                {result.use.scope === 'group' ? 'the whole group' : `this ${SCOPE[result.use.scope].toLowerCase()}`} from{' '}
+                {result.use.effectiveFrom}.
               </div>
               {result.example && <Worked example={result.example} kind={result.formula.kind} />}
             </>
@@ -834,7 +1128,7 @@ const LAW_FIELDS: [keyof Law, string, string][] = [
 function LawSettings({ data }: { data: PayFormulaBoard }) {
   const [editing, setEditing] = useState(false);
   const [vals, setVals] = useState<Record<string, string>>({});
-  const [next, setNext] = useState({ from: '', amount: '', gazetted: false });
+  const [next, setNext] = useState({ from: '', amount: '', gazetted: false, salesM: '' });
   const [note, setNote] = useState('');
   const [month, setMonth] = useState(nextMonth(data.month));
   const [reason, setReason] = useState('');
@@ -842,7 +1136,12 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
   const law = data.law;
   const start = () => {
     setVals(Object.fromEntries(LAW_FIELDS.map(([k]) => [k, String(law[k] ?? '')])));
-    setNext({ from: law.nextMinimumWage?.from ?? '', amount: law.nextMinimumWage ? String(law.nextMinimumWage.amount) : '', gazetted: !!law.nextMinimumWage?.gazetted });
+    setNext({
+      from: law.nextMinimumWage?.from ?? '',
+      amount: law.nextMinimumWage ? String(law.nextMinimumWage.amount) : '',
+      gazetted: !!law.nextMinimumWage?.gazetted,
+      salesM: law.nextMinimumWage?.salesAtLeast ? String(law.nextMinimumWage.salesAtLeast / 1e6) : '',
+    });
     setNote(law.lawNote);
     setEditing(true);
   };
@@ -853,8 +1152,9 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
         <Chip tone="info">Set by the CEO</Chip>
       </div>
       <p className="muted small">
-        How the base is counted and the legal minimums the formulas are checked against. When a new law comes in, the CEO sets the new figures from a
-        month; formulas, worked months and the salary calculator follow them. Below a minimum is flagged to the CEO, never refused.
+        How the base is counted and the legal minimums the formulas are checked against. When a new law comes in, the CEO sets the new
+        figures from a month; formulas, worked months and the salary calculator follow them. Below a minimum is flagged to the CEO, never
+        refused.
       </p>
       {!editing && (
         <>
@@ -869,8 +1169,14 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
               ))}
               <tr>
                 <td>Next minimum wage</td>
-                <td style={{ fontWeight: 600 }}>{law.nextMinimumWage ? `RM${law.nextMinimumWage.amount} from ${law.nextMinimumWage.from}` : 'None'}</td>
-                <td className="muted">{law.nextMinimumWage ? (law.nextMinimumWage.gazetted ? 'Gazetted' : 'Announced, not gazetted') : ''}</td>
+                <td style={{ fontWeight: 600 }}>
+                  {law.nextMinimumWage
+                    ? `RM${law.nextMinimumWage.amount} from ${law.nextMinimumWage.from}${law.nextMinimumWage.salesAtLeast ? `, companies with yearly sales of RM${law.nextMinimumWage.salesAtLeast / 1e6} million or more` : ''}`
+                    : 'None'}
+                </td>
+                <td className="muted">
+                  {law.nextMinimumWage ? (law.nextMinimumWage.gazetted ? 'Gazetted' : 'Announced, not gazetted') : ''}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -894,12 +1200,25 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
             {LAW_FIELDS.map(([k, label]) => (
               <label key={k} style={{ display: 'grid', gap: 2 }}>
                 <span className="small">{label}</span>
-                <input className="input" type="number" step="any" min={0} value={vals[k] ?? ''} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
+                <input
+                  className="input"
+                  type="number"
+                  step="any"
+                  min={0}
+                  value={vals[k] ?? ''}
+                  onChange={(e) => setVals({ ...vals, [k]: e.target.value })}
+                />
               </label>
             ))}
             <label style={{ display: 'grid', gap: 2 }}>
               <span className="small">Next minimum wage (RM)</span>
-              <input className="input" type="number" min={0} value={next.amount} onChange={(e) => setNext({ ...next, amount: e.target.value })} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={next.amount}
+                onChange={(e) => setNext({ ...next, amount: e.target.value })}
+              />
             </label>
             <label style={{ display: 'grid', gap: 2 }}>
               <span className="small">Next minimum wage from (month)</span>
@@ -909,12 +1228,40 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
               <input type="checkbox" checked={next.gazetted} onChange={(e) => setNext({ ...next, gazetted: e.target.checked })} /> Gazetted
             </label>
             <label style={{ display: 'grid', gap: 2 }}>
+              <span className="small">Only companies with yearly sales of at least (RM million; blank: all)</span>
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={next.salesM}
+                onChange={(e) => setNext({ ...next, salesM: e.target.value })}
+              />
+            </label>
+            <label style={{ display: 'grid', gap: 2 }}>
               <span className="small">Starts from (month)</span>
               <input className="input" type="month" min={data.month} value={month} onChange={(e) => setMonth(e.target.value)} />
             </label>
           </div>
-          <Named label="What changed in the law"><input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="What changed in the law" placeholder="What changed in the law (e.g. the gazette)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
-          <Named label="Reason"><input className="input" style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }} aria-label="Reason" placeholder="Reason (kept with the settings)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+          <Named label="What changed in the law">
+            <input
+              className="input"
+              style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }}
+              aria-label="What changed in the law"
+              placeholder="What changed in the law (e.g. the gazette)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
+          <Named label="Reason">
+            <input
+              className="input"
+              style={{ marginTop: 8, display: 'block', width: '100%', boxSizing: 'border-box' }}
+              aria-label="Reason"
+              placeholder="Reason (kept with the settings)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6, marginTop: 8 }}>
             <button
@@ -929,7 +1276,15 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
                         reason,
                         settings: {
                           ...Object.fromEntries(LAW_FIELDS.map(([k]) => [k, Number(vals[k])])),
-                          nextMinimumWage: next.amount && next.from ? { from: next.from, amount: Number(next.amount), gazetted: next.gazetted } : null,
+                          nextMinimumWage:
+                            next.amount && next.from
+                              ? {
+                                  from: next.from,
+                                  amount: Number(next.amount),
+                                  gazetted: next.gazetted,
+                                  salesAtLeast: next.salesM ? Number(next.salesM) * 1e6 : null,
+                                }
+                              : null,
                           lawNote: note,
                         },
                       }),
@@ -960,7 +1315,10 @@ function LawSettings({ data }: { data: PayFormulaBoard }) {
 function JaLearn() {
   const [companyId, setCompanyId] = useState('');
   const [month, setMonth] = useState('');
-  const { data, error, reload } = useLoad(() => api.jaPayLearn({ companyId: companyId || undefined, month: month || undefined }), [companyId, month]);
+  const { data, error, reload } = useLoad(
+    () => api.jaPayLearn({ companyId: companyId || undefined, month: month || undefined }),
+    [companyId, month],
+  );
   const [using, setUsing] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [from, setFrom] = useState('');
@@ -974,20 +1332,38 @@ function JaLearn() {
       <div className="panel-head">
         <h2>Gaji yang Prima pelajari dari fail JA / Pay learnt from JA</h2>
         <Help className="muted small">
-          Each month Prima reads the guard lines in JA&apos;s uploaded salary file, site by site, and shows the basic, overtime rate per hour and allowances
-          most guards were paid, beside the site&apos;s formula. A guard&apos;s site is where they clocked most days. Prima changes no formula by itself:
-          {data.director ? ' you make a site’s figures its formula with a reason.' : data.canUse ? ' your formula goes to the ACT Director as a draft.' : ' ACT decides.'}
+          Each month Prima reads the guard lines in JA&apos;s uploaded salary file, site by site, and shows the basic, overtime rate per
+          hour and allowances most guards were paid, beside the site&apos;s formula. A guard&apos;s site is where they clocked most days.
+          Prima changes no formula by itself:
+          {data.director
+            ? ' you make a site’s figures its formula with a reason.'
+            : data.canUse
+              ? ' your formula goes to the ACT Director as a draft.'
+              : ' ACT decides.'}
         </Help>
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
-        <select className="input" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)} style={{ maxWidth: 260 }} aria-label="Company">
+        <select
+          className="input"
+          value={data.companyId}
+          onChange={(e) => setCompanyId(e.target.value)}
+          style={{ maxWidth: 260 }}
+          aria-label="Company"
+        >
           {data.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
         </select>
-        <input className="input" type="month" value={data.month} onChange={(e) => setMonth(e.target.value)} style={{ maxWidth: 160 }} aria-label="Month" />
+        <input
+          className="input"
+          type="month"
+          value={data.month}
+          onChange={(e) => setMonth(e.target.value)}
+          style={{ maxWidth: 160 }}
+          aria-label="Month"
+        />
       </div>
       {data.sites.length === 0 ? (
         <div className="empty">No JA salary file for {data.month} yet. The OM or the company office uploads it under JA uploads.</div>
@@ -1005,7 +1381,8 @@ function JaLearn() {
               <Chip tone={s.differs.length ? 'warn' : 'ok'}>{s.differs.length ? 'Differs from the formula' : 'Same as the formula'}</Chip>
             </div>
             <div className="small">
-              {s.proposal.guards} guard(s) · basic {fig(s.proposal.basic)} · overtime {fig(s.proposal.otRate, ' an hour')} · allowances {fig(s.proposal.allowances)}
+              {s.proposal.guards} guard(s) · basic {fig(s.proposal.basic)} · overtime {fig(s.proposal.otRate, ' an hour')} · allowances{' '}
+              {fig(s.proposal.allowances)}
             </div>
             <div className="muted small">
               {s.formula
@@ -1038,7 +1415,14 @@ function JaLearn() {
               </details>
             )}
             {data.canUse && s.siteId && s.proposal.basic && s.differs.length > 0 && using !== s.siteId && (
-              <button className="btn btn-sm" onClick={() => { setUsing(s.siteId); setReason(''); setFrom(nextMonth(data.month)); }}>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  setUsing(s.siteId);
+                  setReason('');
+                  setFrom(nextMonth(data.month));
+                }}
+              >
                 {data.director ? 'Make this the site formula' : 'Prepare a formula from this'}
               </button>
             )}
@@ -1048,19 +1432,40 @@ function JaLearn() {
                   Starts from{' '}
                   <input className="input" type="month" value={from} onChange={(e) => setFrom(e.target.value)} style={{ maxWidth: 160 }} />
                 </label>
-                <textarea className="input" rows={2} placeholder="Why (at least 10 characters)" value={reason} onChange={(e) => setReason(e.target.value)} />
+                <textarea
+                  className="input"
+                  rows={2}
+                  placeholder="Why (at least 10 characters)"
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                />
                 <div className="row" style={{ gap: 6 }}>
                   <button
                     className="btn btn-primary btn-sm"
                     disabled={act.busy || reason.trim().length < 10 || !from}
                     onClick={async () => {
-                      const r = await act.run(() => api.jaPayLearnUse({ companyId: data.companyId, month: data.month, siteId: s.siteId!, effectiveFrom: from, reason }), data.director ? 'Formula set for the site' : 'Formula sent to the ACT Director');
-                      if (r) { setUsing(null); reload(); }
+                      const r = await act.run(
+                        () =>
+                          api.jaPayLearnUse({
+                            companyId: data.companyId,
+                            month: data.month,
+                            siteId: s.siteId!,
+                            effectiveFrom: from,
+                            reason,
+                          }),
+                        data.director ? 'Formula set for the site' : 'Formula sent to the ACT Director',
+                      );
+                      if (r) {
+                        setUsing(null);
+                        reload();
+                      }
                     }}
                   >
                     {data.director ? 'Set it' : 'Send to the ACT Director'}
                   </button>
-                  <button className="btn btn-sm" onClick={() => setUsing(null)}>Close</button>
+                  <button className="btn btn-sm" onClick={() => setUsing(null)}>
+                    Close
+                  </button>
                 </div>
                 <ErrorNotice error={act.error} />
               </div>

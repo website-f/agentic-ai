@@ -17,7 +17,11 @@ describe('Padam / Remove: a record keyed in by mistake', () => {
   it('is taken out of lists with a reason, stays on record, and can be put back', async () => {
     const { svc, store, ds } = setup();
     const arms = await user(svc, 'u-pwvsb-arms');
-    await svc.saveRecord(arms, 'armsSupplier', null, null, { name: 'Wrong Supplier (mock)', supplies: 'Servicing', contact: 'Desk (mock)' });
+    await svc.saveRecord(arms, 'armsSupplier', null, null, {
+      name: 'Wrong Supplier (mock)',
+      supplies: 'Servicing',
+      contact: 'Desk (mock)',
+    });
     const row = ds.armsSuppliers.find((s) => s.name === 'Wrong Supplier (mock)')!;
     expect(row).toBeTruthy();
     const panel = await svc.removal.panel(arms, 'arms');
@@ -50,7 +54,9 @@ describe('Padam / Remove: a record keyed in by mistake', () => {
     const fresh = `vault-${Date.parse(NOW).toString(36)}-99`;
     await store.insert('vaults', { ...vault, id: fresh });
     await store.insert('firearms', { ...ds.firearms[0], id: 'fa-link-test', vaultId: fresh });
-    await expect(svc.removal.remove(arms, 'vault', fresh, 'Keyed in by mistake here')).rejects.toThrow(/is used in .*firearms.*cannot be taken out/);
+    await expect(svc.removal.remove(arms, 'vault', fresh, 'Keyed in by mistake here')).rejects.toThrow(
+      /is used in .*firearms.*cannot be taken out/,
+    );
     const supplier = ds.armsSuppliers[0];
     const it = await user(svc, 'u-it-lead');
     await expect(svc.removal.remove(it, 'armsSupplier', supplier.id, 'Keyed in by mistake here')).rejects.toThrow();
@@ -59,10 +65,15 @@ describe('Padam / Remove: a record keyed in by mistake', () => {
   it('never takes out an active record: an insurance claim sent to the insurer, or anything older than 7 days', async () => {
     const { svc, ds, store } = setup();
     const cm = ds.users.find((u) => u.role === 'company_manager' && u.companyIds.length)!;
-    const claim = ds.insuranceClaims.find((c) => cm.companyIds.includes(c.companyId)) ?? { ...ds.insuranceClaims[0], companyId: cm.companyIds[0] };
+    const claim = ds.insuranceClaims.find((c) => cm.companyIds.includes(c.companyId)) ?? {
+      ...ds.insuranceClaims[0],
+      companyId: cm.companyIds[0],
+    };
     const freshId = `insuranceClaim-${Date.parse(NOW).toString(36)}-7`;
     await store.insert('insuranceClaims', { ...claim, id: freshId, companyId: cm.companyIds[0], status: 'notified' } as never);
-    await expect(svc.removal.remove(cm, 'insuranceClaim', freshId, 'Keyed in by mistake here')).rejects.toThrow(/moved past its first step/);
+    await expect(svc.removal.remove(cm, 'insuranceClaim', freshId, 'Keyed in by mistake here')).rejects.toThrow(
+      /moved past its first step/,
+    );
     const oldId = `insuranceClaim-${(Date.parse(NOW) - 8 * 86_400_000).toString(36)}-8`;
     await store.insert('insuranceClaims', { ...claim, id: oldId, companyId: cm.companyIds[0], status: 'to_notify' } as never);
     await expect(svc.removal.remove(cm, 'insuranceClaim', oldId, 'Keyed in by mistake here')).rejects.toThrow(/more than 7 days ago/);

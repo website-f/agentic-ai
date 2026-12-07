@@ -38,22 +38,97 @@ describe('N18 paper consent gate (PostgreSQL)', () => {
   it('gate off before the module; after it the guard is blocked until the PDPA officer records the paper consent', async () => {
     const guard = 'u-guard-sasa-1';
     const pid = (await admin(`SELECT data->>'personId' AS p FROM prima.users WHERE id = $1`, [guard])).rows[0].p as string;
-    assert.equal(await db.asUser(guard, (svc, u) => svc.paperConsent.allowed(u.personId, 'face'), () => NOW), true);
-    for (const m of ['pdpa-register-v1', 'paper-consent-v1']) await admin(readFileSync(resolve(__dirname, `../../../../db/modules/${m}.sql`), 'utf8'));
-    await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.paperConsent.setGate(u, true, 'Synthetic'), () => NOW), /PDPA officer|Chief of Staff/);
-    await db.asUser('u-pdpa', (svc, u) => svc.paperConsent.setGate(u, true, 'Paper round started (synthetic)'), () => NOW);
-    assert.equal(await db.asUser(guard, (svc, u) => svc.paperConsent.allowed(u.personId, 'face'), () => NOW), false);
-    const [c] = await db.asUser('u-pdpa', (svc, u) => svc.paperConsent.record(u, { personId: pid, scope: 'face', signedOn: '2026-11-14', paperRef: 'PDPA/SYN/PG1' }), () => NOW);
-    assert.equal(await db.asUser(guard, (svc, u) => svc.paperConsent.allowed(u.personId, 'face'), () => NOW), true);
-    assert.equal(await db.asUser(guard, (svc, u) => svc.paperConsent.allowed(u.personId, 'location'), () => NOW), false);
+    assert.equal(
+      await db.asUser(
+        guard,
+        (svc, u) => svc.paperConsent.allowed(u.personId, 'face'),
+        () => NOW,
+      ),
+      true,
+    );
+    for (const m of ['pdpa-register-v1', 'paper-consent-v1'])
+      await admin(readFileSync(resolve(__dirname, `../../../../db/modules/${m}.sql`), 'utf8'));
+    await assert.rejects(
+      db.asUser(
+        'u-cm-sasa',
+        (svc, u) => svc.paperConsent.setGate(u, true, 'Synthetic'),
+        () => NOW,
+      ),
+      /PDPA officer|Chief of Staff/,
+    );
+    await db.asUser(
+      'u-pdpa',
+      (svc, u) => svc.paperConsent.setGate(u, true, 'Paper round started (synthetic)'),
+      () => NOW,
+    );
+    assert.equal(
+      await db.asUser(
+        guard,
+        (svc, u) => svc.paperConsent.allowed(u.personId, 'face'),
+        () => NOW,
+      ),
+      false,
+    );
+    const [c] = await db.asUser(
+      'u-pdpa',
+      (svc, u) => svc.paperConsent.record(u, { personId: pid, scope: 'face', signedOn: '2026-11-14', paperRef: 'PDPA/SYN/PG1' }),
+      () => NOW,
+    );
+    assert.equal(
+      await db.asUser(
+        guard,
+        (svc, u) => svc.paperConsent.allowed(u.personId, 'face'),
+        () => NOW,
+      ),
+      true,
+    );
+    assert.equal(
+      await db.asUser(
+        guard,
+        (svc, u) => svc.paperConsent.allowed(u.personId, 'location'),
+        () => NOW,
+      ),
+      false,
+    );
     // The guard never reads the consent register itself, and cannot write a gate line.
-    const seen = (await db.asUser(guard, (svc) => (svc as any).store.list('pdpaConsents', {}), () => NOW).catch(() => [])) as unknown[];
+    const seen = (await db
+      .asUser(
+        guard,
+        (svc) => (svc as any).store.list('pdpaConsents', {}),
+        () => NOW,
+      )
+      .catch(() => [])) as unknown[];
     assert.equal(seen.length, 0);
     await assert.rejects(
-      db.asUser(guard, (svc) => (svc as any).store.insert('consentGates', { id: `${pid}.location`, personId: pid, companyId: 'co-sasa', scope: 'location', on: true, consentId: null, by: 'x', at: NOW }), () => NOW),
+      db.asUser(
+        guard,
+        (svc) =>
+          (svc as any).store.insert('consentGates', {
+            id: `${pid}.location`,
+            personId: pid,
+            companyId: 'co-sasa',
+            scope: 'location',
+            on: true,
+            consentId: null,
+            by: 'x',
+            at: NOW,
+          }),
+        () => NOW,
+      ),
       /row-level security|permission denied/,
     );
-    await db.asUser('u-pdpa', (svc, u) => svc.withdrawPdpaConsent(u, c.id, '2026-11-14', 'Letter received (synthetic)'), () => NOW);
-    assert.equal(await db.asUser(guard, (svc, u) => svc.paperConsent.allowed(u.personId, 'face'), () => NOW), false);
+    await db.asUser(
+      'u-pdpa',
+      (svc, u) => svc.withdrawPdpaConsent(u, c.id, '2026-11-14', 'Letter received (synthetic)'),
+      () => NOW,
+    );
+    assert.equal(
+      await db.asUser(
+        guard,
+        (svc, u) => svc.paperConsent.allowed(u.personId, 'face'),
+        () => NOW,
+      ),
+      false,
+    );
   });
 });

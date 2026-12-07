@@ -1,11 +1,7 @@
-import type { Dataset } from "./types";
-import type { IsoDate } from "./types";
-import { isRealDate } from "./time";
-import { REGIONS } from "./regions";
-
-
-
-
+import type { Dataset } from './types';
+import type { IsoDate } from './types';
+import { isRealDate } from './time';
+import { REGIONS } from './regions';
 
 /**
  * Add and edit forms for the records each department keeps (Fauzan, 27 Oct 2026: "check all system, where suppose to
@@ -78,8 +74,21 @@ export type RecordKind =
 const yesNo = (key: string, label: string, help?: string): FieldSpec => ({ key, label, type: 'bool', help });
 const date = (key: string, label: string, required = false, help?: string): FieldSpec => ({ key, label, type: 'date', required, help });
 const text = (key: string, label: string, required = false, help?: string): FieldSpec => ({ key, label, type: 'text', required, help });
-const num = (key: string, label: string, required = false, min = 0, max?: number): FieldSpec => ({ key, label, type: 'number', required, min, max });
-const pick = (key: string, label: string, options: [string, string][], required = true): FieldSpec => ({ key, label, type: 'select', options, required });
+const num = (key: string, label: string, required = false, min = 0, max?: number): FieldSpec => ({
+  key,
+  label,
+  type: 'number',
+  required,
+  min,
+  max,
+});
+const pick = (key: string, label: string, options: [string, string][], required = true): FieldSpec => ({
+  key,
+  label,
+  type: 'select',
+  options,
+  required,
+});
 const ref = (key: string, label: string, r: NonNullable<FieldSpec['ref']>, required = true, createOnly = false): FieldSpec => ({
   key,
   label,
@@ -106,7 +115,12 @@ export const RECORD_KINDS: Record<RecordKind, RecordKindSpec> = {
       { key: 'businessAddress', label: 'Business address', type: 'textarea' },
       text('state', 'Primary state', true),
       text('headOfCompany', 'Head of company'),
-      text('sourceRef', 'Source document reference', true, 'Name and reference of the SSM document reviewed. Do not paste personal IDs or upload confidential documents into AI chat.'),
+      text(
+        'sourceRef',
+        'Source document reference',
+        true,
+        'Name and reference of the SSM document reviewed. Do not paste personal IDs or upload confidential documents into AI chat.',
+      ),
       pick('verificationStatus', 'Source review status', [
         ['draft', 'Draft, waiting for the SSM check'],
         ['verified', 'Checked against the SSM source'],
@@ -127,7 +141,12 @@ export const RECORD_KINDS: Record<RecordKind, RecordKindSpec> = {
       { key: 'address', label: 'Address', type: 'textarea', required: true },
       ref('branchId', 'Branch', 'branches', false),
       {
-        ...pick('state', 'State', REGIONS.flatMap((r) => r.states.map((st) => [st, st] as [string, string])), false),
+        ...pick(
+          'state',
+          'State',
+          REGIONS.flatMap((r) => r.states.map((st) => [st, st] as [string, string])),
+          false,
+        ),
         help: 'Needed when the site has no branch: the OM and Regional OM for this state then cover it.',
       },
       num('lat', 'Latitude', true, -90, 90),
@@ -167,7 +186,12 @@ export const RECORD_KINDS: Record<RecordKind, RecordKindSpec> = {
       num('shiftHours', 'Own hours: hours of each shift', false, 1, 24),
       num('shiftsPerDay', 'Own hours: shifts a day', false, 1, 6),
       num('restHours', 'Own hours: rest inside each shift (hours)', false, 0, 3.5),
-      text('firstStart', 'Own hours: first shift starts (HH:MM)', false, 'Only for Own hours. For example 07:00; the shifts follow back to back.'),
+      text(
+        'firstStart',
+        'Own hours: first shift starts (HH:MM)',
+        false,
+        'Only for Own hours. For example 07:00; the shifts follow back to back.',
+      ),
     ],
   },
   checkpoint: {
@@ -349,8 +373,14 @@ export const RECORD_KINDS: Record<RecordKind, RecordKindSpec> = {
         ['CLEANING', 'Cleaning equipment or product'],
       ]),
       text('size', 'Size'),
-      { ...text('uom', 'Base unit (S.UOM)'), help: 'As in SQL Account, for example UNIT, PCS, KG or ROLL. Stock is counted in this unit. Empty means UNIT.' },
-      { ...text('multiUom', 'Bigger unit (UOM)'), help: 'As in SQL Account, for example BOX, BAG, DZN or BULK. Leave empty when the item has one unit.' },
+      {
+        ...text('uom', 'Base unit (S.UOM)'),
+        help: 'As in SQL Account, for example UNIT, PCS, KG or ROLL. Stock is counted in this unit. Empty means UNIT.',
+      },
+      {
+        ...text('multiUom', 'Bigger unit (UOM)'),
+        help: 'As in SQL Account, for example BOX, BAG, DZN or BULK. Leave empty when the item has one unit.',
+      },
       { ...num('multiRate', 'Base units in one bigger unit (rate)'), help: 'For example 12 when one BULK holds 12 UNIT.' },
       text('brand', 'Brand (Jenama)'),
       yesNo('consumable', 'Used up (not returned)'),
@@ -363,10 +393,20 @@ export const RECORD_KINDS: Record<RecordKind, RecordKindSpec> = {
         ],
         false,
       ),
-      { ...num('rentalMonthly', 'Rental per month (RM)'), help: 'Set by the Inventory Manager only. Left empty, the bill shows the price as missing.' },
-      { ...num('salePrice', 'Sale price (RM)'), help: 'Set by the Inventory Manager only. Left empty, the bill shows the price as missing.' },
+      {
+        ...num('rentalMonthly', 'Rental per month (RM)'),
+        help: 'Set by the Inventory Manager only. Left empty, the bill shows the price as missing.',
+      },
+      {
+        ...num('salePrice', 'Sale price (RM)'),
+        help: 'Set by the Inventory Manager only. Left empty, the bill shows the price as missing.',
+      },
       num('reorderAt', 'Reorder when stock falls to', true),
-      { ...num('onHand', 'Opening stock counted', true), createOnly: true, help: 'Only when the item is first added, from a physical count.' },
+      {
+        ...num('onHand', 'Opening stock counted', true),
+        createOnly: true,
+        help: 'Only when the item is first added, from a physical count.',
+      },
     ],
   },
   hostel: {
@@ -450,7 +490,13 @@ export const RECORD_KINDS: Record<RecordKind, RecordKindSpec> = {
       text('socsoNo', 'SOCSO (PERKESO) number'),
       text('taxNo', 'Income tax (LHDN) number'),
       text('bankName', 'Salary bank'),
-      { key: 'bankAccountFull', label: 'Salary account number', type: 'text', restricted: true, help: 'In full. Other screens show the last 4. A new account is used only after the HR Director and Finance both verify it.' },
+      {
+        key: 'bankAccountFull',
+        label: 'Salary account number',
+        type: 'text',
+        restricted: true,
+        help: 'In full. Other screens show the last 4. A new account is used only after the HR Director and Finance both verify it.',
+      },
       num('basicPay', 'Basic pay (RM a month)', true),
       text('payReason', 'Reason for the pay', false, 'Needed when the pay is new or changes, e.g. offer letter, increment, promotion.'),
       date('payEffectiveOn', 'New pay starts on', false, 'Leave empty for today.'),
@@ -532,14 +578,24 @@ export const RECORD_KINDS: Record<RecordKind, RecordKindSpec> = {
         ['Pistol', 'Pistol'],
       ]),
       {
-        ...text('serial', 'Serial number', true, 'As stamped on the firearm and its licence. Set once. Other screens show only the last 4.'),
+        ...text(
+          'serial',
+          'Serial number',
+          true,
+          'As stamped on the firearm and its licence. Set once. Other screens show only the last 4.',
+        ),
         restricted: true,
       },
       {
         ...text('serialConfirm', 'Serial number again', false, 'Type it a second time when it is first set (V16). Not stored.'),
         restricted: true,
       },
-      text('rfidTag', 'RFID tag', false, 'Scan the tag with the vault reader, or type the code printed on it. Leave empty only if not tagged yet.'),
+      text(
+        'rfidTag',
+        'RFID tag',
+        false,
+        'Scan the tag with the vault reader, or type the code printed on it. Leave empty only if not tagged yet.',
+      ),
       text('licenceRef', 'Firearm licence reference', true),
       date('licenceExpiresOn', 'Licence expires', true),
       date('serviceDueOn', 'Service due'),
@@ -822,13 +878,17 @@ export const RECORD_KINDS: Record<RecordKind, RecordKindSpec> = {
       date('expiresOn', 'Expires on', false, 'Leave empty only if not known: it then shows as a problem.'),
       date('sslExpiresOn', 'SSL certificate expires'),
     ],
-  }
+  },
 };
 
 export type RecordValues = Record<string, string | number | boolean | null>;
 
 /** Checks and tidies the values against the fields; returns the problems in plain words. */
-export function checkRecordValues(spec: RecordKindSpec, raw: RecordValues, creating: boolean): { values: RecordValues; problems: string[] } {
+export function checkRecordValues(
+  spec: RecordKindSpec,
+  raw: RecordValues,
+  creating: boolean,
+): { values: RecordValues; problems: string[] } {
   const values: RecordValues = {};
   const problems: string[] = [];
   for (const f of spec.fields) {

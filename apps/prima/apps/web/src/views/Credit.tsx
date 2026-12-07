@@ -12,6 +12,7 @@ import { CentralAdminGuide } from './CentralAdminGuide';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/biz.css';
 import { takeScreenTab } from '../screenTarget';
+import { rm } from '../money';
 
 /**
  * PWVSB credit and collateral (V8, V10). PWVSB lends to, or pays on behalf of, a group company. A beneficial-interest
@@ -24,8 +25,6 @@ import { takeScreenTab } from '../screenTarget';
 type Tab = 'cases' | 'loans' | 'papers';
 type Row = CreditBoard['rows'][number];
 type Case = CreditBoard['cases'][number];
-
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const STAGE: Record<Case['item']['stage'], ['warn' | 'info' | 'crit' | 'ok', string]> = {
   investigating: ['warn', 'Investigating'],
@@ -80,12 +79,15 @@ export function CreditView() {
   // P78: the owner records new financing too (never a default confirmation).
   const officer = data.roles.includes('officer') || data.owner;
   const canCheck = officer || data.roles.includes('finance');
+  // The agreement papers are PWVSB's own (credit officer, Finance Director, legal, group leaders); a company manager
+  // only saw a refusal there (retest of 6 Dec 2026), so the tab is not offered to them.
+  const seesPapers = data.roles.some((r) => r === 'officer' || r === 'finance' || r === 'legal' || r === 'view');
   const openCases = data.cases.filter((c) => c.item.stage !== 'cleared').length;
   const activeLoans = data.rows.filter((r) => r.loan.status === 'active').length;
   const tabs: [Tab, string, number | null][] = [
     ['cases', 'Cases', openCases],
     ['loans', 'Loans', activeLoans],
-    ['papers', 'Agreement papers', null],
+    ...(seesPapers ? ([['papers', 'Agreement papers', null]] as [Tab, string, number | null][]) : []),
   ];
   return (
     <div className="page bz-cr">
@@ -96,42 +98,74 @@ export function CreditView() {
           <>
             <SopHelp id="finance-credit-default" />
             {(canCheck || officer) && (
-            <>
-              {canCheck && (
-                <button
-                  className="btn"
-                  disabled={act.busy}
-                  onClick={() => act.run(() => api.runCreditCheck(), 'Daily check run: each missed instalment opens an investigation.')}
-                >
-                  <CalendarCheckIcon size={16} aria-hidden="true" />
-                  Run the daily check
-                </button>
-              )}
-              {officer && (
-                <button className="btn btn-primary" onClick={() => setAdding(true)}>
-                  <PlusIcon size={16} weight="bold" aria-hidden="true" />
-                  Add financing
-                </button>
-              )}
-            </>
+              <>
+                {canCheck && (
+                  <button
+                    className="btn"
+                    disabled={act.busy}
+                    onClick={() => act.run(() => api.runCreditCheck(), 'Daily check run: each missed instalment opens an investigation.')}
+                  >
+                    <CalendarCheckIcon size={16} aria-hidden="true" />
+                    Run the daily check
+                  </button>
+                )}
+                {officer && (
+                  <button className="btn btn-primary" onClick={() => setAdding(true)}>
+                    <PlusIcon size={16} weight="bold" aria-hidden="true" />
+                    Add financing
+                  </button>
+                )}
+              </>
             )}
           </>
         }
       >
         <p className="notice" data-tone="info">
-          Test data. Rate caps follow the Moneylenders Act 1951 s.17A ({data.rule.capSecuredPct}% secured, {data.rule.capUnsecuredPct}% unsecured) and charge
-          lodging follows Companies Act 2016 s.352 ({data.rule.chargeLodgeDays} days); counsel to confirm. New financing uses PWVSB's own agreement papers
-          until the lawyer's version is added (Agreement papers); enforcement steps 7 to 9 stay off only for an old template outside that set.
+          Test data. Rate caps follow the Moneylenders Act 1951 s.17A ({data.rule.capSecuredPct}% secured, {data.rule.capUnsecuredPct}%
+          unsecured) and charge lodging follows Companies Act 2016 s.352 ({data.rule.chargeLodgeDays} days); counsel to confirm. New
+          financing uses PWVSB's own agreement papers until the lawyer's version is added (Agreement papers); enforcement steps 7 to 9 stay
+          off only for an old template outside that set.
         </p>
       </PageHead>
       <ErrorNotice error={act.error} />
 
       <Stats>
-        <Stat label="Active financing" value={k.loans} note={rm(k.outstanding) + ' outstanding'} tone="info" icon={<BankIcon size={16} />} onClick={() => setTab('loans')} />
-        <Stat label="Companies behind" value={k.overdue} tone={k.overdue ? 'warn' : 'ok'} icon={<CalendarCheckIcon size={16} />} onClick={() => setTab('loans')} />
-        <Stat label="Investigating" value={k.investigating} tone={k.investigating ? 'warn' : 'ok'} icon={<MagnifyingGlassIcon size={16} />} onClick={() => setTab('cases')} />
-        <Stat label="Defaults confirmed" value={k.confirmed} tone={k.confirmed ? 'crit' : 'ok'} icon={<GavelIcon size={16} />} onClick={() => setTab('cases')} />
-        <Stat label="Charges to lodge" value={k.chargeLate} tone={k.chargeLate ? 'warn' : 'ok'} icon={<StampIcon size={16} />} onClick={() => setTab('loans')} />
+        <Stat
+          label="Active financing"
+          value={k.loans}
+          note={rm(k.outstanding) + ' outstanding'}
+          tone="info"
+          icon={<BankIcon size={16} />}
+          onClick={() => setTab('loans')}
+        />
+        <Stat
+          label="Companies behind"
+          value={k.overdue}
+          tone={k.overdue ? 'warn' : 'ok'}
+          icon={<CalendarCheckIcon size={16} />}
+          onClick={() => setTab('loans')}
+        />
+        <Stat
+          label="Investigating"
+          value={k.investigating}
+          tone={k.investigating ? 'warn' : 'ok'}
+          icon={<MagnifyingGlassIcon size={16} />}
+          onClick={() => setTab('cases')}
+        />
+        <Stat
+          label="Defaults confirmed"
+          value={k.confirmed}
+          tone={k.confirmed ? 'crit' : 'ok'}
+          icon={<GavelIcon size={16} />}
+          onClick={() => setTab('cases')}
+        />
+        <Stat
+          label="Charges to lodge"
+          value={k.chargeLate}
+          tone={k.chargeLate ? 'warn' : 'ok'}
+          icon={<StampIcon size={16} />}
+          onClick={() => setTab('loans')}
+        />
       </Stats>
 
       <CentralAdminGuide view="credit" />
@@ -160,7 +194,7 @@ export function CreditView() {
           />
         </Drawer>
       )}
-      {tab === 'papers' && <AgreementPapers />}
+      {tab === 'papers' && seesPapers && <AgreementPapers />}
     </div>
   );
 }
@@ -270,7 +304,9 @@ function CaseLine({ c }: { c: Case }) {
                   </span>
                   <span className="bz-row-main">
                     <span>{s.label}</span>
-                    {s.by && <span className="bz-row-meta">{`${s.by}, ${dateLabel(s.at!.slice(0, 10))}${s.note ? `: ${s.note}` : ''}`}</span>}
+                    {s.by && (
+                      <span className="bz-row-meta">{`${s.by}, ${dateLabel(s.at!.slice(0, 10))}${s.note ? `: ${s.note}` : ''}`}</span>
+                    )}
                   </span>
                   <Chip tone={s.status === 'done' ? 'ok' : s.status === 'off' ? 'info' : 'warn'}>
                     {s.status === 'done' ? 'Done' : s.status === 'off' ? 'Off until counsel approves' : 'Open'}
@@ -283,7 +319,12 @@ function CaseLine({ c }: { c: Case }) {
         {canSee && (
           <div className="bz-act">
             <F label="Note">
-              <input className="input" placeholder="Note (needed for reconcile, confirm, clear, suspend)" value={note} onChange={(e) => setNote(e.target.value)} />
+              <input
+                className="input"
+                placeholder="Note (needed for reconcile, confirm, clear, suspend)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </F>
             <div className="bz-actions">
               {c.canAct && c.waiting === 'Checks' && (
@@ -296,12 +337,20 @@ function CaseLine({ c }: { c: Case }) {
                 </button>
               )}
               {c.canAct && c.waiting !== 'Checks' && (
-                <button className="btn btn-sm btn-primary" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.creditDecide(d.id, 'confirm', note), 'Confirmation recorded.')}>
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={act.busy || !note.trim()}
+                  onClick={() => act.run(() => api.creditDecide(d.id, 'confirm', note), 'Confirmation recorded.')}
+                >
                   Confirm default as {confirmWho}
                 </button>
               )}
               {d.stage === 'investigating' && (c.role === 'officer' || c.role === 'finance') && (
-                <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.creditDecide(d.id, 'clear', note), 'Investigation cleared.')}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy || !note.trim()}
+                  onClick={() => act.run(() => api.creditDecide(d.id, 'clear', note), 'Investigation cleared.')}
+                >
                   Clear, not a default
                 </button>
               )}
@@ -315,12 +364,20 @@ function CaseLine({ c }: { c: Case }) {
                 </button>
               )}
               {d.stage === 'suspended' && (c.role === 'legal' || c.role === 'finance') && (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.creditDecide(d.id, 'resume', note), 'Enforcement resumed.')}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() => act.run(() => api.creditDecide(d.id, 'resume', note), 'Enforcement resumed.')}
+                >
                   Resume
                 </button>
               )}
               {d.stage === 'confirmed' && c.role === 'officer' && nextStep && nextStep.status === 'open' && (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.creditEnforcementStep(d.id, nextStep.no, note), 'Step recorded.')}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() => act.run(() => api.creditEnforcementStep(d.id, nextStep.no, note), 'Step recorded.')}
+                >
                   Record step {nextStep.no}: {nextStep.label}
                 </button>
               )}
@@ -456,7 +513,12 @@ function Loans({ data }: { data: CreditBoard }) {
           sub={`${current.loan.kind === 'LOAN' ? 'Loan' : 'Paid on behalf'} · ${current.loan.purpose}`}
           onClose={() => setOpen(null)}
         >
-          <LoanDetail key={current.loan.id} r={current} owner={data.owner} licence={{ can: data.canCheckLicence, last: data.lastLicence }} />
+          <LoanDetail
+            key={current.loan.id}
+            r={current}
+            owner={data.owner}
+            licence={{ can: data.canCheckLicence, last: data.lastLicence }}
+          />
         </Drawer>
       )}
     </>
@@ -510,7 +572,14 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
     ref: l.collateral.agreementRef ?? '',
     reason: '',
   });
-  const [rec, setRec] = useState<{ open: boolean; field: 'stamp' | 'charge' | 'signedOn'; ref: string; on: string; created: string; reason: string }>({
+  const [rec, setRec] = useState<{
+    open: boolean;
+    field: 'stamp' | 'charge' | 'signedOn';
+    ref: string;
+    on: string;
+    created: string;
+    reason: string;
+  }>({
     open: false,
     field: l.stamped ? 'stamp' : l.charge ? 'charge' : 'signedOn',
     ref: '',
@@ -538,7 +607,12 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
   const unpaid = l.schedule.filter((i) => i.paidAmount < i.amount);
   const facts: [ReactNode, ReactNode][] = [
     ['Outstanding', <strong key="o">{rm(r.outstanding)}</strong>],
-    ['Status', <Chip key="s" tone={r.tone}>{loanLabel(r)}</Chip>],
+    [
+      'Status',
+      <Chip key="s" tone={r.tone}>
+        {loanLabel(r)}
+      </Chip>,
+    ],
     ['Amount and rate', `${rm(l.principal)} at ${l.ratePct}% (${l.secured ? 'secured' : 'unsecured'})`],
     ['Next instalment', r.next ? dateLabel(r.next.dueOn) : '–'],
     ['Agreement', `${l.agreementRef} (template ${l.templateId})`],
@@ -561,8 +635,8 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
       </div>
       {r.stampState !== 'ok' && (
         <p className="notice" data-tone={r.stampState === 'overdue' ? 'crit' : 'warn'}>
-          Agreement not stamped: {r.stampDays} days since {r.stampFrom === 'signed' ? 'signing' : 'the start date (signing date not recorded)'}; stamp within 30
-          days of signing.
+          Agreement not stamped: {r.stampDays} days since{' '}
+          {r.stampFrom === 'signed' ? 'signing' : 'the start date (signing date not recorded)'}; stamp within 30 days of signing.
         </p>
       )}
       {r.collateralMissing && (
@@ -629,20 +703,33 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
               </Select>
             </F>
             <F label="Amount received">
-              <input className="input num" placeholder="Amount received" inputMode="decimal" value={pay.amount} onChange={(e) => setPay({ ...pay, amount: e.target.value })} />
+              <input
+                className="input num"
+                placeholder="Amount received"
+                inputMode="decimal"
+                value={pay.amount}
+                onChange={(e) => setPay({ ...pay, amount: e.target.value })}
+              />
             </F>
             <F label="Paid on">
               <input className="input" type="date" value={pay.paidOn} onChange={(e) => setPay({ ...pay, paidOn: e.target.value })} />
             </F>
             <F label="Bank reference" span>
-              <input className="input" placeholder="Bank reference" value={pay.bankRef} onChange={(e) => setPay({ ...pay, bankRef: e.target.value })} />
+              <input
+                className="input"
+                placeholder="Bank reference"
+                value={pay.bankRef}
+                onChange={(e) => setPay({ ...pay, bankRef: e.target.value })}
+              />
             </F>
           </div>
           <div className="bz-actions">
             <button
               className="btn btn-sm btn-primary"
               disabled={act.busy || !pay.amount || !pay.bankRef.trim() || !pay.paidOn}
-              onClick={() => act.run(() => api.creditRepayment(l.id, pay.no, Number(pay.amount), pay.bankRef, pay.paidOn), 'Repayment recorded.')}
+              onClick={() =>
+                act.run(() => api.creditRepayment(l.id, pay.no, Number(pay.amount), pay.bankRef, pay.paidOn), 'Repayment recorded.')
+              }
             >
               Record repayment
             </button>
@@ -664,7 +751,12 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
           <div className="bz-act" aria-label="Record KPKT licence check">
             <div className="bz-form">
               <F label="KPKT licence number">
-                <input className="input" placeholder="KPKT licence number" value={kpkt.ref} onChange={(e) => setKpkt({ ...kpkt, ref: e.target.value })} />
+                <input
+                  className="input"
+                  placeholder="KPKT licence number"
+                  value={kpkt.ref}
+                  onChange={(e) => setKpkt({ ...kpkt, ref: e.target.value })}
+                />
               </F>
               <F label="Licence valid to">
                 <input className="input" type="date" value={kpkt.validTo} onChange={(e) => setKpkt({ ...kpkt, validTo: e.target.value })} />
@@ -696,7 +788,12 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
           <h3 className="bz-cr-acth">Record stamping</h3>
           <div className="bz-form">
             <F label="Stamp certificate">
-              <input className="input" placeholder="Stamp certificate number" value={stamp.ref} onChange={(e) => setStamp({ ...stamp, ref: e.target.value })} />
+              <input
+                className="input"
+                placeholder="Stamp certificate number"
+                value={stamp.ref}
+                onChange={(e) => setStamp({ ...stamp, ref: e.target.value })}
+              />
             </F>
             <F label="Stamped on">
               <input className="input" type="date" value={stamp.on} onChange={(e) => setStamp({ ...stamp, on: e.target.value })} />
@@ -718,7 +815,12 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
           <h3 className="bz-cr-acth">Record the SSM charge</h3>
           <div className="bz-form">
             <F label="SSM reference">
-              <input className="input" placeholder="SSM charge reference" value={ssm.ref} onChange={(e) => setSsm({ ...ssm, ref: e.target.value })} />
+              <input
+                className="input"
+                placeholder="SSM charge reference"
+                value={ssm.ref}
+                onChange={(e) => setSsm({ ...ssm, ref: e.target.value })}
+              />
             </F>
             <F label="Lodged on">
               <input className="input" type="date" value={ssm.on} onChange={(e) => setSsm({ ...ssm, on: e.target.value })} />
@@ -749,7 +851,12 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
             <button
               className="btn btn-sm"
               disabled={act.busy || !note.trim()}
-              onClick={() => act.run(() => api.creditDispute(l.id, r.openDispute ? 'close' : 'raise', note), r.openDispute ? 'Dispute closed.' : 'Dispute raised.')}
+              onClick={() =>
+                act.run(
+                  () => api.creditDispute(l.id, r.openDispute ? 'close' : 'raise', note),
+                  r.openDispute ? 'Dispute closed.' : 'Dispute raised.',
+                )
+              }
             >
               {r.openDispute ? 'Close dispute' : 'Raise a dispute'}
             </button>
@@ -787,7 +894,11 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
             <div className="bz-act" aria-label="Correct collateral">
               <div className="bz-form">
                 <F label="Collateral kind">
-                  <Select className="select" value={fix.kind} onChange={(e) => setFix({ ...fix, kind: e.target.value as CreditLoanInput['collateral'] })}>
+                  <Select
+                    className="select"
+                    value={fix.kind}
+                    onChange={(e) => setFix({ ...fix, kind: e.target.value as CreditLoanInput['collateral'] })}
+                  >
                     {(Object.keys(COLLATERAL) as CreditLoanInput['collateral'][]).map((k) => (
                       <option key={k} value={k}>
                         {COLLATERAL[k]}
@@ -797,18 +908,33 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
                 </F>
                 {fix.kind !== 'NONE' && (
                   <F label="Collateral agreement reference">
-                    <input className="input" placeholder="Collateral agreement reference" value={fix.ref} onChange={(e) => setFix({ ...fix, ref: e.target.value })} />
+                    <input
+                      className="input"
+                      placeholder="Collateral agreement reference"
+                      value={fix.ref}
+                      onChange={(e) => setFix({ ...fix, ref: e.target.value })}
+                    />
                   </F>
                 )}
                 <F label="Reason for correction" span>
-                  <input className="input" placeholder="Why (required)" value={fix.reason} onChange={(e) => setFix({ ...fix, reason: e.target.value })} />
+                  <input
+                    className="input"
+                    placeholder="Why (required)"
+                    value={fix.reason}
+                    onChange={(e) => setFix({ ...fix, reason: e.target.value })}
+                  />
                 </F>
               </div>
               <div className="bz-actions">
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={act.busy || fix.reason.trim().length < 5 || (fix.kind !== 'NONE' && !fix.ref.trim())}
-                  onClick={() => act.run(() => api.creditCorrectCollateral(l.id, fix.kind, fix.kind === 'NONE' ? null : fix.ref, fix.reason), 'Collateral record corrected.')}
+                  onClick={() =>
+                    act.run(
+                      () => api.creditCorrectCollateral(l.id, fix.kind, fix.kind === 'NONE' ? null : fix.ref, fix.reason),
+                      'Collateral record corrected.',
+                    )
+                  }
                 >
                   Save correction
                 </button>
@@ -830,7 +956,12 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
                 </F>
                 {rec.field === 'charge' && (
                   <F label="Charge created on">
-                    <input className="input" type="date" value={rec.created} onChange={(e) => setRec({ ...rec, created: e.target.value })} />
+                    <input
+                      className="input"
+                      type="date"
+                      value={rec.created}
+                      onChange={(e) => setRec({ ...rec, created: e.target.value })}
+                    />
                   </F>
                 )}
                 {rec.field !== 'signedOn' && (
@@ -843,18 +974,31 @@ function LoanDetail({ r, licence, owner = false }: { r: Row; licence: LicenceCtx
                     />
                   </F>
                 )}
-                <F label={rec.field === 'stamp' ? 'Corrected stamping date' : rec.field === 'charge' ? 'Corrected lodgement date' : 'Signing date'}>
+                <F
+                  label={
+                    rec.field === 'stamp' ? 'Corrected stamping date' : rec.field === 'charge' ? 'Corrected lodgement date' : 'Signing date'
+                  }
+                >
                   <input className="input" type="date" value={rec.on} onChange={(e) => setRec({ ...rec, on: e.target.value })} />
                 </F>
                 <F label="Reason for record correction" span>
-                  <input className="input" placeholder="Why (required)" value={rec.reason} onChange={(e) => setRec({ ...rec, reason: e.target.value })} />
+                  <input
+                    className="input"
+                    placeholder="Why (required)"
+                    value={rec.reason}
+                    onChange={(e) => setRec({ ...rec, reason: e.target.value })}
+                  />
                 </F>
               </div>
               <div className="bz-actions">
                 <button
                   className="btn btn-sm btn-primary"
                   disabled={act.busy || rec.reason.trim().length < 5 || (rec.field === 'charge' && !rec.created)}
-                  onClick={() => act.run(() => api.creditCorrectRecord(l.id, recInput()), 'Correction saved.').then((ok) => ok && setRec({ ...rec, open: false, reason: '' }))}
+                  onClick={() =>
+                    act
+                      .run(() => api.creditCorrectRecord(l.id, recInput()), 'Correction saved.')
+                      .then((ok) => ok && setRec({ ...rec, open: false, reason: '' }))
+                  }
                 >
                   Save record correction
                 </button>
@@ -911,10 +1055,22 @@ function AddLoan({ onDone }: { onDone: () => void }) {
           <input className="input" placeholder="Purpose" value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} />
         </F>
         <F label="Amount">
-          <input className="input num" placeholder="Amount (RM)" inputMode="decimal" value={f.principal || ''} onChange={(e) => setF({ ...f, principal: Number(e.target.value) })} />
+          <input
+            className="input num"
+            placeholder="Amount (RM)"
+            inputMode="decimal"
+            value={f.principal || ''}
+            onChange={(e) => setF({ ...f, principal: Number(e.target.value) })}
+          />
         </F>
         <F label="Rate % a year">
-          <input className="input num" placeholder="Rate % a year" inputMode="decimal" value={f.ratePct} onChange={(e) => setF({ ...f, ratePct: Number(e.target.value) })} />
+          <input
+            className="input num"
+            placeholder="Rate % a year"
+            inputMode="decimal"
+            value={f.ratePct}
+            onChange={(e) => setF({ ...f, ratePct: Number(e.target.value) })}
+          />
         </F>
         <label className="row small bz-span">
           <input type="checkbox" checked={f.secured} onChange={(e) => setF({ ...f, secured: e.target.checked })} /> Secured
@@ -923,13 +1079,29 @@ function AddLoan({ onDone }: { onDone: () => void }) {
           <input className="input" type="date" value={f.startOn} onChange={(e) => setF({ ...f, startOn: e.target.value })} />
         </F>
         <F label="Signed on (if known)">
-          <input className="input" type="date" value={f.signedOn ?? ''} onChange={(e) => setF({ ...f, signedOn: e.target.value || null })} />
+          <input
+            className="input"
+            type="date"
+            value={f.signedOn ?? ''}
+            onChange={(e) => setF({ ...f, signedOn: e.target.value || null })}
+          />
         </F>
         <F label="Term in months">
-          <input className="input num" placeholder="Term in months" inputMode="numeric" value={f.termMonths} onChange={(e) => setF({ ...f, termMonths: Number(e.target.value) })} />
+          <input
+            className="input num"
+            placeholder="Term in months"
+            inputMode="numeric"
+            value={f.termMonths}
+            onChange={(e) => setF({ ...f, termMonths: Number(e.target.value) })}
+          />
         </F>
         <F label="Signed agreement reference">
-          <input className="input" placeholder="Signed agreement reference" value={f.agreementRef} onChange={(e) => setF({ ...f, agreementRef: e.target.value })} />
+          <input
+            className="input"
+            placeholder="Signed agreement reference"
+            value={f.agreementRef}
+            onChange={(e) => setF({ ...f, agreementRef: e.target.value })}
+          />
         </F>
         <F label="Agreement template" span>
           <input
@@ -940,7 +1112,11 @@ function AddLoan({ onDone }: { onDone: () => void }) {
           />
         </F>
         <F label="Collateral" span={f.collateral === 'NONE'}>
-          <Select className="select" value={f.collateral} onChange={(e) => setF({ ...f, collateral: e.target.value as CreditLoanInput['collateral'] })}>
+          <Select
+            className="select"
+            value={f.collateral}
+            onChange={(e) => setF({ ...f, collateral: e.target.value as CreditLoanInput['collateral'] })}
+          >
             {Object.entries(COLLATERAL).map(([v, l]) => (
               <option key={v} value={v}>
                 {l}
@@ -960,7 +1136,12 @@ function AddLoan({ onDone }: { onDone: () => void }) {
         )}
         {f.collateral === 'ASSET_CHARGE' && (
           <F label="Charge created on">
-            <input className="input" type="date" value={f.chargeCreatedOn ?? ''} onChange={(e) => setF({ ...f, chargeCreatedOn: e.target.value || null })} />
+            <input
+              className="input"
+              type="date"
+              value={f.chargeCreatedOn ?? ''}
+              onChange={(e) => setF({ ...f, chargeCreatedOn: e.target.value || null })}
+            />
           </F>
         )}
       </div>
@@ -1008,7 +1189,13 @@ function LoanPapers({ loanId, kind }: { loanId: string; kind: string }) {
           key={k}
           className="btn btn-xs"
           disabled={act.busy}
-          onClick={() => void act.run(async () => { const p = await api.creditAgreementPaper(loanId, k); saveText(`${loanId}-${p.id}.txt`, p.text); return p; })}
+          onClick={() =>
+            void act.run(async () => {
+              const p = await api.creditAgreementPaper(loanId, k);
+              saveText(`${loanId}-${p.id}.txt`, p.text);
+              return p;
+            })
+          }
         >
           {label}
         </button>
@@ -1028,16 +1215,20 @@ function AgreementPapers() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <Help className="muted">
-        Version 1 of each paper is PWVSB's own wording, not yet checked by a lawyer. When the lawyer's version arrives, PWVSB legal adds it here; new financing then
-        uses it, and each loan keeps the version it was signed on.
+        Version 1 of each paper is PWVSB's own wording, not yet checked by a lawyer. When the lawyer's version arrives, PWVSB legal adds it
+        here; new financing then uses it, and each loan keeps the version it was signed on.
       </Help>
       {data.current.map((a) => (
         <div key={a.id} className="card" style={{ padding: 8 }}>
           <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
             <b>{a.title}</b>
             <span className="row" style={{ gap: 6 }}>
-              <Chip tone={a.origin === 'lawyer' ? 'ok' : 'warn'}>{a.origin === 'lawyer' ? `Lawyer's version ${a.version} (${a.lawyer})` : "PWVSB's own wording, version 1"}</Chip>
-              <button className="btn btn-xs" onClick={() => saveText(`${a.id}.txt`, a.text)}>Download</button>
+              <Chip tone={a.origin === 'lawyer' ? 'ok' : 'warn'}>
+                {a.origin === 'lawyer' ? `Lawyer's version ${a.version} (${a.lawyer})` : "PWVSB's own wording, version 1"}
+              </Chip>
+              <button className="btn btn-xs" onClick={() => saveText(`${a.id}.txt`, a.text)}>
+                Download
+              </button>
             </span>
           </div>
         </div>
@@ -1045,24 +1236,79 @@ function AgreementPapers() {
       {data.canAddLawyerVersion && (
         <div className="card" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 6 }}>
           <b>Add the lawyer's version</b>
-          {!data.installed && <div className="small" style={{ color: 'var(--warn, #b54708)' }}>Adding a version is not switched on yet. Ask IT.</div>}
+          {!data.installed && (
+            <div className="small" style={{ color: 'var(--warn, #b54708)' }}>
+              Adding a version is not switched on yet. Ask IT.
+            </div>
+          )}
           <label className="field">
             <span className="label">Paper</span>
             <Select className="select" aria-label="Paper" value={f.key} onChange={(e) => setF((x) => ({ ...x, key: e.target.value }))}>
               {PAPER_KEYS.map(([k, label]) => (
-                <option key={k} value={k}>{label}</option>
+                <option key={k} value={k}>
+                  {label}
+                </option>
               ))}
             </Select>
           </label>
-          <Named label="Law firm"><input className="input" aria-label="Law firm" placeholder="Law firm" value={f.lawyer} onChange={(e) => setF((x) => ({ ...x, lawyer: e.target.value }))} /></Named>
-          <Named label="Lawyer's reference"><input className="input" aria-label="Lawyer's reference" placeholder="The lawyer's reference for this version" value={f.ref} onChange={(e) => setF((x) => ({ ...x, ref: e.target.value }))} /></Named>
-          <Named label="Lawyer's wording"><textarea className="input" rows={8} aria-label="Lawyer's wording" placeholder="Paste the lawyer's full wording. Use {{company}}, {{principal}}, {{ref}} and the other names from our version where the facts go." value={f.text} onChange={(e) => setF((x) => ({ ...x, text: e.target.value }))} /></Named>
-          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (needed)" value={f.reason} onChange={(e) => setF((x) => ({ ...x, reason: e.target.value }))} /></Named>
+          <Named label="Law firm">
+            <input
+              className="input"
+              aria-label="Law firm"
+              placeholder="Law firm"
+              value={f.lawyer}
+              onChange={(e) => setF((x) => ({ ...x, lawyer: e.target.value }))}
+            />
+          </Named>
+          <Named label="Lawyer's reference">
+            <input
+              className="input"
+              aria-label="Lawyer's reference"
+              placeholder="The lawyer's reference for this version"
+              value={f.ref}
+              onChange={(e) => setF((x) => ({ ...x, ref: e.target.value }))}
+            />
+          </Named>
+          <Named label="Lawyer's wording">
+            <textarea
+              className="input"
+              rows={8}
+              aria-label="Lawyer's wording"
+              placeholder="Paste the lawyer's full wording. Use {{company}}, {{principal}}, {{ref}} and the other names from our version where the facts go."
+              value={f.text}
+              onChange={(e) => setF((x) => ({ ...x, text: e.target.value }))}
+            />
+          </Named>
+          <Named label="Reason">
+            <input
+              className="input"
+              aria-label="Reason"
+              placeholder="Reason (needed)"
+              value={f.reason}
+              onChange={(e) => setF((x) => ({ ...x, reason: e.target.value }))}
+            />
+          </Named>
           <button
             className="btn btn-sm btn-primary"
             style={{ alignSelf: 'flex-start' }}
-            disabled={act.busy || !data.installed || f.text.trim().length < 200 || f.lawyer.trim().length < 3 || f.ref.trim().length < 3 || !f.reason.trim()}
-            onClick={() => void act.run(() => api.addLawyerAgreement(f), "Added. New financing now uses the lawyer's version.").then((r) => { if (r) { setF({ key: f.key, text: '', lawyer: '', ref: '', reason: '' }); reload(); } })}
+            disabled={
+              act.busy ||
+              !data.installed ||
+              f.text.trim().length < 200 ||
+              f.lawyer.trim().length < 3 ||
+              f.ref.trim().length < 3 ||
+              !f.reason.trim()
+            }
+            onClick={() =>
+              void act
+                .run(() => api.addLawyerAgreement(f), "Added. New financing now uses the lawyer's version.")
+                .then((r) => {
+                  if (r) {
+                    setF({ key: f.key, text: '', lawyer: '', ref: '', reason: '' });
+                    reload();
+                  }
+                })
+            }
           >
             Add as the newest version
           </button>

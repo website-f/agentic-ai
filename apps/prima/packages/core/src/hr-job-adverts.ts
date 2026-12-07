@@ -59,7 +59,11 @@ export function advertChannelState(
   if (publisher.mode !== 'live') return { connected: false, publishing: 'off', why: 'Automatic posting is switched off on this server.' };
   const on = companyIds.filter((c) => publisher.connected(channel, c)).length;
   if (on && on < companyIds.length)
-    return { connected: true, publishing: 'on', why: 'Approved posts go out by themselves only for companies whose page is connected; each post shows which.' };
+    return {
+      connected: true,
+      publishing: 'on',
+      why: 'Approved posts go out by themselves only for companies whose page is connected; each post shows which.',
+    };
   return on
     ? { connected: true, publishing: 'on', why: 'Approved posts go out by themselves on this channel.' }
     : { connected: false, publishing: 'off', why: 'This company’s page keys are not set yet. Use Post on, then record the link.' };
@@ -177,11 +181,13 @@ export function findMobileNumbers(text: string): string[] {
  * 12-digit company registration number such as 201901012345 (month 19) is not taken for an IC.
  */
 export function findIcNumbers(text: string): string[] {
-  return [...text.matchAll(IC)].filter((m) => {
-    const mm = Number(m[2]);
-    const dd = Number(m[3]);
-    return mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31;
-  }).map((m) => m[0]);
+  return [...text.matchAll(IC)]
+    .filter((m) => {
+      const mm = Number(m[2]);
+      const dd = Number(m[3]);
+      return mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31;
+    })
+    .map((m) => m[0]);
 }
 
 const DISCRIMINATORY: RegExp[] = [
@@ -199,25 +205,38 @@ export function checkAdvert(text: string, f: AdvertFacts, minimumWage: number): 
   const out: AdvertCheck[] = [];
   // The public text is what goes out: the wording plus the "How to apply" line.
   const published = `${text}\n${f.applyHow}`;
-  if (findIcNumbers(published).length) out.push({ level: 'block', code: 'ic-number', message: 'Remove the IC number. A post never carries anyone’s IC.' });
+  if (findIcNumbers(published).length)
+    out.push({ level: 'block', code: 'ic-number', message: 'Remove the IC number. A post never carries anyone’s IC.' });
   const digits = (x: string) => x.replace(/\D/g, '').replace(/^60/, '0');
   const allowed = new Set(findMobileNumbers(f.applyHow).map(digits));
   if (findMobileNumbers(text).some((m) => !allowed.has(digits(m)))) {
-    out.push({ level: 'block', code: 'personal-phone', message: 'Remove the mobile number, or put the company’s official recruitment number in "How to apply".' });
+    out.push({
+      level: 'block',
+      code: 'personal-phone',
+      message: 'Remove the mobile number, or put the company’s official recruitment number in "How to apply".',
+    });
   }
   if (DISCRIMINATORY.some((re) => re.test(`${text}\n${f.applyHow}`))) {
-    out.push({ level: 'warn', code: 'discrimination', message: 'The wording limits who may apply by race, religion, sex or looks. Remove it unless the law requires it for this job.' });
+    out.push({
+      level: 'warn',
+      code: 'discrimination',
+      message: 'The wording limits who may apply by race, religion, sex or looks. Remove it unless the law requires it for this job.',
+    });
   }
   if (f.payFrom != null && f.payFrom < minimumWage) {
     out.push({ level: 'warn', code: 'below-minimum-wage', message: `The pay starts below the minimum wage (${rm(minimumWage)} a month).` });
   }
-  if (f.payFrom == null) out.push({ level: 'warn', code: 'no-pay', message: 'No pay is shown. Posts with pay get more suitable applicants.' });
-  if (!f.applyHow.trim()) out.push({ level: 'warn', code: 'no-apply', message: 'Say how to apply (an official company email, form or number).' });
+  if (f.payFrom == null)
+    out.push({ level: 'warn', code: 'no-pay', message: 'No pay is shown. Posts with pay get more suitable applicants.' });
+  if (!f.applyHow.trim())
+    out.push({ level: 'warn', code: 'no-apply', message: 'Say how to apply (an official company email, form or number).' });
   if (f.payFrom != null) {
     // Only figures that read as pay (gaji / pay / salary nearby); allowances such as "elaun RM200" are not pay.
-    const amounts = [...text.matchAll(/(gaji|pay|salary|upah)[^\n]{0,20}?RM\s?([\d,]+)(?:\s?-\s?RM\s?([\d,]+))?/gi)]
-      .flatMap((m) => [m[2], m[3]].filter(Boolean).map((x) => Number(x.replace(/,/g, ''))));
-    if (amounts.some((n) => n > 0 && n < f.payFrom!)) out.push({ level: 'warn', code: 'pay-mismatch', message: 'The post shows a pay figure below the approved range.' });
+    const amounts = [...text.matchAll(/(gaji|pay|salary|upah)[^\n]{0,20}?RM\s?([\d,]+)(?:\s?-\s?RM\s?([\d,]+))?/gi)].flatMap((m) =>
+      [m[2], m[3]].filter(Boolean).map((x) => Number(x.replace(/,/g, ''))),
+    );
+    if (amounts.some((n) => n > 0 && n < f.payFrom!))
+      out.push({ level: 'warn', code: 'pay-mismatch', message: 'The post shows a pay figure below the approved range.' });
   }
   return out;
 }

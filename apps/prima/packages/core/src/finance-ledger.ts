@@ -1,18 +1,17 @@
-import { AccessDenied } from "./access";
-import type { FinActor } from "./finance";
-import { isLead } from "./finance";
-import { noSecrets } from "./finance";
-import { requireComment } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinCashCtx } from "./finance-cash";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDateTime } from "./types";
-
+import { AccessDenied } from './access';
+import type { FinActor } from './finance';
+import { isLead } from './finance';
+import { noSecrets } from './finance';
+import { requireComment } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinCashCtx } from './finance-cash';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDateTime } from './types';
 
 type Out<T> = { patch: Partial<FinStatus>; action: string; summary: string; result: T };
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -21,7 +20,8 @@ const rmf = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigit
 /** A signed amount in RM (balances, results and movements may be negative). */
 function amount(v: unknown, what: string): number {
   const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v.replace(/,/g, '')) : Number.NaN;
-  if (!Number.isFinite(n) || Math.abs(n) > 100_000_000_000) throw new BadRequest(`${what}: give an amount in RM (a minus sign for a negative).`);
+  if (!Number.isFinite(n) || Math.abs(n) > 100_000_000_000)
+    throw new BadRequest(`${what}: give an amount in RM (a minus sign for a negative).`);
   return r2(n);
 }
 const opt = (v: unknown, what: string) => (v === undefined || v === null || v === '' ? null : amount(v, what));
@@ -123,7 +123,11 @@ export function finFsFromFigures(x: FinLedgerFigures): FinFsResult[] {
     `Retained earnings moved ${rmf(r2(reMove))}; result ${rmf(x.pl.result)} less dividends ${rmf(x.pl.dividends)} plus other movements ${rmf(x.pl.otherMovements)}`,
   );
   const roll = x.cf.opening + x.cf.operating + x.cf.investing + x.cf.financing + x.cf.fx;
-  add('FS-04', roll - x.cf.closing, `Opening plus operating, investing, financing and FX ${rmf(r2(roll))} against closing ${rmf(x.cf.closing)}`);
+  add(
+    'FS-04',
+    roll - x.cf.closing,
+    `Opening plus operating, investing, financing and FX ${rmf(r2(roll))} against closing ${rmf(x.cf.closing)}`,
+  );
   add(
     'FS-05',
     x.cf.closing - (x.cf.bsCash + x.cf.adjustment),
@@ -135,7 +139,8 @@ export function finFsFromFigures(x: FinLedgerFigures): FinFsResult[] {
     add('FS-09', zero(c) ? d : c, `Cost: register less ledger ${rmf(r2(c))}; accumulated depreciation: register less ledger ${rmf(r2(d))}`);
     if (!zero(c) && !zero(d)) out[out.length - 1].diff = r2(Math.abs(c) + Math.abs(d));
   } else add('FS-09', null, 'Not applicable', x.faNa);
-  if (x.stock) add('FS-10', x.stock.value - x.stock.gl, `Stock valuation ${rmf(x.stock.value)} against inventory in the ledger ${rmf(x.stock.gl)}`);
+  if (x.stock)
+    add('FS-10', x.stock.value - x.stock.gl, `Stock valuation ${rmf(x.stock.value)} against inventory in the ledger ${rmf(x.stock.gl)}`);
   else add('FS-10', null, 'Not applicable', x.stockNa);
   const off = x.schedules.filter((s) => !zero(s.gl - s.schedule));
   add(
@@ -162,7 +167,8 @@ export function finFsTests(
   const fig = (f.ledgerFigures ?? []).find((x) => x.period === periodAsked && x.reviewed);
   const computed = fig ? finFsFromFigures(fig) : [];
   const out = new Map<string, FinFsResult>();
-  for (const t of f.tests) out.set(t.id, { id: t.id, label: t.label, diff: t.diff, na: null, detail: 'Reported from SQL Account', from: 'reported' });
+  for (const t of f.tests)
+    out.set(t.id, { id: t.id, label: t.label, diff: t.diff, na: null, detail: 'Reported from SQL Account', from: 'reported' });
   for (const t of computed) out.set(t.id, t);
   if (ic && !computed.some((t) => t.id === 'FS-11')) {
     const open = ic.filter((p) => p.status === 'missing' || p.status === 'differs');
@@ -182,7 +188,9 @@ export function finFsTests(
     .filter((t) => t.from !== 'none' || FIN_FS_REQUIRED.includes(t.id) || ['FS-01', 'FS-02', 'FS-06'].includes(t.id));
 }
 
-function figuresFromInput(input: Record<string, unknown>): Omit<FinLedgerFigures, 'period' | 'origin' | 'syncId' | 'prepared' | 'reviewed'> {
+function figuresFromInput(
+  input: Record<string, unknown>,
+): Omit<FinLedgerFigures, 'period' | 'origin' | 'syncId' | 'prepared' | 'reviewed'> {
   const o = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
   const tb = o(input.tb);
   const bs = o(input.bs);
@@ -197,7 +205,11 @@ function figuresFromInput(input: Record<string, unknown>): Omit<FinLedgerFigures
   return {
     source: noSecrets(text(input.source, 'The SQL Account reports filed (file name or SharePoint link)', 3, 300), 'Source'),
     tb: { debit: amount(tb.debit, 'Trial balance: total debits'), credit: amount(tb.credit, 'Trial balance: total credits') },
-    bs: { assets: amount(bs.assets, 'Total assets'), liabilities: amount(bs.liabilities, 'Total liabilities'), equity: amount(bs.equity, 'Total equity') },
+    bs: {
+      assets: amount(bs.assets, 'Total assets'),
+      liabilities: amount(bs.liabilities, 'Total liabilities'),
+      equity: amount(bs.equity, 'Total equity'),
+    },
     pl: {
       result: amount(pl.result, 'Profit or loss for the month'),
       reOpening: amount(pl.reOpening, 'Retained earnings at the start of the month'),
@@ -244,7 +256,13 @@ function figuresFromInput(input: Record<string, unknown>): Omit<FinLedgerFigures
 }
 
 /** Record the month's figures (Finance staff) and review them (someone else: deputy, leader, FD or CEO). */
-export function finFiguresAction(ctx: FinCashCtx, f: FinStatus, closePeriod: string, action: string, input: Record<string, unknown>): Out<unknown> {
+export function finFiguresAction(
+  ctx: FinCashCtx,
+  f: FinStatus,
+  closePeriod: string,
+  action: string,
+  input: Record<string, unknown>,
+): Out<unknown> {
   staff(ctx.a);
   const list = f.ledgerFigures ?? [];
   const p = period(input.period);
@@ -252,7 +270,14 @@ export function finFiguresAction(ctx: FinCashCtx, f: FinStatus, closePeriod: str
   const cur = list.find((x) => x.period === p);
   if (action === 'record') {
     if (cur?.reviewed && !ctx.senior) throw new BadRequest('That month is reviewed; the team leader, the FD or the CEO re-opens it.');
-    const next: FinLedgerFigures = { period: p, origin: 'typed', syncId: null, ...figuresFromInput(input), prepared: ctx.sign(), reviewed: null };
+    const next: FinLedgerFigures = {
+      period: p,
+      origin: 'typed',
+      syncId: null,
+      ...figuresFromInput(input),
+      prepared: ctx.sign(),
+      reviewed: null,
+    };
     const fails = finFsFromFigures(next).filter((t) => t.diff != null && !zero(t.diff));
     return {
       patch: { ledgerFigures: [...list.filter((x) => x.period !== p), next] },
@@ -354,17 +379,22 @@ export interface FinCoaMap {
 
 /** The mapping in force for a month (the latest approved version starting on or before it). */
 export function finCoaFor(f: Pick<FinStatus, 'coaMaps'>, p: string): FinCoaMap | null {
-  return (f.coaMaps ?? []).filter((m) => m.approved && m.from <= p).sort((a, b) => b.from.localeCompare(a.from) || b.version - a.version)[0] ?? null;
+  return (
+    (f.coaMaps ?? []).filter((m) => m.approved && m.from <= p).sort((a, b) => b.from.localeCompare(a.from) || b.version - a.version)[0] ??
+    null
+  );
 }
 
 /** What stops a mapping being approved: required groups missing, bank accounts without a code. */
 export function finCoaGaps(m: Pick<FinCoaMap, 'accounts' | 'na' | 'banks'>, bankIds: Id[]): string[] {
   const gaps: string[] = [];
   for (const c of FIN_COA_REQUIRED)
-    if (!m.accounts.some((x) => x.category === c) && !m.na.some((x) => x.category === c)) gaps.push(`No account mapped to ${c.replace(/_/g, ' ')}`);
+    if (!m.accounts.some((x) => x.category === c) && !m.na.some((x) => x.category === c))
+      gaps.push(`No account mapped to ${c.replace(/_/g, ' ')}`);
   for (const b of bankIds) if (!m.banks.some((x) => x.bankId === b)) gaps.push(`Bank account ${b} has no ledger code`);
   for (const b of m.banks)
-    if (!m.accounts.some((x) => x.code === b.code && x.category === 'bank')) gaps.push(`Ledger code ${b.code} for ${b.bankId} is not mapped as a bank account`);
+    if (!m.accounts.some((x) => x.code === b.code && x.category === 'bank'))
+      gaps.push(`Ledger code ${b.code} for ${b.bankId} is not mapped as a bank account`);
   return gaps;
 }
 
@@ -393,7 +423,8 @@ export function finCoaAction(
     const from = period(input.from);
     const accounts = lines(input.accounts, 'Accounts', 2000).map(([code, name, cat], i) => {
       const category = FIN_COA_CATEGORIES.find((k) => k === cat?.toLowerCase().replace(/\s+/g, '_'));
-      if (!code || !/^[A-Za-z0-9./-]{1,20}$/.test(code)) throw new BadRequest(`Account line ${i + 1}: the SQL Account code (letters, digits, - . /).`);
+      if (!code || !/^[A-Za-z0-9./-]{1,20}$/.test(code))
+        throw new BadRequest(`Account line ${i + 1}: the SQL Account code (letters, digits, - . /).`);
       if (!category) throw new BadRequest(`Account line ${i + 1}: the group is one of ${FIN_COA_CATEGORIES.join(', ')}.`);
       return { code, name: noSecrets(text(name, `Account line ${i + 1}: name`, 2, 120), 'Account name'), category };
     });
@@ -419,7 +450,8 @@ export function finCoaAction(
     if (new Set(banks.map((b) => b.code)).size !== banks.length)
       throw new BadRequest('Each bank account has its own ledger code (never one line for several accounts).');
     const projects = lines(input.projects, 'Projects', 2000).map(([contractId, project], i) => {
-      if (!contractIds.includes(contractId)) throw new BadRequest(`Project line ${i + 1}: ${contractId} is not a contract of this company.`);
+      if (!contractIds.includes(contractId))
+        throw new BadRequest(`Project line ${i + 1}: ${contractId} is not a contract of this company.`);
       if (!project || !/^[A-Za-z0-9./-]{1,30}$/.test(project)) throw new BadRequest(`Project line ${i + 1}: the SQL Account project code.`);
       return { contractId, project };
     });
@@ -435,7 +467,8 @@ export function finCoaAction(
       approved: null,
       returned: null,
     };
-    if (list.some((x) => !x.approved && !x.returned)) throw new BadRequest('A mapping is already waiting for approval; approve or return it first.');
+    if (list.some((x) => !x.approved && !x.returned))
+      throw new BadRequest('A mapping is already waiting for approval; approve or return it first.');
     const gaps = finCoaGaps(m, bankIds);
     return {
       patch: { coaMaps: [...list, m] },
@@ -529,7 +562,12 @@ export interface SqlAccountReader {
 }
 
 /** Why the connector cannot be used for this company (empty when it can). */
-export function finSqlBlockers(f: Pick<FinStatus, 'sqlDiscovery' | 'coaMaps'>, p: string, switchedOn: boolean, readerInstalled: boolean): string[] {
+export function finSqlBlockers(
+  f: Pick<FinStatus, 'sqlDiscovery' | 'coaMaps'>,
+  p: string,
+  switchedOn: boolean,
+  readerInstalled: boolean,
+): string[] {
   const out: string[] = [];
   if (!switchedOn) out.push('The SQL Account connector is switched off for Prima (a separate, authorised change switches it on).');
   if (!readerInstalled) out.push('No SQL Account reader is installed; Finance records the figures from the SQL Account reports.');
@@ -557,7 +595,13 @@ export function finSqlFingerprint(s: FinSqlSnapshot): string {
  * account is not in the approved mapping, the trial balance totals differ from its lines, or the same read was taken
  * before. Accepted reads fill the month's figures as 'connector', still waiting for a person's review.
  */
-export function finSqlApply(f: FinStatus, s: FinSqlSnapshot, p: string, at: IsoDateTime, sign: FinSign): { patch: Partial<FinStatus>; sync: FinSqlSync } {
+export function finSqlApply(
+  f: FinStatus,
+  s: FinSqlSnapshot,
+  p: string,
+  at: IsoDateTime,
+  sign: FinSign,
+): { patch: Partial<FinStatus>; sync: FinSqlSync } {
   const syncs = f.sqlSyncs ?? [];
   const fingerprint = finSqlFingerprint(s);
   const reasons: string[] = [];
@@ -567,14 +611,16 @@ export function finSqlApply(f: FinStatus, s: FinSqlSnapshot, p: string, at: IsoD
     reasons.push('This read was already taken.');
   const map = finCoaFor(f, p);
   const unmapped = s.accounts.filter((a) => !map?.accounts.some((m) => m.code === a.code)).map((a) => a.code);
-  if (unmapped.length) reasons.push(`Accounts not in the approved mapping: ${unmapped.slice(0, 20).join(', ')}${unmapped.length > 20 ? ' ...' : ''}.`);
+  if (unmapped.length)
+    reasons.push(`Accounts not in the approved mapping: ${unmapped.slice(0, 20).join(', ')}${unmapped.length > 20 ? ' ...' : ''}.`);
   let figures: FinLedgerFigures | null = null;
   if (!reasons.length) {
     try {
       const base = figuresFromInput({ ...s.figures, source: `SQL Account read ${s.externalId}` });
       const dr = r2(s.accounts.reduce((n, a) => n + a.debit, 0));
       const cr = r2(s.accounts.reduce((n, a) => n + a.credit, 0));
-      if (!zero(dr - base.tb.debit) || !zero(cr - base.tb.credit)) reasons.push('The trial balance totals differ from the sum of its accounts.');
+      if (!zero(dr - base.tb.debit) || !zero(cr - base.tb.credit))
+        reasons.push('The trial balance totals differ from the sum of its accounts.');
       figures = { period: p, origin: 'connector', syncId: null, ...base, prepared: sign, reviewed: null };
     } catch (e) {
       reasons.push(`The read is incomplete: ${(e as Error).message}`);
@@ -623,7 +669,10 @@ export function finSqlDiscoveryAction(ctx: FinCashCtx, f: FinStatus, action: str
         bankFeed: yn(m.bankFeed, 'Bank feed'),
       },
       partnerDoc: noSecrets(text(input.partnerDoc, "The SQL Account partner's confirmation (file name or link)", 3, 300), 'Document'),
-      copyBook: input.copyBook == null || input.copyBook === '' ? null : noSecrets(text(input.copyBook, 'Copy book (company file or database name of the copy)', 2, 120), 'Copy book'),
+      copyBook:
+        input.copyBook == null || input.copyBook === ''
+          ? null
+          : noSecrets(text(input.copyBook, 'Copy book (company file or database name of the copy)', 2, 120), 'Copy book'),
       recorded: ctx.sign(),
       confirmed: null,
     };
@@ -641,13 +690,24 @@ export function finSqlDiscoveryAction(ctx: FinCashCtx, f: FinStatus, action: str
     if (!ctx.a || !isLead(ctx.a)) throw new AccessDenied('view', '(the Finance Director or the CEO confirms the SQL Account set-up)');
     if (d.recorded.byId === ctx.user.id) throw new AccessDenied('view', '(nobody confirms the set-up they recorded)');
     const next = { ...d, confirmed: ctx.sign(requireComment(input.comment, 'confirm')) };
-    return { patch: { sqlDiscovery: next }, action: 'finance.sql.confirmed', summary: `SQL Account set-up confirmed: ${next.confirmed.comment}`, result: next };
+    return {
+      patch: { sqlDiscovery: next },
+      action: 'finance.sql.confirmed',
+      summary: `SQL Account set-up confirmed: ${next.confirmed.comment}`,
+      result: next,
+    };
   }
   throw new BadRequest('Unknown SQL Account set-up action.');
 }
 
 /** What the Finance screen shows for the ledger: tests, figures, mappings and the connector's state. */
-export function finLedgerView(f: FinStatus, closePeriod: string, ic: { status: string; diff: number }[] | null, switchedOn: boolean, readerInstalled: boolean) {
+export function finLedgerView(
+  f: FinStatus,
+  closePeriod: string,
+  ic: { status: string; diff: number }[] | null,
+  switchedOn: boolean,
+  readerInstalled: boolean,
+) {
   const fig = (f.ledgerFigures ?? []).find((x) => x.period === closePeriod) ?? null;
   const pending = (f.coaMaps ?? []).find((m) => !m.approved && !m.returned) ?? null;
   return {
@@ -674,7 +734,11 @@ export function finLedgerView(f: FinStatus, closePeriod: string, ic: { status: s
       proposed: m.proposed,
     })),
     banks: f.banks.map((b) => ({ id: b.id, label: `${b.bank} ${b.accountMasked}` })),
-    sql: { discovery: f.sqlDiscovery ?? null, blockers: finSqlBlockers(f, closePeriod, switchedOn, readerInstalled), syncs: (f.sqlSyncs ?? []).slice(-10) },
+    sql: {
+      discovery: f.sqlDiscovery ?? null,
+      blockers: finSqlBlockers(f, closePeriod, switchedOn, readerInstalled),
+      syncs: (f.sqlSyncs ?? []).slice(-10),
+    },
     categories: FIN_COA_CATEGORIES,
     required: FIN_COA_REQUIRED,
     scheduleKinds: FIN_SCHEDULE_KINDS,

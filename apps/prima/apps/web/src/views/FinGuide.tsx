@@ -43,7 +43,9 @@ export function FinGuide({ id }: { id: string }) {
                 <li key={f.key}>
                   <T t={f.label} />
                   {f.required ? '' : lang === 'en' ? ' (optional)' : ' (pilihan)'}: <T t={f.format} />
-                  {(typeof f.example === 'string' || typeof f.example === 'number') && !/Id$/.test(f.key) && !['subject', 'sector', 'period'].includes(f.key)
+                  {(typeof f.example === 'string' || typeof f.example === 'number') &&
+                  !/Id$/.test(f.key) &&
+                  !['subject', 'sector', 'period'].includes(f.key)
                     ? f.example !== '' && (
                         <span className="muted">
                           {' '}

@@ -10,7 +10,8 @@ import { purgeClockFiles } from '../src/purge-clock-files';
 import { resetDb } from '../src/reset-db';
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
-if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(new globalThis.URL(URL).hostname)) throw Error('Disposable localhost database required');
+if (!['localhost', '127.0.0.1', '::1', '[::1]'].includes(new globalThis.URL(URL).hostname))
+  throw Error('Disposable localhost database required');
 const NOW = Date.parse('2027-12-15T02:00:00.000Z');
 const CO = 'co-sasa';
 
@@ -51,12 +52,26 @@ describe('clocking files 12-month clean-up (plan step 4)', () => {
 
   it('counts only files older than 12 months, and keeps one at a site with an open case or an unpaid real pay run', async () => {
     await c.query(sql('clocking-files-v1.sql'));
-    const rows = [file('cf-old', 'site-a', '2026-10'), file('cf-case', 'site-b', '2026-10'), file('cf-pay', 'site-c', '2026-09'), file('cf-trial', 'site-d', '2026-08'), file('cf-recent', 'site-a', '2026-12')];
+    const rows = [
+      file('cf-old', 'site-a', '2026-10'),
+      file('cf-case', 'site-b', '2026-10'),
+      file('cf-pay', 'site-c', '2026-09'),
+      file('cf-trial', 'site-d', '2026-08'),
+      file('cf-recent', 'site-a', '2026-12'),
+    ];
     for (const r of rows) await c.query('INSERT INTO prima.clock_files (id, company_id, data) VALUES ($1, $2, $3)', [r.id, CO, r]);
     await c.query('DELETE FROM prima.cases');
-    await c.query('INSERT INTO prima.cases (id, company_id, data) VALUES ($1, $2, $3)', ['case-syn', CO, { id: 'case-syn', companyId: CO, siteId: 'site-b', status: 'open', ref: 'C-SYN', openedAt: '2027-12-01T08:00:00+08:00' }]);
+    await c.query('INSERT INTO prima.cases (id, company_id, data) VALUES ($1, $2, $3)', [
+      'case-syn',
+      CO,
+      { id: 'case-syn', companyId: CO, siteId: 'site-b', status: 'open', ref: 'C-SYN', openedAt: '2027-12-01T08:00:00+08:00' },
+    ]);
     const run = (id: string, period: string, trial: boolean) =>
-      c.query('INSERT INTO prima.guard_pay_runs (id, company_id, data) VALUES ($1, $2, $3)', [id, CO, { id, companyId: CO, period, trial, paid: null }]);
+      c.query('INSERT INTO prima.guard_pay_runs (id, company_id, data) VALUES ($1, $2, $3)', [
+        id,
+        CO,
+        { id, companyId: CO, period, trial, paid: null },
+      ]);
     await c.query(`DELETE FROM prima.guard_pay_runs WHERE id LIKE 'gpr-syn%'`);
     await run('gpr-syn-real', '2026-09', false);
     await run('gpr-syn-trial', '2026-08', true);
@@ -72,10 +87,24 @@ describe('clocking files 12-month clean-up (plan step 4)', () => {
   it('applies only with the PDPA OK, clears the read lines inside the row and keeps the row', async () => {
     await assert.rejects(purgeClockFiles(c as never, 'synthetic test', true, NOW), /not (installed|switched on) yet|No PDPA officer OK/);
     await c.query(sql('pdpa-officer-v1.sql'));
-    await c.query('INSERT INTO prima.pdpa_purge_oks (id, data) VALUES ($1, $2) ON CONFLICT DO NOTHING', ['pok-cf', { id: 'pok-cf', okOn: '2027-12-15', validUntil: '2027-12-21', by: 'PDPA officer (synthetic)', at: '2027-12-15T08:00:00+08:00', reason: 'Synthetic clean-up check', runs: [] }]);
+    await c.query('INSERT INTO prima.pdpa_purge_oks (id, data) VALUES ($1, $2) ON CONFLICT DO NOTHING', [
+      'pok-cf',
+      {
+        id: 'pok-cf',
+        okOn: '2027-12-15',
+        validUntil: '2027-12-21',
+        by: 'PDPA officer (synthetic)',
+        at: '2027-12-15T08:00:00+08:00',
+        reason: 'Synthetic clean-up check',
+        runs: [],
+      },
+    ]);
     const r = await purgeClockFiles(c as never, 'synthetic test', true, NOW);
     assert.equal(r.cleared, 2);
-    const got = (await c.query(`SELECT id, data FROM prima.clock_files ORDER BY id`)).rows as { id: string; data: Record<string, unknown> }[];
+    const got = (await c.query(`SELECT id, data FROM prima.clock_files ORDER BY id`)).rows as {
+      id: string;
+      data: Record<string, unknown>;
+    }[];
     assert.equal(got.length, 5);
     const old = got.find((x) => x.id === 'cf-old')!.data;
     assert.deepEqual([old.stints, old.scans, old.unreadLines], [[], [], []]);

@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
-import { alertItem, planAlerts, renderAlertEmail, renderTeamsCard, uniqueAlerts, type AlertItem, type AlertMode, type HomeItem } from '@prima/core';
+import {
+  alertItem,
+  planAlerts,
+  renderAlertEmail,
+  renderTeamsCard,
+  uniqueAlerts,
+  type AlertItem,
+  type AlertMode,
+  type HomeItem,
+} from '@prima/core';
 
 /**
  * Alerts to Teams and email (staff usability rule 7; Fauzan, 5 Nov 2026: "Yes" to Teams and email alerts).
@@ -13,7 +22,12 @@ import { alertItem, planAlerts, renderAlertEmail, renderTeamsCard, uniqueAlerts,
  * Each alert is claimed in the sent-record BEFORE it is sent, so two runs or two servers never send it twice;
  * a failed send gives the claim back so the next run tries again.
  */
-export interface AlertMail { tenantId: string; clientId: string; clientSecret: string; sender: string }
+export interface AlertMail {
+  tenantId: string;
+  clientId: string;
+  clientSecret: string;
+  sender: string;
+}
 export interface AlertsConfig {
   runKey: string;
   appUrl: string | null;
@@ -49,9 +63,10 @@ export function alertsConfiguration(env: NodeJS.ProcessEnv): AlertsConfig | null
   const clientId = env.ALERTS_CLIENT_ID?.toLowerCase() ?? '';
   const clientSecret = env.ALERTS_CLIENT_SECRET ?? '';
   const sender = env.ALERTS_SENDER_MAILBOX ?? '';
-  const mail = GUID.test(tenantId) && GUID.test(clientId) && clientSecret.trim() && clientSecret.length <= 4096 && EMAIL.test(sender)
-    ? { tenantId, clientId, clientSecret, sender }
-    : null;
+  const mail =
+    GUID.test(tenantId) && GUID.test(clientId) && clientSecret.trim() && clientSecret.length <= 4096 && EMAIL.test(sender)
+      ? { tenantId, clientId, clientSecret, sender }
+      : null;
   const teams: Record<string, string> = {};
   try {
     const raw = JSON.parse(env.ALERTS_TEAMS_WEBHOOKS_JSON ?? '{}') as unknown;
@@ -95,12 +110,25 @@ async function call(http: Fetch, url: string, init: RequestInit): Promise<Respon
 /** Email through Microsoft Graph from the one shared alert mailbox. Errors never carry provider bodies or secrets. */
 export class GraphAlertMail {
   private token: { value: string; until: number } | null = null;
-  constructor(private readonly cfg: AlertMail, private readonly http: Fetch = fetch, private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly cfg: AlertMail,
+    private readonly http: Fetch = fetch,
+    private readonly now: () => number = Date.now,
+  ) {}
 
   private async bearer(): Promise<string> {
     if (this.token && this.token.until > this.now()) return this.token.value;
-    const body = new URLSearchParams({ grant_type: 'client_credentials', client_id: this.cfg.clientId, client_secret: this.cfg.clientSecret, scope: 'https://graph.microsoft.com/.default' });
-    const r = await call(this.http, `https://login.microsoftonline.com/${this.cfg.tenantId}/oauth2/v2.0/token`, { method: 'POST', body, headers: { 'content-type': 'application/x-www-form-urlencoded' } });
+    const body = new URLSearchParams({
+      grant_type: 'client_credentials',
+      client_id: this.cfg.clientId,
+      client_secret: this.cfg.clientSecret,
+      scope: 'https://graph.microsoft.com/.default',
+    });
+    const r = await call(this.http, `https://login.microsoftonline.com/${this.cfg.tenantId}/oauth2/v2.0/token`, {
+      method: 'POST',
+      body,
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    });
     if (!r.ok) throw new Error('Alert mail sign-in failed.');
     const j = (await r.json()) as { access_token?: unknown; expires_in?: unknown };
     if (typeof j.access_token !== 'string' || !j.access_token) throw new Error('Alert mail sign-in failed.');
@@ -112,7 +140,9 @@ export class GraphAlertMail {
   /** The person's work address, found from their linked Microsoft account (never typed into Prima). */
   async addressOf(entraOid: string): Promise<string | null> {
     if (!GUID.test(entraOid.toLowerCase())) return null;
-    const r = await call(this.http, `https://graph.microsoft.com/v1.0/users/${entraOid.toLowerCase()}?$select=mail`, { headers: { authorization: `Bearer ${await this.bearer()}` } });
+    const r = await call(this.http, `https://graph.microsoft.com/v1.0/users/${entraOid.toLowerCase()}?$select=mail`, {
+      headers: { authorization: `Bearer ${await this.bearer()}` },
+    });
     if (r.status === 404) return null;
     if (!r.ok) throw new Error('Alert mail address lookup failed.');
     const j = (await r.json()) as { mail?: unknown };
@@ -123,7 +153,10 @@ export class GraphAlertMail {
     const r = await call(this.http, `https://graph.microsoft.com/v1.0/users/${encodeURIComponent(this.cfg.sender)}/sendMail`, {
       method: 'POST',
       headers: { authorization: `Bearer ${await this.bearer()}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ message: { subject: m.subject, body: { contentType: 'HTML', content: m.html }, toRecipients: [{ emailAddress: { address: to } }] }, saveToSentItems: false }),
+      body: JSON.stringify({
+        message: { subject: m.subject, body: { contentType: 'HTML', content: m.html }, toRecipients: [{ emailAddress: { address: to } }] },
+        saveToSentItems: false,
+      }),
     });
     if (r.status !== 202) throw new Error('Alert mail was not accepted.');
   }
@@ -134,7 +167,11 @@ export async function postTeams(http: Fetch, url: string, card: Record<string, u
   if (!r.ok) throw new Error('Teams channel did not accept the alert.');
 }
 
-export interface AlertRecipient { id: string; entraOid: string; department: string | null }
+export interface AlertRecipient {
+  id: string;
+  entraOid: string;
+  department: string | null;
+}
 export interface AlertRunSummary {
   mode: AlertMode;
   people: number;
@@ -160,7 +197,15 @@ export async function runAlerts(deps: {
   http: Fetch;
 }): Promise<AlertRunSummary> {
   const { config, mode, today, ledger } = deps;
-  const out: AlertRunSummary = { mode, people: deps.recipients.length, emails: 0, teamsPosts: 0, nothingToSend: 0, noAddress: 0, failed: 0 };
+  const out: AlertRunSummary = {
+    mode,
+    people: deps.recipients.length,
+    emails: 0,
+    teamsPosts: 0,
+    nothingToSend: 0,
+    noAddress: 0,
+    failed: 0,
+  };
   const byDept = new Map<string, AlertItem[]>();
   for (const p of deps.recipients) {
     let items: AlertItem[];
@@ -207,7 +252,15 @@ export async function runAlerts(deps: {
     }
     if (!fresh.length) continue;
     try {
-      await postTeams(deps.http, config.teams[dept], renderTeamsCard(dept, fresh.map((f) => f.i), { appUrl: config.appUrl }));
+      await postTeams(
+        deps.http,
+        config.teams[dept],
+        renderTeamsCard(
+          dept,
+          fresh.map((f) => f.i),
+          { appUrl: config.appUrl },
+        ),
+      );
       out.teamsPosts++;
     } catch {
       out.failed++;

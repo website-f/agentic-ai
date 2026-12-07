@@ -1,5 +1,31 @@
 import { BadRequestException, Injectable, OnModuleDestroy } from '@nestjs/common';
-import { AccessClosed, DEMO_PIN_KEY, PrimaService, accessClosed, dataWalls, dateOf, fromMs, isGroupRole, pinKeeper, tenantCompanyIds, RefusedAfterSave, type AuthorityGrant, type PinKeeper, type User, type Store, orgLinksEnabled, withOrgLinks, withFinPayments, withRunCompanies, overlayOne, withActing, type ActingHead, GROUP_EMPLOYER_ID, idLinker, type IdLinker } from '@prima/core';
+import {
+  AccessClosed,
+  DEMO_PIN_KEY,
+  PrimaService,
+  accessClosed,
+  dataWalls,
+  dateOf,
+  fromMs,
+  isGroupRole,
+  pinKeeper,
+  tenantCompanyIds,
+  RefusedAfterSave,
+  type AuthorityGrant,
+  type PinKeeper,
+  type User,
+  type Store,
+  orgLinksEnabled,
+  withOrgLinks,
+  withFinPayments,
+  withRunCompanies,
+  overlayOne,
+  withActing,
+  type ActingHead,
+  GROUP_EMPLOYER_ID,
+  idLinker,
+  type IdLinker,
+} from '@prima/core';
 import { Pool } from 'pg';
 import { PgStore, TABLE } from './pg-store';
 import { withReadSnapshots } from './read-cache';
@@ -121,7 +147,11 @@ export class Db implements OnModuleDestroy {
   private readonly homesBuilding = new Map<string, Promise<unknown>>();
   shareHome<T>(key: string, build: () => Promise<T>): Promise<T> {
     const running = this.homesBuilding.get(key) as Promise<T> | undefined;
-    if (running) return running.then((h) => structuredClone(h), () => build());
+    if (running)
+      return running.then(
+        (h) => structuredClone(h),
+        () => build(),
+      );
     const mine = build();
     this.homesBuilding.set(key, mine);
     const done = () => {
@@ -139,7 +169,11 @@ export class Db implements OnModuleDestroy {
    * group-wide department tables. A closed account (offboarding) is refused here, so no
    * route can serve a leaver whatever way they signed in.
    */
-  async asUser<R>(userId: string, fn: (svc: PrimaService, user: User, store: Store) => Promise<R>, clock: () => string = nowMyt): Promise<R> {
+  async asUser<R>(
+    userId: string,
+    fn: (svc: PrimaService, user: User, store: Store) => Promise<R>,
+    clock: () => string = nowMyt,
+  ): Promise<R> {
     // P148d: counted for the Server-Timing header (server-timing.ts); the connection itself is unchanged.
     const client = timeQueries(await timedConnect(() => this.pool.connect()));
     try {
@@ -163,13 +197,21 @@ export class Db implements OnModuleDestroy {
         await client.query(`SELECT set_config('app.company_ids', $1, true)`, [own.join(',')]);
         await client.query(`SELECT set_config('app.user_id', $1, true)`, [userId]);
         await client.query(`SELECT set_config('app.group_user', 'off', true)`);
-        actingLines = (await client.query(`SELECT data FROM prima.acting_heads WHERE data->>'actingId' = $1 AND data->'ended' = 'null'::jsonb`, [userId])).rows.map((r) => r.data as ActingHead);
+        actingLines = (
+          await client.query(`SELECT data FROM prima.acting_heads WHERE data->>'actingId' = $1 AND data->'ended' = 'null'::jsonb`, [userId])
+        ).rows.map((r) => r.data as ActingHead);
       }
       const pgStore = new PgStore(client);
       // The org chart's named heads and lines (module org-lines-v1) are part of who the person is for this request,
       // so department walls (e.g. a named head's shared logins) follow them. Readable to the app role before any wall.
       const orgLines = (await pgStore.hasTable('orgLines')) ? await pgStore.list('orgLines') : [];
-      const user = withActing(await overlayOne(withRunCompanies(stored, await pgStore.list('companyRunLinks')), orgLines, dateOf(clock()), (id) => pgStore.get('users', id)), actingLines, dateOf(clock()));
+      const user = withActing(
+        await overlayOne(withRunCompanies(stored, await pgStore.list('companyRunLinks')), orgLines, dateOf(clock()), (id) =>
+          pgStore.get('users', id),
+        ),
+        actingLines,
+        dateOf(clock()),
+      );
       // P109: an office account of central staff also reaches its own staff record in a licensed company (office-accounts.ts).
       const companies = [...new Set([...tenantCompanyIds(user, grants, dateOf(clock())), ...ownRecordCompanyIds(user)])];
       // P148d: the five request settings in one round trip (they were five); the same values, set for this transaction.
@@ -211,7 +253,9 @@ export class Db implements OnModuleDestroy {
       await client.query('COMMIT');
       return out;
     } catch (e) {
-      await client.query(e instanceof RefusedAfterSave ? 'COMMIT' : 'ROLLBACK').catch(async () => { await client.query('ROLLBACK').catch(() => undefined); });
+      await client.query(e instanceof RefusedAfterSave ? 'COMMIT' : 'ROLLBACK').catch(async () => {
+        await client.query('ROLLBACK').catch(() => undefined);
+      });
       throw e;
     } finally {
       client.release();
@@ -251,7 +295,10 @@ export class Db implements OnModuleDestroy {
    * 1 Dec 2026). The API's sign-in login may read only users, grants and schema_info, so the row is read as prima_app
    * with app.user_id set to the token's own user: the guard_phone_wall shows a guard only their own sessions. Read only.
    */
-  async guardPhoneSession(sessionId: string, userId: string): Promise<{ userId?: string; endedAt?: string | null; expiresAt?: string } | undefined> {
+  async guardPhoneSession(
+    sessionId: string,
+    userId: string,
+  ): Promise<{ userId?: string; endedAt?: string | null; expiresAt?: string } | undefined> {
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN READ ONLY');
@@ -297,7 +344,8 @@ export class Db implements OnModuleDestroy {
         get(target, prop, receiver) {
           if (prop !== 'audit') return Reflect.get(target, prop, receiver);
           return async (body: Parameters<PgStore['audit']>[0]) => {
-            if (!row || body.companyId !== row.company_id) throw new BadRequestException('A site phone entry is written only for its own company.');
+            if (!row || body.companyId !== row.company_id)
+              throw new BadRequestException('A site phone entry is written only for its own company.');
             await client.query(`SELECT set_config('app.company_ids', $1, true)`, [row.company_id]);
             try {
               return await target.audit(body);
@@ -338,7 +386,14 @@ function makePool(): Pool {
   pool.on('error', (e) => console.error(`Database connection dropped: ${e.message}`));
   // P83: open a few connections at start, so the first screens after a deploy do not each pay for a new one.
   const warm = Math.min(3, Number(process.env.DB_POOL_MAX ?? 10));
-  void Promise.all(Array.from({ length: warm }, () => pool.connect().then((c) => c.release(), () => undefined)));
+  void Promise.all(
+    Array.from({ length: warm }, () =>
+      pool.connect().then(
+        (c) => c.release(),
+        () => undefined,
+      ),
+    ),
+  );
   return pool;
 }
 
@@ -371,7 +426,9 @@ export async function assertRestrictedLogin(pool: Pick<Pool, 'query'>, env: Node
 export async function schemaState(pool: Pick<Pool, 'query'>): Promise<{ current: boolean; expected: string; applied: string | null }> {
   const expected = migrationSha();
   const has = await pool.query(`SELECT to_regclass('prima.schema_info') IS NOT NULL AS ok`);
-  const applied = has.rows[0].ok ? ((await pool.query('SELECT migration_sha256 FROM prima.schema_info WHERE id = 1')).rows[0]?.migration_sha256 ?? null) : null;
+  const applied = has.rows[0].ok
+    ? ((await pool.query('SELECT migration_sha256 FROM prima.schema_info WHERE id = 1')).rows[0]?.migration_sha256 ?? null)
+    : null;
   return { current: applied === expected, expected, applied };
 }
 

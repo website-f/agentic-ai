@@ -1,11 +1,10 @@
-import { RULES } from "./rules";
-import { toMs } from "./time";
-import type { HandoverStep } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import { endOfOfficeDay } from "./work-kpi";
-import { registerWorkKpiAdapter } from "./work-kpi";
-
+import { RULES } from './rules';
+import { toMs } from './time';
+import type { HandoverStep } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import { endOfOfficeDay } from './work-kpi';
+import { registerWorkKpiAdapter } from './work-kpi';
 
 /**
  * Government Ops (Goodwill) and Private Ops (Sasa Team) go-live work on the Work KPIs screen (Fauzan, 5 Nov 2026:
@@ -33,7 +32,10 @@ registerWorkKpiAdapter({
   },
   limits: {
     operations: {
-      unknown: ['The store’s issue to the Operations Manager: Prima does not record when the item was asked for', 'Signatures given on the Operations Manager’s screen are recorded by the OM, so the OM’s name is on those steps'],
+      unknown: [
+        'The store’s issue to the Operations Manager: Prima does not record when the item was asked for',
+        'Signatures given on the Operations Manager’s screen are recorded by the OM, so the OM’s name is on those steps',
+      ],
       notTimed: ['The company manager’s confirmation of a lost or damaged item'],
     },
     client_relations: { unknown: [], notTimed: [] },
@@ -45,23 +47,70 @@ registerWorkKpiAdapter({
         const next = nextMonth(inv.period);
         // An invoice sent before the month closed waited nothing: it counts, on time, rather than dropping out.
         const from = DAY_START(`${next}-01`);
-        put.step({ dept: 'client_relations', workflow: 'invoice', stage: 'send', kind: 'work', recordId: `${a.id}:${inv.period}`, companyId: a.companyId, byId: null, by: inv.by, arrivedAt: toMs(from) > toMs(inv.at) ? inv.at : from, doneAt: inv.at, dueAt: endOfOfficeDay(`${next}-10`) });
+        put.step({
+          dept: 'client_relations',
+          workflow: 'invoice',
+          stage: 'send',
+          kind: 'work',
+          recordId: `${a.id}:${inv.period}`,
+          companyId: a.companyId,
+          byId: null,
+          by: inv.by,
+          arrivedAt: toMs(from) > toMs(inv.at) ? inv.at : from,
+          doneAt: inv.at,
+          dueAt: endOfOfficeDay(`${next}-10`),
+        });
       }
     }
     for (const s of data.stockIssues ?? []) {
       const h = s.handover;
       if (!h) continue;
       const chain: (HandoverStep | null | undefined)[] = [h.om, h.patrol?.step, h.guard];
-      if (h.om) put.step({ dept: 'operations', workflow: 'equipment_handover', stage: 'om_receive', kind: 'work', recordId: s.id, companyId: s.companyId, byId: h.omUserId, by: h.omName, arrivedAt: s.issuedAt, doneAt: h.om.at });
+      if (h.om)
+        put.step({
+          dept: 'operations',
+          workflow: 'equipment_handover',
+          stage: 'om_receive',
+          kind: 'work',
+          recordId: s.id,
+          companyId: s.companyId,
+          byId: h.omUserId,
+          by: h.omName,
+          arrivedAt: s.issuedAt,
+          doneAt: h.om.at,
+        });
       let prev = h.om;
       for (const step of chain.slice(1)) {
         if (!step) continue;
-        if (prev) put.step({ dept: 'operations', workflow: 'equipment_handover', stage: 'pass_on', kind: 'work', recordId: s.id, companyId: s.companyId, byId: null, by: step.by, arrivedAt: prev.at, doneAt: step.at });
+        if (prev)
+          put.step({
+            dept: 'operations',
+            workflow: 'equipment_handover',
+            stage: 'pass_on',
+            kind: 'work',
+            recordId: s.id,
+            companyId: s.companyId,
+            byId: null,
+            by: step.by,
+            arrivedAt: prev.at,
+            doneAt: step.at,
+          });
         prev = step;
       }
       if (h.guard && s.acknowledged) {
         const proof = !!(h.guard.signatureDocId || (h.guard.slipDocIds ?? []).length || (h.guard.photoDocIds ?? []).length);
-        put.finished({ dept: 'operations', workflow: 'equipment_handover', recordId: s.id, companyId: s.companyId, preparer: h.omName, finishedAt: h.guard.at, returns: null, reopens: s.disputed ? 1 : 0, evidenceComplete: proof, requesterConfirmed: true });
+        put.finished({
+          dept: 'operations',
+          workflow: 'equipment_handover',
+          recordId: s.id,
+          companyId: s.companyId,
+          preparer: h.omName,
+          finishedAt: h.guard.at,
+          returns: null,
+          reopens: s.disputed ? 1 : 0,
+          evidenceComplete: proof,
+          requesterConfirmed: true,
+        });
       }
     }
   },

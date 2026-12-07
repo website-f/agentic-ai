@@ -56,10 +56,17 @@ export function CompanyPapersPanel({ companyId }: { companyId: string }) {
           What a bid usually needs. The tender papers decide; licences are kept in the licence register and only shown here.
         </Help>
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Kind of bid"><select className="select" aria-label="Kind of bid" value={channel} onChange={(e) => setChannel(e.target.value as 'GOVERNMENT' | 'PRIVATE')}>
-            <option value="GOVERNMENT">Government bid</option>
-            <option value="PRIVATE">Private bid</option>
-          </select></Named>
+          <Named label="Kind of bid">
+            <select
+              className="select"
+              aria-label="Kind of bid"
+              value={channel}
+              onChange={(e) => setChannel(e.target.value as 'GOVERNMENT' | 'PRIVATE')}
+            >
+              <option value="GOVERNMENT">Government bid</option>
+              <option value="PRIVATE">Private bid</option>
+            </select>
+          </Named>
           <Chip tone={notReady ? 'warn' : 'ok'}>{notReady ? `${notReady} not ready` : 'All ready'}</Chip>
         </div>
       </div>
@@ -157,7 +164,13 @@ function AddPaper({ companyId, data, onDone }: { companyId: string; data: Compan
       {kind === 'AUDITED_ACCOUNTS' && (
         <label className="small">
           Financial year
-          <input className="input" inputMode="numeric" placeholder={years[0] ?? 'YYYY'} value={period} onChange={(e) => setPeriod(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+          <input
+            className="input"
+            inputMode="numeric"
+            placeholder={years[0] ?? 'YYYY'}
+            value={period}
+            onChange={(e) => setPeriod(e.target.value.replace(/\D/g, '').slice(0, 4))}
+          />
           {years.length > 0 && <span className="muted"> Bids now need {years.join(' and ')}.</span>}
         </label>
       )}
@@ -189,7 +202,13 @@ function AddPaper({ companyId, data, onDone }: { companyId: string; data: Compan
                 () =>
                   api.addCompanyPaper(
                     companyId,
-                    { kind, title: title || undefined, period: period || undefined, issuedOn: issuedOn || undefined, expiresOn: expiresOn || undefined },
+                    {
+                      kind,
+                      title: title || undefined,
+                      period: period || undefined,
+                      issuedOn: issuedOn || undefined,
+                      expiresOn: expiresOn || undefined,
+                    },
                     proof,
                   ),
                 'Paper added to the library.',

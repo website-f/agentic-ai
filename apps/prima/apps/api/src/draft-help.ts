@@ -79,28 +79,68 @@ const PROMPTS: Record<DraftHelpKind, string> = {
 const evidence = { type: 'object', additionalProperties: false, required: ['raw'], properties: { raw: { type: ['string', 'null'] } } };
 export const DRAFT_HELP_SCHEMAS: Record<DraftHelpKind, object> = {
   bq: {
-    type: 'object', additionalProperties: false, required: ['sections', 'notes'],
+    type: 'object',
+    additionalProperties: false,
+    required: ['sections', 'notes'],
     properties: {
-      sections: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['title', 'lines'], properties: {
-        title: { type: 'string' },
-        lines: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['item', 'qty', 'unit', 'working', 'basis', 'optional'], properties: {
-          item: { type: 'string' }, qty: { type: 'number' }, unit: { type: 'string', enum: [...BQ_UNITS] }, working: { type: 'string' },
-          basis: { type: 'string', enum: ['measured', 'estimate'] }, optional: { type: 'boolean' },
-        } } },
-      } } },
+      sections: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['title', 'lines'],
+          properties: {
+            title: { type: 'string' },
+            lines: {
+              type: 'array',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['item', 'qty', 'unit', 'working', 'basis', 'optional'],
+                properties: {
+                  item: { type: 'string' },
+                  qty: { type: 'number' },
+                  unit: { type: 'string', enum: [...BQ_UNITS] },
+                  working: { type: 'string' },
+                  basis: { type: 'string', enum: ['measured', 'estimate'] },
+                  optional: { type: 'boolean' },
+                },
+              },
+            },
+          },
+        },
+      },
       notes: { type: 'array', items: { type: 'string' } },
     },
   },
-  'job-post': { type: 'object', additionalProperties: false, required: ['bm', 'en'], properties: { bm: { type: 'string' }, en: { type: 'string' } } },
+  'job-post': {
+    type: 'object',
+    additionalProperties: false,
+    required: ['bm', 'en'],
+    properties: { bm: { type: 'string' }, en: { type: 'string' } },
+  },
   bill: {
-    type: 'object', additionalProperties: false, required: ['fields'],
-    properties: { fields: { type: 'object', additionalProperties: false, required: [...BILL_FIELDS], properties: Object.fromEntries(BILL_FIELDS.map((f) => [f, evidence])) } },
+    type: 'object',
+    additionalProperties: false,
+    required: ['fields'],
+    properties: {
+      fields: {
+        type: 'object',
+        additionalProperties: false,
+        required: [...BILL_FIELDS],
+        properties: Object.fromEntries(BILL_FIELDS.map((f) => [f, evidence])),
+      },
+    },
   },
 };
 
 /** One Azure request per suggestion. Never called by tests with live credentials. */
 export class AzureDraftHelpModel implements DraftHelpModel {
-  constructor(private readonly cfg: DraftHelpConfig, private readonly token: (signal?: AbortSignal) => Promise<string>, private readonly http: typeof fetch = fetch) {}
+  constructor(
+    private readonly cfg: DraftHelpConfig,
+    private readonly token: (signal?: AbortSignal) => Promise<string>,
+    private readonly http: typeof fetch = fetch,
+  ) {}
   async suggest(input: DraftHelpInput, signal: AbortSignal): Promise<unknown> {
     const endpoint = azureOpenAiEndpoint(this.cfg.endpoint);
     if (!endpoint) throw new Error('endpoint');
@@ -108,20 +148,37 @@ export class AzureDraftHelpModel implements DraftHelpModel {
     checkArishaBudget(signal);
     const url = `${endpoint}/openai/deployments/${encodeURIComponent(this.cfg.deployment)}/chat/completions?api-version=${encodeURIComponent(this.cfg.apiVersion)}`;
     const res = await this.http(url, {
-      method: 'POST', redirect: 'error', signal,
+      method: 'POST',
+      redirect: 'error',
+      signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({
-        messages: [{ role: 'system', content: PROMPTS[input.kind] }, { role: 'user', content: JSON.stringify(input.input) }],
-        response_format: { type: 'json_schema', json_schema: { name: `draft_help_${input.kind.replace('-', '_')}`, strict: true, schema: DRAFT_HELP_SCHEMAS[input.kind] } },
+        messages: [
+          { role: 'system', content: PROMPTS[input.kind] },
+          { role: 'user', content: JSON.stringify(input.input) },
+        ],
+        response_format: {
+          type: 'json_schema',
+          json_schema: { name: `draft_help_${input.kind.replace('-', '_')}`, strict: true, schema: DRAFT_HELP_SCHEMAS[input.kind] },
+        },
         max_completion_tokens: input.kind === 'bq' ? 8000 : 2000,
       }),
     });
     checkArishaBudget(signal);
     if (res.status === 429) throw new DraftHelpError('BUSY');
     if (!res.ok) throw new Error('provider');
-    const body = (await arishaJson(res, 256_000, signal)) as { choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown; tool_calls?: unknown } }[] };
+    const body = (await arishaJson(res, 256_000, signal)) as {
+      choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown; tool_calls?: unknown } }[];
+    };
     const choice = body?.choices?.[0];
-    if (!choice || choice.finish_reason !== 'stop' || choice.message?.refusal || choice.message?.tool_calls || typeof choice.message?.content !== 'string') throw new DraftHelpError('INVALID_OUTPUT');
+    if (
+      !choice ||
+      choice.finish_reason !== 'stop' ||
+      choice.message?.refusal ||
+      choice.message?.tool_calls ||
+      typeof choice.message?.content !== 'string'
+    )
+      throw new DraftHelpError('INVALID_OUTPUT');
     try {
       return JSON.parse(choice.message.content);
     } catch {
@@ -130,9 +187,13 @@ export class AzureDraftHelpModel implements DraftHelpModel {
   }
 }
 
-export type DraftHelpCode = 'OFF' | 'FORBIDDEN' | 'CONSENT_REQUIRED' | 'INVALID_INPUT' | 'BUSY' | 'LIMIT' | 'INVALID_OUTPUT' | 'UNAVAILABLE';
+export type DraftHelpCode =
+  'OFF' | 'FORBIDDEN' | 'CONSENT_REQUIRED' | 'INVALID_INPUT' | 'BUSY' | 'LIMIT' | 'INVALID_OUTPUT' | 'UNAVAILABLE';
 export class DraftHelpError extends Error {
-  constructor(public readonly code: DraftHelpCode, public readonly detail?: string) {
+  constructor(
+    public readonly code: DraftHelpCode,
+    public readonly detail?: string,
+  ) {
     super(code);
   }
 }
@@ -166,7 +227,11 @@ export class DraftHelpService {
   constructor(
     private readonly model: DraftHelpModel | null,
     private readonly audit: DraftHelpAudit,
-    private readonly opts: { timeoutMs: number; perHour: number; now: () => number } = { timeoutMs: 45_000, perHour: DRAFT_HELP_RULE.perUserPerHour, now: Date.now },
+    private readonly opts: { timeoutMs: number; perHour: number; now: () => number } = {
+      timeoutMs: 45_000,
+      perHour: DRAFT_HELP_RULE.perUserPerHour,
+      now: Date.now,
+    },
   ) {}
 
   status(user: User, today: string): DraftHelpStatus {
@@ -220,11 +285,26 @@ export class DraftHelpService {
       }
       ended = true;
       await append('terminal', 'success');
-      return { suggestionId, kind: k, origin: 'suggestion', unverified: true, savedRecords: 0, inputSha256, at: new Date(this.opts.now()).toISOString(), suggestion: checked.suggestion, warnings: checked.warnings };
+      return {
+        suggestionId,
+        kind: k,
+        origin: 'suggestion',
+        unverified: true,
+        savedRecords: 0,
+        inputSha256,
+        at: new Date(this.opts.now()).toISOString(),
+        suggestion: checked.suggestion,
+        warnings: checked.warnings,
+      };
     } catch (e) {
       if (started && !ended) {
         ended = true;
-        const outcome = e instanceof ArishaTimeout ? 'timeout' : e instanceof DraftHelpError && e.code === 'INVALID_OUTPUT' ? 'invalid_output' : 'provider_failed';
+        const outcome =
+          e instanceof ArishaTimeout
+            ? 'timeout'
+            : e instanceof DraftHelpError && e.code === 'INVALID_OUTPUT'
+              ? 'invalid_output'
+              : 'provider_failed';
         await append('terminal', outcome);
       }
       if (e instanceof DraftHelpError) throw e;
@@ -238,10 +318,17 @@ export class DraftHelpService {
 /** HTTP status for each refusal. The detail is a plain message about the form, never provider text. */
 export function draftHelpHttpStatus(code: DraftHelpCode): number {
   switch (code) {
-    case 'FORBIDDEN': return 403;
-    case 'OFF': case 'UNAVAILABLE': return 503;
-    case 'BUSY': case 'LIMIT': return 429;
-    case 'INVALID_OUTPUT': return 502;
-    default: return 400;
+    case 'FORBIDDEN':
+      return 403;
+    case 'OFF':
+    case 'UNAVAILABLE':
+      return 503;
+    case 'BUSY':
+    case 'LIMIT':
+      return 429;
+    case 'INVALID_OUTPUT':
+      return 502;
+    default:
+      return 400;
   }
 }

@@ -51,7 +51,9 @@ export function readRealData(env: NodeJS.ProcessEnv = process.env): RealDataFile
   try {
     raw = readFileSync(path, 'utf8');
   } catch (e) {
-    throw new Error(`PRIMA_REAL_DATA names ${path}, which cannot be read (${(e as NodeJS.ErrnoException).code ?? 'error'}). Put the file there or clear PRIMA_REAL_DATA.`);
+    throw new Error(
+      `PRIMA_REAL_DATA names ${path}, which cannot be read (${(e as NodeJS.ErrnoException).code ?? 'error'}). Put the file there or clear PRIMA_REAL_DATA.`,
+    );
   }
   let json: unknown;
   try {

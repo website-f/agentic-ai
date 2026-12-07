@@ -184,7 +184,20 @@ export interface SitePnlStatement {
   complete: boolean;
   missing: string[];
   notes: string[];
-  entries: { id: Id; kind: SitePnlEntryKind; label: string; amount: number; inMonth: number; poRef: string | null; ref: string; reason: string; by: string; at: IsoDateTime; reversed: boolean; reverses: Id | null }[];
+  entries: {
+    id: Id;
+    kind: SitePnlEntryKind;
+    label: string;
+    amount: number;
+    inMonth: number;
+    poRef: string | null;
+    ref: string;
+    reason: string;
+    by: string;
+    at: IsoDateTime;
+    reversed: boolean;
+    reverses: Id | null;
+  }[];
   /** Set when Finance has closed this company's month: the figures are frozen. */
   closed: { by: string; at: IsoDateTime; reason: string } | null;
   basis: string;
@@ -222,27 +235,50 @@ export function sitePnlEntryInMonth(e: SitePnlEntry, month: string): number {
 
 export function sitePnlStatement(src: SitePnlSource, month: string, entries: SitePnlEntry[]): SitePnlStatement {
   // This month's entries, and earlier entries still being spread into it.
-  const window = entries.filter((e) => e.siteId === src.siteId && e.companyId === src.companyId && monthsApart(e.month, month) >= 0 && monthsApart(e.month, month) < RULES.teamCommissionProposed.value.controls.spreadMonths);
+  const window = entries.filter(
+    (e) =>
+      e.siteId === src.siteId &&
+      e.companyId === src.companyId &&
+      monthsApart(e.month, month) >= 0 &&
+      monthsApart(e.month, month) < RULES.teamCommissionProposed.value.controls.spreadMonths,
+  );
   const mine = window.filter((e) => e.month === month);
   const { inForce: inForceAll, reversed } = sitePnlEntriesInForce(window);
   const inForce = inForceAll.filter((e) => sitePnlEntryInMonth(e, month) !== 0);
   const sumKind = (k: SitePnlEntryKind) => r2(inForce.filter((e) => e.kind === k).reduce((n, e) => n + sitePnlEntryInMonth(e, month), 0));
-  const spread = inForce.filter((e) => SITE_PNL_PURCHASE_KINDS.includes(e.kind) && e.amount > RULES.teamCommissionProposed.value.controls.spreadOverRm);
+  const spread = inForce.filter(
+    (e) => SITE_PNL_PURCHASE_KINDS.includes(e.kind) && e.amount > RULES.teamCommissionProposed.value.controls.spreadOverRm,
+  );
   const deductions = sumKind('client_deduction');
   const billed = src.revenue;
   const income: SitePnlLine[] = [
-    { label: src.revenueBasis === 'invoice' ? 'Billed (invoice for the month)' : 'Billed (contract value, no invoice yet)', amount: billed },
+    {
+      label: src.revenueBasis === 'invoice' ? 'Billed (invoice for the month)' : 'Billed (contract value, no invoice yet)',
+      amount: billed,
+    },
   ];
   // Revenue before SST (Model 4B). Fauzan, 28 Nov 2026: "Sst is 8% from billing in Malaysia": an SST-registered
   // company's invoice always carries 8% SST, so the 8% inside the billed amount is taken out.
   const sstRate = 0.08;
   const sstInside = billed != null && src.revenueBasis === 'invoice' && src.sstRegistered ? r2(billed - billed / (1 + sstRate)) : 0;
-  if (sstInside) income.push({ label: 'SST inside the invoice (8%)', amount: -sstInside, note: 'the company is SST-registered, so 8% SST is inside the billed amount' });
+  if (sstInside)
+    income.push({
+      label: 'SST inside the invoice (8%)',
+      amount: -sstInside,
+      note: 'the company is SST-registered, so 8% SST is inside the billed amount',
+    });
   if (deductions) income.push({ label: SITE_PNL_ENTRY_LABEL.client_deduction, amount: -deductions });
   const incomeTotal = billed == null ? null : r2(billed - sstInside - deductions);
 
   const pb = src.guardPayBasis;
-  const payNote = pb && pb.ja + pb.estimated > 0 ? (pb.estimated === 0 ? 'JA actual pay' : pb.ja === 0 ? 'estimated from basic pay and hours' : `JA actual pay for ${pb.ja}, estimated for ${pb.estimated}`) : undefined;
+  const payNote =
+    pb && pb.ja + pb.estimated > 0
+      ? pb.estimated === 0
+        ? 'JA actual pay'
+        : pb.ja === 0
+          ? 'estimated from basic pay and hours'
+          : `JA actual pay for ${pb.ja}, estimated for ${pb.estimated}`
+      : undefined;
   const direct: SitePnlLine[] = [
     { label: 'Guard pay', amount: r2(src.guardCost - (src.supervisionCost ?? 0)), note: payNote },
     ...(src.cashPayroll ? [{ label: 'Additional payroll cash', amount: src.cashPayroll }] : []),
@@ -253,7 +289,13 @@ export function sitePnlStatement(src: SitePnlSource, month: string, entries: Sit
     ...SITE_PNL_ENTRY_KINDS.filter((k) => k !== 'client_deduction' && !SITE_PNL_OVERHEAD_KINDS.includes(k))
       .map((k) => {
         const parts = spread.filter((e) => e.kind === k);
-        return { label: SITE_PNL_ENTRY_LABEL[k], amount: sumKind(k), note: parts.length ? `includes ${parts.map((e) => `${e.ref} RM${e.amount.toFixed(2)} from ${e.month}, spread over ${RULES.teamCommissionProposed.value.controls.spreadMonths} months`).join('; ')}` : undefined };
+        return {
+          label: SITE_PNL_ENTRY_LABEL[k],
+          amount: sumKind(k),
+          note: parts.length
+            ? `includes ${parts.map((e) => `${e.ref} RM${e.amount.toFixed(2)} from ${e.month}, spread over ${RULES.teamCommissionProposed.value.controls.spreadMonths} months`).join('; ')}`
+            : undefined,
+        };
       })
       .filter((l) => l.amount),
   ];
@@ -261,7 +303,12 @@ export function sitePnlStatement(src: SitePnlSource, month: string, entries: Sit
   const grossProfit = incomeTotal == null ? null : r2(incomeTotal - directTotal);
 
   const fees: SitePnlLine[] = [];
-  if (src.managementFeeInProfit) fees.push({ label: 'Operations company management fee', amount: src.managementFee, note: src.managementFee == null ? 'not entered by Finance' : undefined });
+  if (src.managementFeeInProfit)
+    fees.push({
+      label: 'Operations company management fee',
+      amount: src.managementFee,
+      note: src.managementFee == null ? 'not entered by Finance' : undefined,
+    });
   if (src.otherFees !== 0) fees.push({ label: "Other group companies' fees", amount: src.otherFees });
   // Site overhead (Model 4B): Prima works each line out itself; a Finance entry of the same kind fills a line Prima
   // cannot work out, or corrects it. A line nobody can work out stays Unknown and the site is incomplete.
@@ -271,15 +318,41 @@ export function sitePnlStatement(src: SitePnlSource, month: string, entries: Sit
     const typed = inForce.some((e) => e.kind === kind);
     const amount = auto == null && !typed ? null : r2((auto ?? 0) + sumKind(kind));
     if (amount == null) gapsOver.push(unknown);
-    fees.push({ label, amount, note: amount == null ? unknown : typed ? `${note}; Finance entries ${auto == null ? 'give it' : 'correct it'}` : note });
+    fees.push({
+      label,
+      amount,
+      note: amount == null ? unknown : typed ? `${note}; Finance entries ${auto == null ? 'give it' : 'correct it'}` : note,
+    });
   };
-  line('OM pay (allocated)', a ? a.omPay : null, 'patrol', a?.omPayNote ?? 'from Prima staff payroll', 'OM pay not known: not in Prima staff payroll for the month, so Finance enters it');
-  if (src.supervisionCost) fees.push({ label: 'Supervisor and patrol officer pay (at this site)', amount: r2(src.supervisionCost), note: 'their pay for the hours clocked here' });
+  line(
+    'OM pay (allocated)',
+    a ? a.omPay : null,
+    'patrol',
+    a?.omPayNote ?? 'from Prima staff payroll',
+    'OM pay not known: not in Prima staff payroll for the month, so Finance enters it',
+  );
+  if (src.supervisionCost)
+    fees.push({
+      label: 'Supervisor and patrol officer pay (at this site)',
+      amount: r2(src.supervisionCost),
+      note: 'their pay for the hours clocked here',
+    });
   line('Vehicles and travel', a ? a.vehicles : null, 'vehicles', a?.vehiclesNote ?? 'OM fuel', 'Vehicles not worked out');
-  if (a?.omClaims) fees.push({ label: 'OM claims (travel, mileage, medical and others)', amount: a.omClaims, note: 'approved staff claims of the OM, shared like their pay' });
+  if (a?.omClaims)
+    fees.push({
+      label: 'OM claims (travel, mileage, medical and others)',
+      amount: a.omClaims,
+      note: 'approved staff claims of the OM, shared like their pay',
+    });
   const byRate = (pct: number | null | undefined) => (pct == null || incomeTotal == null ? null : r2((incomeTotal * pct) / 100));
   const rateNote = (pct: number | null | undefined) => `${pct ?? 0}% of income, FD rate${a?.ratesFrom ? ` from ${a.ratesFrom}` : ''}`;
-  line('HQ administration (allocated)', byRate(a?.hqAdminPct), 'hq_admin', rateNote(a?.hqAdminPct), 'HQ administration rate not set by the FD');
+  line(
+    'HQ administration (allocated)',
+    byRate(a?.hqAdminPct),
+    'hq_admin',
+    rateNote(a?.hqAdminPct),
+    'HQ administration rate not set by the FD',
+  );
   line('Bad debt provision', byRate(a?.badDebtPct), 'bad_debt', rateNote(a?.badDebtPct), 'Bad debt provision rate not set by the FD');
   line('Financing cost', byRate(a?.financingPct), 'financing', rateNote(a?.financingPct), 'Financing rate not set by the FD');
   const feesTotal = fees.some((f) => f.amount == null) ? null : r2(fees.reduce((n, f) => n + (f.amount ?? 0), 0));
@@ -310,7 +383,20 @@ export function sitePnlStatement(src: SitePnlSource, month: string, entries: Sit
     complete: uniqueMissing.length === 0,
     missing: uniqueMissing,
     notes: src.notes,
-    entries: mine.map((e) => ({ id: e.id, kind: e.kind, label: SITE_PNL_ENTRY_LABEL[e.kind], amount: e.amount, inMonth: sitePnlEntryInMonth(e, month), poRef: e.poRef ?? null, ref: e.ref, reason: e.reason, by: e.by, at: e.at, reversed: reversed.has(e.id), reverses: e.reverses })),
+    entries: mine.map((e) => ({
+      id: e.id,
+      kind: e.kind,
+      label: SITE_PNL_ENTRY_LABEL[e.kind],
+      amount: e.amount,
+      inMonth: sitePnlEntryInMonth(e, month),
+      poRef: e.poRef ?? null,
+      ref: e.ref,
+      reason: e.reason,
+      by: e.by,
+      at: e.at,
+      reversed: reversed.has(e.id),
+      reverses: e.reverses,
+    })),
     closed: null,
     basis: 'Estimate from Prima data; SQL Account is the book of record',
     ...(src.evidence ? { evidence: src.evidence } : {}),
@@ -376,7 +462,8 @@ export interface SitePnlTeam {
 /** The close row in force for each company and month (the newest). */
 export function sitePnlClosesInForce(rows: SitePnlClose[]): Map<string, SitePnlClose> {
   const out = new Map<string, SitePnlClose>();
-  for (const r of [...rows].sort((a, b) => a.companyId.localeCompare(b.companyId) || a.month.localeCompare(b.month) || a.seq - b.seq)) out.set(`${r.companyId}:${r.month}`, r);
+  for (const r of [...rows].sort((a, b) => a.companyId.localeCompare(b.companyId) || a.month.localeCompare(b.month) || a.seq - b.seq))
+    out.set(`${r.companyId}:${r.month}`, r);
   return out;
 }
 
@@ -396,7 +483,9 @@ export interface SitePnlOm {
  * closed month's sites after moving on, and a new OM does not pick them up. OMs with no site stay listed.
  */
 export function sitePnlOmsFromTeams(live: SitePnlOm[], teams: Map<Id, { team: SitePnlTeam }>): SitePnlOm[] {
-  const out = new Map<Id, SitePnlOm>(live.map((o) => [o.userId, { userId: o.userId, name: o.name, siteIds: o.siteIds.filter((id) => !teams.has(id)) }]));
+  const out = new Map<Id, SitePnlOm>(
+    live.map((o) => [o.userId, { userId: o.userId, name: o.name, siteIds: o.siteIds.filter((id) => !teams.has(id)) }]),
+  );
   for (const [siteId, { team }] of teams) {
     for (const m of team.members) {
       if (m.role !== 'om') continue;
@@ -449,7 +538,10 @@ export function sitePnlOmRollup(statements: SitePnlStatement[], oms: SitePnlOm[]
         income,
         netProfit,
         marginPct: income && netProfit != null ? Math.round((netProfit / income) * 1000) / 10 : null,
-        firm: { income: r2(firm.reduce((n, s) => n + (s.income.total ?? 0), 0)), netProfit: r2(firm.reduce((n, s) => n + (s.netProfit ?? 0), 0)) },
+        firm: {
+          income: r2(firm.reduce((n, s) => n + (s.income.total ?? 0), 0)),
+          netProfit: r2(firm.reduce((n, s) => n + (s.netProfit ?? 0), 0)),
+        },
         ready: mine.length > 0 && mine.every((s) => s.complete && s.closed),
       };
     })

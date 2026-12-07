@@ -7,7 +7,6 @@ const withShortcuts = () => {
   onTestFinished(() => void ((RULES.pilot.value as { shortcuts: boolean }).shortcuts = false));
 };
 
-
 // The IT plan (Fauzan, 28 Oct 2026), the working hours and the IT team's clock.
 const TODAY = '2026-10-28';
 const NOW = myt(TODAY, '10:30');
@@ -18,7 +17,15 @@ const fresh = (now = NOW) => {
 
 describe('IT work plan', () => {
   it('splits a week into days, a month into weeks and a year into months', () => {
-    expect(planPeriod('week', TODAY).buckets.map((b) => b.from)).toEqual(['2026-10-26', '2026-10-27', '2026-10-28', '2026-10-29', '2026-10-30', '2026-10-31', '2026-11-01']);
+    expect(planPeriod('week', TODAY).buckets.map((b) => b.from)).toEqual([
+      '2026-10-26',
+      '2026-10-27',
+      '2026-10-28',
+      '2026-10-29',
+      '2026-10-30',
+      '2026-10-31',
+      '2026-11-01',
+    ]);
     const m = planPeriod('month', TODAY);
     expect([m.from, m.to, m.buckets[0].from, m.buckets.at(-1)!.to]).toEqual(['2026-10-01', '2026-10-31', '2026-10-01', '2026-10-31']);
     expect(planPeriod('year', TODAY).buckets).toHaveLength(12);
@@ -33,16 +40,35 @@ describe('IT work plan', () => {
     const month = await svc.itPlan(mgr, 'month');
     const d = month.dues.find((x) => x.what !== 'tender' && !x.jobId)!;
     expect(d).toBeTruthy();
-    const job = (await svc.itAct(mgr, 'giveJob', { kind: d.jobKind, title: d.title, detail: d.detail, priority: 'P3', technical: d.technical, assigneeId: 'u-it-ex1', dueOn: d.dueOn, planKey: d.key })) as { id: string };
+    const job = (await svc.itAct(mgr, 'giveJob', {
+      kind: d.jobKind,
+      title: d.title,
+      detail: d.detail,
+      priority: 'P3',
+      technical: d.technical,
+      assigneeId: 'u-it-ex1',
+      dueOn: d.dueOn,
+      planKey: d.key,
+    })) as { id: string };
     const after = await svc.itPlan(mgr, 'month');
     expect(after.dues.find((x) => x.key === d.key)!.jobId).toBe(job.id);
     expect(after.load.find((r) => r.id === 'u-it-ex1')!.total).toBeGreaterThan(0);
-    await expect(svc.itAct(mgr, 'giveJob', { kind: d.jobKind, title: d.title, priority: 'P3', assigneeId: 'u-it-ex2', dueOn: d.dueOn, planKey: d.key })).rejects.toThrow(/already been given/);
+    await expect(
+      svc.itAct(mgr, 'giveJob', {
+        kind: d.jobKind,
+        title: d.title,
+        priority: 'P3',
+        assigneeId: 'u-it-ex2',
+        dueOn: d.dueOn,
+        planKey: d.key,
+      }),
+    ).rejects.toThrow(/already been given/);
   });
 
   it('lets the team, the COO, the CEO and ACT look, but only the IT Manager and IT Lead plan', async () => {
     const { svc } = fresh();
-    for (const id of ['u-it-ex1', 'u-coo', 'u-fauzan', 'u-audit']) expect((await svc.itPlan(await svc.user(id), 'week')).canPlan).toBe(false);
+    for (const id of ['u-it-ex1', 'u-coo', 'u-fauzan', 'u-audit'])
+      expect((await svc.itPlan(await svc.user(id), 'week')).canPlan).toBe(false);
     expect((await svc.itPlan(await svc.user('u-it-lead'), 'week')).canPlan).toBe(true);
   });
 });
@@ -81,14 +107,22 @@ describe('Pilot phase 1: HR enters for IT staff, Finance pays, Merdeka Network',
     const ex = await svc.user('u-it-ex2');
     const board = await svc.staffClaims(hr);
     expect(board.enterFor.map((p) => p.id)).toContain(ex.personId);
-    const pdf = [{ kind: 'document' as const, name: 'receipt.pdf', data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 r1').toString('base64')}` }];
+    const pdf = [
+      {
+        kind: 'document' as const,
+        name: 'receipt.pdf',
+        data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 r1').toString('base64')}`,
+      },
+    ];
     const c = await svc.submitStaffClaim(hr, { forPersonId: ex.personId!, kind: 'MEDICAL', date: TODAY, amount: 80 }, pdf);
     expect(c.personName).toBe(ex.name);
     expect(c.enteredBy?.userId).toBe('u-pwvsb-hr');
     expect(c.companyId).toBe('merdeka');
     // Not for staff outside the IT team during the pilot.
     const other = ds.users.find((u) => u.department === 'finance' && u.personId)!;
-    await expect(svc.submitStaffClaim(hr, { forPersonId: other.personId!, kind: 'MEDICAL', date: TODAY, amount: 80 }, pdf)).rejects.toThrow(/IT team only/);
+    await expect(svc.submitStaffClaim(hr, { forPersonId: other.personId!, kind: 'MEDICAL', date: TODAY, amount: 80 }, pdf)).rejects.toThrow(
+      /IT team only/,
+    );
     await svc.hrDecideClaim(hr, c.id, true, 'HR checked claim');
     await svc.headVerifyClaim(await svc.user(c.headIds![0]), c.id, true, 'Verified');
     await svc.cooDecideClaim(await svc.user('u-coo'), c.id, true, 'COO approved claim');
@@ -105,13 +139,20 @@ describe('Pilot phase 1: HR enters for IT staff, Finance pays, Merdeka Network',
     const row = b.rental!.rows.find((r) => !r.bill)!;
     expect(b.rental!.owner).toBe('Merdeka Network Sdn Bhd');
     expect(b.rental!.bills.length).toBeGreaterThan(0);
-    const bill = (await svc.itAct(fd, 'rentBill', { companyId: row.companyId, period: b.rental!.period, invoiceRef: 'MN-INV-TEST' })) as { id: string; total: number };
+    const bill = (await svc.itAct(fd, 'rentBill', { companyId: row.companyId, period: b.rental!.period, invoiceRef: 'MN-INV-TEST' })) as {
+      id: string;
+      total: number;
+    };
     expect(bill.total).toBe(row.total);
-    await expect(svc.itAct(fd, 'rentBill', { companyId: row.companyId, period: b.rental!.period, invoiceRef: 'MN-INV-TEST2' })).rejects.toThrow(/already billed/);
+    await expect(
+      svc.itAct(fd, 'rentBill', { companyId: row.companyId, period: b.rental!.period, invoiceRef: 'MN-INV-TEST2' }),
+    ).rejects.toThrow(/already billed/);
     await expect(svc.itAct(fd, 'rentPaid', { id: bill.id, ref: 'TRF-9' })).rejects.toThrow(/scoped/);
     fd.companyIds = [row.companyId]; // Explicit synthetic assignment; production scope is not auto-granted.
     await svc.itAct(fd, 'rentPaid', { id: bill.id, ref: 'TRF-9' });
-    await expect(svc.itAct(await svc.user('u-it-mgr'), 'rentBill', { companyId: row.companyId, period: b.rental!.period, invoiceRef: 'X123' })).rejects.toThrow();
+    await expect(
+      svc.itAct(await svc.user('u-it-mgr'), 'rentBill', { companyId: row.companyId, period: b.rental!.period, invoiceRef: 'X123' }),
+    ).rejects.toThrow();
   });
 });
 
@@ -121,7 +162,8 @@ describe('Leaders comment on IT jobs', () => {
     const b = await svc.itBoard(await svc.user('u-coo'));
     const job = b.jobs!.find((r) => r.open)!;
     expect(job.can.note).toBe(true);
-    for (const id of ['u-coo', 'u-fauzan', 'u-audit']) await svc.itAct(await svc.user(id), 'jobStep', { id: job.job.id, step: 'note', note: `Comment from ${id}` });
+    for (const id of ['u-coo', 'u-fauzan', 'u-audit'])
+      await svc.itAct(await svc.user(id), 'jobStep', { id: job.job.id, step: 'note', note: `Comment from ${id}` });
     await expect(svc.itAct(await svc.user('u-pwvsb-hr'), 'jobStep', { id: job.job.id, step: 'note', note: 'HR note' })).rejects.toThrow();
     await expect(svc.itAct(await svc.user('u-audit'), 'jobStep', { id: job.job.id, step: 'accept' })).rejects.toThrow();
   });

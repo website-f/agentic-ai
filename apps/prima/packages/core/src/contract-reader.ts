@@ -1,6 +1,5 @@
-import { addDays } from "./time";
-import type { IsoDate } from "./types";
-
+import { addDays } from './time';
+import type { IsoDate } from './types';
 
 /**
  * Reading a signed contract or letter of award (Fauzan, 5 Nov 2026: "Make sure ai can help when signed contract or
@@ -113,18 +112,41 @@ export interface PaperReading {
 export const PAPER_TEXT_MAX = 60_000;
 
 const MONTHS: Record<string, number> = {
-  jan: 1, january: 1, januari: 1,
-  feb: 2, february: 2, februari: 2,
-  mar: 3, march: 3, mac: 3,
-  apr: 4, april: 4,
-  may: 5, mei: 5,
-  jun: 6, june: 6,
-  jul: 7, july: 7, julai: 7,
-  aug: 8, august: 8, ogo: 8, ogos: 8,
-  sep: 9, sept: 9, september: 9,
-  oct: 10, october: 10, okt: 10, oktober: 10,
-  nov: 11, november: 11,
-  dec: 12, december: 12, dis: 12, disember: 12,
+  jan: 1,
+  january: 1,
+  januari: 1,
+  feb: 2,
+  february: 2,
+  februari: 2,
+  mar: 3,
+  march: 3,
+  mac: 3,
+  apr: 4,
+  april: 4,
+  may: 5,
+  mei: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  july: 7,
+  julai: 7,
+  aug: 8,
+  august: 8,
+  ogo: 8,
+  ogos: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  oct: 10,
+  october: 10,
+  okt: 10,
+  oktober: 10,
+  nov: 11,
+  november: 11,
+  dec: 12,
+  december: 12,
+  dis: 12,
+  disember: 12,
 };
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -191,7 +213,8 @@ export function readContractText(raw: string): PaperReading {
   const values: PaperValue[] = [];
   const flags: PaperFlag[] = [];
   const put = (field: PaperField, value: string, h: Hit) => {
-    if (!values.some((v) => v.field === field)) values.push({ field, value, quote: text.slice(h.start, h.end), start: h.start, end: h.end, by: 'rules' });
+    if (!values.some((v) => v.field === field))
+      values.push({ field, value, quote: text.slice(h.start, h.end), start: h.start, end: h.end, by: 'rules' });
   };
   const flag = (code: PaperFlagCode, level: PaperFlag['level'], what: string, h: Hit | null) => {
     if (flags.some((f) => f.code === code)) return;
@@ -199,7 +222,12 @@ export function readContractText(raw: string): PaperReading {
     flags.push({ code, level, what, quote: q?.quote ?? null, start: q?.start ?? null, end: q?.end ?? null });
   };
   if (text.replace(/\s/g, '').length < 40) {
-    flag('NO_TEXT', 'warn', 'No readable text was found. A scanned picture cannot be read here: type the details, or paste the text of the paper.', null);
+    flag(
+      'NO_TEXT',
+      'warn',
+      'No readable text was found. A scanned picture cannot be read here: type the details, or paste the text of the paper.',
+      null,
+    );
     return { values, flags, length: text.length };
   }
 
@@ -216,7 +244,11 @@ export function readContractText(raw: string): PaperReading {
     1,
   );
   if (ref) put('ref', ref.value, ref);
-  const po = find(text, /(?:purchase order|\bP\.?O\b\.?|pesanan tempatan|\bL\.?O\b\.?)\s*(?:no\.?|number|bil\.?)?\s*[:.]?\s*([A-Z0-9][A-Z0-9/-]{3,30})/i, 1);
+  const po = find(
+    text,
+    /(?:purchase order|\bP\.?O\b\.?|pesanan tempatan|\bL\.?O\b\.?)\s*(?:no\.?|number|bil\.?)?\s*[:.]?\s*([A-Z0-9][A-Z0-9/-]{3,30})/i,
+    1,
+  );
   if (po && po.value !== ref?.value) put('poRef', po.value, po);
 
   // Dates: a start word close before a date, an end word close before a date, or a period after the start.
@@ -227,15 +259,27 @@ export function readContractText(raw: string): PaperReading {
       return re.test(before);
     });
   // A range written out ("1 January 2027 to 31 December 2028") is the clearest reading of both dates.
-  const pair = ds.find((d, k) => ds[k + 1] && /^\s*(?:-|–|to|until|till|hingga|sehingga|sampai)\s*$/i.test(text.slice(d.end, ds[k + 1].start)));
-  const start = pair ?? near(/(commenc\w*|start\w*|effective|tempoh|period|tarikh mula|w\.?e\.?f\.?|mula|bermula|berkuat ?kuasa|from|dari|daripada)\W*(?:\w+\W+){0,6}$/i);
-  const end = pair ? ds[ds.indexOf(pair) + 1] : near(/(expir\w*|end\w*|until|till|to|tamat|hingga|sehingga|berakhir|ending)\W*(?:\w+\W+){0,4}$/i);
+  const pair = ds.find(
+    (d, k) => ds[k + 1] && /^\s*(?:-|–|to|until|till|hingga|sehingga|sampai)\s*$/i.test(text.slice(d.end, ds[k + 1].start)),
+  );
+  const start =
+    pair ??
+    near(
+      /(commenc\w*|start\w*|effective|tempoh|period|tarikh mula|w\.?e\.?f\.?|mula|bermula|berkuat ?kuasa|from|dari|daripada)\W*(?:\w+\W+){0,6}$/i,
+    );
+  const end = pair
+    ? ds[ds.indexOf(pair) + 1]
+    : near(/(expir\w*|end\w*|until|till|to|tamat|hingga|sehingga|berakhir|ending)\W*(?:\w+\W+){0,4}$/i);
   const startOn = start ?? null;
   if (startOn) put('startOn', startOn.value, startOn);
   const endOn = end && (!startOn || end.start !== startOn.start) ? end : null;
   if (endOn) put('endOn', endOn.value, endOn);
   if (startOn && !endOn) {
-    const period = find(text, /(?:period|tempoh|\bfor)\s+(?:a\s+)?(?:period\s+)?(?:of\s+)?(?:[A-Za-z]+\s+){0,3}\(?(\d{1,3})\)?\s*(months?|years?|bulan|tahun)/i, 1);
+    const period = find(
+      text,
+      /(?:period|tempoh|\bfor)\s+(?:a\s+)?(?:period\s+)?(?:of\s+)?(?:[A-Za-z]+\s+){0,3}\(?(\d{1,3})\)?\s*(months?|years?|bulan|tahun)/i,
+      1,
+    );
     if (period) {
       const unit = /year|tahun/i.test(period.full.value) ? 12 : 1;
       const months = Number(period.value) * unit;
@@ -257,26 +301,42 @@ export function readContractText(raw: string): PaperReading {
   else if (e <= s) flag('END_BEFORE_START', 'warn', 'The end date read is not after the start date. Check both.', null);
 
   // Money.
-  const monthly = find(text, new RegExp(`${RM}\\s*(?:\\(?[^)]{0,80}\\)?\\s*)?(?:per month|a month|monthly|sebulan|bulanan|per bulan|setiap bulan)`, 'i'), 1);
+  const monthly = find(
+    text,
+    new RegExp(`${RM}\\s*(?:\\(?[^)]{0,80}\\)?\\s*)?(?:per month|a month|monthly|sebulan|bulanan|per bulan|setiap bulan)`, 'i'),
+    1,
+  );
   if (monthly) put('monthlyFee', String(money(monthly.value)), monthly);
   const hourly = find(text, new RegExp(`${RM}\\s*(?:\\(?[^)]{0,80}\\)?\\s*)?(?:per hour|an hour|per guard[- ]hour|per jam|sejam)`, 'i'), 1);
   if (hourly) put('ratePerHour', String(money(hourly.value)), hourly);
 
   // Manpower.
-  const guards = find(text, /\b(\d{1,3})\s*(?:\([a-z ]+\)\s*)?(?:orang\s+)?(?:unarmed |armed |uniformed )?(?:security guards?|guards?|pengawal(?: keselamatan)?|anggota)\b/i, 1);
+  const guards = find(
+    text,
+    /\b(\d{1,3})\s*(?:\([a-z ]+\)\s*)?(?:orang\s+)?(?:unarmed |armed |uniformed )?(?:security guards?|guards?|pengawal(?: keselamatan)?|anggota)\b/i,
+    1,
+  );
   if (guards && Number(guards.value) > 0) put('guards', String(Number(guards.value)), guards);
   const hours = find(text, /\b(8|12|24)\s*[- ]?\s*(?:hours?|jam)\b(?:\s*(?:shift|syif|per day|a day|sehari))?/i, 1);
   if (hours) put('hoursPerDay', hours.value, hours);
 
   // Terms.
-  const pay = find(text, /(?:pay\w*|invoice\w*|bayar\w*|invois)[^.;\n]{0,80}?(?:within|dalam (?:tempoh|masa))\s*(?:[a-z-]+\s*\()?(\d{1,3})\)?\s*(?:\([a-z ]+\)\s*)?(?:calendar |working )?(?:days|hari)/i, 1);
+  const pay = find(
+    text,
+    /(?:pay\w*|invoice\w*|bayar\w*|invois)[^.;\n]{0,80}?(?:within|dalam (?:tempoh|masa))\s*(?:[a-z-]+\s*\()?(\d{1,3})\)?\s*(?:\([a-z ]+\)\s*)?(?:calendar |working )?(?:days|hari)/i,
+    1,
+  );
   if (pay) put('paymentDays', pay.value, pay);
   const notice =
     find(text, /(?:[a-z-]+\s*\()?(\d{1,3})\)?\s*(?:\([a-z ]+\)\s*)?(?:days'?|hari)\s*(?:'|’)?\s*(?:prior\s+)?(?:written\s+)?notice/i, 1) ??
     find(text, /notis\s*(?:bertulis\s*)?(?:selama\s*|tidak kurang daripada\s*)?(\d{1,3})\s*(?:\([a-z ]+\)\s*)?hari/i, 1);
   if (notice) put('noticeDays', notice.value, notice);
   else {
-    const months = find(text, /(?:notice of\s*|notis\s*(?:bertulis\s*)?(?:selama\s*)?)?(?:[a-z-]+\s*\()?(\d{1,2})\)?\s*(?:\([a-z ]+\)\s*)?(?:months?'?|bulan)\s*(?:prior\s+)?(?:written\s+)?(?:notice|notis)?/i, 1);
+    const months = find(
+      text,
+      /(?:notice of\s*|notis\s*(?:bertulis\s*)?(?:selama\s*)?)?(?:[a-z-]+\s*\()?(\d{1,2})\)?\s*(?:\([a-z ]+\)\s*)?(?:months?'?|bulan)\s*(?:prior\s+)?(?:written\s+)?(?:notice|notis)?/i,
+      1,
+    );
     if (months && /notice|notis/i.test(months.full.value)) put('noticeDays', String(Number(months.value) * 30), months.full);
   }
   const bond = find(text, /performance bond|bank guarantee|bon pelaksanaan|jaminan bank|security deposit|deposit keselamatan/i);
@@ -288,9 +348,13 @@ export function readContractText(raw: string): PaperReading {
     }
     flag('BOND', 'info', 'The paper asks for a bond, guarantee or deposit: Finance must lodge it (item W8).', bond);
   }
-  const repl = find(text, /(?:replace\w*|relief|ganti\w*)[^.;\n]{0,60}?within\s*(\d{1,3})\s*(?:minutes|mins|minit)/i, 1) ?? find(text, /dalam (?:tempoh )?(\d{1,3})\s*minit/i, 1);
+  const repl =
+    find(text, /(?:replace\w*|relief|ganti\w*)[^.;\n]{0,60}?within\s*(\d{1,3})\s*(?:minutes|mins|minit)/i, 1) ??
+    find(text, /dalam (?:tempoh )?(\d{1,3})\s*minit/i, 1);
   if (repl) put('replaceAbsentMinutes', repl.value, repl);
-  const inc = find(text, /(?:incident|kejadian|insiden)[^.;\n]{0,80}?within\s*(\d{1,3})\s*(?:hours|jam)/i, 1) ?? find(text, /(?:incident|kejadian|insiden)[^.;\n]{0,80}?dalam (?:tempoh )?(\d{1,3})\s*jam/i, 1);
+  const inc =
+    find(text, /(?:incident|kejadian|insiden)[^.;\n]{0,80}?within\s*(\d{1,3})\s*(?:hours|jam)/i, 1) ??
+    find(text, /(?:incident|kejadian|insiden)[^.;\n]{0,80}?dalam (?:tempoh )?(\d{1,3})\s*jam/i, 1);
   if (inc) put('incidentReportHours', inc.value, inc);
 
   // Clauses to look at twice.
@@ -300,9 +364,15 @@ export function readContractText(raw: string): PaperReading {
     put('penalties', q.quote.slice(0, 240), { value: q.quote, start: q.start, end: Math.min(q.end, q.start + 240) });
     flag('PENALTY', 'warn', 'Penalties or liquidated damages: check the amounts and when they apply.', pen);
   }
-  const ind = find(text, /indemnif\w*[^.;\n]{0,80}(?:any|all|whatsoever)|unlimited liabilit\w*|tanggung rugi[^.;\n]{0,60}(?:semua|apa-apa)/i);
+  const ind = find(
+    text,
+    /indemnif\w*[^.;\n]{0,80}(?:any|all|whatsoever)|unlimited liabilit\w*|tanggung rugi[^.;\n]{0,60}(?:semua|apa-apa)/i,
+  );
   if (ind) flag('INDEMNITY', 'warn', 'A wide indemnity or unlimited liability: check it is covered by insurance.', ind);
-  const conv = find(text, /terminat\w*[^.;\n]{0,80}(?:at any time|without (?:any )?(?:cause|reason))|(?:tamat|menamatkan|penamatan)\w*[^.;\n]{0,60}(?:pada bila-bila masa|tanpa (?:apa-apa )?sebab)/i);
+  const conv = find(
+    text,
+    /terminat\w*[^.;\n]{0,80}(?:at any time|without (?:any )?(?:cause|reason))|(?:tamat|menamatkan|penamatan)\w*[^.;\n]{0,60}(?:pada bila-bila masa|tanpa (?:apa-apa )?sebab)/i,
+  );
   if (conv) flag('TERMINATE_ANY_TIME', 'warn', 'The client may end the contract at any time or without a reason.', conv);
   const nd = values.find((v) => v.field === 'noticeDays');
   if (nd && Number(nd.value) < 30) flag('SHORT_NOTICE', 'warn', `Only ${nd.value} days' notice.`, nd);
@@ -310,14 +380,27 @@ export function readContractText(raw: string): PaperReading {
   if (pd && Number(pd.value) > 60) flag('LONG_PAYMENT', 'warn', `Payment within ${pd.value} days: longer than 60.`, pd);
   const armed = find(text, /\barmed\b|bersenjata|senjata api|firearm|shotgun|pistol|\brevolver\b/i);
   if (armed) flag('ARMED', 'info', 'Armed guards are mentioned: tick the armed sites so the Arms Control items open (W10).', armed);
-  if (!/minimum wage|gaji minimum|price (?:adjustment|revision|review)|semakan (?:semula )?(?:harga|kadar)|revision of (?:rates|charges)|statutory (?:wage|increase)/i.test(text))
+  if (
+    !/minimum wage|gaji minimum|price (?:adjustment|revision|review)|semakan (?:semula )?(?:harga|kadar)|revision of (?:rates|charges)|statutory (?:wage|increase)/i.test(
+      text,
+    )
+  )
     flag('NO_WAGE_CLAUSE', 'info', 'No clause found for a price change when the minimum wage or statutory costs rise.', null);
-  const formal = find(text, /subject to (?:the )?(?:signing|execution) of (?:a |the )?formal|perjanjian formal akan|tertakluk kepada (?:pemeteraian|penandatanganan)/i);
-  if (formal) flag('FORMAL_CONTRACT_TO_FOLLOW', 'info', 'A formal contract is still to be signed: record this as a letter of award, then record the contract when signed.', formal);
+  const formal = find(
+    text,
+    /subject to (?:the )?(?:signing|execution) of (?:a |the )?formal|perjanjian formal akan|tertakluk kepada (?:pemeteraian|penandatanganan)/i,
+  );
+  if (formal)
+    flag(
+      'FORMAL_CONTRACT_TO_FOLLOW',
+      'info',
+      'A formal contract is still to be signed: record this as a letter of award, then record the contract when signed.',
+      formal,
+    );
   const auto = find(text, /automatic(?:ally)? renew\w*|renew\w* automatically|diperbaharui secara automatik/i);
   if (auto) flag('AUTO_RENEW', 'info', 'The contract renews by itself unless notice is given: note the date to decide.', auto);
   const sub = find(text, /shall not (?:sub-?contract|assign)|tidak (?:dibenarkan )?(?:men)?subkontrak/i);
-  if (sub) flag('NO_SUBCONTRACT', 'info', 'No subcontracting: the guards must be our own company\'s.', sub);
+  if (sub) flag('NO_SUBCONTRACT', 'info', "No subcontracting: the guards must be our own company's.", sub);
   const ins = find(text, /public liability|insurans liabiliti awam|fidelity (?:guarantee|insurance)|workmen'?s compensation/i);
   if (ins) flag('INSURANCE', 'info', 'Insurance cover is named: check the amounts with the policy (item W8).', ins);
   // Points to check come before notes.
@@ -335,7 +418,15 @@ export function checkOnlineValues(text: string, raw: unknown): PaperValue[] {
     if (typeof field !== 'string' || !(PAPER_FIELDS as string[]).includes(field)) continue;
     if (typeof value !== 'string' || !value.trim() || value.length > 240) continue;
     if (typeof quote !== 'string' || typeof start !== 'number' || typeof end !== 'number') continue;
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end <= start || end > text.length || text.slice(start, end) !== quote) continue;
+    if (
+      !Number.isInteger(start) ||
+      !Number.isInteger(end) ||
+      start < 0 ||
+      end <= start ||
+      end > text.length ||
+      text.slice(start, end) !== quote
+    )
+      continue;
     if (!validValue(field as PaperField, value.trim()) || !valueInQuote(field as PaperField, value.trim(), quote)) continue;
     out.push({ field: field as PaperField, value: value.trim(), quote, start, end, by: 'online' });
   }

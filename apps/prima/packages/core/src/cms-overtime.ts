@@ -41,5 +41,5 @@ export function cmsOvertimeHours(shifts: CmsShift[], staffId: Id, period: string
 
 /** RM for approved CMS overtime hours: monthly basic / 26 / 8 (EA s.60I) times the HR-OT normal-day rate. */
 export function cmsOvertimePay(basicMonthly: number, hours: number, rate: number, divisor = 26, hoursPerDay = 8): number {
-  return Math.round(((basicMonthly / divisor / hoursPerDay) * rate * hours) * 100) / 100;
+  return Math.round((basicMonthly / divisor / hoursPerDay) * rate * hours * 100) / 100;
 }

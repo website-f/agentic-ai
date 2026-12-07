@@ -4,7 +4,10 @@ import type { Store } from './store';
 const queues = new WeakMap<Store, Map<string, Promise<unknown>>>();
 export function withLeavePersonLock<T>(store: Store, personId: string, run: (tx: Store) => Promise<T>): Promise<T> {
   let byPerson = queues.get(store);
-  if (!byPerson) { byPerson = new Map(); queues.set(store, byPerson); }
+  if (!byPerson) {
+    byPerson = new Map();
+    queues.set(store, byPerson);
+  }
   const previous = byPerson.get(personId) ?? Promise.resolve();
   const next = previous.catch(() => undefined).then(() => store.transaction(run));
   byPerson.set(personId, next);

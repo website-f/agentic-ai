@@ -34,7 +34,8 @@ describe('Panel firms (5D)', () => {
         appointedOn: '2026-01-10',
       }),
     ).rejects.toThrow(/registration/);
-    for (const id of ['u-fwm-ex1', 'u-pwvsb-hr', 'u-transport']) await expect(svc.panelBoard(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
+    for (const id of ['u-fwm-ex1', 'u-pwvsb-hr', 'u-transport'])
+      await expect(svc.panelBoard(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
     // The company secretary views; it keeps nothing.
     const sec = await svc.panelBoard(await svc.user('u-cosec'));
     expect(Object.values(sec.canKeep).every((v) => !v)).toBe(true);

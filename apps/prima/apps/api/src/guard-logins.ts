@@ -13,7 +13,9 @@ export async function createGuardLogins(client: PoolClient, companyId: string, b
   try {
     const c = await client.query('SELECT 1 FROM prima.companies WHERE id = $1', [companyId]);
     if (!c.rowCount) throw new Error(`No company ${companyId}.`);
-    const people = (await client.query('SELECT data FROM prima.people WHERE company_id = $1', [companyId])).rows.map((r) => r.data as Person);
+    const people = (await client.query('SELECT data FROM prima.people WHERE company_id = $1', [companyId])).rows.map(
+      (r) => r.data as Person,
+    );
     const users = (await client.query('SELECT data FROM prima.users FOR UPDATE')).rows.map((r) => r.data as User);
     const plan = guardLoginsToCreate(people, users);
     if (apply && plan.create.length) {

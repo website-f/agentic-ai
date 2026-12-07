@@ -1,8 +1,8 @@
 import { Help } from '../help';
 import { Named } from '../named';
 import { Select } from '../SearchSelect';
-import { useEffect, useRef, useState } from "react";
-import { DataTable } from "../DataTable";
+import { useEffect, useRef, useState } from 'react';
+import { DataTable } from '../DataTable';
 import {
   CaretRightIcon,
   DownloadSimpleIcon,
@@ -12,43 +12,23 @@ import {
   PlusIcon,
   WalletIcon,
   WarningCircleIcon,
-} from "@phosphor-icons/react";
-import {
-  isGroupLeader,
-  type StaffPayLine,
-  type StaffPayStage,
-} from "@prima/core";
-import {
-  api,
-  type StaffPayBoard,
-  type StaffPayFile,
-  type StaffPayRunView,
-} from "../api";
-import { useApp, useRouteTab } from "../App";
-import { handOver, useScreenUploader } from "../upload-handlers";
-import { SopHelp } from "../sop/SopHelp";
-import { PayChangesPanel } from "./PayChanges";
-import { PayReviewPanel } from "./PayReview";
-import { StatTablesView } from "./StatTables";
-import { Payslip, downloadSlip } from "./my-hr/Payslip";
-import { RunFilings } from "./my-hr/RunFilings";
-import { BoardPayPanel } from "./BoardPay";
-import { AdvancesOverdue } from "./FinanceCash";
-import { takeScreenTab } from "../screenTarget";
-import {
-  Chip,
-  Drawer,
-  ErrorNotice,
-  Loading,
-  dateLabel,
-  dateTimeLabel,
-  useAction,
-  useLoad,
-  type Tone,
-  statusWord,
-} from "../ui";
-import { Card, Empty, PageHead, Person, Stat, Stats, Steps, type StepState } from "../kit";
-import "../styles/payroll.css";
+} from '@phosphor-icons/react';
+import { isGroupLeader, type StaffPayLine, type StaffPayStage } from '@prima/core';
+import { api, type StaffPayBoard, type StaffPayFile, type StaffPayRunView } from '../api';
+import { useApp, useRouteTab } from '../App';
+import { handOver, useScreenUploader } from '../upload-handlers';
+import { SopHelp } from '../sop/SopHelp';
+import { PayChangesPanel } from './PayChanges';
+import { PayReviewPanel } from './PayReview';
+import { StatTablesView } from './StatTables';
+import { Payslip, downloadSlip } from './my-hr/Payslip';
+import { RunFilings } from './my-hr/RunFilings';
+import { BoardPayPanel } from './BoardPay';
+import { AdvancesOverdue } from './FinanceCash';
+import { takeScreenTab } from '../screenTarget';
+import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone, statusWord } from '../ui';
+import { Card, Empty, PageHead, Person, Stat, Stats, Steps, type StepState } from '../kit';
+import '../styles/payroll.css';
 
 /**
  * Staff payroll (Fauzan, 27 Oct 2026). Guards and officers are paid from the JA Group app; staff are paid here. HR
@@ -57,47 +37,46 @@ import "../styles/payroll.css";
  */
 
 const STAGE: Record<StaffPayStage, [Tone, string]> = {
-  draft: ["neutral", "Draft with HR"],
-  submitted: ["warn", "With the Chief of Staff"],
-  approved: ["warn", "With the COO"],
-  coo_approved: ["info", "With Finance to pay"],
-  paid: ["ok", "Paid"],
+  draft: ['neutral', 'Draft with HR'],
+  submitted: ['warn', 'With the Chief of Staff'],
+  approved: ['warn', 'With the COO'],
+  coo_approved: ['info', 'With Finance to pay'],
+  paid: ['ok', 'Paid'],
 };
 /** The stages in order, so a run's progress can be drawn from its stage alone. */
-const ORDER: StaffPayStage[] = ["draft", "submitted", "approved", "coo_approved", "paid"];
+const ORDER: StaffPayStage[] = ['draft', 'submitted', 'approved', 'coo_approved', 'paid'];
 const FILES: [StaffPayFile, string][] = [
-  ["bank", "Bank upload"],
-  ["hlb", "Hong Leong payroll sheet"],
-  ["maybank", "Maybank M2U Biz file"],
-  ["sql", "SQL Account journal"],
-  ["epf", "EPF list"],
-  ["iakaun", "KWSP i-Akaun file (HR)"],
-  ["socso", "SOCSO and EIS list"],
-  ["assist", "PERKESO ASSIST file (HR)"],
-  ["pcb", "PCB list"],
-  ["cp39", "LHDN CP39 file (HR)"],
-  ["zakat", "Zakat list by body"],
+  ['bank', 'Bank upload'],
+  ['hlb', 'Hong Leong payroll sheet'],
+  ['maybank', 'Maybank M2U Biz file'],
+  ['sql', 'SQL Account journal'],
+  ['epf', 'EPF list'],
+  ['iakaun', 'KWSP i-Akaun file (HR)'],
+  ['socso', 'SOCSO and EIS list'],
+  ['assist', 'PERKESO ASSIST file (HR)'],
+  ['pcb', 'PCB list'],
+  ['cp39', 'LHDN CP39 file (HR)'],
+  ['zakat', 'Zakat list by body'],
 ];
-const rm = (n: number) =>
-  `RM${n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const monthLabel = (p: string) =>
-  new Date(`${p}-01T00:00:00Z`).toLocaleDateString("en-MY", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
+  new Date(`${p}-01T00:00:00Z`).toLocaleDateString('en-MY', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
   });
 
 /** HR prepares, the Chief of Staff approves, the COO approves, Finance pays: drawn from the run's stage. */
 function runSteps(stage: StaffPayStage, late: boolean) {
   const at = ORDER.indexOf(stage);
   const labels: [string, string][] = [
-    ["Prepared by HR", "HR to submit"],
-    ["Chief of Staff approves", "Chief of Staff to approve"],
-    ["COO approves", "COO to approve"],
-    [stage === "paid" ? "Paid by Finance" : "Finance pays", "Finance to pay"],
+    ['Prepared by HR', 'HR to submit'],
+    ['Chief of Staff approves', 'Chief of Staff to approve'],
+    ['COO approves', 'COO to approve'],
+    [stage === 'paid' ? 'Paid by Finance' : 'Finance pays', 'Finance to pay'],
   ];
   return labels.map(([label, waiting], i) => {
-    const state: StepState = at > i ? "done" : at === i ? (late ? "stopped" : "now") : "todo";
+    const state: StepState = at > i ? 'done' : at === i ? (late ? 'stopped' : 'now') : 'todo';
     return { label, state, note: at === i ? (late ? `${waiting}, late` : waiting) : undefined };
   });
 }
@@ -111,7 +90,8 @@ export function StaffPayView() {
   useScreenUploader('staffpay', {
     key: 'salary-sheet',
     label: 'Salary sheet: SOCSO, EIS, SKBBK and EPF (Contribution files)',
-    detail: 'Any salary sheet (Excel, CSV, PDF or Word). Prima reads it on this device, works out every contribution and gives you the PERKESO file and the converter workbook to submit.',
+    detail:
+      'Any salary sheet (Excel, CSV, PDF or Word). Prima reads it on this device, works out every contribution and gives you the PERKESO file and the converter workbook to submit.',
     open: (f) => {
       if (f) handOver('contribfiles', f);
       go({ view: 'contribfiles' });
@@ -119,37 +99,33 @@ export function StaffPayView() {
   });
   const { data, error } = useLoad(() => api.staffPayroll(), []);
   // Pay changes: HR follows them, the Chief of Staff or Deputy verifies them (Fauzan, 27 Oct 2026).
-  const seesPayChanges =
-    me.user.department === "hr" ||
-    isGroupLeader(me.user) ||
-    me.user.department === "finance";
+  const seesPayChanges = me.user.department === 'hr' || isGroupLeader(me.user) || me.user.department === 'finance';
   // P121: a link may open a tab (#staffpay/tables); staff without a payroll role only have their payslips.
   // A Home to-do line may name the tab too (takeScreenTab, upstream #243).
-  const [screenTab] = useState(() => takeScreenTab<PayTab>("staffpay"));
+  const [screenTab] = useState(() => takeScreenTab<PayTab>('staffpay'));
   const [tab, setTab] = useRouteTab<PayTab | ''>(screenTab ?? '', ['runs', 'mine', 'tables', 'review', 'board']);
   // Flow gap 7: the yearly pay review is HR's, the HR Director's and the leaders' (not Finance, not the company manager).
-  const seesReview = !!data && !!data.role && data.role !== "finance" && me.user.role !== "company_manager";
+  const seesReview = !!data && !!data.role && data.role !== 'finance' && me.user.role !== 'company_manager';
   const [open, setOpen] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="staff payroll" />;
-  const current: PayTab = tab && (data.role || tab === "mine") ? tab : data.role ? "runs" : "mine";
+  const current: PayTab = tab && (data.role || tab === 'mine') ? tab : data.role ? 'runs' : 'mine';
   return (
     <div className="page pay">
       <PageHead
         title="Staff payroll"
         sub={
           <>
-            For staff only; guards and officers are paid from the JA Group app.
-            HR prepares, the Chief of Staff approves, then the COO approves, and
-            Finance pays through the bank and posts to SQL Account. Wages are
-            due on the {data.rule.payDay}th of the same month (or the month's last day).
+            For staff only; guards and officers are paid from the JA Group app. HR prepares, the Chief of Staff approves, then the COO
+            approves, and Finance pays through the bank and posts to SQL Account. Wages are due on the {data.rule.payDay}th of the same
+            month (or the month's last day).
           </>
         }
         actions={
           <>
             <SopHelp id="pay-staff-payroll" />
-            {data.canPrepare && current === "runs" && (
+            {data.canPrepare && current === 'runs' && (
               <button className="btn btn-primary" onClick={() => setPreparing(true)}>
                 <PlusIcon size={16} /> Start a payroll month
               </button>
@@ -159,53 +135,33 @@ export function StaffPayView() {
       >
         {data.role && (
           <div className="tabbar" role="tablist" aria-label="Staff payroll">
-            <button
-              role="tab"
-              aria-selected={current === "runs"}
-              onClick={() => setTab("runs")}
-            >
+            <button role="tab" aria-selected={current === 'runs'} onClick={() => setTab('runs')}>
               Payroll
             </button>
-            <button
-              role="tab"
-              aria-selected={current === "mine"}
-              onClick={() => setTab("mine")}
-            >
+            <button role="tab" aria-selected={current === 'mine'} onClick={() => setTab('mine')}>
               My payslips
             </button>
-            <button
-              role="tab"
-              aria-selected={current === "tables"}
-              onClick={() => setTab("tables")}
-            >
+            <button role="tab" aria-selected={current === 'tables'} onClick={() => setTab('tables')}>
               EPF and SOCSO tables
             </button>
-            <button
-              role="tab"
-              aria-selected={current === "board"}
-              onClick={() => setTab("board")}
-            >
+            <button role="tab" aria-selected={current === 'board'} onClick={() => setTab('board')}>
               Board pay
             </button>
             {seesReview && (
-              <button
-                role="tab"
-                aria-selected={current === "review"}
-                onClick={() => setTab("review")}
-              >
+              <button role="tab" aria-selected={current === 'review'} onClick={() => setTab('review')}>
                 Yearly pay review
               </button>
             )}
           </div>
         )}
       </PageHead>
-      {current === "runs" ? (
+      {current === 'runs' ? (
         <Runs data={data} onOpen={setOpen} seesPayChanges={seesPayChanges} />
-      ) : current === "tables" ? (
+      ) : current === 'tables' ? (
         <StatTablesView />
-      ) : current === "board" ? (
+      ) : current === 'board' ? (
         <BoardPayPanel />
-      ) : current === "review" && seesReview ? (
+      ) : current === 'review' && seesReview ? (
         <PayReviewPanel data={data} />
       ) : (
         <Mine data={data} />
@@ -229,27 +185,19 @@ export function StaffPayView() {
  * Start (or recalculate) an employer's month (P78: HR, or the owner as master administrator). The month is built from
  * the staff records, unpaid leave and approved claims; the lines are then checked and adjusted in the month itself.
  */
-function PrepareDrawer({
-  data,
-  onClose,
-  onDone,
-}: {
-  data: StaffPayBoard;
-  onClose: () => void;
-  onDone: (runId: string) => void;
-}) {
+function PrepareDrawer({ data, onClose, onDone }: { data: StaffPayBoard; onClose: () => void; onDone: (runId: string) => void }) {
   const act = useAction();
-  const [companyId, setCompanyId] = useState(data.employers[0]?.companyId ?? "");
+  const [companyId, setCompanyId] = useState(data.employers[0]?.companyId ?? '');
   const [period, setPeriod] = useState(data.period);
   const [tried, setTried] = useState(false);
   const run = data.runs.find((r) => r.companyId === companyId && r.period === period) ?? null;
-  const locked = !!run && run.stage !== "draft";
+  const locked = !!run && run.stage !== 'draft';
   const save = async () => {
     setTried(true);
     if (!companyId || locked) return;
     const r = (await act.run(
       () => api.prepareStaffPay(companyId, period),
-      run ? "Recalculated. Check the lines, then submit." : "Prepared. Check the lines, then submit.",
+      run ? 'Recalculated. Check the lines, then submit.' : 'Prepared. Check the lines, then submit.',
     )) as { id?: string } | undefined;
     if (r) onDone(r.id ?? `sp-${companyId}-${period}`);
   };
@@ -270,7 +218,11 @@ function PrepareDrawer({
                 </option>
               ))}
             </Select>
-            {tried && !companyId && <span className="help" data-tone="crit">Choose the employer.</span>}
+            {tried && !companyId && (
+              <span className="help" data-tone="crit">
+                Choose the employer.
+              </span>
+            )}
           </label>
           <label className="field">
             <span className="label">Month</span>
@@ -281,21 +233,21 @@ function PrepareDrawer({
             <span className="help">Payroll is prepared for this month or last month.</span>
           </label>
           {run && (
-            <div className="notice" data-tone={locked ? "warn" : "info"}>
+            <div className="notice" data-tone={locked ? 'warn' : 'info'}>
               {locked
                 ? `${monthLabel(period)} is already ${STAGE[run.stage][1].toLowerCase()}. It changes only if it is returned to HR.`
                 : `${monthLabel(period)} is already a draft. Starting it again recalculates it from the staff records; one-off allowances, entered PCB and part-month pay are kept.`}
             </div>
           )}
           <p className="muted small">
-            Each line comes from the staff record: basic pay, fixed allowances, unpaid leave and approved claims, with EPF,
-            SOCSO, EIS and an estimated PCB. Add one-off allowances, the PCB from e-PCB and part-month pay on each line
-            after it opens. The Chief of Staff and the COO approve it; whoever prepares or submits a month cannot approve it.
+            Each line comes from the staff record: basic pay, fixed allowances, unpaid leave and approved claims, with EPF, SOCSO, EIS and
+            an estimated PCB. Add one-off allowances, the PCB from e-PCB and part-month pay on each line after it opens. The Chief of Staff
+            and the COO approve it; whoever prepares or submits a month cannot approve it.
           </p>
           <ErrorNotice error={act.error} />
           <div className="pay-actions">
             <button className="btn btn-primary" disabled={act.busy || locked} onClick={() => void save()}>
-              {act.busy ? "Working…" : run ? "Recalculate the month" : "Prepare the month"}
+              {act.busy ? 'Working…' : run ? 'Recalculate the month' : 'Prepare the month'}
             </button>
             <button className="btn" onClick={onClose}>
               Cancel
@@ -307,15 +259,7 @@ function PrepareDrawer({
   );
 }
 
-function Runs({
-  data,
-  onOpen,
-  seesPayChanges,
-}: {
-  data: StaffPayBoard;
-  onOpen: (id: string) => void;
-  seesPayChanges: boolean;
-}) {
+function Runs({ data, onOpen, seesPayChanges }: { data: StaffPayBoard; onOpen: (id: string) => void; seesPayChanges: boolean }) {
   const act = useAction();
   const mine = data.runs.filter((r) => r.mineToAct);
   const late = data.employers.filter((e) => e.lastLate);
@@ -326,7 +270,7 @@ function Runs({
   const others = data.runs.filter((r) => !onCards.has(r.id));
   const runOf = (id: string) => data.runs.find((r) => r.id === id) ?? null;
   // Exceptions first: the runs waiting for you, then late ones, then those with staff to check.
-  const rank = (e: StaffPayBoard["employers"][number]) => {
+  const rank = (e: StaffPayBoard['employers'][number]) => {
     const r = e.current ? runOf(e.current.id) : null;
     if (r?.mineToAct) return 0;
     if (e.lastLate || r?.late) return 1;
@@ -337,16 +281,11 @@ function Runs({
   return (
     <>
       <Stats>
-        <Stat
-          label="Waiting for you"
-          value={mine.length}
-          tone={mine.length ? "warn" : "ok"}
-          icon={<HourglassMediumIcon size={18} />}
-        />
+        <Stat label="Waiting for you" value={mine.length} tone={mine.length ? 'warn' : 'ok'} icon={<HourglassMediumIcon size={18} />} />
         <Stat
           label={`Not paid by the pay day (the ${data.rule.payDay}th)`}
           value={late.length}
-          tone={late.length ? "crit" : "ok"}
+          tone={late.length ? 'crit' : 'ok'}
           note="Employment Act s.19"
           icon={<WarningCircleIcon size={18} />}
         />
@@ -356,20 +295,14 @@ function Runs({
           note={`${thisMonth.length} employers`}
           icon={<WalletIcon size={18} />}
         />
-        <Stat
-          label="Staff with something to check"
-          value={flagged}
-          tone={flagged ? "warn" : "ok"}
-          icon={<FlagIcon size={18} />}
-        />
+        <Stat label="Staff with something to check" value={flagged} tone={flagged ? 'warn' : 'ok'} icon={<FlagIcon size={18} />} />
       </Stats>
       {late.length > 0 && (
         <div className="notice" data-tone="crit">
-          Salaries not paid by the pay day (the {data.rule.payDay}th):{" "}
-          {late.map((e) => e.companyName).join(", ")}.
+          Salaries not paid by the pay day (the {data.rule.payDay}th): {late.map((e) => e.companyName).join(', ')}.
         </div>
       )}
-      <div className={seesPayChanges ? "pay-board pay-board-two" : "pay-board"}>
+      <div className={seesPayChanges ? 'pay-board pay-board-two' : 'pay-board'}>
         {seesPayChanges && (
           <aside className="pay-aside" aria-label="To verify">
             <div className="pay-inbox">
@@ -384,9 +317,7 @@ function Runs({
           <section className="pay-section" aria-labelledby="pay-month-h">
             <div className="pay-section-head">
               <h2 id="pay-month-h">{monthLabel(data.period)} by employer</h2>
-              {mine.length > 0 && (
-                <Chip tone="warn">{`${mine.length} waiting for you`}</Chip>
-              )}
+              {mine.length > 0 && <Chip tone="warn">{`${mine.length} waiting for you`}</Chip>}
             </div>
             <ErrorNotice error={act.error} />
             {employers.length === 0 ? (
@@ -402,8 +333,8 @@ function Runs({
                     <article
                       key={e.companyId}
                       className="pay-run"
-                      data-turn={r?.mineToAct ? "yes" : undefined}
-                      data-late={r?.late || e.lastLate ? "yes" : undefined}
+                      data-turn={r?.mineToAct ? 'yes' : undefined}
+                      data-late={r?.late || e.lastLate ? 'yes' : undefined}
                     >
                       <header className="pay-run-head">
                         <div className="pay-run-title">
@@ -412,13 +343,9 @@ function Runs({
                         </div>
                         <div className="pay-run-tags">
                           {r?.mineToAct && <Chip tone="warn">Your turn</Chip>}
-                          {e.lastLate && (
-                            <Chip tone="crit">{`${monthLabel(data.prev)} late`}</Chip>
-                          )}
+                          {e.lastLate && <Chip tone="crit">{`${monthLabel(data.prev)} late`}</Chip>}
                           {stage ? (
-                            <Chip tone={r?.late ? "crit" : STAGE[stage][0]}>
-                              {r?.late ? "Late" : STAGE[stage][1]}
-                            </Chip>
+                            <Chip tone={r?.late ? 'crit' : STAGE[stage][0]}>{r?.late ? 'Late' : STAGE[stage][1]}</Chip>
                           ) : (
                             <Chip tone="unknown">Not prepared</Chip>
                           )}
@@ -439,37 +366,34 @@ function Runs({
                             <dt>Employer cost</dt>
                             <dd>{rm(r.totals.cost)}</dd>
                           </div>
-                          <div data-tone={r.totals.flagged ? "warn" : undefined}>
+                          <div data-tone={r.totals.flagged ? 'warn' : undefined}>
                             <dt>To check</dt>
                             <dd>{r.totals.flagged}</dd>
                           </div>
                         </dl>
                       )}
                       {(e.current || data.canPrepare) && (
-                      <footer className="pay-run-foot">
-                        {e.current ? (
-                          <button
-                            className={r?.mineToAct ? "btn btn-primary btn-sm" : "btn btn-sm"}
-                            onClick={() => onOpen(e.current!.id)}
-                          >
-                            {r?.mineToAct ? "Open and act" : "Open"}
-                            <CaretRightIcon size={14} aria-hidden="true" />
-                          </button>
-                        ) : data.canPrepare ? (
-                          <button
-                            className="btn btn-primary btn-sm"
-                            disabled={act.busy}
-                            onClick={() =>
-                              act.run(
-                                () => api.prepareStaffPay(e.companyId, data.period),
-                                "Prepared. Check the lines, then submit.",
-                              )
-                            }
-                          >
-                            Prepare {monthLabel(data.period)}
-                          </button>
-                        ) : null}
-                      </footer>
+                        <footer className="pay-run-foot">
+                          {e.current ? (
+                            <button
+                              className={r?.mineToAct ? 'btn btn-primary btn-sm' : 'btn btn-sm'}
+                              onClick={() => onOpen(e.current!.id)}
+                            >
+                              {r?.mineToAct ? 'Open and act' : 'Open'}
+                              <CaretRightIcon size={14} aria-hidden="true" />
+                            </button>
+                          ) : data.canPrepare ? (
+                            <button
+                              className="btn btn-primary btn-sm"
+                              disabled={act.busy}
+                              onClick={() =>
+                                act.run(() => api.prepareStaffPay(e.companyId, data.period), 'Prepared. Check the lines, then submit.')
+                              }
+                            >
+                              Prepare {monthLabel(data.period)}
+                            </button>
+                          ) : null}
+                        </footer>
                       )}
                     </article>
                   );
@@ -489,28 +413,28 @@ function Runs({
                 searchPlaceholder="Search an employer or month"
                 searchText={(r) => monthLabel(r.period)}
                 onRowClick={(r) => onOpen(r.id)}
-                rowTone={(r) => (r.mineToAct ? "warn" : r.late ? "crit" : undefined)}
-                defaults={{ sort: "period", dir: "desc" }}
+                rowTone={(r) => (r.mineToAct ? 'warn' : r.late ? 'crit' : undefined)}
+                defaults={{ sort: 'period', dir: 'desc' }}
                 filters={[
-                  { id: "period", label: "Month", value: (r) => r.period, optionLabel: monthLabel },
-                  { id: "company", label: "Employer", value: (r) => r.companyName },
+                  { id: 'period', label: 'Month', value: (r) => r.period, optionLabel: monthLabel },
+                  { id: 'company', label: 'Employer', value: (r) => r.companyName },
                   {
-                    id: "stage",
-                    label: "Stage",
-                    value: (r) => [r.late ? "late" : r.stage, ...(r.mineToAct ? ["mine"] : [])],
+                    id: 'stage',
+                    label: 'Stage',
+                    value: (r) => [r.late ? 'late' : r.stage, ...(r.mineToAct ? ['mine'] : [])],
                     options: [
-                      { value: "mine", label: "Your turn" },
-                      { value: "late", label: "Late" },
+                      { value: 'mine', label: 'Your turn' },
+                      { value: 'late', label: 'Late' },
                       ...(Object.keys(STAGE) as StaffPayStage[]).map((k) => ({ value: k, label: STAGE[k][1] })),
                     ],
                   },
                 ]}
                 columns={[
                   {
-                    id: "company",
-                    label: "Employer",
+                    id: 'company',
+                    label: 'Employer',
                     value: (r) => r.companyName,
-                    phone: "title",
+                    phone: 'title',
                     render: (r) => (
                       <span className="pay-hist-name">
                         <strong>{r.companyName}</strong>
@@ -518,19 +442,33 @@ function Runs({
                       </span>
                     ),
                   },
-                  { id: "period", label: "Month", value: (r) => r.period, sort: "date", render: (r) => monthLabel(r.period) },
-                  { id: "gross", label: "Gross", value: (r) => r.totals.gross, sort: "money", render: (r) => rm(r.totals.gross), hideBelow: 1200 },
-                  { id: "net", label: "Net", value: (r) => r.totals.net, sort: "money", render: (r) => rm(r.totals.net) },
-                  { id: "cost", label: "Employer cost", value: (r) => r.totals.cost, sort: "money", render: (r) => rm(r.totals.cost), hideBelow: 1280 },
+                  { id: 'period', label: 'Month', value: (r) => r.period, sort: 'date', render: (r) => monthLabel(r.period) },
                   {
-                    id: "stage",
-                    label: "Stage",
-                    value: (r) => (r.late ? "Late" : STAGE[r.stage][1]),
+                    id: 'gross',
+                    label: 'Gross',
+                    value: (r) => r.totals.gross,
+                    sort: 'money',
+                    render: (r) => rm(r.totals.gross),
+                    hideBelow: 1200,
+                  },
+                  { id: 'net', label: 'Net', value: (r) => r.totals.net, sort: 'money', render: (r) => rm(r.totals.net) },
+                  {
+                    id: 'cost',
+                    label: 'Employer cost',
+                    value: (r) => r.totals.cost,
+                    sort: 'money',
+                    render: (r) => rm(r.totals.cost),
+                    hideBelow: 1280,
+                  },
+                  {
+                    id: 'stage',
+                    label: 'Stage',
+                    value: (r) => (r.late ? 'Late' : STAGE[r.stage][1]),
                     translate: true,
                     render: (r) => (
                       <span className="pay-hist-tags">
                         {r.mineToAct && <Chip tone="warn">Your turn</Chip>}
-                        <Chip tone={r.late ? "crit" : STAGE[r.stage][0]}>{r.late ? "Late" : STAGE[r.stage][1]}</Chip>
+                        <Chip tone={r.late ? 'crit' : STAGE[r.stage][0]}>{r.late ? 'Late' : STAGE[r.stage][1]}</Chip>
                       </span>
                     ),
                   },
@@ -544,23 +482,14 @@ function Runs({
   );
 }
 
-const REMIT: Record<
-  | "not_listed"
-  | "no_bill"
-  | "to_prepare"
-  | "prepared"
-  | "approved"
-  | "paid"
-  | "late",
-  [Tone, string]
-> = {
-  not_listed: ["neutral", "Not on Finance's list"],
-  no_bill: ["neutral", "Waiting for the file"],
-  to_prepare: ["info", "Finance to prepare"],
-  prepared: ["info", "Being approved"],
-  approved: ["warn", "Approved, to pay"],
-  paid: ["ok", "Paid"],
-  late: ["crit", "Late"],
+const REMIT: Record<'not_listed' | 'no_bill' | 'to_prepare' | 'prepared' | 'approved' | 'paid' | 'late', [Tone, string]> = {
+  not_listed: ['neutral', "Not on Finance's list"],
+  no_bill: ['neutral', 'Waiting for the file'],
+  to_prepare: ['info', 'Finance to prepare'],
+  prepared: ['info', 'Being approved'],
+  approved: ['warn', 'Approved, to pay'],
+  paid: ['ok', 'Paid'],
+  late: ['crit', 'Late'],
 };
 
 function RunDrawer({ runId, onClose }: { runId: string; onClose: () => void }) {
@@ -569,14 +498,8 @@ function RunDrawer({ runId, onClose }: { runId: string; onClose: () => void }) {
   const slipRef = useRef<HTMLDivElement>(null);
   return (
     <Drawer
-      title={
-        data ? `${data.companyName}, ${monthLabel(data.run.period)}` : "Payroll"
-      }
-      sub={
-        data
-          ? (data.waitingOn ?? `Paid ${dateLabel(data.run.paid?.paidOn)}`)
-          : undefined
-      }
+      title={data ? `${data.companyName}, ${monthLabel(data.run.period)}` : 'Payroll'}
+      sub={data ? (data.waitingOn ?? `Paid ${dateLabel(data.run.paid?.paidOn)}`) : undefined}
       onClose={onClose}
     >
       {error && <ErrorNotice error={error} />}
@@ -585,27 +508,17 @@ function RunDrawer({ runId, onClose }: { runId: string; onClose: () => void }) {
       {data && slip && (
         <>
           <div>
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() => setSlip(null)}
-            >
+            <button className="btn btn-ghost btn-sm" onClick={() => setSlip(null)}>
               Back to the list
             </button>
           </div>
           <div ref={slipRef}>
-            <Payslip
-              line={slip}
-              period={data.run.period}
-              companyName={data.companyName}
-            />
+            <Payslip line={slip} period={data.run.period} companyName={data.companyName} />
           </div>
           <div>
-            <button
-              className="btn btn-sm"
-              onClick={() => downloadSlip(slipRef.current, `${data.run.period}-${slip.staffNo}`)}
-            >
+            <button className="btn btn-sm" onClick={() => downloadSlip(slipRef.current, `${data.run.period}-${slip.staffNo}`)}>
               <DownloadSimpleIcon size={16} aria-hidden="true" />
-              {data.run.stage === "paid" ? "Download payslip" : "Download draft payslip"}
+              {data.run.stage === 'paid' ? 'Download payslip' : 'Download draft payslip'}
             </button>
           </div>
         </>
@@ -614,71 +527,58 @@ function RunDrawer({ runId, onClose }: { runId: string; onClose: () => void }) {
   );
 }
 
-function RunBody({
-  data,
-  onSlip,
-}: {
-  data: StaffPayRunView;
-  onSlip: (l: StaffPayLine) => void;
-}) {
+function RunBody({ data, onSlip }: { data: StaffPayRunView; onSlip: (l: StaffPayLine) => void }) {
   const { run, totals, can } = data;
   const { go, canOpen } = useApp();
   const act = useAction();
-  const [note, setNote] = useState("");
-  const [bankRef, setBankRef] = useState("");
+  const [note, setNote] = useState('');
+  const [bankRef, setBankRef] = useState('');
   const [pcbChecked, setPcbChecked] = useState(false);
   // HR's allowance list, read once for the one-off pickers on a draft month.
   const alw = useLoad(() => (can.prepare ? api.allowanceTypes().catch(() => null) : Promise.resolve(null)), [can.prepare]);
-  const oneOffTypes = (alw.data?.types ?? []).filter((t) => t.active && t.frequency !== "monthly");
+  const oneOffTypes = (alw.data?.types ?? []).filter((t) => t.active && t.frequency !== 'monthly');
   const download = async (kind: StaffPayFile) => {
-    const f = await act.run(
-      () => api.staffPayExport(run.id, kind),
-      "Draft file saved. Check it before it goes to the bank or the agency.",
-    );
+    const f = await act.run(() => api.staffPayExport(run.id, kind), 'Draft file saved. Check it before it goes to the bank or the agency.');
     if (!f) return;
     const blob =
-      f.encoding === "base64"
-        ? new Blob([Uint8Array.from(atob(f.body), (c) => c.charCodeAt(0))], { type: f.filename.endsWith(".zip") ? "application/zip" : "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
-        : new Blob([f.body], { type: f.filename.endsWith(".txt") ? "text/plain" : "text/csv" });
+      f.encoding === 'base64'
+        ? new Blob([Uint8Array.from(atob(f.body), (c) => c.charCodeAt(0))], {
+            type: f.filename.endsWith('.zip') ? 'application/zip' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          })
+        : new Blob([f.body], { type: f.filename.endsWith('.txt') ? 'text/plain' : 'text/csv' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
+    const a = document.createElement('a');
     a.href = url;
     a.download = f.filename;
     a.click();
     URL.revokeObjectURL(url);
   };
-  const steps: [string, (typeof run)["prepared"] | null][] = [
-    ["Prepared by HR", run.prepared],
-    ["Submitted by HR", run.submitted],
-    ["Approved by the Chief of Staff", run.approved],
-    ["Approved by the COO", run.cooApproved],
-    ["Paid by Finance", run.paid],
+  const steps: [string, (typeof run)['prepared'] | null][] = [
+    ['Prepared by HR', run.prepared],
+    ['Submitted by HR', run.submitted],
+    ['Approved by the Chief of Staff', run.approved],
+    ['Approved by the COO', run.cooApproved],
+    ['Paid by Finance', run.paid],
   ];
   const nowAt = steps.findIndex(([, s]) => !s);
-  const acts =
-    can.submit || can.approve || can.cooApprove || can.pay || can.return || can.prepare;
+  const acts = can.submit || can.approve || can.cooApprove || can.pay || can.return || can.prepare;
   return (
     <div className="pay-detail">
       <Stats>
         <Stat label="Staff" value={totals.headcount} />
         <Stat label="Net pay" value={<span className="pay-fig">{rm(totals.net)}</span>} />
-        <Stat
-          label="Employer cost"
-          value={<span className="pay-fig">{rm(totals.cost)}</span>}
-          note="Gross, claims, EPF, SOCSO, EIS, HRD"
-        />
+        <Stat label="Employer cost" value={<span className="pay-fig">{rm(totals.cost)}</span>} note="Gross, claims, EPF, SOCSO, EIS, HRD" />
         <Stat
           label="PCB estimated"
           value={totals.pcbEstimated}
-          tone={totals.pcbEstimated ? "warn" : "ok"}
+          tone={totals.pcbEstimated ? 'warn' : 'ok'}
           note="Finance checks in LHDN e-PCB"
         />
       </Stats>
-      {data.ownLine && (data.role === "cos" || data.role === "coo") && (
+      {data.ownLine && (data.role === 'cos' || data.role === 'coo') && (
         <div className="notice" data-tone="info">
-          Your own salary is in this month. The{" "}
-          {data.role === "cos" ? "COO's approval" : "Chief of Staff's approval"}{" "}
-          is the second check on it.
+          Your own salary is in this month. The {data.role === 'cos' ? "COO's approval" : "Chief of Staff's approval"} is the second check
+          on it.
         </div>
       )}
       {acts && (
@@ -700,11 +600,7 @@ function RunBody({
                 />
               </label>
               <label className="pay-check small">
-                <input
-                  type="checkbox"
-                  checked={pcbChecked}
-                  onChange={(e) => setPcbChecked(e.target.checked)}
-                />
+                <input type="checkbox" checked={pcbChecked} onChange={(e) => setPcbChecked(e.target.checked)} />
                 PCB checked against LHDN e-PCB for every line
               </label>
             </div>
@@ -717,8 +613,8 @@ function RunBody({
                 rows={2}
                 placeholder={
                   can.approve || can.cooApprove
-                    ? "Comment (needed to approve; a short one is fine), or what needs to change (to return)"
-                    : "What needs to change (to return)"
+                    ? 'Comment (needed to approve; a short one is fine), or what needs to change (to return)'
+                    : 'What needs to change (to return)'
                 }
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -730,12 +626,7 @@ function RunBody({
               <button
                 className="btn btn-primary btn-sm"
                 disabled={act.busy}
-                onClick={() =>
-                  act.run(
-                    () => api.staffPayStep(run.id, "submit", {}),
-                    "Sent to the Chief of Staff.",
-                  )
-                }
+                onClick={() => act.run(() => api.staffPayStep(run.id, 'submit', {}), 'Sent to the Chief of Staff.')}
               >
                 Submit to the Chief of Staff
               </button>
@@ -744,12 +635,7 @@ function RunBody({
               <button
                 className="btn btn-primary btn-sm btn-decide-yes"
                 disabled={act.busy || !note.trim()}
-                onClick={() =>
-                  act.run(
-                    () => api.staffPayStep(run.id, "approve", { note }),
-                    "Approved, sent to the COO.",
-                  )
-                }
+                onClick={() => act.run(() => api.staffPayStep(run.id, 'approve', { note }), 'Approved, sent to the COO.')}
               >
                 Approve
               </button>
@@ -758,12 +644,7 @@ function RunBody({
               <button
                 className="btn btn-primary btn-sm btn-decide-yes"
                 disabled={act.busy || !note.trim()}
-                onClick={() =>
-                  act.run(
-                    () => api.staffPayStep(run.id, "coo_approve", { note }),
-                    "Approved, Finance can pay.",
-                  )
-                }
+                onClick={() => act.run(() => api.staffPayStep(run.id, 'coo_approve', { note }), 'Approved, Finance can pay.')}
               >
                 Approve as COO
               </button>
@@ -775,11 +656,11 @@ function RunBody({
                 onClick={() =>
                   act.run(
                     () =>
-                      api.staffPayStep(run.id, "pay", {
+                      api.staffPayStep(run.id, 'pay', {
                         bankRef,
                         pcbChecked,
                       }),
-                    "Marked paid.",
+                    'Marked paid.',
                   )
                 }
               >
@@ -790,12 +671,7 @@ function RunBody({
               <button
                 className="btn btn-sm"
                 disabled={act.busy}
-                onClick={() =>
-                  act.run(
-                    () => api.prepareStaffPay(run.companyId, run.period),
-                    "Recalculated.",
-                  )
-                }
+                onClick={() => act.run(() => api.prepareStaffPay(run.companyId, run.period), 'Recalculated.')}
               >
                 Recalculate
               </button>
@@ -804,12 +680,7 @@ function RunBody({
               <button
                 className="btn btn-sm"
                 disabled={act.busy || !note.trim()}
-                onClick={() =>
-                  act.run(
-                    () => api.staffPayStep(run.id, "return", { note }),
-                    "Returned to HR.",
-                  )
-                }
+                onClick={() => act.run(() => api.staffPayStep(run.id, 'return', { note }), 'Returned to HR.')}
               >
                 Return to HR
               </button>
@@ -831,32 +702,27 @@ function RunBody({
       <Card title="Steps">
         <ol className="pay-timeline">
           {steps.map(([label, s], i) => (
-            <li key={label} data-state={s ? "done" : i === nowAt ? "now" : "todo"}>
+            <li key={label} data-state={s ? 'done' : i === nowAt ? 'now' : 'todo'}>
               <span className="pay-timeline-dot" aria-hidden="true">
-                {s ? "✓" : i + 1}
+                {s ? '✓' : i + 1}
               </span>
               <span className="pay-timeline-text">
                 <span className="pay-timeline-label">{label}</span>
-                <span className="muted small">
-                  {s
-                    ? `${s.by} · ${dateTimeLabel(s.at)}${s.note ? ` · ${s.note}` : ""}`
-                    : "Not yet"}
-                </span>
+                <span className="muted small">{s ? `${s.by} · ${dateTimeLabel(s.at)}${s.note ? ` · ${s.note}` : ''}` : 'Not yet'}</span>
               </span>
             </li>
           ))}
         </ol>
         {run.paid && (
           <p className="muted small pay-after">
-            Bank reference {run.paid.bankRef}, paid{" "}
-            {dateLabel(run.paid.paidOn)}, PCB checked in e-PCB.
+            Bank reference {run.paid.bankRef}, paid {dateLabel(run.paid.paidOn)}, PCB checked in e-PCB.
           </p>
         )}
         {/* P177b (workflow PAY-1 step 6): the next step after payday is on Integrity checks, so say where it is. */}
-        {run.paid && canOpen?.("integrity") && (
+        {run.paid && canOpen?.('integrity') && (
           <p className="muted small pay-after">
-            Next: another Finance person loads the bank&apos;s result file.{" "}
-            <button type="button" className="btn btn-sm" onClick={() => go({ view: "integrity" })}>
+            Next: another Finance person loads the bank&apos;s result file.{' '}
+            <button type="button" className="btn btn-sm" onClick={() => go({ view: 'integrity' })}>
               Load the bank result
             </button>
           </p>
@@ -898,39 +764,37 @@ function RunBody({
                   <Chip tone="warn">{statusWord(x.status)}</Chip>
                 </div>
                 <div className="muted small">
-                  Source: {x.source} · Affects: {x.affected} · Responsible:{" "}
-                  {x.responsible}
+                  Source: {x.source} · Affects: {x.affected} · Responsible: {x.responsible}
                 </div>
               </li>
             ))}
           </ul>
         </Card>
       )}
-      {data.remittances.length > 0 &&
-        ["approved", "coo_approved", "paid"].includes(data.run.stage) && (
-          <Card
-            title="Contributions and zakat, paid by Finance"
-            sub="What this payroll owes EPF, PERKESO, LHDN, HRD Corp and the zakat bodies, due the month after. Shown from Finance's records; nothing to do here."
-            flush
-          >
-            <ul className="pay-rows">
-              {data.remittances.map((x) => (
-                <li key={x.body} className="pay-row-stack">
-                  <div className="pay-row-top">
-                    <strong>{x.body}</strong>
-                    <Chip tone={REMIT[x.state][0]}>{REMIT[x.state][1]}</Chip>
-                  </div>
-                  <div className="muted small pay-remit-meta">
-                    <span>due {dateLabel(x.dueOn)}</span>
-                    {x.amount != null && <span className="pay-fig">RM{x.amount.toFixed(2)}</span>}
-                    {x.paidOn && <span>paid {dateLabel(x.paidOn)}</span>}
-                    {x.seenInBank && <span>seen in the bank</span>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
+      {data.remittances.length > 0 && ['approved', 'coo_approved', 'paid'].includes(data.run.stage) && (
+        <Card
+          title="Contributions and zakat, paid by Finance"
+          sub="What this payroll owes EPF, PERKESO, LHDN, HRD Corp and the zakat bodies, due the month after. Shown from Finance's records; nothing to do here."
+          flush
+        >
+          <ul className="pay-rows">
+            {data.remittances.map((x) => (
+              <li key={x.body} className="pay-row-stack">
+                <div className="pay-row-top">
+                  <strong>{x.body}</strong>
+                  <Chip tone={REMIT[x.state][0]}>{REMIT[x.state][1]}</Chip>
+                </div>
+                <div className="muted small pay-remit-meta">
+                  <span>due {dateLabel(x.dueOn)}</span>
+                  {x.amount != null && <span className="pay-fig">RM{x.amount.toFixed(2)}</span>}
+                  {x.paidOn && <span>paid {dateLabel(x.paidOn)}</span>}
+                  {x.seenInBank && <span>seen in the bank</span>}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
       {can.export && (
         <Card
           title="Draft files for Finance"
@@ -938,34 +802,24 @@ function RunBody({
         >
           <div className="pay-control">
             <p className="small">
-              Control total: {data.control.count} payments,{" "}
+              Control total: {data.control.count} payments,{' '}
               <span className="pay-fig">
                 RM
-                {data.control.net.toLocaleString("en-MY", {
+                {data.control.net.toLocaleString('en-MY', {
                   minimumFractionDigits: 2,
                 })}
               </span>
               , check code <span className="mono">{data.control.code}</span>.
             </p>
-            <p className="muted small">
-              Finance matches these on the bank portal before releasing. Only
-              Finance takes the bank file.
-            </p>
+            <p className="muted small">Finance matches these on the bank portal before releasing. Only Finance takes the bank file.</p>
           </div>
           <div className="pay-files">
-            {FILES.filter(([k]) => k !== "bank" || can.bankFile).map(
-              ([k, label]) => (
-                <button
-                  key={k}
-                  className="btn btn-sm"
-                  disabled={act.busy}
-                  onClick={() => download(k)}
-                >
-                  <FileCsvIcon size={16} aria-hidden="true" />
-                  {label}
-                </button>
-              ),
-            )}
+            {FILES.filter(([k]) => k !== 'bank' || can.bankFile).map(([k, label]) => (
+              <button key={k} className="btn btn-sm" disabled={act.busy} onClick={() => download(k)}>
+                <FileCsvIcon size={16} aria-hidden="true" />
+                {label}
+              </button>
+            ))}
           </div>
         </Card>
       )}
@@ -980,7 +834,7 @@ function RunBody({
         }
         actions={
           run.lines.length > 0 ? (
-            <AllPayslips lines={run.lines} period={run.period} companyName={data.companyName} paid={run.stage === "paid"} />
+            <AllPayslips lines={run.lines} period={run.period} companyName={data.companyName} paid={run.stage === 'paid'} />
           ) : undefined
         }
         flush
@@ -988,13 +842,9 @@ function RunBody({
         <SocsoColumns lines={run.lines} totals={totals} />
         <ul className="pay-lines">
           {run.lines.map((l) => (
-            <li key={l.personId} className="pay-line" data-flagged={l.flags.length ? "yes" : undefined}>
+            <li key={l.personId} className="pay-line" data-flagged={l.flags.length ? 'yes' : undefined}>
               <div className="pay-line-head">
-                <button
-                  className="pay-line-name"
-                  onClick={() => onSlip(l)}
-                  aria-label={`Payslip for ${l.name}`}
-                >
+                <button className="pay-line-name" onClick={() => onSlip(l)} aria-label={`Payslip for ${l.name}`}>
                   <Person name={l.name} sub={l.jobTitle} size={32} />
                 </button>
                 <span className="pay-line-net">
@@ -1017,14 +867,14 @@ function RunBody({
                 </div>
                 <div>
                   <dt>LINDUNG</dt>
-                  <dd>{l.lindungStatus === "opted_out" ? "opted out" : rm(l.lindungEe)}</dd>
+                  <dd>{l.lindungStatus === 'opted_out' ? 'opted out' : rm(l.lindungEe)}</dd>
                 </div>
                 <div>
                   <dt>EIS</dt>
                   <dd>{rm(l.eisEe)}</dd>
                 </div>
                 <div>
-                  <dt>PCB{l.pcbSource === "estimate" && l.pcb > 0 ? " (estimate)" : ""}</dt>
+                  <dt>PCB{l.pcbSource === 'estimate' && l.pcb > 0 ? ' (estimate)' : ''}</dt>
                   <dd>{rm(l.pcb)}</dd>
                 </div>
                 {l.claims ? (
@@ -1063,29 +913,19 @@ function RunBody({
  * Every payslip of the month in one file (P78), to print or keep: marked as a draft until Finance has paid the month.
  * Staff still see their own payslip in the app once it is paid.
  */
-function AllPayslips({
-  lines,
-  period,
-  companyName,
-  paid,
-}: {
-  lines: StaffPayLine[];
-  period: string;
-  companyName: string;
-  paid: boolean;
-}) {
+function AllPayslips({ lines, period, companyName, paid }: { lines: StaffPayLine[]; period: string; companyName: string; paid: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [making, setMaking] = useState(false);
   useEffect(() => {
     if (!making) return;
-    downloadSlip(ref.current, `${period}-${paid ? "all" : "draft"}`);
+    downloadSlip(ref.current, `${period}-${paid ? 'all' : 'draft'}`);
     setMaking(false);
   }, [making, period, paid]);
   return (
     <>
       <button className="btn btn-sm" disabled={making} onClick={() => setMaking(true)}>
         <DownloadSimpleIcon size={16} aria-hidden="true" />
-        {paid ? "Download all payslips" : "Download draft payslips"}
+        {paid ? 'Download all payslips' : 'Download draft payslips'}
       </button>
       {making && (
         <div ref={ref} hidden>
@@ -1100,11 +940,11 @@ function AllPayslips({
 }
 
 const FIX_STATUS: Record<string, [Tone, string]> = {
-  waiting: ["warn", "Waiting"],
-  approved: ["info", "Approved"],
-  in_run: ["info", "In next month's run"],
-  paid: ["ok", "Paid"],
-  refused: ["crit", "Refused"],
+  waiting: ['warn', 'Waiting'],
+  approved: ['info', 'Approved'],
+  in_run: ['info', "In next month's run"],
+  paid: ['ok', 'Paid'],
+  refused: ['crit', 'Refused'],
 };
 
 /**
@@ -1116,65 +956,94 @@ function AfterPayday({ data }: { data: StaffPayRunView }) {
   const { run, can } = data;
   const fixes = data.afterPay ?? [];
   const act = useAction();
-  const [kind, setKind] = useState<null | "arrears" | "repay">(null);
-  const [personId, setPersonId] = useState("");
-  const [amount, setAmount] = useState("");
-  const [reason, setReason] = useState("");
+  const [kind, setKind] = useState<null | 'arrears' | 'repay'>(null);
+  const [personId, setPersonId] = useState('');
+  const [amount, setAmount] = useState('');
+  const [reason, setReason] = useState('');
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [refs, setRefs] = useState<Record<string, string>>({});
-  if (run.stage !== "paid" || (!fixes.length && !can.raiseArrears && !can.raiseRepay)) return null;
-  const step = (fixId: string, action: "approve" | "refuse" | "paid", ok: string) =>
-    act.run(() => api.staffPayFixAct(run.id, action, { fixId, note: notes[fixId] ?? "", bankRef: refs[fixId] }), ok);
+  if (run.stage !== 'paid' || (!fixes.length && !can.raiseArrears && !can.raiseRepay)) return null;
+  const step = (fixId: string, action: 'approve' | 'refuse' | 'paid', ok: string) =>
+    act.run(() => api.staffPayFixAct(run.id, action, { fixId, note: notes[fixId] ?? '', bankRef: refs[fixId] }), ok);
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>After payday</h3>
         <Help className="muted small">
-          Money still owed is paid as arrears in next month&apos;s run, so EPF, SOCSO, EIS and PCB are worked out with it.
-          A salary the bank did not pay is paid again once HR confirms the account. Money paid too much goes on the
-          overpayment list in Integrity checks.
+          Money still owed is paid as arrears in next month&apos;s run, so EPF, SOCSO, EIS and PCB are worked out with it. A salary the bank
+          did not pay is paid again once HR confirms the account. Money paid too much goes on the overpayment list in Integrity checks.
         </Help>
-        <Chip tone={fixes.some((f) => f.status === "waiting" || f.status === "approved") ? "warn" : "ok"}>
-          {fixes.length ? `${fixes.length} fix${fixes.length === 1 ? "" : "es"}` : "None"}
+        <Chip tone={fixes.some((f) => f.status === 'waiting' || f.status === 'approved') ? 'warn' : 'ok'}>
+          {fixes.length ? `${fixes.length} fix${fixes.length === 1 ? '' : 'es'}` : 'None'}
         </Chip>
       </div>
       <div className="list">
         {fixes.map((f) => (
-          <div key={f.id} className="list-item" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
-            <div className="row" style={{ justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+          <div key={f.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
               <span>
-                <strong>{f.kind === "arrears" ? "Arrears" : "Not paid by the bank"}</strong> · {f.name} ({f.staffNo}) · {rm(f.amount)}
+                <strong>{f.kind === 'arrears' ? 'Arrears' : 'Not paid by the bank'}</strong> · {f.name} ({f.staffNo}) · {rm(f.amount)}
               </span>
               <Chip tone={FIX_STATUS[f.status][0]}>{FIX_STATUS[f.status][1]}</Chip>
             </div>
             <div className="muted small">
               {f.reason} · raised by {f.raised.by} {dateTimeLabel(f.raised.at)}
-              {f.approved ? ` · ${f.kind === "arrears" ? "approved" : "account confirmed"} by ${f.approved.by}: ${f.approved.note}` : ""}
-              {f.refused ? ` · refused by ${f.refused.by}: ${f.refused.note}` : ""}
-              {f.paid ? ` · paid ${dateLabel(f.paid.paidOn)}, ref ${f.paid.bankRef}` : ""}
+              {f.approved ? ` · ${f.kind === 'arrears' ? 'approved' : 'account confirmed'} by ${f.approved.by}: ${f.approved.note}` : ''}
+              {f.refused ? ` · refused by ${f.refused.by}: ${f.refused.note}` : ''}
+              {f.paid ? ` · paid ${dateLabel(f.paid.paidOn)}, ref ${f.paid.bankRef}` : ''}
             </div>
             {(f.outsideRunDue || f.outsideRun) && (
               <div className="small">
-                {f.outsideRun ? "Paid on its own: " : "No longer on a payroll month, so Finance pays it on its own: "}
+                {f.outsideRun ? 'Paid on its own: ' : 'No longer on a payroll month, so Finance pays it on its own: '}
                 HR declares EPF, SOCSO, EIS and PCB on this payment by hand.
               </div>
             )}
             {(f.can.approve || f.can.refuse) && (
-              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                <input className="input" aria-label="Comment" placeholder="Comment (needed)" value={notes[f.id] ?? ""} onChange={(e) => setNotes({ ...notes, [f.id]: e.target.value })} />
-                <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy || !(notes[f.id] ?? "").trim()} onClick={() => step(f.id, "approve", f.kind === "arrears" ? "Approved. Next month's run pays it." : "Account confirmed. Finance can pay it again.")}>
-                  {f.kind === "arrears" ? "Approve" : "Account is right"}
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <input
+                  className="input"
+                  aria-label="Comment"
+                  placeholder="Comment (needed)"
+                  value={notes[f.id] ?? ''}
+                  onChange={(e) => setNotes({ ...notes, [f.id]: e.target.value })}
+                />
+                <button
+                  className="btn btn-primary btn-sm btn-decide-yes"
+                  disabled={act.busy || !(notes[f.id] ?? '').trim()}
+                  onClick={() =>
+                    step(
+                      f.id,
+                      'approve',
+                      f.kind === 'arrears' ? "Approved. Next month's run pays it." : 'Account confirmed. Finance can pay it again.',
+                    )
+                  }
+                >
+                  {f.kind === 'arrears' ? 'Approve' : 'Account is right'}
                 </button>
-                <button className="btn btn-sm btn-decide-no" disabled={act.busy || !(notes[f.id] ?? "").trim()} onClick={() => step(f.id, "refuse", "Refused.")}>
+                <button
+                  className="btn btn-sm btn-decide-no"
+                  disabled={act.busy || !(notes[f.id] ?? '').trim()}
+                  onClick={() => step(f.id, 'refuse', 'Refused.')}
+                >
                   Reject
                 </button>
               </div>
             )}
             {f.can.pay && (
-              <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                <input className="input" aria-label="Bank reference" placeholder="Bank reference" value={refs[f.id] ?? ""} onChange={(e) => setRefs({ ...refs, [f.id]: e.target.value })} />
-                <button className="btn btn-primary btn-sm" disabled={act.busy || !(refs[f.id] ?? "").trim()} onClick={() => step(f.id, "paid", f.kind === "arrears" ? "Recorded as paid." : "Recorded as paid again.")}>
-                  {f.kind === "arrears" ? "Paid" : "Paid again"}
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <input
+                  className="input"
+                  aria-label="Bank reference"
+                  placeholder="Bank reference"
+                  value={refs[f.id] ?? ''}
+                  onChange={(e) => setRefs({ ...refs, [f.id]: e.target.value })}
+                />
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy || !(refs[f.id] ?? '').trim()}
+                  onClick={() => step(f.id, 'paid', f.kind === 'arrears' ? 'Recorded as paid.' : 'Recorded as paid again.')}
+                >
+                  {f.kind === 'arrears' ? 'Paid' : 'Paid again'}
                 </button>
               </div>
             )}
@@ -1182,14 +1051,14 @@ function AfterPayday({ data }: { data: StaffPayRunView }) {
         ))}
       </div>
       {!kind && (
-        <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {can.raiseArrears && (
-            <button className="btn btn-sm" onClick={() => setKind("arrears")}>
+            <button className="btn btn-sm" onClick={() => setKind('arrears')}>
               Record arrears
             </button>
           )}
           {can.raiseRepay && (
-            <button className="btn btn-sm" onClick={() => setKind("repay")}>
+            <button className="btn btn-sm" onClick={() => setKind('repay')}>
               Salary not paid by the bank
             </button>
           )}
@@ -1203,7 +1072,7 @@ function AfterPayday({ data }: { data: StaffPayRunView }) {
               <option value="">Choose</option>
               {run.lines.map((l) => (
                 <option key={l.personId} value={l.personId}>
-                  {l.name} ({l.staffNo}){kind === "repay" ? ` · ${rm(l.net)}` : ""}
+                  {l.name} ({l.staffNo}){kind === 'repay' ? ` · ${rm(l.net)}` : ''}
                 </option>
               ))}
             </select>
@@ -1213,7 +1082,7 @@ function AfterPayday({ data }: { data: StaffPayRunView }) {
             <input className="input" inputMode="decimal" aria-label="Amount" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </label>
           <label className="small">
-            {kind === "repay" ? "The bank's reason" : "Why it is owed"}
+            {kind === 'repay' ? "The bank's reason" : 'Why it is owed'}
             <input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </label>
           <ErrorNotice error={act.error} />
@@ -1224,9 +1093,9 @@ function AfterPayday({ data }: { data: StaffPayRunView }) {
               onClick={async () => {
                 const r = await act.run(
                   () => api.staffPayFixAct(run.id, kind, { personId, amount: Number(amount), reason: reason.trim() }),
-                  kind === "arrears" ? "Recorded. The Chief of Staff approves it." : "Recorded. HR confirms the account next.",
+                  kind === 'arrears' ? 'Recorded. The Chief of Staff approves it.' : 'Recorded. HR confirms the account next.',
                 );
-                if (r) (setKind(null), setPersonId(""), setAmount(""), setReason(""));
+                if (r) (setKind(null), setPersonId(''), setAmount(''), setReason(''));
               }}
             >
               Record
@@ -1244,19 +1113,19 @@ function AfterPayday({ data }: { data: StaffPayRunView }) {
 
 function PcbEdit({ runId, line }: { runId: string; line: StaffPayLine }) {
   const act = useAction();
-  const [pcb, setPcb] = useState(
-    line.pcbSource === "entered" ? String(line.pcb) : "",
-  );
+  const [pcb, setPcb] = useState(line.pcbSource === 'entered' ? String(line.pcb) : '');
   return (
     <div className="pay-edit">
-      <Named label={`PCB for ${line.name}`}><input
-        className="input pay-in-sm"
-        aria-label={`PCB for ${line.name}`}
-        inputMode="decimal"
-        placeholder="PCB from e-PCB"
-        value={pcb}
-        onChange={(e) => setPcb(e.target.value)}
-      /></Named>
+      <Named label={`PCB for ${line.name}`}>
+        <input
+          className="input pay-in-sm"
+          aria-label={`PCB for ${line.name}`}
+          inputMode="decimal"
+          placeholder="PCB from e-PCB"
+          value={pcb}
+          onChange={(e) => setPcb(e.target.value)}
+        />
+      </Named>
       <button
         className="btn btn-sm"
         disabled={act.busy}
@@ -1264,13 +1133,13 @@ function PcbEdit({ runId, line }: { runId: string; line: StaffPayLine }) {
           act.run(
             () =>
               api.setStaffPayLine(runId, line.personId, {
-                pcb: pcb.trim() === "" ? null : Number(pcb),
+                pcb: pcb.trim() === '' ? null : Number(pcb),
               }),
-            "PCB saved.",
+            'PCB saved.',
           )
         }
       >
-        {pcb.trim() === "" ? "Use estimate" : "Save PCB"}
+        {pcb.trim() === '' ? 'Use estimate' : 'Save PCB'}
       </button>
       <ErrorNotice error={act.error} />
     </div>
@@ -1283,24 +1152,51 @@ function PcbEdit({ runId, line }: { runId: string; line: StaffPayLine }) {
  */
 function PartPayEdit({ runId, line }: { runId: string; line: StaffPayLine }) {
   const act = useAction();
-  const [basic, setBasic] = useState(line.partPay ? String(line.partPay.basic) : "");
-  const [allow, setAllow] = useState(line.partPay ? String(line.partPay.allowances) : "");
-  const [note, setNote] = useState(line.partPay?.note ?? "");
+  const [basic, setBasic] = useState(line.partPay ? String(line.partPay.basic) : '');
+  const [allow, setAllow] = useState(line.partPay ? String(line.partPay.allowances) : '');
+  const [note, setNote] = useState(line.partPay?.note ?? '');
   return (
     <div className="pay-edit">
       <span className="small pay-edit-label">
         Part month {dateLabel(line.partMonth!.from)} to {dateLabel(line.partMonth!.to)}:
       </span>
-      <input className="input pay-in-sm" inputMode="decimal" aria-label={`Part-month basic for ${line.name}`} placeholder="Basic, RM" value={basic} onChange={(e) => setBasic(e.target.value)} />
-      <Named label={`Part-month allowances for ${line.name}`}><input className="input pay-in-md" inputMode="decimal" aria-label={`Part-month allowances for ${line.name}`} placeholder="Fixed allowances, RM" value={allow} onChange={(e) => setAllow(e.target.value)} /></Named>
-      <Named label={`How the part-month pay was worked out for ${line.name}`}><input className="input pay-in-lg" aria-label={`How the part-month pay was worked out for ${line.name}`} placeholder="How it was worked out" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+      <input
+        className="input pay-in-sm"
+        inputMode="decimal"
+        aria-label={`Part-month basic for ${line.name}`}
+        placeholder="Basic, RM"
+        value={basic}
+        onChange={(e) => setBasic(e.target.value)}
+      />
+      <Named label={`Part-month allowances for ${line.name}`}>
+        <input
+          className="input pay-in-md"
+          inputMode="decimal"
+          aria-label={`Part-month allowances for ${line.name}`}
+          placeholder="Fixed allowances, RM"
+          value={allow}
+          onChange={(e) => setAllow(e.target.value)}
+        />
+      </Named>
+      <Named label={`How the part-month pay was worked out for ${line.name}`}>
+        <input
+          className="input pay-in-lg"
+          aria-label={`How the part-month pay was worked out for ${line.name}`}
+          placeholder="How it was worked out"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </Named>
       <button
         className="btn btn-sm"
-        disabled={act.busy || basic.trim() === "" || note.trim().length < 5}
+        disabled={act.busy || basic.trim() === '' || note.trim().length < 5}
         onClick={() =>
           act.run(
-            () => api.setStaffPayLine(runId, line.personId, { partPay: { basic: Number(basic), allowances: allow.trim() === "" ? 0 : Number(allow), note } }),
-            "Part-month pay saved.",
+            () =>
+              api.setStaffPayLine(runId, line.personId, {
+                partPay: { basic: Number(basic), allowances: allow.trim() === '' ? 0 : Number(allow), note },
+              }),
+            'Part-month pay saved.',
           )
         }
       >
@@ -1317,8 +1213,8 @@ function PartPayEdit({ runId, line }: { runId: string; line: StaffPayLine }) {
  */
 function OneOffEdit({ runId, line, types: oneOff }: { runId: string; line: StaffPayLine; types: { id: string; name: string }[] }) {
   const act = useAction();
-  const [typeId, setTypeId] = useState("");
-  const [amount, setAmount] = useState("");
+  const [typeId, setTypeId] = useState('');
+  const [amount, setAmount] = useState('');
   const extra = line.allowanceLines.filter((a) => !a.fixed);
   const save = (next: { label: string; amount: number; typeId?: string | null }[], msg: string) =>
     act.run(() => api.setStaffPayLine(runId, line.personId, { extra: next }), msg);
@@ -1326,37 +1222,55 @@ function OneOffEdit({ runId, line, types: oneOff }: { runId: string; line: Staff
     <div className="pay-edit">
       {extra.map((a, i) => (
         <span key={i} className="small pay-oneoff">
-          One-off: {a.label} <span className="pay-fig">{rm(a.amount)}</span>{" "}
-          <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => save(extra.filter((_, k) => k !== i), "One-off removed.")}>
+          One-off: {a.label} <span className="pay-fig">{rm(a.amount)}</span>{' '}
+          <button
+            className="btn btn-sm btn-ghost"
+            disabled={act.busy}
+            onClick={() =>
+              save(
+                extra.filter((_, k) => k !== i),
+                'One-off removed.',
+              )
+            }
+          >
             Remove
           </button>
         </span>
       ))}
       {oneOff.length > 0 && (
         <>
-          <Named label={`One-off allowance for ${line.name}`}><Select className="input pay-in-lg" aria-label={`One-off allowance for ${line.name}`} value={typeId} onChange={(e) => setTypeId(e.target.value)}>
-            <option value="">One-off allowance</option>
-            {oneOff.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </Select></Named>
-          <Named label={`One-off amount for ${line.name}`}><input
-            className="input pay-in-sm"
-            inputMode="decimal"
-            aria-label={`One-off amount for ${line.name}`}
-            value={amount}
-            onChange={(e) => setAmount(e.target.value)}
-          /></Named>
+          <Named label={`One-off allowance for ${line.name}`}>
+            <Select
+              className="input pay-in-lg"
+              aria-label={`One-off allowance for ${line.name}`}
+              value={typeId}
+              onChange={(e) => setTypeId(e.target.value)}
+            >
+              <option value="">One-off allowance</option>
+              {oneOff.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </Select>
+          </Named>
+          <Named label={`One-off amount for ${line.name}`}>
+            <input
+              className="input pay-in-sm"
+              inputMode="decimal"
+              aria-label={`One-off amount for ${line.name}`}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </Named>
           <button
             className="btn btn-sm"
             disabled={act.busy || !typeId || !(Number(amount) > 0)}
             onClick={async () => {
-              const r = await save([...extra, { label: "", amount: Number(amount), typeId }], "One-off added.");
+              const r = await save([...extra, { label: '', amount: Number(amount), typeId }], 'One-off added.');
               if (r) {
-                setTypeId("");
-                setAmount("");
+                setTypeId('');
+                setAmount('');
               }
             }}
           >
@@ -1376,9 +1290,7 @@ function Mine({ data }: { data: StaffPayBoard }) {
     return (
       <div className="pay-mine">
         <Card title="My payslips">
-          <Empty title="No payslips yet">
-            They appear here once Finance has paid the month.
-          </Empty>
+          <Empty title="No payslips yet">They appear here once Finance has paid the month.</Empty>
         </Card>
         <MyZakat />
       </div>
@@ -1414,23 +1326,12 @@ function Mine({ data }: { data: StaffPayBoard }) {
       </Card>
       <MyZakat />
       {slip && (
-        <Drawer
-          title={`Payslip, ${monthLabel(slip.period)}`}
-          sub={slip.companyName}
-          onClose={() => setOpen(null)}
-        >
+        <Drawer title={`Payslip, ${monthLabel(slip.period)}`} sub={slip.companyName} onClose={() => setOpen(null)}>
           <div ref={slipRef}>
-            <Payslip
-              line={slip.line}
-              period={slip.period}
-              companyName={slip.companyName}
-            />
+            <Payslip line={slip.line} period={slip.period} companyName={slip.companyName} />
           </div>
           <div>
-            <button
-              className="btn btn-sm"
-              onClick={() => downloadSlip(slipRef.current, slip.period)}
-            >
+            <button className="btn btn-sm" onClick={() => downloadSlip(slipRef.current, slip.period)}>
               <DownloadSimpleIcon size={16} aria-hidden="true" />
               Download payslip
             </button>
@@ -1445,13 +1346,7 @@ function Mine({ data }: { data: StaffPayBoard }) {
  * Normal SOCSO and LINDUNG 24 Jam in separate columns, each with its own total (Fauzan, 27 Oct 2026). LINDUNG is paid
  * by the employee only; a Malaysian with an opt-out on file shows "Opted out". EIS is for Malaysians only.
  */
-function SocsoColumns({
-  lines,
-  totals,
-}: {
-  lines: StaffPayRunView["run"]["lines"];
-  totals: StaffPayRunView["totals"];
-}) {
+function SocsoColumns({ lines, totals }: { lines: StaffPayRunView['run']['lines']; totals: StaffPayRunView['totals'] }) {
   return (
     <div className="table-wrap pay-socso" tabIndex={0}>
       <table>
@@ -1471,27 +1366,9 @@ function SocsoColumns({
               <td>{l.name}</td>
               <td className="num">{rm(l.socsoEr)}</td>
               <td className="num">{rm(l.socsoEe)}</td>
-              <td className="num">
-                {l.lindungStatus === "opted_out" ? (
-                  <span className="muted">Opted out</span>
-                ) : (
-                  rm(l.lindungEe)
-                )}
-              </td>
-              <td className="num">
-                {l.nationality === "MY" ? (
-                  rm(l.eisEr)
-                ) : (
-                  <span className="muted">n/a</span>
-                )}
-              </td>
-              <td className="num">
-                {l.nationality === "MY" ? (
-                  rm(l.eisEe)
-                ) : (
-                  <span className="muted">n/a</span>
-                )}
-              </td>
+              <td className="num">{l.lindungStatus === 'opted_out' ? <span className="muted">Opted out</span> : rm(l.lindungEe)}</td>
+              <td className="num">{l.nationality === 'MY' ? rm(l.eisEr) : <span className="muted">n/a</span>}</td>
+              <td className="num">{l.nationality === 'MY' ? rm(l.eisEe) : <span className="muted">n/a</span>}</td>
             </tr>
           ))}
           <tr className="pay-total">
@@ -1510,43 +1387,27 @@ function SocsoColumns({
 
 /** The staff member's own zakat deduction (Fauzan, 2 Nov 2026): which body and what percentage of gross pay. */
 function MyZakat() {
-  const { data, error, reload } = useLoad(
-    () => api.myZakat().catch(() => null),
-    [],
-  );
+  const { data, error, reload } = useLoad(() => api.myZakat().catch(() => null), []);
   const act = useAction();
   const [body, setBody] = useState<string | null>(null);
   const [pct, setPct] = useState<string | null>(null);
   if (error || !data) return null;
-  const b = body ?? data.choice?.body ?? "";
+  const b = body ?? data.choice?.body ?? '';
   const p = pct ?? String(data.choice?.percent ?? data.usualPercent);
-  const est =
-    data.basicPay && b ? (data.basicPay * Number(p || 0)) / 100 : null;
+  const est = data.basicPay && b ? (data.basicPay * Number(p || 0)) / 100 : null;
   return (
     <Card
       title="My zakat deduction"
-      actions={
-        <Chip tone={data.choice ? "ok" : "neutral"}>
-          {data.choice
-            ? `${data.choice.percent}% to ${data.choice.body}`
-            : "None"}
-        </Chip>
-      }
+      actions={<Chip tone={data.choice ? 'ok' : 'neutral'}>{data.choice ? `${data.choice.percent}% to ${data.choice.body}` : 'None'}</Chip>}
     >
       <div className="pay-zakat">
         <p className="muted small">
-          Your choice: the zakat body and the percentage of your gross pay. It is
-          deducted from your salary, paid by the company to the body, and your PCB
-          goes down by the same amount. It applies from the next payroll HR
-          prepares. Only you can change or stop it.
+          Your choice: the zakat body and the percentage of your gross pay. It is deducted from your salary, paid by the company to the
+          body, and your PCB goes down by the same amount. It applies from the next payroll HR prepares. Only you can change or stop it.
         </p>
         <label className="field">
           <span className="label">Zakat body</span>
-          <Select
-            className="select"
-            value={b}
-            onChange={(e) => setBody(e.target.value)}
-          >
+          <Select className="select" value={b} onChange={(e) => setBody(e.target.value)}>
             <option value="">No zakat deduction</option>
             {data.bodies.map((x) => (
               <option key={x}>{x}</option>
@@ -1558,12 +1419,7 @@ function MyZakat() {
             <span className="label">
               Percentage of gross pay ({data.minPercent}% to {data.maxPercent}%)
             </span>
-            <input
-              className="input"
-              inputMode="decimal"
-              value={p}
-              onChange={(e) => setPct(e.target.value)}
-            />
+            <input className="input" inputMode="decimal" value={p} onChange={(e) => setPct(e.target.value)} />
           </label>
         )}
         {est != null && (
@@ -1577,13 +1433,8 @@ function MyZakat() {
             disabled={act.busy}
             onClick={async () => {
               const ok = await act.run(
-                () =>
-                  api.setMyZakat(
-                    b ? { body: b, percent: Number(p) } : { body: null },
-                  ),
-                b
-                  ? "Saved. It applies from the next payroll."
-                  : "Zakat deduction stopped from the next payroll.",
+                () => api.setMyZakat(b ? { body: b, percent: Number(p) } : { body: null }),
+                b ? 'Saved. It applies from the next payroll.' : 'Zakat deduction stopped from the next payroll.',
               );
               if (ok) {
                 setBody(null);
@@ -1592,24 +1443,17 @@ function MyZakat() {
               }
             }}
           >
-            {b
-              ? "Save my choice"
-              : data.choice
-                ? "Stop my zakat deduction"
-                : "Save"}
+            {b ? 'Save my choice' : data.choice ? 'Stop my zakat deduction' : 'Save'}
           </button>
         </div>
         <ErrorNotice error={act.error} />
         {data.history.length > 0 && (
           <div className="muted small">
-            Changes:{" "}
+            Changes:{' '}
             {data.history
               .slice(0, 4)
-              .map(
-                (h) =>
-                  `${dateLabel(h.at.slice(0, 10))} ${h.body ? `${h.percent}% ${h.body}` : "stopped"}`,
-              )
-              .join(" · ")}
+              .map((h) => `${dateLabel(h.at.slice(0, 10))} ${h.body ? `${h.percent}% ${h.body}` : 'stopped'}`)
+              .join(' · ')}
           </div>
         )}
       </div>

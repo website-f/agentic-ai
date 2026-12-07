@@ -9,7 +9,14 @@ describe('12-month clean-up of clocking files', () => {
     expect(clockFilesClearBefore('2027-01-01', 13)).toBe('2025-12');
   });
 
-  const base = { companyId: 'co-sasa', siteId: 's1', month: '2025-10', stints: [{}] as never[], scans: [] as never[], unreadLines: [] as string[] };
+  const base = {
+    companyId: 'co-sasa',
+    siteId: 's1',
+    month: '2025-10',
+    stints: [{}] as never[],
+    scans: [] as never[],
+    unreadLines: [] as string[],
+  };
   const ctx = { clearBefore: '2025-12', openCaseSites: new Set<string>(), unpaidRuns: new Set<string>() };
 
   it('clears an old file, never a recent, already cleared or empty one', () => {

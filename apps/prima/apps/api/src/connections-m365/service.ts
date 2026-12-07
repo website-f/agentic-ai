@@ -29,10 +29,24 @@ const MAX_RECORDS = 5000;
 
 export type ConnectionState = 'not_configured' | 'configured' | 'consent_needed' | 'connected' | 'expired_or_revoked' | 'unavailable';
 export type ConnectionReason =
-  | 'FeatureDisabled' | 'ServerConfigurationRequired' | 'NoApprovedResources' | 'RoleNotEligible' | 'MicrosoftSignInRequired'
-  | 'NotChecked' | 'CheckExpired' | 'Disconnected' | 'Verified'
-  | 'ConsentRequired' | 'ConsentRevoked' | 'ReauthenticationRequired' | 'SessionExpired'
-  | 'AccessDenied' | 'NotTeamMember' | 'RateLimited' | 'ProviderUnavailable' | 'UnexpectedScopes';
+  | 'FeatureDisabled'
+  | 'ServerConfigurationRequired'
+  | 'NoApprovedResources'
+  | 'RoleNotEligible'
+  | 'MicrosoftSignInRequired'
+  | 'NotChecked'
+  | 'CheckExpired'
+  | 'Disconnected'
+  | 'Verified'
+  | 'ConsentRequired'
+  | 'ConsentRevoked'
+  | 'ReauthenticationRequired'
+  | 'SessionExpired'
+  | 'AccessDenied'
+  | 'NotTeamMember'
+  | 'RateLimited'
+  | 'ProviderUnavailable'
+  | 'UnexpectedScopes';
 export type ConnectionAction = 'check' | 'reconnect' | 'disconnect';
 
 export interface ServiceStatus {
@@ -58,8 +72,16 @@ export interface M365Status {
   teamsApprovals: { state: 'not_built'; canApplyApprovals: false };
 }
 
-export type LinkOutcome = 'Verified' | 'NotAMember' | 'NotApprovedOrNoAccess' | 'WrongOrganization' | 'WrongCompany' | 'NotApproved'
-  | 'SiteVerifiedLibraryNotApproved' | 'SiteVerifiedLibraryNotFound' | 'Failed';
+export type LinkOutcome =
+  | 'Verified'
+  | 'NotAMember'
+  | 'NotApprovedOrNoAccess'
+  | 'WrongOrganization'
+  | 'WrongCompany'
+  | 'NotApproved'
+  | 'SiteVerifiedLibraryNotApproved'
+  | 'SiteVerifiedLibraryNotFound'
+  | 'Failed';
 export interface LinkResult {
   service: 'teams' | 'sharepoint';
   userId: string;
@@ -82,11 +104,22 @@ export interface LinkResult {
   status: ServiceStatus;
 }
 
-export interface ApprovedTeam { key: string; name: string; teamId: string; companyIds: string[] }
+export interface ApprovedTeam {
+  key: string;
+  name: string;
+  teamId: string;
+  companyIds: string[];
+}
 
 const obj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-const name = (v: unknown): v is string => typeof v === 'string' && v.trim().length > 0 && v.length <= 200 && !/[\u0000-\u001f\u007f]/.test(v);
-const ids = (v: unknown): v is string[] => Array.isArray(v) && v.length > 0 && v.length <= 50 && v.every(x => typeof x === 'string' && LOCAL_ID.test(x)) && new Set(v).size === v.length;
+const name = (v: unknown): v is string =>
+  typeof v === 'string' && v.trim().length > 0 && v.length <= 200 && !/[\u0000-\u001f\u007f]/.test(v);
+const ids = (v: unknown): v is string[] =>
+  Array.isArray(v) &&
+  v.length > 0 &&
+  v.length <= 50 &&
+  v.every((x) => typeof x === 'string' && LOCAL_ID.test(x)) &&
+  new Set(v).size === v.length;
 
 /** Approved teams: [{key, name, teamId, companyIds}]. Anything malformed means Teams is not configured. */
 export function approvedTeams(raw: string | undefined): ApprovedTeam[] | null {
@@ -96,13 +129,23 @@ export function approvedTeams(raw: string | undefined): ApprovedTeam[] | null {
     if (!Array.isArray(list) || !list.length || list.length > 100) return null;
     const out: ApprovedTeam[] = [];
     for (const t of list) {
-      if (!obj(t) || Object.keys(t).some(k => !['key', 'name', 'teamId', 'companyIds'].includes(k))) return null;
-      if (typeof t.key !== 'string' || !KEY.test(t.key) || !name(t.name) || typeof t.teamId !== 'string' || !GUID.test(t.teamId) || !ids(t.companyIds)) return null;
-      if (out.some(o => o.key === t.key || o.teamId === t.teamId)) return null;
+      if (!obj(t) || Object.keys(t).some((k) => !['key', 'name', 'teamId', 'companyIds'].includes(k))) return null;
+      if (
+        typeof t.key !== 'string' ||
+        !KEY.test(t.key) ||
+        !name(t.name) ||
+        typeof t.teamId !== 'string' ||
+        !GUID.test(t.teamId) ||
+        !ids(t.companyIds)
+      )
+        return null;
+      if (out.some((o) => o.key === t.key || o.teamId === t.teamId)) return null;
       out.push({ key: t.key, name: t.name, teamId: t.teamId, companyIds: [...t.companyIds] });
     }
     return out;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 interface Config {
@@ -127,9 +170,18 @@ export function m365Config(env: NodeJS.ProcessEnv): Config {
     outlook: outlookOn && app ? app : null,
     outlookReason: !outlookOn ? 'FeatureDisabled' : 'ServerConfigurationRequired',
     teams: teamsOn && app && teams ? { app, teams } : null,
-    teamsReason: !teamsOn ? 'FeatureDisabled' : !env.M365_TEAMS_APPROVED_JSON?.trim() ? 'NoApprovedResources' : 'ServerConfigurationRequired',
+    teamsReason: !teamsOn
+      ? 'FeatureDisabled'
+      : !env.M365_TEAMS_APPROVED_JSON?.trim()
+        ? 'NoApprovedResources'
+        : 'ServerConfigurationRequired',
     sharepoint: sp ? { app: { tenantId: sp.tenantId, clientId: sp.clientId, clientSecret: sp.clientSecret }, sites: sp.sites } : null,
-    sharepointReason: env.SHAREPOINT_CONNECTION_ENABLED !== 'true' ? 'FeatureDisabled' : !env.SHAREPOINT_APPROVED_SITES_JSON?.trim() ? 'NoApprovedResources' : 'ServerConfigurationRequired',
+    sharepointReason:
+      env.SHAREPOINT_CONNECTION_ENABLED !== 'true'
+        ? 'FeatureDisabled'
+        : !env.SHAREPOINT_APPROVED_SITES_JSON?.trim()
+          ? 'NoApprovedResources'
+          : 'ServerConfigurationRequired',
   };
 }
 
@@ -140,7 +192,16 @@ export function m365Config(env: NodeJS.ProcessEnv): Config {
  */
 type Stored =
   | { kind: 'verified'; at: number; binding: string; resourceKey?: string }
-  | { kind: 'failed'; at: number; binding: string; failure: ProviderFailure; resourceKey?: string; retryUntil?: number; claims?: string; wasVerified: boolean }
+  | {
+      kind: 'failed';
+      at: number;
+      binding: string;
+      failure: ProviderFailure;
+      resourceKey?: string;
+      retryUntil?: number;
+      claims?: string;
+      wasVerified: boolean;
+    }
   | { kind: 'disconnected'; at: number };
 
 const FAILURE_STATE: Record<ProviderFailure, [ConnectionState, ConnectionReason]> = {
@@ -164,17 +225,28 @@ export class M365Connections {
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
-  private now() { return this.clock().getTime(); }
+  private now() {
+    return this.clock().getTime();
+  }
 
   // ---------- identity and scope ----------
 
-  private eligible(user: User) { return !user.integration && (M365_ROLES as readonly string[]).includes(user.role); }
+  private eligible(user: User) {
+    return !user.integration && (M365_ROLES as readonly string[]).includes(user.role);
+  }
 
   /** Request-local Entra evidence for exactly this Prima user, its current object-ID link and the configured tenant. */
   private identity(actor: DelegatedActor, tenantId: string): VerifiedEntraAssertion | null {
     const a = actor.assertion;
-    if (!a || a.userId !== actor.user.id || a.tenantId.toLowerCase() !== tenantId || !actor.user.entraOid ||
-        actor.user.entraOid.toLowerCase() !== a.oid.toLowerCase() || !a.accessToken) return null;
+    if (
+      !a ||
+      a.userId !== actor.user.id ||
+      a.tenantId.toLowerCase() !== tenantId ||
+      !actor.user.entraOid ||
+      actor.user.entraOid.toLowerCase() !== a.oid.toLowerCase() ||
+      !a.accessToken
+    )
+      return null;
     return a;
   }
 
@@ -183,21 +255,28 @@ export class M365Connections {
   }
 
   private teamsFor(actor: DelegatedActor, cfg: Config) {
-    return (cfg.teams?.teams ?? []).filter(t => t.companyIds.every(c => actor.visibleCompanyIds.includes(c)));
+    return (cfg.teams?.teams ?? []).filter((t) => t.companyIds.every((c) => actor.visibleCompanyIds.includes(c)));
   }
   private sitesFor(actor: DelegatedActor, cfg: Config) {
-    return (cfg.sharepoint?.sites ?? []).filter(s => s.allowedUserIds.includes(actor.user.id) && s.companyIds.every(c => actor.visibleCompanyIds.includes(c)));
+    return (cfg.sharepoint?.sites ?? []).filter(
+      (s) => s.allowedUserIds.includes(actor.user.id) && s.companyIds.every((c) => actor.visibleCompanyIds.includes(c)),
+    );
   }
 
   private appFor(cfg: Config, service: M365Service): DelegatedApp | null {
-    return service === 'outlook' ? cfg.outlook : service === 'teams' ? cfg.teams?.app ?? null : cfg.sharepoint?.app ?? null;
+    return service === 'outlook' ? cfg.outlook : service === 'teams' ? (cfg.teams?.app ?? null) : (cfg.sharepoint?.app ?? null);
   }
 
   /** tenant | app | service | key | immutable Microsoft ID (team ID, site ID; the mailbox owner for Outlook). */
   private binding(cfg: Config, service: M365Service, resourceKey?: string): string | null {
     const app = this.appFor(cfg, service);
     if (!app) return null;
-    const id = service === 'outlook' ? 'me' : service === 'teams' ? cfg.teams?.teams.find(t => t.key === resourceKey)?.teamId : cfg.sharepoint?.sites.find(s => s.key === resourceKey)?.siteId;
+    const id =
+      service === 'outlook'
+        ? 'me'
+        : service === 'teams'
+          ? cfg.teams?.teams.find((t) => t.key === resourceKey)?.teamId
+          : cfg.sharepoint?.sites.find((s) => s.key === resourceKey)?.siteId;
     if (!id) return null;
     return `${app.tenantId}|${app.clientId}|${service}|${resourceKey ?? ''}|${id.toLowerCase()}`;
   }
@@ -206,7 +285,10 @@ export class M365Connections {
 
   private read(key: string): Stored | undefined {
     const r = this.records.get(key);
-    if (r && this.now() - r.at > RECORD_KEPT_MS) { this.records.delete(key); return; }
+    if (r && this.now() - r.at > RECORD_KEPT_MS) {
+      this.records.delete(key);
+      return;
+    }
     return r;
   }
   private write(key: string, value: Stored) {
@@ -216,45 +298,102 @@ export class M365Connections {
     while (this.records.size >= MAX_RECORDS) this.records.delete(this.records.keys().next().value as string);
     this.records.set(key, value);
   }
-  private generation(key: string) { return this.generations.get(key) ?? 0; }
+  private generation(key: string) {
+    return this.generations.get(key) ?? 0;
+  }
 
   // ---------- status ----------
 
-  private gate(actor: DelegatedActor, cfg: Config, service: M365Service): { status: ServiceStatus } | { app: DelegatedApp; identity: VerifiedEntraAssertion; resources: { key: string; name: string }[] } {
-    const resources = service === 'teams' ? this.teamsFor(actor, cfg).map(t => ({ key: t.key, name: t.name }))
-      : service === 'sharepoint' ? this.sitesFor(actor, cfg).map(s => ({ key: s.key, name: s.name })) : [];
-    const stop = (state: ConnectionState, reason: ConnectionReason) => ({ status: { service, state, reason, resources: [], actions: [] as ConnectionAction[] } });
+  private gate(
+    actor: DelegatedActor,
+    cfg: Config,
+    service: M365Service,
+  ): { status: ServiceStatus } | { app: DelegatedApp; identity: VerifiedEntraAssertion; resources: { key: string; name: string }[] } {
+    const resources =
+      service === 'teams'
+        ? this.teamsFor(actor, cfg).map((t) => ({ key: t.key, name: t.name }))
+        : service === 'sharepoint'
+          ? this.sitesFor(actor, cfg).map((s) => ({ key: s.key, name: s.name }))
+          : [];
+    const stop = (state: ConnectionState, reason: ConnectionReason) => ({
+      status: { service, state, reason, resources: [], actions: [] as ConnectionAction[] },
+    });
     if (!cfg.enabled) return stop('not_configured', 'FeatureDisabled');
     if (!this.eligible(actor.user)) return stop('unavailable', 'RoleNotEligible');
     const app = this.appFor(cfg, service);
-    if (!app) return stop('not_configured', service === 'outlook' ? cfg.outlookReason : service === 'teams' ? cfg.teamsReason : cfg.sharepointReason);
+    if (!app)
+      return stop(
+        'not_configured',
+        service === 'outlook' ? cfg.outlookReason : service === 'teams' ? cfg.teamsReason : cfg.sharepointReason,
+      );
     if (service !== 'outlook' && !resources.length) return stop('not_configured', 'NoApprovedResources');
     const identity = this.identity(actor, app.tenantId);
     if (!identity) return { status: { service, state: 'unavailable', reason: 'MicrosoftSignInRequired', resources, actions: [] } };
     return { app, identity, resources };
   }
 
-  private describe(cfg: Config, service: M365Service, resources: { key: string; name: string }[], stored: Stored | undefined): ServiceStatus {
+  private describe(
+    cfg: Config,
+    service: M365Service,
+    resources: { key: string; name: string }[],
+    stored: Stored | undefined,
+  ): ServiceStatus {
     const now = this.now();
     const base = { service, resources };
     if (!stored) return { ...base, state: 'configured', reason: 'NotChecked', actions: ['check'] };
     // Checked against a different team/site ID or app registration than the one configured now: not this resource.
-    if (stored.kind !== 'disconnected' && stored.binding !== this.binding(cfg, service, stored.resourceKey)) return { ...base, state: 'configured', reason: 'NotChecked', actions: ['check', 'disconnect'] };
+    if (stored.kind !== 'disconnected' && stored.binding !== this.binding(cfg, service, stored.resourceKey))
+      return { ...base, state: 'configured', reason: 'NotChecked', actions: ['check', 'disconnect'] };
     if (stored.kind === 'disconnected') return { ...base, state: 'configured', reason: 'Disconnected', actions: ['check'] };
     const checkedAt = new Date(stored.at).toISOString();
     const resourceKey = stored.resourceKey;
     // A team or site that is no longer approved for this person is never shown as connected.
-    if (resourceKey && !resources.some(r => r.key === resourceKey)) return { ...base, state: 'configured', reason: 'NotChecked', actions: ['check', 'disconnect'] };
+    if (resourceKey && !resources.some((r) => r.key === resourceKey))
+      return { ...base, state: 'configured', reason: 'NotChecked', actions: ['check', 'disconnect'] };
     if (stored.kind === 'verified') {
-      if (now - stored.at >= VERIFIED_FOR_MS) return { ...base, state: 'configured', reason: 'CheckExpired', checkedAt, ...(resourceKey ? { resourceKey } : {}), actions: ['check', 'disconnect'] };
-      return { ...base, state: 'connected', reason: 'Verified', checkedAt, validUntil: new Date(stored.at + VERIFIED_FOR_MS).toISOString(), ...(resourceKey ? { resourceKey } : {}), actions: ['check', 'disconnect'] };
+      if (now - stored.at >= VERIFIED_FOR_MS)
+        return {
+          ...base,
+          state: 'configured',
+          reason: 'CheckExpired',
+          checkedAt,
+          ...(resourceKey ? { resourceKey } : {}),
+          actions: ['check', 'disconnect'],
+        };
+      return {
+        ...base,
+        state: 'connected',
+        reason: 'Verified',
+        checkedAt,
+        validUntil: new Date(stored.at + VERIFIED_FOR_MS).toISOString(),
+        ...(resourceKey ? { resourceKey } : {}),
+        actions: ['check', 'disconnect'],
+      };
     }
     const [state, reason0] = FAILURE_STATE[stored.failure];
-    const reason: ConnectionReason = stored.failure === 'ConsentRequired' && stored.wasVerified ? 'ConsentRevoked'
-      : service === 'teams' && stored.failure === 'AccessDenied' ? 'NotTeamMember' : reason0;
+    const reason: ConnectionReason =
+      stored.failure === 'ConsentRequired' && stored.wasVerified
+        ? 'ConsentRevoked'
+        : service === 'teams' && stored.failure === 'AccessDenied'
+          ? 'NotTeamMember'
+          : reason0;
     const waiting = stored.retryUntil && stored.retryUntil > now ? Math.ceil((stored.retryUntil - now) / 1000) : undefined;
-    const actions: ConnectionAction[] = state === 'consent_needed' || state === 'expired_or_revoked' ? ['reconnect', 'disconnect'] : waiting ? ['disconnect'] : ['check', 'disconnect'];
-    return { ...base, state, reason, checkedAt, ...(resourceKey ? { resourceKey } : {}), ...(waiting ? { retryAfterSeconds: waiting } : {}), ...(stored.claims ? { claims: stored.claims } : {}), actions };
+    const actions: ConnectionAction[] =
+      state === 'consent_needed' || state === 'expired_or_revoked'
+        ? ['reconnect', 'disconnect']
+        : waiting
+          ? ['disconnect']
+          : ['check', 'disconnect'];
+    return {
+      ...base,
+      state,
+      reason,
+      checkedAt,
+      ...(resourceKey ? { resourceKey } : {}),
+      ...(waiting ? { retryAfterSeconds: waiting } : {}),
+      ...(stored.claims ? { claims: stored.claims } : {}),
+      actions,
+    };
   }
 
   private one(actor: DelegatedActor, cfg: Config, service: M365Service): ServiceStatus {
@@ -267,7 +406,7 @@ export class M365Connections {
     const cfg = m365Config(this.env());
     return {
       userId: actor.user.id,
-      services: (['outlook', 'teams', 'sharepoint'] as const).map(s => this.one(actor, cfg, s)),
+      services: (['outlook', 'teams', 'sharepoint'] as const).map((s) => this.one(actor, cfg, s)),
       teamsApprovals: { state: 'not_built', canApplyApprovals: false },
     };
   }
@@ -283,7 +422,9 @@ export class M365Connections {
   private shared<T>(key: string, run: () => Promise<T>): Promise<T> {
     const running = this.inflight.get(key);
     if (running) return running as Promise<T>;
-    const p = run().finally(() => { if (this.inflight.get(key) === p) this.inflight.delete(key); });
+    const p = run().finally(() => {
+      if (this.inflight.get(key) === p) this.inflight.delete(key);
+    });
     this.inflight.set(key, p);
     return p;
   }
@@ -297,9 +438,16 @@ export class M365Connections {
     const err = e instanceof ProviderError ? e : new ProviderError('ProviderUnavailable');
     const prior = this.read(key);
     const wasVerified = prior?.kind === 'verified' || (prior?.kind === 'failed' && prior.wasVerified);
-    return { kind: 'failed', at: this.now(), binding, failure: err.reason, ...(resourceKey ? { resourceKey } : {}),
+    return {
+      kind: 'failed',
+      at: this.now(),
+      binding,
+      failure: err.reason,
+      ...(resourceKey ? { resourceKey } : {}),
       ...(err.retryAfterSeconds ? { retryUntil: this.now() + err.retryAfterSeconds * 1000 } : {}),
-      ...(err.claims ? { claims: err.claims } : {}), wasVerified };
+      ...(err.claims ? { claims: err.claims } : {}),
+      wasVerified,
+    };
   }
 
   /** Microsoft asked us to wait (Retry-After): no provider call until then. */
@@ -313,7 +461,9 @@ export class M365Connections {
     const cfg = m365Config(this.env());
     const g = this.gate(actor, cfg, service);
     if ('status' in g) return g.status;
-    if (service === 'outlook' ? resourceKey !== undefined : typeof resourceKey !== 'string' || !g.resources.some(r => r.key === resourceKey)) {
+    if (
+      service === 'outlook' ? resourceKey !== undefined : typeof resourceKey !== 'string' || !g.resources.some((r) => r.key === resourceKey)
+    ) {
       throw new ForbiddenException(service === 'outlook' ? 'Outlook takes no resource.' : 'Choose a team or site approved for you.');
     }
     const key = this.key(g.identity, actor.user.id, service);
@@ -342,18 +492,18 @@ export class M365Connections {
       return;
     }
     if (service === 'teams') {
-      const team = cfg.teams!.teams.find(t => t.key === resourceKey)!;
+      const team = cfg.teams!.teams.find((t) => t.key === resourceKey)!;
       const token = await obo(this.http, app, identity, 'Team.ReadBasic.All', now);
       // joinedTeams takes no query options. Only the IDs are used; names and other fields are dropped here.
       const joined = await graphGet(this.http, '/me/joinedTeams', token, now);
       if (!Array.isArray(joined.value)) throw new ProviderError('ProviderUnavailable');
-      const member = joined.value.some(v => obj(v) && typeof v.id === 'string' && v.id.toLowerCase() === team.teamId);
+      const member = joined.value.some((v) => obj(v) && typeof v.id === 'string' && v.id.toLowerCase() === team.teamId);
       // Not in the list: Microsoft says this person is not a team member (they may still belong to one shared channel,
       // which the channel link check confirms separately). A paged answer that might hide it is not proof.
       if (!member) throw new ProviderError(typeof joined['@odata.nextLink'] === 'string' ? 'ProviderUnavailable' : 'AccessDenied');
       return;
     }
-    const site = cfg.sharepoint!.sites.find(s => s.key === resourceKey)!;
+    const site = cfg.sharepoint!.sites.find((s) => s.key === resourceKey)!;
     const token = await obo(this.http, app, identity, 'Sites.Selected', now);
     const data = await graphGet(this.http, `/sites/${encodeURIComponent(site.siteId)}?$select=id`, token, now);
     if (data.id !== site.siteId) throw new ProviderError('ProviderUnavailable');
@@ -382,7 +532,10 @@ export class M365Connections {
   }
   private linkWaiting(key: string): { reason: ConnectionReason; retryAfterSeconds: number } | null {
     const until = this.linkWaits.get(key);
-    if (!until || until <= this.now()) { this.linkWaits.delete(key); return null; }
+    if (!until || until <= this.now()) {
+      this.linkWaits.delete(key);
+      return null;
+    }
     return { reason: 'RateLimited', retryAfterSeconds: Math.ceil((until - this.now()) / 1000) };
   }
 
@@ -390,25 +543,43 @@ export class M365Connections {
     const link = teamsChannelLink(url);
     const cfg = m365Config(this.env());
     const g = this.gate(actor, cfg, 'teams');
-    const result = (outcome: LinkOutcome, status: ServiceStatus, extra: Partial<LinkResult> = {}): LinkResult => ({ service: 'teams', userId: actor.user.id, outcome, checkedAt: this.clock().toISOString(), ...extra, status });
+    const result = (outcome: LinkOutcome, status: ServiceStatus, extra: Partial<LinkResult> = {}): LinkResult => ({
+      service: 'teams',
+      userId: actor.user.id,
+      outcome,
+      checkedAt: this.clock().toISOString(),
+      ...extra,
+      status,
+    });
     if ('status' in g) return result('Failed', g.status, { reason: g.status.reason });
     const key = this.key(g.identity, actor.user.id, 'teams');
     const current = () => this.describe(m365Config(this.env()), 'teams', g.resources, this.read(key));
     if (link.tenantId !== g.app.tenantId) return result('WrongOrganization', current());
-    const team = cfg.teams!.teams.find(t => t.teamId === link.teamId);
+    const team = cfg.teams!.teams.find((t) => t.teamId === link.teamId);
     if (!team) return result('NotApproved', current());
-    if (!g.resources.some(r => r.key === team.key)) return result('WrongCompany', current());
+    if (!g.resources.some((r) => r.key === team.key)) return result('WrongCompany', current());
     const wait = this.linkWaiting(key);
     if (wait) return result('Failed', current(), wait);
     return this.shared(`${key}|teams-link|${link.teamId}|${link.channelId}`, async () => {
       const now = () => this.now();
       try {
         const token = await obo(this.http, g.app, g.identity, 'Channel.ReadBasic.All', now);
-        const channel = await graphGet(this.http, `/teams/${link.teamId}/channels/${encodeURIComponent(link.channelId)}?$select=id,membershipType`, token, now);
+        const channel = await graphGet(
+          this.http,
+          `/teams/${link.teamId}/channels/${encodeURIComponent(link.channelId)}?$select=id,membershipType`,
+          token,
+          now,
+        );
         const type = channel.membershipType;
-        if (channel.id !== link.channelId || (type !== 'standard' && type !== 'private' && type !== 'shared')) throw new ProviderError('ProviderUnavailable');
+        if (channel.id !== link.channelId || (type !== 'standard' && type !== 'private' && type !== 'shared'))
+          throw new ProviderError('ProviderUnavailable');
         // Confirms THIS channel only. A shared-channel member may not belong to the team; team status is unchanged.
-        return result('Verified', current(), { membershipType: type, openUrl: teamsOpenUrl(link), resourceKey: team.key, verifiedScope: 'channel' });
+        return result('Verified', current(), {
+          membershipType: type,
+          openUrl: teamsOpenUrl(link),
+          resourceKey: team.key,
+          verifiedScope: 'channel',
+        });
       } catch (e) {
         if (e instanceof ProviderError && e.reason === 'AccessDenied') return result('NotAMember', current());
         return result('Failed', current(), this.linkFailure(key, e));
@@ -420,15 +591,23 @@ export class M365Connections {
     const parsed = sharePointRequestUrl(url);
     const cfg = m365Config(this.env());
     const g = this.gate(actor, cfg, 'sharepoint');
-    const result = (outcome: LinkOutcome, status: ServiceStatus, extra: Partial<LinkResult> = {}): LinkResult => ({ service: 'sharepoint', userId: actor.user.id, outcome, checkedAt: this.clock().toISOString(), canonicalUrl: parsed.canonicalUrl, ...extra, status });
+    const result = (outcome: LinkOutcome, status: ServiceStatus, extra: Partial<LinkResult> = {}): LinkResult => ({
+      service: 'sharepoint',
+      userId: actor.user.id,
+      outcome,
+      checkedAt: this.clock().toISOString(),
+      canonicalUrl: parsed.canonicalUrl,
+      ...extra,
+      status,
+    });
     if ('status' in g) return result('Failed', g.status, { reason: g.status.reason });
     const key = this.key(g.identity, actor.user.id, 'sharepoint');
     const current = () => this.describe(m365Config(this.env()), 'sharepoint', g.resources, this.read(key));
     const all = cfg.sharepoint!.sites;
     // Only the organization's own approved hosts are ever looked up; anything else is refused without a call.
-    if (!all.some(s => s.host === parsed.host)) return result('WrongOrganization', current());
+    if (!all.some((s) => s.host === parsed.host)) return result('WrongOrganization', current());
     const mine = this.sitesFor(actor, cfg);
-    if (!mine.some(s => s.host === parsed.host)) return result('NotApproved', current());
+    if (!mine.some((s) => s.host === parsed.host)) return result('NotApproved', current());
     const wait = this.linkWaiting(key);
     if (wait) return result('Failed', current(), wait);
     const path = new URL(parsed.canonicalUrl).pathname.split('/').slice(1, 3); // ['sites'|'teams', encoded name]
@@ -438,19 +617,29 @@ export class M365Connections {
         const token = await obo(this.http, g.app, g.identity, 'Sites.Selected', now);
         const data = await graphGet(this.http, `/sites/${parsed.host}:/${path[0]}/${path[1]}?$select=id`, token, now);
         if (typeof data.id !== 'string') throw new ProviderError('ProviderUnavailable');
-        const site = all.find(s => s.siteId === data.id);
+        const site = all.find((s) => s.siteId === data.id);
         if (!site) return result('NotApproved', current());
-        if (!mine.some(s => s.key === site.key)) return result('WrongCompany', current());
+        if (!mine.some((s) => s.key === site.key)) return result('WrongCompany', current());
         if (parsed.kind === 'site') return result('Verified', current(), { resourceKey: site.key, verifiedScope: 'site' });
         // A library link is checked as that library: Microsoft must list it for this person on this site, and IT must
         // have approved its drive ID. Otherwise only the parent site is reported as confirmed.
         const drives = await graphGet(this.http, `/sites/${encodeURIComponent(site.siteId)}/drives?$select=id,webUrl&$top=50`, token, now);
         if (!Array.isArray(drives.value) || drives.value.length > 50) throw new ProviderError('ProviderUnavailable');
-        const norm = (u: string) => { try { const x = new URL(u); return x.hostname === parsed.host ? decodeURIComponent(x.pathname).replace(/\/$/, '').toLowerCase() : null; } catch { return null; } };
+        const norm = (u: string) => {
+          try {
+            const x = new URL(u);
+            return x.hostname === parsed.host ? decodeURIComponent(x.pathname).replace(/\/$/, '').toLowerCase() : null;
+          } catch {
+            return null;
+          }
+        };
         const target = norm(parsed.canonicalUrl);
-        const drive = drives.value.find(d => obj(d) && typeof d.id === 'string' && typeof d.webUrl === 'string' && norm(d.webUrl) === target) as { id: string } | undefined;
+        const drive = drives.value.find(
+          (d) => obj(d) && typeof d.id === 'string' && typeof d.webUrl === 'string' && norm(d.webUrl) === target,
+        ) as { id: string } | undefined;
         if (!drive) return result('SiteVerifiedLibraryNotFound', current(), { resourceKey: site.key, verifiedScope: 'site' });
-        if (!site.approvedDriveIds.includes(drive.id)) return result('SiteVerifiedLibraryNotApproved', current(), { resourceKey: site.key, verifiedScope: 'site' });
+        if (!site.approvedDriveIds.includes(drive.id))
+          return result('SiteVerifiedLibraryNotApproved', current(), { resourceKey: site.key, verifiedScope: 'site' });
         return result('Verified', current(), { resourceKey: site.key, verifiedScope: 'library' });
       } catch (e) {
         // With Sites.Selected, Microsoft refuses both "not approved for Prima" and "you cannot open it" the same way.

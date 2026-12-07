@@ -39,7 +39,8 @@ try {
     { width: 1440, height: 1600 },
     { width: 390, height: 844 },
   ]) {
-    const page = await browser.newPage({ viewport }); (await import('./phone-tabs.cjs')).default(page);
+    const page = await browser.newPage({ viewport });
+    (await import('./phone-tabs.cjs')).default(page);
     const errors = [];
     let outside = 0;
     page.on('pageerror', (e) => errors.push(e.message));
@@ -132,7 +133,9 @@ try {
     assert.deepEqual(errors, []);
     await page.close();
   }
-  console.log('Synthetic budget revision withdraw, new draft, send and approve passed at 1440px and 390px (demo data, real core rules, no API/SQL calls).');
+  console.log(
+    'Synthetic budget revision withdraw, new draft, send and approve passed at 1440px and 390px (demo data, real core rules, no API/SQL calls).',
+  );
 } finally {
   await browser.close();
   server.close();

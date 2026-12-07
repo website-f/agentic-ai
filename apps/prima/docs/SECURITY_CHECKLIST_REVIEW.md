@@ -48,3 +48,32 @@ Both open items were built on 1 Dec 2026 (Fauzan: "Can we fix them?"), source on
   infra checks send `$HEALTH_DETAIL_KEY` in the `x-prima-health-key` header. Off until the same key is set in both
   places (set the GitHub secret first, then the API setting). The old `deploy-exact-spa.yml` check, pinned to the
   2 Nov base, does not send it.
+
+## Second retest, cyber security check (6 Dec 2026)
+
+Fauzan, 6 Dec 2026: "Make sure all wall properly. Do cyber security check." On a full staging-style install (base,
+release list and every off-list module through the catch-up rehearsal), 378 of 384 tables have forced row walls; the six
+without one (`users`, `grants`, `schema_info`, `speak_up_handlers`, `ai_spend`, `primahome_nonces`) give the app login
+read or nothing. The API and app logins never bypass the walls, and every security-definer function pins its search
+path. Fixed here, source only:
+
+- **Quality and compliance group lists:** the release module `quality-compliance-v1` let any app session write
+  `qms_requirements`, `qms_foundation`, `comp_profiles` and `qms_items` (`USING (true) WITH CHECK (true)`); only the
+  service said no. Module `db/modules/qms-lists-walls-v1.sql` (not on the release list; last on the staging catch-up
+  list) makes them like the other group lists: every signed-in person reads, group staff save. All their keepers (ACT,
+  central HR, the HR Director, the Chief of Staff, the CEO) are group staff. The release check accepts it as a whole
+  overlay (`MODULE_OVERLAYS`). Test: `apps/api/test/qms-lists-walls-pg.test.ts`.
+- **Website API address:** the checked-in website policy lets the page call any Azure container app
+  (`https://*.azurecontainerapps.io`). A server build now narrows it to the exact API address it was built for
+  (`pinApiInCsp` in `apps/web/vite.config.ts`; test `scripts/csp-pin.test.mjs`).
+- **Guard phone app build tools:** `npm audit fix` in `apps/guard-app` clears the critical `cross-spawn` and the low
+  `minimatch` advisories. `tar` 7 (high, 20 Dependabot
+  alerts) was cleared on 7 Dec 2026 (PR #296): an `overrides` entry pins `tar` 8.1.4, since the Capacitor command line
+  still asks for `tar` 7. It only unpacks Capacitor's own templates on the build computer; all five unpack the same
+  under `tar` 8 and `cap sync` works. Drop the override once Capacitor asks for `tar` 8 itself.
+
+Checked and left as they are: no secrets in the repository; the API image runs as the `node` user; every route without
+the sign-in guard checks a key with a constant-time compare, a signature, a share token or the guard phone lock; SQL
+built from text uses internal names only; the only `dangerouslySetInnerHTML` is SVG Prima draws itself; root
+`npm audit` is clean. The `hr_it_*` insert policies check nothing on insert (rows are read back only by their walls);
+low, noted.

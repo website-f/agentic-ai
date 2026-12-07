@@ -7,7 +7,11 @@ const NOW = myt(TODAY, '10:00');
 let n = 0;
 const doc = (name = 'paper') => {
   n += 1;
-  return { kind: 'document' as const, name: `${name} ${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name} ${n}`).toString('base64')}` };
+  return {
+    kind: 'document' as const,
+    name: `${name} ${n}.pdf`,
+    data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name} ${n}`).toString('base64')}`,
+  };
 };
 
 async function setup() {
@@ -21,7 +25,9 @@ async function setup() {
   await store.insert('users', { ...aeArsh, id: 'u-ae-sasa-test', name: 'Synthetic Admin Exec', companyIds: ['co-sasa'] });
   const ae = await svc.user('u-ae-sasa-test');
   // A Sasa client in the OM's area, with a clean CRM history.
-  const acct = (await svc.clientBoard(om)).accounts.find((a) => a.canAct && a.stage === 'active' && a.companyId === 'co-sasa' && a.siteIds.length)!;
+  const acct = (await svc.clientBoard(om)).accounts.find(
+    (a) => a.canAct && a.stage === 'active' && a.companyId === 'co-sasa' && a.siteIds.length,
+  )!;
   await store.update('clientAccounts', acct.id, { people: [], renewal: null, renewals: [] });
   return { ds, store, svc, om, cm, ae, acct, coo: await svc.user('u-coo'), cmOther: await svc.user('u-cm-arsh') };
 }
@@ -47,10 +53,16 @@ describe('Contracts for real use', () => {
     const site = acct.siteIds[0];
     const opt = (await svc.contracts(cm)).canAdd[0];
     expect(opt.sites.find((s) => s.id === site)!.posts.length).toBeGreaterThan(0);
-    const bad = { ...input(acct.id, site, 'SASA/LOA/1'), paperKind: 'loa' as const, posts: [{ label: 'Gate', guards: 0, hoursPerDay: 12, rate: 10 }] };
+    const bad = {
+      ...input(acct.id, site, 'SASA/LOA/1'),
+      paperKind: 'loa' as const,
+      posts: [{ label: 'Gate', guards: 0, hoursPerDay: 12, rate: 10 }],
+    };
     await expect(svc.addContract(cm, bad)).rejects.toThrow(/Each post needs/);
     await expect(svc.addContract(cm, { ...bad, posts: null, sla: { monthlyReportByDay: 40 } })).rejects.toThrow(/service levels/);
-    await expect(svc.addContract(cm, { ...bad, posts: null, bond: { amount: 5000, ref: '', expiresOn: addDays(TODAY, 400) } })).rejects.toThrow(/bond/);
+    await expect(
+      svc.addContract(cm, { ...bad, posts: null, bond: { amount: 5000, ref: '', expiresOn: addDays(TODAY, 400) } }),
+    ).rejects.toThrow(/bond/);
     await expect(svc.addContract(cm, { ...bad, posts: null, proof: [] })).rejects.toThrow(/letter of award/);
     const c = await svc.addContract(cm, {
       ...bad,
@@ -101,8 +113,22 @@ describe('Contracts for real use', () => {
     expect(it.log!.map((l) => l.status)).toEqual(['done', 'open']);
     expect((await svc.contractProof(coo, c.id)).docs.length).toBe(3);
     // The company manager may add a client-specific item; nobody else.
-    await expect(svc.addMobItem(ae, c.id, { workstream: 'W4', label: 'Client induction for guards', dueOn: TODAY, critical: true, owner: 'operations' })).rejects.toBeInstanceOf(AccessDenied);
-    const added = await svc.addMobItem(cm, c.id, { workstream: 'W4', label: 'Client induction for guards', dueOn: TODAY, critical: true, owner: 'operations' });
+    await expect(
+      svc.addMobItem(ae, c.id, {
+        workstream: 'W4',
+        label: 'Client induction for guards',
+        dueOn: TODAY,
+        critical: true,
+        owner: 'operations',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    const added = await svc.addMobItem(cm, c.id, {
+      workstream: 'W4',
+      label: 'Client induction for guards',
+      dueOn: TODAY,
+      critical: true,
+      owner: 'operations',
+    });
     expect(added.mobilisation.at(-1)).toMatchObject({ extra: true, critical: true, round: 1 });
   });
 
@@ -115,11 +141,17 @@ describe('Contracts for real use', () => {
     expect(row.checks!.client_contacts.ok).toBe(false);
     const contacts = c.mobilisation.find((i) => i.auto === 'client_contacts')!;
     await expect(svc.setMobItem(ae, c.id, contacts.id, 'done', '')).rejects.toThrow(/Not yet: Add in the client file/);
-    for (const [role, name] of [['decision', 'Pengurus Ujian'], ['site', 'Penyelia Ujian'], ['finance', 'Akaun Ujian']] as const)
+    for (const [role, name] of [
+      ['decision', 'Pengurus Ujian'],
+      ['site', 'Penyelia Ujian'],
+      ['finance', 'Akaun Ujian'],
+    ] as const)
       await svc.addClientPerson(cm, acct.id, { name, position: 'Test', role, phone: '0312345678', email: '', main: role === 'decision' });
     await svc.setMobItem(ae, c.id, contacts.id, 'done', '');
     // Roster: make every first-week shift at the site filled by one guard, then block that guard.
-    const shifts = (await store.list('shifts', { companyId: 'co-sasa' })).filter((s) => s.siteId === acct.siteIds[0] && s.date >= addDays(TODAY, 1) && s.date <= addDays(TODAY, 7));
+    const shifts = (await store.list('shifts', { companyId: 'co-sasa' })).filter(
+      (s) => s.siteId === acct.siteIds[0] && s.date >= addDays(TODAY, 1) && s.date <= addDays(TODAY, 7),
+    );
     expect(shifts.length).toBeGreaterThan(0);
     const guard = shifts.find((s) => s.personId)!.personId!;
     for (const s of shifts) await store.update('shifts', s.id, { personId: guard });
@@ -152,12 +184,19 @@ describe('Contracts for real use', () => {
       posts: sitePosts.map((p) => ({ postId: p.id, duties: 'Check every vehicle and visitor pass at this post (mock).' })),
     });
     await expect(svc.setMobItem(ae, c.id, ai.id, 'done', '')).rejects.toThrow(/not signed by the client/);
-    await svc.clientQuality.instructionsAct(ae, 'client_signed', { siteId: acct.siteIds[0], name: 'Encik Pelanggan (mock)', role: 'Facility manager', on: TODAY, ref: 'File AI-1 (mock)' });
+    await svc.clientQuality.instructionsAct(ae, 'client_signed', {
+      siteId: acct.siteIds[0],
+      name: 'Encik Pelanggan (mock)',
+      role: 'Facility manager',
+      on: TODAY,
+      ref: 'File AI-1 (mock)',
+    });
     await svc.setMobItem(ae, c.id, ai.id, 'done', '');
     // Every other critical item with proof; the rest accepted for a while by the company manager.
     await svc.contractStep(cm, c.id, 'mobilise');
     let cur = (await store.get('contracts', c.id))!;
-    for (const i of cur.mobilisation.filter((x) => x.critical && x.status !== 'done')) await svc.setMobItem(ae, c.id, i.id, 'done', '', null, [doc()]);
+    for (const i of cur.mobilisation.filter((x) => x.critical && x.status !== 'done'))
+      await svc.setMobItem(ae, c.id, i.id, 'done', '', null, [doc()]);
     cur = (await store.get('contracts', c.id))!;
     for (const i of cur.mobilisation.filter((x) => !x.critical && x.status === 'open' && x.offset <= 0))
       await svc.setMobItem(cm, c.id, i.id, 'risk_accepted', 'Arrives in the first week', addDays(TODAY, 10));
@@ -171,13 +210,18 @@ describe('Contracts for real use', () => {
 
   it('opens an expansion round for a material variation, which needs its own Ready-to-Operate', async () => {
     const { svc, store, cm, ae, acct } = await setup();
-    const live = (await svc.contracts(cm)).rows.find((r) => r.contract.state === 'active' && r.contract.clientAccountId === acct.id)!.contract;
+    const live = (await svc.contracts(cm)).rows.find(
+      (r) => r.contract.state === 'active' && r.contract.clientAccountId === acct.id,
+    )!.contract;
     const sites = (await svc.contracts(cm)).canAdd[0].sites;
     const extra = sites.find((s) => !live.siteIds.includes(s.id) && !s.armed)!;
     const v = {
       effectiveFrom: addDays(TODAY, 7),
       billingMethod: live.versions.at(-1)!.billingMethod,
-      posts: [...live.versions.at(-1)!.posts, { postId: null, label: 'New block gate', guards: 1, hoursPerDay: 12, armed: false, rate: 11 }],
+      posts: [
+        ...live.versions.at(-1)!.posts,
+        { postId: null, label: 'New block gate', guards: 1, hoursPerDay: 12, armed: false, rate: 11 },
+      ],
       fixedFee: null,
       signedRef: 'SASA/VAR/77',
       reason: 'Second building added',
@@ -201,31 +245,46 @@ describe('Contracts for real use', () => {
     await expect(svc.certifyContractRound(cm, live.id, 2)).rejects.toThrow(/Not ready/);
     await expect(svc.certifyContractRound(ae, live.id, 2)).rejects.toBeInstanceOf(AccessDenied);
     // The same reference twice is refused.
-    await expect(svc.addContractVariation(cm, live.id, { ...v, effectiveFrom: addDays(TODAY, 8), proof: [doc()] })).rejects.toThrow(/already recorded/);
+    await expect(svc.addContractVariation(cm, live.id, { ...v, effectiveFrom: addDays(TODAY, 8), proof: [doc()] })).rejects.toThrow(
+      /already recorded/,
+    );
   });
 
   it('moves the end date by a signed renewal, here or from the renewal signed in Clients', async () => {
     const { svc, store, cm, ae, acct } = await setup();
     const ends = addDays(TODAY, 50);
-    const live = (await store.list('contracts', { companyId: 'co-sasa' })).find((c) => c.clientAccountId === acct.id && c.state === 'active')!;
+    const live = (await store.list('contracts', { companyId: 'co-sasa' })).find(
+      (c) => c.clientAccountId === acct.id && c.state === 'active',
+    )!;
     await store.update('contracts', live.id, { endOn: ends });
     await store.update('clientAccounts', acct.id, { contractEndsOn: ends });
     await svc.decideClientRenewal(cm, acct.id, { choice: 'renew', pricePct: 0, reason: 'Good client' });
     await svc.sendClientRenewalOffer(ae, acct.id, [doc('offer')]);
-    await svc.answerClientRenewal(ae, acct.id, { choice: 'accepted', note: 'Two years', newEndsOn: addDays(TODAY, 780), proof: [doc('signed renewal')] });
+    await svc.answerClientRenewal(ae, acct.id, {
+      choice: 'accepted',
+      note: 'Two years',
+      newEndsOn: addDays(TODAY, 780),
+      proof: [doc('signed renewal')],
+    });
     const c = (await store.get('contracts', live.id))!;
     expect(c.endOn).toBe(addDays(TODAY, 780));
     expect(c.renewals!.at(-1)).toMatchObject({ via: 'clients', fromEndOn: ends, toEndOn: addDays(TODAY, 780) });
     expect((await svc.crmClient(cm, acct.id)).issues.some((i) => /still ends/.test(i.what))).toBe(false);
     // Recorded here: needs the copy and a later date; the client follows.
-    await expect(svc.renewContract(cm, live.id, { newEndOn: addDays(TODAY, 700), signedRef: 'R2', proof: [doc()] })).rejects.toThrow(/after/);
+    await expect(svc.renewContract(cm, live.id, { newEndOn: addDays(TODAY, 700), signedRef: 'R2', proof: [doc()] })).rejects.toThrow(
+      /after/,
+    );
     await expect(svc.renewContract(cm, live.id, { newEndOn: addDays(TODAY, 900), signedRef: 'R2', proof: [] })).rejects.toThrow(/copy/);
-    await expect(svc.renewContract(ae, live.id, { newEndOn: addDays(TODAY, 900), signedRef: 'R2', proof: [doc()] })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.renewContract(ae, live.id, { newEndOn: addDays(TODAY, 900), signedRef: 'R2', proof: [doc()] })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     const r = await svc.renewContract(cm, live.id, { newEndOn: addDays(TODAY, 900), signedRef: 'R2', proof: [doc()] });
     expect(r.endOn).toBe(addDays(TODAY, 900));
     expect((await store.get('clientAccounts', acct.id))!.contractEndsOn).toBe(addDays(TODAY, 900));
     // The same signed renewal cannot be recorded twice.
-    await expect(svc.renewContract(cm, live.id, { newEndOn: addDays(TODAY, 1200), signedRef: 'r2', proof: [doc()] })).rejects.toThrow(/already recorded/);
+    await expect(svc.renewContract(cm, live.id, { newEndOn: addDays(TODAY, 1200), signedRef: 'r2', proof: [doc()] })).rejects.toThrow(
+      /already recorded/,
+    );
   });
 
   it('ties a contract recorded without a client to the client in Clients', async () => {
@@ -255,7 +314,10 @@ describe('Contracts review fixes (5 Nov 2026)', () => {
 
     const site = acct.siteIds[0];
     await expect(
-      svc.addContract(cm, { ...input(acct.id, site, 'SASA/FIX/1'), posts: [{ postId: 'post-not-here', label: 'Gate', guards: 1, hoursPerDay: 12, rate: 10 }] }),
+      svc.addContract(cm, {
+        ...input(acct.id, site, 'SASA/FIX/1'),
+        posts: [{ postId: 'post-not-here', label: 'Gate', guards: 1, hoursPerDay: 12, rate: 10 }],
+      }),
     ).rejects.toThrow(/not at the chosen sites/);
     const c = await svc.addContract(cm, input(acct.id, site, 'SASA/FIX/2'));
     const item = c.mobilisation.find((i) => !i.critical && i.status === 'open')!;

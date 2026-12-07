@@ -1,13 +1,12 @@
-import { contractBilling } from "./contracts";
-import { addDays } from "./time";
-import type { Company } from "./types";
-import type { Contract } from "./types";
-import type { ClientAccount } from "./types";
-import type { FinAgeing } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { SalesLead } from "./types";
-
+import { contractBilling } from './contracts';
+import { addDays } from './time';
+import type { Company } from './types';
+import type { Contract } from './types';
+import type { ClientAccount } from './types';
+import type { FinAgeing } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { SalesLead } from './types';
 
 export interface GrowthCompany {
   companyId: Id;
@@ -122,17 +121,24 @@ export function growthPanel(i: GrowthInput): GrowthPanel {
     const prevLive = mine.filter((c) => billingIn(c, prev));
     const recorded = mine.length > 0;
     const contractValue = recorded ? r2(nowLive.reduce((n, c) => n + runRate(c, month, i.daysPerMonthM1), 0)) : null;
-    const contractValuePrev = recorded && prevLive.length ? r2(prevLive.reduce((n, c) => n + runRate(c, prev, i.daysPerMonthM1), 0)) : recorded ? 0 : null;
+    const contractValuePrev =
+      recorded && prevLive.length ? r2(prevLive.reduce((n, c) => n + runRate(c, prev, i.daysPerMonthM1), 0)) : recorded ? 0 : null;
     const changePct =
       contractValue != null && contractValuePrev ? Math.round(((contractValue - contractValuePrev) / contractValuePrev) * 1000) / 10 : null;
     // A live contract ending within 90 days whose end is still the planned end (no early termination recorded).
     const ending = nowLive.filter((c) => c.state !== 'terminated' && !c.endedOn && c.endOn >= i.today && c.endOn <= in90);
-    const ending90 = recorded ? { count: ending.length, monthly: r2(ending.reduce((n, c) => n + runRate(c, month, i.daysPerMonthM1), 0)) } : null;
+    const ending90 = recorded
+      ? { count: ending.length, monthly: r2(ending.reduce((n, c) => n + runRate(c, month, i.daysPerMonthM1), 0)) }
+      : null;
 
     const leads = i.leads.filter((l) => l.companyId === co.id);
     const open = leads.filter((l) => l.stage !== 'won' && l.stage !== 'lost' && l.stage !== 'dropped');
     const pipeline = leads.length
-      ? { count: open.length, monthly: r2(open.reduce((n, l) => n + (l.estMonthly ?? 0), 0)), unpriced: open.filter((l) => l.estMonthly == null).length }
+      ? {
+          count: open.length,
+          monthly: r2(open.reduce((n, l) => n + (l.estMonthly ?? 0), 0)),
+          unpriced: open.filter((l) => l.estMonthly == null).length,
+        }
       : null;
 
     // Last month's invoice against what the contract bills (same test as the Contracts screen: off by more than RM10
@@ -169,14 +175,31 @@ export function growthPanel(i: GrowthInput): GrowthPanel {
     let collectionNote = 'No debtor ageing recorded by Finance yet (SQL Account)';
     if (age) {
       const debtors = age.ar.current + age.ar.d1to30 + age.ar.d31to60 + age.ar.d61to90 + age.ar.over90;
-      const base = recorded ? i.contracts.filter((c) => c.companyId === co.id && billingIn(c, age.period)).reduce((n, c) => n + monthValue(c, age.period, i.daysPerMonthM1), 0) : 0;
+      const base = recorded
+        ? i.contracts
+            .filter((c) => c.companyId === co.id && billingIn(c, age.period))
+            .reduce((n, c) => n + monthValue(c, age.period, i.daysPerMonthM1), 0)
+        : 0;
       if (base > 0) {
         collectionDays = Math.round((debtors / base) * 30);
         collection = { period: age.period, debtors: r2(debtors), billing: r2(base) };
         collectionNote = `Ageing ${age.period}${age.reviewed ? ', reviewed' : ', not yet reviewed'}`;
       } else collectionNote = `Ageing ${age.period} recorded, but no contract value for that month to compare`;
     }
-    return { companyId: co.id, companyName: co.name, contractValue, contractValuePrev, changePct, ending90, pipeline, billing, unfilled7, collectionDays, collectionNote, collection };
+    return {
+      companyId: co.id,
+      companyName: co.name,
+      contractValue,
+      contractValuePrev,
+      changePct,
+      ending90,
+      pipeline,
+      billing,
+      unfilled7,
+      collectionDays,
+      collectionNote,
+      collection,
+    };
   });
 
   const sum = (f: (r: GrowthCompany) => number | null | undefined) => rows.reduce((n, r) => n + (f(r) ?? 0), 0);
@@ -194,7 +217,7 @@ export function growthPanel(i: GrowthInput): GrowthPanel {
   const withEnding = rows.filter((r) => r.ending90 != null);
   const withPipeline = rows.filter((r) => r.pipeline != null);
   const withBilling = rows.filter((r) => r.billing != null);
-  const known = <T,>(of: GrowthCompany[], v: T) => (of.length ? v : null);
+  const known = <T>(of: GrowthCompany[], v: T) => (of.length ? v : null);
   return {
     month,
     prevMonth: prev,
@@ -203,13 +226,25 @@ export function growthPanel(i: GrowthInput): GrowthPanel {
       contractValue: gNow,
       contractValuePrev: gPrevSame,
       changePct: gPrevSame && gNowSame != null ? Math.round(((gNowSame - gPrevSame) / gPrevSame) * 1000) / 10 : null,
-      ending90Count: known(withEnding, sum((r) => r.ending90?.count)),
+      ending90Count: known(
+        withEnding,
+        sum((r) => r.ending90?.count),
+      ),
       ending90Monthly: known(withEnding, r2(sum((r) => r.ending90?.monthly))),
-      pipelineCount: known(withPipeline, sum((r) => r.pipeline?.count)),
+      pipelineCount: known(
+        withPipeline,
+        sum((r) => r.pipeline?.count),
+      ),
       pipelineMonthly: known(withPipeline, r2(sum((r) => r.pipeline?.monthly))),
       underBilled: known(withBilling, r2(sum((r) => r.billing?.underBilled))),
-      underContracts: known(withBilling, sum((r) => r.billing?.underContracts)),
-      missingInvoices: known(withBilling, sum((r) => r.billing?.missing)),
+      underContracts: known(
+        withBilling,
+        sum((r) => r.billing?.underContracts),
+      ),
+      missingInvoices: known(
+        withBilling,
+        sum((r) => r.billing?.missing),
+      ),
       unfilled7: roster.length ? sum((r) => r.unfilled7) : null,
       collectionDays: gBilling > 0 ? Math.round((gDebtors / gBilling) * 30) : null,
       known: {
@@ -227,7 +262,16 @@ export function growthPanel(i: GrowthInput): GrowthPanel {
 /** Site margin summary from the Operations monitors' site profit and loss (government and private sectors). */
 export interface GrowthMargin {
   month: string;
-  sectors: { sector: 'government' | 'private'; sites: number; known: number; lossSites: number; revenue: number; margin: number; marginPct: number | null; error?: string }[];
+  sectors: {
+    sector: 'government' | 'private';
+    sites: number;
+    known: number;
+    lossSites: number;
+    revenue: number;
+    margin: number;
+    marginPct: number | null;
+    error?: string;
+  }[];
 }
 
 export function marginSummary(

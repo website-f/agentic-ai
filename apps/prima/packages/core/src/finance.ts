@@ -1,76 +1,75 @@
-import { eInvoiceRefOf } from "./einvoice-qr";
-import { AccessDenied, actsAsCoo } from "./access";
+import { eInvoiceRefOf } from './einvoice-qr';
+import { AccessDenied, actsAsCoo } from './access';
 import { sqlCloseBlockers, sqlEnqueue, sqlPvPayload } from './sql-posting';
-import { GROUP_EMPLOYER_ID } from "./access";
-import { centralEmployerName } from "./access";
-import { isActHead } from "./access";
-import { tenantCompanyIds } from "./access";
-import { periodEnd } from "./payroll";
-import { RULES } from "./rules";
-import type { Store } from "./store";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import { dateOf } from "./time";
-import { fromMs } from "./time";
-import { toMs } from "./time";
-import { FIN_PLAN_LINES } from "./types";
-import type { PurRequest } from "./types";
-import type { PurSupplier } from "./types";
-import type { Contract } from "./types";
-import type { FinApprover } from "./types";
-import type { FinSubject } from "./types";
-import type { FinArCase } from "./types";
-import type { FinBankAccount } from "./types";
-import type { FinClose } from "./types";
-import type { FinExternalApproval } from "./types";
-import type { FinPackItem } from "./types";
-import type { FinPackKind } from "./types";
-import type { FinPayeeKind } from "./types";
-import type { FinPayment } from "./types";
-import type { FinBankRec } from "./types";
-import type { FinLedgerLine } from "./types";
-import type { FinSettingsValues } from "./types";
-import type { FinApprovalMethod } from "./types";
-import type { FinPlanLine } from "./types";
-import type { FinRequest } from "./types";
-import type { FinStatement } from "./types";
-import type { FinStatus } from "./types";
-import type { FinStep } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { User } from "./types";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { RefusedAfterSave } from "./service";
-import type { HomeItem } from "./service";
-import { finRegularExceptions } from "./finance-regular";
-import { finAmActor } from "./finance-payouts";
-import { finSetAmDelegation } from "./finance-payouts";
-import { finSettingsConfirmedNow } from "./finance-payouts";
-import { FIN_CONFIRM_BY } from "./finance-payouts";
-import { FIN_AM_LEVELS } from "./finance-payouts";
-import { FIN_AM_LEVEL_LABEL } from "./finance-payouts";
-import type { FinSettingsConfirmation } from "./finance-payouts";
-import { finPayoutExceptions } from "./finance-payouts";
-import { finRegularForPayment } from "./finance-regular";
-import { finRegularLink } from "./finance-regular";
-import { finCashExceptions } from "./finance-cash";
-import { finDuplicateAcross } from "./finance-cash";
-import { finMandateOf } from "./finance-cash";
-import { finMandateRelease } from "./finance-cash";
-import { finPettyFreeTopUp } from "./finance-cash";
-import { finBillingDue } from "./finance-billing";
-import { finMoneyInExceptions } from "./finance-billing";
-import { finStampExceptions } from "./finance-stamp";
-import { finDailyCashExceptions } from "./finance-daily-cash";
-import { finYearEndExceptions } from "./finance-yearend";
-import { finSupplierStatementExceptions } from "./finance-supplier-statements";
-import { finIcExceptions } from "./finance-intercompany";
-import { finIcPairs } from "./finance-intercompany";
-import { FIN_FS_LABELS } from "./finance-ledger";
-import { finFsTests } from "./finance-ledger";
-
+import { GROUP_EMPLOYER_ID } from './access';
+import { centralEmployerName } from './access';
+import { isActHead } from './access';
+import { tenantCompanyIds } from './access';
+import { periodEnd } from './payroll';
+import { RULES } from './rules';
+import type { Store } from './store';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import { dateOf } from './time';
+import { fromMs } from './time';
+import { toMs } from './time';
+import { FIN_PLAN_LINES } from './types';
+import type { PurRequest } from './types';
+import type { PurSupplier } from './types';
+import type { Contract } from './types';
+import type { FinApprover } from './types';
+import type { FinSubject } from './types';
+import type { FinArCase } from './types';
+import type { FinBankAccount } from './types';
+import type { FinClose } from './types';
+import type { FinExternalApproval } from './types';
+import type { FinPackItem } from './types';
+import type { FinPackKind } from './types';
+import type { FinPayeeKind } from './types';
+import type { FinPayment } from './types';
+import type { FinBankRec } from './types';
+import type { FinLedgerLine } from './types';
+import type { FinSettingsValues } from './types';
+import type { FinApprovalMethod } from './types';
+import type { FinPlanLine } from './types';
+import type { FinRequest } from './types';
+import type { FinStatement } from './types';
+import type { FinStatus } from './types';
+import type { FinStep } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { User } from './types';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { RefusedAfterSave } from './service';
+import type { HomeItem } from './service';
+import { finRegularExceptions } from './finance-regular';
+import { finAmActor } from './finance-payouts';
+import { finSetAmDelegation } from './finance-payouts';
+import { finSettingsConfirmedNow } from './finance-payouts';
+import { FIN_CONFIRM_BY } from './finance-payouts';
+import { FIN_AM_LEVELS } from './finance-payouts';
+import { FIN_AM_LEVEL_LABEL } from './finance-payouts';
+import type { FinSettingsConfirmation } from './finance-payouts';
+import { finPayoutExceptions } from './finance-payouts';
+import { finRegularForPayment } from './finance-regular';
+import { finRegularLink } from './finance-regular';
+import { finCashExceptions } from './finance-cash';
+import { finDuplicateAcross } from './finance-cash';
+import { finMandateOf } from './finance-cash';
+import { finMandateRelease } from './finance-cash';
+import { finPettyFreeTopUp } from './finance-cash';
+import { finBillingDue } from './finance-billing';
+import { finMoneyInExceptions } from './finance-billing';
+import { finStampExceptions } from './finance-stamp';
+import { finDailyCashExceptions } from './finance-daily-cash';
+import { finYearEndExceptions } from './finance-yearend';
+import { finSupplierStatementExceptions } from './finance-supplier-statements';
+import { finIcExceptions } from './finance-intercompany';
+import { finIcPairs } from './finance-intercompany';
+import { FIN_FS_LABELS } from './finance-ledger';
+import { finFsTests } from './finance-ledger';
 
 export const FIN_PAYEE_KINDS: FinPayeeKind[] = ['supplier', 'statutory', 'payroll', 'tax', 'intercompany', 'other'];
 /** Tests that must be exactly RM0.00 before a close is approved (V6). */
@@ -85,7 +84,10 @@ export const FIN_ZERO_TESTS = ['FS-01', 'FS-02', 'FS-06'];
  */
 export function inFinanceRollout(user: User): boolean {
   if (user.integration || user.role !== 'pwvsb_officer') return false;
-  return user.leadership === 'finance_director' || (user.department === 'finance' && ((user.financeTeam != null && !!user.financeRole) || !!user.financeAccountManager));
+  return (
+    user.leadership === 'finance_director' ||
+    (user.department === 'finance' && ((user.financeTeam != null && !!user.financeRole) || !!user.financeAccountManager))
+  );
 }
 
 /** What a person may do in Finance. 'viewer' is the Chairman, the Vice Chairman and the ACT head: they look, never act. */
@@ -168,7 +170,9 @@ export function requireComment(text: unknown, what = 'approve'): string {
 export function requireReason(text: unknown, what: string): string {
   const t = typeof text === 'string' ? text.trim() : '';
   if (t.length < RULES.financePayments.value.reasonMin)
-    throw new BadRequest(`Say why you ${what} (at least ${RULES.financePayments.value.reasonMin} characters), so the preparer knows what to fix.`);
+    throw new BadRequest(
+      `Say why you ${what} (at least ${RULES.financePayments.value.reasonMin} characters), so the preparer knows what to fix.`,
+    );
   return t.slice(0, 500);
 }
 
@@ -267,7 +271,13 @@ export function finYearEndRules(s: Partial<FinSettingsValues> = {}) {
   return {
     ...RULES.financeYearEnd.value,
     initialPct: v.yeInitialPct,
-    annualPct: { general: v.yeAnnualGeneralPct, heavy_vehicle: v.yeAnnualHeavyVehiclePct, office: v.yeAnnualOfficePct, computer: v.yeAnnualComputerPct, motor_car: v.yeAnnualMotorCarPct },
+    annualPct: {
+      general: v.yeAnnualGeneralPct,
+      heavy_vehicle: v.yeAnnualHeavyVehiclePct,
+      office: v.yeAnnualOfficePct,
+      computer: v.yeAnnualComputerPct,
+      motor_car: v.yeAnnualMotorCarPct,
+    },
     smallValueMax: v.yeSmallValueMax,
     smallValueCap: v.yeSmallValueCap,
     motorCarCapNew: v.yeMotorCarCapNew,
@@ -324,7 +334,23 @@ export const FIN_SETTING_LIMITS: Record<Exclude<keyof FinSettingsValues, 'selfBi
 };
 
 /** Settings values the Finance Director may give with cents or decimals; every other setting is a whole number. */
-export const FIN_SETTING_DECIMALS = ['varianceMinRm', 'sstThreshold', 'variancePct', 'pettyVoucherMax', 'pettyFloatMax', 'ceoNoticeFrom', 'icExplainMax', 'yeSmallValueMax', 'yeSmallValueCap', 'yeMotorCarCapNew', 'yeMotorCarCapOther', 'yeSmePaidUpMax', 'yeSmeIncomeMax', 'regularHighPct', 'regularLowPct'];
+export const FIN_SETTING_DECIMALS = [
+  'varianceMinRm',
+  'sstThreshold',
+  'variancePct',
+  'pettyVoucherMax',
+  'pettyFloatMax',
+  'ceoNoticeFrom',
+  'icExplainMax',
+  'yeSmallValueMax',
+  'yeSmallValueCap',
+  'yeMotorCarCapNew',
+  'yeMotorCarCapOther',
+  'yeSmePaidUpMax',
+  'yeSmeIncomeMax',
+  'regularHighPct',
+  'regularLowPct',
+];
 
 /** Finance 27 M2 (Fauzan, 2 Nov 2026: "FY ends 31 Dec"): every new company Finance record starts with this year end. */
 export const FIN_DEFAULT_YEAR_END = '12-31';
@@ -336,7 +362,8 @@ export function finYearEndValue(v: unknown): string {
   const mm = m ? Number(m[1]) : 0;
   const dd = m ? Number(m[2]) : 0;
   const days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  if (!m || mm < 1 || mm > 12 || dd < 1 || dd > days[mm - 1]) throw new BadRequest('Year end: a day of the year as MM-DD, for example 12-31.');
+  if (!m || mm < 1 || mm > 12 || dd < 1 || dd > days[mm - 1])
+    throw new BadRequest('Year end: a day of the year as MM-DD, for example 12-31.');
   return t;
 }
 
@@ -364,7 +391,12 @@ function nextMonthDay(period: string, day: number): IsoDate {
 }
 
 /** The items a bank pack and a payment pack hold for one month. */
-export function finPackTemplate(f: Pick<FinStatus, 'banks'>, pack: 'bank' | 'payment' | 'monthly', period: string, s: FinSettingsValues = finDefaults()): FinPackItem[] {
+export function finPackTemplate(
+  f: Pick<FinStatus, 'banks'>,
+  pack: 'bank' | 'payment' | 'monthly',
+  period: string,
+  s: FinSettingsValues = finDefaults(),
+): FinPackItem[] {
   const r = s;
   const base = { status: 'todo' as const, by: null, at: null, period };
   if (pack === 'bank') {
@@ -372,7 +404,12 @@ export function finPackTemplate(f: Pick<FinStatus, 'banks'>, pack: 'bank' | 'pay
     return [
       ...f.banks.flatMap((b) => [
         { ...base, id: `bank-${period}-stmt-${b.id}`, label: `Bank statement, ${b.bank} ${b.accountMasked}, ${period}`, dueOn },
-        { ...base, id: `bank-${period}-rec-${b.id}`, label: `SQL Account bank reconciliation, ${b.bank} ${b.accountMasked}, ${period}`, dueOn },
+        {
+          ...base,
+          id: `bank-${period}-rec-${b.id}`,
+          label: `SQL Account bank reconciliation, ${b.bank} ${b.accountMasked}, ${period}`,
+          dueOn,
+        },
       ]),
       { ...base, id: `bank-${period}-open`, label: `Unpresented cheques and uncredited deposits, ${period}`, dueOn },
       { ...base, id: `bank-${period}-signed`, label: `Signed reconciliation summary for every account, ${period}`, dueOn },
@@ -414,7 +451,11 @@ export function finCashNeed(f: FinStatus, today: IsoDate) {
   return f.banks.map((b) => {
     const st = [...(f.statements ?? [])].filter((x) => x.bankId === b.id).sort((x, y) => y.period.localeCompare(x.period))[0] ?? null;
     const asOf = st ? periodEnd(st.period) : null;
-    const after = st ? (f.payments ?? []).filter((p) => p.bankId === b.id && p.status === 'released' && !!p.releasedOn && p.releasedOn > asOf!).reduce((n, p) => n + p.amount, 0) : 0;
+    const after = st
+      ? (f.payments ?? [])
+          .filter((p) => p.bankId === b.id && p.status === 'released' && !!p.releasedOn && p.releasedOn > asOf!)
+          .reduce((n, p) => n + p.amount, 0)
+      : 0;
     const balance = st ? Math.round((st.closing - after) * 100) / 100 : null;
     const open = (f.payments ?? []).filter((p) => p.bankId === b.id && p.status === 'approved');
     const due7 = Math.round(open.filter((p) => p.dueOn <= in7).reduce((n, p) => n + p.amount, 0) * 100) / 100;
@@ -437,7 +478,10 @@ export function finCashNeed(f: FinStatus, today: IsoDate) {
  * spent or committed: actuals for closed months plus Prima payments on that line due in months without actuals (not
  * cancelled). Over budget is a warning for the reviewer and the approver, never a block or an approval.
  */
-export function finBudgetCheck(f: FinStatus, p: FinPayment): { line: FinPlanLine; year: number; budget: number; committed: number; over: number } | null {
+export function finBudgetCheck(
+  f: FinStatus,
+  p: FinPayment,
+): { line: FinPlanLine; year: number; budget: number; committed: number; over: number } | null {
   if (!p.budgetLine) return null;
   const year = Number(p.dueOn.slice(0, 4));
   const plan = (f.plans ?? []).find((x) => x.year === year && x.budget.status === 'approved');
@@ -447,7 +491,11 @@ export function finBudgetCheck(f: FinStatus, p: FinPayment): { line: FinPlanLine
   const actuals = plan.actuals[line] ?? [];
   const actualSpent = actuals.reduce<number>((n, x) => n + (x ?? 0), 0);
   const open = (f.payments ?? []).filter(
-    (x) => x.budgetLine === line && x.status !== 'cancelled' && Number(x.dueOn.slice(0, 4)) === year && actuals[Number(x.dueOn.slice(5, 7)) - 1] == null,
+    (x) =>
+      x.budgetLine === line &&
+      x.status !== 'cancelled' &&
+      Number(x.dueOn.slice(0, 4)) === year &&
+      actuals[Number(x.dueOn.slice(5, 7)) - 1] == null,
   );
   const committed = Math.round((actualSpent + open.reduce((n, x) => n + x.amount, 0)) * 100) / 100;
   return { line, year, budget, committed, over: Math.max(0, Math.round((committed - budget) * 100) / 100) };
@@ -478,7 +526,11 @@ const fpKey = (lines: string[]) => {
   for (const ch of lines.join('\n')) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0;
   return h.toString(16);
 };
-const fill = (lines: string[], by: (Id | null | undefined)[]): FinPackFill => ({ lines, by: [...new Set(by.filter((x): x is Id => !!x))], key: fpKey(lines) });
+const fill = (lines: string[], by: (Id | null | undefined)[]): FinPackFill => ({
+  lines,
+  by: [...new Set(by.filter((x): x is Id => !!x))],
+  key: fpKey(lines),
+});
 
 export function finPackAuto(f: FinStatus, pack: FinPackKind, period: string, now: IsoDateTime): Map<Id, FinPackFill> {
   const out = new Map<Id, FinPackFill>();
@@ -487,18 +539,40 @@ export function finPackAuto(f: FinStatus, pack: FinPackKind, period: string, now
     const recBy: Id[] = [];
     for (const b of f.banks) {
       const st = (f.statements ?? []).find((x) => x.bankId === b.id && x.period === period);
-      if (st) out.set(`bank-${period}-stmt-${b.id}`, fill([`Statement loaded by ${st.loaded.by} (${st.loaded.source}), opening RM${st.opening.toFixed(2)}, closing RM${st.closing.toFixed(2)}, ${st.lines.length} lines, version ${st.version ?? 1}`], [st.loaded.byId]));
+      if (st)
+        out.set(
+          `bank-${period}-stmt-${b.id}`,
+          fill(
+            [
+              `Statement loaded by ${st.loaded.by} (${st.loaded.source}), opening RM${st.opening.toFixed(2)}, closing RM${st.closing.toFixed(2)}, ${st.lines.length} lines, version ${st.version ?? 1}`,
+            ],
+            [st.loaded.byId],
+          ),
+        );
       const rec = (f.bankRecs ?? []).find((x) => x.bankId === b.id && x.period === period);
       const rst = rec ? (f.statements ?? []).find((x) => x.id === rec.statementId) : null;
       const res = rec && rst ? finBankRecResult(rst, rec, now) : null;
-      const good = !!rec && !!res && !finBankRecStale(f, rec) && Math.abs(res.difference) < 0.005 && !res.unexplained.length && !!rec.reviewed;
+      const good =
+        !!rec && !!res && !finBankRecStale(f, rec) && Math.abs(res.difference) < 0.005 && !res.unexplained.length && !!rec.reviewed;
       if (good) {
         const by = [...(rec!.contributors ?? [rec!.run.byId]), rec!.reviewed!.byId];
         recBy.push(...by);
-        out.set(`bank-${period}-rec-${b.id}`, fill([`Prima reconciliation balanced to RM0.00 (revision ${rec!.rev ?? 1}), run by ${rec!.run.by}, reviewed by ${rec!.reviewed!.by}: ${rec!.reviewed!.comment}`], by));
+        out.set(
+          `bank-${period}-rec-${b.id}`,
+          fill(
+            [
+              `Prima reconciliation balanced to RM0.00 (revision ${rec!.rev ?? 1}), run by ${rec!.run.by}, reviewed by ${rec!.reviewed!.by}: ${rec!.reviewed!.comment}`,
+            ],
+            by,
+          ),
+        );
       } else allRecs = false;
     }
-    if (f.banks.length && allRecs) out.set(`bank-${period}-open`, fill(['Payments not yet presented and deposits not yet credited, as listed in each balanced Prima reconciliation'], recBy));
+    if (f.banks.length && allRecs)
+      out.set(
+        `bank-${period}-open`,
+        fill(['Payments not yet presented and deposits not yet credited, as listed in each balanced Prima reconciliation'], recBy),
+      );
     return out;
   }
   if (pack === 'payment') {
@@ -517,16 +591,38 @@ export function finPackAuto(f: FinStatus, pack: FinPackKind, period: string, now
             by,
           ),
         );
-      if (released.every((p) => p.bankRef)) out.set(`pay-${period}-release`, fill(released.map((p) => `${p.id}: bank reference ${p.bankRef}, released ${p.releasedOn}`), by));
+      if (released.every((p) => p.bankRef))
+        out.set(
+          `pay-${period}-release`,
+          fill(
+            released.map((p) => `${p.id}: bank reference ${p.bankRef}, released ${p.releasedOn}`),
+            by,
+          ),
+        );
     }
     return out;
   }
   if (pack === 'monthly') {
     const age = (f.ageing ?? []).find((x) => x.period === period);
-    if (age?.reviewed) out.set(`mon-${period}-ageing`, fill([`Ageing from ${age.source}, reviewed by ${age.reviewed.by}: ${age.reviewed.comment}`], [age.prepared.byId, age.reviewed.byId]));
+    if (age?.reviewed)
+      out.set(
+        `mon-${period}-ageing`,
+        fill(
+          [`Ageing from ${age.source}, reviewed by ${age.reviewed.by}: ${age.reviewed.comment}`],
+          [age.prepared.byId, age.reviewed.byId],
+        ),
+      );
     const ret = (f.sst?.returns ?? []).find((r) => r.to === period);
     if (ret?.reviewed && ret.filed)
-      out.set(`mon-${period}-sst`, fill([`SST-02 ${ret.from} to ${ret.to}: declared RM${ret.declared.toFixed(2)}, reviewed by ${ret.reviewed.by}, filed ${ret.filed.filedOn} (ack ${ret.filed.ackRef})`], [ret.prepared.byId, ret.reviewed.byId, ret.filed.byId]));
+      out.set(
+        `mon-${period}-sst`,
+        fill(
+          [
+            `SST-02 ${ret.from} to ${ret.to}: declared RM${ret.declared.toFixed(2)}, reviewed by ${ret.reviewed.by}, filed ${ret.filed.filedOn} (ack ${ret.filed.ackRef})`,
+          ],
+          [ret.prepared.byId, ret.reviewed.byId, ret.filed.byId],
+        ),
+      );
   }
   return out;
 }
@@ -539,24 +635,46 @@ export function finPackAuto(f: FinStatus, pack: FinPackKind, period: string, now
  * A payment prepared from a company head's request (Fauzan, 1 Nov 2026) that is returned (or lapses) sends the request
  * back to its creator too: the whole chain approves it again before Finance can pay it.
  */
-export function finReturnRequest(requests: FinRequest[] | undefined, p: FinPayment, who: { by: string; byId: Id }, at: IsoDateTime, comment: string): FinRequest[] | undefined {
+export function finReturnRequest(
+  requests: FinRequest[] | undefined,
+  p: FinPayment,
+  who: { by: string; byId: Id },
+  at: IsoDateTime,
+  comment: string,
+): FinRequest[] | undefined {
   if (!p.requestId || !requests) return requests;
   return requests.map((r) =>
-    r.id === p.requestId && r.status === 'approved' ? { ...r, status: 'returned' as const, steps: [...r.steps, { step: 'returned' as const, ...who, at, comment: `Payment ${p.id} returned: ${comment}` }] } : r,
+    r.id === p.requestId && r.status === 'approved'
+      ? {
+          ...r,
+          status: 'returned' as const,
+          steps: [...r.steps, { step: 'returned' as const, ...who, at, comment: `Payment ${p.id} returned: ${comment}` }],
+        }
+      : r,
   );
 }
 
-export function finApplyLapses(f: FinStatus, today: IsoDate, s: FinSettingsValues, at: IsoDateTime): { f: FinStatus; lapsed: FinPayment[] } {
+export function finApplyLapses(
+  f: FinStatus,
+  today: IsoDate,
+  s: FinSettingsValues,
+  at: IsoDateTime,
+): { f: FinStatus; lapsed: FinPayment[] } {
   const lapsed: FinPayment[] = [];
   const payments = (f.payments ?? []).map((p) => {
     if (p.status !== 'approved') return p;
     const ap = approverOf(p.steps)?.at;
-    const exp = p.expiresOn ?? (ap ? dateOf(fromMs(toMs(ap) + Math.min(s.approvalExpiryDays, RULES.financePayments.value.approvalExpiryDays) * 86_400_000)) : null);
+    const exp =
+      p.expiresOn ??
+      (ap ? dateOf(fromMs(toMs(ap) + Math.min(s.approvalExpiryDays, RULES.financePayments.value.approvalExpiryDays) * 86_400_000)) : null);
     if (!exp || today < exp) return p;
     const next: FinPayment = {
       ...p,
       status: 'returned',
-      steps: [...p.steps, { step: 'returned', ...FIN_AUTO, at, comment: `Approval lapsed on ${exp}: not released in time. Resubmit for a fresh approval.` }],
+      steps: [
+        ...p.steps,
+        { step: 'returned', ...FIN_AUTO, at, comment: `Approval lapsed on ${exp}: not released in time. Resubmit for a fresh approval.` },
+      ],
     };
     lapsed.push(next);
     return next;
@@ -567,7 +685,13 @@ export function finApplyLapses(f: FinStatus, today: IsoDate, s: FinSettingsValue
 }
 
 /** The stored pack items, plus this month's template items not touched yet. */
-export function finPackItems(f: FinStatus, pack: FinPackKind, period: string, s: FinSettingsValues = finDefaults(), now?: IsoDateTime): FinPackItem[] {
+export function finPackItems(
+  f: FinStatus,
+  pack: FinPackKind,
+  period: string,
+  s: FinSettingsValues = finDefaults(),
+  now?: IsoDateTime,
+): FinPackItem[] {
   if (pack === 'audit') return f.audit;
   if (pack === 'tax') return f.tax;
   const stored = f[pack] ?? [];
@@ -576,7 +700,18 @@ export function finPackItems(f: FinStatus, pack: FinPackKind, period: string, s:
     .filter((t) => !stored.some((s) => s.id === t.id))
     .map((t) => {
       const a = auto.get(t.id);
-      return a ? { ...t, status: 'prepared' as const, by: FIN_AUTO.by, at: now ?? null, preparedById: FIN_AUTO.byId, auto: a.lines, autoBy: a.by, autoKey: a.key } : t;
+      return a
+        ? {
+            ...t,
+            status: 'prepared' as const,
+            by: FIN_AUTO.by,
+            at: now ?? null,
+            preparedById: FIN_AUTO.byId,
+            auto: a.lines,
+            autoBy: a.by,
+            autoKey: a.key,
+          }
+        : t;
     });
   // Review finding (1 Nov 2026): a review stands for the version it read. When what Prima filled has changed since, the
   // item goes back to prepared (needing a new review) and shows it changed; the earlier review stays in the audit log.
@@ -586,7 +721,16 @@ export function finPackItems(f: FinStatus, pack: FinPackKind, period: string, s:
         const a = auto.get(i.id);
         if (a && a.key === i.autoKey) return i;
         if (!a) return { ...i, status: 'todo' as const, autoChanged: true, preparedById: null, contributorReview: null };
-        return { ...i, status: 'prepared' as const, auto: a.lines, autoBy: a.by, autoKey: a.key, autoChanged: true, reviewedById: null, contributorReview: null };
+        return {
+          ...i,
+          status: 'prepared' as const,
+          auto: a.lines,
+          autoBy: a.by,
+          autoKey: a.key,
+          autoChanged: true,
+          reviewedById: null,
+          contributorReview: null,
+        };
       })
     : stored;
   return [...kept, ...missing];
@@ -604,11 +748,17 @@ const same = (a: number, b: number) => Math.abs(a - b) < 0.005;
  * same amount within the match window when only one candidate exists each way; then one bank line against several
  * ledger lines of one day that add up to it (a payroll or supplier batch, or several receipts banked together).
  */
-export function finAutoReconcile(st: FinStatement, ledger: FinLedgerLine[], matchDays: number): { lineIds: Id[]; ledgerIds: Id[]; how: 'reference' | 'amount_date' }[] {
+export function finAutoReconcile(
+  st: FinStatement,
+  ledger: FinLedgerLine[],
+  matchDays: number,
+): { lineIds: Id[]; ledgerIds: Id[]; how: 'reference' | 'amount_date' }[] {
   const out: { lineIds: Id[]; ledgerIds: Id[]; how: 'reference' | 'amount_date' }[] = [];
   const usedL = new Set<Id>();
   const usedS = new Set<Id>();
-  const lines = [...(st as FinStatement & { carried?: FinStatement['lines'] }).carried ?? [], ...st.lines].filter((l) => !same(l.amount, 0));
+  const lines = [...((st as FinStatement & { carried?: FinStatement['lines'] }).carried ?? []), ...st.lines].filter(
+    (l) => !same(l.amount, 0),
+  );
   const free = () => ledger.filter((g) => !usedL.has(g.id));
   for (const l of lines) {
     const text = recNorm(`${l.ref} ${l.description}`);
@@ -643,8 +793,16 @@ export function finAutoReconcile(st: FinStatement, ledger: FinLedgerLine[], matc
   }
   for (const l of lines.filter((x) => !usedS.has(x.id))) {
     const byDay = new Map<IsoDate, FinLedgerLine[]>();
-    for (const g of free().filter((g) => Math.sign(g.amount) === Math.sign(l.amount) && near(g.date, l.date, matchDays))) byDay.set(g.date, [...(byDay.get(g.date) ?? []), g]);
-    const hits = [...byDay.values()].filter((gs) => gs.length > 1 && same(gs.reduce((n, g) => n + g.amount, 0), l.amount));
+    for (const g of free().filter((g) => Math.sign(g.amount) === Math.sign(l.amount) && near(g.date, l.date, matchDays)))
+      byDay.set(g.date, [...(byDay.get(g.date) ?? []), g]);
+    const hits = [...byDay.values()].filter(
+      (gs) =>
+        gs.length > 1 &&
+        same(
+          gs.reduce((n, g) => n + g.amount, 0),
+          l.amount,
+        ),
+    );
     if (hits.length !== 1) continue;
     hits[0].forEach((g) => usedL.add(g.id));
     usedS.add(l.id);
@@ -660,7 +818,8 @@ export function finAutoReconcile(st: FinStatement, ledger: FinLedgerLine[], matc
  */
 export function finBankRecStale(f: FinStatus, rec: FinBankRec): string | null {
   const st = (f.statements ?? []).find((x) => x.id === rec.statementId);
-  if (st && (rec.statementVersion ?? 1) !== (st.version ?? 1)) return `the ${rec.period} statement was replaced after this reconciliation was run`;
+  if (st && (rec.statementVersion ?? 1) !== (st.version ?? 1))
+    return `the ${rec.period} statement was replaced after this reconciliation was run`;
   const from = rec.carriedFromRec;
   if (!from) return null;
   const prev = (f.bankRecs ?? []).find((x) => x.id === from.id);
@@ -717,7 +876,15 @@ export interface FinCloseCheck {
 /** Supplier bills Procurement received in Prima by the period end and not yet posted in SQL Account (real records). */
 export function finSupplierBillsUnposted(companyId: Id, purs: PurRequest[], period: string): PurRequest[] {
   const end = periodEnd(period);
-  return purs.filter((r) => r.companyId === companyId && r.invoice && r.invoice.at.slice(0, 10) <= end && !r.posted && r.status !== 'posted' && r.status !== 'rejected');
+  return purs.filter(
+    (r) =>
+      r.companyId === companyId &&
+      r.invoice &&
+      r.invoice.at.slice(0, 10) <= end &&
+      !r.posted &&
+      r.status !== 'posted' &&
+      r.status !== 'rejected',
+  );
 }
 
 export function finCloseCheck(
@@ -755,8 +922,12 @@ export function finCloseCheck(
     if (rec && res) {
       const stale = finBankRecStale(f, rec);
       if (stale) blockers.push(`${b.bank} ${b.accountMasked}: run the ${period} reconciliation again (${stale}).`);
-      else if (Math.abs(res.difference) >= 0.005) blockers.push(`${b.bank} ${b.accountMasked}: the reconciliation is off by RM${res.difference.toFixed(2)}.`);
-      else if (res.unexplained.length) blockers.push(`${b.bank} ${b.accountMasked}: ${res.unexplained.length} bank item(s) not in SQL Account need posting or explaining.`);
+      else if (Math.abs(res.difference) >= 0.005)
+        blockers.push(`${b.bank} ${b.accountMasked}: the reconciliation is off by RM${res.difference.toFixed(2)}.`);
+      else if (res.unexplained.length)
+        blockers.push(
+          `${b.bank} ${b.accountMasked}: ${res.unexplained.length} bank item(s) not in SQL Account need posting or explaining.`,
+        );
       else if (!rec.reviewed) blockers.push(`${b.bank} ${b.accountMasked}: the ${period} reconciliation is waiting for review.`);
       else done.push(`${b.bank} ${b.accountMasked}: reconciled in Prima to RM0.00 and reviewed`);
       continue;
@@ -764,7 +935,8 @@ export function finCloseCheck(
     const recOk = !!b.reconciledTo && b.reconciledTo >= end;
     const refOk = !!close?.bankRecRefs.some((r) => r.bankId === b.id);
     if (!recOk) blockers.push(`${b.bank} ${b.accountMasked} is not reconciled to ${end} in SQL Account.`);
-    if (!refOk) blockers.push(`Attach the SQL Account bank reconciliation report for ${b.bank} ${b.accountMasked}, or reconcile it in Prima.`);
+    if (!refOk)
+      blockers.push(`Attach the SQL Account bank reconciliation report for ${b.bank} ${b.accountMasked}, or reconcile it in Prima.`);
     if (recOk && refOk) done.push(`${b.bank} ${b.accountMasked}: reconciled in SQL Account, report attached`);
   }
   // Statement agreement (masterplan item 76, Fauzan 3 Nov 2026): reviewed figures for the month take the place of earlier
@@ -791,8 +963,15 @@ export function finCloseCheck(
   // journal number, checked by someone else; each salary, claim, advance or loan payout must be on the bank statement.
   raw.push(...finPayoutExceptions(f, period));
   const p = f.posting;
-  if (purs) raw.push(...finSupplierBillsUnposted(f.companyId, purs, period).map((b) => ({ key: `gap:supplier:${b.id}`, text: `Supplier bill ${b.invoice!.number} (${b.ref}, RM${b.invoice!.amount.toFixed(2)}) received ${b.invoice!.at.slice(0, 10)} but not posted in SQL Account` })));
-  else if (p.period === period && p.supplierBillsUnposted) raw.push({ key: 'gap:supplier', text: `${p.supplierBillsUnposted} supplier bill(s) received but not posted` });
+  if (purs)
+    raw.push(
+      ...finSupplierBillsUnposted(f.companyId, purs, period).map((b) => ({
+        key: `gap:supplier:${b.id}`,
+        text: `Supplier bill ${b.invoice!.number} (${b.ref}, RM${b.invoice!.amount.toFixed(2)}) received ${b.invoice!.at.slice(0, 10)} but not posted in SQL Account`,
+      })),
+    );
+  else if (p.period === period && p.supplierBillsUnposted)
+    raw.push({ key: 'gap:supplier', text: `${p.supplierBillsUnposted} supplier bill(s) received but not posted` });
   for (const t of fsTests.filter((x) => !FIN_ZERO_TESTS.includes(x.id))) {
     if (t.na) done.push(`${t.id} ${t.label}: not applicable (${t.na})`);
     else if (t.from === 'intercompany') {
@@ -811,7 +990,8 @@ export function finCloseCheck(
     // Lighter check L2 (Fauzan, 2 Nov 2026): ageing that agrees to the ledger to RM0.00 needs no separate review.
     const agrees = Math.abs(arDiff) < 0.005 && Math.abs(apDiff) < 0.005;
     if (!age.reviewed && !agrees) blockers.push(`The ${period} ageing is waiting for review.`);
-    if (agrees) done.push(`Customer and supplier ageing agree to the ledger to RM0.00${age.reviewed ? ' and reviewed' : ' (no review needed)'}`);
+    if (agrees)
+      done.push(`Customer and supplier ageing agree to the ledger to RM0.00${age.reviewed ? ' and reviewed' : ' (no review needed)'}`);
     if (Math.abs(arDiff) >= 0.005) raw.push({ key: 'age:ar', text: `Customer ageing differs from the ledger by RM${arDiff.toFixed(2)}` });
     if (Math.abs(apDiff) >= 0.005) raw.push({ key: 'age:ap', text: `Supplier ageing differs from the ledger by RM${apDiff.toFixed(2)}` });
   }
@@ -821,9 +1001,13 @@ export function finCloseCheck(
       blockers.push(`Load the ${period} bank statement for ${b.bank} ${b.accountMasked} so payments can be matched.`);
       continue;
     }
-    if (!st.lines.some((x) => x.amount < 0 && !x.match)) done.push(`${b.bank} ${b.accountMasked}: statement loaded, every payment out matched or explained`);
+    if (!st.lines.some((x) => x.amount < 0 && !x.match))
+      done.push(`${b.bank} ${b.accountMasked}: statement loaded, every payment out matched or explained`);
     for (const l of st.lines.filter((x) => x.amount < 0 && !x.match))
-      raw.push({ key: `stmt:${l.id}`, text: `${b.bank} ${b.accountMasked}: RM${(-l.amount).toFixed(2)} left the bank on ${l.date} with no approved Prima payment (${l.description})` });
+      raw.push({
+        key: `stmt:${l.id}`,
+        text: `${b.bank} ${b.accountMasked}: RM${(-l.amount).toFixed(2)} left the bank on ${l.date} with no approved Prima payment (${l.description})`,
+      });
   }
   // Check after payment (Fauzan, 1 Nov 2026): every released payment in the month passes Prima's automatic check or the
   // failure is explained before the close.
@@ -842,12 +1026,16 @@ export function finCloseCheck(
   for (const p of f.payments ?? []) {
     if (p.status !== 'released' || p.cleared || !p.releasedOn || p.releasedOn > end) continue;
     if ((toMs(now) - toMs(`${p.releasedOn}T00:00:00+08:00`)) / 86_400_000 >= ctl.unclearedDays)
-      raw.push({ key: `uncleared:${p.id}`, text: `${p.payee} RM${p.amount.toFixed(2)} released on ${p.releasedOn} is not on the bank statement` });
+      raw.push({
+        key: `uncleared:${p.id}`,
+        text: `${p.payee} RM${p.amount.toFixed(2)} released on ${p.releasedOn} is not on the bank statement`,
+      });
   }
   // Regular payments and guarantees (Fauzan, 2 Nov 2026): every due date in the month paid or seen on the statement.
   const regEx = finRegularExceptions(f, period, dateOf(now), ctl);
   raw.push(...regEx);
-  if (!regEx.length && (f.regular ?? []).some((r) => r.status === 'active')) done.push('Every regular payment due in the month paid or seen on the statement');
+  if (!regEx.length && (f.regular ?? []).some((r) => r.status === 'active'))
+    done.push('Every regular payment due in the month paid or seen on the statement');
   // Advances, petty cash and company cards (Fauzan, 2 Nov 2026).
   const cashEx = finCashExceptions(f, period, dateOf(now));
   raw.push(...cashEx);
@@ -864,7 +1052,8 @@ export function finCloseCheck(
   raw.push(...finSupplierStatementExceptions(f, dateOf(now)));
   // Intercompany balances agreed on both sides (Fauzan, 2 Nov 2026).
   raw.push(...finIcExceptions(group ?? (f.companyId === GROUP_EMPLOYER_ID ? f : null), f.companyId, period, nameOf));
-  if (contracts && !inEx.some((e) => e.key.startsWith('bill:')) && finBillingDue(contracts, f.companyId, period).length) done.push(`Every contract that ran in ${period} has its invoice in SQL Account, or a checked reason`);
+  if (contracts && !inEx.some((e) => e.key.startsWith('bill:')) && finBillingDue(contracts, f.companyId, period).length)
+    done.push(`Every contract that ran in ${period} has its invoice in SQL Account, or a checked reason`);
   if (!cashEx.length && ((f.pettyCash ?? []).some((x) => x.status === 'active') || (f.cards ?? []).some((x) => x.status === 'active')))
     done.push('Petty cash counted and agreed, card statements reviewed, no advance overdue');
   // e-Invoice (1 Nov 2026): every sales document validated by LHDN and the consolidated e-Invoice in on time.
@@ -876,33 +1065,59 @@ export function finCloseCheck(
     else {
       if (!m.reviewed) blockers.push(`The ${period} e-Invoice check is waiting for review.`);
       const open = m.invalid + m.submitting + m.notSubmitted;
-      if (open > 0) blockers.push(`${open} sales document(s) for ${period} are not validated by LHDN (invalid ${m.invalid}, stuck ${m.submitting}, not submitted ${m.notSubmitted}).`);
+      if (open > 0)
+        blockers.push(
+          `${open} sales document(s) for ${period} are not validated by LHDN (invalid ${m.invalid}, stuck ${m.submitting}, not submitted ${m.notSubmitted}).`,
+        );
       if (m.consolidatedNeeded && !m.consolidated) blockers.push(`Submit the ${period} consolidated e-Invoice in SQL Account.`);
       const byDay = `${nextMonthDay(period, ev.consolidateByDay)}`;
       if (m.consolidated && m.consolidated.submittedOn > byDay)
         raw.push({ key: 'einv:late', text: `The consolidated e-Invoice was submitted on ${m.consolidated.submittedOn}, after ${byDay}` });
       if (m.largeInConsolidated > 0)
-        raw.push({ key: 'einv:large', text: `${m.largeInConsolidated} sale(s) above RM${ev.singleTxnMax.toLocaleString('en-MY')} went into the consolidated e-Invoice instead of their own` });
+        raw.push({
+          key: 'einv:large',
+          text: `${m.largeInConsolidated} sale(s) above RM${ev.singleTxnMax.toLocaleString('en-MY')} went into the consolidated e-Invoice instead of their own`,
+        });
       if (m.selfBilledValid < m.selfBilledNeeded)
-        raw.push({ key: 'einv:self', text: `${m.selfBilledNeeded - m.selfBilledValid} self-billed e-Invoice(s) not issued (foreign suppliers, agents)` });
-      if (m.suppliersWithout > 0) raw.push({ key: 'einv:supp', text: `${m.suppliersWithout} supplier invoice(s) posted with no validated e-Invoice (proof of expense for tax)` });
-      if (m.lateCancels > 0) raw.push({ key: 'einv:cancel', text: `${m.lateCancels} e-Invoice(s) cancelled after 72 hours instead of a credit note` });
+        raw.push({
+          key: 'einv:self',
+          text: `${m.selfBilledNeeded - m.selfBilledValid} self-billed e-Invoice(s) not issued (foreign suppliers, agents)`,
+        });
+      if (m.suppliersWithout > 0)
+        raw.push({
+          key: 'einv:supp',
+          text: `${m.suppliersWithout} supplier invoice(s) posted with no validated e-Invoice (proof of expense for tax)`,
+        });
+      if (m.lateCancels > 0)
+        raw.push({ key: 'einv:cancel', text: `${m.lateCancels} e-Invoice(s) cancelled after 72 hours instead of a credit note` });
     }
   }
   // Invoice problems (1 Nov 2026): every invoice unpaid 90+ days has a case, and every case is followed up.
   for (const c of f.arCases ?? [])
     for (const r of c.receipts ?? [])
       if (!r.matched && r.on <= end && (toMs(now) - toMs(`${r.on}T00:00:00+08:00`)) / 86_400_000 >= ctl.unclearedDays)
-        raw.push({ key: `receipt:${r.id}`, text: `Customer receipt RM${r.amount.toFixed(2)} (${r.ref}) for invoice ${c.invoiceNo}, recorded by ${r.by} for ${r.on}, is not on the bank statement` });
+        raw.push({
+          key: `receipt:${r.id}`,
+          text: `Customer receipt RM${r.amount.toFixed(2)} (${r.ref}) for invoice ${c.invoiceNo}, recorded by ${r.by} for ${r.on}, is not on the bank statement`,
+        });
   for (const c of (f.arCases ?? []).filter((x) => finArStale(x, now)))
-    raw.push({ key: `ar:stale:${c.id}`, text: `Invoice ${c.invoiceNo} (${c.customer}, RM${c.outstanding.toFixed(2)} unpaid) has had no follow-up for ${RULES.financeReceivables.value.followUpDays} days or is past its follow-up date` });
+    raw.push({
+      key: `ar:stale:${c.id}`,
+      text: `Invoice ${c.invoiceNo} (${c.customer}, RM${c.outstanding.toFixed(2)} unpaid) has had no follow-up for ${RULES.financeReceivables.value.followUpDays} days or is past its follow-up date`,
+    });
   if (age) {
     const covered = (f.arCases ?? []).filter(finArActive).reduce((n, c) => n + c.outstanding, 0);
     const gap = Math.round((age.ar.over90 - covered) * 100) / 100;
-    if (gap >= 0.005) raw.push({ key: 'ar:uncovered', text: `RM${gap.toFixed(2)} of customer invoices over 90 days has no invoice case (wrong payer, dispute, refusal or bad debt)` });
+    if (gap >= 0.005)
+      raw.push({
+        key: 'ar:uncovered',
+        text: `RM${gap.toFixed(2)} of customer invoices over 90 days has no invoice case (wrong payer, dispute, refusal or bad debt)`,
+      });
   }
   const exceptions = raw.map((e) => ({ ...e, explained: close?.explanations.find((x) => x.key === e.key)?.text ?? null }));
-  const bankPackOpen = finPackItems(f, 'bank', period, s).filter((i) => i.period === period && i.status !== 'reviewed' && i.status !== 'sent').length;
+  const bankPackOpen = finPackItems(f, 'bank', period, s).filter(
+    (i) => i.period === period && i.status !== 'reviewed' && i.status !== 'sent',
+  ).length;
   return { period, blockers, exceptions, bankPackOpen, done };
 }
 
@@ -925,7 +1140,8 @@ export function finMatchReceipts(statements: FinStatement[], cases: FinArCase[],
       for (const st of sts)
         if (st.bankId === r.bankId)
           st.lines.forEach((l, i) => {
-            if (!l.match && l.amount > 0 && Math.abs(l.amount - r.amount) < 0.005 && Math.abs(daysBetween(l.date, r.on)) <= matchDays) cands.push({ st, i });
+            if (!l.match && l.amount > 0 && Math.abs(l.amount - r.amount) < 0.005 && Math.abs(daysBetween(l.date, r.on)) <= matchDays)
+              cands.push({ st, i });
           });
       const ref = norm(r.ref);
       const byRef = ref.length >= 4 ? cands.filter(({ st, i }) => norm(`${st.lines[i].ref} ${st.lines[i].description}`).includes(ref)) : [];
@@ -945,7 +1161,19 @@ export function finMatchReceipts(statements: FinStatement[], cases: FinArCase[],
       status: recovered ? ('recovered' as const) : c.status,
       log: receipts
         .filter((r, i) => r.matched && !c.receipts![i].matched)
-        .reduce((log, r) => [...log, { kind: 'payment', text: `RM${r.amount.toFixed(2)} (${r.ref}) found on the bank statement ${r.matched!.date}`, by: 'Prima (automatic)', byId: 'prima:auto', at }], c.log),
+        .reduce(
+          (log, r) => [
+            ...log,
+            {
+              kind: 'payment',
+              text: `RM${r.amount.toFixed(2)} (${r.ref}) found on the bank statement ${r.matched!.date}`,
+              by: 'Prima (automatic)',
+              byId: 'prima:auto',
+              at,
+            },
+          ],
+          c.log,
+        ),
     };
   });
   return { statements: sts, cases: out, matched };
@@ -974,7 +1202,10 @@ export function finArStale(c: FinArCase, now: IsoDateTime): boolean {
   if (!finArActive(c)) return false;
   const last = [c.opened.at, ...c.log.map((l) => l.at)].sort().pop()!;
   const today = dateOf(now);
-  return (toMs(now) - toMs(last)) / 86_400_000 > RULES.financeReceivables.value.followUpDays || (!!c.nextOn && c.nextOn < today && last.slice(0, 10) < c.nextOn);
+  return (
+    (toMs(now) - toMs(last)) / 86_400_000 > RULES.financeReceivables.value.followUpDays ||
+    (!!c.nextOn && c.nextOn < today && last.slice(0, 10) < c.nextOn)
+  );
 }
 
 export function ageTotal(b: { current: number; d1to30: number; d31to60: number; d61to90: number; over90: number }): number {
@@ -1006,7 +1237,11 @@ export type FinAfterPaymentCheck = { key: string; label: string; ok: boolean | n
  * own record (approvals, separation of duties, documents, the payee check at release) and against the bank statement
  * line that shows the money leaving. `ok: null` means the proof is not in yet (no statement line matched).
  */
-export function finAfterPayment(f: FinStatus, p: FinPayment, s: FinSettingsValues = finDefaults()): { status: 'pass' | 'fail' | 'review' | 'waiting'; checks: FinAfterPaymentCheck[] } {
+export function finAfterPayment(
+  f: FinStatus,
+  p: FinPayment,
+  s: FinSettingsValues = finDefaults(),
+): { status: 'pass' | 'fail' | 'review' | 'waiting'; checks: FinAfterPaymentCheck[] } {
   const checks: FinAfterPaymentCheck[] = [];
   const add = (key: string, label: string, ok: boolean | null, detail = '') => checks.push({ key, label, ok, detail });
   const preparers = paymentPreparers(p);
@@ -1016,7 +1251,13 @@ export function finAfterPayment(f: FinStatus, p: FinPayment, s: FinSettingsValue
   add(
     'approvals',
     'Reviewed and approved by two other people, each with a comment',
-    !!reviewer && !!approver && !preparers.includes(reviewer.byId) && !preparers.includes(approver.byId) && reviewer.byId !== approver.byId && !!reviewer.comment.trim() && !!approver.comment.trim(),
+    !!reviewer &&
+      !!approver &&
+      !preparers.includes(reviewer.byId) &&
+      !preparers.includes(approver.byId) &&
+      reviewer.byId !== approver.byId &&
+      !!reviewer.comment.trim() &&
+      !!approver.comment.trim(),
     !reviewer || !approver ? 'a review or an approval is missing' : '',
   );
   add(
@@ -1025,11 +1266,29 @@ export function finAfterPayment(f: FinStatus, p: FinPayment, s: FinSettingsValue
     !!releaser && !preparers.includes(releaser.byId) && releaser.byId !== approver?.byId,
     releaser ? '' : 'no release recorded',
   );
-  if (approver && p.releasedOn) add('order', 'Released on or after the day it was approved', p.releasedOn >= dateOf(approver.at), `approved ${dateOf(approver.at)}, released ${p.releasedOn}`);
-  if (p.expiresOn) add('lapse', 'Released before the approval lapsed', !!p.releasedOn && p.releasedOn < p.expiresOn, `approval valid until ${p.expiresOn}`);
+  if (approver && p.releasedOn)
+    add(
+      'order',
+      'Released on or after the day it was approved',
+      p.releasedOn >= dateOf(approver.at),
+      `approved ${dateOf(approver.at)}, released ${p.releasedOn}`,
+    );
+  if (p.expiresOn)
+    add(
+      'lapse',
+      'Released before the approval lapsed',
+      !!p.releasedOn && p.releasedOn < p.expiresOn,
+      `approval valid until ${p.expiresOn}`,
+    );
   add('evidence', 'Supporting document attached', p.evidence.length > 0);
   const rejected = p.external?.decisions.find((d) => d.decision === 'rejected');
-  if (p.external) add('external', 'No rejection in the linked Teams or SharePoint approval', !rejected, rejected ? `${rejected.approver}: ${rejected.comment}` : '');
+  if (p.external)
+    add(
+      'external',
+      'No rejection in the linked Teams or SharePoint approval',
+      !rejected,
+      rejected ? `${rejected.approver}: ${rejected.comment}` : '',
+    );
   if (p.payeeId)
     add(
       'payee',
@@ -1037,12 +1296,14 @@ export function finAfterPayment(f: FinStatus, p: FinPayment, s: FinSettingsValue
       !!p.releaseCheck && !!p.payeeBank && p.releaseCheck.accountLast4 === p.payeeBank.accountLast4,
       p.releaseCheck ? `portal: ****${p.releaseCheck.accountLast4} ${p.releaseCheck.accountName}` : 'no portal check recorded',
     );
-  if (p.payeeKind === 'supplier') add('einvoice', "Supplier's e-Invoice reference recorded", !!p.eInvoiceRef, p.eInvoiceRef ? '' : 'no e-Invoice UUID on the payment');
+  if (p.payeeKind === 'supplier')
+    add('einvoice', "Supplier's e-Invoice reference recorded", !!p.eInvoiceRef, p.eInvoiceRef ? '' : 'no e-Invoice UUID on the payment');
   // The bank statement is the proof that the money left as approved.
   const st = p.cleared ? (f.statements ?? []).find((x) => x.id === p.cleared!.statementId) : null;
   const line = st?.lines.find((l) => l.id === p.cleared!.lineId);
   if (!p.cleared) add('bank', 'Seen leaving the bank on the statement', null, 'waiting for the bank statement');
-  else if (!st || !line) add('bank', 'Seen leaving the bank on the statement', false, 'the matched statement line is no longer on the loaded statement');
+  else if (!st || !line)
+    add('bank', 'Seen leaving the bank on the statement', false, 'the matched statement line is no longer on the loaded statement');
   else {
     const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, '');
     const ref = norm(p.bankRef ?? '');
@@ -1059,12 +1320,24 @@ export function finAfterPayment(f: FinStatus, p: FinPayment, s: FinSettingsValue
         'bankPayee',
         "The statement shows the verified payee's name",
         head.length >= 3 && seen.includes(head) ? true : null,
-        seen.includes(head) ? '' : `statement says "${line.description}", verified name ${p.payeeBank.accountName}: a person must compare them`,
+        seen.includes(head)
+          ? ''
+          : `statement says "${line.description}", verified name ${p.payeeBank.accountName}: a person must compare them`,
       );
     }
-    add('bankAmount', 'The bank took exactly the approved amount', Math.abs(line.amount + p.amount) < 0.005, `bank RM${(-line.amount).toFixed(2)}, approved RM${p.amount.toFixed(2)}`);
+    add(
+      'bankAmount',
+      'The bank took exactly the approved amount',
+      Math.abs(line.amount + p.amount) < 0.005,
+      `bank RM${(-line.amount).toFixed(2)}, approved RM${p.amount.toFixed(2)}`,
+    );
     const gap = p.releasedOn ? Math.abs(daysBetween(p.releasedOn, line.date)) : 999;
-    add('bankDate', 'The bank date agrees with the release date', gap <= Math.max(3, s.matchDays), `released ${p.releasedOn}, bank ${line.date}`);
+    add(
+      'bankDate',
+      'The bank date agrees with the release date',
+      gap <= Math.max(3, s.matchDays),
+      `released ${p.releasedOn}, bank ${line.date}`,
+    );
     // Review finding (Arisha main, 1 Nov 2026): containment let a reference "1" match "BANK-REFERENCE-123456". Only an
     // exact match of the whole reference, or of one whole word of the bank's description, passes; a partial or short
     // match is ambiguous and waits for a person to compare; no overlap at all fails.
@@ -1080,7 +1353,13 @@ export function finAfterPayment(f: FinStatus, p: FinPayment, s: FinSettingsValue
     );
   }
   // 'review': the proof is in but ambiguous, so a person compares it; 'waiting': the statement is not loaded yet.
-  const status = checks.some((c) => c.ok === false) ? 'fail' : checks.some((c) => c.ok === null && c.key !== 'bank') ? 'review' : checks.some((c) => c.ok === null) ? 'waiting' : 'pass';
+  const status = checks.some((c) => c.ok === false)
+    ? 'fail'
+    : checks.some((c) => c.ok === null && c.key !== 'bank')
+      ? 'review'
+      : checks.some((c) => c.ok === null)
+        ? 'waiting'
+        : 'pass';
   return { status, checks };
 }
 
@@ -1114,7 +1393,8 @@ export function parseExternalApproval(user: User, input: Record<string, unknown>
     const decision: 'approved' | 'rejected' | null = o.decision === 'approved' || o.decision === 'rejected' ? o.decision : null;
     if (!decision) throw new BadRequest(`Approver ${i + 1}: approved or rejected?`);
     const comment = typeof o.comment === 'string' ? o.comment.trim() : '';
-    if (!comment) throw new BadRequest(`Approver ${i + 1} has no comment. Every approver comments, approve or reject; ask them to add one in Teams.`);
+    if (!comment)
+      throw new BadRequest(`Approver ${i + 1} has no comment. Every approver comments, approve or reject; ask them to add one in Teams.`);
     return {
       approver: text(o.approver, `Approver ${i + 1}'s name`, 2, 120),
       decision,
@@ -1157,7 +1437,9 @@ export interface FinPaymentInput {
 
 /** Procurement purchases ready for Finance to pay (Fauzan, 2 Nov 2026: suggestion 10, three-way match). */
 export function finPurchasesToPay(f: FinStatus, purs: PurRequest[], sups: PurSupplier[]) {
-  const live = new Set((f.payments ?? []).filter((p) => p.purchaseId && !['cancelled', 'returned'].includes(p.status)).map((p) => p.purchaseId));
+  const live = new Set(
+    (f.payments ?? []).filter((p) => p.purchaseId && !['cancelled', 'returned'].includes(p.status)).map((p) => p.purchaseId),
+  );
   return purs
     .filter((r) => r.companyId === f.companyId && r.status === 'posted' && r.match?.ok && r.invoice && !live.has(r.id))
     .map((r) => {
@@ -1183,8 +1465,14 @@ export type FinCloseAction = 'evidence' | 'explain' | 'prepare' | 'review' | 'ap
 
 /** What a resubmission changed, for the step history (Arisha main's review, 2 Nov 2026). */
 export function finPaymentChanges(
-  p: Pick<FinPayment, 'payeeId' | 'payee' | 'purpose' | 'amount' | 'dueOn' | 'bankId' | 'sqlRef' | 'evidence' | 'invoiceNo' | 'subject' | 'budgetLine'>,
-  n: Pick<FinPayment, 'payeeId' | 'payee' | 'purpose' | 'amount' | 'dueOn' | 'bankId' | 'sqlRef' | 'evidence' | 'invoiceNo' | 'subject' | 'budgetLine'>,
+  p: Pick<
+    FinPayment,
+    'payeeId' | 'payee' | 'purpose' | 'amount' | 'dueOn' | 'bankId' | 'sqlRef' | 'evidence' | 'invoiceNo' | 'subject' | 'budgetLine'
+  >,
+  n: Pick<
+    FinPayment,
+    'payeeId' | 'payee' | 'purpose' | 'amount' | 'dueOn' | 'bankId' | 'sqlRef' | 'evidence' | 'invoiceNo' | 'subject' | 'budgetLine'
+  >,
 ) {
   const out: string[] = [];
   if (p.payeeId !== n.payeeId) out.push(`payee ${p.payee} to ${n.payee}`);
@@ -1260,7 +1548,10 @@ export class FinanceDeskService {
     return {
       values: finSettingsOf(row, this.today()),
       /** A change set to take effect on a later day, shown until then. */
-      upcoming: row?.settings && finSettingsEffective(row.settings.set) > this.today() ? { values: finSettingsOf(row), set: row.settings.set } : null,
+      upcoming:
+        row?.settings && finSettingsEffective(row.settings.set) > this.today()
+          ? { values: finSettingsOf(row), set: row.settings.set }
+          : null,
       defaults: finDefaults(),
       limits: FIN_SETTING_LIMITS,
       set: row?.settings?.set ?? null,
@@ -1271,7 +1562,13 @@ export class FinanceDeskService {
         ? await (async () => {
             const nameOf = await this.companyNamer();
             return (await this.store.list('finStatus', { companyId: await this.companies(user) }))
-              .map((f) => ({ companyId: f.companyId, name: nameOf(f.companyId), team: f.team, fyEnd: f.fyEnd ?? FIN_DEFAULT_YEAR_END, fyEndHistory: (f.fyEndHistory ?? []).slice(-5) }))
+              .map((f) => ({
+                companyId: f.companyId,
+                name: nameOf(f.companyId),
+                team: f.team,
+                fyEnd: f.fyEnd ?? FIN_DEFAULT_YEAR_END,
+                fyEndHistory: (f.fyEndHistory ?? []).slice(-5),
+              }))
               .sort((x, y) => x.name.localeCompare(y.name));
           })()
         : [],
@@ -1279,7 +1576,10 @@ export class FinanceDeskService {
       noBooks: isLead(a)
         ? await (async () => {
             const ids = await this.companies(user);
-            const [rows, companies] = await Promise.all([this.store.list('finStatus', { companyId: ids }), this.store.list('companies', { id: ids })]);
+            const [rows, companies] = await Promise.all([
+              this.store.list('finStatus', { companyId: ids }),
+              this.store.list('companies', { id: ids }),
+            ]);
             return companies
               .filter((c) => !rows.some((f) => f.companyId === c.id))
               .map((c) => ({ companyId: c.id, name: c.name }))
@@ -1300,15 +1600,23 @@ export class FinanceDeskService {
           })()
         : [],
       /** D1 (Fauzan, 23 Nov 2026): the Account Managers and what the FD delegated to each. */
-      accountManagers: isLead(a) || a.am
-        ? (await this.store.list('users'))
-            .filter((u) => u.department === 'finance' && u.financeAccountManager && !u.integration)
-            .filter((u) => isLead(a) || u.id === user.id)
-            .map((u) => {
-              const d = (row?.amDelegations ?? []).find((x) => x.userId === u.id) ?? null;
-              return { userId: u.id, name: u.name, level: d?.level ?? 'view', companies: d?.companies ?? null, set: d?.set ?? null, history: (d?.history ?? []).slice(-5) };
-            })
-        : [],
+      accountManagers:
+        isLead(a) || a.am
+          ? (await this.store.list('users'))
+              .filter((u) => u.department === 'finance' && u.financeAccountManager && !u.integration)
+              .filter((u) => isLead(a) || u.id === user.id)
+              .map((u) => {
+                const d = (row?.amDelegations ?? []).find((x) => x.userId === u.id) ?? null;
+                return {
+                  userId: u.id,
+                  name: u.name,
+                  level: d?.level ?? 'view',
+                  companies: d?.companies ?? null,
+                  set: d?.set ?? null,
+                  history: (d?.history ?? []).slice(-5),
+                };
+              })
+          : [],
       amLevels: FIN_AM_LEVELS.map((l) => ({ level: l, label: FIN_AM_LEVEL_LABEL[l] })),
     };
   }
@@ -1328,7 +1636,8 @@ export class FinanceDeskService {
       let effectiveFrom: IsoDate | undefined;
       if (input.effectiveFrom != null && input.effectiveFrom !== '') {
         const d = String(input.effectiveFrom);
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(`${d}T00:00:00Z`))) throw new BadRequest('Effective from: a date (YYYY-MM-DD).');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(`${d}T00:00:00Z`)))
+          throw new BadRequest('Effective from: a date (YYYY-MM-DD).');
         if (d < today) throw new BadRequest('Effective from: today or a later day; a setting is never backdated.');
         if (d > addDays(today, 366)) throw new BadRequest('Effective from: within a year.');
         if (d > today) effectiveFrom = d;
@@ -1404,19 +1713,50 @@ export class FinanceDeskService {
         if (f.fyEnd === m.fyEnd) continue;
         const entry = { from: f.fyEnd, to: m.fyEnd, by: user.name, byId: user.id, at: this.now(), comment };
         await tx.update('finStatus', m.id, { fyEnd: m.fyEnd, fyEndHistory: [...(f.fyEndHistory ?? []), entry].slice(-20) });
-        await tx.audit({ at: this.now(), actor: user.name, companyId: f.companyId, action: 'finance.year_end.set', entity: 'fin_status', entityId: m.id, summary: `Financial year end changed from ${f.fyEnd} to ${m.fyEnd}. ${comment}`.slice(0, 900) });
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: f.companyId,
+          action: 'finance.year_end.set',
+          entity: 'fin_status',
+          entityId: m.id,
+          summary: `Financial year end changed from ${f.fyEnd} to ${m.fyEnd}. ${comment}`.slice(0, 900),
+        });
         changed.push(`${f.companyId} year end ${f.fyEnd} to ${m.fyEnd}`);
       }
       if (!changed.length) throw new BadRequest('Nothing to change.');
       if ((teamMoves.length || yearEndMoves.length) && !Object.keys(raw).some((k) => k !== 'teams' && k !== 'yearEnds')) {
         if (!teamMoves.length) return finSettingsOf(row);
-        await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'finance.teams.set', entity: 'fin_status', entityId: id, summary: `Finance teams changed: ${changed.join('; ')}. ${comment}`.slice(0, 900) });
+        await tx.audit({
+          at: this.now(),
+          actor: user.name,
+          companyId: null,
+          action: 'finance.teams.set',
+          entity: 'fin_status',
+          entityId: id,
+          summary: `Finance teams changed: ${changed.join('; ')}. ${comment}`.slice(0, 900),
+        });
         return finSettingsOf(row);
       }
       const set = { by: user.name, byId: user.id, at: this.now(), comment, ...(effectiveFrom ? { effectiveFrom } : {}) };
-      const settings = { values: next, set, history: [...(row.settings?.history ?? []), ...(row.settings ? [{ values: row.settings.values, set: row.settings.set }] : [])].slice(-50) };
+      const settings = {
+        values: next,
+        set,
+        history: [
+          ...(row.settings?.history ?? []),
+          ...(row.settings ? [{ values: row.settings.values, set: row.settings.set }] : []),
+        ].slice(-50),
+      };
       await tx.update('finStatus', id, { settings });
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'finance.settings.set', entity: 'fin_status', entityId: id, summary: `Finance settings changed: ${changed.join('; ')}. ${comment}`.slice(0, 900) });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'finance.settings.set',
+        entity: 'fin_status',
+        entityId: id,
+        summary: `Finance settings changed: ${changed.join('; ')}. ${comment}`.slice(0, 900),
+      });
       return finSettingsOf({ settings }, today);
     });
   }
@@ -1429,7 +1769,8 @@ export class FinanceDeskService {
   async addBankAccount(user: User, companyId: Id, input: Record<string, unknown>): Promise<FinBankAccount> {
     return this.store.transaction(async (tx) => {
       const a = await this.actorFor(user, tx);
-      if (!(isLead(a) || a.kind === 'leader')) throw new AccessDenied('view', '(the team leader, the Finance Director or the CEO adds a bank account)');
+      if (!(isLead(a) || a.kind === 'leader'))
+        throw new AccessDenied('view', '(the team leader, the Finance Director or the CEO adds a bank account)');
       const f = await this.row(tx, user, a, companyId);
       const bank = noSecrets(text(input.bank, 'Bank', 2, 60), 'Bank');
       const last4 = typeof input.last4 === 'string' ? input.last4.replace(/\s/g, '') : '';
@@ -1437,10 +1778,20 @@ export class FinanceDeskService {
       const purpose = (['operating', 'payroll', 'collection'] as const).find((p) => p === input.purpose);
       if (!purpose) throw new BadRequest('Say what the account is for: operating, payroll or collection.');
       const accountMasked = `****${last4}`;
-      if (f.banks.some((b) => b.bank.toLowerCase() === bank.toLowerCase() && b.accountMasked === accountMasked)) throw new BadRequest('That account is already on the list.');
+      if (f.banks.some((b) => b.bank.toLowerCase() === bank.toLowerCase() && b.accountMasked === accountMasked))
+        throw new BadRequest('That account is already on the list.');
       let n = f.banks.length + 1;
       while (f.banks.some((b) => b.id === `fb-${f.companyId}-${n}`)) n += 1;
-      const acct: FinBankAccount = { id: `fb-${f.companyId}-${n}`, bank, accountMasked, purpose, glBalance: 0, statementBalance: 0, reconciledTo: null, openItems: 0 };
+      const acct: FinBankAccount = {
+        id: `fb-${f.companyId}-${n}`,
+        bank,
+        accountMasked,
+        purpose,
+        glBalance: 0,
+        statementBalance: 0,
+        reconciledTo: null,
+        openItems: 0,
+      };
       await tx.update('finStatus', f.id, { banks: [...f.banks, acct] });
       await this.log(tx, user, f, 'finance.bank.added', `Bank account ${bank} ${accountMasked} (${purpose}) added to the books.`);
       return acct;
@@ -1456,7 +1807,8 @@ export class FinanceDeskService {
     return this.store.transaction(async (tx) => {
       const a = await this.actorFor(user, tx);
       if (!isLead(a)) throw new AccessDenied('view', "(the Finance Director or the CEO starts a company's books)");
-      if (typeof companyId !== 'string' || companyId.length > 120 || !(await this.companies(user)).includes(companyId)) throw new NotFound('Company');
+      if (typeof companyId !== 'string' || companyId.length > 120 || !(await this.companies(user)).includes(companyId))
+        throw new NotFound('Company');
       const co = await tx.get('companies', companyId);
       if (!co) throw new NotFound('Company');
       const id = `fin-${companyId}`;
@@ -1477,7 +1829,16 @@ export class FinanceDeskService {
         sqlLastAt: null,
         closedTo: null,
         banks: [],
-        posting: { period: this.closePeriod(), billed: 0, billedPosted: 0, staffPayPaid: false, staffPayPosted: false, guardPayPaid: false, guardPayPosted: false, supplierBillsUnposted: 0 },
+        posting: {
+          period: this.closePeriod(),
+          billed: 0,
+          billedPosted: 0,
+          staffPayPaid: false,
+          staffPayPosted: false,
+          guardPayPaid: false,
+          guardPayPosted: false,
+          supplierBillsUnposted: 0,
+        },
         tests: Object.entries(FIN_FS_LABELS).map(([tid, label]) => ({ id: tid, label, diff: null })),
         arOver90: 0,
         apOverdue: 0,
@@ -1506,7 +1867,15 @@ export class FinanceDeskService {
       const values = finSettingsOf(row, this.today());
       const entry: FinSettingsConfirmation = { values, sign: { by: user.name, byId: user.id, at: this.now(), comment } };
       await tx.update('finStatus', id, { settingsConfirmed: [...(row.settingsConfirmed ?? []), entry].slice(-20) });
-      await tx.audit({ at: this.now(), actor: user.name, companyId: null, action: 'finance.settings.confirmed', entity: 'fin_status', entityId: id, summary: `Finance thresholds and due days confirmed as they stand. ${comment}`.slice(0, 900) });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: null,
+        action: 'finance.settings.confirmed',
+        entity: 'fin_status',
+        entityId: id,
+        summary: `Finance thresholds and due days confirmed as they stand. ${comment}`.slice(0, 900),
+      });
       return entry;
     });
   }
@@ -1520,10 +1889,18 @@ export class FinanceDeskService {
       const comment = requireComment(input.comment, 'set the limit (why this amount)');
       const raw = input.amount;
       const amount = raw == null || raw === '' ? null : Number(raw);
-      if (amount != null && (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000_000)) throw new BadRequest('The limit: an amount in RM above zero, or empty for no limit.');
-      const budgetLimit = amount == null ? null : { amount: Math.round(amount * 100) / 100, set: { by: user.name, byId: user.id, at: this.now(), comment } };
+      if (amount != null && (!Number.isFinite(amount) || amount <= 0 || amount > 10_000_000_000))
+        throw new BadRequest('The limit: an amount in RM above zero, or empty for no limit.');
+      const budgetLimit =
+        amount == null ? null : { amount: Math.round(amount * 100) / 100, set: { by: user.name, byId: user.id, at: this.now(), comment } };
       await tx.update('finStatus', f.id, { budgetLimit });
-      await this.log(tx, user, f, 'finance.budget.limit', `${amount == null ? 'Budget limit removed' : `Yearly budget limit RM${amount.toFixed(2)}: above it the CEO approves`}. ${comment}`);
+      await this.log(
+        tx,
+        user,
+        f,
+        'finance.budget.limit',
+        `${amount == null ? 'Budget limit removed' : `Yearly budget limit RM${amount.toFixed(2)}: above it the CEO approves`}. ${comment}`,
+      );
       return budgetLimit;
     });
   }
@@ -1546,7 +1923,15 @@ export class FinanceDeskService {
     if (lapsed.length) {
       await tx.update('finStatus', f.id, { payments: f.payments, ...(f.requests ? { requests: f.requests } : {}) });
       for (const p of lapsed)
-        await tx.audit({ at: this.now(), actor: FIN_AUTO.by, companyId: f.companyId === GROUP_EMPLOYER_ID ? null : f.companyId, action: 'finance.payment.lapsed', entity: 'fin_status', entityId: f.id, summary: `Payment ${p.id} to ${p.payee} RM${p.amount.toFixed(2)}: ${p.steps[p.steps.length - 1].comment}` });
+        await tx.audit({
+          at: this.now(),
+          actor: FIN_AUTO.by,
+          companyId: f.companyId === GROUP_EMPLOYER_ID ? null : f.companyId,
+          action: 'finance.payment.lapsed',
+          entity: 'fin_status',
+          entityId: f.id,
+          summary: `Payment ${p.id} to ${p.payee} RM${p.amount.toFixed(2)}: ${p.steps[p.steps.length - 1].comment}`,
+        });
     }
     return f;
   }
@@ -1579,7 +1964,12 @@ export class FinanceDeskService {
   async desk(user: User) {
     const a = await this.actorFor(user);
     const ids = await this.companies(user);
-    const [rows, companies, s, contracts] = await Promise.all([this.store.list('finStatus', { companyId: ids }), this.store.list('companies', { id: ids }), this.settings(), ids.length ? this.store.list('contracts', { companyId: ids }) : Promise.resolve([])]);
+    const [rows, companies, s, contracts] = await Promise.all([
+      this.store.list('finStatus', { companyId: ids }),
+      this.store.list('companies', { id: ids }),
+      this.settings(),
+      ids.length ? this.store.list('contracts', { companyId: ids }) : Promise.resolve([]),
+    ]);
     const purs = ids.length ? await this.store.list('purRequests', { companyId: ids }) : [];
     const sups = ids.length ? await this.store.list('purSuppliers', { companyId: ids }) : [];
     const now = this.now();
@@ -1595,7 +1985,9 @@ export class FinanceDeskService {
         const close = (f.closes ?? []).find((c) => c.period === period) ?? null;
         const acts = actsOn(a, f);
         const payments = (f.payments ?? [])
-          .filter((p) => !['released', 'cancelled'].includes(p.status) || daysBetween(p.steps[p.steps.length - 1].at.slice(0, 10), today) <= 60)
+          .filter(
+            (p) => !['released', 'cancelled'].includes(p.status) || daysBetween(p.steps[p.steps.length - 1].at.slice(0, 10), today) <= 60,
+          )
           .map((p) => ({
             ...p,
             bank: f.banks.find((b) => b.id === p.bankId) ?? null,
@@ -1606,10 +1998,29 @@ export class FinanceDeskService {
             // Bank mandate (2 Nov 2026): who on the account's mandate may be named as the second approver at release.
             mandate: (() => {
               const m = p.status === 'approved' ? finMandateOf(f, p.bankId) : null;
-              return m ? { id: m.id, rule: m.rule, twoAbove: m.twoAbove, approvers: m.people.filter((x) => x.role !== 'portal_maker' && x.userId).map((x) => ({ userId: x.userId!, name: x.name, limit: x.limit })) } : null;
+              return m
+                ? {
+                    id: m.id,
+                    rule: m.rule,
+                    twoAbove: m.twoAbove,
+                    approvers: m.people
+                      .filter((x) => x.role !== 'portal_maker' && x.userId)
+                      .map((x) => ({ userId: x.userId!, name: x.name, limit: x.limit })),
+                  }
+                : null;
             })(),
           }));
-        const check = finCloseCheck(f, close, period, now, s, contracts.filter((c) => c.companyId === f.companyId), group, icName, purs);
+        const check = finCloseCheck(
+          f,
+          close,
+          period,
+          now,
+          s,
+          contracts.filter((c) => c.companyId === f.companyId),
+          group,
+          icName,
+          purs,
+        );
         return {
           companyId: f.companyId,
           companyName: nameOf(f.companyId),
@@ -1620,11 +2031,20 @@ export class FinanceDeskService {
           bank: finPackItems(f, 'bank', period, s, now).filter((i) => i.period === period),
           payment: finPackItems(f, 'payment', period, s, now).filter((i) => i.period === period),
           monthly: finPackItems(f, 'monthly', period, s, now).filter((i) => i.period === period),
-          payees: (f.payees ?? []).map((x) => ({ id: x.id, name: x.name, kind: x.kind, status: x.status, bank: x.bank, accountLast4: x.accountLast4 })),
+          payees: (f.payees ?? []).map((x) => ({
+            id: x.id,
+            name: x.name,
+            kind: x.kind,
+            status: x.status,
+            bank: x.bank,
+            accountLast4: x.accountLast4,
+          })),
           cash: finCashNeed(f, today),
           // Purchases ready to pay (suggestion 10): three-way match passed and posted in SQL Account, no live payment yet.
           purchases: finPurchasesToPay(f, purs, sups),
-          requests: (f.requests ?? []).filter((r) => r.status === 'approved' && !r.paymentId).map((r) => ({ id: r.id, title: r.title, amount: r.amount, payee: r.payee, subject: r.subject, dueOn: r.dueOn })),
+          requests: (f.requests ?? [])
+            .filter((r) => r.status === 'approved' && !r.paymentId)
+            .map((r) => ({ id: r.id, title: r.title, amount: r.amount, payee: r.payee, subject: r.subject, dueOn: r.dueOn })),
           canAct: acts,
         };
       })
@@ -1648,7 +2068,8 @@ export class FinanceDeskService {
     // Part Y Y8b: 'sharepoint' = approved in IT's SharePoint / Power Automate form and recorded here from its link
     // (Prima does not connect to Power Automate). One place only: Prima then never approves it as well.
     if (v !== 'prima' && v !== 'teams' && v !== 'sharepoint') throw new BadRequest("Approve in: choose 'prima', 'teams' or 'sharepoint'.");
-    if (v === 'teams' && !this.teamsApprovals) throw new BadRequest('The Teams approval connection is not switched on yet, so this payment is approved in Prima.');
+    if (v === 'teams' && !this.teamsApprovals)
+      throw new BadRequest('The Teams approval connection is not switched on yet, so this payment is approved in Prima.');
     return v;
   }
 
@@ -1678,7 +2099,8 @@ export class FinanceDeskService {
     // The COO only approves or returns COO-subject payments that Finance has reviewed; he never reviews, releases,
     // cancels or links.
     if (a.kind === 'coo') {
-      if (p.status === 'reviewed' && p.needs === 'coo' && !prepared && reviewer !== user.id) may.push(...(inPrima ? (['approve', 'return'] as const) : (['return'] as const)));
+      if (p.status === 'reviewed' && p.needs === 'coo' && !prepared && reviewer !== user.id)
+        may.push(...(inPrima ? (['approve', 'return'] as const) : (['return'] as const)));
       if (expired && p.needs === 'coo') may.push('return');
       return may;
     }
@@ -1688,12 +2110,15 @@ export class FinanceDeskService {
     // the release (starting a payment and executing it are kept apart).
     const payeeEditor = !!p.payeeId && (f.payees ?? []).find((x) => x.id === p.payeeId)?.entered.byId === user.id;
     if (p.status === 'prepared' && reviews && !prepared && !payeeEditor) may.push('review', 'return');
-    if (p.status === 'reviewed' && finCoversApproval(a, p.needs) && !prepared && reviewer !== user.id && !payeeEditor) may.push(...(inPrima ? (['approve', 'return'] as const) : (['return'] as const)));
+    if (p.status === 'reviewed' && finCoversApproval(a, p.needs) && !prepared && reviewer !== user.id && !payeeEditor)
+      may.push(...(inPrima ? (['approve', 'return'] as const) : (['return'] as const)));
     if (p.status === 'returned' && prepared) may.push('resubmit');
-    if (p.status === 'approved' && !expired && approver !== user.id && !prepared && !payeeEditor && a.kind !== 'viewer') may.push('release');
+    if (p.status === 'approved' && !expired && approver !== user.id && !prepared && !payeeEditor && a.kind !== 'viewer')
+      may.push('release');
     // An approval not released in time goes back: whoever may approve it, or the team's reviewers, return it.
     if (expired && (finCoversApproval(a, p.needs) || reviews)) may.push('return');
-    if (['prepared', 'reviewed', 'returned', 'approved'].includes(p.status) && (prepared || isLead(a) || a.kind === 'leader')) may.push('cancel');
+    if (['prepared', 'reviewed', 'returned', 'approved'].includes(p.status) && (prepared || isLead(a) || a.kind === 'leader'))
+      may.push('cancel');
     if (['prepared', 'reviewed', 'returned', 'approved'].includes(p.status) && a.kind !== 'viewer') may.push('link');
     return may;
   }
@@ -1707,7 +2132,8 @@ export class FinanceDeskService {
       may.push('evidence', 'explain');
       if (!check.blockers.length && check.exceptions.every((e) => e.explained)) may.push('prepare');
     }
-    if (status === 'prepared' && (isLead(a) || a.kind === 'leader' || a.kind === 'deputy') && preparer !== user.id) may.push('review', 'return');
+    if (status === 'prepared' && (isLead(a) || a.kind === 'leader' || a.kind === 'deputy') && preparer !== user.id)
+      may.push('review', 'return');
     if (status === 'reviewed' && isLead(a) && preparer !== user.id && reviewer !== user.id) {
       if (!check.blockers.length && !check.bankPackOpen && check.exceptions.every((e) => e.explained)) may.push('approve');
       may.push('return');
@@ -1730,8 +2156,10 @@ export class FinanceDeskService {
     const purpose = noSecrets(text(input.purpose, 'Purpose', 3, 300), 'Purpose');
     const amount = typeof input.amount === 'number' ? input.amount : Number.NaN;
     if (!Number.isFinite(amount) || amount <= 0) throw new BadRequest('Amount must be more than RM0.00.');
-    if (Math.round(amount * 100) !== Math.round(amount * 100 * 1000) / 1000) throw new BadRequest('Amount has at most 2 decimal places (sen).');
-    if (amount > r.maxAmount) throw new BadRequest(`Amount above RM${r.maxAmount.toLocaleString('en-MY')} must be split or handled outside Prima.`);
+    if (Math.round(amount * 100) !== Math.round(amount * 100 * 1000) / 1000)
+      throw new BadRequest('Amount has at most 2 decimal places (sen).');
+    if (amount > r.maxAmount)
+      throw new BadRequest(`Amount above RM${r.maxAmount.toLocaleString('en-MY')} must be split or handled outside Prima.`);
     const dueOn = isoDate(input.dueOn, 'Due date');
     const bankId = typeof input.bankId === 'string' ? input.bankId : '';
     if (!f.banks.some((b) => b.id === bankId)) throw new BadRequest("Choose one of this company's bank accounts to pay from.");
@@ -1743,8 +2171,12 @@ export class FinanceDeskService {
         ? text(input.sqlRef, 'SQL Account bill number', 2, 40)
         : ''
       : text(input.sqlRef, 'SQL Account document number', 2, 40);
-    if (posting && /^PV/i.test(sqlRef)) throw new BadRequest('Prima posts the payment voucher itself for this company: give only the SQL Account bill it pays (or leave it empty).');
-    if (!Array.isArray(input.evidence) || input.evidence.length === 0) throw new BadRequest('Attach at least one supporting document (invoice, approval or claim).');
+    if (posting && /^PV/i.test(sqlRef))
+      throw new BadRequest(
+        'Prima posts the payment voucher itself for this company: give only the SQL Account bill it pays (or leave it empty).',
+      );
+    if (!Array.isArray(input.evidence) || input.evidence.length === 0)
+      throw new BadRequest('Attach at least one supporting document (invoice, approval or claim).');
     if (input.evidence.length > r.maxEvidence) throw new BadRequest(`At most ${r.maxEvidence} supporting documents.`);
     const evidence = input.evidence.map((e, i) => noSecrets(text(e, `Document ${i + 1}`, 2, 300), `Document ${i + 1}`));
     // e-Invoice (1 Nov 2026): the supplier's validated e-Invoice UUID, or the self-billed one, when there is one.
@@ -1755,10 +2187,28 @@ export class FinanceDeskService {
     const subject = input.subject == null || input.subject === '' ? 'finance' : (input.subject as FinSubject);
     if (!FIN_SUBJECTS.includes(subject)) throw new BadRequest(`Subject must be one of ${FIN_SUBJECTS.join(', ')}.`);
     // The supplier's own invoice number (2 Nov 2026): the same invoice is never paid twice, in any company.
-    const invoiceNo = typeof input.invoiceNo === 'string' && input.invoiceNo.trim() ? noSecrets(text(input.invoiceNo, "Supplier's invoice number", 2, 60), 'Invoice number') : null;
+    const invoiceNo =
+      typeof input.invoiceNo === 'string' && input.invoiceNo.trim()
+        ? noSecrets(text(input.invoiceNo, "Supplier's invoice number", 2, 60), 'Invoice number')
+        : null;
     const budgetLine = input.budgetLine == null || input.budgetLine === '' ? null : (input.budgetLine as FinPlanLine);
-    if (budgetLine && (!(FIN_PLAN_LINES as readonly string[]).includes(budgetLine) || budgetLine === 'revenue')) throw new BadRequest(`Budget line must be one of ${FIN_PLAN_LINES.filter((x) => x !== 'revenue').join(', ')}.`);
-    return { payee, payeeKind, payeeId, purpose, amount: Math.round(amount * 100) / 100, dueOn, bankId, sqlRef, evidence, eInvoiceRef, invoiceNo, subject, budgetLine };
+    if (budgetLine && (!(FIN_PLAN_LINES as readonly string[]).includes(budgetLine) || budgetLine === 'revenue'))
+      throw new BadRequest(`Budget line must be one of ${FIN_PLAN_LINES.filter((x) => x !== 'revenue').join(', ')}.`);
+    return {
+      payee,
+      payeeKind,
+      payeeId,
+      purpose,
+      amount: Math.round(amount * 100) / 100,
+      dueOn,
+      bankId,
+      sqlRef,
+      evidence,
+      eInvoiceRef,
+      invoiceNo,
+      subject,
+      budgetLine,
+    };
   }
 
   /**
@@ -1769,7 +2219,10 @@ export class FinanceDeskService {
   private notPayeeEditor(user: User, f: FinStatus, payeeId: Id) {
     const payee = (f.payees ?? []).find((x) => x.id === payeeId);
     if (payee?.entered.byId === user.id)
-      throw new AccessDenied('view', `(you entered or changed ${payee.name}'s bank details; someone else in the team prepares payments to it)`);
+      throw new AccessDenied(
+        'view',
+        `(you entered or changed ${payee.name}'s bank details; someone else in the team prepares payments to it)`,
+      );
   }
 
   /**
@@ -1782,21 +2235,39 @@ export class FinanceDeskService {
     tx: Store,
     user: User,
     f: FinStatus,
-    fields: { payee: string; payeeId: Id; amount: number; sqlRef: string; dueOn: IsoDate; invoiceNo: string | null; eInvoiceRef?: string | null },
+    fields: {
+      payee: string;
+      payeeId: Id;
+      amount: number;
+      sqlRef: string;
+      dueOn: IsoDate;
+      invoiceNo: string | null;
+      eInvoiceRef?: string | null;
+    },
     except: Id | null,
     reason: unknown,
     reg: { regularId?: Id | null; regularPeriod?: string | null } = {},
   ): Promise<string | null> {
-    const same = (f.payments ?? []).find((p) => p.id !== except && !['cancelled', 'returned'].includes(p.status) && p.sqlRef.toLowerCase() === fields.sqlRef.toLowerCase());
-    if (same) throw new BadRequest(`This looks like a duplicate of ${same.id} (${same.payee}, RM${same.amount.toFixed(2)}, ${same.sqlRef}, ${same.status}): the same SQL Account document. Cancel that one first if this is really a second payment.`);
+    const same = (f.payments ?? []).find(
+      (p) => p.id !== except && !['cancelled', 'returned'].includes(p.status) && p.sqlRef.toLowerCase() === fields.sqlRef.toLowerCase(),
+    );
+    if (same)
+      throw new BadRequest(
+        `This looks like a duplicate of ${same.id} (${same.payee}, RM${same.amount.toFixed(2)}, ${same.sqlRef}, ${same.status}): the same SQL Account document. Cancel that one first if this is really a second payment.`,
+      );
     const ids = await this.companies(user);
-    const rows = [f, ...(await tx.list('finStatus', { companyId: ids })).filter((x) => x.companyId !== f.companyId && ids.includes(x.companyId))];
+    const rows = [
+      f,
+      ...(await tx.list('finStatus', { companyId: ids })).filter((x) => x.companyId !== f.companyId && ids.includes(x.companyId)),
+    ];
     const d = finDuplicateAcross(rows, { companyId: f.companyId, ...fields, ...reg }, except);
     if (d.hard) throw new BadRequest(`Duplicate invoice: ${d.hard}`);
     if (!d.soft) return null;
     const why = typeof reason === 'string' ? reason.trim() : '';
     if (why.length < RULES.financePayments.value.reasonMin)
-      throw new BadRequest(`This looks like a duplicate: ${d.soft} If it is really a separate payment, say why (for example a different invoice and month).`);
+      throw new BadRequest(
+        `This looks like a duplicate: ${d.soft} If it is really a separate payment, say why (for example a different invoice and month).`,
+      );
     return `${why.slice(0, 300)} [similar: ${d.soft}]`;
   }
 
@@ -1809,14 +2280,23 @@ export class FinanceDeskService {
       // the request, so whoever prepares it cannot choose another approver.
       const req = input.requestId == null || input.requestId === '' ? null : (f.requests ?? []).find((r) => r.id === input.requestId);
       if (input.requestId != null && input.requestId !== '' && !req) throw new NotFound('Payment request');
-      if (req && (req.status !== 'approved' || req.paymentId)) throw new BadRequest(`Request ${req.id} is ${req.paymentId ? 'already being paid' : req.status.replace('_', ' ')}; only an approved request is paid.`);
-      if (req && Math.abs(Number(input.amount) - req.amount) >= 0.005) throw new BadRequest(`The payment must be the approved RM${req.amount.toFixed(2)} of request ${req.id}.`);
+      if (req && (req.status !== 'approved' || req.paymentId))
+        throw new BadRequest(
+          `Request ${req.id} is ${req.paymentId ? 'already being paid' : req.status.replace('_', ' ')}; only an approved request is paid.`,
+        );
+      if (req && Math.abs(Number(input.amount) - req.amount) >= 0.005)
+        throw new BadRequest(`The payment must be the approved RM${req.amount.toFixed(2)} of request ${req.id}.`);
       // A due date on the regular payments list (Fauzan, 2 Nov 2026): exactly the due amount, to the listed payee, and
       // the subject (so the approver) comes from the list.
-      const reg = input.regularId == null || input.regularId === '' ? null : finRegularForPayment(f, input.regularId, input.regularPeriod, this.today());
+      const reg =
+        input.regularId == null || input.regularId === ''
+          ? null
+          : finRegularForPayment(f, input.regularId, input.regularPeriod, this.today());
       if (reg && req) throw new BadRequest('A payment pays either a request or a regular payment, not both.');
-      if (reg?.d.bill?.byId === user.id) throw new AccessDenied('view', `(you recorded the ${reg.d.period} bill for ${reg.r.name}; someone else prepares its payment)`);
-      if (reg && Math.abs(Number(input.amount) - reg.expected) >= 0.005) throw new BadRequest(`The payment must be the RM${reg.expected.toFixed(2)} due for ${reg.r.name} ${reg.d.period}.`);
+      if (reg?.d.bill?.byId === user.id)
+        throw new AccessDenied('view', `(you recorded the ${reg.d.period} bill for ${reg.r.name}; someone else prepares its payment)`);
+      if (reg && Math.abs(Number(input.amount) - reg.expected) >= 0.005)
+        throw new BadRequest(`The payment must be the RM${reg.expected.toFixed(2)} due for ${reg.r.name} ${reg.d.period}.`);
       // A Procurement purchase (Fauzan, 2 Nov 2026: suggestion 10, three-way match): only one whose order, goods received
       // and supplier invoice matched and that is posted in SQL Account; exactly the invoice amount, once, to the supplier's
       // account that Procurement verified.
@@ -1824,24 +2304,56 @@ export class FinanceDeskService {
       if (input.purchaseId != null && input.purchaseId !== '' && (!pur || pur.companyId !== f.companyId)) throw new NotFound('Purchase');
       if (pur) {
         if (req || reg) throw new BadRequest('A payment pays a purchase, a request or a regular payment, one only.');
-        if (pur.status !== 'posted' || !pur.match?.ok || !pur.invoice) throw new BadRequest(`${pur.ref} is not ready to pay: the three-way match must pass and the invoice be posted in SQL Account first.`);
+        if (pur.status !== 'posted' || !pur.match?.ok || !pur.invoice)
+          throw new BadRequest(
+            `${pur.ref} is not ready to pay: the three-way match must pass and the invoice be posted in SQL Account first.`,
+          );
         const taken = (f.payments ?? []).find((x) => x.purchaseId === pur.id && !['cancelled', 'returned'].includes(x.status));
         if (taken) throw new BadRequest(`${pur.ref} is already being paid by ${taken.id} (${taken.status}).`);
-        if (Math.abs(Number(input.amount) - pur.invoice.amount) >= 0.005) throw new BadRequest(`The payment must be the supplier's invoice RM${pur.invoice.amount.toFixed(2)} for ${pur.ref}.`);
+        if (Math.abs(Number(input.amount) - pur.invoice.amount) >= 0.005)
+          throw new BadRequest(`The payment must be the supplier's invoice RM${pur.invoice.amount.toFixed(2)} for ${pur.ref}.`);
         const sup = pur.chosenSupplierId ? await tx.get('purSuppliers', pur.chosenSupplierId) : null;
         const payee = (f.payees ?? []).find((x) => x.id === input.payeeId);
         const supLast4 = (sup?.bank.account ?? '').replace(/\D/g, '').slice(-4);
         if (!sup || !payee || !supLast4 || payee.accountLast4 !== supLast4)
-          throw new BadRequest(`Pay ${sup?.name ?? 'the supplier'} at the account Procurement verified (ending ${supLast4 || '?'}); the payee chosen ends ${payee?.accountLast4 ?? '?'}.`);
+          throw new BadRequest(
+            `Pay ${sup?.name ?? 'the supplier'} at the account Procurement verified (ending ${supLast4 || '?'}); the payee chosen ends ${payee?.accountLast4 ?? '?'}.`,
+          );
         // Procurement & Inventory is a department the COO monitors: the COO or the CEO approves its payments (Fauzan, 1 Nov 2026).
         // The purchase's own papers are the evidence unless Finance adds more (A13-style fill, nothing typed twice).
-        const papers = [`Purchase ${pur.ref}: PO ${pur.po?.ref ?? ''}`, `Goods received by ${pur.grn?.by ?? ''}`, `Supplier invoice ${pur.invoice.number}`, `SQL Account ${pur.posted?.sqlRef ?? ''}`];
+        const papers = [
+          `Purchase ${pur.ref}: PO ${pur.po?.ref ?? ''}`,
+          `Goods received by ${pur.grn?.by ?? ''}`,
+          `Supplier invoice ${pur.invoice.number}`,
+          `SQL Account ${pur.posted?.sqlRef ?? ''}`,
+        ];
         const given = Array.isArray(input.evidence) ? input.evidence.filter((x) => typeof x === 'string' && x.trim()) : [];
-        input = { ...input, evidence: given.length ? given : papers, subject: 'inventory', invoiceNo: input.invoiceNo || pur.invoice.number, eInvoiceRef: input.eInvoiceRef || pur.invoice.eInvoiceUuid || undefined };
+        input = {
+          ...input,
+          evidence: given.length ? given : papers,
+          subject: 'inventory',
+          invoiceNo: input.invoiceNo || pur.invoice.number,
+          eInvoiceRef: input.eInvoiceRef || pur.invoice.eInvoiceUuid || undefined,
+        };
       }
-      const fields = this.paymentFields(f, req ? { ...input, subject: req.subject } : reg ? { ...input, payeeId: reg.r.payeeId, bankId: input.bankId ?? reg.r.bankId, subject: reg.r.subject } : input);
+      const fields = this.paymentFields(
+        f,
+        req
+          ? { ...input, subject: req.subject }
+          : reg
+            ? { ...input, payeeId: reg.r.payeeId, bankId: input.bankId ?? reg.r.bankId, subject: reg.r.subject }
+            : input,
+      );
       this.notPayeeEditor(user, f, fields.payeeId);
-      const notDuplicate = await this.duplicateCheck(tx, user, f, fields, null, input.notDuplicate, reg ? { regularId: reg.r.id, regularPeriod: reg.d.period } : {});
+      const notDuplicate = await this.duplicateCheck(
+        tx,
+        user,
+        f,
+        fields,
+        null,
+        input.notDuplicate,
+        reg ? { regularId: reg.r.id, regularPeriod: reg.d.period } : {},
+      );
       const payments = f.payments ?? [];
       const id = `pay-${f.companyId}-${this.today().replace(/-/g, '')}-${String(payments.length + 1).padStart(3, '0')}`;
       const p: FinPayment = {
@@ -1852,7 +2364,17 @@ export class FinanceDeskService {
         needs: finApproverFor(fields.subject),
         approvalMethod: this.methodChosen(input.approvalMethod, await this.settings(tx)),
         status: 'prepared',
-        steps: [this.step(user, 'prepared', req ? `For request ${req.id} (${req.title})` : pur ? `For purchase ${pur.ref} (three-way match passed, SQL Account ${pur.posted?.sqlRef ?? ''})` : '')],
+        steps: [
+          this.step(
+            user,
+            'prepared',
+            req
+              ? `For request ${req.id} (${req.title})`
+              : pur
+                ? `For purchase ${pur.ref} (three-way match passed, SQL Account ${pur.posted?.sqlRef ?? ''})`
+                : '',
+          ),
+        ],
         bankRef: null,
         releasedOn: null,
         ...(req ? { requestId: req.id } : {}),
@@ -1861,11 +2383,32 @@ export class FinanceDeskService {
         ...(notDuplicate ? { notDuplicate } : {}),
       };
       const requests = req
-        ? (f.requests ?? []).map((r) => (r.id === req.id ? { ...r, paymentId: id, steps: [...r.steps, { step: 'payment_linked' as const, by: user.name, byId: user.id, at: this.now(), comment: `Payment ${id} prepared` }] } : r))
+        ? (f.requests ?? []).map((r) =>
+            r.id === req.id
+              ? {
+                  ...r,
+                  paymentId: id,
+                  steps: [
+                    ...r.steps,
+                    { step: 'payment_linked' as const, by: user.name, byId: user.id, at: this.now(), comment: `Payment ${id} prepared` },
+                  ],
+                }
+              : r,
+          )
         : undefined;
       const regular = reg ? finRegularLink(f.regular ?? [], reg.r.id, reg.d.period, id, addDays(this.today(), 40)) : undefined;
-      await tx.update('finStatus', f.id, { payments: [...payments, p], ...(requests ? { requests } : {}), ...(regular ? { regular } : {}) });
-      await this.log(tx, user, f, 'finance.payment.prepared', `Payment ${id} to ${p.payee} RM${p.amount.toFixed(2)} (${p.sqlRef}) prepared; needs ${p.needs}.`);
+      await tx.update('finStatus', f.id, {
+        payments: [...payments, p],
+        ...(requests ? { requests } : {}),
+        ...(regular ? { regular } : {}),
+      });
+      await this.log(
+        tx,
+        user,
+        f,
+        'finance.payment.prepared',
+        `Payment ${id} to ${p.payee} RM${p.amount.toFixed(2)} (${p.sqlRef}) prepared; needs ${p.needs}.`,
+      );
       return p;
     });
   }
@@ -1880,7 +2423,9 @@ export class FinanceDeskService {
     const a = await this.actorFor(user);
     if (!isLead(a)) throw new AccessDenied('view', '(the Finance Director or the CEO approves regular payments together)');
     const comment = requireComment(input.comment, 'approve these payments');
-    const ids = Array.isArray(input.paymentIds) ? [...new Set(input.paymentIds.filter((x): x is string => typeof x === 'string'))].slice(0, 100) : [];
+    const ids = Array.isArray(input.paymentIds)
+      ? [...new Set(input.paymentIds.filter((x): x is string => typeof x === 'string'))].slice(0, 100)
+      : [];
     if (!ids.length) throw new BadRequest('Choose the payments to approve.');
     const f = await this.store.get('finStatus', `fin-${companyId}`);
     const approved: Id[] = [];
@@ -1896,7 +2441,9 @@ export class FinanceDeskService {
         continue;
       }
       try {
-        await this.doPaymentStep(user, a, companyId, id, 'approve', { comment: `${comment} (approved together with ${ids.length - 1} other regular payment(s))` });
+        await this.doPaymentStep(user, a, companyId, id, 'approve', {
+          comment: `${comment} (approved together with ${ids.length - 1} other regular payment(s))`,
+        });
         approved.push(id);
       } catch (e) {
         refused.push({ id, reason: (e as Error).message });
@@ -1910,21 +2457,32 @@ export class FinanceDeskService {
     return this.doPaymentStep(user, await this.actorFor(user), companyId, paymentId, action, input);
   }
 
-  private async doPaymentStep(user: User, a: FinActor, companyId: Id, paymentId: Id, action: FinPaymentAction, input: Record<string, unknown>) {
+  private async doPaymentStep(
+    user: User,
+    a: FinActor,
+    companyId: Id,
+    paymentId: Id,
+    action: FinPaymentAction,
+    input: Record<string, unknown>,
+  ) {
     return this.store.transaction(async (tx) => {
       const f = await this.row(tx, user, a, companyId);
       const payments = f.payments ?? [];
       const p = payments.find((x) => x.id === paymentId);
       if (!p) throw new NotFound('Payment');
-      if (!['review', 'approve', 'return', 'resubmit', 'release', 'cancel', 'link'].includes(action)) throw new BadRequest('Unknown payment action.');
+      if (!['review', 'approve', 'return', 'resubmit', 'release', 'cancel', 'link'].includes(action))
+        throw new BadRequest('Unknown payment action.');
       const autoReturn = p.status === 'returned' && p.steps[p.steps.length - 1].byId === FIN_AUTO.byId ? p.steps[p.steps.length - 1] : null;
-      if (autoReturn && (action === 'release' || action === 'return')) throw new RefusedAfterSave(`${autoReturn.comment} It has gone back to the preparer.`);
+      if (autoReturn && (action === 'release' || action === 'return'))
+        throw new RefusedAfterSave(`${autoReturn.comment} It has gone back to the preparer.`);
       const s = await this.settings(tx);
       const may = this.paymentMay(user, a, f, p, s);
       if (!may.includes(action)) {
         const exp = this.expiresOn(p, s);
         if (action === 'release' && exp && this.today() >= exp)
-          throw new BadRequest(`The approval lapsed on ${exp} (not released within ${s.approvalExpiryDays} days). Return it for a fresh approval.`);
+          throw new BadRequest(
+            `The approval lapsed on ${exp} (not released within ${s.approvalExpiryDays} days). Return it for a fresh approval.`,
+          );
         throw new AccessDenied('view', this.paymentRefusal(user, a, f, p, action));
       }
       let next: FinPayment;
@@ -1946,35 +2504,71 @@ export class FinanceDeskService {
           if (paymentPreparers(p).includes(ok.byId) || ok.byId === user.id)
             throw new AccessDenied('view', '(whoever approved the request does not also prepare or review its payment)');
           const payee = p.payeeId ? (f.payees ?? []).find((x) => x.id === p.payeeId) : null;
-          if (p.payeeId && payee?.status !== 'verified') throw new BadRequest(`${p.payee}'s bank details are not verified. Review after verification.`);
+          if (p.payeeId && payee?.status !== 'verified')
+            throw new BadRequest(`${p.payee}'s bank details are not verified. Review after verification.`);
           next = {
             ...next,
             status: 'approved',
-            payeeBank: payee ? { bank: payee.bank, accountLast4: payee.accountLast4, accountName: payee.accountName, rev: payee.history.length } : (p.payeeBank ?? null),
+            payeeBank: payee
+              ? { bank: payee.bank, accountLast4: payee.accountLast4, accountName: payee.accountName, rev: payee.history.length }
+              : (p.payeeBank ?? null),
             expiresOn: dateOf(fromMs(toMs(this.now()) + s.approvalExpiryDays * 86_400_000)),
-            steps: [...next.steps, { step: 'approved', by: ok.by, byId: ok.byId, at: this.now(), comment: `Request ${req.id} approved ${ok.at.slice(0, 10)}: ${ok.comment}` }],
+            steps: [
+              ...next.steps,
+              {
+                step: 'approved',
+                by: ok.by,
+                byId: ok.byId,
+                at: this.now(),
+                comment: `Request ${req.id} approved ${ok.at.slice(0, 10)}: ${ok.comment}`,
+              },
+            ],
           };
           summary = `reviewed (${comment}); approved by ${ok.by} on request ${req.id}`;
         }
       } else if (action === 'approve') {
         const comment = requireComment(input.comment, 'approve');
         const rejectedBy = p.external?.decisions.find((d) => d.decision === 'rejected');
-        if (rejectedBy) throw new BadRequest(`${rejectedBy.approver} rejected this request in ${p.external!.system === 'teams' ? 'Teams' : 'SharePoint'}: ${rejectedBy.comment}`);
+        if (rejectedBy)
+          throw new BadRequest(
+            `${rejectedBy.approver} rejected this request in ${p.external!.system === 'teams' ? 'Teams' : 'SharePoint'}: ${rejectedBy.comment}`,
+          );
         const payee = p.payeeId ? (f.payees ?? []).find((x) => x.id === p.payeeId) : null;
         if (p.payeeId && payee?.status !== 'verified')
-          throw new BadRequest(`${p.payee}'s bank details are not verified${payee?.status === 'pending' ? ' (changed or new; someone must call back to check them)' : ''}. Approve after verification.`);
+          throw new BadRequest(
+            `${p.payee}'s bank details are not verified${payee?.status === 'pending' ? ' (changed or new; someone must call back to check them)' : ''}. Approve after verification.`,
+          );
         // Duplicate check again with everything the approver can see (the Finance Director and the CEO see every company).
         {
           const ids = await this.companies(user);
-          const rows = [f, ...(await tx.list('finStatus', { companyId: ids })).filter((x) => x.companyId !== f.companyId && ids.includes(x.companyId))];
-          const d = finDuplicateAcross(rows, { companyId: f.companyId, payee: p.payee, payeeId: p.payeeId ?? '', amount: p.amount, dueOn: p.dueOn, invoiceNo: p.invoiceNo ?? null, regularId: p.regularId, regularPeriod: p.regularPeriod }, p.id);
+          const rows = [
+            f,
+            ...(await tx.list('finStatus', { companyId: ids })).filter((x) => x.companyId !== f.companyId && ids.includes(x.companyId)),
+          ];
+          const d = finDuplicateAcross(
+            rows,
+            {
+              companyId: f.companyId,
+              payee: p.payee,
+              payeeId: p.payeeId ?? '',
+              amount: p.amount,
+              dueOn: p.dueOn,
+              invoiceNo: p.invoiceNo ?? null,
+              regularId: p.regularId,
+              regularPeriod: p.regularPeriod,
+            },
+            p.id,
+          );
           if (d.hard) throw new BadRequest(`Do not approve: ${d.hard}`);
-          if (d.soft && !p.notDuplicate) throw new BadRequest(`Do not approve yet: ${d.soft} Return it so the preparer says why it is not a duplicate.`);
+          if (d.soft && !p.notDuplicate)
+            throw new BadRequest(`Do not approve yet: ${d.soft} Return it so the preparer says why it is not a duplicate.`);
         }
         next = {
           ...p,
           status: 'approved',
-          payeeBank: payee ? { bank: payee.bank, accountLast4: payee.accountLast4, accountName: payee.accountName, rev: payee.history.length } : (p.payeeBank ?? null),
+          payeeBank: payee
+            ? { bank: payee.bank, accountLast4: payee.accountLast4, accountName: payee.accountName, rev: payee.history.length }
+            : (p.payeeBank ?? null),
           expiresOn: dateOf(fromMs(toMs(this.now()) + s.approvalExpiryDays * 86_400_000)),
           steps: [...p.steps, this.step(user, 'approved', comment)],
         };
@@ -1994,17 +2588,44 @@ export class FinanceDeskService {
           const d = r?.dues.find((x) => x.period === p.regularPeriod);
           const due = r && d ? (r.amount ?? d.bill?.amount ?? null) : null;
           if (!r || fields.payeeId !== r.payeeId || fields.subject !== r.subject || due == null || Math.abs(fields.amount - due) >= 0.005)
-            throw new BadRequest(`This pays ${r?.name ?? p.regularId} ${p.regularPeriod}: the payee, subject and RM${due?.toFixed(2) ?? '?'} come from the regular payments list.`);
+            throw new BadRequest(
+              `This pays ${r?.name ?? p.regularId} ${p.regularPeriod}: the payee, subject and RM${due?.toFixed(2) ?? '?'} come from the regular payments list.`,
+            );
         }
         // An advance or a petty cash top-up keeps its amount and payee (the advance record and the vouchers say them).
         const adv = (f.advances ?? []).find((x) => x.paymentId === p.id);
         const top = (f.pettyCash ?? []).flatMap((x) => x.topUps.map((t) => ({ t, x }))).find((y) => y.t.paymentId === p.id);
-        if (adv && (Math.abs(fields.amount - adv.amount) >= 0.005 || fields.payeeId !== p.payeeId)) throw new BadRequest(`This pays advance ${adv.id}: RM${adv.amount.toFixed(2)} to ${adv.name}. Cancel it and add a new advance to change it.`);
-        if (top && (Math.abs(fields.amount - top.t.amount) >= 0.005 || fields.payeeId !== top.x.payeeId)) throw new BadRequest(`This tops up petty cash ${top.x.office} for exactly RM${top.t.amount.toFixed(2)} of vouchers to ${top.x.custodian}.`);
-        const notDuplicate = await this.duplicateCheck(tx, user, f, fields, p.id, input.notDuplicate ?? p.notDuplicate?.split(' [similar:')[0], { regularId: p.regularId, regularPeriod: p.regularPeriod });
+        if (adv && (Math.abs(fields.amount - adv.amount) >= 0.005 || fields.payeeId !== p.payeeId))
+          throw new BadRequest(
+            `This pays advance ${adv.id}: RM${adv.amount.toFixed(2)} to ${adv.name}. Cancel it and add a new advance to change it.`,
+          );
+        if (top && (Math.abs(fields.amount - top.t.amount) >= 0.005 || fields.payeeId !== top.x.payeeId))
+          throw new BadRequest(
+            `This tops up petty cash ${top.x.office} for exactly RM${top.t.amount.toFixed(2)} of vouchers to ${top.x.custodian}.`,
+          );
+        const notDuplicate = await this.duplicateCheck(
+          tx,
+          user,
+          f,
+          fields,
+          p.id,
+          input.notDuplicate ?? p.notDuplicate?.split(' [similar:')[0],
+          { regularId: p.regularId, regularPeriod: p.regularPeriod },
+        );
         const changes = finPaymentChanges(p, fields);
-        const note = [typeof input.comment === 'string' ? input.comment.trim() : '', changes.length ? `Changed: ${changes.join('; ')}` : ''].filter(Boolean).join('. ').slice(0, 500);
-        next = { ...p, ...fields, notDuplicate, needs: finApproverFor(fields.subject), approvalMethod: p.approvalMethod === 'teams' && !this.teamsApprovals ? 'prima' : (p.approvalMethod ?? this.methodFor(s)), status: 'prepared', steps: [...p.steps, this.step(user, 'resubmitted', note)] };
+        const note = [typeof input.comment === 'string' ? input.comment.trim() : '', changes.length ? `Changed: ${changes.join('; ')}` : '']
+          .filter(Boolean)
+          .join('. ')
+          .slice(0, 500);
+        next = {
+          ...p,
+          ...fields,
+          notDuplicate,
+          needs: finApproverFor(fields.subject),
+          approvalMethod: p.approvalMethod === 'teams' && !this.teamsApprovals ? 'prima' : (p.approvalMethod ?? this.methodFor(s)),
+          status: 'prepared',
+          steps: [...p.steps, this.step(user, 'resubmitted', note)],
+        };
         summary = `resubmitted, needs ${next.needs}`;
       } else if (action === 'release') {
         if (p.teams?.verdict === 'rejected') throw new BadRequest('Hold this payment: it was rejected in Teams. Return or cancel it.');
@@ -2018,14 +2639,18 @@ export class FinanceDeskService {
         // the release. The linked approval is checked again here.
         const rejected = p.external?.decisions.find((d) => d.decision === 'rejected');
         if (rejected)
-          throw new BadRequest(`Hold this payment: ${rejected.approver} rejected the request in ${p.external!.system === 'teams' ? 'Teams' : 'SharePoint'} (${rejected.comment}). Return or cancel it.`);
+          throw new BadRequest(
+            `Hold this payment: ${rejected.approver} rejected the request in ${p.external!.system === 'teams' ? 'Teams' : 'SharePoint'} (${rejected.comment}). Return or cancel it.`,
+          );
         // Paid to the right person: the payee must still be verified with the same details as when approved, and the
         // releaser types the last 4 digits and the account name the bank portal shows; both must match.
         let releaseCheck: FinPayment['releaseCheck'] = null;
         if (p.payeeId) {
           const payee = (f.payees ?? []).find((x) => x.id === p.payeeId);
           if (!payee || payee.status !== 'verified')
-            throw new BadRequest(`Hold this payment: ${p.payee}'s bank details are ${payee?.status ?? 'missing'} and must be verified again.`);
+            throw new BadRequest(
+              `Hold this payment: ${p.payee}'s bank details are ${payee?.status ?? 'missing'} and must be verified again.`,
+            );
           const snap = p.payeeBank;
           // Review finding (1 Nov 2026): a change of the account name alone, verified again, still released on the old
           // approval. The approval now covers the payee's whole revision: any change after approval needs a new one.
@@ -2039,23 +2664,45 @@ export class FinanceDeskService {
             throw new BadRequest(`Hold this payment: ${p.payee}'s bank details changed after approval. Return it for a fresh approval.`);
           const last4 = typeof input.accountLast4 === 'string' ? input.accountLast4.trim() : '';
           const name = typeof input.accountName === 'string' ? input.accountName.trim() : '';
-          if (!/^\d{4}$/.test(last4) || name.length < 2) throw new BadRequest('Type the last 4 digits and the account name the bank portal shows for this payee.');
-          if (last4 !== payee.accountLast4) throw new BadRequest(`Stop: the bank portal account ends ${last4}, but ${p.payee}'s verified account ends ${payee.accountLast4}. Do not release.`);
+          if (!/^\d{4}$/.test(last4) || name.length < 2)
+            throw new BadRequest('Type the last 4 digits and the account name the bank portal shows for this payee.');
+          if (last4 !== payee.accountLast4)
+            throw new BadRequest(
+              `Stop: the bank portal account ends ${last4}, but ${p.payee}'s verified account ends ${payee.accountLast4}. Do not release.`,
+            );
           const norm = (x: string) => x.toUpperCase().replace(/[^A-Z0-9]/g, '');
           // Review finding (Arisha main, 1 Nov 2026): a punctuation-only name such as "**" normalised to "" and matched
           // everything. Now both names need real letters, and must be equal, or one a prefix (bank truncation) covering at least 10 characters and 60% of the name.
           const seen = norm(name);
           const known = norm(payee.accountName);
           const short = Math.min(seen.length, known.length);
-          if (seen.length < 3 || !(seen === known || (short >= Math.max(10, Math.ceil(known.length * 0.6)) && (seen.startsWith(known) || known.startsWith(seen)))))
-            throw new BadRequest(`Stop: the bank shows the account name "${name}", but the verified name is "${payee.accountName}". Do not release.`);
+          if (
+            seen.length < 3 ||
+            !(
+              seen === known ||
+              (short >= Math.max(10, Math.ceil(known.length * 0.6)) && (seen.startsWith(known) || known.startsWith(seen)))
+            )
+          )
+            throw new BadRequest(
+              `Stop: the bank shows the account name "${name}", but the verified name is "${payee.accountName}". Do not release.`,
+            );
           releaseCheck = { accountLast4: last4, accountName: name.slice(0, 120) };
         }
         // Bank mandate (Fauzan, 2 Nov 2026): with a checked mandate on the account, the releaser is on it, and the second
         // approver is named when the bank needs two.
         const users = new Map((await tx.list('users')).map((u) => [u.id, u]));
         const { co } = finMandateRelease(f, p, user, input.coApproverId, (id) => users.get(id), this.today());
-        next = { ...p, status: 'released', bankRef, releasedOn, releaseCheck, steps: [...p.steps, this.step(user, 'released', co ? `${note}${note ? ' ' : ''}(second approver in the bank: ${co})`.trim() : note)] };
+        next = {
+          ...p,
+          status: 'released',
+          bankRef,
+          releasedOn,
+          releaseCheck,
+          steps: [
+            ...p.steps,
+            this.step(user, 'released', co ? `${note}${note ? ' ' : ''}(second approver in the bank: ${co})`.trim() : note),
+          ],
+        };
         summary = `released in the bank portal on ${releasedOn}, bank ref ${bankRef}`;
       } else if (action === 'link') {
         const external = parseExternalApproval(user, input, this.now());
@@ -2063,32 +2710,70 @@ export class FinanceDeskService {
         // wiped by linking the same payment with no decisions. A recorded rejection stays; return or cancel the payment.
         const was = p.external?.decisions.find((d) => d.decision === 'rejected');
         if (was && !external.decisions.some((d) => d.decision === 'rejected' && d.approver === was.approver && d.comment === was.comment))
-          throw new BadRequest(`${was.approver}'s rejection (${was.comment}) is recorded and stays. Return or cancel this payment instead of linking it again.`);
-        next = { ...p, external, steps: [...p.steps, this.step(user, 'evidence', `${external.system} approval ${external.requestRef}: ${external.url}`)] };
+          throw new BadRequest(
+            `${was.approver}'s rejection (${was.comment}) is recorded and stays. Return or cancel this payment instead of linking it again.`,
+          );
+        next = {
+          ...p,
+          external,
+          steps: [...p.steps, this.step(user, 'evidence', `${external.system} approval ${external.requestRef}: ${external.url}`)],
+        };
         summary = `linked to ${external.system} approval ${external.requestRef} (${external.decisions.map((d) => `${d.approver} ${d.decision}`).join('; ') || 'no decision yet'})`;
         // Part Y Y8b (Fauzan, 14 Nov 2026): one payment is approved in ONE place. Once approved in Prima, a SharePoint
         // approval is not recorded; a payment set for SharePoint becomes approved only from its approved SharePoint request.
-        const spApproved = external.system === 'sharepoint' && external.decisions.some((d) => d.decision === 'approved') && !external.decisions.some((d) => d.decision === 'rejected');
+        const spApproved =
+          external.system === 'sharepoint' &&
+          external.decisions.some((d) => d.decision === 'approved') &&
+          !external.decisions.some((d) => d.decision === 'rejected');
         const method = p.approvalMethod ?? 'prima';
         if (spApproved && method !== 'sharepoint' && (p.status === 'approved' || approverOf(p.steps)))
-          throw new BadRequest(`This payment was already approved in ${method === 'teams' ? 'Teams' : 'Prima'}. One payment is approved in one place only; the SharePoint approval is not recorded.`);
+          throw new BadRequest(
+            `This payment was already approved in ${method === 'teams' ? 'Teams' : 'Prima'}. One payment is approved in one place only; the SharePoint approval is not recorded.`,
+          );
         if (spApproved && method === 'sharepoint' && p.status === 'reviewed') {
-          if (paymentPreparers(p).includes(user.id) || reviewerOf(p.steps)?.byId === user.id) throw new AccessDenied('view', '(the preparer or the reviewer does not record the approval of the same payment)');
+          if (paymentPreparers(p).includes(user.id) || reviewerOf(p.steps)?.byId === user.id)
+            throw new AccessDenied('view', '(the preparer or the reviewer does not record the approval of the same payment)');
           const users = (await tx.list('users')).filter((u) => !u.integration);
           const approver = external.decisions
             .filter((d) => d.decision === 'approved')
             .map((d) => ({ d, u: users.find((u) => u.name.trim().toLowerCase() === d.approver.trim().toLowerCase()) }))
-            .find((x) => x.u && finCoversApproval(this.actor(x.u), p.needs) && !paymentPreparers(p).includes(x.u.id) && reviewerOf(p.steps)?.byId !== x.u.id);
+            .find(
+              (x) =>
+                x.u &&
+                finCoversApproval(this.actor(x.u), p.needs) &&
+                !paymentPreparers(p).includes(x.u.id) &&
+                reviewerOf(p.steps)?.byId !== x.u.id,
+            );
           if (!approver)
-            throw new BadRequest(p.needs === 'coo' ? 'The SharePoint approval must be by the COO or the CEO (not the preparer or the reviewer).' : 'The SharePoint approval must be by the Finance Director or the CEO (not the preparer or the reviewer).');
+            throw new BadRequest(
+              p.needs === 'coo'
+                ? 'The SharePoint approval must be by the COO or the CEO (not the preparer or the reviewer).'
+                : 'The SharePoint approval must be by the Finance Director or the CEO (not the preparer or the reviewer).',
+            );
           const payee = p.payeeId ? (f.payees ?? []).find((x) => x.id === p.payeeId) : null;
-          if (p.payeeId && payee?.status !== 'verified') throw new BadRequest(`${p.payee}'s bank details are not verified. Record the approval after verification.`);
+          if (p.payeeId && payee?.status !== 'verified')
+            throw new BadRequest(`${p.payee}'s bank details are not verified. Record the approval after verification.`);
           next = {
             ...next,
             status: 'approved',
-            payeeBank: payee ? { bank: payee.bank, accountLast4: payee.accountLast4, accountName: payee.accountName, rev: payee.history.length } : (p.payeeBank ?? null),
+            payeeBank: payee
+              ? { bank: payee.bank, accountLast4: payee.accountLast4, accountName: payee.accountName, rev: payee.history.length }
+              : (p.payeeBank ?? null),
             expiresOn: dateOf(fromMs(toMs(this.now()) + s.approvalExpiryDays * 86_400_000)),
-            steps: [...next.steps, { step: 'approved', by: approver.u!.name, byId: approver.u!.id, at: this.now(), comment: `Approved in SharePoint ${external.requestRef} on ${approver.d.decidedOn} (recorded by ${user.name}): ${approver.d.comment}`.slice(0, 500) }],
+            steps: [
+              ...next.steps,
+              {
+                step: 'approved',
+                by: approver.u!.name,
+                byId: approver.u!.id,
+                at: this.now(),
+                comment:
+                  `Approved in SharePoint ${external.requestRef} on ${approver.d.decidedOn} (recorded by ${user.name}): ${approver.d.comment}`.slice(
+                    0,
+                    500,
+                  ),
+              },
+            ],
           };
           summary += `; APPROVED in SharePoint by ${approver.u!.name}`;
         }
@@ -2098,21 +2783,51 @@ export class FinanceDeskService {
         summary = `cancelled: ${reason}`;
       }
       let requests = f.requests;
-      if (p.requestId && action === 'return' && p.status === 'approved') requests = finReturnRequest(requests, p, { by: user.name, byId: user.id }, this.now(), next.steps[next.steps.length - 1].comment);
+      if (p.requestId && action === 'return' && p.status === 'approved')
+        requests = finReturnRequest(requests, p, { by: user.name, byId: user.id }, this.now(), next.steps[next.steps.length - 1].comment);
       if (p.requestId && action === 'cancel')
-        requests = (requests ?? []).map((r) => (r.id === p.requestId ? { ...r, paymentId: null, steps: [...r.steps, { step: 'payment_linked' as const, by: user.name, byId: user.id, at: this.now(), comment: `Payment ${p.id} cancelled` }] } : r));
-      const regular = p.regularId && p.regularPeriod && action === 'cancel' ? finRegularLink(f.regular ?? [], p.regularId, p.regularPeriod, null, addDays(this.today(), 40)) : undefined;
+        requests = (requests ?? []).map((r) =>
+          r.id === p.requestId
+            ? {
+                ...r,
+                paymentId: null,
+                steps: [
+                  ...r.steps,
+                  { step: 'payment_linked' as const, by: user.name, byId: user.id, at: this.now(), comment: `Payment ${p.id} cancelled` },
+                ],
+              }
+            : r,
+        );
+      const regular =
+        p.regularId && p.regularPeriod && action === 'cancel'
+          ? finRegularLink(f.regular ?? [], p.regularId, p.regularPeriod, null, addDays(this.today(), 40))
+          : undefined;
       // A cancelled petty cash top-up frees its vouchers; a cancelled advance payment cancels the advance.
       const pettyCash = action === 'cancel' ? finPettyFreeTopUp(f, p.id) : undefined;
-      const advances = action === 'cancel' && (f.advances ?? []).some((x) => x.paymentId === p.id && x.status === 'open') ? (f.advances ?? []).map((x) => (x.paymentId === p.id && x.status === 'open' ? { ...x, status: 'cancelled' as const } : x)) : undefined;
-      await tx.update('finStatus', f.id, { payments: payments.map((x) => (x.id === p.id ? next : x)), ...(requests !== f.requests ? { requests } : {}), ...(regular ? { regular } : {}), ...(pettyCash ? { pettyCash } : {}), ...(advances ? { advances } : {}) });
+      const advances =
+        action === 'cancel' && (f.advances ?? []).some((x) => x.paymentId === p.id && x.status === 'open')
+          ? (f.advances ?? []).map((x) => (x.paymentId === p.id && x.status === 'open' ? { ...x, status: 'cancelled' as const } : x))
+          : undefined;
+      await tx.update('finStatus', f.id, {
+        payments: payments.map((x) => (x.id === p.id ? next : x)),
+        ...(requests !== f.requests ? { requests } : {}),
+        ...(regular ? { regular } : {}),
+        ...(pettyCash ? { pettyCash } : {}),
+        ...(advances ? { advances } : {}),
+      });
       // SQL Account posting link (Fauzan, 13 Nov 2026, Build 1): the payment voucher job is written in this same
       // transaction, so a released payment never lacks its job. It waits until posting is switched on.
       if (action === 'release') {
         const fNext = { ...f, payments: payments.map((x) => (x.id === p.id ? next : x)) };
         await sqlEnqueue(tx, fNext, 'payment', next.id, sqlPvPayload(fNext, next), this.now());
       }
-      await this.log(tx, user, f, `finance.payment.${action}`, `Payment ${p.id} to ${p.payee} RM${next.amount.toFixed(2)} ${summary}`.slice(0, 900));
+      await this.log(
+        tx,
+        user,
+        f,
+        `finance.payment.${action}`,
+        `Payment ${p.id} to ${p.payee} RM${next.amount.toFixed(2)} ${summary}`.slice(0, 900),
+      );
       return next;
     });
   }
@@ -2126,11 +2841,17 @@ export class FinanceDeskService {
     if ((action === 'review' || action === 'approve') && prepared) return '(nobody reviews or approves a payment they prepared)';
     if (action === 'approve' && reviewerOf(p.steps)?.byId === user.id) return '(the reviewer cannot also approve)';
     if (action === 'approve' && !finCoversApproval(a, p.needs))
-      return p.needs === 'coo' ? '(the COO or the CEO approves payments for the departments the COO monitors)' : '(only the Finance Director or the CEO approves Finance payments)';
+      return p.needs === 'coo'
+        ? '(the COO or the CEO approves payments for the departments the COO monitors)'
+        : '(only the Finance Director or the CEO approves Finance payments)';
     if (action === 'release' && approverOf(p.steps)?.byId === user.id) return '(nobody releases a payment they approved)';
     if (action === 'release' && prepared) return '(nobody records the release of a payment they prepared)';
-    if (['review', 'approve', 'release'].includes(action) && p.payeeId && (f.payees ?? []).find((x) => x.id === p.payeeId)?.entered.byId === user.id)
-      return "(nobody reviews, approves or releases a payment to a payee whose bank details they entered or changed)";
+    if (
+      ['review', 'approve', 'release'].includes(action) &&
+      p.payeeId &&
+      (f.payees ?? []).find((x) => x.id === p.payeeId)?.entered.byId === user.id
+    )
+      return '(nobody reviews, approves or releases a payment to a payee whose bank details they entered or changed)';
     if (action === 'review' && a.kind === 'data_entry') return '(the deputy or the team leader reviews)';
     return `(payment is ${p.status}; ${action} is not open to you)`;
   }
@@ -2145,7 +2866,14 @@ export class FinanceDeskService {
       if (input.period != null && input.period !== period) throw new BadRequest(`Only ${period} can be closed now.`);
       const closes = f.closes ?? [];
       const existing = closes.find((c) => c.period === period) ?? null;
-      const c: FinClose = existing ?? { id: `close-${f.companyId}-${period}`, period, status: 'open', bankRecRefs: [], explanations: [], steps: [] };
+      const c: FinClose = existing ?? {
+        id: `close-${f.companyId}-${period}`,
+        period,
+        status: 'open',
+        bankRecRefs: [],
+        explanations: [],
+        steps: [],
+      };
       const s = await this.settings(tx);
       const contracts = (await tx.list('contracts', { companyId: [f.companyId] })).filter((x) => x.companyId === f.companyId);
       const group = f.companyId === GROUP_EMPLOYER_ID ? f : await tx.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
@@ -2153,19 +2881,30 @@ export class FinanceDeskService {
       const purs = (await tx.list('purRequests', { companyId: [f.companyId] })).filter((x) => x.companyId === f.companyId);
       const check = finCloseCheck(f, c, period, this.now(), s, contracts, group, icName, purs);
       check.blockers.push(...(await sqlCloseBlockers(tx, f.companyId)));
-      if (!['evidence', 'explain', 'prepare', 'review', 'approve', 'return', 'reopen'].includes(action)) throw new BadRequest('Unknown close action.');
+      if (!['evidence', 'explain', 'prepare', 'review', 'approve', 'return', 'reopen'].includes(action))
+        throw new BadRequest('Unknown close action.');
       const may = this.closeMay(user, a, c, check);
       if (!may.includes(action)) {
         if (action === 'prepare' && c.status === 'open')
           throw new BadRequest(
-            [...check.blockers, ...check.exceptions.filter((e) => !e.explained).map((e) => `Explain: ${e.text}.`)].join(' ') || 'Not ready to prepare.',
+            [...check.blockers, ...check.exceptions.filter((e) => !e.explained).map((e) => `Explain: ${e.text}.`)].join(' ') ||
+              'Not ready to prepare.',
           );
         // Review finding (Arisha main, 1 Nov 2026): an exception that appears after review (a new bank line, a stale
         // invoice case) must also be explained before the financials are approved.
         const unexplained = check.exceptions.filter((e) => !e.explained);
-        if (action === 'approve' && c.status === 'reviewed' && isLead(a) && (check.blockers.length || check.bankPackOpen || unexplained.length))
+        if (
+          action === 'approve' &&
+          c.status === 'reviewed' &&
+          isLead(a) &&
+          (check.blockers.length || check.bankPackOpen || unexplained.length)
+        )
           throw new BadRequest(
-            [...check.blockers, ...unexplained.map((e) => `Explain: ${e.text}.`), check.bankPackOpen ? `${check.bankPackOpen} bank pack item(s) not reviewed yet.` : '']
+            [
+              ...check.blockers,
+              ...unexplained.map((e) => `Explain: ${e.text}.`),
+              check.bankPackOpen ? `${check.bankPackOpen} bank pack item(s) not reviewed yet.` : '',
+            ]
               .join(' ')
               .trim(),
           );
@@ -2188,7 +2927,10 @@ export class FinanceDeskService {
         const bankId = typeof input.bankId === 'string' ? input.bankId : '';
         const bank = f.banks.find((b) => b.id === bankId);
         if (!bank) throw new BadRequest('Choose one of this company’s bank accounts.');
-        const ref = noSecrets(text(input.ref, 'The reconciliation report (file name or SharePoint link)', 3, 300), 'The reconciliation report');
+        const ref = noSecrets(
+          text(input.ref, 'The reconciliation report (file name or SharePoint link)', 3, 300),
+          'The reconciliation report',
+        );
         next = {
           ...c,
           bankRecRefs: [...c.bankRecRefs.filter((r) => r.bankId !== bankId), { bankId, ref, by: user.name, byId: user.id, at: this.now() }],
@@ -2207,7 +2949,11 @@ export class FinanceDeskService {
         };
         summary = `exception explained: ${ex.text}`;
       } else if (action === 'prepare') {
-        next = { ...c, status: 'prepared', steps: [...c.steps, this.step(user, 'prepared', typeof input.comment === 'string' ? input.comment.trim().slice(0, 500) : '')] };
+        next = {
+          ...c,
+          status: 'prepared',
+          steps: [...c.steps, this.step(user, 'prepared', typeof input.comment === 'string' ? input.comment.trim().slice(0, 500) : '')],
+        };
         summary = 'prepared for review';
       } else if (action === 'review') {
         const comment = requireComment(input.comment, 'review');
@@ -2241,14 +2987,21 @@ export class FinanceDeskService {
   async cooDesk(user: User) {
     if (!isFinCoo(user)) throw new AccessDenied('view', '(COO payment approvals)');
     const ids = await this.companies(user);
-    const [rows, companies, s] = await Promise.all([this.store.list('finStatus', { companyId: ids }), this.store.list('companies', { id: ids }), this.settings()]);
+    const [rows, companies, s] = await Promise.all([
+      this.store.list('finStatus', { companyId: ids }),
+      this.store.list('companies', { id: ids }),
+      this.settings(),
+    ]);
     const today = this.today();
     const nameOf = (id: Id) => centralEmployerName(id) ?? companies.find((c) => c.id === id)?.name ?? id;
     const payments = rows
       .flatMap((f) =>
         (f.payments ?? [])
           .filter((p) => p.needs === 'coo')
-          .filter((p) => p.status === 'reviewed' || p.status === 'approved' || daysBetween(p.steps[p.steps.length - 1].at.slice(0, 10), today) <= 60)
+          .filter(
+            (p) =>
+              p.status === 'reviewed' || p.status === 'approved' || daysBetween(p.steps[p.steps.length - 1].at.slice(0, 10), today) <= 60,
+          )
           .map((p) => ({
             id: p.id,
             companyId: f.companyId,
@@ -2321,20 +3074,25 @@ export class FinanceDeskService {
           approveRm += p.amount;
         }
         if (p.may.includes('release') && a.kind !== 'ceo') count.release += 1;
-        if (p.status === 'returned' && p.steps[p.steps.length - 1].byId === FIN_AUTO.byId && paymentPreparers(p).includes(user.id)) count.lapsed += 1;
-        if (isLead(a) && p.watch.length && p.releasedOn && daysBetween(p.releasedOn, this.today()) <= 31) watched.push(`${c.companyName} ${p.id} (${lastBy(p.steps, ['released'])?.by ?? ''})`);
+        if (p.status === 'returned' && p.steps[p.steps.length - 1].byId === FIN_AUTO.byId && paymentPreparers(p).includes(user.id))
+          count.lapsed += 1;
+        if (isLead(a) && p.watch.length && p.releasedOn && daysBetween(p.releasedOn, this.today()) <= 31)
+          watched.push(`${c.companyName} ${p.id} (${lastBy(p.steps, ['released'])?.by ?? ''})`);
         // Slow steps (Fauzan, 1 Nov 2026: "3. Ok"): a payment waiting too long for review or approval is shown to the
         // FD and the CEO, whoever has to act on it.
         if (isLead(a) && (p.status === 'prepared' || p.status === 'reviewed')) {
           const since = p.steps[p.steps.length - 1].at.slice(0, 10);
-          if (daysBetween(since, this.today()) >= d.settings.escalateAfterDays) (p.status === 'prepared' ? slow.review : slow.approve).push(`${c.companyName} ${p.id}`);
+          if (daysBetween(since, this.today()) >= d.settings.escalateAfterDays)
+            (p.status === 'prepared' ? slow.review : slow.approve).push(`${c.companyName} ${p.id}`);
         }
       }
       if (c.close.may.includes('review') && (a.kind === 'leader' || a.kind === 'deputy')) count.closeReview += 1;
       if (c.close.may.includes('approve')) count.closeApprove += 1;
-      if (a.kind !== 'data_entry') for (const x of c.cash) if (x.short7) short.push(`${c.companyName} ${x.bank} short RM${x.short7.toFixed(2)}`);
+      if (a.kind !== 'data_entry')
+        for (const x of c.cash) if (x.short7) short.push(`${c.companyName} ${x.bank} short RM${x.short7.toFixed(2)}`);
       const closeBy = nextMonthDay(d.period, d.settings.closeApproveByDay);
-      if (isLead(a) && (c.close.status === 'prepared' || c.close.status === 'reviewed') && this.today() > closeBy) slow.close.push(`${c.companyName} (${c.close.status})`);
+      if (isLead(a) && (c.close.status === 'prepared' || c.close.status === 'reviewed') && this.today() > closeBy)
+        slow.close.push(`${c.companyName} (${c.close.status})`);
     }
     const items: HomeItem[] = [];
     const s = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -2347,26 +3105,86 @@ export class FinanceDeskService {
         go: { view: 'finance', tab: 'payments' },
       });
     if (count.review)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.review, 'payment', 'payments')} to review`, detail: 'Prepared by your team', go: { view: 'finance', tab: 'payments' } });
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${s(count.review, 'payment', 'payments')} to review`,
+        detail: 'Prepared by your team',
+        go: { view: 'finance', tab: 'payments' },
+      });
     if (count.release && (a.kind === 'leader' || a.kind === 'deputy' || a.kind === 'director'))
-      items.push({ tone: 'info', tag: 'Finance', title: `${s(count.release, 'approved payment', 'approved payments')} to release in the bank portal`, detail: 'Record the bank reference once paid', go: { view: 'finance', tab: 'payments' } });
+      items.push({
+        tone: 'info',
+        tag: 'Finance',
+        title: `${s(count.release, 'approved payment', 'approved payments')} to release in the bank portal`,
+        detail: 'Record the bank reference once paid',
+        go: { view: 'finance', tab: 'payments' },
+      });
     if (count.lapsed)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.lapsed, 'approval', 'approvals')} lapsed and came back to you`, detail: `Not released within ${d.settings.approvalExpiryDays} days; resubmit for a fresh approval`, go: { view: 'finance', tab: 'payments' } });
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${s(count.lapsed, 'approval', 'approvals')} lapsed and came back to you`,
+        detail: `Not released within ${d.settings.approvalExpiryDays} days; resubmit for a fresh approval`,
+        go: { view: 'finance', tab: 'payments' },
+      });
     const list = (xs: string[]) => xs.slice(0, 4).join(', ') + (xs.length > 4 ? ` and ${xs.length - 4} more` : '');
     if (short.length)
-      items.push({ tone: 'crit', tag: 'Finance', title: `${s(short.length, 'bank account', 'bank accounts')} short of cash for payments due in 7 days`, detail: list(short), go: { view: 'finance', tab: 'payments' } });
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${s(short.length, 'bank account', 'bank accounts')} short of cash for payments due in 7 days`,
+        detail: list(short),
+        go: { view: 'finance', tab: 'payments' },
+      });
     if (watched.length)
-      items.push({ tone: 'info', tag: 'Finance', title: `${s(watched.length, 'payment', 'payments')} reviewed and released by the same person in the last month`, detail: `Allowed; shown to watch. ${list(watched)}`, go: { view: 'finance', tab: 'payments' } });
+      items.push({
+        tone: 'info',
+        tag: 'Finance',
+        title: `${s(watched.length, 'payment', 'payments')} reviewed and released by the same person in the last month`,
+        detail: `Allowed; shown to watch. ${list(watched)}`,
+        go: { view: 'finance', tab: 'payments' },
+      });
     if (slow.review.length)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(slow.review.length, 'payment', 'payments')} waiting ${d.settings.escalateAfterDays}+ days for review`, detail: list(slow.review), go: { view: 'finance', tab: 'payments' } });
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${s(slow.review.length, 'payment', 'payments')} waiting ${d.settings.escalateAfterDays}+ days for review`,
+        detail: list(slow.review),
+        go: { view: 'finance', tab: 'payments' },
+      });
     if (slow.approve.length)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(slow.approve.length, 'payment', 'payments')} waiting ${d.settings.escalateAfterDays}+ days for approval`, detail: list(slow.approve), go: { view: 'finance', tab: 'payments' } });
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${s(slow.approve.length, 'payment', 'payments')} waiting ${d.settings.escalateAfterDays}+ days for approval`,
+        detail: list(slow.approve),
+        go: { view: 'finance', tab: 'payments' },
+      });
     if (slow.close.length)
-      items.push({ tone: 'crit', tag: 'Finance', title: `${s(slow.close.length, 'month-end close', 'month-end closes')} for ${d.period} not approved by day ${d.settings.closeApproveByDay}`, detail: list(slow.close), go: { view: 'finance', tab: 'close' } });
+      items.push({
+        tone: 'crit',
+        tag: 'Finance',
+        title: `${s(slow.close.length, 'month-end close', 'month-end closes')} for ${d.period} not approved by day ${d.settings.closeApproveByDay}`,
+        detail: list(slow.close),
+        go: { view: 'finance', tab: 'close' },
+      });
     if (count.closeApprove)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.closeApprove, 'month-end close', 'month-end closes')} ready for approval`, detail: `For ${d.period}`, go: { view: 'finance', tab: 'close' } });
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${s(count.closeApprove, 'month-end close', 'month-end closes')} ready for approval`,
+        detail: `For ${d.period}`,
+        go: { view: 'finance', tab: 'close' },
+      });
     if (count.closeReview)
-      items.push({ tone: 'warn', tag: 'Finance', title: `${s(count.closeReview, 'month-end close', 'month-end closes')} to review`, detail: `For ${d.period}`, go: { view: 'finance', tab: 'close' } });
+      items.push({
+        tone: 'warn',
+        tag: 'Finance',
+        title: `${s(count.closeReview, 'month-end close', 'month-end closes')} to review`,
+        detail: `For ${d.period}`,
+        go: { view: 'finance', tab: 'close' },
+      });
     return items;
   }
 }

@@ -11,12 +11,27 @@ describe('N5 opening balances', () => {
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const hr1 = await svc.user('u-pwvsb-hr');
     const hr2 = ds.users.find((u) => u.leadership === 'cos')!;
-    const staff = ds.people.find((p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && p.id !== hr1.personId && p.id !== hr2.personId)!;
+    const staff = ds.people.find(
+      (p) =>
+        p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && p.id !== hr1.personId && p.id !== hr2.personId,
+    )!;
     const before = (await svc.guardProfile(hr1, staff.id)).leave.balances.annual.left;
     // Not HR: refused.
-    await expect(svc.setOpeningBalance(await svc.user('u-cm-sasa'), staff.id, { asAt: '2026-11-13', annual: 5, reason: 'x' })).rejects.toThrow();
+    await expect(
+      svc.setOpeningBalance(await svc.user('u-cm-sasa'), staff.id, { asAt: '2026-11-13', annual: 5, reason: 'x' }),
+    ).rejects.toThrow();
     await expect(svc.setOpeningBalance(hr1, staff.id, { asAt: '2026-11-13', annual: 5 })).rejects.toThrow();
-    await svc.setOpeningBalance(hr1, staff.id, { asAt: '2026-11-13', annual: 5, sick: 2, gross: 30000, epf: 3300, socsoEis: 150, pcb: 1200, months: 10, reason: 'From the old payroll file (mock).' });
+    await svc.setOpeningBalance(hr1, staff.id, {
+      asAt: '2026-11-13',
+      annual: 5,
+      sick: 2,
+      gross: 30000,
+      epf: 3300,
+      socsoEis: 150,
+      pcb: 1200,
+      months: 10,
+      reason: 'From the old payroll file (mock).',
+    });
     expect((await svc.guardProfile(hr1, staff.id)).leave.balances.annual.left).toBe(before);
     // The person who entered it cannot check it.
     await expect(svc.checkOpeningBalance(hr1, staff.id, 'Fine')).rejects.toThrow(/second HR person/);
@@ -34,7 +49,9 @@ describe('N5 opening balances', () => {
     const ds = generateDataset({ today: TODAY, now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     const hr1 = await svc.user('u-pwvsb-hr');
-    const staff = ds.people.filter((p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && p.id !== hr1.personId).slice(0, 2);
+    const staff = ds.people
+      .filter((p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.status === 'active' && p.id !== hr1.personId)
+      .slice(0, 2);
     const csv = `staffNo,asAt,annual,gross\n${staff[0].staffNo},2026-11-13,3,20000\n${staff[1].staffNo},2026-11-13,-1,0\nNOPE-1,2026-11-13,1,0\n`;
     const r = await svc.loadOpeningBalances(hr1, GROUP_EMPLOYER_ID, csv, 'Old system export (mock).');
     expect([r.inFile, r.loaded, r.refused.length]).toEqual([3, 1, 2]);

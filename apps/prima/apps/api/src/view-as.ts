@@ -110,7 +110,8 @@ export async function applyViewAs(db: Db, req: AuthedRequest, viewer: User, oid:
   const cfg = viewAsConfig();
   if (!cfg.on || !cfg.viewers.has(oid.toLowerCase())) throw new ForbiddenException('View as is not allowed for this account.');
   const method = (req.method ?? 'GET').toUpperCase();
-  if (method !== 'GET' && method !== 'HEAD') throw new ForbiddenException('View as is read only. Choose yourself in the View as bar to make changes.');
+  if (method !== 'GET' && method !== 'HEAD')
+    throw new ForbiddenException('View as is read only. Choose yourself in the View as bar to make changes.');
   if (!USER_ID.test(targetId)) throw new ForbiddenException('Choose a person from the View as list.');
   if (targetId === viewer.id) return viewer.id;
   const res = await db.pool.query('SELECT data FROM prima.users WHERE id = $1', [targetId]);
@@ -130,7 +131,15 @@ export async function applyViewAs(db: Db, req: AuthedRequest, viewer: User, oid:
       was.readOnly = false;
       try {
         await db.asUser(viewer.id, async (_svc, _u, store) => {
-          await store.audit({ at: fromMs(now), actor: viewer.name, companyId: null, action: 'VIEW_AS', entity: 'user', entityId: target.id, summary: `${viewer.name} viewed Prima as ${target.name} (${target.title}), read only` });
+          await store.audit({
+            at: fromMs(now),
+            actor: viewer.name,
+            companyId: null,
+            action: 'VIEW_AS',
+            entity: 'user',
+            entityId: target.id,
+            summary: `${viewer.name} viewed Prima as ${target.name} (${target.title}), read only`,
+          });
         });
       } finally {
         was.readOnly = true;
@@ -149,4 +158,3 @@ export async function applyViewAs(db: Db, req: AuthedRequest, viewer: User, oid:
   marks.set(req, { viewerId: viewer.id, targetId: target.id });
   return target.id;
 }
-

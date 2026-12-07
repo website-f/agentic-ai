@@ -7,10 +7,35 @@ import { Select } from '../SearchSelect';
 import { useEffect, useMemo, useState } from 'react';
 import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
 import { CheckCircleIcon, FileXIcon, PhoneIcon, ProhibitIcon, UsersThreeIcon, WarningIcon } from '@phosphor-icons/react';
-import { ATTENDANCE_ISSUE_LABEL, GROUP_EMPLOYER_ID, LEAVE_LABEL, RULES, ageOn, isGroupLeader, jaOwns, missingStaffFacts, p91MayImport, staffHistoryRole } from '@prima/core';
+import {
+  ATTENDANCE_ISSUE_LABEL,
+  GROUP_EMPLOYER_ID,
+  LEAVE_LABEL,
+  RULES,
+  ageOn,
+  isGroupLeader,
+  jaOwns,
+  missingStaffFacts,
+  p91MayImport,
+  staffHistoryRole,
+} from '@prima/core';
 import { api, type GuardProfile, type PersonDetail } from '../api';
 import { useApp } from '../App';
-import { Chip, Drawer, ErrorNotice, ExpiryChip, Findings, Kpi, Loading, dateLabel, dayLabel, hhmm, useAction, useLoad, statusWord } from '../ui';
+import {
+  Chip,
+  Drawer,
+  ErrorNotice,
+  ExpiryChip,
+  Findings,
+  Kpi,
+  Loading,
+  dateLabel,
+  dayLabel,
+  hhmm,
+  useAction,
+  useLoad,
+  statusWord,
+} from '../ui';
 import { Avatar, Card, Facts, PageHead, Person, Stat, Stats } from '../kit';
 import { LeaveChangeButtons, LeaveForm } from './Leave';
 import { SocsoTab } from './Socso';
@@ -41,7 +66,13 @@ function GuardNamesForIt() {
           <h1>Guards</h1>
           <p>Names and staff numbers only, read only, to match devices and accounts to the right guard.</p>
         </div>
-        <input className="input" placeholder="Search name or staff number" aria-label="Search name or staff number" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input
+          className="input"
+          placeholder="Search name or staff number"
+          aria-label="Search name or staff number"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
       </div>
       <ErrorNotice error={error} />
       {!data && !error && <Loading what="guards" />}
@@ -101,7 +132,10 @@ function PeopleFull({ openPersonId }: { openPersonId?: string }) {
   // P112: the same rights for the bulk bar and for one person's details (StaffBulk.tsx useStaffChangeRights).
   const rights = useStaffChangeRights();
   const prep = rights.prep;
-  const titles = useMemo(() => [...new Set((data ?? []).map((r) => r.person.jobTitle?.trim()).filter((t): t is string => !!t))].sort(), [data]);
+  const titles = useMemo(
+    () => [...new Set((data ?? []).map((r) => r.person.jobTitle?.trim()).filter((t): t is string => !!t))].sort(),
+    [data],
+  );
   const tickedPeople: BulkPerson[] = (data ?? [])
     .filter((r) => ticked.has(r.person.id))
     .map((r) => ({
@@ -151,17 +185,20 @@ function PeopleFull({ openPersonId }: { openPersonId?: string }) {
         title={hr ? 'People' : 'Guards'}
         sub={
           <>
-            Allowed to work means a valid KDN guard card (or vetting already submitted in eSIMS while KDN decides), CSG training done within the first year of
-            work, age 60 or under, and for Nepali guards a valid permit, passport, FOMEMA and insurance. Guards and officers come from the JA Group
-            app; office staff are added here.
+            Allowed to work means a valid KDN guard card (or vetting already submitted in eSIMS while KDN decides), CSG training done within
+            the first year of work, age 60 or under, and for Nepali guards a valid permit, passport, FOMEMA and insurance. Guards and
+            officers come from the JA Group app; office staff are added here.
           </>
         }
         actions={
           <>
             {companyId !== GROUP_EMPLOYER_ID && <GuardPhoneBulkCodes companyId={companyId} />}
             {me.user.department === 'hr' && <OpeningBalancesButton companyId={companyId} />}
-            {me.user.role === 'pwvsb_officer' && (me.user.department === 'hr' || me.user.leadership === 'cos' || me.user.leadership === 'deputy_cos') && <HrListsButton />}
-            {me.user.department === 'hr' && <FileHelperButton people={(data ?? []).map((r) => ({ id: r.person.id, name: r.person.name, staffNo: r.person.staffNo }))} />}
+            {me.user.role === 'pwvsb_officer' &&
+              (me.user.department === 'hr' || me.user.leadership === 'cos' || me.user.leadership === 'deputy_cos') && <HrListsButton />}
+            {me.user.department === 'hr' && (
+              <FileHelperButton people={(data ?? []).map((r) => ({ id: r.person.id, name: r.person.name, staffNo: r.person.staffNo }))} />
+            )}
             {historyRole && (
               <button className="btn" aria-pressed={hireCheck} onClick={() => setHireCheck(!hireCheck)}>
                 Look up staff history
@@ -183,10 +220,22 @@ function PeopleFull({ openPersonId }: { openPersonId?: string }) {
 
       {data && (
         <Stats>
-          <Stat label="On the list" value={data.length} icon={<UsersThreeIcon />} tone="info" onClick={() => table.set({ q: '', f: { work: '' } })} />
+          <Stat
+            label="On the list"
+            value={data.length}
+            icon={<UsersThreeIcon />}
+            tone="info"
+            onClick={() => table.set({ q: '', f: { work: '' } })}
+          />
           <Stat label="Allowed to work" value={okCount} icon={<CheckCircleIcon />} tone={okCount ? 'ok' : 'neutral'} />
           <Stat label="Allowed, papers due" value={dueCount} icon={<WarningIcon />} tone={dueCount ? 'warn' : 'neutral'} />
-          <Stat label="Not allowed" value={blockedCount} icon={<ProhibitIcon />} tone={blockedCount ? 'crit' : 'ok'} onClick={() => table.set({ f: { work: 'no' } })} />
+          <Stat
+            label="Not allowed"
+            value={blockedCount}
+            icon={<ProhibitIcon />}
+            tone={blockedCount ? 'crit' : 'ok'}
+            onClick={() => table.set({ f: { work: 'no' } })}
+          />
           {noAgreement > 0 && (
             <Stat
               label="No agreement"
@@ -252,7 +301,9 @@ function PeopleFull({ openPersonId }: { openPersonId?: string }) {
         <GuardTrainingPanel />
       </div>
       {open && <PersonDrawer personId={open} rights={rights} titles={titles} onClose={() => setOpen(undefined)} />}
-      {record && <RecordDrawer kind="officeStaff" id={record.id} companyId={record.id ? null : companyId} onClose={() => setRecord(null)} />}
+      {record && (
+        <RecordDrawer kind="officeStaff" id={record.id} companyId={record.id ? null : companyId} onClose={() => setRecord(null)} />
+      )}
     </div>
   );
 }
@@ -260,17 +311,33 @@ function PeopleFull({ openPersonId }: { openPersonId?: string }) {
 type PeopleRow = Awaited<ReturnType<typeof api.people>>[number];
 const NO_TITLE = 'No job title';
 const canWork = (r: PeopleRow) => (r.deployable ? (r.warnings ? 'due' : 'ok') : 'no');
-const CAN_WORK: Record<'ok' | 'due' | 'no', [string, 'ok' | 'warn' | 'crit']> = { ok: ['Yes', 'ok'], due: ['Yes, papers due', 'warn'], no: ['No', 'crit'] };
+const CAN_WORK: Record<'ok' | 'due' | 'no', [string, 'ok' | 'warn' | 'crit']> = {
+  ok: ['Yes', 'ok'],
+  due: ['Yes, papers due', 'warn'],
+  no: ['No', 'crit'],
+};
 
 /** P107: the people list's columns and filters. */
 const PEOPLE_COLUMNS: DtColumn<PeopleRow>[] = [
-  { id: 'name', label: 'Name', value: (r) => r.person.name, render: (r) => <Person name={r.person.name} sub={<span className="mono">{r.person.staffNo}</span>} size={34} />, phone: 'title' },
+  {
+    id: 'name',
+    label: 'Name',
+    value: (r) => r.person.name,
+    render: (r) => <Person name={r.person.name} sub={<span className="mono">{r.person.staffNo}</span>} size={34} />,
+    phone: 'title',
+  },
   // P107b: the staff number has its own column for Export and the details (the table shows it under the name).
   { id: 'staffNo', label: 'Staff number', value: (r) => r.person.staffNo, hideBelow: 100000, phone: 'hidden' },
   // P111: the job title (designation) and department, so HR can sort and filter the list before changing it.
   { id: 'jobTitle', label: 'Job title', value: (r) => r.person.jobTitle?.trim() || '', phone: 'sub' },
   { id: 'department', label: 'Department', value: (r) => r.person.department?.trim() || '', hideBelow: 1440 },
-  { id: 'role', label: 'Role', value: (r) => r.person.role.replace('_', ' '), translate: true, render: (r) => <span className="pp-cap">{r.person.role.replace('_', ' ')}</span> },
+  {
+    id: 'role',
+    label: 'Role',
+    value: (r) => r.person.role.replace('_', ' '),
+    translate: true,
+    render: (r) => <span className="pp-cap">{r.person.role.replace('_', ' ')}</span>,
+  },
   { id: 'from', label: 'From', value: (r) => nationalityLabel(r.person.nationality), translate: true },
   {
     id: 'work',
@@ -281,7 +348,12 @@ const PEOPLE_COLUMNS: DtColumn<PeopleRow>[] = [
   },
 ];
 const PEOPLE_FILTERS: DtFilter<PeopleRow>[] = [
-  { id: 'work', label: 'Can work', value: canWork, options: (['ok', 'due', 'no'] as const).map((k) => ({ value: k, label: CAN_WORK[k][0] })) },
+  {
+    id: 'work',
+    label: 'Can work',
+    value: canWork,
+    options: (['ok', 'due', 'no'] as const).map((k) => ({ value: k, label: CAN_WORK[k][0] })),
+  },
   { id: 'from', label: 'From', value: (r) => r.person.nationality ?? '', optionLabel: (v) => nationalityLabel(v) },
   { id: 'role', label: 'Role', value: (r) => r.person.role, optionLabel: (v) => v.replace('_', ' ') },
   { id: 'jobTitle', label: 'Job title', value: (r) => r.person.jobTitle?.trim() || NO_TITLE },
@@ -311,7 +383,17 @@ const STATUS_LABEL: Record<string, [string, 'ok' | 'warn' | 'neutral']> = {
  * warnings, chances to upgrade, leave and sick-day balances, and pay and benefits for the company and HR only.
  * Users who may not open the profile see the basic record.
  */
-function PersonDrawer({ personId, rights, titles, onClose }: { personId: string; rights: StaffChangeRights; titles: string[]; onClose: () => void }) {
+function PersonDrawer({
+  personId,
+  rights,
+  titles,
+  onClose,
+}: {
+  personId: string;
+  rights: StaffChangeRights;
+  titles: string[];
+  onClose: () => void;
+}) {
   const prof = useLoad(() => api.guardProfile(personId), [personId]);
   const basic = useLoad(() => (prof.error ? api.person(personId) : Promise.resolve(null)), [personId, !!prof.error]);
   const data = prof.data ?? basic.data;
@@ -394,13 +476,17 @@ function PersonDrawer({ personId, rights, titles, onClose }: { personId: string;
             titles={titles}
             onDone={() => (prof.data ? prof.reload() : basic.reload())}
           />
-          <OfficeMemberCard person={{ id: p.id, name: p.name, jobTitle: p.jobTitle ?? null, companyId: p.companyId, staffNo: p.staffNo ?? null }} />
+          <OfficeMemberCard
+            person={{ id: p.id, name: p.name, jobTitle: p.jobTitle ?? null, companyId: p.companyId, staffNo: p.staffNo ?? null }}
+          />
           {tabs.length > 0 && (
             <div className="tabbar pp-tabs" role="tablist" aria-label="Profile sections">
               {tabs.map(([k, label]) => (
                 <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
                   {label}
-                  {k === 'warnings' && prof.data!.warnings.activeWarnings > 0 && <span className="tab-count">{prof.data!.warnings.activeWarnings}</span>}
+                  {k === 'warnings' && prof.data!.warnings.activeWarnings > 0 && (
+                    <span className="tab-count">{prof.data!.warnings.activeWarnings}</span>
+                  )}
                   {k === 'training' && prof.data!.next.length > 0 && <span className="tab-count">{prof.data!.next.length}</span>}
                 </button>
               ))}
@@ -438,7 +524,9 @@ function FaceNotEnrolled({ personId, office }: { personId: string; office: boole
           title="Register your face"
           busy={act.busy}
           onCapture={(r) =>
-            void act.run(() => api.registerFace({ photo: r.photo, descriptor: r.descriptor }), 'Sent to HR to approve.').then((ok) => ok && setSent(true))
+            void act
+              .run(() => api.registerFace({ photo: r.photo, descriptor: r.descriptor }), 'Sent to HR to approve.')
+              .then((ok) => ok && setSent(true))
           }
         />
       )}
@@ -448,7 +536,12 @@ function FaceNotEnrolled({ personId, office }: { personId: string; office: boole
   );
 }
 
-const ROLE_LABEL: Record<string, string> = { guard: 'Guard', supervisor: 'Officer', patrol_officer: 'Patrolling officer', office: 'Office staff' };
+const ROLE_LABEL: Record<string, string> = {
+  guard: 'Guard',
+  supervisor: 'Officer',
+  patrol_officer: 'Patrolling officer',
+  office: 'Office staff',
+};
 
 // P81: a record loaded from the staff list has no nationality, IC, birth date, phone or joining date yet. It says so,
 // never a default that looks like a fact.
@@ -464,7 +557,8 @@ export function WorkTab({ data }: { data: PersonDetail }) {
     <div className="pp-tab">
       {missing.length > 0 && (
         <div className="notice" data-tone="warn">
-          Not recorded yet: {missing.join(', ')}. HR adds them with Edit on this record; payroll waits for the birth date, joining date and nationality.
+          Not recorded yet: {missing.join(', ')}. HR adds them with Edit on this record; payroll waits for the birth date, joining date and
+          nationality.
         </div>
       )}
       <Sec title="Personal and employment">
@@ -475,7 +569,14 @@ export function WorkTab({ data }: { data: PersonDetail }) {
               ['Born', p.dob ? dateLabel(p.dob) : NOT_RECORDED],
               ['Phone', p.phone ? <span className="mono">{p.phone}</span> : NOT_RECORDED],
               ['Joined', p.hiredOn ? dateLabel(p.hiredOn) : NOT_RECORDED],
-              ['Face for clock-in', p.faceEnrolledOn ? `Enrolled ${dateLabel(p.faceEnrolledOn)}` : <FaceNotEnrolled personId={p.id} office={p.role === 'office'} />],
+              [
+                'Face for clock-in',
+                p.faceEnrolledOn ? (
+                  `Enrolled ${dateLabel(p.faceEnrolledOn)}`
+                ) : (
+                  <FaceNotEnrolled personId={p.id} office={p.role === 'office'} />
+                ),
+              ],
             ]}
           />
         </div>
@@ -546,21 +647,27 @@ function AccessSection({ data }: { data: PersonDetail }) {
         </div>
         {data.canSetPin && p.status === 'active' && (
           <div className="list-item pp-pin">
-            <Named label="New PIN"><input
-              className="input"
-              type="password"
-              inputMode="numeric"
-              autoComplete="new-password"
-              aria-label="New PIN"
-              placeholder="New PIN, 4 to 6 digits"
-              maxLength={6}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
-            /></Named>
+            <Named label="New PIN">
+              <input
+                className="input"
+                type="password"
+                inputMode="numeric"
+                autoComplete="new-password"
+                aria-label="New PIN"
+                placeholder="New PIN, 4 to 6 digits"
+                maxLength={6}
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+              />
+            </Named>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || pin.length < 4}
-              onClick={() => act.run(() => api.setStaffPin(p.id, pin), 'PIN set. Tell the person in private; it is not shown again.').then(() => setPin(''))}
+              onClick={() =>
+                act
+                  .run(() => api.setStaffPin(p.id, pin), 'PIN set. Tell the person in private; it is not shown again.')
+                  .then(() => setPin(''))
+              }
             >
               Set PIN
             </button>
@@ -572,7 +679,11 @@ function AccessSection({ data }: { data: PersonDetail }) {
             <div className="pp-line">
               <div>
                 <div>Prima account: {a.title}</div>
-                {a.closed && <div className="muted small">Closed by {a.closed.by}: {a.closed.reason}</div>}
+                {a.closed && (
+                  <div className="muted small">
+                    Closed by {a.closed.by}: {a.closed.reason}
+                  </div>
+                )}
               </div>
               {a.closedFrom ? <Chip tone="crit">Closed from {dateLabel(a.closedFrom)}</Chip> : <Chip tone="ok">Open</Chip>}
             </div>
@@ -586,12 +697,22 @@ function AccessSection({ data }: { data: PersonDetail }) {
             )}
             {closing === a.userId && (
               <div className="pp-form">
-                <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason, e.g. resigned, contract ended, dismissed" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+                <Named label="Reason">
+                  <input
+                    className="input"
+                    aria-label="Reason"
+                    placeholder="Reason, e.g. resigned, contract ended, dismissed"
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                  />
+                </Named>
                 <label className="field">
                   <span className="label">From (empty means now)</span>
                   <input className="input" type="date" aria-label="Close from" value={from} onChange={(e) => setFrom(e.target.value)} />
                 </label>
-                <Help className="muted small">From that day Prima refuses this account and its company grants end. IT still disables the Microsoft account.</Help>
+                <Help className="muted small">
+                  From that day Prima refuses this account and its company grants end. IT still disables the Microsoft account.
+                </Help>
                 <div className="pp-actions">
                   <button className="btn btn-sm" onClick={() => setClosing(null)}>
                     Close
@@ -601,7 +722,10 @@ function AccessSection({ data }: { data: PersonDetail }) {
                     disabled={act.busy || reason.trim().length < 3}
                     onClick={() =>
                       act
-                        .run(() => api.closeAccess(a.userId, { from: from || null, reason }), (r) => `Access closed from ${dateLabel(r.from)}.`)
+                        .run(
+                          () => api.closeAccess(a.userId, { from: from || null, reason }),
+                          (r) => `Access closed from ${dateLabel(r.from)}.`,
+                        )
                         .then((r) => r && setClosing(null))
                     }
                   >
@@ -703,9 +827,22 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
   return (
     <div className="pp-tab">
       <Kpis>
-        <Kpi label="Hours this month" value={m.thisMonth.hours} note={`${m.thisMonth.days} days, ${m.thisMonth.overtimeHours} h overtime`} />
-        <Kpi label="Hours last month" value={m.lastMonth.hours} note={`${m.lastMonth.days} days, ${m.lastMonth.overtimeHours} h overtime`} />
-        <Kpi label="Missed shifts this month" value={m.thisMonth.missed} tone={m.thisMonth.missed ? 'warn' : 'ok'} note={`${m.thisMonth.late} late`} />
+        <Kpi
+          label="Hours this month"
+          value={m.thisMonth.hours}
+          note={`${m.thisMonth.days} days, ${m.thisMonth.overtimeHours} h overtime`}
+        />
+        <Kpi
+          label="Hours last month"
+          value={m.lastMonth.hours}
+          note={`${m.lastMonth.days} days, ${m.lastMonth.overtimeHours} h overtime`}
+        />
+        <Kpi
+          label="Missed shifts this month"
+          value={m.thisMonth.missed}
+          tone={m.thisMonth.missed ? 'warn' : 'ok'}
+          note={`${m.thisMonth.late} late`}
+        />
       </Kpis>
       {!d.pay && d.access.pay && jaOwns('payroll') && <p className="pp-note">Pay and payslips are in the JA Group app.</p>}
       {d.pay && (
@@ -736,7 +873,9 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
               ))}
             </div>
           )}
-          <Help className="pp-note">An estimate from clock-in times, before payroll. EPF, SOCSO, EIS and tax deductions come with the payroll rules and payslips.</Help>
+          <Help className="pp-note">
+            An estimate from clock-in times, before payroll. EPF, SOCSO, EIS and tax deductions come with the payroll rules and payslips.
+          </Help>
         </Sec>
       )}
       <Sec title="Hours day by day, this month">
@@ -759,7 +898,11 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
             </div>
           ))}
         </div>
-        <p className="pp-note">{self ? `Total this month: ${m.thisMonth.hours} h.` : `Hours over 8 in a day count as overtime. Total this month: ${m.thisMonth.hours} h.`}</p>
+        <p className="pp-note">
+          {self
+            ? `Total this month: ${m.thisMonth.hours} h.`
+            : `Hours over 8 in a day count as overtime. Total this month: ${m.thisMonth.hours} h.`}
+        </p>
       </Sec>
     </div>
   );
@@ -768,7 +911,17 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
 export function LeaveTab({ d, personId, self, startAsking }: { d: GuardProfile; personId: string; self?: boolean; startAsking?: boolean }) {
   // P176: My details' "Apply for leave" opens the form straight away.
   const [asking, setAsking] = useState(!!startAsking && d.access.requestLeave);
-  const [redo, setRedo] = useState<{ kind: (typeof d.leave.requests)[number]['kind']; from: string; to: string; reason: string; illness?: string; clinic?: string; mcNo?: string; correctsId?: string; reusedDocs?: number } | null>(null);
+  const [redo, setRedo] = useState<{
+    kind: (typeof d.leave.requests)[number]['kind'];
+    from: string;
+    to: string;
+    reason: string;
+    illness?: string;
+    clinic?: string;
+    mcNo?: string;
+    correctsId?: string;
+    reusedDocs?: number;
+  } | null>(null);
   const b = d.leave.balances;
   return (
     <div className="pp-tab">
@@ -778,16 +931,33 @@ export function LeaveTab({ d, personId, self, startAsking }: { d: GuardProfile; 
           value={b.annual.left}
           note={`${b.annual.taken} of ${b.annual.entitled} taken${b.annual.pending ? `, ${b.annual.pending} asked` : ''}`}
         />
-        <Kpi label="Sick days left" value={b.sick.left} note={`${b.sick.taken} of ${b.sick.entitled} taken`} tone={b.sick.left ? 'ok' : 'warn'} />
+        <Kpi
+          label="Sick days left"
+          value={b.sick.left}
+          note={`${b.sick.taken} of ${b.sick.entitled} taken`}
+          tone={b.sick.left ? 'ok' : 'warn'}
+        />
         <Kpi label="With hospitalisation" value={b.hospital.left} note={`of ${b.hospital.entitled} days a year`} />
-        {b.maternity.entitled > 0 && <Kpi label="Maternity leave" value={b.maternity.entitled} note={b.maternity.taken ? `${b.maternity.taken} taken this year` : 'consecutive days a birth'} />}
-        {b.paternity.entitled > 0 && <Kpi label="Paternity leave" value={b.paternity.entitled - b.paternity.taken} note={`of ${b.paternity.entitled} days a birth`} />}
+        {b.maternity.entitled > 0 && (
+          <Kpi
+            label="Maternity leave"
+            value={b.maternity.entitled}
+            note={b.maternity.taken ? `${b.maternity.taken} taken this year` : 'consecutive days a birth'}
+          />
+        )}
+        {b.paternity.entitled > 0 && (
+          <Kpi label="Paternity leave" value={b.paternity.entitled - b.paternity.taken} note={`of ${b.paternity.entitled} days a birth`} />
+        )}
       </Kpis>
       <div className="pp-bar">
         <Help className="pp-note">
           {b.years} year{b.years === 1 ? '' : 's'} of service. {b.note ? `${b.note} ` : ''}
-          {b.lapse ? `${b.lapse.days} annual leave day(s) left lapse on ${b.lapse.on}${b.lapse.carryForward ? ` (up to ${b.lapse.carryForward} carry into next year)` : ''}. ` : ''}
-          {b.opening ? `Includes the opening balance before Prima (to ${b.opening.asAt}): annual ${b.opening.annual}, sick ${b.opening.sick}, hospital ${b.opening.hospital} days. ` : ''}
+          {b.lapse
+            ? `${b.lapse.days} annual leave day(s) left lapse on ${b.lapse.on}${b.lapse.carryForward ? ` (up to ${b.lapse.carryForward} carry into next year)` : ''}. `
+            : ''}
+          {b.opening
+            ? `Includes the opening balance before Prima (to ${b.opening.asAt}): annual ${b.opening.annual}, sick ${b.opening.sick}, hospital ${b.opening.hospital} days. `
+            : ''}
         </Help>
         {d.access.requestLeave && !asking && (
           <button className="btn btn-sm btn-primary" onClick={() => setAsking(true)}>
@@ -795,7 +965,14 @@ export function LeaveTab({ d, personId, self, startAsking }: { d: GuardProfile; 
           </button>
         )}
       </div>
-      {asking && <LeaveForm key={redo ? `${redo.from}-${redo.to}` : 'new'} personId={personId} prefill={redo} onDone={() => (setAsking(false), setRedo(null))} />}
+      {asking && (
+        <LeaveForm
+          key={redo ? `${redo.from}-${redo.to}` : 'new'}
+          personId={personId}
+          prefill={redo}
+          onDone={() => (setAsking(false), setRedo(null))}
+        />
+      )}
       <Sec title="Requests">
         <div className="list pp-box">
           {d.leave.requests.length === 0 && <div className="empty">No requests yet.</div>}
@@ -811,19 +988,26 @@ export function LeaveTab({ d, personId, self, startAsking }: { d: GuardProfile; 
                   {q.reason}
                   {q.decidedBy ? ` · ${q.status} by ${q.decidedBy}` : ''}
                   {q.decisionNote ? `: ${q.decisionNote}` : ''}
-                  {(q.changes ?? []).map((c) => ` · ${c.kind === 'cut_short' ? `cut short to ${dateLabel(c.after?.to ?? q.to)} (was to ${dateLabel(c.before.to)})` : c.kind} by ${c.by}: ${c.note}`).join('')}
+                  {(q.changes ?? [])
+                    .map(
+                      (c) =>
+                        ` · ${c.kind === 'cut_short' ? `cut short to ${dateLabel(c.after?.to ?? q.to)} (was to ${dateLabel(c.before.to)})` : c.kind} by ${c.by}: ${c.note}`,
+                    )
+                    .join('')}
                   {q.proofIds.length ? ` · ${q.kind === 'SICK' || q.kind === 'HOSPITAL' ? 'MC' : 'document'} uploaded` : ''}
                 </div>
               </div>
               <div className="pp-chips">
-                <Chip tone={q.status === 'approved' ? 'ok' : q.status === 'rejected' ? 'crit' : q.status === 'cancelled' ? 'info' : 'warn'}>{statusWord(q.status)}</Chip>
+                <Chip tone={q.status === 'approved' ? 'ok' : q.status === 'rejected' ? 'crit' : q.status === 'cancelled' ? 'info' : 'warn'}>
+                  {statusWord(q.status)}
+                </Chip>
                 <LeaveChangeButtons id={q.id} can={q.canChange} from={q.from} to={q.to} />
                 {q.status === 'rejected' && d.access.requestLeave && !asking && !d.leave.requests.some((x) => x.correctsId === q.id) && (
                   <button
                     className="btn btn-sm"
                     title="Opens a new request with these details for you to correct; the refused one stays on record"
-                    onClick={() =>
-                      (setRedo({
+                    onClick={() => (
+                      setRedo({
                         kind: q.kind,
                         from: q.from,
                         to: q.to,
@@ -834,8 +1018,8 @@ export function LeaveTab({ d, personId, self, startAsking }: { d: GuardProfile; 
                         // Your own refused request: its MC documents are reused, not uploaded again (the server checks).
                         ...(self ? { correctsId: q.id, reusedDocs: q.proofIds.length } : {}),
                       }),
-                      setAsking(true))
-                    }
+                      setAsking(true)
+                    )}
                   >
                     Correct and send again
                   </button>
@@ -917,11 +1101,32 @@ export function BenefitsTab({ d, self }: { d: GuardProfile; self?: boolean }) {
   );
 }
 
-type DisciplineEntry = Pick<GuardProfile['warnings']['discipline'][number], 'id' | 'appealable' | 'appealDueBy' | 'appeal' | 'canAppealOwn' | 'canDecideAppeal'>;
+type DisciplineEntry = Pick<
+  GuardProfile['warnings']['discipline'][number],
+  'id' | 'appealable' | 'appealDueBy' | 'appeal' | 'canAppealOwn' | 'canDecideAppeal'
+>;
 const APPEAL_RESULT_LABEL = { upheld: 'Upheld', varied: 'Varied to a lighter step', overturned: 'Overturned' } as const;
-const APPEAL_LANG_LABEL = { ms: 'Bahasa Melayu', en: 'English', ne: 'नेपाली (Nepali)', bn: 'বাংলা (Bengali)', my: 'မြန်မာ (Burmese)', hi: 'हिन्दी (Hindi)', ur: 'اردو (Urdu)', id: 'Bahasa Indonesia', ta: 'தமிழ் (Tamil)', zh: '中文 (Chinese)' } as const;
+const APPEAL_LANG_LABEL = {
+  ms: 'Bahasa Melayu',
+  en: 'English',
+  ne: 'नेपाली (Nepali)',
+  bn: 'বাংলা (Bengali)',
+  my: 'မြန်မာ (Burmese)',
+  hi: 'हिन्दी (Hindi)',
+  ur: 'اردو (Urdu)',
+  id: 'Bahasa Indonesia',
+  ta: 'தமிழ் (Tamil)',
+  zh: '中文 (Chinese)',
+} as const;
 const LIGHTER_STEPS = ['VERBAL_WARNING', 'WRITTEN_WARNING', 'FINAL_WARNING', 'SUSPENSION', 'DOWNGRADE'] as const;
-const STEP_LABEL_SHORT: Record<string, string> = { VERBAL_WARNING: 'Verbal warning', WRITTEN_WARNING: 'Written warning', FINAL_WARNING: 'Final warning', SUSPENSION: 'Suspension', DOWNGRADE: 'Downgrade', DISMISSAL: 'Dismissal' };
+const STEP_LABEL_SHORT: Record<string, string> = {
+  VERBAL_WARNING: 'Verbal warning',
+  WRITTEN_WARNING: 'Written warning',
+  FINAL_WARNING: 'Final warning',
+  SUSPENSION: 'Suspension',
+  DOWNGRADE: 'Downgrade',
+  DISMISSAL: 'Dismissal',
+};
 
 /**
  * A guard's appeal against a disciplinary step (IWAY finding, Fauzan 6 Nov 2026): the guard appeals on their own
@@ -945,7 +1150,9 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
     <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 4 }}>
       {a ? (
         <div>
-          Appeal {dateLabel(a.lodgedOn)} ({a.via === 'own' ? 'by the guard' : a.via === 'company' ? 'recorded by the company' : 'recorded by HR'}, {APPEAL_LANG_LABEL[a.lang]}): {a.grounds}{' '}
+          Appeal {dateLabel(a.lodgedOn)} (
+          {a.via === 'own' ? 'by the guard' : a.via === 'company' ? 'recorded by the company' : 'recorded by HR'},{' '}
+          {APPEAL_LANG_LABEL[a.lang]}): {a.grounds}{' '}
           {a.decision ? (
             <Chip tone={a.decision.result === 'upheld' ? 'neutral' : 'ok'}>
               {APPEAL_RESULT_LABEL[a.decision.result]}
@@ -954,10 +1161,16 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
           ) : (
             <Chip tone="warn">waiting for HR Director</Chip>
           )}
-          {a.decision && <div className="muted">{a.decision.by}: {a.decision.reason}</div>}
+          {a.decision && (
+            <div className="muted">
+              {a.decision.by}: {a.decision.reason}
+            </div>
+          )}
         </div>
       ) : x.appealDueBy && today <= x.appealDueBy ? (
-        <div className="muted">{self ? `You may appeal by ${dateLabel(x.appealDueBy)}.` : `The guard may appeal by ${dateLabel(x.appealDueBy)}.`}</div>
+        <div className="muted">
+          {self ? `You may appeal by ${dateLabel(x.appealDueBy)}.` : `The guard may appeal by ${dateLabel(x.appealDueBy)}.`}
+        </div>
       ) : null}
       {(x.canAppealOwn || canRecord) && !open && (
         <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(true)}>
@@ -966,21 +1179,40 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
       )}
       {open && (x.canAppealOwn || canRecord) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <Named label="Grounds of appeal"><textarea className="input" rows={3} placeholder={x.canAppealOwn ? 'Why you appeal, in your own words and language' : "The guard's grounds, from their letter"} aria-label="Grounds of appeal" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></Named>
-          <Named label="Language of the appeal"><Select className="select" aria-label="Language of the appeal" value={f.lang} onChange={(e) => setF({ ...f, lang: e.target.value })}>
-            <option value="">Language: the guard's mother tongue</option>
-            {Object.entries(APPEAL_LANG_LABEL).map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </Select></Named>
+          <Named label="Grounds of appeal">
+            <textarea
+              className="input"
+              rows={3}
+              placeholder={x.canAppealOwn ? 'Why you appeal, in your own words and language' : "The guard's grounds, from their letter"}
+              aria-label="Grounds of appeal"
+              value={f.text}
+              onChange={(e) => setF({ ...f, text: e.target.value })}
+            />
+          </Named>
+          <Named label="Language of the appeal">
+            <Select
+              className="select"
+              aria-label="Language of the appeal"
+              value={f.lang}
+              onChange={(e) => setF({ ...f, lang: e.target.value })}
+            >
+              <option value="">Language: the guard's mother tongue</option>
+              {Object.entries(APPEAL_LANG_LABEL).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </Select>
+          </Named>
           <button
             className="btn btn-sm btn-primary"
             style={{ alignSelf: 'flex-start' }}
             disabled={act.busy || f.text.trim().length < 10}
             onClick={async () => {
-              const r = await act.run(() => api.lodgeDisciplineAppeal(x.id, { grounds: f.text, lang: (f.lang || null) as keyof typeof APPEAL_LANG_LABEL | null }), 'Appeal sent to HR.');
+              const r = await act.run(
+                () => api.lodgeDisciplineAppeal(x.id, { grounds: f.text, lang: (f.lang || null) as keyof typeof APPEAL_LANG_LABEL | null }),
+                'Appeal sent to HR.',
+              );
               if (r) done();
             }}
           >
@@ -991,26 +1223,48 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
       {x.canDecideAppeal && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <Named label="Appeal decision"><Select className="select" aria-label="Appeal decision" value={f.result} onChange={(e) => setF({ ...f, result: e.target.value })}>
-              <option value="">Decision</option>
-              {Object.entries(APPEAL_RESULT_LABEL).map(([k, l]) => (
-                <option key={k} value={k}>
-                  {l}
-                </option>
-              ))}
-            </Select></Named>
-            {f.result === 'varied' && (
-              <Named label="Varied to"><Select className="select" aria-label="Varied to" value={f.variedTo} onChange={(e) => setF({ ...f, variedTo: e.target.value })}>
-                <option value="">Lighter step</option>
-                {LIGHTER_STEPS.map((k) => (
+            <Named label="Appeal decision">
+              <Select
+                className="select"
+                aria-label="Appeal decision"
+                value={f.result}
+                onChange={(e) => setF({ ...f, result: e.target.value })}
+              >
+                <option value="">Decision</option>
+                {Object.entries(APPEAL_RESULT_LABEL).map(([k, l]) => (
                   <option key={k} value={k}>
-                    {STEP_LABEL_SHORT[k]}
+                    {l}
                   </option>
                 ))}
-              </Select></Named>
+              </Select>
+            </Named>
+            {f.result === 'varied' && (
+              <Named label="Varied to">
+                <Select
+                  className="select"
+                  aria-label="Varied to"
+                  value={f.variedTo}
+                  onChange={(e) => setF({ ...f, variedTo: e.target.value })}
+                >
+                  <option value="">Lighter step</option>
+                  {LIGHTER_STEPS.map((k) => (
+                    <option key={k} value={k}>
+                      {STEP_LABEL_SHORT[k]}
+                    </option>
+                  ))}
+                </Select>
+              </Named>
             )}
           </div>
-          <Named label="Reasons for the appeal decision"><input className="input" placeholder="Reasons in writing (needed)" aria-label="Reasons for the appeal decision" value={f.text} onChange={(e) => setF({ ...f, text: e.target.value })} /></Named>
+          <Named label="Reasons for the appeal decision">
+            <input
+              className="input"
+              placeholder="Reasons in writing (needed)"
+              aria-label="Reasons for the appeal decision"
+              value={f.text}
+              onChange={(e) => setF({ ...f, text: e.target.value })}
+            />
+          </Named>
           <button
             className="btn btn-sm btn-primary"
             style={{ alignSelf: 'flex-start' }}
@@ -1037,11 +1291,16 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
   );
 }
 
-
 /** HR's file manager for many papers at once (K8 / N2). */
 function FileHelperButton({ people }: { people: { id: string; name: string; staffNo: string }[] }) {
   const [open, setOpen] = useState(false);
-  return open ? <FileHelper people={people} /> : <button className="btn" onClick={() => setOpen(true)}>File many papers</button>;
+  return open ? (
+    <FileHelper people={people} />
+  ) : (
+    <button className="btn" onClick={() => setOpen(true)}>
+      File many papers
+    </button>
+  );
 }
 
 /**
@@ -1060,7 +1319,10 @@ function LeaverSharedLogins({ userId }: { userId: string }) {
           {r.system}: on it as {r.as}. Owner {r.owner}, backup {r.backup}.
         </div>
       ))}
-      <span className="muted">Each owner is told on Home to change the password within 3 working days. If this person is the owner or the backup, IT names a new one.</span>
+      <span className="muted">
+        Each owner is told on Home to change the password within 3 working days. If this person is the owner or the backup, IT names a new
+        one.
+      </span>
     </div>
   );
 }
@@ -1078,28 +1340,57 @@ function LocationHoldSection({ personId }: { personId: string }) {
   const [to, setTo] = useState('');
   const [reason, setReason] = useState('');
   const [why, setWhy] = useState<Record<string, string>>({});
-  const r = useLoad(() => api.locationHolds(personId).then((d) => ({ d, err: '' }), (e: Error) => ({ d: null, err: e.message })), [personId, n]);
+  const r = useLoad(
+    () =>
+      api.locationHolds(personId).then(
+        (d) => ({ d, err: '' }),
+        (e: Error) => ({ d: null, err: e.message }),
+      ),
+    [personId, n],
+  );
   if (!r.data) return null;
-  if (!r.data.d) return /not installed|not switched on/i.test(r.data.err) ? <p className="muted small">Keeping location readings for an issue is not switched on yet. Ask IT.</p> : null;
+  if (!r.data.d)
+    return /not installed|not switched on/i.test(r.data.err) ? (
+      <p className="muted small">Keeping location readings for an issue is not switched on yet. Ask IT.</p>
+    ) : null;
   const d = r.data.d;
   const today = me.now.slice(0, 10);
   return (
     <section data-location-holds>
       <h3>Keep location readings</h3>
       <p className="muted small">
-        Location readings are kept {Math.round(d.keepDays / 30)} months, then deleted. An open case, SOCSO claim or HR case keeps the {d.rule.value.beforeDays} days before and{' '}
-        {d.rule.value.afterDays} days after it by itself, for as long as it is open. Keep other dates here when an issue comes up later.
+        Location readings are kept {Math.round(d.keepDays / 30)} months, then deleted. An open case, SOCSO claim or HR case keeps the{' '}
+        {d.rule.value.beforeDays} days before and {d.rule.value.afterDays} days after it by itself, for as long as it is open. Keep other
+        dates here when an issue comes up later.
       </p>
       {d.holds.map((h) => (
         <div key={h.id} className="small" style={{ display: 'grid', gap: 4, marginBottom: 6 }}>
           <div>
-            {h.released ? <Chip tone="info">Released</Chip> : <Chip tone="warn">Kept</Chip>} {dateLabel(h.from)} to {dateLabel(h.to)}, by {h.by}: {h.reason}
-            {h.released && <span className="muted"> (released by {h.released.by}: {h.released.reason})</span>}
+            {h.released ? <Chip tone="info">Released</Chip> : <Chip tone="warn">Kept</Chip>} {dateLabel(h.from)} to {dateLabel(h.to)}, by{' '}
+            {h.by}: {h.reason}
+            {h.released && (
+              <span className="muted">
+                {' '}
+                (released by {h.released.by}: {h.released.reason})
+              </span>
+            )}
           </div>
           {!h.released && (
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <Named label="Why release"><input className="input" aria-label="Why release" placeholder="Why the readings no longer need keeping" value={why[h.id] ?? ''} onChange={(e) => setWhy({ ...why, [h.id]: e.target.value })} /></Named>
-              <button className="btn" disabled={act.busy || (why[h.id] ?? '').trim().length < 5} onClick={() => act.run(() => api.releaseLocationHold(h.id, why[h.id] ?? ''), 'Hold released.').then(() => setN(n + 1))}>
+              <Named label="Why release">
+                <input
+                  className="input"
+                  aria-label="Why release"
+                  placeholder="Why the readings no longer need keeping"
+                  value={why[h.id] ?? ''}
+                  onChange={(e) => setWhy({ ...why, [h.id]: e.target.value })}
+                />
+              </Named>
+              <button
+                className="btn"
+                disabled={act.busy || (why[h.id] ?? '').trim().length < 5}
+                onClick={() => act.run(() => api.releaseLocationHold(h.id, why[h.id] ?? ''), 'Hold released.').then(() => setN(n + 1))}
+              >
                 Release
               </button>
             </div>
@@ -1107,19 +1398,33 @@ function LocationHoldSection({ personId }: { personId: string }) {
         </div>
       ))}
       <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'end' }}>
-        <Named label="Keep from"><input className="input" type="date" aria-label="Keep from" max={today} value={from} onChange={(e) => setFrom(e.target.value)} /></Named>
-        <Named label="Keep to"><input className="input" type="date" aria-label="Keep to" value={to} onChange={(e) => setTo(e.target.value)} /></Named>
-        <Named label="Reason"><input className="input" aria-label="Reason for keeping" placeholder="Why (e.g. client complaint about 3 March night)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+        <Named label="Keep from">
+          <input className="input" type="date" aria-label="Keep from" max={today} value={from} onChange={(e) => setFrom(e.target.value)} />
+        </Named>
+        <Named label="Keep to">
+          <input className="input" type="date" aria-label="Keep to" value={to} onChange={(e) => setTo(e.target.value)} />
+        </Named>
+        <Named label="Reason">
+          <input
+            className="input"
+            aria-label="Reason for keeping"
+            placeholder="Why (e.g. client complaint about 3 March night)"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Named>
         <button
           className="btn btn-primary"
           disabled={act.busy || !from || !to || reason.trim().length < 5}
           onClick={() =>
-            act.run(() => api.placeLocationHold({ personId, from, to, reason }), 'Readings kept.').then(() => {
-              setFrom('');
-              setTo('');
-              setReason('');
-              setN(n + 1);
-            })
+            act
+              .run(() => api.placeLocationHold({ personId, from, to, reason }), 'Readings kept.')
+              .then(() => {
+                setFrom('');
+                setTo('');
+                setReason('');
+                setN(n + 1);
+              })
           }
         >
           Keep these readings
@@ -1143,15 +1448,19 @@ function AgeExceptionSection({ data }: { data: PersonDetail }) {
   const today = me.now.slice(0, 10);
   const age = ageOn(p.dob, today);
   if (p.role === 'office' || age <= RULES.maxGuardAge.value) return null;
-  const ex = (p as typeof p & { ageException?: { until: string; reason: string; by: string; endedAt?: string | null } | null }).ageException;
+  const ex = (p as typeof p & { ageException?: { until: string; reason: string; by: string; endedAt?: string | null } | null })
+    .ageException;
   const inForce = !!ex && !ex.endedAt && ex.until >= today;
-  const canDecide = (me.user.role === 'pwvsb_officer' && (me.user.leadership === 'cos' || me.user.leadership === 'deputy_cos')) || me.user.opsTier === 'ceo';
+  const canDecide =
+    (me.user.role === 'pwvsb_officer' && (me.user.leadership === 'cos' || me.user.leadership === 'deputy_cos')) ||
+    me.user.opsTier === 'ceo';
   const over = age > RULES.ageException.value.upToAge;
   return (
     <Sec title={`Age exception (${age})`}>
       <p className="muted small">
-        Guards may work up to {RULES.maxGuardAge.value}. From 61 to {RULES.ageException.value.upToAge} only with a valid yearly medical and an exception from the HR Director or the CEO, at most{' '}
-        {RULES.ageException.value.maxMonths} months at a time. Over {RULES.ageException.value.upToAge} never.
+        Guards may work up to {RULES.maxGuardAge.value}. From 61 to {RULES.ageException.value.upToAge} only with a valid yearly medical and
+        an exception from the HR Director or the CEO, at most {RULES.ageException.value.maxMonths} months at a time. Over{' '}
+        {RULES.ageException.value.upToAge} never.
       </p>
       {over ? (
         <Chip tone="crit">Over {RULES.ageException.value.upToAge}: cannot be rostered</Chip>
@@ -1164,14 +1473,41 @@ function AgeExceptionSection({ data }: { data: PersonDetail }) {
       )}
       {canDecide && !over && (
         <div className="row" style={{ flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-          {!inForce && <Named label="Last day of the exception"><input className="input" type="date" value={until} min={today} onChange={(e) => setUntil(e.target.value)} style={{ maxWidth: 170 }} aria-label="Last day of the exception" /></Named>}
-          <input className="input" placeholder="Reason (at least 10 letters)" value={reason} onChange={(e) => setReason(e.target.value)} style={{ flex: 1, minWidth: 200 }} />
+          {!inForce && (
+            <Named label="Last day of the exception">
+              <input
+                className="input"
+                type="date"
+                value={until}
+                min={today}
+                onChange={(e) => setUntil(e.target.value)}
+                style={{ maxWidth: 170 }}
+                aria-label="Last day of the exception"
+              />
+            </Named>
+          )}
+          <input
+            className="input"
+            placeholder="Reason (at least 10 letters)"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            style={{ flex: 1, minWidth: 200 }}
+          />
           {inForce ? (
-            <button className="btn btn-sm" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.decideAgeException(p.id, { action: 'end', reason }), 'Exception ended')}>
+            <button
+              data-step="final"
+              className="btn btn-sm"
+              disabled={act.busy || reason.trim().length < 10}
+              onClick={() => act.run(() => api.decideAgeException(p.id, { action: 'end', reason }), 'Exception ended')}
+            >
               End exception
             </button>
           ) : (
-            <button className="btn btn-primary btn-sm" disabled={act.busy || !until || reason.trim().length < 10} onClick={() => act.run(() => api.decideAgeException(p.id, { action: 'give', until, reason }), 'Exception given')}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy || !until || reason.trim().length < 10}
+              onClick={() => act.run(() => api.decideAgeException(p.id, { action: 'give', until, reason }), 'Exception given')}
+            >
               Give exception
             </button>
           )}

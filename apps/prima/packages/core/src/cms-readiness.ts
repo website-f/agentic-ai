@@ -1,13 +1,15 @@
-import { sha256Hex } from "./audit";
-import type { CmsDeviceKind } from "./types";
-import type { CmsReadinessDevice } from "./types";
-import type { CmsReadinessKey } from "./types";
-import type { CmsReadinessValue } from "./types";
-import type { CmsSiteReadiness } from "./types";
-
+import { sha256Hex } from './audit';
+import type { CmsDeviceKind } from './types';
+import type { CmsReadinessDevice } from './types';
+import type { CmsReadinessKey } from './types';
+import type { CmsReadinessValue } from './types';
+import type { CmsSiteReadiness } from './types';
 
 export const CMS_DEVICE_KINDS: Record<CmsDeviceKind, { label: string; linkHint: string }> = {
-  CCTV_RECORDER: { label: 'CCTV recorder (NVR or DVR)', linkHint: 'Usually ONVIF Profile S/T, or the brand’s own API for health and events.' },
+  CCTV_RECORDER: {
+    label: 'CCTV recorder (NVR or DVR)',
+    linkHint: 'Usually ONVIF Profile S/T, or the brand’s own API for health and events.',
+  },
   ALARM_PANEL: { label: 'Alarm panel', linkHint: 'Usually SIA DC-09 or Contact ID through an alarm receiver.' },
   BARRIER_GATE: { label: 'Barrier gate controller', linkHint: 'Gate events by API or a dry contact. Remote opening stays off.' },
   ANPR_CAMERA: { label: 'Number plate (ANPR) camera', linkHint: 'Plate events by API or HTTP push.' },
@@ -154,9 +156,15 @@ export function readinessView(r: CmsSiteReadiness | null | undefined) {
   const x = r ?? emptyReadiness();
   const ds = x.devices;
   const items: CmsReadinessItemView[] = [];
-  const missing = (f: (d: CmsReadinessDevice) => boolean) => ds.filter(f).map((d) => `${CMS_DEVICE_KINDS[d.kind].label}${d.brand ? ` (${d.brand})` : ''}`);
+  const missing = (f: (d: CmsReadinessDevice) => boolean) =>
+    ds.filter(f).map((d) => `${CMS_DEVICE_KINDS[d.kind].label}${d.brand ? ` (${d.brand})` : ''}`);
 
-  items.push({ key: 'devices', label: CMS_DERIVED_ITEMS[0].label, state: ds.length ? 'done' : 'unknown', detail: ds.length ? `${ds.length} listed` : 'None listed yet' });
+  items.push({
+    key: 'devices',
+    label: CMS_DERIVED_ITEMS[0].label,
+    state: ds.length ? 'done' : 'unknown',
+    detail: ds.length ? `${ds.length} listed` : 'None listed yet',
+  });
   const noBrand = missing((d) => !d.brand.trim() || !d.clientChoiceRef.trim());
   items.push({
     key: 'brands',

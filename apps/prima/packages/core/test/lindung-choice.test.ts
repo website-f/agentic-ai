@@ -4,7 +4,11 @@ import { AccessDenied, MemoryStore, PrimaService, generateDataset, myt } from '.
 
 const TODAY = '2026-11-29';
 const NOW = myt(TODAY, '09:00');
-const form = () => ({ kind: 'document' as const, name: 'Synthetic form.pdf', data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 synthetic').toString('base64')}` });
+const form = () => ({
+  kind: 'document' as const,
+  name: 'Synthetic form.pdf',
+  data: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 synthetic').toString('base64')}`,
+});
 
 function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
@@ -38,9 +42,13 @@ describe('LINDUNG 24 Jam choice', () => {
     const np = ds.people.find((x) => x.nationality === 'NP' && x.status === 'active')!;
     const fwmOrHr = (await svc.guardProfile(await svc.user('u-fauzan'), np.id)).socso;
     expect(fwmOrHr.canSetLindung).toBe(false);
-    await expect(svc.setLindungChoice(await svc.user('u-fauzan'), np.id, { optOut: true, signedOn: '2026-08-20', proof: [form()] })).rejects.toThrow();
+    await expect(
+      svc.setLindungChoice(await svc.user('u-fauzan'), np.id, { optOut: true, signedOn: '2026-08-20', proof: [form()] }),
+    ).rejects.toThrow();
     const my = ds.people.find((x) => x.nationality === 'MY' && x.role === 'office' && x.status === 'active' && x.companyId === 'co-sasa')!;
-    await expect(svc.setLindungChoice(await svc.user('u-cm-arsh'), my.id, { optOut: true, signedOn: '2026-08-20', proof: [form()] })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.setLindungChoice(await svc.user('u-cm-arsh'), my.id, { optOut: true, signedOn: '2026-08-20', proof: [form()] }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     void hr;
   });
 });

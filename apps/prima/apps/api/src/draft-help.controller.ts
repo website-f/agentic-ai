@@ -2,7 +2,14 @@ import { Body, Controller, Get, Header, HttpException, Param, Post, UseGuards } 
 import { AuthGuard, UserId } from './auth';
 import { Db } from './db';
 import { IdentityToken } from './arisha';
-import { AzureDraftHelpModel, DraftHelpError, DraftHelpService, draftHelpConfig, draftHelpHttpStatus, type DraftHelpAudit } from './draft-help';
+import {
+  AzureDraftHelpModel,
+  DraftHelpError,
+  DraftHelpService,
+  draftHelpConfig,
+  draftHelpHttpStatus,
+  type DraftHelpAudit,
+} from './draft-help';
 
 /** Metadata-only audit in its own short transaction, before and after the provider call (never the text). */
 export function draftHelpAudit(db: Pick<Db, 'asUser'>): DraftHelpAudit {
@@ -10,7 +17,12 @@ export function draftHelpAudit(db: Pick<Db, 'asUser'>): DraftHelpAudit {
     append: async (e) => {
       await db.asUser(e.actorId, async (_svc, _user, store) => {
         await store.audit({
-          at: e.at, actor: e.actorId, companyId: null, action: `draft.help.${e.phase}`, entity: 'draft_help', entityId: e.suggestionId,
+          at: e.at,
+          actor: e.actorId,
+          companyId: null,
+          action: `draft.help.${e.phase}`,
+          entity: 'draft_help',
+          entityId: e.suggestionId,
           summary: JSON.stringify({ kind: e.kind, inputSha256: e.inputSha256, inputLength: e.inputLength, outcome: e.outcome }),
         });
       });

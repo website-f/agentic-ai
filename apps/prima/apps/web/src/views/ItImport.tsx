@@ -9,7 +9,8 @@ import { Card, Steps } from '../kit';
  * batch once. New items only. Rows with errors and repeats are left out and listed; nothing already in Prima changes.
  */
 const HEADINGS: Record<ItImportKind, string> = {
-  tickets: 'Title, Requester, Channel (Teams, email, phone, in person), Urgency (P1, P2, P3), and optionally About, Date raised, Detail, IT person',
+  tickets:
+    'Title, Requester, Channel (Teams, email, phone, in person), Urgency (P1, P2, P3), and optionally About, Date raised, Detail, IT person',
   jobs: 'Title, Doer, Due date, Urgency (P1, P2, P3), and optionally Kind, Technical (yes or no), Detail',
 };
 
@@ -90,7 +91,15 @@ export function ItImport() {
     round.current++;
     void act
       .run(
-        () => api.itAct('importApprove', { kind, text, source, batchId: preview!.batchId, previewToken: preview!.previewToken, skipRows: skip }) as Promise<NonNullable<typeof result>>,
+        () =>
+          api.itAct('importApprove', {
+            kind,
+            text,
+            source,
+            batchId: preview!.batchId,
+            previewToken: preview!.previewToken,
+            skipRows: skip,
+          }) as Promise<NonNullable<typeof result>>,
         (r) => (r.already ? 'This batch was already imported.' : `Imported ${r.created.length}.`),
       )
       .finally(() => (pending.current.approve = false))
@@ -128,8 +137,9 @@ export function ItImport() {
           ]}
         />
         <p className="ix-meta">
-          Paste rows copied from Excel with their heading row, or choose a CSV file. Check the preview, then approve the batch once. Only new items are
-          added; rows with errors or repeats are left out. If anything changes after the preview, approving stops and asks you to preview again. Use dummy rows until real data is approved.
+          Paste rows copied from Excel with their heading row, or choose a CSV file. Check the preview, then approve the batch once. Only
+          new items are added; rows with errors or repeats are left out. If anything changes after the preview, approving stops and asks you
+          to preview again. Use dummy rows until real data is approved.
         </p>
         <div className="ix-fields">
           <label className="field">
@@ -158,7 +168,14 @@ export function ItImport() {
           </label>
           <label className="field">
             <span className="label">CSV file</span>
-            <input className="input" type="file" disabled={locked} accept=".csv,text/csv,text/plain" aria-label="CSV file" onChange={(e) => readFile(e.target.files?.[0])} />
+            <input
+              className="input"
+              type="file"
+              disabled={locked}
+              accept=".csv,text/csv,text/plain"
+              aria-label="CSV file"
+              onChange={(e) => readFile(e.target.files?.[0])}
+            />
           </label>
         </div>
         <label className="field">
@@ -222,7 +239,8 @@ export function ItImport() {
                     </div>
                     {r.ticket && (
                       <span className="small">
-                        {r.ticket.priority} · {r.ticket.category} · for {r.ticket.raisedFor} by {r.ticket.channel.replace('_', ' ')} · raised {r.ticket.at.slice(0, 10)}
+                        {r.ticket.priority} · {r.ticket.category} · for {r.ticket.raisedFor} by {r.ticket.channel.replace('_', ' ')} ·
+                        raised {r.ticket.at.slice(0, 10)}
                         {r.ticket.itPerson ? ` · with ${r.ticket.itPerson}` : ''}
                       </span>
                     )}
@@ -269,7 +287,8 @@ export function ItImport() {
         {result && (
           <div className="notice" data-tone="ok">
             {result.already ? 'This batch was already imported: ' : 'Added: '}
-            {result.created.join(', ')}.{result.skipped.length ? ` Left out: ${result.skipped.map((s) => `row ${s.row} (${s.why})`).join('; ')}` : ''}
+            {result.created.join(', ')}.
+            {result.skipped.length ? ` Left out: ${result.skipped.map((s) => `row ${s.row} (${s.why})`).join('; ')}` : ''}
           </div>
         )}
       </div>

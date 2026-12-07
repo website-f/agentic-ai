@@ -36,30 +36,87 @@ describe('N17 HR lists (PostgreSQL)', () => {
   });
 
   it('HR keys a version in; others read it; a non-HR insert is refused by the database', async () => {
-    const input = { from: '2026-01-01', reason: 'Synthetic list', items: [{ name: 'Course A', needed: 'required', byWhen: 'within 1 year' }] };
-    await assert.rejects(db.asUser('u-pwvsb-hr', (svc, u) => svc.hrLists.set(u, 'guard_courses', input), () => NOW), /hr-lists-v1/);
+    const input = {
+      from: '2026-01-01',
+      reason: 'Synthetic list',
+      items: [{ name: 'Course A', needed: 'required', byWhen: 'within 1 year' }],
+    };
+    await assert.rejects(
+      db.asUser(
+        'u-pwvsb-hr',
+        (svc, u) => svc.hrLists.set(u, 'guard_courses', input),
+        () => NOW,
+      ),
+      /hr-lists-v1/,
+    );
     await admin(readFileSync(resolve(__dirname, '../../../../db/modules/hr-lists-v1.sql'), 'utf8'));
-    await db.asUser('u-pwvsb-hr', (svc, u) => svc.hrLists.set(u, 'guard_courses', input), () => NOW);
-    const seen = await db.asUser('u-cm-sasa', (svc) => svc.hrLists.inForce('guard_courses', '2026-11-14'), () => NOW);
+    await db.asUser(
+      'u-pwvsb-hr',
+      (svc, u) => svc.hrLists.set(u, 'guard_courses', input),
+      () => NOW,
+    );
+    const seen = await db.asUser(
+      'u-cm-sasa',
+      (svc) => svc.hrLists.inForce('guard_courses', '2026-11-14'),
+      () => NOW,
+    );
     assert.equal(seen.set, true);
     assert.equal(seen.items[0].name, 'Course A');
     await assert.rejects(
-      db.asUser('u-cm-sasa', (svc) => (svc as any).store.insert('hrLists', { id: 'hrl-x', kind: 'guard_courses', from: '2026-01-01', items: [], reason: 'x', by: 'x', byId: 'u-cm-sasa', at: NOW }), () => NOW),
+      db.asUser(
+        'u-cm-sasa',
+        (svc) =>
+          (svc as any).store.insert('hrLists', {
+            id: 'hrl-x',
+            kind: 'guard_courses',
+            from: '2026-01-01',
+            items: [],
+            reason: 'x',
+            by: 'x',
+            byId: 'u-cm-sasa',
+            at: NOW,
+          }),
+        () => NOW,
+      ),
       /row-level security|permission denied/,
     );
     await assert.rejects(admin(`SET ROLE prima_app; UPDATE prima.hr_lists SET data = data`), /permission denied/);
   });
 
   it('MC panel (rule LEAVE-MC-CHECK): refused as a kind until mc-panel-v1, then HR keys it in; the module runs twice safely', async () => {
-    const panel = { from: '2026-01-01', reason: 'Synthetic panel', items: [{ name: 'Klinik Ujian', type: 'private_panel_clinic', place: 'Klang' }] };
-    await assert.rejects(db.asUser('u-pwvsb-hr', (svc, u) => svc.hrLists.set(u, 'mc_panel', panel), () => NOW), /check constraint|violates/);
+    const panel = {
+      from: '2026-01-01',
+      reason: 'Synthetic panel',
+      items: [{ name: 'Klinik Ujian', type: 'private_panel_clinic', place: 'Klang' }],
+    };
+    await assert.rejects(
+      db.asUser(
+        'u-pwvsb-hr',
+        (svc, u) => svc.hrLists.set(u, 'mc_panel', panel),
+        () => NOW,
+      ),
+      /check constraint|violates/,
+    );
     const sql = readFileSync(resolve(__dirname, '../../../../db/modules/mc-panel-v1.sql'), 'utf8');
     await admin(sql);
     await admin(sql);
-    await db.asUser('u-pwvsb-hr', (svc, u) => svc.hrLists.set(u, 'mc_panel', panel), () => NOW);
-    const seen = await db.asUser('u-cm-sasa', (svc) => svc.hrLists.inForce('mc_panel', '2026-11-14'), () => NOW);
+    await db.asUser(
+      'u-pwvsb-hr',
+      (svc, u) => svc.hrLists.set(u, 'mc_panel', panel),
+      () => NOW,
+    );
+    const seen = await db.asUser(
+      'u-cm-sasa',
+      (svc) => svc.hrLists.inForce('mc_panel', '2026-11-14'),
+      () => NOW,
+    );
     assert.equal(seen.set, true);
     assert.deepEqual(seen.items[0], { name: 'Klinik Ujian', type: 'private_panel_clinic', place: 'Klang' });
-    await assert.rejects(admin(`INSERT INTO prima.hr_lists (id, data) SELECT 'hrl-bad', data || jsonb_build_object('id', 'hrl-bad', 'kind', 'other') FROM prima.hr_lists LIMIT 1`), /hr_lists_kind_known/);
+    await assert.rejects(
+      admin(
+        `INSERT INTO prima.hr_lists (id, data) SELECT 'hrl-bad', data || jsonb_build_object('id', 'hrl-bad', 'kind', 'other') FROM prima.hr_lists LIMIT 1`,
+      ),
+      /hr_lists_kind_known/,
+    );
   });
 });

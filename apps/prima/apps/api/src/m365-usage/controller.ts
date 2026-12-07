@@ -1,5 +1,15 @@
 import { timingSafeEqual } from 'node:crypto';
-import { Controller, Get, Headers, HttpCode, Post, Query, ServiceUnavailableException, UnauthorizedException, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Headers,
+  HttpCode,
+  Post,
+  Query,
+  ServiceUnavailableException,
+  UnauthorizedException,
+  UseGuards,
+} from '@nestjs/common';
 import {
   USE_CHECKS,
   USE_HOWTO,
@@ -50,7 +60,13 @@ function sameKey(given: string | undefined, expected: string): boolean {
 }
 
 /** What one viewer may see of a stored day: their own checklist, then the people inside their walls. */
-export function usageBoard(viewer: User, users: User[], snap: UsageSnapshot | null, today: string, links: ReturnType<typeof m365Links> = []) {
+export function usageBoard(
+  viewer: User,
+  users: User[],
+  snap: UsageSnapshot | null,
+  today: string,
+  links: ReturnType<typeof m365Links> = [],
+) {
   const howto = USE_CHECKS.map((id) => ({ id, ...USE_HOWTO[id], ...USE_STEPS[id] }));
   // The list of Prima to Microsoft links is for IT and group leaders: it shows only On, Partly or Off, never a setting.
   const linkList = usageSeesAll(viewer) ? links : undefined;
@@ -96,7 +112,10 @@ export function usageBoard(viewer: User, users: User[], snap: UsageSnapshot | nu
 
 @Controller('api')
 export class UsageController {
-  constructor(private readonly db: Db, private readonly rt: UsageRuntime) {}
+  constructor(
+    private readonly db: Db,
+    private readonly rt: UsageRuntime,
+  ) {}
 
   private async users(): Promise<User[]> {
     const r = await this.db.pool.query('SELECT data FROM prima.users');

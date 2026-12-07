@@ -44,7 +44,12 @@ async function enrolled() {
   const person = f.ds.people.find((p) => p.id === g.personId)!;
   await f.svc.setStaffPin(cm, person.id, PIN);
   const code = await f.svc.guardPhone.issueCode(cm, person.id);
-  const r = await f.svc.guardPhone.enrol(g, { phoneId: code.phoneId, code: code.code, staffNo: person.staffNo, deviceLabel: 'Android test' });
+  const r = await f.svc.guardPhone.enrol(g, {
+    phoneId: code.phoneId,
+    code: code.code,
+    staffNo: person.staffNo,
+    deviceLabel: 'Android test',
+  });
   if (!r.ok) throw new Error(r.message);
   return { ...f, cm, g, person, code, device: r.device };
 }
@@ -88,7 +93,8 @@ describe('Guard phone: enrolment', () => {
     const staffNo = f.ds.people.find((p) => p.id === g.personId)!.staffNo;
     expect((await f.svc.guardPhone.enrol(g, { phoneId: code.phoneId, code: 'AAAA-AAAA', staffNo })).ok).toBe(false);
     expect((await f.svc.guardPhone.enrol(g, { phoneId: code.phoneId, code: code.code, staffNo: 'X999' })).ok).toBe(false);
-    for (let i = 0; i < RULES.guardPhone.value.maxFailedTries - 2; i++) await f.svc.guardPhone.enrol(g, { phoneId: code.phoneId, code: 'BBBB-BBBB', staffNo });
+    for (let i = 0; i < RULES.guardPhone.value.maxFailedTries - 2; i++)
+      await f.svc.guardPhone.enrol(g, { phoneId: code.phoneId, code: 'BBBB-BBBB', staffNo });
     const late = await f.svc.guardPhone.enrol(g, { phoneId: code.phoneId, code: code.code, staffNo });
     expect(late.ok).toBe(false);
     expect(f.ds.guardPhones.find((x) => x.id === code.phoneId)!.status).toBe('expired');
@@ -136,9 +142,16 @@ describe('Guard phone: face plus PIN sign-in', () => {
     const f = await enrolled();
     const none = await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: phoneFace() });
     expect(none).toMatchObject({ ok: false, reason: 'no_face' });
-    const wrongPin = await f.svc.guardPhone.registerFace(f.g, f.device, { pin: '0000', photo: pic('reg'), descriptor: me, descriptorBy: 'phone' });
+    const wrongPin = await f.svc.guardPhone.registerFace(f.g, f.device, {
+      pin: '0000',
+      photo: pic('reg'),
+      descriptor: me,
+      descriptorBy: 'phone',
+    });
     expect(wrongPin.ok).toBe(false);
-    expect((await f.svc.guardPhone.registerFace(f.g, f.device, { pin: PIN, photo: pic('reg'), descriptor: me, descriptorBy: 'phone' })).ok).toBe(true);
+    expect(
+      (await f.svc.guardPhone.registerFace(f.g, f.device, { pin: PIN, photo: pic('reg'), descriptor: me, descriptorBy: 'phone' })).ok,
+    ).toBe(true);
     expect((await f.svc.guardPhone.status(f.g, f.device)).face).toBe('pending');
     expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: phoneFace() })).toMatchObject({ ok: false, reason: 'no_face' });
     // The guard's face shows on HR's ordinary face list.
@@ -155,9 +168,15 @@ describe('Guard phone: face plus PIN sign-in', () => {
 
   it('never signs in on the PIN alone: no face, another face or a still photo is refused', async () => {
     const f = await withFace();
-    expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: phoneFace(null as unknown as number[]) })).toMatchObject({ ok: false, reason: 'face' });
+    expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: phoneFace(null as unknown as number[]) })).toMatchObject({
+      ok: false,
+      reason: 'face',
+    });
     expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: phoneFace(other) })).toMatchObject({ ok: false, reason: 'face' });
-    expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: phoneFace(me, false) })).toMatchObject({ ok: false, reason: 'face' });
+    expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: phoneFace(me, false) })).toMatchObject({
+      ok: false,
+      reason: 'face',
+    });
     expect(f.ds.guardPhoneSessions).toHaveLength(0);
     expect(f.ds.audit.filter((a) => a.action === 'guard_phone.sign_in_refused')).toHaveLength(3);
   });
@@ -205,11 +224,23 @@ describe('Guard phone: face plus PIN sign-in', () => {
 
     it('refuses a held-up photo and another person', async () => {
       const f = await withFace('server');
-      const still = { engine: 'server' as const, bind: await f.svc.guardPhone.challengeBind(f.g, f.device), steps, frames, found: steps.map(() => frame('centre')) };
-      expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: still }, async () => frame('centre'))).toMatchObject({ ok: false, reason: 'face' });
+      const still = {
+        engine: 'server' as const,
+        bind: await f.svc.guardPhone.challengeBind(f.g, f.device),
+        steps,
+        frames,
+        found: steps.map(() => frame('centre')),
+      };
+      expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: still }, async () => frame('centre'))).toMatchObject({
+        ok: false,
+        reason: 'face',
+      });
       const bind = await f.svc.guardPhone.challengeBind(f.g, f.device);
       const stranger = { engine: 'server' as const, bind, steps, frames, found: steps.map((s) => frame(s, other)) };
-      expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: stranger }, async () => frame('centre'))).toMatchObject({ ok: false, reason: 'face' });
+      expect(await f.svc.guardPhone.signIn(f.g, f.device, { pin: PIN, face: stranger }, async () => frame('centre'))).toMatchObject({
+        ok: false,
+        reason: 'face',
+      });
     });
   });
 });
@@ -217,7 +248,9 @@ describe('Guard phone: face plus PIN sign-in', () => {
 describe('Guard phone: heartbeat and on-duty location', () => {
   /** The guard's first shift today, and a time inside it. */
   function onShift(f: Awaited<ReturnType<typeof signedIn>>) {
-    const s = f.ds.shifts.filter((x) => x.personId === f.person.id && x.status === 'published').sort((a, b) => a.start.localeCompare(b.start));
+    const s = f.ds.shifts
+      .filter((x) => x.personId === f.person.id && x.status === 'published')
+      .sort((a, b) => a.start.localeCompare(b.start));
     const shift = s.find((x) => x.date === TODAY) ?? s.at(-1)!;
     return shift;
   }
@@ -368,7 +401,8 @@ describe('guard phones rollout (Fauzan, 30 Nov 2026)', () => {
   it('guard_phone_trial admits only the synthetic test guard; an ordinary guard and a supervisor stay out', async () => {
     const { rolloutAdmits, rolloutsOn, inPilot, guardLoginFor } = await import('../src');
     const on = rolloutsOn({ PRIMA_ROLLOUTS: 'all_office,guard_phone_trial' });
-    const person = (id: string, staffNo: string, role = 'guard') => ({ id, companyId: 'co-sasa', name: 'N', staffNo, role, status: 'active' }) as unknown as import('../src').Person;
+    const person = (id: string, staffNo: string, role = 'guard') =>
+      ({ id, companyId: 'co-sasa', name: 'N', staffNo, role, status: 'active' }) as unknown as import('../src').Person;
     const test = guardLoginFor(person('p-test-guard-co-sasa', 'TEST-GUARD-1'));
     const ordinary = guardLoginFor(person('p-ja-co-sasa-G123', 'G123'));
     const sameNumber = guardLoginFor(person('p-ja-co-sasa-TEST-GUARD-1', 'TEST-GUARD-1'));
@@ -385,12 +419,17 @@ describe('guard phones rollout (Fauzan, 30 Nov 2026)', () => {
   });
 });
 
-describe('Guard phone: leave on the guard\'s own phone (Fauzan, 2 Dec 2026)', () => {
+describe("Guard phone: leave on the guard's own phone (Fauzan, 2 Dec 2026)", () => {
   it('the signed-in guard sees leave left and asks for their own leave; the OM decides as usual', async () => {
     const f = await signedIn();
     const before = await f.svc.guardPhone.myLeave(f.g, f.session.id);
     expect(before.annual.entitled).toBeGreaterThan(0);
-    const q = await f.svc.guardPhone.requestLeave(f.g, f.session.id, { kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-11', reason: 'Family matter (synthetic)' });
+    const q = await f.svc.guardPhone.requestLeave(f.g, f.session.id, {
+      kind: 'ANNUAL',
+      from: '2026-11-10',
+      to: '2026-11-11',
+      reason: 'Family matter (synthetic)',
+    });
     const row = f.ds.leaveRequests.find((x) => x.personId === f.person.id && x.from === '2026-11-10')!;
     expect(row).toBeTruthy();
     expect(row.via).toBe('guard_phone');
@@ -404,10 +443,18 @@ describe('Guard phone: leave on the guard\'s own phone (Fauzan, 2 Dec 2026)', ()
   it('needs an open sign-in on the phone, and never asks for a colleague', async () => {
     const f = await signedIn();
     await f.svc.guardPhone.signOut(f.g, f.session.id);
-    await expect(f.svc.guardPhone.requestLeave(f.g, f.session.id, { kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'Family matter' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      f.svc.guardPhone.requestLeave(f.g, f.session.id, { kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'Family matter' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await expect(f.svc.guardPhone.myLeave(f.g, f.session.id)).rejects.toBeInstanceOf(AccessDenied);
     // An office user cannot use the guard phone route for anyone.
     const office = await f.svc.user('u-proc-exec');
-    await expect(f.svc.requestLeave(office, { personId: f.person.id, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'x x x' }, { guardPhone: true })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      f.svc.requestLeave(
+        office,
+        { personId: f.person.id, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'x x x' },
+        { guardPhone: true },
+      ),
+    ).rejects.toBeInstanceOf(AccessDenied);
   });
 });

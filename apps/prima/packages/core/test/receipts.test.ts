@@ -43,8 +43,16 @@ describe('Reading receipts', () => {
       kind: 'MEDICAL',
       by: 'text',
     });
-    expect(parseReceiptText('PLUS Malaysia\n12 Okt 2026\nTOLL RM 7.40', NOW)).toMatchObject({ date: '2026-10-12', amount: 7.4, kind: 'TOLL' });
-    expect(parseReceiptText('Optik Vision\n2026-09-30\nGrand Total 1,250.00', NOW)).toMatchObject({ date: '2026-09-30', amount: 1250, kind: 'OPTICAL' });
+    expect(parseReceiptText('PLUS Malaysia\n12 Okt 2026\nTOLL RM 7.40', NOW)).toMatchObject({
+      date: '2026-10-12',
+      amount: 7.4,
+      kind: 'TOLL',
+    });
+    expect(parseReceiptText('Optik Vision\n2026-09-30\nGrand Total 1,250.00', NOW)).toMatchObject({
+      date: '2026-09-30',
+      amount: 1250,
+      kind: 'OPTICAL',
+    });
     // Nothing invented: an unreadable date stays empty.
     expect(parseReceiptText('Kedai\n31/02/2026\nTotal 5.00', NOW).date).toBeNull();
     expect(receiptKindOf('Klinik Pergigian Senyum')).toBe('DENTAL');
@@ -95,7 +103,9 @@ describe('Receipt wallet: keep now, claim now or later', () => {
       claimStatus: 'submitted',
       daysLeft: null,
     });
-    await expect(svc.submitStaffClaim(ex, { kind: 'MEDICAL', date: '2026-10-28', amount: 85, walletIds: [r1.id] }, [])).rejects.toThrow(/already in claim/);
+    await expect(svc.submitStaffClaim(ex, { kind: 'MEDICAL', date: '2026-10-28', amount: 85, walletIds: [r1.id] }, [])).rejects.toThrow(
+      /already in claim/,
+    );
     await expect(svc.receiptAction(ex, r1.id, 'remove', {})).rejects.toThrow(/no longer changes/);
   });
 
@@ -119,9 +129,13 @@ describe('Company head verifies; HR and the head are told', () => {
   it('a company staff claim waits for the company manager as well as HR before the COO', async () => {
     const { svc, ds } = fresh();
     // An admin executive in a company: the company manager is the head.
-    const ae = ds.users.find((u) => u.role === 'admin_exec' && u.personId && ds.people.find((p) => p.id === u.personId)?.role === 'office')!;
+    const ae = ds.users.find(
+      (u) => u.role === 'admin_exec' && u.personId && ds.people.find((p) => p.id === u.personId)?.role === 'office',
+    )!;
     const staff = await svc.user(ae.id);
-    const manager = ds.users.find((u) => u.role === 'company_manager' && u.companyIds.includes(ds.people.find((p) => p.id === ae.personId)!.companyId))!;
+    const manager = ds.users.find(
+      (u) => u.role === 'company_manager' && u.companyIds.includes(ds.people.find((p) => p.id === ae.personId)!.companyId),
+    )!;
     const c = await svc.submitStaffClaim(staff, { kind: 'MEDICAL', date: '2026-10-29', amount: 60 }, [jpg('clinic.jpg')]);
     expect(c.headIds).toEqual([manager.id]);
     const head = await svc.user(manager.id);

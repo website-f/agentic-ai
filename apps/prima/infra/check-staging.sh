@@ -124,8 +124,12 @@ echo "Database schema"
 # HEALTH_DETAIL_KEY (optional): the key the API asks for on its health detail pages once it is set there.
 schema=$(curl -fsS --max-time 10 "$API_URL/api/health/schema" -H "x-prima-health-key: ${HEALTH_DETAIL_KEY:-}" 2>/dev/null || true)
 want=$(sha256sum db/migrations/001_init.sql | cut -d' ' -f1)
-if [ -z "$schema" ]; then
-  warn "the running API does not report its schema version yet (older image); the next deploy's new API checks it at start-up"
+if [ -z "$schema" ] && [ -z "${HEALTH_DETAIL_KEY:-}" ]; then
+  # Once HEALTH_DETAIL_KEY is set on the API, its detail pages answer "not found" to a caller without the key,
+  # which looks the same as an older API with no schema page.
+  warn "could not read the API's schema version: give this check HEALTH_DETAIL_KEY (the API hides its detail pages without it)"
+elif [ -z "$schema" ]; then
+  warn "the running API does not report its schema version (older image, or HEALTH_DETAIL_KEY differs from the API's); the next deploy's new API checks it at start-up"
 elif [ "$(jq -r .applied <<<"$schema")" = "$want" ]; then
   ok "database schema matches this branch"
 else

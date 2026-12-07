@@ -59,9 +59,25 @@ describe("Prima Home's gate-kit test vectors (both sides agree)", () => {
     const f = V.feedV2;
     const bodySha = await gateKit.sha256Hex(f.body);
     expect(await gateKit.stringToSign(f.method, f.path, f.timestamp, f.nonce, f.keyId, bodySha)).toBe(f.stringToSign);
-    const headers = await gateKit.signFeedRequest({ method: f.method, path: f.path, body: f.body, keyId: f.keyId, secret: gateKit.utf8(f.secretUtf8), now: new Date(f.timestamp), nonce: f.nonce });
+    const headers = await gateKit.signFeedRequest({
+      method: f.method,
+      path: f.path,
+      body: f.body,
+      keyId: f.keyId,
+      secret: gateKit.utf8(f.secretUtf8),
+      now: new Date(f.timestamp),
+      nonce: f.nonce,
+    });
     expect(headers).toEqual(f.headers);
-    const ok = await gateKit.verifyFeedRequest({ method: f.method, path: f.path, body: f.body, headers: f.headers, now: new Date(f.timestamp), lookupSecret: async () => gateKit.utf8(f.secretUtf8), claimNonce: async () => true });
+    const ok = await gateKit.verifyFeedRequest({
+      method: f.method,
+      path: f.path,
+      body: f.body,
+      headers: f.headers,
+      now: new Date(f.timestamp),
+      lookupSecret: async () => gateKit.utf8(f.secretUtf8),
+      claimNonce: async () => true,
+    });
     expect(ok).toEqual({ ok: true, keyId: f.keyId });
   });
 });
@@ -70,7 +86,11 @@ const KEY: PrimaHomeKeyScope = { keyId: 'ph-test-in-2026a', secret: 'x'.repeat(4
 
 function tie(site: { id: string; companyId: string; code: string; name: string }, estateId: string, over: Record<string, unknown> = {}) {
   return {
-    id: `phs-${site.id.toUpperCase().replace(/[^2-9A-HJKMNP-Z]/g, '').padEnd(8, 'X').slice(0, 8)}`,
+    id: `phs-${site.id
+      .toUpperCase()
+      .replace(/[^2-9A-HJKMNP-Z]/g, '')
+      .padEnd(8, 'X')
+      .slice(0, 8)}`,
     companyId: site.companyId,
     siteId: site.id,
     siteCode: site.code,
@@ -103,7 +123,15 @@ function fresh() {
   const ds = generateDataset({ today: TODAY, now: NOW });
   const site = ds.sites[0];
   const other = ds.sites.find((s) => s.companyId !== site.companyId)!;
-  ds.grants.push({ id: 'gr-ph-test', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic test', validFrom: TODAY, validTo: '2027-12-31' } as (typeof ds.grants)[number]);
+  ds.grants.push({
+    id: 'gr-ph-test',
+    userId: 'u-primahome-link',
+    companyId: site.companyId,
+    scope: 'monitor',
+    basis: 'Synthetic test',
+    validFrom: TODAY,
+    validTo: '2027-12-31',
+  } as (typeof ds.grants)[number]);
   // The site is tied to estate est-1 (02).
   ds.primaHomeSites.push(tie(site, 'est-1'));
   const store = new MemoryStore(ds);
@@ -176,7 +204,9 @@ describe('Prima Home link: keys, scope and never-send', () => {
     expect(findNeverSendKey({ name: 'Ali' })).toBe('name');
     expect(findNeverSendKey({ by: 'u-1' })).toBe('by');
     expect(findNeverSendKey({ companions: [{ name: 'Siti', idKind: 'mykad', idLast4: '1234' }] })).toBeNull();
-    expect(findNeverSendKey({ serviceVehicles: [{ name: 'Lorry', plate: 'WXY1' }], figures: [{ name: 'guards_contracted', value: 4 }] })).toBeNull();
+    expect(
+      findNeverSendKey({ serviceVehicles: [{ name: 'Lorry', plate: 'WXY1' }], figures: [{ name: 'guards_contracted', value: 4 }] }),
+    ).toBeNull();
     expect(findNeverSendKey({ x: { companions: [{ name: 'ok' }] }, y: [{ name: 'no' }] })).toBe('y[0].name');
   });
 
@@ -189,7 +219,9 @@ describe('Prima Home link: the inbox', () => {
   it('saves a new message once; the same batch again is all duplicate and changes nothing', async () => {
     const { svc, store, site, key } = fresh();
     const u = await feed(svc);
-    const batch = { messages: [msg(site, { kind: 'guard.task', subjectId: 'gt_1' }), msg(site, { kind: 'guard.task', subjectId: 'gt_2' })] };
+    const batch = {
+      messages: [msg(site, { kind: 'guard.task', subjectId: 'gt_1' }), msg(site, { kind: 'guard.task', subjectId: 'gt_2' })],
+    };
     const first = await svc.primaHome.receive(u, key.keyId, batch);
     // A message its handler cannot use (here a guard task with no task fields): kept and held, never lost. Every kind
     // in the contract has a handler since piece 10, so not_handled_yet is no longer reachable from the catalogue.
@@ -234,8 +266,20 @@ describe('Prima Home link: the inbox', () => {
   it('the reconcile answer counts one Malaysia day at one site, both directions', async () => {
     const { svc, store, site, key } = fresh();
     const u = await feed(svc);
-    await svc.primaHome.receive(u, key.keyId, { messages: [msg(site, { subjectId: 'pass_r1' }), msg(site, { subjectId: 'pass_r2', occurredAt: '2026-12-05T17:00:00.000Z' })] });
-    await store.transaction((tx) => svc.primaHome.enqueue(tx, { kind: 'gate.exited', companyId: site.companyId, siteId: site.id, estateId: 'est-1', subjectId: 'gate:1', payload: { gateRef: 'g1' }, occurredAt: '2026-12-05T03:00:00.000Z' }));
+    await svc.primaHome.receive(u, key.keyId, {
+      messages: [msg(site, { subjectId: 'pass_r1' }), msg(site, { subjectId: 'pass_r2', occurredAt: '2026-12-05T17:00:00.000Z' })],
+    });
+    await store.transaction((tx) =>
+      svc.primaHome.enqueue(tx, {
+        kind: 'gate.exited',
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: 'est-1',
+        subjectId: 'gate:1',
+        payload: { gateRef: 'g1' },
+        occurredAt: '2026-12-05T03:00:00.000Z',
+      }),
+    );
     const day = await svc.primaHome.reconcile(u, key.keyId, { date: TODAY, siteId: site.id });
     // 17:00 UTC on the 5th is 1 AM on the 6th in Malaysia.
     expect(day.received['pass.upserted'].count).toBe(1);
@@ -248,7 +292,16 @@ describe('Prima Home link: the outbox', () => {
     const { svc, store, site } = fresh();
     const u = await feed(svc);
     const put = (kind: 'gate.entered' | 'walkin.request', subjectId: string) =>
-      store.transaction((tx) => svc.primaHome.enqueue(tx, { kind, companyId: site.companyId, siteId: site.id, estateId: 'est-1', subjectId, payload: { requestId: subjectId } }));
+      store.transaction((tx) =>
+        svc.primaHome.enqueue(tx, {
+          kind,
+          companyId: site.companyId,
+          siteId: site.id,
+          estateId: 'est-1',
+          subjectId,
+          payload: { requestId: subjectId },
+        }),
+      );
     const a = await put('gate.entered', 'gate:1');
     const b = await put('gate.entered', 'gate:1');
     const w = await put('walkin.request', 'walkin:1');
@@ -261,7 +314,16 @@ describe('Prima Home link: the outbox', () => {
   it('refuses a payload carrying a guard staff number, and writes nothing', async () => {
     const { svc, store, site } = fresh();
     await expect(
-      store.transaction((tx) => svc.primaHome.enqueue(tx, { kind: 'gate.entered', companyId: site.companyId, siteId: site.id, estateId: 'est-1', subjectId: 'gate:9', payload: { gateRef: 'g9', guard: { staffNo: 'G0001' } } })),
+      store.transaction((tx) =>
+        svc.primaHome.enqueue(tx, {
+          kind: 'gate.entered',
+          companyId: site.companyId,
+          siteId: site.id,
+          estateId: 'est-1',
+          subjectId: 'gate:9',
+          payload: { gateRef: 'g9', guard: { staffNo: 'G0001' } },
+        }),
+      ),
     ).rejects.toThrow(/staffNo/);
     expect(store.data.primaHomeOutbox).toHaveLength(0);
   });
@@ -269,7 +331,16 @@ describe('Prima Home link: the outbox', () => {
   it('writes nothing with the link off', async () => {
     const { svc, store, site } = fresh();
     svc.primaHomeLinkOn = false;
-    const r = await store.transaction((tx) => svc.primaHome.enqueue(tx, { kind: 'gate.exited', companyId: site.companyId, siteId: site.id, estateId: 'est-1', subjectId: 'gate:1', payload: { gateRef: 'g1' } }));
+    const r = await store.transaction((tx) =>
+      svc.primaHome.enqueue(tx, {
+        kind: 'gate.exited',
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: 'est-1',
+        subjectId: 'gate:1',
+        payload: { gateRef: 'g1' },
+      }),
+    );
     expect(r).toBeNull();
     expect(store.data.primaHomeOutbox).toHaveLength(0);
   });
@@ -280,20 +351,56 @@ describe('Prima Home link: the outbox', () => {
     const svc = new PrimaService(store, () => now);
     svc.primaHomeLinkOn = true;
     const u = await feed(svc);
-    const row = await store.transaction((tx) => svc.primaHome.enqueue(tx, { kind: 'gate.exited', companyId: site.companyId, siteId: site.id, estateId: 'est-1', subjectId: 'gate:1', payload: { gateRef: 'g1' } }));
-    const send = () => svc.primaHome.due(u, false).then((rows) => rows.map((r) => ({ id: r.id, sentAt: new Date().toISOString(), keyId: 'ps-test-out' })));
-    expect(await svc.primaHome.recordSend(u, await send(), { ok: false, error: 'connect ECONNREFUSED' })).toEqual({ sent: 0, held: 0, retry: 1 });
+    const row = await store.transaction((tx) =>
+      svc.primaHome.enqueue(tx, {
+        kind: 'gate.exited',
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: 'est-1',
+        subjectId: 'gate:1',
+        payload: { gateRef: 'g1' },
+      }),
+    );
+    const send = () =>
+      svc.primaHome.due(u, false).then((rows) => rows.map((r) => ({ id: r.id, sentAt: new Date().toISOString(), keyId: 'ps-test-out' })));
+    expect(await svc.primaHome.recordSend(u, await send(), { ok: false, error: 'connect ECONNREFUSED' })).toEqual({
+      sent: 0,
+      held: 0,
+      retry: 1,
+    });
     expect(await send()).toEqual([]); // waits 5 s
     now = myt(TODAY, '10:31');
     const again = await send();
     expect(again.map((r) => r.id)).toEqual([row!.id]);
-    expect(await svc.primaHome.recordSend(u, again, { ok: true, results: [{ messageId: row!.id, status: 'saved' }] })).toEqual({ sent: 1, held: 0, retry: 0 });
+    expect(await svc.primaHome.recordSend(u, again, { ok: true, results: [{ messageId: row!.id, status: 'saved' }] })).toEqual({
+      sent: 1,
+      held: 0,
+      retry: 0,
+    });
     expect(store.data.primaHomeOutbox[0]).toMatchObject({ attempts: 2, answer: { status: 'saved' } });
     expect(store.data.primaHomeOutbox[0].envelope.messageId).toBe(row!.id);
 
     // An exit that crossed ahead of its entry is not a person's job; any other held answer is.
-    const ex = await store.transaction((tx) => svc.primaHome.enqueue(tx, { kind: 'gate.exited', companyId: site.companyId, siteId: site.id, estateId: 'est-1', subjectId: 'gate:2', payload: { gateRef: 'g2' } }));
-    const wr = await store.transaction((tx) => svc.primaHome.enqueue(tx, { kind: 'walkin.request', companyId: site.companyId, siteId: site.id, estateId: 'est-1', subjectId: 'walkin:2', payload: { requestId: 'w2' } }));
+    const ex = await store.transaction((tx) =>
+      svc.primaHome.enqueue(tx, {
+        kind: 'gate.exited',
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: 'est-1',
+        subjectId: 'gate:2',
+        payload: { gateRef: 'g2' },
+      }),
+    );
+    const wr = await store.transaction((tx) =>
+      svc.primaHome.enqueue(tx, {
+        kind: 'walkin.request',
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: 'est-1',
+        subjectId: 'walkin:2',
+        payload: { requestId: 'w2' },
+      }),
+    );
     const r2 = await svc.primaHome.recordSend(u, await send(), {
       ok: true,
       results: [
@@ -316,7 +423,16 @@ describe('Prima Home link: the outbox', () => {
     const svc = new PrimaService(store, () => now);
     svc.primaHomeLinkOn = true;
     const u = await feed(svc);
-    await store.transaction((tx) => svc.primaHome.enqueue(tx, { kind: 'device.status', companyId: site.companyId, siteId: site.id, estateId: 'est-1', subjectId: 'dev', payload: { deviceOnline: true } }));
+    await store.transaction((tx) =>
+      svc.primaHome.enqueue(tx, {
+        kind: 'device.status',
+        companyId: site.companyId,
+        siteId: site.id,
+        estateId: 'est-1',
+        subjectId: 'dev',
+        payload: { deviceOnline: true },
+      }),
+    );
     now = myt('2026-12-06', '10:31');
     const rows = (await svc.primaHome.due(u, false)).map((r) => ({ id: r.id, sentAt: '', keyId: 'k' }));
     expect(await svc.primaHome.recordSend(u, rows, { ok: false, error: 'timeout' })).toEqual({ sent: 0, held: 1, retry: 0 });

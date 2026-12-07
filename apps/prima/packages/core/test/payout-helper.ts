@@ -9,7 +9,8 @@ export async function preparePayout(svc: PrimaService, source: FinPayoutSource, 
   const u = await svc.user(by);
   for (const companyId of await svc.finance.companies(u)) {
     const v = await svc.financePayouts.view(u, companyId).catch(() => null);
-    if (v?.waiting.some((w) => w.source === source && w.sourceId === sourceId)) return svc.financePayouts.prepare(u, { source, sourceId, bankId: v.banks[0].id });
+    if (v?.waiting.some((w) => w.source === source && w.sourceId === sourceId))
+      return svc.financePayouts.prepare(u, { source, sourceId, bankId: v.banks[0].id });
   }
   throw new Error(`${source} ${sourceId} is not waiting to be paid`);
 }

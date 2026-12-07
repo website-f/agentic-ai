@@ -1,7 +1,30 @@
 // Hand-overs between departments and real-data import (connect-departments, 2 Nov 2026).
 // Every route runs as the signed-in person (Db.asUser): the database walls and the service checks decide what they see.
-import { Body, Controller, ForbiddenException, Get, HttpException, Param, Post, Query, Req, ServiceUnavailableException, UseGuards } from '@nestjs/common';
-import { IMPORTABLE_KINDS, ImportError, OrgLinkError, importAiBrief, importSpec, parseImportAiAnswer, registeredRollouts, valueShape, type ImportKind, type ImportOptions } from '@prima/core';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  HttpException,
+  Param,
+  Post,
+  Query,
+  Req,
+  ServiceUnavailableException,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  IMPORTABLE_KINDS,
+  ImportError,
+  OrgLinkError,
+  importAiBrief,
+  importSpec,
+  parseImportAiAnswer,
+  registeredRollouts,
+  valueShape,
+  type ImportKind,
+  type ImportOptions,
+} from '@prima/core';
 import { ArishaBusy, ArishaUnavailable, IdentityToken, askArisha, askArishaOn } from './arisha';
 import { arishaProvider, officeModel } from './arisha-office';
 import { AuthGuard, UserId, type AuthedRequest } from './auth';
@@ -32,8 +55,11 @@ function kindOf(v: unknown): ImportKind {
 /** P81: the person's column choices, header row and skipped rows, bounded; anything malformed is left out. */
 function importOptions(b: Record<string, unknown> | undefined): ImportOptions {
   const mapping = Array.isArray(b?.mapping) && b.mapping.length <= 300 ? b.mapping.map((x) => str(x, 40)) : null;
-  const headerRow = Number.isInteger(b?.headerRow) && (b!.headerRow as number) >= 0 && (b!.headerRow as number) < 100_000 ? (b!.headerRow as number) : null;
-  const skip = Array.isArray(b?.skip) ? b.skip.filter((n): n is number => Number.isInteger(n) && n > 0 && n < 100_000).slice(0, 1000) : null;
+  const headerRow =
+    Number.isInteger(b?.headerRow) && (b!.headerRow as number) >= 0 && (b!.headerRow as number) < 100_000 ? (b!.headerRow as number) : null;
+  const skip = Array.isArray(b?.skip)
+    ? b.skip.filter((n): n is number => Number.isInteger(n) && n > 0 && n < 100_000).slice(0, 1000)
+    : null;
   return { mapping, headerRow, skip };
 }
 
@@ -97,14 +123,21 @@ export class OrgController {
   @Post('import/:kind/preview')
   preview(@UserId() uid: string, @Param('kind') kind: string, @Body() b: Record<string, unknown>) {
     const k = kindOf(kind);
-    return mapped(this.db.asUser(uid, (svc, u) => svc.orgImport.preview(u, k, str(b?.companyId, 60) || null, str(b?.csv, 1_000_001), importOptions(b))));
+    return mapped(
+      this.db.asUser(uid, (svc, u) => svc.orgImport.preview(u, k, str(b?.companyId, 60) || null, str(b?.csv, 1_000_001), importOptions(b))),
+    );
   }
 
   @Post('import/:kind/commit')
   commit(@UserId() uid: string, @Param('kind') kind: string, @Body() b: Record<string, unknown>) {
     const k = kindOf(kind);
     return mapped(
-      this.db.asUser(uid, (svc, u) => svc.orgImport.commit(u, k, str(b?.companyId, 60) || null, str(b?.csv, 1_000_001), str(b?.fingerprint, 64), { ...importOptions(b), backup: str(b?.backup, 200) })),
+      this.db.asUser(uid, (svc, u) =>
+        svc.orgImport.commit(u, k, str(b?.companyId, 60) || null, str(b?.csv, 1_000_001), str(b?.fingerprint, 64), {
+          ...importOptions(b),
+          backup: str(b?.backup, 200),
+        }),
+      ),
     );
   }
 
@@ -144,7 +177,11 @@ export class OrgController {
         answer = await askArishaOn(officeModel(provider.office, uid), input);
       }
       return {
-        matches: parseImportAiAnswer(answer.text, columns.map((c) => c.index), fields.map((f) => f.key)),
+        matches: parseImportAiAnswer(
+          answer.text,
+          columns.map((c) => c.index),
+          fields.map((f) => f.key),
+        ),
         source: 'Arisha AI (column names and value shapes only; no values were sent)',
       };
     } catch (e) {
@@ -152,7 +189,9 @@ export class OrgController {
       if (e instanceof ArishaBusy) throw new HttpException(e.message, 429);
       if (e instanceof ArishaUnavailable) throw new ServiceUnavailableException(e.message);
       console.error('Import AI request failed'); // Never log the brief or the answer.
-      throw new ServiceUnavailableException('The AI helper could not answer. Match the columns yourself; the rest of the import works without it.');
+      throw new ServiceUnavailableException(
+        'The AI helper could not answer. Match the columns yourself; the rest of the import works without it.',
+      );
     }
   }
 

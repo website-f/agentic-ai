@@ -188,7 +188,8 @@ export async function companyOfficeProblems(pool: Pick<Pool, 'query'>): Promise<
 const RUN_LINK_SETTER =
   "(EXISTS ( SELECT 1 FROM prima.users u WHERE ((u.id = current_setting('app.user_id'::text, true)) AND ((((u.data ->> 'role'::text) = 'pwvsb_officer'::text) AND ((u.data ->> 'leadership'::text) = 'cos'::text)) OR (((u.data ->> 'role'::text) = 'director'::text) AND ((u.data ->> 'opsTier'::text) = 'ceo'::text))))))";
 const ON_SETTER_WALL = '(id = ANY (prima.visible_companies()))';
-const PARENT_ON_SETTER_WALL = "(((data ->> 'runByCompanyId'::text) IS NULL) OR ((data ->> 'runByCompanyId'::text) = ANY (prima.visible_companies())))";
+const PARENT_ON_SETTER_WALL =
+  "(((data ->> 'runByCompanyId'::text) IS NULL) OR ((data ->> 'runByCompanyId'::text) = ANY (prima.visible_companies())))";
 
 /** The reviewed definitions of db/modules/company-run-links-v1.sql (companies run by another company's office, 3 Nov 2026). */
 export const COMPANY_RUN_LINKS_ATTESTED = {
@@ -218,22 +219,53 @@ export const COMPANY_RUN_LINKS_ATTESTED = {
     company_run_links_id_matches: "CHECK ((((data ->> 'id'::text) = id) AND ((data ->> 'companyId'::text) = id)))",
     company_run_links_not_self: "CHECK ((((data ->> 'runByCompanyId'::text) IS NULL) OR ((data ->> 'runByCompanyId'::text) <> id)))",
   } as Record<string, string>,
-  indexes: { company_run_links_pkey: 'CREATE UNIQUE INDEX company_run_links_pkey ON company_run_links USING btree (id)' } as Record<string, string>,
+  indexes: { company_run_links_pkey: 'CREATE UNIQUE INDEX company_run_links_pkey ON company_run_links USING btree (id)' } as Record<
+    string,
+    string
+  >,
   grants: { prima_app: ['INSERT', 'SELECT', 'UPDATE'] } as Record<string, string[]>,
 };
 
 const COVER_SETTER = "prima.cos_cover_acts('office_run_by'::text)";
 /** Optional policies from db/modules/cos-cover-v1.sql: the Deputy setting the link while covering for the Chief of Staff. */
-export const RUN_LINK_COVER_POLICIES: Record<string, { permissive: boolean; roles: string[]; cmd: string; using: string; check: string }> = {
-  run_links_cover_insert: { permissive: true, roles: ['public'], cmd: 'a', using: '', check: `(${COVER_SETTER} AND ${ON_SETTER_WALL} AND ${PARENT_ON_SETTER_WALL})` },
-  run_links_cover_update: {
-    permissive: true,
-    roles: ['public'],
-    cmd: 'w',
-    using: `(${COVER_SETTER} AND ${ON_SETTER_WALL})`,
-    check: `(${COVER_SETTER} AND ${ON_SETTER_WALL} AND ${PARENT_ON_SETTER_WALL})`,
-  },
-};
+export const RUN_LINK_COVER_POLICIES: Record<string, { permissive: boolean; roles: string[]; cmd: string; using: string; check: string }> =
+  {
+    run_links_cover_insert: {
+      permissive: true,
+      roles: ['public'],
+      cmd: 'a',
+      using: '',
+      check: `(${COVER_SETTER} AND ${ON_SETTER_WALL} AND ${PARENT_ON_SETTER_WALL})`,
+    },
+    run_links_cover_update: {
+      permissive: true,
+      roles: ['public'],
+      cmd: 'w',
+      using: `(${COVER_SETTER} AND ${ON_SETTER_WALL})`,
+      check: `(${COVER_SETTER} AND ${ON_SETTER_WALL} AND ${PARENT_ON_SETTER_WALL})`,
+    },
+  };
+
+const DEPUTY_SETTER =
+  "(EXISTS ( SELECT 1 FROM prima.users u WHERE ((u.id = current_setting('app.user_id'::text, true)) AND ((u.data ->> 'role'::text) = 'pwvsb_officer'::text) AND ((u.data ->> 'leadership'::text) = 'deputy_cos'::text))))";
+/** Optional policies from db/modules/run-by-dcos-v1.sql (Fauzan, 7 Dec 2026: "Let cos or dcos also set this"). */
+export const RUN_LINK_DEPUTY_POLICIES: Record<string, { permissive: boolean; roles: string[]; cmd: string; using: string; check: string }> =
+  {
+    run_links_dcos_insert: {
+      permissive: true,
+      roles: ['public'],
+      cmd: 'a',
+      using: '',
+      check: `(${DEPUTY_SETTER} AND ${ON_SETTER_WALL} AND ${PARENT_ON_SETTER_WALL})`,
+    },
+    run_links_dcos_update: {
+      permissive: true,
+      roles: ['public'],
+      cmd: 'w',
+      using: `(${DEPUTY_SETTER} AND ${ON_SETTER_WALL})`,
+      check: `(${DEPUTY_SETTER} AND ${ON_SETTER_WALL} AND ${PARENT_ON_SETTER_WALL})`,
+    },
+  };
 
 /** Names only: what is missing or drifted for db/modules/company-run-links-v1.sql. Empty when installed as reviewed. */
 export async function companyRunLinkProblems(pool: Pick<Pool, 'query'>): Promise<string[]> {
@@ -279,12 +311,23 @@ export async function companyRunLinkProblems(pool: Pick<Pool, 'query'>): Promise
   }
   // Module cos-cover-v1 (HR gap D1, 23 Nov 2026) adds two policies for whoever covers for the Chief of Staff; they are
   // optional, but when present they must be exactly as reviewed.
-  for (const [name, want] of Object.entries(RUN_LINK_COVER_POLICIES)) {
+  // Module run-by-dcos-v1 (7 Dec 2026) adds two for the Deputy; also optional, and exact when present.
+  for (const [name, want] of Object.entries({ ...RUN_LINK_COVER_POLICIES, ...RUN_LINK_DEPUTY_POLICIES })) {
     const p = pol.rows.find((x) => x.name === name);
-    if (p && (p.permissive !== want.permissive || p.cmd !== want.cmd || (p.roles as string[]).join(',') !== want.roles.join(',') || norm(p.using) !== norm(want.using) || norm(p.check) !== norm(want.check)))
+    if (
+      p &&
+      (p.permissive !== want.permissive ||
+        p.cmd !== want.cmd ||
+        (p.roles as string[]).join(',') !== want.roles.join(',') ||
+        norm(p.using) !== norm(want.using) ||
+        norm(p.check) !== norm(want.check))
+    )
       out.push(`Policy company_run_links.${name} differs from the reviewed definition.`);
   }
-  for (const p of pol.rows.filter((x) => !(x.name in R.policies) && !(x.name in RUN_LINK_COVER_POLICIES))) out.push(`Unexpected policy company_run_links.${p.name}.`);
+  for (const p of pol.rows.filter(
+    (x) => !(x.name in R.policies) && !(x.name in RUN_LINK_COVER_POLICIES) && !(x.name in RUN_LINK_DEPUTY_POLICIES),
+  ))
+    out.push(`Unexpected policy company_run_links.${p.name}.`);
   const con = await pool.query(`SELECT conname AS name, pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid = $1`, [oid]);
   for (const [name, def] of Object.entries(R.constraints)) {
     const c = con.rows.find((x) => x.name === name);

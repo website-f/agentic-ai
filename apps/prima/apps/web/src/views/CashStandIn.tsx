@@ -63,15 +63,19 @@ export function CashStandInPanel() {
           </>
         )}
         {data.requests.length > 0 && (
-          <p className="small">
-            Named requests: {data.requests.map((r) => `${r.ref} (${companyName(r.companyId)})`).join(', ')}
-          </p>
+          <p className="small">Named requests: {data.requests.map((r) => `${r.ref} (${companyName(r.companyId)})`).join(', ')}</p>
         )}
         {data.canSet && (
           <>
             <label className="field">
               <span className="label">Reason (needed, 5 characters or more)</span>
-              <input className="input" aria-label="Reason" placeholder="For example: CEO overseas 20 to 24 Nov" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Reason"
+                placeholder="For example: CEO overseas 20 to 24 Nov"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
             </label>
             <div className="hx-form">
               <h3 className="hx-form-title">While I am away</h3>
@@ -86,11 +90,20 @@ export function CashStandInPanel() {
                 </label>
               </div>
               <div className="hx-form-actions">
-                <button className="btn btn-sm btn-primary" disabled={act.busy || !why || !from || !to} onClick={() => send({ action: 'away', from, to, reason }, 'Stand-in on for those dates.')}>
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={act.busy || !why || !from || !to}
+                  onClick={() => send({ action: 'away', from, to, reason }, 'Stand-in on for those dates.')}
+                >
                   On while I am away
                 </button>
                 {data.activeWindow && (
-                  <button className="btn btn-ghost btn-sm" disabled={act.busy || !why} onClick={() => send({ action: 'end', id: data.activeWindow!.id, reason }, 'Stand-in ended.')}>
+                  <button
+                    data-step="final"
+                    className="btn btn-ghost btn-sm"
+                    disabled={act.busy || !why}
+                    onClick={() => send({ action: 'end', id: data.activeWindow!.id, reason }, 'Stand-in ended.')}
+                  >
                     End now
                   </button>
                 )}
@@ -101,7 +114,12 @@ export function CashStandInPanel() {
               <div className="hx-form-grid">
                 <label className="field">
                   <span className="label">Kind of cash</span>
-                  <Select className="select" aria-label="Kind of cash" value={kind} onChange={(e) => setKind(e.target.value as 'arrival' | 'exceptional')}>
+                  <Select
+                    className="select"
+                    aria-label="Kind of cash"
+                    value={kind}
+                    onChange={(e) => setKind(e.target.value as 'arrival' | 'exceptional')}
+                  >
                     <option value="arrival">Arrival cash</option>
                     <option value="exceptional">Exceptional guard cash</option>
                   </Select>
@@ -119,11 +137,21 @@ export function CashStandInPanel() {
                 </label>
                 <label className="field">
                   <span className="label">Request reference</span>
-                  <input className="input" aria-label="Request reference" placeholder="As shown on the request" value={ref} onChange={(e) => setRef(e.target.value)} />
+                  <input
+                    className="input"
+                    aria-label="Request reference"
+                    placeholder="As shown on the request"
+                    value={ref}
+                    onChange={(e) => setRef(e.target.value)}
+                  />
                 </label>
               </div>
               <div className="hx-form-actions">
-                <button className="btn btn-sm" disabled={act.busy || !why || !ref || !companyId} onClick={() => send({ action: 'request', kind, companyId, ref, reason }, 'The FD can decide that request.')}>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy || !why || !ref || !companyId}
+                  onClick={() => send({ action: 'request', kind, companyId, ref, reason }, 'The FD can decide that request.')}
+                >
                   FD decides this one
                 </button>
               </div>

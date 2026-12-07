@@ -4,10 +4,18 @@ import { Named } from '../named';
 import { useState } from 'react';
 import { ClockCountdownIcon, CrosshairIcon, ScanIcon, ShieldCheckIcon, WarningIcon } from '@phosphor-icons/react';
 import { ArmsPolicyPanel } from './ArmsPolicyPanel';
-import { REGIONS, type ArmedJobKind, type ArmedJobStatus, type ArmsOverdueState, type FirearmStatus } from '@prima/core';
+import {
+  REGIONS,
+  seesArmsDetail,
+  switchesArmsTrading,
+  type ArmedJobKind,
+  type ArmedJobStatus,
+  type ArmsOverdueState,
+  type FirearmStatus,
+} from '@prima/core';
 import { api, type ArmsDetail } from '../api';
 import { useApp, useRouteTab } from '../App';
-import { ARMS_TABS, ArmsControlBoard, REQUEST_KIND, Resubmit, StepActions, type ArmsTab } from './ArmsControl';
+import { ARMS_TABS, ArmsControlBoard, REQUEST_KIND, Resubmit, StepActions, Trading, type ArmsTab } from './ArmsControl';
 import { SopHelp } from '../sop/SopHelp';
 import { OpsGuide } from './OpsGuide';
 import { RecordButton } from './RecordForm';
@@ -51,6 +59,7 @@ export function ArmsView() {
   const runsCms = me.user.role === 'director' || me.user.department === 'arms_control';
   // P121: a link may open one section (#arms/requests); the tabs are Arms Control's (group) board.
   const [tab, setTab] = useRouteTab<ArmsTab>('alerts', ARMS_TAB_IDS);
+  const tradingOnly = !seesArmsDetail(me.user) && switchesArmsTrading(me.user);
   return (
     <div className="page">
       <PageHead
@@ -67,8 +76,10 @@ export function ArmsView() {
           </>
         }
       />
-      {isGroup && <ArmsControlBoard tab={tab} onTab={setTab} />}
-      {(!isGroup || tab === 'companies') && (
+      {/* The Chief of Staff switches arms trading (Fauzan, 7 Dec 2026) without seeing arms detail: only the switch. */}
+      {isGroup && tradingOnly && <Trading />}
+      {isGroup && !tradingOnly && <ArmsControlBoard tab={tab} onTab={setTab} />}
+      {(!isGroup || (!tradingOnly && tab === 'companies')) && (
         <>
           {isGroup && <GroupArms />}
           <CompanyArms companyId={companyId} />
@@ -100,7 +111,11 @@ function GroupArms() {
           icon={<WarningIcon size={16} />}
         />
       </Stats>
-      <Card title="All companies" sub="Counts only. Serial numbers and vault locations stay with the company. Open a company to see its register." flush>
+      <Card
+        title="All companies"
+        sub="Counts only. Serial numbers and vault locations stay with the company. Open a company to see its register."
+        flush
+      >
         <div className="table-wrap" tabIndex={0}>
           <table className="op-sticky-first">
             <thead>
@@ -147,8 +162,8 @@ function GroupArms() {
           </table>
         </div>
         <p className="op-note op-body-note">
-          {data.rows.filter((r) => !r.hasDetail && !r.company.isPilot).length} other companies have no arms data loaded yet. Which companies hold firearms is
-          still to be confirmed.
+          {data.rows.filter((r) => !r.hasDetail && !r.company.isPilot).length} other companies have no arms data loaded yet. Which companies
+          hold firearms is still to be confirmed.
         </p>
       </Card>
     </>
@@ -168,7 +183,13 @@ function CompanyArms({ companyId }: { companyId: string }) {
   if (data.firearms.length === 0)
     return (
       <Card title="Firearms">
-        <Empty title={me.user.role === 'supervisor' ? 'No firearms at your sites or with your people.' : `${data.company.name} has no firearms recorded.`} />
+        <Empty
+          title={
+            me.user.role === 'supervisor'
+              ? 'No firearms at your sites or with your people.'
+              : `${data.company.name} has no firearms recorded.`
+          }
+        />
       </Card>
     );
   const can = data.can.handle;
@@ -184,7 +205,12 @@ function CompanyArms({ companyId }: { companyId: string }) {
           tone={late ? 'crit' : undefined}
           icon={<ShieldCheckIcon size={16} />}
         />
-        <Stat label="Armed shifts needing a firearm" value={data.needIssue.length} note="Now or within 2 hours" icon={<ClockCountdownIcon size={16} />} />
+        <Stat
+          label="Armed shifts needing a firearm"
+          value={data.needIssue.length}
+          note="Now or within 2 hours"
+          icon={<ClockCountdownIcon size={16} />}
+        />
         <Stat
           label="No RFID tag yet"
           value={data.rfid.untagged}
@@ -202,7 +228,11 @@ function CompanyArms({ companyId }: { companyId: string }) {
       </Stats>
       <RfidSwitch on={data.rfid.scanRequired} canSet={!!data.rfid.canSetScan} />
       <ErrorNotice error={act.error} />
-      {!can && <div className="notice">You can view this. Only the company&apos;s manager or the site supervisor issues, receives and counts firearms.</div>}
+      {!can && (
+        <div className="notice">
+          You can view this. Only the company&apos;s manager or the site supervisor issues, receives and counts firearms.
+        </div>
+      )}
 
       <Card title="Firearms out now" sub="Who holds each firearm, where, and when it is due back" flush>
         {data.open.length === 0 && <Empty title="Every firearm is accounted for in the vault or in maintenance." />}
@@ -282,8 +312,8 @@ function CompanyArms({ companyId }: { companyId: string }) {
                 <div className="op-line">
                   <span className="op-main">
                     <span>
-                      <span className="mono">{o.firearm.tag}</span> · {o.personName} · back {hhmm(o.movement.returnedAt)} with {o.movement.roundsReturned} of{' '}
-                      {o.movement.rounds} rounds
+                      <span className="mono">{o.firearm.tag}</span> · {o.personName} · back {hhmm(o.movement.returnedAt)} with{' '}
+                      {o.movement.roundsReturned} of {o.movement.rounds} rounds
                     </span>
                   </span>
                   <span className="op-meta">witness {o.movement.returnWitness}</span>
@@ -322,7 +352,11 @@ function CompanyArms({ companyId }: { companyId: string }) {
                 {v.vault.lastCountOk === false ? ' · last count: difference found' : ''}
               </span>
               <div className="op-chips">
-                <ExpiryChip status={v.approval.status} daysLeft={v.approval.daysLeft} text={v.approval.status === 'OK' ? 'PDRM approval valid' : undefined} />
+                <ExpiryChip
+                  status={v.approval.status}
+                  daysLeft={v.approval.daysLeft}
+                  text={v.approval.status === 'OK' ? 'PDRM approval valid' : undefined}
+                />
                 {v.vault.alarmOnline === true ? (
                   <Chip tone="ok">Alarm feed online</Chip>
                 ) : v.vault.alarmOnline === false ? (
@@ -419,7 +453,11 @@ function IssueDrawer({
   const scanned = rfidCode(scan);
   const match = scanned ? firearms.find((f) => f.rfidTag === scanned) : undefined;
   return (
-    <Drawer title="Issue firearm" sub={`${shift.personName} · ${shift.siteName} · ${hhmm(shift.start)}–${hhmm(shift.end)}`} onClose={onClose}>
+    <Drawer
+      title="Issue firearm"
+      sub={`${shift.personName} · ${shift.siteName} · ${hhmm(shift.start)}–${hhmm(shift.end)}`}
+      onClose={onClose}
+    >
       <RfidField
         id="ai-s"
         value={scan}
@@ -451,8 +489,8 @@ function IssueDrawer({
       </div>
       <WitnessField id="ai-w" companyId={shift.companyId} value={witness} onChange={setWitness} />
       <Help className="muted small">
-        The app checks the guard's firearm permit, the roster, the firearm licence, the vault approval and that this firearm belongs to this company. Any
-        failure stops the issue.
+        The app checks the guard's firearm permit, the roster, the firearm licence, the vault approval and that this firearm belongs to this
+        company. Any failure stops the issue.
       </Help>
       <ErrorNotice error={act.error} />
       <button
@@ -495,7 +533,9 @@ function ReturnDrawer({ row, onClose }: { row: OpenRow; onClose: () => void }) {
         <input id="ar-r" className="input num" inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} />
       </div>
       <WitnessField id="ar-w" companyId={row.movement.companyId} value={witness} onChange={setWitness} />
-      <Help className="muted small">Count every round. If the number differs, a P1 case opens at once and the firearm is marked unverified until it is checked.</Help>
+      <Help className="muted small">
+        Count every round. If the number differs, a P1 case opens at once and the firearm is marked unverified until it is checked.
+      </Help>
       <ErrorNotice error={act.error} />
       <button
         className="btn btn-primary"
@@ -521,7 +561,19 @@ const rfidCode = (v: string) => v.toUpperCase().replace(/[\s:-]+/g, '') || null;
  * The vault RFID reader (Fauzan, 27 Oct 2026). A USB or Bluetooth reader types the tag code into this box, as a keyboard
  * does; the code can also be typed from the label. Left empty, the issue or return is recorded as not scanned.
  */
-function RfidField({ id, value, onChange, state, ok }: { id: string; value: string; onChange: (v: string) => void; state: string | null; ok: boolean }) {
+function RfidField({
+  id,
+  value,
+  onChange,
+  state,
+  ok,
+}: {
+  id: string;
+  value: string;
+  onChange: (v: string) => void;
+  state: string | null;
+  ok: boolean;
+}) {
   return (
     <div className="field">
       <label className="label" htmlFor={id}>
@@ -571,7 +623,9 @@ function CountDrawer({ v, onClose }: { v: ArmsDetail['vaults'][number]; onClose:
           const r = await act.run(
             () => api.countVault(v.vault.id, { counted: Number(counted), witness }),
             (x) =>
-              x.ok ? `Count matches the register (${x.expected}).` : `Difference: register ${x.expected}, counted ${x.counted}. Case ${x.caseRef} opened.`,
+              x.ok
+                ? `Count matches the register (${x.expected}).`
+                : `Difference: register ${x.expected}, counted ${x.counted}. Case ${x.caseRef} opened.`,
           );
           if (r) onClose();
         }}
@@ -643,7 +697,9 @@ function CompanyRequests({ data }: { data: ArmsDetail }) {
                     {r.request.estCost ? ` · RM${r.request.estCost}` : ''}
                   </span>
                 </div>
-                <Chip tone={r.request.state === 'draft' ? 'warn' : r.request.state === 'closed' ? 'neutral' : 'info'}>{r.request.state === 'draft' ? 'Sent back' : (step?.label ?? r.request.state)}</Chip>
+                <Chip tone={r.request.state === 'draft' ? 'warn' : r.request.state === 'closed' ? 'neutral' : 'info'}>
+                  {r.request.state === 'draft' ? 'Sent back' : (step?.label ?? r.request.state)}
+                </Chip>
               </div>
               {r.last && (
                 <span className="op-meta">
@@ -652,10 +708,25 @@ function CompanyRequests({ data }: { data: ArmsDetail }) {
                 </span>
               )}
               {r.request.state === 'draft' && r.mine && (
-                <Resubmit id={r.request.id} label={r.request.ref} quantity={r.request.quantity ?? null} estCost={r.request.estCost ?? null} busy={busy} run={run} />
+                <Resubmit
+                  id={r.request.id}
+                  label={r.request.ref}
+                  quantity={r.request.quantity ?? null}
+                  estCost={r.request.estCost ?? null}
+                  busy={busy}
+                  run={run}
+                />
               )}
               {r.request.state === 'company_auth' && data.can.authorise && !r.mine && (
-                <StepActions id={r.request.id} label={r.request.ref} state={r.request.state} note={note[r.request.id] ?? ''} onNote={(v) => setNote({ ...note, [r.request.id]: v })} busy={busy} run={run} />
+                <StepActions
+                  id={r.request.id}
+                  label={r.request.ref}
+                  state={r.request.state}
+                  note={note[r.request.id] ?? ''}
+                  onNote={(v) => setNote({ ...note, [r.request.id]: v })}
+                  busy={busy}
+                  run={run}
+                />
               )}
             </li>
           );
@@ -693,11 +764,22 @@ function RaiseRequestDrawer({ data, onClose }: { data: ArmsDetail; onClose: () =
       </label>
       <label className="field">
         <span className="label">Short title</span>
-        <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Buy 500 rounds for the CIT team" />
+        <input
+          className="input"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="e.g. Buy 500 rounds for the CIT team"
+        />
       </label>
       <label className="field">
         <span className="label">Why, and what papers you have</span>
-        <textarea className="textarea" rows={3} value={why} onChange={(e) => setWhy(e.target.value)} placeholder="e.g. Monthly range practice; supplier quotation attached to the file" />
+        <textarea
+          className="textarea"
+          rows={3}
+          value={why}
+          onChange={(e) => setWhy(e.target.value)}
+          placeholder="e.g. Monthly range practice; supplier quotation attached to the file"
+        />
       </label>
       {buying ? (
         <>
@@ -738,20 +820,22 @@ function RaiseRequestDrawer({ data, onClose }: { data: ArmsDetail; onClose: () =
           className="btn btn-primary"
           disabled={act.busy || !ready}
           onClick={() =>
-            act.run(
-              () =>
-                api.raiseArmsRequest({
-                  companyId: data.company.id,
-                  kind,
-                  title: title.trim(),
-                  note: why.trim(),
-                  firearmIds: buying ? [] : picked,
-                  quantity: buying ? Number(qty) : null,
-                  calibre: buying && calibre.trim() ? calibre.trim() : null,
-                  estCost: buying && cost !== '' ? Number(cost) : null,
-                }),
-              'Sent to Arms Control',
-            ).then((r) => r && onClose())
+            act
+              .run(
+                () =>
+                  api.raiseArmsRequest({
+                    companyId: data.company.id,
+                    kind,
+                    title: title.trim(),
+                    note: why.trim(),
+                    firearmIds: buying ? [] : picked,
+                    quantity: buying ? Number(qty) : null,
+                    calibre: buying && calibre.trim() ? calibre.trim() : null,
+                    estCost: buying && cost !== '' ? Number(cost) : null,
+                  }),
+                'Sent to Arms Control',
+              )
+              .then((r) => r && onClose())
           }
         >
           Send to Arms Control
@@ -825,14 +909,24 @@ function JobLine({ row, canUpdate }: { row: ArmsDetail['jobs'][number]; canUpdat
       </div>
       {open && (
         <>
-          <Named label="What happened"><input className="input" aria-label="What happened" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="What happened">
+            <input className="input" aria-label="What happened" value={note} onChange={(e) => setNote(e.target.value)} />
+          </Named>
           <div className="op-act">
             {j.status === 'scheduled' && (
-              <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => update('in_progress', 'Job started.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || note.trim().length < 3}
+                onClick={() => update('in_progress', 'Job started.')}
+              >
                 Started
               </button>
             )}
-            <button className="btn btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => update('delayed', 'Delay recorded.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || note.trim().length < 3}
+              onClick={() => update('delayed', 'Delay recorded.')}
+            >
               Delayed
             </button>
             <button
@@ -842,11 +936,16 @@ function JobLine({ row, canUpdate }: { row: ArmsDetail['jobs'][number]; canUpdat
             >
               Incident
             </button>
-            <button className="btn btn-primary btn-sm" disabled={act.busy || note.trim().length < 3} onClick={() => update('completed', 'Job completed.')}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy || note.trim().length < 3}
+              onClick={() => update('completed', 'Job completed.')}
+            >
               Completed
             </button>
             {(j.status === 'scheduled' || j.status === 'delayed') && (
               <button
+                data-step="final"
                 className="btn btn-sm"
                 disabled={act.busy || note.trim().length < 5}
                 title="Call the job off before it starts. Write why in the box (for example, the client cancelled). The crew and firearms are free again."
@@ -894,13 +993,13 @@ function PlanJobDrawer({ data, onClose }: { data: ArmsDetail; onClose: () => voi
       <div className="op-form">
         <label className="field">
           <span className="label">Kind of job</span>
-        <Select className="select" aria-label="Kind of job" value={kind} onChange={(e) => setKind(e.target.value as ArmedJobKind)}>
-          {Object.entries(JOB_KIND).map(([k, l]) => (
-            <option key={k} value={k}>
-              {l}
-            </option>
-          ))}
-        </Select>
+          <Select className="select" aria-label="Kind of job" value={kind} onChange={(e) => setKind(e.target.value as ArmedJobKind)}>
+            {Object.entries(JOB_KIND).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
+          </Select>
         </label>
         <label className="field">
           <span className="label">Client</span>
@@ -928,7 +1027,9 @@ function PlanJobDrawer({ data, onClose }: { data: ArmsDetail; onClose: () => voi
         </div>
         <fieldset className="op-checks op-check-scroll">
           <legend>Crew (people with a valid firearm permit)</legend>
-          {data.crewChoices.length === 0 && <span className="muted small">Nobody in this company has a valid firearm permit on record.</span>}
+          {data.crewChoices.length === 0 && (
+            <span className="muted small">Nobody in this company has a valid firearm permit on record.</span>
+          )}
           {data.crewChoices.map((p) => (
             <label key={p.id} className="op-check">
               <input
@@ -942,7 +1043,13 @@ function PlanJobDrawer({ data, onClose }: { data: ArmsDetail; onClose: () => voi
         </fieldset>
         <label className="field">
           <span className="label">Vehicle (optional)</span>
-          <input className="input" aria-label="Vehicle" placeholder="Vehicle (optional)" value={vehicle} onChange={(e) => setVehicle(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Vehicle"
+            placeholder="Vehicle (optional)"
+            value={vehicle}
+            onChange={(e) => setVehicle(e.target.value)}
+          />
         </label>
         <fieldset className="op-checks">
           <legend>States the job passes through{data.homeState ? ` (home state ${data.homeState})` : ''}</legend>
@@ -962,43 +1069,53 @@ function PlanJobDrawer({ data, onClose }: { data: ArmsDetail; onClose: () => voi
             <div className="notice" data-tone="info">
               Arms leave {data.homeState} for {away.join(', ')}. Record the police approval reference here when you have it.
             </div>
-            <Named label="Police approval reference"><input
-              className="input"
-              aria-label="Police approval reference"
+            <Named label="Police approval reference">
+              <input
+                className="input"
+                aria-label="Police approval reference"
 
-              value={policeRef}
-              onChange={(e) => setPoliceRef(e.target.value)}
-            /></Named>
-            <Named label="Police approval date"><input className="input" type="date" aria-label="Police approval date" value={policeOn} onChange={(e) => setPoliceOn(e.target.value)} /></Named>
+                value={policeRef}
+                onChange={(e) => setPoliceRef(e.target.value)}
+              />
+            </Named>
+            <Named label="Police approval date">
+              <input
+                className="input"
+                type="date"
+                aria-label="Police approval date"
+                value={policeOn}
+                onChange={(e) => setPoliceOn(e.target.value)}
+              />
+            </Named>
           </>
         )}
         <ErrorNotice error={act.error} />
         <div className="op-form-actions">
-        <button
-          className="btn btn-primary"
-          disabled={act.busy || !client.trim() || !start || !end || !crew.length}
-          onClick={async () => {
-            const ok = await act.run(
-              () =>
-                api.planArmedJob({
-                  companyId: data.company.id,
-                  kind,
-                  client,
-                  detail,
-                  start: `${start}:00+08:00`,
-                  end: `${end}:00+08:00`,
-                  crew,
-                  vehicle: vehicle || null,
-                  states,
-                  policeApproval: policeRef.trim() ? { ref: policeRef, on: policeOn } : null,
-                }),
-              'Armed job booked.',
-            );
-            if (ok) onClose();
-          }}
-        >
-          Book the job
-        </button>
+          <button
+            className="btn btn-primary"
+            disabled={act.busy || !client.trim() || !start || !end || !crew.length}
+            onClick={async () => {
+              const ok = await act.run(
+                () =>
+                  api.planArmedJob({
+                    companyId: data.company.id,
+                    kind,
+                    client,
+                    detail,
+                    start: `${start}:00+08:00`,
+                    end: `${end}:00+08:00`,
+                    crew,
+                    vehicle: vehicle || null,
+                    states,
+                    policeApproval: policeRef.trim() ? { ref: policeRef, on: policeOn } : null,
+                  }),
+                'Armed job booked.',
+              );
+              if (ok) onClose();
+            }}
+          >
+            Book the job
+          </button>
         </div>
       </div>
     </Drawer>
@@ -1014,8 +1131,14 @@ function RfidSwitch({ on, canSet }: { on: boolean; canSet: boolean }) {
       <span>RFID scan at the vault: {on ? 'compulsory' : 'optional'}</span>
       {canSet && (
         <>
-          <Named label="Why"><input className="input" aria-label="Why" placeholder="Why (needed)" value={why} onChange={(e) => setWhy(e.target.value)} /></Named>
-          <button className="btn btn-sm" disabled={act.busy || why.trim().length < 5} onClick={() => act.run(() => api.setArmsRfidRequired({ on: !on, reason: why }), 'Saved. Reload to see it.')}>
+          <Named label="Why">
+            <input className="input" aria-label="Why" placeholder="Why (needed)" value={why} onChange={(e) => setWhy(e.target.value)} />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || why.trim().length < 5}
+            onClick={() => act.run(() => api.setArmsRfidRequired({ on: !on, reason: why }), 'Saved. Reload to see it.')}
+          >
             {on ? 'Make optional' : 'Make compulsory'}
           </button>
         </>

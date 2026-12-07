@@ -35,7 +35,12 @@ const TYPE_LABEL: Record<CaseType, string> = {
   IDENTITY_CHECK: 'Identity check',
   ARMS: 'Arms',
 };
-const SLA_TEXT: Record<Severity, string> = { P1: 'respond in 5 minutes', P2: 'respond in 30 minutes', P3: 'respond today', P4: 'respond in 2 working days' };
+const SLA_TEXT: Record<Severity, string> = {
+  P1: 'respond in 5 minutes',
+  P2: 'respond in 30 minutes',
+  P3: 'respond today',
+  P4: 'respond in 2 working days',
+};
 const SEVERITIES: Severity[] = ['P1', 'P2', 'P3', 'P4'];
 
 type CaseRow = CaseList[number];
@@ -65,7 +70,10 @@ export function Cases({ openCaseId }: { openCaseId?: string }) {
   const table = useTableState('cases.board');
   const sev = table.state.f.sev ?? '';
   const setSev = (v: Severity | '') => table.set({ f: { sev: v } });
-  const { data: all, error } = useLoad(() => api.cases({ companyId: scope === 'company' ? companyId : undefined, status }), [status, scope, companyId]);
+  const { data: all, error } = useLoad(
+    () => api.cases({ companyId: scope === 'company' ? companyId : undefined, status }),
+    [status, scope, companyId],
+  );
   const mineCount = all?.filter((c) => c.mine === 'own').length ?? 0;
   const data = all && waiting ? all.filter((c) => c.mine) : all;
 
@@ -86,7 +94,6 @@ export function Cases({ openCaseId }: { openCaseId?: string }) {
     for (const c of all ?? []) if (c.siteId) m.set(c.siteId, c.siteName ?? c.siteId);
     return [...m].sort((a, b) => a[1].localeCompare(b[1]));
   }, [all]);
-
 
   return (
     <div className="page cs-page">
@@ -162,7 +169,13 @@ export function Cases({ openCaseId }: { openCaseId?: string }) {
             searchPlaceholder="Search title, reference, site or company"
             columns={CASE_COLUMNS}
             filters={[
-              { id: 'sev', label: 'Severity', value: (c) => c.severity, allLabel: 'All severities', options: SEVERITIES.map((s) => ({ value: s, label: `${s}: ${SLA_TEXT[s]}` })) },
+              {
+                id: 'sev',
+                label: 'Severity',
+                value: (c) => c.severity,
+                allLabel: 'All severities',
+                options: SEVERITIES.map((s) => ({ value: s, label: `${s}: ${SLA_TEXT[s]}` })),
+              },
               {
                 id: 'site',
                 label: 'Site',
@@ -230,16 +243,20 @@ const CASE_COLUMNS: DtColumn<CaseRow>[] = [
     phone: 'title',
     render: (c) => (
       <span className="cs-row-main">
-        <span className="cs-row-title">
-          {c.title}
-        </span>
+        <span className="cs-row-title">{c.title}</span>
         <span className="cs-row-meta">
           <span className="mono">{c.ref}</span> · {TYPE_LABEL[c.type]}
         </span>
       </span>
     ),
   },
-  { id: 'where', label: 'Company and site', value: (c) => `${c.companyName} · ${c.siteName ?? 'Company-wide'}`, phone: 'sub', hideBelow: 1000 },
+  {
+    id: 'where',
+    label: 'Company and site',
+    value: (c) => `${c.companyName} · ${c.siteName ?? 'Company-wide'}`,
+    phone: 'sub',
+    hideBelow: 1000,
+  },
   {
     id: 'state',
     label: 'Status',
@@ -289,7 +306,11 @@ function CaseDrawer({ caseId, onClose }: { caseId: string; onClose: () => void }
     }
   };
   return (
-    <Drawer title={c?.title ?? 'Case'} sub={c ? `${c.ref} · ${c.companyName}${c.siteName ? ` · ${c.siteName}` : ''}` : undefined} onClose={onClose}>
+    <Drawer
+      title={c?.title ?? 'Case'}
+      sub={c ? `${c.ref} · ${c.companyName}${c.siteName ? ` · ${c.siteName}` : ''}` : undefined}
+      onClose={onClose}
+    >
       <ErrorNotice error={error} />
       {!data && !error && <Loading what="case" />}
       {c && data && (
@@ -314,11 +335,24 @@ function CaseDrawer({ caseId, onClose }: { caseId: string; onClose: () => void }
                 ['Site', c.siteName ?? 'Company-wide'],
                 ['Opened', dateTimeLabel(c.openedAt)],
                 ['Response clock', `${c.severity}: ${SLA_TEXT[c.severity]}`],
-                ...(c.ladder ? ([['Who has it', c.ladder.overdue && c.ladder.level !== 'DONE' ? `${LEVEL_SHORT[c.ladder.level]}, overdue` : LEVEL_SHORT[c.ladder.level]]] as [string, string][]) : []),
+                ...(c.ladder
+                  ? ([
+                      [
+                        'Who has it',
+                        c.ladder.overdue && c.ladder.level !== 'DONE'
+                          ? `${LEVEL_SHORT[c.ladder.level]}, overdue`
+                          : LEVEL_SHORT[c.ladder.level],
+                      ],
+                    ] as [string, string][])
+                  : []),
               ]}
             />
           </div>
-          {!data.can.update && <p className="notice" data-tone="info">You can see this case but not change it.</p>}
+          {!data.can.update && (
+            <p className="notice" data-tone="info">
+              You can see this case but not change it.
+            </p>
+          )}
           {data.ladder && <Ladder data={data} caseId={caseId} />}
           {c.homeReport && <HomeReportReply caseId={caseId} report={c.homeReport} />}
           {!done && data.can.update && (
@@ -329,7 +363,13 @@ function CaseDrawer({ caseId, onClose }: { caseId: string; onClose: () => void }
                   <label className="label" htmlFor="case-note">
                     Note
                   </label>
-                  <textarea id="case-note" className="textarea" value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was done or decided" />
+                  <textarea
+                    id="case-note"
+                    className="textarea"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder="What was done or decided"
+                  />
                 </div>
                 {c.status !== 'resolved' && !c.siteId && <ProofPicker site={null} refText={c.ref} items={proof} onChange={setProof} />}
                 <div className="cs-act-buttons">
@@ -343,7 +383,12 @@ function CaseDrawer({ caseId, onClose }: { caseId: string; onClose: () => void }
                       <button className="btn" disabled={act.busy} onClick={() => doIt('escalate', 'Case escalated.')}>
                         Escalate
                       </button>
-                      <button className="btn" disabled={act.busy || !proof.length} onClick={() => doIt('resolve', 'Case resolved.')} title="Needs proof">
+                      <button
+                        className="btn"
+                        disabled={act.busy || !proof.length}
+                        onClick={() => doIt('resolve', 'Case resolved.')}
+                        title="Needs proof"
+                      >
                         Resolve
                       </button>
                     </>
@@ -352,7 +397,7 @@ function CaseDrawer({ caseId, onClose }: { caseId: string; onClose: () => void }
                     Add note
                   </button>
                   {c.status === 'resolved' && data.can.close && (
-                    <button className="btn btn-primary" disabled={act.busy} onClick={() => doIt('close', 'Case closed.')}>
+                    <button data-step="final" className="btn btn-primary" disabled={act.busy} onClick={() => doIt('close', 'Case closed.')}>
                       Close case
                     </button>
                   )}
@@ -453,7 +498,12 @@ function NewCase({ onClose }: { onClose: () => void }) {
           <label className="label" htmlFor="nc-type">
             Type
           </label>
-          <Select id="nc-type" className="select" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value as CaseType })}>
+          <Select
+            id="nc-type"
+            className="select"
+            value={form.type}
+            onChange={(e) => setForm({ ...form, type: e.target.value as CaseType })}
+          >
             {/* Incidents are reported in the JA Group app while it owns them (rule SYS-JA-OWNS). */}
             {Object.entries(TYPE_LABEL)
               .filter(([k]) => k !== 'INCIDENT' || !jaOwns('incidents'))
@@ -468,7 +518,12 @@ function NewCase({ onClose }: { onClose: () => void }) {
           <label className="label" htmlFor="nc-sev">
             Severity
           </label>
-          <Select id="nc-sev" className="select" value={form.severity} onChange={(e) => setForm({ ...form, severity: e.target.value as Severity })}>
+          <Select
+            id="nc-sev"
+            className="select"
+            value={form.severity}
+            onChange={(e) => setForm({ ...form, severity: e.target.value as Severity })}
+          >
             {SEVERITIES.map((s) => (
               <option key={s} value={s}>
                 {s}: {SLA_TEXT[s]}
@@ -480,13 +535,24 @@ function NewCase({ onClose }: { onClose: () => void }) {
           <label className="label" htmlFor="nc-title">
             Title
           </label>
-          <input id="nc-title" className="input" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Short summary" />
+          <input
+            id="nc-title"
+            className="input"
+            value={form.title}
+            onChange={(e) => setForm({ ...form, title: e.target.value })}
+            placeholder="Short summary"
+          />
         </div>
         <div className="field cs-span">
           <label className="label" htmlFor="nc-desc">
             What happened
           </label>
-          <textarea id="nc-desc" className="textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+          <textarea
+            id="nc-desc"
+            className="textarea"
+            value={form.description}
+            onChange={(e) => setForm({ ...form, description: e.target.value })}
+          />
         </div>
         <div className="cs-span">
           <ProofPicker
@@ -539,7 +605,8 @@ function CasePhotos({ data, caseId }: { data: CaseDetail; caseId: string }) {
     <section className="cs-sec">
       <div className="cs-sec-head">
         <h3>
-          Proof ({data.photos.length} photo{data.photos.length === 1 ? '' : 's'}, {data.docs.length} document{data.docs.length === 1 ? '' : 's'})
+          Proof ({data.photos.length} photo{data.photos.length === 1 ? '' : 's'}, {data.docs.length} document
+          {data.docs.length === 1 ? '' : 's'})
         </h3>
         {data.can.photo && site && !taking && (
           <button className="btn btn-sm" onClick={() => setTaking(true)}>
@@ -547,7 +614,9 @@ function CasePhotos({ data, caseId }: { data: CaseDetail; caseId: string }) {
           </button>
         )}
       </div>
-      {taking && site && <EvidenceCamera site={site} refText={data.case.ref} onSend={(p) => api.addCasePhoto(caseId, p)} onDone={() => setTaking(false)} />}
+      {taking && site && (
+        <EvidenceCamera site={site} refText={data.case.ref} onSend={(p) => api.addCasePhoto(caseId, p)} onDone={() => setTaking(false)} />
+      )}
       {none && !taking && (
         <div className="notice" data-tone={data.case.type === 'SOS' ? 'info' : 'warn'}>
           {data.case.type === 'SOS'
@@ -618,7 +687,9 @@ function Ladder({ data, caseId }: { data: CaseDetail; caseId: string }) {
           <span className="small">
             Reported by {c.reporter.name} ({c.reporter.staffNo})
           </span>
-          <Chip tone={c.reporter.face === 'confirmed' ? 'ok' : 'crit'}>{c.reporter.face === 'confirmed' ? 'Face confirmed' : 'Face not confirmed'}</Chip>
+          <Chip tone={c.reporter.face === 'confirmed' ? 'ok' : 'crit'}>
+            {c.reporter.face === 'confirmed' ? 'Face confirmed' : 'Face not confirmed'}
+          </Chip>
         </div>
       )}
       <ol className="cs-ladder">
@@ -692,7 +763,9 @@ function Ladder({ data, caseId }: { data: CaseDetail; caseId: string }) {
               className="textarea"
               value={note}
               onChange={(e) => setNote(e.target.value)}
-              placeholder={top ? 'What was done, or why this is a big matter that needs a higher level' : 'What you checked or what was done'}
+              placeholder={
+                top ? 'What was done, or why this is a big matter that needs a higher level' : 'What you checked or what was done'
+              }
             />
           </div>
           <ProofPicker site={data.site ?? null} refText={c.ref} items={proof} onChange={setProof} />
@@ -732,15 +805,39 @@ function ClientClaimSection({ caseId, has }: { caseId: string; has: boolean }) {
       </button>
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
-          <input className="input" inputMode="decimal" aria-label="Amount the client claims" placeholder="Amount the client claims, RM" value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <input className="input" aria-label="Client letter reference" placeholder="Client's letter or email reference" value={clientRef} onChange={(e) => setClientRef(e.target.value)} />
-          <input className="input" aria-label="What was lost or damaged" placeholder="What the client says was lost or damaged" value={what} onChange={(e) => setWhat(e.target.value)} />
+          <input
+            className="input"
+            inputMode="decimal"
+            aria-label="Amount the client claims"
+            placeholder="Amount the client claims, RM"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+          <input
+            className="input"
+            aria-label="Client letter reference"
+            placeholder="Client's letter or email reference"
+            value={clientRef}
+            onChange={(e) => setClientRef(e.target.value)}
+          />
+          <input
+            className="input"
+            aria-label="What was lost or damaged"
+            placeholder="What the client says was lost or damaged"
+            value={what}
+            onChange={(e) => setWhat(e.target.value)}
+          />
           <ProofPicker site={null} refText={`${caseId} client claim`} items={proof} onChange={setProof} documentsOnly required />
           <button
             className="btn btn-primary btn-sm"
             style={{ alignSelf: 'flex-start' }}
             disabled={act.busy || !(Number(amount) > 0) || !clientRef.trim() || what.trim().length < 5 || !proof.length}
-            onClick={() => act.run(() => api.caseClientClaim(caseId, 'record', { amount: Number(amount), clientRef, what, proof }), 'Client claim recorded. The company manager decides it in Insurance.')}
+            onClick={() =>
+              act.run(
+                () => api.caseClientClaim(caseId, 'record', { amount: Number(amount), clientRef, what, proof }),
+                'Client claim recorded. The company manager decides it in Insurance.',
+              )
+            }
           >
             Record claim
           </button>
@@ -778,7 +875,15 @@ function HomeReportReply({ caseId, report }: { caseId: string; report: NonNullab
           ))}
         </select>
         <input className="input" placeholder="Answer for the resident" value={text} onChange={(e) => setText(e.target.value)} />
-        <button className="btn btn-sm btn-primary" disabled={act.busy || text.trim().length < 3} onClick={() => act.run(() => api.homeReportReply(caseId, { status, replyText: text }), 'Answer sent to the resident').then((r) => r && setText(''))}>
+        <button
+          className="btn btn-sm btn-primary"
+          disabled={act.busy || text.trim().length < 3}
+          onClick={() =>
+            act
+              .run(() => api.homeReportReply(caseId, { status, replyText: text }), 'Answer sent to the resident')
+              .then((r) => r && setText(''))
+          }
+        >
           Answer the resident
         </button>
       </div>

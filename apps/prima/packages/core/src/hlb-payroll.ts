@@ -90,14 +90,31 @@ export function hlbRow(x: HlbInput): (string | number)[] {
   if (!code) throw new Error(`Hong Leong has no IBG code for "${x.bankName}".`);
   const ft = code === 'HLBB';
   const account = x.account.replace(/[\s-]/g, '');
-  if (ft ? !/^\d{11}$/.test(account) : !/^\d{5,17}$/.test(account)) throw new Error(ft ? 'A Hong Leong account must be 11 digits.' : 'The account must be 5 to 17 digits.');
+  if (ft ? !/^\d{11}$/.test(account) : !/^\d{5,17}$/.test(account))
+    throw new Error(ft ? 'A Hong Leong account must be 11 digits.' : 'The account must be 5 to 17 digits.');
   if (!Number.isFinite(x.amount) || x.amount <= 0) throw new Error('The amount must be above zero.');
   if (!ft && x.amount > 1_000_000) throw new Error('IBG takes at most RM1 million a payment.');
   const name = clean(x.name, ft ? 70 : 20);
   if (!name) throw new Error('No name.');
   const ref = clean(x.reference, 20);
   if (!ref) throw new Error('No recipient reference.');
-  return [ft ? 'FT' : 'IBG', code, account, name, 'MYR', Math.round(x.amount * 100) / 100, ref, clean(x.details, 20), 'N', '', '', '', '', '', ''];
+  return [
+    ft ? 'FT' : 'IBG',
+    code,
+    account,
+    name,
+    'MYR',
+    Math.round(x.amount * 100) / 100,
+    ref,
+    clean(x.details, 20),
+    'N',
+    '',
+    '',
+    '',
+    '',
+    '',
+    '',
+  ];
 }
 
 const esc = (s: string) =>

@@ -3,8 +3,42 @@ import { Select } from './SearchSelect';
 import { installScrollStrips } from './scroll-strip';
 import { CleanupReceiptRecovery } from './views/ItCleanup';
 import { isNativeApp } from './native-guard';
-import { Component, createContext, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
-import { type Company, type User, RULES, archiveAllowed, assistantAllowed, dataCleanupAllowed, hasOwnStaffRecord, isActHead, isGroupLeader, isOwnerAdmin, jaOwns, seesArmsDetail, workKpiScope, finRequestInMenu, canSeeJaSwitch, staffPayStepper, fromMs, idleMinutesFor } from '@prima/core';
+import {
+  Component,
+  createContext,
+  lazy,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
+import {
+  type Company,
+  type User,
+  RULES,
+  archiveAllowed,
+  assistantAllowed,
+  dataCleanupAllowed,
+  hasOwnStaffRecord,
+  isActHead,
+  isGroupLeader,
+  isOwnerAdmin,
+  jaOwns,
+  seesArmsDetail,
+  switchesArmsTrading,
+  workKpiScope,
+  finRequestInMenu,
+  canSeeJaSwitch,
+  staffPayStepper,
+  fromMs,
+  idleMinutesFor,
+} from '@prima/core';
 import { DemoAdminBar, DemoAdminCard, demoAdminOn } from './DemoAdmin';
 import { StaffViewAsBar } from './StaffViewAs';
 import { watchFieldNames } from './field-names';
@@ -13,6 +47,7 @@ import { CaretRightIcon, ChatCircleDotsIcon, HouseIcon, MagnifyingGlassIcon, Squ
 import { publishPage, rulesFor } from './prima-page';
 import { backClosedSheet, useBackClose } from './back-close';
 import { ViewIcon } from './icons';
+import { screenFailureKind, screenFailureLine } from './screen-failure';
 import { ETHICS_REQUIRED, SESSION_ENDED } from './api/http';
 import { idleSeconds, markLocked } from './api/web-session';
 import { Chip, Icon, Loading, RefreshContext, ToastHost, hhmm } from './ui';
@@ -278,7 +313,9 @@ function prefetchMenuScreens(views: ViewName[]): () => void {
   const next = () => {
     const load = queue.shift();
     if (stopped || !load) return;
-    load().catch(() => undefined).finally(() => idle(next));
+    load()
+      .catch(() => undefined)
+      .finally(() => idle(next));
   };
   const start = window.setTimeout(() => idle(next), 2500);
   return () => {
@@ -287,41 +324,107 @@ function prefetchMenuScreens(views: ViewName[]): () => void {
   };
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-export type ViewName = 'home' | 'overview' | 'company' | 'sites' | 'roster' | 'guardroster' | 'cleaning' | 'duty' | 'sitestock' | 'people' | 'attendance' | 'cases' | 'compliance' | 'commercial' | 'ops' | 'hr' | 'insurance' | 'arms' | 'cms' | 'cmsready' | 'audit' | 'device' | 'mine' | 'clock' | 'staffclock' | 'work' | 'branchwork' | 'socso' | 'fwm' | 'doa' | 'reports' | 'meetings' | 'hostels' | 'fwcost' | 'fwstat' | 'claims' | 'memos' | 'pdpa' | 'fleet' | 'clients' | 'office' | 'requests' | 'payreq' | 'ja' | 'jaswitch' | 'assets' | 'staffpay' | 'contribfiles' | 'guardpay' | 'advances' | 'statutory' | 'arrivalcash' | 'loans' | 'finance' | 'contracts' | 'branches' | 'it' | 'it-metrics' | 'work-kpi' | 'it-procurement' | 'hr-it-intake' | 'staff-directory' | 'accounts' | 'websites' | 'corporate' | 'renewals' | 'credit' | 'purchasing' | 'items' | 'governance' | 'grc' | 'registers' | 'act' | 'payformulas' | 'sitehours' | 'salarycalc' | 'continuity' | 'connections' | 'it-extraction' | 'surveys' | 'handovers' | 'quality' | 'selfaudit' | 'rba' | 'marketing' | 'orgchart' | 'shared-logins' | 'assistant' | 'archive' | 'data-cleanup' | 'sop' | 'equiprequests' | 'members' | 'posts' | 'training' | 'integrity' | 'library' | 'forms' | 'aireports' | 'fromlibrary';
+export type ViewName =
+  | 'home'
+  | 'overview'
+  | 'company'
+  | 'sites'
+  | 'roster'
+  | 'guardroster'
+  | 'cleaning'
+  | 'duty'
+  | 'sitestock'
+  | 'people'
+  | 'attendance'
+  | 'cases'
+  | 'compliance'
+  | 'commercial'
+  | 'ops'
+  | 'hr'
+  | 'insurance'
+  | 'arms'
+  | 'cms'
+  | 'cmsready'
+  | 'audit'
+  | 'device'
+  | 'mine'
+  | 'clock'
+  | 'staffclock'
+  | 'work'
+  | 'branchwork'
+  | 'socso'
+  | 'fwm'
+  | 'doa'
+  | 'reports'
+  | 'meetings'
+  | 'hostels'
+  | 'fwcost'
+  | 'fwstat'
+  | 'claims'
+  | 'memos'
+  | 'pdpa'
+  | 'fleet'
+  | 'clients'
+  | 'office'
+  | 'requests'
+  | 'payreq'
+  | 'ja'
+  | 'jaswitch'
+  | 'assets'
+  | 'staffpay'
+  | 'contribfiles'
+  | 'guardpay'
+  | 'advances'
+  | 'statutory'
+  | 'arrivalcash'
+  | 'loans'
+  | 'finance'
+  | 'contracts'
+  | 'branches'
+  | 'it'
+  | 'it-metrics'
+  | 'work-kpi'
+  | 'it-procurement'
+  | 'hr-it-intake'
+  | 'staff-directory'
+  | 'accounts'
+  | 'websites'
+  | 'corporate'
+  | 'renewals'
+  | 'credit'
+  | 'purchasing'
+  | 'items'
+  | 'governance'
+  | 'grc'
+  | 'registers'
+  | 'act'
+  | 'payformulas'
+  | 'sitehours'
+  | 'salarycalc'
+  | 'continuity'
+  | 'connections'
+  | 'it-extraction'
+  | 'surveys'
+  | 'handovers'
+  | 'quality'
+  | 'selfaudit'
+  | 'rba'
+  | 'marketing'
+  | 'orgchart'
+  | 'shared-logins'
+  | 'assistant'
+  | 'archive'
+  | 'data-cleanup'
+  | 'sop'
+  | 'equiprequests'
+  | 'members'
+  | 'posts'
+  | 'training'
+  | 'integrity'
+  | 'library'
+  | 'forms'
+  | 'aireports'
+  | 'fromlibrary';
 
 export interface Route {
   view: ViewName;
@@ -359,16 +462,67 @@ interface AppCtx {
  * A screen's file could not be fetched (no signal, or Prima was updated and the old file is gone). Say so plainly and
  * offer to reload, instead of a blank page.
  */
-class ScreenLoadGuard extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
+/**
+ * A screen that fails (retest of 6 Dec 2026, step 3). A screen file that could not be fetched is a signal problem and
+ * says so; any other failure is a fault in Prima, says so plainly, and is sent to IT support as a problem report
+ * (screen name and the error's first line only, once per screen per visit), so IT knows without the person writing in.
+ */
+class ScreenLoadGuard extends Component<
+  { children: ReactNode; screen: string },
+  { failed: boolean; kind: 'network' | 'fault'; report: 'sending' | 'sent' | 'not_sent' }
+> {
+  state = { failed: false, kind: 'fault' as 'network' | 'fault', report: 'sending' as 'sending' | 'sent' | 'not_sent' };
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: true, kind: screenFailureKind(error) };
+  }
+  componentDidCatch(error: unknown) {
+    if (screenFailureKind(error) === 'network') return;
+    const key = `prima.crash.${this.props.screen}`;
+    try {
+      if (sessionStorage.getItem(key)) return this.setState({ report: 'sent' });
+    } catch {
+      /* private window: send anyway */
+    }
+    api
+      .reportProblem({
+        what: `Prima sent this by itself: the screen stopped with an error. ${screenFailureLine(error)}`,
+        screen: this.props.screen,
+      })
+      .then(
+        () => {
+          try {
+            sessionStorage.setItem(key, '1');
+          } catch {
+            /* nothing to keep */
+          }
+          this.setState({ report: 'sent' });
+        },
+        () => this.setState({ report: 'not_sent' }),
+      );
   }
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.state.kind === 'network')
+      return (
+        <div className="notice" data-tone="warn" role="alert">
+          This screen could not load. Check your signal, then reload Prima.
+          <div style={{ marginTop: 8 }}>
+            <button className="btn" onClick={() => window.location.reload()}>
+              Reload
+            </button>
+          </div>
+        </div>
+      );
     return (
-      <div className="notice" data-tone="warn" role="alert">
-        This screen could not open. Check your signal, then reload Prima.
+      <div className="notice" data-tone="crit" role="alert" data-screen-fault>
+        Something went wrong in Prima on this screen. It is not your signal and not something you did.
+        <div className="small" style={{ marginTop: 4 }}>
+          {this.state.report === 'sent'
+            ? 'IT support has been told. Their reply will be under Report a problem.'
+            : this.state.report === 'sending'
+              ? 'Telling IT support…'
+              : 'Prima could not tell IT support. Please use Report a problem and say which screen.'}
+        </div>
         <div style={{ marginTop: 8 }}>
           <button className="btn" onClick={() => window.location.reload()}>
             Reload
@@ -444,7 +598,19 @@ function openMyAi(): void {
   else window.top?.location.assign('/my-worker');
 }
 
-function ShellEntry({ onOpen, sheet, mark, title, sub }: { onOpen: () => void; sheet?: boolean; mark: ReactNode; title: string; sub: string }) {
+function ShellEntry({
+  onOpen,
+  sheet,
+  mark,
+  title,
+  sub,
+}: {
+  onOpen: () => void;
+  sheet?: boolean;
+  mark: ReactNode;
+  title: string;
+  sub: string;
+}) {
   return (
     <button type="button" className={sheet ? 'sheet-item agentic-entry agentic-entry-sheet' : 'agentic-entry'} onClick={onOpen}>
       <span className="agentic-mark" aria-hidden="true">
@@ -504,11 +670,21 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   { view: 'cleaning', label: 'Cleaning plans', icon: 'sites', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'sitestock', label: 'Site stock and fittings', icon: 'cart', roles: ['director', 'pwvsb_officer'] },
   { view: 'people', label: 'Guards', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
-  { view: 'attendance', label: 'Attendance', icon: 'attendance', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
+  {
+    view: 'attendance',
+    label: 'Attendance',
+    icon: 'attendance',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'],
+  },
   { view: 'cases', label: 'Cases', icon: 'cases', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
   { view: 'compliance', label: 'Licences', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Yearly self-audit (Fauzan, 6 Nov 2026): the company does it every year; ACT and group leadership watch.
-  { view: 'selfaudit', label: 'Yearly self-audit', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  {
+    view: 'selfaudit',
+    label: 'Yearly self-audit',
+    icon: 'compliance',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
   // RBA readiness (Fauzan, 8 Nov 2026): every office sign-in signs the ethics declaration once on entering service here; the rest is by role.
   { view: 'rba', label: 'RBA readiness', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'commercial', label: 'Tenders & quotes', icon: 'tender', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
@@ -521,7 +697,13 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
     roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
     depts: ['chief_of_staff'],
   },
-  { view: 'arms', label: 'Arms control', icon: 'arms', roles: ['director', 'pwvsb_officer', 'company_manager', 'supervisor', 'admin_exec'], depts: ['arms_control'] },
+  {
+    view: 'arms',
+    label: 'Arms control',
+    icon: 'arms',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'supervisor', 'admin_exec'],
+    depts: ['arms_control'],
+  },
   { view: 'cms', label: 'CMS', icon: 'device', roles: ['director', 'pwvsb_officer'], depts: ['arms_control', 'cms'] },
   // CMS site readiness (audit decision 4, Fauzan 5 Nov 2026): the company records each site's devices (the client's brands)
   // and preparations; Arms Control checks; CMS and operations watch. No device is connected from it.
@@ -539,10 +721,25 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   { view: 'marketing', label: 'Marketing', icon: 'tender', roles: ['director', 'pwvsb_officer'] },
   { view: 'reports', label: 'Reports', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Offline site survey (Fauzan, 4 Nov 2026): sales, managers, site officers and operations; works with no signal.
-  { view: 'surveys', label: 'Site survey', icon: 'sites', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
+  {
+    view: 'surveys',
+    label: 'Site survey',
+    icon: 'sites',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'],
+  },
   { view: 'meetings', label: 'Meetings', icon: 'roster', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
-  { view: 'mine', label: 'Duty', icon: 'people', roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
-  { view: 'clock', label: 'Clock', icon: 'attendance', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
+  {
+    view: 'mine',
+    label: 'Duty',
+    icon: 'people',
+    roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
+  {
+    view: 'clock',
+    label: 'Clock',
+    icon: 'attendance',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'],
+  },
   { view: 'staffclock', label: 'Staff clock', icon: 'attendance', roles: ['director', 'pwvsb_officer', 'company_manager'] },
   // Remote and branch work plan (Fauzan, 27 Oct 2026): everyone's tasks with what done means; far branches on checklists.
   { view: 'work', label: 'Work', icon: 'roster', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
@@ -621,7 +818,13 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   // every staff member sees their own payslips. Guards and officers are paid from the JA Group app.
   // Finance over SQL Account (Fauzan, 27 Oct 2026): the Finance Director and the CEO see every company, each team its own.
   // Contracts and site mobilisation (V6 amendment): the company runs them, Operations helps, group leadership watches.
-  { view: 'contracts', label: 'Contracts', icon: 'tender', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'], depts: ['operations'] },
+  {
+    view: 'contracts',
+    label: 'Contracts',
+    icon: 'tender',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+    depts: ['operations'],
+  },
   // Branches (V11, V12): the company manager approves settlements and reviews branch actions; group leadership watches.
   { view: 'branches', label: 'Branches', icon: 'group', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'finance', label: 'Finance', icon: 'insurance', roles: ['director', 'pwvsb_officer'] },
@@ -629,7 +832,12 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   // PWVSB credit (V8, V10): the credit officer, the Finance Director, legal counsel, group leadership and the company manager for its own loans.
   { view: 'credit', label: 'PWVSB credit', icon: 'insurance', roles: ['director', 'pwvsb_officer', 'company_manager'] },
   // Assurance (V15): everyone can speak up and declare gifts; the company proves obligations; internal audit checks.
-  { view: 'grc', label: 'Speak up and assurance', icon: 'audit', roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  {
+    view: 'grc',
+    label: 'Speak up and assurance',
+    icon: 'audit',
+    roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
   // ACT, Audit, Compliance and Transformation (Fauzan, 27 Oct 2026): ACT's workspace; owners see the findings they must fix.
   { view: 'act', label: 'ACT', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager'] },
   // Pay formulas (Fauzan, 5 Nov 2026): ACT sets guard salary and driver overtime formulas; group leadership sees.
@@ -641,18 +849,38 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   // Governance (V7, V8, V12): the mandates PWVSB acts under; legal and the Chief of Staff register, the company board confirms.
   { view: 'governance', label: 'Mandates', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager'] },
   // Company secretary (V9): the company records its filings and board; PWVSB (Chief of Staff, Deputy) approves corporate changes.
-  { view: 'corporate', label: 'Company secretary', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  {
+    view: 'corporate',
+    label: 'Company secretary',
+    icon: 'compliance',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
   // Renewals (Central Admin 5C, Fauzan 2 Nov 2026): each company renews its own; Central Admin monitors; ACT audits.
   { view: 'renewals', label: 'Renewals', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Purchasing and store (V5): the company buys and runs its uniform store; approvals by delegation limits; Finance matches and posts.
   { view: 'purchasing', label: 'Procurement', icon: 'cart', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // One item register for every kind of thing in every company (Fauzan, 6 Nov 2026). Firearms stay in Arms Control.
-  { view: 'items', label: 'Items and equipment', icon: 'cart', roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  {
+    view: 'items',
+    label: 'Items and equipment',
+    icon: 'cart',
+    roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
   // P121 (Fitri, 21 Nov 2026: "in equipment, where to order the equipment, the form?"): asking for uniforms and site
   // supplies, and the store's queue, in the Equipment app. The same panels as My details and Procurement; the server decides.
-  { view: 'equiprequests', label: 'Ask for equipment', icon: 'cart', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  {
+    view: 'equiprequests',
+    label: 'Ask for equipment',
+    icon: 'cart',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
   // P121: every SOP and workflow Fauzan declared, step by step, with a link to where each step is done. Read only.
-  { view: 'sop', label: 'SOP and workflows', icon: 'compliance', roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  {
+    view: 'sop',
+    label: 'SOP and workflows',
+    icon: 'compliance',
+    roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
   // Continuity: IT keeps three copies of every system in Malaysia and tests restores; group leadership watches.
   { view: 'it-extraction', label: 'AI data preview', icon: 'device', roles: ['director', 'pwvsb_officer'] },
   // Microsoft 365 Connections (2 Nov 2026): every office staff member checks their own Outlook, Teams and SharePoint access.
@@ -660,16 +888,26 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   { view: 'continuity', label: 'Continuity', icon: 'device', roles: ['director', 'pwvsb_officer'] },
   { view: 'it', label: 'IT', icon: 'device', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // This route exposes only server-scoped coordination/own details, not the IT board or identity grants.
-  { view: 'it-procurement', label: 'IT purchase fulfilment', icon: 'device', roles: ['director','pwvsb_officer'] },
+  { view: 'it-procurement', label: 'IT purchase fulfilment', icon: 'device', roles: ['director', 'pwvsb_officer'] },
   // Workflow KPIs across departments (Fauzan, 5 Nov 2026): only the KPI keepers; workKpiScope decides who.
   { view: 'work-kpi', label: 'Work KPIs', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager'] },
   // P90: not for site and patrol officers: it times IT jobs and IT requests, and their menu has no IT screen to raise one.
-  { view: 'it-metrics', label: 'Workflow time & quality', icon: 'device', roles: ['director','pwvsb_officer','company_manager','admin_exec'] },
+  {
+    view: 'it-metrics',
+    label: 'Workflow time & quality',
+    icon: 'device',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
   // Staff directory (Fauzan, 4 Nov 2026): HR, the HR Director, the CEO and IT only; never a sign-in.
   { view: 'staff-directory', label: 'Staff directory', icon: 'audit', roles: ['director', 'pwvsb_officer'] },
   // Org chart (Fauzan, 23 Nov 2026): every head puts staff under them; group leaders and HR see the whole chart.
   // P151 (Fitri, 30 Nov 2026): officers (supervisors) see their own place too: who they report to, and who is under them.
-  { view: 'orgchart', label: 'Org chart', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
+  {
+    view: 'orgchart',
+    label: 'Org chart',
+    icon: 'people',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'],
+  },
   // Staff posts (Fauzan, 28 Nov 2026): the post map table; the CoS, DCoS or CEO sets a person's post.
   { view: 'posts', label: 'Staff posts', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Train my team (Fauzan, 28 Nov 2026): coaching signs on each post's lines, handovers, the new manager track.
@@ -686,15 +924,30 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   // P170 (Fitri, 2 Dec 2026: "why are Prima's pages still empty?"): Library files that look like records, for whoever has the Library.
   { view: 'fromlibrary', label: 'From the Library', icon: 'fromlibrary', roles: [] },
   // Data and file manager for old records (Fauzan, 23 Nov 2026): every office staff member, for their own unit.
-  { view: 'archive', label: 'Old files and data', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
+  {
+    view: 'archive',
+    label: 'Old files and data',
+    icon: 'audit',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'],
+  },
   { view: 'data-cleanup', label: 'Data clean-up', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Integrity checks (recheck, Fauzan 28 Nov 2026): bank results, first pay, samples, office code, money posts, exits.
   { view: 'integrity', label: 'Integrity checks', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Prima helper (Fauzan, 23 Nov 2026): fills the forms of the jobs the person may do; the person checks and sends.
-  { view: 'assistant', label: 'Helper', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
+  {
+    view: 'assistant',
+    label: 'Helper',
+    icon: 'audit',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'],
+  },
   // Shared login list (Fauzan, 23 Nov 2026): the list only, never a password. The server shows each person only their own rows.
   { view: 'shared-logins', label: 'Shared logins', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
-  { view: 'hr-it-intake', label: 'HR / IT coordination', icon: 'device', roles: ['director','pwvsb_officer','company_manager','admin_exec','supervisor','guard'] },
+  {
+    view: 'hr-it-intake',
+    label: 'HR / IT coordination',
+    icon: 'device',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor', 'guard'],
+  },
   // Group websites (Fauzan, 27 Oct 2026): IT runs the register and reviews; each company answers for its own websites.
   { view: 'websites', label: 'Websites', icon: 'device', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'staffpay', label: 'Staff payroll', icon: 'audit', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
@@ -709,10 +962,25 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   // Advance and loan scheme (Fauzan, 6 Nov 2026): HR records, the Chief of Staff then the CEO approve, Finance pays out and watches.
   { view: 'arrivalcash', label: 'Arrival cash', icon: 'audit', roles: ['director', 'pwvsb_officer'] },
   { view: 'loans', label: 'Advances and loans', icon: 'audit', roles: ['director', 'pwvsb_officer'] },
-  { view: 'memos', label: 'Memos', icon: 'compliance', roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
-{ view: 'handovers', label: 'Hand-overs', icon: 'group', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
-{ view: 'registers', label: 'Governance registers', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
-{ view: 'quality', label: 'Quality and compliance', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager', 'supervisor'] }
+  {
+    view: 'memos',
+    label: 'Memos',
+    icon: 'compliance',
+    roles: ['guard', 'supervisor', 'director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
+  { view: 'handovers', label: 'Hand-overs', icon: 'group', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  {
+    view: 'registers',
+    label: 'Governance registers',
+    icon: 'compliance',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
+  },
+  {
+    view: 'quality',
+    label: 'Quality and compliance',
+    icon: 'compliance',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'supervisor'],
+  },
 ];
 
 /** P176: a screen's menu name (the workflow guide names the screens a workflow passes through). */
@@ -846,20 +1114,26 @@ const VIEW_TOKENS: ViewName[] = [
   'connections',
   'it-extraction',
   'surveys',
-'handovers',
-'cmsready',
-'quality',
-'selfaudit',
-'rba',
-'sop',
-'equiprequests'
+  'handovers',
+  'cmsready',
+  'quality',
+  'selfaudit',
+  'rba',
+  'sop',
+  'equiprequests',
 ];
 
 function SignIn({ onSignedIn, notice }: { onSignedIn: (me: Me) => void; notice?: string | null }) {
   const [users, setUsers] = useState<User[] | null>(null);
   const [error, setError] = useState<string | null>(notice ?? null);
   // Office staff sign in with their Microsoft 365 account; the person picker is only for the test link and development.
-  const [ways, setWays] = useState<{ microsoft: boolean; devLogin: boolean; guardPhone?: boolean; office?: boolean; siteDevice?: boolean } | null>(api.signInOptions ? null : { microsoft: false, devLogin: true, guardPhone: true });
+  const [ways, setWays] = useState<{
+    microsoft: boolean;
+    devLogin: boolean;
+    guardPhone?: boolean;
+    office?: boolean;
+    siteDevice?: boolean;
+  } | null>(api.signInOptions ? null : { microsoft: false, devLogin: true, guardPhone: true });
   useEffect(() => {
     if (!api.signInOptions) return;
     api.signInOptions().then(setWays, (e) => setError(e.message));
@@ -933,17 +1207,21 @@ function SignIn({ onSignedIn, notice }: { onSignedIn: (me: Me) => void; notice?:
               <button key={u.id} className="persona" onClick={() => api.signIn(u.id).then(onSignedIn, (e) => setError(e.message))}>
                 <span className="persona-name">{u.name}</span>
                 <span className="persona-title">{u.title}</span>
-                <Chip tone={u.role === 'director' ? 'info' : 'neutral'}>{u.department === 'it' ? 'Merdeka Network' : ROLE_LABEL[u.role]}</Chip>
+                <Chip tone={u.role === 'director' ? 'info' : 'neutral'}>
+                  {u.department === 'it' ? 'Merdeka Network' : ROLE_LABEL[u.role]}
+                </Chip>
               </button>
             ))}
           </div>
         )}
-        {ways && !ways.microsoft && !ways.devLogin && !ways.office && <div className="notice">Sign-in is not set up on this server yet. Contact IT.</div>}
+        {ways && !ways.microsoft && !ways.devLogin && !ways.office && (
+          <div className="notice">Sign-in is not set up on this server yet. Contact IT.</div>
+        )}
         {ways?.siteDevice && api.setUpSitePhone && <SitePhoneSetUp onSignedIn={onSignedIn} />}
         {ways?.guardPhone && (
-        <a className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} href="#guard-phone">
-          Pengawal atau pegawai? Log masuk di telefon sendiri · Guard or officer? Sign in on your own phone
-        </a>
+          <a className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start' }} href="#guard-phone">
+            Pengawal atau pegawai? Log masuk di telefon sendiri · Guard or officer? Sign in on your own phone
+          </a>
         )}
       </div>
     </div>
@@ -970,15 +1248,31 @@ function SitePhoneSetUp({ onSignedIn }: { onSignedIn: (me: Me) => void }) {
     <div className="list" style={{ gap: 8 }} data-site-phone-setup>
       <h1>Set up this site phone</h1>
       <p className="muted">Type the one-time code the OM shows on Sites. This phone is then locked to that site and stays signed in.</p>
-      <input className="input" placeholder="K7M2QX-9FHT4WPA" value={code} onChange={(e) => setCode(e.target.value)} aria-label="Device code" autoCapitalize="characters" autoComplete="off" />
-      <input className="input" placeholder="Phone name (for example: Main gate phone)" value={label} onChange={(e) => setLabel(e.target.value)} aria-label="Phone name" />
+      <input
+        className="input"
+        placeholder="K7M2QX-9FHT4WPA"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        aria-label="Device code"
+        autoCapitalize="characters"
+        autoComplete="off"
+      />
+      <input
+        className="input"
+        placeholder="Phone name (for example: Main gate phone)"
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+        aria-label="Phone name"
+      />
       <button
         className="btn btn-primary"
         disabled={busy}
         onClick={() => {
           setBusy(true);
           setErr(null);
-          api.setUpSitePhone!(code, label).then(onSignedIn, (e) => setErr(e instanceof Error ? e.message : String(e))).finally(() => setBusy(false));
+          api.setUpSitePhone!(code, label)
+            .then(onSignedIn, (e) => setErr(e instanceof Error ? e.message : String(e)))
+            .finally(() => setBusy(false));
         }}
       >
         Set up
@@ -999,7 +1293,14 @@ function LangPicker({ compact }: { compact?: boolean }) {
     <div className="row" style={{ gap: 4, flexWrap: 'wrap' }} data-no-translate role="group" aria-label="Language / Bahasa">
       {!compact && <span className="label">Bahasa / Language</span>}
       {LANGS.map((l) => (
-        <button key={l.id} type="button" className={`btn btn-sm${lang === l.id ? ' btn-primary' : ' btn-ghost'}`} aria-pressed={lang === l.id} title={l.label} onClick={() => setLang(l.id)}>
+        <button
+          key={l.id}
+          type="button"
+          className={`btn btn-sm${lang === l.id ? ' btn-primary' : ' btn-ghost'}`}
+          aria-pressed={lang === l.id}
+          title={l.label}
+          onClick={() => setLang(l.id)}
+        >
           {compact ? l.short : l.label}
         </button>
       ))}
@@ -1152,7 +1453,8 @@ function AppBody() {
       <ToastHost>
         <div className="app" style={{ padding: 16, maxWidth: 760, margin: '0 auto' }}>
           <div className="notice" data-tone="warn" style={{ marginBottom: 12 }}>
-            No signal, so Prima cannot open fully. {offlineOwner.name}, you can fill in site surveys now; they are sent when you open Prima with a signal.
+            No signal, so Prima cannot open fully. {offlineOwner.name}, you can fill in site surveys now; they are sent when you open Prima
+            with a signal.
             <div style={{ marginTop: 8 }}>
               <button className="btn" onClick={() => window.location.reload()}>
                 Try again with signal
@@ -1257,7 +1559,19 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   // P176 (Fitri, 5 Dec 2026: "add it at the sidebar under home"): Home first, then the person's own details (leave,
   // payslips), then their first screens.
   const rank = (v: ViewName) =>
-    v === 'home' ? -1 : v === 'mine' ? -0.5 : v === 'clock' ? 0.5 : v === 'work' ? 0.6 : me.user.branchId && v === 'branchwork' ? 0.7 : first.includes(v) ? first.indexOf(v) : first.length;
+    v === 'home'
+      ? -1
+      : v === 'mine'
+        ? -0.5
+        : v === 'clock'
+          ? 0.5
+          : v === 'work'
+            ? 0.6
+            : me.user.branchId && v === 'branchwork'
+              ? 0.7
+              : first.includes(v)
+                ? first.indexOf(v)
+                : first.length;
   // Group data is for group leadership only: CEO, COO, Finance Director, Chief of Staff, Deputy Chief of Staff,
   // Chairman and Vice Chairman. Other PWVSB staff see only their own line of work (Fauzan, 26 Oct 2026).
   const LINE: Partial<Record<NonNullable<User['department']>, ViewName[]>> = {
@@ -1282,18 +1596,40 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       'sitehours',
       'salarycalc',
       'advances',
-  'statutory',
-  'arrivalcash',
-  'loans',
+      'statutory',
+      'arrivalcash',
+      'loans',
       'cases',
       'fwm',
       'socso',
       'reports',
       'meetings',
       'clock',
-      'surveys', 'quality'
+      'surveys',
+      'quality',
     ],
-    hr: ['hr', 'ja', 'people', 'attendance', 'socso', 'staffclock', 'hostels', 'claims', 'staffpay', 'sitehours', 'guardpay', 'advances', 'arrivalcash', 'loans', 'statutory', 'items', 'reports', 'meetings', 'clock', 'quality'],
+    hr: [
+      'hr',
+      'ja',
+      'people',
+      'attendance',
+      'socso',
+      'staffclock',
+      'hostels',
+      'claims',
+      'staffpay',
+      'sitehours',
+      'guardpay',
+      'advances',
+      'arrivalcash',
+      'loans',
+      'statutory',
+      'items',
+      'reports',
+      'meetings',
+      'clock',
+      'quality',
+    ],
     // Arms Control sees arms matters only (Fauzan, 25 Oct 2026).
     arms_control: ['arms', 'cms', 'cases', 'audit', 'reports', 'meetings', 'clock', 'cmsready'],
     cms: ['cms', 'ja', 'arms', 'fleet', 'clock', 'cmsready'],
@@ -1305,12 +1641,48 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     pdpa: ['pdpa', 'fleet', 'reports', 'meetings', 'clock'],
     transport: ['fleet', 'reports', 'meetings', 'clock'],
     asset: ['assets', 'reports', 'meetings', 'clock'],
-    finance: ['finance', 'staffpay', 'guardpay', 'advances', 'arrivalcash', 'loans', 'statutory', 'assets', 'credit', 'purchasing', 'items', 'websites', 'reports', 'meetings', 'clock', 'fwcost', 'fwstat'],
+    finance: [
+      'finance',
+      'staffpay',
+      'guardpay',
+      'advances',
+      'arrivalcash',
+      'loans',
+      'statutory',
+      'assets',
+      'credit',
+      'purchasing',
+      'items',
+      'websites',
+      'reports',
+      'meetings',
+      'clock',
+      'fwcost',
+      'fwstat',
+    ],
     // Audit fix 5 (Fauzan, 1 Dec 2026): IT reads guard names and staff numbers only.
     it: ['it', 'items', 'websites', 'connections', 'continuity', 'reports', 'meetings', 'clock', 'people'],
     legal: ['credit', 'governance', 'corporate', 'reports', 'meetings', 'clock', 'registers'],
     // Items and equipment left out (walkthrough 1 Dec 2026): the item register refuses ACT staff; the ACT Director sees it as a group leader.
-    audit: ['act', 'guardroster', 'payformulas', 'statutory', 'sitehours', 'salarycalc', 'grc', 'audit', 'selfaudit', 'websites', 'reports', 'meetings', 'clock', 'renewals', 'cleaning', 'registers', 'quality'],
+    audit: [
+      'act',
+      'guardroster',
+      'payformulas',
+      'statutory',
+      'sitehours',
+      'salarycalc',
+      'grc',
+      'audit',
+      'selfaudit',
+      'websites',
+      'reports',
+      'meetings',
+      'clock',
+      'renewals',
+      'cleaning',
+      'registers',
+      'quality',
+    ],
     // Procurement and Inventory: 1 executive and 2 storekeepers under the OGM (Fauzan, 27 Oct 2026).
     procurement: ['purchasing', 'items', 'reports', 'meetings', 'clock', 'sitestock', 'quality'],
   };
@@ -1358,23 +1730,35 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         (n.view === 'staffclock' && dept === 'it' && me.user.itRole === 'manager') ||
         n.view === 'work' ||
         // Items (P85, paper section 9): stores, OM and patrol in their area, Finance, HR for uniforms, audit, the COO and the owner.
-        (n.view === 'items' && (['om', 'regional', 'ogm', 'ops_director', 'coo'].includes(me.user.opsTier ?? '') || isOwnerAdmin(me.user))) ||
+        (n.view === 'items' &&
+          (['om', 'regional', 'ogm', 'ops_director', 'coo'].includes(me.user.opsTier ?? '') || isOwnerAdmin(me.user))) ||
         // P121: OMs ask for uniforms and site supplies; the store (procurement) decides; the owner sees it.
-        (n.view === 'equiprequests' && (['om', 'regional', 'ogm', 'ops_director', 'coo'].includes(me.user.opsTier ?? '') || dept === 'procurement' || isOwnerAdmin(me.user))) ||
-        (n.view === 'branchwork' && (dept === 'audit' || dept === 'cms' || ['om', 'regional', 'ogm', 'ops_director', 'coo'].includes(me.user.opsTier ?? ''))) ||
+        (n.view === 'equiprequests' &&
+          (['om', 'regional', 'ogm', 'ops_director', 'coo'].includes(me.user.opsTier ?? '') ||
+            dept === 'procurement' ||
+            isOwnerAdmin(me.user))) ||
+        (n.view === 'branchwork' &&
+          (dept === 'audit' || dept === 'cms' || ['om', 'regional', 'ogm', 'ops_director', 'coo'].includes(me.user.opsTier ?? ''))) ||
         (LINE[dept!] ?? ['clock']).includes(n.view)) &&
       // Far branches: the branch manager, the company manager, OM and above, ACT and CMS; not other admin executives.
-      (n.view !== 'it-procurement' || (!me.user.integration && (leader || ['it','finance','audit'].includes(dept??'')))) &&
+      (n.view !== 'it-procurement' || (!me.user.integration && (leader || ['it', 'finance', 'audit'].includes(dept ?? '')))) &&
       // Staff walkthrough (1 Dec 2026): show a screen only to those its server lets in. Recruitment cost, arrival cash and
       // the Nepali EPF/SOCSO recharge are for the Finance teams and the FD, not Finance staff outside a team.
-      (!['fwcost', 'fwstat', 'arrivalcash'].includes(n.view) || leader || dept !== 'finance' || me.user.financeTeam != null || me.user.leadership === 'finance_director') &&
+      (!['fwcost', 'fwstat', 'arrivalcash'].includes(n.view) ||
+        leader ||
+        dept !== 'finance' ||
+        me.user.financeTeam != null ||
+        me.user.leadership === 'finance_director') &&
       // Operations staff with no post on the ladder (group monitoring) cannot open Regional ops, site rosters, duty plans or site stock.
       (!['guardroster', 'duty', 'sitestock', 'ops'].includes(n.view) || leader || dept !== 'operations' || !!me.user.opsTier) &&
       (n.view !== 'it-metrics' || !me.user.integration) &&
       (n.view !== 'marketing' || dept === 'marketing' || role === 'director' || ['coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
       (n.view !== 'work-kpi' || !!workKpiScope(me.user, [], me.now.slice(0, 10))) &&
       // Salary calculator: the OM and above, ACT and group leadership (Fauzan, 6 Nov 2026).
-      (n.view !== 'salarycalc' || leader || dept === 'audit' || ['om', 'regional', 'ogm', 'ops_director', 'coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
+      (n.view !== 'salarycalc' ||
+        leader ||
+        dept === 'audit' ||
+        ['om', 'regional', 'ogm', 'ops_director', 'coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
       // IT gaps D1 (Fauzan, 23 Nov 2026: one door for a new joiner): the staged HR-IT intake leaves the menu; Accounts and
       // Access is the door, and IT works joiners and leavers from "From HR" on IT > Joining and leaving. Records stay.
       n.view !== 'hr-it-intake' &&
@@ -1382,17 +1766,26 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       (n.view !== 'data-cleanup' || dataCleanupAllowed(me.user)) &&
       (n.view !== 'assistant' || assistantAllowed(me.user)) &&
       (n.view !== 'staff-directory' ||
-        (!me.user.integration && (dept === 'hr' || dept === 'it' || ['cos', 'deputy_cos'].includes(me.user.leadership ?? '') || me.user.opsTier === 'ceo'))) &&
+        (!me.user.integration &&
+          (dept === 'hr' || dept === 'it' || ['cos', 'deputy_cos'].includes(me.user.leadership ?? '') || me.user.opsTier === 'ceo'))) &&
       (n.view !== 'accounts' ||
         (!me.user.integration &&
-          ((dept === 'it' && ['manager', 'lead', 'executive'].includes(me.user.itRole ?? '')) || dept === 'hr' || ['cos', 'deputy_cos'].includes(me.user.leadership ?? '') || me.user.opsTier === 'ceo'))) &&
+          ((dept === 'it' && ['manager', 'lead', 'executive'].includes(me.user.itRole ?? '')) ||
+            dept === 'hr' ||
+            ['cos', 'deputy_cos'].includes(me.user.leadership ?? '') ||
+            me.user.opsTier === 'ceo'))) &&
       (n.view !== 'shared-logins' || !me.user.integration) &&
       (n.view !== 'it-extraction' || (!me.user.integration && me.user.id === 'u-fauzan' && me.user.opsTier === 'ceo')) &&
       // Every office staff member checks their own Microsoft 365 connections; the server checks role and identity again.
       (n.view !== 'connections' || !me.user.integration) &&
       (n.view !== 'branchwork' || role !== 'admin_exec' || !!me.user.branchId) &&
       // Claims: staff with their own record (not guards or officers), HR and the Chief of Staff (Fauzan, 26 Oct 2026).
-      (n.view !== 'claims' || (!!me.user.personId && me.user.opsTier !== 'patrol') || dept === 'hr' || dept === 'chief_of_staff' || me.user.opsTier === 'coo' || !!me.user.actingCoo) &&
+      (n.view !== 'claims' ||
+        (!!me.user.personId && me.user.opsTier !== 'patrol') ||
+        dept === 'hr' ||
+        dept === 'chief_of_staff' ||
+        me.user.opsTier === 'coo' ||
+        !!me.user.actingCoo) &&
       // Staff payroll: HR, Finance teams, group leadership, the company manager, and staff for their own payslips.
       (n.view !== 'staffpay' ||
         leader ||
@@ -1403,17 +1796,43 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       // P128: contribution files: HR, the Chief of Staff, the COO, Finance's paying team and the owner (the server's rule).
       (n.view !== 'contribfiles' || staffPayStepper(me.user) || isOwnerAdmin(me.user)) &&
       // Guard pay: HR, Finance teams, group leadership (the COO approves) and the company manager for their own company.
-      (n.view !== 'guardpay' || leader || dept === 'hr' || dept === 'director_office' || (dept === 'finance' && me.user.financeTeam != null) || role === 'company_manager') &&
+      (n.view !== 'guardpay' ||
+        leader ||
+        dept === 'hr' ||
+        dept === 'director_office' ||
+        (dept === 'finance' && me.user.financeTeam != null) ||
+        role === 'company_manager') &&
       // Advances: the OM, the Operations Director and OGM, HR, Finance teams and group leadership.
       (n.view !== 'arrivalcash' || me.user.opsTier === 'ceo' || dept === 'finance' || (dept === 'fwm' && me.user.fwmRole === 'manager')) &&
-      (n.view !== 'loans' || leader || dept === 'hr' || (dept === 'finance' && me.user.financeTeam != null) || ['coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
-      (n.view !== 'statutory' || leader || dept === 'hr' || dept === 'audit' || (dept === 'finance' && me.user.financeTeam != null) || ['coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
-      (n.view !== 'advances' || leader || dept === 'hr' || (dept === 'finance' && me.user.financeTeam != null) || ['om', 'regional', 'ogm', 'ops_director', 'coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
+      (n.view !== 'loans' ||
+        leader ||
+        dept === 'hr' ||
+        (dept === 'finance' && me.user.financeTeam != null) ||
+        ['coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
+      (n.view !== 'statutory' ||
+        leader ||
+        dept === 'hr' ||
+        dept === 'audit' ||
+        (dept === 'finance' && me.user.financeTeam != null) ||
+        ['coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
+      (n.view !== 'advances' ||
+        leader ||
+        dept === 'hr' ||
+        (dept === 'finance' && me.user.financeTeam != null) ||
+        ['om', 'regional', 'ogm', 'ops_director', 'coo', 'ceo'].includes(me.user.opsTier ?? '')) &&
       // Company secretary: group leadership (the Chief of Staff and Deputy approve changes), the company manager and admin executives.
-      (n.view !== 'corporate' || role !== 'pwvsb_officer' || leader || dept === 'legal' || dept === 'chief_of_staff' || !!me.user.corpSecretary) &&
+      (n.view !== 'corporate' ||
+        role !== 'pwvsb_officer' ||
+        leader ||
+        dept === 'legal' ||
+        dept === 'chief_of_staff' ||
+        !!me.user.corpSecretary) &&
       (n.view !== 'renewals' || role !== 'pwvsb_officer' || leader || dept === 'audit') &&
       (n.view !== 'credit' || role !== 'pwvsb_officer' || leader || !!me.user.creditOfficer || dept === 'legal') &&
-      (n.view !== 'contracts' || dept !== 'operations' || leader || ['om', 'regional', 'ogm', 'ops_director'].includes(me.user.opsTier ?? '')) &&
+      (n.view !== 'contracts' ||
+        dept !== 'operations' ||
+        leader ||
+        ['om', 'regional', 'ogm', 'ops_director'].includes(me.user.opsTier ?? '')) &&
       // Finance: the Finance Director, the CEO, the Chairman and Vice Chairman, and Finance team members only.
       (n.view !== 'finance' ||
         ['finance_director', 'chairman', 'vice_chairman'].includes(me.user.leadership ?? '') ||
@@ -1428,20 +1847,35 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       // A far-branch manager runs the branch, not the company office.
       (n.view !== 'office' || !me.user.branchId) &&
       (n.view !== 'requests' || dept !== 'operations' || leader || ['om', 'ogm', 'ops_director'].includes(me.user.opsTier ?? '')) &&
-      (n.view !== 'clients' || dept !== 'operations' || leader || ['om', 'regional', 'ogm', 'ops_director', 'patrol'].includes(me.user.opsTier ?? '')) &&
+      (n.view !== 'clients' ||
+        dept !== 'operations' ||
+        leader ||
+        ['om', 'regional', 'ogm', 'ops_director', 'patrol'].includes(me.user.opsTier ?? '')) &&
       // Procurement sits under the OGM, so operations sees it only as OGM or Operations Director.
-      (n.view !== 'purchasing' || dept !== 'operations' || leader || ['ogm', 'ops_director'].includes(me.user.opsTier ?? '') || standsInForOpsHead(me.user)) &&
+      (n.view !== 'purchasing' ||
+        dept !== 'operations' ||
+        leader ||
+        ['ogm', 'ops_director'].includes(me.user.opsTier ?? '') ||
+        standsInForOpsHead(me.user)) &&
       // CMS: the CMS, Arms Control, and the COO or higher; not the other group leaders (bug found 27 Oct 2026).
       (n.view !== 'cms' || seesArmsDetail(me.user)) &&
-      (n.view !== 'pdpa' || dept !== 'operations' || leader || me.user.opsTier === 'ops_director' || (me.user.deputyOf ?? []).includes('c_sasateam')) &&
-      (n.view !== 'hostels' || dept !== 'operations' || leader || ['ops_director', 'ogm'].includes(me.user.opsTier ?? '') || standsInForOpsHead(me.user)) &&
+      (n.view !== 'pdpa' ||
+        dept !== 'operations' ||
+        leader ||
+        me.user.opsTier === 'ops_director' ||
+        (me.user.deputyOf ?? []).includes('c_sasateam')) &&
+      (n.view !== 'hostels' ||
+        dept !== 'operations' ||
+        leader ||
+        ['ops_director', 'ogm'].includes(me.user.opsTier ?? '') ||
+        standsInForOpsHead(me.user)) &&
       // Everyone has their own details and clock, except the CEO, Chairman and Vice Chairman (Fauzan, 26 Oct 2026).
       // P176: an office account not yet linked to its staff record keeps My details too: the page says how to link it.
       (n.view !== 'mine' || !!me.user.personId || me.user.id.startsWith('u-off-')) &&
       // P90: the owner sees Clock to test check-in and check-out (a test only, never attendance or pay).
       (n.view !== 'clock' || hasOwnStaffRecord(me.user) || isOwnerAdmin(me.user)) &&
       // Arms detail: CMS, Arms Control, COO or higher, the company manager and the supervisor for their own people (Fauzan, 26 Oct 2026).
-      (n.view !== 'arms' || !isGroup || seesArmsDetail(me.user)) &&
+      (n.view !== 'arms' || !isGroup || seesArmsDetail(me.user) || switchesArmsTrading(me.user)) &&
       // An admin executive sees Arms only as the Amra or on a vault's written authorised list (B1, 23 Nov 2026).
       (n.view !== 'arms' || role !== 'admin_exec' || (me.keptVaultCompanyIds ?? []).length > 0) &&
       // Operations sees foreign workers only as OM or Regional OM; the FWM despatch sees tasks.
@@ -1468,10 +1902,17 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   const narrowedRole = officeNarrowed(roleNav, me.office);
   // P135: the office's Members and organization screens for whoever may run them there, whatever their Prima role.
   const membersItem = NAV.find((n) => n.view === 'members');
-  const withMembers = me.office?.people && membersItem && !narrowedRole.some((n) => n.view === 'members') ? [...narrowedRole, membersItem] : narrowedRole;
+  const withMembers =
+    me.office?.people && membersItem && !narrowedRole.some((n) => n.view === 'members') ? [...narrowedRole, membersItem] : narrowedRole;
   // P153: the Library, Forms and AI reports the office gives this person, right after their own first screens.
   const docs = me.office?.docs;
-  const docItems = NAV.filter((n) => (n.view === 'library' && docs?.library) || (n.view === 'forms' && docs?.forms) || (n.view === 'aireports' && docs?.reports) || (n.view === 'fromlibrary' && docs?.library));
+  const docItems = NAV.filter(
+    (n) =>
+      (n.view === 'library' && docs?.library) ||
+      (n.view === 'forms' && docs?.forms) ||
+      (n.view === 'aireports' && docs?.reports) ||
+      (n.view === 'fromlibrary' && docs?.library),
+  );
   const narrowed = docItems.length ? [...withMembers.filter((n) => !docItems.includes(n)), ...docItems] : withMembers;
   const nav = narrowed.length ? narrowed : [{ view: 'home' as ViewName, label: 'Home', icon: 'company', roles: [] as User['role'][] }];
   const initialView = (): ViewName => {
@@ -1523,15 +1964,19 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   // P151 (Fitri, 30 Nov 2026: adopt Fauzan's quiet screens, 6015797f): a screen that refuses this person or has nothing
   // for them leaves the menu (Prima's side menu, the phone tabs, More and the office sidebar alike). It stays reachable by
   // its link (canOpen keeps the whole menu) and the server still checks every call; the open screen is never hidden.
-  const quiet = useQuietScreens(me.user.id, nav.map((n) => n.view));
+  const pilots = me.companies.filter((c) => c.isPilot);
+  const [companyId, setCompanyId] = useState<string>((pilots[0] ?? me.companies[0])?.id ?? '');
+  const quiet = useQuietScreens(
+    me.user.id,
+    nav.map((n) => n.view),
+    companyId,
+  );
   const shownNav = quiet.size ? nav.filter((n) => !quiet.has(n.view) || n.view === route.view) : nav;
   // Phones show four tabs; the rest and Switch person live under More.
   const tabNav = shownNav.length > 5 ? shownNav.slice(0, 4) : shownNav;
   const moreNav = shownNav.length > 5 ? shownNav.slice(4) : [];
   // P129: the person's own first screens head the menu as "Main screens" (as in Prima).
   const mainCount = shownNav.filter((n) => rank(n.view) < first.length).length;
-  const pilots = me.companies.filter((c) => c.isPilot);
-  const [companyId, setCompanyId] = useState<string>((pilots[0] ?? me.companies[0])?.id ?? '');
   const company = me.companies.find((c) => c.id === companyId);
   const [clock, setClock] = useState(me.now);
   // Start each sign-in at the top, not where the sign-in list was scrolled to.
@@ -1601,6 +2046,19 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apps]);
 
+  // A first screen that turns out to have nothing for this person (retest of 6 Dec 2026: Marketing staff landed on the
+  // paused Marketing desk) gives way to their next menu screen; a screen opened by its link stays.
+  const landed = useRef(!VIEW_TOKENS.includes(location.hash.slice(1) as ViewName));
+  useEffect(() => {
+    if (!landed.current || !quiet.has(route.view)) return;
+    landed.current = false;
+    const next = nav.find((n) => !quiet.has(n.view));
+    if (next) go({ view: next.view });
+  }, [quiet, route.view, nav, go]);
+  useEffect(() => {
+    if (route.view !== nav[0]?.view) landed.current = false;
+  }, [route.view, nav]);
+
   const navKey = nav.map((n) => n.view).join(',');
   const canOpen = useCallback((v: ViewName) => navKey.split(',').includes(v), [navKey]);
   // P103: once the first screen is up, fetch the code of the other screens in this person's menu.
@@ -1616,13 +2074,22 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     return apps && !m.some((n) => n.view === 'home') ? [{ view: 'home' as ViewName, label: 'Home', icon: 'company' }, ...m] : m;
   }, [menuKey, apps]);
   const mainMenu = useMemo(() => menu.slice(0, mainCount), [menu, mainCount]);
-  const ctx = useMemo<AppCtx>(() => ({ me, companyId, company, setCompanyId, go, isGroup, canOpen, menu, mainMenu, apps, openSpace, route }), [me, companyId, company, go, isGroup, canOpen, menu, mainMenu, apps, openSpace, route]);
+  const ctx = useMemo<AppCtx>(
+    () => ({ me, companyId, company, setCompanyId, go, isGroup, canOpen, menu, mainMenu, apps, openSpace, route }),
+    [me, companyId, company, go, isGroup, canOpen, menu, mainMenu, apps, openSpace, route],
+  );
   // P91: the side menu shows the open app's screens only (or, on the home screen, the everyday screens).
-  const railItems = useMemo(() => (apps ? (spaceLayout(menu, space ?? 'home')?.groups.flatMap((g) => g.items) ?? []) : menu), [apps, menu, space]);
+  const railItems = useMemo(
+    () => (apps ? (spaceLayout(menu, space ?? 'home')?.groups.flatMap((g) => g.items) ?? []) : menu),
+    [apps, menu, space],
+  );
   // P129: the side menu in Prima's sections; the More sheet's own in the same sections (the phone tabs left out).
   const railSections = useMemo(() => sidebarLayout(railItems, mainCount), [railItems, mainCount]);
   const moreItems = useMemo(() => moreNav.map((n) => ({ view: n.view, label: n.label, icon: n.icon })), [moreNav]);
-  const moreSections = useMemo(() => sidebarLayout(moreItems, Math.max(0, mainCount - tabNav.length)), [moreItems, mainCount, tabNav.length]);
+  const moreSections = useMemo(
+    () => sidebarLayout(moreItems, Math.max(0, mainCount - tabNav.length)),
+    [moreItems, mainCount, tabNav.length],
+  );
   // P117: inside the office page the office's sidebar opens screens and apps (the same '#clock' and '#@hr' addresses),
   // and Prima tells it what this person has and where they are, so its sidebar lists and marks them.
   const routeOfHash = useCallback(
@@ -1663,7 +2130,12 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       apps: apps
         ? appsOf(menu).map((a) => ({ id: a.id, title: tr(a.title, primaLang), screens: a.groups.flatMap((g) => g.items.map(item)) }))
         : menu.length > 8
-          ? railSections.map((s) => ({ id: s.id, title: tr(s.title, primaLang), section: true, screens: s.groups.flatMap((g) => g.items.map(item)) }))
+          ? railSections.map((s) => ({
+              id: s.id,
+              title: tr(s.title, primaLang),
+              section: true,
+              screens: s.groups.flatMap((g) => g.items.map(item)),
+            }))
           : [],
       screens: apps ? (spaceLayout(menu, 'home')?.groups.flatMap((g) => g.items.map(item)) ?? []) : menu.length > 8 ? [] : menu.map(item),
     };
@@ -1678,7 +2150,9 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     setMoreSearch(false);
   });
   useBackClose(appsOpen, () => setAppsOpen(false));
-  const personal = apps ? (nav.find((n) => n.view === 'clock') ?? nav.find((n) => n.view === 'work') ?? nav.find((n) => n.view === 'mine')) : undefined;
+  const personal = apps
+    ? (nav.find((n) => n.view === 'clock') ?? nav.find((n) => n.view === 'work') ?? nav.find((n) => n.view === 'mine'))
+    : undefined;
 
   const view = (() => {
     switch (route.view) {
@@ -1901,7 +2375,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
 
   const companyScoped = ![
     'rba',
-    'handovers', 'quality',
+    'handovers',
+    'quality',
     'cmsready',
     'home',
     'overview',
@@ -1932,9 +2407,9 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     'contribfiles',
     'guardpay',
     'advances',
-  'statutory',
-  'arrivalcash',
-  'loans',
+    'statutory',
+    'arrivalcash',
+    'loans',
     'finance',
     'contracts',
     'branches',
@@ -1953,7 +2428,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     'salarycalc',
     'continuity',
     'connections',
-  'it-extraction',
+    'it-extraction',
   ].includes(route.view);
 
   if (menuProbe) return null;
@@ -1961,7 +2436,17 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     return (
       <Ctx.Provider value={ctx}>
         <Suspense fallback={<Loading what="Prima" />}>
-          <SystemsShell view={view} nav={nav} companyScoped={companyScoped} agentic={agentic} openAgentic={openAgentic} openMyAi={openMyAi} onSignOut={onSignOut} onReset={onReset} onSwitch={onSwitch} />
+          <SystemsShell
+            view={view}
+            nav={nav}
+            companyScoped={companyScoped}
+            agentic={agentic}
+            openAgentic={openAgentic}
+            openMyAi={openMyAi}
+            onSignOut={onSignOut}
+            onReset={onReset}
+            onSwitch={onSwitch}
+          />
         </Suspense>
       </Ctx.Provider>
     );
@@ -1973,69 +2458,82 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       {/* P80: one launcher, bottom right: Arisha (everyone who opens Prima; she teaches and guides, never decides) and
           the office's feedback and Rules & guide. Never for integration logins. */}
       {!me.user.integration && (
-        <Launcher key={me.user.id} user={asTop(me) ? { ...me.user, name: myName(me) } : me.user} view={route.view} viewLabel={nav.find((n) => n.view === route.view)?.label ?? route.view} menu={nav.map((n) => n.label)} />
+        <Launcher
+          key={me.user.id}
+          user={asTop(me) ? { ...me.user, name: myName(me) } : me.user}
+          view={route.view}
+          viewLabel={nav.find((n) => n.view === route.view)?.label ?? route.view}
+          menu={nav.map((n) => n.label)}
+        />
       )}
       {/* P123 (boss, 23 Nov 2026: Prima first, with its own apps menu; the Agentic Office is one entry in it): Prima's own
           rail and phone tabs show inside the office as well. */}
       {/* P154: the Library is a full-screen explorer with its own top bar and Back to Prima (styles/shell-full.css). */}
       <div className={route.view === 'library' ? 'shell shell-full' : 'shell'}>
-        {(
-        <aside className="rail">
-          <div className="brand">
-            <div className="brand-mark">P</div>
-            <div>
-              <div className="brand-name">Prima</div>
-              <div className="brand-sub">{inOffice ? 'Agentic Office' : 'PWVSB Security Group'}</div>
+        {
+          <aside className="rail">
+            <div className="brand">
+              <div className="brand-mark">P</div>
+              <div>
+                <div className="brand-name">Prima</div>
+                <div className="brand-sub">{inOffice ? 'Agentic Office' : 'PWVSB Security Group'}</div>
+              </div>
             </div>
-          </div>
-          {apps && space && <SpaceRailHead id={space} menu={menu} onHome={() => openSpace(null)} onSpace={openSpace} />}
-          {/* P129 (Fitri, 24 Nov 2026): the Agentic Office and My AI at the top, so nobody scrolls down a long menu for them. */}
-          {agentic && <AgenticEntries top />}
-          <nav className="nav" aria-label="Main">
-            <NavMenu
-              key={apps ? `space-${space ?? 'home'}` : 'menu'}
-              variant="rail"
-              items={railItems}
-              searchItems={menu}
-              sections={apps ? undefined : railSections}
-              layout={apps ? 'groups' : 'sections'}
-              after={apps && !space ? <AppSwitcher menu={menu} onSpace={openSpace} label /> : undefined}
-              current={route.view}
-              userId={me.user.id}
-              onOpen={(v) => go({ view: v })}
-              onHotkeyHidden={openMoreSearch}
-            />
-          </nav>
-          <div className="rail-foot">
-            <div>
-              <div style={{ fontWeight: 600 }} data-no-translate>{myName(me)}</div>
-              {asTop(me) ? (
-                <div className="muted small">
-                  <span>Opens Prima as</span> <span data-no-translate>{me.user.title || me.user.name}</span>
+            {apps && space && <SpaceRailHead id={space} menu={menu} onHome={() => openSpace(null)} onSpace={openSpace} />}
+            {/* P129 (Fitri, 24 Nov 2026): the Agentic Office and My AI at the top, so nobody scrolls down a long menu for them. */}
+            {agentic && <AgenticEntries top />}
+            <nav className="nav" aria-label="Main">
+              <NavMenu
+                key={apps ? `space-${space ?? 'home'}` : 'menu'}
+                variant="rail"
+                items={railItems}
+                searchItems={menu}
+                sections={apps ? undefined : railSections}
+                layout={apps ? 'groups' : 'sections'}
+                after={apps && !space ? <AppSwitcher menu={menu} onSpace={openSpace} label /> : undefined}
+                current={route.view}
+                userId={me.user.id}
+                onOpen={(v) => go({ view: v })}
+                onHotkeyHidden={openMoreSearch}
+              />
+            </nav>
+            <div className="rail-foot">
+              <div>
+                <div style={{ fontWeight: 600 }} data-no-translate>
+                  {myName(me)}
                 </div>
-              ) : (
-                <div className="muted small">{me.user.title}</div>
-              )}
-            </div>
-            <LangPicker compact />
-            <button type="button" className="btn btn-ghost btn-sm try-new-design" onClick={() => switchDesign('new')} title="A proposed new layout: every screen grouped into systems (HR, Payroll, Inventory...). Same screens and data.">
-              Try the new design
-            </button>
-            <div className="row">
-              <button className="btn btn-sm" onClick={onSignOut}>
-                {api.mode === 'demo' ? 'Switch person' : 'Sign out'}
+                {asTop(me) ? (
+                  <div className="muted small">
+                    <span>Opens Prima as</span> <span data-no-translate>{me.user.title || me.user.name}</span>
+                  </div>
+                ) : (
+                  <div className="muted small">{me.user.title}</div>
+                )}
+              </div>
+              <LangPicker compact />
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm try-new-design"
+                onClick={() => switchDesign('new')}
+                title="A proposed new layout: every screen grouped into systems (HR, Payroll, Inventory...). Same screens and data."
+              >
+                Try the new design
               </button>
-              {api.mode === 'demo' && (
-                <button className="btn btn-sm btn-ghost" onClick={onReset} title="Start again from fresh made-up data">
-                  Reset data
+              <div className="row">
+                <button className="btn btn-sm" onClick={onSignOut}>
+                  {api.mode === 'demo' ? 'Switch person' : 'Sign out'}
                 </button>
-              )}
+                {api.mode === 'demo' && (
+                  <button className="btn btn-sm btn-ghost" onClick={onReset} title="Start again from fresh made-up data">
+                    Reset data
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        </aside>
-        )}
+          </aside>
+        }
         <main className="main" id="main-content">
-          {!me.user.integration && <CleanupReceiptRecovery key={`crr:${me.user.id}:${route.view}`} owner={me.user.id}/>}
+          {!me.user.integration && <CleanupReceiptRecovery key={`crr:${me.user.id}:${route.view}`} owner={me.user.id} />}
           {api.mode === 'demo' && demoAdminOn() && <DemoAdminBar me={me} onSwitch={onSwitch} />}
           {api.mode === 'server' && !inOffice && <StaffViewAsBar me={me} />}
           {api.mode === 'demo' && (
@@ -2091,65 +2589,84 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
             </span>
             {/* P86: the draft review queue sits in the top bar as a pop-over, not a strip of its own above it. */}
             {!me.user.integration && <ArishaReviewQueue key={`review-${me.user.id}`} user={me.user} companies={me.companies} />}
-            {(
+            {
               <button className="btn btn-sm hide-sm" onClick={onSignOut}>
                 {api.mode === 'demo' ? 'Switch person' : 'Sign out'}
               </button>
-            )}
+            }
           </header>
           {/* P90: every screen sits in one page frame (padding, width, rhythm), even one that draws no .page of its own. */}
-          {apps && space && <SpacePhoneBar id={space} menu={menu} current={route.view === 'home' ? null : route.view} onHome={() => openSpace(null)} onSpace={openSpace} onView={(v) => go({ view: v })} />}
+          {apps && space && (
+            <SpacePhoneBar
+              id={space}
+              menu={menu}
+              current={route.view === 'home' ? null : route.view}
+              onHome={() => openSpace(null)}
+              onSpace={openSpace}
+              onView={(v) => go({ view: v })}
+            />
+          )}
           {/* Upload, Key in and Download on every screen and tab (Fauzan, 23 Nov 2026). */}
-          <ScreenTools key={`tools:${me.user.id}:${route.view}`} screen={route.view} label={nav.find((n) => n.view === route.view)?.label ?? route.view} contentRef={contentRef} />
+          <ScreenTools
+            key={`tools:${me.user.id}:${route.view}`}
+            screen={route.view}
+            label={nav.find((n) => n.view === route.view)?.label ?? route.view}
+            contentRef={contentRef}
+          />
           <div className="view-host" ref={contentRef} data-screen-content="">
             {/* P103: a screen's code arrives the first time it opens (lazyView); this shows meanwhile. Upstream's guard: a
                 screen whose file cannot be fetched says so and offers a reload instead of a blank page. */}
-            <ScreenLoadGuard key={route.view}>
+            <ScreenLoadGuard key={route.view} screen={route.view}>
               <Suspense fallback={<Loading what="the screen" />}>{view}</Suspense>
             </ScreenLoadGuard>
           </div>
         </main>
-        {(
-        <nav className="tabs" aria-label="Main">
-          {/* P91: with apps, the phone's tabs are Home, Apps, Search, the person's own clock or work, and More. */}
-          {apps && (
-            <>
-              <button aria-current={route.view === 'home' && !route.space ? 'page' : undefined} onClick={() => openSpace(null)}>
-                <HouseIcon size={22} aria-hidden="true" />
-                Home
-              </button>
-              <button aria-current={space ? 'page' : undefined} aria-expanded={appsOpen} onClick={() => setAppsOpen(true)}>
-                <SquaresFourIcon size={22} aria-hidden="true" />
-                Apps
-              </button>
-              <button aria-expanded={moreOpen && moreSearch} onClick={openMoreSearch}>
-                <MagnifyingGlassIcon size={22} aria-hidden="true" />
-                Search
-              </button>
-              {personal && (
-                <button aria-current={route.view === personal.view ? 'page' : undefined} onClick={() => go({ view: personal.view })}>
-                  <ViewIcon view={personal.view} fallback={personal.icon} />
-                  {personal.label.split(' ')[0]}
+        {
+          <nav className="tabs" aria-label="Main">
+            {/* P91: with apps, the phone's tabs are Home, Apps, Search, the person's own clock or work, and More. */}
+            {apps && (
+              <>
+                <button aria-current={route.view === 'home' && !route.space ? 'page' : undefined} onClick={() => openSpace(null)}>
+                  <HouseIcon size={22} aria-hidden="true" />
+                  Home
                 </button>
-              )}
-            </>
-          )}
-          {!apps && tabNav.map((n) => (
-            <button key={n.view} aria-current={route.view === n.view ? 'page' : undefined} onClick={() => go({ view: n.view })}>
-              <ViewIcon view={n.view} fallback={n.icon} />
-              {/* The whole name, cut to fit: the first word alone read "Payment", "Speak" or "My" (whole-app review). */}
-              <span className="tab-label">{n.label}</span>
-            </button>
-          ))}
-          {/* Always shown: More also holds Switch person and the language. */}
-          {(
-            <button aria-current={!apps && moreNav.some((n) => n.view === route.view) ? 'page' : undefined} aria-expanded={moreOpen && !moreSearch} onClick={() => (setMoreSearch(false), setMoreOpen(true))}>
-              <Icon name="more" />
-              More
-            </button>
-          )}
-        </nav>
-        )}
+                <button aria-current={space ? 'page' : undefined} aria-expanded={appsOpen} onClick={() => setAppsOpen(true)}>
+                  <SquaresFourIcon size={22} aria-hidden="true" />
+                  Apps
+                </button>
+                <button aria-expanded={moreOpen && moreSearch} onClick={openMoreSearch}>
+                  <MagnifyingGlassIcon size={22} aria-hidden="true" />
+                  Search
+                </button>
+                {personal && (
+                  <button aria-current={route.view === personal.view ? 'page' : undefined} onClick={() => go({ view: personal.view })}>
+                    <ViewIcon view={personal.view} fallback={personal.icon} />
+                    {personal.label.split(' ')[0]}
+                  </button>
+                )}
+              </>
+            )}
+            {!apps &&
+              tabNav.map((n) => (
+                <button key={n.view} aria-current={route.view === n.view ? 'page' : undefined} onClick={() => go({ view: n.view })}>
+                  <ViewIcon view={n.view} fallback={n.icon} />
+                  {/* The whole name, cut to fit: the first word alone read "Payment", "Speak" or "My" (whole-app review). */}
+                  <span className="tab-label">{n.label}</span>
+                </button>
+              ))}
+            {/* Always shown: More also holds Switch person and the language. */}
+            {
+              <button
+                aria-current={!apps && moreNav.some((n) => n.view === route.view) ? 'page' : undefined}
+                aria-expanded={moreOpen && !moreSearch}
+                onClick={() => (setMoreSearch(false), setMoreOpen(true))}
+              >
+                <Icon name="more" />
+                More
+              </button>
+            }
+          </nav>
+        }
         {moreOpen && (
           <>
             <div
@@ -2254,4 +2771,3 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     </Ctx.Provider>
   );
 }
-

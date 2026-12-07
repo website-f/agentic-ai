@@ -40,7 +40,10 @@ describe('upload check', () => {
   });
 
   it('accepts a PDF with a few bytes before its marker, as PDF readers do', () => {
-    assert.equal(mislabelledFile({ d: url('application/pdf', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf, 0x0a]), Buffer.from('%PDF-1.7')])) }), null);
+    assert.equal(
+      mislabelledFile({ d: url('application/pdf', Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf, 0x0a]), Buffer.from('%PDF-1.7')])) }),
+      null,
+    );
   });
 
   it('refuses a web page or program labelled as a picture, a PDF or a video', () => {

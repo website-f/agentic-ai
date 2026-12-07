@@ -71,16 +71,20 @@ describe('CEO company master onboarding', () => {
     await svc.saveRecord(ceo, 'company', null, 'co-sasa', source);
     const second = await store.get('companies', 'co-arsh');
     expect(second).toBeTruthy();
-    await expect(svc.saveRecord(ceo, 'company', null, 'co-arsh', {
-      ...source,
-      name: 'Another Company Sdn Bhd',
-    })).rejects.toThrow(/already assigned/);
-    await expect(svc.saveRecord(ceo, 'company', null, 'co-arsh', {
-      ...source,
-      ssmNo: '201901002102',
-      name: 'Another Company Sdn Bhd',
-      registeredAddress: null,
-    })).rejects.toThrow(/registered address/);
+    await expect(
+      svc.saveRecord(ceo, 'company', null, 'co-arsh', {
+        ...source,
+        name: 'Another Company Sdn Bhd',
+      }),
+    ).rejects.toThrow(/already assigned/);
+    await expect(
+      svc.saveRecord(ceo, 'company', null, 'co-arsh', {
+        ...source,
+        ssmNo: '201901002102',
+        name: 'Another Company Sdn Bhd',
+        registeredAddress: null,
+      }),
+    ).rejects.toThrow(/registered address/);
     expect((await store.get('companies', 'co-arsh'))?.ssmNo).toBeUndefined();
   });
 });

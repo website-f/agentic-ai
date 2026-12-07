@@ -12,7 +12,15 @@ function setup(today: string) {
 async function openVacancy(svc: PrimaService, headcount = 1) {
   const cm = await svc.user('u-cm-arsh');
   const ceo = await svc.user('u-fauzan');
-  const v = await svc.raiseVacancy(cm, { companyId: 'co-arsh', title: 'Admin executive', department: 'Admin', headcount, reason: 'Synthetic replacement', payFrom: 2200, payTo: 2600 });
+  const v = await svc.raiseVacancy(cm, {
+    companyId: 'co-arsh',
+    title: 'Admin executive',
+    department: 'Admin',
+    headcount,
+    reason: 'Synthetic replacement',
+    payFrom: 2200,
+    payTo: 2600,
+  });
   await svc.vacancyStep(ceo, v.id, 'ceo_approve', 'Approved synthetic');
   await svc.vacancyStep(cm, v.id, 'sign', 'Signed synthetic');
   return { v, cm };
@@ -26,7 +34,12 @@ describe('PERKESO vacancy notice (EIS Act s.45F)', () => {
     let row = (await svc.vacancies(hr)).rows.find((r) => r.id === v.id)!;
     expect(row.perkesoVacancyNeeded).toBe(true);
     expect(row.canPerkesoVacancy).toBe(true);
-    const a = await svc.addApplicant(hr, v.id, { name: 'Synthetic person', email: 'synthetic@example.test', source: 'other', appliedOn: '2027-01-04' });
+    const a = await svc.addApplicant(hr, v.id, {
+      name: 'Synthetic person',
+      email: 'synthetic@example.test',
+      source: 'other',
+      appliedOn: '2027-01-04',
+    });
     await svc.applicantStep(hr, a.id, 'shortlisted', '');
     await svc.applicantStep(hr, a.id, 'interview', '', '2027-01-06T02:00:00Z');
     await expect(svc.applicantStep(hr, a.id, 'offered', 'Synthetic offer')).rejects.toThrow(/PERKESO/);

@@ -41,7 +41,10 @@ describe('Clocking files (PostgreSQL)', () => {
   it('refuses with a clear message before the module is installed', async () => {
     const opts = (await act('u-cm-sasa', 'options')) as { installed: boolean; sites: { id: string }[] };
     assert.equal(opts.installed, false);
-    await assert.rejects(act('u-cm-sasa', 'upload', { siteId: opts.sites[0].id, month: '2026-11', source: 'gep', lines: ['x'] }), /clocking-files-v1/);
+    await assert.rejects(
+      act('u-cm-sasa', 'upload', { siteId: opts.sites[0].id, month: '2026-11', source: 'gep', lines: ['x'] }),
+      /clocking-files-v1/,
+    );
   });
 
   it('uploads, fills attendance under the company wall, hides it from another company and never deletes', async () => {
@@ -49,28 +52,61 @@ describe('Clocking files (PostgreSQL)', () => {
     const opts = (await act('u-cm-sasa', 'options')) as { installed: boolean; sites: { id: string }[] };
     assert.equal(opts.installed, true);
     const siteId = opts.sites[0].id;
-    const { rows } = await admin(`SELECT data FROM prima.people WHERE company_id = 'co-sasa' AND data->>'role' <> 'office' AND data->>'status' = 'active' LIMIT 1`);
+    const { rows } = await admin(
+      `SELECT data FROM prima.people WHERE company_id = 'co-sasa' AND data->>'role' <> 'office' AND data->>'status' = 'active' LIMIT 1`,
+    );
     const guard = rows[0].data as { id: string; staffNo: string };
     const post = (await admin(`SELECT id FROM prima.posts WHERE data->>'siteId' = $1 LIMIT 1`, [siteId])).rows[0].id as string;
-    const shift = { id: 'pg-cf-1', companyId: 'co-sasa', siteId, postId: post, personId: guard.id, date: '2026-11-03', start: myt('2026-11-03', '07:00'), end: myt('2026-11-03', '19:00'), status: 'published' };
+    const shift = {
+      id: 'pg-cf-1',
+      companyId: 'co-sasa',
+      siteId,
+      postId: post,
+      personId: guard.id,
+      date: '2026-11-03',
+      start: myt('2026-11-03', '07:00'),
+      end: myt('2026-11-03', '19:00'),
+      status: 'published',
+    };
     await admin(`INSERT INTO prima.shifts (id, company_id, data) VALUES ($1, 'co-sasa', $2)`, [shift.id, JSON.stringify(shift)]);
-    const r = (await act('u-cm-sasa', 'upload', { siteId, month: '2026-11', source: 'trackerhero', fileName: 'th.csv', lines: [`${guard.staffNo},03/11/2026,07:02,19:00`] })) as { filled: { attendance: number } };
+    const r = (await act('u-cm-sasa', 'upload', {
+      siteId,
+      month: '2026-11',
+      source: 'trackerhero',
+      fileName: 'th.csv',
+      lines: [`${guard.staffNo},03/11/2026,07:02,19:00`],
+    })) as { filled: { attendance: number } };
     assert.equal(r.filled.attendance, 1);
-    const att = (await admin(`SELECT data FROM prima.attendance WHERE id = 'clockfile:pg-cf-1'`)).rows[0]?.data as { flags: string[]; deviceId: string };
+    const att = (await admin(`SELECT data FROM prima.attendance WHERE id = 'clockfile:pg-cf-1'`)).rows[0]?.data as {
+      flags: string[];
+      deviceId: string;
+    };
     assert.deepEqual(att.flags, ['FROM_FILE']);
     assert.equal(att.deviceId, 'file:trackerhero');
     const mine = (await as('u-cm-sasa', (svc) => svc.store.list('clockFiles', {}))) as unknown[];
     assert.equal(mine.length, 1);
     const other = (await as('u-cm-arsh', (svc) => svc.store.list('clockFiles', {}))) as unknown[];
     assert.equal(other.length, 0, 'another company reads none of it');
-    await assert.rejects(act('u-cm-arsh', 'upload', { siteId, month: '2026-11', source: 'gep', lines: [`${guard.staffNo},03/11/2026,07:02,19:00`] }));
+    await assert.rejects(
+      act('u-cm-arsh', 'upload', { siteId, month: '2026-11', source: 'gep', lines: [`${guard.staffNo},03/11/2026,07:02,19:00`] }),
+    );
     // Each guard's numbers file: kept under the same wall; a waiting line is read again once the number is keyed in.
-    const g2 = await act('u-cm-sasa', 'upload', { siteId, month: '2026-11', source: 'gep', fileName: 'gep.csv', lines: ['GX-9 Zz Qq 04/11/2026 07:00 19:00'] });
+    const g2 = await act('u-cm-sasa', 'upload', {
+      siteId,
+      month: '2026-11',
+      source: 'gep',
+      fileName: 'gep.csv',
+      lines: ['GX-9 Zz Qq 04/11/2026 07:00 19:00'],
+    });
     assert.ok(g2);
     const set = (await act('u-cm-sasa', 'setNumber', { personId: guard.id, system: 'gep', value: 'GX-9' })) as { linesRead: number };
     assert.equal(set.linesRead, 1);
     assert.equal(((await as('u-cm-sasa', (svc) => svc.store.list('clockNumbers', {}))) as unknown[]).length, 1);
-    assert.equal(((await as('u-cm-arsh', (svc) => svc.store.list('clockNumbers', {}))) as unknown[]).length, 0, 'another company reads no numbers');
+    assert.equal(
+      ((await as('u-cm-arsh', (svc) => svc.store.list('clockNumbers', {}))) as unknown[]).length,
+      0,
+      'another company reads no numbers',
+    );
     const c = new Client({ connectionString: URL });
     await c.connect();
     try {

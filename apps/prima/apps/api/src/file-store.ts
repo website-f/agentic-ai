@@ -67,8 +67,10 @@ export function fileStoreConfig(env: NodeJS.ProcessEnv = process.env): FileStore
   const account = (env.FILE_STORE_ACCOUNT ?? '').trim();
   const container = (env.FILE_STORE_CONTAINER ?? 'evidence').trim();
   const clientId = (env.FILE_STORE_CLIENT_ID ?? '').trim() || null;
-  if (!/^[a-z0-9]{3,24}$/.test(account)) throw new Error('FILE_STORE_ACCOUNT must be a storage account name (3-24 lower-case letters or digits).');
-  if (!/^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){2,62}$/.test(container)) throw new Error('FILE_STORE_CONTAINER must be a valid container name.');
+  if (!/^[a-z0-9]{3,24}$/.test(account))
+    throw new Error('FILE_STORE_ACCOUNT must be a storage account name (3-24 lower-case letters or digits).');
+  if (!/^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){2,62}$/.test(container))
+    throw new Error('FILE_STORE_CONTAINER must be a valid container name.');
   if (clientId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(clientId))
     throw new Error('FILE_STORE_CLIENT_ID must be a managed identity client ID.');
   return { account, container, clientId };
@@ -116,10 +118,15 @@ export class AzureBlobFiles implements FileBackend {
     url.searchParams.set('resource', 'https://storage.azure.com/');
     url.searchParams.set('api-version', '2019-08-01');
     if (this.cfg.clientId) url.searchParams.set('client_id', this.cfg.clientId);
-    const res = await this.http(url.toString(), { redirect: 'error', signal: AbortSignal.timeout(this.timeoutMs), headers: { 'X-IDENTITY-HEADER': header } });
+    const res = await this.http(url.toString(), {
+      redirect: 'error',
+      signal: AbortSignal.timeout(this.timeoutMs),
+      headers: { 'X-IDENTITY-HEADER': header },
+    });
     if (!res.ok) throw new Error(`Managed identity refused a storage token (${res.status}).`);
     const body = (await res.json()) as { access_token?: unknown; expires_on?: unknown };
-    if (typeof body?.access_token !== 'string' || !body.access_token || /[\r\n]/.test(body.access_token)) throw new Error('Managed identity gave no storage token.');
+    if (typeof body?.access_token !== 'string' || !body.access_token || /[\r\n]/.test(body.access_token))
+      throw new Error('Managed identity gave no storage token.');
     const ends = Number(body.expires_on) * 1000 || this.now() + 30 * 60_000;
     this.token = { value: body.access_token, until: ends - 5 * 60_000 };
     return body.access_token;
@@ -148,7 +155,12 @@ export class AzureBlobFiles implements FileBackend {
   }
 
   async get(name: string): Promise<Buffer> {
-    const res = await this.http(this.url(name), { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(this.timeoutMs), headers: await this.headers({}) });
+    const res = await this.http(this.url(name), {
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(this.timeoutMs),
+      headers: await this.headers({}),
+    });
     if (res.status === 404) throw new Error('A stored file is missing from file storage.');
     if (!res.ok) throw new Error(`File storage refused to give a file (${res.status}).`);
     const size = Number(res.headers.get('content-length') ?? '0');
@@ -194,13 +206,20 @@ export class AzureBlobFiles implements FileBackend {
 
   /** Reads one stretch of a large file (the data and file manager), never the whole file at once. */
   async getRange(name: string, start: number, length: number): Promise<{ bytes: Buffer; total: number }> {
-    if (!Number.isInteger(start) || start < 0 || !Number.isInteger(length) || length < 1 || length > 8 * 1024 * 1024) throw new Error('Invalid stretch of a file.');
-    const res = await this.http(this.url(name), { method: 'GET', redirect: 'error', signal: AbortSignal.timeout(Math.max(this.timeoutMs, 60_000)), headers: await this.headers({ 'x-ms-range': `bytes=${start}-${start + length - 1}` }) });
+    if (!Number.isInteger(start) || start < 0 || !Number.isInteger(length) || length < 1 || length > 8 * 1024 * 1024)
+      throw new Error('Invalid stretch of a file.');
+    const res = await this.http(this.url(name), {
+      method: 'GET',
+      redirect: 'error',
+      signal: AbortSignal.timeout(Math.max(this.timeoutMs, 60_000)),
+      headers: await this.headers({ 'x-ms-range': `bytes=${start}-${start + length - 1}` }),
+    });
     if (res.status === 404) throw new Error('A stored file is missing from file storage.');
     if (res.status !== 206) throw new Error(`File storage refused to give a file (${res.status}).`);
     const m = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(res.headers.get('content-range') ?? '');
     const bytes = Buffer.from(await res.arrayBuffer());
-    if (!m || Number(m[1]) !== start || bytes.length !== Number(m[2]) - start + 1 || bytes.length > length) throw new Error('File storage gave a different stretch of the file than was asked for.');
+    if (!m || Number(m[1]) !== start || bytes.length !== Number(m[2]) - start + 1 || bytes.length > length)
+      throw new Error('File storage gave a different stretch of the file than was asked for.');
     return { bytes, total: Number(m[3]) };
   }
 
@@ -312,7 +331,8 @@ export class DiskFiles implements FileBackend {
     for (let i = 0; i < count; i++) await fs.rm(`${full}.part-${String(i).padStart(6, '0')}`, { force: true });
   }
   async getRange(name: string, start: number, length: number): Promise<{ bytes: Buffer; total: number }> {
-    if (!Number.isInteger(start) || start < 0 || !Number.isInteger(length) || length < 1 || length > 8 * 1024 * 1024) throw new Error('Invalid stretch of a file.');
+    if (!Number.isInteger(start) || start < 0 || !Number.isInteger(length) || length < 1 || length > 8 * 1024 * 1024)
+      throw new Error('Invalid stretch of a file.');
     let h: Awaited<ReturnType<typeof fs.open>>;
     try {
       h = await fs.open(this.path(name), 'r');
@@ -533,7 +553,8 @@ export function withFileStore(inner: Store, files: FileStore): Store {
       const own = Reflect.get(target, prop, receiver);
       switch (prop) {
         case 'get':
-          return async (table: string, id: string) => incomingOne(files, table, await (target.get as (t: string, i: string) => Promise<unknown>)(table, id));
+          return async (table: string, id: string) =>
+            incomingOne(files, table, await (target.get as (t: string, i: string) => Promise<unknown>)(table, id));
         case 'list':
           return async (table: string, filter?: unknown) =>
             incoming(files, table, (await (target.list as (t: string, f?: unknown) => Promise<unknown[]>)(table, filter)) ?? []);
@@ -545,7 +566,11 @@ export function withFileStore(inner: Store, files: FileStore): Store {
             // The company of an existing row cannot change, so the stored row tells where its files go. It is read
             // only when the change carries a file.
             const where = async () => scopeOf(await (target.get as (t: string, i: string) => Promise<unknown>)(table, id));
-            const saved = await (target.update as (t: string, i: string, p: unknown) => Promise<unknown>)(table, id, await outgoing(files, table, where, patch));
+            const saved = await (target.update as (t: string, i: string, p: unknown) => Promise<unknown>)(
+              table,
+              id,
+              await outgoing(files, table, where, patch),
+            );
             return incomingOne(files, table, saved);
           };
         case 'createItTicket':
@@ -553,7 +578,10 @@ export function withFileStore(inner: Store, files: FileStore): Store {
         case 'transaction':
         case 'cleanupTransaction':
           if (typeof own !== 'function') return own;
-          return <R>(fn: (s: Store) => Promise<R>) => (own as (f: (s: Store) => Promise<R>) => Promise<R>).call(target, (s: Store) => fn(s === target ? wrapped : withFileStore(s, files)));
+          return <R>(fn: (s: Store) => Promise<R>) =>
+            (own as (f: (s: Store) => Promise<R>) => Promise<R>).call(target, (s: Store) =>
+              fn(s === target ? wrapped : withFileStore(s, files)),
+            );
         default:
           return typeof own === 'function' ? own.bind(target) : own;
       }

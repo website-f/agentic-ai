@@ -265,6 +265,7 @@ function render(board) {
     if (id === '../ui') return { Chip: (p) => jsx('span', p), ErrorNotice: () => null, Loading: () => 'Loading', dateTimeLabel: (t) => t, useAction: () => ({ run: async () => undefined, busy: false, error: null }), useLoad: () => ({ data: board, error: null, reload() {} }) };
     if (id === '../i18n') return { tr: (s) => s, useLang: () => ({ lang: 'en' }) };
     if (id === './statutory-model') return m;
+    if (id === '../sop/SopHelp') return { SopHelp: () => null };
     if (id.endsWith('.css')) return {};
     throw Error(id);
   });

@@ -20,7 +20,12 @@ export interface BotFind {
 
 export interface BotRead {
   bidFiles: { part: TenderBidPart; required: string }[];
-  record: Partial<Pick<TenderRecord, 'closesAt' | 'briefing' | 'siteVisit' | 'docsBy' | 'mofCodes' | 'contractMonths' | 'bumiputeraOnly' | 'submissionMethod'>>;
+  record: Partial<
+    Pick<
+      TenderRecord,
+      'closesAt' | 'briefing' | 'siteVisit' | 'docsBy' | 'mofCodes' | 'contractMonths' | 'bumiputeraOnly' | 'submissionMethod'
+    >
+  >;
   closesOn: IsoDate | null;
   finds: BotFind[];
 }
@@ -52,7 +57,13 @@ export function timeIn(s: string): string | null {
 const MANDATORY = /\b(wajib|diwajibkan|mandatory|compulsory|must attend|mesti hadir|dikehendaki hadir)\b/i;
 const PART_WORD = { TEKNIKAL: 'teknikal|technical', HARGA: 'harga|price', KEWANGAN: 'kewangan|financial|finance' } as const;
 const PART_OF = (name: string): TenderBidPart =>
-  /teknikal|technical/i.test(name) ? 'TEKNIKAL' : /harga|price|sebut\s*harga/i.test(name) ? 'HARGA' : /kewangan|financial|finance/i.test(name) ? 'KEWANGAN' : 'LAIN';
+  /teknikal|technical/i.test(name)
+    ? 'TEKNIKAL'
+    : /harga|price|sebut\s*harga/i.test(name)
+      ? 'HARGA'
+      : /kewangan|financial|finance/i.test(name)
+        ? 'KEWANGAN'
+        : 'LAIN';
 
 /**
  * Reads the papers' text by fixed rules: the closing date and time, the briefing and site visit (and whether they are
@@ -65,7 +76,10 @@ export function readTenderPapers(papers: BotPaper[]): BotRead {
   for (const p of papers) {
     for (const s of sentences(p.text)) {
       const firstDate = datesIn(s)[0]?.date ?? null;
-      if (/(tarikh\s+tutup|ditutup|tutup|closing|tarikh\s+akhir\s+(penghantaran|serahan))/i.test(s) && !/pembelian|beli|taklimat|lawatan|briefing|site visit/i.test(s)) {
+      if (
+        /(tarikh\s+tutup|ditutup|tutup|closing|tarikh\s+akhir\s+(penghantaran|serahan))/i.test(s) &&
+        !/pembelian|beli|taklimat|lawatan|briefing|site visit/i.test(s)
+      ) {
         if (firstDate && !out.closesOn) {
           out.closesOn = firstDate;
           find('Closing date', firstDate, s, p.name);
@@ -89,13 +103,18 @@ export function readTenderPapers(papers: BotPaper[]): BotRead {
         find('Last day to buy the documents', firstDate, s, p.name);
       }
       if (/\b(MOF|Kementerian Kewangan|kod bidang)\b/i.test(s)) {
-        const codes = [...new Set([...(out.record.mofCodes ?? []), ...(s.replace(/(\d{2})\s(\d{2})\s(\d{2})/g, '$1$2$3').match(/\b\d{6}\b/g) ?? [])])].slice(0, 10);
+        const codes = [
+          ...new Set([...(out.record.mofCodes ?? []), ...(s.replace(/(\d{2})\s(\d{2})\s(\d{2})/g, '$1$2$3').match(/\b\d{6}\b/g) ?? [])]),
+        ].slice(0, 10);
         if (codes.length > (out.record.mofCodes ?? []).length) {
           out.record.mofCodes = codes;
           find('MOF codes', codes.join(', '), s, p.name);
         }
       }
-      if (/(tempoh\s+kontrak|tempoh\s+perkhidmatan|contract\s+period|period\s+of\s+contract)/i.test(s) && out.record.contractMonths == null) {
+      if (
+        /(tempoh\s+kontrak|tempoh\s+perkhidmatan|contract\s+period|period\s+of\s+contract)/i.test(s) &&
+        out.record.contractMonths == null
+      ) {
         const m = /(\d{1,3})\s*\(?[a-z\s]*\)?\s*(bulan|months?)/i.exec(s) ?? null;
         const y = /(\d{1,2})\s*\(?[a-z\s]*\)?\s*(tahun|years?)/i.exec(s) ?? null;
         const months = m ? +m[1] : y ? +y[1] * 12 : null;
@@ -104,19 +123,34 @@ export function readTenderPapers(papers: BotPaper[]): BotRead {
           find('Contract months', String(months), s, p.name);
         }
       }
-      if (/bumiputera\s+(sahaja|only)|terhad\s+kepada\s+(syarikat\s+)?bumiputera|taraf\s+bumiputera/i.test(s) && out.record.bumiputeraOnly == null) {
+      if (
+        /bumiputera\s+(sahaja|only)|terhad\s+kepada\s+(syarikat\s+)?bumiputera|taraf\s+bumiputera/i.test(s) &&
+        out.record.bumiputeraOnly == null
+      ) {
         out.record.bumiputeraOnly = true;
         find('Bumiputera only', 'yes', s, p.name);
       }
-      if (/(e-?perolehan|eP\b|peti\s+tender|tender\s+box|serahan\s+tangan|by\s+hand|secara\s+dalam\s+talian|online)/i.test(s) && !out.record.submissionMethod) {
-        const how = /e-?perolehan|eP\b/i.test(s) ? 'ePerolehan online' : /peti\s+tender|tender\s+box/i.test(s) ? 'Tender box by hand' : /serahan\s+tangan|by\s+hand/i.test(s) ? 'By hand' : 'Online';
+      if (
+        /(e-?perolehan|eP\b|peti\s+tender|tender\s+box|serahan\s+tangan|by\s+hand|secara\s+dalam\s+talian|online)/i.test(s) &&
+        !out.record.submissionMethod
+      ) {
+        const how = /e-?perolehan|eP\b/i.test(s)
+          ? 'ePerolehan online'
+          : /peti\s+tender|tender\s+box/i.test(s)
+            ? 'Tender box by hand'
+            : /serahan\s+tangan|by\s+hand/i.test(s)
+              ? 'By hand'
+              : 'Online';
         out.record.submissionMethod = how;
         find('How to submit', how, s, p.name);
       }
       // File names the papers ask for: a name with its file type, as written.
       for (const m of s.matchAll(/["“'‘]?([A-Za-z0-9][A-Za-z0-9 _().&-]{1,78}?\.(?:pdf|docx?|xlsx?|zip))\b["”'’]?/gi)) {
         // A list joins names with "dan", "and", "atau", "serta": those words are not part of the next name.
-        const required = m[1].replace(/\s+/g, ' ').trim().replace(/^((dan|and|atau|or|serta|iaitu|ialah|seperti|berikut)\s+)+/i, '');
+        const required = m[1]
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/^((dan|and|atau|or|serta|iaitu|ialah|seperti|berikut)\s+)+/i, '');
         if (/^(www\.|https?)/i.test(required) || required.length < 5) continue;
         if (out.bidFiles.some((f) => f.required.toLowerCase() === required.toLowerCase())) continue;
         if (out.bidFiles.length >= 30) break;
@@ -147,17 +181,39 @@ export const BOT_FILE_LABEL: Record<BotFileKind, string> = {
 const DRAFT_NOTE = 'Draft made by Prima from its own records. Check every line against the tender papers before it goes in the bid.';
 
 /** Experience list: one line per contract, newest first. Client names and dates only, never our company name. */
-export function experienceLines(contracts: { clientName: string; startOn: IsoDate; endOn: IsoDate; guards: number; sites: number; state: string }[]): string[] {
+export function experienceLines(
+  contracts: { clientName: string; startOn: IsoDate; endOn: IsoDate; guards: number; sites: number; state: string }[],
+): string[] {
   const rows = contracts
     .slice()
     .sort((a, b) => b.startOn.localeCompare(a.startOn))
     .slice(0, 40)
-    .map((c, i) => `${i + 1}. ${c.clientName} | ${c.startOn} to ${c.endOn} | ${c.sites} site${c.sites === 1 ? '' : 's'} | ${c.guards} guard post${c.guards === 1 ? '' : 's'}${c.state === 'active' ? ' | current' : ''}`);
-  return ['SENARAI PENGALAMAN / EXPERIENCE LIST', DRAFT_NOTE, '', 'No. | Client | Period | Sites | Guard posts', ...(rows.length ? rows : ['(no contracts recorded in Prima)'])];
+    .map(
+      (c, i) =>
+        `${i + 1}. ${c.clientName} | ${c.startOn} to ${c.endOn} | ${c.sites} site${c.sites === 1 ? '' : 's'} | ${c.guards} guard post${c.guards === 1 ? '' : 's'}${c.state === 'active' ? ' | current' : ''}`,
+    );
+  return [
+    'SENARAI PENGALAMAN / EXPERIENCE LIST',
+    DRAFT_NOTE,
+    '',
+    'No. | Client | Period | Sites | Guard posts',
+    ...(rows.length ? rows : ['(no contracts recorded in Prima)']),
+  ];
 }
 
 /** Guard strength: counts only, no names or numbers of any person. */
-export function guardLines(s: { guards: number; supervisors: number; officers: number; withCsg: number; withKdnCard: number; local: number; foreign: number; under30: number; from30to45: number; over45: number }): string[] {
+export function guardLines(s: {
+  guards: number;
+  supervisors: number;
+  officers: number;
+  withCsg: number;
+  withKdnCard: number;
+  local: number;
+  foreign: number;
+  under30: number;
+  from30to45: number;
+  over45: number;
+}): string[] {
   return [
     'KEKUATAN DAN KELAYAKAN PENGAWAL / GUARD STRENGTH AND QUALIFICATIONS',
     DRAFT_NOTE,
@@ -173,7 +229,13 @@ export function guardLines(s: { guards: number; supervisors: number; officers: n
 }
 
 /** Operation and supervision plan from the tender record: posts, shifts, patrol, reporting and response. */
-export function operationPlanLines(r: { title: string; dayPosts?: number | null; nightPosts?: number | null; shiftHours?: number | null; contractMonths?: number | null }): string[] {
+export function operationPlanLines(r: {
+  title: string;
+  dayPosts?: number | null;
+  nightPosts?: number | null;
+  shiftHours?: number | null;
+  contractMonths?: number | null;
+}): string[] {
   const day = r.dayPosts ?? null;
   const night = r.nightPosts ?? null;
   const hours = r.shiftHours ?? 12;
@@ -199,7 +261,6 @@ export function botPdf(lines: string[]): string {
 
 // ---------- Gather the bid files (Fauzan, 1 Dec 2026: "helper to rake files") ----------
 
-
 export function dataUrlBytes(dataUrl: string): Uint8Array {
   const b64 = dataUrl.slice(dataUrl.indexOf(',') + 1);
   const bin = atob(b64);
@@ -215,7 +276,12 @@ export function bytesDataUrl(bytes: Uint8Array, mime: string): string {
 }
 
 /** The folder of each part in the gathered pack, in the order the envelopes are usually uploaded. */
-export const PACK_FOLDER: Record<TenderBidPart, string> = { TEKNIKAL: '1 Teknikal', KEWANGAN: '2 Kewangan', HARGA: '3 Harga', LAIN: '4 Lain-lain' };
+export const PACK_FOLDER: Record<TenderBidPart, string> = {
+  TEKNIKAL: '1 Teknikal',
+  KEWANGAN: '2 Kewangan',
+  HARGA: '3 Harga',
+  LAIN: '4 Lain-lain',
+};
 
 /** The ePerolehan portal (public address). Opened in Microsoft Edge on a Windows PC. */
 export const EP_URL = 'https://www.eperolehan.gov.my';
@@ -240,12 +306,17 @@ export async function joinPdfs(files: { name: string; data: string }[]): Promise
     const bytes = dataUrlBytes(f.data);
     total += bytes.length;
     if (total > JOIN_MAX_BYTES) throw new Error(`The files together are over ${JOIN_MAX_BYTES / 1024 / 1024} MB; make them smaller first.`);
-    if (!(bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46)) throw new Error(`"${f.name}" is not a PDF, so it cannot be joined.`);
+    if (!(bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46))
+      throw new Error(`"${f.name}" is not a PDF, so it cannot be joined.`);
     let src;
     try {
       src = await PDFDocument.load(bytes);
     } catch (e) {
-      throw new Error(/encrypt/i.test(String(e)) ? `"${f.name}" is locked with a password; save an unlocked copy first.` : `"${f.name}" could not be read as a PDF.`);
+      throw new Error(
+        /encrypt/i.test(String(e))
+          ? `"${f.name}" is locked with a password; save an unlocked copy first.`
+          : `"${f.name}" could not be read as a PDF.`,
+      );
     }
     const pages = await out.copyPages(src, src.getPageIndices());
     for (const p of pages) out.addPage(p);

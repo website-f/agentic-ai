@@ -1,29 +1,29 @@
-import { AccessDenied } from "./access";
-import { FIN_AUTO } from "./finance";
-import { finActor } from "./finance";
-import { finCovers } from "./finance";
-import { isLead } from "./finance";
-import { requireComment } from "./finance";
-import type { FinActor } from "./finance";
-import type { FinanceDeskService } from "./finance";
-import { guardPayTotals } from "./guard-pay";
-import { periodEnd } from "./payroll";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { GROUP_EMPLOYER_ID } from "./access";
-import type { Store } from "./store";
-import { daysBetween } from "./time";
-import type { FinSettingsValues } from "./types";
-import type { FinSign } from "./types";
-import type { FinStatement } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { User } from "./types";
-import type { TableName } from "./types";
-import type { HomeItem } from "./service";
-import type { HomeLink } from "./service";
+import { AccessDenied } from './access';
+import { FIN_AUTO } from './finance';
+import { finActor } from './finance';
+import { finCovers } from './finance';
+import { isLead } from './finance';
+import { requireComment } from './finance';
+import type { FinActor } from './finance';
+import type { FinanceDeskService } from './finance';
+import { guardPayTotals } from './guard-pay';
+import { periodEnd } from './payroll';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { GROUP_EMPLOYER_ID } from './access';
+import type { Store } from './store';
+import { daysBetween } from './time';
+import type { FinSettingsValues } from './types';
+import type { FinSign } from './types';
+import type { FinStatement } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { User } from './types';
+import type { TableName } from './types';
+import type { HomeItem } from './service';
+import type { HomeLink } from './service';
 
 /*
  * Finance gaps (Fauzan, 23 Nov 2026, Finance study "Finance department in Prima: how it works and gaps"):
@@ -80,13 +80,20 @@ export interface FinSettingsConfirmation {
 export const FIN_CONFIRM_BY: IsoDate = '2027-01-18';
 
 /** Whether the settings in force have been confirmed by the FD or the CEO since they last changed. */
-export function finSettingsConfirmedNow(group: Pick<FinStatus, 'settingsConfirmed'> | null | undefined, values: FinSettingsValues): FinSettingsConfirmation | null {
+export function finSettingsConfirmedNow(
+  group: Pick<FinStatus, 'settingsConfirmed'> | null | undefined,
+  values: FinSettingsValues,
+): FinSettingsConfirmation | null {
   const last = (group?.settingsConfirmed ?? []).at(-1);
   if (!last) return null;
   return JSON.stringify(sortKeys(last.values)) === JSON.stringify(sortKeys(values)) ? last : null;
 }
 function sortKeys(v: object): Record<string, unknown> {
-  return Object.fromEntries(Object.keys(v).sort().map((k) => [k, (v as Record<string, unknown>)[k]]));
+  return Object.fromEntries(
+    Object.keys(v)
+      .sort()
+      .map((k) => [k, (v as Record<string, unknown>)[k]]),
+  );
 }
 
 // ---------- D2, B1, B2: payouts ----------
@@ -126,7 +133,12 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 /** Looks for each paid payout on the loaded statements of the account it was paid from (exact amount, within the match window). */
-export function finMatchPayouts(payouts: FinPayout[], statements: FinStatement[], s: Pick<FinSettingsValues, 'matchDays'>, at: IsoDateTime) {
+export function finMatchPayouts(
+  payouts: FinPayout[],
+  statements: FinStatement[],
+  s: Pick<FinSettingsValues, 'matchDays'>,
+  at: IsoDateTime,
+) {
   const sts = statements.map((st) => ({ ...st, lines: [...st.lines] }));
   let found = 0;
   const seenIds = new Set(sts.flatMap((st) => st.lines.flatMap((l) => (l.match?.kind === 'payout' ? [l.match.payoutId] : []))));
@@ -136,7 +148,13 @@ export function finMatchPayouts(payouts: FinPayout[], statements: FinStatement[]
     for (const st of sts)
       if (st.bankId === p.bankId)
         st.lines.forEach((l, i) => {
-          if (!l.match && l.amount < 0 && Math.abs(-l.amount - p.amount) < 0.005 && Math.abs(daysBetween(p.paid!.on, l.date)) <= s.matchDays) cands.push({ st, i });
+          if (
+            !l.match &&
+            l.amount < 0 &&
+            Math.abs(-l.amount - p.amount) < 0.005 &&
+            Math.abs(daysBetween(p.paid!.on, l.date)) <= s.matchDays
+          )
+            cands.push({ st, i });
         });
     const key = norm(p.paid.ref);
     const byRef = key.length >= 4 ? cands.filter(({ st, i }) => norm(`${st.lines[i].ref} ${st.lines[i].description}`).includes(key)) : [];
@@ -165,7 +183,10 @@ export function finPayoutsUnseen(f: Pick<FinStatus, 'payouts' | 'statements'>, p
 }
 
 /** The month-end close lines for payouts (B1) and payroll journals (B2), from Prima's own records. */
-export function finPayoutExceptions(f: Pick<FinStatus, 'payouts' | 'statements' | 'banks'>, period: string): { key: string; text: string }[] {
+export function finPayoutExceptions(
+  f: Pick<FinStatus, 'payouts' | 'statements' | 'banks'>,
+  period: string,
+): { key: string; text: string }[] {
   const out: { key: string; text: string }[] = [];
   const end = periodEnd(period);
   const bankName = (id: Id) => {
@@ -173,11 +194,22 @@ export function finPayoutExceptions(f: Pick<FinStatus, 'payouts' | 'statements' 
     return b ? `${b.bank} ${b.accountMasked}` : 'the paying account';
   };
   for (const p of finPayoutsUnseen(f, period))
-    out.push({ key: `payout:${p.id}`, text: `${p.label} RM${p.amount.toFixed(2)} recorded paid on ${p.paid!.on} (ref ${p.paid!.ref}) is not on the ${bankName(p.bankId)} statement` });
+    out.push({
+      key: `payout:${p.id}`,
+      text: `${p.label} RM${p.amount.toFixed(2)} recorded paid on ${p.paid!.on} (ref ${p.paid!.ref}) is not on the ${bankName(p.bankId)} statement`,
+    });
   for (const p of f.payouts ?? []) {
     if (!FIN_PAYROLL_SOURCES.includes(p.source) || !p.paid || p.paid.on > end || p.paid.on.slice(0, 7) !== period) continue;
-    if (!p.journal) out.push({ key: `journal:${p.id}`, text: `${p.label} was paid but its journal is not posted in SQL Account (enter the journal number)` });
-    else if (!p.journal.checked) out.push({ key: `journal:${p.id}`, text: `${p.label}: journal ${p.journal.no} is waiting for someone else to check it in SQL Account` });
+    if (!p.journal)
+      out.push({
+        key: `journal:${p.id}`,
+        text: `${p.label} was paid but its journal is not posted in SQL Account (enter the journal number)`,
+      });
+    else if (!p.journal.checked)
+      out.push({
+        key: `journal:${p.id}`,
+        text: `${p.label}: journal ${p.journal.no} is waiting for someone else to check it in SQL Account`,
+      });
   }
   for (const p of f.payouts ?? [])
     if (!p.paid && p.prepared.at.slice(0, 10) <= end && p.prepared.at.slice(0, 7) === period)
@@ -220,27 +252,62 @@ export class FinancePayoutsService {
     if (source === 'staff_pay') {
       const r = await store.get('staffPayRuns', sourceId);
       if (!r || r.stage !== 'coo_approved') return null;
-      return { source, sourceId, companyId: r.companyId, label: `${FIN_PAYOUT_LABEL.staff_pay} ${r.period}`, amount: r2(r.lines.reduce((n, l) => n + l.net, 0)), excluded: [] };
+      return {
+        source,
+        sourceId,
+        companyId: r.companyId,
+        label: `${FIN_PAYOUT_LABEL.staff_pay} ${r.period}`,
+        amount: r2(r.lines.reduce((n, l) => n + l.net, 0)),
+        excluded: [],
+      };
     }
     if (source === 'guard_pay') {
       const r = await store.get('guardPayRuns', sourceId);
       if (!r || r.stage !== 'approved' || r.trial) return null;
       const cash = new Set((r.cash ?? []).filter((c) => c.decision?.give).map((c) => c.personId));
-      return { source, sourceId, companyId: r.companyId, label: `${FIN_PAYOUT_LABEL.guard_pay} ${r.period}`, amount: guardPayTotals(r.lines.filter((l) => !cash.has(l.personId))).net, excluded: [] };
+      return {
+        source,
+        sourceId,
+        companyId: r.companyId,
+        label: `${FIN_PAYOUT_LABEL.guard_pay} ${r.period}`,
+        amount: guardPayTotals(r.lines.filter((l) => !cash.has(l.personId))).net,
+        excluded: [],
+      };
     }
     if (source === 'staff_claim') {
       const c = await store.get('staffClaims', sourceId);
       if (!c || c.status !== 'approved' || c.paid) return null;
-      return { source, sourceId, companyId: c.companyId, label: `${FIN_PAYOUT_LABEL.staff_claim}: ${c.personName}, ${c.kind.toLowerCase()} ${c.date}`, amount: r2(c.allowed), excluded: [c.userId] };
+      return {
+        source,
+        sourceId,
+        companyId: c.companyId,
+        label: `${FIN_PAYOUT_LABEL.staff_claim}: ${c.personName}, ${c.kind.toLowerCase()} ${c.date}`,
+        amount: r2(c.allowed),
+        excluded: [c.userId],
+      };
     }
     if (source === 'guard_advance') {
       const a = await store.get('guardPayAdvances', sourceId);
       if (!a || a.status !== 'approved') return null;
-      return { source, sourceId, companyId: a.companyId, label: `${FIN_PAYOUT_LABEL.guard_advance} ${a.period}, ${a.staffNo}`, amount: r2(a.amount), excluded: [] };
+      return {
+        source,
+        sourceId,
+        companyId: a.companyId,
+        label: `${FIN_PAYOUT_LABEL.guard_advance} ${a.period}, ${a.staffNo}`,
+        amount: r2(a.amount),
+        excluded: [],
+      };
     }
     const l = await store.get('guardLoans', sourceId);
     if (!l || l.status !== 'approved') return null;
-    return { source, sourceId, companyId: l.companyId, label: `${l.kind === 'loan' ? 'Guard loan' : 'Guard advance'}, ${l.staffNo}`, amount: r2(l.amount), excluded: [] };
+    return {
+      source,
+      sourceId,
+      companyId: l.companyId,
+      label: `${l.kind === 'loan' ? 'Guard loan' : 'Guard advance'}, ${l.staffNo}`,
+      amount: r2(l.amount),
+      excluded: [],
+    };
   }
 
   private isSource(v: unknown): v is FinPayoutSource {
@@ -266,9 +333,26 @@ export class FinancePayoutsService {
       const list = f.payouts ?? [];
       const have = list.find((p) => p.id === id);
       if (have?.paid) throw new BadRequest('This payout is already recorded paid.');
-      const row: FinPayout = { id, source, sourceId, label: pay.label, amount: pay.amount, bankId: bank.id, prepared: this.sign(user, note), paid: null, seen: null, journal: null };
+      const row: FinPayout = {
+        id,
+        source,
+        sourceId,
+        label: pay.label,
+        amount: pay.amount,
+        bankId: bank.id,
+        prepared: this.sign(user, note),
+        paid: null,
+        seen: null,
+        journal: null,
+      };
       await tx.update('finStatus', f.id, { payouts: [...list.filter((p) => p.id !== id), row].slice(-600) });
-      await this.desk.log(tx, user, f, 'finance.payout.prepared', `${pay.label} RM${pay.amount.toFixed(2)} prepared for payment from ${bank.bank} ${bank.accountMasked}${have ? ' (prepared again)' : ''}${note ? `: ${note}` : ''}`);
+      await this.desk.log(
+        tx,
+        user,
+        f,
+        'finance.payout.prepared',
+        `${pay.label} RM${pay.amount.toFixed(2)} prepared for payment from ${bank.bank} ${bank.accountMasked}${have ? ' (prepared again)' : ''}${note ? `: ${note}` : ''}`,
+      );
       return row;
     });
   }
@@ -287,22 +371,38 @@ export class FinancePayoutsService {
     if (!(await tx.get('companies', pay.companyId)) && !(await tx.get('finStatus', `fin-${pay.companyId}`))) return null;
     const a = await this.desk.actorFor(user, tx);
     const f = await this.desk.row(tx, user, a, pay.companyId);
-    if (!finLeaderFor(a, f)) throw new AccessDenied('view', "(the company's Finance team leader, an Account Manager the FD delegated as leader, the Finance Director or the CEO records a payout paid)");
+    if (!finLeaderFor(a, f))
+      throw new AccessDenied(
+        'view',
+        "(the company's Finance team leader, an Account Manager the FD delegated as leader, the Finance Director or the CEO records a payout paid)",
+      );
     if (pay.excluded.includes(user.id)) throw new BadRequest('Another person pays your own claim.');
     const id = finPayoutId(source, sourceId);
     const list = f.payouts ?? [];
     const p = list.find((x) => x.id === id);
-    if (!p) throw new BadRequest('A Finance person prepares the payment first (Finance > Checks > Paying out > Salary and claim payouts), then someone else records it paid.');
+    if (!p)
+      throw new BadRequest(
+        'A Finance person prepares the payment first (Finance > Checks > Paying out > Salary and claim payouts), then someone else records it paid.',
+      );
     if (p.paid) throw new BadRequest('This payout is already recorded paid.');
     if (p.prepared.byId === user.id) throw new BadRequest('Someone other than the person who prepared the payment records it paid.');
-    if (Math.abs(p.amount - pay.amount) >= 0.005) throw new BadRequest(`The amount changed since it was prepared (RM${p.amount.toFixed(2)}, now RM${pay.amount.toFixed(2)}): prepare it again.`);
+    if (Math.abs(p.amount - pay.amount) >= 0.005)
+      throw new BadRequest(
+        `The amount changed since it was prepared (RM${p.amount.toFixed(2)}, now RM${pay.amount.toFixed(2)}): prepare it again.`,
+      );
     const paid = { ...this.sign(user), ref, on };
     let next = list.map((x) => (x.id === id ? { ...x, paid } : x));
     const s = await this.desk.settings(tx);
     const m = finMatchPayouts(next, f.statements ?? [], s, this.now());
     next = m.payouts;
     await tx.update('finStatus', f.id, { payouts: next, ...(m.found ? { statements: m.statements } : {}) });
-    await this.desk.log(tx, user, f, 'finance.payout.paid', `${p.label} RM${p.amount.toFixed(2)} recorded paid on ${on}, bank reference ${ref}${m.found ? ', found on the bank statement' : ''}`);
+    await this.desk.log(
+      tx,
+      user,
+      f,
+      'finance.payout.paid',
+      `${p.label} RM${p.amount.toFixed(2)} recorded paid on ${on}, bank reference ${ref}${m.found ? ', found on the bank statement' : ''}`,
+    );
     return next.find((x) => x.id === id)!;
   }
 
@@ -320,14 +420,17 @@ export class FinancePayoutsService {
       let summary: string;
       if (action === 'enter') {
         const no = typeof input.no === 'string' ? input.no.trim().slice(0, 40) : '';
-        if (!/^[A-Za-z0-9][A-Za-z0-9\-/.]{1,39}$/.test(no)) throw new BadRequest('Type the SQL Account journal number (letters, digits, - / . only).');
+        if (!/^[A-Za-z0-9][A-Za-z0-9\-/.]{1,39}$/.test(no))
+          throw new BadRequest('Type the SQL Account journal number (letters, digits, - / . only).');
         if (p.journal?.checked) throw new BadRequest('The journal is already checked.');
         journal = { no, entered: this.sign(user), checked: null };
         summary = `${p.label}: SQL Account journal ${no} entered; waits for a second person's check`;
       } else {
         if (!p.journal || p.journal.checked) throw new BadRequest('No journal is waiting for a check.');
-        if (p.journal.entered.byId === user.id) throw new BadRequest('Someone other than the person who entered the journal number checks it.');
-        if (!(isLead(a) || a.kind === 'leader' || a.kind === 'deputy')) throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO checks)');
+        if (p.journal.entered.byId === user.id)
+          throw new BadRequest('Someone other than the person who entered the journal number checks it.');
+        if (!(isLead(a) || a.kind === 'leader' || a.kind === 'deputy'))
+          throw new AccessDenied('view', '(the deputy, the team leader, the Finance Director or the CEO checks)');
         const comment = requireComment(input.comment, 'check the journal (how you checked it)');
         journal = { ...p.journal, checked: this.sign(user, comment) };
         summary = `${p.label}: SQL Account journal ${p.journal.no} checked: ${comment}`;
@@ -351,11 +454,29 @@ export class FinancePayoutsService {
       }
     };
     const own = { companyId: [companyId] };
-    await add('staff_pay', (await this.store.list('staffPayRuns', own)).filter((r) => r.stage === 'coo_approved').map((r) => r.id));
-    await add('staff_claim', (await this.store.list('staffClaims', own)).filter((c) => c.status === 'approved' && !c.paid).map((c) => c.id));
-    if (await hasTable(this.store, 'guardPayRuns')) await add('guard_pay', (await this.store.list('guardPayRuns', own)).filter((r) => r.stage === 'approved' && !r.trial).map((r) => r.id));
-    if (await hasTable(this.store, 'guardPayAdvances')) await add('guard_advance', (await this.store.list('guardPayAdvances', own)).filter((x) => x.status === 'approved').map((x) => x.id));
-    if (await hasTable(this.store, 'guardLoans')) await add('guard_loan', (await this.store.list('guardLoans', own)).filter((x) => x.status === 'approved').map((x) => x.id));
+    await add(
+      'staff_pay',
+      (await this.store.list('staffPayRuns', own)).filter((r) => r.stage === 'coo_approved').map((r) => r.id),
+    );
+    await add(
+      'staff_claim',
+      (await this.store.list('staffClaims', own)).filter((c) => c.status === 'approved' && !c.paid).map((c) => c.id),
+    );
+    if (await hasTable(this.store, 'guardPayRuns'))
+      await add(
+        'guard_pay',
+        (await this.store.list('guardPayRuns', own)).filter((r) => r.stage === 'approved' && !r.trial).map((r) => r.id),
+      );
+    if (await hasTable(this.store, 'guardPayAdvances'))
+      await add(
+        'guard_advance',
+        (await this.store.list('guardPayAdvances', own)).filter((x) => x.status === 'approved').map((x) => x.id),
+      );
+    if (await hasTable(this.store, 'guardLoans'))
+      await add(
+        'guard_loan',
+        (await this.store.list('guardLoans', own)).filter((x) => x.status === 'approved').map((x) => x.id),
+      );
     const payouts = f.payouts ?? [];
     const unseen = new Set(finPayoutsUnseen(f).map((p) => p.id));
     const acts = a.kind !== 'viewer' && a.kind !== 'coo';
@@ -367,7 +488,12 @@ export class FinancePayoutsService {
           ...w,
           prepared: p ? { by: p.prepared.by, at: p.prepared.at, bankId: p.bankId, note: p.prepared.comment, amount: p.amount } : null,
           mayPrepare: acts && !w.excluded.includes(user.id),
-          mayRecord: !!p && p.prepared.byId !== user.id && finLeaderFor(a, f) && !w.excluded.includes(user.id) && Math.abs(p.amount - w.amount) < 0.005,
+          mayRecord:
+            !!p &&
+            p.prepared.byId !== user.id &&
+            finLeaderFor(a, f) &&
+            !w.excluded.includes(user.id) &&
+            Math.abs(p.amount - w.amount) < 0.005,
         };
       }),
       paid: payouts
@@ -377,7 +503,11 @@ export class FinancePayoutsService {
           ...p,
           notSeen: unseen.has(p.id),
           mayEnterJournal: acts && FIN_PAYROLL_SOURCES.includes(p.source) && !p.journal?.checked,
-          mayCheckJournal: !!p.journal && !p.journal.checked && p.journal.entered.byId !== user.id && (isLead(a) || a.kind === 'leader' || a.kind === 'deputy'),
+          mayCheckJournal:
+            !!p.journal &&
+            !p.journal.checked &&
+            p.journal.entered.byId !== user.id &&
+            (isLead(a) || a.kind === 'leader' || a.kind === 'deputy'),
         })),
       rule: 'One Finance person prepares the payment (the account it goes from); another, at team leader level, records it paid with the bank reference. Prima then looks for it on the bank statement. A paid payroll needs its SQL Account journal number, checked by someone else, before the month closes.',
     };
@@ -386,7 +516,7 @@ export class FinancePayoutsService {
   /** Counts for Finance's home: payouts to prepare or record, not seen on the statement, and journals waiting. */
   async counts(user: User): Promise<{ toPrepare: number; toRecord: number; notSeen: number; journals: number } | null> {
     const base = finActor(user);
-    if (!base || base.kind === 'viewer' && !base.am) return null;
+    if (!base || (base.kind === 'viewer' && !base.am)) return null;
     const a = await this.desk.actorFor(user);
     if (a.kind === 'viewer' || a.kind === 'coo') return null;
     const ids = await this.desk.companies(user);
@@ -402,24 +532,66 @@ export class FinancePayoutsService {
     const mine = new Set(rows.map((f) => f.companyId));
     let toPrepare = 0;
     const prepared = new Set(rows.flatMap((f) => (f.payouts ?? []).filter((p) => !p.paid).map((p) => p.id)));
-    const runs = (await this.store.list('staffPayRuns', { companyId: [...mine] })).filter((r) => r.stage === 'coo_approved' && mine.has(r.companyId));
-    const claims = (await this.store.list('staffClaims', { companyId: [...mine] })).filter((c) => c.status === 'approved' && !c.paid && mine.has(c.companyId) && c.userId !== user.id);
-    toPrepare += runs.filter((r) => !prepared.has(finPayoutId('staff_pay', r.id))).length + claims.filter((c) => !prepared.has(finPayoutId('staff_claim', c.id))).length;
+    const runs = (await this.store.list('staffPayRuns', { companyId: [...mine] })).filter(
+      (r) => r.stage === 'coo_approved' && mine.has(r.companyId),
+    );
+    const claims = (await this.store.list('staffClaims', { companyId: [...mine] })).filter(
+      (c) => c.status === 'approved' && !c.paid && mine.has(c.companyId) && c.userId !== user.id,
+    );
+    toPrepare +=
+      runs.filter((r) => !prepared.has(finPayoutId('staff_pay', r.id))).length +
+      claims.filter((c) => !prepared.has(finPayoutId('staff_claim', c.id))).length;
     if (await hasTable(this.store, 'guardPayRuns'))
-      toPrepare += (await this.store.list('guardPayRuns', { companyId: [...mine] })).filter((r) => r.stage === 'approved' && !r.trial && mine.has(r.companyId) && !prepared.has(finPayoutId('guard_pay', r.id))).length;
+      toPrepare += (await this.store.list('guardPayRuns', { companyId: [...mine] })).filter(
+        (r) => r.stage === 'approved' && !r.trial && mine.has(r.companyId) && !prepared.has(finPayoutId('guard_pay', r.id)),
+      ).length;
     return { toPrepare, toRecord, notSeen, journals };
   }
 }
 
 /** Finance home items for payouts (D2, B1, B2) and the FD's confirmation (D3). */
-export async function finPayoutHomeItems(svc: FinancePayoutsService, desk: FinanceDeskService, store: Store, user: User, today: IsoDate): Promise<HomeItem[]> {
+export async function finPayoutHomeItems(
+  svc: FinancePayoutsService,
+  desk: FinanceDeskService,
+  store: Store,
+  user: User,
+  today: IsoDate,
+): Promise<HomeItem[]> {
   const items: HomeItem[] = [];
   const go: HomeLink = { view: 'finance', tab: 'checks', section: 'out' };
   const c = await svc.counts(user).catch(() => null);
-  if (c?.toRecord) items.push({ tone: 'warn', tag: 'Finance', title: `${c.toRecord} salary or claim payout(s) prepared, to record paid`, detail: 'Pay in the bank portal, then record the bank reference. Someone other than the preparer records it.', go });
-  if (c?.toPrepare) items.push({ tone: 'warn', tag: 'Finance', title: `${c.toPrepare} approved payroll or claim(s) to prepare for payment`, detail: 'Pick the account it is paid from; another person records it paid', go });
-  if (c?.notSeen) items.push({ tone: 'crit', tag: 'Finance', title: `${c.notSeen} payout(s) recorded paid but not on the bank statement`, detail: 'Salary, claim, advance or loan: check the bank reference and the account', go: { view: 'finance', tab: 'checks', section: 'bank' } });
-  if (c?.journals) items.push({ tone: 'warn', tag: 'Finance', title: `${c.journals} paid payroll(s) without a checked SQL Account journal`, detail: 'Enter the journal number; someone else checks it. The month cannot close without it.', go });
+  if (c?.toRecord)
+    items.push({
+      tone: 'warn',
+      tag: 'Finance',
+      title: `${c.toRecord} salary or claim payout(s) prepared, to record paid`,
+      detail: 'Pay in the bank portal, then record the bank reference. Someone other than the preparer records it.',
+      go,
+    });
+  if (c?.toPrepare)
+    items.push({
+      tone: 'warn',
+      tag: 'Finance',
+      title: `${c.toPrepare} approved payroll or claim(s) to prepare for payment`,
+      detail: 'Pick the account it is paid from; another person records it paid',
+      go,
+    });
+  if (c?.notSeen)
+    items.push({
+      tone: 'crit',
+      tag: 'Finance',
+      title: `${c.notSeen} payout(s) recorded paid but not on the bank statement`,
+      detail: 'Salary, claim, advance or loan: check the bank reference and the account',
+      go: { view: 'finance', tab: 'checks', section: 'bank' },
+    });
+  if (c?.journals)
+    items.push({
+      tone: 'warn',
+      tag: 'Finance',
+      title: `${c.journals} paid payroll(s) without a checked SQL Account journal`,
+      detail: 'Enter the journal number; someone else checks it. The month cannot close without it.',
+      go,
+    });
   const a = await desk.actorOrNull(user).catch(() => null);
   if (a && isLead(a)) {
     const row = await store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
@@ -452,9 +624,11 @@ export async function finSetAmDelegation(
   if (!isLead(a)) throw new AccessDenied('view', '(only the Finance Director or the CEO delegates to the Account Manager)');
   const comment = requireComment(input.comment, 'delegate (what and why)');
   const target = typeof input.userId === 'string' ? await tx.get('users', input.userId) : null;
-  if (!target || target.department !== 'finance' || !target.financeAccountManager || target.integration) throw new NotFound('Account Manager');
+  if (!target || target.department !== 'finance' || !target.financeAccountManager || target.integration)
+    throw new NotFound('Account Manager');
   const level = input.level;
-  if (typeof level !== 'string' || !(FIN_AM_LEVELS as string[]).includes(level)) throw new BadRequest('Pick what the Account Manager may do.');
+  if (typeof level !== 'string' || !(FIN_AM_LEVELS as string[]).includes(level))
+    throw new BadRequest('Pick what the Account Manager may do.');
   let companies: Id[] | null = null;
   if (input.companies != null && input.companies !== 'all') {
     if (!Array.isArray(input.companies) || !input.companies.length) throw new BadRequest('Pick the companies, or every company.');
@@ -486,7 +660,11 @@ export async function finSetAmDelegation(
     action: 'finance.am.delegate',
     entity: 'fin_status',
     entityId: id,
-    summary: `Account Manager ${target.name}: ${FIN_AM_LEVEL_LABEL[level as FinAmLevel]}, ${companies ? `${companies.length} compan${companies.length === 1 ? 'y' : 'ies'} (${companies.join(', ')})` : 'every company'}. ${comment}`.slice(0, 900),
+    summary:
+      `Account Manager ${target.name}: ${FIN_AM_LEVEL_LABEL[level as FinAmLevel]}, ${companies ? `${companies.length} compan${companies.length === 1 ? 'y' : 'ies'} (${companies.join(', ')})` : 'every company'}. ${comment}`.slice(
+        0,
+        900,
+      ),
   });
   return next;
 }

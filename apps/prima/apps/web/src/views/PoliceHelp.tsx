@@ -1,6 +1,6 @@
 import { Select } from '../SearchSelect';
 import { Help } from '../help';
-import { useState } from "react";
+import { useState } from 'react';
 import {
   POLICE_HELP_GUIDE,
   POLICE_HELP_KIND_LABEL,
@@ -10,47 +10,37 @@ import {
   type PoliceHelpReason,
   type PoliceHelpStep,
   type ProofInput,
-} from "@prima/core";
-import { api, type PoliceHelpBoard } from "../api";
-import { myName } from "../office-access";
-import { useApp } from "../App";
-import {
-  Chip,
-  Drawer,
-  ErrorNotice,
-  Loading,
-  Sev,
-  dateTimeLabel,
-  useAction,
-  useLoad,
-  type Tone,
-} from "../ui";
-import { ProofPicker } from "./Proof";
-import { DataTable, type DtColumn } from "../DataTable";
+} from '@prima/core';
+import { api, type PoliceHelpBoard } from '../api';
+import { myName } from '../office-access';
+import { useApp } from '../App';
+import { Chip, Drawer, ErrorNotice, Loading, Sev, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
+import { ProofPicker } from './Proof';
+import { DataTable, type DtColumn } from '../DataTable';
 
 // Police call or visit help (Fauzan, 3 Nov 2026). The company asks, Arms Control sends someone and records what
 // happened with proof, the company confirms. CMS and arms leaders watch read-only. The guide is read-only text.
 
-type Row = PoliceHelpBoard["rows"][number];
+type Row = PoliceHelpBoard['rows'][number];
 
 const STEP_TONE: Record<PoliceHelpStep, Tone> = {
-  asked: "warn",
-  assigned: "info",
-  helped: "info",
-  confirmed: "ok",
-  withdrawn: "neutral",
+  asked: 'warn',
+  assigned: 'info',
+  helped: 'info',
+  confirmed: 'ok',
+  withdrawn: 'neutral',
 };
 
-const isOpen = (r: Row) => r.help.step === "asked" || r.help.step === "assigned" || r.help.step === "helped";
+const isOpen = (r: Row) => r.help.step === 'asked' || r.help.step === 'assigned' || r.help.step === 'helped';
 
 /** P107: the requests' columns (the old table: severity, request with its notes, helper, step). */
 const POLICE_COLUMNS: DtColumn<Row>[] = [
-  { id: "sev", label: "Sev", value: (r) => r.severity, render: (r) => <Sev s={r.severity} />, width: "4.5rem" },
+  { id: 'sev', label: 'Sev', value: (r) => r.severity, render: (r) => <Sev s={r.severity} />, width: '4.5rem' },
   {
-    id: "request",
-    label: "Request",
+    id: 'request',
+    label: 'Request',
     value: (r) => `${POLICE_HELP_KIND_LABEL[r.help.kind].en} · ${POLICE_HELP_REASON_LABEL[r.help.reason].en}`,
-    phone: "title",
+    phone: 'title',
     sort: false,
     render: (r) => (
       <>
@@ -59,7 +49,7 @@ const POLICE_COLUMNS: DtColumn<Row>[] = [
         </div>
         <div className="muted small">
           <span className="mono">{r.ref}</span> · {r.companyName} · {r.help.policeUnit}
-          {r.help.expectedAt ? ` · visit ${dateTimeLabel(r.help.expectedAt)}` : ""}
+          {r.help.expectedAt ? ` · visit ${dateTimeLabel(r.help.expectedAt)}` : ''}
         </div>
         <div className="small">{r.help.asked}</div>
         <div className="muted small">
@@ -68,7 +58,7 @@ const POLICE_COLUMNS: DtColumn<Row>[] = [
         {r.help.outcome && (
           <div className="small">
             Outcome: {r.help.outcome.note}
-            {r.help.outcome.followUp ? ` Follow-up: ${r.help.outcome.followUp}` : ""}
+            {r.help.outcome.followUp ? ` Follow-up: ${r.help.outcome.followUp}` : ''}
           </div>
         )}
         {r.help.returns.length > 0 && (
@@ -80,17 +70,17 @@ const POLICE_COLUMNS: DtColumn<Row>[] = [
     ),
   },
   {
-    id: "helper",
-    label: "Helper",
-    value: (r) => r.help.helper?.name ?? "",
+    id: 'helper',
+    label: 'Helper',
+    value: (r) => r.help.helper?.name ?? '',
     hideBelow: 900,
     render: (r) =>
       r.help.helper ? (
         <>
           <div>{r.help.helper.name}</div>
           <div className="muted small">
-            {r.help.helper.phone} · {r.help.helper.how === "ON_SITE" ? "going there" : "by phone"}
-            {r.help.helper.eta ? `, by ${dateTimeLabel(r.help.helper.eta)}` : ""}
+            {r.help.helper.phone} · {r.help.helper.how === 'ON_SITE' ? 'going there' : 'by phone'}
+            {r.help.helper.eta ? `, by ${dateTimeLabel(r.help.helper.eta)}` : ''}
           </div>
         </>
       ) : (
@@ -98,30 +88,37 @@ const POLICE_COLUMNS: DtColumn<Row>[] = [
       ),
   },
   {
-    id: "step",
-    label: "Step",
+    id: 'step',
+    label: 'Step',
     value: (r) => POLICE_HELP_STEP_LABEL[r.help.step],
     translate: true,
     render: (r) => (
-      <div className="row" style={{ gap: 4, flexWrap: "wrap" }}>
+      <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
         <Chip tone={STEP_TONE[r.help.step]}>{POLICE_HELP_STEP_LABEL[r.help.step]}</Chip>
         {r.late && <Chip tone="crit">Late</Chip>}
       </div>
     ),
   },
-  { id: "opened", label: "Asked", value: (r) => r.openedAt, sort: "date", phone: "hidden", hideBelow: 1200, render: (r) => dateTimeLabel(r.openedAt) },
+  {
+    id: 'opened',
+    label: 'Asked',
+    value: (r) => r.openedAt,
+    sort: 'date',
+    phone: 'hidden',
+    hideBelow: 1200,
+    render: (r) => dateTimeLabel(r.openedAt),
+  },
 ];
 
 /** "2026-11-05T10:00" from a datetime-local input, as Malaysian time. */
 const fromLocal = (v: string) => (v ? `${v}:00+08:00` : null);
 
 /** Who the board is for decides the words at the top. */
-const INTRO: Record<PoliceHelpBoard["role"], string> = {
+const INTRO: Record<PoliceHelpBoard['role'], string> = {
   asker:
-    "Police phoned or are coming to check the armoury? Ask Arms Control. They will call you and send someone to help you speak with the police.",
-  arms: "Companies asking for help with a police call or visit. Name a helper, then record what happened with proof. The company confirms.",
-  monitor:
-    "Police calls and visits the companies asked Arms Control to help with. View only.",
+    'Police phoned or are coming to check the armoury? Ask Arms Control. They will call you and send someone to help you speak with the police.',
+  arms: 'Companies asking for help with a police call or visit. Name a helper, then record what happened with proof. The company confirms.',
+  monitor: 'Police calls and visits the companies asked Arms Control to help with. View only.',
 };
 
 export function PoliceHelpPanel({ title = true }: { title?: boolean }) {
@@ -130,7 +127,7 @@ export function PoliceHelpPanel({ title = true }: { title?: boolean }) {
   const [guide, setGuide] = useState(false);
   const [open, setOpen] = useState<{
     row: Row;
-    what: "assign" | "outcome" | "answer" | "withdraw";
+    what: 'assign' | 'outcome' | 'answer' | 'withdraw';
   } | null>(null);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="police help" />;
@@ -139,33 +136,23 @@ export function PoliceHelpPanel({ title = true }: { title?: boolean }) {
       {title && (
         <div className="panel-head">
           <h2>Police call or visit help</h2>
-          <span className="muted small">
-            Bantuan panggilan atau lawatan polis
-          </span>
+          <span className="muted small">Bantuan panggilan atau lawatan polis</span>
         </div>
       )}
       <div className="panel-body">
         <p className="muted" style={{ marginTop: 0 }}>
           {INTRO[data.role]}
         </p>
-        <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
-          {data.role === "asker" && (
+        <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+          {data.role === 'asker' && (
             <button className="btn btn-primary" onClick={() => setAsking(true)}>
               Ask Arms Control for help · Minta bantuan
             </button>
           )}
-          <button
-            className="btn"
-            aria-expanded={guide}
-            onClick={() => setGuide(!guide)}
-          >
-            {guide ? "Hide guide" : "What to say and show · Panduan"}
+          <button className="btn" aria-expanded={guide} onClick={() => setGuide(!guide)}>
+            {guide ? 'Hide guide' : 'What to say and show · Panduan'}
           </button>
-          {data.counts.late > 0 && (
-            <Chip tone="crit">
-              {data.counts.late} waiting past the time for a helper
-            </Chip>
-          )}
+          {data.counts.late > 0 && <Chip tone="crit">{data.counts.late} waiting past the time for a helper</Chip>}
         </div>
         {guide && <GuideCard />}
       </div>
@@ -176,63 +163,53 @@ export function PoliceHelpPanel({ title = true }: { title?: boolean }) {
           details
           label="Police call or visit help"
           stateKey="police.help"
-          defaults={{ f: { open: "open" } }}
+          defaults={{ f: { open: 'open' } }}
           rows={data.rows}
           rowKey={(r) => r.id}
           searchPlaceholder="Find a ref, company or police unit"
-          rowTone={(r) => (r.late ? "crit" : undefined)}
+          rowTone={(r) => (r.late ? 'crit' : undefined)}
           empty={<div className="empty">No police help requests.</div>}
           columns={POLICE_COLUMNS}
           filters={[
             {
-              id: "open",
-              label: "Show",
-              value: (r) => (isOpen(r) ? "open" : "done"),
+              id: 'open',
+              label: 'Show',
+              value: (r) => (isOpen(r) ? 'open' : 'done'),
               options: [
-                { value: "open", label: "Open" },
-                { value: "done", label: "Done or withdrawn" },
+                { value: 'open', label: 'Open' },
+                { value: 'done', label: 'Done or withdrawn' },
               ],
             },
-            { id: "sev", label: "Severity", value: (r) => r.severity },
-            { id: "kind", label: "Kind", value: (r) => r.help.kind, optionLabel: (v) => POLICE_HELP_KIND_LABEL[v as PoliceHelpKind]?.en ?? v },
-            { id: "company", label: "Company", value: (r) => r.companyName },
+            { id: 'sev', label: 'Severity', value: (r) => r.severity },
+            {
+              id: 'kind',
+              label: 'Kind',
+              value: (r) => r.help.kind,
+              optionLabel: (v) => POLICE_HELP_KIND_LABEL[v as PoliceHelpKind]?.en ?? v,
+            },
+            { id: 'company', label: 'Company', value: (r) => r.companyName },
           ]}
           actions={(r) => [
-            { label: r.help.helper ? "Change helper" : "Assign helper", onClick: () => setOpen({ row: r, what: "assign" }), hidden: !r.can.assign },
-            { label: "Record help given", onClick: () => setOpen({ row: r, what: "outcome" }), hidden: !r.can.outcome },
-            { label: "Confirm or send back", onClick: () => setOpen({ row: r, what: "answer" }), hidden: !r.can.confirm },
-            { label: "Withdraw", onClick: () => setOpen({ row: r, what: "withdraw" }), hidden: !r.can.withdraw },
+            {
+              label: r.help.helper ? 'Change helper' : 'Assign helper',
+              onClick: () => setOpen({ row: r, what: 'assign' }),
+              hidden: !r.can.assign,
+            },
+            { label: 'Record help given', onClick: () => setOpen({ row: r, what: 'outcome' }), hidden: !r.can.outcome },
+            { label: 'Confirm or send back', onClick: () => setOpen({ row: r, what: 'answer' }), hidden: !r.can.confirm },
+            { label: 'Withdraw', onClick: () => setOpen({ row: r, what: 'withdraw' }), hidden: !r.can.withdraw },
           ]}
         />
       </div>
       <Help className="muted small panel-body" style={{ margin: 0 }}>
-        Rule {data.rule.id} ({data.rule.label}): a helper within{" "}
-        {data.rule.value.visitNowMin} minutes for a visit now,{" "}
-        {data.rule.value.phoneCallMin} minutes for a call,{" "}
-        {data.rule.value.bookedHoursBefore} hours before a booked visit.
+        Rule {data.rule.id} ({data.rule.label}): a helper within {data.rule.value.visitNowMin} minutes for a visit now,{' '}
+        {data.rule.value.phoneCallMin} minutes for a call, {data.rule.value.bookedHoursBefore} hours before a booked visit.
       </Help>
-      {asking && (
-        <AskDrawer
-          companies={data.companies}
-          onClose={() => setAsking(false)}
-        />
-      )}
-      {open?.what === "assign" && (
-        <AssignDrawer
-          row={open.row}
-          helpers={data.helpers}
-          onClose={() => setOpen(null)}
-        />
-      )}
-      {open?.what === "outcome" && (
-        <OutcomeDrawer row={open.row} onClose={() => setOpen(null)} />
-      )}
-      {open?.what === "answer" && (
-        <AnswerDrawer row={open.row} onClose={() => setOpen(null)} />
-      )}
-      {open?.what === "withdraw" && (
-        <WithdrawDrawer row={open.row} onClose={() => setOpen(null)} />
-      )}
+      {asking && <AskDrawer companies={data.companies} onClose={() => setAsking(false)} />}
+      {open?.what === 'assign' && <AssignDrawer row={open.row} helpers={data.helpers} onClose={() => setOpen(null)} />}
+      {open?.what === 'outcome' && <OutcomeDrawer row={open.row} onClose={() => setOpen(null)} />}
+      {open?.what === 'answer' && <AnswerDrawer row={open.row} onClose={() => setOpen(null)} />}
+      {open?.what === 'withdraw' && <WithdrawDrawer row={open.row} onClose={() => setOpen(null)} />}
     </section>
   );
 }
@@ -241,11 +218,7 @@ export function PoliceHelpPanel({ title = true }: { title?: boolean }) {
 export function GuideCard() {
   const g = POLICE_HELP_GUIDE;
   return (
-    <div
-      className="panel panel-body"
-      style={{ marginTop: 12 }}
-      aria-label={g.title.en}
-    >
+    <div className="panel panel-body" style={{ marginTop: 12 }} aria-label={g.title.en}>
       <h3 style={{ marginTop: 0 }}>
         {g.title.bm}
         <div className="muted small">{g.title.en}</div>
@@ -255,7 +228,7 @@ export function GuideCard() {
           <div style={{ fontWeight: 600 }}>
             {s.title.bm} <span className="muted small">· {s.title.en}</span>
           </div>
-          <ol style={{ margin: "4px 0 0", paddingLeft: 20 }}>
+          <ol style={{ margin: '4px 0 0', paddingLeft: 20 }}>
             {s.lines.map((l, i) => (
               <li key={i} style={{ marginBottom: 6 }}>
                 <div>{l.bm}</div>
@@ -274,54 +247,36 @@ export function GuideCard() {
   );
 }
 
-function AskDrawer({
-  companies,
-  onClose,
-}: {
-  companies: { id: string; name: string }[];
-  onClose: () => void;
-}) {
+function AskDrawer({ companies, onClose }: { companies: { id: string; name: string }[]; onClose: () => void }) {
   const { companyId, me } = useApp();
   const [form, setForm] = useState({
-    companyId: companies.some((c) => c.id === companyId)
-      ? companyId
-      : (companies[0]?.id ?? ""),
-    kind: "VISIT_NOW" as PoliceHelpKind,
-    reason: "ARMOURY_CHECK" as PoliceHelpReason,
-    expectedAt: "",
-    policeUnit: "",
-    officer: "",
-    asked: "",
+    companyId: companies.some((c) => c.id === companyId) ? companyId : (companies[0]?.id ?? ''),
+    kind: 'VISIT_NOW' as PoliceHelpKind,
+    reason: 'ARMOURY_CHECK' as PoliceHelpReason,
+    expectedAt: '',
+    policeUnit: '',
+    officer: '',
+    asked: '',
     contactName: myName(me),
-    contactPhone: "",
+    contactPhone: '',
   });
   const act = useAction();
-  const set = (k: keyof typeof form) => (e: { target: { value: string } }) =>
-    setForm({ ...form, [k]: e.target.value });
+  const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
   const ready =
     form.companyId &&
     form.policeUnit.trim() &&
     form.asked.trim() &&
     form.contactName.trim() &&
     form.contactPhone.trim() &&
-    (form.kind !== "VISIT_BOOKED" || form.expectedAt);
+    (form.kind !== 'VISIT_BOOKED' || form.expectedAt);
   return (
-    <Drawer
-      title="Ask Arms Control for help"
-      sub="Minta bantuan Kawalan Senjata"
-      onClose={onClose}
-    >
+    <Drawer title="Ask Arms Control for help" sub="Minta bantuan Kawalan Senjata" onClose={onClose}>
       {companies.length > 1 && (
         <div className="field">
           <label className="label" htmlFor="ph-co">
             Company
           </label>
-          <Select
-            id="ph-co"
-            className="select"
-            value={form.companyId}
-            onChange={set("companyId")}
-          >
+          <Select id="ph-co" className="select" value={form.companyId} onChange={set('companyId')}>
             {companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
@@ -333,54 +288,32 @@ function AskDrawer({
       <div className="field">
         <span className="label">What is happening · Apa yang berlaku</span>
         <div className="seg" role="group">
-          {(Object.keys(POLICE_HELP_KIND_LABEL) as PoliceHelpKind[]).map(
-            (k) => (
-              <button
-                key={k}
-                aria-pressed={form.kind === k}
-                onClick={() => setForm({ ...form, kind: k })}
-              >
-                {POLICE_HELP_KIND_LABEL[k].en}
-              </button>
-            ),
-          )}
+          {(Object.keys(POLICE_HELP_KIND_LABEL) as PoliceHelpKind[]).map((k) => (
+            <button key={k} aria-pressed={form.kind === k} onClick={() => setForm({ ...form, kind: k })}>
+              {POLICE_HELP_KIND_LABEL[k].en}
+            </button>
+          ))}
         </div>
-        <div className="muted small">
-          {POLICE_HELP_KIND_LABEL[form.kind].bm}
-        </div>
+        <div className="muted small">{POLICE_HELP_KIND_LABEL[form.kind].bm}</div>
       </div>
-      {form.kind === "VISIT_BOOKED" && (
+      {form.kind === 'VISIT_BOOKED' && (
         <div className="field">
           <label className="label" htmlFor="ph-when">
             When will they come · Bila polis datang
           </label>
-          <input
-            id="ph-when"
-            type="datetime-local"
-            className="input"
-            value={form.expectedAt}
-            onChange={set("expectedAt")}
-          />
+          <input id="ph-when" type="datetime-local" className="input" value={form.expectedAt} onChange={set('expectedAt')} />
         </div>
       )}
       <div className="field">
         <label className="label" htmlFor="ph-reason">
           What the police want · Apa yang polis mahu
         </label>
-        <Select
-          id="ph-reason"
-          className="select"
-          value={form.reason}
-          onChange={set("reason")}
-        >
-          {(Object.keys(POLICE_HELP_REASON_LABEL) as PoliceHelpReason[]).map(
-            (k) => (
-              <option key={k} value={k}>
-                {POLICE_HELP_REASON_LABEL[k].en} ·{" "}
-                {POLICE_HELP_REASON_LABEL[k].bm}
-              </option>
-            ),
-          )}
+        <Select id="ph-reason" className="select" value={form.reason} onChange={set('reason')}>
+          {(Object.keys(POLICE_HELP_REASON_LABEL) as PoliceHelpReason[]).map((k) => (
+            <option key={k} value={k}>
+              {POLICE_HELP_REASON_LABEL[k].en} · {POLICE_HELP_REASON_LABEL[k].bm}
+            </option>
+          ))}
         </Select>
       </div>
       <div className="grid-2">
@@ -388,64 +321,33 @@ function AskDrawer({
           <label className="label" htmlFor="ph-unit">
             Police station or unit · Balai / unit
           </label>
-          <input
-            id="ph-unit"
-            className="input"
-            maxLength={160}
-            value={form.policeUnit}
-            onChange={set("policeUnit")}
-          />
+          <input id="ph-unit" className="input" maxLength={160} value={form.policeUnit} onChange={set('policeUnit')} />
         </div>
         <div className="field">
           <label className="label" htmlFor="ph-officer">
             Officer name and rank (if given)
           </label>
-          <input
-            id="ph-officer"
-            className="input"
-            maxLength={160}
-            value={form.officer}
-            onChange={set("officer")}
-          />
+          <input id="ph-officer" className="input" maxLength={160} value={form.officer} onChange={set('officer')} />
         </div>
       </div>
       <div className="field">
         <label className="label" htmlFor="ph-asked">
           What did they say or ask for · Apa yang ditanya
         </label>
-        <textarea
-          id="ph-asked"
-          className="textarea"
-          maxLength={1000}
-          value={form.asked}
-          onChange={set("asked")}
-        />
+        <textarea id="ph-asked" className="textarea" maxLength={1000} value={form.asked} onChange={set('asked')} />
       </div>
       <div className="grid-2">
         <div className="field">
           <label className="label" htmlFor="ph-cname">
             Who Arms Control should call
           </label>
-          <input
-            id="ph-cname"
-            className="input"
-            maxLength={120}
-            value={form.contactName}
-            onChange={set("contactName")}
-          />
+          <input id="ph-cname" className="input" maxLength={120} value={form.contactName} onChange={set('contactName')} />
         </div>
         <div className="field">
           <label className="label" htmlFor="ph-cphone">
             Work phone
           </label>
-          <input
-            id="ph-cphone"
-            className="input"
-            inputMode="tel"
-            maxLength={24}
-            value={form.contactPhone}
-            onChange={set("contactPhone")}
-          />
+          <input id="ph-cphone" className="input" inputMode="tel" maxLength={24} value={form.contactPhone} onChange={set('contactPhone')} />
         </div>
       </div>
       <ErrorNotice error={act.error} />
@@ -460,18 +362,14 @@ function AskDrawer({
                   companyId: form.companyId,
                   kind: form.kind,
                   reason: form.reason,
-                  expectedAt:
-                    form.kind === "VISIT_BOOKED"
-                      ? fromLocal(form.expectedAt)
-                      : null,
+                  expectedAt: form.kind === 'VISIT_BOOKED' ? fromLocal(form.expectedAt) : null,
                   policeUnit: form.policeUnit,
                   officer: form.officer,
                   asked: form.asked,
                   contactName: form.contactName,
                   contactPhone: form.contactPhone,
                 }),
-              (c) =>
-                `${c.ref}: Arms Control has been asked. Keep your phone near you.`,
+              (c) => `${c.ref}: Arms Control has been asked. Keep your phone near you.`,
             );
             if (r) onClose();
           }}
@@ -487,32 +385,18 @@ function AskDrawer({
   );
 }
 
-function AssignDrawer({
-  row,
-  helpers,
-  onClose,
-}: {
-  row: Row;
-  helpers: PoliceHelpBoard["helpers"];
-  onClose: () => void;
-}) {
+function AssignDrawer({ row, helpers, onClose }: { row: Row; helpers: PoliceHelpBoard['helpers']; onClose: () => void }) {
   const [form, setForm] = useState({
-    name: helpers[0]?.name ?? "",
-    phone: "",
-    how: (row.help.kind === "PHONE_CALL" ? "PHONE" : "ON_SITE") as
-      | "PHONE"
-      | "ON_SITE",
-    eta: "",
-    note: "",
+    name: helpers[0]?.name ?? '',
+    phone: '',
+    how: (row.help.kind === 'PHONE_CALL' ? 'PHONE' : 'ON_SITE') as 'PHONE' | 'ON_SITE',
+    eta: '',
+    note: '',
   });
   const act = useAction();
   const changing = !!row.help.helper;
   return (
-    <Drawer
-      title={changing ? "Change helper" : "Assign helper"}
-      sub={`${row.ref} · ${row.companyName}`}
-      onClose={onClose}
-    >
+    <Drawer title={changing ? 'Change helper' : 'Assign helper'} sub={`${row.ref} · ${row.companyName}`} onClose={onClose}>
       <div className="field">
         <label className="label" htmlFor="pa-name">
           Helper
@@ -550,22 +434,16 @@ function AssignDrawer({
         <div className="field">
           <span className="label">How</span>
           <div className="seg" role="group">
-            <button
-              aria-pressed={form.how === "PHONE"}
-              onClick={() => setForm({ ...form, how: "PHONE" })}
-            >
+            <button aria-pressed={form.how === 'PHONE'} onClick={() => setForm({ ...form, how: 'PHONE' })}>
               By phone
             </button>
-            <button
-              aria-pressed={form.how === "ON_SITE"}
-              onClick={() => setForm({ ...form, how: "ON_SITE" })}
-            >
+            <button aria-pressed={form.how === 'ON_SITE'} onClick={() => setForm({ ...form, how: 'ON_SITE' })}>
               Going there
             </button>
           </div>
         </div>
       </div>
-      {form.how === "ON_SITE" && (
+      {form.how === 'ON_SITE' && (
         <div className="field">
           <label className="label" htmlFor="pa-eta">
             Arrives by
@@ -597,12 +475,7 @@ function AssignDrawer({
       <div className="row">
         <button
           className="btn btn-primary"
-          disabled={
-            act.busy ||
-            !form.name.trim() ||
-            !form.phone.trim() ||
-            (changing && !form.note.trim())
-          }
+          disabled={act.busy || !form.name.trim() || !form.phone.trim() || (changing && !form.note.trim())}
           onClick={async () => {
             const r = await act.run(
               () =>
@@ -610,7 +483,7 @@ function AssignDrawer({
                   name: form.name,
                   phone: form.phone,
                   how: form.how,
-                  eta: form.how === "ON_SITE" ? fromLocal(form.eta) : null,
+                  eta: form.how === 'ON_SITE' ? fromLocal(form.eta) : null,
                   note: form.note,
                 }),
               `${row.ref}: helper named. Call ${row.help.contactName} on ${row.help.contactPhone}.`,
@@ -629,51 +502,27 @@ function AssignDrawer({
 }
 
 function OutcomeDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
-  const [note, setNote] = useState("");
-  const [followUp, setFollowUp] = useState("");
+  const [note, setNote] = useState('');
+  const [followUp, setFollowUp] = useState('');
   const [proof, setProof] = useState<ProofInput[]>([]);
   const act = useAction();
   return (
-    <Drawer
-      title="Record help given"
-      sub={`${row.ref} · ${row.companyName}`}
-      onClose={onClose}
-    >
+    <Drawer title="Record help given" sub={`${row.ref} · ${row.companyName}`} onClose={onClose}>
       <div className="field">
         <label className="label" htmlFor="po-note">
           What happened and what the police checked
         </label>
-        <textarea
-          id="po-note"
-          className="textarea"
-          maxLength={2000}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
+        <textarea id="po-note" className="textarea" maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="field">
         <label className="label" htmlFor="po-follow">
           Follow-up asked by the police (if any)
         </label>
-        <input
-          id="po-follow"
-          className="input"
-          maxLength={1000}
-          value={followUp}
-          onChange={(e) => setFollowUp(e.target.value)}
-        />
+        <input id="po-follow" className="input" maxLength={1000} value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
       </div>
-      <ProofPicker
-        site={null}
-        refText={row.ref}
-        items={proof}
-        onChange={setProof}
-        documentsOnly
-        required
-      />
+      <ProofPicker site={null} refText={row.ref} items={proof} onChange={setProof} documentsOnly required />
       <Help className="muted small">
-        Proof: the register book page the police signed, a police note or
-        receipt, or a short written report.
+        Proof: the register book page the police signed, a police note or receipt, or a short written report.
       </Help>
       <ErrorNotice error={act.error} />
       <div className="row">
@@ -682,8 +531,7 @@ function OutcomeDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
           disabled={act.busy || !note.trim() || !proof.length}
           onClick={async () => {
             const r = await act.run(
-              () =>
-                api.recordPoliceHelpOutcome(row.id, { note, followUp, proof }),
+              () => api.recordPoliceHelpOutcome(row.id, { note, followUp, proof }),
               `${row.ref}: recorded. The company will confirm.`,
             );
             if (r) onClose();
@@ -700,57 +548,35 @@ function OutcomeDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
 }
 
 function AnswerDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState('');
   const act = useAction();
-  const send = async (decision: "confirm" | "return") => {
+  const send = async (decision: 'confirm' | 'return') => {
     const r = await act.run(
       () => api.answerPoliceHelp(row.id, decision, note),
-      decision === "confirm"
-        ? `${row.ref}: confirmed. Thank you.`
-        : `${row.ref}: sent back to Arms Control.`,
+      decision === 'confirm' ? `${row.ref}: confirmed. Thank you.` : `${row.ref}: sent back to Arms Control.`,
     );
     if (r) onClose();
   };
   return (
-    <Drawer
-      title="Did you get the help?"
-      sub={`${row.ref} · Adakah anda menerima bantuan?`}
-      onClose={onClose}
-    >
+    <Drawer title="Did you get the help?" sub={`${row.ref} · Adakah anda menerima bantuan?`} onClose={onClose}>
       {row.help.outcome && (
         <p>
           {row.help.outcome.by}: {row.help.outcome.note}
-          {row.help.outcome.followUp
-            ? ` Follow-up: ${row.help.outcome.followUp}`
-            : ""}
+          {row.help.outcome.followUp ? ` Follow-up: ${row.help.outcome.followUp}` : ''}
         </p>
       )}
       <div className="field">
         <label className="label" htmlFor="pn-note">
           Comment (for sending back: what is still needed)
         </label>
-        <textarea
-          id="pn-note"
-          className="textarea"
-          maxLength={1000}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
+        <textarea id="pn-note" className="textarea" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <ErrorNotice error={act.error} />
       <div className="row">
-        <button
-          className="btn btn-primary"
-          disabled={act.busy || !note.trim()}
-          onClick={() => send("confirm")}
-        >
+        <button className="btn btn-primary" disabled={act.busy || !note.trim()} onClick={() => send('confirm')}>
           Confirm help received
         </button>
-        <button
-          className="btn btn-decide-no"
-          disabled={act.busy || !note.trim()}
-          onClick={() => send("return")}
-        >
+        <button className="btn btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => send('return')}>
           Send back to Arms Control
         </button>
       </div>
@@ -759,7 +585,7 @@ function AnswerDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
 }
 
 function WithdrawDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
-  const [note, setNote] = useState("");
+  const [note, setNote] = useState('');
   const act = useAction();
   return (
     <Drawer title="Withdraw the request" sub={row.ref} onClose={onClose}>
@@ -767,24 +593,16 @@ function WithdrawDrawer({ row, onClose }: { row: Row; onClose: () => void }) {
         <label className="label" htmlFor="pw-note">
           Why help is no longer needed
         </label>
-        <input
-          id="pw-note"
-          className="input"
-          maxLength={1000}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-        />
+        <input id="pw-note" className="input" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <ErrorNotice error={act.error} />
       <div className="row">
         <button
+          data-step="final"
           className="btn btn-danger"
           disabled={act.busy || !note.trim()}
           onClick={async () => {
-            const r = await act.run(
-              () => api.withdrawPoliceHelp(row.id, note),
-              `${row.ref}: withdrawn.`,
-            );
+            const r = await act.run(() => api.withdrawPoliceHelp(row.id, note), `${row.ref}: withdrawn.`);
             if (r) onClose();
           }}
         >

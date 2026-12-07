@@ -48,7 +48,23 @@ const fileToData = (f: File) =>
   });
 
 /** A small form: the fields it shows, then one button that sends them with the fixed values. */
-function ActForm({ title, fields, fixed, action, onDone, busy, run }: { title: string; fields: Field[]; fixed: Record<string, unknown>; action: string; onDone: () => void; busy: boolean; run: (action: string, body: Record<string, unknown>, ok: string) => Promise<unknown> }) {
+function ActForm({
+  title,
+  fields,
+  fixed,
+  action,
+  onDone,
+  busy,
+  run,
+}: {
+  title: string;
+  fields: Field[];
+  fixed: Record<string, unknown>;
+  action: string;
+  onDone: () => void;
+  busy: boolean;
+  run: (action: string, body: Record<string, unknown>, ok: string) => Promise<unknown>;
+}) {
   const [v, setV] = useState<Record<string, unknown>>({});
   const set = (k: string, x: unknown) => setV((o) => ({ ...o, [k]: x }));
   return (
@@ -86,7 +102,12 @@ function ActForm({ title, fields, fixed, action, onDone, busy, run }: { title: s
                   <input
                     type="checkbox"
                     checked={((v[f.name] as string[]) ?? []).includes(c)}
-                    onChange={(e) => set(f.name, e.target.checked ? [...((v[f.name] as string[]) ?? []), c] : ((v[f.name] as string[]) ?? []).filter((x) => x !== c))}
+                    onChange={(e) =>
+                      set(
+                        f.name,
+                        e.target.checked ? [...((v[f.name] as string[]) ?? []), c] : ((v[f.name] as string[]) ?? []).filter((x) => x !== c),
+                      )
+                    }
                   />{' '}
                   {c}
                 </label>
@@ -97,7 +118,18 @@ function ActForm({ title, fields, fixed, action, onDone, busy, run }: { title: s
               className="input"
               type={f.type === 'number' ? 'number' : f.type === 'date' ? 'date' : f.type === 'datetime' ? 'datetime-local' : 'text'}
               value={String(v[f.name] ?? '')}
-              onChange={(e) => set(f.name, f.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : f.type === 'list' ? e.target.value : e.target.value)}
+              onChange={(e) =>
+                set(
+                  f.name,
+                  f.type === 'number'
+                    ? e.target.value === ''
+                      ? ''
+                      : Number(e.target.value)
+                    : f.type === 'list'
+                      ? e.target.value
+                      : e.target.value,
+                )
+              }
             />
           )}
         </label>
@@ -110,7 +142,13 @@ function ActForm({ title, fields, fixed, action, onDone, busy, run }: { title: s
             const body: Record<string, unknown> = { ...fixed };
             for (const f of fields) {
               const x = v[f.name];
-              body[f.name] = f.type === 'list' && typeof x === 'string' ? x.split(',').map((s) => s.trim()).filter(Boolean) : x;
+              body[f.name] =
+                f.type === 'list' && typeof x === 'string'
+                  ? x
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                  : x;
             }
             void run(action, body, `${title}: done`).then((r) => r && onDone());
           }}
@@ -126,25 +164,128 @@ function ActForm({ title, fields, fixed, action, onDone, busy, run }: { title: s
 }
 
 const STEPS: Record<string, { label: string; fields: Field[] }> = {
-  checked: { label: 'Semak / Check', fields: [{ name: 'ok', label: 'Lulus / Approved', type: 'check' }, { name: 'note', label: 'Ulasan / Note' }] },
-  answer: { label: 'Jawab Airbnb / Answer', fields: [{ name: 'accepted', label: 'Accepted on Airbnb', type: 'check' }, { name: 'note', label: 'Why declined' }] },
+  checked: {
+    label: 'Semak / Check',
+    fields: [
+      { name: 'ok', label: 'Lulus / Approved', type: 'check' },
+      { name: 'note', label: 'Ulasan / Note' },
+    ],
+  },
+  answer: {
+    label: 'Jawab Airbnb / Answer',
+    fields: [
+      { name: 'accepted', label: 'Accepted on Airbnb', type: 'check' },
+      { name: 'note', label: 'Why declined' },
+    ],
+  },
   block: { label: 'Disekat di platform / Blocked', fields: [{ name: 'platform', label: 'Platform' }] },
-  pay: { label: 'Rekod bayaran / Record payment', fields: [{ name: 'amount', label: 'RM', type: 'number' }, { name: 'method', label: 'Method', type: 'select', options: ['TRANSFER', 'CASH', 'CARD', 'ONLINE'] }, { name: 'ref', label: 'Reference' }, { name: 'proof', label: 'Proof', type: 'photo' }] },
-  customer: { label: 'Pelanggan sahkan / Customer confirms', fields: [{ name: 'confirmed', label: 'Confirmed', type: 'check' }, { name: 'note', label: 'Note' }] },
-  followup: { label: 'Susulan 7 hari / Follow-up', fields: [{ name: 'arrival', label: 'Arrival time' }, { name: 'note', label: 'Note' }] },
-  prepare: { label: 'Sediakan rumah / Prepare', fields: [{ name: 'ticks', label: 'Checklist', type: 'ticks' }, { name: 'photos', label: 'Photos (2+)', type: 'photos' }] },
+  pay: {
+    label: 'Rekod bayaran / Record payment',
+    fields: [
+      { name: 'amount', label: 'RM', type: 'number' },
+      { name: 'method', label: 'Method', type: 'select', options: ['TRANSFER', 'CASH', 'CARD', 'ONLINE'] },
+      { name: 'ref', label: 'Reference' },
+      { name: 'proof', label: 'Proof', type: 'photo' },
+    ],
+  },
+  customer: {
+    label: 'Pelanggan sahkan / Customer confirms',
+    fields: [
+      { name: 'confirmed', label: 'Confirmed', type: 'check' },
+      { name: 'note', label: 'Note' },
+    ],
+  },
+  followup: {
+    label: 'Susulan 7 hari / Follow-up',
+    fields: [
+      { name: 'arrival', label: 'Arrival time' },
+      { name: 'note', label: 'Note' },
+    ],
+  },
+  prepare: {
+    label: 'Sediakan rumah / Prepare',
+    fields: [
+      { name: 'ticks', label: 'Checklist', type: 'ticks' },
+      { name: 'photos', label: 'Photos (2+)', type: 'photos' },
+    ],
+  },
   code: { label: 'Kod akses / Access code', fields: [{ name: 'code', label: 'New code for this stay' }] },
   keyException: { label: 'Lepas kunci (Pengarah) / Release keys', fields: [{ name: 'reason', label: 'Reason' }] },
-  checkin: { label: 'Serah kunci / Check in', fields: [{ name: 'to', label: 'Received by (name)' }, { name: 'keys', label: 'Keys handed', type: 'number' }, { name: 'idType', label: 'ID type', type: 'select', options: ['MYKAD', 'PASSPORT', 'OTHER'] }, { name: 'idNo', label: 'ID number' }, { name: 'nationality', label: 'Nationality' }] },
-  checkout: { label: 'Terima kunci / Check out', fields: [{ name: 'keysBack', label: 'Keys back', type: 'number' }, { name: 'lost', label: 'Keys lost', type: 'number' }, { name: 'note', label: 'Note' }] },
-  after: { label: 'Pemeriksaan selepas / After-stay inspection', fields: [{ name: 'ticks', label: 'Checklist', type: 'ticks' }, { name: 'photos', label: 'Photos (2+)', type: 'photos' }, { name: 'missing', label: 'Missing or damaged (comma list)', type: 'list' }] },
+  checkin: {
+    label: 'Serah kunci / Check in',
+    fields: [
+      { name: 'to', label: 'Received by (name)' },
+      { name: 'keys', label: 'Keys handed', type: 'number' },
+      { name: 'idType', label: 'ID type', type: 'select', options: ['MYKAD', 'PASSPORT', 'OTHER'] },
+      { name: 'idNo', label: 'ID number' },
+      { name: 'nationality', label: 'Nationality' },
+    ],
+  },
+  checkout: {
+    label: 'Terima kunci / Check out',
+    fields: [
+      { name: 'keysBack', label: 'Keys back', type: 'number' },
+      { name: 'lost', label: 'Keys lost', type: 'number' },
+      { name: 'note', label: 'Note' },
+    ],
+  },
+  after: {
+    label: 'Pemeriksaan selepas / After-stay inspection',
+    fields: [
+      { name: 'ticks', label: 'Checklist', type: 'ticks' },
+      { name: 'photos', label: 'Photos (2+)', type: 'photos' },
+      { name: 'missing', label: 'Missing or damaged (comma list)', type: 'list' },
+    ],
+  },
   codeChanged: { label: 'Kod ditukar / Code changed', fields: [] },
-  late: { label: 'Malam lewat / Late nights', fields: [{ name: 'waive', label: 'Waive (Asset Director)', type: 'check' }, { name: 'reason', label: 'Reason' }] },
-  damage: { label: 'Kerosakan (Pengarah) / Damage', fields: [{ name: 'what', label: 'What' }, { name: 'amount', label: 'RM', type: 'number' }, { name: 'inventoryItem', label: 'Inventory line' }, { name: 'staffUserId', label: 'Staff member (staff stay)' }, { name: 'reason', label: 'Finding' }, { name: 'photo', label: 'Photo', type: 'photo' }] },
-  claim: { label: 'Tuntutan Airbnb / Claim', fields: [{ name: 'damageId', label: 'Damage line id' }, { name: 'caseNo', label: 'Airbnb case no.' }, { name: 'filedOn', label: 'Filed on', type: 'date' }] },
-  claimOutcome: { label: 'Keputusan tuntutan / Claim outcome', fields: [{ name: 'damageId', label: 'Damage line id' }, { name: 'outcome', label: 'Outcome', type: 'select', options: ['paid', 'part', 'refused'] }, { name: 'received', label: 'RM received', type: 'number' }] },
-  goodwill: { label: 'Bayaran balik muhibah / Goodwill', fields: [{ name: 'amount', label: 'RM', type: 'number' }, { name: 'reason', label: 'Reason' }] },
-  cancel: { label: 'Batal / Cancel', fields: [{ name: 'reason', label: 'Reason' }, { name: 'host', label: 'Host cancellation (Asset Director)', type: 'check' }] },
+  late: {
+    label: 'Malam lewat / Late nights',
+    fields: [
+      { name: 'waive', label: 'Waive (Asset Director)', type: 'check' },
+      { name: 'reason', label: 'Reason' },
+    ],
+  },
+  damage: {
+    label: 'Kerosakan (Pengarah) / Damage',
+    fields: [
+      { name: 'what', label: 'What' },
+      { name: 'amount', label: 'RM', type: 'number' },
+      { name: 'inventoryItem', label: 'Inventory line' },
+      { name: 'staffUserId', label: 'Staff member (staff stay)' },
+      { name: 'reason', label: 'Finding' },
+      { name: 'photo', label: 'Photo', type: 'photo' },
+    ],
+  },
+  claim: {
+    label: 'Tuntutan Airbnb / Claim',
+    fields: [
+      { name: 'damageId', label: 'Damage line id' },
+      { name: 'caseNo', label: 'Airbnb case no.' },
+      { name: 'filedOn', label: 'Filed on', type: 'date' },
+    ],
+  },
+  claimOutcome: {
+    label: 'Keputusan tuntutan / Claim outcome',
+    fields: [
+      { name: 'damageId', label: 'Damage line id' },
+      { name: 'outcome', label: 'Outcome', type: 'select', options: ['paid', 'part', 'refused'] },
+      { name: 'received', label: 'RM received', type: 'number' },
+    ],
+  },
+  goodwill: {
+    label: 'Bayaran balik muhibah / Goodwill',
+    fields: [
+      { name: 'amount', label: 'RM', type: 'number' },
+      { name: 'reason', label: 'Reason' },
+    ],
+  },
+  cancel: {
+    label: 'Batal / Cancel',
+    fields: [
+      { name: 'reason', label: 'Reason' },
+      { name: 'host', label: 'Host cancellation (Asset Director)', type: 'check' },
+    ],
+  },
   close: { label: 'Tutup / Close', fields: [] },
 };
 
@@ -173,7 +314,8 @@ export function ShortStaysPanel() {
   if (v.error) return null;
   const d = v.data as Board | undefined;
   if (!d || d.role === 'requester') return null;
-  const run = (action: string, body: Record<string, unknown>, ok: string) => act.run(() => api.shortStayAct(action, body), ok).then((r) => (r && v.reload(), r));
+  const run = (action: string, body: Record<string, unknown>, ok: string) =>
+    act.run(() => api.shortStayAct(action, body), ok).then((r) => (r && v.reload(), r));
   const t = d.tiles!;
   const houseNames: Record<string, string> = Object.fromEntries(d.houses.map((h) => [h.id, h.name]));
   const team = d.role === 'team' || d.role === 'director';
@@ -196,7 +338,12 @@ export function ShortStaysPanel() {
         <Kpi label="Masuk / keluar hari ini" value={`${t.checkInsToday} / ${t.checkOutsToday}`} />
         <Kpi label="Kunci belum pulang / Keys not back" value={t.keysNotBack} tone={t.keysNotBack ? 'crit' : 'ok'} />
         <Kpi label="Payouts not matched" value={t.payoutsNotMatched} tone={t.payoutsNotMatched ? 'warn' : 'ok'} />
-        <Kpi label="Aduan / Complaints open" value={t.complaintsOpen} tone={t.complaintsLate ? 'crit' : t.complaintsOpen ? 'warn' : 'ok'} note={t.reviewScore != null ? `Review score ${t.reviewScore}` : undefined} />
+        <Kpi
+          label="Aduan / Complaints open"
+          value={t.complaintsOpen}
+          tone={t.complaintsLate ? 'crit' : t.complaintsOpen ? 'warn' : 'ok'}
+          note={t.reviewScore != null ? `Review score ${t.reviewScore}` : undefined}
+        />
         <Kpi label="Airbnb fees this month" value={`RM${t.airbnbFeesThisMonth}`} />
       </Kpis>
       <div className="tabbar" role="tablist" aria-label="Short stays" style={{ flexWrap: 'wrap' }}>
@@ -240,20 +387,26 @@ export function ShortStaysPanel() {
                 {k.guest} · {k.checkIn} to {k.checkOut} · {k.persons} guest(s) · bill RM{k.bill.total} · Finance-confirmed RM{k.banked}
                 {k.internal ? ` · billed to ${k.billTo}` : ''}
                 {k.ss.accessCode ? ` · code ${k.ss.accessCode}` : ''}
-                {k.ss.airbnb ? ` · Airbnb ${k.ss.airbnb.code}, payout RM${k.ss.airbnb.expectedPayout}${k.ss.airbnb.payoutId ? ' (matched)' : ''}` : ''}
+                {k.ss.airbnb
+                  ? ` · Airbnb ${k.ss.airbnb.code}, payout RM${k.ss.airbnb.expectedPayout}${k.ss.airbnb.payoutId ? ' (matched)' : ''}`
+                  : ''}
               </div>
               {k.ss.damages.length > 0 && (
                 <div className="small">
                   {k.ss.damages.map((x) => (
                     <div key={x.id}>
                       Damage {x.id}: {x.what} RM{x.amount}, {x.reason}
-                      {x.claim ? ` · Airbnb claim by ${x.claim.deadline} ${x.claim.caseNo ? `(case ${x.claim.caseNo}, ${x.claim.outcome})` : ''}` : ''}
+                      {x.claim
+                        ? ` · Airbnb claim by ${x.claim.deadline} ${x.claim.caseNo ? `(case ${x.claim.caseNo}, ${x.claim.outcome})` : ''}`
+                        : ''}
                       {x.staffUserId ? (x.ack ? ' · acknowledged' : ' · waiting for the staff member') : ''}
                     </div>
                   ))}
                 </div>
               )}
-              {k.closeBlocks.length > 0 && k.status === 'checked_out' && <div className="muted small">To close: {k.closeBlocks.join('; ')}</div>}
+              {k.closeBlocks.length > 0 && k.status === 'checked_out' && (
+                <div className="muted small">To close: {k.closeBlocks.join('; ')}</div>
+              )}
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {stepsFor(k, d.role).map((s) => (
                   <button key={s} className="btn btn-sm" onClick={() => setForm(`${s}:${k.id}`)}>
@@ -269,9 +422,21 @@ export function ShortStaysPanel() {
                       </button>
                     ))}
               </div>
-              {stepsFor(k, d.role).map((s) => F(`${s}:${k.id}`, STEPS[s].label, 'step', STEPS[s].fields, { id: k.id, step: s, version: k.version }))}
+              {stepsFor(k, d.role).map((s) =>
+                F(`${s}:${k.id}`, STEPS[s].label, 'step', STEPS[s].fields, { id: k.id, step: s, version: k.version }),
+              )}
               {k.payments.map((p) =>
-                F(`receipt:${k.id}:${p.id}`, 'Finance confirms and issues the receipt', 'finance', [{ name: 'on', label: 'Bank date', type: 'date' }, { name: 'slipRef', label: 'Statement reference' }, { name: 'receiptNo', label: 'Official receipt no.' }], { id: k.id, what: 'receipt', paymentId: p.id }),
+                F(
+                  `receipt:${k.id}:${p.id}`,
+                  'Finance confirms and issues the receipt',
+                  'finance',
+                  [
+                    { name: 'on', label: 'Bank date', type: 'date' },
+                    { name: 'slipRef', label: 'Statement reference' },
+                    { name: 'receiptNo', label: 'Official receipt no.' },
+                  ],
+                  { id: k.id, what: 'receipt', paymentId: p.id },
+                ),
               )}
             </div>
           ))}
@@ -292,7 +457,13 @@ export function ShortStaysPanel() {
             </button>
           </span>
           {F('book', 'Borang tempahan / Booking form', 'book', [
-            { name: 'propertyId', label: 'House', type: 'select', labels: houseNames, options: d.houses.filter((h) => h.house).map((h) => h.id) },
+            {
+              name: 'propertyId',
+              label: 'House',
+              type: 'select',
+              labels: houseNames,
+              options: d.houses.filter((h) => h.house).map((h) => h.id),
+            },
             { name: 'guest', label: 'Customer name' },
             { name: 'phone', label: 'Phone' },
             { name: 'checkIn', label: 'Check-in', type: 'date' },
@@ -308,7 +479,13 @@ export function ShortStaysPanel() {
             { name: 'consent', label: 'Written PDPA consent taken', type: 'check' },
           ])}
           {F('airbnb', 'Tempahan Airbnb / Airbnb reservation', 'airbnb', [
-            { name: 'propertyId', label: 'House', type: 'select', labels: houseNames, options: d.houses.filter((h) => h.house?.airbnb?.listed).map((h) => h.id) },
+            {
+              name: 'propertyId',
+              label: 'House',
+              type: 'select',
+              labels: houseNames,
+              options: d.houses.filter((h) => h.house?.airbnb?.listed).map((h) => h.id),
+            },
             { name: 'code', label: 'Airbnb confirmation code' },
             { name: 'guestName', label: 'Guest name on Airbnb' },
             { name: 'persons', label: 'Guests', type: 'number' },
@@ -329,7 +506,9 @@ export function ShortStaysPanel() {
             { name: 'answer', label: 'Answer', type: 'select', options: ['available', 'not_available', 'other_dates'] },
             { name: 'wentOn', label: 'Went on to a booking', type: 'check' },
           ])}
-          <div className="muted small">Prima prepares the BM / English message for you to copy into WhatsApp or Airbnb messages; it does not send it.</div>
+          <div className="muted small">
+            Prima prepares the BM / English message for you to copy into WhatsApp or Airbnb messages; it does not send it.
+          </div>
         </div>
       )}
 
@@ -342,7 +521,11 @@ export function ShortStaysPanel() {
                   {h.name} · {h.town}
                 </strong>
                 <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-                  {h.house ? <Chip tone={h.house.hk === 'inspected' ? 'ok' : 'warn'}>{h.house.hk}</Chip> : <Chip tone="warn">not set up</Chip>}
+                  {h.house ? (
+                    <Chip tone={h.house.hk === 'inspected' ? 'ok' : 'warn'}>{h.house.hk}</Chip>
+                  ) : (
+                    <Chip tone="warn">not set up</Chip>
+                  )}
                   {h.house?.use === 'RENTAL' && <Chip tone="info">rental tenancy</Chip>}
                   {h.house?.safetyDefect && <Chip tone="crit">safety defect</Chip>}
                   {h.unblocked.length > 0 && <Chip tone="crit">platform not blocked</Chip>}
@@ -353,7 +536,9 @@ export function ShortStaysPanel() {
               </div>
               <div className="muted small">
                 {h.rate != null ? `RM${h.rate} a night · ` : ''}
-                {h.house ? `${h.house.beds} beds · ${h.house.keys} keys (${h.house.keyMethod}) · platforms ${h.house.platforms.join(', ') || 'none'} · occupancy ${h.occupancyPct}% · income RM${h.income} (Finance-confirmed)` : 'The Asset Director sets it up.'}
+                {h.house
+                  ? `${h.house.beds} beds · ${h.house.keys} keys (${h.house.keyMethod}) · platforms ${h.house.platforms.join(', ') || 'none'} · occupancy ${h.occupancyPct}% · income RM${h.income} (Finance-confirmed)`
+                  : 'The Asset Director sets it up.'}
               </div>
               {team && (
                 <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -379,21 +564,54 @@ export function ShortStaysPanel() {
                   )}
                 </div>
               )}
-              {F(`setup:${h.id}`, 'Tetapan rumah / House set-up', 'house.setup', [
-                { name: 'rate', label: 'Price per night (RM)', type: 'number' },
-                { name: 'beds', label: 'Beds', type: 'number' },
-                { name: 'maxGuests', label: 'Most guests', type: 'number' },
-                { name: 'keys', label: 'Keys', type: 'number' },
-                { name: 'keyMethod', label: 'Key method', type: 'select', options: ['KEY', 'LOCKBOX', 'SMART_LOCK'] },
-                { name: 'depositPct', label: 'Deposit %', type: 'number' },
-                { name: 'damageDeposit', label: 'Damage deposit RM (blank = off)', type: 'number' },
-                { name: 'platforms', label: 'Platforms (comma list)', type: 'list' },
-                { name: 'checkInTime', label: 'Check-in HH:MM' },
-                { name: 'checkOutTime', label: 'Check-out HH:MM' },
-              ], { id: h.id })}
-              {F(`use:${h.id}`, 'Guna rumah / House use', 'house.use', [{ name: 'use', label: 'Use', type: 'select', options: ['SHORT_STAY', 'RENTAL'] }, { name: 'reason', label: 'Reason' }], { id: h.id })}
-              {F(`hk:${h.id}`, 'Status rumah / House status', 'house.status', [{ name: 'hk', label: 'Status', type: 'select', options: ['dirty', 'clean', 'inspected'] }, { name: 'photos', label: 'Photos (inspected)', type: 'photos' }], { id: h.id })}
-              {F(`defect:${h.id}`, 'Kecacatan / Defect', 'house.defect', [{ name: 'note', label: 'What' }, { name: 'safety', label: 'Safety defect (blocks hand-over)', type: 'check' }], { id: h.id, step: 'raise' })}
+              {F(
+                `setup:${h.id}`,
+                'Tetapan rumah / House set-up',
+                'house.setup',
+                [
+                  { name: 'rate', label: 'Price per night (RM)', type: 'number' },
+                  { name: 'beds', label: 'Beds', type: 'number' },
+                  { name: 'maxGuests', label: 'Most guests', type: 'number' },
+                  { name: 'keys', label: 'Keys', type: 'number' },
+                  { name: 'keyMethod', label: 'Key method', type: 'select', options: ['KEY', 'LOCKBOX', 'SMART_LOCK'] },
+                  { name: 'depositPct', label: 'Deposit %', type: 'number' },
+                  { name: 'damageDeposit', label: 'Damage deposit RM (blank = off)', type: 'number' },
+                  { name: 'platforms', label: 'Platforms (comma list)', type: 'list' },
+                  { name: 'checkInTime', label: 'Check-in HH:MM' },
+                  { name: 'checkOutTime', label: 'Check-out HH:MM' },
+                ],
+                { id: h.id },
+              )}
+              {F(
+                `use:${h.id}`,
+                'Guna rumah / House use',
+                'house.use',
+                [
+                  { name: 'use', label: 'Use', type: 'select', options: ['SHORT_STAY', 'RENTAL'] },
+                  { name: 'reason', label: 'Reason' },
+                ],
+                { id: h.id },
+              )}
+              {F(
+                `hk:${h.id}`,
+                'Status rumah / House status',
+                'house.status',
+                [
+                  { name: 'hk', label: 'Status', type: 'select', options: ['dirty', 'clean', 'inspected'] },
+                  { name: 'photos', label: 'Photos (inspected)', type: 'photos' },
+                ],
+                { id: h.id },
+              )}
+              {F(
+                `defect:${h.id}`,
+                'Kecacatan / Defect',
+                'house.defect',
+                [
+                  { name: 'note', label: 'What' },
+                  { name: 'safety', label: 'Safety defect (blocks hand-over)', type: 'check' },
+                ],
+                { id: h.id, step: 'raise' },
+              )}
             </div>
           ))}
         </div>
@@ -423,7 +641,17 @@ export function ShortStaysPanel() {
                   Sahkan (Finance sudah sahkan) / Confirm paid
                 </button>
               )}
-              {F(`rq:${r.id}`, 'Semak permohonan / Check request', 'request.check', [{ name: 'outcome', label: 'Outcome', type: 'select', options: ['confirm', 'return', 'not_available'] }, { name: 'propertyId', label: 'House', type: 'select', labels: houseNames, options: d.houses.map((h) => h.id) }, { name: 'note', label: 'Note' }], { id: r.id })}
+              {F(
+                `rq:${r.id}`,
+                'Semak permohonan / Check request',
+                'request.check',
+                [
+                  { name: 'outcome', label: 'Outcome', type: 'select', options: ['confirm', 'return', 'not_available'] },
+                  { name: 'propertyId', label: 'House', type: 'select', labels: houseNames, options: d.houses.map((h) => h.id) },
+                  { name: 'note', label: 'Note' },
+                ],
+                { id: r.id },
+              )}
             </div>
           ))}
         </div>
@@ -436,14 +664,20 @@ export function ShortStaysPanel() {
               Rekod bayaran Airbnb / Record Airbnb payout
             </button>
           )}
-          {F('payout', 'Airbnb payout', 'finance', [
-            { name: 'on', label: 'Date received', type: 'date' },
-            { name: 'amount', label: 'Amount RM', type: 'number' },
-            { name: 'bankRef', label: 'Bank reference' },
-            { name: 'account', label: 'Company bank account' },
-            { name: 'lines', label: 'Booking ids (comma list)', type: 'list' },
-            { name: 'reportFile', label: 'Airbnb earnings report (photo or screenshot)', type: 'photo' },
-          ], { what: 'payout' })}
+          {F(
+            'payout',
+            'Airbnb payout',
+            'finance',
+            [
+              { name: 'on', label: 'Date received', type: 'date' },
+              { name: 'amount', label: 'Amount RM', type: 'number' },
+              { name: 'bankRef', label: 'Bank reference' },
+              { name: 'account', label: 'Company bank account' },
+              { name: 'lines', label: 'Booking ids (comma list)', type: 'list' },
+              { name: 'reportFile', label: 'Airbnb earnings report (photo or screenshot)', type: 'photo' },
+            ],
+            { what: 'payout' },
+          )}
           <div className="list">
             {d.payouts.map((p) => (
               <div key={p.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
@@ -458,7 +692,16 @@ export function ShortStaysPanel() {
                     Sahkan / Confirm
                   </button>
                 )}
-                {F(`poc:${p.id}`, 'Confirm payout', 'finance', [{ name: 'slipRef', label: 'Statement reference' }, { name: 'explained', label: 'Difference explained' }], { id: p.id, what: 'payoutConfirm' })}
+                {F(
+                  `poc:${p.id}`,
+                  'Confirm payout',
+                  'finance',
+                  [
+                    { name: 'slipRef', label: 'Statement reference' },
+                    { name: 'explained', label: 'Difference explained' },
+                  ],
+                  { id: p.id, what: 'payoutConfirm' },
+                )}
               </div>
             ))}
           </div>
@@ -515,8 +758,14 @@ export function ShortStaysPanel() {
                     </button>
                   </span>
                 )}
-                {F(`ca:${c.id}`, 'Answer', 'complaint.step', [{ name: 'note', label: 'What the complainant was told' }], { id: c.id, step: 'answer' })}
-                {F(`ci:${c.id}`, 'Look into it and act', 'complaint.step', [{ name: 'action', label: 'What was done' }], { id: c.id, step: 'investigate' })}
+                {F(`ca:${c.id}`, 'Answer', 'complaint.step', [{ name: 'note', label: 'What the complainant was told' }], {
+                  id: c.id,
+                  step: 'answer',
+                })}
+                {F(`ci:${c.id}`, 'Look into it and act', 'complaint.step', [{ name: 'action', label: 'What was done' }], {
+                  id: c.id,
+                  step: 'investigate',
+                })}
                 {F(`cc:${c.id}`, 'Close', 'complaint.step', [{ name: 'note', label: 'How it was closed' }], { id: c.id, step: 'close' })}
               </div>
             ))}
@@ -568,8 +817,27 @@ export function ShortStaysPanel() {
                   ))}
                 </tbody>
               </table>
-              {c.picked ? <span className="small">Chosen: {c.picked.name}, {c.picked.reason}</span> : d.role === 'director' && <button className="btn btn-sm" onClick={() => setForm(`pick:${c.id}`)}>Pilih / Pick</button>}
-              {F(`pick:${c.id}`, 'Pick who cleans', 'cleaner', [{ name: 'name', label: 'Option', type: 'select', options: c.options.map((o) => o.name) }, { name: 'reason', label: 'Reason' }], { id: c.id })}
+              {c.picked ? (
+                <span className="small">
+                  Chosen: {c.picked.name}, {c.picked.reason}
+                </span>
+              ) : (
+                d.role === 'director' && (
+                  <button className="btn btn-sm" onClick={() => setForm(`pick:${c.id}`)}>
+                    Pilih / Pick
+                  </button>
+                )
+              )}
+              {F(
+                `pick:${c.id}`,
+                'Pick who cleans',
+                'cleaner',
+                [
+                  { name: 'name', label: 'Option', type: 'select', options: c.options.map((o) => o.name) },
+                  { name: 'reason', label: 'Reason' },
+                ],
+                { id: c.id },
+              )}
             </div>
           ))}
           {d.counts.map((c) => (
@@ -609,7 +877,8 @@ export function StayRequestPanel() {
   if (v.error) return null;
   const d = v.data as Board | undefined;
   if (!d || !d.installed) return null;
-  const run = (action: string, body: Record<string, unknown>, ok: string) => act.run(() => api.shortStayAct(action, body), ok).then((r) => (r && v.reload(), r));
+  const run = (action: string, body: Record<string, unknown>, ok: string) =>
+    act.run(() => api.shortStayAct(action, body), ok).then((r) => (r && v.reload(), r));
   const set = (k: string, x: unknown) => setF((o) => ({ ...o, [k]: x }));
   const houses = d.houses.filter((h) => h.house && h.house.use === 'SHORT_STAY');
   const rate = d.settings?.staffRates?.[d.settings.staffRates.length - 1];
@@ -655,28 +924,52 @@ export function StayRequestPanel() {
             <span>Penghuni (ID pengguna staf, dipisah koma) / Occupants (staff user ids, comma list)</span>
             <input className="input" value={String(f.occupantIds ?? '')} onChange={(e) => set('occupantIds', e.target.value)} />
           </label>
-          {me && !String(f.occupantIds ?? '').split(',').map((x) => x.trim()).includes(me.id) && (
-            // P105: the requester is often one of the occupants; one tap adds their own staff user id.
-            <button type="button" className="btn btn-sm" onClick={() => set('occupantIds', [String(f.occupantIds ?? '').trim(), me.id].filter(Boolean).join(', '))}>
-              Tambah saya sebagai penghuni / Add me
-            </button>
-          )}
+          {me &&
+            !String(f.occupantIds ?? '')
+              .split(',')
+              .map((x) => x.trim())
+              .includes(me.id) && (
+              // P105: the requester is often one of the occupants; one tap adds their own staff user id.
+              <button
+                type="button"
+                className="btn btn-sm"
+                onClick={() => set('occupantIds', [String(f.occupantIds ?? '').trim(), me.id].filter(Boolean).join(', '))}
+              >
+                Tambah saya sebagai penghuni / Add me
+              </button>
+            )}
           <label className="field">
             <span>Penerima kunci / Key receiver</span>
             <input className="input" onChange={(e) => set('keyReceiver', e.target.value)} />
           </label>
           <label className="small">
-            <input type="checkbox" checked={f.work !== false} onChange={(e) => set('work', e.target.checked)} /> Urusan kerja (dibil kepada jabatan) / Work stay, billed to the department
+            <input type="checkbox" checked={f.work !== false} onChange={(e) => set('work', e.target.checked)} /> Urusan kerja (dibil kepada
+            jabatan) / Work stay, billed to the department
           </label>
           {rate && (
             <div className="muted small">
-              Kadar / Rate: RM{rate.amount} {rate.basis.toLowerCase().replace(/_/g, ' ')}. The price is shown when you send; send again to confirm it.
+              Kadar / Rate: RM{rate.amount} {rate.basis.toLowerCase().replace(/_/g, ' ')}. The price is shown when you send; send again to
+              confirm it.
             </div>
           )}
           {(() => {
-            const ids = String(f.occupantIds ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-            const n = f.checkIn && f.checkOut ? Math.max(0, Math.round((Date.parse(String(f.checkOut)) - Date.parse(String(f.checkIn))) / 86_400_000)) : 0;
-            const units = !rate ? 0 : rate.basis === 'PER_PERSON_NIGHT' ? ids.length * n : rate.basis === 'PER_PERSON_STAY' ? ids.length : rate.basis === 'PER_PERSON_MONTH' ? ids.length * Math.max(1, Math.ceil(n / 30)) : n;
+            const ids = String(f.occupantIds ?? '')
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean);
+            const n =
+              f.checkIn && f.checkOut
+                ? Math.max(0, Math.round((Date.parse(String(f.checkOut)) - Date.parse(String(f.checkIn))) / 86_400_000))
+                : 0;
+            const units = !rate
+              ? 0
+              : rate.basis === 'PER_PERSON_NIGHT'
+                ? ids.length * n
+                : rate.basis === 'PER_PERSON_STAY'
+                  ? ids.length
+                  : rate.basis === 'PER_PERSON_MONTH'
+                    ? ids.length * Math.max(1, Math.ceil(n / 30))
+                    : n;
             const price = Math.round((rate?.amount ?? 0) * units * 100) / 100;
             return (
               <>
@@ -687,7 +980,11 @@ export function StayRequestPanel() {
                   className="btn btn-sm btn-primary"
                   disabled={act.busy || !ids.length}
                   onClick={() =>
-                    void run('request', { ...f, persons: ids.length, occupants: ids.map((userId) => ({ userId })), priceSeen: price }, 'Sent').then((r) => {
+                    void run(
+                      'request',
+                      { ...f, persons: ids.length, occupants: ids.map((userId) => ({ userId })), priceSeen: price },
+                      'Sent',
+                    ).then((r) => {
                       if (r) setOpen(false);
                     })
                   }
@@ -718,7 +1015,10 @@ export function StayRequestPanel() {
                     Kerosakan / Damage: {x.what}, RM{x.amount}. {x.reason}
                   </div>
                   <div className="small">{d.consent}</div>
-                  <button className="btn btn-sm btn-primary" onClick={() => void run('ack', { id: r.id, damageId: x.id, consent: true }, 'Acknowledged')}>
+                  <button
+                    className="btn btn-sm btn-primary"
+                    onClick={() => void run('ack', { id: r.id, damageId: x.id, consent: true }, 'Acknowledged')}
+                  >
                     Saya akui dan setuju / I acknowledge and agree
                   </button>
                 </div>
@@ -730,14 +1030,28 @@ export function StayRequestPanel() {
                 </button>
               )}
               {['submitted', 'held', 'confirmed'].includes(r.status) && (
-                <button className="btn btn-sm" onClick={() => void run('request.cancel', { id: r.id, reason: 'No longer needed' }, 'Cancelled')}>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => void run('request.cancel', { id: r.id, reason: 'No longer needed' }, 'Cancelled')}
+                >
                   Batal / Cancel
                 </button>
               )}
               {r.bookingId && (
                 <>
-                  <Named label="Complaint"><input className="input" aria-label="Complaint" placeholder="Aduan / Complaint" value={String(f[`c-${r.id}`] ?? '')} onChange={(e) => set(`c-${r.id}`, e.target.value)} /></Named>
-                  <button className="btn btn-sm" onClick={() => void run('complaint', { requestId: r.id, level: 'NORMAL', what: f[`c-${r.id}`] }, 'Sent')}>
+                  <Named label="Complaint">
+                    <input
+                      className="input"
+                      aria-label="Complaint"
+                      placeholder="Aduan / Complaint"
+                      value={String(f[`c-${r.id}`] ?? '')}
+                      onChange={(e) => set(`c-${r.id}`, e.target.value)}
+                    />
+                  </Named>
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => void run('complaint', { requestId: r.id, level: 'NORMAL', what: f[`c-${r.id}`] }, 'Sent')}
+                  >
                     Hantar aduan / Send complaint
                   </button>
                 </>

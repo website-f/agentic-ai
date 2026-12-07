@@ -1,22 +1,11 @@
-import type { AuthorityGrant } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { Person } from "./types";
-import type { User } from "./types";
-import { isCompanySecretary } from "./central-admin";
-import { registeredWallsOf } from "./walls";
-import { RULES } from "./rules";
-
-
-
-
-
-
-
-
-
-
-
+import type { AuthorityGrant } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { Person } from './types';
+import type { User } from './types';
+import { isCompanySecretary } from './central-admin';
+import { registeredWallsOf } from './walls';
+import { RULES } from './rules';
 
 export type Action =
   | 'view'
@@ -199,6 +188,14 @@ export function seesCompanyOverview(user: User): boolean {
  * company manager and coo or higher"): CMS, Arms Control, the COO, the CEO, the Chairman and Vice Chairman. The Finance
  * Director and the Chiefs of Staff do not. A company manager sees their own company; a supervisor only their own people.
  */
+/**
+ * Who may switch arms trading on or off: the CEO or the Chief of Staff (Fauzan, 7 Dec 2026: "Arms trading can be off
+ * for now. Make sure the button can be turn on by cos."). The Deputy CoS does not.
+ */
+export function switchesArmsTrading(user: User): boolean {
+  return !user.integration && (user.opsTier === 'ceo' || (user.role === 'pwvsb_officer' && user.leadership === 'cos'));
+}
+
 export function seesArmsDetail(user: User): boolean {
   if (user.role === 'director') return true;
   if (user.role !== 'pwvsb_officer') return false;
@@ -295,15 +292,25 @@ export function tenantCompanyIds(user: User, grants: AuthorityGrant[], today: Is
   return isGroupRole(user) ? [...visibleCompanyIds(user, grants, today), ...CENTRAL_EMPLOYER_IDS] : visibleCompanyIds(user, grants, today);
 }
 
-
 export function can(user: User, grants: AuthorityGrant[], today: IsoDate, action: Action, companyId: Id, siteId?: Id | null): boolean {
   if (isGroupRole(user)) {
     // PWVSB is itself the employer of the central staff: its HR and group leadership need no grant to see them.
     const ownStaff = isCentralEmployer(companyId) && (isGroupLeader(user) || user.department === 'hr');
     const gs: AuthorityGrant[] = ownStaff
-      ? [{ id: 'own-staff', userId: user.id, companyId, scope: 'monitor', basis: 'PWVSB is the employer', validFrom: today, validTo: today }]
+      ? [
+          {
+            id: 'own-staff',
+            userId: user.id,
+            companyId,
+            scope: 'monitor',
+            basis: 'PWVSB is the employer',
+            validFrom: today,
+            validTo: today,
+          },
+        ]
       : activeGrants(user, grants, today).filter((g) => g.companyId === companyId);
-    if (action === 'cms.desk') return gs.length > 0 && (user.role === 'director' || user.department === 'cms' || user.department === 'arms_control');
+    if (action === 'cms.desk')
+      return gs.length > 0 && (user.role === 'director' || user.department === 'cms' || user.department === 'arms_control');
     if (action === 'arms.view') return gs.length > 0 && seesArmsDetail(user);
     // CMS staff see only the CMS desk and arms, never a company's own screens.
     if (user.department === 'cms') return false;
@@ -312,7 +319,8 @@ export function can(user: User, grants: AuthorityGrant[], today: IsoDate, action
     // Tenders and quotations: group leadership and the Director Office administrator's line of work.
     // Rule TENDER-COMPANY-ONLY (Fauzan, 1 Dec 2026): the Marketing department is switched off; the Director Office stays.
     const companyOnly = RULES.tenderCompanyOnly.value.on;
-    if (action === 'commercial.view') return gs.length > 0 && (lead || user.department === 'director_office' || (!companyOnly && isMarketing(user)));
+    if (action === 'commercial.view')
+      return gs.length > 0 && (lead || user.department === 'director_office' || (!companyOnly && isMarketing(user)));
     // The Marketing desk prepares and lodges tenders for the companies it is granted (Fauzan, 23 Nov 2026); paused
     // while tender work sits inside each company.
     if (action === 'tender.work') return gs.length > 0 && isMarketing(user) && !companyOnly;
@@ -493,8 +501,12 @@ export function seesStaffNumbersOf(user: User, companyId: string, which: 'ids' |
  * Keep the same precedence as staffPayRole: this is not ACT authority or access to pay-formula tables. */
 export function readsStatutoryForPayroll(user: User): boolean {
   if (user.integration || user.role === 'guard' || user.role === 'site_device') return false;
-  if ((user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user) ||
-      (user.role === 'pwvsb_officer' && actsAsCoo(user))) return false;
+  if (
+    (user.role === 'pwvsb_officer' && user.department === 'hr') ||
+    isHrDirector(user) ||
+    (user.role === 'pwvsb_officer' && actsAsCoo(user))
+  )
+    return false;
   return user.leadership === 'finance_director' || isFinanceStaff(user);
 }
 
@@ -544,9 +556,7 @@ export type DataWall =
   | 'corporate'
   | 'legal'
   | 'mandates'
-
   | (string & { readonly registeredWall?: true })
-
   | 'staff_history'
   | 'fw_history'
   | 'history_lookup'
@@ -554,11 +564,6 @@ export type DataWall =
   | 'history_mark'
   | 'reg_desk'
   | 'reg_risk';
-
-
-
-
-
 
 /**
  * Staff movements carry the proposed pay and the private reason (Arisha main review, 3 Nov 2026): HR, the HR Director,
@@ -578,7 +583,9 @@ export function seesStaffMovements(user: User): boolean {
 /** Login handovers after a transfer (no pay, no reasons): IT does the account work; HR, the HR Director and the CEO follow. */
 export function seesLoginHandovers(user: User): boolean {
   if (user.integration) return false;
-  return user.department === 'it' || (user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user) || user.opsTier === 'ceo';
+  return (
+    user.department === 'it' || (user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user) || user.opsTier === 'ceo'
+  );
 }
 
 /** Applicants for vacancies (Fauzan, 5 Nov 2026: HR only): HR, the HR Director and the CEO. */
@@ -606,11 +613,18 @@ export function dataWalls(user: User): DataWall[] {
   if (seesStaffAccounts(user)) out.push('staff_accounts');
   if (seesOwnCompanyStaffNumbers(user)) out.push('staff_company');
   if (!user.integration && ((user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user))) out.push('staff_faces');
-  if (!user.integration && ((user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user) || user.opsTier === 'ceo')) out.push('hr_cases');
+  if (!user.integration && ((user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user) || user.opsTier === 'ceo'))
+    out.push('hr_cases');
   if (seesApplicants(user)) out.push('applicants');
   if (!user.integration && user.role === 'pwvsb_officer' && user.department === 'fwm' && user.fwmRole !== 'despatch') out.push('fw_ids');
   if (user.integration === 'ja') out.push('guard_feed');
-  if (!user.integration && user.role === 'pwvsb_officer' && user.department === 'it' && ['manager', 'lead', 'executive'].includes(user.itRole ?? '')) out.push('link_watch');
+  if (
+    !user.integration &&
+    user.role === 'pwvsb_officer' &&
+    user.department === 'it' &&
+    ['manager', 'lead', 'executive'].includes(user.itRole ?? '')
+  )
+    out.push('link_watch');
   if (seesHrLegal(user)) out.push('hr_legal');
   if (seesStaffMovements(user)) out.push('staff_movements');
   if (seesLoginHandovers(user)) out.push('login_handover');
@@ -709,7 +723,13 @@ export function opsCompanyOf(sector: 'government' | 'private' | null | undefined
 }
 /** The central employers that are not licensed security companies. */
 export const LOGISTICS_COMPANY_ID = 'pgl';
-export const CENTRAL_EMPLOYER_IDS: readonly Id[] = [GROUP_EMPLOYER_ID, IT_COMPANY_ID, GOV_OPS_COMPANY_ID, PRIVATE_OPS_COMPANY_ID, LOGISTICS_COMPANY_ID];
+export const CENTRAL_EMPLOYER_IDS: readonly Id[] = [
+  GROUP_EMPLOYER_ID,
+  IT_COMPANY_ID,
+  GOV_OPS_COMPANY_ID,
+  PRIVATE_OPS_COMPANY_ID,
+  LOGISTICS_COMPANY_ID,
+];
 
 /** The ACT job of a department member (Director, Auditor or Enforcement), from server identity only. */
 export function actJobOf(user: User): 'director' | 'manager' | 'auditor' | 'enforcement' | null {
@@ -723,7 +743,10 @@ export function actJobOf(user: User): 'director' | 'manager' | 'auditor' | 'enfo
 
 /** Who can be named the owner of an ACT finding: company managers and central staff outside ACT. */
 export function actCanOwnFindings(user: User): boolean {
-  return !user.integration && (user.role === 'company_manager' || user.role === 'director' || (user.role === 'pwvsb_officer' && user.department !== 'audit'));
+  return (
+    !user.integration &&
+    (user.role === 'company_manager' || user.role === 'director' || (user.role === 'pwvsb_officer' && user.department !== 'audit'))
+  );
 }
 
 /**
@@ -740,7 +763,12 @@ export function staffHistoryRole(user: User): 'hr' | 'fwm' | 'lookup' | null {
   if (user.integration || user.role === 'guard' || user.role === 'site_device') return null;
   if ((user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user) || user.opsTier === 'ceo') return 'hr';
   if (user.role === 'pwvsb_officer' && user.department === 'fwm' && (user.fwmRole === 'manager' || user.fwmRole === 'deputy')) return 'fwm';
-  if (user.role === 'pwvsb_officer' && user.department === 'operations' && ['regional', 'ops_director', 'ogm', 'coo'].includes(user.opsTier ?? '')) return 'lookup';
+  if (
+    user.role === 'pwvsb_officer' &&
+    user.department === 'operations' &&
+    ['regional', 'ops_director', 'ogm', 'coo'].includes(user.opsTier ?? '')
+  )
+    return 'lookup';
   if (isGroupLeader(user)) return 'lookup';
   return null;
 }
@@ -752,7 +780,8 @@ export function staffHistoryRole(user: User): 'hr' | 'fwm' | 'lookup' | null {
 export function historyPopulation(user: User): 'all' | 'local' | 'foreign' {
   const role = staffHistoryRole(user);
   if (role === 'fwm') return 'foreign';
-  if (role === 'hr' && user.role === 'pwvsb_officer' && user.department === 'hr' && !isHrDirector(user) && user.opsTier !== 'ceo') return 'local';
+  if (role === 'hr' && user.role === 'pwvsb_officer' && user.department === 'hr' && !isHrDirector(user) && user.opsTier !== 'ceo')
+    return 'local';
   return 'all';
 }
 

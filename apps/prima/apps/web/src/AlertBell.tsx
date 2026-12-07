@@ -14,7 +14,13 @@ import { Chip } from './ui';
 const SEEN = (userId: string) => `prima.alerts.seen.${userId}`;
 const REFRESH_MS = 120_000;
 const TONE = { crit: 'crit', warn: 'warn', info: 'info', neutral: 'neutral', ok: 'ok' } as const;
-const TONE_LABEL = { crit: 'Urgent', warn: 'Needs action', info: 'For your information', neutral: 'For your information', ok: 'Done' } as const;
+const TONE_LABEL = {
+  crit: 'Urgent',
+  warn: 'Needs action',
+  info: 'For your information',
+  neutral: 'For your information',
+  ok: 'Done',
+} as const;
 
 function readSeen(userId: string): Set<string> {
   try {
@@ -31,7 +37,15 @@ function saveSeen(userId: string, keys: string[]) {
   }
 }
 
-export function AlertBell({ userId, canOpen, onOpen }: { userId: string; canOpen: (view: string) => boolean; onOpen: (view: string) => void }) {
+export function AlertBell({
+  userId,
+  canOpen,
+  onOpen,
+}: {
+  userId: string;
+  canOpen: (view: string) => boolean;
+  onOpen: (view: string) => void;
+}) {
   const [data, setData] = useState<MyAlerts | null>(null);
   const [open, setOpen] = useState(false);
   // P96: the phone's Back closes the alerts panel.
@@ -91,7 +105,17 @@ export function AlertBell({ userId, canOpen, onOpen }: { userId: string; canOpen
         aria-label={fresh ? `Alerts: ${fresh} new urgent` : 'Alerts'}
         onClick={toggle}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
           <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
         </svg>
@@ -119,7 +143,9 @@ export function AlertBell({ userId, canOpen, onOpen }: { userId: string; canOpen
           </ul>
           {items.length > 30 && <p className="muted small">And {items.length - 30} more on your home screen.</p>}
           <Help className="muted small">
-            {data?.email || data?.teamsChannel ? 'These alerts are also sent to your email and Teams.' : 'Email and Teams alerts are not switched on yet.'}
+            {data?.email || data?.teamsChannel
+              ? 'These alerts are also sent to your email and Teams.'
+              : 'Email and Teams alerts are not switched on yet.'}
           </Help>
           <AlertChoices />
         </div>
@@ -155,7 +181,13 @@ function AlertChoices() {
       <div className="muted">Topics (untick to stop them by email and Teams; the bell still shows them):</div>
       {data.topics.map((t) => (
         <label key={t.tag} style={{ display: 'block' }}>
-          <input type="checkbox" disabled={t.locked} checked={!t.muted} onChange={(e) => void save(data.digest, e.target.checked ? data.muted.filter((m) => m !== t.tag) : [...data.muted, t.tag])} /> {t.tag}
+          <input
+            type="checkbox"
+            disabled={t.locked}
+            checked={!t.muted}
+            onChange={(e) => void save(data.digest, e.target.checked ? data.muted.filter((m) => m !== t.tag) : [...data.muted, t.tag])}
+          />{' '}
+          {t.tag}
           {t.locked && <span className="muted"> (always sent)</span>}
         </label>
       ))}

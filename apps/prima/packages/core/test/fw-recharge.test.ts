@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, chargedShare, expectedContribution, generateDataset, myt, placementDaysIn, type Dataset, type User } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  chargedShare,
+  expectedContribution,
+  generateDataset,
+  myt,
+  placementDaysIn,
+  type Dataset,
+  type User,
+} from '../src';
 
 // Nepali EPF and SOCSO recharge (Fauzan, 5 Nov 2026): the company holding the permit pays KWSP and PERKESO; the company
 // or branch that used the worker repays it. Who used the worker comes from FWM placements (recruitment cost). Synthetic
@@ -18,14 +28,21 @@ async function fresh() {
   const store = new MemoryStore(ds);
   const svc = new PrimaService(store, () => NOW);
   const u = (id: string) => svc.user(id);
-  const nepali = ds.people.filter((p) => p.companyId === 'co-sasa' && p.nationality === 'NP' && p.status === 'active' && p.role === 'guard');
+  const nepali = ds.people.filter(
+    (p) => p.companyId === 'co-sasa' && p.nationality === 'NP' && p.status === 'active' && p.role === 'guard',
+  );
   const fwm = await u('u-fwm-ex1');
   // Sasa holds the permits. Two workers with Arrow Shield from 1 September, one with Inas's branch from 16 September
   // (the branch pays the salary), one with Sasa's own branch br-sasa-2 for September.
   await svc.recordFwPlacement(fwm, nepali[0].id, { hostCompanyId: 'co-arsh', from: '2026-09-01' }, []);
   await svc.recordFwPlacement(fwm, nepali[1].id, { hostCompanyId: 'co-arsh', from: '2026-09-01' }, []);
   await svc.recordFwPlacement(fwm, nepali[2].id, { hostCompanyId: 'co-inas', hostBranchId: 'br-inas-2', from: '2026-09-16' }, []);
-  await svc.recordFwPlacement(fwm, nepali[3].id, { hostCompanyId: 'co-sasa', hostBranchId: 'br-sasa-2', from: '2026-09-01', salaryPaidBy: 'company' }, []);
+  await svc.recordFwPlacement(
+    fwm,
+    nepali[3].id,
+    { hostCompanyId: 'co-sasa', hostBranchId: 'br-sasa-2', from: '2026-09-01', salaryPaidBy: 'company' },
+    [],
+  );
   return {
     ds,
     store,
@@ -49,7 +66,13 @@ type Ctx = Awaited<ReturnType<typeof fresh>>;
 /** Finance fills the form from the draft: the published-rate figures on the mock wage, with receipt references. */
 async function issue(c: Ctx, fin: User, userCompanyId: string, userBranchId: string | null, period = '2026-09') {
   const draft = await c.svc.fwStatDraft(fin, { ownerCompanyId: 'co-sasa', userCompanyId, userBranchId, period });
-  const lines = draft.map((w) => ({ personId: w.personId, wage: w.wage, paid: w.expected, kwspRef: `KWSP-SYN-${period}`, perkesoRef: `PERKESO-SYN-${period}` }));
+  const lines = draft.map((w) => ({
+    personId: w.personId,
+    wage: w.wage,
+    paid: w.expected,
+    kwspRef: `KWSP-SYN-${period}`,
+    perkesoRef: `PERKESO-SYN-${period}`,
+  }));
   return { lines, charge: () => c.svc.issueFwStatCharge(fin, { ownerCompanyId: 'co-sasa', userCompanyId, userBranchId, period, lines }) };
 }
 
@@ -71,7 +94,9 @@ describe('placements', () => {
     const c = await fresh();
     const p = c.ds.fwPlacements.filter((x) => c.nepali.slice(0, 4).some((n) => n.id === x.personId));
     expect(p.map((x) => x.salaryPaidBy)).toEqual(['company', 'company', 'branch', 'company']);
-    await expect(c.svc.recordFwPlacement(c.fwm, c.nepali[4].id, { hostCompanyId: 'co-arsh', from: '2026-10-01', salaryPaidBy: 'branch' }, [])).rejects.toThrow(/branch/);
+    await expect(
+      c.svc.recordFwPlacement(c.fwm, c.nepali[4].id, { hostCompanyId: 'co-arsh', from: '2026-10-01', salaryPaidBy: 'branch' }, []),
+    ).rejects.toThrow(/branch/);
   });
 
   it('a recharged month is locked: the placement cannot be cut short or back-filled until Finance cancels', async () => {
@@ -81,7 +106,9 @@ describe('placements', () => {
     const p = c.ds.fwPlacements.find((x) => x.personId === c.nepali[0].id)!;
     await expect(c.svc.endFwPlacement(c.fwm, p.id, { to: '2026-09-20', note: 'Back to Sasa' })).rejects.toThrow(/already recharged/);
     await c.svc.endFwPlacement(c.fwm, p.id, { to: '2026-10-05', note: 'Back to Sasa' });
-    await expect(c.svc.recordFwPlacement(c.fwm, c.nepali[0].id, { hostCompanyId: 'co-arsh', from: '2026-10-20' }, [])).resolves.toBeTruthy();
+    await expect(
+      c.svc.recordFwPlacement(c.fwm, c.nepali[0].id, { hostCompanyId: 'co-arsh', from: '2026-10-20' }, []),
+    ).resolves.toBeTruthy();
     await c.svc.cancelFwStatCharge(c.fd, debit.pairId, 'Correcting the September figures');
   });
 });
@@ -91,7 +118,9 @@ describe('months to charge', () => {
     const c = await fresh();
     const p = (await c.store.list('fwPlacements', {})).find((x) => x.personId === c.nepali[0].id)!;
     await c.store.update('fwPlacements', p.id, { from: '2024-09-01' });
-    const months = (await c.svc.fwStatBoard(c.sasaFin)).toCharge.filter((r) => r.userCompanyId === 'co-arsh' && !r.userBranchId).map((r) => r.period);
+    const months = (await c.svc.fwStatBoard(c.sasaFin)).toCharge
+      .filter((r) => r.userCompanyId === 'co-arsh' && !r.userBranchId)
+      .map((r) => r.period);
     expect(months[0]).toBe('2024-10');
     expect(months.at(-1)).toBe('2026-09');
     expect(months).toHaveLength(24);
@@ -107,11 +136,16 @@ describe('who sees what', () => {
     const c = await fresh();
     await (await issue(c, c.sasaFin, 'co-arsh', null)).charge();
     await (await issue(c, c.sasaFin, 'co-inas', 'br-inas-2')).charge();
-    expect((await c.svc.fwStatBoard(c.cmSasa)).charges.map((x) => x.names.user).sort()).toEqual(['Arrow Shield Security Sdn Bhd', 'Inas Security and Consultancy Sdn Bhd']);
+    expect((await c.svc.fwStatBoard(c.cmSasa)).charges.map((x) => x.names.user).sort()).toEqual([
+      'Arrow Shield Security Sdn Bhd',
+      'Inas Security and Consultancy Sdn Bhd',
+    ]);
     const arsh = await c.svc.fwStatBoard(c.cmArsh);
     expect(arsh.charges.map((x) => [x.ref, x.canRepay, x.canReceive])).toEqual([['FWS-SASA-ARSH-2026-09-1', true, false]]);
     const bm2 = await c.svc.fwStatBoard(c.bmInas2);
-    expect(bm2.charges.map((x) => [x.ref, x.names.branch, x.canRepay])).toEqual([['FWS-SASA-INAS-B2-2026-09-1', 'Inas Negeri Sembilan', true]]);
+    expect(bm2.charges.map((x) => [x.ref, x.names.branch, x.canRepay])).toEqual([
+      ['FWS-SASA-INAS-B2-2026-09-1', 'Inas Negeri Sembilan', true],
+    ]);
     expect((await c.svc.fwStatBoard(c.bmInas1)).charges).toEqual([]);
     await expect(c.svc.fwStatBoard(c.despatch)).rejects.toThrow();
     // FWM sees the placed workers and who pays the salary, but no money.
@@ -120,7 +154,9 @@ describe('who sees what', () => {
     expect(fwm.placed.find((p) => p.branchName === 'Inas Negeri Sembilan')?.salaryPaidBy).toBe('branch');
     // The owner's Finance sees what is still to charge: Sasa's own branch for September.
     const fin = await c.svc.fwStatBoard(c.sasaFin);
-    expect(fin.toCharge.map((t) => [t.userCompanyId, t.userBranchId, t.period, t.workers])).toEqual([['co-sasa', 'br-sasa-2', '2026-09', 1]]);
+    expect(fin.toCharge.map((t) => [t.userCompanyId, t.userBranchId, t.period, t.workers])).toEqual([
+      ['co-sasa', 'br-sasa-2', '2026-09', 1],
+    ]);
   });
 });
 
@@ -135,10 +171,17 @@ describe('recharge cycle', () => {
     await expect(c.svc.issueFwStatCharge(c.cmSasa, input)).rejects.toThrow(/owner company/);
     await expect(c.svc.issueFwStatCharge(c.sasaFin, { ...input, period: '2026-10' })).rejects.toThrow(/finished month/);
     await expect(c.svc.issueFwStatCharge(c.sasaFin, { ...input, lines: lines.slice(1) })).rejects.toThrow(/Add the line/);
-    await expect(c.svc.issueFwStatCharge(c.sasaFin, { ...input, lines: lines.map((l) => ({ ...l, kwspRef: '' })) })).rejects.toThrow(/KWSP/);
+    await expect(c.svc.issueFwStatCharge(c.sasaFin, { ...input, lines: lines.map((l) => ({ ...l, kwspRef: '' })) })).rejects.toThrow(
+      /KWSP/,
+    );
     const off = lines.map((l, i) => (i ? l : { ...l, paid: { ...l.paid, epfEr: l.paid.epfEr + 10 } }));
     await expect(c.svc.issueFwStatCharge(c.sasaFin, { ...input, lines: off })).rejects.toThrow(/published rate/);
-    await expect(c.svc.issueFwStatCharge(c.sasaFin, { ...input, lines: off.map((l, i) => (i ? l : { ...l, note: 'Arrears from August paid with September' })) })).resolves.toBeTruthy();
+    await expect(
+      c.svc.issueFwStatCharge(c.sasaFin, {
+        ...input,
+        lines: off.map((l, i) => (i ? l : { ...l, note: 'Arrears from August paid with September' })),
+      }),
+    ).resolves.toBeTruthy();
     const all = c.ds.fwStatCharges.filter((x) => x.period === '2026-09');
     await c.svc.cancelFwStatCharge(c.sasaFin, all[0].pairId, 'Issued with the arrears by mistake');
     const debit = await charge();
@@ -150,10 +193,16 @@ describe('recharge cycle', () => {
     await expect(charge()).rejects.toThrow(/already charges/);
 
     // The user company repays the whole amount; a Branch Manager of another company cannot.
-    await expect(c.svc.recordFwStatRepayment(c.bmInas2, debit.pairId, { bankRef: 'IBG-SYN-1', paidOn: TODAY, amount: debit.total })).rejects.toThrow();
-    await expect(c.svc.recordFwStatRepayment(c.cmArsh, debit.pairId, { bankRef: 'IBG-SYN-1', paidOn: TODAY, amount: debit.total - 1 })).rejects.toThrow(/full/);
+    await expect(
+      c.svc.recordFwStatRepayment(c.bmInas2, debit.pairId, { bankRef: 'IBG-SYN-1', paidOn: TODAY, amount: debit.total }),
+    ).rejects.toThrow();
+    await expect(
+      c.svc.recordFwStatRepayment(c.cmArsh, debit.pairId, { bankRef: 'IBG-SYN-1', paidOn: TODAY, amount: debit.total - 1 }),
+    ).rejects.toThrow(/full/);
     await expect(c.svc.confirmFwStatRepayment(c.sasaFin, debit.pairId, 'Statement line 14')).rejects.toThrow(/No repayment/);
-    expect((await c.svc.recordFwStatRepayment(c.cmArsh, debit.pairId, { bankRef: 'IBG-SYN-1', paidOn: TODAY, amount: debit.total })).status).toBe('paid');
+    expect(
+      (await c.svc.recordFwStatRepayment(c.cmArsh, debit.pairId, { bankRef: 'IBG-SYN-1', paidOn: TODAY, amount: debit.total })).status,
+    ).toBe('paid');
     await expect(c.svc.cancelFwStatCharge(c.sasaFin, debit.pairId, 'Wrong figures')).rejects.toThrow(/no longer be cancelled/);
     await expect(c.svc.confirmFwStatRepayment(c.cmSasa, debit.pairId, 'Statement line 14')).rejects.toThrow(/Finance/);
     expect((await c.svc.confirmFwStatRepayment(c.fd, debit.pairId, 'Sasa statement line 14')).status).toBe('received');
@@ -167,7 +216,10 @@ describe('recharge cycle', () => {
     const debit = await (await issue(c, c.sasaFin, 'co-inas', 'br-inas-2')).charge();
     const l = debit.lines[0];
     expect([l.daysUsed, l.daysInMonth, l.salaryPaidBy]).toEqual([15, 30, 'branch']);
-    expect(debit.total).toBeCloseTo(Object.values(l.charged).reduce((t, n) => t + n, 0), 2);
+    expect(debit.total).toBeCloseTo(
+      Object.values(l.charged).reduce((t, n) => t + n, 0),
+      2,
+    );
     expect(l.charged.epfEr).toBeCloseTo(l.paid.epfEr / 2, 2);
     // The FD reaches both companies, records the transfer, and so cannot check it in.
     await c.svc.recordFwStatRepayment(c.fd, debit.pairId, { bankRef: 'IBG-SYN-2', paidOn: TODAY, amount: debit.total });
@@ -178,13 +230,23 @@ describe('recharge cycle', () => {
   it("the Branch Manager repays their own branch's debit note; a branch of the owner company keeps one copy and a month line", async () => {
     const c = await fresh();
     const debit = await (await issue(c, c.sasaFin, 'co-inas', 'br-inas-2')).charge();
-    await expect(c.svc.recordFwStatRepayment(c.bmInas1, debit.pairId, { bankRef: 'IBG-SYN-B2', paidOn: TODAY, amount: debit.total })).rejects.toThrow();
-    expect((await c.svc.recordFwStatRepayment(c.bmInas2, debit.pairId, { bankRef: 'IBG-SYN-B2', paidOn: TODAY, amount: debit.total })).status).toBe('paid');
+    await expect(
+      c.svc.recordFwStatRepayment(c.bmInas1, debit.pairId, { bankRef: 'IBG-SYN-B2', paidOn: TODAY, amount: debit.total }),
+    ).rejects.toThrow();
+    expect(
+      (await c.svc.recordFwStatRepayment(c.bmInas2, debit.pairId, { bankRef: 'IBG-SYN-B2', paidOn: TODAY, amount: debit.total })).status,
+    ).toBe('paid');
     // Sasa's own branch: one copy only, and the branch month gets one statutory line citing the debit note.
     const own = await (await issue(c, c.sasaFin, 'co-sasa', 'br-sasa-2')).charge();
     expect(c.ds.fwStatCharges.filter((x) => x.pairId === own.pairId).map((x) => x.id)).toEqual([`${own.pairId}-o`]);
     expect(await c.svc.fwStatBranchLines('co-sasa', 'br-sasa-2', '2026-09')).toEqual([
-      { kind: 'statutory', ref: own.ref, siteId: null, amount: own.total, note: 'Nepali EPF and SOCSO repaid to Sasa Security Services Sdn Bhd' },
+      {
+        kind: 'statutory',
+        ref: own.ref,
+        siteId: null,
+        amount: own.total,
+        note: 'Nepali EPF and SOCSO repaid to Sasa Security Services Sdn Bhd',
+      },
     ]);
     expect(await c.svc.fwStatBranchLines('co-inas', 'br-inas-2', '2026-09')).toHaveLength(1);
     // Recheck M3 (2 Dec 2026): the branch month picks the line up by itself, like the recruitment charges.

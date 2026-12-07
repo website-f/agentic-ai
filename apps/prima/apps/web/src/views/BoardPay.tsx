@@ -14,7 +14,9 @@ export function BoardPayPanel() {
   const act = useAction();
   // Only what the Finance Director touches is sent (review, 30 Nov 2026): changing the EPF share alone for December
   // must keep the SOCSO setting already scheduled for December.
-  const [edits, setEdits] = useState<Partial<{ on: boolean; posts: BoardPostKey[]; epfMode: BoardEpfMode; epfValue: string; socso: boolean }>>({});
+  const [edits, setEdits] = useState<
+    Partial<{ on: boolean; posts: BoardPostKey[]; epfMode: BoardEpfMode; epfValue: string; socso: boolean }>
+  >({});
   const [from, setFrom] = useState('');
   const [reason, setReason] = useState('');
   if (error) return <ErrorNotice error={error} />;
@@ -35,22 +37,33 @@ export function BoardPayPanel() {
       <div className="panel-head">
         <h3>Board pay</h3>
         <Help className="muted small">
-          For the group board and top leaders. The company pays the EPF employee share instead of deducting it, and SOCSO is not taken unless it is switched on here. Only the Finance Director or the CEO changes this. A change starts from a wage month; a draft month made before the change must be recalculated.
+          For the group board and top leaders. The company pays the EPF employee share instead of deducting it, and SOCSO is not taken
+          unless it is switched on here. Only the Finance Director or the CEO changes this. A change starts from a wage month; a draft month
+          made before the change must be recalculated.
         </Help>
         <Chip tone={data.inForce.on ? 'ok' : 'neutral'}>{data.inForce.on ? 'On' : 'Off'}</Chip>
       </div>
       <p className="small" style={{ padding: '0 12px' }} data-board-pay-summary>
         In force for {data.month}: {data.summary}.
-        {data.startFrom > data.month ? ` Staff pay for ${data.month} is already sent for approval or paid, so a change starts from ${data.startFrom}.` : ''}
+        {data.startFrom > data.month
+          ? ` Staff pay for ${data.month} is already sent for approval or paid, so a change starts from ${data.startFrom}.`
+          : ''}
       </p>
       {data.canSet && (
         <div className="stack" style={{ gap: 8, padding: '0 12px 12px' }}>
           <label className="field">
             <span className="label">Starts from wage month</span>
-            <input className="input" type="month" aria-label="Starts from wage month" value={month} onChange={(e) => setFrom(e.target.value)} />
+            <input
+              className="input"
+              type="month"
+              aria-label="Starts from wage month"
+              value={month}
+              onChange={(e) => setFrom(e.target.value)}
+            />
           </label>
           <p className="muted small" data-board-pay-base>
-            The boxes show what is set for {month}, including changes already scheduled. Only what you change is saved; the rest stays as it is.
+            The boxes show what is set for {month}, including changes already scheduled. Only what you change is saved; the rest stays as it
+            is.
           </p>
           <label className="row small" style={{ gap: 8 }}>
             <input type="checkbox" aria-label="Board pay on" checked={f.on} onChange={(e) => set({ on: e.target.checked })} />
@@ -74,7 +87,12 @@ export function BoardPayPanel() {
               </fieldset>
               <label className="field">
                 <span className="label">EPF employee share the company pays</span>
-                <select className="select" aria-label="EPF employee share the company pays" value={f.epfMode} onChange={(e) => set({ epfMode: e.target.value as BoardEpfMode })}>
+                <select
+                  className="select"
+                  aria-label="EPF employee share the company pays"
+                  value={f.epfMode}
+                  onChange={(e) => set({ epfMode: e.target.value as BoardEpfMode })}
+                >
                   <option value="full">All of it</option>
                   <option value="percent">A percentage of it</option>
                   <option value="fixed">Up to a fixed amount a month</option>
@@ -83,11 +101,22 @@ export function BoardPayPanel() {
               {f.epfMode !== 'full' && (
                 <label className="field">
                   <span className="label">{f.epfMode === 'percent' ? 'Percentage (0 to 100)' : 'Amount a month (RM)'}</span>
-                  <input className="input" inputMode="decimal" aria-label={f.epfMode === 'percent' ? 'Percentage' : 'Amount a month'} value={f.epfValue} onChange={(e) => set({ epfValue: e.target.value })} />
+                  <input
+                    className="input"
+                    inputMode="decimal"
+                    aria-label={f.epfMode === 'percent' ? 'Percentage' : 'Amount a month'}
+                    value={f.epfValue}
+                    onChange={(e) => set({ epfValue: e.target.value })}
+                  />
                 </label>
               )}
               <label className="row small" style={{ gap: 8 }}>
-                <input type="checkbox" aria-label="Take SOCSO, EIS and LINDUNG" checked={f.socso} onChange={(e) => set({ socso: e.target.checked })} />
+                <input
+                  type="checkbox"
+                  aria-label="Take SOCSO, EIS and LINDUNG"
+                  checked={f.socso}
+                  onChange={(e) => set({ socso: e.target.checked })}
+                />
                 <span>Take SOCSO, EIS and LINDUNG for the board</span>
               </label>
             </>
@@ -103,13 +132,10 @@ export function BoardPayPanel() {
               disabled={act.busy || reason.trim().length < 5 || !Object.keys(changes).length}
               onClick={() =>
                 void act
-                  .run(
-                    async () => {
-                      await api.setBoardPay({ effectiveFrom: month, reason, settings: changes });
-                      return true;
-                    },
-                    'Board pay saved.',
-                  )
+                  .run(async () => {
+                    await api.setBoardPay({ effectiveFrom: month, reason, settings: changes });
+                    return true;
+                  }, 'Board pay saved.')
                   .then((ok) => {
                     if (ok) {
                       setEdits({});
@@ -129,7 +155,11 @@ export function BoardPayPanel() {
           {data.versions.map((v) => (
             <div key={v.id} className="list-item" style={{ display: 'block' }}>
               <div className="small">
-                From {v.effectiveFrom}{v.changed ? ` (changed ${boardPayChangedWords(v.changed)})` : ''}: {v.on ? `on, ${v.posts.length} posts, EPF ${v.epfMode === 'full' ? 'all' : v.epfMode === 'percent' ? `${v.epfValue}%` : `up to RM${v.epfValue}`}, SOCSO ${v.socso ? 'taken' : 'not taken'}` : 'off'}
+                From {v.effectiveFrom}
+                {v.changed ? ` (changed ${boardPayChangedWords(v.changed)})` : ''}:{' '}
+                {v.on
+                  ? `on, ${v.posts.length} posts, EPF ${v.epfMode === 'full' ? 'all' : v.epfMode === 'percent' ? `${v.epfValue}%` : `up to RM${v.epfValue}`}, SOCSO ${v.socso ? 'taken' : 'not taken'}`
+                  : 'off'}
               </div>
               <div className="muted small">
                 {v.by} · {dateTimeLabel(v.at)} · {v.reason}

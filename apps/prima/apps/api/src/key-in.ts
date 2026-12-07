@@ -81,7 +81,11 @@ export const keyInWorstTokensIn = (input: KeyInOnlineInput): number => Math.ceil
 
 /** One Azure request per paper. Never called by tests with live credentials. */
 export class AzureKeyInModel implements KeyInModel {
-  constructor(private readonly cfg: KeyInOnlineConfig, private readonly token: (signal?: AbortSignal) => Promise<string>, private readonly http: typeof fetch = fetch) {}
+  constructor(
+    private readonly cfg: KeyInOnlineConfig,
+    private readonly token: (signal?: AbortSignal) => Promise<string>,
+    private readonly http: typeof fetch = fetch,
+  ) {}
   async read(input: KeyInOnlineInput, signal: AbortSignal): Promise<KeyInOnlineAnswer> {
     const endpoint = azureOpenAiEndpoint(this.cfg.endpoint);
     if (!endpoint) throw new Error('endpoint');
@@ -89,10 +93,15 @@ export class AzureKeyInModel implements KeyInModel {
     checkArishaBudget(signal);
     const url = `${endpoint}/openai/deployments/${encodeURIComponent(this.cfg.deployment)}/chat/completions?api-version=${encodeURIComponent(this.cfg.apiVersion)}`;
     const res = await this.http(url, {
-      method: 'POST', redirect: 'error', signal,
+      method: 'POST',
+      redirect: 'error',
+      signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({
-        messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: JSON.stringify({ paper: input.paper, fields: input.fields, text: input.text }) }],
+        messages: [
+          { role: 'system', content: PROMPT },
+          { role: 'user', content: JSON.stringify({ paper: input.paper, fields: input.fields, text: input.text }) },
+        ],
         response_format: { type: 'json_schema', json_schema: { name: 'key_in', strict: true, schema: KEY_IN_ONLINE_SCHEMA } },
         // Answer room for the fields asked only; the fixed instructions and schema come first and never change, so the
         // provider's prompt caching can reuse them at the lower cached price.
@@ -102,14 +111,28 @@ export class AzureKeyInModel implements KeyInModel {
     checkArishaBudget(signal);
     if (res.status === 429) throw new KeyInError('BUSY');
     if (!res.ok) throw new Error('provider');
-    const body = (await arishaJson(res, 64_000, signal)) as { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; prompt_tokens_details?: { cached_tokens?: unknown } }; choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown; tool_calls?: unknown } }[] };
+    const body = (await arishaJson(res, 64_000, signal)) as {
+      usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; prompt_tokens_details?: { cached_tokens?: unknown } };
+      choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown; tool_calls?: unknown } }[];
+    };
     const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
     const tokensIn = n(body?.usage?.prompt_tokens);
     const tokensOut = n(body?.usage?.completion_tokens);
     // With no usage figures the call is charged at the worst case, so the cap cannot be passed unseen.
-    const used = { tokensIn: tokensIn ?? keyInWorstTokensIn(input), tokensOut: tokensOut ?? aiOutTokens(input.fields.length, 40, 30, MAX_OUT_TOKENS), cachedIn: tokensIn == null ? 0 : (n(body?.usage?.prompt_tokens_details?.cached_tokens) ?? 0) };
+    const used = {
+      tokensIn: tokensIn ?? keyInWorstTokensIn(input),
+      tokensOut: tokensOut ?? aiOutTokens(input.fields.length, 40, 30, MAX_OUT_TOKENS),
+      cachedIn: tokensIn == null ? 0 : (n(body?.usage?.prompt_tokens_details?.cached_tokens) ?? 0),
+    };
     const choice = body?.choices?.[0];
-    if (!choice || choice.finish_reason !== 'stop' || choice.message?.refusal || choice.message?.tool_calls || typeof choice.message?.content !== 'string') return { raw: null, ...used };
+    if (
+      !choice ||
+      choice.finish_reason !== 'stop' ||
+      choice.message?.refusal ||
+      choice.message?.tool_calls ||
+      typeof choice.message?.content !== 'string'
+    )
+      return { raw: null, ...used };
     try {
       return { raw: JSON.parse(choice.message.content), ...used };
     } catch {
@@ -120,7 +143,10 @@ export class AzureKeyInModel implements KeyInModel {
 
 export type KeyInCode = 'FORBIDDEN' | 'INVALID_INPUT' | 'BUSY';
 export class KeyInError extends Error {
-  constructor(public readonly code: KeyInCode, public readonly detail?: string) {
+  constructor(
+    public readonly code: KeyInCode,
+    public readonly detail?: string,
+  ) {
     super(code);
   }
 }
@@ -165,8 +191,19 @@ export class KeyInService {
   constructor(
     private readonly online: Online | null,
     private readonly audit: KeyInAudit,
-    private readonly opts: { timeoutMs: number; perHour: number; now: () => number; capUsd: number; keep: number; memoryBudgetForTests?: boolean } = {
-      timeoutMs: 30_000, perHour: KEY_IN_RULE.perUserPerHour, now: Date.now, capUsd: RULES.aiAgentBudget.value.usdPerAgentPerMonth, keep: 500,
+    private readonly opts: {
+      timeoutMs: number;
+      perHour: number;
+      now: () => number;
+      capUsd: number;
+      keep: number;
+      memoryBudgetForTests?: boolean;
+    } = {
+      timeoutMs: 30_000,
+      perHour: KEY_IN_RULE.perUserPerHour,
+      now: Date.now,
+      capUsd: RULES.aiAgentBudget.value.usdPerAgentPerMonth,
+      keep: 500,
     },
     budget?: AiBudget,
   ) {
@@ -202,10 +239,19 @@ export class KeyInService {
     if (!keyInAllowed(user, today)) throw new KeyInError('FORBIDDEN');
     if (!isKeyInPaper(paper)) throw new KeyInError('INVALID_INPUT', 'Unknown kind of paper.');
     const b = body as { text?: unknown; typed?: unknown; prima?: unknown; consent?: unknown } | null;
-    if (!b || typeof b !== 'object' || typeof b.text !== 'string' || b.text.length > 200_000) throw new KeyInError('INVALID_INPUT', 'Send the words read from the paper.');
-    const rec = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
+    if (!b || typeof b !== 'object' || typeof b.text !== 'string' || b.text.length > 200_000)
+      throw new KeyInError('INVALID_INPUT', 'Send the words read from the paper.');
+    const rec = (x: unknown): Record<string, unknown> =>
+      x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : {};
     let fields = keyInFill(keyInStart(paper, rec(b.typed), rec(b.prima)), keyInRulesRead(paper, b.text));
-    const done = (online: KeyInResult['online']): KeyInResult => ({ paper, origin: 'suggestion', unverified: true, savedRecords: 0, fields, online });
+    const done = (online: KeyInResult['online']): KeyInResult => ({
+      paper,
+      origin: 'suggestion',
+      unverified: true,
+      savedRecords: 0,
+      fields,
+      online,
+    });
 
     const missing = keyInMissing(fields);
     if (!missing.length) return done('not-needed');
@@ -242,12 +288,24 @@ export class KeyInService {
       outcome = e instanceof ArishaTimeout ? 'timeout' : 'provider_failed';
     }
     // A call that timed out may still be charged by the provider: keep the worst case on the meter.
-    const costUsd = answer ? aiCostUsd(price, answer.tokensIn, answer.tokensOut, answer.cachedIn ?? 0) : outcome === 'timeout' ? reserved : 0;
+    const costUsd = answer
+      ? aiCostUsd(price, answer.tokensIn, answer.tokensOut, answer.cachedIn ?? 0)
+      : outcome === 'timeout'
+        ? reserved
+        : 0;
     // If the settle cannot be written the reservation (the worst case) stays counted: the cap is never passed unseen.
     await this.meter.settle(KEY_IN_KIND, team, month, reserved, costUsd).catch(() => undefined);
     const found = answer ? checkKeyInOnlineOutput(input, answer.raw) : [];
     try {
-      await this.audit.append({ ...base, at: new Date(this.opts.now()).toISOString(), fieldsFilled: found.length, tokensIn: answer?.tokensIn ?? 0, tokensOut: answer?.tokensOut ?? 0, costUsd, outcome });
+      await this.audit.append({
+        ...base,
+        at: new Date(this.opts.now()).toISOString(),
+        fieldsFilled: found.length,
+        tokensIn: answer?.tokensIn ?? 0,
+        tokensOut: answer?.tokensOut ?? 0,
+        costUsd,
+        outcome,
+      });
     } catch {
       // With no audit line the read is not used: the fields stay empty and the person fills them.
       return done('failed');

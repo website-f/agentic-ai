@@ -1,7 +1,6 @@
-import { addDays } from "./time";
-import type { IsoDate } from "./types";
-import type { ReportDef } from "./types";
-
+import { addDays } from './time';
+import type { IsoDate } from './types';
+import type { ReportDef } from './types';
 
 /** Monday of the week the date falls in. */
 export function mondayOf(d: IsoDate): IsoDate {
@@ -63,7 +62,11 @@ export function reportPeriods(def: ReportDef, today: IsoDate, count: number): Re
       const t = y * 4 + q - k;
       const qy = Math.floor(t / 4);
       const qn = (t % 4) + 1;
-      out.push({ period: `${qy}-Q${qn}`, label: `Quarter ${qn} ${qy}`, due: day(addMonths(`${qy}-${String(qn * 3).padStart(2, '0')}`, 1)) });
+      out.push({
+        period: `${qy}-Q${qn}`,
+        label: `Quarter ${qn} ${qy}`,
+        due: day(addMonths(`${qy}-${String(qn * 3).padStart(2, '0')}`, 1)),
+      });
     }
   } else if (def.frequency === 'yearly' || def.frequency === 'once') {
     const on = def.dueOn && /^\d{4}-\d{2}-\d{2}$/.test(def.dueOn) ? def.dueOn : `${today.slice(0, 4)}-12-31`;

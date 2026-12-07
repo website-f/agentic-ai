@@ -1,11 +1,10 @@
-import { RULES } from "./rules";
-import { addDays } from "./time";
-import { toMs } from "./time";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import { endOfOfficeDay } from "./work-kpi";
-import { registerWorkKpiAdapter } from "./work-kpi";
-
+import { RULES } from './rules';
+import { addDays } from './time';
+import { toMs } from './time';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import { endOfOfficeDay } from './work-kpi';
+import { registerWorkKpiAdapter } from './work-kpi';
 
 /**
  * Cleaning operations and the monthly client acknowledgement on the Work KPIs screen (Fauzan, 5 Nov 2026: "Kpi will be
@@ -36,7 +35,10 @@ registerWorkKpiAdapter({
   },
   limits: {
     operations: {
-      unknown: ['A cleaning job redone after a check: Prima keeps only its latest done time, so the redo is left out of speed (it still counts in quality)', 'Cleaning jobs are recorded by the supervisor, so the supervisor’s name is on them'],
+      unknown: [
+        'A cleaning job redone after a check: Prima keeps only its latest done time, so the redo is left out of speed (it still counts in quality)',
+        'Cleaning jobs are recorded by the supervisor, so the supervisor’s name is on them',
+      ],
       notTimed: ['Jobs marked not needed that day, briefings and breaks'],
     },
     client_relations: { unknown: [], notTimed: [] },
@@ -52,20 +54,79 @@ registerWorkKpiAdapter({
           // A night job ending after midnight is due the next morning, not before it started.
           const due = t.end <= t.start ? MYT(addDays(d.date, 1), t.end) : MYT(d.date, t.end);
           // A job done before its planned start waited nothing: it counts, on time, rather than dropping out.
-          put.step({ dept: 'operations', workflow: 'cleaning_job', stage: 'do', kind: 'work', recordId, companyId: d.companyId, byId: t.doneById, by: t.doneBy ?? 'Not recorded', arrivedAt: earlier(start, t.doneAt), doneAt: t.doneAt, dueAt: due, clock: 'round_the_clock' });
+          put.step({
+            dept: 'operations',
+            workflow: 'cleaning_job',
+            stage: 'do',
+            kind: 'work',
+            recordId,
+            companyId: d.companyId,
+            byId: t.doneById,
+            by: t.doneBy ?? 'Not recorded',
+            arrivedAt: earlier(start, t.doneAt),
+            doneAt: t.doneAt,
+            dueAt: due,
+            clock: 'round_the_clock',
+          });
         }
         if (t.doneAt && t.checkedAt)
-          put.step({ dept: 'operations', workflow: 'cleaning_job', stage: 'check', kind: 'check', recordId, companyId: d.companyId, byId: t.checkedById, by: t.checkedBy ?? 'Not recorded', arrivedAt: t.doneAt, doneAt: t.checkedAt, clock: 'round_the_clock' });
+          put.step({
+            dept: 'operations',
+            workflow: 'cleaning_job',
+            stage: 'check',
+            kind: 'check',
+            recordId,
+            companyId: d.companyId,
+            byId: t.checkedById,
+            by: t.checkedBy ?? 'Not recorded',
+            arrivedAt: t.doneAt,
+            doneAt: t.checkedAt,
+            clock: 'round_the_clock',
+          });
         if (t.status === 'checked' && t.checkedAt)
-          put.finished({ dept: 'operations', workflow: 'cleaning_job', recordId, companyId: d.companyId, preparer: t.doneBy, finishedAt: t.checkedAt, returns: null, reopens: null, evidenceComplete: null, requesterConfirmed: null });
+          put.finished({
+            dept: 'operations',
+            workflow: 'cleaning_job',
+            recordId,
+            companyId: d.companyId,
+            preparer: t.doneBy,
+            finishedAt: t.checkedAt,
+            returns: null,
+            reopens: null,
+            evidenceComplete: null,
+            requesterConfirmed: null,
+          });
       }
     }
     for (const a of data.clientAccounts ?? []) {
       for (const w of a.workAcks ?? []) {
         if (!/^\d{4}-\d{2}$/.test(w.period)) continue;
         const next = nextMonth(w.period);
-        put.step({ dept: 'client_relations', workflow: 'work_ack', stage: 'upload', kind: 'work', recordId: `${a.id}:${w.period}`, companyId: a.companyId, byId: null, by: w.by, arrivedAt: earlier(MYT(`${next}-01`, RULES.staffHours.value.start), w.at), doneAt: w.at, dueAt: endOfOfficeDay(`${next}-10`) });
-        put.finished({ dept: 'client_relations', workflow: 'work_ack', recordId: `${a.id}:${w.period}`, companyId: a.companyId, preparer: w.by, finishedAt: w.at, returns: null, reopens: null, evidenceComplete: !!w.docId, requesterConfirmed: w.outcome === 'satisfied' });
+        put.step({
+          dept: 'client_relations',
+          workflow: 'work_ack',
+          stage: 'upload',
+          kind: 'work',
+          recordId: `${a.id}:${w.period}`,
+          companyId: a.companyId,
+          byId: null,
+          by: w.by,
+          arrivedAt: earlier(MYT(`${next}-01`, RULES.staffHours.value.start), w.at),
+          doneAt: w.at,
+          dueAt: endOfOfficeDay(`${next}-10`),
+        });
+        put.finished({
+          dept: 'client_relations',
+          workflow: 'work_ack',
+          recordId: `${a.id}:${w.period}`,
+          companyId: a.companyId,
+          preparer: w.by,
+          finishedAt: w.at,
+          returns: null,
+          reopens: null,
+          evidenceComplete: !!w.docId,
+          requesterConfirmed: w.outcome === 'satisfied',
+        });
       }
     }
   },

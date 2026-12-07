@@ -1,10 +1,26 @@
 import { ConflictException } from '@nestjs/common';
 
 export type EmailDraftState = 'Draft' | 'Sending' | 'Accepted' | 'Failed' | 'Uncertain' | 'Discarded';
-export interface EmailContent { to: string[]; cc: string[]; subject: string; body: string }
+export interface EmailContent {
+  to: string[];
+  cc: string[];
+  subject: string;
+  body: string;
+}
 export interface EmailEvent {
   at: string;
-  action: 'created' | 'edited' | 'rebound' | 'send-pressed' | 'accepted' | 'failed' | 'throttled' | 'uncertain' | 'confirmed-in-sent-items' | 'reported-not-in-sent-items' | 'discarded';
+  action:
+    | 'created'
+    | 'edited'
+    | 'rebound'
+    | 'send-pressed'
+    | 'accepted'
+    | 'failed'
+    | 'throttled'
+    | 'uncertain'
+    | 'confirmed-in-sent-items'
+    | 'reported-not-in-sent-items'
+    | 'discarded';
 }
 export interface EmailDraft extends EmailContent {
   id: string;
@@ -60,12 +76,23 @@ export class MemoryEmailLedger implements StaffEmailLedger {
     return row && row.ownerUserId === owner ? structuredClone(row) : null;
   }
   async list(owner: string, limit: number) {
-    return [...this.rows.values()].filter(r => r.ownerUserId === owner && r.state !== 'Discarded')
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit).map(r => structuredClone(r));
+    return [...this.rows.values()]
+      .filter((r) => r.ownerUserId === owner && r.state !== 'Discarded')
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .slice(0, limit)
+      .map((r) => structuredClone(r));
   }
   async transition(owner: string, id: string, expectedVersion: number, next: EmailDraft) {
     const row = this.rows.get(id);
-    if (!row || row.ownerUserId !== owner || next.ownerUserId !== owner || next.id !== id || row.version !== expectedVersion || next.version !== expectedVersion + 1) return null;
+    if (
+      !row ||
+      row.ownerUserId !== owner ||
+      next.ownerUserId !== owner ||
+      next.id !== id ||
+      row.version !== expectedVersion ||
+      next.version !== expectedVersion + 1
+    )
+      return null;
     this.rows.set(id, structuredClone(next));
     return structuredClone(next);
   }

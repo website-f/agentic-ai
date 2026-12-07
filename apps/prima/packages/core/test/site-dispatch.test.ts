@@ -27,7 +27,13 @@ async function setup() {
 describe('CMS messages to site shared devices', () => {
   it('CMS sends an urgent alert, the device takes it with PIN, sends stamped photo and video, CMS finds it real and the company gets the case', async () => {
     const { svc, ds, dev, head, site, pin, at } = await setup();
-    const d = await svc.sendDispatch(head, { siteId: site.id, level: 'urgent', title: 'Smoke at the gate', message: 'Go to the main gate now and record what you see.', proof: 'photo_or_video' });
+    const d = await svc.sendDispatch(head, {
+      siteId: site.id,
+      level: 'urgent',
+      title: 'Smoke at the gate',
+      message: 'Go to the main gate now and record what you see.',
+      proof: 'photo_or_video',
+    });
     expect(d.status).toBe('sent');
     const onDevice = await svc.deviceDispatches(dev);
     const mine = onDevice.open.find((x) => x.id === d.id)!;
@@ -37,7 +43,9 @@ describe('CMS messages to site shared devices', () => {
 
     // Proof needs the message taken first, and a wrong PIN is refused.
     await expect(svc.addDispatchPhoto(dev, d.id, { image: jpeg(1), ...at })).rejects.toThrow(/Take the message first/);
-    await expect(svc.acknowledgeDispatch(dev, d.id, { staffNo: pin.staffNo, pin: '0000' === pin.pin ? '1111' : '0000' })).rejects.toBeInstanceOf(BadRequest);
+    await expect(
+      svc.acknowledgeDispatch(dev, d.id, { staffNo: pin.staffNo, pin: '0000' === pin.pin ? '1111' : '0000' }),
+    ).rejects.toBeInstanceOf(BadRequest);
     const taken = await svc.acknowledgeDispatch(dev, d.id, pin);
     expect(taken.ack!.staffNo).toBe(pin.staffNo);
     await expect(svc.acknowledgeDispatch(dev, d.id, pin)).rejects.toThrow(/already taken/);
@@ -52,14 +60,26 @@ describe('CMS messages to site shared devices', () => {
     await expect(svc.addDispatchPhoto(dev, d.id, { image: jpeg(9), lat: null, lng: null })).rejects.toThrow(/geo-tagged/);
 
     const cam = ds.siteSystems.find((x) => x.kind === 'BODYCAM' && x.siteId === site.id)!;
-    const v = await svc.addDispatchVideo(dev, d.id, { video: webm(1), durationSec: 12, source: 'bodycam', bodycamId: cam.id, lat: site.lat + 0.03, lng: site.lng, accuracyM: 10 });
+    const v = await svc.addDispatchVideo(dev, d.id, {
+      video: webm(1),
+      durationSec: 12,
+      source: 'bodycam',
+      bodycamId: cam.id,
+      lat: site.lat + 0.03,
+      lng: site.lng,
+      accuracyM: 10,
+    });
     expect(v.source).toBe('bodycam');
     expect(v.place).toBe('away');
     expect(v.keepUntil > TODAY).toBe(true);
     expect(v.video).toBe('');
     await expect(svc.addDispatchVideo(dev, d.id, { video: webm(2), durationSec: 120, ...at })).rejects.toThrow(/at most/);
-    await expect(svc.addDispatchVideo(dev, d.id, { video: 'https://example.com/clip.mp4', durationSec: 5, ...at })).rejects.toBeInstanceOf(BadRequest);
-    await expect(svc.addDispatchVideo(dev, d.id, { video: webm(3), durationSec: 5, source: 'bodycam', bodycamId: 'sys-other', ...at })).rejects.toThrow(/not linked/);
+    await expect(svc.addDispatchVideo(dev, d.id, { video: 'https://example.com/clip.mp4', durationSec: 5, ...at })).rejects.toBeInstanceOf(
+      BadRequest,
+    );
+    await expect(
+      svc.addDispatchVideo(dev, d.id, { video: webm(3), durationSec: 5, source: 'bodycam', bodycamId: 'sys-other', ...at }),
+    ).rejects.toThrow(/not linked/);
 
     const replied = await svc.replyDispatch(dev, d.id, 'Rubbish burning outside the fence, no fire inside');
     expect(replied.status).toBe('proof_sent');
@@ -89,15 +109,41 @@ describe('CMS messages to site shared devices', () => {
   it('an AI detection stays unverified; nothing found closes the alarm as false for Head Control review', async () => {
     const { svc, ds, dev, head, site, pin, at } = await setup();
     const feed = await svc.user('u-analytics-feed');
-    await expect(svc.recordAnalyticsDetection(head, { siteId: site.id, system: 'cctv', device: 'CAM-02', label: 'Person', confidence: 0.9 })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.recordAnalyticsDetection(feed, { siteId: site.id, system: 'cctv', device: 'CAM-02', label: 'Person', confidence: 4 })).rejects.toBeInstanceOf(BadRequest);
-    const a = await svc.recordAnalyticsDetection(feed, { siteId: site.id, system: 'cctv', device: 'CAM-02 car park', label: 'Person loitering', confidence: 0.71 });
+    await expect(
+      svc.recordAnalyticsDetection(head, { siteId: site.id, system: 'cctv', device: 'CAM-02', label: 'Person', confidence: 0.9 }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.recordAnalyticsDetection(feed, { siteId: site.id, system: 'cctv', device: 'CAM-02', label: 'Person', confidence: 4 }),
+    ).rejects.toBeInstanceOf(BadRequest);
+    const a = await svc.recordAnalyticsDetection(feed, {
+      siteId: site.id,
+      system: 'cctv',
+      device: 'CAM-02 car park',
+      label: 'Person loitering',
+      confidence: 0.71,
+    });
     expect(a.detection!.verified).toBe(false);
     expect((await svc.cmsDispatches(head)).detections.some((x) => x.alarm.id === a.id && x.device)).toBe(true);
 
     // An alert must ask for proof.
-    await expect(svc.sendDispatch(head, { siteId: site.id, level: 'alert', title: 'Check car park', message: 'Check the car park', proof: 'none', alarmId: a.id })).rejects.toThrow(/verify/);
-    const d = await svc.sendDispatch(head, { siteId: site.id, level: 'alert', title: 'Check car park', message: 'Camera 2 shows someone in the car park. Check and take a photo.', proof: 'photo', alarmId: a.id });
+    await expect(
+      svc.sendDispatch(head, {
+        siteId: site.id,
+        level: 'alert',
+        title: 'Check car park',
+        message: 'Check the car park',
+        proof: 'none',
+        alarmId: a.id,
+      }),
+    ).rejects.toThrow(/verify/);
+    const d = await svc.sendDispatch(head, {
+      siteId: site.id,
+      level: 'alert',
+      title: 'Check car park',
+      message: 'Camera 2 shows someone in the car park. Check and take a photo.',
+      proof: 'photo',
+      alarmId: a.id,
+    });
     expect(d.origin).toBe('ai_cctv');
     expect(ds.siteAlarms.find((x) => x.id === a.id)!.status).toBe('acknowledged');
     // The device does not see the analytics detail.
@@ -118,10 +164,40 @@ describe('CMS messages to site shared devices', () => {
   it('keeps the device to its own site and only the CMS desk sends or closes', async () => {
     const { svc, ds, dev, head, site } = await setup();
     const otherSite = ds.sites.find((s) => s.companyId === site.companyId && s.id !== site.id)!;
-    await expect(svc.sendDispatch(head, { siteId: otherSite.id, level: 'instruction', title: 'Lock gate', message: 'Lock the side gate at 22:00', proof: 'none' })).rejects.toThrow(/no shared device/);
-    await expect(svc.sendDispatch(await svc.user('u-cm-sasa'), { siteId: site.id, level: 'instruction', title: 'Lock gate', message: 'Lock the side gate', proof: 'none' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.sendDispatch(await svc.user('u-cm-inas'), { siteId: site.id, level: 'urgent', title: 'Go', message: 'Go to the gate', proof: 'photo' })).rejects.toBeInstanceOf(AccessDenied);
-    const d = await svc.sendDispatch(head, { siteId: site.id, level: 'instruction', title: 'Lock gate', message: 'Lock the side gate at 22:00', proof: 'none' });
+    await expect(
+      svc.sendDispatch(head, {
+        siteId: otherSite.id,
+        level: 'instruction',
+        title: 'Lock gate',
+        message: 'Lock the side gate at 22:00',
+        proof: 'none',
+      }),
+    ).rejects.toThrow(/no shared device/);
+    await expect(
+      svc.sendDispatch(await svc.user('u-cm-sasa'), {
+        siteId: site.id,
+        level: 'instruction',
+        title: 'Lock gate',
+        message: 'Lock the side gate',
+        proof: 'none',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.sendDispatch(await svc.user('u-cm-inas'), {
+        siteId: site.id,
+        level: 'urgent',
+        title: 'Go',
+        message: 'Go to the gate',
+        proof: 'photo',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    const d = await svc.sendDispatch(head, {
+      siteId: site.id,
+      level: 'instruction',
+      title: 'Lock gate',
+      message: 'Lock the side gate at 22:00',
+      proof: 'none',
+    });
     await expect(svc.deviceDispatches(head)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.cmsDispatches(dev)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.closeDispatch(dev, d.id, 'done', 'done')).rejects.toBeInstanceOf(AccessDenied);
@@ -136,7 +212,13 @@ describe('CMS messages to site shared devices', () => {
 
   it('tells CMS when an urgent alert is not taken in time', async () => {
     const { svc, head, site, setNow } = await setup();
-    const d = await svc.sendDispatch(head, { siteId: site.id, level: 'urgent', title: 'Intruder', message: 'Go to the rear fence now', proof: 'video' });
+    const d = await svc.sendDispatch(head, {
+      siteId: site.id,
+      level: 'urgent',
+      title: 'Intruder',
+      message: 'Go to the rear fence now',
+      proof: 'video',
+    });
     expect((await svc.cms(head)).alerts.some((a) => a.title.includes(d.ref))).toBe(false);
     setNow(fromMs(toMs(NOW) + (RULES.siteDispatch.value.ackSec.urgent + 5) * 1000));
     const late = (await svc.cms(head)).alerts.find((a) => a.title.includes(d.ref))!;

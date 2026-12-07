@@ -194,7 +194,11 @@ function readYesNo(raw: string): boolean | null {
 function findItPerson(raw: string, it: User[]): User | null {
   const s = raw.trim().toLowerCase();
   if (!s) return null;
-  const plain = (n: string) => n.toLowerCase().replace(/\s*\(mock\)\s*$/, '').trim();
+  const plain = (n: string) =>
+    n
+      .toLowerCase()
+      .replace(/\s*\(mock\)\s*$/, '')
+      .trim();
   const hits = it.filter((u) => u.itRole !== 'manager' && (u.id.toLowerCase() === s || plain(u.name) === plain(s)));
   return hits.length === 1 ? hits[0] : null;
 }
@@ -207,7 +211,12 @@ export interface ItImportRow {
   warnings: string[];
   /** Left out because it repeats an earlier row of this batch or an open item already in Prima. */
   duplicateOf: string | null;
-  ticket?: Pick<ItTicket, 'title' | 'category' | 'priority' | 'detail' | 'at'> & { raisedFor: string; channel: NonNullable<ItTicket['channel']>; itPersonId: string | null; itPerson: string | null };
+  ticket?: Pick<ItTicket, 'title' | 'category' | 'priority' | 'detail' | 'at'> & {
+    raisedFor: string;
+    channel: NonNullable<ItTicket['channel']>;
+    itPersonId: string | null;
+    itPerson: string | null;
+  };
   job?: Pick<ItJob, 'title' | 'kind' | 'priority' | 'technical' | 'dueOn' | 'detail'> & { doerId: string; doer: string };
 }
 
@@ -272,7 +281,8 @@ export function previewItImport(input: {
   const map = mapItImportHeadings(kind, headings);
   for (const [field, names] of Object.entries(HEADINGS[kind])) {
     const cols = headings.filter((h) => names.includes(squash(h)));
-    if (cols.length > 1) problems.push(`Columns ${cols.map((c) => `"${c}"`).join(' and ')} are both read as ${field}. Rename or remove one.`);
+    if (cols.length > 1)
+      problems.push(`Columns ${cols.map((c) => `"${c}"`).join(' and ')} are both read as ${field}. Rename or remove one.`);
   }
   const missingColumns = REQUIRED[kind].filter((f) => map[f as ItImportField] == null);
   const mapping: ItImportPreview['mapping'] = {};
@@ -300,7 +310,8 @@ export function previewItImport(input: {
       if (raisedFor.length < 2) errors.push('No requester.');
       tooLong('Requester', raisedFor, IT_IMPORT_MAX_LEN.requester);
       const channel = readChannel(get('channel'));
-      if (!channel) errors.push(get('channel') ? `How they reached IT, "${get('channel')}", is not Teams, email, phone or in person.` : 'No channel.');
+      if (!channel)
+        errors.push(get('channel') ? `How they reached IT, "${get('channel')}", is not Teams, email, phone or in person.` : 'No channel.');
       const category = readCategory(get('category'));
       if (!category) errors.push(`What it is about, "${get('category')}", is not recognised.`);
       else if (!get('category')) warnings.push('No "about": set to Other.');
@@ -317,9 +328,21 @@ export function previewItImport(input: {
       const person = rawPerson ? findItPerson(rawPerson, itUsers) : null;
       if (rawPerson && !person) errors.push(`IT person "${rawPerson}" is not the IT Lead or an IT Executive in Prima.`);
       if (!errors.length)
-        out.ticket = { title, category: category!, priority: priority!, detail, at, raisedFor, channel: channel!, itPersonId: person?.id ?? null, itPerson: person?.name ?? null };
+        out.ticket = {
+          title,
+          category: category!,
+          priority: priority!,
+          detail,
+          at,
+          raisedFor,
+          channel: channel!,
+          itPersonId: person?.id ?? null,
+          itPerson: person?.name ?? null,
+        };
       key = `${squash(title)}|${squash(raisedFor)}`;
-      const open = input.openTickets.find((t) => t.status !== 'resolved' && squash(t.title) === squash(title) && squash(t.raisedFor ?? t.raisedBy) === squash(raisedFor));
+      const open = input.openTickets.find(
+        (t) => t.status !== 'resolved' && squash(t.title) === squash(title) && squash(t.raisedFor ?? t.raisedBy) === squash(raisedFor),
+      );
       if (open) out.duplicateOf = `${open.ref}, already open in Prima`;
     } else {
       const rawDoer = get('doer');
@@ -333,9 +356,21 @@ export function previewItImport(input: {
       if (!kindOf) errors.push(`Kind "${get('kind')}" is not task, install, check, training, access or other.`);
       const technical = readYesNo(get('technical'));
       if (technical == null) errors.push(`Technical "${get('technical')}" is not yes or no.`);
-      if (!errors.length) out.job = { title, kind: kindOf!, priority: priority!, technical: technical!, dueOn: dueOn!, detail, doerId: doer!.id, doer: doer!.name };
+      if (!errors.length)
+        out.job = {
+          title,
+          kind: kindOf!,
+          priority: priority!,
+          technical: technical!,
+          dueOn: dueOn!,
+          detail,
+          doerId: doer!.id,
+          doer: doer!.name,
+        };
       key = `${squash(title)}|${doer?.id ?? squash(rawDoer)}`;
-      const open = input.openJobs.find((j) => !['accepted', 'cancelled'].includes(j.status) && squash(j.title) === squash(title) && j.assigneeId === doer?.id);
+      const open = input.openJobs.find(
+        (j) => !['accepted', 'cancelled'].includes(j.status) && squash(j.title) === squash(title) && j.assigneeId === doer?.id,
+      );
       if (open) out.duplicateOf = `${open.ref}, already open in Prima`;
     }
     if (!out.duplicateOf && title.length >= 3) {

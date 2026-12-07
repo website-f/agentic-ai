@@ -58,7 +58,10 @@ export interface TeamPoolResult {
  * The pool for one site and month from earned revenue, gross profit and net profit before the award. Strict gates on
  * the exact figures, never on a rounded percentage.
  */
-export function teamPool(x: { revenue: number | null; grossProfit: number | null; netProfit: number | null; complete: boolean }, p: TeamCommissionPolicy = teamCommissionPolicy()): TeamPoolResult {
+export function teamPool(
+  x: { revenue: number | null; grossProfit: number | null; netProfit: number | null; complete: boolean },
+  p: TeamCommissionPolicy = teamCommissionPolicy(),
+): TeamPoolResult {
   const refused: string[] = [];
   const out = (rate = 0, candidateRate = 0): TeamPoolResult => {
     const rev = x.revenue ?? 0;
@@ -100,7 +103,17 @@ export function teamPool(x: { revenue: number | null; grossProfit: number | null
     if (retainedC > at(p.retainedFloor)) {
       const pool = poolC / 100;
       const retained = retainedC / 100;
-      return { refused, grossPct: Math.round((gp / rev) * 10000) / 100, netPct: Math.round((net / rev) * 10000) / 100, candidateRate: candidate, rate: t.rate, pool, employerCost: employerC / 100, retained, retainedPct: Math.round((retainedC / rev) * 100000) / 1000 };
+      return {
+        refused,
+        grossPct: Math.round((gp / rev) * 10000) / 100,
+        netPct: Math.round((net / rev) * 10000) / 100,
+        candidateRate: candidate,
+        rate: t.rate,
+        pool,
+        employerCost: employerC / 100,
+        retained,
+        retainedPct: Math.round((retainedC / rev) * 100000) / 1000,
+      };
     }
   }
   refused.push(`No rate leaves the company more than ${p.retainedFloor * 100}% after the award and employer costs`);
@@ -133,14 +146,24 @@ export interface TeamAllocation {
  * Split a pool across the roles and the people in each, rounded down to the cent; each role pool reconciles to the cent
  * across its people. A vacant role and the rounding stay with the company (never moved to the OM).
  */
-export function allocateTeamPool(pool: number, members: TeamMember[], hasCredit: boolean, p: TeamCommissionPolicy = teamCommissionPolicy()) {
+export function allocateTeamPool(
+  pool: number,
+  members: TeamMember[],
+  hasCredit: boolean,
+  p: TeamCommissionPolicy = teamCommissionPolicy(),
+) {
   const split = hasCredit ? p.splitWithCredit : p.splitNoCredit;
   const roles = (Object.keys(TEAM_ROLE_LABEL) as TeamRole[]).filter((r) => split[r] > 0);
   const allocations: TeamAllocation[] = roles.map((role) => {
     const amount = down(pool * split[role]);
     const mine = members.filter((m) => m.role === role && m.weight > 0);
     const total = mine.reduce((n, m) => n + m.weight, 0);
-    const people = mine.map((m) => ({ personId: m.personId, name: m.name, weight: m.weight, amount: total > 0 ? down((amount * m.weight) / total) : 0 }));
+    const people = mine.map((m) => ({
+      personId: m.personId,
+      name: m.name,
+      weight: m.weight,
+      amount: total > 0 ? down((amount * m.weight) / total) : 0,
+    }));
     // The last person takes the cent rounding so the role pool reconciles exactly.
     if (people.length) people[people.length - 1].amount = r2(amount - people.slice(0, -1).reduce((n, x) => n + x.amount, 0));
     return { role, label: TEAM_ROLE_LABEL[role], share: split[role], amount, vacant: people.length === 0, people };
@@ -208,9 +231,19 @@ export interface SiteTeamMark {
    * in the Marketing department in each service month (Fauzan, 28 Nov 2026, decision card: "Shared by the whole
    * department"). originators is then empty when recorded and filled with the month's department when the month closes.
    */
-  credit?: { originators: { id: Id; name: string; weight: number }[]; months: number; marketingDept?: { tenderId: Id; tenderRef: string } | null; /** Register G13: the credit names someone other than the lead owner (reason given in full). */ notLeadOwner?: boolean } | null;
+  credit?: {
+    originators: { id: Id; name: string; weight: number }[];
+    months: number;
+    marketingDept?: { tenderId: Id; tenderRef: string } | null;
+    /** Register G13: the credit names someone other than the lead owner (reason given in full). */ notLeadOwner?: boolean;
+  } | null;
   /** proposed: what Prima proposed from its own records when it was scored (a part left out took the proposal). */
-  kpi?: { parts: Partial<Record<TeamKpiPart, number | null>>; score: number; proposed?: Partial<Record<TeamKpiPart, number | null>> | null; /** The JA patrol report the patrol score came from (review G12). */ patrolRef?: string } | null;
+  kpi?: {
+    parts: Partial<Record<TeamKpiPart, number | null>>;
+    score: number;
+    proposed?: Partial<Record<TeamKpiPart, number | null>> | null;
+    /** The JA patrol report the patrol score came from (review G12). */ patrolRef?: string;
+  } | null;
   collection?: { paid: boolean; receiptRef: string } | null;
   weights?: { people: { id: Id; name: string; role: 'om' | 'supervisor' | 'patrol'; weight: number }[] } | null;
   /** cost_clear: the cost flags of a closed month the COO or the head of the side looked into and cleared (keys). */
@@ -220,7 +253,13 @@ export interface SiteTeamMark {
    * award on the site for that month recovered from their later awards in the company (recover, RM), and no award on
    * the site for the ban months from the month of the finding.
    */
-  act?: { result: 'clear' | 'bloated'; bloatedRm: number; people: { id: Id; name: string; recover: number }[]; banFrom: string; banMonths: number } | null;
+  act?: {
+    result: 'clear' | 'bloated';
+    bloatedRm: number;
+    people: { id: Id; name: string; recover: number }[];
+    banFrom: string;
+    banMonths: number;
+  } | null;
   /**
    * hold: one step on the group-wide Model 4B hold (kept on the group row, company 'pwvsb', site MODEL_4B_HOLD_SITE).
    * act_verified: ACT records that it tested the P1 controls (ref: its test report); lift: the CEO lifts the hold with
@@ -286,7 +325,9 @@ export function siteTeamMarksInForce(rows: SiteTeamMark[]) {
   const out = new Map<string, SiteTeamMark>();
   for (const r of [...rows].sort((a, b) => a.seq - b.seq || a.at.localeCompare(b.at))) out.set(key(r), r);
   // Set weights run from their month until changed: the newest at or before the month asked.
-  const weightRows = rows.filter((r) => r.kind === 'weights').sort((a, b) => a.month.localeCompare(b.month) || a.seq - b.seq || a.at.localeCompare(b.at));
+  const weightRows = rows
+    .filter((r) => r.kind === 'weights')
+    .sort((a, b) => a.month.localeCompare(b.month) || a.seq - b.seq || a.at.localeCompare(b.at));
   return {
     weights: (siteId: Id, month: string) => weightRows.filter((r) => r.siteId === siteId && r.month <= month).pop() ?? null,
     credit: (siteId: Id) => out.get(`credit:${siteId}`) ?? null,
@@ -297,7 +338,8 @@ export function siteTeamMarksInForce(rows: SiteTeamMark[]) {
     spot: (siteId: Id, month: string) => out.get(`spot_check:${siteId}:${month}`) ?? null,
     /** ACT's findings in force (newest per site and month). */
     acts: () => [...out.values()].filter((r) => r.kind === 'act_check'),
-    next: (m: Pick<SiteTeamMark, 'kind' | 'siteId' | 'month'>) => rows.filter((r) => r.kind === m.kind && r.siteId === m.siteId && (m.kind === 'credit' || r.month === m.month)).length + 1,
+    next: (m: Pick<SiteTeamMark, 'kind' | 'siteId' | 'month'>) =>
+      rows.filter((r) => r.kind === m.kind && r.siteId === m.siteId && (m.kind === 'credit' || r.month === m.month)).length + 1,
   };
 }
 
@@ -305,7 +347,10 @@ export function siteTeamMarksInForce(rows: SiteTeamMark[]) {
  * Apply set duty weights to a site's team: for each role with set weights, every member takes their set weight (0 when
  * not listed, so they get no share until added); other roles keep their default weights. Returns who was left out.
  */
-export function applySetWeights<M extends { role: string; personId: Id; weight: number }>(members: M[], set: SiteTeamMark | null): { members: M[]; unlisted: M[] } {
+export function applySetWeights<M extends { role: string; personId: Id; weight: number }>(
+  members: M[],
+  set: SiteTeamMark | null,
+): { members: M[]; unlisted: M[] } {
   const people = set?.weights?.people ?? [];
   if (!people.length) return { members, unlisted: [] };
   const roles = new Set(people.map((x) => x.role));
@@ -362,14 +407,16 @@ export function teamKpiProposal(x: {
   const complaints = [...x.complaints, ...(x.clientAck?.outcome === 'complaints' ? [{ resolved: false }] : [])];
   if (x.clientAck === null) {
     parts.client = 0;
-    notes.client = "No client acknowledgement slip for the month, so client service scores 0";
+    notes.client = 'No client acknowledgement slip for the month, so client service scores 0';
   } else {
     parts.client = complaints.length ? r3(complaints.filter((c) => c.resolved).length / complaints.length) : 1;
     notes.client = complaints.length
       ? `${complaints.filter((c) => c.resolved).length} of ${complaints.length} complaints this month resolved${x.clientAck?.outcome === 'complaints' ? " (the client's slip raised complaints)" : ''}`
       : 'No complaints this month; client slip satisfied';
   }
-  const daysLeft = x.contractEndsOn ? Math.round((Date.parse(`${x.contractEndsOn}T00:00:00Z`) - Date.parse(`${x.monthEnd}T00:00:00Z`)) / 86_400_000) : null;
+  const daysLeft = x.contractEndsOn
+    ? Math.round((Date.parse(`${x.contractEndsOn}T00:00:00Z`) - Date.parse(`${x.monthEnd}T00:00:00Z`)) / 86_400_000)
+    : null;
   if (daysLeft != null && daysLeft <= P.kpiRetentionWindowDays) {
     parts.retention = x.renewalOpen ? 1 : 0;
     notes.retention = `Contract ends ${x.contractEndsOn}: renewal ${x.renewalOpen ? 'open' : 'not opened'}`;
@@ -381,13 +428,23 @@ export function teamKpiProposal(x: {
   // the client is not billed for), not the net margin, which already sets the award (review F4, 28 Nov 2026).
   if (x.contractedHours > 0) {
     const g = RULES.teamCommissionProposed.value.guards;
-    const over = Math.max(0, x.clockedHours - x.contractedHours) / x.contractedHours * 100;
-    parts.cost = over <= g.unbilledFullPct ? 1 : over >= g.unbilledZeroPct ? 0 : r3((g.unbilledZeroPct - over) / (g.unbilledZeroPct - g.unbilledFullPct));
+    const over = (Math.max(0, x.clockedHours - x.contractedHours) / x.contractedHours) * 100;
+    parts.cost =
+      over <= g.unbilledFullPct
+        ? 1
+        : over >= g.unbilledZeroPct
+          ? 0
+          : r3((g.unbilledZeroPct - over) / (g.unbilledZeroPct - g.unbilledFullPct));
     notes.cost = over > 0 ? `${Math.round(over * 10) / 10}% more hours clocked than the contract pays for` : 'No hours over the contract';
   } else missing.push('cost');
   if (x.overdueDays != null) {
     const d = x.overdueDays;
-    parts.collection = d <= P.kpiCollectionFullDays ? 1 : d >= P.kpiCollectionZeroDays ? 0 : r3((P.kpiCollectionZeroDays - d) / (P.kpiCollectionZeroDays - P.kpiCollectionFullDays));
+    parts.collection =
+      d <= P.kpiCollectionFullDays
+        ? 1
+        : d >= P.kpiCollectionZeroDays
+          ? 0
+          : r3((P.kpiCollectionZeroDays - d) / (P.kpiCollectionZeroDays - P.kpiCollectionFullDays));
     notes.collection = d > 0 ? `Client ${d} days overdue` : 'Client not overdue';
   } else missing.push('collection');
   return { parts, notes, missing };
@@ -439,7 +496,11 @@ export function smoothTeamRate(netPct: number, p: TeamCommissionPolicy = teamCom
  *   - this month must be complete and in profit, and the company keeps strictly more than the floor after the award.
  * history: the site's earlier closed months, newest first.
  */
-export function teamAwardPool(x: TeamAwardMonth, history: TeamAwardMonth[], p: TeamCommissionPolicy = teamCommissionPolicy()): TeamAwardPoolResult {
+export function teamAwardPool(
+  x: TeamAwardMonth,
+  history: TeamAwardMonth[],
+  p: TeamCommissionPolicy = teamCommissionPolicy(),
+): TeamAwardPoolResult {
   const g = RULES.teamCommissionProposed.value.guards;
   const refused: string[] = [];
   const ok = (h: TeamAwardMonth) => h.complete && h.revenue != null && h.revenue > 0 && h.grossProfit != null && h.netProfit != null;
@@ -448,7 +509,8 @@ export function teamAwardPool(x: TeamAwardMonth, history: TeamAwardMonth[], p: T
   const base = history.filter(ok).slice(0, g.baselineMonths);
   const baselineMonths = base.length >= g.baselineMinMonths ? base.length : 0;
   const baseRev = sumOf(base, 'revenue');
-  const baselineBp = baselineMonths && baseRev > 0 ? Math.max(bp(p.netHurdle), Math.round((sumOf(base, 'netProfit') * 10_000) / baseRev)) : bp(p.netHurdle);
+  const baselineBp =
+    baselineMonths && baseRev > 0 ? Math.max(bp(p.netHurdle), Math.round((sumOf(base, 'netProfit') * 10_000) / baseRev)) : bp(p.netHurdle);
   const out = (extra: Partial<TeamAwardPoolResult> = {}): TeamAwardPoolResult => {
     const rr = sumOf(roll, 'revenue');
     const rev = x.revenue ?? 0;
@@ -467,7 +529,8 @@ export function teamAwardPool(x: TeamAwardMonth, history: TeamAwardMonth[], p: T
       rollingNetPct: rr > 0 && ok(x) ? Math.round((sumOf(roll, 'netProfit') / rr) * 10000) / 100 : null,
       baselinePct: baselineBp / 100,
       baselineMonths,
-      improvement: x.netProfit != null && x.revenue != null ? Math.round(cents(x.netProfit) - (cents(x.revenue) * baselineBp) / 10_000) / 100 : null,
+      improvement:
+        x.netProfit != null && x.revenue != null ? Math.round(cents(x.netProfit) - (cents(x.revenue) * baselineBp) / 10_000) / 100 : null,
       ...extra,
     };
   };
@@ -482,12 +545,15 @@ export function teamAwardPool(x: TeamAwardMonth, history: TeamAwardMonth[], p: T
   if (net <= 0) refused.push('Loss-making month: no award');
   const span = roll.length > 1 ? ` over the last ${roll.length} months` : '';
   if (!(sumOf(roll, 'grossProfit') > at(rr, p.grossHurdle))) refused.push(`Gross margin${span} is not over ${p.grossHurdle * 100}%`);
-  if (!(sumOf(roll, 'netProfit') > at(rr, p.netHurdle))) refused.push(`Net margin${span} before the award is not over ${p.netHurdle * 100}%`);
+  if (!(sumOf(roll, 'netProfit') > at(rr, p.netHurdle)))
+    refused.push(`Net margin${span} before the award is not over ${p.netHurdle * 100}%`);
   if (refused.length) return out();
   const rate = smoothTeamRate((sumOf(roll, 'netProfit') / rr) * 100, p);
   const improvementC = Math.floor(net - (rev * baselineBp) / 10_000);
   if (improvementC <= 0) {
-    refused.push(`Net profit is not above the site's own baseline of ${baselineBp / 100}%${baselineMonths ? ` (its last ${baselineMonths} closed months)` : ' (the net margin gate, until it has 3 closed months)'}`);
+    refused.push(
+      `Net profit is not above the site's own baseline of ${baselineBp / 100}%${baselineMonths ? ` (its last ${baselineMonths} closed months)` : ' (the net margin gate, until it has 3 closed months)'}`,
+    );
     return out({ candidateRate: rate });
   }
   // The pool, lowered if needed so the company keeps strictly more than the floor after the award and employer costs.

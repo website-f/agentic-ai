@@ -45,7 +45,7 @@ function thisMonth(): string {
 }
 
 const PAGE_SUB =
-  "Operation claims: the Operations Manager sets the month's items, the COO approves. Office supplies (pens, paper, files), office utilities and rent: an admin executive prepares, the company head checks and sends (or the head requests directly), the Chief of Staff approves, the COO gives the final approval. New furniture, fittings or renovation: \"Beli baru / renovasi\" below (Asset Management, then the operations head). IT and electronic items: the IT screen.";
+  'Operation claims: the Operations Manager sets the month\'s items, the COO approves. Office supplies (pens, paper, files), office utilities and rent: an admin executive prepares, the company head checks and sends (or the head requests directly), the Chief of Staff approves, the COO gives the final approval. New furniture, fittings or renovation: "Beli baru / renovasi" below (Asset Management, then the operations head). IT and electronic items: the IT screen.';
 
 type Filter = 'all' | 'mine' | 'open';
 
@@ -59,12 +59,33 @@ const REQUEST_COLUMNS: DtColumn<Row>[] = [
   { id: 'by', label: 'Requested by', value: (r) => r.requestedBy, hideBelow: 1200 },
   { id: 'waiting', label: 'Waiting on', value: (r) => r.waitingOn ?? '', hideBelow: 1100 },
   { id: 'total', label: 'Total', value: (r) => r.total, sort: 'money', render: (r) => rm(r.total) },
-  { id: 'status', label: 'Status', value: (r) => STATUS[r.status][1], translate: true, render: (r) => <Chip tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Chip> },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => STATUS[r.status][1],
+    translate: true,
+    render: (r) => <Chip tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Chip>,
+  },
 ];
 const REQUEST_FILTERS: DtFilter<Row>[] = [
-  { id: 'kind', label: 'Kind', value: (r) => r.kind, options: (Object.keys(KIND) as Row['kind'][]).map((k) => ({ value: k, label: KIND[k] })) },
-  { id: 'category', label: 'Category', value: (r) => r.category, options: (Object.keys(CATEGORY) as NonNullable<Row['category']>[]).map((k) => ({ value: k, label: CATEGORY[k] })) },
-  { id: 'status', label: 'Status', value: (r) => r.status, options: (Object.keys(STATUS) as Row['status'][]).map((k) => ({ value: k, label: STATUS[k][1] })) },
+  {
+    id: 'kind',
+    label: 'Kind',
+    value: (r) => r.kind,
+    options: (Object.keys(KIND) as Row['kind'][]).map((k) => ({ value: k, label: KIND[k] })),
+  },
+  {
+    id: 'category',
+    label: 'Category',
+    value: (r) => r.category,
+    options: (Object.keys(CATEGORY) as NonNullable<Row['category']>[]).map((k) => ({ value: k, label: CATEGORY[k] })),
+  },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => r.status,
+    options: (Object.keys(STATUS) as Row['status'][]).map((k) => ({ value: k, label: STATUS[k][1] })),
+  },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
   { id: 'month', label: 'Month', value: (r) => r.period },
 ];
@@ -88,7 +109,11 @@ export function RequestsView() {
   if (error && /^Not allowed/i.test(error))
     return (
       <div className="page ss">
-        <PageHead title="Claims and requests" sub="Report office damage, ask for new office furniture or fittings, or ask for a staff house stay. Operation claims and office supplies are prepared by the company office." actions={<SopHelp id="equip-office-request" />} />
+        <PageHead
+          title="Claims and requests"
+          sub="Report office damage, ask for new office furniture or fittings, or ask for a staff house stay. Operation claims and office supplies are prepared by the company office."
+          actions={<SopHelp id="equip-office-request" />}
+        />
         <StayRequestPanel />
         <OfficeRequestPanel />
         <SelfServiceScreen />
@@ -118,35 +143,49 @@ export function RequestsView() {
         sub={PAGE_SUB}
         actions={
           <>
-          <SopHelp id="equip-office-request" />
-          {(data.can.opsClaim || data.can.office) &&
-          !adding && (
-            <>
-              {data.can.opsClaim && (
-                <button className="btn btn-primary btn-sm" onClick={() => setAdding('OPS_CLAIM')}>
-                  <PlusIcon size={16} aria-hidden="true" />
-                  New operation claim
-                </button>
-              )}
-              {data.can.office && (
-                <button className={data.can.opsClaim ? 'btn btn-sm' : 'btn btn-primary btn-sm'} onClick={() => setAdding('OFFICE')}>
-                  <PlusIcon size={16} aria-hidden="true" />
-                  New office request
-                </button>
-              )}
-            </>
-          )}
+            <SopHelp id="equip-office-request" />
+            {(data.can.opsClaim || data.can.office) && !adding && (
+              <>
+                {data.can.opsClaim && (
+                  <button className="btn btn-primary btn-sm" onClick={() => setAdding('OPS_CLAIM')}>
+                    <PlusIcon size={16} aria-hidden="true" />
+                    New operation claim
+                  </button>
+                )}
+                {data.can.office && (
+                  <button className={data.can.opsClaim ? 'btn btn-sm' : 'btn btn-primary btn-sm'} onClick={() => setAdding('OFFICE')}>
+                    <PlusIcon size={16} aria-hidden="true" />
+                    New office request
+                  </button>
+                )}
+              </>
+            )}
           </>
         }
       />
       <Stats>
-        <Stat label="Waiting for you" value={data.waiting} tone={data.waiting ? 'warn' : 'ok'} icon={<HourglassIcon size={16} />} onClick={() => setFilter('mine')} />
-        <Stat label="Open" value={open.length} note={rm(open.reduce((n, r) => n + r.total, 0))} icon={<ReceiptIcon size={16} />} onClick={() => setFilter('open')} />
+        <Stat
+          label="Waiting for you"
+          value={data.waiting}
+          tone={data.waiting ? 'warn' : 'ok'}
+          icon={<HourglassIcon size={16} />}
+          onClick={() => setFilter('mine')}
+        />
+        <Stat
+          label="Open"
+          value={open.length}
+          note={rm(open.reduce((n, r) => n + r.total, 0))}
+          icon={<ReceiptIcon size={16} />}
+          onClick={() => setFilter('open')}
+        />
       </Stats>
       <StayRequestPanel />
       <OfficeRequestPanel />
       {data.can.office && !adding && (
-        <Card title="Start from last month" sub="Rent or utilities from last month's approved request: check the amount, attach this month's bill and send.">
+        <Card
+          title="Start from last month"
+          sub="Rent or utilities from last month's approved request: check the amount, attach this month's bill and send."
+        >
           <div className="ss-actions">
             <Prefill companies={data.companies} />
           </div>
@@ -169,7 +208,11 @@ export function RequestsView() {
             const decide = r.canCos || r.canCoo || r.canHead;
             const isOpen = opened.has(r.id);
             return (
-              <button className={decide && !isOpen ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'} aria-expanded={isOpen} onClick={() => toggle(r.id)}>
+              <button
+                className={decide && !isOpen ? 'btn btn-primary btn-sm' : 'btn btn-ghost btn-sm'}
+                aria-expanded={isOpen}
+                onClick={() => toggle(r.id)}
+              >
                 {isOpen ? 'Hide' : decide || r.canEdit || r.canWithdraw ? 'Act' : 'Details'}
                 {isOpen ? <CaretUpIcon size={14} aria-hidden="true" /> : <CaretDownIcon size={14} aria-hidden="true" />}
               </button>
@@ -210,7 +253,11 @@ export function RequestsView() {
 function requestSteps(r: Row): { label: string; state: StepState; note?: string }[] {
   const office = r.kind === 'OFFICE';
   const steps: { label: string; state: StepState; note?: string }[] = [
-    { label: 'Requested', state: r.status === 'draft' || r.status === 'returned' ? 'now' : 'done', note: r.status === 'draft' ? 'Draft' : r.status === 'returned' ? 'Sent back' : r.requestedBy },
+    {
+      label: 'Requested',
+      state: r.status === 'draft' || r.status === 'returned' ? 'now' : 'done',
+      note: r.status === 'draft' ? 'Draft' : r.status === 'returned' ? 'Sent back' : r.requestedBy,
+    },
   ];
   // P129 (upstream, Fauzan 23 Nov 2026): an admin executive prepares, the company head checks and sends.
   if (office && (r.headCheck || r.status === 'head_check'))
@@ -218,14 +265,20 @@ function requestSteps(r: Row): { label: string; state: StepState; note?: string 
   if (office)
     steps.push({
       label: 'Chief of Staff',
-      state: r.cosApproval || r.status === 'cos_approved' || r.status === 'approved' ? 'done' : r.status === 'submitted' ? 'now' : r.status === 'rejected' ? 'stopped' : 'todo',
+      state:
+        r.cosApproval || r.status === 'cos_approved' || r.status === 'approved'
+          ? 'done'
+          : r.status === 'submitted'
+            ? 'now'
+            : r.status === 'rejected'
+              ? 'stopped'
+              : 'todo',
       note: r.cosApproval?.by,
     });
   const cooNow = r.status === 'cos_approved' || (!office && r.status === 'submitted');
   steps.push({
     label: 'COO',
-    state:
-      r.status === 'approved' ? 'done' : cooNow ? 'now' : r.status === 'rejected' && (!office || r.cosApproval) ? 'stopped' : 'todo',
+    state: r.status === 'approved' ? 'done' : cooNow ? 'now' : r.status === 'rejected' && (!office || r.cosApproval) ? 'stopped' : 'todo',
     note: r.cooDecision?.by,
   });
   return steps;
@@ -290,14 +343,28 @@ function RequestDetail({ r, companies, canSendOffice }: { r: Row; companies: Exp
       {docs.data && <DocList docs={docs.data} />}
       {r.canEdit && (
         <div className="ss-actions">
-          <button className="btn btn-sm" onClick={() => setEditing(!editing)}>
+          <button data-no-confirm className="btn btn-sm" onClick={() => setEditing(!editing)}>
             {editing ? 'Cancel edit' : 'Edit items'}
           </button>
-          <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => act.run(() => api.submitExpense(r.id), 'Submitted.')}>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy}
+            onClick={() => act.run(() => api.submitExpense(r.id), 'Submitted.')}
+          >
             {r.kind === 'OFFICE' && !canSendOffice ? 'Send to the company head' : 'Submit'}
           </button>
           {r.kind === 'OFFICE' && r.category === 'SUPPLIES' && (
-            <button className="btn btn-sm" disabled={act.busy} title="Procurement gets the quotes and the online prices and buys it; this request is taken out with the reason" onClick={() => act.run(() => api.expenseToProcurement(r.id), (pr) => `Moved to Procurement as ${pr.ref}.`)}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              title="Procurement gets the quotes and the online prices and buys it; this request is taken out with the reason"
+              onClick={() =>
+                act.run(
+                  () => api.expenseToProcurement(r.id),
+                  (pr) => `Moved to Procurement as ${pr.ref}.`,
+                )
+              }
+            >
               Buy through Procurement
             </button>
           )}
@@ -321,12 +388,19 @@ function RequestDetail({ r, companies, canSendOffice }: { r: Row; companies: Exp
               className="btn btn-primary btn-sm"
               disabled={act.busy || !note.trim()}
               onClick={() =>
-                act.run(() => api.decideExpense(r.id, 'approve', note), r.canHead ? 'Checked, sent to the Chief of Staff.' : r.canCos ? 'Approved, sent to the COO.' : 'Approved.')
+                act.run(
+                  () => api.decideExpense(r.id, 'approve', note),
+                  r.canHead ? 'Checked, sent to the Chief of Staff.' : r.canCos ? 'Approved, sent to the COO.' : 'Approved.',
+                )
               }
             >
               {r.canHead ? 'Check and send' : 'Approve'}
             </button>
-            <button className="btn btn-sm btn-decide-no" disabled={act.busy || note.trim().length < 3} onClick={() => act.run(() => api.decideExpense(r.id, 'return', note), 'Sent back.')}>
+            <button
+              className="btn btn-sm btn-decide-no"
+              disabled={act.busy || note.trim().length < 3}
+              onClick={() => act.run(() => api.decideExpense(r.id, 'return', note), 'Sent back.')}
+            >
               Send back
             </button>
             {/* The company head checks and sends or sends back; only the Chief of Staff and the COO reject. */}
@@ -353,7 +427,17 @@ function RequestDetail({ r, companies, canSendOffice }: { r: Row; companies: Exp
   );
 }
 
-function ExpenseForm({ kind, companies, row, onDone }: { kind: 'OPS_CLAIM' | 'OFFICE'; companies: ExpenseBoard['companies']; row?: Row; onDone: () => void }) {
+function ExpenseForm({
+  kind,
+  companies,
+  row,
+  onDone,
+}: {
+  kind: 'OPS_CLAIM' | 'OFFICE';
+  companies: ExpenseBoard['companies'];
+  row?: Row;
+  onDone: () => void;
+}) {
   const [companyId, setCompanyId] = useState(row?.companyId ?? companies[0]?.id ?? '');
   const [period, setPeriod] = useState(row?.period ?? thisMonth());
   const [category, setCategory] = useState<NonNullable<ExpenseInput['category']>>(row?.category ?? 'SUPPLIES');
@@ -405,7 +489,13 @@ function ExpenseForm({ kind, companies, row, onDone }: { kind: 'OPS_CLAIM' | 'OF
         <div className="ss-grid">
           <label className="field">
             <span className="label">Company</span>
-            <Select className="select" aria-label="Company" value={companyId} disabled={!!row} onChange={(e) => setCompanyId(e.target.value)}>
+            <Select
+              className="select"
+              aria-label="Company"
+              value={companyId}
+              disabled={!!row}
+              onChange={(e) => setCompanyId(e.target.value)}
+            >
               {companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -415,12 +505,24 @@ function ExpenseForm({ kind, companies, row, onDone }: { kind: 'OPS_CLAIM' | 'OF
           </label>
           <label className="field">
             <span className="label">Month</span>
-            <input className="input" type="month" aria-label="Month" value={period} disabled={!!row} onChange={(e) => setPeriod(e.target.value)} />
+            <input
+              className="input"
+              type="month"
+              aria-label="Month"
+              value={period}
+              disabled={!!row}
+              onChange={(e) => setPeriod(e.target.value)}
+            />
           </label>
           {kind === 'OFFICE' && (
             <label className="field">
               <span className="label">Category</span>
-              <select className="select" aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value as typeof category)}>
+              <select
+                className="select"
+                aria-label="Category"
+                value={category}
+                onChange={(e) => setCategory(e.target.value as typeof category)}
+              >
                 <option value="SUPPLIES">Office supplies</option>
                 <option value="UTILITIES">Office utilities</option>
                 <option value="RENT">Office rent</option>
@@ -432,7 +534,13 @@ function ExpenseForm({ kind, companies, row, onDone }: { kind: 'OPS_CLAIM' | 'OF
           <span className="label">Items</span>
           {lines.map((l, i) => (
             <div key={i} className="ss-line">
-              <input className="input" aria-label="Item" placeholder="Item" value={l.item} onChange={(e) => setLine(i, { item: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Item"
+                placeholder="Item"
+                value={l.item}
+                onChange={(e) => setLine(i, { item: e.target.value })}
+              />
               <input
                 className="input"
                 type="number"
@@ -443,7 +551,13 @@ function ExpenseForm({ kind, companies, row, onDone }: { kind: 'OPS_CLAIM' | 'OF
                 value={l.amount || ''}
                 onChange={(e) => setLine(i, { amount: Number(e.target.value) || 0 })}
               />
-              <input className="input" aria-label="Note" placeholder="Note" value={l.note} onChange={(e) => setLine(i, { note: e.target.value })} />
+              <input
+                className="input"
+                aria-label="Note"
+                placeholder="Note"
+                value={l.note}
+                onChange={(e) => setLine(i, { note: e.target.value })}
+              />
             </div>
           ))}
           <div className="ss-actions">
@@ -455,8 +569,8 @@ function ExpenseForm({ kind, companies, row, onDone }: { kind: 'OPS_CLAIM' | 'OF
         </div>
         {kind === 'OFFICE' && category === 'SUPPLIES' && (
           <label className="ss-check">
-            <input type="checkbox" checked={notAsset} onChange={(e) => setNotAsset(e.target.checked)} /> These are consumables, not IT or asset items
-            (furniture, renovation: use "Beli baru / renovasi" above)
+            <input type="checkbox" checked={notAsset} onChange={(e) => setNotAsset(e.target.checked)} /> These are consumables, not IT or
+            asset items (furniture, renovation: use "Beli baru / renovasi" above)
           </label>
         )}
         <ProofPicker site={null} refText="Receipt" items={proof} onChange={setProof} documentsOnly />
@@ -471,17 +585,22 @@ function Prefill({ companies }: { companies: { id: string; name: string }[] }) {
   const act = useAction();
   const [companyId, setCompanyId] = useState(companies[0]?.id ?? '');
   const start = (category: 'RENT' | 'UTILITIES') =>
-    act.run(() => api.prefillOfficeRequest({ companyId, category, period: thisMonth() }), 'Draft ready: check the amount, attach this month’s bill and send.');
+    act.run(
+      () => api.prefillOfficeRequest({ companyId, category, period: thisMonth() }),
+      'Draft ready: check the amount, attach this month’s bill and send.',
+    );
   return (
     <>
       {companies.length > 1 && (
-        <Named label="Company"><Select className="select ss-prefill-co" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
-          {companies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </Select></Named>
+        <Named label="Company">
+          <Select className="select ss-prefill-co" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
       )}
       <button className="btn btn-sm" disabled={act.busy || !companyId} onClick={() => start('RENT')}>
         Rent from last month
@@ -503,7 +622,12 @@ function WithdrawRequest({ id }: { id: string }) {
       <Named label="Why withdraw it">
         <input className="input" aria-label="Why withdraw it" value={why} onChange={(e) => setWhy(e.target.value)} />
       </Named>
-      <button className="btn btn-sm btn-decide-no" disabled={act.busy || why.trim().length < 3} onClick={() => act.run(() => api.withdrawExpense(id, why), 'Request withdrawn.')}>
+      <button
+        data-step="final"
+        className="btn btn-sm btn-decide-no"
+        disabled={act.busy || why.trim().length < 3}
+        onClick={() => act.run(() => api.withdrawExpense(id, why), 'Request withdrawn.')}
+      >
         Withdraw
       </button>
       <ErrorNotice error={act.error} />

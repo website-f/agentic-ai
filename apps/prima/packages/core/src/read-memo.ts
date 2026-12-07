@@ -1,6 +1,5 @@
-import type { Store } from "./store";
-import type { TableName } from "./types";
-
+import type { Store } from './store';
+import type { TableName } from './types';
 
 /**
  * A read-through memo for one read-only screen (whole-organisation review G2, 3 Nov 2026). A leader's home asked the
@@ -62,7 +61,14 @@ export function readMemo(store: Store, tables: ReadonlySet<TableName> = MEMO_TAB
       // P123: the IT archive checks only read (a write still goes through the clearing path below).
       // P148d: so do the "is this module installed" checks of the catalogue; as writes they emptied the memo on every
       // home, so grants, people and companies were read again after each one.
-      if (prop === 'get' || prop === 'hasTable' || prop === 'itCleanupArchived' || prop === 'itCleanupArchivedMany' || (typeof prop === 'string' && CATALOG_READS.has(prop))) return v.bind(target);
+      if (
+        prop === 'get' ||
+        prop === 'hasTable' ||
+        prop === 'itCleanupArchived' ||
+        prop === 'itCleanupArchivedMany' ||
+        (typeof prop === 'string' && CATALOG_READS.has(prop))
+      )
+        return v.bind(target);
       // Anything else may write: forget what was read, then pass straight through.
       return (...args: unknown[]) => {
         memo.clear();

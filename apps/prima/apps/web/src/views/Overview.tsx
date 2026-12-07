@@ -127,9 +127,29 @@ export function Overview() {
       },
     },
     { id: 'guards', label: 'Guards', value: (r) => figValue(r.guards), sort: 'number', phone: 'hidden', render: (r) => fig(r.guards) },
-    { id: 'sites', label: 'Sites', value: (r) => figValue(r.sites), sort: 'number', phone: 'hidden', hideBelow: 1100, render: (r) => fig(r.sites) },
-    { id: 'onDuty', label: 'On duty', value: (r) => figValue(r.presentNow), sort: 'number', render: (r) => fig(r.presentNow, some(r.presentNow) ? 'ok' : undefined) },
-    { id: 'noShows', label: 'No-shows', value: (r) => figValue(r.noShowToday), sort: 'number', render: (r) => fig(r.noShowToday, some(r.noShowToday) ? 'crit' : undefined) },
+    {
+      id: 'sites',
+      label: 'Sites',
+      value: (r) => figValue(r.sites),
+      sort: 'number',
+      phone: 'hidden',
+      hideBelow: 1100,
+      render: (r) => fig(r.sites),
+    },
+    {
+      id: 'onDuty',
+      label: 'On duty',
+      value: (r) => figValue(r.presentNow),
+      sort: 'number',
+      render: (r) => fig(r.presentNow, some(r.presentNow) ? 'ok' : undefined),
+    },
+    {
+      id: 'noShows',
+      label: 'No-shows',
+      value: (r) => figValue(r.noShowToday),
+      sort: 'number',
+      render: (r) => fig(r.noShowToday, some(r.noShowToday) ? 'crit' : undefined),
+    },
     {
       id: 'cases',
       label: 'Open cases',
@@ -164,8 +184,8 @@ export function Overview() {
         title="Group today"
         sub={
           <>
-            {data.length} companies. Live figures come only from the {pilots.length} pilot companies; the rest show Unknown until their data is connected.
-            Unknown is never counted as fine.
+            {data.length} companies. Live figures come only from the {pilots.length} pilot companies; the rest show Unknown until their data
+            is connected. Unknown is never counted as fine.
           </>
         }
       />
@@ -180,8 +200,19 @@ export function Overview() {
           note="Started 15+ min ago, no clock-in"
           icon={<UserMinusIcon />}
         />
-        <Stat label="Unfilled shifts" value={sum('unfilledToday')} tone={sum('unfilledToday') ? 'warn' : undefined} icon={<CalendarCheckIcon />} />
-        <Stat label="Open cases" value={sum('openCases')} note={`${sum('p1Open')} at P1`} tone={sum('p1Open') ? 'crit' : undefined} icon={<FirstAidKitIcon />} />
+        <Stat
+          label="Unfilled shifts"
+          value={sum('unfilledToday')}
+          tone={sum('unfilledToday') ? 'warn' : undefined}
+          icon={<CalendarCheckIcon />}
+        />
+        <Stat
+          label="Open cases"
+          value={sum('openCases')}
+          note={`${sum('p1Open')} at P1`}
+          tone={sum('p1Open') ? 'crit' : undefined}
+          icon={<FirstAidKitIcon />}
+        />
         <Stat
           label="Licences expired"
           value={licenceBad}
@@ -205,7 +236,12 @@ export function Overview() {
           columns={columns}
           filters={COMPANY_FILTERS}
           searchPlaceholder="Search companies or states"
-          searchText={(r) => r.licences.filter((l) => l.status !== 'OK').map((l) => l.label).join(' ')}
+          searchText={(r) =>
+            r.licences
+              .filter((l) => l.status !== 'OK')
+              .map((l) => l.label)
+              .join(' ')
+          }
           onRowClick={(r) => {
             if (r.hasDetail) openIt(r);
           }}
@@ -235,7 +271,12 @@ function AddCompany({ onAdded }: { onAdded: () => void }) {
   const field = (k: string, label: string, placeholder = '') => (
     <label className="field">
       <span>{label}</span>
-      <input className="input" value={f[k] ?? ''} placeholder={placeholder} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} />
+      <input
+        className="input"
+        value={f[k] ?? ''}
+        placeholder={placeholder}
+        onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))}
+      />
     </label>
   );
   return (

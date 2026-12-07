@@ -33,10 +33,30 @@ def _params(sig: str) -> dict[str, object]:
         out["params"] = p
     b = re.search(r"@Body\(\)\s*\w+\??\s*:\s*(.+?)(?:,\s*@|\)\s*(?::\s*[^{]+)?\{\s*$)", sig, re.S)
     if b:
-        out["body"] = re.sub(r"\s+", " ", b.group(1)).strip()[:300]
+        # A trailing comma is Prettier's (upstream e5f64fa2 formats every controller), not part of the type.
+        out["body"] = re.sub(r"\s+", " ", b.group(1)).strip().rstrip(",").strip()[:300]
     elif "@Body()" in sig:
         out["body"] = "object"
     return out
+
+
+def _signature(after: str) -> str:
+    """The method's signature after its route decorator, up to and including the opening brace of its body. Brackets
+    are counted, so a parameter list or body type over several lines (Prettier, upstream e5f64fa2) stays whole."""
+    m = _METHOD.search(after)
+    i = after.find("(", m.start() if m else 0)
+    depth = 0
+    while 0 <= i < len(after):
+        if after[i] == "(":
+            depth += 1
+        elif after[i] == ")":
+            depth -= 1
+            if depth == 0:
+                end = after.find("{", i)
+                return after[: end + 1] if end >= 0 else after[:600]
+        i += 1
+    end = after.find("{\n")
+    return after[: end + 1] if end >= 0 else after[:600]
 
 
 def build(src: Path) -> list[dict[str, object]]:
@@ -67,8 +87,7 @@ def build(src: Path) -> list[dict[str, object]]:
                     doc = re.sub(r"\s*\n\s*\*\s?", " ", m.group(1)).strip(" *\n")
                     doc = re.sub(r"\s+", " ", doc)
                 after = block[r.end() :]
-                sig_end = after.find("{\n")
-                sig = after[: sig_end + 1] if sig_end >= 0 else after[:600]
+                sig = _signature(after)
                 name = _METHOD.search(sig)
                 row: dict[str, object] = {
                     "method": r.group(1).upper(),

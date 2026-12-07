@@ -29,9 +29,9 @@ export function SignInChecksPanel() {
         {data.on === false && <Chip tone="warn">Not switched on yet</Chip>}
       </div>
       <div className="muted small" style={{ padding: '8px 12px' }}>
-        A Prima tab left alone locks after the person's lock time. Inside their sign-in period they unlock without the password; when the period is
-        up, Microsoft asks for the password again (and the Authenticator, if IT has it on). Money and HR jobs start at every day, others at every
-        week. The CEO and the ACT Director sign in once a month.
+        A Prima tab left alone locks after the person's lock time. Inside their sign-in period they unlock without the password; when the
+        period is up, Microsoft asks for the password again (and the Authenticator, if IT has it on). Money and HR jobs start at every day,
+        others at every week. The CEO and the ACT Director sign in once a month.
         {data.on === false && ' Prima keeps the settings now; IT switches the check on once the CEO says so.'}
       </div>
       {!data.installed && (
@@ -40,7 +40,13 @@ export function SignInChecksPanel() {
         </div>
       )}
       <div className="row" style={{ padding: '0 12px' }}>
-        <input className="input" aria-label="Find a person" placeholder="Find a person" value={filter} onChange={(e) => setFilter(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Find a person"
+          placeholder="Find a person"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
       </div>
       <div className="table-wrap" tabIndex={0}>
         <table>
@@ -82,7 +88,11 @@ function CheckRow({ r, lockChoices, canSet }: { r: Row; lockChoices: number[]; c
         </td>
         <td>
           {FRESH[r.fresh] ?? r.fresh}
-          {r.fixed ? <span className="muted small"> (fixed by the owner)</span> : !r.freshSet && <span className="muted small"> (default)</span>}
+          {r.fixed ? (
+            <span className="muted small"> (fixed by the owner)</span>
+          ) : (
+            !r.freshSet && <span className="muted small"> (default)</span>
+          )}
         </td>
         <td className="hide-sm small">{r.setBy ?? ''}</td>
         {canSet && (
@@ -118,7 +128,13 @@ function CheckRow({ r, lockChoices, canSet }: { r: Row; lockChoices: number[]; c
                   <option value="weekly">Every week</option>
                 </select>
               </label>
-              <input className="input" aria-label="Reason" placeholder="Reason (needed)" value={reason} onChange={(e) => setReason(e.target.value)} />
+              <input
+                className="input"
+                aria-label="Reason"
+                placeholder="Reason (needed)"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
             </div>
             <ErrorNotice error={act.error} />
             <div className="row">

@@ -10,7 +10,20 @@ import type { Id, IsoDate, IsoDateTime, ItPurchase, ItTicket, ItTicketCategory, 
 // Tickets (Q1-Q5)
 // ---------------------------------------------------------------------------------------------------------------
 
-export const IT_TICKET_CATEGORIES: ItTicketCategory[] = ['DEVICE', 'SOFTWARE', 'NETWORK', 'EMAIL', 'M365', 'SECURITY', 'PROCUREMENT', 'ACCOUNT', 'PRIMA', 'WEBSITE', 'SOCIAL', 'OTHER'];
+export const IT_TICKET_CATEGORIES: ItTicketCategory[] = [
+  'DEVICE',
+  'SOFTWARE',
+  'NETWORK',
+  'EMAIL',
+  'M365',
+  'SECURITY',
+  'PROCUREMENT',
+  'ACCOUNT',
+  'PRIMA',
+  'WEBSITE',
+  'SOCIAL',
+  'OTHER',
+];
 export const IT_TICKET_PRIORITIES: ItTicketPriority[] = ['P1', 'P2', 'P3', 'P4'];
 
 /** Screen words in BM (staff screens are BM by default). */
@@ -44,7 +57,12 @@ export function isWorkingDay(d: IsoDate, holidays: Set<IsoDate>): boolean {
 }
 
 /** Add office minutes (8.30-5.30 by default, Monday to Friday, public holidays left out) to a time. */
-export function addOfficeMinutes(at: IsoDateTime, minutes: number, holidays: Set<IsoDate>, hours = RULES.it.value.officeHours): IsoDateTime {
+export function addOfficeMinutes(
+  at: IsoDateTime,
+  minutes: number,
+  holidays: Set<IsoDate>,
+  hours = RULES.it.value.officeHours,
+): IsoDateTime {
   let t = toMs(at);
   let left = minutes;
   for (let guard = 0; guard < 800; guard++) {
@@ -96,14 +114,24 @@ export function ticketResponse(t: ItTicket, now: IsoDateTime, holidays: Set<IsoD
   const respondedAt = t.firstResponseAt ?? t.resolvedAt ?? null;
   const responseLate = respondedAt ? respondedAt > responseDue : now > responseDue;
   const unansweredLateMinutes = !respondedAt && now > responseDue ? (toMs(now) - toMs(responseDue)) / 60_000 : 0;
-  return { responseDue, respondedAt, responseLate, unansweredLateMinutes, responseLabel: respondedAt ? (responseLate ? 'lewat' : 'dalam masa') : responseLate ? 'lewat' : 'menunggu', resolvedAt: t.resolvedAt };
+  return {
+    responseDue,
+    respondedAt,
+    responseLate,
+    unansweredLateMinutes,
+    responseLabel: respondedAt ? (responseLate ? 'lewat' : 'dalam masa') : responseLate ? 'lewat' : 'menunggu',
+    resolvedAt: t.resolvedAt,
+  };
 }
 
 /**
  * Confirmation of a fix (Q-X2): only the person closes it. Reminders on day 3 and day 5 after it was resolved; after
  * the last reminder the IT Manager sees it "menunggu pengesahan" and chases.
  */
-export function ticketConfirmState(t: ItTicket, today: IsoDate): { state: 'confirmed' | 'waiting' | 'reminder' | 'chase' | null; daysWaiting: number; reminderDay: number | null } {
+export function ticketConfirmState(
+  t: ItTicket,
+  today: IsoDate,
+): { state: 'confirmed' | 'waiting' | 'reminder' | 'chase' | null; daysWaiting: number; reminderDay: number | null } {
   if (t.status !== 'resolved' || !t.resolvedAt) return { state: null, daysWaiting: 0, reminderDay: null };
   if (t.confirmedAt) return { state: 'confirmed', daysWaiting: 0, reminderDay: null };
   const days = daysBetween(dateOf(t.resolvedAt), today);
@@ -151,7 +179,13 @@ export interface ItServiceReport {
 }
 
 /** The monthly IT service report (Q5): numbers only, no ranking of staff. */
-export function itServiceReport(tickets: ItTicket[], month: string, now: IsoDateTime, holidays: Set<IsoDate>, holidaysSet: boolean): ItServiceReport {
+export function itServiceReport(
+  tickets: ItTicket[],
+  month: string,
+  now: IsoDateTime,
+  holidays: Set<IsoDate>,
+  holidaysSet: boolean,
+): ItServiceReport {
   const inMonth = (t: IsoDateTime | null | undefined) => !!t && t.slice(0, 7) === month;
   const opened = tickets.filter((t) => inMonth(t.at));
   const resolved = tickets.filter((t) => t.status === 'resolved' && inMonth(t.resolvedAt));
@@ -219,7 +253,11 @@ export function claimItPoNote(c: Pick<StaffClaim, 'kind' | 'itPurchaseRef'>, pur
  */
 export function claimSoftwareNote(c: Pick<StaffClaim, 'kind' | 'note'> & { description?: string | null }): string | null {
   const text = `${c.note ?? ''} ${c.description ?? ''}`;
-  return /subscri|langganan|software|perisian|microsoft|office\s*365|m365|adobe|licen[cs]e|lesen\s+perisian|saas|cloud\s+storage/i.test(text) ? 'Langganan perisian: perlu kelulusan IT' : null;
+  return /subscri|langganan|software|perisian|microsoft|office\s*365|m365|adobe|licen[cs]e|lesen\s+perisian|saas|cloud\s+storage/i.test(
+    text,
+  )
+    ? 'Langganan perisian: perlu kelulusan IT'
+    : null;
 }
 
 /** V10: what the IT briefing forbids, in plain BM, for the IT guide card and the policy library text (Q24). */

@@ -66,7 +66,12 @@ describe('What each monthly report must have', () => {
     const doa = await svc.user('u-pwvsb-doa');
     const s = (await svc.autoReportAct(doa, 'layouts', {})) as Settings;
     const dept = s.reports.find((r) => r.kind === 'department')!;
-    await svc.autoReportAct(doa, 'setLayout', { reportId: dept.id, parts: [], added: [{ title: 'Staff matters', hint: '', must: true }], note: 'Add staff matters.' });
+    await svc.autoReportAct(doa, 'setLayout', {
+      reportId: dept.id,
+      parts: [],
+      added: [{ title: 'Staff matters', hint: '', must: true }],
+      note: 'Add staff matters.',
+    });
     await svc.autoReportAct(doa, 'run', {});
     at('2026-12-28');
     await svc.autoReportAct(doa, 'run', {});
@@ -117,7 +122,13 @@ describe('Settings reach reports already made', () => {
     const defA = ((await store.get('autoReports', a.id)) as AutoReport).defId;
     const defB = ((await store.get('autoReports', b.id)) as AutoReport).defId;
     const sentBefore = JSON.stringify(((await store.get('autoReports', b.id)) as AutoReport).sections);
-    for (const id of [defA, defB]) await svc.autoReportAct(doa, 'setLayout', { reportId: id, parts: [], added: [{ title: 'Issues for the Director', hint: '', must: true }], note: 'Add issues.' });
+    for (const id of [defA, defB])
+      await svc.autoReportAct(doa, 'setLayout', {
+        reportId: id,
+        parts: [],
+        added: [{ title: 'Issues for the Director', hint: '', must: true }],
+        note: 'Add issues.',
+      });
     const ra = (await store.get('autoReports', a.id)) as AutoReport;
     expect(ra.sections.some((x) => x.title === 'Issues for the Director' && x.must)).toBe(true);
     expect(ra.sections[0].note).toBe('Kept note.');
@@ -136,7 +147,9 @@ describe('Who sets what each report must have', () => {
     const s = (await svc.autoReportAct(staff, 'layouts', {})) as Settings;
     expect(s.canSet).toBe(false);
     const id = s.reports[0].id;
-    await expect(svc.autoReportAct(staff, 'setLayout', { reportId: id, parts: [], added: [], note: 'Try it.' })).rejects.toThrow(/head of the Director Office/);
+    await expect(svc.autoReportAct(staff, 'setLayout', { reportId: id, parts: [], added: [], note: 'Try it.' })).rejects.toThrow(
+      /head of the Director Office/,
+    );
     const ceo = await svc.user('u-fauzan');
     expect(((await svc.autoReportAct(ceo, 'layouts', {})) as Settings).canSet).toBe(true);
     await svc.autoReportAct(ceo, 'setLayout', { reportId: id, parts: [], added: [], note: 'CEO sets it.' });

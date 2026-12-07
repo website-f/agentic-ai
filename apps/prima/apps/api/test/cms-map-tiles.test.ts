@@ -12,8 +12,11 @@ test('the CMS street map is off unless the server names an approved https tile s
   // The public OpenStreetMap server is never accepted as the approved service.
   assert.equal(cmsMapTiles({ CMS_MAP_TILE_URL: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' }), null);
   assert.equal(cmsMapTiles({ CMS_MAP_TILE_URL: 'https://a.tile.openstreetmap.org/{z}/{x}/{y}.png' }), null);
-  assert.deepEqual(cmsMapTiles({ CMS_MAP_TILE_URL: 'https://maps.example.invalid/tiles/{z}/{x}/{y}.png', CMS_MAP_TILE_CREDIT: 'Own tiles' }), {
-    url: 'https://maps.example.invalid/tiles/{z}/{x}/{y}.png',
-    credit: 'Own tiles',
-  });
+  assert.deepEqual(
+    cmsMapTiles({ CMS_MAP_TILE_URL: 'https://maps.example.invalid/tiles/{z}/{x}/{y}.png', CMS_MAP_TILE_CREDIT: 'Own tiles' }),
+    {
+      url: 'https://maps.example.invalid/tiles/{z}/{x}/{y}.png',
+      credit: 'Own tiles',
+    },
+  );
 });

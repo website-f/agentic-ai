@@ -48,7 +48,8 @@ function OpeningBalances({ companyId }: { companyId: string }) {
       <div className="panel-head">
         <h3>Opening balances (before Prima)</h3>
         <Help className="muted small">
-          Leave already taken this year and pay to date before Prima. A second HR person checks each one; only then does it count in leave left and the EA form.
+          Leave already taken this year and pay to date before Prima. A second HR person checks each one; only then does it count in leave
+          left and the EA form.
         </Help>
       </div>
       <ErrorNotice error={act.error ?? v.error} />
@@ -66,10 +67,13 @@ function OpeningBalances({ companyId }: { companyId: string }) {
           disabled={act.busy || !csv.trim()}
           onClick={() =>
             act
-              .run(() => api.loadOpeningBalances(companyId, csv, why), (r) => {
-                const x = r as { inFile: number; loaded: number; refused: unknown[] };
-                return `${x.loaded} of ${x.inFile} loaded; ${x.refused.length} refused. Each now needs the second HR check.`;
-              })
+              .run(
+                () => api.loadOpeningBalances(companyId, csv, why),
+                (r) => {
+                  const x = r as { inFile: number; loaded: number; refused: unknown[] };
+                  return `${x.loaded} of ${x.inFile} loaded; ${x.refused.length} refused. Each now needs the second HR check.`;
+                },
+              )
               .then((r) => r && (setCsv(''), v.reload()))
           }
         >
@@ -89,15 +93,30 @@ function OpeningBalances({ companyId }: { companyId: string }) {
             </div>
             {p.opening && (
               <div className="muted small">
-                As at {p.opening.asAt}: annual {p.opening.leave.annual}, sick {p.opening.leave.sick}, hospital {p.opening.leave.hospital}, unpaid {p.opening.leave.unpaid} days; gross RM
+                As at {p.opening.asAt}: annual {p.opening.leave.annual}, sick {p.opening.leave.sick}, hospital {p.opening.leave.hospital},
+                unpaid {p.opening.leave.unpaid} days; gross RM
                 {p.opening.pay.gross.toFixed(2)}, PCB RM{p.opening.pay.pcb.toFixed(2)} · entered by {p.opening.by}
                 {p.opening.checked ? ` · checked by ${p.opening.checked.by}` : ' · waiting for the second HR check'}
               </div>
             )}
             {p.mayCheck && (
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <Named label="Check comment"><input className="input" aria-label="Check comment" placeholder="Comment (needed)" value={check[p.personId] ?? ''} onChange={(e) => setCheck((m) => ({ ...m, [p.personId]: e.target.value }))} /></Named>
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.checkOpeningBalance(p.personId, check[p.personId] ?? ''), 'Checked.').then((r) => r && v.reload())}>
+                <Named label="Check comment">
+                  <input
+                    className="input"
+                    aria-label="Check comment"
+                    placeholder="Comment (needed)"
+                    value={check[p.personId] ?? ''}
+                    onChange={(e) => setCheck((m) => ({ ...m, [p.personId]: e.target.value }))}
+                  />
+                </Named>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() =>
+                    act.run(() => api.checkOpeningBalance(p.personId, check[p.personId] ?? ''), 'Checked.').then((r) => r && v.reload())
+                  }
+                >
                   Checked
                 </button>
               </div>
@@ -114,7 +133,15 @@ function OpeningBalances({ companyId }: { companyId: string }) {
                   <span>Why (needed)</span>
                   <input className="input" value={f.reason ?? ''} onChange={(e) => setF((x) => ({ ...x, reason: e.target.value }))} />
                 </label>
-                <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => act.run(() => api.setOpeningBalance(p.personId, f), 'Saved. A second HR person checks it next.').then((r) => r && (setEdit(null), v.reload()))}>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy}
+                  onClick={() =>
+                    act
+                      .run(() => api.setOpeningBalance(p.personId, f), 'Saved. A second HR person checks it next.')
+                      .then((r) => r && (setEdit(null), v.reload()))
+                  }
+                >
                   Save
                 </button>
               </div>

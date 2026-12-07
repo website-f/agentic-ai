@@ -30,7 +30,8 @@ async function admin(sql: string, params: unknown[] = []) {
 describe('Prima helper memory (PostgreSQL)', () => {
   let db: Db;
   const as = <R>(id: string, fn: (svc: PrimaService, u: User) => Promise<R>) => db.asUser(id, fn, () => NOW);
-  const rows = (id: string) => as(id, async (svc) => ((await (svc as any).store.list('assistantMemory', {})) as { id: string }[]).map((r) => r.id).sort());
+  const rows = (id: string) =>
+    as(id, async (svc) => ((await (svc as any).store.list('assistantMemory', {})) as { id: string }[]).map((r) => r.id).sort());
 
   before(async () => {
     await resetDb(URL, NOW);
@@ -46,7 +47,10 @@ describe('Prima helper memory (PostgreSQL)', () => {
     assert.ok(h.actions.some((a) => a.id === 'site-supplies'));
     const r = await as('u-proc-manager', (svc, u) => svc.assistant.understand(u, { text: 'Laptop saya rosak, segera' }));
     assert.equal(r.draft.actionId, 'it-help');
-    await assert.rejects(as('u-proc-manager', (svc, u) => svc.assistant.saveSkill(u, { name: 'x skill', actionId: 'leave' })), /assistant-v1/);
+    await assert.rejects(
+      as('u-proc-manager', (svc, u) => svc.assistant.saveSkill(u, { name: 'x skill', actionId: 'leave' })),
+      /assistant-v1/,
+    );
   });
 
   let team = '';
@@ -54,8 +58,23 @@ describe('Prima helper memory (PostgreSQL)', () => {
   it('keeps a team skill for the team and a style for its owner only', async () => {
     await admin(readFileSync(MODULE, 'utf8'));
     await admin(readFileSync(MODULE, 'utf8')); // repeat-safe
-    team = (await as('u-proc-manager', (svc, u) => svc.assistant.saveSkill(u, { scope: 'team', owner: 'dept:procurement', name: 'New site start-up', words: ['tapak baharu'], actionId: 'site-supplies', values: { forNewSite: true } }))).id;
-    mine = (await as('u-proc-store1', (svc, u) => svc.assistant.saveSkill(u, { name: 'My leave', words: ['cuti saya'], actionId: 'leave', values: { kind: 'ANNUAL' } }))).id;
+    team = (
+      await as('u-proc-manager', (svc, u) =>
+        svc.assistant.saveSkill(u, {
+          scope: 'team',
+          owner: 'dept:procurement',
+          name: 'New site start-up',
+          words: ['tapak baharu'],
+          actionId: 'site-supplies',
+          values: { forNewSite: true },
+        }),
+      )
+    ).id;
+    mine = (
+      await as('u-proc-store1', (svc, u) =>
+        svc.assistant.saveSkill(u, { name: 'My leave', words: ['cuti saya'], actionId: 'leave', values: { kind: 'ANNUAL' } }),
+      )
+    ).id;
     await as('u-proc-store1', (svc, u) => svc.assistant.setStyle(u, { signOff: 'Terima kasih' }));
     assert.deepEqual(await rows('u-proc-store1'), [mine, team, 'style-u-proc-store1'].sort());
     // The team head reads the team skill, not the storekeeper's own skill or style.
@@ -69,15 +88,51 @@ describe('Prima helper memory (PostgreSQL)', () => {
   it('refuses a forged row, a changed skill, a moved owner and a delete', async () => {
     const row = (await admin('SELECT data FROM prima.assistant_memory WHERE id = $1', [team])).rows[0].data;
     // Another department publishing into procurement's library.
-    await assert.rejects(as('u-transport', (svc) => (svc as any).store.insert('assistantMemory', { ...row, id: 'skl-forged-1', byId: 'u-transport' })), /row-level security/);
+    await assert.rejects(
+      as('u-transport', (svc) => (svc as any).store.insert('assistantMemory', { ...row, id: 'skl-forged-1', byId: 'u-transport' })),
+      /row-level security/,
+    );
     // A style written for someone else.
-    await assert.rejects(as('u-transport', (svc) => (svc as any).store.insert('assistantMemory', { id: 'style-u-proc-store1', kind: 'style', owner: 'u-proc-store1', lang: null, signOff: 'x', tone: 'short', usual: {}, words: [], updatedAt: NOW })));
+    await assert.rejects(
+      as('u-transport', (svc) =>
+        (svc as any).store.insert('assistantMemory', {
+          id: 'style-u-proc-store1',
+          kind: 'style',
+          owner: 'u-proc-store1',
+          lang: null,
+          signOff: 'x',
+          tone: 'short',
+          usual: {},
+          words: [],
+          updatedAt: NOW,
+        }),
+      ),
+    );
     // An own skill saved in another person's name.
-    await assert.rejects(as('u-proc-store1', (svc) => (svc as any).store.insert('assistantMemory', { ...row, id: 'skl-forged-2', scope: 'me', owner: 'u-proc-store1', byId: 'u-proc-manager' })), /row-level security|check constraint/);
-    await assert.rejects(as('u-proc-manager', (svc) => (svc as any).store.update('assistantMemory', team, { values: { forNewSite: false } })), /only retired/);
-    await assert.rejects(as('u-proc-manager', (svc) => (svc as any).store.update('assistantMemory', team, { owner: 'dept:it' })), /never changes/);
+    await assert.rejects(
+      as('u-proc-store1', (svc) =>
+        (svc as any).store.insert('assistantMemory', {
+          ...row,
+          id: 'skl-forged-2',
+          scope: 'me',
+          owner: 'u-proc-store1',
+          byId: 'u-proc-manager',
+        }),
+      ),
+      /row-level security|check constraint/,
+    );
+    await assert.rejects(
+      as('u-proc-manager', (svc) => (svc as any).store.update('assistantMemory', team, { values: { forNewSite: false } })),
+      /only retired/,
+    );
+    await assert.rejects(
+      as('u-proc-manager', (svc) => (svc as any).store.update('assistantMemory', team, { owner: 'dept:it' })),
+      /never changes/,
+    );
     // Someone else's style is not even found.
-    await assert.rejects(as('u-proc-manager', (svc) => (svc as any).store.update('assistantMemory', 'style-u-proc-store1', { signOff: 'Changed' })));
+    await assert.rejects(
+      as('u-proc-manager', (svc) => (svc as any).store.update('assistantMemory', 'style-u-proc-store1', { signOff: 'Changed' })),
+    );
     const del = new Client({ connectionString: URL });
     await del.connect();
     try {
@@ -91,21 +146,38 @@ describe('Prima helper memory (PostgreSQL)', () => {
   });
 
   it('retires a team skill with a reason; it stays, and no longer helps', async () => {
-    await assert.rejects(as('u-proc-store1', (svc, u) => svc.assistant.retireSkill(u, { id: team, reason: 'Not mine to retire' })), /head or manager/);
+    await assert.rejects(
+      as('u-proc-store1', (svc, u) => svc.assistant.retireSkill(u, { id: team, reason: 'Not mine to retire' })),
+      /head or manager/,
+    );
     await as('u-proc-manager', (svc, u) => svc.assistant.retireSkill(u, { id: team, reason: 'Replaced by a new checklist' }));
-    await assert.rejects(as('u-proc-manager', (svc) => (svc as any).store.update('assistantMemory', team, { retired: null })), /retired skill is not changed/);
+    await assert.rejects(
+      as('u-proc-manager', (svc) => (svc as any).store.update('assistantMemory', team, { retired: null })),
+      /retired skill is not changed/,
+    );
     const skills = await as('u-proc-store1', (svc, u) => svc.assistant.skills(u));
-    assert.deepEqual(skills.map((s) => s.id), [mine]);
+    assert.deepEqual(
+      skills.map((s) => s.id),
+      [mine],
+    );
     assert.equal((await admin('SELECT count(*)::int AS n FROM prima.assistant_memory')).rows[0].n, 3);
   });
 
   it('sends an IT help request as the person, and learns their usual choices', async () => {
-    const r = await as('u-proc-store1', (svc, u) => svc.assistant.send(u, { actionId: 'it-help', text: 'Printer rosak', values: { category: 'DEVICE', priority: 'P3', title: 'Printer rosak (mock)', detail: '' } }));
+    const r = await as('u-proc-store1', (svc, u) =>
+      svc.assistant.send(u, {
+        actionId: 'it-help',
+        text: 'Printer rosak',
+        values: { category: 'DEVICE', priority: 'P3', title: 'Printer rosak (mock)', detail: '' },
+      }),
+    );
     assert.equal(r.sent, true);
     assert.equal(r.learned, true);
     const s = await as('u-proc-store1', (svc, u) => svc.assistant.style(u));
     assert.deepEqual(s.usual['it-help'], { category: 'DEVICE', priority: 'P3' });
-    const acts = (await admin(`SELECT data->>'action' AS a FROM prima.audit WHERE data->>'action' LIKE 'assistant.%' ORDER BY seq`)).rows.map((x) => x.a);
+    const acts = (
+      await admin(`SELECT data->>'action' AS a FROM prima.audit WHERE data->>'action' LIKE 'assistant.%' ORDER BY seq`)
+    ).rows.map((x) => x.a);
     assert.deepEqual(acts, ['assistant.skill', 'assistant.skill', 'assistant.skill_retired', 'assistant.sent']);
   });
 });

@@ -40,10 +40,20 @@ export interface FwMedicalClaim {
 const r2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /** A worker's ledger for one year: the limit, what approved visits used, what is left and what waits. */
-export function fwMedicalLedger(claims: Pick<FwMedicalClaim, 'personId' | 'year' | 'status' | 'amount' | 'covered'>[], personId: Id, year: number, limit = RULES.fwMedical.value.yearlyLimit) {
+export function fwMedicalLedger(
+  claims: Pick<FwMedicalClaim, 'personId' | 'year' | 'status' | 'amount' | 'covered'>[],
+  personId: Id,
+  year: number,
+  limit = RULES.fwMedical.value.yearlyLimit,
+) {
   const mine = claims.filter((c) => c.personId === personId && c.year === year);
   const used = r2(mine.filter((c) => c.status === 'approved').reduce((n, c) => n + (c.covered ?? 0), 0));
-  return { limit, used, left: r2(Math.max(0, limit - used)), waiting: r2(mine.filter((c) => c.status === 'waiting').reduce((n, c) => n + c.amount, 0)) };
+  return {
+    limit,
+    used,
+    left: r2(Math.max(0, limit - used)),
+    waiting: r2(mine.filter((c) => c.status === 'waiting').reduce((n, c) => n + c.amount, 0)),
+  };
 }
 
 /** How much of a visit the ledger covers when it is approved. */
@@ -52,7 +62,10 @@ export function fwMedicalSplit(amount: number, left: number) {
   return { covered, notCovered: r2(amount - covered) };
 }
 
-const s = (v: unknown, max: number) => String(v ?? '').trim().slice(0, max);
+const s = (v: unknown, max: number) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 
 export class FwMedicalService {
   constructor(
@@ -67,7 +80,8 @@ export class FwMedicalService {
     return !this.store.hasTable || (await this.store.hasTable('fwMedicalClaims'));
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('The foreign worker medical ledger is not switched on yet. Ask IT (module fw-medical-v1).');
+    if (!(await this.installed()))
+      throw new BadRequest('The foreign worker medical ledger is not switched on yet. Ask IT (module fw-medical-v1).');
   }
   /** FWM staff, the OM and the company office record a visit; FWM staff and HR decide; group leaders read. */
   private role(user: User): 'staff' | 'om' | 'company' | 'escalation' | 'hr' | null {
@@ -91,7 +105,8 @@ export class FwMedicalService {
     const ids = await this.svc.visibleCompanyIdsOf(user);
     const installed = await this.installed();
     const own = role === 'company' ? ids.filter((c) => user.companyIds.includes(c)) : ids;
-    const claims = installed && own.length ? ((await this.store.list('fwMedicalClaims', { companyId: own }).catch(() => [])) as FwMedicalClaim[]) : [];
+    const claims =
+      installed && own.length ? ((await this.store.list('fwMedicalClaims', { companyId: own }).catch(() => [])) as FwMedicalClaim[]) : [];
     const people = (await this.store.list('people', { companyId: own })).filter((p) => p.nationality !== 'MY' && p.status !== 'left');
     const limit = RULES.fwMedical.value.yearlyLimit;
     return {
@@ -113,11 +128,13 @@ export class FwMedicalService {
 
   async record(user: User, i: Record<string, unknown>) {
     const role = this.role(user);
-    if (role !== 'staff' && role !== 'om' && role !== 'company') throw new AccessDenied('hr.monitor', '(FWM, the OM or the company office records a clinic visit)');
+    if (role !== 'staff' && role !== 'om' && role !== 'company')
+      throw new AccessDenied('hr.monitor', '(FWM, the OM or the company office records a clinic visit)');
     await this.need();
     const p = await this.worker(user, i.personId);
     const visitOn = s(i.visitOn, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(visitOn) || Number.isNaN(Date.parse(`${visitOn}T00:00:00Z`)) || visitOn > this.today()) throw new BadRequest('Give the visit date, today or earlier.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(visitOn) || Number.isNaN(Date.parse(`${visitOn}T00:00:00Z`)) || visitOn > this.today())
+      throw new BadRequest('Give the visit date, today or earlier.');
     const clinic = s(i.clinic, 120);
     if (clinic.length < 2) throw new BadRequest('Name the clinic.');
     const amount = r2(Number(i.amount));
@@ -129,9 +146,14 @@ export class FwMedicalService {
     const at = this.clock();
     return this.store.transaction(async (tx) => {
       await tx.lock?.('people', p.id);
-      const n = ((await tx.list('fwMedicalClaims', { companyId: [p.companyId] })) as FwMedicalClaim[]).filter((c) => c.personId === p.id).length + 1;
+      const n =
+        ((await tx.list('fwMedicalClaims', { companyId: [p.companyId] })) as FwMedicalClaim[]).filter((c) => c.personId === p.id).length +
+        1;
       const id = `fwmed-${p.id}-${toMs(at)}-${n}`;
-      const receiptDocIds = await this.svc.ssSaveProof(tx, { photos: [], docs: rec.docs.map((d) => ({ ...d, fwmId: id, caption: d.caption || `Clinic receipt ${visitOn}` })) });
+      const receiptDocIds = await this.svc.ssSaveProof(tx, {
+        photos: [],
+        docs: rec.docs.map((d) => ({ ...d, fwmId: id, caption: d.caption || `Clinic receipt ${visitOn}` })),
+      });
       const row: FwMedicalClaim = {
         id,
         companyId: p.companyId,
@@ -155,7 +177,15 @@ export class FwMedicalService {
         comment: null,
       };
       await tx.insert('fwMedicalClaims', row);
-      await tx.audit({ at, actor: user.name, companyId: p.companyId, action: 'fwm.medical.record', entity: 'person', entityId: p.id, summary: `${p.staffNo}: clinic visit ${visitOn}, RM${amount.toFixed(2)} recorded with its receipt` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: p.companyId,
+        action: 'fwm.medical.record',
+        entity: 'person',
+        entityId: p.id,
+        summary: `${p.staffNo}: clinic visit ${visitOn}, RM${amount.toFixed(2)} recorded with its receipt`,
+      });
       return row;
     });
   }
@@ -180,7 +210,14 @@ export class FwMedicalService {
       const all = (await tx.list('fwMedicalClaims', { companyId: [c.companyId] })) as FwMedicalClaim[];
       const left = fwMedicalLedger(all, c.personId, c.year).left;
       const split = approve ? fwMedicalSplit(c.amount, left) : { covered: null, notCovered: null };
-      const saved = await tx.update('fwMedicalClaims', c.id, { status: approve ? 'approved' : 'refused', ...split, decidedBy: user.name, decidedById: user.id, decidedAt: at, comment } as Partial<FwMedicalClaim>);
+      const saved = await tx.update('fwMedicalClaims', c.id, {
+        status: approve ? 'approved' : 'refused',
+        ...split,
+        decidedBy: user.name,
+        decidedById: user.id,
+        decidedAt: at,
+        comment,
+      } as Partial<FwMedicalClaim>);
       await tx.audit({
         at,
         actor: user.name,
@@ -188,7 +225,9 @@ export class FwMedicalService {
         action: approve ? 'fwm.medical.approve' : 'fwm.medical.refuse',
         entity: 'person',
         entityId: c.personId,
-        summary: approve ? `${c.staffNo}: clinic visit ${c.visitOn} approved, RM${split.covered!.toFixed(2)} covered${split.notCovered ? `, RM${split.notCovered.toFixed(2)} above the year's limit` : ''}` : `${c.staffNo}: clinic visit ${c.visitOn} refused`,
+        summary: approve
+          ? `${c.staffNo}: clinic visit ${c.visitOn} approved, RM${split.covered!.toFixed(2)} covered${split.notCovered ? `, RM${split.notCovered.toFixed(2)} above the year's limit` : ''}`
+          : `${c.staffNo}: clinic visit ${c.visitOn} refused`,
       });
       return saved;
     });

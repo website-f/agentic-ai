@@ -1,12 +1,11 @@
-import { toHex } from "./audit";
-import { PIN_KEY_MIN_LENGTH } from "./pin";
-import { hmacSha256 } from "./pin";
-import type { GroupEmployment } from "./types";
-import type { IsoDate } from "./types";
-import type { Nationality } from "./types";
-import type { PersonRole } from "./types";
-import type { RehireStatus } from "./types";
-
+import { toHex } from './audit';
+import { PIN_KEY_MIN_LENGTH } from './pin';
+import { hmacSha256 } from './pin';
+import type { GroupEmployment } from './types';
+import type { IsoDate } from './types';
+import type { Nationality } from './types';
+import type { PersonRole } from './types';
+import type { RehireStatus } from './types';
 
 const enc = new TextEncoder();
 
@@ -96,12 +95,17 @@ export function timesJoined(rows: (Pick<GroupEmployment, 'from' | 'to'> & { stat
  * What Prima suggests HR looks at, never a decision (discipline is never automatic): a dismissal or termination, a
  * guard who absconded, or a domestic inquiry that proved a charge.
  */
-export function rehireSuggestion(input: { endings: (string | null)[]; provenCharges: number; dismissals: number }): { status: RehireStatus; why: string } | null {
+export function rehireSuggestion(input: {
+  endings: (string | null)[];
+  provenCharges: number;
+  dismissals: number;
+}): { status: RehireStatus; why: string } | null {
   const reasons: string[] = [];
   if (input.dismissals) reasons.push(`${input.dismissals} dismissal${input.dismissals === 1 ? '' : 's'} after an inquiry`);
   if (input.endings.includes('terminated')) reasons.push('an employment ended by termination');
   if (input.endings.includes('absconded')) reasons.push('left without notice (absconded)');
-  if (input.provenCharges && !input.dismissals) reasons.push(`${input.provenCharges} proven charge${input.provenCharges === 1 ? '' : 's'} at an inquiry`);
+  if (input.provenCharges && !input.dismissals)
+    reasons.push(`${input.provenCharges} proven charge${input.provenCharges === 1 ? '' : 's'} at an inquiry`);
   return reasons.length ? { status: 'check_first', why: `HR to look at: ${reasons.join('; ')}.` } : null;
 }
 

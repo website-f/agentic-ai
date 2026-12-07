@@ -18,7 +18,9 @@ export function SignedInComputers() {
     return (
       <section className="card">
         <h2>Signed-in computers</h2>
-        <p className="muted">Not set up on this database yet (module web-sessions-v1). Prima still locks a tab left alone in this browser.</p>
+        <p className="muted">
+          Not set up on this database yet (module web-sessions-v1). Prima still locks a tab left alone in this browser.
+        </p>
       </section>
     );
   const when = (iso: string) => dateTimeLabel(iso);
@@ -27,8 +29,8 @@ export function SignedInComputers() {
       <section className="card">
         <h2>Your signed-in computers</h2>
         <p className="muted">
-          Prima locks a tab left alone for {data.idleMinutes} minutes; Microsoft then asks for your password. Left Prima open somewhere? Sign it out here,
-          from any device.
+          Prima locks a tab left alone for {data.idleMinutes} minutes; Microsoft then asks for your password. Left Prima open somewhere?
+          Sign it out here, from any device.
         </p>
         {data.mine.length === 0 ? (
           <p className="muted">No other computer is signed in.</p>
@@ -54,7 +56,11 @@ export function SignedInComputers() {
                   <td>{when(r.lastActiveAt)}</td>
                   <td>
                     {!r.thisOne && (
-                      <button className="btn" disabled={act.busy} onClick={() => act.run(() => api.endWebSession(r.id, ''), 'Signed out.').then(reload)}>
+                      <button
+                        className="btn"
+                        disabled={act.busy}
+                        onClick={() => act.run(() => api.endWebSession(r.id, ''), 'Signed out.').then(reload)}
+                      >
                         Sign out
                       </button>
                     )}
@@ -65,7 +71,18 @@ export function SignedInComputers() {
           </table>
         )}
         {data.mine.some((r) => !r.thisOne) && (
-          <button className="btn" disabled={act.busy} onClick={() => act.run(() => api.endMyOtherWebSessions(), (r) => `Signed out ${r.ended} other computer(s).`).then(reload)}>
+          <button
+            className="btn"
+            disabled={act.busy}
+            onClick={() =>
+              act
+                .run(
+                  () => api.endMyOtherWebSessions(),
+                  (r) => `Signed out ${r.ended} other computer(s).`,
+                )
+                .then(reload)
+            }
+          >
             Sign out all the others
           </button>
         )}
@@ -75,8 +92,8 @@ export function SignedInComputers() {
         <section className="card">
           <h2>Everyone's signed-in computers</h2>
           <p className="muted">
-            For a Prima tab left open on a shared PC or a lost laptop. Write why; the person is told at their next click and the audit log keeps your
-            reason. A lost laptop: sign Prima out here, then lock the laptop in Microsoft Intune.
+            For a Prima tab left open on a shared PC or a lost laptop. Write why; the person is told at their next click and the audit log
+            keeps your reason. A lost laptop: sign Prima out here, then lock the laptop in Microsoft Intune.
           </p>
           {data.others.length === 0 ? (
             <p className="muted">Nobody else is signed in right now.</p>
@@ -104,13 +121,20 @@ export function SignedInComputers() {
                     </td>
                     <td>{when(r.lastActiveAt)}</td>
                     <td>
-                      <input aria-label={`Why sign out ${r.name}`} value={reason[r.id] ?? ''} maxLength={300} onChange={(e) => setReason({ ...reason, [r.id]: e.target.value })} />
+                      <input
+                        aria-label={`Why sign out ${r.name}`}
+                        value={reason[r.id] ?? ''}
+                        maxLength={300}
+                        onChange={(e) => setReason({ ...reason, [r.id]: e.target.value })}
+                      />
                     </td>
                     <td>
                       <button
                         className="btn"
                         disabled={act.busy || (reason[r.id] ?? '').trim().length < 5}
-                        onClick={() => act.run(() => api.endWebSession(r.id, reason[r.id] ?? ''), `Signed out ${r.name}'s computer.`).then(reload)}
+                        onClick={() =>
+                          act.run(() => api.endWebSession(r.id, reason[r.id] ?? ''), `Signed out ${r.name}'s computer.`).then(reload)
+                        }
                       >
                         Sign out
                       </button>

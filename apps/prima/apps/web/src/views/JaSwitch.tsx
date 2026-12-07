@@ -50,12 +50,13 @@ export function JaSwitchView() {
           <h1>Switch from JA</h1>
           <Help>
             <p>
-              One company and one area at a time. Prima and JA run the same {data.settingsShown ? `${data.settings.sideBySideDays} days` : 'days'} side by side, every difference is explained or fixed,
+              One company and one area at a time. Prima and JA run the same{' '}
+              {data.settingsShown ? `${data.settings.sideBySideDays} days` : 'days'} side by side, every difference is explained or fixed,
               ACT checks the report, then the CEO switches. A switch can be undone.
             </p>
             <p>
-              Test data. JA stays the real system for guards. Switching here records the decision; it does not yet turn JA or Prima screens on or off, and Prima
-              cannot make JA read-only. That needs the JA developer.
+              Test data. JA stays the real system for guards. Switching here records the decision; it does not yet turn JA or Prima screens
+              on or off, and Prima cannot make JA read-only. That needs the JA developer.
             </p>
           </Help>
           <SopHelp id="it-ja-switch" />
@@ -70,7 +71,13 @@ export function JaSwitchView() {
       <div className="tabbar" role="tablist" aria-label="Switch-over">
         {(['areas', 'files', 'history', 'numbers'] as Tab[]).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-            {t === 'areas' ? 'Areas' : t === 'files' ? `JA files${waiting.length ? ` (${waiting.length})` : ''}` : t === 'history' ? 'Guard history' : 'Numbers'}
+            {t === 'areas'
+              ? 'Areas'
+              : t === 'files'
+                ? `JA files${waiting.length ? ` (${waiting.length})` : ''}`
+                : t === 'history'
+                  ? 'Guard history'
+                  : 'Numbers'}
           </button>
         ))}
       </div>
@@ -92,7 +99,8 @@ function AreasPanel({ data, onOpen }: { data: JaSwitchBoard; onOpen: (x: { compa
   return (
     <>
       <p className="muted small">
-        Suggested order: incidents, attendance and patrol, guard pay, then hostels. Foreign worker papers live in both apps and do not switch.
+        Suggested order: incidents, attendance and patrol, guard pay, then hostels. Foreign worker papers live in both apps and do not
+        switch.
       </p>
       <section className="panel" style={{ marginBottom: 12 }}>
         <div className="panel-body">
@@ -102,7 +110,13 @@ function AreasPanel({ data, onOpen }: { data: JaSwitchBoard; onOpen: (x: { compa
             rows={rows}
             rowKey={(r) => `${r.companyId}-${r.area}`}
             columns={[
-              { id: 'company', label: 'Company', value: (r) => r.companyName, render: (r) => <strong>{r.companyName}</strong>, phone: 'title' },
+              {
+                id: 'company',
+                label: 'Company',
+                value: (r) => r.companyName,
+                render: (r) => <strong>{r.companyName}</strong>,
+                phone: 'title',
+              },
               { id: 'area', label: 'Area', value: (r) => label(r.area), translate: true, phone: 'sub' },
               {
                 id: 'state',
@@ -130,7 +144,11 @@ function AreasPanel({ data, onOpen }: { data: JaSwitchBoard; onOpen: (x: { compa
                   r.run ? (
                     <>
                       {dateLabel(r.run.from)} to {dateLabel(r.run.to)}
-                      <div className="muted small">{r.ended ? 'Finished' : `${r.summary?.compared ?? 0} of ${r.run.settings?.sideBySideDays ?? data.settings.sideBySideDays} days compared`}</div>
+                      <div className="muted small">
+                        {r.ended
+                          ? 'Finished'
+                          : `${r.summary?.compared ?? 0} of ${r.run.settings?.sideBySideDays ?? data.settings.sideBySideDays} days compared`}
+                      </div>
                     </>
                   ) : (
                     '–'
@@ -162,7 +180,12 @@ function AreasPanel({ data, onOpen }: { data: JaSwitchBoard; onOpen: (x: { compa
             filters={[
               { id: 'company', label: 'Company', value: (r) => r.companyName },
               { id: 'area', label: 'Area', value: (r) => r.area, optionLabel: (a) => label(a as Area) },
-              { id: 'state', label: 'Where it stands', value: (r) => r.state, options: Object.entries(STATE).map(([k, [, l]]) => ({ value: k, label: l })) },
+              {
+                id: 'state',
+                label: 'Where it stands',
+                value: (r) => r.state,
+                options: Object.entries(STATE).map(([k, [, l]]) => ({ value: k, label: l })),
+              },
             ]}
             rowEnd={(r) => (
               <div className="row">
@@ -186,7 +209,15 @@ function AreasPanel({ data, onOpen }: { data: JaSwitchBoard; onOpen: (x: { compa
           />
         </div>
       </section>
-      {start && <StartDrawer row={start} label={label(start.area)} days={data.settings.sideBySideDays} today={data.today} onClose={() => setStart(null)} />}
+      {start && (
+        <StartDrawer
+          row={start}
+          label={label(start.area)}
+          days={data.settings.sideBySideDays}
+          today={data.today}
+          onClose={() => setStart(null)}
+        />
+      )}
     </>
   );
 }
@@ -214,7 +245,10 @@ function StartDrawer({ row, label, days, today, onClose }: { row: Row; label: st
           className="btn btn-primary"
           disabled={busy}
           onClick={async () => {
-            const r = await run(() => api.jaSwitchAct(row.companyId, row.area, 'start', { from, note: note || 'Side by side with JA' }), 'Side-by-side run started');
+            const r = await run(
+              () => api.jaSwitchAct(row.companyId, row.area, 'start', { from, note: note || 'Side by side with JA' }),
+              'Side-by-side run started',
+            );
             if (r !== undefined) onClose();
           }}
         >
@@ -235,9 +269,25 @@ function ReportDrawer({ companyId, area, onClose }: { companyId: string; area: A
   const [kind, setKind] = useState<'explained' | 'fixed'>('explained');
   const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
-  if (error) return <Drawer title="Difference report" onClose={onClose}><ErrorNotice error={error} /></Drawer>;
-  if (!data) return <Drawer title="Difference report" onClose={onClose}><Loading what="the report" /></Drawer>;
-  const r = data as JaSwitchReport & { canExplain?: boolean; canCheck?: boolean; canSwitch?: boolean; canUndo?: boolean; canCancel?: boolean };
+  if (error)
+    return (
+      <Drawer title="Difference report" onClose={onClose}>
+        <ErrorNotice error={error} />
+      </Drawer>
+    );
+  if (!data)
+    return (
+      <Drawer title="Difference report" onClose={onClose}>
+        <Loading what="the report" />
+      </Drawer>
+    );
+  const r = data as JaSwitchReport & {
+    canExplain?: boolean;
+    canCheck?: boolean;
+    canSwitch?: boolean;
+    canUndo?: boolean;
+    canCancel?: boolean;
+  };
   const c = r.comparison;
   const done = new Map(r.explanations.map((e) => [e.key, e]));
   const act = (action: 'explain' | 'check' | 'switch' | 'undo' | 'cancel', body: Record<string, unknown>, ok: string) =>
@@ -246,17 +296,26 @@ function ReportDrawer({ companyId, area, onClose }: { companyId: string; area: A
     <Drawer title={`${r.companyName}: ${area}`} sub={<Chip tone={STATE[r.state][0]}>{STATE[r.state][1]}</Chip>} onClose={onClose}>
       {r.run && (
         <p className="muted">
-          Side by side {dateLabel(r.run.from)} to {dateLabel(r.run.to)}, started by {r.run.by}. {c?.to ? `Compared up to ${dateLabel(c.to)}.` : 'Nothing to compare yet.'}
+          Side by side {dateLabel(r.run.from)} to {dateLabel(r.run.to)}, started by {r.run.by}.{' '}
+          {c?.to ? `Compared up to ${dateLabel(c.to)}.` : 'Nothing to compare yet.'}
         </p>
       )}
-      {r.run && <p className="muted small">Numbers for this run (set by the ACT Director, kept from the day it started): {runNumbers(r.run.settings)}.</p>}
+      {r.run && (
+        <p className="muted small">
+          Numbers for this run (set by the ACT Director, kept from the day it started): {runNumbers(r.run.settings)}.
+        </p>
+      )}
       {r.switched && (
         <p className="notice" data-tone="ok">
-          Switched to Prima on {dateLabel(r.switched.on)} by {r.switched.by}: {r.switched.reason}. JA to stay read-only until {dateLabel(r.switched.jaReadOnlyUntil)}{' '}
-          (agreed with the JA developer; Prima cannot enforce it).
+          Switched to Prima on {dateLabel(r.switched.on)} by {r.switched.by}: {r.switched.reason}. JA to stay read-only until{' '}
+          {dateLabel(r.switched.jaReadOnlyUntil)} (agreed with the JA developer; Prima cannot enforce it).
         </p>
       )}
-      {c && !c.primaReady && <p className="notice" data-tone="warn">{c.primaNote}</p>}
+      {c && !c.primaReady && (
+        <p className="notice" data-tone="warn">
+          {c.primaNote}
+        </p>
+      )}
       {c && c.jaMissingDays.length > 0 && (
         <p className="notice" data-tone="warn">
           No approved JA file covers {c.jaMissingDays.length} day(s): {c.jaMissingDays.slice(0, 6).map(dateLabel).join(', ')}
@@ -322,13 +381,24 @@ function ReportDrawer({ companyId, area, onClose }: { companyId: string; area: A
             rowEnd={(d) => {
               const e = done.get(d.key);
               return r.canExplain ? (
-                <button className="btn btn-sm btn-ghost" onClick={() => { setExplain(d.key); setNote(e?.note ?? ''); setKind(e?.kind ?? 'explained'); }}>
+                <button
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => {
+                    setExplain(d.key);
+                    setNote(e?.note ?? '');
+                    setKind(e?.kind ?? 'explained');
+                  }}
+                >
                   {e ? 'Change' : 'Explain'}
                 </button>
               ) : null;
             }}
           />
-          {c.total > c.differences.length && <p className="muted small">Showing the first {c.differences.length} of {c.total}.</p>}
+          {c.total > c.differences.length && (
+            <p className="muted small">
+              Showing the first {c.differences.length} of {c.total}.
+            </p>
+          )}
         </div>
       )}
       {explain && (
@@ -341,7 +411,12 @@ function ReportDrawer({ companyId, area, onClose }: { companyId: string; area: A
               </button>
             ))}
           </div>
-          <textarea className="textarea" value={note} placeholder="What happened and why (at least 10 characters)" onChange={(e) => setNote(e.target.value)} />
+          <textarea
+            className="textarea"
+            value={note}
+            placeholder="What happened and why (at least 10 characters)"
+            onChange={(e) => setNote(e.target.value)}
+          />
           <div className="row" style={{ marginTop: 8 }}>
             <button
               className="btn btn-primary"
@@ -367,12 +442,20 @@ function ReportDrawer({ companyId, area, onClose }: { companyId: string; area: A
           </label>
           <div className="row" style={{ marginTop: 8 }}>
             {r.canCheck && (
-              <button className="btn btn-primary" disabled={busy} onClick={() => act('check', { reportHash: r.reportHash, note: reason || 'Checked' }, 'Report checked')}>
+              <button
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => act('check', { reportHash: r.reportHash, note: reason || 'Checked' }, 'Report checked')}
+              >
                 Mark report checked
               </button>
             )}
             {r.canSwitch && (
-              <button className="btn btn-primary" disabled={busy} onClick={() => act('switch', { reportHash: r.reportHash, reason }, 'Switched to Prima')}>
+              <button
+                className="btn btn-primary"
+                disabled={busy}
+                onClick={() => act('switch', { reportHash: r.reportHash, reason }, 'Switched to Prima')}
+              >
                 Switch this area to Prima
               </button>
             )}
@@ -463,8 +546,8 @@ function FilesPanel({ data }: { data: JaSwitchBoard }) {
         <section className="panel" style={{ padding: 12, marginBottom: 12 }}>
           <h3>Stage a JA export</h3>
           <Help className="muted small">
-            A CSV file from JA for one company. Columns used: {cols.join(', ')}. Other columns are ignored; full IC numbers are refused. Nothing is written until
-            the ACT Director approves it.
+            A CSV file from JA for one company. Columns used: {cols.join(', ')}. Other columns are ignored; full IC numbers are refused.
+            Nothing is written until the ACT Director approves it.
           </Help>
           <div className="row">
             <label className="field">
@@ -508,13 +591,20 @@ function FilesPanel({ data }: { data: JaSwitchBoard }) {
               />
             </label>
           </div>
-          {file && <p className="muted small">{file.rows.length} row(s) read from {file.name}.</p>}
+          {file && (
+            <p className="muted small">
+              {file.rows.length} row(s) read from {file.name}.
+            </p>
+          )}
           <ErrorNotice error={error} />
           <button
             className="btn btn-primary"
             disabled={busy || !file || !from || !to}
             onClick={() =>
-              run(() => api.jaImportStage({ companyId, kind, from, to, fileName: file!.name, rows: file!.rows }), 'File staged for a second person to approve')
+              run(
+                () => api.jaImportStage({ companyId, kind, from, to, fileName: file!.name, rows: file!.rows }),
+                'File staged for a second person to approve',
+              )
             }
           >
             Stage file
@@ -533,14 +623,17 @@ function FilesPanel({ data }: { data: JaSwitchBoard }) {
             </Chip>
           </div>
           <div className="muted small">
-            {b.fileName} · {dateLabel(b.from)} to {dateLabel(b.to)} · staged by {b.staged.by} {dateTimeLabel(b.staged.at)} · fingerprint {b.fileHash.slice(0, 12)}
+            {b.fileName} · {dateLabel(b.from)} to {dateLabel(b.to)} · staged by {b.staged.by} {dateTimeLabel(b.staged.at)} · fingerprint{' '}
+            {b.fileHash.slice(0, 12)}
           </div>
           <div className="small">
-            {b.rowsInFile} rows in the file: {b.kept} kept ({b.counts.new} new, {b.counts.changed} change what Prima holds, {b.counts.same} same), {b.refusedCount}{' '}
-            refused.
+            {b.rowsInFile} rows in the file: {b.kept} kept ({b.counts.new} new, {b.counts.changed} change what Prima holds, {b.counts.same}{' '}
+            same), {b.refusedCount} refused.
           </div>
           {b.ignoredColumns.length > 0 && <div className="muted small">Ignored columns: {b.ignoredColumns.join(', ')}</div>}
-          {b.byJaNumber > 0 && <div className="muted small">{b.byJaNumber} row(s) matched by the JA number in the guard's numbers file.</div>}
+          {b.byJaNumber > 0 && (
+            <div className="muted small">{b.byJaNumber} row(s) matched by the JA number in the guard's numbers file.</div>
+          )}
           {b.unknownStaffCount > 0 && (
             <div className="notice small" data-tone="warn">
               {b.unknownStaffCount} staff number(s) not on Prima's people list ({b.unknownStaff.slice(0, 8).join(', ')}
@@ -559,11 +652,31 @@ function FilesPanel({ data }: { data: JaSwitchBoard }) {
           )}
           {b.canDecide && (
             <div className="row" style={{ marginTop: 8 }}>
-              <input className="input" placeholder="Note" value={notes[b.id] ?? ''} onChange={(e) => setNotes({ ...notes, [b.id]: e.target.value })} />
-              <button className="btn btn-primary btn-sm btn-decide-yes" disabled={busy} onClick={() => run(() => api.jaImportDecide(b.id, { decision: 'approve', fileHash: b.fileHash, note: notes[b.id] || 'Checked' }), 'Approved')}>
+              <input
+                className="input"
+                placeholder="Note"
+                value={notes[b.id] ?? ''}
+                onChange={(e) => setNotes({ ...notes, [b.id]: e.target.value })}
+              />
+              <button
+                className="btn btn-primary btn-sm btn-decide-yes"
+                disabled={busy}
+                onClick={() =>
+                  run(
+                    () => api.jaImportDecide(b.id, { decision: 'approve', fileHash: b.fileHash, note: notes[b.id] || 'Checked' }),
+                    'Approved',
+                  )
+                }
+              >
                 Approve
               </button>
-              <button className="btn btn-sm btn-decide-no" disabled={busy} onClick={() => run(() => api.jaImportDecide(b.id, { decision: 'reject', fileHash: b.fileHash, note: notes[b.id] ?? '' }), 'Rejected')}>
+              <button
+                className="btn btn-sm btn-decide-no"
+                disabled={busy}
+                onClick={() =>
+                  run(() => api.jaImportDecide(b.id, { decision: 'reject', fileHash: b.fileHash, note: notes[b.id] ?? '' }), 'Rejected')
+                }
+              >
                 Reject
               </button>
             </div>
@@ -582,8 +695,9 @@ function HistoryPanel({ data }: { data: JaSwitchBoard }) {
   return (
     <>
       <Help className="muted">
-        Brought across from approved JA files: {data.history.guards} guard records, {data.history.payslips} payslips, {data.history.attendance} attendance days,{' '}
-        {data.history.incidents} incidents, {data.history.patrol} patrol days, {data.history.hostels} hostel months.
+        Brought across from approved JA files: {data.history.guards} guard records, {data.history.payslips} payslips,{' '}
+        {data.history.attendance} attendance days, {data.history.incidents} incidents, {data.history.patrol} patrol days,{' '}
+        {data.history.hostels} hostel months.
       </Help>
       <div className="row">
         <Select className="select" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
@@ -594,7 +708,11 @@ function HistoryPanel({ data }: { data: JaSwitchBoard }) {
           ))}
         </Select>
         <input className="input" placeholder="Staff number" value={staffNo} onChange={(e) => setStaffNo(e.target.value)} />
-        <button className="btn" disabled={busy || !staffNo.trim()} onClick={async () => setFound((await run(() => api.jaGuardHistory(companyId, staffNo.trim()))) ?? null)}>
+        <button
+          className="btn"
+          disabled={busy || !staffNo.trim()}
+          onClick={async () => setFound((await run(() => api.jaGuardHistory(companyId, staffNo.trim()))) ?? null)}
+        >
           Look up
         </button>
       </div>
@@ -606,7 +724,8 @@ function HistoryPanel({ data }: { data: JaSwitchBoard }) {
               <strong>{found.guard.name}</strong> · {found.guard.staffNo} · {found.guard.nationality} · {found.guard.status}
               <div className="muted small">
                 Joined {dateLabel(found.guard.joinedOn)}
-                {found.guard.leftOn ? `, left ${dateLabel(found.guard.leftOn)}` : ''} · {found.guard.rank ?? 'no rank'} · {found.guard.siteCode ?? 'no site'}
+                {found.guard.leftOn ? `, left ${dateLabel(found.guard.leftOn)}` : ''} · {found.guard.rank ?? 'no rank'} ·{' '}
+                {found.guard.siteCode ?? 'no site'}
               </div>
             </div>
           ) : (
@@ -690,7 +809,12 @@ function NumbersPanel({ data }: { data: JaSwitchBoard }) {
         <>
           <label className="field">
             <span className="label">Reason for the change</span>
-            <input className="input" value={reason} placeholder="e.g. JA rounds clock times to 30 minutes" onChange={(e) => setReason(e.target.value)} />
+            <input
+              className="input"
+              value={reason}
+              placeholder="e.g. JA rounds clock times to 30 minutes"
+              onChange={(e) => setReason(e.target.value)}
+            />
           </label>
           <ErrorNotice error={error} />
           <div className="row" style={{ marginTop: 12 }}>
@@ -698,7 +822,13 @@ function NumbersPanel({ data }: { data: JaSwitchBoard }) {
               className="btn btn-primary"
               disabled={busy || changed.length === 0 || reason.trim().length < 10}
               onClick={async () => {
-                if ((await run(() => api.jaSwitchSettings({ values: Object.fromEntries(changed.map((k) => [k, values[k]])), reason }), 'Numbers saved')) !== undefined) setReason('');
+                if (
+                  (await run(
+                    () => api.jaSwitchSettings({ values: Object.fromEntries(changed.map((k) => [k, values[k]])), reason }),
+                    'Numbers saved',
+                  )) !== undefined
+                )
+                  setReason('');
               }}
             >
               Save numbers

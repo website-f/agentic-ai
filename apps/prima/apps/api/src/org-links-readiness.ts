@@ -53,7 +53,8 @@ export async function orgLinksProblems(pool: Pick<Pool, 'query'>): Promise<strin
     `SELECT tgname FROM pg_trigger WHERE tgname IN ('org_task_guard', 'org_notice_guard') AND NOT tgisinternal AND tgenabled IN ('O', 'A')`,
   );
   for (const t of ['org_task_guard', 'org_notice_guard'])
-    if (!g.rows.some((x) => x.tgname === t)) out.push(t === 'org_task_guard' ? 'The hand-over guard trigger is missing.' : 'The notice guard trigger is missing.');
+    if (!g.rows.some((x) => x.tgname === t))
+      out.push(t === 'org_task_guard' ? 'The hand-over guard trigger is missing.' : 'The notice guard trigger is missing.');
   // The provenance checks: present, definer, and only the three entry checks callable by the app role.
   const f = await pool.query(
     `SELECT p.proname AS name, p.prosecdef AS definer, has_function_privilege('prima_app', p.oid, 'EXECUTE') AS app
@@ -82,7 +83,8 @@ export async function orgLinksProblems(pool: Pick<Pool, 'query'>): Promise<strin
   );
   const have = new Set(pol.rows.map((x) => x.name as string));
   for (const want of POLICIES) if (!have.has(want)) out.push(`Policy ${want} is missing.`);
-  for (const extra of [...have].filter((x) => !POLICIES.includes(x) && !(x in ORG_LINKS_ADDON_POLICIES))) out.push(`Unexpected policy ${extra}.`);
+  for (const extra of [...have].filter((x) => !POLICIES.includes(x) && !(x in ORG_LINKS_ADDON_POLICIES)))
+    out.push(`Unexpected policy ${extra}.`);
   // Not names only: every policy's command, mode, roles and wording, every trigger's table, function, timing and
   // firing mode, and every function's body, settings and owner-run flag must equal the reviewed install.
   const live = await orgLinksCatalog(pool);
@@ -91,7 +93,10 @@ export async function orgLinksProblems(pool: Pick<Pool, 'query'>): Promise<strin
     const got = new Map(live[kind].map((x) => [x.split('|')[0], x]));
     if (kind === 'policies')
       for (const [k, x] of Object.entries(ORG_LINKS_ADDON_POLICIES))
-        if (got.has(k)) { if (got.get(k) !== x) out.push(`Policy ${k} differs from the reviewed add-on module.`); got.delete(k); }
+        if (got.has(k)) {
+          if (got.get(k) !== x) out.push(`Policy ${k} differs from the reviewed add-on module.`);
+          got.delete(k);
+        }
     for (const [k, x] of got) {
       if (!want.has(k)) out.push(`Unexpected ${CATALOG_LABEL[kind].toLowerCase()} ${k}.`);
       else if (want.get(k) !== x) out.push(`${CATALOG_LABEL[kind]} ${k} differs from the reviewed module.`);

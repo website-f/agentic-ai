@@ -1,8 +1,7 @@
-import { can } from "./access";
-import { isGroupLeader } from "./access";
-import type { Action } from "./access";
-import type { User } from "./types";
-
+import { can } from './access';
+import { isGroupLeader } from './access';
+import type { Action } from './access';
+import type { User } from './types';
 
 export const OFFICE_GUIDE_VERSION = 'office-guide-v3 (2026-11-03)';
 
@@ -82,17 +81,29 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
         key: 'owner',
         label: 'Owner',
         required: false,
-        format: t('Pilih ahli pasukan, atau "Not shared out" untuk kosongkan meja.', 'Pick a team member, or "Not shared out" to clear the desk.'),
+        format: t(
+          'Pilih ahli pasukan, atau "Not shared out" untuk kosongkan meja.',
+          'Pick a team member, or "Not shared out" to clear the desk.',
+        ),
         example: 'Synthetic Exec A',
       },
       {
         key: 'backup',
         label: 'Backup',
         required: false,
-        format: t('Orang lain daripada pemilik. Hanya jika meja ada pemilik.', 'Someone other than the owner. Only when the desk has an owner.'),
+        format: t(
+          'Orang lain daripada pemilik. Hanya jika meja ada pemilik.',
+          'Someone other than the owner. Only when the desk has an owner.',
+        ),
         example: 'Synthetic Exec B',
       },
-      { key: 'note', label: 'Note', required: false, format: t('Teks, hingga 300 aksara.', 'Text, up to 300 characters.'), example: 'New executive joined' },
+      {
+        key: 'note',
+        label: 'Note',
+        required: false,
+        format: t('Teks, hingga 300 aksara.', 'Text, up to 300 characters.'),
+        example: 'New executive joined',
+      },
     ],
     sources: [
       {
@@ -178,7 +189,10 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
       ),
       returned: t('Kerja yang dipulangkan muncul semula di sini dengan nada amaran.', 'Returned work comes back here with a warning tone.'),
       done: t('Baris hilang bila skrin asal menandakannya selesai.', 'A line leaves when its own screen marks it done.'),
-      recover: t('"Not allowed": skrin itu di luar hak anda; minta ketua pejabat.', '"Not allowed": that screen is outside your rights; ask the office head.'),
+      recover: t(
+        '"Not allowed": skrin itu di luar hak anda; minta ketua pejabat.',
+        '"Not allowed": that screen is outside your rights; ask the office head.',
+      ),
     },
     notVerified: [NO_STAFF_UAT],
     allowed: officeStaff,
@@ -201,15 +215,24 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
     },
     sources: [
       {
-        what: t('Cuti dibaca daripada rekod cuti syarikat yang telah diluluskan.', 'Leave is read from the company’s approved leave records.'),
+        what: t(
+          'Cuti dibaca daripada rekod cuti syarikat yang telah diluluskan.',
+          'Leave is read from the company’s approved leave records.',
+        ),
         askDesk: 'company_office',
       },
     ],
-    enteredOnce: t('Rekod cuti yang sudah diluluskan diguna semula; tiada borang tambahan.', 'Approved leave records are reused; there is no extra form.'),
+    enteredOnce: t(
+      'Rekod cuti yang sudah diluluskan diguna semula; tiada borang tambahan.',
+      'Approved leave records are reused; there is no extra form.',
+    ),
     steps: {
       save: t('Buka meja yang anda pegang dan buat kerjanya seperti biasa.', 'Open the desk you hold and work it as usual.'),
       review: t('Sama seperti kerja biasa.', 'Same as normal work.'),
-      returned: t('Bila pemilik kembali, meja kembali kepadanya secara automatik.', 'When the owner returns, the desk goes back to them automatically.'),
+      returned: t(
+        'Bila pemilik kembali, meja kembali kepadanya secara automatik.',
+        'When the owner returns, the desk goes back to them automatically.',
+      ),
       done: t('Mesej "You hold" hilang bila pemilik kembali.', 'The "You hold" line leaves when the owner is back.'),
       recover: t(
         'Cuti tidak ditunjuk: semak permohonan cuti telah diluluskan; tanya ketua pejabat.',
@@ -236,7 +259,10 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
     screen: {
       view: 'office',
       name: 'Company office',
-      action: t('Panel "Companies your office also runs" → pilih syarikat.', 'The "Companies your office also runs" panel → choose the company.'),
+      action: t(
+        'Panel "Companies your office also runs" → pilih syarikat.',
+        'The "Companies your office also runs" panel → choose the company.',
+      ),
     },
     sources: [
       {
@@ -313,7 +339,13 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
         format: t('Tender syarikat ini, atau "Direct quotation".', 'One of this company’s tenders, or "Direct quotation".'),
         example: 'Direct quotation (no tender)',
       },
-      { key: 'guards', label: 'Guards', required: true, format: t('Nombor bulat 1 hingga 1,000.', 'Whole number 1 to 1,000.'), example: '6' },
+      {
+        key: 'guards',
+        label: 'Guards',
+        required: true,
+        format: t('Nombor bulat 1 hingga 1,000.', 'Whole number 1 to 1,000.'),
+        example: '6',
+      },
       { key: 'hoursPerDay', label: 'Shift length', required: true, format: t('8 atau 12 jam.', '8 or 12 hours.'), example: '12 hours' },
       {
         key: 'ratePerGuard',
@@ -326,7 +358,10 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
         key: 'validDays',
         label: 'Valid for (days)',
         required: true,
-        format: t('Bilangan hari, 7 hingga 180 (di luar julat ditetapkan ke had).', 'Number of days, 7 to 180 (outside that range it is set to the limit).'),
+        format: t(
+          'Bilangan hari, 7 hingga 180 (di luar julat ditetapkan ke had).',
+          'Number of days, 7 to 180 (outside that range it is set to the limit).',
+        ),
         example: '30',
       },
     ],
@@ -343,7 +378,10 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
         askDesk: 'director_office',
       },
     ],
-    enteredOnce: t('Tender yang sudah direkod dipilih daripada senarai, bukan ditaip semula.', 'An existing tender is picked from the list, not typed again.'),
+    enteredOnce: t(
+      'Tender yang sudah direkod dipilih daripada senarai, bukan ditaip semula.',
+      'An existing tender is picked from the list, not typed again.',
+    ),
     actions: ['quotation.create', 'quotation.submit'],
     steps: {
       save: t(
@@ -354,7 +392,10 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
         'Pengurus Syarikat / GM meluluskan atau memulangkan. Penyedia tidak boleh meluluskan sendiri.',
         'The Company Manager / GM approves or returns it. The preparer can never approve their own.',
       ),
-      returned: t('Jika dipulangkan, ikut kad "Betulkan sebut harga yang dipulangkan".', 'If returned, follow the card "Correct a returned quotation".'),
+      returned: t(
+        'Jika dipulangkan, ikut kad "Betulkan sebut harga yang dipulangkan".',
+        'If returned, follow the card "Correct a returned quotation".',
+      ),
       done: t(
         'Status "Approved, not sent", kemudian "Mark sent to client" selepas dihantar di luar aplikasi.',
         'Status "Approved, not sent", then "Mark sent to client" once it is sent outside the app.',
@@ -399,7 +440,12 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
         example: 'Rate below agreed floor; recheck',
       },
     ],
-    sources: [{ what: t('Sebut harga itu sendiri dan tender yang dipautkan.', 'The quotation itself and its linked tender.'), askDesk: 'company_office' }],
+    sources: [
+      {
+        what: t('Sebut harga itu sendiri dan tender yang dipautkan.', 'The quotation itself and its linked tender.'),
+        askDesk: 'company_office',
+      },
+    ],
     enteredOnce: t(
       'Tiada data baharu ditaip; hanya keputusan dan nota pada rekod yang sama.',
       'No new data is typed; only the decision and a note on the same record.',
@@ -411,7 +457,10 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
         'Check guards, hours, rate and valid-until; "Approve", or write a note and "Return for changes".',
       ),
       review: t('Keputusan direkod dalam audit dengan nama dan nota anda.', 'The decision is audited with your name and note.'),
-      returned: t('Penyedia membetulkan dan menghantar semula; ia kembali kepada anda.', 'The preparer corrects and resends it; it comes back to you.'),
+      returned: t(
+        'Penyedia membetulkan dan menghantar semula; ia kembali kepada anda.',
+        'The preparer corrects and resends it; it comes back to you.',
+      ),
       done: t('Status "Approved, not sent".', 'Status "Approved, not sent".'),
       recover: t(
         '"You prepared this quotation, so another person must approve it." / "This quotation has passed its valid-until date. Return it for a new date." / "Say what needs changing." (nota kosong).',
@@ -438,7 +487,13 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
       ),
     },
     fields: [
-      { key: 'guards', label: 'Guards', required: true, format: t('Nombor bulat 1 hingga 1,000.', 'Whole number 1 to 1,000.'), example: '8' },
+      {
+        key: 'guards',
+        label: 'Guards',
+        required: true,
+        format: t('Nombor bulat 1 hingga 1,000.', 'Whole number 1 to 1,000.'),
+        example: '8',
+      },
       { key: 'hoursPerDay', label: 'Hours a day', required: true, format: t('8 atau 12.', '8 or 12.'), example: '12' },
       {
         key: 'ratePerGuard',
@@ -482,7 +537,10 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
         'Buka sebut harga itu sekali lagi dan tekan "Send to manager for approval"; Pengurus Syarikat / GM menyemak semula. Audit menyimpan nilai lama → baharu dan sebabnya.',
         'Open the quotation again and press "Send to manager for approval"; the Company Manager / GM reviews again. The audit keeps old → new values and the reason.',
       ),
-      returned: t('Boleh dipulangkan dan dibetulkan lagi; setiap pusingan direkod.', 'It can be returned and corrected again; every round is audited.'),
+      returned: t(
+        'Boleh dipulangkan dan dibetulkan lagi; setiap pusingan direkod.',
+        'It can be returned and corrected again; every round is audited.',
+      ),
       done: t('Status "Waiting for approval" selepas dihantar semula.', 'Status "Waiting for approval" after resubmitting.'),
       recover: t(
         '"Nothing changed.": tiada angka diubah. "Only a draft or returned quotation can be corrected.". Sebab kosong: butang "Save correction" kekal tidak aktif.',
@@ -509,9 +567,14 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
     screen: {
       view: 'office',
       name: 'Company office',
-      action: t('"All office work, by desk" → pilih syarikat untuk lihat pejabatnya.', '"All office work, by desk" → pick a company to see its office.'),
+      action: t(
+        '"All office work, by desk" → pilih syarikat untuk lihat pejabatnya.',
+        '"All office work, by desk" → pick a company to see its office.',
+      ),
     },
-    sources: [{ what: t('Dibina daripada rekod setiap syarikat sendiri.', 'Built from each company’s own records.'), askDesk: 'company_office' }],
+    sources: [
+      { what: t('Dibina daripada rekod setiap syarikat sendiri.', 'Built from each company’s own records.'), askDesk: 'company_office' },
+    ],
     enteredOnce: t(
       'Sama seperti halaman setiap syarikat; "Office ready" memakai dapatan yang sama. Tiada yang ditaip di sini.',
       'Same as each company page; "Office ready" uses the same findings. Nothing is typed here.',
@@ -521,7 +584,10 @@ export const OFFICE_GUIDE: OfficeGuideCard[] = [
       review: t('Baca sahaja.', 'Read only.'),
       returned: t('Tiada.', 'None.'),
       done: t('Tiada; ini paparan pemantauan.', 'None; this is a monitoring view.'),
-      recover: t('Pejabat "Not entered yet": tanya pejabat syarikat itu dan HR.', 'Office "Not entered yet": ask that company office and HR.'),
+      recover: t(
+        'Pejabat "Not entered yet": tanya pejabat syarikat itu dan HR.',
+        'Office "Not entered yet": ask that company office and HR.',
+      ),
     },
     notVerified: [NO_STAFF_UAT],
     allowed: (u) => !u.integration && isGroupLeader(u),

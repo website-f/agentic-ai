@@ -200,9 +200,14 @@ export function readClockLines(lines: string[], ctx: ClockReadContext): ClockRea
     if (form) {
       const show = text.trim().slice(0, 120);
       if ('checkpoint' in form) {
-        if (form.at.slice(0, 7) !== ctx.month) return void unread.push({ line: i + 1, text: show, reason: `the date is not in ${ctx.month}` });
+        if (form.at.slice(0, 7) !== ctx.month)
+          return void unread.push({ line: i + 1, text: show, reason: `the date is not in ${ctx.month}` });
         used++;
-        scans.push({ staffNo: '', at: myt(form.at.slice(0, 10), form.at.slice(11)), checkpoint: ctx.checkpoints.get(form.checkpoint.toLowerCase()) ?? form.checkpoint });
+        scans.push({
+          staffNo: '',
+          at: myt(form.at.slice(0, 10), form.at.slice(11)),
+          checkpoint: ctx.checkpoints.get(form.checkpoint.toLowerCase()) ?? form.checkpoint,
+        });
         return;
       }
       const who = ctx.aliases?.get(clockNameKey(form.name)) ?? ctx.aliases?.get(normClockNo(form.name)) ?? null;
@@ -404,9 +409,30 @@ export const normClockNo = (s: string): string => s.toUpperCase().replace(/[^A-Z
 /** The key a printed name is looked up by. */
 export const clockNameKey = (s: string): string => `N:${normClockName(s)}`;
 /** The number without its letters in front and its leading zeros ("S0123" and "123" are the same core number). */
-export const coreClockNo = (s: string): string => normClockNo(s).replace(/^[A-Z]+/, '').replace(/^0+/, '');
+export const coreClockNo = (s: string): string =>
+  normClockNo(s)
+    .replace(/^[A-Z]+/, '')
+    .replace(/^0+/, '');
 
-const NAME_DROP = new Set(['BIN', 'BINTI', 'BT', 'BTE', 'B', 'AL', 'AP', 'SO', 'DO', 'MR', 'MRS', 'MS', 'EN', 'ENCIK', 'PN', 'PUAN', 'CIK']);
+const NAME_DROP = new Set([
+  'BIN',
+  'BINTI',
+  'BT',
+  'BTE',
+  'B',
+  'AL',
+  'AP',
+  'SO',
+  'DO',
+  'MR',
+  'MRS',
+  'MS',
+  'EN',
+  'ENCIK',
+  'PN',
+  'PUAN',
+  'CIK',
+]);
 /** A name for comparing: capitals, no titles, no bin/binti/a/l/a/p, single spaces. */
 export function normClockName(s: string): string {
   return s
@@ -470,7 +496,8 @@ export function clockUnknownIds(lines: string[], month?: string): ClockUnknown[]
     let best: string[] = [];
     let run: string[] = [];
     words.forEach((w, k) => {
-      const plain = k !== at && /^[A-Za-z][A-Za-z'.@/-]*$/.test(w) && !NOT_NAME.test(w.replace(/[.]$/, '')) && !IN_WORD.test(w) && !OUT_WORD.test(w);
+      const plain =
+        k !== at && /^[A-Za-z][A-Za-z'.@/-]*$/.test(w) && !NOT_NAME.test(w.replace(/[.]$/, '')) && !IN_WORD.test(w) && !OUT_WORD.test(w);
       if (plain) run.push(w);
       if (!plain || k === words.length - 1) {
         if (run.length > best.length) best = run;
@@ -485,7 +512,11 @@ export function clockUnknownIds(lines: string[], month?: string): ClockUnknown[]
     if (name.replace(/[^A-Za-z]/g, '').length >= 3) v.names.set(name, (v.names.get(name) ?? 0) + 1);
     seen.set(key, v);
   }
-  return [...seen.values()].map((v) => ({ id: v.id, name: [...v.names.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null, lines: v.lines }));
+  return [...seen.values()].map((v) => ({
+    id: v.id,
+    name: [...v.names.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null,
+    lines: v.lines,
+  }));
 }
 
 export interface ClockGuard {
@@ -509,7 +540,12 @@ export function matchClockNumbers(unknown: ClockUnknown[], guards: ClockGuard[],
   const out: ClockMatch[] = [];
   const used = new Set(taken);
   const free = () => guards.filter((g) => !used.has(g.personId));
-  const nameWords = (s: string) => new Set(normClockName(s).split(' ').filter((w) => w.length >= 3));
+  const nameWords = (s: string) =>
+    new Set(
+      normClockName(s)
+        .split(' ')
+        .filter((w) => w.length >= 3),
+    );
   for (const u of unknown) {
     const core = coreClockNo(u.id);
     let hit: ClockGuard[] = [];
@@ -559,7 +595,10 @@ export function clockAliases(files: ClockNumbers[], system: ClockNumberSystem | 
  * wrong guard.
  */
 export type JaNumberMatch<P> = { person: P; via: 'staff' | 'ja' } | { person: null; reason: string };
-export function jaNumberResolver<P extends { id: Id; staffNo: string }>(people: P[], files: ClockNumbers[]): (raw: string) => JaNumberMatch<P> {
+export function jaNumberResolver<P extends { id: Id; staffNo: string }>(
+  people: P[],
+  files: ClockNumbers[],
+): (raw: string) => JaNumberMatch<P> {
   const byStaff = new Map(people.map((p) => [p.staffNo.trim().toUpperCase(), p]));
   const byId = new Map(people.map((p) => [p.id, p]));
   const confirmed = new Map<string, Set<Id>>();
@@ -580,15 +619,21 @@ export function jaNumberResolver<P extends { id: Id; staffNo: string }>(people: 
     confirmed.get(k)!.add(f.personId);
   }
   return (raw: string) => {
-    const no = String(raw ?? '').trim().toUpperCase();
+    const no = String(raw ?? '')
+      .trim()
+      .toUpperCase();
     if (!no) return { person: null, reason: 'staff number missing' };
     const own = byStaff.get(no);
     const k = normClockNo(no);
     if (own && [...(jaOwners.get(k) ?? [])].some((id) => id !== own.id))
-      return { person: null, reason: "this number is one guard's Prima staff number and another guard's JA number: check the numbers file before this line is used" };
+      return {
+        person: null,
+        reason:
+          "this number is one guard's Prima staff number and another guard's JA number: check the numbers file before this line is used",
+      };
     if (own) return { person: own, via: 'staff' };
     const hit = confirmed.get(k);
-    if (hit && hit.size > 1) return { person: null, reason: 'this JA number is on more than one guard\'s numbers file' };
+    if (hit && hit.size > 1) return { person: null, reason: "this JA number is on more than one guard's numbers file" };
     if (hit && hit.size === 1) return { person: byId.get([...hit][0])!, via: 'ja' };
     if (unconfirmed.has(k)) return { person: null, reason: "JA number not confirmed in the guard's numbers file" };
     return { person: null, reason: 'no guard with this staff number or JA number in the company' };
@@ -635,7 +680,12 @@ export const CLOCK_AI_SCHEMA = {
     },
     matches: {
       type: 'array',
-      items: { type: 'object', additionalProperties: false, required: ['id', 'no'], properties: { id: { type: 'string' }, no: { type: ['string', 'null'] } } },
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['id', 'no'],
+        properties: { id: { type: 'string' }, no: { type: ['string', 'null'] } },
+      },
     },
   },
 } as const;
@@ -674,7 +724,11 @@ export interface ClockAiFound {
  * in the line, a checkpoint the site has. A suggested match must pair a number it was given with a guard it was given,
  * each once.
  */
-export function checkClockAiOutput(input: ClockAiInput, raw: unknown, ctx: { staffNos: Set<string>; aliases: Map<string, string>; checkpoints: Map<string, string> }): ClockAiFound {
+export function checkClockAiOutput(
+  input: ClockAiInput,
+  raw: unknown,
+  ctx: { staffNos: Set<string>; aliases: Map<string, string>; checkpoints: Map<string, string> },
+): ClockAiFound {
   const out: ClockAiFound = { stints: [], scans: [], read: [], matches: [] };
   const r = raw && typeof raw === 'object' ? (raw as { lines?: unknown; matches?: unknown }) : {};
   const lineOf = new Map(input.lines.map((l) => [l.n, l.text]));
@@ -692,14 +746,23 @@ export function checkClockAiOutput(input: ClockAiInput, raw: unknown, ctx: { sta
     if (!id || !normClockNo(text).includes(normClockNo(id))) continue;
     const staffNo = ctx.aliases.get(normClockNo(id)) ?? (ctx.staffNos.has(id.toUpperCase()) ? id.toUpperCase() : null);
     if (!staffNo) continue;
-    const date = typeof x.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date) ? validDate(+x.date.slice(0, 4), +x.date.slice(5, 7), +x.date.slice(8, 10)) : null;
+    const date =
+      typeof x.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date)
+        ? validDate(+x.date.slice(0, 4), +x.date.slice(5, 7), +x.date.slice(8, 10))
+        : null;
     if (!date || date.slice(0, 7) !== input.month) continue;
     const tin = timeOk(x.in, text);
     const tout = timeOk(x.out, text);
     if (!tin && !tout) continue;
     const cp = typeof x.checkpoint === 'string' ? ctx.checkpoints.get(x.checkpoint.trim().toLowerCase()) : undefined;
     if (cp) out.scans.push({ staffNo, at: myt(date, (tin ?? tout)!), checkpoint: cp });
-    else out.stints.push({ staffNo, date, in: tin ? myt(date, tin) : null, out: tout ? myt(tin && tout <= tin ? addDays(date, 1) : date, tout) : null });
+    else
+      out.stints.push({
+        staffNo,
+        date,
+        in: tin ? myt(date, tin) : null,
+        out: tout ? myt(tin && tout <= tin ? addDays(date, 1) : date, tout) : null,
+      });
     out.read.push(x.n as number);
   }
   const ids = new Map(input.unknown.map((u) => [normClockNo(u.id), u.id]));
@@ -764,26 +827,32 @@ export function activeStints(batches: ClockFileBatch[]): (ClockStint & { source:
   const newest = new Map<string, string>();
   const sorted = [...batches].sort((a, b) => toMs(a.at) - toMs(b.at));
   for (const b of sorted) for (const s of b.stints) if (!s.planned) newest.set(`${s.staffNo}|${s.date}`, b.id);
-  return sorted.flatMap((b) => b.stints.filter((s) => !s.planned && newest.get(`${s.staffNo}|${s.date}`) === b.id).map((s) => ({ ...s, source: b.source })));
+  return sorted.flatMap((b) =>
+    b.stints.filter((s) => !s.planned && newest.get(`${s.staffNo}|${s.date}`) === b.id).map((s) => ({ ...s, source: b.source })),
+  );
 }
 
 /** Ticks under a shift with no clocking for that guard and day in any file: shown as "ticked only", never as hours. */
 export function tickedOnly(batches: ClockFileBatch[]): ClockStint[] {
   const real = new Set(activeStints(batches).map((s) => `${s.staffNo}|${s.date}`));
   const seen = new Set<string>();
-  return batches.flatMap((b) => b.stints).filter((s) => {
-    const k = `${s.staffNo}|${s.date}`;
-    if (!s.planned || real.has(k) || seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
+  return batches
+    .flatMap((b) => b.stints)
+    .filter((s) => {
+      const k = `${s.staffNo}|${s.date}`;
+      if (!s.planned || real.has(k) || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
 }
 
 export function activeScans(batches: ClockFileBatch[]): (ClockScan & { source: ClockSource })[] {
   const newest = new Map<string, string>();
   const sorted = [...batches].sort((a, b) => toMs(a.at) - toMs(b.at));
   for (const b of sorted) for (const s of b.scans) newest.set(`${s.staffNo}|${dateOf(s.at)}`, b.id);
-  return sorted.flatMap((b) => b.scans.filter((s) => newest.get(`${s.staffNo}|${dateOf(s.at)}`) === b.id).map((s) => ({ ...s, source: b.source })));
+  return sorted.flatMap((b) =>
+    b.scans.filter((s) => newest.get(`${s.staffNo}|${dateOf(s.at)}`) === b.id).map((s) => ({ ...s, source: b.source })),
+  );
 }
 
 /** Each published duty against the clockings: matched by the guard, a clock-in from 3 hours before the start to the end. */
@@ -815,7 +884,18 @@ export function clockDutyRows(
     else if (toMs(m.in) > s0 + grace) state = 'late';
     else if (toMs(m.out) < e0 - grace) state = 'left_early';
     else state = 'ok';
-    rows.push({ shiftId: sh.id, date: sh.date, staffNo, personId: sh.personId, start: sh.start, end: sh.end, in: m?.in ?? null, out: m?.out ?? null, source: m?.source ?? null, state });
+    rows.push({
+      shiftId: sh.id,
+      date: sh.date,
+      staffNo,
+      personId: sh.personId,
+      start: sh.start,
+      end: sh.end,
+      in: m?.in ?? null,
+      out: m?.out ?? null,
+      source: m?.source ?? null,
+      state,
+    });
   }
   return { rows, extra: stints.filter((x) => !used.has(x)) };
 }
@@ -841,7 +921,15 @@ export function clockGuardHours(
   return [...acc.entries()]
     .map(([staffNo, v]) => {
       const gap = round1(v.c - v.r);
-      return { staffNo, personId: staffPerson.get(staffNo) ?? '', rosteredH: round1(v.r), clockedH: round1(v.c), gapH: gap, flagged: Math.abs(gap) > gapH, jaOtHours: jaOt.get(staffNo) ?? null };
+      return {
+        staffNo,
+        personId: staffPerson.get(staffNo) ?? '',
+        rosteredH: round1(v.r),
+        clockedH: round1(v.c),
+        gapH: gap,
+        flagged: Math.abs(gap) > gapH,
+        jaOtHours: jaOt.get(staffNo) ?? null,
+      };
     })
     .sort((a, b) => Math.abs(b.gapH) - Math.abs(a.gapH) || a.staffNo.localeCompare(b.staffNo));
 }
@@ -898,20 +986,34 @@ export class ClockFilesService {
     return this.numberFiles(companyId, tx);
   }
   private static guards(people: { id: Id; staffNo: string; name: string; role: string; status: string }[]): ClockGuard[] {
-    return people.filter((p) => p.role !== 'office' && p.status !== 'left' && p.staffNo.trim()).map((p) => ({ personId: p.id, staffNo: p.staffNo.trim().toUpperCase(), name: p.name }));
+    return people
+      .filter((p) => p.role !== 'office' && p.status !== 'left' && p.staffNo.trim())
+      .map((p) => ({ personId: p.id, staffNo: p.staffNo.trim().toUpperCase(), name: p.name }));
   }
   /**
    * Writes one guard's number in one system. A value another guard of the company already holds in that system is
    * never written (the person is told); a confirmed number is never replaced by Prima's or the reader's suggestion.
    */
-  private async putNumber(tx: Store, companyId: Id, personId: Id, system: ClockNumberSystem, entry: ClockNumberEntry | null, files: ClockNumbers[]): Promise<'saved' | 'held' | 'kept'> {
+  private async putNumber(
+    tx: Store,
+    companyId: Id,
+    personId: Id,
+    system: ClockNumberSystem,
+    entry: ClockNumberEntry | null,
+    files: ClockNumbers[],
+  ): Promise<'saved' | 'held' | 'kept'> {
     if (entry) {
-      const other = files.find((f) => f.personId !== personId && f.numbers[system] && normClockNo(f.numbers[system]!.value) === normClockNo(entry.value));
+      const other = files.find(
+        (f) => f.personId !== personId && f.numbers[system] && normClockNo(f.numbers[system]!.value) === normClockNo(entry.value),
+      );
       if (other) return 'held';
     }
     const was = files.find((f) => f.personId === personId);
     if (was?.numbers[system]?.checked && entry && entry.how !== 'person') return 'kept';
-    const history = [...(was?.history ?? []), { system, value: entry?.value ?? null, how: entry?.how ?? ('removed' as const), by: entry?.by ?? '', at: entry?.at ?? this.now() }].slice(-50);
+    const history = [
+      ...(was?.history ?? []),
+      { system, value: entry?.value ?? null, how: entry?.how ?? ('removed' as const), by: entry?.by ?? '', at: entry?.at ?? this.now() },
+    ].slice(-50);
     const numbers = { ...(was?.numbers ?? {}) };
     if (entry) numbers[system] = entry;
     else delete numbers[system];
@@ -982,9 +1084,13 @@ export class ClockFilesService {
     if (!CLOCK_SOURCES.includes(source)) throw new BadRequest('Choose where the file came from.');
     const lines = Array.isArray(i.lines) ? i.lines.slice(0, 10_001).map((l) => redactClockLine(String(l ?? ''))) : [];
     if (!lines.length) throw new BadRequest('Prima could not read any words in the file.');
-    if (lines.length > 10_000) throw new BadRequest('The file has more than 10,000 clocking lines. Upload it in two parts (for example by fortnight).');
+    if (lines.length > 10_000)
+      throw new BadRequest('The file has more than 10,000 clocking lines. Upload it in two parts (for example by fortnight).');
     const fileName = str(i.fileName, 120) || 'Clocking file';
-    const [people, checkpoints] = await Promise.all([this.store.list('people', { companyId: [site.companyId] }), this.store.list('checkpoints', { companyId: [site.companyId] })]);
+    const [people, checkpoints] = await Promise.all([
+      this.store.list('people', { companyId: [site.companyId] }),
+      this.store.list('checkpoints', { companyId: [site.companyId] }),
+    ]);
     const staffNos = new Set(people.map((p) => p.staffNo.trim().toUpperCase()).filter(Boolean));
     const cps = new Map<string, string>();
     for (const c of checkpoints.filter((c) => c.siteId === site.id)) {
@@ -1000,14 +1106,22 @@ export class ClockFilesService {
     const guards = ClockFilesService.guards(people);
     let matched: ClockMatch[] = [];
     if (system) {
-      const unknown = clockUnknownIds(read.unread.filter((u) => u.reason === CLOCK_NO_STAFF).map((u) => lines[u.line - 1]), month);
+      const unknown = clockUnknownIds(
+        read.unread.filter((u) => u.reason === CLOCK_NO_STAFF).map((u) => lines[u.line - 1]),
+        month,
+      );
       matched = matchClockNumbers(unknown, guards, new Set(files.filter((f) => f.numbers[system]).map((f) => f.personId)));
       if (matched.length) {
         for (const m of matched) aliases.set(normClockNo(m.id), m.staffNo);
         read = readClockLines(lines, { month, staffNos, checkpoints: cps, aliases });
       }
     }
-    const unknownLeft = system ? clockUnknownIds(read.unread.filter((u) => u.reason === CLOCK_NO_STAFF).map((u) => lines[u.line - 1]), month) : [];
+    const unknownLeft = system
+      ? clockUnknownIds(
+          read.unread.filter((u) => u.reason === CLOCK_NO_STAFF).map((u) => lines[u.line - 1]),
+          month,
+        )
+      : [];
     if (!read.stints.length && !read.scans.length && !unknownLeft.length)
       throw new BadRequest(
         `No clocking found in the file for ${month}. Prima looks for this company's staff numbers (or each guard's number in that system) with dates and times on the same line or under the guard's number. ${read.unread.length ? `First line not read: ${read.unread[0].reason}.` : ''}`,
@@ -1037,8 +1151,25 @@ export class ClockFilesService {
       const txFiles = await this.numberFiles(site.companyId, tx);
       let numbersSaved = 0;
       for (const m of matched)
-        if ((await this.putNumber(tx, site.companyId, m.personId, system!, { value: m.id, how: 'rule', checked: true, why: m.why, by: user.name, byId: user.id, at }, txFiles)) === 'saved') numbersSaved++;
-      const filled = await this.fillRecords(tx, site.id, site.companyId, month, people, checkpoints.filter((c) => c.siteId === site.id));
+        if (
+          (await this.putNumber(
+            tx,
+            site.companyId,
+            m.personId,
+            system!,
+            { value: m.id, how: 'rule', checked: true, why: m.why, by: user.name, byId: user.id, at },
+            txFiles,
+          )) === 'saved'
+        )
+          numbersSaved++;
+      const filled = await this.fillRecords(
+        tx,
+        site.id,
+        site.companyId,
+        month,
+        people,
+        checkpoints.filter((c) => c.siteId === site.id),
+      );
       await tx.audit({
         at,
         actor: user.name,
@@ -1071,8 +1202,17 @@ export class ClockFilesService {
    * that duty's attendance; one with no duty is kept as not rostered. A record clocked on Prima itself, or a day already
    * locked, is never changed. The newest file wins per guard and day.
    */
-  private async fillRecords(tx: Store, siteId: Id, companyId: Id, month: string, people: { id: Id; staffNo: string }[], checkpoints: { id: Id; name: string }[]) {
-    const batches = ((await tx.list('clockFiles', { companyId: [companyId] })) as ClockFileBatch[]).filter((b) => b.siteId === siteId && b.month === month);
+  private async fillRecords(
+    tx: Store,
+    siteId: Id,
+    companyId: Id,
+    month: string,
+    people: { id: Id; staffNo: string }[],
+    checkpoints: { id: Id; name: string }[],
+  ) {
+    const batches = ((await tx.list('clockFiles', { companyId: [companyId] })) as ClockFileBatch[]).filter(
+      (b) => b.siteId === siteId && b.month === month,
+    );
     const staffNoOf = new Map(people.map((p) => [p.id, p.staffNo.trim().toUpperCase()]));
     const personOf = new Map(people.map((p) => [p.staffNo.trim().toUpperCase(), p.id]));
     const shifts = (await tx.list('shifts', { companyId: [companyId] })).filter((s) => s.siteId === siteId && s.date.slice(0, 7) === month);
@@ -1094,12 +1234,30 @@ export class ClockFilesService {
       const flags: AttendanceFlag[] = ['FROM_FILE'];
       if (r.state === 'late') flags.push('LATE');
       if (r.state === 'left_early') flags.push('EARLY_LEAVE');
-      await put({ ...base, id: `clockfile:${r.shiftId}`, shiftId: r.shiftId, personId: r.personId, deviceId: `file:${r.source}`, clockIn: r.in, clockOut: r.out, flags });
+      await put({
+        ...base,
+        id: `clockfile:${r.shiftId}`,
+        shiftId: r.shiftId,
+        personId: r.personId,
+        deviceId: `file:${r.source}`,
+        clockIn: r.in,
+        clockOut: r.out,
+        flags,
+      });
     }
     for (const x of extra) {
       const personId = personOf.get(x.staffNo);
       if (!personId) continue;
-      await put({ ...base, id: `clockfile:${personId}:${x.in ?? x.out}`, shiftId: null, personId, deviceId: `file:${x.source}`, clockIn: x.in, clockOut: x.out, flags: ['FROM_FILE', 'NOT_ROSTERED'] });
+      await put({
+        ...base,
+        id: `clockfile:${personId}:${x.in ?? x.out}`,
+        shiftId: null,
+        personId,
+        deviceId: `file:${x.source}`,
+        clockIn: x.in,
+        clockOut: x.out,
+        flags: ['FROM_FILE', 'NOT_ROSTERED'],
+      });
     }
     let patrol = 0;
     const cpId = new Map(checkpoints.map((c) => [c.name, c.id]));
@@ -1141,7 +1299,8 @@ export class ClockFilesService {
     if (!(await this.installed())) throw new BadRequest('Clocking files are not switched on yet. Ask IT (module clocking-files-v1).');
     const person = await this.store.get('people', personId);
     if (!person || person.role === 'office') throw new BadRequest('Choose the guard.');
-    if (!(await this.mayKeepNumbers(user, person.companyId))) throw new AccessDenied('view', '(the OM covering a site, or the company office, keeps its guards\' numbers)');
+    if (!(await this.mayKeepNumbers(user, person.companyId)))
+      throw new AccessDenied('view', "(the OM covering a site, or the company office, keeps its guards' numbers)");
     return person;
   }
   private static system(v: unknown): ClockNumberSystem {
@@ -1154,13 +1313,30 @@ export class ClockFilesService {
     const person = await this.keeperOf(user, str(i.personId, 80));
     const system = ClockFilesService.system(i.system);
     const value = str(i.value, 60);
-    if (value && !CLOCK_ID_RE.test(value)) throw new BadRequest('A number (or the name a report prints) has letters, digits, spaces, . \' - / or @ only (up to 60).');
+    if (value && !CLOCK_ID_RE.test(value))
+      throw new BadRequest("A number (or the name a report prints) has letters, digits, spaces, . ' - / or @ only (up to 60).");
     const at = this.now();
     return this.store.transaction(async (tx) => {
       const files = await this.numberFiles(person.companyId, tx);
-      const r = await this.putNumber(tx, person.companyId, person.id, system, value ? { value, how: 'person', checked: true, why: 'keyed in', by: user.name, byId: user.id, at } : null, files);
-      if (r === 'held') throw new BadRequest(`Another guard already has ${CLOCK_NUMBER_LABEL[system]} number ${value}. Clear it there first.`);
-      await tx.audit({ at, actor: user.name, companyId: person.companyId, action: 'clock.number', entity: 'person', entityId: person.id, summary: `${CLOCK_NUMBER_LABEL[system]} number for ${person.staffNo}: ${value || '(cleared)'}.` });
+      const r = await this.putNumber(
+        tx,
+        person.companyId,
+        person.id,
+        system,
+        value ? { value, how: 'person', checked: true, why: 'keyed in', by: user.name, byId: user.id, at } : null,
+        files,
+      );
+      if (r === 'held')
+        throw new BadRequest(`Another guard already has ${CLOCK_NUMBER_LABEL[system]} number ${value}. Clear it there first.`);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: person.companyId,
+        action: 'clock.number',
+        entity: 'person',
+        entityId: person.id,
+        summary: `${CLOCK_NUMBER_LABEL[system]} number for ${person.staffNo}: ${value || '(cleared)'}.`,
+      });
       const again = await this.reread(tx, person.companyId);
       return { ok: true, linesRead: again.lines };
     });
@@ -1170,7 +1346,8 @@ export class ClockFilesService {
   async confirmNumbers(user: User, i: Record<string, unknown>) {
     const companyId = str(i.companyId, 80);
     if (!(await this.installed())) throw new BadRequest('Clocking files are not switched on yet. Ask IT (module clocking-files-v1).');
-    if (!companyId || !(await this.mayKeepNumbers(user, companyId))) throw new AccessDenied('view', '(the OM covering a site, or the company office, keeps its guards\' numbers)');
+    if (!companyId || !(await this.mayKeepNumbers(user, companyId)))
+      throw new AccessDenied('view', "(the OM covering a site, or the company office, keeps its guards' numbers)");
     const items = Array.isArray(i.items) ? i.items.slice(0, 500) : [];
     const turnDown = i.turnDown === true;
     if (!items.length) throw new BadRequest('Choose the numbers to confirm.');
@@ -1183,11 +1360,26 @@ export class ClockFilesService {
         const system = CLOCK_NUMBER_SYSTEMS.includes(it.system as ClockNumberSystem) ? (it.system as ClockNumberSystem) : null;
         const e = system ? f?.numbers[system] : undefined;
         if (!f || !system || !e || e.checked) continue;
-        await this.putNumber(tx, companyId, f.personId, system, turnDown ? null : { ...e, checked: true, by: user.name, byId: user.id, at }, files);
+        await this.putNumber(
+          tx,
+          companyId,
+          f.personId,
+          system,
+          turnDown ? null : { ...e, checked: true, by: user.name, byId: user.id, at },
+          files,
+        );
         done++;
       }
       if (!done) throw new BadRequest('Nothing waiting to confirm.');
-      await tx.audit({ at, actor: user.name, companyId, action: 'clock.number', entity: 'company', entityId: companyId, summary: `${done} suggested guard number(s) ${turnDown ? 'turned down' : 'confirmed'}.` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId,
+        action: 'clock.number',
+        entity: 'company',
+        entityId: companyId,
+        summary: `${done} suggested guard number(s) ${turnDown ? 'turned down' : 'confirmed'}.`,
+      });
       const again = turnDown ? { lines: 0 } : await this.reread(tx, companyId);
       return { ok: true, done, linesRead: again.lines };
     });
@@ -1200,7 +1392,8 @@ export class ClockFilesService {
   async numberList(user: User, i: Record<string, unknown>) {
     const companyId = str(i.companyId, 80);
     if (!(await this.installed())) throw new BadRequest('Clocking files are not switched on yet. Ask IT (module clocking-files-v1).');
-    if (!companyId || !(await this.mayKeepNumbers(user, companyId))) throw new AccessDenied('view', '(the OM covering a site, or the company office, keeps its guards\' numbers)');
+    if (!companyId || !(await this.mayKeepNumbers(user, companyId)))
+      throw new AccessDenied('view', "(the OM covering a site, or the company office, keeps its guards' numbers)");
     const system = ClockFilesService.system(i.system);
     const lines = Array.isArray(i.lines) ? i.lines.slice(0, 20_000).map((l) => redactClockLine(String(l ?? ''))) : [];
     if (!lines.length) throw new BadRequest('Prima could not read any words in the list.');
@@ -1212,13 +1405,42 @@ export class ClockFilesService {
       const files = await this.numberFiles(companyId, tx);
       const known = new Set(files.map((f) => f.numbers[system] && normClockNo(f.numbers[system]!.value)).filter(Boolean) as string[]);
       const fresh = unknown.filter((u) => !known.has(normClockNo(u.id)));
-      const matched = matchClockNumbers(fresh, ClockFilesService.guards(people), new Set(files.filter((f) => f.numbers[system]).map((f) => f.personId)));
+      const matched = matchClockNumbers(
+        fresh,
+        ClockFilesService.guards(people),
+        new Set(files.filter((f) => f.numbers[system]).map((f) => f.personId)),
+      );
       let saved = 0;
-      for (const m of matched) if ((await this.putNumber(tx, companyId, m.personId, system, { value: m.id, how: 'rule', checked: true, why: m.why, by: user.name, byId: user.id, at }, files)) === 'saved') saved++;
-      await tx.audit({ at, actor: user.name, companyId, action: 'clock.number', entity: 'company', entityId: companyId, summary: `${CLOCK_NUMBER_LABEL[system]} staff list: ${unknown.length} number(s), ${unknown.length - fresh.length} already known, ${saved} matched by Prima.` });
+      for (const m of matched)
+        if (
+          (await this.putNumber(
+            tx,
+            companyId,
+            m.personId,
+            system,
+            { value: m.id, how: 'rule', checked: true, why: m.why, by: user.name, byId: user.id, at },
+            files,
+          )) === 'saved'
+        )
+          saved++;
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId,
+        action: 'clock.number',
+        entity: 'company',
+        entityId: companyId,
+        summary: `${CLOCK_NUMBER_LABEL[system]} staff list: ${unknown.length} number(s), ${unknown.length - fresh.length} already known, ${saved} matched by Prima.`,
+      });
       const again = saved ? await this.reread(tx, companyId) : { lines: 0 };
       const taken = new Set(matched.map((m) => normClockNo(m.id)));
-      return { total: unknown.length, known: unknown.length - fresh.length, matched: saved, unknown: fresh.filter((u) => !taken.has(normClockNo(u.id))).slice(0, 100), linesRead: again.lines };
+      return {
+        total: unknown.length,
+        known: unknown.length - fresh.length,
+        matched: saved,
+        unknown: fresh.filter((u) => !taken.has(normClockNo(u.id))).slice(0, 100),
+        linesRead: again.lines,
+      };
     });
   }
 
@@ -1229,7 +1451,11 @@ export class ClockFilesService {
   private async reread(tx: Store, companyId: Id): Promise<{ lines: number }> {
     const batches = ((await tx.list('clockFiles', { companyId: [companyId] })) as ClockFileBatch[]).filter((b) => b.unreadLines?.length);
     if (!batches.length) return { lines: 0 };
-    const [people, checkpoints, files] = await Promise.all([tx.list('people', { companyId: [companyId] }), tx.list('checkpoints', { companyId: [companyId] }), this.numberFiles(companyId, tx)]);
+    const [people, checkpoints, files] = await Promise.all([
+      tx.list('people', { companyId: [companyId] }),
+      tx.list('checkpoints', { companyId: [companyId] }),
+      this.numberFiles(companyId, tx),
+    ]);
     const staffNos = new Set(people.map((p) => p.staffNo.trim().toUpperCase()).filter(Boolean));
     const staffNoOf = new Map(people.map((p) => [p.id, p.staffNo.trim().toUpperCase()]));
     let lines = 0;
@@ -1243,17 +1469,32 @@ export class ClockFilesService {
         if (c.tagCode) cps.set(c.tagCode.trim().toLowerCase(), c.name);
       }
       const ul = b.unreadLines!;
-      const read = readClockLines(ul.map((l) => l.text), { month: b.month, staffNos, checkpoints: cps, aliases });
+      const read = readClockLines(
+        ul.map((l) => l.text),
+        { month: b.month, staffNos, checkpoints: cps, aliases },
+      );
       if (!read.stints.length && !read.scans.length) continue;
       const still = new Set(read.unread.map((u) => u.line));
       const unreadLines = ul.filter((_, k) => still.has(k + 1));
       lines += ul.length - unreadLines.length;
-      await tx.update('clockFiles', b.id, { stints: dedupeStints([...b.stints, ...read.stints]), scans: dedupeScans([...b.scans, ...read.scans]), unreadLines, unread: unreadLines.length } as never);
+      await tx.update('clockFiles', b.id, {
+        stints: dedupeStints([...b.stints, ...read.stints]),
+        scans: dedupeScans([...b.scans, ...read.scans]),
+        unreadLines,
+        unread: unreadLines.length,
+      } as never);
       touched.add(`${b.siteId}|${b.month}`);
     }
     for (const k of touched) {
       const [siteId, month] = k.split('|');
-      await this.fillRecords(tx, siteId, companyId, month, people, checkpoints.filter((c) => c.siteId === siteId));
+      await this.fillRecords(
+        tx,
+        siteId,
+        companyId,
+        month,
+        people,
+        checkpoints.filter((c) => c.siteId === siteId),
+      );
     }
     return { lines };
   }
@@ -1272,10 +1513,28 @@ export class ClockFilesService {
       if (!b || !(await this.uploadSites(user)).some((s) => s.id === b.siteId)) throw new AccessDenied('view', '(clocking file)');
       if (b.ai || !b.unreadLines?.length) return null;
       const system = clockNumberSystemOf(b.source);
-      const [people, files, checkpoints] = await Promise.all([this.store.list('people', { companyId: [b.companyId] }), this.numberFiles(b.companyId), this.store.list('checkpoints', { companyId: [b.companyId] })]);
-      const unknown = system ? clockUnknownIds(b.unreadLines.map((l) => l.text), b.month) : [];
-      const free = system ? ClockFilesService.guards(people).filter((g) => !files.find((f) => f.personId === g.personId)?.numbers[system]) : [];
-      const input = clockAiInput(b.month, b.unreadLines, free.length ? unknown : [], free, checkpoints.filter((c) => c.siteId === b.siteId).map((c) => c.name), RULES.clockFiles.value.ai);
+      const [people, files, checkpoints] = await Promise.all([
+        this.store.list('people', { companyId: [b.companyId] }),
+        this.numberFiles(b.companyId),
+        this.store.list('checkpoints', { companyId: [b.companyId] }),
+      ]);
+      const unknown = system
+        ? clockUnknownIds(
+            b.unreadLines.map((l) => l.text),
+            b.month,
+          )
+        : [];
+      const free = system
+        ? ClockFilesService.guards(people).filter((g) => !files.find((f) => f.personId === g.personId)?.numbers[system])
+        : [];
+      const input = clockAiInput(
+        b.month,
+        b.unreadLines,
+        free.length ? unknown : [],
+        free,
+        checkpoints.filter((c) => c.siteId === b.siteId).map((c) => c.name),
+        RULES.clockFiles.value.ai,
+      );
       return input ? { input, companyId: b.companyId } : null;
     }
     const companyId = str(i.companyId, 80);
@@ -1302,19 +1561,39 @@ export class ClockFilesService {
     return this.store.transaction(async (tx) => {
       const b = fileId ? ((await tx.get('clockFiles', fileId)) as ClockFileBatch | null) : null;
       const companyId = b ? b.companyId : str(i.companyId, 80);
-      if (b ? !(await this.uploadSites(user)).some((s) => s.id === b.siteId) : !(await this.mayKeepNumbers(user, companyId))) throw new AccessDenied('view', '(clocking file)');
+      if (b ? !(await this.uploadSites(user)).some((s) => s.id === b.siteId) : !(await this.mayKeepNumbers(user, companyId)))
+        throw new AccessDenied('view', '(clocking file)');
       const system = b ? clockNumberSystemOf(b.source) : ClockFilesService.system(i.system);
-      const [people, checkpoints, files] = await Promise.all([tx.list('people', { companyId: [companyId] }), tx.list('checkpoints', { companyId: [companyId] }), this.numberFiles(companyId, tx)]);
+      const [people, checkpoints, files] = await Promise.all([
+        tx.list('people', { companyId: [companyId] }),
+        tx.list('checkpoints', { companyId: [companyId] }),
+        this.numberFiles(companyId, tx),
+      ]);
       const staffNoOf = new Map(people.map((p) => [p.id, p.staffNo.trim().toUpperCase()]));
       const personOf = new Map(people.map((p) => [p.staffNo.trim().toUpperCase(), p.id]));
       const cps = new Map<string, string>();
       for (const c of checkpoints.filter((c) => !b || c.siteId === b.siteId)) cps.set(c.name.trim().toLowerCase(), c.name);
-      const found = checkClockAiOutput(input, raw, { staffNos: new Set(staffNoOf.values()), aliases: clockAliases(files, system, staffNoOf), checkpoints: cps });
+      const found = checkClockAiOutput(input, raw, {
+        staffNos: new Set(staffNoOf.values()),
+        aliases: clockAliases(files, system, staffNoOf),
+        checkpoints: cps,
+      });
       let suggested = 0;
       if (system)
         for (const m of found.matches) {
           const personId = personOf.get(m.staffNo);
-          if (personId && (await this.putNumber(tx, companyId, personId, system, { value: m.id, how: 'ai', checked: false, why: 'suggested by the online reader', by: user.name, byId: user.id, at }, files)) === 'saved') suggested++;
+          if (
+            personId &&
+            (await this.putNumber(
+              tx,
+              companyId,
+              personId,
+              system,
+              { value: m.id, how: 'ai', checked: false, why: 'suggested by the online reader', by: user.name, byId: user.id, at },
+              files,
+            )) === 'saved'
+          )
+            suggested++;
         }
       let filled = { attendance: 0, patrol: 0 };
       if (b) {
@@ -1327,7 +1606,15 @@ export class ClockFilesService {
           unread: unreadLines.length,
           ai: { at, lines: found.read.length, matches: suggested },
         } as never);
-        if (found.read.length) filled = await this.fillRecords(tx, b.siteId, companyId, b.month, people, checkpoints.filter((c) => c.siteId === b.siteId));
+        if (found.read.length)
+          filled = await this.fillRecords(
+            tx,
+            b.siteId,
+            companyId,
+            b.month,
+            people,
+            checkpoints.filter((c) => c.siteId === b.siteId),
+          );
       }
       await tx.audit({
         at,
@@ -1373,7 +1660,9 @@ export class ClockFilesService {
       v.checkpoints.add(s.checkpoint);
       days.set(d, v);
     }
-    const dutyDays = [...new Set(monthShifts.filter((s) => s.status === 'published' && toMs(s.end) < toMs(this.now())).map((s) => s.date))].sort();
+    const dutyDays = [
+      ...new Set(monthShifts.filter((s) => s.status === 'published' && toMs(s.end) < toMs(this.now())).map((s) => s.date)),
+    ].sort();
     const patrol = scans.length
       ? dutyDays.map((d) => ({ date: d, scans: days.get(d)?.scans ?? 0, checkpoints: days.get(d)?.checkpoints.size ?? 0 }))
       : [];
@@ -1384,8 +1673,30 @@ export class ClockFilesService {
       month,
       files: batches
         .sort((a, b) => toMs(b.at) - toMs(a.at))
-        .map((b) => ({ id: b.id, source: b.source, fileName: b.fileName, by: b.by, at: b.at, stints: b.stints.filter((x) => !x.planned).length, ticks: b.stints.filter((x) => x.planned).length, scans: b.scans.length, unread: b.unread, scanKept: !!b.docIds?.length, cleared: !!b.cleared })),
-      totals: { duties: rows.length, tickedOnly: tickedOnly(batches).length, ok: count('ok'), late: count('late'), leftEarly: count('left_early'), noOut: count('no_out'), noRecord: count('no_record'), notYet: count('not_yet'), extra: extra.length },
+        .map((b) => ({
+          id: b.id,
+          source: b.source,
+          fileName: b.fileName,
+          by: b.by,
+          at: b.at,
+          stints: b.stints.filter((x) => !x.planned).length,
+          ticks: b.stints.filter((x) => x.planned).length,
+          scans: b.scans.length,
+          unread: b.unread,
+          scanKept: !!b.docIds?.length,
+          cleared: !!b.cleared,
+        })),
+      totals: {
+        duties: rows.length,
+        tickedOnly: tickedOnly(batches).length,
+        ok: count('ok'),
+        late: count('late'),
+        leftEarly: count('left_early'),
+        noOut: count('no_out'),
+        noRecord: count('no_record'),
+        notYet: count('not_yet'),
+        extra: extra.length,
+      },
       duties: rows.filter((r) => r.state !== 'ok' && r.state !== 'not_yet'),
       extra: extra.slice(0, 200),
       hours,
@@ -1428,4 +1739,3 @@ export class ClockFilesService {
     ];
   }
 }
-

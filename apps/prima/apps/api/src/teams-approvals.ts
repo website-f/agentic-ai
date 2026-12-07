@@ -92,7 +92,9 @@ export async function readTeamsApprovals(d: TeamsReadDeps): Promise<{ read: numb
   for (const item of page.value ?? []) {
     let versions: number | null = null;
     try {
-      const v = (await d.graphGet(`${base}/${encodeURIComponent(d.resultsListId)}/items/${encodeURIComponent(item.id)}/versions`)) as { value?: unknown[] };
+      const v = (await d.graphGet(`${base}/${encodeURIComponent(d.resultsListId)}/items/${encodeURIComponent(item.id)}/versions`)) as {
+        value?: unknown[];
+      };
       versions = Array.isArray(v.value) ? v.value.length : null;
     } catch {
       versions = null;
@@ -101,7 +103,9 @@ export async function readTeamsApprovals(d: TeamsReadDeps): Promise<{ read: numb
     let request: FinTeamsRequestItem | null = null;
     if (result.requestItemId)
       try {
-        const q = (await d.graphGet(`${base}/${encodeURIComponent(d.requestsListId)}/items/${encodeURIComponent(result.requestItemId)}?expand=fields`)) as GraphListItem;
+        const q = (await d.graphGet(
+          `${base}/${encodeURIComponent(d.requestsListId)}/items/${encodeURIComponent(result.requestItemId)}?expand=fields`,
+        )) as GraphListItem;
         // SharePoint's own version label of the row (not a value staff type).
         request = mapGraphRequest(q, String((q.fields ?? {})._UIVersionString ?? ''));
       } catch {

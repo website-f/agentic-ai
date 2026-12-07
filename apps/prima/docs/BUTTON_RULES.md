@@ -25,11 +25,19 @@ stays exactly as it was: the changes below are how buttons look and what they sa
 ## How to keep it
 
 - A button that must never ask (it has its own check, or it only opens a form) carries `data-no-confirm`.
+- Marked on purpose (retest of 6 Dec 2026, step 5): the named sheet shows only for a button marked `data-step="final"`
+  and the money review only for `data-step="money"`; the words on the button no longer decide. The old word guess for
+  money matched no real button, so no payment ever showed its review sheet before this change. `scripts/button-steps.cjs`
+  (in CI) fails when a button's words read like an ending or paying step, or it calls a payout action, and it has no
+  mark: mark it, or give it `data-no-confirm` when the step can be undone. A screen component that takes its button
+  words through a prop (`submit=`, `button=`) takes `step="final" | "money" | "safe"`. 49 buttons are marked final and
+  7 money (asset rent paid, branch settlement paid, payout recorded, regular payment paid, guard advance and cash
+  hand-out paid).
 - Browser checks: tabs at phone width sit behind the section menu; `scripts/phone-tabs.cjs` opens it before a tab is pressed.
 - A screen whose tabs must stay a strip on a phone wraps them in `[data-keep-tabs]`.
 - The words: Close (form only), Cancel/Withdraw + what (a request), Send back (to fix), Reject (final no), Approve, Pay +
   amount. Malay: Tutup, Batalkan/Tarik balik, Kembalikan, Tolak, Luluskan, Bayar.
-- Tests: `scripts/button-rules.test.mjs` (which words ask, money words, folded tiles).
+- Tests: `scripts/button-rules.test.mjs` (the sheet follows the mark, the check's words, folded tiles).
 
 ## Not done in this build
 

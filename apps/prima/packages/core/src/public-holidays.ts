@@ -49,7 +49,10 @@ export interface PublicHolidayList {
  * 15, Sarawak 18; Fauzan, 4 Dec 2026), more when the state declares extra holidays. Staff take every day on HR's holiday
  * list for their state, so they may have more.
  */
-export function guardHolidayCount(state: string | null, byState: Record<string, number | null> = {}): { exact: number | null; min: number } {
+export function guardHolidayCount(
+  state: string | null,
+  byState: Record<string, number | null> = {},
+): { exact: number | null; min: number } {
   const key = state ? Object.keys(byState).find((k) => k.toLowerCase() === state.toLowerCase()) : undefined;
   if (key === undefined) return { exact: PUBLIC_HOLIDAYS_A_YEAR, min: PUBLIC_HOLIDAYS_A_YEAR };
   const n = byState[key];
@@ -64,11 +67,20 @@ export function holidayListCheck(
   state: string | null = null,
 ): { refuse: string | null; flags: string[] } {
   if (!Number.isInteger(year) || year < 2000 || year > 2100) return { refuse: 'Pick the year.', flags: [] };
-  if (count.exact != null && days.length !== count.exact) return { refuse: `Enter exactly ${count.exact} public holidays (you entered ${days.length}).`, flags: [] };
-  if (count.exact == null && (days.length < count.min || days.length > 25)) return { refuse: `Enter at least ${count.min} public holidays, as the state's Labour Ordinance gives (you entered ${days.length}).`, flags: [] };
+  if (count.exact != null && days.length !== count.exact)
+    return { refuse: `Enter exactly ${count.exact} public holidays (you entered ${days.length}).`, flags: [] };
+  if (count.exact == null && (days.length < count.min || days.length > 25))
+    return {
+      refuse: `Enter at least ${count.min} public holidays, as the state's Labour Ordinance gives (you entered ${days.length}).`,
+      flags: [],
+    };
   const seen = new Set<string>();
   for (const d of days) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date) || Number.isNaN(Date.parse(`${d.date}T00:00:00Z`)) || new Date(`${d.date}T00:00:00Z`).toISOString().slice(0, 10) !== d.date)
+    if (
+      !/^\d{4}-\d{2}-\d{2}$/.test(d.date) ||
+      Number.isNaN(Date.parse(`${d.date}T00:00:00Z`)) ||
+      new Date(`${d.date}T00:00:00Z`).toISOString().slice(0, 10) !== d.date
+    )
       return { refuse: `"${d.date}" is not a date.`, flags: [] };
     if (Number(d.date.slice(0, 4)) !== year) return { refuse: `${d.date} is not in ${year}.`, flags: [] };
     if (seen.has(d.date)) return { refuse: `${d.date} is entered twice.`, flags: [] };
@@ -85,9 +97,12 @@ export function holidayListCheck(
   if (!has('08-31')) flags.push(`National Day (31 August) is one of the ${fixed} compulsory holidays (${law}).`);
   if (!has('09-16')) flags.push(`Malaysia Day (16 September) is one of the ${fixed} compulsory holidays (${law}).`);
   if (st === 'sarawak' && !has('07-22')) flags.push(`Sarawak Independence Day (22 July) is one of the six compulsory holidays (${law}).`);
-  if (!named(/agong/i)) flags.push(`The Yang di-Pertuan Agong's birthday is one of the ${fixed} compulsory holidays; no holiday is named for it.`);
+  if (!named(/agong/i))
+    flags.push(`The Yang di-Pertuan Agong's birthday is one of the ${fixed} compulsory holidays; no holiday is named for it.`);
   if (!named(/sultan|raja|ruler|yang di-pertua\b|governor|tyt|wilayah|federal territory/i))
-    flags.push(`The Ruler's (or Governor's) birthday, or Federal Territory Day, is one of the ${fixed} compulsory holidays; no holiday is named for it.`);
+    flags.push(
+      `The Ruler's (or Governor's) birthday, or Federal Territory Day, is one of the ${fixed} compulsory holidays; no holiday is named for it.`,
+    );
   return { refuse: null, flags };
 }
 
@@ -96,7 +111,11 @@ export function holidayListCheck(
  * guard list for that state is picked from it. Days the guard list holds that HR's list does not are flagged, never
  * refused (a replacement day the company gives).
  */
-export function groupDaysFor(list: { date: IsoDate; name: string; states: string[] | null; removed?: unknown }[], state: string | null, year: number): PublicHolidayDay[] {
+export function groupDaysFor(
+  list: { date: IsoDate; name: string; states: string[] | null; removed?: unknown }[],
+  state: string | null,
+  year: number,
+): PublicHolidayDay[] {
   return list
     .filter((h) => !h.removed && h.date.startsWith(`${year}-`) && (h.states === null || (state !== null && h.states.includes(state))))
     .map((h) => ({ date: h.date, label: h.name }))

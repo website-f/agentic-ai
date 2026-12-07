@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, generateDataset, guardHolidayDates, holidayListCheck, holidayListDue, holidayPayLost, holidaysInMonth, myt, type User } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  generateDataset,
+  guardHolidayDates,
+  holidayListCheck,
+  holidayListDue,
+  holidayPayLost,
+  holidaysInMonth,
+  myt,
+  type User,
+} from '../src';
 
 // Public holidays (Fauzan, 6 Nov 2026). Synthetic data only; the moving dates are placeholders, not the gazette.
 const at = (today: string) => {
@@ -86,7 +97,8 @@ describe('public holidays (rule PAY-PUBLIC-HOLIDAYS)', () => {
   it('reminds the OGM from 1 December and flags the CEO after 10 December', async () => {
     // The OGM has no home page: the reminder shows on the operations board.
     // Other reminders (contract-end take-back, site man-hours) share the board; these checks look at the holiday ones.
-    const hol = (r: { reminders: { tag: string }[] }) => r.reminders.filter((x) => !['Contract end', 'Site hours', 'Missing item', 'Store count'].includes(x.tag));
+    const hol = (r: { reminders: { tag: string }[] }) =>
+      r.reminders.filter((x) => !['Contract end', 'Site hours', 'Missing item', 'Store count'].includes(x.tag));
     const early = at('2026-11-20');
     expect(hol(await early.svc.regionalOps(user(early.ds, 'u-ogm')))).toEqual([]);
     const dec = at('2026-12-03');

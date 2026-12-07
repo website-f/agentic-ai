@@ -44,7 +44,20 @@ const HEADING: Record<string, string> = {
   dueOn: 'Due',
 };
 
-const FIELD_MAX: Record<string, number> = { title: 120, category: 30, priority: 10, requester: 80, channel: 20, raisedOn: 10, detail: 1000, itPerson: 80, kind: 20, technical: 5, doer: 80, dueOn: 10 };
+const FIELD_MAX: Record<string, number> = {
+  title: 120,
+  category: 30,
+  priority: 10,
+  requester: 80,
+  channel: 20,
+  raisedOn: 10,
+  detail: 1000,
+  itPerson: 80,
+  kind: 20,
+  technical: 5,
+  doer: 80,
+  dueOn: 10,
+};
 /** How long a review stays open, and how long reviewed values are kept once it is closed (Fauzan, 31 Oct 2026). */
 export const IT_REVIEW_OPEN_HOURS = 24;
 export const IT_REVIEW_KEEP_DAYS = 30;
@@ -119,7 +132,11 @@ const ID = /^[0-9a-f-]{36}$/;
 /** JSON with object keys sorted, so the same request always gives the same fingerprint. */
 function stableJson(x: unknown): string {
   if (Array.isArray(x)) return `[${x.map(stableJson).join(',')}]`;
-  if (isObj(x)) return `{${Object.keys(x).sort().map((k) => `${JSON.stringify(k)}:${stableJson(x[k])}`).join(',')}}`;
+  if (isObj(x))
+    return `{${Object.keys(x)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableJson(x[k])}`)
+      .join(',')}}`;
   return JSON.stringify(x ?? null);
 }
 
@@ -151,7 +168,12 @@ export function itReviewSource(id: string, parts: Pick<ItReviewPart, 'sourceLabe
 
 export function itReviewCounts(parts: Pick<ItReviewPart, 'rows'>[]): ItReviewCounts {
   const rows = parts.flatMap((p) => p.rows);
-  return { rows: rows.length, quoted: rows.reduce((a, r) => a + r.quoted.length, 0), typed: rows.reduce((a, r) => a + r.typed.length, 0), cleared: rows.reduce((a, r) => a + r.cleared.length, 0) };
+  return {
+    rows: rows.length,
+    quoted: rows.reduce((a, r) => a + r.quoted.length, 0),
+    typed: rows.reduce((a, r) => a + r.typed.length, 0),
+    cleared: rows.reduce((a, r) => a + r.cleared.length, 0),
+  };
 }
 
 /** T9's wording for a left-out row repeats its values; keep only the kind of reason. */
@@ -163,8 +185,10 @@ function skipCode(why: string): ItReviewSkip['reason'] {
 
 /** Close reviews left open past their time, and clear the values of closed reviews past their keeping time. */
 export function tidyItReview(r: ItImportReview, now: string): Partial<ItImportReview> | null {
-  if (r.status === 'reviewing' && ms(now) >= ms(r.expiresAt)) return { status: 'expired', updatedAt: now, purgeAfter: addMs(r.expiresAt, IT_REVIEW_KEEP_DAYS * 86_400_000) };
-  if (r.status !== 'reviewing' && !r.purged && r.purgeAfter && ms(now) >= ms(r.purgeAfter)) return { parts: r.parts.map((p) => ({ ...p, rows: [] })), purged: true, updatedAt: now };
+  if (r.status === 'reviewing' && ms(now) >= ms(r.expiresAt))
+    return { status: 'expired', updatedAt: now, purgeAfter: addMs(r.expiresAt, IT_REVIEW_KEEP_DAYS * 86_400_000) };
+  if (r.status !== 'reviewing' && !r.purged && r.purgeAfter && ms(now) >= ms(r.purgeAfter))
+    return { parts: r.parts.map((p) => ({ ...p, rows: [] })), purged: true, updatedAt: now };
   return null;
 }
 
@@ -212,7 +236,8 @@ export class ItImportReviewService {
     } catch {
       facts = {};
     }
-    if (!done || facts.outcome !== 'success') throw new BadRequest('That Arisha extraction is not one of yours that finished. Run the extraction again.');
+    if (!done || facts.outcome !== 'success')
+      throw new BadRequest('That Arisha extraction is not one of yours that finished. Run the extraction again.');
     if (facts.kind !== kind) throw new BadRequest('That extraction was for the other kind of IT work.');
     if (facts.sourceSha256 !== sha) throw new BadRequest('The source text is not the one Arisha read. Run the extraction again.');
     if (ms(this.svc.now()) - ms(done.at) > IT_REVIEW_EXTRACTION_MINUTES * 60_000)
@@ -223,7 +248,11 @@ export class ItImportReviewService {
   private async staff(): Promise<Map<string, User>> {
     const today = this.svc.today();
     const users = await this.store.list('users', {});
-    return new Map(users.filter((u) => u.department === 'it' && u.itRole !== 'manager' && !u.integration && !accessClosed(u, today)).map((u) => [u.id, u]));
+    return new Map(
+      users
+        .filter((u) => u.department === 'it' && u.itRole !== 'manager' && !u.integration && !accessClosed(u, today))
+        .map((u) => [u.id, u]),
+    );
   }
 
   /** One field's value from the screen: text or empty, within its length, no control characters but lines in detail. */
@@ -232,32 +261,46 @@ export class ItImportReviewService {
     const value = v === null || v.trim() === '' ? null : v;
     if (value === null) return null;
     if (value.length > FIELD_MAX[f]) throw new BadRequest(`${where}: ${f} is longer than ${FIELD_MAX[f]} characters.`);
-    if (/[\u0000-\u0008\u000b-\u001f\u007f]/.test(value) || (f !== 'detail' && /[\n\t]/.test(value))) throw new BadRequest(`${where}: ${f} has a character Prima does not keep.`);
-    if (IT_REVIEW_STAFF_FIELDS.includes(f) && !staff.has(value)) throw new BadRequest(`${where}: pick the ${f === 'doer' ? 'doer' : 'IT person'} from the IT staff list (the IT Lead or an active IT Executive).`);
+    if (/[\u0000-\u0008\u000b-\u001f\u007f]/.test(value) || (f !== 'detail' && /[\n\t]/.test(value)))
+      throw new BadRequest(`${where}: ${f} has a character Prima does not keep.`);
+    if (IT_REVIEW_STAFF_FIELDS.includes(f) && !staff.has(value))
+      throw new BadRequest(
+        `${where}: pick the ${f === 'doer' ? 'doer' : 'IT person'} from the IT staff list (the IT Lead or an active IT Executive).`,
+      );
     return value;
   }
 
   /** Admit a new part with its source text: rows are checked against the source, which is then dropped. */
-  private async admit(user: User, kind: ItImportKind, raw: Record<string, unknown>, partNo: number, staff: Map<string, User>): Promise<ItReviewPart> {
+  private async admit(
+    user: User,
+    kind: ItImportKind,
+    raw: Record<string, unknown>,
+    partNo: number,
+    staff: Map<string, User>,
+  ): Promise<ItReviewPart> {
     if (!exactKeys(raw, ['extractionId', 'source', 'rows'])) throw new BadRequest('A new part needs its extraction, source and rows.');
     const extractionId = raw.extractionId;
     if (typeof extractionId !== 'string' || !ID.test(extractionId)) throw new BadRequest('Unknown extraction.');
     const s = raw.source;
     if (!exactKeys(s, ['label', 'sha256', 'canonicalText'])) throw new BadRequest('The source needs its label, fingerprint and text.');
     const label = typeof s.label === 'string' ? s.label.trim() : '';
-    if (label.length < 3 || label.length > 120 || /[\u0000-\u001f\u007f]/.test(label)) throw new BadRequest('Give the source a label of 3 to 120 characters.');
+    if (label.length < 3 || label.length > 120 || /[\u0000-\u001f\u007f]/.test(label))
+      throw new BadRequest('Give the source a label of 3 to 120 characters.');
     if (typeof s.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(s.sha256)) throw new BadRequest('Unknown source fingerprint.');
     const text = s.canonicalText;
-    if (typeof text !== 'string' || !text || text.length > IT_REVIEW_MAX_SOURCE) throw new BadRequest('The source text is missing or too long.');
+    if (typeof text !== 'string' || !text || text.length > IT_REVIEW_MAX_SOURCE)
+      throw new BadRequest('The source text is missing or too long.');
     if (sha256Hex(text) !== s.sha256) throw new BadRequest('The source text does not match its fingerprint.');
     await this.extraction(user, extractionId, kind, s.sha256);
     if (!Array.isArray(raw.rows) || !raw.rows.length) throw new BadRequest('A part needs at least one row.');
     const fields = IT_REVIEW_FIELDS[kind];
     const rows = raw.rows.map((r, i): ItReviewRow => {
       const where = `Part ${partNo}, row ${i + 1}`;
-      if (!exactKeys(r, ['fields'], ['evidence']) || !exactKeys(r.fields, fields)) throw new BadRequest(`${where} must have exactly the ${kind === 'jobs' ? 'job' : 'help request'} fields.`);
+      if (!exactKeys(r, ['fields'], ['evidence']) || !exactKeys(r.fields, fields))
+        throw new BadRequest(`${where} must have exactly the ${kind === 'jobs' ? 'job' : 'help request'} fields.`);
       const ev = r.evidence;
-      if (ev !== undefined && (!isObj(ev) || Object.keys(ev).some((k) => !(fields as readonly string[]).includes(k)))) throw new BadRequest(`${where} has evidence for an unknown field.`);
+      if (ev !== undefined && (!isObj(ev) || Object.keys(ev).some((k) => !(fields as readonly string[]).includes(k))))
+        throw new BadRequest(`${where} has evidence for an unknown field.`);
       const out: Record<string, string | null> = {};
       const quoted: string[] = [];
       const typed: string[] = [];
@@ -269,7 +312,14 @@ export class ItImportReviewService {
         let span: string | null = null;
         if (e !== undefined) {
           // Evidence must point inside the source; anything else is refused, not quietly treated as typed.
-          if (!exactKeys(e, ['start', 'end']) || !Number.isInteger(e.start) || !Number.isInteger(e.end) || (e.start as number) < 0 || (e.end as number) <= (e.start as number) || (e.end as number) > text.length)
+          if (
+            !exactKeys(e, ['start', 'end']) ||
+            !Number.isInteger(e.start) ||
+            !Number.isInteger(e.end) ||
+            (e.start as number) < 0 ||
+            (e.end as number) <= (e.start as number) ||
+            (e.end as number) > text.length
+          )
             throw new BadRequest(`${where}: the evidence for ${f} is outside the source.`);
           span = text.slice(e.start as number, e.end as number);
         }
@@ -287,7 +337,13 @@ export class ItImportReviewService {
    * Edit an admitted part without its source. A row that keeps its rowId keeps the labels of the values it keeps; a
    * changed value becomes typed, an emptied one cleared. A row left out is removed; a row with no rowId is new and typed.
    */
-  private edit(kind: ItImportKind, prior: ItReviewPart, raw: Record<string, unknown>, partNo: number, staff: Map<string, User>): ItReviewPart {
+  private edit(
+    kind: ItImportKind,
+    prior: ItReviewPart,
+    raw: Record<string, unknown>,
+    partNo: number,
+    staff: Map<string, User>,
+  ): ItReviewPart {
     if (!exactKeys(raw, ['extractionId', 'rows'])) throw new BadRequest('An admitted part takes only its extraction and rows.');
     if (!Array.isArray(raw.rows) || !raw.rows.length) throw new BadRequest('A part needs at least one row. Remove the part instead.');
     const fields = IT_REVIEW_FIELDS[kind];
@@ -296,7 +352,8 @@ export class ItImportReviewService {
     let fresh = Math.max(0, ...prior.rows.map((r) => Number(r.rowId.split('-r')[1]) || 0));
     const rows = raw.rows.map((r, i): ItReviewRow => {
       const where = `Part ${partNo}, row ${i + 1}`;
-      if (!exactKeys(r, ['fields'], ['rowId']) || !exactKeys(r.fields, fields)) throw new BadRequest(`${where} must have exactly the ${kind === 'jobs' ? 'job' : 'help request'} fields.`);
+      if (!exactKeys(r, ['fields'], ['rowId']) || !exactKeys(r.fields, fields))
+        throw new BadRequest(`${where} must have exactly the ${kind === 'jobs' ? 'job' : 'help request'} fields.`);
       const old = r.rowId === undefined ? null : before.get(String(r.rowId));
       if (r.rowId !== undefined && !old) throw new BadRequest(`${where}: unknown row. Load the review again.`);
       if (old && seen.has(old.rowId)) throw new BadRequest(`${where}: the same row is in the review twice.`);
@@ -323,7 +380,8 @@ export class ItImportReviewService {
   }
 
   private async parts(user: User, kind: ItImportKind, raw: unknown, prior: ItReviewPart[]): Promise<ItReviewPart[]> {
-    if (!Array.isArray(raw) || !raw.length || raw.length > IT_REVIEW_MAX_PARTS) throw new BadRequest(`Send 1 to ${IT_REVIEW_MAX_PARTS} parts.`);
+    if (!Array.isArray(raw) || !raw.length || raw.length > IT_REVIEW_MAX_PARTS)
+      throw new BadRequest(`Send 1 to ${IT_REVIEW_MAX_PARTS} parts.`);
     const staff = await this.staff();
     const parts: ItReviewPart[] = [];
     for (const [i, p] of raw.entries()) {
@@ -372,12 +430,16 @@ export class ItImportReviewService {
     // In PostgreSQL the database function changes and audits in one step, so no clean-up goes unrecorded.
     if (tx.tidyItImportReviews) return void (await tx.tidyItImportReviews(user.name));
     const now = this.svc.now();
-    const rows = onlyId ? [await tx.get('itImportReviews', onlyId)].filter((r): r is ItImportReview => !!r && r.actorId === user.id) : await tx.list('itImportReviews', { actorId: user.id });
+    const rows = onlyId
+      ? [await tx.get('itImportReviews', onlyId)].filter((r): r is ItImportReview => !!r && r.actorId === user.id)
+      : await tx.list('itImportReviews', { actorId: user.id });
     for (const r of rows) {
       const patch = tidyItReview(r, now);
       if (!patch) continue;
       await tx.update('itImportReviews', r.id, patch);
-      await tx.audit(itReviewTidyAudit({ id: r.id, kind: r.kind, outcome: patch.status === 'expired' ? 'expired' : 'purged' }, now, user.name));
+      await tx.audit(
+        itReviewTidyAudit({ id: r.id, kind: r.kind, outcome: patch.status === 'expired' ? 'expired' : 'purged' }, now, user.name),
+      );
     }
   }
 
@@ -411,7 +473,8 @@ export class ItImportReviewService {
     this.ceo(user);
     if (!exactKeys(body, ['requestId', 'kind', 'parts'])) throw new BadRequest('Send the request ID, the kind and the parts.');
     const id = body.requestId;
-    if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id)) throw new BadRequest('Send a new random request ID (UUID v4).');
+    if (typeof id !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))
+      throw new BadRequest('Send a new random request ID (UUID v4).');
     const kind = this.kindOf(body.kind);
     const requestHash = sha256Hex(stableJson({ kind, parts: body.parts }));
     return this.store.transaction(async (tx) => {
@@ -419,7 +482,8 @@ export class ItImportReviewService {
       await tx.lock?.('itImportReviews', id);
       const prior = await tx.get('itImportReviews', id);
       if (prior) {
-        if (prior.actorId !== user.id || prior.requestHash !== requestHash) throw new ReviewConflict('That request ID was already used for a different review. Start again with a new one.');
+        if (prior.actorId !== user.id || prior.requestHash !== requestHash)
+          throw new ReviewConflict('That request ID was already used for a different review. Start again with a new one.');
         return this.view(prior, prior.status === 'reviewing' ? await this.preview(user, prior) : null, true);
       }
       const parts = await this.parts(user, kind, body.parts, []);
@@ -484,7 +548,11 @@ export class ItImportReviewService {
       if (r.status === 'committed') throw new ReviewConflict('This review is already imported.');
       const p = await this.preview(user, r);
       if (p.previewToken === r.previewToken) return this.view(r, p);
-      const updated = await tx.update('itImportReviews', r.id, { previewToken: p.previewToken, version: r.version + 1, updatedAt: this.svc.now() });
+      const updated = await tx.update('itImportReviews', r.id, {
+        previewToken: p.previewToken,
+        version: r.version + 1,
+        updatedAt: this.svc.now(),
+      });
       await this.audit(tx, user, updated, 'refresh');
       return this.view(updated, p);
     });
@@ -511,26 +579,33 @@ export class ItImportReviewService {
    */
   async approve(user: User, id: unknown, body: unknown) {
     this.ceo(user);
-    if (!exactKeys(body, ['version', 'previewToken', 'skipRows'])) throw new BadRequest('Send the version, the preview and the rows left out.');
+    if (!exactKeys(body, ['version', 'previewToken', 'skipRows']))
+      throw new BadRequest('Send the version, the preview and the rows left out.');
     const skipRows = body.skipRows;
-    if (!Array.isArray(skipRows) || skipRows.length > IT_IMPORT_MAX_ROWS + 1 || skipRows.some((n) => !Number.isInteger(n))) throw new BadRequest('Unknown rows left out.');
-    if (typeof body.previewToken !== 'string' || !/^[0-9a-f]{64}$/.test(body.previewToken)) throw new BadRequest('Preview the batch again before approving it.');
+    if (!Array.isArray(skipRows) || skipRows.length > IT_IMPORT_MAX_ROWS + 1 || skipRows.some((n) => !Number.isInteger(n)))
+      throw new BadRequest('Unknown rows left out.');
+    if (typeof body.previewToken !== 'string' || !/^[0-9a-f]{64}$/.test(body.previewToken))
+      throw new BadRequest('Preview the batch again before approving it.');
     const skips = [...new Set(skipRows as number[])].sort((a, b) => a - b);
     return this.store.transaction(async (tx) => {
       const r = await this.held(tx, user, id, body.version);
       if (r.status === 'committed') {
         const same = r.previewToken === body.previewToken && r.receipt && r.receipt.skipRows.join(',') === skips.join(',');
-        if (!same) throw new ReviewConflict('This review was already imported with a different preview or rows left out. Nothing was added.');
+        if (!same)
+          throw new ReviewConflict('This review was already imported with a different preview or rows left out. Nothing was added.');
         return this.receipt(r, true);
       }
-      if (itReviewHash(r.kind, r.parts) !== r.reviewedHash) throw new ReviewConflict('The stored review does not match what was reviewed. Nothing was added.');
-      if (r.previewToken !== body.previewToken) throw new ReviewConflict('This is not the latest saved preview of the review. Refresh it and check the rows again.');
+      if (itReviewHash(r.kind, r.parts) !== r.reviewedHash)
+        throw new ReviewConflict('The stored review does not match what was reviewed. Nothing was added.');
+      if (r.previewToken !== body.previewToken)
+        throw new ReviewConflict('This is not the latest saved preview of the review. Refresh it and check the rows again.');
       const staff = await this.staff();
       const gone = r.parts
         .flatMap((p) => p.rows)
         .map((row, i) => ({ row: i + 2, ids: IT_REVIEW_STAFF_FIELDS.map((f) => row.fields[f]).filter((v): v is string => !!v) }))
         .filter((x) => x.ids.some((v) => !staff.has(v)));
-      if (gone.length) throw new ReviewConflict(`Row ${gone.map((g) => g.row).join(', ')} names someone who can no longer be given IT work. Pick again.`);
+      if (gone.length)
+        throw new ReviewConflict(`Row ${gone.map((g) => g.row).join(', ')} names someone who can no longer be given IT work. Pick again.`);
       const out = await this.svc.itImportApprove(user, {
         kind: r.kind,
         text: renderItReview(r.kind, r.parts),
@@ -559,9 +634,15 @@ export class ItImportReviewService {
     if (!exactKeys(body, ['version'])) throw new BadRequest('Send the version.');
     return this.store.transaction(async (tx) => {
       const r = await this.held(tx, user, id, body.version);
-      if (r.status === 'committed') throw new ReviewConflict('This review is already imported. Fix any item on the IT screens, one by one.');
+      if (r.status === 'committed')
+        throw new ReviewConflict('This review is already imported. Fix any item on the IT screens, one by one.');
       const now = this.svc.now();
-      const closed = await tx.update('itImportReviews', r.id, { status: 'abandoned', version: r.version + 1, updatedAt: now, purgeAfter: addMs(now, IT_REVIEW_KEEP_DAYS * 86_400_000) });
+      const closed = await tx.update('itImportReviews', r.id, {
+        status: 'abandoned',
+        version: r.version + 1,
+        updatedAt: now,
+        purgeAfter: addMs(now, IT_REVIEW_KEEP_DAYS * 86_400_000),
+      });
       await this.audit(tx, user, closed, 'abandon');
       return this.view(closed, null);
     });

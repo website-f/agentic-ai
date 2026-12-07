@@ -24,18 +24,21 @@ export type PickOption = { v: string; l: string };
 export function pickKindOf(k: string, label: string): PickKind | null {
   const key = k.toLowerCase();
   const l = label.toLowerCase();
-  if (/companyids?$/.test(key) || key === 'ownerid' && /company/.test(l)) return 'company';
+  if (/companyids?$/.test(key) || (key === 'ownerid' && /company/.test(l))) return 'company';
   if (key === 'siteid' || key === 'siteids') return 'site';
   if (/^(personid|personids|relatedid|edsstaffids|guardid|staffid)$/.test(key) || /(person id|staf berkaitan)/.test(l)) return 'person';
   if (
-    /^(userid|ownerid|owneruserid|picid|checkerid|backupid|officerid|linemanagerid|recorderids|deputyuserid|approverid|technicalkeeperid|businessownerid|contentownerid|contentapproverid|directorid|agentid)$/.test(key) ||
+    /^(userid|ownerid|owneruserid|picid|checkerid|backupid|officerid|linemanagerid|recorderids|deputyuserid|approverid|technicalkeeperid|businessownerid|contentownerid|contentapproverid|directorid|agentid)$/.test(
+      key,
+    ) ||
     /(id pengguna|user id)/.test(l)
   )
     return 'user';
   return null;
 }
 
-const TODAY_KEYS = /^(on|date|day|paperdate|paidon|receivedon|createdon|trainingon|registeredon|doneon|heldon|visitedon|checkedon|issuedon|reportedon|returnedon|happenedon|seenon|deliveredon|signedon)$/;
+const TODAY_KEYS =
+  /^(on|date|day|paperdate|paidon|receivedon|createdon|trainingon|registeredon|doneon|heldon|visitedon|checkedon|issuedon|reportedon|returnedon|happenedon|seenon|deliveredon|signedon)$/;
 const NEVER_TODAY = /(expir|due|end|until|next|valid|tamat|luput|blank|kosong|sehingga|hingga|start|mula|from|dari)/;
 
 /** Malaysia's date today (UTC+8), as the server keeps it. */
@@ -49,7 +52,14 @@ export function defaultFor(f: { k: string; l: string; t?: string }, ctx: { compa
   const l = f.l.toLowerCase();
   if (/(blank|kosong|pilihan|optional)/.test(l)) return undefined;
   if (f.t === 'date' && TODAY_KEYS.test(key) && !NEVER_TODAY.test(l)) return todayMyt(ctx.now);
-  if ((key === 'month' || key === 'period') && /yyyy-mm|bulan|month/.test(`${l} ${key}`) && f.t !== 'select' && f.t !== 'date' && f.t !== 'number') return todayMyt(ctx.now).slice(0, 7);
+  if (
+    (key === 'month' || key === 'period') &&
+    /yyyy-mm|bulan|month/.test(`${l} ${key}`) &&
+    f.t !== 'select' &&
+    f.t !== 'date' &&
+    f.t !== 'number'
+  )
+    return todayMyt(ctx.now).slice(0, 7);
   if (!f.t && key === 'companyid' && ctx.companyId) return ctx.companyId;
   return undefined;
 }
@@ -76,13 +86,21 @@ export function paperMapFor(paper: KeyInAnyPaper, fields: { k: string; t?: strin
   for (const f of fields) {
     const key = f.k.toLowerCase();
     if (f.t === 'number' && /^(amount|price|cost|total|premium|fee|charge|value)$/.test(key)) map[f.k] = 'amount';
-    else if (!f.t && /^(ref|invoiceno|policyno|certno|certificateno|receiptno|licenceno|quoteno|refno|permitno|chequeno|bankref)$/.test(key)) map[f.k] = 'ref';
+    else if (
+      !f.t &&
+      /^(ref|invoiceno|policyno|certno|certificateno|receiptno|licenceno|quoteno|refno|permitno|chequeno|bankref)$/.test(key)
+    )
+      map[f.k] = 'ref';
     else if (f.t === 'date' && /^(expireson|expiry|expires|validto)$/.test(key)) map[f.k] = 'expiresOn';
     else if (f.t === 'date' && key === 'validuntil') map[f.k] = paper === 'quote' ? 'validUntil' : 'expiresOn';
     else if (f.t === 'date' && /^(dueon|due|duedate)$/.test(key)) map[f.k] = 'dueOn';
     else if (f.t === 'date' && /^(issuedon|issued)$/.test(key)) map[f.k] = 'issuedOn';
     else if (f.t === 'date' && /^(startson|start|starton|from)$/.test(key)) map[f.k] = 'startsOn';
-    else if (f.t === 'date' && /^(on|date|paperdate|invoicedate|receiptdate|quotedate|paidon|receivedon|boughton|purchasedon|invoiceon)$/.test(key)) map[f.k] = 'paperDate';
+    else if (
+      f.t === 'date' &&
+      /^(on|date|paperdate|invoicedate|receiptdate|quotedate|paidon|receivedon|boughton|purchasedon|invoiceon)$/.test(key)
+    )
+      map[f.k] = 'paperDate';
   }
   // A paper kind without that value has nothing to give that box.
   const has: Record<string, string[]> = {
@@ -106,7 +124,11 @@ export function paperMapFor(paper: KeyInAnyPaper, fields: { k: string; t?: strin
 
 const cache = new Map<string, Promise<PickOption[]>>();
 const load = (key: string, get: () => Promise<PickOption[]>) => {
-  if (!cache.has(key)) cache.set(key, get().catch(() => []));
+  if (!cache.has(key))
+    cache.set(
+      key,
+      get().catch(() => []),
+    );
   return cache.get(key)!;
 };
 /** For tests and sign-out. */
@@ -130,13 +152,17 @@ function loadOptions(kind: PickKind, me: Me | undefined, companyId: string): Pro
   if (kind === 'user')
     return load('user', async () => {
       const chart = (await api.orgChart()) as { people?: { id: string; name: string; title?: string }[] };
-      return (chart.people ?? []).map((p) => ({ v: p.id, l: p.title ? `${p.name} (${p.title})` : p.name })).sort((a, b) => a.l.localeCompare(b.l));
+      return (chart.people ?? [])
+        .map((p) => ({ v: p.id, l: p.title ? `${p.name} (${p.title})` : p.name }))
+        .sort((a, b) => a.l.localeCompare(b.l));
     });
   if (!companyId) return Promise.resolve([]);
   if (kind === 'person')
     return load(`person:${companyId}`, async () => {
       const list = (await api.people(companyId)) as { person: { id: string; name: string; staffNo?: string } }[];
-      return list.map(({ person: p }) => ({ v: p.id, l: p.staffNo ? `${p.name} (${p.staffNo})` : p.name })).sort((a, b) => a.l.localeCompare(b.l));
+      return list
+        .map(({ person: p }) => ({ v: p.id, l: p.staffNo ? `${p.name} (${p.staffNo})` : p.name }))
+        .sort((a, b) => a.l.localeCompare(b.l));
     });
   return load(`site:${companyId}`, async () => {
     const list = (await api.sites(companyId)) as { site: { id: string; name: string } }[];
@@ -189,7 +215,19 @@ export function nameLabel(label: string): string {
 }
 
 /** A list of names for a box that used to take a typed id; "Taip ID" keeps the typed box for anyone not on the list. */
-export function PickBox({ label, value, options, onChange, many }: { label: string; value: string; options: PickOption[] | undefined; onChange: (v: string) => void; many?: boolean }) {
+export function PickBox({
+  label,
+  value,
+  options,
+  onChange,
+  many,
+}: {
+  label: string;
+  value: string;
+  options: PickOption[] | undefined;
+  onChange: (v: string) => void;
+  many?: boolean;
+}) {
   const listed = !value || options?.some((o) => o.v === value);
   const [typed, setTyped] = useState(false);
   if (many || typed || !options || !options.length || !listed)

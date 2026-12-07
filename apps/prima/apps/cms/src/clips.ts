@@ -22,7 +22,10 @@ export const CLIP_PART_BYTES = 1_000_000;
 export const CLIP_NONE_REASONS = ['not_recorded', 'recorder_offline', 'overwritten', 'camera_not_facing', 'other'] as const;
 
 type Send = (url: string, init: RequestInit) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
-type Fetch = (url: string, init?: RequestInit) => Promise<{ ok: boolean; status: number; headers: { get(n: string): string | null }; arrayBuffer(): Promise<ArrayBuffer> }>;
+type Fetch = (
+  url: string,
+  init?: RequestInit,
+) => Promise<{ ok: boolean; status: number; headers: { get(n: string): string | null }; arrayBuffer(): Promise<ArrayBuffer> }>;
 
 export interface RecorderConfig {
   /** Template with {device}, {from}, {to}. Null: only an event's own clip link can be used. */
@@ -32,7 +35,11 @@ export interface RecorderConfig {
 
 export function recorderConfig(env: NodeJS.ProcessEnv = process.env): RecorderConfig {
   const template = env.CMS_RECORDER_CLIP_URL || null;
-  if (template && (!/^https?:\/\//.test(template) || !template.includes('{device}') || !template.includes('{from}') || !template.includes('{to}'))) throw new Error('CMS_RECORDER_CLIP_URL must be an http(s) address with {device}, {from} and {to}.');
+  if (
+    template &&
+    (!/^https?:\/\//.test(template) || !template.includes('{device}') || !template.includes('{from}') || !template.includes('{to}'))
+  )
+    throw new Error('CMS_RECORDER_CLIP_URL must be an http(s) address with {device}, {from} and {to}.');
   return { template, auth: env.CMS_RECORDER_AUTH || null };
 }
 
@@ -65,7 +72,8 @@ export function exportProblem(a: ExportAsk): string | null {
   const to = Date.parse(a.to);
   if (!Number.isFinite(from) || !Number.isFinite(to)) return 'Give the start and end time.';
   if (to <= from || (to - from) / 1000 > CLIP_MAX_SEC) return `A clip is 1 to ${CLIP_MAX_SEC} seconds.`;
-  if (typeof a.reason !== 'string' || a.reason.trim().length < 3 || a.reason.length > 300) return 'Say why the clip is exported (3 to 300 characters).';
+  if (typeof a.reason !== 'string' || a.reason.trim().length < 3 || a.reason.length > 300)
+    return 'Say why the clip is exported (3 to 300 characters).';
   for (const r of [a.requestId, a.gateRef, a.eventId]) if (r && !REF.test(r)) return 'A reference is not valid.';
   if (!a.requestId && !a.gateRef && !a.eventId) return 'Say which Prima Home request, gate entry or CMS event the clip is for.';
   return null;
@@ -76,7 +84,10 @@ export function recorderUrl(a: ExportAsk, rec: RecorderConfig): string | null {
   if (a.clipUrl && /^https:\/\//.test(a.clipUrl)) return a.clipUrl;
   if (!rec.template) return null;
   const iso = (v: string) => new Date(Date.parse(v)).toISOString();
-  return rec.template.replace('{device}', encodeURIComponent(a.deviceId)).replace('{from}', encodeURIComponent(iso(a.from))).replace('{to}', encodeURIComponent(iso(a.to)));
+  return rec.template
+    .replace('{device}', encodeURIComponent(a.deviceId))
+    .replace('{from}', encodeURIComponent(iso(a.from)))
+    .replace('{to}', encodeURIComponent(iso(a.to)));
 }
 
 export function videoKind(b: Uint8Array): 'video/mp4' | 'video/webm' | null {
@@ -96,60 +107,113 @@ export interface ExportResult {
  * Exports one clip: fetch from the recorder, check, send in parts. Each part is tried up to 3 times; Prima Secure keeps a
  * part sent twice once, so a retry never doubles anything.
  */
-export async function exportClip(ask: ExportAsk, operator: string, cfg: PrimaLinkConfig, rec: RecorderConfig, deps: { fetch: Fetch; send: Send; now?: () => number }): Promise<ExportResult> {
+export async function exportClip(
+  ask: ExportAsk,
+  operator: string,
+  cfg: PrimaLinkConfig,
+  rec: RecorderConfig,
+  deps: { fetch: Fetch; send: Send; now?: () => number },
+): Promise<ExportResult> {
   const bad = exportProblem(ask);
   if (bad) return { status: 'refused', reason: bad };
   const url = recorderUrl(ask, rec);
-  if (!url) return { status: 'refused', reason: 'No recorder address for this camera: set CMS_RECORDER_CLIP_URL or export from an event that has a clip link.' };
+  if (!url)
+    return {
+      status: 'refused',
+      reason: 'No recorder address for this camera: set CMS_RECORDER_CLIP_URL or export from an event that has a clip link.',
+    };
   let bytes: Uint8Array;
   try {
     const fromTemplate = !(ask.clipUrl && /^https:\/\//.test(ask.clipUrl));
     const res = await deps.fetch(url, { headers: rec.auth && fromTemplate ? { authorization: rec.auth } : {} });
     if (!res.ok) return { status: 'failed', reason: `The recorder answered ${res.status}.` };
     const len = Number(res.headers.get('content-length') ?? '0');
-    if (len > CLIP_MAX_BYTES) return { status: 'refused', reason: `The clip is over ${CLIP_MAX_BYTES / 1_000_000} MB: export a shorter window.` };
+    if (len > CLIP_MAX_BYTES)
+      return { status: 'refused', reason: `The clip is over ${CLIP_MAX_BYTES / 1_000_000} MB: export a shorter window.` };
     bytes = new Uint8Array(await res.arrayBuffer());
   } catch (e) {
     return { status: 'failed', reason: `The recorder could not be reached: ${e instanceof Error ? e.message : 'no answer'}.` };
   }
-  if (!bytes.length || bytes.length > CLIP_MAX_BYTES) return { status: 'refused', reason: `The clip is empty or over ${CLIP_MAX_BYTES / 1_000_000} MB: export a shorter window.` };
+  if (!bytes.length || bytes.length > CLIP_MAX_BYTES)
+    return { status: 'refused', reason: `The clip is empty or over ${CLIP_MAX_BYTES / 1_000_000} MB: export a shorter window.` };
   const mime = videoKind(bytes);
   if (!mime) return { status: 'refused', reason: 'The recorder did not give an MP4 or WebM video.' };
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   const clipId = randomBytes(18).toString('base64url');
   const parts = Math.ceil(bytes.length / CLIP_PART_BYTES);
   const urls = clipUrls(cfg);
-  const meta = { clipId, siteId: ask.siteId, deviceId: ask.deviceId, from: new Date(Date.parse(ask.from)).toISOString(), to: new Date(Date.parse(ask.to)).toISOString(), reason: ask.reason.trim(), requestId: ask.requestId || null, gateRef: ask.gateRef || null, eventId: ask.eventId || null, mime, sizeBytes: bytes.length, sha256, parts, exportedBy: operator };
+  const meta = {
+    clipId,
+    siteId: ask.siteId,
+    deviceId: ask.deviceId,
+    from: new Date(Date.parse(ask.from)).toISOString(),
+    to: new Date(Date.parse(ask.to)).toISOString(),
+    reason: ask.reason.trim(),
+    requestId: ask.requestId || null,
+    gateRef: ask.gateRef || null,
+    eventId: ask.eventId || null,
+    mime,
+    sizeBytes: bytes.length,
+    sha256,
+    parts,
+    exportedBy: operator,
+  };
   let last: unknown = null;
   for (let n = 0; n < parts; n++) {
-    const body = JSON.stringify({ ...meta, n, data: Buffer.from(bytes.subarray(n * CLIP_PART_BYTES, (n + 1) * CLIP_PART_BYTES)).toString('base64') });
+    const body = JSON.stringify({
+      ...meta,
+      n,
+      data: Buffer.from(bytes.subarray(n * CLIP_PART_BYTES, (n + 1) * CLIP_PART_BYTES)).toString('base64'),
+    });
     let done = false;
     for (let attempt = 0; attempt < 3 && !done; attempt++) {
       try {
-        const res = await deps.send(urls.clips, { method: 'POST', headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, deps.now?.() ?? Date.now()) }, body });
+        const res = await deps.send(urls.clips, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, deps.now?.() ?? Date.now()) },
+          body,
+        });
         const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
         if (res.ok) {
           last = out;
           done = true;
-        } else if (res.status >= 400 && res.status < 500) return { clipId, status: 'refused', reason: String(out.message ?? out.error ?? `Prima Secure answered ${res.status}`) };
+        } else if (res.status >= 400 && res.status < 500)
+          return { clipId, status: 'refused', reason: String(out.message ?? out.error ?? `Prima Secure answered ${res.status}`) };
       } catch {
         // try again
       }
     }
-    if (!done) return { clipId, status: 'failed', reason: `Part ${n + 1} of ${parts} could not be sent: try the export again (the same parts are not kept twice).` };
+    if (!done)
+      return {
+        clipId,
+        status: 'failed',
+        reason: `Part ${n + 1} of ${parts} could not be sent: try the export again (the same parts are not kept twice).`,
+      };
   }
   const st = (last as { status?: string } | null)?.status;
-  if (st === 'refused') return { clipId, status: 'refused', reason: String((last as { reason?: string }).reason ?? 'Prima Secure refused the clip') };
+  if (st === 'refused')
+    return { clipId, status: 'refused', reason: String((last as { reason?: string }).reason ?? 'Prima Secure refused the clip') };
   return { clipId, status: 'sent', sizeBytes: bytes.length };
 }
 
 /** The operator answers a Prima Home request with no clip. */
-export async function answerNoClip(a: { siteId: string; requestId: string; reason: string; note: string }, operator: string, cfg: PrimaLinkConfig, send: Send, now = Date.now()): Promise<{ ok: boolean; error?: string }> {
-  if (!CLIP_NONE_REASONS.includes(a.reason as (typeof CLIP_NONE_REASONS)[number])) return { ok: false, error: 'Choose why there is no clip.' };
+export async function answerNoClip(
+  a: { siteId: string; requestId: string; reason: string; note: string },
+  operator: string,
+  cfg: PrimaLinkConfig,
+  send: Send,
+  now = Date.now(),
+): Promise<{ ok: boolean; error?: string }> {
+  if (!CLIP_NONE_REASONS.includes(a.reason as (typeof CLIP_NONE_REASONS)[number]))
+    return { ok: false, error: 'Choose why there is no clip.' };
   if (typeof a.note !== 'string' || a.note.trim().length < 3) return { ok: false, error: 'Say what was checked.' };
   const body = JSON.stringify({ ...a, exportedBy: operator });
   try {
-    const res = await send(clipUrls(cfg).none, { method: 'POST', headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, now) }, body });
+    const res = await send(clipUrls(cfg).none, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, now) },
+      body,
+    });
     if (res.ok) return { ok: true };
     const out = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     return { ok: false, error: String(out.message ?? `Prima Secure answered ${res.status}`) };
@@ -159,10 +223,18 @@ export async function answerNoClip(a: { siteId: string; requestId: string; reaso
 }
 
 /** Prima Home's clip requests still to answer, from Prima Secure. */
-export async function pullClipRequests(cfg: PrimaLinkConfig, send: Send, now = Date.now()): Promise<{ requests?: unknown[]; error?: string }> {
+export async function pullClipRequests(
+  cfg: PrimaLinkConfig,
+  send: Send,
+  now = Date.now(),
+): Promise<{ requests?: unknown[]; error?: string }> {
   const body = '{}';
   try {
-    const res = await send(clipUrls(cfg).requests, { method: 'POST', headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, now) }, body });
+    const res = await send(clipUrls(cfg).requests, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...sign(body, cfg.key, cfg.secret, now) },
+      body,
+    });
     if (!res.ok) return { error: `Prima Secure answered ${res.status}` };
     const out = (await res.json()) as { requests?: unknown };
     return { requests: Array.isArray(out.requests) ? out.requests : [] };

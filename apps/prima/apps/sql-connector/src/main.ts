@@ -21,8 +21,15 @@ export function loadConfig(file: string, env: NodeJS.ProcessEnv = process.env): 
     return v;
   };
   const books: Record<string, BookConfig> = {};
-  for (const [name, b] of Object.entries(raw.books ?? {})) books[name] = { ...b, accessKey: need(b.accessKeyEnv), secretKey: need(b.secretKeyEnv) };
-  return { primaUrl: need('PRIMA_URL'), primaKey: need('PRIMA_CONNECTOR_KEY'), primaSecret: need('PRIMA_CONNECTOR_SECRET'), books, batch: raw.batch };
+  for (const [name, b] of Object.entries(raw.books ?? {}))
+    books[name] = { ...b, accessKey: need(b.accessKeyEnv), secretKey: need(b.secretKeyEnv) };
+  return {
+    primaUrl: need('PRIMA_URL'),
+    primaKey: need('PRIMA_CONNECTOR_KEY'),
+    primaSecret: need('PRIMA_CONNECTOR_SECRET'),
+    books,
+    batch: raw.batch,
+  };
 }
 
 if (require.main === module) {
@@ -33,7 +40,10 @@ if (require.main === module) {
   const tick = async () => {
     try {
       const r = await c.runOnce();
-      if (r.tasks || r.errors.length) console.log(`${new Date().toISOString()} tasks ${r.tasks}, reported ${r.reported}${r.errors.length ? `, not reported: ${r.errors.join('; ')}` : ''}`);
+      if (r.tasks || r.errors.length)
+        console.log(
+          `${new Date().toISOString()} tasks ${r.tasks}, reported ${r.reported}${r.errors.length ? `, not reported: ${r.errors.join('; ')}` : ''}`,
+        );
       else if (r.off) console.log(`${new Date().toISOString()} ${r.off}`);
     } catch (e) {
       console.error(`${new Date().toISOString()} ${e instanceof Error ? e.message : 'failed'}`);

@@ -39,13 +39,27 @@ function DecideLine({ c }: { c: Claim }) {
         <div className="hx-form">
           <label className="field">
             <span className="label">Your comment (needed)</span>
-            <input className="input" placeholder="Comment (needed)" value={note} onChange={(e) => setNote(e.target.value)} aria-label="Comment" />
+            <input
+              className="input"
+              placeholder="Comment (needed)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              aria-label="Comment"
+            />
           </label>
           <div className="hx-form-actions">
-            <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideOtClaim(c.id, true, note), 'Overtime approved.')}>
+            <button
+              className="btn btn-primary btn-sm btn-decide-yes"
+              disabled={act.busy || !note.trim()}
+              onClick={() => act.run(() => api.decideOtClaim(c.id, true, note), 'Overtime approved.')}
+            >
               Approve
             </button>
-            <button className="btn btn-sm btn-decide-no" disabled={act.busy || !note.trim()} onClick={() => act.run(() => api.decideOtClaim(c.id, false, note), 'Overtime refused.')}>
+            <button
+              className="btn btn-sm btn-decide-no"
+              disabled={act.busy || !note.trim()}
+              onClick={() => act.run(() => api.decideOtClaim(c.id, false, note), 'Overtime refused.')}
+            >
               Reject
             </button>
           </div>
@@ -86,15 +100,35 @@ export function MyOvertimeSection() {
             <div className="hx-form-grid">
               <label className="field">
                 <span className="label">Day worked</span>
-                <input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value, kind: kindOfDay(e.target.value, data.holidays) })} aria-label="Day worked" />
+                <input
+                  className="input"
+                  type="date"
+                  value={f.date}
+                  onChange={(e) => setF({ ...f, date: e.target.value, kind: kindOfDay(e.target.value, data.holidays) })}
+                  aria-label="Day worked"
+                />
               </label>
               <label className="field">
                 <span className="label">Hours (half-hours, up to 4)</span>
-                <input className="input" type="number" min={0.5} max={4} step={0.5} value={f.hours} onChange={(e) => setF({ ...f, hours: Number(e.target.value) })} aria-label="Hours" />
+                <input
+                  className="input"
+                  type="number"
+                  min={0.5}
+                  max={4}
+                  step={0.5}
+                  value={f.hours}
+                  onChange={(e) => setF({ ...f, hours: Number(e.target.value) })}
+                  aria-label="Hours"
+                />
               </label>
               <label className="field">
                 <span className="label">Kind of day</span>
-                <Select className="select" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as keyof typeof KIND })} aria-label="Kind of day">
+                <Select
+                  className="select"
+                  value={f.kind}
+                  onChange={(e) => setF({ ...f, kind: e.target.value as keyof typeof KIND })}
+                  aria-label="Kind of day"
+                >
                   {Object.entries(KIND).map(([k, v]) => (
                     <option key={k} value={k}>
                       {v}
@@ -104,11 +138,21 @@ export function MyOvertimeSection() {
               </label>
               <label className="field hx-form-wide">
                 <span className="label">What work needed the extra hours</span>
-                <input className="input" placeholder="For example: month-end payroll files" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} aria-label="Overtime work done" />
+                <input
+                  className="input"
+                  placeholder="For example: month-end payroll files"
+                  value={f.reason}
+                  onChange={(e) => setF({ ...f, reason: e.target.value })}
+                  aria-label="Overtime work done"
+                />
               </label>
             </div>
             <div className="hx-form-actions">
-              <button className="btn btn-primary btn-sm" disabled={act.busy || !f.date || !f.reason.trim()} onClick={() => act.run(() => api.requestOtClaim(f), 'Overtime claim sent.')}>
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={act.busy || !f.date || !f.reason.trim()}
+                onClick={() => act.run(() => api.requestOtClaim(f), 'Overtime claim sent.')}
+              >
                 Claim
               </button>
               <span className="small muted">Your head who approves your time slips decides it.</span>
@@ -133,7 +177,11 @@ export function MyOvertimeSection() {
                   <div className="hx-row-side">
                     <Chip tone={STATUS_TONE[c.status]}>{STATUS_WORD[c.status] ?? statusWord(c.status)}</Chip>
                     {c.status === 'pending' && (
-                      <button className="btn btn-sm btn-ghost" disabled={act.busy} onClick={() => act.run(() => api.cancelOtClaim(c.id), 'Claim withdrawn.')}>
+                      <button data-step="final"
+                        className="btn btn-sm btn-ghost"
+                        disabled={act.busy}
+                        onClick={() => act.run(() => api.cancelOtClaim(c.id), 'Claim withdrawn.')}
+                      >
                         Withdraw
                       </button>
                     )}

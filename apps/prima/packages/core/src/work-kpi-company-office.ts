@@ -1,5 +1,4 @@
-import { registerWorkKpiAdapter } from "./work-kpi";
-
+import { registerWorkKpiAdapter } from './work-kpi';
 
 /**
  * Each company's own office on the Work KPIs screen (Fauzan, 2 Nov 2026: 1 Company Manager or GM and 2 to 8

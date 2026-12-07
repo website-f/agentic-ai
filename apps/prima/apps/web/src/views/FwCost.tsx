@@ -30,7 +30,9 @@ function thisMonth(): string {
 }
 
 function rm(n: number | null | undefined): string {
-  return n === null || n === undefined ? 'Unknown' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  return n === null || n === undefined
+    ? 'Unknown'
+    : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 const STATUS_TONE: Record<Charge['status'], 'ok' | 'warn' | 'crit' | 'unknown'> = {
@@ -63,8 +65,9 @@ export function FwCostView() {
         <div>
           <h1>Recruitment cost</h1>
           <Help>
-            When a foreign worker works under another company's or a branch's job, the host pays FWM a monthly recruitment cost per worker, and FWM pays the
-            owning company back. Any day in a month counts as the full month; two hosts in one month pay half each. The Finance Director or CEO sets both rates.
+            When a foreign worker works under another company's or a branch's job, the host pays FWM a monthly recruitment cost per worker,
+            and FWM pays the owning company back. Any day in a month counts as the full month; two hosts in one month pay half each. The
+            Finance Director or CEO sets both rates.
           </Help>
         </div>
         {/* P93: the add at the top for FWM; for everyone else, who adds instead of a silent gap. */}
@@ -75,14 +78,30 @@ export function FwCostView() {
               Record a placement
             </button>
           ) : (
-            <NoAddNote>Placements are recorded by the FWM team. Charges are drafted by Finance and approved by the Finance Director or CEO.</NoAddNote>
+            <NoAddNote>
+              Placements are recorded by the FWM team. Charges are drafted by Finance and approved by the Finance Director or CEO.
+            </NoAddNote>
           )}
         </div>
       </div>
       <Kpis>
         <Kpi label="Working under another job" value={running} tone={running ? 'warn' : 'ok'} note="Placements running today" />
-        {data.rates && <Kpi label="Charge to host" value={rm(data.rates.charge)} tone={data.rates.charge === null ? 'unknown' : 'ok'} note="Per worker per month" />}
-        {data.rates && <Kpi label="Payback to owner" value={rm(data.rates.payback)} tone={data.rates.payback === null ? 'unknown' : 'ok'} note="Per worker per month" />}
+        {data.rates && (
+          <Kpi
+            label="Charge to host"
+            value={rm(data.rates.charge)}
+            tone={data.rates.charge === null ? 'unknown' : 'ok'}
+            note="Per worker per month"
+          />
+        )}
+        {data.rates && (
+          <Kpi
+            label="Payback to owner"
+            value={rm(data.rates.payback)}
+            tone={data.rates.payback === null ? 'unknown' : 'ok'}
+            note="Per worker per month"
+          />
+        )}
         <Kpi label="Months to draft" value={data.toDraft.length} tone={data.toDraft.length ? 'warn' : 'ok'} />
         <Kpi label="Not paid yet" value={unpaid.length} tone={unpaid.length ? 'warn' : 'ok'} note="Approved or billed" />
       </Kpis>
@@ -95,7 +114,11 @@ export function FwCostView() {
                 Charges
               </button>
             )}
-            <button role="tab" aria-selected={tab === 'placements' || (data.scope === 'placements' && tab === 'charges')} onClick={() => setTab('placements')}>
+            <button
+              role="tab"
+              aria-selected={tab === 'placements' || (data.scope === 'placements' && tab === 'charges')}
+              onClick={() => setTab('placements')}
+            >
               Placements
             </button>
             {data.rates && (
@@ -112,7 +135,9 @@ export function FwCostView() {
           </div>
         </div>
         {tab === 'charges' && data.scope !== 'placements' && <Charges data={data} />}
-        {(tab === 'placements' || (data.scope === 'placements' && tab === 'charges')) && <Placements key={startAdding} data={data} startAdding={startAdding > 0} />}
+        {(tab === 'placements' || (data.scope === 'placements' && tab === 'charges')) && (
+          <Placements key={startAdding} data={data} startAdding={startAdding > 0} />
+        )}
         {tab === 'rates' && data.rates && <Rates data={data} />}
         {tab === 'ceo' && data.legal && <CeoLog legal={data.legal} />}
       </section>
@@ -148,7 +173,11 @@ function DraftButton({ month }: { month: string }) {
   const act = useAction();
   return (
     <span>
-      <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => api.draftFwCostMonth(month), `Charges for ${month} drafted.`)}>
+      <button
+        className="btn btn-sm"
+        disabled={act.busy}
+        onClick={() => act.run(() => api.draftFwCostMonth(month), `Charges for ${month} drafted.`)}
+      >
         Draft {month}
       </button>
       <ErrorNotice error={act.error} />
@@ -177,7 +206,9 @@ function Month({ month, charges, data }: { month: string; charges: Charge[]; dat
       {charges.map((c) => (
         <ChargeRow key={c.id} c={c} canBook={data.can.book} />
       ))}
-      {waitingOnOther && decidable.length === 0 && <div className="muted small">You drafted these, so another approver (FD or CEO) decides them.</div>}
+      {waitingOnOther && decidable.length === 0 && (
+        <div className="muted small">You drafted these, so another approver (FD or CEO) decides them.</div>
+      )}
       {decidable.length > 0 && !deciding && (
         <div className="row" style={{ gap: 6 }}>
           <button className="btn btn-primary btn-sm btn-decide-yes" onClick={() => setDeciding('approve')}>
@@ -190,13 +221,15 @@ function Month({ month, charges, data }: { month: string; charges: Charge[]; dat
       )}
       {deciding && (
         <>
-          <Named label="Reason"><input
-            className="input"
-            aria-label="Reason"
-            placeholder={deciding === 'approve' ? 'Reason for approving (needed)' : 'Why it is rejected (needed)'}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          /></Named>
+          <Named label="Reason">
+            <input
+              className="input"
+              aria-label="Reason"
+              placeholder={deciding === 'approve' ? 'Reason for approving (needed)' : 'Why it is rejected (needed)'}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
             <button
@@ -244,7 +277,8 @@ function ChargeRow({ c, canBook }: { c: Charge; canBook: boolean }) {
           <div style={{ fontWeight: 600 }}>{host ? `${who} pays FWM` : `FWM pays ${who}`}</div>
           <div className="muted small">
             {c.lines.length} worker{c.lines.length === 1 ? '' : 's'} at {rm(c.rate)} a month
-            {c.lines.some((l) => l.share < 1) ? ` (${c.lines.filter((l) => l.share < 1).length} shared with another host)` : ''} = {rm(c.total)} · drafted by {c.draftedBy}
+            {c.lines.some((l) => l.share < 1) ? ` (${c.lines.filter((l) => l.share < 1).length} shared with another host)` : ''} ={' '}
+            {rm(c.total)} · drafted by {c.draftedBy}
             {c.decidedBy ? ` · ${c.status === 'rejected' ? 'rejected' : 'approved'} by ${c.decidedBy}: ${c.decisionNote ?? ''}` : ''}
           </div>
           {c.invoiceRef && (
@@ -275,7 +309,8 @@ function ChargeRow({ c, canBook }: { c: Charge; canBook: boolean }) {
         <div className="list" style={{ gap: 2 }}>
           {c.lines.map((l) => (
             <div key={l.personId} className="small">
-              {l.name} · {l.staffNo} · {l.share < 1 ? `${l.share === 0.5 ? 'half' : `${Math.round(l.share * 100)}% of the`} month, ${rm(l.amount)}` : rm(l.amount)}
+              {l.name} · {l.staffNo} ·{' '}
+              {l.share < 1 ? `${l.share === 0.5 ? 'half' : `${Math.round(l.share * 100)}% of the`} month, ${rm(l.amount)}` : rm(l.amount)}
             </div>
           ))}
           {c.status === 'paid' && <PaidDocs id={c.id} />}
@@ -304,14 +339,24 @@ function BookForm({ c, step, onDone }: { c: Charge; step: 'billed' | 'paid'; onD
           : 'Record the payment only when it has gone through the bank, with the slip attached.'}
       </div>
       <div className="grid-2">
-        <Named label={step === 'billed' ? 'Invoice number' : 'Payment reference'}><input
-          className="input"
-          aria-label={step === 'billed' ? 'Invoice number' : 'Payment reference'}
-          placeholder={step === 'billed' ? 'SQL Account invoice number' : 'Bank payment reference'}
-          value={ref}
-          onChange={(e) => setRef(e.target.value)}
-        /></Named>
-        <Named label={step === 'billed' ? 'Invoice date' : 'Payment date'}><input className="input" type="date" aria-label={step === 'billed' ? 'Invoice date' : 'Payment date'} value={on} onChange={(e) => setOn(e.target.value)} /></Named>
+        <Named label={step === 'billed' ? 'Invoice number' : 'Payment reference'}>
+          <input
+            className="input"
+            aria-label={step === 'billed' ? 'Invoice number' : 'Payment reference'}
+            placeholder={step === 'billed' ? 'SQL Account invoice number' : 'Bank payment reference'}
+            value={ref}
+            onChange={(e) => setRef(e.target.value)}
+          />
+        </Named>
+        <Named label={step === 'billed' ? 'Invoice date' : 'Payment date'}>
+          <input
+            className="input"
+            type="date"
+            aria-label={step === 'billed' ? 'Invoice date' : 'Payment date'}
+            value={on}
+            onChange={(e) => setOn(e.target.value)}
+          />
+        </Named>
       </div>
       {step === 'paid' && <ProofPicker site={null} refText="FWM" items={proof} onChange={setProof} documentsOnly required />}
       <ErrorNotice error={act.error} />
@@ -320,7 +365,10 @@ function BookForm({ c, step, onDone }: { c: Charge; step: 'billed' | 'paid'; onD
           className="btn btn-primary btn-sm"
           disabled={act.busy || ref.trim().length < 3 || (step === 'paid' && proof.length === 0)}
           onClick={async () => {
-            const ok = await act.run(() => api.bookFwCostCharge(c.id, { step, ref, on }, proof), step === 'billed' ? 'Invoice recorded.' : 'Payment recorded.');
+            const ok = await act.run(
+              () => api.bookFwCostCharge(c.id, { step, ref, on }, proof),
+              step === 'billed' ? 'Invoice recorded.' : 'Payment recorded.',
+            );
             if (ok) onDone();
           }}
         >
@@ -341,12 +389,22 @@ function Placements({ data, startAdding = false }: { data: FwCostBoard; startAdd
   const [q, setQ] = useState('');
   const needle = q.trim().toLowerCase();
   const shown = data.placements.filter(
-    (p) => !needle || `${p.person?.name ?? ''} ${p.person?.staffNo ?? ''} ${p.ownerName} ${p.hostName} ${p.hostBranchName ?? ''}`.toLowerCase().includes(needle),
+    (p) =>
+      !needle ||
+      `${p.person?.name ?? ''} ${p.person?.staffNo ?? ''} ${p.ownerName} ${p.hostName} ${p.hostBranchName ?? ''}`
+        .toLowerCase()
+        .includes(needle),
   );
   return (
     <div className="list">
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', padding: '0 12px' }}>
-        <input className="input" aria-label="Search placements" placeholder="Search worker or company" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input
+          className="input"
+          aria-label="Search placements"
+          placeholder="Search worker or company"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
         {data.can.place && !adding && (
           <button className="btn btn-primary btn-sm" onClick={() => setAdding(true)}>
             Record a placement
@@ -355,12 +413,14 @@ function Placements({ data, startAdding = false }: { data: FwCostBoard; startAdd
       </div>
       {data.can.place && (
         <p className="muted small" style={{ padding: '0 12px', margin: 0 }}>
-          Placements from before Prima: record each one here, oldest first, with its real start date. They are not imported from a file because each month of a
-          placement becomes a charge.
+          Placements from before Prima: record each one here, oldest first, with its real start date. They are not imported from a file
+          because each month of a placement becomes a charge.
         </p>
       )}
       {adding && <PlacementForm data={data} onDone={() => setAdding(false)} />}
-      {shown.length === 0 && <div className="empty">{data.placements.length ? 'No placement matches.' : 'No worker is under another company’s job.'}</div>}
+      {shown.length === 0 && (
+        <div className="empty">{data.placements.length ? 'No placement matches.' : 'No worker is under another company’s job.'}</div>
+      )}
       {shown.map((p) => (
         <PlacementRow key={p.id} p={p} canEnd={data.can.place} />
       ))}
@@ -401,12 +461,23 @@ function PlacementRow({ p, canEnd }: { p: Placement; canEnd: boolean }) {
       {ending && (
         <>
           <div className="grid-2">
-            <Named label="Last day"><input className="input" type="date" aria-label="Last day" value={to} onChange={(e) => setTo(e.target.value)} /></Named>
-            <Named label="Why it ended"><input className="input" aria-label="Why it ended" placeholder="Why it ended (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="Last day">
+              <input className="input" type="date" aria-label="Last day" value={to} onChange={(e) => setTo(e.target.value)} />
+            </Named>
+            <Named label="Why it ended">
+              <input
+                className="input"
+                aria-label="Why it ended"
+                placeholder="Why it ended (needed)"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
           </div>
           <ErrorNotice error={act.error} />
           <div className="row" style={{ gap: 6 }}>
             <button
+              data-step="final"
               className="btn btn-danger btn-sm"
               disabled={act.busy || note.trim().length < 5}
               onClick={async () => {
@@ -441,57 +512,88 @@ function PlacementForm({ data, onDone }: { data: FwCostBoard; onDone: () => void
   const ownCompany = worker && hostCompanyId === worker.companyId;
   return (
     <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, margin: '0 12px' }}>
-      <Named label="Worker"><Select className="select" aria-label="Worker" value={personId} onChange={(e) => setPersonId(e.target.value)}>
-        <option value="">Choose the worker</option>
-        {data.workers.map((w) => (
-          <option key={w.id} value={w.id}>
-            {w.name} · {w.staffNo} · {w.companyName}
-          </option>
-        ))}
-      </Select></Named>
+      <Named label="Worker">
+        <Select className="select" aria-label="Worker" value={personId} onChange={(e) => setPersonId(e.target.value)}>
+          <option value="">Choose the worker</option>
+          {data.workers.map((w) => (
+            <option key={w.id} value={w.id}>
+              {w.name} · {w.staffNo} · {w.companyName}
+            </option>
+          ))}
+        </Select>
+      </Named>
       <div className="grid-2">
-        <Named label="Works under company"><Select
-          className="select"
-          aria-label="Works under company"
-          value={hostCompanyId}
-          onChange={(e) => {
-            setHost(e.target.value);
-            setBranch('');
-          }}
-        >
-          <option value="">Whose job does the worker work under?</option>
-          {data.companies.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
+        <Named label="Works under company">
+          <Select
+            className="select"
+            aria-label="Works under company"
+            value={hostCompanyId}
+            onChange={(e) => {
+              setHost(e.target.value);
+              setBranch('');
+            }}
+          >
+            <option value="">Whose job does the worker work under?</option>
+            {data.companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
+        <Named label="Branch">
+          <Select
+            className="select"
+            aria-label="Branch"
+            value={hostBranchId}
+            onChange={(e) => setBranch(e.target.value)}
+            disabled={!branches.length}
+          >
+            <option value="">
+              {branches.length ? (ownCompany ? 'Choose the branch (needed)' : 'No branch, the company itself') : 'No branch'}
             </option>
-          ))}
-        </Select></Named>
-        <Named label="Branch"><Select className="select" aria-label="Branch" value={hostBranchId} onChange={(e) => setBranch(e.target.value)} disabled={!branches.length}>
-          <option value="">{branches.length ? (ownCompany ? 'Choose the branch (needed)' : 'No branch, the company itself') : 'No branch'}</option>
-          {branches.map((b) => (
-            <option key={b.id} value={b.id}>
-              {b.name}
-            </option>
-          ))}
-        </Select></Named>
+            {branches.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
       </div>
       <div className="muted small">The worker keeps wearing their own company's uniform at the host's site.</div>
       {hostBranchId && (
         <label className="field">
           <span className="label">Who pays the salary</span>
-          <select className="select" aria-label="Who pays the salary" value={salaryPaidBy} onChange={(e) => setPayer(e.target.value === 'company' ? 'company' : 'branch')}>
+          <select
+            className="select"
+            aria-label="Who pays the salary"
+            value={salaryPaidBy}
+            onChange={(e) => setPayer(e.target.value === 'company' ? 'company' : 'branch')}
+          >
             <option value="branch">The branch that uses the worker</option>
             <option value="company">The company that uses the worker</option>
           </select>
         </label>
       )}
       <div className="muted small">EPF and SOCSO stay with the company holding the permit; the user repays them each month.</div>
-      {ownCompany && !hostBranchId && <div className="muted small">This is the worker's own company. It is a placement only when the worker works under one of its branches.</div>}
+      {ownCompany && !hostBranchId && (
+        <div className="muted small">
+          This is the worker's own company. It is a placement only when the worker works under one of its branches.
+        </div>
+      )}
       <label className="field">
         <span className="label">First day under that job</span>
         <input className="input" type="date" aria-label="First day" value={from} onChange={(e) => setFrom(e.target.value)} />
       </label>
-      <Named label="Placement note"><input className="input" aria-label="Placement note" placeholder="Note, such as the site or the request" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+      <Named label="Placement note">
+        <input
+          className="input"
+          aria-label="Placement note"
+          placeholder="Note, such as the site or the request"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </Named>
       <ProofPicker site={null} refText="FWM" items={proof} onChange={setProof} documentsOnly />
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
@@ -499,7 +601,15 @@ function PlacementForm({ data, onDone }: { data: FwCostBoard; onDone: () => void
           className="btn btn-primary btn-sm"
           disabled={act.busy || !personId || !hostCompanyId || (ownCompany && !hostBranchId) || !from}
           onClick={async () => {
-            const ok = await act.run(() => api.recordFwPlacement(personId, { hostCompanyId, hostBranchId: hostBranchId || null, from, note, salaryPaidBy: hostBranchId ? salaryPaidBy : 'company' }, proof), 'Placement recorded.');
+            const ok = await act.run(
+              () =>
+                api.recordFwPlacement(
+                  personId,
+                  { hostCompanyId, hostBranchId: hostBranchId || null, from, note, salaryPaidBy: hostBranchId ? salaryPaidBy : 'company' },
+                  proof,
+                ),
+              'Placement recorded.',
+            );
             if (ok) onDone();
           }}
         >
@@ -560,15 +670,44 @@ function RateForm() {
     <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, margin: '0 12px' }}>
       <div style={{ fontWeight: 600 }}>Set a rate</div>
       <div className="grid-2">
-        <Named label="Which rate"><select className="select" aria-label="Which rate" value={kind} onChange={(e) => setKind(e.target.value as 'charge' | 'payback')}>
-          <option value="charge">Charge to host (host pays FWM)</option>
-          <option value="payback">Payback to owner (FWM pays owner)</option>
-        </select></Named>
-        <Named label="RM per worker per month"><input className="input" type="number" min="0.01" step="0.01" aria-label="RM per worker per month" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
+        <Named label="Which rate">
+          <select className="select" aria-label="Which rate" value={kind} onChange={(e) => setKind(e.target.value as 'charge' | 'payback')}>
+            <option value="charge">Charge to host (host pays FWM)</option>
+            <option value="payback">Payback to owner (FWM pays owner)</option>
+          </select>
+        </Named>
+        <Named label="RM per worker per month">
+          <input
+            className="input"
+            type="number"
+            min="0.01"
+            step="0.01"
+            aria-label="RM per worker per month"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </Named>
       </div>
       <div className="grid-2">
-        <Named label="From month"><input className="input" type="month" aria-label="From month" min={thisMonth()} value={from} onChange={(e) => setFrom(e.target.value)} /></Named>
-        <Named label="Rate reason"><input className="input" aria-label="Rate reason" placeholder="Reason (needed)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+        <Named label="From month">
+          <input
+            className="input"
+            type="month"
+            aria-label="From month"
+            min={thisMonth()}
+            value={from}
+            onChange={(e) => setFrom(e.target.value)}
+          />
+        </Named>
+        <Named label="Rate reason">
+          <input
+            className="input"
+            aria-label="Rate reason"
+            placeholder="Reason (needed)"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Named>
       </div>
       <ErrorNotice error={act.error} />
       <div>
@@ -612,7 +751,16 @@ function CeoLog({ legal }: { legal: Legal }) {
         </div>
       </div>
       <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, margin: '0 12px' }}>
-        <Named label="CEO details"><textarea className="input" rows={3} aria-label="CEO details" placeholder="Details, such as counsel's view or KDN's answer" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+        <Named label="CEO details">
+          <textarea
+            className="input"
+            rows={3}
+            aria-label="CEO details"
+            placeholder="Details, such as counsel's view or KDN's answer"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Named>
         <ErrorNotice error={act.error} />
         <div>
           <button
@@ -629,7 +777,9 @@ function CeoLog({ legal }: { legal: Legal }) {
       </div>
       {legal.notes.map((n) => (
         <div key={n.at + n.byId} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
-          <div className="small" style={{ whiteSpace: 'pre-wrap' }}>{n.note}</div>
+          <div className="small" style={{ whiteSpace: 'pre-wrap' }}>
+            {n.note}
+          </div>
           <div className="muted small">
             {n.by} · {dateLabel(n.at.slice(0, 10))}
           </div>

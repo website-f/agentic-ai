@@ -134,7 +134,8 @@ export function directoryProblems(d: unknown): string[] {
   for (const dv of x.devices as Device[]) if (!sites.has(dv.siteId)) out.push(`device ${dv.id}: site ${dv.siteId} not listed`);
   for (const sh of x.shifts as Shift[]) {
     if (!sites.has(sh.siteId)) out.push(`shift ${sh.id}: site ${sh.siteId} not listed`);
-    if (Number.isNaN(Date.parse(sh.start)) || Number.isNaN(Date.parse(sh.end)) || Date.parse(sh.end) <= Date.parse(sh.start)) out.push(`shift ${sh.id}: times not valid`);
+    if (Number.isNaN(Date.parse(sh.start)) || Number.isNaN(Date.parse(sh.end)) || Date.parse(sh.end) <= Date.parse(sh.start))
+      out.push(`shift ${sh.id}: times not valid`);
   }
   for (const p of x.patrolRounds as PatrolRound[]) if (!sites.has(p.siteId)) out.push(`patrol ${p.id}: site ${p.siteId} not listed`);
   if (x.desk !== undefined) {
@@ -142,7 +143,8 @@ export function directoryProblems(d: unknown): string[] {
     else
       for (const s of x.desk as DeskSeat[]) {
         if (s?.post !== 'HEAD_CONTROL' && s?.post !== 'MONITOR_OFFICER') out.push(`desk seat ${s?.id}: post not known`);
-        if (Number.isNaN(Date.parse(s?.start)) || Number.isNaN(Date.parse(s?.end)) || Date.parse(s.end) <= Date.parse(s.start)) out.push(`desk seat ${s?.id}: times not valid`);
+        if (Number.isNaN(Date.parse(s?.start)) || Number.isNaN(Date.parse(s?.end)) || Date.parse(s.end) <= Date.parse(s.start))
+          out.push(`desk seat ${s?.id}: times not valid`);
       }
   }
   const accounts = new Map<string, string>();

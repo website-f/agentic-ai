@@ -1781,7 +1781,7 @@ export const SOPS_MONEY: Sop[] = [
       en: 'Each record needs the Finance/legal review before any handover; Finance and a legal adviser review the cash treatment before real use.',
       ms: 'Setiap rekod perlu semakan Kewangan/undang-undang sebelum sebarang penyerahan; Kewangan dan penasihat undang-undang menyemak layanan tunai sebelum penggunaan sebenar.',
     },
-    source: { doc: 'docs/ARRIVAL_CASH_LOCAL_REVIEW.md', decided: 'Fauzan, 8 and 11 Nov 2026' },
+    source: { doc: 'docs/archive/ARRIVAL_CASH_LOCAL_REVIEW.md', decided: 'Fauzan, 8 and 11 Nov 2026' },
     words: 'arrival cash tunai ketibaan advance pendahuluan new worker pekerja baharu plks receipt resit recovery pemulihan ceo',
   },
 

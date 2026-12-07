@@ -45,9 +45,25 @@ describe('in-house model: where it may run', () => {
   });
 
   it('accepts only private, in-house addresses and refuses any public or cloud service', () => {
-    for (const ok of ['http://localhost:11434', 'http://127.0.0.1:8080', 'http://10.1.2.3:8000', 'http://172.20.0.4', 'https://192.168.1.50:8443', 'http://cms-llm.internal:8080', 'http://llm.cms.lan'])
+    for (const ok of [
+      'http://localhost:11434',
+      'http://127.0.0.1:8080',
+      'http://10.1.2.3:8000',
+      'http://172.20.0.4',
+      'https://192.168.1.50:8443',
+      'http://cms-llm.internal:8080',
+      'http://llm.cms.lan',
+    ])
       assert.ok(localModelConfig({ CMS_LOCAL_MODEL_URL: ok, CMS_LOCAL_MODEL_NAME: 'm' }), ok);
-    for (const bad of ['https://api.openai.com', 'https://sample.openai.azure.com', 'https://8.8.8.8', 'http://172.32.0.1', 'https://example.com', 'ftp://10.0.0.1', 'http://user:pass@10.0.0.1'])
+    for (const bad of [
+      'https://api.openai.com',
+      'https://sample.openai.azure.com',
+      'https://8.8.8.8',
+      'http://172.32.0.1',
+      'https://example.com',
+      'ftp://10.0.0.1',
+      'http://user:pass@10.0.0.1',
+    ])
       assert.throws(() => localModelConfig({ CMS_LOCAL_MODEL_URL: bad, CMS_LOCAL_MODEL_NAME: 'm' }), Error, bad);
   });
 });
@@ -73,7 +89,13 @@ describe('in-house model: what it is sent and what comes back', () => {
       calledUrl = url;
       sentInit = init;
       sentBody = String(init.body);
-      return { ok: true, status: 200, json: async () => ({ choices: [{ message: { content: '<b>1.</b> Pencerobohan di Sample Plaza.\nOperator dan syarikat memutuskan tindakan.' } }] }) };
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [{ message: { content: '<b>1.</b> Pencerobohan di Sample Plaza.\nOperator dan syarikat memutuskan tindakan.' } }],
+        }),
+      };
     });
     assert.equal(calledUrl, 'http://10.0.0.5:8080/v1/chat/completions');
     assert.equal(sentInit?.redirect, 'error'); // never follows a redirect elsewhere
@@ -84,8 +106,14 @@ describe('in-house model: what it is sent and what comes back', () => {
 
   it('fails safely (rules carry on) on an error answer, an empty answer, a dead server or no answer in time', async () => {
     const view = assess(busyHub(), T0.getTime());
-    assert.equal((await shiftBriefing(view, CFG, T0.getTime(), async () => ({ ok: false, status: 500, json: async () => ({}) }))).state, 'failed');
-    assert.equal((await shiftBriefing(view, CFG, T0.getTime(), async () => ({ ok: true, status: 200, json: async () => ({ choices: [] }) }))).state, 'failed');
+    assert.equal(
+      (await shiftBriefing(view, CFG, T0.getTime(), async () => ({ ok: false, status: 500, json: async () => ({}) }))).state,
+      'failed',
+    );
+    assert.equal(
+      (await shiftBriefing(view, CFG, T0.getTime(), async () => ({ ok: true, status: 200, json: async () => ({ choices: [] }) }))).state,
+      'failed',
+    );
     assert.equal(
       (
         await shiftBriefing(view, CFG, T0.getTime(), async () => {
@@ -94,8 +122,11 @@ describe('in-house model: what it is sent and what comes back', () => {
       ).state,
       'failed',
     );
-    const slow = await shiftBriefing(view, { ...CFG, timeoutMs: 1000 }, T0.getTime(), (_url, init) =>
-      new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(new Error('aborted')))),
+    const slow = await shiftBriefing(
+      view,
+      { ...CFG, timeoutMs: 1000 },
+      T0.getTime(),
+      (_url, init) => new Promise((_, reject) => init.signal!.addEventListener('abort', () => reject(new Error('aborted')))),
     );
     assert.deepEqual(slow, { state: 'failed', reason: 'Model dalaman tidak menjawab dalam masa.' });
   });
@@ -121,7 +152,10 @@ describe('in-house model: what it is sent and what comes back', () => {
     try {
       const before = JSON.stringify([...hub.alarms.values()]);
       assert.equal((await fetch(`${base}/api/assistant/briefing`)).status, 401);
-      const b = (await (await fetch(`${base}/api/assistant/briefing`, { headers: { authorization: `Bearer ${OP}` } })).json()) as { state: string; text: string };
+      const b = (await (await fetch(`${base}/api/assistant/briefing`, { headers: { authorization: `Bearer ${OP}` } })).json()) as {
+        state: string;
+        text: string;
+      };
       assert.deepEqual([b.state, b.text], ['ok', 'Ringkasan sampel.']);
       // Several operators pressing at once, or again within a minute, ask the model server once.
       await Promise.all([1, 2, 3].map(() => fetch(`${base}/api/assistant/briefing`, { headers: { authorization: `Bearer ${OP}` } })));
@@ -143,7 +177,12 @@ describe('what Prima receives: the company record, never video', () => {
     assert.equal('clipUrl' in r, false);
     assert.equal('detail' in r, false);
     let body = '';
-    const cfg = { url: 'https://prima.example.invalid/api/integrations/cms/v1/events', directoryUrl: 'https://prima.example.invalid/api/integrations/cms/v1/directory', key: 'k', secret: 's' };
+    const cfg = {
+      url: 'https://prima.example.invalid/api/integrations/cms/v1/events',
+      directoryUrl: 'https://prima.example.invalid/api/integrations/cms/v1/directory',
+      key: 'k',
+      secret: 's',
+    };
     await flush(hub.toPrima, [], cfg, async (_u, init) => {
       body = String(init.body);
       return { ok: false, status: 503 };

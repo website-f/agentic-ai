@@ -21,7 +21,9 @@ const L = (ms: string, en: string) => (savedLang() === 'en' ? en : ms);
  * this screen is open; location goes only on duty. Opened at #guard-phone (the office link).
  */
 export function GuardPhoneApp({ onLeave }: { onLeave: () => void }) {
-  const [step, setStep] = useState<'enrol' | 'status' | 'duty'>(() => (guardPhone.device() ? (guardPhone.signedIn() ? 'duty' : 'status') : 'enrol'));
+  const [step, setStep] = useState<'enrol' | 'status' | 'duty'>(() =>
+    guardPhone.device() ? (guardPhone.signedIn() ? 'duty' : 'status') : 'enrol',
+  );
   // Figma v2 (Fauzan, 2 Dec 2026, "Use this"): iPhone style, one job per screen, the main button where the thumb is.
   return (
     <div className="gp">
@@ -70,7 +72,17 @@ const ICON: Record<string, string> = {
 };
 function Icon({ name, size = 22 }: { name: keyof typeof ICON; size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d={ICON[name]} />
     </svg>
   );
@@ -172,7 +184,14 @@ function Enrol({ onDone }: { onDone: () => void }) {
     return (
       <div className="gp-body">
         <Steps at={1} />
-        <Hero icon="qr" title={L('Daftar telefon ini', 'Enrol this phone')} sub={L('Imbas kod QR yang ditunjuk oleh pejabat syarikat. Sekali sahaja.', 'Scan the QR code the company office shows you. Once only.')} />
+        <Hero
+          icon="qr"
+          title={L('Daftar telefon ini', 'Enrol this phone')}
+          sub={L(
+            'Imbas kod QR yang ditunjuk oleh pejabat syarikat. Sekali sahaja.',
+            'Scan the QR code the company office shows you. Once only.',
+          )}
+        />
         {scan && (
           <QrReader
             onRead={take}
@@ -235,17 +254,35 @@ function Enrol({ onDone }: { onDone: () => void }) {
   return (
     <div className="gp-body">
       <Steps at={1} />
-      <Hero icon="user" title={L('Siapa anda?', 'Who are you?')} sub={L('Kod daripada pejabat sudah diisi. Taip nombor pekerja anda.', 'The office code is filled in. Type your staff number.')} />
+      <Hero
+        icon="user"
+        title={L('Siapa anda?', 'Who are you?')}
+        sub={L('Kod daripada pejabat sudah diisi. Taip nombor pekerja anda.', 'The office code is filled in. Type your staff number.')}
+      />
       {demoName && <div className="gp-note">Test version: code issued by the company office for {demoName}.</div>}
       <div className="gp-card gp-form">
         <label className="gp-label" htmlFor="gp-staff">
           {L('No. pekerja anda', 'Your staff number')}
         </label>
-        <input id="gp-staff" className="gp-input" value={staffNo} onChange={(e) => setStaffNo(e.target.value.toUpperCase())} maxLength={20} autoFocus />
+        <input
+          id="gp-staff"
+          className="gp-input"
+          value={staffNo}
+          onChange={(e) => setStaffNo(e.target.value.toUpperCase())}
+          maxLength={20}
+          autoFocus
+        />
         <label className="gp-label" htmlFor="gp-code">
           {L('Kod daripada pejabat', 'Code from the office')}
         </label>
-        <input id="gp-code" className="gp-input" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} maxLength={12} />
+        <input
+          id="gp-code"
+          className="gp-input"
+          autoComplete="one-time-code"
+          value={code}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
+          maxLength={12}
+        />
       </div>
       {err && <div className="gp-error">{err}</div>}
       <div className="gp-actions">
@@ -304,7 +341,13 @@ function PinPad({ value, onChange, onDone }: { value: string; onChange: (v: stri
           k === '' ? (
             <span key={i} />
           ) : (
-            <button key={i} type="button" className={k === 'del' ? 'gp-key gp-key-del' : 'gp-key'} aria-label={k === 'del' ? L('Padam', 'Delete') : k} onClick={() => press(k)}>
+            <button
+              key={i}
+              type="button"
+              className={k === 'del' ? 'gp-key gp-key-del' : 'gp-key'}
+              aria-label={k === 'del' ? L('Padam', 'Delete') : k}
+              onClick={() => press(k)}
+            >
               {k === 'del' ? <Icon name="del" size={26} /> : k}
             </button>
           ),
@@ -350,7 +393,9 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
     p.then(then, (e) => setErr(errText(e))).finally(() => setBusy(false));
   };
   const firstTime = !!st && (st.face === 'none' || st.face === 'refused');
-  const demo = __DEMO__ && st && <div className="gp-note">Test version: this sample guard's PIN is {demoPin(st.staffNo)}. Faces always match.</div>;
+  const demo = __DEMO__ && st && (
+    <div className="gp-note">Test version: this sample guard's PIN is {demoPin(st.staffNo)}. Faces always match.</div>
+  );
   const errBox = err && <div className="gp-error">{err}</div>;
 
   if (!st)
@@ -364,7 +409,14 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
   if (st.lockedUntil)
     return (
       <div className="gp-body">
-        <Hero icon="lock" title={L('Telefon dikunci', 'Phone locked')} sub={L(`Terlalu banyak cubaan salah. Cuba lagi selepas ${hhmm(st.lockedUntil)}.`, `Too many wrong tries. Try again after ${hhmm(st.lockedUntil)}.`)} />
+        <Hero
+          icon="lock"
+          title={L('Telefon dikunci', 'Phone locked')}
+          sub={L(
+            `Terlalu banyak cubaan salah. Cuba lagi selepas ${hhmm(st.lockedUntil)}.`,
+            `Too many wrong tries. Try again after ${hhmm(st.lockedUntil)}.`,
+          )}
+        />
         {errBox}
         <SosButton />
       </div>
@@ -374,7 +426,11 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
     return (
       <div className="gp-body">
         <Steps at={2} />
-        <Hero icon="user" title={L('Adakah ini anda?', 'Is this you?')} sub={L('Pastikan nama anda betul sebelum teruskan.', 'Make sure your name is right before you go on.')} />
+        <Hero
+          icon="user"
+          title={L('Adakah ini anda?', 'Is this you?')}
+          sub={L('Pastikan nama anda betul sebelum teruskan.', 'Make sure your name is right before you go on.')}
+        />
         <div className="gp-card gp-rows">
           <div>
             <span>{L('Nama', 'Name')}</span>
@@ -411,11 +467,24 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
           <div className="gp-orb gp-orb-sm">
             <Icon name="lock" size={26} />
           </div>
-          <h1>{firstTime ? L('Masukkan PIN anda', 'Enter your PIN') : L(`Hai, ${st.name.split(' ')[0]}`, `Hi, ${st.name.split(' ')[0]}`)}</h1>
-          <p>{firstTime ? L('PIN daripada pejabat syarikat', 'The PIN from the company office') : L('Masukkan PIN untuk log masuk', 'Enter your PIN to sign in')}</p>
+          <h1>
+            {firstTime ? L('Masukkan PIN anda', 'Enter your PIN') : L(`Hai, ${st.name.split(' ')[0]}`, `Hi, ${st.name.split(' ')[0]}`)}
+          </h1>
+          <p>
+            {firstTime
+              ? L('PIN daripada pejabat syarikat', 'The PIN from the company office')
+              : L('Masukkan PIN untuk log masuk', 'Enter your PIN to sign in')}
+          </p>
         </div>
         {demo}
-        {st.face === 'pending' && <div className="gp-note">{L('Muka anda menunggu kelulusan HR. Skrin ini akan dikemas kini sendiri.', 'Your face is waiting for HR to approve it. This screen updates by itself.')}</div>}
+        {st.face === 'pending' && (
+          <div className="gp-note">
+            {L(
+              'Muka anda menunggu kelulusan HR. Skrin ini akan dikemas kini sendiri.',
+              'Your face is waiting for HR to approve it. This screen updates by itself.',
+            )}
+          </div>
+        )}
         {errBox}
         {st.face !== 'pending' && <PinPad value={pin} onChange={setPin} onDone={() => setStage('face')} />}
         {st.face !== 'pending' && (
@@ -464,7 +533,11 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
           />
         )}
       </div>
-      <div className="gp-note gp-note-tip">{firstTime ? L('HR akan semak gambar ini sekali.', 'HR checks this photo once.') : L('Tempat gelap? Naikkan kecerahan skrin.', 'Dark post? Turn the screen brightness up.')}</div>
+      <div className="gp-note gp-note-tip">
+        {firstTime
+          ? L('HR akan semak gambar ini sekali.', 'HR checks this photo once.')
+          : L('Tempat gelap? Naikkan kecerahan skrin.', 'Dark post? Turn the screen brightness up.')}
+      </div>
       {errBox}
       <button className="gp-link" onClick={() => setStage('pin')}>
         {L('Tukar PIN yang ditaip', 'Change the PIN I typed')}
@@ -487,7 +560,11 @@ function SosButton({ onSent, compact = false }: { onSent?: () => void; compact?:
       const fix = await gps();
       const r = await guardPhone.sos(fix);
       onSent?.();
-      setSent(r.repeated ? 'SOS sudah dihantar; lokasi dikemas kini. SOS already sent; location updated.' : 'SOS dihantar ke CMS. SOS sent to CMS. Stay safe; CMS will call you.');
+      setSent(
+        r.repeated
+          ? 'SOS sudah dihantar; lokasi dikemas kini. SOS already sent; location updated.'
+          : 'SOS dihantar ke CMS. SOS sent to CMS. Stay safe; CMS will call you.',
+      );
     } catch (e) {
       setErr(`${errText(e)} Call CMS or 999 now.`);
     }
@@ -565,7 +642,11 @@ function Duty({ onSignedOut }: { onSignedOut: () => void }) {
       lastBeat.current = Date.now();
       const recent = freshFix(lastFix.current, Date.now());
       // Off duty the phone does not read its location at all; the server would not keep it anyway.
-      const fix = !onDutyRef.current ? { lat: null, lng: null, accuracyM: null } : recent ? { lat: recent.lat, lng: recent.lng, accuracyM: recent.accuracyM } : await gps();
+      const fix = !onDutyRef.current
+        ? { lat: null, lng: null, accuracyM: null }
+        : recent
+          ? { lat: recent.lat, lng: recent.lng, accuracyM: recent.accuracyM }
+          : await gps();
       const nav = navigator as Navigator & { getBattery?: () => Promise<{ level: number }> };
       const battery = nav.getBattery ? Math.round((await nav.getBattery().catch(() => ({ level: NaN }))).level * 100) : null;
       try {
@@ -665,7 +746,9 @@ function Duty({ onSignedOut }: { onSignedOut: () => void }) {
           <span className="gp-tile" data-tone={locBad ? 'warn' : 'ok'}>
             <Icon name="loc" size={18} />
           </span>
-          <span className="gp-grow">{beat ? (LOCATION_TEXT[beat.location] ?? beat.location) : L('Menghantar lokasi…', 'Sending location…')}</span>
+          <span className="gp-grow">
+            {beat ? (LOCATION_TEXT[beat.location] ?? beat.location) : L('Menghantar lokasi…', 'Sending location…')}
+          </span>
           <span className="gp-muted">{beat ? hhmm(beat.at) : ''}</span>
         </div>
         {battery !== null && (
@@ -679,10 +762,20 @@ function Duty({ onSignedOut }: { onSignedOut: () => void }) {
         )}
       </div>
       <GuardDuties />
-      {locBad && <div className="gp-error">{L('Lokasi tidak dihantar. Hidupkan GPS dan biarkan skrin ini terbuka.', 'Location is not being sent. Turn GPS on and keep this screen open.')}</div>}
+      {locBad && (
+        <div className="gp-error">
+          {L(
+            'Lokasi tidak dihantar. Hidupkan GPS dan biarkan skrin ini terbuka.',
+            'Location is not being sent. Turn GPS on and keep this screen open.',
+          )}
+        </div>
+      )}
       {me.sos.length > 0 && (
         <div className="gp-note gp-note-warn">
-          SOS {hhmm(me.sos[0].at)}: {me.sos[0].status === 'new' ? L('menunggu CMS', 'waiting for CMS') : `CMS ${me.sos[0].ackBy ?? ''} ${L('sedang membantu', 'is on it')}`}
+          SOS {hhmm(me.sos[0].at)}:{' '}
+          {me.sos[0].status === 'new'
+            ? L('menunggu CMS', 'waiting for CMS')
+            : `CMS ${me.sos[0].ackBy ?? ''} ${L('sedang membantu', 'is on it')}`}
         </div>
       )}
       {err && (
@@ -698,7 +791,10 @@ function Duty({ onSignedOut }: { onSignedOut: () => void }) {
       <MyDuty />
       <div className="gp-muted gp-small gp-center">
         {native
-          ? L('Aplikasi terus menghantar walaupun skrin dikunci semasa anda log masuk.', 'The app keeps sending with the screen locked while you are signed in.')
+          ? L(
+              'Aplikasi terus menghantar walaupun skrin dikunci semasa anda log masuk.',
+              'The app keeps sending with the screen locked while you are signed in.',
+            )
           : L('Biarkan skrin ini terbuka semasa bertugas.', 'Keep this screen open while on duty.')}
       </div>
       <button className="gp-link gp-center" onClick={() => setLeaveOpen(true)}>
@@ -743,7 +839,8 @@ function MyDuty() {
   }, []);
   if (err) return <div className="muted small">{err}</div>;
   if (!duty) return null;
-  const day = (d: string) => new Date(`${d}T00:00:00+08:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+  const day = (d: string) =>
+    new Date(`${d}T00:00:00+08:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
   return (
     <div className="list" style={{ gap: 8 }}>
       {duty.reminders.length > 0 && (
@@ -775,7 +872,8 @@ function MyDuty() {
         <ul style={UL}>
           {duty.clockRecord.slice(0, 5).map((c) => (
             <li key={c.shiftId}>
-              <b>{day(c.date)}</b> {c.siteName} · {c.clockIn ? `in ${hhmm(c.clockIn)}${c.clockOut ? `, out ${hhmm(c.clockOut)}` : ''}` : 'tiada · none'}
+              <b>{day(c.date)}</b> {c.siteName} ·{' '}
+              {c.clockIn ? `in ${hhmm(c.clockIn)}${c.clockOut ? `, out ${hhmm(c.clockOut)}` : ''}` : 'tiada · none'}
               {c.status === 'late' ? ' · lewat · late' : c.status === 'no_show' ? ' · tidak hadir · not attended' : ''}
             </li>
           ))}
@@ -852,8 +950,18 @@ function GuardDuties() {
             {d.canMark ? (
               why?.taskId === d.taskId ? (
                 <span style={{ display: 'flex', gap: 6, width: '100%' }}>
-                  <input className="gp-input" aria-label={L('Sebab', 'Reason')} placeholder={L('Sebab tidak dibuat', 'Why not done')} value={why.text} onChange={(e) => setWhy({ taskId: d.taskId, text: e.target.value })} />
-                  <button className="gp-link gp-link-crit" disabled={busy === d.taskId || why.text.trim().length < data.rule.noteMinChars} onClick={() => mark(d, 'not_done', why.text)}>
+                  <input
+                    className="gp-input"
+                    aria-label={L('Sebab', 'Reason')}
+                    placeholder={L('Sebab tidak dibuat', 'Why not done')}
+                    value={why.text}
+                    onChange={(e) => setWhy({ taskId: d.taskId, text: e.target.value })}
+                  />
+                  <button
+                    className="gp-link gp-link-crit"
+                    disabled={busy === d.taskId || why.text.trim().length < data.rule.noteMinChars}
+                    onClick={() => mark(d, 'not_done', why.text)}
+                  >
                     {L('Hantar', 'Send')}
                   </button>
                   <button className="gp-link" onClick={() => setWhy(null)}>
@@ -913,7 +1021,8 @@ function GuardLeave({ onClose }: { onClose: () => void }) {
         <>
           <div>
             {L('Cuti tahunan baki', 'Annual leave left')}: <strong>{data.annual.left}</strong> {L('daripada', 'of')} {data.annual.entitled}
-            {data.annual.pending ? ` (${data.annual.pending} ${L('dimohon', 'asked')})` : ''} · {L('Cuti sakit baki', 'Sick days left')}: {data.sick.left}
+            {data.annual.pending ? ` (${data.annual.pending} ${L('dimohon', 'asked')})` : ''} · {L('Cuti sakit baki', 'Sick days left')}:{' '}
+            {data.sick.left}
           </div>
           {asking ? (
             <LeaveForm
@@ -941,7 +1050,9 @@ function GuardLeave({ onClose }: { onClose: () => void }) {
               ))}
             </div>
           )}
-          <div className="gp-muted gp-small">{L('OM membuat keputusan. Sijil cuti sakit (MC) perlu gambar.', 'Your OM decides. Sick leave needs a photo of the MC.')}</div>
+          <div className="gp-muted gp-small">
+            {L('OM membuat keputusan. Sijil cuti sakit (MC) perlu gambar.', 'Your OM decides. Sick leave needs a photo of the MC.')}
+          </div>
         </>
       )}
     </div>

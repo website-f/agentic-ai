@@ -1,11 +1,26 @@
-import { Body, Controller, ForbiddenException, Get, Header, Param, Post, Query, Req, ServiceUnavailableException, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  ForbiddenException,
+  Get,
+  Header,
+  Param,
+  Post,
+  Query,
+  Req,
+  ServiceUnavailableException,
+  UseGuards,
+} from '@nestjs/common';
 import type { OfflineSyncService, User } from '@prima/core';
 import { AuthGuard, verifiedEntraAssertion } from './auth';
 import { Db } from './db';
 
 /** Off until OFFLINE_SYNC_ENABLED is exactly "true"; even then only for the user IDs in OFFLINE_SYNC_USERS. */
 export function offlineConfig(env: NodeJS.ProcessEnv = process.env): { enabled: boolean; users: string[] } {
-  const users = (env.OFFLINE_SYNC_USERS ?? '').split(',').map((s) => s.trim()).filter((s) => /^[a-z0-9-]{2,40}$/.test(s));
+  const users = (env.OFFLINE_SYNC_USERS ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^[a-z0-9-]{2,40}$/.test(s));
   return { enabled: env.OFFLINE_SYNC_ENABLED === 'true', users };
 }
 

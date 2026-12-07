@@ -13,7 +13,16 @@ import { Injectable, type OnModuleDestroy, type OnModuleInit } from '@nestjs/com
 import { lookup as dnsLookup } from 'node:dns';
 import { request } from 'node:https';
 import { isIP } from 'node:net';
-import { DOC_FILE, WATCHER_AGENT, noticeDocuments, pdfText, robotsAllows, watchPage, type TenderWatchOutcome, type WatchCandidate } from '@prima/core';
+import {
+  DOC_FILE,
+  WATCHER_AGENT,
+  noticeDocuments,
+  pdfText,
+  robotsAllows,
+  watchPage,
+  type TenderWatchOutcome,
+  type WatchCandidate,
+} from '@prima/core';
 import { Db } from './db';
 
 export type PageGet = (
@@ -39,7 +48,10 @@ export function publicAddress(ip: string): boolean {
   if (v === 4) {
     const [a, b] = ip.split('.').map(Number);
     return !(
-      a === 0 || a === 10 || a === 127 || a >= 224 ||
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      a >= 224 ||
       (a === 100 && b >= 64 && b <= 127) ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
@@ -52,7 +64,15 @@ export function publicAddress(ip: string): boolean {
     const x = ip.toLowerCase();
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(x);
     if (mapped) return publicAddress(mapped[1]);
-    return !(x === '::' || x === '::1' || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || /^ff/.test(x) || x.startsWith('64:ff9b:') || x.startsWith('2001:db8'));
+    return !(
+      x === '::' ||
+      x === '::1' ||
+      /^f[cd]/.test(x) ||
+      /^fe[89ab]/.test(x) ||
+      /^ff/.test(x) ||
+      x.startsWith('64:ff9b:') ||
+      x.startsWith('2001:db8')
+    );
   }
   return false;
 }
@@ -64,7 +84,8 @@ export function safeLookup(hostname: string, options: { all?: boolean } | number
   const all = typeof options === 'object' && options?.all === true;
   dnsLookup(hostname, { all: true }, (err, addrs) => {
     if (err) return done(err, '');
-    if (!addrs.length || addrs.some((a) => !publicAddress(a.address))) return done(Object.assign(new Error('NOT_PUBLIC_ADDRESS'), { code: 'NOT_PUBLIC_ADDRESS' }), '');
+    if (!addrs.length || addrs.some((a) => !publicAddress(a.address)))
+      return done(Object.assign(new Error('NOT_PUBLIC_ADDRESS'), { code: 'NOT_PUBLIC_ADDRESS' }), '');
     if (all) return done(null, addrs);
     done(null, addrs[0].address, addrs[0].family);
   });
@@ -74,10 +95,20 @@ export function safeLookup(hostname: string, options: { all?: boolean } | number
 export const httpsGet: PageGet = (url, opts) =>
   new Promise((resolve, reject) => {
     const u = new URL(url);
-    if (u.protocol !== 'https:' || u.username || u.password || isIP(u.hostname.replace(/^\[|\]$/g, ''))) return reject(new Error('NOT_ALLOWED_URL'));
+    if (u.protocol !== 'https:' || u.username || u.password || isIP(u.hostname.replace(/^\[|\]$/g, '')))
+      return reject(new Error('NOT_ALLOWED_URL'));
     const req = request(
       u,
-      { method: 'GET', lookup: safeLookup as never, timeout: TIMEOUT_MS, headers: { 'User-Agent': WATCHER_USER_AGENT, Accept: opts?.pdf ? 'application/pdf' : 'text/html,text/plain;q=0.9', 'Accept-Encoding': 'identity' } },
+      {
+        method: 'GET',
+        lookup: safeLookup as never,
+        timeout: TIMEOUT_MS,
+        headers: {
+          'User-Agent': WATCHER_USER_AGENT,
+          Accept: opts?.pdf ? 'application/pdf' : 'text/html,text/plain;q=0.9',
+          'Accept-Encoding': 'identity',
+        },
+      },
       (res) => {
         const chunks: Buffer[] = [];
         let size = 0;
@@ -168,7 +199,8 @@ export async function readSite(urls: string[], get: PageGet, wait: Wait, known: 
       if (!outcome && !page) outcome = { outcome: 'ERROR', note: 'too many redirects' };
       if (!outcome && page) {
         if (page.status !== 200) outcome = { outcome: 'ERROR', note: `HTTP ${page.status}` };
-        else if (!/text\/html|application\/xhtml|text\/plain/.test(page.type)) outcome = { outcome: 'NOT_HTML', note: page.type.split(';')[0] || 'not a web page' };
+        else if (!/text\/html|application\/xhtml|text\/plain/.test(page.type))
+          outcome = { outcome: 'NOT_HTML', note: page.type.split(';')[0] || 'not a web page' };
         else {
           const got = watchPage(page.body, at.toString());
           finds.push(...got);
@@ -238,7 +270,12 @@ export function tenderWatcherOn(env: NodeJS.ProcessEnv = process.env) {
 const userId = () => process.env.TENDER_WATCHER_USER_ID?.trim() || 'u-tender-watcher';
 
 /** One pass over every allowed site. A site that fails does not stop the others. */
-export async function runTenderWatcher(db: Db, get: PageGet = httpsGet, wait: Wait = (ms) => new Promise((r) => setTimeout(r, ms)), clock?: () => string) {
+export async function runTenderWatcher(
+  db: Db,
+  get: PageGet = httpsGet,
+  wait: Wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+  clock?: () => string,
+) {
   const plan = await db.asUser(userId(), (svc, u) => svc.tenderWatchPlan(u), clock);
   const out: { id: string; read: number; pages: number; fresh: number }[] = [];
   for (const site of plan) {
@@ -259,7 +296,8 @@ export class TenderWatcherRunner implements OnModuleInit, OnModuleDestroy {
   constructor(private db: Db) {}
   onModuleInit() {
     if (!tenderWatcherOn()) return;
-    const tick = () => void runTenderWatcher(this.db).catch((e: unknown) => console.error(`Tender watcher: ${e instanceof Error ? e.message : 'failed'}`));
+    const tick = () =>
+      void runTenderWatcher(this.db).catch((e: unknown) => console.error(`Tender watcher: ${e instanceof Error ? e.message : 'failed'}`));
     const first = setTimeout(tick, 15 * 60_000);
     const daily = setInterval(tick, 24 * 3_600_000);
     first.unref();

@@ -161,9 +161,7 @@ export function WorkKpiView() {
             )}
             {(d.unknown.length > 0 || d.notTimed.length > 0) && (
               <details className="wk-notes">
-                <summary>
-                  What is not counted ({d.unknown.length + d.notTimed.length})
-                </summary>
+                <summary>What is not counted ({d.unknown.length + d.notTimed.length})</summary>
                 <ul>
                   {d.unknown.map((u) => (
                     <li key={u}>

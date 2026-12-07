@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, buildWorkKpi, generateDataset, myt, registerWorkKpiAdapter, unregisterWorkKpiAdapter, workKpiScope, type Dataset } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  buildWorkKpi,
+  generateDataset,
+  myt,
+  registerWorkKpiAdapter,
+  unregisterWorkKpiAdapter,
+  workKpiScope,
+  type Dataset,
+} from '../src';
 
 // Company offices on the Work KPIs screen. Synthetic data only.
 const TODAY = '2026-11-05';
@@ -19,7 +29,18 @@ describe('company office work KPI adapter', () => {
       tables: [],
       collect: (_d, put) => {
         for (const companyId of [cm.companyIds[0], 'not-my-company'])
-          put.step({ dept: 'company_office', workflow: 'renewal', stage: 'submit', kind: 'work', recordId: companyId, companyId, byId: null, by: 'Exec (mock)', arrivedAt: '2026-11-05T09:00:00+08:00', doneAt: '2026-11-05T10:00:00+08:00' });
+          put.step({
+            dept: 'company_office',
+            workflow: 'renewal',
+            stage: 'submit',
+            kind: 'work',
+            recordId: companyId,
+            companyId,
+            byId: null,
+            by: 'Exec (mock)',
+            arrivedAt: '2026-11-05T09:00:00+08:00',
+            doneAt: '2026-11-05T10:00:00+08:00',
+          });
       },
     });
     try {

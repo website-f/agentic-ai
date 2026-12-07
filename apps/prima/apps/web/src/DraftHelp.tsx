@@ -1,12 +1,22 @@
 import { useEffect, useState } from 'react';
-import { DRAFT_HELP_LABELS, bqSuggestionLines, type BillSuggestion, type BqSuggestion, type DraftHelpKind, type PostSuggestion } from '@prima/core';
+import {
+  DRAFT_HELP_LABELS,
+  bqSuggestionLines,
+  type BillSuggestion,
+  type BqSuggestion,
+  type DraftHelpKind,
+  type PostSuggestion,
+} from '@prima/core';
 import { api } from './api';
 import type { DraftHelpSuggestion } from './api/draft-help';
 import { useLang } from './i18n';
 
 const WARNING_TEXT: Record<string, { bm: string; en: string }> = {
   QUANTITIES_TO_CHECK_ON_SITE: { bm: 'Sahkan semua kuantiti di tapak.', en: 'Check every quantity on site.' },
-  NO_RATES_FROM_HELPER: { bm: 'Tiada kadar diberi. Kadar datang dari sebut harga lepas kita atau kontraktor.', en: 'No rates are given. Rates come from our past quotes or the contractor.' },
+  NO_RATES_FROM_HELPER: {
+    bm: 'Tiada kadar diberi. Kadar datang dari sebut harga lepas kita atau kontraktor.',
+    en: 'No rates are given. Rates come from our past quotes or the contractor.',
+  },
   HAS_ESTIMATED_QUANTITIES: { bm: 'Ada kuantiti anggaran (bertanda Anggaran).', en: 'Some quantities are estimates (marked Anggaran).' },
   HAS_OPTIONAL_ITEMS: { bm: 'Ada item pilihan.', en: 'Some items are optional.' },
   CHECK_BEFORE_SENDING_FOR_APPROVAL: { bm: 'Semak sebelum hantar untuk kelulusan.', en: 'Check before you send it for approval.' },
@@ -46,8 +56,13 @@ export function DraftHelp({ kind, form, onUse }: { kind: DraftHelpKind; form: ()
 
   useEffect(() => {
     let live = true;
-    api.draftHelpStatus().then((s) => live && setAllowed(s.on && s.kinds.includes(kind))).catch(() => live && setAllowed(false));
-    return () => { live = false; };
+    api
+      .draftHelpStatus()
+      .then((s) => live && setAllowed(s.on && s.kinds.includes(kind)))
+      .catch(() => live && setAllowed(false));
+    return () => {
+      live = false;
+    };
   }, [kind]);
 
   if (allowed === null) return null;
@@ -85,18 +100,30 @@ export function DraftHelp({ kind, form, onUse }: { kind: DraftHelpKind; form: ()
           {busy ? '…' : L.ask}
         </button>
       )}
-      {error && <p className="small" role="alert">{error}</p>}
+      {error && (
+        <p className="small" role="alert">
+          {error}
+        </p>
+      )}
       {result && (
         <div>
-          <p className="small"><span className="chip">{L.title}</span> {L.check}</p>
+          <p className="small">
+            <span className="chip">{L.title}</span> {L.check}
+          </p>
           {result.kind === 'bq' && <BqPreview s={result.suggestion as BqSuggestion} />}
           {result.kind === 'job-post' && <pre style={{ whiteSpace: 'pre-wrap' }}>{(result.suggestion as PostSuggestion).text}</pre>}
           {result.kind === 'bill' && <BillPreview s={result.suggestion as BillSuggestion} pick={pick} />}
           <ul className="small">
-            {result.warnings.map((w) => <li key={w}>{WARNING_TEXT[w] ? pick(WARNING_TEXT[w]) : w}</li>)}
+            {result.warnings.map((w) => (
+              <li key={w}>{WARNING_TEXT[w] ? pick(WARNING_TEXT[w]) : w}</li>
+            ))}
           </ul>
-          <button className="btn btn-sm" onClick={use}>{L.use}</button>{' '}
-          <button className="btn btn-sm" onClick={() => setResult(null)}>{L.discard}</button>
+          <button className="btn btn-sm" onClick={use}>
+            {L.use}
+          </button>{' '}
+          <button className="btn btn-sm" onClick={() => setResult(null)}>
+            {L.discard}
+          </button>
         </div>
       )}
     </div>
@@ -107,20 +134,49 @@ function BqPreview({ s }: { s: BqSuggestion }) {
   return (
     <div style={{ overflowX: 'auto' }}>
       <table className="small">
-        <thead><tr><th>Bil</th><th>Keterangan Kerja</th><th>Kuantiti</th><th>Unit</th><th>Kadar (RM)</th><th>Catatan / Pengiraan</th></tr></thead>
+        <thead>
+          <tr>
+            <th>Bil</th>
+            <th>Keterangan Kerja</th>
+            <th>Kuantiti</th>
+            <th>Unit</th>
+            <th>Kadar (RM)</th>
+            <th>Catatan / Pengiraan</th>
+          </tr>
+        </thead>
         <tbody>
           {s.sections.map((sec) => [
-            <tr key={sec.code}><td><strong>{sec.code}</strong></td><td colSpan={5}><strong>{sec.title}</strong></td></tr>,
+            <tr key={sec.code}>
+              <td>
+                <strong>{sec.code}</strong>
+              </td>
+              <td colSpan={5}>
+                <strong>{sec.title}</strong>
+              </td>
+            </tr>,
             ...sec.lines.map((l) => (
               <tr key={l.code}>
-                <td>{l.code}</td><td>{l.item}{l.optional ? ' (Pilihan)' : ''}</td><td>{l.qty}</td><td>{l.unit}</td>
-                <td className="muted">—</td><td>{l.working}</td>
+                <td>{l.code}</td>
+                <td>
+                  {l.item}
+                  {l.optional ? ' (Pilihan)' : ''}
+                </td>
+                <td>{l.qty}</td>
+                <td>{l.unit}</td>
+                <td className="muted">—</td>
+                <td>{l.working}</td>
               </tr>
             )),
           ])}
         </tbody>
       </table>
-      {s.notes.length > 0 && <ol className="small">{s.notes.map((n, i) => <li key={i}>{n}</li>)}</ol>}
+      {s.notes.length > 0 && (
+        <ol className="small">
+          {s.notes.map((n, i) => (
+            <li key={i}>{n}</li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

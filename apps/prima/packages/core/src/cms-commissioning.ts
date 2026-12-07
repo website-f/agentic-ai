@@ -1,13 +1,12 @@
-import { addDays } from "./time";
-import { dateOf } from "./time";
-import { fromMs } from "./time";
-import { myt } from "./time";
-import { toMs } from "./time";
-import type { CmsService } from "./types";
-import type { CmsServiceKind } from "./types";
-import type { IsoDateTime } from "./types";
-import type { SiteSystem } from "./types";
-
+import { addDays } from './time';
+import { dateOf } from './time';
+import { fromMs } from './time';
+import { myt } from './time';
+import { toMs } from './time';
+import type { CmsService } from './types';
+import type { CmsServiceKind } from './types';
+import type { IsoDateTime } from './types';
+import type { SiteSystem } from './types';
 
 export const CMS_SERVICE_KINDS: Record<CmsServiceKind, string> = {
   cctv: 'CCTV monitoring',
@@ -104,7 +103,11 @@ export function observedStateAt(list: ObservedSegment[] | undefined, nowMs: numb
 }
 
 /** A system's state over [startMs, endMs] from its observations; time no observation speaks for is unknown. */
-export function timeline(list: ObservedSegment[] | undefined, startMs: number, endMs: number): [number, number, 'up' | 'down' | 'unknown'][] {
+export function timeline(
+  list: ObservedSegment[] | undefined,
+  startMs: number,
+  endMs: number,
+): [number, number, 'up' | 'down' | 'unknown'][] {
   const segs = (list ?? []).filter((x) => toMs(x.from) <= endMs).sort((x, y) => toMs(x.from) - toMs(y.from));
   const known: [number, number, 'up' | 'down'][] = [];
   for (let k = 0; k < segs.length; k++) {
@@ -146,7 +149,13 @@ export interface ContractedCoverage {
  * Coverage of one contracted site over [startMs, endMs]. A minute is reachable when any linked system was observed up,
  * down when every linked system was observed down, and unknown otherwise. Unknown is never counted as covered.
  */
-export function contractedCoverage(siteId: string, window: { from: string; to: string }, systems: SiteSystem[], startMs: number, endMs: number): ContractedCoverage {
+export function contractedCoverage(
+  siteId: string,
+  window: { from: string; to: string },
+  systems: SiteSystem[],
+  startMs: number,
+  endMs: number,
+): ContractedCoverage {
   const contracted = contractedIntervals(window, startMs, endMs);
   const contractedMs = contracted.reduce((n, [s, e]) => n + (e - s), 0);
   const linked = systems.filter((s) => s.siteId === siteId && s.linked);
@@ -175,7 +184,12 @@ export function contractedCoverage(siteId: string, window: { from: string; to: s
 }
 
 /** The equipment Prima can check for each service; attendance and patrol run through the JA app, which Prima cannot see. */
-export const CMS_SERVICE_EQUIPMENT: Record<CmsServiceKind, SiteSystem['kind'] | null> = { cctv: 'CCTV', alarm: 'ALARM_PANEL', attendance: null, patrol: null };
+export const CMS_SERVICE_EQUIPMENT: Record<CmsServiceKind, SiteSystem['kind'] | null> = {
+  cctv: 'CCTV',
+  alarm: 'ALARM_PANEL',
+  attendance: null,
+  patrol: null,
+};
 
 /** Each signed service needs its equipment linked at every scoped site, and an acceptance test recorded per site. */
 export function serviceTestGaps(svc: CmsService, systems: SiteSystem[], siteName: (id: string) => string): string[] {
@@ -185,7 +199,8 @@ export function serviceTestGaps(svc: CmsService, systems: SiteSystem[], siteName
     for (const x of svc.sites) {
       if (kind && !systems.some((s) => s.siteId === x.siteId && s.linked && s.kind === kind))
         out.push(`${CMS_SERVICE_KINDS[service]}: no ${kind === 'CCTV' ? 'CCTV' : 'alarm panel'} linked at ${siteName(x.siteId)}`);
-      else if (!(svc.tests ?? []).some((t) => t.service === service && t.siteId === x.siteId)) out.push(`${CMS_SERVICE_KINDS[service]}: no acceptance test recorded at ${siteName(x.siteId)}`);
+      else if (!(svc.tests ?? []).some((t) => t.service === service && t.siteId === x.siteId))
+        out.push(`${CMS_SERVICE_KINDS[service]}: no acceptance test recorded at ${siteName(x.siteId)}`);
     }
   }
   return out;
@@ -198,6 +213,6 @@ export function commissioningGaps(svc: CmsService | null | undefined): string[] 
   const unverified = svc.contacts.filter((c) => !c.verifiedAt);
   if (unverified.length) out.push(`call-out contacts not verified by a CMS test call: ${unverified.map((c) => c.name).join(', ')}`);
   if (!svc.operatorAcceptance) out.push('no CMS operator acceptance (Arms Control)');
-  if (!svc.clientAcceptance) out.push("no client acceptance recorded");
+  if (!svc.clientAcceptance) out.push('no client acceptance recorded');
   return out;
 }

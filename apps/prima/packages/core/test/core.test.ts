@@ -90,7 +90,11 @@ let proofN = 0;
 /** A unique test document as case proof (rule CASE-PROOF). */
 function proof(): { kind: 'document'; name: string; data: string } {
   proofN += 1;
-  return { kind: 'document', name: `Report ${proofN}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 proof ${proofN}`).toString('base64')}` };
+  return {
+    kind: 'document',
+    name: `Report ${proofN}.pdf`,
+    data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 proof ${proofN}`).toString('base64')}`,
+  };
 }
 
 /** A second person of the company who signs in as witness with staff number and PIN (insider abuse audit, 27 Oct 2026). */
@@ -211,11 +215,29 @@ const site: Site = {
   geofenceM: 150,
 };
 const goodCreds = [
-  { id: 'c1', companyId: 'co-a', personId: 'p1', type: 'KDN_GUARD_CARD' as const, number: '', issuedOn: '2025-01-01', expiresOn: '2027-12-31' },
+  {
+    id: 'c1',
+    companyId: 'co-a',
+    personId: 'p1',
+    type: 'KDN_GUARD_CARD' as const,
+    number: '',
+    issuedOn: '2025-01-01',
+    expiresOn: '2027-12-31',
+  },
   { id: 'c2', companyId: 'co-a', personId: 'p1', type: 'CSG_TRAINING' as const, number: '', issuedOn: '2024-01-01', expiresOn: null },
 ];
 function shift(id: string, date: string, start: string, end: string, endDate = date): Shift {
-  return { id, companyId: 'co-a', siteId: 's1', postId: 'po1', personId: null, date, start: myt(date, start), end: myt(endDate, end), status: 'draft' };
+  return {
+    id,
+    companyId: 'co-a',
+    siteId: 's1',
+    postId: 'po1',
+    personId: null,
+    date,
+    start: myt(date, start),
+    end: myt(endDate, end),
+    status: 'draft',
+  };
 }
 
 describe('deployability', () => {
@@ -243,13 +265,25 @@ describe('deployability', () => {
 describe('roster checks', () => {
   it('flags more than 12 hours in a day and blocks overlaps', () => {
     const existing = { ...shift('a', TODAY, '07:00', '15:00'), personId: 'p1' };
-    const f = checkAssignment({ person: basePerson, credentials: goodCreds, shift: shift('b', TODAY, '13:00', '19:00'), site, otherShifts: [existing] });
+    const f = checkAssignment({
+      person: basePerson,
+      credentials: goodCreds,
+      shift: shift('b', TODAY, '13:00', '19:00'),
+      site,
+      otherShifts: [existing],
+    });
     expect(f.map((x) => x.code)).toEqual(expect.arrayContaining(['OVER_12_HOURS', 'OVERLAP']));
     expect(f.find((x) => x.code === 'OVER_12_HOURS')?.level).toBe('warn');
   });
 
   it('allows a 19-hour guard shift with a flag (Fauzan, 3 Dec 2026)', () => {
-    const f = checkAssignment({ person: basePerson, credentials: goodCreds, shift: shift('b', TODAY, '06:00', '01:00', addDays(TODAY, 1)), site, otherShifts: [] });
+    const f = checkAssignment({
+      person: basePerson,
+      credentials: goodCreds,
+      shift: shift('b', TODAY, '06:00', '01:00', addDays(TODAY, 1)),
+      site,
+      otherShifts: [],
+    });
     expect(f.find((x) => x.code === 'OVER_12_HOURS')?.level).toBe('warn');
     expect(f.some((x) => x.level === 'block')).toBe(false);
   });
@@ -267,7 +301,13 @@ describe('roster checks', () => {
 
   it('warns on a seventh day in a row', () => {
     const others = [1, 2, 3, 4, 5, 6].map((i) => ({ ...shift(`d${i}`, addDays(TODAY, -i), '07:00', '19:00'), personId: 'p1' }));
-    const f = checkAssignment({ person: basePerson, credentials: goodCreds, shift: shift('n', TODAY, '07:00', '19:00'), site, otherShifts: others });
+    const f = checkAssignment({
+      person: basePerson,
+      credentials: goodCreds,
+      shift: shift('n', TODAY, '07:00', '19:00'),
+      site,
+      otherShifts: others,
+    });
     expect(f.find((x) => x.code === 'NO_REST_DAY')?.level).toBe('warn');
   });
 });
@@ -396,7 +436,9 @@ describe('HR monitoring and arms control', () => {
     expect(north.rows.filter((x) => x.hasDetail).map((x) => x.company.id)).toEqual(['co-arsh']);
     // Since 27 Oct 2026 a Regional Operations Manager may publish the roster for sites in the region, and no others.
     await expect(svc.publishRoster(rom, central[0].id, TODAY, addDays(TODAY, 6))).rejects.not.toBeInstanceOf(AccessDenied);
-    await expect(svc.publishRoster(await svc.user('u-rom-north'), central[0].id, TODAY, addDays(TODAY, 6))).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.publishRoster(await svc.user('u-rom-north'), central[0].id, TODAY, addDays(TODAY, 6))).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     // HR and company managers do not get the regional board.
     await expect(svc.regionalOps(await svc.user('u-pwvsb-hr'))).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.regionalOps(await svc.user('u-cm-sasa'))).rejects.toBeInstanceOf(AccessDenied);
@@ -405,7 +447,9 @@ describe('HR monitoring and arms control', () => {
   it('lets the Regional Operations Manager set a site patrol time to follow the client', async () => {
     const { svc, ds } = fresh();
     const rom = await svc.user('u-rom-central');
-    const site = ds.sites.find((s) => s.companyId === 'co-sasa' && !s.armed && ds.branches.find((b) => b.id === s.branchId)!.state === 'Selangor')!;
+    const site = ds.sites.find(
+      (s) => s.companyId === 'co-sasa' && !s.armed && ds.branches.find((b) => b.id === s.branchId)!.state === 'Selangor',
+    )!;
     expect((await svc.siteDetail(rom, site.id)).patrol).toMatchObject({ intervalMin: 120, clientSet: false, canSet: true });
     await expect(svc.setPatrolInterval(rom, site.id, { minutes: 5, note: 'x' })).rejects.toBeInstanceOf(BadRequest);
     await expect(svc.setPatrolInterval(rom, site.id, { minutes: 60, note: ' ' })).rejects.toBeInstanceOf(BadRequest);
@@ -425,8 +469,12 @@ describe('HR monitoring and arms control', () => {
     const johor = ds.sites.find((s) => s.companyId === 'co-sasa' && ds.branches.find((b) => b.id === s.branchId)!.state === 'Johor')!;
     await expect(svc.setPatrolInterval(rom, johor.id, { minutes: 60, note: 'x' })).rejects.toBeInstanceOf(AccessDenied);
     expect((await svc.siteDetail(rom, johor.id)).patrol.canSet).toBe(false);
-    await expect(svc.setPatrolInterval(await svc.user('u-rom-north'), johor.id, { minutes: 60, note: 'x' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.setPatrolInterval(await svc.user('u-pwvsb-hr'), site.id, { minutes: 60, note: 'x' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.setPatrolInterval(await svc.user('u-rom-north'), johor.id, { minutes: 60, note: 'x' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
+    await expect(svc.setPatrolInterval(await svc.user('u-pwvsb-hr'), site.id, { minutes: 60, note: 'x' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
   });
 
   it('gives every pilot an armed site and a vault on any date', () => {
@@ -483,7 +531,10 @@ describe('HR monitoring and arms control', () => {
       'Splendid Tactic Sdn Bhd',
       'Tiara Force Security Services Sdn Bhd',
     ]);
-    Object.assign(ds.dealerLicences.find((d) => d.companyId === 'co-04')!, { status: 'approved', reference: 'PDRM/DL/0001', expiresOn: '2027-12-31' });
+    Object.assign(
+      ds.dealerLicences.find((d) => d.companyId === 'co-04')!,
+      { status: 'approved', reference: 'PDRM/DL/0001', expiresOn: '2027-12-31' },
+    );
     const after = await svc.armsControl(asst);
     expect(after.tenders.find((t) => t.tender.id === 'td-c04-s1')!.findings.some((f) => f.code === 'NO_DEALER_LICENCE')).toBe(false);
     // Filling a CMS gap, audited; a person cannot sit two seats at once.
@@ -491,7 +542,8 @@ describe('HR monitoring and arms control', () => {
     await expect(svc.assignCmsShift(await svc.user('u-pwvsb-hr'), gap.shift.id, 'Tan Mei Ling')).rejects.toBeInstanceOf(AccessDenied);
     const busy = ds.cmsShifts.find((x) => x.staffName && x.start === gap.shift.start)!;
     await expect(svc.assignCmsShift(asst, gap.shift.id, busy.staffName!)).rejects.toBeInstanceOf(BadRequest);
-    const near = (n: string) => ds.cmsShifts.some((x) => x.staffName === n && !x.cancelled && x.start <= gap.shift.end && gap.shift.start <= x.end);
+    const near = (n: string) =>
+      ds.cmsShifts.some((x) => x.staffName === n && !x.cancelled && x.start <= gap.shift.end && gap.shift.start <= x.end);
     const free = ds.cmsStaff.find((p) => p.posts.includes(gap.shift.post) && !near(p.name))!.name;
     await svc.assignCmsShift(asst, gap.shift.id, free);
     expect(ds.cmsShifts.find((x) => x.id === gap.shift.id)!.staffName).toBe(free);
@@ -532,7 +584,9 @@ describe('HR monitoring and arms control', () => {
     expect(b.roundsShort.length).toBe(1);
     // Readiness: the Sasa armed site with no client agreement is not cleared.
     expect(b.readiness.length).toBeGreaterThan(0);
-    expect(b.readiness.some((r) => r.verdict === 'no_go' && r.checks.some((c) => c.label === 'Client arms agreement' && c.state === 'block'))).toBe(true);
+    expect(
+      b.readiness.some((r) => r.verdict === 'no_go' && r.checks.some((c) => c.label === 'Client arms agreement' && c.state === 'block')),
+    ).toBe(true);
     expect(b.sitesWithoutAgreement.some((x) => x.site.companyId === 'co-sasa')).toBe(true);
     expect(b.renewals.some((r) => r.what === 'Range practice')).toBe(true);
     expect(b.renewals.some((r) => r.what === 'Armed-service insurance')).toBe(true);
@@ -593,11 +647,19 @@ describe('HR monitoring and arms control', () => {
     // Police paperwork is a legal point for the directors only (Fauzan, 2 Nov 2026): never an alert on the staff board.
     expect(b.alerts.some((a) => a.kind === 'Interstate' || a.kind === 'Police notice')).toBe(false);
     const ceo = await svc.user('u-fauzan');
-    if (bg && bg.job.status !== 'completed') expect((await svc.specialOpsLegalFlags(ceo)).rows.some((f) => f.kind === 'ARMED_JOB_CROSS_STATE' && f.title.startsWith('SASA-BODYGUARD-006'))).toBe(true);
+    if (bg && bg.job.status !== 'completed')
+      expect(
+        (await svc.specialOpsLegalFlags(ceo)).rows.some(
+          (f) => f.kind === 'ARMED_JOB_CROSS_STATE' && f.title.startsWith('SASA-BODYGUARD-006'),
+        ),
+      ).toBe(true);
     const cit = b.jobs.find((j) => j.job.ref === 'SASA-CIT-001');
     if (cit) expect(cit.police.needsApproval && !!cit.police.approval).toBe(true);
     // A move that reaches the physical step with no police notice is flagged.
-    Object.assign(ds.armsRequests.find((r) => r.kind === 'MOVE')!, { state: 'approved' });
+    Object.assign(
+      ds.armsRequests.find((r) => r.kind === 'MOVE')!,
+      { state: 'approved' },
+    );
     const after = await svc.armsControl(arms);
     expect(after.alerts.some((a) => a.kind === 'Police notice')).toBe(false);
     const flag = (await svc.specialOpsLegalFlags(ceo)).rows.find((f) => f.kind === 'ARMS_MOVE_POLICE' && f.title.startsWith('AR-0001'));
@@ -632,7 +694,9 @@ describe('HR monitoring and arms control', () => {
     const dir = await svc.home(await svc.user('u-fauzan'));
     expect(dir.tiles.map((t) => t.label)).toContain('Firearms overdue or unverified');
     const cm = await svc.home(await svc.user('u-cm-sasa'));
-    expect(cm.tiles.map((t) => t.label)).toEqual(expect.arrayContaining(['Waiting for your approval', 'Firearms out now', 'Licences to renew']));
+    expect(cm.tiles.map((t) => t.label)).toEqual(
+      expect.arrayContaining(['Waiting for your approval', 'Firearms out now', 'Licences to renew']),
+    );
     expect(cm.todo.some((t) => t.tag === 'Approve')).toBe(true);
     const ae = await svc.home(await svc.user('u-ae-arsh'));
     expect(ae.tiles.map((t) => t.label)).toContain('Your quotations to fix');
@@ -652,7 +716,9 @@ describe('HR monitoring and arms control', () => {
     const guardUser = await svc.user('u-guard-sasa-1');
     const me = await svc.guardProfile(guardUser, guardUser.personId!);
     // The worker sees how pay is worked out and hours day by day.
-    expect(me.pay!.workings.map((w) => w.label)).toEqual(expect.arrayContaining(['Daily rate', 'Hourly rate', 'Overtime rate', 'Gross so far']));
+    expect(me.pay!.workings.map((w) => w.label)).toEqual(
+      expect.arrayContaining(['Daily rate', 'Hourly rate', 'Overtime rate', 'Gross so far']),
+    );
     expect(me.hours.days.every((d) => d.normal + d.overtime === d.hours || Math.abs(d.normal + d.overtime - d.hours) < 0.11)).toBe(true);
     expect(me.hiring.items.every((i) => i.done)).toBe(true);
     expect(me.hiring.canUpload).toBe(false);
@@ -679,14 +745,16 @@ describe('HR monitoring and arms control', () => {
     expect(omView.medical).toBeNull();
 
     // Sick leave needs the illness and clinic as well as the MC.
-    await expect(svc.requestLeave(company, { personId: other.id, kind: 'SICK', from: TODAY, to: TODAY, reason: 'Fever', proof: [proof()] })).rejects.toThrow(
-      /illness/,
-    );
+    await expect(
+      svc.requestLeave(company, { personId: other.id, kind: 'SICK', from: TODAY, to: TODAY, reason: 'Fever', proof: [proof()] }),
+    ).rejects.toThrow(/illness/);
 
     // Hospital claim: cannot be submitted while papers are missing; moves one step at a time.
     const stay = ds.leaveRequests.find((q) => q.personId === guardUser.personId && q.hospitalClaim)!;
     await expect(svc.updateHospitalClaim(cm, stay.id, { stage: 'submitted', insurer: 'SPIKPA' })).rejects.toThrow(/Still missing/);
-    await expect(svc.updateHospitalClaim(cm, stay.id, { item: 'DISCHARGE_SUMMARY', status: 'not_needed' })).rejects.toThrow(/always needed/);
+    await expect(svc.updateHospitalClaim(cm, stay.id, { item: 'DISCHARGE_SUMMARY', status: 'not_needed' })).rejects.toThrow(
+      /always needed/,
+    );
     await svc.updateHospitalClaim(cm, stay.id, { item: 'GUARANTEE_LETTER', status: 'not_needed' });
     for (const item of ['DISCHARGE_SUMMARY', 'ITEMISED_BILL', 'CLAIM_FORM'] as const)
       await svc.updateHospitalClaim(cm, stay.id, { item, status: 'received' }, [proof()]);
@@ -716,7 +784,8 @@ describe('HR monitoring and arms control', () => {
 
   it('shows arms detail only to CMS, Arms Control, the COO or higher, the company manager, and a supervisor for their own people', async () => {
     const { svc, ds } = fresh();
-    for (const id of ['u-fauzan', 'u-coo', 'u-chair', 'u-cms-head', 'u-pwvsb-arms']) await expect(svc.armsControl(await svc.user(id))).resolves.toBeDefined();
+    for (const id of ['u-fauzan', 'u-coo', 'u-chair', 'u-cms-head', 'u-pwvsb-arms'])
+      await expect(svc.armsControl(await svc.user(id))).resolves.toBeDefined();
     for (const id of ['u-fd', 'u-cos', 'u-dcos', 'u-pwvsb-hr', 'u-om-klang'])
       await expect(svc.armsControl(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.arms(await svc.user('u-fd'), 'co-sasa')).rejects.toBeInstanceOf(AccessDenied);
@@ -761,17 +830,28 @@ describe('HR monitoring and arms control', () => {
     const W = witnessIn(ds, 'co-sasa', [holder]);
     const holderP = ds.people.find((p) => p.id === holder)!;
     // The witness signs in: a typed name, a wrong PIN or the guard themselves is refused.
-    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: { staffNo: W.staffNo, pin: '' } })).rejects.toThrow(/staff number and PIN/);
-    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: { staffNo: W.staffNo, pin: '0' } })).rejects.toThrow(/PIN is wrong/);
     await expect(
-      svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: { staffNo: holderP.staffNo, pin: demoPin(holderP.staffNo) } }),
+      svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: { staffNo: W.staffNo, pin: '' } }),
+    ).rejects.toThrow(/staff number and PIN/);
+    await expect(
+      svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: { staffNo: W.staffNo, pin: '0' } }),
+    ).rejects.toThrow(/PIN is wrong/);
+    await expect(
+      svc.issueFirearm(cm, {
+        shiftId: shift.id,
+        firearmId: free.id,
+        rounds: 5,
+        witness: { staffNo: holderP.staffNo, pin: demoPin(holderP.staffNo) },
+      }),
     ).rejects.toThrow(/second person/);
     // D2 (23 Nov 2026): every firearm in this vault is tagged, so the scan is compulsory here.
     const m = await svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: W, rfidScan: free.rfidTag ?? null });
     expect(m.issueWitness).toContain(W.staffNo);
     expect(ds.firearms.find((f) => f.id === free.id)!.status).toBe('ISSUED');
     // Same firearm cannot go out twice.
-    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: W })).rejects.toBeInstanceOf(RuleBlocked);
+    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: W })).rejects.toBeInstanceOf(
+      RuleBlocked,
+    );
     // Arms Control monitors but never handles.
     const arms = await svc.user('u-pwvsb-arms');
     expect((await svc.armsOverview(arms)).rows.find((r) => r.company.id === 'co-sasa')!.hasDetail).toBe(true);
@@ -793,9 +873,13 @@ describe('HR monitoring and arms control', () => {
     shift.personId = noPermit.id;
     const own = ds.firearms.find((f) => f.companyId === 'co-sasa' && f.status === 'IN_VAULT')!;
     const W = witnessIn(ds, 'co-sasa', [noPermit.id]);
-    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: own.id, rounds: 5, witness: W })).rejects.toThrow(/no valid firearm permit/);
+    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: own.id, rounds: 5, witness: W })).rejects.toThrow(
+      /no valid firearm permit/,
+    );
     const other = ds.firearms.find((f) => f.companyId === 'co-inas' && f.status === 'IN_VAULT')!;
-    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: other.id, rounds: 5, witness: witnessIn(ds, 'co-inas') })).rejects.toThrow(/another company/);
+    await expect(
+      svc.issueFirearm(cm, { shiftId: shift.id, firearmId: other.id, rounds: 5, witness: witnessIn(ds, 'co-inas') }),
+    ).rejects.toThrow(/another company/);
   });
 
   it('climbs the overdue ladder and opens a case on a vault count difference', async () => {
@@ -1011,15 +1095,23 @@ describe('Reports to the Director Office (Fauzan, 25 Oct 2026)', () => {
     expect(mine.board).toBeNull();
     expect(mine.mine.every((m) => m.companyId === 'co-sasa')).toBe(true);
     const open = mine.mine.flatMap((m) => m.periods.map((p) => ({ m, p }))).find((x) => !x.p.sent)!;
-    await expect(svc.submitReport(cm, { defId: open.m.def.id, period: open.p.period, companyId: 'co-sasa', note: '', proof: [] })).rejects.toThrow(/Attach/);
+    await expect(
+      svc.submitReport(cm, { defId: open.m.def.id, period: open.p.period, companyId: 'co-sasa', note: '', proof: [] }),
+    ).rejects.toThrow(/Attach/);
     await expect(
       svc.submitReport(cm, { defId: open.m.def.id, period: open.p.period, companyId: 'co-inas', note: '', proof: [proof()] }),
     ).rejects.toBeInstanceOf(AccessDenied);
-    const sent = await svc.submitReport(cm, { defId: open.m.def.id, period: open.p.period, companyId: 'co-sasa', note: 'Week done', proof: [proof()] });
+    const sent = await svc.submitReport(cm, {
+      defId: open.m.def.id,
+      period: open.p.period,
+      companyId: 'co-sasa',
+      note: 'Week done',
+      proof: [proof()],
+    });
     expect(sent.docIds).toHaveLength(1);
-    await expect(svc.submitReport(cm, { defId: open.m.def.id, period: open.p.period, companyId: 'co-sasa', note: '', proof: [proof()] })).rejects.toThrow(
-      /already sent/,
-    );
+    await expect(
+      svc.submitReport(cm, { defId: open.m.def.id, period: open.p.period, companyId: 'co-sasa', note: '', proof: [proof()] }),
+    ).rejects.toThrow(/already sent/);
 
     const hr = await svc.user('u-pwvsb-hr');
     const hrMine = await svc.reports(hr);
@@ -1030,7 +1122,9 @@ describe('Reports to the Director Office (Fauzan, 25 Oct 2026)', () => {
     const ops = doa.board!.find((b) => b.def.id === 'ops-weekly')!;
     expect(ops.rows.length).toBe(ds.companies.length);
     // B5 (23 Nov 2026): a company is on the app when it has an open company manager or admin executive sign-in.
-    const onApp = new Set(ds.users.filter((u) => (u.role === 'company_manager' || u.role === 'admin_exec') && !u.accessClosedFrom).flatMap((u) => u.companyIds));
+    const onApp = new Set(
+      ds.users.filter((u) => (u.role === 'company_manager' || u.role === 'admin_exec') && !u.accessClosedFrom).flatMap((u) => u.companyIds),
+    );
     expect(ops.rows.filter((r) => r.status === 'unknown').length).toBe(ds.companies.filter((c) => !onApp.has(c.id)).length);
     expect(ops.rows.some((r) => r.status === 'on_time' || r.status === 'late')).toBe(true);
     expect(doa.canEdit).toBe(true);
@@ -1053,8 +1147,14 @@ describe('Meetings, minutes and deadlines (Fauzan, 25 Oct 2026)', () => {
     const hr = await svc.meetings(await svc.user('u-pwvsb-hr'));
     expect(hr.rows.every((r) => r.meeting.department === 'hr')).toBe(true);
     await expect(svc.addMinutes(await svc.user('u-cm-sasa'), 'mt-arsh-ops', 'x'.repeat(30))).rejects.toBeInstanceOf(AccessDenied);
-    const held = await svc.addMinutes(cmA, 'mt-arsh-ops', 'Night patrols improved.\nAction: Fix the gate lock (Site officer, by 2026-10-30)');
-    expect(held.summary!.actions).toEqual([{ text: 'Fix the gate lock', owner: 'Site officer', ownerId: null, due: '2026-10-30', done: false }]);
+    const held = await svc.addMinutes(
+      cmA,
+      'mt-arsh-ops',
+      'Night patrols improved.\nAction: Fix the gate lock (Site officer, by 2026-10-30)',
+    );
+    expect(held.summary!.actions).toEqual([
+      { text: 'Fix the gate lock', owner: 'Site officer', ownerId: null, due: '2026-10-30', done: false },
+    ]);
     expect(held.summary!.checkedBy).toBeNull();
     await expect(svc.checkMeetingSummary(cmA, 'mt-arsh-ops', {})).rejects.toBeInstanceOf(AccessDenied);
     const checked = await svc.checkMeetingSummary(doa, 'mt-arsh-ops', {});
@@ -1101,7 +1201,9 @@ describe('Meetings, minutes and deadlines (Fauzan, 25 Oct 2026)', () => {
 describe('service: workflows', () => {
   it('assigns a valid guard, writes audit, and refuses a blocked one', async () => {
     const { svc, ds } = fresh();
-    const target = ds.shifts.find((s) => s.companyId === 'co-sasa' && s.date === addDays(TODAY, 5) && !ds.sites.find((x) => x.id === s.siteId)!.armed)!;
+    const target = ds.shifts.find(
+      (s) => s.companyId === 'co-sasa' && s.date === addDays(TODAY, 5) && !ds.sites.find((x) => x.id === s.siteId)!.armed,
+    )!;
     // The company watches the roster; the site supervisor (or Operations) assigns (Fauzan, 23 Nov 2026).
     await expect(svc.assignShift(await svc.user('u-cm-sasa'), target.id, null)).rejects.toBeInstanceOf(AccessDenied);
     ds.users.find((x) => x.id === 'u-sv-sasa')!.siteIds.push(target.siteId);
@@ -1124,7 +1226,11 @@ describe('service: workflows', () => {
     const siteId = dev.siteIds[0];
     const site = ds.sites.find((s) => s.id === siteId)!;
     const person = ds.people.find(
-      (p) => p.companyId === 'co-sasa' && p.status === 'active' && p.faceEnrolledOn && !ds.attendance.some((a) => a.personId === p.id && !a.clockOut),
+      (p) =>
+        p.companyId === 'co-sasa' &&
+        p.status === 'active' &&
+        p.faceEnrolledOn &&
+        !ds.attendance.some((a) => a.personId === p.id && !a.clockOut),
     )!;
     const good = { score: 0.94, live: true };
     await expect(svc.clockIn(dev, { staffNo: 'SASA9999', face: good, lat: site.lat, lng: site.lng })).rejects.toBeInstanceOf(BadRequest);
@@ -1133,7 +1239,9 @@ describe('service: workflows', () => {
     expect(res.attendance.flags).not.toContain('FACE_NOT_MATCHED');
     expect(res.attendance.photo).toBe(true);
     expect(res.identityCaseRef).toBeNull();
-    await expect(svc.clockIn(dev, { staffNo: person.staffNo, face: good, lat: site.lat, lng: site.lng })).rejects.toThrow(/already clocked in/);
+    await expect(svc.clockIn(dev, { staffNo: person.staffNo, face: good, lat: site.lat, lng: site.lng })).rejects.toThrow(
+      /already clocked in/,
+    );
     const out = await svc.clockOut(dev, { staffNo: person.staffNo, face: good });
     expect(out.attendance.clockOut).toBe(NOW);
     expect(out.identityCaseRef).toBeNull();
@@ -1144,7 +1252,9 @@ describe('service: workflows', () => {
     const { svc, ds } = fresh();
     const dev = await svc.user('u-dev-sasa-001');
     const site = ds.sites.find((s) => s.id === dev.siteIds[0])!;
-    const free = ds.people.filter((p) => p.companyId === 'co-sasa' && p.status === 'active' && !ds.attendance.some((a) => a.personId === p.id && !a.clockOut));
+    const free = ds.people.filter(
+      (p) => p.companyId === 'co-sasa' && p.status === 'active' && !ds.attendance.some((a) => a.personId === p.id && !a.clockOut),
+    );
     const enrolled = free.find((p) => p.faceEnrolledOn)!;
     const res = await svc.clockIn(dev, { staffNo: enrolled.staffNo, face: { score: 0.41, live: true }, lat: site.lat, lng: site.lng });
     expect(res.attendance.flags).toContain('FACE_NOT_MATCHED');
@@ -1165,10 +1275,17 @@ describe('service: workflows', () => {
     const person = ds.people.find((p) => p.companyId === 'co-sasa' && p.status === 'active')!;
     const cp = ds.checkpoints.find((c) => c.siteId === dev.siteIds[0])!;
     const other = ds.checkpoints.find((c) => c.companyId === 'co-sasa' && c.siteId !== dev.siteIds[0])!;
-    const r = await svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: cp.tagCode, tagSerial: '04:A1:B2:C3' });
+    const r = await svc.scanCheckpoint(dev, {
+      staffNo: person.staffNo,
+      pin: demoPin(person.staffNo),
+      tagCode: cp.tagCode,
+      tagSerial: '04:A1:B2:C3',
+    });
     expect(r.scan.method).toBe('NFC');
     expect(r.scan.tagSerial).toBe('04:A1:B2:C3');
-    await expect(svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: other.tagCode })).rejects.toThrow(/does not belong/);
+    await expect(
+      svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: other.tagCode }),
+    ).rejects.toThrow(/does not belong/);
     await expect(svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: '0000', tagCode: cp.tagCode })).rejects.toBeInstanceOf(BadRequest);
   });
 
@@ -1299,10 +1416,15 @@ describe('service: workflows', () => {
     const rom = await svc.user('u-rom-central');
     // Seeded: Sasa cases waiting with the OM, the Regional OM and one escalated to the head of operations.
     expect((await svc.cases(rom, { waiting: 'me' })).some((c) => c.ladder?.level === 'ROM')).toBe(true);
-    const heads = [...(await svc.cases(await svc.user('u-ogm'), { waiting: 'me' })), ...(await svc.cases(await svc.user('u-opsdir'), { waiting: 'me' }))];
+    const heads = [
+      ...(await svc.cases(await svc.user('u-ogm'), { waiting: 'me' })),
+      ...(await svc.cases(await svc.user('u-opsdir'), { waiting: 'me' })),
+    ];
     expect(heads.some((c) => c.ladder?.level === 'HEAD')).toBe(true);
     let atPatrol = ds.cases[0];
-    for (const c of ds.cases.filter((x) => x.companyId === 'co-sasa' && x.level === 'PATROL' && x.status !== 'closed' && x.status !== 'resolved')) {
+    for (const c of ds.cases.filter(
+      (x) => x.companyId === 'co-sasa' && x.level === 'PATROL' && x.status !== 'closed' && x.status !== 'resolved',
+    )) {
       const d = await svc.caseDetail(om, c.id);
       if (d.ladder?.myLevel === 'OM' && d.case.ladder?.overdue) {
         atPatrol = c;
@@ -1321,7 +1443,14 @@ describe('service: workflows', () => {
     const dev = await svc.user('u-dev-sasa-001');
     const site = ds.sites.find((s) => s.id === dev.siteIds[0])!;
     const cm = await svc.user('u-cm-sasa');
-    const base = { companyId: 'co-sasa', siteId: site.id, type: 'COMPLAINT' as const, severity: 'P3' as const, title: 'Broken gate', description: '' };
+    const base = {
+      companyId: 'co-sasa',
+      siteId: site.id,
+      type: 'COMPLAINT' as const,
+      severity: 'P3' as const,
+      title: 'Broken gate',
+      description: '',
+    };
     await expect(svc.raiseCase(cm, base)).rejects.toThrow(/Add proof/);
     // A photo from the in-app camera counts, checked against the site.
     const photo = {
@@ -1364,11 +1493,26 @@ describe('service: workflows', () => {
   it('signs a guard report from the site device with a face check', async () => {
     const { svc } = fresh();
     const dev = await svc.user('u-dev-sasa-001');
-    const base = { companyId: 'co-sasa', siteId: dev.siteIds[0], type: 'COMPLAINT' as const, severity: 'P3' as const, title: 'Broken fence', description: '' };
+    const base = {
+      companyId: 'co-sasa',
+      siteId: dev.siteIds[0],
+      type: 'COMPLAINT' as const,
+      severity: 'P3' as const,
+      title: 'Broken fence',
+      description: '',
+    };
     await expect(svc.raiseCase(dev, { ...base, proof: [proof()] })).rejects.toThrow(/staff number/);
-    const ok = await svc.raiseCase(dev, { ...base, proof: [proof()], reporter: { staffNo: 'SASA0002', face: { score: 0.94, live: true } } });
+    const ok = await svc.raiseCase(dev, {
+      ...base,
+      proof: [proof()],
+      reporter: { staffNo: 'SASA0002', face: { score: 0.94, live: true } },
+    });
     expect(ok.reporter!.face).toBe('confirmed');
-    const bad = await svc.raiseCase(dev, { ...base, proof: [proof()], reporter: { staffNo: 'SASA0002', face: { score: 0.4, live: true } } });
+    const bad = await svc.raiseCase(dev, {
+      ...base,
+      proof: [proof()],
+      reporter: { staffNo: 'SASA0002', face: { score: 0.4, live: true } },
+    });
     expect(bad.reporter!.face).toBe('not_confirmed');
     expect(bad.events.at(-1)!.note).toMatch(/NOT confirmed/);
   });
@@ -1415,13 +1559,25 @@ describe('Guard profile and leave (Fauzan, 25 Oct 2026)', () => {
     const { svc, ds } = fresh();
     const dev = await svc.user('u-dev-sasa-001');
     const site = ds.sites.find((s) => s.id === dev.siteIds[0])!;
-    const g = ds.people.find((p) => p.companyId === 'co-sasa' && p.branchId === site.branchId && p.role === 'guard' && p.status === 'active')!;
-    const base = { staffNo: g.staffNo, face: { score: 0.93, live: true }, from: addDays(TODAY, 3), to: addDays(TODAY, 4), reason: 'Family wedding' };
+    const g = ds.people.find(
+      (p) => p.companyId === 'co-sasa' && p.branchId === site.branchId && p.role === 'guard' && p.status === 'active',
+    )!;
+    const base = {
+      staffNo: g.staffNo,
+      face: { score: 0.93, live: true },
+      from: addDays(TODAY, 3),
+      to: addDays(TODAY, 4),
+      reason: 'Family wedding',
+    };
     await expect(svc.requestLeave(dev, { ...base, kind: 'SICK' })).rejects.toThrow(/medical certificate/);
     // Insider abuse item 16: another guard's staff number with a face that does not match, or no face, is refused.
-    await expect(svc.requestLeave(dev, { ...base, face: { score: 0.2, live: true }, kind: 'ANNUAL' })).rejects.toThrow(/face was not confirmed/);
+    await expect(svc.requestLeave(dev, { ...base, face: { score: 0.2, live: true }, kind: 'ANNUAL' })).rejects.toThrow(
+      /face was not confirmed/,
+    );
     await expect(svc.requestLeave(dev, { ...base, face: null, kind: 'ANNUAL' })).rejects.toThrow(/face was not confirmed/);
-    expect((await svc.leaveRequests(await svc.user('u-fauzan'))).rows.some((r) => r.request.personId === g.id && r.request.from === base.from)).toBe(false);
+    expect(
+      (await svc.leaveRequests(await svc.user('u-fauzan'))).rows.some((r) => r.request.personId === g.id && r.request.from === base.from),
+    ).toBe(false);
     const q = await svc.requestLeave(dev, { ...base, kind: 'ANNUAL' });
     expect(q.status).toBe('pending');
     expect(q.days).toBe(2);
@@ -1452,7 +1608,9 @@ describe('Guard profile and leave (Fauzan, 25 Oct 2026)', () => {
     await expect(svc.decideLeave(await svc.user('u-rom-central'), office.id, true, '')).rejects.toBeInstanceOf(AccessDenied);
     // Fauzan, 3 Nov 2026: the Company Manager authorises first (licensed company staff); HR cannot act before that,
     // and a manager of another company cannot authorise.
-    const cm = ds.users.find((u) => u.role === 'company_manager' && u.companyIds.includes(office.companyId) && u.personId !== office.personId)!;
+    const cm = ds.users.find(
+      (u) => u.role === 'company_manager' && u.companyIds.includes(office.companyId) && u.personId !== office.personId,
+    )!;
     const otherCm = ds.users.find((u) => u.role === 'company_manager' && !u.companyIds.includes(office.companyId))!;
     await expect(svc.decideLeave(await svc.user('u-pwvsb-hr'), office.id, true, 'Cover arranged')).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.decideLeave(otherCm, office.id, true, 'Not mine')).rejects.toBeInstanceOf(AccessDenied);
@@ -1465,12 +1623,16 @@ describe('Guard profile and leave (Fauzan, 25 Oct 2026)', () => {
     expect((await svc.decideLeave(await svc.user('u-pwvsb-hr'), office.id, true, 'Cover arranged')).status).toBe('pending');
     expect((await svc.decideLeave(await svc.user('u-vchair'), office.id, true, 'Consent')).status).toBe('approved');
     const reason = ds.leaveRequests.find((q) => q.kind === 'ABSENCE_REASON' && q.status === 'pending')!;
-    const before = (await svc.attendanceIssues(['co-sasa'], reason.from, reason.from)).find((i) => i.personId === reason.personId && i.issue === 'NO_SHOW');
+    const before = (await svc.attendanceIssues(['co-sasa'], reason.from, reason.from)).find(
+      (i) => i.personId === reason.personId && i.issue === 'NO_SHOW',
+    );
     const p = ds.people.find((x) => x.id === reason.personId)!;
     const om = ds.users.find((u) => u.opsTier === 'om' && u.areaStates!.includes(ds.branches.find((b) => b.id === p.branchId)!.state))!;
     await svc.decideLeave(om, reason.id, true, 'MC checked');
     if (before?.open) {
-      const after = (await svc.attendanceIssues(['co-sasa'], reason.from, reason.from)).find((i) => i.shiftId === before.shiftId && i.issue === 'NO_SHOW')!;
+      const after = (await svc.attendanceIssues(['co-sasa'], reason.from, reason.from)).find(
+        (i) => i.shiftId === before.shiftId && i.issue === 'NO_SHOW',
+      )!;
       expect(after.open).toBe(false);
     }
   });
@@ -1546,7 +1708,15 @@ describe('Chief of Staff insurance section (Fauzan, 25 Oct 2026)', () => {
     expect(b.rows).toHaveLength(38);
     expect(b.tiles.unknown).toBe(35);
     const kinds = new Set(b.alerts.map((a) => `${a.tone}:${a.kind}`));
-    for (const k of ['crit:Premium', 'crit:Cover lapsed', 'crit:Claim', 'crit:Guarantee', 'crit:No cover', 'warn:Renewal', 'info:Guarantee'])
+    for (const k of [
+      'crit:Premium',
+      'crit:Cover lapsed',
+      'crit:Claim',
+      'crit:Guarantee',
+      'crit:No cover',
+      'warn:Renewal',
+      'info:Guarantee',
+    ])
       expect(kinds).toContain(k);
     const arsh = b.rows.find((r) => r.company.id === 'co-arsh');
     // Part W (14 Nov 2026): professional indemnity is required cover for every company (KDN renewal 2027 item 3.6).
@@ -1596,9 +1766,11 @@ describe('CMS management (Fauzan, 25 Oct 2026)', () => {
     expect(new Set(tomorrow.map((x) => x.start)).size).toBe(3);
     expect(tomorrow.filter((x) => x.post === 'MONITOR_OFFICER')).toHaveLength(6);
     // Today's shifts stay as rostered.
-    expect(ds.cmsShifts.filter((x) => x.date === TODAY && !x.cancelled).every((x) => x.end.slice(11, 16) === '19:00' || x.end.slice(11, 16) === '07:00')).toBe(
-      true,
-    );
+    expect(
+      ds.cmsShifts
+        .filter((x) => x.date === TODAY && !x.cancelled)
+        .every((x) => x.end.slice(11, 16) === '19:00' || x.end.slice(11, 16) === '07:00'),
+    ).toBe(true);
     expect(ds.audit.some((a) => a.action === 'arms.cms_settings')).toBe(true);
     const plan = await svc.planCmsRoster(arms, 7);
     expect(plan.added).toBe(7 * 3 * 3);
@@ -1610,7 +1782,9 @@ describe('CMS management (Fauzan, 25 Oct 2026)', () => {
     const b = await svc.cms(head);
     expect(b.callbacks.length).toBe(2);
     expect(b.callbacks.some((c) => c.late)).toBe(true);
-    expect(new Set(b.extensions.filter((x) => x.issue).map((x) => x.issue))).toEqual(new Set(['ring_mismatch', 'not_forwarding', 'offline', 'unknown']));
+    expect(new Set(b.extensions.filter((x) => x.issue).map((x) => x.issue))).toEqual(
+      new Set(['ring_mismatch', 'not_forwarding', 'offline', 'unknown']),
+    );
     await expect(svc.logCallback(head, b.callbacks[0].call.id, '')).rejects.toBeInstanceOf(BadRequest);
     await svc.logCallback(head, b.callbacks[0].call.id, 'Client asked for a relief guard; passed to Sasa ops');
     expect((await svc.cms(head)).callbacks.length).toBe(1);
@@ -1665,13 +1839,24 @@ describe('Attendance alerts to the PIC (Shahirah, 25 Oct 2026)', () => {
     const home = await svc.home(cm);
     expect(home.todo.some((t) => t.go.view === 'attendance' && t.tag.startsWith('Alert'))).toBe(true);
     // CMS can tell the guard, but that alone does not stop an absence alert.
-    await svc.followUpAttendance(await svc.user('u-cms-head'), { shiftId: ns.shiftId, issue: 'NO_SHOW', kind: 'STAFF_ALERTED', note: 'Called, no answer' });
+    await svc.followUpAttendance(await svc.user('u-cms-head'), {
+      shiftId: ns.shiftId,
+      issue: 'NO_SHOW',
+      kind: 'STAFF_ALERTED',
+      note: 'Called, no answer',
+    });
     let again = (await svc.attendanceAlerts(cm, 'co-sasa')).open.find((i) => i.key === ns.key)!;
     expect(again.repeating).toBe(true);
     expect(again.actions[0].byDesk).toBe('cms');
     // CMS cannot send a replacement or record discipline: the company decides.
     await expect(
-      svc.followUpAttendance(await svc.user('u-cms-head'), { shiftId: ns.shiftId, issue: 'NO_SHOW', kind: 'EXCUSED', proof: [proof()], note: 'MC' }),
+      svc.followUpAttendance(await svc.user('u-cms-head'), {
+        shiftId: ns.shiftId,
+        issue: 'NO_SHOW',
+        kind: 'EXCUSED',
+        proof: [proof()],
+        note: 'MC',
+      }),
     ).rejects.toBeInstanceOf(AccessDenied);
     // The company sees the alert but does not send the replacement: the site supervisor or Operations does (23 Nov 2026).
     ds.users.find((x) => x.id === 'u-sv-sasa')!.siteIds.push(ns.siteId);
@@ -1679,7 +1864,13 @@ describe('Attendance alerts to the PIC (Shahirah, 25 Oct 2026)', () => {
     const cands = await svc.candidates(sv, ns.shiftId!);
     const sub = cands.candidates.find((c) => !c.blocked && c.person.id !== ns.personId)!;
     await expect(
-      svc.followUpAttendance(cm, { shiftId: ns.shiftId, issue: 'NO_SHOW', kind: 'REPLACEMENT', note: 'Buffer guard', replacementPersonId: sub.person.id }),
+      svc.followUpAttendance(cm, {
+        shiftId: ns.shiftId,
+        issue: 'NO_SHOW',
+        kind: 'REPLACEMENT',
+        note: 'Buffer guard',
+        replacementPersonId: sub.person.id,
+      }),
     ).rejects.toBeInstanceOf(AccessDenied);
     const r = await svc.followUpAttendance(sv, {
       shiftId: ns.shiftId,
@@ -1703,7 +1894,14 @@ describe('Attendance alerts to the PIC (Shahirah, 25 Oct 2026)', () => {
     const cm = await svc.user('u-cm-sasa');
     const ns = (await svc.attendanceAlerts(cm, 'co-sasa')).open.find((i) => i.issue === 'NO_SHOW')!;
     await expect(
-      svc.followUpAttendance(cm, { shiftId: ns.shiftId, issue: 'NO_SHOW', kind: 'DISCIPLINE', proof: [proof()], note: '', discipline: 'VERBAL_WARNING' }),
+      svc.followUpAttendance(cm, {
+        shiftId: ns.shiftId,
+        issue: 'NO_SHOW',
+        kind: 'DISCIPLINE',
+        proof: [proof()],
+        note: '',
+        discipline: 'VERBAL_WARNING',
+      }),
     ).rejects.toBeInstanceOf(BadRequest);
     // Admin executives can contact the guard but not discipline.
     const ae = await svc.user('u-ae-arsh');
@@ -1736,14 +1934,22 @@ describe('Attendance alerts to the PIC (Shahirah, 25 Oct 2026)', () => {
     // Excusing an absence is operations follow-up (the site supervisor here); the company only watches it (23 Nov 2026).
     ds.users.find((x) => x.id === 'u-sv-sasa')!.siteIds.push(ns.siteId);
     const sv = await svc.user('u-sv-sasa');
-    await expect(svc.followUpAttendance(sv, { shiftId: ns.shiftId, issue: 'NO_SHOW', kind: 'EXCUSED', proof: [proof()], note: '' })).rejects.toBeInstanceOf(
-      BadRequest,
-    );
-    await svc.followUpAttendance(sv, { shiftId: ns.shiftId, issue: 'NO_SHOW', kind: 'EXCUSED', proof: [proof()], note: 'Medical certificate received' });
+    await expect(
+      svc.followUpAttendance(sv, { shiftId: ns.shiftId, issue: 'NO_SHOW', kind: 'EXCUSED', proof: [proof()], note: '' }),
+    ).rejects.toBeInstanceOf(BadRequest);
+    await svc.followUpAttendance(sv, {
+      shiftId: ns.shiftId,
+      issue: 'NO_SHOW',
+      kind: 'EXCUSED',
+      proof: [proof()],
+      note: 'Medical certificate received',
+    });
     expect((await svc.attendanceAlerts(cm, 'co-sasa')).open.some((i) => i.key === ns.key)).toBe(false);
     // Yesterday's seeded records show in the list; another company never sees them.
     expect(a.records.length).toBeGreaterThan(3);
-    expect((await svc.attendanceAlerts(await svc.user('u-cm-inas'), 'co-inas')).records.every((x) => x.record.companyId === 'co-inas')).toBe(true);
+    expect(
+      (await svc.attendanceAlerts(await svc.user('u-cm-inas'), 'co-inas')).records.every((x) => x.record.companyId === 'co-inas'),
+    ).toBe(true);
   });
 
   it('follows one group handbook for every guard and the Employment Act: heard first, inquiry before punishment', async () => {
@@ -1752,7 +1958,11 @@ describe('Attendance alerts to the PIC (Shahirah, 25 Oct 2026)', () => {
     const ns = (await svc.attendanceAlerts(cm, 'co-sasa')).absences.find((i) => i.issue === 'NO_SHOW')!;
     ds.users.find((x) => x.id === 'u-sv-sasa')!.siteIds.push(ns.siteId);
     const sv = await svc.user('u-sv-sasa');
-    const act = (u: typeof cm, discipline: 'VERBAL_WARNING' | 'FINAL_WARNING' | 'SHOW_CAUSE' | 'DOMESTIC_INQUIRY' | 'SUSPENSION' | 'DISMISSAL', extra = {}) =>
+    const act = (
+      u: typeof cm,
+      discipline: 'VERBAL_WARNING' | 'FINAL_WARNING' | 'SHOW_CAUSE' | 'DOMESTIC_INQUIRY' | 'SUSPENSION' | 'DISMISSAL',
+      extra = {},
+    ) =>
       svc.followUpAttendance(u, {
         shiftId: ns.shiftId,
         issue: 'NO_SHOW',
@@ -1790,16 +2000,36 @@ describe('Photo evidence and site visits (Fauzan, 25 Oct 2026)', () => {
     const before = ds.evidencePhotos.filter((p) => p.caseId === c.id).length;
     // No GPS, no photo; gallery files or anything that is not a camera image are refused.
     await expect(svc.addCasePhoto(cm, c.id, { image: jpeg(1), lat: null, lng: null })).rejects.toThrow(/geo-tagged/);
-    await expect(svc.addCasePhoto(cm, c.id, { image: 'https://example.com/x.jpg', lat: site.lat, lng: site.lng })).rejects.toBeInstanceOf(BadRequest);
-    const on = await svc.addCasePhoto(cm, c.id, { image: jpeg(1), lat: site.lat, lng: site.lng, accuracyM: 6, capturedAt: myt(TODAY, '10:28') });
+    await expect(svc.addCasePhoto(cm, c.id, { image: 'https://example.com/x.jpg', lat: site.lat, lng: site.lng })).rejects.toBeInstanceOf(
+      BadRequest,
+    );
+    const on = await svc.addCasePhoto(cm, c.id, {
+      image: jpeg(1),
+      lat: site.lat,
+      lng: site.lng,
+      accuracyM: 6,
+      capturedAt: myt(TODAY, '10:28'),
+    });
     expect(on.place).toBe('on_site');
     expect(on.receivedAt).toBe(NOW);
     expect(on.time).toBe('ok');
     expect(on.sha256).toHaveLength(64);
-    const away = await svc.addCasePhoto(cm, c.id, { image: jpeg(2), lat: site.lat + 0.02, lng: site.lng, accuracyM: 6, capturedAt: myt(TODAY, '09:00') });
+    const away = await svc.addCasePhoto(cm, c.id, {
+      image: jpeg(2),
+      lat: site.lat + 0.02,
+      lng: site.lng,
+      accuracyM: 6,
+      capturedAt: myt(TODAY, '09:00'),
+    });
     expect(away.place).toBe('away');
     expect(away.time).toBe('sent_later');
-    const weak = await svc.addCasePhoto(cm, c.id, { image: jpeg(3), lat: site.lat, lng: site.lng, accuracyM: 400, capturedAt: myt(TODAY, '10:45') });
+    const weak = await svc.addCasePhoto(cm, c.id, {
+      image: jpeg(3),
+      lat: site.lat,
+      lng: site.lng,
+      accuracyM: 400,
+      capturedAt: myt(TODAY, '10:45'),
+    });
     expect(weak.place).toBe('weak_gps');
     expect(weak.time).toBe('clock_wrong');
     await expect(svc.addCasePhoto(cm, c.id, { image: jpeg(1), lat: site.lat, lng: site.lng })).rejects.toThrow(/already attached/);
@@ -1808,7 +2038,9 @@ describe('Photo evidence and site visits (Fauzan, 25 Oct 2026)', () => {
     expect(d.case.events.filter((e) => e.action === 'photo')).toHaveLength(3);
     expect(ds.audit.at(-1)!.summary).toContain('SHA-256');
     // Another company cannot add evidence.
-    await expect(svc.addCasePhoto(await svc.user('u-cm-inas'), c.id, { image: jpeg(4), lat: site.lat, lng: site.lng })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.addCasePhoto(await svc.user('u-cm-inas'), c.id, { image: jpeg(4), lat: site.lat, lng: site.lng }),
+    ).rejects.toBeInstanceOf(AccessDenied);
   });
 
   it('checks a site visit in by GPS and closes it only with a photo and findings', async () => {
@@ -1823,7 +2055,9 @@ describe('Photo evidence and site visits (Fauzan, 25 Oct 2026)', () => {
     await expect(svc.startSiteVisit(sv, site.id, { lat: site.lat, lng: site.lng, purpose: 'Again' })).rejects.toThrow(/Close your open/);
     await expect(svc.closeSiteVisit(sv, v.id, 'All fine')).rejects.toThrow(/at least one photo/);
     await svc.addVisitPhoto(sv, v.id, { image: jpeg(9), lat: site.lat, lng: site.lng, accuracyM: 5 });
-    await expect(svc.addVisitPhoto(await svc.user('u-cm-sasa'), v.id, { image: jpeg(10), lat: site.lat, lng: site.lng })).rejects.toThrow(/Only the person/);
+    await expect(svc.addVisitPhoto(await svc.user('u-cm-sasa'), v.id, { image: jpeg(10), lat: site.lat, lng: site.lng })).rejects.toThrow(
+      /Only the person/,
+    );
     const closed = await svc.closeSiteVisit(sv, v.id, 'Guard alert, logbook complete');
     expect(closed.status).toBe('closed');
     const list = await svc.siteVisits(sv, site.id);
@@ -1831,9 +2065,9 @@ describe('Photo evidence and site visits (Fauzan, 25 Oct 2026)', () => {
     // The seeded visit checked in 1.3 km away is flagged, not hidden.
     expect(ds.siteVisits.some((x) => x.place === 'away')).toBe(true);
     // PWVSB operations may visit with a grant; HR may not.
-    await expect(svc.startSiteVisit(await svc.user('u-pwvsb-hr'), site.id, { lat: site.lat, lng: site.lng, purpose: 'Look' })).rejects.toBeInstanceOf(
-      AccessDenied,
-    );
+    await expect(
+      svc.startSiteVisit(await svc.user('u-pwvsb-hr'), site.id, { lat: site.lat, lng: site.lng, purpose: 'Look' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
   });
 });
 
@@ -1871,7 +2105,15 @@ describe("Guard's own view (Fauzan, 25 Oct 2026)", () => {
       () => svc.attendance(me, 'co-sasa', TODAY),
       () => svc.attendanceAlerts(me, 'co-sasa'),
       () => svc.regionalOps(me),
-      () => svc.requestLeave(me, { personId: me.personId!, kind: 'ANNUAL', from: addDays(TODAY, 5), to: addDays(TODAY, 5), reason: 'Trip home', proof: [] }),
+      () =>
+        svc.requestLeave(me, {
+          personId: me.personId!,
+          kind: 'ANNUAL',
+          from: addDays(TODAY, 5),
+          to: addDays(TODAY, 5),
+          reason: 'Trip home',
+          proof: [],
+        }),
     ];
     for (const f of denied) await expect(f()).rejects.toThrow();
     expect((await svc.leaveRequests(me)).rows).toHaveLength(0);
@@ -1895,12 +2137,24 @@ describe("Guard's own view (Fauzan, 25 Oct 2026)", () => {
     }
     // Central staff ask for their own leave; HR decides; nobody decides their own.
     const doa = await svc.user('u-pwvsb-doa');
-    const q = await svc.requestLeave(doa, { personId: doa.personId!, kind: 'ANNUAL', from: addDays(TODAY, 10), to: addDays(TODAY, 11), reason: 'Family trip' });
+    const q = await svc.requestLeave(doa, {
+      personId: doa.personId!,
+      kind: 'ANNUAL',
+      from: addDays(TODAY, 10),
+      to: addDays(TODAY, 11),
+      reason: 'Family trip',
+    });
     expect(q.companyId).toBe('pwvsb');
     const hr = await svc.user('u-pwvsb-hr');
     expect((await svc.leaveRequests(hr)).rows.some((r) => r.request.id === q.id && r.canDecide)).toBe(true);
     await expect(svc.decideLeave(hr, q.id, true, 'OK')).resolves.toBeDefined();
-    const own = await svc.requestLeave(hr, { personId: hr.personId!, kind: 'ANNUAL', from: addDays(TODAY, 14), to: addDays(TODAY, 14), reason: 'Errand' });
+    const own = await svc.requestLeave(hr, {
+      personId: hr.personId!,
+      kind: 'ANNUAL',
+      from: addDays(TODAY, 14),
+      to: addDays(TODAY, 14),
+      reason: 'Errand',
+    });
     await expect(svc.decideLeave(hr, own.id, true, '')).rejects.toBeInstanceOf(AccessDenied);
     // Another person's record stays closed.
     await expect(svc.guardProfile(doa, hr.personId!)).rejects.toThrow();
@@ -1991,17 +2245,23 @@ describe('Staff clock (Fauzan, 26 Oct 2026)', () => {
     const ae = await svc.user('u-cm-inas');
     expect((await svc.myStaffClock(await svc.user('u-guard-sasa-1'))).allowed).toBe(false);
     await expect(svc.staffPing(ae, { lat: 3.0567, lng: 101.5851, accuracyM: 10 })).rejects.toThrow(/only while you are clocked in/);
-    await expect(svc.staffClockIn(ae, { image: 'x', capturedAt: NOW, lat: 3, lng: 101, accuracyM: 5, face: null })).rejects.toThrow(/camera/);
+    await expect(svc.staffClockIn(ae, { image: 'x', capturedAt: NOW, lat: 3, lng: 101, accuracyM: 5, face: null })).rejects.toThrow(
+      /camera/,
+    );
     const rec = await svc.staffClockIn(ae, { image: img, capturedAt: NOW, lat: 3.0568, lng: 101.5851, accuracyM: 8, face: null });
     expect(rec.flags).toEqual(['PHOTO_ONLY']);
     expect(rec.in.distanceM).toBeLessThan(200);
     // P93: clocking in again returns the open clock instead of an error.
-    expect((await svc.staffClockIn(ae, { image: img, capturedAt: NOW, lat: null, lng: null, accuracyM: null, face: null })).id).toBe(rec.id);
+    expect((await svc.staffClockIn(ae, { image: img, capturedAt: NOW, lat: null, lng: null, accuracyM: null, face: null })).id).toBe(
+      rec.id,
+    );
     const mine = await svc.myStaffClock(ae);
     expect(mine.open!.id).toBe(rec.id);
     expect(mine.state).toBe('tracked');
     // Insider abuse item 13: a clock photo is used once; the same picture again is refused.
-    await expect(svc.staffClockOut(ae, { image: img, capturedAt: NOW, lat: null, lng: null, accuracyM: null, face: null })).rejects.toThrow(/already used/);
+    await expect(svc.staffClockOut(ae, { image: img, capturedAt: NOW, lat: null, lng: null, accuracyM: null, face: null })).rejects.toThrow(
+      /already used/,
+    );
     const out = await svc.staffClockOut(ae, { image: img + 'Zg', capturedAt: NOW, lat: null, lng: null, accuracyM: null, face: null });
     expect(out.flags).toContain('NO_GPS');
     await expect(svc.staffPing(ae, { lat: 3, lng: 101, accuracyM: 10 })).rejects.toThrow(/only while/);
@@ -2029,16 +2289,19 @@ describe('SOCSO claims (Fauzan, 26 Oct 2026)', () => {
   it('picks the case from the four questions and works out the deadlines and MC pay', () => {
     expect(socsoTriage({ onDuty: true, commuting: false, outsideWorkInMalaysia: false, illness: false }, 'MY').type).toBe('WORK_ACCIDENT');
     expect(socsoTriage({ onDuty: false, commuting: false, outsideWorkInMalaysia: false, illness: true }, 'NP').advice).toMatch(/RM200/);
-    expect(socsoTriage({ onDuty: false, commuting: false, outsideWorkInMalaysia: false, illness: true, permanent: true }, 'MY').type).toBe('INVALIDITY');
+    expect(socsoTriage({ onDuty: false, commuting: false, outsideWorkInMalaysia: false, illness: true, permanent: true }, 'MY').type).toBe(
+      'INVALIDITY',
+    );
     expect(socsoForm34Clock({ toldAt: myt(TODAY, '08:00'), reportedAt: null }, myt(addDays(TODAY, 1), '09:00')).state).toBe('reminder');
     expect(socsoForm34Clock({ toldAt: myt(TODAY, '08:00'), reportedAt: null }, myt(addDays(TODAY, 2), '09:00')).state).toBe('overdue');
     const mcs = [{ from: TODAY, to: addDays(TODAY, 1), docId: null }];
     expect(socsoPayrollTreatment({ mcs, status: 'REPORTED', decision: null }).treatment).toBe('sick_leave');
     const long = [{ from: TODAY, to: addDays(TODAY, 4), docId: null }];
     expect(socsoPayrollTreatment({ mcs: long, status: 'REPORTED', decision: null }).treatment).toBe('held');
-    expect(socsoPayrollTreatment({ mcs: long, status: 'APPROVED', decision: { outcome: 'APPROVED', on: TODAY, note: 'ok', by: 'HR' } }).treatment).toBe(
-      'perkeso',
-    );
+    expect(
+      socsoPayrollTreatment({ mcs: long, status: 'APPROVED', decision: { outcome: 'APPROVED', on: TODAY, note: 'ok', by: 'HR' } })
+        .treatment,
+    ).toBe('perkeso');
     expect(socsoDocItems('COMMUTING', 'NP').map((i) => i.id)).toEqual(expect.arrayContaining(['POLICE', 'SKETCH', 'ID']));
   });
 
@@ -2121,7 +2384,11 @@ describe('SOCSO claims (Fauzan, 26 Oct 2026)', () => {
     // An opted-out Malaysian is not covered for an accident outside work.
     const out = ds.people.find((p) => p.lindungOptOut === true)!;
     await expect(
-      svc.startSocsoClaim(await svc.user('u-cm-sasa'), out.id, { ...input, type: 'NON_WORK_ACCIDENT', description: 'Road accident on a rest day in Klang.' }),
+      svc.startSocsoClaim(await svc.user('u-cm-sasa'), out.id, {
+        ...input,
+        type: 'NON_WORK_ACCIDENT',
+        description: 'Road accident on a rest day in Klang.',
+      }),
     ).rejects.toThrow(/opted out of LINDUNG/);
   });
 });
@@ -2191,13 +2458,17 @@ describe('Foreign Worker Management (Fauzan, 26 Oct 2026)', () => {
     const om = await svc.user(t.omUserId!);
     expect(om.opsTier).toBe('om');
     expect(om.areaStates).toContain(ds.branches.find((b) => b.id === np.branchId)!.state);
-    await expect(svc.createFwmTask(om, np.id, { kind: 'FOMEMA', what: 'Bring for FOMEMA', place: 'Klang', dueOn: TODAY })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.createFwmTask(om, np.id, { kind: 'FOMEMA', what: 'Bring for FOMEMA', place: 'Klang', dueOn: TODAY }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.doneFwmTask(om, t.id, 'Done', [])).rejects.toThrow(/proof/);
     await svc.doneFwmTask(om, t.id, 'Endorsed', [proof()]);
     await expect(svc.reviewFwmTask(fwm, t.id, false, 'no')).rejects.toThrow(/why/);
     const back = await svc.reviewFwmTask(fwm, t.id, false, 'Slip is unreadable, scan again');
     expect(back.status).toBe('returned');
-    await svc.doneFwmTask(om, t.id, 'Rescanned', [{ ...proof(), name: 'slip2.pdf', data: 'data:application/pdf;base64,' + btoa('%PDF-1.1 slip 2') }]);
+    await svc.doneFwmTask(om, t.id, 'Rescanned', [
+      { ...proof(), name: 'slip2.pdf', data: 'data:application/pdf;base64,' + btoa('%PDF-1.1 slip 2') },
+    ]);
     expect((await svc.reviewFwmTask(fwm, t.id, true, 'ok')).status).toBe('accepted');
     const omBoard = await svc.fwmBoard(om);
     expect(omBoard.items).toEqual([]);
@@ -2303,15 +2574,21 @@ describe('Hostel bills and utility excess (Fauzan, 26 Oct 2026)', () => {
     const month = addDays(TODAY, 40).slice(0, 7);
     const hostel = ds.hostels[0];
     for (const s of ds.hostelStays) s.to = null;
-    const { charges } = await svc.addHostelBill(cm, { hostelId: hostel.id, kind: 'ELECTRICITY', period: month, amount: 280, dueOn: addDays(TODAY, 60) }, [
-      proof(),
-    ]);
+    const { charges } = await svc.addHostelBill(
+      cm,
+      { hostelId: hostel.id, kind: 'ELECTRICITY', period: month, amount: 280, dueOn: addDays(TODAY, 60) },
+      [proof()],
+    );
     expect(charges).toHaveLength(8);
     expect(charges[0].excess).toBe(40);
     expect(charges[0].share).toBe(5);
     // The count never resets: the seed has 3 earlier excesses, so this is the 4th.
     expect(charges[0].count).toBe(4);
-    const water = await svc.addHostelBill(cm, { hostelId: hostel.id, kind: 'WATER', period: month, amount: 150, dueOn: addDays(TODAY, 60) }, [proof()]);
+    const water = await svc.addHostelBill(
+      cm,
+      { hostelId: hostel.id, kind: 'WATER', period: month, amount: 150, dueOn: addDays(TODAY, 60) },
+      [proof()],
+    );
     expect(water.charges).toHaveLength(0);
     // The seeded 3rd excess: deduction only where the clause is on file.
     const third = ds.utilityCharges.filter((c) => c.count === 3);
@@ -2341,9 +2618,9 @@ describe('Staff claims (Fauzan, 26 Oct 2026)', () => {
   it('caps medical with dental at RM1,000 a year, keeps the check-up separate, and refuses guards', async () => {
     const { svc } = fresh();
     const cm = await svc.user('u-cm-inas');
-    await expect(svc.submitStaffClaim(await svc.user('u-guard-sasa-1'), { kind: 'MEDICAL', date: TODAY, amount: 50 }, [proof()])).rejects.toThrow(
-      /office and management staff/,
-    );
+    await expect(
+      svc.submitStaffClaim(await svc.user('u-guard-sasa-1'), { kind: 'MEDICAL', date: TODAY, amount: 50 }, [proof()]),
+    ).rejects.toThrow(/office and management staff/);
     await expect(svc.submitStaffClaim(cm, { kind: 'MEDICAL', date: TODAY, amount: 50 }, [])).rejects.toThrow(/receipt/);
     await svc.submitStaffClaim(cm, { kind: 'MEDICAL', date: TODAY, amount: 700 }, [proof()]);
     const dental = await svc.submitStaffClaim(cm, { kind: 'DENTAL', date: TODAY, amount: 500 }, [proof()]);
@@ -2372,7 +2649,9 @@ describe('Staff claims (Fauzan, 26 Oct 2026)', () => {
     await expect(svc.setClaimRate(hr, TODAY.slice(0, 7), 'CAR', 0.6)).rejects.toBeInstanceOf(AccessDenied);
     await svc.setClaimRate(cos, TODAY.slice(0, 7), 'CAR', 0.6);
     expect((await svc.staffClaims(cos)).missingRates).toEqual(['MOTORCYCLE', 'COMPANY_CAR']);
-    await expect(svc.submitStaffClaim(cm, { kind: 'TRAVEL', date: TODAY, travel: { ...trip, valet: true } }, [proof()])).rejects.toThrow(/Valet/);
+    await expect(svc.submitStaffClaim(cm, { kind: 'TRAVEL', date: TODAY, travel: { ...trip, valet: true } }, [proof()])).rejects.toThrow(
+      /Valet/,
+    );
     // About 50 km out from the clock-in point: system km = 2 x 50 x 1.3 = about 130.
     await svc.staffClockIn(cm, { image: img, capturedAt: NOW, lat: 3.0568, lng: 101.5851, accuracyM: 8, face: null });
     clock = addMinutes(NOW, 90);
@@ -2383,7 +2662,11 @@ describe('Staff claims (Fauzan, 26 Oct 2026)', () => {
     expect(ok.travel!.food).toBe(0);
     expect(ok.allowed).toBe(Math.round((130 * 0.6 + 12 + 5) * 100) / 100);
     // Over 10% off and not pre-approved: the Chief of Staff first, then HR.
-    const far = await svc.submitStaffClaim(cm, { kind: 'TRAVEL', date: TODAY, travel: { ...trip, destination: 'Port Dickson', tripId: null, kmClaimed: 200 } }, [proof()]);
+    const far = await svc.submitStaffClaim(
+      cm,
+      { kind: 'TRAVEL', date: TODAY, travel: { ...trip, destination: 'Port Dickson', tripId: null, kmClaimed: 200 } },
+      [proof()],
+    );
     expect(far.travel!.cosReasons).toHaveLength(2);
     expect(far.travel!.food).toBe(25);
     await expect(svc.hrDecideClaim(hr, far.id, true, 'ok')).rejects.toThrow(/Chief of Staff/);
@@ -2402,7 +2685,11 @@ describe('Staff claims (Fauzan, 26 Oct 2026)', () => {
     // Overnight: RM50 a night instead of RM25, hotel capped at RM200 a night.
     const night = await svc.submitStaffClaim(
       cm,
-      { kind: 'TRAVEL', date: TODAY, travel: { ...trip, destination: 'Melaka', tripId: null, kmClaimed: 130, overnightNights: 2, hotel: 500 } },
+      {
+        kind: 'TRAVEL',
+        date: TODAY,
+        travel: { ...trip, destination: 'Melaka', tripId: null, kmClaimed: 130, overnightNights: 2, hotel: 500 },
+      },
       [proof()],
     );
     expect(night.travel!.food).toBe(100);
@@ -2489,7 +2776,11 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     await svc.pdpaStep(officer, late.id, 'subjects', 'Letters sent', [proof()]);
     // The breach register needs the data involved and the cause before closing (PDPA-BREACH-REGISTER, 5 Nov 2026).
     await expect(svc.pdpaStep(officer, late.id, 'close', 'Phone wiped remotely; access reset.')).rejects.toThrow(/breach register details/);
-    await svc.pdpaBreachDetails(officer, late.id, { dataKinds: 'Guard files: names, IC numbers', cause: 'Admin phone lost', remedy: 'Remote wipe' });
+    await svc.pdpaBreachDetails(officer, late.id, {
+      dataKinds: 'Guard files: names, IC numbers',
+      cause: 'Admin phone lost',
+      remedy: 'Remote wipe',
+    });
     await svc.pdpaStep(officer, late.id, 'close', 'Phone wiped remotely; access reset.');
     expect((await svc.pdpaDocs(officer, late.id)).length).toBe(2);
     // Client consent: advise first, then the signed consent.
@@ -2565,7 +2856,11 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     const after = (await svc.fleetBoard(head)).board.find((v) => v.id === 'veh-sasa-1')!;
     expect(after.reminders!.map((r) => r.what)).toEqual(['Insurance due']);
     // Staff ask for a vehicle; a clash with an approved booking is refused.
-    const mine = await svc.requestVehicle(cm, { purpose: 'Tender submission', from: addMinutes(NOW, 60 * 21), to: addMinutes(NOW, 60 * 22) });
+    const mine = await svc.requestVehicle(cm, {
+      purpose: 'Tender submission',
+      from: addMinutes(NOW, 60 * 21),
+      to: addMinutes(NOW, 60 * 22),
+    });
     await expect(svc.decideVehicleRequest(head, mine.id, true, 'veh-pwvsb-1', 'ok')).resolves.toBeTruthy();
     const other = await svc.requestVehicle(cm, { purpose: 'Bank', from: addMinutes(NOW, 60 * 21.5), to: addMinutes(NOW, 60 * 23) });
     await expect(svc.decideVehicleRequest(head, other.id, true, 'veh-pwvsb-1', 'ok')).rejects.toThrow(/already booked/);
@@ -2615,7 +2910,15 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     await svc.saveProductCert(
       officer,
       'prod-bodycam',
-      { certId: 'c4', body: 'MCMC', scheme: 'via SIRIM QAS', ref: 'RAXX/12', status: 'valid', expiresOn: '2028-01-01', procedure: 'Renew via SIRIM QAS' },
+      {
+        certId: 'c4',
+        body: 'MCMC',
+        scheme: 'via SIRIM QAS',
+        ref: 'RAXX/12',
+        status: 'valid',
+        expiresOn: '2028-01-01',
+        procedure: 'Renew via SIRIM QAS',
+      },
       [proof()],
     );
     const p = await svc.productBoard(officer);
@@ -2659,20 +2962,27 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     const acct = (await svc.clientBoard(om)).accounts.find((a) => a.stage === 'onboarding')!;
     expect(acct).toBeTruthy();
     await expect(svc.clientContact(cm, acct.id, 'visit', 'Met the PIC')).rejects.toBeInstanceOf(AccessDenied);
-    for (const s of acct.onboarding.filter((x) => !x.doneAt && x.key !== 'pdpa')) await svc.clientStep(om, acct.id, 'onboarding', s.key, 'Done', [proof()]);
+    for (const s of acct.onboarding.filter((x) => !x.doneAt && x.key !== 'pdpa'))
+      await svc.clientStep(om, acct.id, 'onboarding', s.key, 'Done', [proof()]);
     // B3 (Fauzan, 23 Nov 2026): only the PDPA officer closes the client's PDPA step.
     if (acct.onboarding.some((x) => x.key === 'pdpa' && !x.doneAt)) {
       await expect(svc.clientStep(om, acct.id, 'onboarding', 'pdpa', 'Done', [proof()])).rejects.toThrow(/PDPA officer/);
-      await svc.pdpaOfficer.clientStepDone(await svc.user('u-pdpa'), { accountId: acct.id, note: 'No camera or tracker at this client (synthetic)' });
+      await svc.pdpaOfficer.clientStepDone(await svc.user('u-pdpa'), {
+        accountId: acct.id,
+        note: 'No camera or tracker at this client (synthetic)',
+      });
     }
     expect((await svc.clientBoard(om)).accounts.find((a) => a.id === acct.id)!.stage).toBe('active');
     await expect(svc.clientRating(om, acct.id, 2, '', { from: 'Synthetic PIC', via: 'meeting' })).rejects.toThrow(/unhappy/);
     await svc.clientRating(om, acct.id, 2, 'Late shift change', { from: 'Synthetic PIC', via: 'meeting' });
-    expect((await svc.clientBoard(coo)).accounts.find((a) => a.id === acct.id)!.issues.some((i) => /Unhappy client/.test(i.what))).toBe(true);
+    expect((await svc.clientBoard(coo)).accounts.find((a) => a.id === acct.id)!.issues.some((i) => /Unhappy client/.test(i.what))).toBe(
+      true,
+    );
     // Offboarding: the notice needs the paper; all steps done ends the account.
     await svc.startOffboarding(om, acct.id, 'Contract not renewed');
     await expect(svc.clientStep(om, acct.id, 'offboarding', 'notice', '')).rejects.toThrow(/Attach the signed paper/);
-    for (const k of ['notice', 'handover', 'equipment', 'redeploy', 'final_bill']) await svc.clientStep(om, acct.id, 'offboarding', k, 'Done', [proof()]);
+    for (const k of ['notice', 'handover', 'equipment', 'redeploy', 'final_bill'])
+      await svc.clientStep(om, acct.id, 'offboarding', k, 'Done', [proof()]);
     expect((await svc.clientBoard(coo)).accounts.find((a) => a.id === acct.id)!.stage).toBe('ended');
     // Invoices are recorded with proof by the 10th; a missing one is flagged (Fauzan, 26 Oct 2026).
     // Every invoice goes by hand and by email, plus the client's system when needed, each with proof.
@@ -2685,7 +2995,9 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     await expect(svc.clientInvoice(cm, noInv.id, '2026-09', 'portal', 12000, [proof()])).rejects.toThrow(/no invoicing system/);
     // Audit fix 2 (Fauzan, 1 Dec 2026, OPS-7): the invoice waits for the client's signed slip, or the COO's go with a reason;
     // after the 10th the missing slip is on the company manager's to-do by name.
-    await expect(svc.clientInvoice(cm, noInv.id, '2026-09', 'email', 12000, [proof()])).rejects.toThrow(/signed slip for 2026-09 is not uploaded/);
+    await expect(svc.clientInvoice(cm, noInv.id, '2026-09', 'email', 12000, [proof()])).rejects.toThrow(
+      /signed slip for 2026-09 is not uploaded/,
+    );
     const slipTodo = (await svc.home(cm)).todo.filter((t) => t.tag === 'Client slip' && t.title.startsWith(noInv.name));
     expect(slipTodo).toHaveLength(1);
     expect(slipTodo[0].detail).toContain(cm.name);
@@ -2700,20 +3012,41 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     expect(half.issues.find((i) => /invoice/.test(i.what))!.what).toMatch(/not sent by hand \(/);
     await svc.setInvoicePortal(cm, noInv.id, 'ePerolehan');
     await svc.clientInvoice(cm, noInv.id, '2026-09', 'hand', null, [proof()]);
-    expect((await svc.clientBoard(cm)).accounts.find((a) => a.id === noInv.id)!.issues.find((i) => /invoice/.test(i.what))!.what).toMatch(/in ePerolehan/);
+    expect((await svc.clientBoard(cm)).accounts.find((a) => a.id === noInv.id)!.issues.find((i) => /invoice/.test(i.what))!.what).toMatch(
+      /in ePerolehan/,
+    );
     await svc.clientInvoice(cm, noInv.id, '2026-09', 'portal', null, [proof()]);
     expect((await svc.clientBoard(cm)).accounts.find((a) => a.id === noInv.id)!.issues.some((i) => /invoice/.test(i.what))).toBe(false);
     // The client's signed acknowledgement of the month's work, with their comment, by the 10th (Fauzan, 4 Nov 2026).
-    const ackDue = (id: string) => svc.clientBoard(cm).then((b) => b.accounts.find((a) => a.id === id)!.issues.filter((i) => /acknowledgement and comment/.test(i.what)));
-    expect((await ackDue(noInv.id)).map((i) => i.what)).toEqual(["2026-09 client's signed acknowledgement and comment on the work not uploaded (due by the 10th)"]);
-    const wa = { period: '2026-09', signedOn: '2026-10-03', signer: 'Synthetic school head', outcome: 'satisfied' as const, comment: 'Good work', action: '', proof: [proof()] };
+    const ackDue = (id: string) =>
+      svc
+        .clientBoard(cm)
+        .then((b) => b.accounts.find((a) => a.id === id)!.issues.filter((i) => /acknowledgement and comment/.test(i.what)));
+    expect((await ackDue(noInv.id)).map((i) => i.what)).toEqual([
+      "2026-09 client's signed acknowledgement and comment on the work not uploaded (due by the 10th)",
+    ]);
+    const wa = {
+      period: '2026-09',
+      signedOn: '2026-10-03',
+      signer: 'Synthetic school head',
+      outcome: 'satisfied' as const,
+      comment: 'Good work',
+      action: '',
+      proof: [proof()],
+    };
     await expect(svc.clientWorkAck(cm, noInv.id, { ...wa, comment: '' })).rejects.toThrow(/comment/);
     await expect(svc.clientWorkAck(cm, noInv.id, { ...wa, proof: [] })).rejects.toThrow(/signed acknowledgement/);
     await expect(svc.clientWorkAck(cm, noInv.id, { ...wa, period: '2026-10' })).rejects.toThrow(/finished month/);
-    await expect(svc.clientWorkAck(cm, noInv.id, { ...wa, outcome: 'complaints', comment: 'Grass edges left' })).rejects.toThrow(/done about the complaint/);
+    await expect(svc.clientWorkAck(cm, noInv.id, { ...wa, outcome: 'complaints', comment: 'Grass edges left' })).rejects.toThrow(
+      /done about the complaint/,
+    );
     await svc.clientWorkAck(cm, noInv.id, { ...wa, outcome: 'complaints', comment: 'Grass edges left', action: 'Redo edges by 6 Nov' });
     expect(await ackDue(noInv.id)).toEqual([]);
-    expect((await svc.clientBoard(cm)).accounts.find((a) => a.id === noInv.id)!.issues.some((i) => /complained about the work: Grass edges left/.test(i.what))).toBe(true);
+    expect(
+      (await svc.clientBoard(cm)).accounts
+        .find((a) => a.id === noInv.id)!
+        .issues.some((i) => /complained about the work: Grass edges left/.test(i.what)),
+    ).toBe(true);
     await expect(svc.clientWorkAck(cm, noInv.id, wa)).rejects.toThrow(/already recorded/);
     // Billing can be recorded by the company manager of that company.
     const inas = mine.accounts.find((a) => a.stage === 'active')!;
@@ -2728,7 +3061,12 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     const dcos = await svc.user('u-dcos');
     const coo = await svc.user('u-coo');
     // The OM's monthly claim goes straight to the COO.
-    const claim = await svc.saveExpense(om, { kind: 'OPS_CLAIM', companyId: 'co-sasa', period: '2026-08', lines: [{ item: 'Fuel', amount: 100 }] });
+    const claim = await svc.saveExpense(om, {
+      kind: 'OPS_CLAIM',
+      companyId: 'co-sasa',
+      period: '2026-08',
+      lines: [{ item: 'Fuel', amount: 100 }],
+    });
     await expect(svc.submitExpense(om, claim.id)).rejects.toThrow(/Attach/);
     await svc.saveExpense(
       om,
@@ -2753,12 +3091,18 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     // Every approval carries a reason (Fauzan, 31 Oct 2026).
     await expect(svc.decideExpense(coo, claim.id, 'approve', '  ')).rejects.toThrow(/reason/);
     expect((await svc.decideExpense(coo, claim.id, 'approve', 'Receipts match')).status).toBe('approved');
-    await expect(svc.saveExpense(cm, { kind: 'OPS_CLAIM', companyId: 'co-sasa', period: '2026-08', lines: [{ item: 'X', amount: 1 }] })).rejects.toBeInstanceOf(
-      AccessDenied,
-    );
+    await expect(
+      svc.saveExpense(cm, { kind: 'OPS_CLAIM', companyId: 'co-sasa', period: '2026-08', lines: [{ item: 'X', amount: 1 }] }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     // Office supplies: confirm not IT or assets; CoS approves, then the COO.
     await expect(
-      svc.saveExpense(cm, { kind: 'OFFICE', companyId: 'co-sasa', period: '2026-10', category: 'SUPPLIES', lines: [{ item: 'Pens', amount: 30 }] }),
+      svc.saveExpense(cm, {
+        kind: 'OFFICE',
+        companyId: 'co-sasa',
+        period: '2026-10',
+        category: 'SUPPLIES',
+        lines: [{ item: 'Pens', amount: 30 }],
+      }),
     ).rejects.toThrow(/not IT or asset/);
     const off = await svc.saveExpense(
       cm,
@@ -2878,7 +3222,8 @@ describe('Asset Management (Fauzan, 26 Oct 2026)', () => {
     expect(b.internal.some((u) => u.tenant === 'PWVSB group office')).toBe(true);
     expect(b.arrears.every((a) => a.owed > 0)).toBe(true);
     expect(b.monthly.length).toBe(6);
-    for (const id of ['u-asset-dir', 'u-finance-am', 'u-coo', 'u-cos']) expect((await svc.amBoard(await svc.user(id))).kpis.units).toBe(450);
+    for (const id of ['u-asset-dir', 'u-finance-am', 'u-coo', 'u-cos'])
+      expect((await svc.amBoard(await svc.user(id))).kpis.units).toBe(450);
     for (const id of ['u-cm-sasa', 'u-ae-arsh', 'u-pwvsb-doa', 'u-pwvsb-hr', 'u-fwm-mgr', 'u-guard-sasa-1'])
       await expect(svc.amBoard(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
   });
@@ -2938,7 +3283,11 @@ describe('Staff payroll (Fauzan, 27 Oct 2026)', () => {
     expect(Math.abs(dr - cr)).toBeLessThan(0.05);
     // Fauzan, 23 Nov 2026 (Finance D2): another Finance person prepares the payout before the team leader records it paid.
     const de = await svc.user('u-fin-t1-de1');
-    await svc.financePayouts.prepare(de, { source: 'staff_pay', sourceId: id('pwvsb'), bankId: (await svc.financePayouts.view(de, 'pwvsb')).banks[0].id });
+    await svc.financePayouts.prepare(de, {
+      source: 'staff_pay',
+      sourceId: id('pwvsb'),
+      bankId: (await svc.financePayouts.view(de, 'pwvsb')).banks[0].id,
+    });
     await expect(svc.staffPayStep(fin, id('pwvsb'), 'pay', { bankRef: 'X1' })).rejects.toThrow(/PCB/);
     const paid = await svc.staffPayStep(fin, id('pwvsb'), 'pay', { bankRef: 'M2U-TEST-1', pcbChecked: true });
     expect(paid.stage).toBe('paid');
@@ -2951,10 +3300,15 @@ describe('Staff payroll (Fauzan, 27 Oct 2026)', () => {
     await expect(svc.staffPayStep(hr, id('co-inas'), 'submit')).rejects.toThrow(/salary account/);
     // HR enters the PCB from LHDN's calculator in a draft only.
     const line = (await svc.staffPayRun(hr, id('co-sasa'))).run.lines[0];
-    const fixed = await svc.setStaffPayLine(hr, id('co-sasa'), line.personId, { pcb: 55, extra: [{ label: 'Festive bonus', amount: 500 }] });
+    const fixed = await svc.setStaffPayLine(hr, id('co-sasa'), line.personId, {
+      pcb: 55,
+      extra: [{ label: 'Festive bonus', amount: 500 }],
+    });
     expect(fixed.pcbSource).toBe('entered');
     expect(fixed.gross).toBeCloseTo(line.gross + 500, 2);
-    await expect(svc.setStaffPayLine(hr, id('co-arsh'), (await svc.staffPayRun(hr, id('co-arsh'))).run.lines[0].personId, { pcb: 1 })).rejects.toThrow(/draft/);
+    await expect(
+      svc.setStaffPayLine(hr, id('co-arsh'), (await svc.staffPayRun(hr, id('co-arsh'))).run.lines[0].personId, { pcb: 1 }),
+    ).rejects.toThrow(/draft/);
     // Recalculating keeps HR's entries.
     const again = await svc.prepareStaffPay(hr, 'co-sasa', '2026-10');
     expect(again.lines.find((l) => l.personId === line.personId)!.pcb).toBe(55);
@@ -3027,7 +3381,9 @@ describe('Finance monitor (Fauzan, 27 Oct 2026)', () => {
     const { svc, store } = fresh();
     const row = (await svc.finBoard(await svc.user('u-fin-t1-lead'))).rows[0];
     const cid = row.status.companyId;
-    await store.update('finStatus', row.status.id, { tax: row.status.tax.map((i) => (i.id === 'tax-ea' ? { ...i, status: 'todo' as const } : i)) });
+    await store.update('finStatus', row.status.id, {
+      tax: row.status.tax.map((i) => (i.id === 'tax-ea' ? { ...i, status: 'todo' as const } : i)),
+    });
     const de = await svc.user('u-fin-t1-de1');
     await expect(svc.setFinPack(de, cid, 'tax', 'tax-ea', 'reviewed')).rejects.toThrow(/team leader or deputy/);
     await svc.setFinPack(de, cid, 'tax', 'tax-ea', 'prepared');
@@ -3039,7 +3395,9 @@ describe('Finance monitor (Fauzan, 27 Oct 2026)', () => {
     expect(sent.status).toBe('sent');
     // No skipping a step and no other team's books. Phase 2 (31 Oct 2026): the CEO has full authority alongside the
     // Finance Director, so the CEO may move a paper; the Chairman still only watches.
-    await store.update('finStatus', row.status.id, { tax: row.status.tax.map((i) => (i.id === 'tax-forme' ? { ...i, status: 'todo' as const } : i)) });
+    await store.update('finStatus', row.status.id, {
+      tax: row.status.tax.map((i) => (i.id === 'tax-forme' ? { ...i, status: 'todo' as const } : i)),
+    });
     await expect(svc.setFinPack(await svc.user('u-fin-t1-lead'), cid, 'tax', 'tax-forme', 'reviewed')).rejects.toThrow(/prepared first/);
     await expect(svc.setFinPack(await svc.user('u-fin-t2-lead'), cid, 'tax', 'tax-forme', 'prepared')).rejects.toThrow(/not found/);
     expect((await svc.setFinPack(await svc.user('u-fauzan'), cid, 'tax', 'tax-forme', 'prepared')).status).toBe('prepared');
@@ -3085,14 +3443,18 @@ describe('Contracts and site mobilisation (V6 amendment)', () => {
     const crit = c.contract.mobilisation.find((i) => i.critical)!;
     await expect(svc.setMobItem(cm, id, crit.id, 'risk_accepted', 'later', addDays(TODAY, 10))).rejects.toThrow(/critical/);
     // The admin executive works the items with proof; only the company manager accepts a risk or certifies.
-    await expect(svc.setMobItem(ae, id, c.contract.mobilisation.find((x) => x.critical && !x.auto && x.status === 'open')!.id, 'done', '')).rejects.toThrow(/proof/);
+    await expect(
+      svc.setMobItem(ae, id, c.contract.mobilisation.find((x) => x.critical && !x.auto && x.status === 'open')!.id, 'done', ''),
+    ).rejects.toThrow(/proof/);
     for (const i of c.contract.mobilisation.filter((x) => x.critical && x.status !== 'done')) {
       if (i.auto) await expect(svc.setMobItem(ae, id, i.id, 'done', '')).rejects.toThrow(/Not yet/);
       else await svc.setMobItem(ae, id, i.id, 'done', '', null, [proof()]);
     }
     // The system's own checks (roster, guard clearance) cannot pass on a contract with no site: simulate them done.
     const cur = (await store.get('contracts', id))!;
-    await store.update('contracts', id, { mobilisation: cur.mobilisation.map((i) => (i.auto && i.critical ? { ...i, status: 'done' as const } : i)) });
+    await store.update('contracts', id, {
+      mobilisation: cur.mobilisation.map((i) => (i.auto && i.critical ? { ...i, status: 'done' as const } : i)),
+    });
     const major = c.contract.mobilisation.find((i) => !i.critical && i.offset <= 0 && i.status === 'open')!;
     await expect(svc.setMobItem(ae, id, major.id, 'risk_accepted', 'x', addDays(TODAY, 5))).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.setMobItem(cm, id, major.id, 'risk_accepted', 'x', addDays(TODAY, 45))).rejects.toThrow(/no later than/);
@@ -3112,9 +3474,18 @@ describe('Contracts and site mobilisation (V6 amendment)', () => {
     await store.update('contracts', c.id, { reviews: c.reviews.map((r) => (r.day === 30 ? { ...r, dueOn: TODAY, doneAt: null } : r)) });
     await expect(svc.contractReview(cm, c.id, 30, 'ok')).rejects.toThrow(/invoice/);
     await svc.contractReview(cm, c.id, 30, 'Invoice matches', true);
-    const input = { effectiveFrom: addDays(TODAY, 5), billingMethod: 'FIXED' as const, posts: [], fixedFee: 25000, signedRef: '', reason: 'Fixed fee agreed' };
+    const input = {
+      effectiveFrom: addDays(TODAY, 5),
+      billingMethod: 'FIXED' as const,
+      posts: [],
+      fixedFee: 25000,
+      signedRef: '',
+      reason: 'Fixed fee agreed',
+    };
     await expect(svc.addContractVariation(cm, c.id, input)).rejects.toThrow(/signed variation/);
-    await expect(svc.addContractVariation(await svc.user('u-ae-arsh'), c.id, { ...input, signedRef: 'V1' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.addContractVariation(await svc.user('u-ae-arsh'), c.id, { ...input, signedRef: 'V1' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     await expect(svc.addContractVariation(cm, c.id, { ...input, signedRef: 'ARSH/CT/V9' })).rejects.toThrow(/copy of the signed variation/);
     const v = await svc.addContractVariation(cm, c.id, { ...input, signedRef: 'ARSH/CT/V9', proof: [proof()] });
     expect(v.versions.at(-1)!.billingMethod).toBe('FIXED');
@@ -3181,11 +3552,15 @@ describe('Branches (V11, V12, V12.1)', () => {
       signedRef: 'AGR/2',
     };
     await expect(svc.addBranchAgreement(sasa, ok.branch.id, input)).rejects.toThrow(/already settled/);
-    await expect(svc.addBranchAgreement(sasa, ok.branch.id, { ...input, effectiveFrom: '2026-11-01', pct: null })).rejects.toThrow(/percentage/);
+    await expect(svc.addBranchAgreement(sasa, ok.branch.id, { ...input, effectiveFrom: '2026-11-01', pct: null })).rejects.toThrow(
+      /percentage/,
+    );
     const v2 = await svc.addBranchAgreement(sasa, ok.branch.id, { ...input, effectiveFrom: '2026-11-01' });
     expect(v2.version).toBe(2);
     // An admin executive sees the branch but cannot decide; another company's manager does not see it.
-    await expect(svc.reviewBranchAction(await svc.user('u-ae-arsh'), 'ba-br-arsh-1-1', 'accepted', '')).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.reviewBranchAction(await svc.user('u-ae-arsh'), 'ba-br-arsh-1-1', 'accepted', '')).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     await expect(svc.approveBranchSettlement(cm, ok.settlement!.id, 'Checked the month')).rejects.toThrow(/not found/);
     // PWVSB sees what the companies leave unreviewed past 7 days.
     const home = await svc.home(await svc.user('u-fauzan'));
@@ -3226,7 +3601,11 @@ describe('IT department (Fauzan, 27 Oct 2026)', () => {
     // IT buys through Procurement (IT-BUY route 'procurement', Fauzan 2 Dec 2026: one buying chain).
     expect(RULES.itBuy.value.route).toBe('procurement');
     const sk = await svc.user('u-proc-store1');
-    const p = await svc.raiseItPurchase(ex, { ownerId: 'co-sasa', reason: 'New site', items: [{ kind: 'CCTV', description: 'NVR', qty: 2, unitPrice: 1500 }] });
+    const p = await svc.raiseItPurchase(ex, {
+      ownerId: 'co-sasa',
+      reason: 'New site',
+      items: [{ kind: 'CCTV', description: 'NVR', qty: 2, unitPrice: 1500 }],
+    });
     expect(p.total).toBe(3000);
     await expect(svc.itPurchaseStep(coo, p.id, 'approve')).rejects.toThrow(/IT Manager agrees/);
     await expect(svc.itPurchaseStep(ex, p.id, 'approve')).rejects.toThrow(/cannot approve/);
@@ -3238,7 +3617,11 @@ describe('IT department (Fauzan, 27 Oct 2026)', () => {
     expect(pr).toMatchObject({ companyId: 'co-sasa', category: 'IT', status: 'quoting', raisedById: ex.id, total: 3000 });
     await expect(svc.itPurchaseStep(ex, p.id, 'receive')).rejects.toThrow(/still with Procurement/);
     // Procurement: three documented quotes, the online price, COO then CEO, the storekeeper receives.
-    for (const [k, amount] of [[1, 3100], [2, 2990], [3, 3050]] as const)
+    for (const [k, amount] of [
+      [1, 3100],
+      [2, 2990],
+      [3, 3050],
+    ] as const)
       await svc.purStep(proc, pr.id, 'quote', { supplierId: `sup-co-sasa-${k}`, amount, ref: `Q${k}`, proof: [proof()] });
     await svc.purStep(proc, pr.id, 'online', { source: 'Lazada', ref: 'listing', amount: 2950, proof: [proof()] });
     await svc.purStep(proc, pr.id, 'submit', { supplierId: 'sup-co-sasa-2' });
@@ -3253,13 +3636,19 @@ describe('IT department (Fauzan, 27 Oct 2026)', () => {
     expect(a).toMatchObject({ status: 'spare', kind: 'CCTV', ownerId: 'co-sasa', purchaseId: p.id });
     expect(a.nextServiceOn).not.toBeNull();
     // The IT Manager's own request: the COO agrees the need, never the IT Manager (it used to get stuck).
-    const own = await svc.raiseItPurchase(mgr, { ownerId: 'pwvsb', reason: 'x', items: [{ kind: 'LAPTOP', description: 'L', qty: 1, unitPrice: 3000 }] });
+    const own = await svc.raiseItPurchase(mgr, {
+      ownerId: 'pwvsb',
+      reason: 'x',
+      items: [{ kind: 'LAPTOP', description: 'L', qty: 1, unitPrice: 3000 }],
+    });
     await expect(svc.itPurchaseStep(mgr, own.id, 'approve')).rejects.toThrow(/asked for/);
     expect((await svc.itBoard(coo)).purchases!.find((r) => r.purchase.id === own.id)!.canApprove).toBe(true);
     expect((await svc.home(coo)).todo.some((t) => t.tag === 'IT purchase' && t.title.startsWith(own.ref))).toBe(true);
     const ownPr = await svc.itPurchaseStep(coo, own.id, 'approve', { note: 'Manager need independently verified' });
     // PWVSB's own purchase shows on the Procurement board.
-    expect((await svc.purBoard(proc)).requests.some((r) => r.req.id === ownPr.purRequestId && r.companyName === 'PWVSB (central)')).toBe(true);
+    expect((await svc.purBoard(proc)).requests.some((r) => r.req.id === ownPr.purRequestId && r.companyName === 'PWVSB (central)')).toBe(
+      true,
+    );
   });
 
   it('lets only the IT Manager dispose, after a reasoned request, and keeps the record', async () => {
@@ -3275,8 +3664,15 @@ describe('IT department (Fauzan, 27 Oct 2026)', () => {
     await svc.setItAssetViaPolicy(ex, a.id, 'disposal_pending', 'Screen broken, not worth repair');
     await expect(svc.setItAssetViaPolicy(ex, a.id, 'disposed', 'x')).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.setItAssetViaPolicy(mgr, a.id, 'disposed', '')).rejects.toThrow(/e-waste contractor/);
-    const gone = await svc.setItAssetViaPolicy(mgr, a.id, 'disposed', '', { contractor: 'Synthetic E-Waste Recycler', noteRef: 'CN-TEST-001' });
-    expect(gone.disposal).toMatchObject({ reason: 'Screen broken, not worth repair', doneBy: mgr.name, ewaste: { contractor: 'Synthetic E-Waste Recycler', noteRef: 'CN-TEST-001' } });
+    const gone = await svc.setItAssetViaPolicy(mgr, a.id, 'disposed', '', {
+      contractor: 'Synthetic E-Waste Recycler',
+      noteRef: 'CN-TEST-001',
+    });
+    expect(gone.disposal).toMatchObject({
+      reason: 'Screen broken, not worth repair',
+      doneBy: mgr.name,
+      ewaste: { contractor: 'Synthetic E-Waste Recycler', noteRef: 'CN-TEST-001' },
+    });
     const s = await svc.itMaintenance(
       ex,
       (await svc.itBoard(mgr)).assets!.find((x) => x.asset.kind === 'PRINTER')!.asset.id,
@@ -3309,10 +3705,48 @@ describe('IT pilot: jobs, proof, oversight and system ownership (Fauzan, 28 Oct 
     const ex = await svc.user('u-it-ex3');
     const ex4 = await svc.user('u-it-ex4');
     // Executives do not give jobs; the IT Manager is not given jobs (she supervises).
-    await expect(svc.giveItJob(ex, { kind: 'task', title: 'Fix it', detail: '', priority: 'P3', technical: false, assigneeId: 'u-it-ex4', dueOn: due(2) })).rejects.toThrow();
-    await expect(svc.giveItJob(lead, { kind: 'task', title: 'Report', detail: '', priority: 'P3', technical: false, assigneeId: 'u-it-mgr', dueOn: due(2) })).rejects.toThrow(/IT Lead or an IT Executive/);
-    await expect(svc.giveItJob(mgr, { kind: 'task', title: 'Old', detail: '', priority: 'P3', technical: false, assigneeId: 'u-it-ex3', dueOn: due(-1) })).rejects.toThrow(/due date/);
-    const j = await svc.giveItJob(mgr, { kind: 'training', title: 'Teams training for Sasa admin', detail: '', priority: 'P3', technical: false, assigneeId: 'u-it-ex3', dueOn: due(3) });
+    await expect(
+      svc.giveItJob(ex, {
+        kind: 'task',
+        title: 'Fix it',
+        detail: '',
+        priority: 'P3',
+        technical: false,
+        assigneeId: 'u-it-ex4',
+        dueOn: due(2),
+      }),
+    ).rejects.toThrow();
+    await expect(
+      svc.giveItJob(lead, {
+        kind: 'task',
+        title: 'Report',
+        detail: '',
+        priority: 'P3',
+        technical: false,
+        assigneeId: 'u-it-mgr',
+        dueOn: due(2),
+      }),
+    ).rejects.toThrow(/IT Lead or an IT Executive/);
+    await expect(
+      svc.giveItJob(mgr, {
+        kind: 'task',
+        title: 'Old',
+        detail: '',
+        priority: 'P3',
+        technical: false,
+        assigneeId: 'u-it-ex3',
+        dueOn: due(-1),
+      }),
+    ).rejects.toThrow(/due date/);
+    const j = await svc.giveItJob(mgr, {
+      kind: 'training',
+      title: 'Teams training for Sasa admin',
+      detail: '',
+      priority: 'P3',
+      technical: false,
+      assigneeId: 'u-it-ex3',
+      dueOn: due(3),
+    });
     await expect(svc.itJobStep(ex4, j.id, 'start')).rejects.toThrow(/Only IT Executive 3/);
     await svc.itJobStep(ex, j.id, 'start');
     await expect(svc.itJobStep(ex, j.id, 'submit', 'Trained 6 people')).rejects.toThrow(/proof/);
@@ -3334,7 +3768,15 @@ describe('IT pilot: jobs, proof, oversight and system ownership (Fauzan, 28 Oct 
     // The proof file can be opened by the COO, who monitors.
     expect((await svc.itJobProof(await svc.user('u-coo'), j.id, ok.proof[0].sha256)).data).toMatch(/^data:application\/pdf/);
     // The IT Lead's own job is accepted by the IT Manager, never by the IT Lead.
-    const own = await svc.giveItJob(mgr, { kind: 'task', title: 'Licence renewals', detail: '', priority: 'P2', technical: false, assigneeId: 'u-it-lead', dueOn: due(1) });
+    const own = await svc.giveItJob(mgr, {
+      kind: 'task',
+      title: 'Licence renewals',
+      detail: '',
+      priority: 'P2',
+      technical: false,
+      assigneeId: 'u-it-lead',
+      dueOn: due(1),
+    });
     await svc.itJobStep(lead, own.id, 'submit', 'Renewed all 120', [proof()]);
     await expect(svc.itJobStep(lead, own.id, 'accept')).rejects.toThrow(/own work/);
   });
@@ -3344,7 +3786,15 @@ describe('IT pilot: jobs, proof, oversight and system ownership (Fauzan, 28 Oct 
     const mgr = await svc.user('u-it-mgr');
     const lead = await svc.user('u-it-lead');
     const ex = await svc.user('u-it-ex2');
-    const j = await svc.giveItJob(lead, { kind: 'install', title: 'Install NVR at the Inas office', detail: '', priority: 'P2', technical: true, assigneeId: 'u-it-ex2', dueOn: due(5) });
+    const j = await svc.giveItJob(lead, {
+      kind: 'install',
+      title: 'Install NVR at the Inas office',
+      detail: '',
+      priority: 'P2',
+      technical: true,
+      assigneeId: 'u-it-ex2',
+      dueOn: due(5),
+    });
     await svc.itJobStep(ex, j.id, 'submit', 'Installed and recording', [proof()]);
     await expect(svc.itJobStep(mgr, j.id, 'accept', 'Proof checked')).rejects.toThrow(/IT Lead checks it first/);
     await expect(svc.itJobStep(mgr, j.id, 'check')).rejects.toThrow(/IT Lead does the technical check/);
@@ -3356,7 +3806,15 @@ describe('IT pilot: jobs, proof, oversight and system ownership (Fauzan, 28 Oct 
     const { svc, ds } = fresh();
     const mgr = await svc.user('u-it-mgr');
     const ex = await svc.user('u-it-ex1');
-    const j = await svc.giveItJob(mgr, { kind: 'check', title: 'Check laptops', detail: '', priority: 'P3', technical: false, assigneeId: 'u-it-ex1', dueOn: due(2) });
+    const j = await svc.giveItJob(mgr, {
+      kind: 'check',
+      title: 'Check laptops',
+      detail: '',
+      priority: 'P3',
+      technical: false,
+      assigneeId: 'u-it-ex1',
+      dueOn: due(2),
+    });
     await expect(svc.editItJob(ex, j.id, { dueOn: due(9) }, 'More time')).rejects.toThrow(/IT Manager or the IT Lead/);
     await expect(svc.editItJob(mgr, j.id, { dueOn: due(9) }, '')).rejects.toThrow(/why/);
     const e = await svc.editItJob(mgr, j.id, { dueOn: due(9), assigneeId: 'u-it-ex4' }, 'IT Executive 1 on leave');
@@ -3411,8 +3869,16 @@ describe('IT pilot: jobs, proof, oversight and system ownership (Fauzan, 28 Oct 
     const coo = await svc.user('u-coo');
     const ceo = await svc.user('u-fauzan');
     expect(ds.itAccounts.every((a) => a.ownerId === 'u-fauzan')).toBe(true);
-    const r = await svc.askItAccess(lead, { accountId: 'itac-5', action: 'grant', userId: 'u-it-ex1', level: 'operator', reason: 'Backup for website deployments' });
-    await expect(svc.askItAccess(lead, { accountId: 'itac-5', action: 'grant', userId: 'u-it-ex1', level: 'operator', reason: 'Again please' })).rejects.toThrow(/already with the CEO/);
+    const r = await svc.askItAccess(lead, {
+      accountId: 'itac-5',
+      action: 'grant',
+      userId: 'u-it-ex1',
+      level: 'operator',
+      reason: 'Backup for website deployments',
+    });
+    await expect(
+      svc.askItAccess(lead, { accountId: 'itac-5', action: 'grant', userId: 'u-it-ex1', level: 'operator', reason: 'Again please' }),
+    ).rejects.toThrow(/already with the CEO/);
     for (const u of [lead, mgr, coo]) await expect(svc.decideItAccess(u, r.id, true, 'ok')).rejects.toThrow(/Only the CEO/);
     expect((await svc.home(ceo)).todo.concat((await svc.home(ceo)).watch ?? []).some((t) => t.tag === 'System access')).toBe(true);
     await svc.decideItAccess(ceo, r.id, true, 'ok');
@@ -3429,8 +3895,14 @@ describe('IT pilot: jobs, proof, oversight and system ownership (Fauzan, 28 Oct 
     const o = ds.itOnboarding.find((x) => x.ownerStaffId === 'u-it-ex1') ?? ds.itOnboarding[0];
     await svc.setItOwner(lead, 'onboarding', o.id, 'u-it-ex1');
     const step = ds.itOnboarding.find((x) => x.id === o.id)!.steps.find((s) => !s.doneAt)!;
-    await expect(svc.setItOnboardingStep(await svc.user('u-it-ex3'), o.id, step.key, true, 'Synthetic checklist evidence', 0)).rejects.toThrow(/someone else/);
-    expect((await svc.setItOnboardingStep(await svc.user('u-it-ex1'), o.id, step.key, true, 'Synthetic checklist evidence', 0)).steps.find((s) => s.key === step.key)!.doneAt).toBeTruthy();
+    await expect(
+      svc.setItOnboardingStep(await svc.user('u-it-ex3'), o.id, step.key, true, 'Synthetic checklist evidence', 0),
+    ).rejects.toThrow(/someone else/);
+    expect(
+      (await svc.setItOnboardingStep(await svc.user('u-it-ex1'), o.id, step.key, true, 'Synthetic checklist evidence', 0)).steps.find(
+        (s) => s.key === step.key,
+      )!.doneAt,
+    ).toBeTruthy();
     await expect(svc.setItOwner(await svc.user('u-it-ex2'), 'onboarding', o.id, 'u-it-ex2')).rejects.toThrow(/gives out/);
   });
 });
@@ -3441,9 +3913,9 @@ describe('Company secretary (V9)', () => {
     const cm = await svc.user('u-cm-sasa');
     const dcos = await svc.user('u-dcos');
     const c = await svc.raiseCorpChange(cm, 'co-sasa', { kind: 'DIRECTOR', title: 'Appoint director X', detail: '' });
-    await expect(svc.raiseCorpChange(await svc.user('u-ae-arsh'), 'co-arsh', { kind: 'DIRECTOR', title: 'x', detail: '' })).rejects.toBeInstanceOf(
-      AccessDenied,
-    );
+    await expect(
+      svc.raiseCorpChange(await svc.user('u-ae-arsh'), 'co-arsh', { kind: 'DIRECTOR', title: 'x', detail: '' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.recordCorpBoard(cm, c.id, 'BR/1', '2026-11-01')).rejects.toThrow(/not approved/);
     await expect(svc.decideCorpChange(cm, c.id, 'approve', '', 'cl. 7')).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.decideCorpChange(dcos, c.id, 'approve', '', '')).rejects.toThrow(/clause/);
@@ -3570,15 +4042,20 @@ describe('Procurement and Inventory (V5; Fauzan, 27 Oct 2026)', () => {
       lines: [{ item: 'Safety boots', stockItemId: 'stk-co-arsh-7', qty: 150, unitPrice: 90 }],
     });
     await expect(svc.purStep(cm, r.id, 'quote', { supplierId: 'sup-co-arsh-1', amount: 1, ref: 'Q' })).rejects.toThrow(/cannot quote/);
-    await expect(svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-4', amount: 13000, ref: 'Q1' })).rejects.toThrow(/not an approved supplier/);
-    await svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-1', amount: 13500, ref: 'Q1' , proof: [proof()] });
+    await expect(svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-4', amount: 13000, ref: 'Q1' })).rejects.toThrow(
+      /not an approved supplier/,
+    );
+    await svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-1', amount: 13500, ref: 'Q1', proof: [proof()] });
     await expect(svc.purStep(ex, r.id, 'submit', { supplierId: 'sup-co-arsh-1' })).rejects.toThrow(/3 quotes/);
-    await svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-2', amount: 13200, ref: 'Q2' , proof: [proof()] });
-    await svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-3', amount: 14000, ref: 'Q3' , proof: [proof()] });
+    await svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-2', amount: 13200, ref: 'Q2', proof: [proof()] });
+    await svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-3', amount: 14000, ref: 'Q3', proof: [proof()] });
     await expect(svc.purStep(ex, r.id, 'submit', { supplierId: 'sup-co-arsh-2' })).rejects.toThrow(/online/);
     await svc.purStep(ex, r.id, 'online', { source: 'Shopee', ref: 'listing 1', amount: 11000, proof: [proof()] });
     await expect(svc.purStep(ex, r.id, 'submit', { supplierId: 'sup-co-arsh-2' })).rejects.toThrow(/above the online price/);
-    const sub = await svc.purStep(ex, r.id, 'submit', { supplierId: 'sup-co-arsh-2', onlineReason: 'Online seller has no SST invoice or warranty' });
+    const sub = await svc.purStep(ex, r.id, 'submit', {
+      supplierId: 'sup-co-arsh-2',
+      onlineReason: 'Online seller has no SST invoice or warranty',
+    });
     // D1 (Fauzan, 23 Nov 2026): the Inventory Manager checks it before the COO.
     expect(sub.tiers).toEqual(['inventory', 'coo', 'ceo']);
     await expect(svc.purStep(coo, r.id, 'approve', { note: 'ok' })).rejects.toThrow(/cannot approve/);
@@ -3606,10 +4083,12 @@ describe('Procurement and Inventory (V5; Fauzan, 27 Oct 2026)', () => {
     const sk = await svc.user('u-proc-store2');
     const b = await svc.purBoard(sk);
     expect(b.toCollect.length).toBeGreaterThan(0);
-    const staff = ds.users.find((u) => u.personId && ds.people.find((p) => p.id === u.personId && p.companyId === 'co-arsh' && p.status === 'active'))!;
-    await expect(svc.stockIssue(await svc.user('u-ae-arsh'), 'co-arsh', { itemId: 'stk-co-arsh-8', personId: staff.personId!, qty: 1 })).rejects.toThrow(
-      /storekeepers/,
-    );
+    const staff = ds.users.find(
+      (u) => u.personId && ds.people.find((p) => p.id === u.personId && p.companyId === 'co-arsh' && p.status === 'active'),
+    )!;
+    await expect(
+      svc.stockIssue(await svc.user('u-ae-arsh'), 'co-arsh', { itemId: 'stk-co-arsh-8', personId: staff.personId!, qty: 1 }),
+    ).rejects.toThrow(/storekeepers/);
     const i = await svc.stockIssue(sk, 'co-arsh', { itemId: 'stk-co-arsh-12', personId: staff.personId!, qty: 1, serial: 'BC-0091' });
     expect(i.acknowledged).toBe(false);
     const mine = await svc.myItems(staff);
@@ -3749,7 +4228,9 @@ describe('Business continuity', () => {
     expect(b.systems.find((s) => s.system.id === 'bcm-sql')!.copies[1].problems).toContain('Data held outside Malaysia');
     await expect(svc.bcmRecord(await svc.user('u-coo'), 'bcm-prima', 2, 'backup', {})).rejects.toThrow(/IT records/);
     await svc.bcmRecord(it, 'bcm-prima', 2, 'backup', {});
-    await expect(svc.bcmRecord(it, 'bcm-prima', 2, 'restore', { on: '2026-10-26', ok: false, hours: 3, dataLossMinutes: 10 })).rejects.toThrow(/what failed/);
+    await expect(
+      svc.bcmRecord(it, 'bcm-prima', 2, 'restore', { on: '2026-10-26', ok: false, hours: 3, dataLossMinutes: 10 }),
+    ).rejects.toThrow(/what failed/);
     await svc.bcmRecord(it, 'bcm-prima', 2, 'restore', { on: '2026-10-26', ok: true, hours: 3, dataLossMinutes: 10 });
     const after = (await svc.bcmBoard(it)).systems.find((s) => s.system.id === 'bcm-prima')!;
     expect(after.copies[2].state).toBe('ok');
@@ -3763,9 +4244,12 @@ describe('Statutory audit and legal matters (V9)', () => {
     const ae = await svc.user('u-ae-arsh');
     const a = (await svc.corpAuditLegal(cm)).audits.find((x) => !x.audit.signed)!;
     expect(a.stage).not.toBe('to_sign');
-    await expect(svc.corpAuditStep(cm, a.audit.id, 'signed', { on: '2026-10-26', opinion: 'unmodified', ref: 'AR1' })).rejects.toThrow(/Hand over/);
+    await expect(svc.corpAuditStep(cm, a.audit.id, 'signed', { on: '2026-10-26', opinion: 'unmodified', ref: 'AR1' })).rejects.toThrow(
+      /Hand over/,
+    );
     if (!a.audit.planningOn) await svc.corpAuditStep(ae, a.audit.id, 'planning', { on: '2026-10-20' });
-    for (const [i, p] of a.audit.pbc.entries()) if (!p.receivedOn) await svc.corpAuditStep(ae, a.audit.id, 'pbc_received', { index: i, on: '2026-10-25' });
+    for (const [i, p] of a.audit.pbc.entries())
+      if (!p.receivedOn) await svc.corpAuditStep(ae, a.audit.id, 'pbc_received', { index: i, on: '2026-10-25' });
     await svc.corpAuditStep(ae, a.audit.id, 'add_adjustment', { desc: 'Bonus accrual', amount: 5000 });
     const adj = (await svc.corpAuditLegal(cm)).audits.find((x) => x.audit.id === a.audit.id)!.audit.adjustments;
     await expect(svc.corpAuditStep(ae, a.audit.id, 'agree_adjustment', { index: adj.length - 1 })).rejects.toThrow(/company manager/);
@@ -3782,7 +4266,11 @@ describe('Statutory audit and legal matters (V9)', () => {
     const arsh = await svc.corpAuditLegal(await svc.user('u-cm-arsh'));
     expect(arsh.matters.every((m) => m.matter.companyId === 'co-arsh')).toBe(true);
     await expect(svc.legalMatterStep(await svc.user('u-ae-arsh'), 'lm-co-arsh-1', 'update', { text: 'x' })).rejects.toThrow();
-    const m = await svc.legalMatterStep(legal, 'lm-co-sasa-2', 'update', { text: 'Reply sent', nextOn: '2026-11-20', nextWhat: 'Payment deadline' });
+    const m = await svc.legalMatterStep(legal, 'lm-co-sasa-2', 'update', {
+      text: 'Reply sent',
+      nextOn: '2026-11-20',
+      nextWhat: 'Payment deadline',
+    });
     expect(m.nextDate!.on).toBe('2026-11-20');
   });
 });
@@ -3832,7 +4320,9 @@ describe('Fixed assets: depreciation and disposal (V5)', () => {
     const team = await svc.user('u-asset-mm');
     const fd = await svc.user('u-fd');
     const b = await svc.fixedAssets(fd);
-    const due = b.entities.flatMap((e) => e.months.filter((m) => !m.posting && m.amount > 0).map((m) => ({ e: e.ownerEntity, p: m.period })))[0];
+    const due = b.entities.flatMap((e) =>
+      e.months.filter((m) => !m.posting && m.amount > 0).map((m) => ({ e: e.ownerEntity, p: m.period })),
+    )[0];
     expect(due).toBeTruthy();
     await expect(svc.postDepreciation(team, due.e, due.p, 'JV1')).rejects.toThrow();
     await svc.postDepreciation(fd, due.e, due.p, 'JV1');
@@ -3842,7 +4332,12 @@ describe('Fixed assets: depreciation and disposal (V5)', () => {
     await svc.amDisposalStep(team, asset.id, 'ask', { reason: 'Broken', method: 'SCRAP', estProceeds: 0 });
     await expect(svc.amDisposalStep(await svc.user('u-coo'), asset.id, 'approve', {})).rejects.toThrow(/Finance Director/);
     await svc.amDisposalStep(fd, asset.id, 'approve', { note: 'ok' });
-    const done = await svc.amDisposalStep(team, asset.id, 'done', { on: '2026-10-26', proceeds: 0, party: 'Scrap dealer', proofRef: 'SN1' });
+    const done = await svc.amDisposalStep(team, asset.id, 'done', {
+      on: '2026-10-26',
+      proceeds: 0,
+      party: 'Scrap dealer',
+      proofRef: 'SN1',
+    });
     expect(done.status).toBe('disposed');
     const posted = await svc.amDisposalStep(fd, asset.id, 'post', { sqlRef: 'JV-D1' });
     expect(posted.disposal!.sqlRef).toBe('JV-D1');
@@ -3880,9 +4375,19 @@ describe('Rent paid and unpaid (Fauzan, 27 Oct 2026)', () => {
     expect(b.lettersToApprove.length).toBe(1);
     expect(b.kpis.brokenPromises).toBe(1);
     // V-X14: rental homes take no cash rent, so the cash path is tried on a non-home unit.
-    const a = b.arrears.find((x) => !x.internal && x.owed > 0 && !ds.amUnits.find((u) => u.id === x.id)!.tenancy!.payments && ds.amUnits.find((u) => u.id === x.id)!.type !== 'RESIDENTIAL')!;
-    await expect(svc.amRecordPayment(await svc.user('u-fd'), a.id, { amount: 10, method: 'CASH', on: TODAY, receiptNo: 'OR-1' })).rejects.toThrow();
-    await expect(svc.amRecordPayment(re, a.id, { amount: a.due + 1, method: 'CASH', on: TODAY, receiptNo: 'OR-1' })).rejects.toThrow(/more than/);
+    const a = b.arrears.find(
+      (x) =>
+        !x.internal &&
+        x.owed > 0 &&
+        !ds.amUnits.find((u) => u.id === x.id)!.tenancy!.payments &&
+        ds.amUnits.find((u) => u.id === x.id)!.type !== 'RESIDENTIAL',
+    )!;
+    await expect(
+      svc.amRecordPayment(await svc.user('u-fd'), a.id, { amount: 10, method: 'CASH', on: TODAY, receiptNo: 'OR-1' }),
+    ).rejects.toThrow();
+    await expect(svc.amRecordPayment(re, a.id, { amount: a.due + 1, method: 'CASH', on: TODAY, receiptNo: 'OR-1' })).rejects.toThrow(
+      /more than/,
+    );
     const paid = await svc.amRecordPayment(re, a.id, { amount: 10, method: 'CASH', on: TODAY, receiptNo: 'OR-1' });
     const pay = paid.tenancy!.payments!.at(-1)!;
     expect(pay.applied[0].period).toBe(a.owedSince);
@@ -3928,7 +4433,10 @@ describe('Rent paid and unpaid (Fauzan, 27 Oct 2026)', () => {
     expect(after.update!.nextOn).toBe(addDays(TODAY, 10));
     expect(b2.units.find((u) => u.tenant && !u.update)!.months.every((m) => m.paid >= m.amount || m.period > TODAY.slice(0, 7))).toBe(true);
     await expect(
-      svc.saveRecord(re, 'amTenancy', late.id, null, { ...(await svc.recordForm(re, 'amTenancy', late.id, null)).values, tenantPhone: 'call me' }),
+      svc.saveRecord(re, 'amTenancy', late.id, null, {
+        ...(await svc.recordForm(re, 'amTenancy', late.id, null)).values,
+        tenantPhone: 'call me',
+      }),
     ).rejects.toThrow(/phone/);
   });
 });
@@ -3999,7 +4507,14 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
   it('has 1 Director and 2 teams of 1 Auditor and 1 Enforcement officer, watching every company (Fauzan, 2 Nov 2026)', async () => {
     const { svc, ds } = fresh();
     const act = ds.users.filter((u) => u.department === 'audit');
-    expect(act.map((u) => `${u.actRole}${u.actTeam ?? ''}`).sort()).toEqual(['auditor1', 'auditor2', 'enforcement1', 'enforcement2', 'lead', 'manager']);
+    expect(act.map((u) => `${u.actRole}${u.actTeam ?? ''}`).sort()).toEqual([
+      'auditor1',
+      'auditor2',
+      'enforcement1',
+      'enforcement2',
+      'lead',
+      'manager',
+    ]);
     const b = await svc.actBoard(await svc.user('u-act-enf2'));
     expect(b.job).toBe('enforcement');
     expect(b.myTeam).toBe(2);
@@ -4036,11 +4551,19 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
       ownerUserId: cm.id,
     });
     expect(f.team).toBe(1); // the raiser's team keeps it
-    await expect(svc.actFindingStep(await svc.user('u-cm-sasa'), f.id, 'plan', { rootCause: 'x', solution: 'y', targetOn: '2026-11-01' })).rejects.toThrow();
+    await expect(
+      svc.actFindingStep(await svc.user('u-cm-sasa'), f.id, 'plan', { rootCause: 'x', solution: 'y', targetOn: '2026-11-01' }),
+    ).rejects.toThrow();
     await expect(svc.actFindingStep(cm, f.id, 'fixed', { proof: 'p' })).rejects.toThrow(/cause/);
-    await svc.actFindingStep(cm, f.id, 'plan', { rootCause: 'No second signer', solution: 'Two signatures per opening', targetOn: '2026-11-01' });
+    await svc.actFindingStep(cm, f.id, 'plan', {
+      rootCause: 'No second signer',
+      solution: 'Two signatures per opening',
+      targetOn: '2026-11-01',
+    });
     await svc.actFindingStep(cm, f.id, 'fixed', { proof: 'Log with two signatures since 1 Nov' });
-    await expect(svc.actFindingStep(enf, f.id, 'check', { ok: true, note: 'Seen' })).rejects.toThrow(/Only an ACT Auditor, the ACT Manager or the ACT Director can check a fix/);
+    await expect(svc.actFindingStep(enf, f.id, 'check', { ok: true, note: 'Seen' })).rejects.toThrow(
+      /Only an ACT Auditor, the ACT Manager or the ACT Director can check a fix/,
+    );
     await expect(svc.actFindingStep(aud, f.id, 'check', { ok: true, note: 'Seen' })).rejects.toThrow(/Director/);
     const failed = await svc.actFindingStep(aud, f.id, 'check', { ok: false, note: 'One opening unsigned' });
     expect(failed.status).toBe('planned');
@@ -4075,21 +4598,59 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
     expect(f.team).toBe(2);
     // The Director's own findings wait for the Director to give them to a team; only the Director can.
     const dir = await svc.user('u-audit');
-    const d = await svc.raiseActFinding(dir, { companyId: null, area: 'IT', source: 'manual', title: 'Backup test missing', detail: '', severity: 'low', evidence: 'No restore test record', ownerUserId: 'u-cos' });
+    const d = await svc.raiseActFinding(dir, {
+      companyId: null,
+      area: 'IT',
+      source: 'manual',
+      title: 'Backup test missing',
+      detail: '',
+      severity: 'low',
+      evidence: 'No restore test record',
+      ownerUserId: 'u-cos',
+    });
     expect(d.team).toBeNull();
     expect((await svc.actBoard(dir)).kpis.toAssign).toBeGreaterThan(0);
     await expect(svc.actFindingStep(aud, d.id, 'assign', { team: 1 })).rejects.toThrow(/Director/);
     expect((await svc.actFindingStep(dir, d.id, 'assign', { team: 1 })).team).toBe(1);
     await expect(
-      svc.raiseActFinding(aud, { companyId: null, area: s.area, source: 'monitor', title: 'again', detail: '', severity: 'low', evidence: '', ownerUserId: 'u-cos', signalKey: s.key }),
+      svc.raiseActFinding(aud, {
+        companyId: null,
+        area: s.area,
+        source: 'monitor',
+        title: 'again',
+        detail: '',
+        severity: 'low',
+        evidence: '',
+        ownerUserId: 'u-cos',
+        signalKey: s.key,
+      }),
     ).rejects.toThrow(/already covers/);
     const after = await svc.actBoard(aud);
     expect(after.signals.find((x) => x.key === s.key)!.coveredBy).toEqual([f.ref]);
     await expect(
-      svc.raiseActFinding(aud, { companyId: null, area: 'IT', source: 'monitor', title: 'x', detail: '', severity: 'low', evidence: '', ownerUserId: 'u-cos', signalKey: 'nope' }),
+      svc.raiseActFinding(aud, {
+        companyId: null,
+        area: 'IT',
+        source: 'monitor',
+        title: 'x',
+        detail: '',
+        severity: 'low',
+        evidence: '',
+        ownerUserId: 'u-cos',
+        signalKey: 'nope',
+      }),
     ).rejects.toThrow(/Unknown monitor signal/);
     await expect(
-      svc.raiseActFinding(await svc.user('u-cm-arsh'), { companyId: null, area: 'IT', source: 'manual', title: 'x', detail: '', severity: 'low', evidence: 'e', ownerUserId: 'u-cos' }),
+      svc.raiseActFinding(await svc.user('u-cm-arsh'), {
+        companyId: null,
+        area: 'IT',
+        source: 'manual',
+        title: 'x',
+        detail: '',
+        severity: 'low',
+        evidence: 'e',
+        ownerUserId: 'u-cos',
+      }),
     ).rejects.toThrow();
   });
 
@@ -4116,13 +4677,21 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
     expect(todo.some((i) => i.detail.includes('follow up'))).toBe(true);
     await expect(svc.actFindingStep(enf, f.id, 'follow_up', { method: 'fax', note: 'x' })).rejects.toThrow(/how you followed up/);
     await expect(svc.actFindingStep(await svc.user('u-cm-sasa'), f.id, 'follow_up', { method: 'call', note: 'x' })).rejects.toThrow();
-    const done = await svc.actFindingStep(enf, f.id, 'follow_up', { method: 'visit', note: 'OM promised plan by Friday', nextOn: '2026-12-01' });
+    const done = await svc.actFindingStep(enf, f.id, 'follow_up', {
+      method: 'visit',
+      note: 'OM promised plan by Friday',
+      nextOn: '2026-12-01',
+    });
     expect(done.followUps).toHaveLength(1);
     expect((await svc.actBoard(enf)).findings.find((r) => r.finding.id === f.id)!.followUp).toBeNull();
     // The owner never sees ACT's chase log.
-    expect((await svc.actBoard(await svc.user('u-cm-sasa'))).findings.find((r) => r.finding.id === f.id)!.finding.followUps).toBeUndefined();
+    expect(
+      (await svc.actBoard(await svc.user('u-cm-sasa'))).findings.find((r) => r.finding.id === f.id)!.finding.followUps,
+    ).toBeUndefined();
     // Enforcement does not record workflow audits; the Auditor does.
-    await expect(svc.recordActAudit(enf, { area: 'ATTENDANCE', companyId: null, doneOn: '2026-11-01', result: 'clean', note: 'x' })).rejects.toThrow();
+    await expect(
+      svc.recordActAudit(enf, { area: 'ATTENDANCE', companyId: null, doneOn: '2026-11-01', result: 'clean', note: 'x' }),
+    ).rejects.toThrow();
   });
 
   it('lets the Director distribute audits and monthly report reviews, and monitors every department report (Fauzan, 2 Nov 2026)', async () => {
@@ -4152,20 +4721,50 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
     expect(after.work.map((x) => x.audit.id).sort()).toEqual([rw.id, w.id].sort());
     expect(after.reports.find((r) => r.key === rep.key)!.review!.status).toBe('assigned');
     // Team 2 cannot record Team 1's audit; Team 1's Auditor can, and the plan then counts it.
-    await expect(svc.recordActAudit(aud2, { area: 'PAYROLL', companyId: null, doneOn: '2026-10-25', result: 'clean', note: 'x', assignmentId: w.id })).rejects.toThrow(/Team 1/);
-    await svc.recordActAudit(aud1, { area: 'PAYROLL', companyId: null, doneOn: '2026-10-25', result: 'clean', note: 'EPF matched the bank file', assignmentId: w.id });
-    await svc.recordActAudit(aud2, { area: 'REPORTING', companyId: null, doneOn: '2026-10-25', result: 'findings', note: 'Headcount differs from HR records', assignmentId: rw.id });
+    await expect(
+      svc.recordActAudit(aud2, { area: 'PAYROLL', companyId: null, doneOn: '2026-10-25', result: 'clean', note: 'x', assignmentId: w.id }),
+    ).rejects.toThrow(/Team 1/);
+    await svc.recordActAudit(aud1, {
+      area: 'PAYROLL',
+      companyId: null,
+      doneOn: '2026-10-25',
+      result: 'clean',
+      note: 'EPF matched the bank file',
+      assignmentId: w.id,
+    });
+    await svc.recordActAudit(aud2, {
+      area: 'REPORTING',
+      companyId: null,
+      doneOn: '2026-10-25',
+      result: 'findings',
+      note: 'Headcount differs from HR records',
+      assignmentId: rw.id,
+    });
     const done = await svc.actBoard(dir);
     expect(done.work).toHaveLength(0);
     expect(done.plan.find((p) => p.area.id === 'PAYROLL')!.last!.by).toBe(aud1.name);
     expect(done.reports.find((r) => r.key === rep.key)!.review!.result).toBe('findings');
-    await expect(svc.recordActAudit(aud1, { area: 'PAYROLL', companyId: null, doneOn: '2026-10-25', result: 'clean', note: 'again', assignmentId: w.id })).rejects.toThrow(/not open/);
+    await expect(
+      svc.recordActAudit(aud1, {
+        area: 'PAYROLL',
+        companyId: null,
+        doneOn: '2026-10-25',
+        result: 'clean',
+        note: 'again',
+        assignmentId: w.id,
+      }),
+    ).rejects.toThrow(/not open/);
   });
 
   it('lets only the ACT Director set each monthly report form, and shows the sections a report leaves out (Fauzan, 2 Nov 2026)', async () => {
     const { svc, store } = fresh();
     const dir = await svc.user('u-audit');
-    const form = { department: 'it', sections: ['Summary', 'Tickets and speed', 'Devices and rentals', 'Help needed'], checks: ['Tickets against the IT board'], note: 'IT pilot form' };
+    const form = {
+      department: 'it',
+      sections: ['Summary', 'Tickets and speed', 'Devices and rentals', 'Help needed'],
+      checks: ['Tickets against the IT board'],
+      note: 'IT pilot form',
+    };
     await expect(svc.setActReportForm(await svc.user('u-act-aud1'), form)).rejects.toThrow(/Director/);
     await expect(svc.setActReportForm(dir, { ...form, sections: ['One'] })).rejects.toThrow(/three sections/);
     await expect(svc.setActReportForm(dir, { ...form, department: 'nowhere' })).rejects.toThrow(/department/);
@@ -4178,7 +4777,19 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
     const subs = await store.list('reportSubmissions', { defId: def.id, period });
     for (const x of subs) await store.update('reportSubmissions', x.id, { sectionsCovered: ['Summary'] });
     if (!subs.length)
-      await store.insert('reportSubmissions', { id: 'rs-test-it', defId: def.id, period, companyId: null, department: 'it', by: 'IT (synthetic)', at: NOW, note: '', docIds: [], file: null, sectionsCovered: ['Summary'] });
+      await store.insert('reportSubmissions', {
+        id: 'rs-test-it',
+        defId: def.id,
+        period,
+        companyId: null,
+        department: 'it',
+        by: 'IT (synthetic)',
+        at: NOW,
+        note: '',
+        docIds: [],
+        file: null,
+        sectionsCovered: ['Summary'],
+      });
     const row = (await svc.actBoard(dir)).reports.find((r) => r.defId === def.id)!;
     expect(row.form).toEqual({ total: 4, covered: 1, missing: ['Tickets and speed', 'Devices and rentals', 'Help needed'] });
   });
@@ -4186,9 +4797,18 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
   it('refuses owners from another company and ACT staff from the other team (Arisha main review, 2 Nov 2026)', async () => {
     const { svc } = freshNoActManager();
     const aud1 = await svc.user('u-act-aud1');
-    const base = { area: 'BILLING', source: 'workflow_audit' as const, title: 'Invoice sent late', detail: '', severity: 'medium' as const, evidence: 'Invoices for October' };
+    const base = {
+      area: 'BILLING',
+      source: 'workflow_audit' as const,
+      title: 'Invoice sent late',
+      detail: '',
+      severity: 'medium' as const,
+      evidence: 'Invoices for October',
+    };
     // Wrong company: Sasa's manager cannot own an Arsh finding; a company manager cannot own a PWVSB department finding.
-    await expect(svc.raiseActFinding(aud1, { ...base, companyId: 'co-arsh', ownerUserId: 'u-cm-sasa' })).rejects.toThrow(/works in that company/);
+    await expect(svc.raiseActFinding(aud1, { ...base, companyId: 'co-arsh', ownerUserId: 'u-cm-sasa' })).rejects.toThrow(
+      /works in that company/,
+    );
     await expect(svc.raiseActFinding(aud1, { ...base, companyId: null, ownerUserId: 'u-cm-sasa' })).rejects.toThrow(/PWVSB owner/);
     // A PWVSB central owner fits any company; the company's own manager fits it.
     await svc.raiseActFinding(aud1, { ...base, companyId: 'co-arsh', ownerUserId: 'u-cos' });
@@ -4196,17 +4816,27 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
     expect(f.team).toBe(1);
     // Wrong team: Team 2 cannot follow up or check Team 1's finding; the Director can.
     const cm = await svc.user('u-cm-arsh');
-    await expect(svc.actFindingStep(await svc.user('u-act-enf2'), f.id, 'follow_up', { method: 'call', note: 'x' })).rejects.toThrow(/with Team 1/);
+    await expect(svc.actFindingStep(await svc.user('u-act-enf2'), f.id, 'follow_up', { method: 'call', note: 'x' })).rejects.toThrow(
+      /with Team 1/,
+    );
     await svc.actFindingStep(await svc.user('u-act-enf1'), f.id, 'follow_up', { method: 'call', note: 'Manager will plan by Friday' });
-    await svc.actFindingStep(cm, f.id, 'plan', { rootCause: 'No billing calendar', solution: 'Calendar by the 5th', targetOn: '2026-11-20' });
+    await svc.actFindingStep(cm, f.id, 'plan', {
+      rootCause: 'No billing calendar',
+      solution: 'Calendar by the 5th',
+      targetOn: '2026-11-20',
+    });
     await svc.actFindingStep(cm, f.id, 'fixed', { proof: 'November invoices sent on the 5th' });
     await expect(svc.actFindingStep(await svc.user('u-act-aud2'), f.id, 'check', { ok: true, note: 'x' })).rejects.toThrow(/with Team 1/);
     // An unassigned finding (raised by the Director) waits for the Director before any team acts.
     const dir = await svc.user('u-audit');
     const d = await svc.raiseActFinding(dir, { ...base, companyId: 'co-arsh', ownerUserId: 'u-cm-arsh' });
-    await expect(svc.actFindingStep(await svc.user('u-act-enf1'), d.id, 'follow_up', { method: 'call', note: 'x' })).rejects.toThrow(/not given this finding to a team/);
+    await expect(svc.actFindingStep(await svc.user('u-act-enf1'), d.id, 'follow_up', { method: 'call', note: 'x' })).rejects.toThrow(
+      /not given this finding to a team/,
+    );
     // Refusals read as plain reasons, not as a missing company grant.
-    await expect(svc.actFindingStep(await svc.user('u-act-enf1'), f.id, 'check', { ok: true, note: 'x' })).rejects.toThrow(/^Only an ACT Auditor/);
+    await expect(svc.actFindingStep(await svc.user('u-act-enf1'), f.id, 'check', { ok: true, note: 'x' })).rejects.toThrow(
+      /^Only an ACT Auditor/,
+    );
     const closed = await svc.actFindingStep(aud1, f.id, 'check', { ok: true, note: 'Seen the November invoices' });
     expect(closed.status).toBe('closed');
   });
@@ -4216,10 +4846,21 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
     const aud1 = await svc.user('u-act-aud1');
     const dir = await svc.user('u-audit');
     const cm = await svc.user('u-cm-arsh');
-    const f = await svc.raiseActFinding(aud1, { companyId: 'co-arsh', area: 'ARMS', source: 'workflow_audit', title: 'Rounds not counted', detail: '', severity: 'high', evidence: 'Vault log 3 Nov', ownerUserId: cm.id });
+    const f = await svc.raiseActFinding(aud1, {
+      companyId: 'co-arsh',
+      area: 'ARMS',
+      source: 'workflow_audit',
+      title: 'Rounds not counted',
+      detail: '',
+      severity: 'high',
+      evidence: 'Vault log 3 Nov',
+      ownerUserId: cm.id,
+    });
     await svc.actFindingStep(cm, f.id, 'plan', { rootCause: 'No count sheet', solution: 'Count sheet each shift', targetOn: '2026-11-10' });
     await svc.actFindingStep(cm, f.id, 'fixed', { proof: 'Count sheets' });
-    await expect(svc.actFindingStep(aud1, f.id, 'check', { ok: true, note: 'ok' })).rejects.toThrow(/Only the ACT Director can close a high finding/);
+    await expect(svc.actFindingStep(aud1, f.id, 'check', { ok: true, note: 'ok' })).rejects.toThrow(
+      /Only the ACT Director can close a high finding/,
+    );
     expect((await svc.actFindingStep(aud1, f.id, 'check', { ok: false, note: 'Two shifts missing' })).status).toBe('planned');
     await svc.actFindingStep(cm, f.id, 'fixed', { proof: 'All shifts counted' });
     const board = await svc.actBoard(aud1);
@@ -4236,8 +4877,21 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
     const b0 = await svc.actBoard(dir);
     const row0 = b0.reports.find((r) => r.defId === 'dept-finance-monthly')!;
     const def = (await store.get('reportDefs', 'dept-finance-monthly'))!;
-    for (const x of await store.list('reportSubmissions', { defId: def.id, period: row0.period! })) await store.delete('reportSubmissions', x.id);
-    await store.insert('reportSubmissions', { id: 'rs-test-fin', defId: def.id, period: row0.period!, companyId: null, department: 'finance', by: 'Finance (synthetic)', at: NOW, note: '', docIds: [], file: null, sectionsCovered: def.sections!.slice(0, 2) });
+    for (const x of await store.list('reportSubmissions', { defId: def.id, period: row0.period! }))
+      await store.delete('reportSubmissions', x.id);
+    await store.insert('reportSubmissions', {
+      id: 'rs-test-fin',
+      defId: def.id,
+      period: row0.period!,
+      companyId: null,
+      department: 'finance',
+      by: 'Finance (synthetic)',
+      at: NOW,
+      note: '',
+      docIds: [],
+      file: null,
+      sectionsCovered: def.sections!.slice(0, 2),
+    });
     let row = (await svc.actBoard(dir)).reports.find((r) => r.defId === def.id)!;
     expect(row.status).toBe('incomplete');
     expect(row.form!.covered).toBe(2);
@@ -4260,10 +4914,28 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
       { step: 'Fix done', target: 1, unit: 'days', key: null },
     ];
     // No review yet: the timing must rest on a finished ACT audit of that workflow.
-    await expect(svc.setActTiming(dir, { area: 'IT', auditMonths: 6, segments, reviewId: 'nope', reason: 'From review' })).rejects.toThrow(/Review the workflow first/);
-    const review = await svc.recordActAudit(aud1, { area: 'IT', companyId: null, doneOn: '2026-10-20', result: 'clean', note: 'Walked 20 tickets' });
-    await expect(svc.setActTiming(aud1, { area: 'IT', auditMonths: 6, segments, reviewId: review.id, reason: 'x' })).rejects.toThrow(/Only the ACT Director/);
-    await expect(svc.setActTiming(dir, { area: 'IT', auditMonths: 6, segments: [{ step: 'x', target: 0, unit: 'hours' }], reviewId: review.id, reason: 'x y' })).rejects.toThrow(/Step 1/);
+    await expect(svc.setActTiming(dir, { area: 'IT', auditMonths: 6, segments, reviewId: 'nope', reason: 'From review' })).rejects.toThrow(
+      /Review the workflow first/,
+    );
+    const review = await svc.recordActAudit(aud1, {
+      area: 'IT',
+      companyId: null,
+      doneOn: '2026-10-20',
+      result: 'clean',
+      note: 'Walked 20 tickets',
+    });
+    await expect(svc.setActTiming(aud1, { area: 'IT', auditMonths: 6, segments, reviewId: review.id, reason: 'x' })).rejects.toThrow(
+      /Only the ACT Director/,
+    );
+    await expect(
+      svc.setActTiming(dir, {
+        area: 'IT',
+        auditMonths: 6,
+        segments: [{ step: 'x', target: 0, unit: 'hours' }],
+        reviewId: review.id,
+        reason: 'x y',
+      }),
+    ).rejects.toThrow(/Step 1/);
     // Unset timing never reads as zero.
     expect(await svc.workStandardHours()).toEqual({});
     await svc.setActTiming(dir, { area: 'IT', auditMonths: 6, segments, reviewId: review.id, reason: 'Review showed 2 hours is enough' });
@@ -4276,7 +4948,16 @@ describe('ACT: Audit, Compliance and Transformation (Fauzan, 27 Oct 2026)', () =
     expect(it.field.state).toBe('never');
     expect(b.kpis.fieldChecksDue).toBeGreaterThan(0);
     // Any ACT job checks in the field; a slower step shows against its timing.
-    await expect(svc.recordActFieldCheck(await svc.user('u-cm-sasa'), { area: 'IT', doneOn: '2026-10-25', where: 'HQ', observed: [], result: 'clean', note: 'x' })).rejects.toThrow(/Only ACT staff/);
+    await expect(
+      svc.recordActFieldCheck(await svc.user('u-cm-sasa'), {
+        area: 'IT',
+        doneOn: '2026-10-25',
+        where: 'HQ',
+        observed: [],
+        result: 'clean',
+        note: 'x',
+      }),
+    ).rejects.toThrow(/Only ACT staff/);
     const fc = await svc.recordActFieldCheck(enf2, {
       area: 'IT',
       doneOn: '2026-10-25',
@@ -4396,7 +5077,9 @@ describe('Firearm serial numbers and RFID tags (Fauzan, 27 Oct 2026)', () => {
     const cm = await svc.user('u-cm-sasa');
     const view = await svc.arms(cm, 'co-sasa');
     expect(view.firearms.every((f) => f.firearm.serial === undefined)).toBe(true);
-    const free = ds.firearms.find((f) => f.companyId === 'co-sasa' && f.status === 'IN_VAULT' && f.rfidTag && f.licenceExpiresOn && f.ownership !== 'TRADE')!;
+    const free = ds.firearms.find(
+      (f) => f.companyId === 'co-sasa' && f.status === 'IN_VAULT' && f.rfidTag && f.licenceExpiresOn && f.ownership !== 'TRADE',
+    )!;
     const other = ds.firearms.find((f) => f.id !== free.id && f.rfidTag)!;
 
     // The form: Arms Control sees the full serial; it is set once and unique, and so is the tag.
@@ -4412,7 +5095,15 @@ describe('Firearm serial numbers and RFID tags (Fauzan, 27 Oct 2026)', () => {
     expect(logged.summary).toContain('RFID tag:');
     expect(logged.summary).not.toContain(free.serial!);
     // V16: a new serial is typed twice and the two must match.
-    await expect(svc.saveRecord(arms, 'firearm', null, 'co-sasa', { ...base, tag: 'SASA-NEW1', serial: 'ab 12345678', serialConfirm: 'AB12345679', rfidTag: null })).rejects.toThrow(/twice/);
+    await expect(
+      svc.saveRecord(arms, 'firearm', null, 'co-sasa', {
+        ...base,
+        tag: 'SASA-NEW1',
+        serial: 'ab 12345678',
+        serialConfirm: 'AB12345679',
+        rfidTag: null,
+      }),
+    ).rejects.toThrow(/twice/);
     const added = (await svc.saveRecord(arms, 'firearm', null, 'co-sasa', {
       ...base,
       tag: 'SASA-NEW1',
@@ -4422,7 +5113,9 @@ describe('Firearm serial numbers and RFID tags (Fauzan, 27 Oct 2026)', () => {
     })) as { id: string };
     const neu = ds.firearms.find((f) => f.id === added.id)!;
     expect([neu.serial, neu.serialMasked]).toEqual(['AB12345678', '****5678']);
-    await expect(svc.saveRecord(arms, 'firearm', null, 'co-sasa', { ...base, tag: 'SASA-NEW2', serial: 'AB12345678', serialConfirm: 'AB12345678' })).rejects.toThrow(/already recorded/);
+    await expect(
+      svc.saveRecord(arms, 'firearm', null, 'co-sasa', { ...base, tag: 'SASA-NEW2', serial: 'AB12345678', serialConfirm: 'AB12345678' }),
+    ).rejects.toThrow(/already recorded/);
 
     // Issue and return: a wrong tag stops it; no scan is recorded as not scanned.
     const armedSite = ds.sites.find((s) => s.companyId === 'co-sasa' && s.armed)!;
@@ -4430,14 +5123,14 @@ describe('Firearm serial numbers and RFID tags (Fauzan, 27 Oct 2026)', () => {
     const shift = ds.shifts.find((s) => s.siteId === armedSite.id && s.date === addDays(TODAY, 1))!;
     shift.personId = holder;
     const W = witnessIn(ds, 'co-sasa', [holder]);
-    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: W, rfidScan: other.rfidTag })).rejects.toThrow(
-      /not SASA|not .*’s/,
-    );
+    await expect(
+      svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: W, rfidScan: other.rfidTag }),
+    ).rejects.toThrow(/not SASA|not .*’s/);
     const m = await svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: W, rfidScan: 'E2-80-11-AA-BB-CC' });
     expect(m.issueCheck).toBe('rfid');
-    await expect(svc.returnFirearm(cm, { movementId: m.id, roundsReturned: 5, witness: W, rfidScan: other.rfidTag })).rejects.toBeInstanceOf(
-      RuleBlocked,
-    );
+    await expect(
+      svc.returnFirearm(cm, { movementId: m.id, roundsReturned: 5, witness: W, rfidScan: other.rfidTag }),
+    ).rejects.toBeInstanceOf(RuleBlocked);
     const r = await svc.returnFirearm(cm, { movementId: m.id, roundsReturned: 5, witness: W });
     expect(r.movement.returnCheck).toBe('manual');
     expect((await svc.arms(cm, 'co-sasa')).rfid.notScannedWeek).toBeGreaterThan(0);
@@ -4445,10 +5138,14 @@ describe('Firearm serial numbers and RFID tags (Fauzan, 27 Oct 2026)', () => {
     expect((await svc.arms(cm, 'co-sasa')).rfid.scanRequired).toBe(false);
     await expect(svc.setArmsRfidRequired(cm, { on: true, reason: 'All tagged now' })).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.setArmsRfidRequired(arms, { on: true, reason: 'All tagged now' })).rejects.toThrow(/no RFID tag yet/);
-    ds.firearms.forEach((f, n) => { if (!f.rfidTag) f.rfidTag = `E2TEST${String(n).padStart(6, '0')}`; });
+    ds.firearms.forEach((f, n) => {
+      if (!f.rfidTag) f.rfidTag = `E2TEST${String(n).padStart(6, '0')}`;
+    });
     await svc.setArmsRfidRequired(arms, { on: true, reason: 'Every firearm tagged (synthetic)' });
     expect((await svc.arms(cm, 'co-sasa')).rfid.scanRequired).toBe(true);
-    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: W })).rejects.toBeInstanceOf(RuleBlocked);
+    await expect(svc.issueFirearm(cm, { shiftId: shift.id, firearmId: free.id, rounds: 5, witness: W })).rejects.toBeInstanceOf(
+      RuleBlocked,
+    );
     await svc.setArmsRfidRequired(arms, { on: false, reason: 'Reader broken at the vault' });
     expect((await svc.arms(cm, 'co-sasa')).rfid.scanRequired).toBe(false);
     expect(verifyChain(ds.audit)).toBeNull();
@@ -4460,7 +5157,9 @@ describe('HR and operations retest fixes (Fauzan, 27 Oct 2026)', () => {
     const { svc, ds } = fresh();
     const cos = await svc.user('u-cos');
     const dcos = await svc.user('u-dcos');
-    const staff = ds.people.find((p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.id !== cos.personId && p.id !== dcos.personId)!;
+    const staff = ds.people.find(
+      (p) => p.companyId === GROUP_EMPLOYER_ID && p.role === 'office' && p.id !== cos.personId && p.id !== dcos.personId,
+    )!;
     const asker = ds.users.find((u) => u.personId === staff.id)!;
     await svc.requestLeave(asker, { personId: staff.id, kind: 'ANNUAL', from: '2026-11-10', to: '2026-11-10', reason: 'Family matter' });
     const q = ds.leaveRequests.find((r) => r.personId === staff.id && r.status === 'pending')!;
@@ -4529,7 +5228,9 @@ describe('HR and operations retest fixes (Fauzan, 27 Oct 2026)', () => {
     expect(values.idFull).toBe('900101-14-5678');
     await svc.saveRecord(hr, 'officeStaff', p.id, null, { ...values, basicPay: 3800, payReason: 'Confirmed after probation' });
     expect(ds.people.find((x) => x.id === p.id)!.basicPay).toBe(3500);
-    await expect(svc.saveRecord(hr, 'officeStaff', p.id, null, { ...values, basicPay: 3900, payReason: 'Again' })).rejects.toThrow(/already waiting/);
+    await expect(svc.saveRecord(hr, 'officeStaff', p.id, null, { ...values, basicPay: 3900, payReason: 'Again' })).rejects.toThrow(
+      /already waiting/,
+    );
     // Leaving needs the reason and last day; status turns to left from the last day.
     await expect(svc.saveRecord(hr, 'officeStaff', p.id, null, { ...values, status: 'left' })).rejects.toThrow(/last working day/);
     await svc.saveRecord(hr, 'officeStaff', p.id, null, {
@@ -4566,10 +5267,19 @@ describe('HR and operations retest fixes (Fauzan, 27 Oct 2026)', () => {
     const om = await svc.user('u-om-klang');
     const a = await svc.attendanceAlerts(om, 'co-sasa');
     expect(a.stepIn!.afterMin).toBe(RULES.opsStepIn.value);
-    const late = a.open.find((i) => i.issue === 'NO_SHOW' && toMs(NOW) - toMs(i.raisedAt) >= 15 * 60_000 && a.stepIn!.siteIds.includes(i.siteId))!;
+    const late = a.open.find(
+      (i) => i.issue === 'NO_SHOW' && toMs(NOW) - toMs(i.raisedAt) >= 15 * 60_000 && a.stepIn!.siteIds.includes(i.siteId),
+    )!;
     expect(late).toBeTruthy();
     await expect(
-      svc.followUpAttendance(om, { shiftId: late.shiftId, issue: 'NO_SHOW', kind: 'DISCIPLINE', discipline: 'VERBAL_WARNING', note: 'No', proof: [proof()] }),
+      svc.followUpAttendance(om, {
+        shiftId: late.shiftId,
+        issue: 'NO_SHOW',
+        kind: 'DISCIPLINE',
+        discipline: 'VERBAL_WARNING',
+        note: 'No',
+        proof: [proof()],
+      }),
     ).rejects.toBeInstanceOf(AccessDenied);
     const sub = (await svc.candidates(om, late.shiftId!)).candidates.find((c) => !c.blocked && c.person.id !== late.personId)!;
     const r = await svc.followUpAttendance(om, {
@@ -4657,7 +5367,9 @@ describe('Working from home (Fauzan, 27 Oct 2026)', () => {
     const cm = await svc.user('u-cm-sasa');
     await expect(svc.remoteDecide(cm, 'wfh-u-ae-arsh-1', true, '')).rejects.toBeInstanceOf(AccessDenied);
     // The company manager no longer answers; HR does.
-    await expect(svc.remoteDecide(await svc.user('u-cm-arsh'), 'wfh-u-ae-arsh-1', true, 'Approved for Wednesdays.')).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.remoteDecide(await svc.user('u-cm-arsh'), 'wfh-u-ae-arsh-1', true, 'Approved for Wednesdays.')).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     expect((await svc.remoteDecide(hr, 'wfh-u-ae-arsh-1', true, 'Approved for Wednesdays.')).decidedBy).toBeTruthy();
     // A manager ends an arrangement only in writing.
     await expect(svc.remoteEnd(hr, a.id, '')).rejects.toThrow(/writing/);
@@ -4764,7 +5476,11 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
     const dcos = await svc.user('u-dcos');
     const vc = await svc.user('u-vchair');
     const values = (await svc.recordForm(hr, 'officeStaff', cos.personId!, null)).values;
-    await svc.saveRecord(hr, 'officeStaff', cos.personId!, null, { ...values, basicPay: Number(values.basicPay) + 2000, payReason: 'Yearly increment' });
+    await svc.saveRecord(hr, 'officeStaff', cos.personId!, null, {
+      ...values,
+      basicPay: Number(values.basicPay) + 2000,
+      payReason: 'Yearly increment',
+    });
     const pc = ds.payChanges.find((c) => c.personId === cos.personId && c.status === 'pending')!;
     await expect(svc.decidePayChange(cos, pc.id, true, 'ok')).rejects.toThrow(/your own/);
     await expect(svc.decidePayChange(dcos, pc.id, true, 'ok')).rejects.toBeInstanceOf(AccessDenied);
@@ -4790,7 +5506,8 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
     const again = await svc.prepareStaffPay(hr, GROUP_EMPLOYER_ID, period);
     expect(again.lines.find((l) => l.personId === hr.personId)!.flags.some((f) => /preparer's own line/.test(f))).toBe(true);
     // Through the approvals, then only Finance takes the bank file, with its control total.
-    for (const p of ds.people.filter((x) => x.companyId === GROUP_EMPLOYER_ID && !x.bank)) p.bank = { bank: 'Maybank', accountMasked: '****0001' };
+    for (const p of ds.people.filter((x) => x.companyId === GROUP_EMPLOYER_ID && !x.bank))
+      p.bank = { bank: 'Maybank', accountMasked: '****0001' };
     await svc.prepareStaffPay(hr, GROUP_EMPLOYER_ID, period);
     await svc.staffPayStep(hr, run.id, 'submit');
     await svc.staffPayStep(await svc.user('u-cos'), run.id, 'approve', { note: 'Checked' });
@@ -4803,7 +5520,15 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
     // The bank needs full account numbers: Finance's file reads them from behind the HR wall (1 Nov 2026).
     const lines = (await svc.staffPayRun(fd, run.id)).run.lines;
     const [l1, l2] = lines;
-    ds.staffAccounts.push({ id: l1.personId, personId: l1.personId, companyId: GROUP_EMPLOYER_ID, accountFull: `1234567${l1.bank!.accountMasked.slice(-4)}`, pending: null, updatedAt: NOW, updatedBy: 'test' });
+    ds.staffAccounts.push({
+      id: l1.personId,
+      personId: l1.personId,
+      companyId: GROUP_EMPLOYER_ID,
+      accountFull: `1234567${l1.bank!.accountMasked.slice(-4)}`,
+      pending: null,
+      updatedAt: NOW,
+      updatedBy: 'test',
+    });
     const file = await svc.staffPayExport(fd, run.id, 'bank');
     expect(JSON.stringify(file)).toContain(`check ${view.control.code}`);
     expect(file.body).toContain(`1234567${l1.bank!.accountMasked.slice(-4)}`);
@@ -4815,8 +5540,12 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
     const { svc, ds } = fresh();
     const cm = await svc.user('u-cm-inas');
     const cos = await svc.user('u-cos');
-    await expect(svc.submitStaffClaim(cm, { kind: 'MEDICAL', date: addDays(TODAY, -61), amount: 80 }, [proof()])).rejects.toThrow(/within 60 days/);
-    await expect(svc.submitStaffClaim(cm, { kind: 'MEDICAL', date: '2025-03-01', amount: 80 }, [proof()])).rejects.toThrow(/within 60 days/);
+    await expect(svc.submitStaffClaim(cm, { kind: 'MEDICAL', date: addDays(TODAY, -61), amount: 80 }, [proof()])).rejects.toThrow(
+      /within 60 days/,
+    );
+    await expect(svc.submitStaffClaim(cm, { kind: 'MEDICAL', date: '2025-03-01', amount: 80 }, [proof()])).rejects.toThrow(
+      /within 60 days/,
+    );
     await svc.submitStaffClaim(cm, { kind: 'MEDICAL', date: addDays(TODAY, -3), amount: 80 }, [proof()]);
     await expect(svc.submitStaffClaim(cm, { kind: 'MEDICAL', date: addDays(TODAY, -3), amount: 80 }, [proof()])).rejects.toThrow(/twice/);
     await svc.setClaimRate(cos, TODAY.slice(0, 7), 'CAR', 0.6);
@@ -4828,22 +5557,36 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
     expect(c.travel!.cosReasons).toContain('Trip not approved before it was made');
     await expect(svc.submitStaffClaim(cm, { kind: 'TRAVEL', date: TODAY, travel: t }, [proof()])).rejects.toThrow(/already claimed/);
     // A trip is asked before the day, approved by someone else, and used once by its owner only.
-    await expect(svc.requestTrip(cm, { date: addDays(TODAY, -1), destination: 'Ipoh', purpose: 'Site visit' })).rejects.toThrow(/before the trip/);
+    await expect(svc.requestTrip(cm, { date: addDays(TODAY, -1), destination: 'Ipoh', purpose: 'Site visit' })).rejects.toThrow(
+      /before the trip/,
+    );
     const trip = await svc.requestTrip(cm, { date: TODAY, destination: 'Ipoh', purpose: 'Site visit' });
     expect((await svc.staffClaims(cos)).tripQueue.some((x) => x.id === trip.id)).toBe(true);
     await svc.decideTrip(cos, trip.id, true, 'ok');
     const other = await svc.user('u-cm-sasa');
     await expect(
-      svc.submitStaffClaim(other, { kind: 'TRAVEL', date: TODAY, travel: { destination: 'Ipoh', tripId: trip.id, vehicle: 'CAR', kmClaimed: 400 } }),
+      svc.submitStaffClaim(other, {
+        kind: 'TRAVEL',
+        date: TODAY,
+        travel: { destination: 'Ipoh', tripId: trip.id, vehicle: 'CAR', kmClaimed: 400 },
+      }),
     ).rejects.toBeInstanceOf(Error);
-    const used = await svc.submitStaffClaim(cm, { kind: 'TRAVEL', date: TODAY, travel: { destination: 'Ipoh', tripId: trip.id, vehicle: 'CAR', kmClaimed: 400 } });
+    const used = await svc.submitStaffClaim(cm, {
+      kind: 'TRAVEL',
+      date: TODAY,
+      travel: { destination: 'Ipoh', tripId: trip.id, vehicle: 'CAR', kmClaimed: 400 },
+    });
     expect(used.travel!.preApproved).toBe(true);
     expect(ds.tripApprovals.find((x) => x.id === trip.id)!.claimId).toBe(used.id);
     // The Chief of Staff's own trip and claim go to someone else.
     const ownTrip = await svc.requestTrip(cos, { date: TODAY, destination: 'Johor Bahru', purpose: 'Board meeting' });
     await expect(svc.decideTrip(cos, ownTrip.id, true, 'ok')).rejects.toThrow(/your own/);
     await svc.decideTrip(await svc.user('u-dcos'), ownTrip.id, true, 'ok');
-    const ownClaim = await svc.submitStaffClaim(cos, { kind: 'TRAVEL', date: TODAY, travel: { destination: 'Melaka', vehicle: 'CAR', kmClaimed: 300 } });
+    const ownClaim = await svc.submitStaffClaim(cos, {
+      kind: 'TRAVEL',
+      date: TODAY,
+      travel: { destination: 'Melaka', vehicle: 'CAR', kmClaimed: 300 },
+    });
     await expect(svc.cosDecideClaim(cos, ownClaim.id, true, 'ok')).rejects.toThrow(/your own/);
   });
 
@@ -4852,7 +5595,11 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
     const cm = await svc.user('u-cm-arsh');
     const ex = await svc.user('u-proc-exec');
     const fd = await svc.user('u-fd');
-    const r = await svc.raisePurRequest(cm, 'co-arsh', { title: 'Torches', category: 'GUARD_EQUIPMENT', lines: [{ item: 'Torch', stockItemId: 'stk-co-arsh-7', qty: 10, unitPrice: 50 }] });
+    const r = await svc.raisePurRequest(cm, 'co-arsh', {
+      title: 'Torches',
+      category: 'GUARD_EQUIPMENT',
+      lines: [{ item: 'Torch', stockItemId: 'stk-co-arsh-7', qty: 10, unitPrice: 50 }],
+    });
     await expect(svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-1', amount: 500, ref: 'Q1' })).rejects.toThrow(/quotation/);
     await expect(svc.purStep(ex, r.id, 'online', { source: 'Shopee', ref: 'x', amount: 480 })).rejects.toThrow(/screenshot/);
     const q = await svc.purStep(ex, r.id, 'quote', { supplierId: 'sup-co-arsh-1', amount: 500, ref: 'Q1', proof: [proof()] });
@@ -4860,7 +5607,15 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
     // A new supplier: Procurement records the declarations; only Finance (or ACT) reviews and verifies the bank.
     const staff = ds.people.find((p) => p.companyId === 'co-arsh' && p.status === 'active')!;
     staff.bankAccountFull = '5566778899';
-    const s = await svc.addPurSupplier(ex, 'co-arsh', { name: 'Shell Trading', ssmNo: 'SSM-1', categories: ['OTHER'], bankName: 'Maybank', bankAccount: '5566778899', coiDeclared: true, abcAck: true });
+    const s = await svc.addPurSupplier(ex, 'co-arsh', {
+      name: 'Shell Trading',
+      ssmNo: 'SSM-1',
+      categories: ['OTHER'],
+      bankName: 'Maybank',
+      bankAccount: '5566778899',
+      coiDeclared: true,
+      abcAck: true,
+    });
     expect(s.reviewedOn).toBeNull();
     await expect(svc.purSupplierStep(ex, s.id, 'review', 'ok')).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.purSupplierStep(fd, s.id, 'verify_bank', 'ok')).rejects.toThrow(/salary account/);
@@ -4874,8 +5629,13 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
     const sk = await svc.user('u-proc-store1');
     const coo = await svc.user('u-coo');
     const ceo = await svc.user('u-fauzan');
-    const r = await svc.raisePurRequest(cm, 'co-arsh', { title: 'Boots', category: 'UNIFORM', lines: [{ item: 'Boots', stockItemId: 'stk-co-arsh-7', qty: 10, unitPrice: 90 }] });
-    for (const k of [1, 2, 3]) await svc.purStep(ex, r.id, 'quote', { supplierId: `sup-co-arsh-${k}`, amount: 900 + k, ref: `Q${k}`, proof: [proof()] });
+    const r = await svc.raisePurRequest(cm, 'co-arsh', {
+      title: 'Boots',
+      category: 'UNIFORM',
+      lines: [{ item: 'Boots', stockItemId: 'stk-co-arsh-7', qty: 10, unitPrice: 90 }],
+    });
+    for (const k of [1, 2, 3])
+      await svc.purStep(ex, r.id, 'quote', { supplierId: `sup-co-arsh-${k}`, amount: 900 + k, ref: `Q${k}`, proof: [proof()] });
     await svc.purStep(ex, r.id, 'online', { source: 'Shopee', ref: 'x', amount: 900, proof: [proof()] });
     await svc.purStep(ex, r.id, 'submit', { supplierId: 'sup-co-arsh-1' });
     await svc.purStep(await svc.user('u-proc-manager'), r.id, 'approve', { note: 'Stock need checked' });
@@ -4918,7 +5678,13 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
   it('closes a whistleblowing report only when a second handler agrees, and never a resolved case by the same person', async () => {
     const { svc, ds } = fresh();
     const staff = await svc.user('u-cm-sasa');
-    const { code } = await svc.submitWhistle(staff, { anonymous: true, companyId: 'co-sasa', category: 'FRAUD', summary: 'Supplier invoices look inflated every month at the Sasa office.', implicatedUserIds: [] });
+    const { code } = await svc.submitWhistle(staff, {
+      anonymous: true,
+      companyId: 'co-sasa',
+      category: 'FRAUD',
+      summary: 'Supplier invoices look inflated every month at the Sasa office.',
+      implicatedUserIds: [],
+    });
     const r = ds.whistleReports.find((x) => x.code === code)!;
     const handler = await svc.user(r.handlerId);
     await svc.whistleStep(handler, r.id, 'close', 'No evidence found');
@@ -4935,7 +5701,15 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
 
     // A company case: whoever resolved it does not close it.
     const cm = await svc.user('u-cm-sasa');
-    const c = await svc.raiseCase(cm, { companyId: 'co-sasa', siteId: null, type: 'COMPLAINT', severity: 'P3', title: 'Billing complaint', description: '', proof: [proof()] });
+    const c = await svc.raiseCase(cm, {
+      companyId: 'co-sasa',
+      siteId: null,
+      type: 'COMPLAINT',
+      severity: 'P3',
+      title: 'Billing complaint',
+      description: '',
+      proof: [proof()],
+    });
     await svc.updateCase(cm, c.id, 'resolve', 'Credit note issued', [proof()]);
     await expect(svc.updateCase(cm, c.id, 'close', 'Done')).rejects.toThrow(/Another person/);
   });
@@ -4944,12 +5718,28 @@ describe('Insider abuse audit fixes (Fauzan, 27 Oct 2026)', () => {
     const { svc, ds } = fresh();
     const me = ds.users.find((u) => u.department === 'it' && u.personId)!;
     const colleague = ds.users.find((u) => u.department === 'it' && u.personId && u.id !== me.id)!;
-    const base = { personId: me.personId!, kind: 'SICK' as const, from: TODAY, to: TODAY, reason: 'Fever', illness: 'Fever', clinic: 'Klinik Mesra' };
+    const base = {
+      personId: me.personId!,
+      kind: 'SICK' as const,
+      from: TODAY,
+      to: TODAY,
+      reason: 'Fever',
+      illness: 'Fever',
+      clinic: 'Klinik Mesra',
+    };
     await expect(svc.requestLeave(me, { ...base, proof: [proof()] })).rejects.toThrow(/serial number/);
     await svc.requestLeave(me, { ...base, mcNo: 'km 00123', proof: [proof()] });
-    await expect(svc.requestLeave(me, { ...base, from: addDays(TODAY, 1), to: addDays(TODAY, 1), mcNo: 'KM00123', proof: [proof()] })).rejects.toThrow(/already been used/);
     await expect(
-      svc.requestLeave(colleague, { personId: me.personId!, kind: 'ANNUAL', from: addDays(TODAY, 9), to: addDays(TODAY, 9), reason: 'Holiday' }),
+      svc.requestLeave(me, { ...base, from: addDays(TODAY, 1), to: addDays(TODAY, 1), mcNo: 'KM00123', proof: [proof()] }),
+    ).rejects.toThrow(/already been used/);
+    await expect(
+      svc.requestLeave(colleague, {
+        personId: me.personId!,
+        kind: 'ANNUAL',
+        from: addDays(TODAY, 9),
+        to: addDays(TODAY, 9),
+        reason: 'Holiday',
+      }),
     ).rejects.toThrow(/their manager or HR/);
   });
 });
@@ -4958,7 +5748,10 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
   it('signs in IT, the COO, the CEO, the ACT head, the HR administrator and the Finance Director during the pilot', async () => {
     const { svc } = fresh();
     const users = await svc.users();
-    const ids = users.filter((u) => u.department !== 'it').map((u) => u.id).sort();
+    const ids = users
+      .filter((u) => u.department !== 'it')
+      .map((u) => u.id)
+      .sort();
     expect(ids).toEqual(['u-audit', 'u-coo', 'u-fauzan', 'u-fd', 'u-pwvsb-hr']);
     expect(users.filter((u) => u.department === 'it').length).toBe(6);
   });
@@ -4995,9 +5788,13 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
       await svc.itBuyStep(ex, p.id, 'finance', { ref: 'Teams Approvals: test' });
     }
     expect((await svc.itBoard(fd)).purchases!.find((r) => r.purchase.id === p.id)!.canPay).toBe(false);
-    await expect(svc.itAct(fd, 'buy', { id: p.id, step: 'finance', paidRef: '', paidOn: '2026-10-26' })).rejects.toThrow(/assigned Finance PO/);
-    await expect(svc.itAct(fd, 'buy', { id: p.id, step: 'finance', paidRef: 'PV-77', paidOn: '2026-10-26' })).rejects.toThrow(/assigned Finance PO/);
-    expect((await svc.itBoard(fd)).purchases!.find(r=>r.purchase.id===p.id)!.purchase.status).toBe('finance');
+    await expect(svc.itAct(fd, 'buy', { id: p.id, step: 'finance', paidRef: '', paidOn: '2026-10-26' })).rejects.toThrow(
+      /assigned Finance PO/,
+    );
+    await expect(svc.itAct(fd, 'buy', { id: p.id, step: 'finance', paidRef: 'PV-77', paidOn: '2026-10-26' })).rejects.toThrow(
+      /assigned Finance PO/,
+    );
+    expect((await svc.itBoard(fd)).purchases!.find((r) => r.purchase.id === p.id)!.purchase.status).toBe('finance');
     await expect(svc.itAct(fd, 'buy', { id: p.id, step: 'receive', ref: 'DO' })).rejects.toThrow(/Not allowed/);
     await expect(svc.itAct(fd, 'giveJob', {})).rejects.toThrow(/Not allowed/);
   });
@@ -5013,11 +5810,18 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     expect(RULES.itBuy.value.onlineChecksNeeded).toBe(1);
     const id = p.id;
     await expect(svc.itBuyStep(ex, id, 'submit', { index: 0 })).rejects.toThrow(/quotes from different suppliers/);
-    await expect(svc.itBuyStep(ex, id, 'quote', { supplier: p.quotes![0].supplier, amount: 100, proof: [proof()] })).rejects.toThrow(/already quoted/);
+    await expect(svc.itBuyStep(ex, id, 'quote', { supplier: p.quotes![0].supplier, amount: 100, proof: [proof()] })).rejects.toThrow(
+      /already quoted/,
+    );
     await expect(svc.itBuyStep(ex, id, 'quote', { supplier: 'Supplier D (mock)', amount: 100 })).rejects.toThrow(/quotation/);
     await svc.itBuyStep(ex, id, 'quote', { supplier: 'Supplier D (mock)', amount: p.total * 2, proof: [proof()] });
     await expect(svc.itBuyStep(ex, id, 'submit', { index: 0 })).rejects.toThrow(/online/);
-    await svc.itBuyStep(ex, id, 'online', { source: 'Marketplace A (mock)', ref: 'https://market-a.example/item', amount: p.total, proof: [proof()] });
+    await svc.itBuyStep(ex, id, 'online', {
+      source: 'Marketplace A (mock)',
+      ref: 'https://market-a.example/item',
+      amount: p.total,
+      proof: [proof()],
+    });
     await expect(svc.itBuyStep(ex, id, 'submit', { index: 2 })).rejects.toThrow(/not the lowest/);
     expect((await svc.itBuyStep(ex, id, 'submit', { index: 0 })).status).toBe('coo');
     // The CEO does not jump the COO; IT does not decide in Prima.
@@ -5032,10 +5836,9 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     const before = ds.itAssets.length;
     await expect(svc.itBuyStep(ex, id, 'receive', { ref: 'DO-1', proof: [proof()] })).rejects.toThrow(/purchase packet/);
     await svc.itBuyStep(ex, id, 'finance', { ref: 'Teams Approvals: laptops' });
-    await expect(svc.itBuyStep(ex,id,'finance',{paidRef:'PV-1',paidOn:TODAY})).rejects.toThrow(/assigned Finance PO/);
+    await expect(svc.itBuyStep(ex, id, 'finance', { paidRef: 'PV-1', paidOn: TODAY })).rejects.toThrow(/assigned Finance PO/);
     expect(ds.itAssets.length).toBe(before);
     // Full new normal/advance receipt flows and duplicate-safe stock are covered by it-procurement.test.ts.
-
   });
 
   it('a rejection needs a reason and stops the purchase', async () => {
@@ -5052,14 +5855,24 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     const ex1 = await svc.user('u-it-ex1');
     const ex2 = await svc.user('u-it-ex2');
     const lead = await svc.user('u-it-lead');
-    const base = { title: 'Supply of CCTV (test)', buyer: 'Test agency', source: 'eP', closesOn: addDays(TODAY, 14), codes: ['210104'], items: ['Technical proposal'], docs: ['MOF certificate'] };
+    const base = {
+      title: 'Supply of CCTV (test)',
+      buyer: 'Test agency',
+      source: 'eP',
+      closesOn: addDays(TODAY, 14),
+      codes: ['210104'],
+      items: ['Technical proposal'],
+      docs: ['MOF certificate'],
+    };
     await expect(svc.setItTenderExec(mgr, 'u-it-lead')).rejects.toThrow(/IT Executive/);
     await expect(svc.setItTenderExec(lead, 'u-it-ex2')).rejects.toThrow(/IT Manager/);
     // Bid only by a company checked to hold the codes, with a MOF certificate in force; PWVSB holds none.
     await expect(svc.addItTender(mgr, { ...base, companyId: 'pwvsb' })).rejects.toThrow(/holds no IT code/);
     await expect(svc.addItTender(mgr, { ...base, companyId: 'co-06' })).rejects.toThrow(/holds no IT code/);
     await expect(svc.addItTender(mgr, { ...base, companyId: 'co-04', codes: ['210101'] })).rejects.toThrow(/MOF certificate/);
-    await expect(svc.addItTender(mgr, { ...base, companyId: 'co-inas', codes: ['210102'], closesOn: addDays(TODAY, 40) })).rejects.toThrow(/MOF certificate/);
+    await expect(svc.addItTender(mgr, { ...base, companyId: 'co-inas', codes: ['210102'], closesOn: addDays(TODAY, 40) })).rejects.toThrow(
+      /MOF certificate/,
+    );
     await expect(svc.addItTender(mgr, { ...base, companyId: 'co-sasa', codes: ['210103'] })).rejects.toThrow(/does not hold code 210103/);
     const t = await svc.addItTender(mgr, { ...base, companyId: 'co-sasa' });
     expect(t.items.every((x) => x.assigneeId === 'u-it-ex1')).toBe(true);
@@ -5077,12 +5890,18 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     await expect(step(ex1, 'draft')).rejects.toThrow(/every IT part/);
     // Fauzan, 28 Oct 2026: the file is named as the tender asks, never by the company name, and the technical part
     // carries no company name anywhere.
-    await expect(svc.itTenderStep(ex1, t.id, 'done', { index: 0, proof: [proof()] })).rejects.toThrow(/file name the tender asks for first/);
+    await expect(svc.itTenderStep(ex1, t.id, 'done', { index: 0, proof: [proof()] })).rejects.toThrow(
+      /file name the tender asks for first/,
+    );
     await expect(svc.itTenderStep(ex1, t.id, 'fileName', { index: 0, fileName: 'Lampiran A' })).rejects.toThrow(/IT Manager writes/);
-    await expect(svc.itTenderStep(mgr, t.id, 'fileName', { index: 0, fileName: 'Sasa Security Services - Teknikal' })).rejects.toThrow(/company name/);
+    await expect(svc.itTenderStep(mgr, t.id, 'fileName', { index: 0, fileName: 'Sasa Security Services - Teknikal' })).rejects.toThrow(
+      /company name/,
+    );
     await svc.itTenderStep(mgr, t.id, 'fileName', { index: 0, fileName: 'Lampiran A' });
     await expect(svc.itTenderStep(ex1, t.id, 'done', { index: 0 })).rejects.toThrow(/Attach/);
-    await expect(svc.itTenderStep(ex1, t.id, 'done', { index: 0, proof: [{ ...proof(), name: 'Lampiran A.pdf' }] })).rejects.toThrow(/checked every page/);
+    await expect(svc.itTenderStep(ex1, t.id, 'done', { index: 0, proof: [{ ...proof(), name: 'Lampiran A.pdf' }] })).rejects.toThrow(
+      /checked every page/,
+    );
     const part = await svc.itTenderStep(ex1, t.id, 'done', { index: 0, proof: [{ ...proof(), name: 'Lampiran A.pdf' }], checked: true });
     expect(part.items[0].noNameCheck?.by).toBe(ex1.name);
     await step(ex1, 'draft');
@@ -5091,7 +5910,11 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     await step(mgr, 'price');
     // The COO or the CEO sees the price before handover.
     await expect(step(mgr, 'leaders')).rejects.toThrow(/COO or the CEO/);
-    expect((await svc.home(await svc.user('u-coo'))).todo.concat((await svc.home(await svc.user('u-coo'))).watch ?? []).some((x) => x.tag === 'IT tender price')).toBe(true);
+    expect(
+      (await svc.home(await svc.user('u-coo'))).todo
+        .concat((await svc.home(await svc.user('u-coo'))).watch ?? [])
+        .some((x) => x.tag === 'IT tender price'),
+    ).toBe(true);
     await step(await svc.user('u-coo'), 'leaders', { note: 'Price fine' });
     await expect(step(mgr, 'handover', { note: 'Admin exec' })).rejects.toThrow(/company papers received/);
     await svc.itTenderStep(mgr, t.id, 'gotDoc', { index: 0, proof: [proof()] });
@@ -5127,7 +5950,14 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     const { svc, ds } = fresh();
     const mgr = await svc.user('u-it-mgr');
     const lead = await svc.user('u-it-lead');
-    const input = { companyId: 'co-arsh', codes: [{ code: '210104', label: 'Network and CCTV' }], expiresOn: addDays(TODAY, 200), certNo: 'MOF-1', note: '', proof: [proof()] };
+    const input = {
+      companyId: 'co-arsh',
+      codes: [{ code: '210104', label: 'Network and CCTV' }],
+      expiresOn: addDays(TODAY, 200),
+      certNo: 'MOF-1',
+      note: '',
+      proof: [proof()],
+    };
     await expect(svc.saveItCodeHolder(lead, input)).rejects.toThrow(/IT Manager/);
     await expect(svc.saveItCodeHolder(mgr, { ...input, companyId: 'pwvsb' })).rejects.toThrow(/group company/);
     await expect(svc.saveItCodeHolder(mgr, { ...input, codes: [{ code: '2101', label: '' }] })).rejects.toThrow(/6 digits/);
@@ -5137,7 +5967,16 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     await svc.saveItCodeHolder(mgr, input);
     expect((await svc.itBoard(mgr)).codeCheck!.checked).toBe(before + 1);
     expect(ds.itCodeHolders.find((h) => h.companyId === 'co-arsh')).toMatchObject({ checkedBy: mgr.name, certNo: 'MOF-1' });
-    const t = await svc.addItTender(mgr, { title: 'CCTV for a council', buyer: 'Council', source: 'eP', closesOn: addDays(TODAY, 20), companyId: 'co-arsh', codes: ['210104'], items: [], docs: [] });
+    const t = await svc.addItTender(mgr, {
+      title: 'CCTV for a council',
+      buyer: 'Council',
+      source: 'eP',
+      closesOn: addDays(TODAY, 20),
+      companyId: 'co-arsh',
+      codes: ['210104'],
+      items: [],
+      docs: [],
+    });
     expect(t.companyId).toBe('co-arsh');
   });
 
@@ -5158,10 +5997,14 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     const j = ds.itJobs.find((x) => x.status === 'submitted')!;
     for (const u of [act, hr]) {
       await expect(svc.itAct(u, 'jobStep', { id: j.id, step: 'accept' })).rejects.toThrow();
-      await expect(svc.itAct(u, 'logTicket', { raisedFor: 'Someone', channel: 'teams', category: 'M365', priority: 'P3', title: 'x' })).rejects.toThrow();
+      await expect(
+        svc.itAct(u, 'logTicket', { raisedFor: 'Someone', channel: 'teams', category: 'M365', priority: 'P3', title: 'x' }),
+      ).rejects.toThrow();
     }
     const withProof = ds.itJobs.find((x) => x.proof.length)!;
-    expect((await svc.itAct(act, 'jobProof', { id: withProof.id, sha256: withProof.proof[0].sha256 }) as { data: string }).data).toBeTruthy();
+    expect(
+      ((await svc.itAct(act, 'jobProof', { id: withProof.id, sha256: withProof.proof[0].sha256 })) as { data: string }).data,
+    ).toBeTruthy();
     // A break in a control shows: someone accepted their own job.
     const acc = ds.itJobs.find((x) => x.status === 'accepted')!;
     acc.acceptedBy = acc.assignee;
@@ -5186,7 +6029,14 @@ describe('IT pilot: buying, eP tenders in minutes, stand-in and logged requests 
     const { svc } = fresh();
     const ex2 = await svc.user('u-it-ex2');
     const ex3 = await svc.user('u-it-ex3');
-    const input = { raisedFor: 'Sasa admin executive (mock)', channel: 'teams' as const, category: 'M365' as const, priority: 'P3' as const, title: 'Outlook keeps asking for password', detail: '' };
+    const input = {
+      raisedFor: 'Sasa admin executive (mock)',
+      channel: 'teams' as const,
+      category: 'M365' as const,
+      priority: 'P3' as const,
+      title: 'Outlook keeps asking for password',
+      detail: '',
+    };
     await expect(svc.logItTicket(ex2, { ...input, raisedFor: '' })).rejects.toThrow(/who asked/);
     const t = await svc.logItTicket(ex2, input);
     expect(t).toMatchObject({ raisedFor: input.raisedFor, channel: 'teams' });
@@ -5218,24 +6068,34 @@ describe('staff login retest (27 Oct 2026): work no role could start', () => {
     expect(board.canAdd.map((c) => c.companyId)).toEqual(['co-inas']);
     expect((await svc.clientBoard(ae)).canAdd).toEqual([]);
     const site = board.canAdd[0].sites[0];
-    const a = await svc.addClientAccount(cm, { companyId: 'co-inas', name: 'Hospital Baru Seremban', siteIds: [site.id], contractEndsOn: '2028-10-31' });
+    const a = await svc.addClientAccount(cm, {
+      companyId: 'co-inas',
+      name: 'Hospital Baru Seremban',
+      siteIds: [site.id],
+      contractEndsOn: '2028-10-31',
+    });
     expect(a.stage).toBe('onboarding');
     expect(a.onboarding.every((s) => !s.doneAt)).toBe(true);
     expect((await svc.clientBoard(om)).accounts.some((x) => x.id === a.id)).toBe(true);
-    await expect(svc.addClientAccount(cm, { companyId: 'co-inas', name: 'hospital baru seremban', siteIds: [], contractEndsOn: null })).rejects.toThrow(
-      /already a client/,
-    );
-    await expect(svc.addClientAccount(cm, { companyId: 'co-sasa', name: 'Other company client', siteIds: [], contractEndsOn: null })).rejects.toBeInstanceOf(
-      AccessDenied,
-    );
-    await expect(svc.addClientAccount(hr, { companyId: 'co-inas', name: 'HR cannot add', siteIds: [], contractEndsOn: null })).rejects.toBeInstanceOf(
-      AccessDenied,
-    );
+    await expect(
+      svc.addClientAccount(cm, { companyId: 'co-inas', name: 'hospital baru seremban', siteIds: [], contractEndsOn: null }),
+    ).rejects.toThrow(/already a client/);
+    await expect(
+      svc.addClientAccount(cm, { companyId: 'co-sasa', name: 'Other company client', siteIds: [], contractEndsOn: null }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.addClientAccount(hr, { companyId: 'co-inas', name: 'HR cannot add', siteIds: [], contractEndsOn: null }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     const sasaSite = (await svc.clientBoard(om)).canAdd.find((c) => c.companyId === 'co-sasa')!.sites[0];
-    await expect(svc.addClientAccount(cm, { companyId: 'co-inas', name: 'Wrong site client', siteIds: [sasaSite.id], contractEndsOn: null })).rejects.toThrow(
-      /this company only/,
-    );
-    const byOm = await svc.addClientAccount(om, { companyId: 'co-sasa', name: 'Kilang Baru Shah Alam', siteIds: [sasaSite.id], contractEndsOn: null });
+    await expect(
+      svc.addClientAccount(cm, { companyId: 'co-inas', name: 'Wrong site client', siteIds: [sasaSite.id], contractEndsOn: null }),
+    ).rejects.toThrow(/this company only/);
+    const byOm = await svc.addClientAccount(om, {
+      companyId: 'co-sasa',
+      name: 'Kilang Baru Shah Alam',
+      siteIds: [sasaSite.id],
+      contractEndsOn: null,
+    });
     expect(byOm.companyId).toBe('co-sasa');
   });
 
@@ -5274,7 +6134,14 @@ describe('staff login retest (27 Oct 2026): work no role could start', () => {
     await expect(svc.addContract(cm, base)).rejects.toThrow(/already recorded/);
     expect((await svc.contracts(cm)).rows.some((r) => r.contract.id === c.id)).toBe(true);
     await svc.contractStep(cm, c.id, 'mobilise');
-    const fixed = await svc.addContract(cm, { ...base, signedRef: 'SASA/CT/NEW-2', billingMethod: 'FIXED', rate: 0, fixedFee: 25000, proof: [proof()] });
+    const fixed = await svc.addContract(cm, {
+      ...base,
+      signedRef: 'SASA/CT/NEW-2',
+      billingMethod: 'FIXED',
+      rate: 0,
+      fixedFee: 25000,
+      proof: [proof()],
+    });
     expect(fixed.versions[0].fixedFee).toBe(25000);
   });
 
@@ -5395,7 +6262,11 @@ describe('client and contract work goes to the Operations Manager for the area (
     const johor = await svc.user('u-om-johor');
     const state = (siteId: string) => ds.branches.find((b) => b.id === ds.sites.find((s) => s.id === siteId)!.branchId)!.state;
     const acct = ds.clientAccounts.find(
-      (a) => a.companyId === 'co-sasa' && a.stage === 'onboarding' && a.siteIds.length && ['Selangor', 'Kuala Lumpur'].includes(state(a.siteIds[0])),
+      (a) =>
+        a.companyId === 'co-sasa' &&
+        a.stage === 'onboarding' &&
+        a.siteIds.length &&
+        ['Selangor', 'Kuala Lumpur'].includes(state(a.siteIds[0])),
     )!;
     const step = acct.onboarding.find((s) => !s.doneAt && !['contract', 'notice', 'handover', 'pdpa'].includes(s.key))!;
     expect((await svc.clientBoard(johor)).accounts.find((a) => a.id === acct.id)!.canAct).toBe(false);
@@ -5405,11 +6276,13 @@ describe('client and contract work goes to the Operations Manager for the area (
     // New clients: only sites in the manager's own area are offered and accepted.
     const offer = (await svc.clientBoard(johor)).canAdd.find((c) => c.companyId === 'co-sasa')!;
     expect(offer.sites.every((s) => state(s.id) === 'Johor')).toBe(true);
-    await expect(svc.addClientAccount(johor, { companyId: 'co-sasa', name: 'Outside area', siteIds: [acct.siteIds[0]], contractEndsOn: null })).rejects.toThrow(
-      /own area/,
-    );
+    await expect(
+      svc.addClientAccount(johor, { companyId: 'co-sasa', name: 'Outside area', siteIds: [acct.siteIds[0]], contractEndsOn: null }),
+    ).rejects.toThrow(/own area/);
     // Contracts: the Johor OM watches a Klang-area contract; the Klang OM works it.
-    const k = ds.contracts.find((c) => c.companyId === 'co-sasa' && c.siteIds.length && ['Selangor', 'Kuala Lumpur'].includes(state(c.siteIds[0])))!;
+    const k = ds.contracts.find(
+      (c) => c.companyId === 'co-sasa' && c.siteIds.length && ['Selangor', 'Kuala Lumpur'].includes(state(c.siteIds[0])),
+    )!;
     expect((await svc.contracts(johor)).rows.find((r) => r.contract.id === k.id)!.role).toBe('view');
     expect((await svc.contracts(klang)).rows.find((r) => r.contract.id === k.id)!.role).toBe('staff');
   });
@@ -5452,7 +6325,13 @@ describe('Remote and branch work plan (Fauzan, 27 Oct 2026)', () => {
     expect(queue.doneMeans).toMatch(/1 working day/);
     expect((await svc.myWork(me)).open.filter((t) => t.playbookItemId === 'it-ex-queue' && t.period === TODAY)).toHaveLength(1);
     // Only someone in their line gives them work.
-    const input = { userId: me.id, title: 'Replace the CMS room UPS battery', doneMeans: 'New battery fitted and the UPS self-test passed, photo in the ticket.', dueAt: myt(addDays(TODAY, 2), '17:00'), priority: 'high' as const };
+    const input = {
+      userId: me.id,
+      title: 'Replace the CMS room UPS battery',
+      doneMeans: 'New battery fitted and the UPS self-test passed, photo in the ticket.',
+      dueAt: myt(addDays(TODAY, 2), '17:00'),
+      priority: 'high' as const,
+    };
     await expect(svc.workTaskAdd(await svc.user('u-fin-t1-lead'), input)).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.workTaskAdd(await svc.user('u-it-lead'), { ...input, doneMeans: 'ok' })).rejects.toThrow(/done/);
     const t = await svc.workTaskAdd(await svc.user('u-it-lead'), input);
@@ -5461,7 +6340,10 @@ describe('Remote and branch work plan (Fauzan, 27 Oct 2026)', () => {
     expect((await svc.workTaskAdd(await svc.user('u-it-mgr'), { ...input, title: 'Check the second UPS' })).assignedBy).toBeTruthy();
     // More time is asked before the time, once, with a reason.
     await expect(svc.workTaskLate(me, t.id, { reason: 'short', newDueAt: myt(addDays(TODAY, 3), '17:00') })).rejects.toThrow(/reason/);
-    await svc.workTaskLate(me, t.id, { reason: 'Battery arrives on Wednesday from the supplier.', newDueAt: myt(addDays(TODAY, 3), '17:00') });
+    await svc.workTaskLate(me, t.id, {
+      reason: 'Battery arrives on Wednesday from the supplier.',
+      newDueAt: myt(addDays(TODAY, 3), '17:00'),
+    });
     await expect(svc.workTaskDone(me, t.id, { note: '', ref: '' })).rejects.toThrow(/came out/);
     at.now = myt(addDays(TODAY, 3), '15:00');
     const done = await svc.workTaskDone(me, t.id, { note: 'Battery fitted, self-test passed', ref: 'IT-2231' });
@@ -5479,8 +6361,15 @@ describe('Remote and branch work plan (Fauzan, 27 Oct 2026)', () => {
     const { svc, at } = clocked();
     const poor = await svc.user('u-fin-t1-de2');
     await expect(svc.workCheckIn(poor, { where: 'home', hours: 'all day', priorities: ['x'], support: '' })).rejects.toThrow(/hours/);
-    await svc.workCheckIn(poor, { where: 'home', hours: '09:00-18:00', priorities: ['Key in invoices', 'Team 1 bank reconciliation'], support: '' });
-    await expect(svc.workCheckIn(poor, { where: 'home', hours: '09:00-18:00', priorities: ['Again'], support: '' })).rejects.toThrow(/already/);
+    await svc.workCheckIn(poor, {
+      where: 'home',
+      hours: '09:00-18:00',
+      priorities: ['Key in invoices', 'Team 1 bank reconciliation'],
+      support: '',
+    });
+    await expect(svc.workCheckIn(poor, { where: 'home', hours: '09:00-18:00', priorities: ['Again'], support: '' })).rejects.toThrow(
+      /already/,
+    );
     const home = await svc.myRemote(poor);
     expect(home.today!.day!.plan!.tasks.map((x) => x.text)).toEqual(['Key in invoices', 'Team 1 bank reconciliation']);
     // Help goes to the team leader; after 30 minutes it shows to the Finance Director too.
@@ -5491,14 +6380,22 @@ describe('Remote and branch work plan (Fauzan, 27 Oct 2026)', () => {
     at.now = myt(TODAY, '11:05');
     expect((await svc.teamWork(await svc.user('u-fd'))).help.find((x) => x.id === h.id)!.escalatedTo).toBe((await svc.user('u-fd')).name);
     await expect(svc.helpAnswer(await svc.user('u-it-lead'), h.id, 'Try again')).rejects.toBeInstanceOf(AccessDenied);
-    expect((await svc.helpAnswer(await svc.user('u-fd'), h.id, 'Ask IT for the converter; use the PDF meanwhile.')).answer!.by).toBeTruthy();
+    expect(
+      (await svc.helpAnswer(await svc.user('u-fd'), h.id, 'Ask IT for the converter; use the PDF meanwhile.')).answer!.by,
+    ).toBeTruthy();
     // The weekly 1:1 is the manager's record.
-    await expect(svc.oneOnOneRecord(me, { userId: me.id, notes: 'Talked about the week', agreed: [] })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.oneOnOneRecord(me, { userId: me.id, notes: 'Talked about the week', agreed: [] })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     const lead = await svc.user('u-fin-t1-lead');
     const row = (await svc.teamWork(lead)).people.find((p) => p.userId === me.id)!;
     expect(row.oneOnOneDue).toBe(true);
     expect(row.talk.length).toBeGreaterThan(0);
-    await svc.oneOnOneRecord(lead, { userId: me.id, notes: 'Went through the missed reports and what blocks them.', agreed: ['Send the report by 17:30 daily'] });
+    await svc.oneOnOneRecord(lead, {
+      userId: me.id,
+      notes: 'Went through the missed reports and what blocks them.',
+      agreed: ['Send the report by 17:30 daily'],
+    });
     expect((await svc.teamWork(lead)).people.find((p) => p.userId === me.id)!.oneOnOneDue).toBe(false);
   });
 
@@ -5510,7 +6407,9 @@ describe('Remote and branch work plan (Fauzan, 27 Oct 2026)', () => {
     expect(waiting.readiness.ready).toBe(false);
     expect(waiting.readiness.checks.find((c) => c.key === 'probation')!.ok).toBe(false);
     await expect(svc.remoteDecide(hr, waiting.arrangement.id, true, 'ok')).rejects.toThrow(/Not ready/);
-    expect((await svc.remoteDecide(hr, waiting.arrangement.id, true, 'Exception: house move, for one month only.')).status).toBe('approved');
+    expect((await svc.remoteDecide(hr, waiting.arrangement.id, true, 'Exception: house move, for one month only.')).status).toBe(
+      'approved',
+    );
     const good = await svc.myWork(await svc.user('u-it-ex1'));
     expect(good.readiness.ready).toBe(true);
     // The manager signs off the playbook; nobody signs off their own.
@@ -5533,16 +6432,28 @@ describe('Remote and branch work plan (Fauzan, 27 Oct 2026)', () => {
     expect(penang.score.find((s) => s.key === 'om')!.state).toBe('unknown');
     expect(penang.overall).toBe('red');
     const items = BRANCH_CHECKS.daily.items.map((i) => ({ key: i.key, ok: true, note: '' }));
-    await expect(svc.branchCheckSubmit(bm, 'br-arsh-2', { kind: 'daily', items: items.slice(1), proof: { image: PHOTO } })).rejects.toThrow(/every line/);
-    await expect(svc.branchCheckSubmit(bm, 'br-arsh-2', { kind: 'daily', items: [{ ...items[0], ok: false }, ...items.slice(1)], proof: { image: PHOTO } })).rejects.toThrow(/wrong/);
+    await expect(svc.branchCheckSubmit(bm, 'br-arsh-2', { kind: 'daily', items: items.slice(1), proof: { image: PHOTO } })).rejects.toThrow(
+      /every line/,
+    );
+    await expect(
+      svc.branchCheckSubmit(bm, 'br-arsh-2', {
+        kind: 'daily',
+        items: [{ ...items[0], ok: false }, ...items.slice(1)],
+        proof: { image: PHOTO },
+      }),
+    ).rejects.toThrow(/wrong/);
     await expect(svc.branchCheckSubmit(bm, 'br-arsh-2', { kind: 'daily', items, proof: null })).rejects.toThrow(/photo/);
-    await expect(svc.branchCheckSubmit(bm, 'br-sasa-3', { kind: 'daily', items, proof: { image: PHOTO } })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.branchCheckSubmit(bm, 'br-sasa-3', { kind: 'daily', items, proof: { image: PHOTO } })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     const sent = await svc.branchCheckSubmit(bm, 'br-arsh-2', { kind: 'daily', items, proof: { image: PHOTO, lat: 5.41, lng: 100.33 } });
     expect(sent.proof!.sha256).toHaveLength(64);
     await expect(svc.branchCheckSubmit(bm, 'br-arsh-2', { kind: 'daily', items, proof: { image: PHOTO } })).rejects.toThrow(/already/);
     // Visits: the OM for the state, the Regional OM for the region, ACT unannounced, and at most 2 spot checks a month.
     const findings = { result: 'ok' as const, findings: 'Three sites visited, posts covered.', proof: { image: PHOTO } };
-    await expect(svc.branchVisitRecord(await svc.user('u-om-johor'), 'br-arsh-2', { kind: 'om', ...findings })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.branchVisitRecord(await svc.user('u-om-johor'), 'br-arsh-2', { kind: 'om', ...findings })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     expect((await svc.branchVisitRecord(await svc.user('u-om-johor'), 'br-sasa-3', { kind: 'om', ...findings })).announced).toBe(true);
     expect((await svc.branchVisitRecord(await svc.user('u-rom-north'), 'br-arsh-2', { kind: 'rom', ...findings })).kind).toBe('rom');
     expect((await svc.branchVisitRecord(await svc.user('u-act-aud1'), 'br-arsh-2', { kind: 'act', ...findings })).announced).toBe(false);
@@ -5573,7 +6484,10 @@ describe('Remote and branch work plan (Fauzan, 27 Oct 2026)', () => {
     at.now = myt(TODAY, '11:00');
     const older = await svc.plannerIngest(feed, [{ id: taskId, percentComplete: 100, lastModifiedDateTime: myt(TODAY, '09:00') }]);
     expect(older.older).toBe(1);
-    const newer = await svc.plannerIngest(feed, [{ id: taskId, percentComplete: 100, lastModifiedDateTime: myt(TODAY, '10:55') }, { id: 'nope' }]);
+    const newer = await svc.plannerIngest(feed, [
+      { id: taskId, percentComplete: 100, lastModifiedDateTime: myt(TODAY, '10:55') },
+      { id: 'nope' },
+    ]);
     expect(newer.applied).toBe(1);
     expect(newer.rejected).toHaveLength(1);
     const after = (await svc.myWork(ex)).waitingReview.find((x) => x.id === t.id)!;

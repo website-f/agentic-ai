@@ -1,5 +1,4 @@
-import type { IsoDateTime } from "./types";
-
+import type { IsoDateTime } from './types';
 
 export type StatTableId = 'EPF-A' | 'EPF-E' | 'EPF-F' | 'SOCSO-1' | 'SOCSO-2' | 'EIS';
 
@@ -47,7 +46,7 @@ export interface StatTable {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 /** Rounds to the nearest `step` in sen, half up. */
-const toStep = (n: number, sen: number) => Math.round(Math.round(n * 100 * 1e6) / 1e6 / sen) * sen / 100;
+const toStep = (n: number, sen: number) => (Math.round(Math.round(n * 100 * 1e6) / 1e6 / sen) * sen) / 100;
 
 /**
  * EPF Third Schedule bands: RM0.01 to RM10 pays nothing; then RM20 bands up to RM5,000 and RM100 bands up to RM20,000.
@@ -154,8 +153,10 @@ export function builtInStatTables(): StatTable[] {
       name: 'EPF Third Schedule, Part A',
       appliesTo: 'Malaysian citizens and permanent residents under 60',
       from: '2024-01',
-      source: 'KWSP, Employees Provident Fund Act 1991, Third Schedule (Jadual Ketiga), Part A: employer 13% up to RM5,000 and 12% above, employee 11%',
-      checkedRows: 'RM10.01-20.00 (3/3), RM20.01-40.00 (6/5), RM1,700.01-1,720.00 (224/190), RM4,980.01-5,000.00 (650/550), RM5,000.01-5,100.00 (612/561), RM19,900.01-20,000.00 (2,400/2,200)',
+      source:
+        'KWSP, Employees Provident Fund Act 1991, Third Schedule (Jadual Ketiga), Part A: employer 13% up to RM5,000 and 12% above, employee 11%',
+      checkedRows:
+        'RM10.01-20.00 (3/3), RM20.01-40.00 (6/5), RM1,700.01-1,720.00 (224/190), RM4,980.01-5,000.00 (650/550), RM5,000.01-5,100.00 (612/561), RM19,900.01-20,000.00 (2,400/2,200)',
       rows: epfRows((top) => (top <= 5000 ? 0.13 : 0.12), 0.11),
       above: { erPct: 12, eePct: 11 },
     },
@@ -190,8 +191,10 @@ export function builtInStatTables(): StatTable[] {
       name: 'SOCSO First Category (employment injury and invalidity)',
       appliesTo: 'Employees under 60, Malaysian and foreign',
       from: '2024-10',
-      source: "PERKESO, Employees' Social Security Act 1969 (Act 4), Third Schedule, First Category: employer 1.75%, employee 0.5%, wage ceiling RM6,000 from October 2024",
-      checkedRows: 'All 65 rows against PERKESO Appendix 1, New contribution rate including SKBBK (June 2026), on 24 Nov 2026 (P128); RM70.01-100 corrected to 1.50/0.40',
+      source:
+        "PERKESO, Employees' Social Security Act 1969 (Act 4), Third Schedule, First Category: employer 1.75%, employee 0.5%, wage ceiling RM6,000 from October 2024",
+      checkedRows:
+        'All 65 rows against PERKESO Appendix 1, New contribution rate including SKBBK (June 2026), on 24 Nov 2026 (P128); RM70.01-100 corrected to 1.50/0.40',
       rows: perkesoRows(0.0175, 0.005).map((r) => ({ ...r })),
       above: 'last_row',
     },
@@ -203,7 +206,8 @@ export function builtInStatTables(): StatTable[] {
       appliesTo: 'Employees aged 60 and over: employer only',
       from: '2024-10',
       source: 'PERKESO Act 4 Third Schedule, Second Category: employer 1.25%, employee nothing, wage ceiling RM6,000',
-      checkedRows: 'All 65 rows against PERKESO Appendix 1 (June 2026), Second Category employer share, on 24 Nov 2026 (P128); up to RM30 corrected to 0.30',
+      checkedRows:
+        'All 65 rows against PERKESO Appendix 1 (June 2026), Second Category employer share, on 24 Nov 2026 (P128); up to RM30 corrected to 0.30',
       rows: perkesoRows(0.0125, 0).map((r) => ({ ...r })),
       above: 'last_row',
     },
@@ -215,7 +219,8 @@ export function builtInStatTables(): StatTable[] {
       appliesTo: 'Malaysian employees aged 18 to 59',
       from: '2024-10',
       source: 'PERKESO, Employment Insurance System Act 2017 (Act 800), Second Schedule: 0.2% each, wage ceiling RM6,000 from October 2024',
-      checkedRows: 'All 65 rows against the EIS columns of the PERKESO Excel-to-text converter (2026) on 24 Nov 2026 (P128); RM50.01-70 and RM70.01-100 corrected to 0.15 and 0.20 each. Check against the gazetted Act 800 schedule before go-live',
+      checkedRows:
+        'All 65 rows against the EIS columns of the PERKESO Excel-to-text converter (2026) on 24 Nov 2026 (P128); RM50.01-70 and RM70.01-100 corrected to 0.15 and 0.20 each. Check against the gazetted Act 800 schedule before go-live',
       rows: perkesoRows(0.002, 0.002).map((r) => ({ ...r })),
       above: 'last_row',
     },
@@ -226,7 +231,9 @@ export const STAT_TABLE_IDS: StatTableId[] = ['EPF-A', 'EPF-E', 'EPF-F', 'SOCSO-
 
 /** The table of an id in force for a wage month: the latest checked one starting on or before it, else the built-in. */
 export function statTableFor(id: StatTableId, period: string, stored: StatTable[] = []): StatTable {
-  const usable = stored.filter((t) => t.id === id && t.status === 'checked' && t.from <= period).sort((a, b) => b.from.localeCompare(a.from));
+  const usable = stored
+    .filter((t) => t.id === id && t.status === 'checked' && t.from <= period)
+    .sort((a, b) => b.from.localeCompare(a.from));
   return usable[0] ?? builtInStatTables().find((t) => t.id === id)!;
 }
 
@@ -287,7 +294,11 @@ export function statTableChanges(before: StatTable, after: StatTable): { band: s
   for (const r of after.rows) {
     const b = statShare(before, r.upTo);
     if (Math.abs(b.er - r.er) > 0.001 || Math.abs(b.ee - r.ee) > 0.001)
-      out.push({ band: `Up to RM${r.upTo.toFixed(2)}`, before: `${b.er.toFixed(2)} / ${b.ee.toFixed(2)}`, after: `${r.er.toFixed(2)} / ${r.ee.toFixed(2)}` });
+      out.push({
+        band: `Up to RM${r.upTo.toFixed(2)}`,
+        before: `${b.er.toFixed(2)} / ${b.ee.toFixed(2)}`,
+        after: `${r.er.toFixed(2)} / ${r.ee.toFixed(2)}`,
+      });
   }
   return out;
 }

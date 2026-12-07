@@ -53,7 +53,10 @@ async function readNfcTag(testTag: string): Promise<{ tagCode: string; tagSerial
   const stop = new AbortController();
   try {
     return await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('No tag read in 20 seconds. Try again, holding the phone still on the tag.')), 20_000);
+      const timer = setTimeout(
+        () => reject(new Error('No tag read in 20 seconds. Try again, holding the phone still on the tag.')),
+        20_000,
+      );
       reader.onreading = (e) => {
         clearTimeout(timer);
         const text = e.message.records.find((r) => r.recordType === 'text' && r.data);
@@ -143,7 +146,13 @@ export function Device() {
     | { view: 'task'; task: Parameters<typeof TaskDoForm>[0]['task'] }
     | { view: 'homeStart'; kind: GateVisitKind; held: HomeGateHeld; offline: boolean }
     | { view: 'homeIn'; draft: HomeDraft }
-    | { view: 'homeRefuse'; draft: HomeDraft; reason: GateRefusalReason; visitor?: Parameters<typeof HomeRefuseForm>[0]['visitor']; requestId?: string | null }
+    | {
+        view: 'homeRefuse';
+        draft: HomeDraft;
+        reason: GateRefusalReason;
+        visitor?: Parameters<typeof HomeRefuseForm>[0]['visitor'];
+        requestId?: string | null;
+      }
     | { view: 'homeEmergency'; held: HomeGateHeld }
     | { view: 'homeCheck'; entry: HomeGateHeld['stillInside'][number] }
     | { view: 'homeParcel'; mode: ParcelMode; held: HomeGateHeld }
@@ -191,7 +200,9 @@ export function Device() {
         {!dispatchId && duty?.view === 'log' && <PostLogForm site={s} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'paper' && <PaperLogForm site={s} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'task' && <TaskDoForm site={s} task={duty.task} onDone={() => setDuty(null)} />}
-        {!dispatchId && duty?.view === 'out' && <GateOutForm id={duty.id} label={duty.label} home={duty.home} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'out' && (
+          <GateOutForm id={duty.id} label={duty.label} home={duty.home} onDone={() => setDuty(null)} />
+        )}
         {!dispatchId && duty?.view === 'homeStart' && (
           <HomeGateStart
             kind={duty.kind}
@@ -203,23 +214,45 @@ export function Device() {
           />
         )}
         {!dispatchId && duty?.view === 'homeIn' && (
-          <GateInForm site={s} home={duty.draft} onRefuse={(reason, visitor, requestId) => setDuty({ view: 'homeRefuse', draft: duty.draft, reason, visitor, requestId })} onDone={() => setDuty(null)} />
+          <GateInForm
+            site={s}
+            home={duty.draft}
+            onRefuse={(reason, visitor, requestId) => setDuty({ view: 'homeRefuse', draft: duty.draft, reason, visitor, requestId })}
+            onDone={() => setDuty(null)}
+          />
         )}
-        {!dispatchId && duty?.view === 'homeRefuse' && <HomeRefuseForm draft={duty.draft} reason={duty.reason} visitor={duty.visitor} requestId={duty.requestId} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'homeRefuse' && (
+          <HomeRefuseForm
+            draft={duty.draft}
+            reason={duty.reason}
+            visitor={duty.visitor}
+            requestId={duty.requestId}
+            onDone={() => setDuty(null)}
+          />
+        )}
         {!dispatchId && duty?.view === 'homeEmergency' && <HomeEmergencyForm held={duty.held} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'homeCheck' && <HomeInsideCheckForm entry={duty.entry} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'homeParcel' && <HomeParcelDesk mode={duty.mode} held={duty.held} onDone={() => setDuty(null)} />}
-        {!dispatchId && duty?.view === 'homeEstate' && <HomeEstateDesk mode={duty.mode} held={duty.held} site={s} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'homeEstate' && (
+          <HomeEstateDesk mode={duty.mode} held={duty.held} site={s} onDone={() => setDuty(null)} />
+        )}
         {!dispatchId && duty?.view === 'homePanic' && <HomePanicSteps panic={duty.panic} site={s} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'homeDuress' && <DuressPinForm onDone={() => setDuty(null)} />}
         {!dispatchId && !duty && mode === 'home' && (
           <>
             {/* One-stop guard duty device (Fauzan, 6 Nov 2026): gate and post log first. */}
-            <DutyHome site={s} onGate={() => setDuty({ view: 'gate' })} onLog={() => setDuty({ view: 'log' })} onPaper={() => setDuty({ view: 'paper' })} onTask={(task) => setDuty({ view: 'task', task })} onOut={(id, label) => setDuty({ view: 'out', id, label })}
+            <DutyHome
+              site={s}
+              onGate={() => setDuty({ view: 'gate' })}
+              onLog={() => setDuty({ view: 'log' })}
+              onPaper={() => setDuty({ view: 'paper' })}
+              onTask={(task) => setDuty({ view: 'task', task })}
+              onOut={(id, label) => setDuty({ view: 'out', id, label })}
               onHome={{
                 start: (kind, held, offline) => setDuty({ view: 'homeStart', kind, held, offline }),
                 emergency: (held) => setDuty({ view: 'homeEmergency', held }),
-                out: (entry, held) => setDuty({ view: 'out', id: entry.id, label: entry.visitorName ?? entry.plate ?? entry.ref, home: { entry, held } }),
+                out: (entry, held) =>
+                  setDuty({ view: 'out', id: entry.id, label: entry.visitorName ?? entry.plate ?? entry.ref, home: { entry, held } }),
                 check: (entry) => setDuty({ view: 'homeCheck', entry }),
                 parcel: (mode, held) => setDuty({ view: 'homeParcel', mode, held }),
                 estate: (mode, held) => setDuty({ view: 'homeEstate', mode, held }),
@@ -453,8 +486,8 @@ function Flow({
       <Card title={`Photos for ${reported.ref}`}>
         <div className="dv-form">
           <div className="notice" data-tone="ok">
-            Report {reported.ref} sent to your supervisor with its proof. Add more photos of the scene if needed. Each photo is stamped with the time and this
-            phone's location.
+            Report {reported.ref} sent to your supervisor with its proof. Add more photos of the scene if needed. Each photo is stamped with
+            the time and this phone's location.
           </div>
           {reported.photos > 0 && (
             <Chip tone="ok">
@@ -601,7 +634,13 @@ function Flow({
               <label className="label" htmlFor="dev-title">
                 What happened
               </label>
-              <input id="dev-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Gate barrier broken" />
+              <input
+                id="dev-title"
+                className="input"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="e.g. Gate barrier broken"
+              />
             </div>
             <div className="field">
               <label className="label" htmlFor="dev-desc">
@@ -615,14 +654,17 @@ function Flow({
         <ErrorNotice error={act.error} />
         <button
           className="btn btn-primary dv-submit"
-          disabled={act.busy || !staffNo || (mode === 'scan' && pin.length !== 4) || (mode === 'report' && (!title.trim() || !proof.length))}
+          disabled={
+            act.busy || !staffNo || (mode === 'scan' && pin.length !== 4) || (mode === 'report' && (!title.trim() || !proof.length))
+          }
           onClick={submit}
         >
           {mode === 'in' || mode === 'out' ? `Scan face and ${titleText.toLowerCase()}` : mode === 'scan' ? 'Tap NFC tag' : titleText}
         </button>
         {(mode === 'in' || mode === 'out') && (
           <span className="muted small">
-            Late, away from site and a face that does not match are recorded for the supervisor to confirm. The app never refuses a guard who is at the post.
+            Late, away from site and a face that does not match are recorded for the supervisor to confirm. The app never refuses a guard
+            who is at the post.
           </span>
         )}
       </div>
@@ -647,7 +689,12 @@ function DeviceLeave({ onDone }: { onDone: () => void }) {
       <div className="dv-form">
         <label className="field">
           <span className="label">Staff number</span>
-          <input className="input mono" value={staffNo} onChange={(e) => setStaffNo(e.target.value.toUpperCase())} aria-label="Staff number" />
+          <input
+            className="input mono"
+            value={staffNo}
+            onChange={(e) => setStaffNo(e.target.value.toUpperCase())}
+            aria-label="Staff number"
+          />
         </label>
         <FaceScan value={faceTest} onChange={setFaceTest} />
         <LeaveForm key={staffNo} staffNo={staffNo || undefined} face={() => captureFace(faceTest)} onDone={onDone} />
@@ -676,7 +723,16 @@ function DeviceItems({ onDone }: { onDone: () => void }) {
     }
   };
   const confirm = async (label: string) => {
-    const r = await a.run(() => api.itemAct(`dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, { kind: 'device.confirm', staffNo, face, label }), 'Confirmed. Thank you.');
+    const r = await a.run(
+      () =>
+        api.itemAct(`dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`, {
+          kind: 'device.confirm',
+          staffNo,
+          face,
+          label,
+        }),
+      'Confirmed. Thank you.',
+    );
     if (r) setList(await api.itemDevicePending(staffNo, face).catch(() => list));
   };
   return (
@@ -698,7 +754,13 @@ function DeviceItems({ onDone }: { onDone: () => void }) {
         <>
           <label className="field">
             <span className="label">Staff number</span>
-            <input className="input mono" value={staffNo} onChange={(e) => setStaffNo(e.target.value.toUpperCase())} autoComplete="off" maxLength={30} />
+            <input
+              className="input mono"
+              value={staffNo}
+              onChange={(e) => setStaffNo(e.target.value.toUpperCase())}
+              autoComplete="off"
+              maxLength={30}
+            />
           </label>
           <FaceScan value={faceTest} onChange={setFaceTest} />
           <button className="btn btn-primary" disabled={a.busy || !staffNo.trim()} onClick={check}>

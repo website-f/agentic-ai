@@ -1,12 +1,12 @@
-import { AccessDenied, CENTRAL_EMPLOYER_IDS, centralEmployerName, isGroupLeader } from "./access";
-import { UNIT_HEAD_KEYS, unitHeadsOf } from "./unit-heads";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import type { Store } from "./store";
-import { addDays, dateOf, daysBetween } from "./time";
-import type { Id, IsoDate, IsoDateTime, User } from "./types";
-import { registerWall } from "./walls";
+import { AccessDenied, CENTRAL_EMPLOYER_IDS, centralEmployerName, isGroupLeader } from './access';
+import { UNIT_HEAD_KEYS, unitHeadsOf } from './unit-heads';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import type { Store } from './store';
+import { addDays, dateOf, daysBetween } from './time';
+import type { Id, IsoDate, IsoDateTime, User } from './types';
+import { registerWall } from './walls';
 
 /**
  * Shared login list (Fauzan, 23 Nov 2026: "Prepare also password key vault so password are kept so each person wont
@@ -29,7 +29,21 @@ export const SHARED_LOGIN_PLACE_LABEL: Record<SharedLoginPlace, string> = {
 };
 
 /** The kind of portal, so the group view can show which usual portals a company has no login for yet. */
-export const SHARED_LOGIN_KINDS = ['ssm', 'lhdn', 'einvoice', 'kwsp', 'perkeso', 'hrdc', 'mysst', 'kdn', 'bank', 'ewallet', 'eperolehan', 'tender_portal', 'other'] as const;
+export const SHARED_LOGIN_KINDS = [
+  'ssm',
+  'lhdn',
+  'einvoice',
+  'kwsp',
+  'perkeso',
+  'hrdc',
+  'mysst',
+  'kdn',
+  'bank',
+  'ewallet',
+  'eperolehan',
+  'tender_portal',
+  'other',
+] as const;
 export type SharedLoginKind = (typeof SHARED_LOGIN_KINDS)[number];
 export const SHARED_LOGIN_KIND_LABEL: Record<SharedLoginKind, string> = {
   ssm: 'SSM',
@@ -78,10 +92,24 @@ export function mergeSharedLoginKinds(rows: SharedLoginKindRow[]): SharedLoginKi
   const usual = RULES.sharedLoginPortals.value;
   const out = new Map<string, SharedLoginKindView>();
   for (const k of SHARED_LOGIN_KINDS)
-    out.set(k, { key: k, label: SHARED_LOGIN_KIND_LABEL[k], usual: usual.everyCompany.includes(k) ? 'every' : usual.securityCompany.includes(k) ? 'security' : 'none', active: true, builtIn: true, money: k === 'bank' || k === 'ewallet' });
+    out.set(k, {
+      key: k,
+      label: SHARED_LOGIN_KIND_LABEL[k],
+      usual: usual.everyCompany.includes(k) ? 'every' : usual.securityCompany.includes(k) ? 'security' : 'none',
+      active: true,
+      builtIn: true,
+      money: k === 'bank' || k === 'ewallet',
+    });
   for (const r of rows) {
     const base = out.get(r.id);
-    out.set(r.id, { key: r.id, label: r.label, usual: r.usual, active: r.id === 'other' ? true : r.active, builtIn: !!base, money: base?.money ?? false });
+    out.set(r.id, {
+      key: r.id,
+      label: r.label,
+      usual: r.usual,
+      active: r.id === 'other' ? true : r.active,
+      builtIn: !!base,
+      money: base?.money ?? false,
+    });
   }
   return [...out.values()];
 }
@@ -89,8 +117,23 @@ export function mergeSharedLoginKinds(rows: SharedLoginKindRow[]): SharedLoginKi
 /** A central department's logins, or the CEO's master accounts (seen and kept by the CEO only). */
 export const SHARED_LOGIN_MASTER = 'ceo_master';
 export const SHARED_LOGIN_DEPARTMENTS = [
-  'finance', 'hr', 'fwm', 'it', 'procurement', 'transport', 'arms_control', 'asset', 'audit', 'operations', 'cms',
-  'chief_of_staff', 'director_office', 'pdpa', 'legal', 'marketing', SHARED_LOGIN_MASTER,
+  'finance',
+  'hr',
+  'fwm',
+  'it',
+  'procurement',
+  'transport',
+  'arms_control',
+  'asset',
+  'audit',
+  'operations',
+  'cms',
+  'chief_of_staff',
+  'director_office',
+  'pdpa',
+  'legal',
+  'marketing',
+  SHARED_LOGIN_MASTER,
 ] as const;
 export type SharedLoginDepartment = (typeof SHARED_LOGIN_DEPARTMENTS)[number];
 
@@ -181,13 +224,19 @@ export function mayBeOnSharedLogin(u: User): boolean {
 }
 
 /** Words that mean someone is typing a secret into the list. Refused, so the list never becomes the vault. */
-const SECRET = /(pass\s*word|pass\s*code|kata\s*laluan|\bpwd\b|\bpin\b|\botp\b|\btac\b|recovery\s*code|kod\s*pemulihan)\s*(is|ialah|adalah)?\s*[:=-]/i;
+const SECRET =
+  /(pass\s*word|pass\s*code|kata\s*laluan|\bpwd\b|\bpin\b|\botp\b|\btac\b|recovery\s*code|kod\s*pemulihan)\s*(is|ialah|adalah)?\s*[:=-]/i;
 
 function text(v: unknown, field: string, min: number, max: number): string {
-  const s = String(v ?? '').trim().replace(/\s+/g, ' ');
+  const s = String(v ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
   if (s.length < min) throw new BadRequest(`${field} is needed.`);
   if (s.length > max) throw new BadRequest(`${field} is too long (at most ${max} characters).`);
-  if (SECRET.test(s)) throw new BadRequest('Never type a password, PIN or code here. Prima keeps only the list; the password stays in the Microsoft tile or the vault.');
+  if (SECRET.test(s))
+    throw new BadRequest(
+      'Never type a password, PIN or code here. Prima keeps only the list; the password stays in the Microsoft tile or the vault.',
+    );
   return s;
 }
 
@@ -200,7 +249,7 @@ function day(v: unknown, field: string): IsoDate {
 /** The n-th working day after a date (Saturday and Sunday are skipped; public holidays are not counted). */
 export function workingDaysAfter(d: IsoDate, n: number): IsoDate {
   let out = d;
-  for (let left = n; left > 0; ) {
+  for (let left = n; left > 0;) {
     out = addDays(out, 1);
     const dow = new Date(`${out}T00:00:00Z`).getUTCDay();
     if (dow !== 0 && dow !== 6) left--;
@@ -214,7 +263,11 @@ export function workingDaysAfter(d: IsoDate, n: number): IsoDate {
  */
 function withCentral(list: { id: Id; code: string; name: string }[]): { id: Id; code: string; name: string }[] {
   const have = new Set(list.map((c) => c.id));
-  const central = CENTRAL_EMPLOYER_IDS.filter((id) => !have.has(id)).map((id) => ({ id, code: id.toUpperCase(), name: centralEmployerName(id) ?? id }));
+  const central = CENTRAL_EMPLOYER_IDS.filter((id) => !have.has(id)).map((id) => ({
+    id,
+    code: id.toUpperCase(),
+    name: centralEmployerName(id) ?? id,
+  }));
   return [...list, ...central];
 }
 
@@ -233,7 +286,8 @@ export class SharedLoginService {
 
   /** The kinds of portal: built-in ones and the ones IT or the CEO added or changed. */
   async kinds(): Promise<SharedLoginKindView[]> {
-    const rows = this.store.hasTable && !(await this.store.hasTable('sharedLoginKinds')) ? [] : await this.store.list('sharedLoginKinds', {});
+    const rows =
+      this.store.hasTable && !(await this.store.hasTable('sharedLoginKinds')) ? [] : await this.store.list('sharedLoginKinds', {});
     return mergeSharedLoginKinds(rows);
   }
 
@@ -253,10 +307,16 @@ export class SharedLoginService {
 
   /** The owner, the backup, or whoever keeps the list records that the password was changed. */
   private mayRecord(user: User, r: SharedLogin): boolean {
-    return r.status === 'active' && r.place !== 'own_account' && (this.mayKeep(user, r) || r.owner.id === user.id || r.backup.id === user.id);
+    return (
+      r.status === 'active' && r.place !== 'own_account' && (this.mayKeep(user, r) || r.owner.id === user.id || r.backup.id === user.id)
+    );
   }
 
-  private state(r: SharedLogin, today: IsoDate, leftOn: Map<Id, IsoDate>): { state: SharedLoginState; nextDue: IsoDate | null; leavers: string[]; changeBy: IsoDate | null } {
+  private state(
+    r: SharedLogin,
+    today: IsoDate,
+    leftOn: Map<Id, IsoDate>,
+  ): { state: SharedLoginState; nextDue: IsoDate | null; leavers: string[]; changeBy: IsoDate | null } {
     if (r.status === 'closed') return { state: 'closed', nextDue: null, leavers: [], changeBy: null };
     const rule = RULES.sharedLogin.value;
     // A person who left on or after the day of the last change still knows the password (or still sits on the list):
@@ -309,7 +369,10 @@ export class SharedLoginService {
         mayEdit: this.mayKeep(user, r),
         mayRecord: this.mayRecord(user, r),
       }))
-      .sort((a, b) => (a.companyName ?? `~${a.department}`).localeCompare(b.companyName ?? `~${b.department}`) || a.system.localeCompare(b.system));
+      .sort(
+        (a, b) =>
+          (a.companyName ?? `~${a.department}`).localeCompare(b.companyName ?? `~${b.department}`) || a.system.localeCompare(b.system),
+      );
     const keeps = keepsSharedLogins(user);
     // Group-wide view (review, 23 Nov 2026): every company and central department, with how many logins it has on
     // the list and how many need a change now, so a company or department with none listed stands out.
@@ -322,7 +385,10 @@ export class SharedLoginService {
     // The company bank accounts Finance keeps (what this person may read of it): each should be reached by a bank login.
     const finBanks = new Map<Id, { bank: string; last4: string }[]>();
     for (const f of await this.store.list('finStatus', {}).catch(() => []))
-      finBanks.set(f.companyId, (f.banks ?? []).map((b) => ({ bank: b.bank, last4: b.accountMasked.replace(/\D/g, '').slice(-4) })));
+      finBanks.set(
+        f.companyId,
+        (f.banks ?? []).map((b) => ({ bank: b.bank, last4: b.accountMasked.replace(/\D/g, '').slice(-4) })),
+      );
     const tally = (pick: (r: (typeof rows)[number]) => boolean, expected: string[] = []) => {
       const mine = live.filter(pick);
       const have = new Set(mine.map((r) => r.kind ?? 'other'));
@@ -349,7 +415,11 @@ export class SharedLoginService {
     const today2 = today;
     const coverers = new Map<Id, SharedLoginPerson[]>();
     if (whole) {
-      const marketing = new Map((await this.store.list('users', {})).filter((u) => !u.integration && !u.accessClosedFrom && u.department === 'marketing' && u.marketingRole === 'executive').map((u) => [u.id, u]));
+      const marketing = new Map(
+        (await this.store.list('users', {}))
+          .filter((u) => !u.integration && !u.accessClosedFrom && u.department === 'marketing' && u.marketingRole === 'executive')
+          .map((u) => [u.id, u]),
+      );
       for (const g of await this.store.list('grants', {})) {
         const u = marketing.get(g.userId);
         if (!u || g.validFrom > today2 || g.validTo < today2) continue;
@@ -362,18 +432,41 @@ export class SharedLoginService {
       const cover = coverers.get(companyId) ?? [];
       const logins = live.filter((r) => r.companyId === companyId && TENDER_LOGIN_KINDS.includes(r.kind ?? ''));
       const named = new Set(logins.flatMap((r) => r.people));
-      return { tenderLogins: logins.length, tenderStaffNotNamed: logins.length ? cover.filter((p) => !named.has(p.id)).map((p) => p.name) : cover.map((p) => p.name) };
+      return {
+        tenderLogins: logins.length,
+        tenderStaffNotNamed: logins.length ? cover.filter((p) => !named.has(p.id)).map((p) => p.name) : cover.map((p) => p.name),
+      };
     };
     const ownCompanies = !whole && seesCompanySharedLogins(user);
-    const coverage = whole || ownCompanies
-      ? [
-          ...companies.filter((c) => whole || user.companyIds.includes(c.id)).map((c) => {
-            const central = CENTRAL_EMPLOYER_IDS.includes(c.id);
-            return { key: `c:${c.id}`, kind: 'company' as const, name: c.name, central, ...tally((r) => r.companyId === c.id, [...usual.everyCompany, ...(central ? [] : usual.securityCompany)]), bankAccounts: unreached(c.id), ...(whole ? tenderCheck(c.id) : { tenderLogins: null, tenderStaffNotNamed: [] as string[] }) };
-          }),
-          ...SHARED_LOGIN_DEPARTMENTS.filter((d) => whole && (d !== SHARED_LOGIN_MASTER || isCeo(user))).map((d) => ({ key: `d:${d}`, kind: 'department' as const, name: d, central: true, ...tally((r) => r.department === d), bankAccounts: null, tenderLogins: null, tenderStaffNotNamed: [] as string[] })),
-        ]
-      : [];
+    const coverage =
+      whole || ownCompanies
+        ? [
+            ...companies
+              .filter((c) => whole || user.companyIds.includes(c.id))
+              .map((c) => {
+                const central = CENTRAL_EMPLOYER_IDS.includes(c.id);
+                return {
+                  key: `c:${c.id}`,
+                  kind: 'company' as const,
+                  name: c.name,
+                  central,
+                  ...tally((r) => r.companyId === c.id, [...usual.everyCompany, ...(central ? [] : usual.securityCompany)]),
+                  bankAccounts: unreached(c.id),
+                  ...(whole ? tenderCheck(c.id) : { tenderLogins: null, tenderStaffNotNamed: [] as string[] }),
+                };
+              }),
+            ...SHARED_LOGIN_DEPARTMENTS.filter((d) => whole && (d !== SHARED_LOGIN_MASTER || isCeo(user))).map((d) => ({
+              key: `d:${d}`,
+              kind: 'department' as const,
+              name: d,
+              central: true,
+              ...tally((r) => r.department === d),
+              bankAccounts: null,
+              tenderLogins: null,
+              tenderStaffNotNamed: [] as string[],
+            })),
+          ]
+        : [];
     return {
       today,
       coverage,
@@ -407,7 +500,8 @@ export class SharedLoginService {
 
   /** Add a login to the list, or change its details. Never a password. */
   async save(user: User, input: Record<string, unknown>) {
-    if (user.integration || !keepsSharedLogins(user)) throw new AccessDenied('view', 'keeping the shared login list (IT keeps it; the CEO keeps the master accounts)');
+    if (user.integration || !keepsSharedLogins(user))
+      throw new AccessDenied('view', 'keeping the shared login list (IT keeps it; the CEO keeps the master accounts)');
     await this.ready();
     const at = this.now();
     const today = dateOf(at);
@@ -421,7 +515,8 @@ export class SharedLoginService {
       } catch {
         throw new BadRequest('The web address is not valid.');
       }
-      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new BadRequest('The web address must start with https:// and hold no user name or password.');
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password)
+        throw new BadRequest('The web address must start with https:// and hold no user name or password.');
       url = `${parsed.origin}${parsed.pathname}`.slice(0, 200);
     }
     const companyId = input.companyId ? String(input.companyId) : null;
@@ -438,35 +533,70 @@ export class SharedLoginService {
     const money = kindOf.money;
     const provider = money ? text(input.provider, kind === 'bank' ? 'The bank' : 'The e-wallet provider', 2, 60) : null;
     const accounts = money ? [...new Set((Array.isArray(input.accounts) ? input.accounts : []).map((a) => String(a).trim()))] : [];
-    if (accounts.some((a) => !/^\d{4}$/.test(a))) throw new BadRequest('Give only the last 4 digits of each account or wallet, never the full number.');
+    if (accounts.some((a) => !/^\d{4}$/.test(a)))
+      throw new BadRequest('Give only the last 4 digits of each account or wallet, never the full number.');
     if (accounts.length > 50) throw new BadRequest('At most 50 accounts on one login.');
-    if (money && accounts.length === 0) throw new BadRequest(`Give the last 4 digits of at least one ${kind === 'bank' ? 'bank account' : 'wallet'} this login reaches.`);
+    if (money && accounts.length === 0)
+      throw new BadRequest(`Give the last 4 digits of at least one ${kind === 'bank' ? 'bank account' : 'wallet'} this login reaches.`);
     const place = String(input.place ?? '') as SharedLoginPlace;
     if (!SHARED_LOGIN_PLACES.includes(place)) throw new BadRequest('Say where the password is kept.');
     const owner = await this.person(input.ownerId, 'Owner', today);
     const backup = await this.person(input.backupId, 'Backup', today);
     if (backup.id === owner.id) throw new BadRequest('The backup must be a different person from the owner.');
     const twoFa = input.twoFaId ? await this.person(input.twoFaId, 'Holder of the second-step phone', today) : null;
-    const userIds = [...new Set((Array.isArray(input.userIds) ? input.userIds : []).map(String))].filter((x) => x !== owner.id && x !== backup.id);
-    if (userIds.length > RULES.sharedLogin.value.maxUsers) throw new BadRequest(`At most ${RULES.sharedLogin.value.maxUsers} other users on one login; ask for one login per person instead.`);
+    const userIds = [...new Set((Array.isArray(input.userIds) ? input.userIds : []).map(String))].filter(
+      (x) => x !== owner.id && x !== backup.id,
+    );
+    if (userIds.length > RULES.sharedLogin.value.maxUsers)
+      throw new BadRequest(`At most ${RULES.sharedLogin.value.maxUsers} other users on one login; ask for one login per person instead.`);
     const users: SharedLoginPerson[] = [];
     for (const x of userIds) users.push(await this.person(x, 'User', today));
     const note = input.note ? text(input.note, 'The note', 0, 300) : '';
     const lastChanged = place === 'own_account' ? null : day(input.lastChanged, 'The day the password was last changed');
     if (lastChanged && lastChanged > today) throw new BadRequest('The day the password was last changed cannot be in the future.');
     const people = [...new Set([owner.id, backup.id, ...(twoFa ? [twoFa.id] : []), ...users.map((u) => u.id)])];
-    const body = { system, kind, provider, accounts, url, companyId, department, place, owner, backup, twoFa, users, people, note, updatedBy: user.name, updatedAt: at };
+    const body = {
+      system,
+      kind,
+      provider,
+      accounts,
+      url,
+      companyId,
+      department,
+      place,
+      owner,
+      backup,
+      twoFa,
+      users,
+      people,
+      note,
+      updatedBy: user.name,
+      updatedAt: at,
+    };
     const id = input.id ? String(input.id).slice(0, 80) : null;
     return this.store.transaction(async (tx) => {
       const same = (await tx.list('sharedLogins', {})).find(
-        (r) => r.id !== id && r.status === 'active' && r.companyId === companyId && r.department === department && r.system.toLowerCase() === system.toLowerCase(),
+        (r) =>
+          r.id !== id &&
+          r.status === 'active' &&
+          r.companyId === companyId &&
+          r.department === department &&
+          r.system.toLowerCase() === system.toLowerCase(),
       );
       if (same) throw new BadRequest(`${system} is already on the list for this company or department.`);
       if (!id) {
         const newId = `slg-${Date.parse(at).toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
         const row: SharedLogin = { id: newId, ...body, lastChanged, status: 'active', changes: [], createdBy: user.name, createdAt: at };
         await tx.insert('sharedLogins', row);
-        await tx.audit({ at, actor: user.name, companyId: null, action: 'shared_login.added', entity: 'shared_login', entityId: newId, summary: `${system} added to the shared login list (owner ${owner.name}, backup ${backup.name}, ${users.length} other users). No password is held.` });
+        await tx.audit({
+          at,
+          actor: user.name,
+          companyId: null,
+          action: 'shared_login.added',
+          entity: 'shared_login',
+          entityId: newId,
+          summary: `${system} added to the shared login list (owner ${owner.name}, backup ${backup.name}, ${users.length} other users). No password is held.`,
+        });
         return row;
       }
       await tx.lock?.('sharedLogins', id);
@@ -474,19 +604,25 @@ export class SharedLoginService {
       if (!r) throw new NotFound('Shared login');
       if (!this.mayKeep(user, r)) throw new AccessDenied('view', 'the master accounts (the CEO only)');
       if (r.status === 'closed') throw new BadRequest('This login is closed. Add it again if it is back in use.');
-      if ((r.companyId ?? null) !== companyId || (r.department ?? null) !== department) throw new BadRequest('A login stays with its company or department. Close it and add it again to move it.');
+      if ((r.companyId ?? null) !== companyId || (r.department ?? null) !== department)
+        throw new BadRequest('A login stays with its company or department. Close it and add it again to move it.');
       // The last-changed day moves only through "password changed", so the history stays true.
       // A leaver taken off the row still knows the password: keep the change due until it is recorded.
       const leftOn = await this.leftOn();
       const off = [r.owner, r.backup, ...(r.twoFa ? [r.twoFa] : []), ...r.users]
         .filter((p) => !people.includes(p.id))
         .map((p) => ({ p, left: leftOn.get(p.id) }))
-        .filter((x): x is { p: SharedLoginPerson; left: IsoDate } => !!x.left && x.left <= today && (!r.lastChanged || x.left >= r.lastChanged));
+        .filter(
+          (x): x is { p: SharedLoginPerson; left: IsoDate } => !!x.left && x.left <= today && (!r.lastChanged || x.left >= r.lastChanged),
+        );
       const changeAfter =
         place === 'own_account'
           ? null
           : off.length
-            ? { since: [...off.map((x) => x.left), ...(r.changeAfter ? [r.changeAfter.since] : [])].sort()[0]!, names: [...new Set([...(r.changeAfter?.names ?? []), ...off.map((x) => x.p.name)])].slice(0, 30) }
+            ? {
+                since: [...off.map((x) => x.left), ...(r.changeAfter ? [r.changeAfter.since] : [])].sort()[0]!,
+                names: [...new Set([...(r.changeAfter?.names ?? []), ...off.map((x) => x.p.name)])].slice(0, 30),
+              }
             : (r.changeAfter ?? null);
       // The company never changes (checked above), and the database store refuses a patch that names it.
       const { companyId: _same, ...rest } = body;
@@ -495,7 +631,15 @@ export class SharedLoginService {
       const was = new Set(r.people);
       const added = people.filter((p) => !was.has(p)).length;
       const removed = r.people.filter((p) => !people.includes(p)).length;
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'shared_login.changed', entity: 'shared_login', entityId: id, summary: `${system} changed on the shared login list (owner ${owner.name}, backup ${backup.name}; ${added} added, ${removed} removed).` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'shared_login.changed',
+        entity: 'shared_login',
+        entityId: id,
+        summary: `${system} changed on the shared login list (owner ${owner.name}, backup ${backup.name}; ${added} added, ${removed} removed).`,
+      });
       return { ...r, ...patch };
     });
   }
@@ -515,17 +659,36 @@ export class SharedLoginService {
       if (!r || !this.sees(user, r)) throw new NotFound('Shared login');
       if (!this.mayRecord(user, r)) throw new AccessDenied('view', 'recording a password change (the owner, the backup or IT)');
       if (date > today) throw new BadRequest('The day it was changed cannot be in the future.');
-      if (r.lastChanged && date < r.lastChanged) throw new BadRequest(`It was last changed on ${r.lastChanged}; the new day cannot be earlier.`);
+      if (r.lastChanged && date < r.lastChanged)
+        throw new BadRequest(`It was last changed on ${r.lastChanged}; the new day cannot be earlier.`);
       // Leavers come off the row when the change is recorded: they no longer know the password.
       const leftOn = await this.leftOn();
       const gone = (p: SharedLoginPerson) => !!leftOn.get(p.id) && leftOn.get(p.id)! <= today;
-      if (gone(r.owner) || gone(r.backup)) throw new BadRequest('The owner or the backup has left. Ask IT to name a new one first, then record the change.');
+      if (gone(r.owner) || gone(r.backup))
+        throw new BadRequest('The owner or the backup has left. Ask IT to name a new one first, then record the change.');
       const users = r.users.filter((p) => !gone(p));
       const twoFa = r.twoFa && gone(r.twoFa) ? null : r.twoFa;
       const people = [...new Set([r.owner.id, r.backup.id, ...(twoFa ? [twoFa.id] : []), ...users.map((u) => u.id)])];
-      const patch = { lastChanged: date, changeAfter: null, users, twoFa, people, changes: [...r.changes, { at, by: user.name, byId: user.id, date, reason }].slice(-20), updatedBy: user.name, updatedAt: at };
+      const patch = {
+        lastChanged: date,
+        changeAfter: null,
+        users,
+        twoFa,
+        people,
+        changes: [...r.changes, { at, by: user.name, byId: user.id, date, reason }].slice(-20),
+        updatedBy: user.name,
+        updatedAt: at,
+      };
       await tx.update('sharedLogins', id, patch);
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'shared_login.password_changed', entity: 'shared_login', entityId: id, summary: `Password change recorded for ${r.system} on ${date}: ${reason}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'shared_login.password_changed',
+        entity: 'shared_login',
+        entityId: id,
+        summary: `Password change recorded for ${r.system} on ${date}: ${reason}`,
+      });
       return { ...r, ...patch };
     });
   }
@@ -543,20 +706,44 @@ export class SharedLoginService {
       if (!r) throw new NotFound('Shared login');
       if (!this.mayKeep(user, r)) throw new AccessDenied('view', 'the master accounts (the CEO only)');
       if (r.status === 'closed') throw new BadRequest('This login is already closed.');
-      const patch = { status: 'closed' as const, note: `${r.note ? `${r.note} ` : ''}Closed: ${reason}`.slice(0, 300), updatedBy: user.name, updatedAt: at };
+      const patch = {
+        status: 'closed' as const,
+        note: `${r.note ? `${r.note} ` : ''}Closed: ${reason}`.slice(0, 300),
+        updatedBy: user.name,
+        updatedAt: at,
+      };
       await tx.update('sharedLogins', id, patch);
-      await tx.audit({ at, actor: user.name, companyId: null, action: 'shared_login.closed', entity: 'shared_login', entityId: id, summary: `${r.system} closed on the shared login list: ${reason}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'shared_login.closed',
+        entity: 'shared_login',
+        entityId: id,
+        summary: `${r.system} closed on the shared login list: ${reason}`,
+      });
       return { ...r, ...patch };
     });
   }
 
   /** Leaving steps: every shared login a person is named on, so the owner changes each password. */
   async leaverList(user: User, personId: Id) {
-    if (!seesAllSharedLogins(user)) throw new AccessDenied('view', 'the shared logins of a person who is leaving (HR, IT and the group leaders)');
+    if (!seesAllSharedLogins(user))
+      throw new AccessDenied('view', 'the shared logins of a person who is leaving (HR, IT and the group leaders)');
     await this.ready();
     return (await this.store.list('sharedLogins', {}))
       .filter((r) => r.status === 'active' && this.sees(user, r) && r.people.includes(personId))
-      .map((r) => ({ id: r.id, system: r.system, companyId: r.companyId, department: r.department, place: r.place, owner: r.owner.name, backup: r.backup.name, as: r.owner.id === personId ? 'owner' : r.backup.id === personId ? 'backup' : r.twoFa?.id === personId ? 'second-step phone' : 'user' }));
+      .map((r) => ({
+        id: r.id,
+        system: r.system,
+        companyId: r.companyId,
+        department: r.department,
+        place: r.place,
+        owner: r.owner.name,
+        backup: r.backup.name,
+        as:
+          r.owner.id === personId ? 'owner' : r.backup.id === personId ? 'backup' : r.twoFa?.id === personId ? 'second-step phone' : 'user',
+      }));
   }
 
   /** Home: what the owner or the backup must change, and what IT must re-assign. */
@@ -570,12 +757,40 @@ export class SharedLoginService {
     const out: { tone: 'warn' | 'crit'; tag: string; title: string; detail: string; go: { view: 'shared-logins' } }[] = [];
     const late = mine.filter((x) => x.s.state === 'overdue' || x.s.state === 'leaver_late' || x.s.state === 'leaver');
     const soon = mine.filter((x) => x.s.state === 'due_soon');
-    const names = (xs: typeof mine) => xs.slice(0, 3).map((x) => x.r.system).join(' · ');
-    if (late.length) out.push({ tone: 'crit', tag: 'Logins', title: `${late.length} shared password(s) to change now`, detail: names(late), go: { view: 'shared-logins' } });
-    if (soon.length) out.push({ tone: 'warn', tag: 'Logins', title: `${soon.length} shared password(s) to change within ${RULES.sharedLogin.value.remindDays} days`, detail: names(soon), go: { view: 'shared-logins' } });
+    const names = (xs: typeof mine) =>
+      xs
+        .slice(0, 3)
+        .map((x) => x.r.system)
+        .join(' · ');
+    if (late.length)
+      out.push({
+        tone: 'crit',
+        tag: 'Logins',
+        title: `${late.length} shared password(s) to change now`,
+        detail: names(late),
+        go: { view: 'shared-logins' },
+      });
+    if (soon.length)
+      out.push({
+        tone: 'warn',
+        tag: 'Logins',
+        title: `${soon.length} shared password(s) to change within ${RULES.sharedLogin.value.remindDays} days`,
+        detail: names(soon),
+        go: { view: 'shared-logins' },
+      });
     if (keepsSharedLogins(user)) {
       const orphan = rows.filter((r) => [r.owner, r.backup].some((p) => !!leftOn.get(p.id) && leftOn.get(p.id)! <= today));
-      if (orphan.length) out.push({ tone: 'crit', tag: 'Logins', title: `${orphan.length} shared login(s) need a new owner or backup`, detail: orphan.slice(0, 3).map((r) => r.system).join(' · '), go: { view: 'shared-logins' } });
+      if (orphan.length)
+        out.push({
+          tone: 'crit',
+          tag: 'Logins',
+          title: `${orphan.length} shared login(s) need a new owner or backup`,
+          detail: orphan
+            .slice(0, 3)
+            .map((r) => r.system)
+            .join(' · '),
+          go: { view: 'shared-logins' },
+        });
     }
     return out;
   }
@@ -587,30 +802,52 @@ export class SharedLoginService {
   async saveKind(user: User, input: Record<string, unknown>) {
     if (user.integration || !keepsSharedLogins(user)) throw new AccessDenied('view', 'the kinds of portal (IT and the CEO keep them)');
     await this.ready();
-    if (this.store.hasTable && !(await this.store.hasTable('sharedLoginKinds'))) throw new BadRequest('The kinds of portal are not switched on yet. Ask IT (module shared-logins-v1).');
+    if (this.store.hasTable && !(await this.store.hasTable('sharedLoginKinds')))
+      throw new BadRequest('The kinds of portal are not switched on yet. Ask IT (module shared-logins-v1).');
     const at = this.now();
     const label = text(input.label, 'The name of the kind of portal', 2, 60);
     const usual = String(input.usual ?? 'none') as SharedLoginUsual;
-    if (!SHARED_LOGIN_USUAL.includes(usual)) throw new BadRequest('Say which companies must have it: every company, the security companies, or none.');
+    if (!SHARED_LOGIN_USUAL.includes(usual))
+      throw new BadRequest('Say which companies must have it: every company, the security companies, or none.');
     const active = input.active === undefined ? true : input.active === true;
     const kinds = await this.kinds();
     let key = input.key ? String(input.key).slice(0, 30) : '';
     if (key) {
       if (!kinds.some((k) => k.key === key)) throw new NotFound('Kind of portal');
     } else {
-      key = label.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '_').slice(0, 30).replace(/^_+|_+$/g, '');
+      key = label
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[^a-z0-9]+/g, '_')
+        .slice(0, 30)
+        .replace(/^_+|_+$/g, '');
       if (key.length < 2) throw new BadRequest('Give the kind of portal a name with letters or numbers.');
-      if (kinds.some((k) => k.key === key || k.label.toLowerCase() === label.toLowerCase())) throw new BadRequest(`${label} is already a kind of portal.`);
+      if (kinds.some((k) => k.key === key || k.label.toLowerCase() === label.toLowerCase()))
+        throw new BadRequest(`${label} is already a kind of portal.`);
     }
-    if (kinds.some((k) => k.key !== key && k.label.toLowerCase() === label.toLowerCase())) throw new BadRequest(`${label} is already a kind of portal.`);
+    if (kinds.some((k) => k.key !== key && k.label.toLowerCase() === label.toLowerCase()))
+      throw new BadRequest(`${label} is already a kind of portal.`);
     if (key === 'other' && (!active || usual !== 'none')) throw new BadRequest('"Other" always stays on and no company must have it.');
     const row: SharedLoginKindRow = { id: key, label, usual, active, updatedBy: user.name, updatedAt: at };
     return this.store.transaction(async (tx) => {
       const old = await tx.get('sharedLoginKinds', key);
       if (old) await tx.update('sharedLoginKinds', key, row);
       else await tx.insert('sharedLoginKinds', row);
-      const who = usual === 'every' ? 'every company must have one' : usual === 'security' ? 'every security company must have one' : 'no company must have one';
-      await tx.audit({ at, actor: user.name, companyId: null, action: old ? 'shared_login.kind_changed' : 'shared_login.kind_added', entity: 'shared_login_kind', entityId: key, summary: `Kind of portal ${label} ${old || kinds.some((k) => k.key === key) ? 'changed' : 'added'}: ${who}${active ? '' : '; turned off for new logins'}.` });
+      const who =
+        usual === 'every'
+          ? 'every company must have one'
+          : usual === 'security'
+            ? 'every security company must have one'
+            : 'no company must have one';
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: old ? 'shared_login.kind_changed' : 'shared_login.kind_added',
+        entity: 'shared_login_kind',
+        entityId: key,
+        summary: `Kind of portal ${label} ${old || kinds.some((k) => k.key === key) ? 'changed' : 'added'}: ${who}${active ? '' : '; turned off for new logins'}.`,
+      });
       return mergeSharedLoginKinds([row]).find((k) => k.key === key)!;
     });
   }

@@ -5,7 +5,9 @@ export const AM_EXTRAS_TABLES = ['am_contractors', 'am_lettings', 'am_meters', '
 
 /** Whether every table of the module exists. */
 export async function amExtrasInstalled(client: Pick<PoolClient, 'query'>): Promise<boolean> {
-  const r = await client.query(`SELECT bool_and(to_regclass('prima.' || t) IS NOT NULL) AS ok FROM unnest($1::text[]) t`, [AM_EXTRAS_TABLES as unknown as string[]]);
+  const r = await client.query(`SELECT bool_and(to_regclass('prima.' || t) IS NOT NULL) AS ok FROM unnest($1::text[]) t`, [
+    AM_EXTRAS_TABLES as unknown as string[],
+  ]);
   return r.rows[0]?.ok === true;
 }
 

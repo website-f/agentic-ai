@@ -36,7 +36,10 @@ export function SiteVisitsSection({ siteId }: { siteId: string }) {
 
   const start = async () => {
     const loc = await locate();
-    const r = await act.run(() => api.startSiteVisit(siteId, { ...loc, purpose }), 'Visit started. Take photos at the site, then close it.');
+    const r = await act.run(
+      () => api.startSiteVisit(siteId, { ...loc, purpose }),
+      'Visit started. Take photos at the site, then close it.',
+    );
     if (r) setPurpose('');
   };
 
@@ -46,13 +49,15 @@ export function SiteVisitsSection({ siteId }: { siteId: string }) {
       {data.mine && <MyVisit v={data.visits.find((x) => x.visit.id === data.mine!.id)!} site={site} />}
       {data.canVisit && !data.mine && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <Named label="Visit purpose"><input
-            className="input"
-            aria-label="Visit purpose"
-            placeholder="Why you are visiting: routine check, client meeting…"
-            value={purpose}
-            onChange={(e) => setPurpose(e.target.value)}
-          /></Named>
+          <Named label="Visit purpose">
+            <input
+              className="input"
+              aria-label="Visit purpose"
+              placeholder="Why you are visiting: routine check, client meeting…"
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
+            />
+          </Named>
           {api.mode === 'demo' && (
             <div className="seg" style={{ flexWrap: 'wrap', alignSelf: 'flex-start' }} aria-label="Test only: where you are">
               <button aria-pressed={where === 'site'} onClick={() => setWhere('site')}>
@@ -82,7 +87,15 @@ export function SiteVisitsSection({ siteId }: { siteId: string }) {
             <div key={v.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
               <button
                 className="row"
-                style={{ justifyContent: 'space-between', background: 'none', border: 0, padding: 0, textAlign: 'left', cursor: 'pointer', color: 'inherit' }}
+                style={{
+                  justifyContent: 'space-between',
+                  background: 'none',
+                  border: 0,
+                  padding: 0,
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  color: 'inherit',
+                }}
                 onClick={() => setOpen(open === v.id ? null : v.id)}
                 aria-expanded={open === v.id}
               >
@@ -133,7 +146,12 @@ function MyVisit({ v, site }: { v: SiteVisits['visits'][number]; site: SiteVisit
         <PhotoCard key={p.id} p={p} />
       ))}
       {taking ? (
-        <EvidenceCamera site={site} refText={`Visit ${site.code}`} onSend={(p) => api.addVisitPhoto(v.visit.id, p)} onDone={() => setTaking(false)} />
+        <EvidenceCamera
+          site={site}
+          refText={`Visit ${site.code}`}
+          onSend={(p) => api.addVisitPhoto(v.visit.id, p)}
+          onDone={() => setTaking(false)}
+        />
       ) : (
         <div>
           <button className="btn" onClick={() => setTaking(true)}>
@@ -141,7 +159,15 @@ function MyVisit({ v, site }: { v: SiteVisits['visits'][number]; site: SiteVisit
           </button>
         </div>
       )}
-      <Named label="Visit findings"><textarea className="textarea" aria-label="Visit findings" placeholder="What you found" value={findings} onChange={(e) => setFindings(e.target.value)} /></Named>
+      <Named label="Visit findings">
+        <textarea
+          className="textarea"
+          aria-label="Visit findings"
+          placeholder="What you found"
+          value={findings}
+          onChange={(e) => setFindings(e.target.value)}
+        />
+      </Named>
       <ErrorNotice error={act.error} />
       <div>
         <button

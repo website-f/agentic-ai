@@ -52,7 +52,8 @@ const PROMPT = [
   'Output only the supplied JSON schema.',
 ].join(' ');
 
-export const assistantWorstTokensIn = (input: AssistantAiInput): number => Math.ceil((PROMPT.length + JSON.stringify(input).length) / 2) + 200;
+export const assistantWorstTokensIn = (input: AssistantAiInput): number =>
+  Math.ceil((PROMPT.length + JSON.stringify(input).length) / 2) + 200;
 
 export interface AssistantAiAnswer {
   raw: unknown;
@@ -66,7 +67,11 @@ export interface AssistantAiModel {
 
 /** One Azure request per instruction. Never called by tests with live credentials. */
 export class AzureAssistantAiModel implements AssistantAiModel {
-  constructor(private readonly cfg: AssistantAiConfig, private readonly token: (signal?: AbortSignal) => Promise<string>, private readonly http: typeof fetch = fetch) {}
+  constructor(
+    private readonly cfg: AssistantAiConfig,
+    private readonly token: (signal?: AbortSignal) => Promise<string>,
+    private readonly http: typeof fetch = fetch,
+  ) {}
   async read(input: AssistantAiInput, signal: AbortSignal): Promise<AssistantAiAnswer> {
     const endpoint = azureOpenAiEndpoint(this.cfg.endpoint);
     if (!endpoint) throw new Error('endpoint');
@@ -74,23 +79,42 @@ export class AzureAssistantAiModel implements AssistantAiModel {
     checkArishaBudget(signal);
     const url = `${endpoint}/openai/deployments/${encodeURIComponent(this.cfg.deployment)}/chat/completions?api-version=${encodeURIComponent(this.cfg.apiVersion)}`;
     const res = await this.http(url, {
-      method: 'POST', redirect: 'error', signal,
+      method: 'POST',
+      redirect: 'error',
+      signal,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify({
-        messages: [{ role: 'system', content: PROMPT }, { role: 'user', content: JSON.stringify(input) }],
+        messages: [
+          { role: 'system', content: PROMPT },
+          { role: 'user', content: JSON.stringify(input) },
+        ],
         response_format: { type: 'json_schema', json_schema: { name: 'prima_helper', strict: true, schema: ASSISTANT_AI_SCHEMA } },
         max_completion_tokens: assistantAiOutTokens(input),
       }),
     });
     checkArishaBudget(signal);
     if (!res.ok) throw new Error('provider');
-    const body = (await arishaJson(res, 64_000, signal)) as { usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; prompt_tokens_details?: { cached_tokens?: unknown } }; choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown; tool_calls?: unknown } }[] };
+    const body = (await arishaJson(res, 64_000, signal)) as {
+      usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; prompt_tokens_details?: { cached_tokens?: unknown } };
+      choices?: { finish_reason?: string; message?: { content?: unknown; refusal?: unknown; tool_calls?: unknown } }[];
+    };
     const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : null);
     const tokensIn = n(body?.usage?.prompt_tokens);
     const tokensOut = n(body?.usage?.completion_tokens);
-    const used = { tokensIn: tokensIn ?? assistantWorstTokensIn(input), tokensOut: tokensOut ?? assistantAiOutTokens(input), cachedIn: tokensIn == null ? 0 : (n(body?.usage?.prompt_tokens_details?.cached_tokens) ?? 0) };
+    const used = {
+      tokensIn: tokensIn ?? assistantWorstTokensIn(input),
+      tokensOut: tokensOut ?? assistantAiOutTokens(input),
+      cachedIn: tokensIn == null ? 0 : (n(body?.usage?.prompt_tokens_details?.cached_tokens) ?? 0),
+    };
     const choice = body?.choices?.[0];
-    if (!choice || choice.finish_reason !== 'stop' || choice.message?.refusal || choice.message?.tool_calls || typeof choice.message?.content !== 'string') return { raw: null, ...used };
+    if (
+      !choice ||
+      choice.finish_reason !== 'stop' ||
+      choice.message?.refusal ||
+      choice.message?.tool_calls ||
+      typeof choice.message?.content !== 'string'
+    )
+      return { raw: null, ...used };
     try {
       return { raw: JSON.parse(choice.message.content), ...used };
     } catch {
@@ -124,7 +148,11 @@ export class AssistantAiService {
   constructor(
     private readonly online: { model: AssistantAiModel; price: AiPrice } | null,
     private readonly audit: AssistantAiAudit,
-    private readonly opts: { timeoutMs: number; now: () => number; capUsd: number; memoryBudgetForTests?: boolean } = { timeoutMs: 30_000, now: Date.now, capUsd: RULES.aiAgentBudget.value.usdPerAgentPerMonth },
+    private readonly opts: { timeoutMs: number; now: () => number; capUsd: number; memoryBudgetForTests?: boolean } = {
+      timeoutMs: 30_000,
+      now: Date.now,
+      capUsd: RULES.aiAgentBudget.value.usdPerAgentPerMonth,
+    },
     budget?: AiBudget,
   ) {
     this.meter = budget ?? memoryAiBudget(this.opts.capUsd);
@@ -151,13 +179,25 @@ export class AssistantAiService {
     } catch (e) {
       outcome = e instanceof ArishaTimeout ? 'timeout' : 'provider_failed';
     }
-    const costUsd = answer ? aiCostUsd(price, answer.tokensIn, answer.tokensOut, answer.cachedIn ?? 0) : outcome === 'timeout' ? reserved : 0;
+    const costUsd = answer
+      ? aiCostUsd(price, answer.tokensIn, answer.tokensOut, answer.cachedIn ?? 0)
+      : outcome === 'timeout'
+        ? reserved
+        : 0;
     await this.meter.settle(ASSISTANT_KIND, team, month, reserved, costUsd).catch(() => undefined);
     try {
       await this.audit.append({
-        readId: randomUUID(), actorId: user.id, at: new Date(this.opts.now()).toISOString(), team,
+        readId: randomUUID(),
+        actorId: user.id,
+        at: new Date(this.opts.now()).toISOString(),
+        team,
         inputSha256: createHash('sha256').update(JSON.stringify(input)).digest('hex'),
-        jobs: input.jobs.length, fields: input.fields.length, tokensIn: answer?.tokensIn ?? 0, tokensOut: answer?.tokensOut ?? 0, costUsd, outcome,
+        jobs: input.jobs.length,
+        fields: input.fields.length,
+        tokensIn: answer?.tokensIn ?? 0,
+        tokensOut: answer?.tokensOut ?? 0,
+        costUsd,
+        outcome,
       });
     } catch {
       return { outcome: 'failed', raw: null };

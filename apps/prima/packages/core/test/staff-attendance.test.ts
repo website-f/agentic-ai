@@ -3,7 +3,18 @@ import { MemoryStore, PrimaService, generateDataset, myt, staffMonthCsv, staffMo
 
 // Staff attendance for a month (Fauzan, 2 Dec 2026, plan step 2). Synthetic mock data only.
 const TODAY = '2026-10-26'; // a Monday
-const shot = (day: string, t: string) => ({ image: '', sha256: '', capturedAt: myt(day, t), receivedAt: myt(day, t), lat: null, lng: null, accuracyM: null, distanceM: null, face: null, source: 'login' as const });
+const shot = (day: string, t: string) => ({
+  image: '',
+  sha256: '',
+  capturedAt: myt(day, t),
+  receivedAt: myt(day, t),
+  lat: null,
+  lng: null,
+  accuracyM: null,
+  distanceM: null,
+  face: null,
+  source: 'login' as const,
+});
 const clock = (userId: string, day: string, from: string, to: string | null): StaffClock => ({
   id: `sc-month-${userId}-${day}-${from}`,
   userId,
@@ -20,28 +31,52 @@ const hours = { workedMin: 480, late: false, lateMin: 0, early: false, longBreak
 
 describe('staffMonthDay: one day cell', () => {
   it('puts holidays and rest days first, then leave, then the clock, then home, then No record', () => {
-    expect(staffMonthDay({ date: '2026-10-20', today: TODAY, holiday: 'Deepavali', leaveKind: 'ANNUAL', home: false, hours }).mark).toBe('holiday');
+    expect(staffMonthDay({ date: '2026-10-20', today: TODAY, holiday: 'Deepavali', leaveKind: 'ANNUAL', home: false, hours }).mark).toBe(
+      'holiday',
+    );
     expect(staffMonthDay({ date: '2026-10-24', today: TODAY, holiday: null, leaveKind: null, home: false, hours: null }).mark).toBe('rest'); // Saturday
     expect(staffMonthDay({ date: '2026-10-21', today: TODAY, holiday: null, leaveKind: 'SICK', home: false, hours }).mark).toBe('leave');
     expect(staffMonthDay({ date: '2026-10-21', today: TODAY, holiday: null, leaveKind: null, home: true, hours }).mark).toBe('clocked');
     expect(staffMonthDay({ date: '2026-10-21', today: TODAY, holiday: null, leaveKind: null, home: true, hours: null }).mark).toBe('home');
-    expect(staffMonthDay({ date: '2026-10-21', today: TODAY, holiday: null, leaveKind: null, home: false, hours: null }).mark).toBe('no_record');
+    expect(staffMonthDay({ date: '2026-10-21', today: TODAY, holiday: null, leaveKind: null, home: false, hours: null }).mark).toBe(
+      'no_record',
+    );
     expect(staffMonthDay({ date: TODAY, today: TODAY, holiday: null, leaveKind: null, home: false, hours: null }).mark).toBe('today');
-    expect(staffMonthDay({ date: '2026-10-27', today: TODAY, holiday: null, leaveKind: null, home: false, hours: null }).mark).toBe('future');
+    expect(staffMonthDay({ date: '2026-10-27', today: TODAY, holiday: null, leaveKind: null, home: false, hours: null }).mark).toBe(
+      'future',
+    );
   });
 
   it('counts the totals; a no-record day is counted on its own, never as leave or absence', () => {
     const days = [
-      staffMonthDay({ date: '2026-10-19', today: TODAY, holiday: null, leaveKind: null, home: false, hours: { ...hours, late: true, lateMin: 12 } }),
+      staffMonthDay({
+        date: '2026-10-19',
+        today: TODAY,
+        holiday: null,
+        leaveKind: null,
+        home: false,
+        hours: { ...hours, late: true, lateMin: 12 },
+      }),
       staffMonthDay({ date: '2026-10-21', today: TODAY, holiday: null, leaveKind: 'ANNUAL', home: false, hours: null }),
       staffMonthDay({ date: '2026-10-22', today: TODAY, holiday: null, leaveKind: null, home: false, hours: null }),
       staffMonthDay({ date: '2026-10-23', today: TODAY, holiday: null, leaveKind: null, home: true, hours: null }),
     ];
-    expect(staffMonthTotals(days)).toEqual({ clockedDays: 1, late: 1, early: 0, longBreak: 0, leaveDays: 1, homeDays: 1, noRecordDays: 1, workedMin: 480 });
+    expect(staffMonthTotals(days)).toEqual({
+      clockedDays: 1,
+      late: 1,
+      early: 0,
+      longBreak: 0,
+      leaveDays: 1,
+      homeDays: 1,
+      noRecordDays: 1,
+      workedMin: 480,
+    });
   });
 
   it('writes a CSV with one column per day and guards against spreadsheet formulas', () => {
-    const days = [staffMonthDay({ date: '2026-10-01', today: TODAY, holiday: null, leaveKind: null, home: false, hours: { ...hours, early: true } })];
+    const days = [
+      staffMonthDay({ date: '2026-10-01', today: TODAY, holiday: null, leaveKind: null, home: false, hours: { ...hours, early: true } }),
+    ];
     const csv = staffMonthCsv('2026-10', [{ name: '=cmd', title: null, company: 'Sasa', days, totals: staffMonthTotals(days) }]);
     const [head, line] = csv.trim().split('\n');
     expect(head.split(',')).toHaveLength(3 + 31 + 8);

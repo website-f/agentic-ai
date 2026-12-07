@@ -27,7 +27,9 @@ describe('AI budget kept in the database', () => {
   before(async () => {
     pool = new Pool({ connectionString: URL, max: 8 });
     await admin('DROP TABLE IF EXISTS prima.ai_spend CASCADE');
-    await admin('DROP FUNCTION IF EXISTS prima.ai_spend_reserve(text,text,text,numeric,numeric), prima.ai_spend_settle(text,text,text,numeric,numeric), prima.ai_spend_get(text,text,text)');
+    await admin(
+      'DROP FUNCTION IF EXISTS prima.ai_spend_reserve(text,text,text,numeric,numeric), prima.ai_spend_settle(text,text,text,numeric,numeric), prima.ai_spend_get(text,text,text)',
+    );
   });
   after(async () => {
     await pool.end();
@@ -67,7 +69,12 @@ describe('AI budget kept in the database', () => {
   it('the application role cannot change or delete the spend directly, and bad amounts are refused', async () => {
     const c = await pool.connect();
     try {
-      for (const sql of ["UPDATE prima.ai_spend SET spent_usd = 0", 'DELETE FROM prima.ai_spend', "INSERT INTO prima.ai_spend (kind, team, month) VALUES ('key-in', 'dept:x', '2026-11')", 'SELECT * FROM prima.ai_spend']) {
+      for (const sql of [
+        'UPDATE prima.ai_spend SET spent_usd = 0',
+        'DELETE FROM prima.ai_spend',
+        "INSERT INTO prima.ai_spend (kind, team, month) VALUES ('key-in', 'dept:x', '2026-11')",
+        'SELECT * FROM prima.ai_spend',
+      ]) {
         await c.query('BEGIN');
         await c.query('SET LOCAL ROLE prima_app');
         await assert.rejects(c.query(sql), /permission denied/);

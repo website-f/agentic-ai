@@ -130,7 +130,7 @@ export function planDues(input: {
   const addGroup = (what: 'service' | 'check', a: ItAsset, d: IsoDate) => {
     const on = place(d);
     if (!inRange(on)) return;
-    const k = `${what==='check'?'inspection':what}:${a.ownerId}:${on.slice(0, 7)}`;
+    const k = `${what === 'check' ? 'inspection' : what}:${a.ownerId}:${on.slice(0, 7)}`;
     const g = groups.get(k) ?? { what, owner: a.ownerId, month: on.slice(0, 7), dueOn: on, tags: [] };
     if (on < g.dueOn) g.dueOn = on;
     g.tags.push(a.tag);
@@ -138,7 +138,7 @@ export function planDues(input: {
   };
   for (const a of live) {
     if (a.nextServiceOn) for (const d of occurrences(a.nextServiceOn, rule.serviceMonths, today, to)) addGroup('service', a, d);
-    const inspection=(input.inspections??[]).filter(r=>r.assetId===a.id).sort((a,b)=>b.version-a.version)[0];
+    const inspection = (input.inspections ?? []).filter((r) => r.assetId === a.id).sort((a, b) => b.version - a.version)[0];
     const checkDue = inspection?.nextDueOn ?? today;
     for (const d of occurrences(checkDue, rule.checkMonths, today, to)) addGroup('check', a, d);
   }
@@ -148,7 +148,10 @@ export function planDues(input: {
     due.push({
       key: k,
       what: g.what,
-      title: g.what === 'service' ? `Service ${n} item${n > 1 ? 's' : ''} (CCTV, network, printers) at ${who}` : `Six-month health inspection of ${n} IT asset${n > 1 ? 's' : ''} at ${who}`,
+      title:
+        g.what === 'service'
+          ? `Service ${n} item${n > 1 ? 's' : ''} (CCTV, network, printers) at ${who}`
+          : `Six-month health inspection of ${n} IT asset${n > 1 ? 's' : ''} at ${who}`,
       detail: `${g.what === 'service' ? 'Routine service' : 'Six-month health inspection (initial check required when history is unknown)'} due ${g.month}: ${g.tags.slice(0, 30).join(', ')}${n > 30 ? ` and ${n - 30} more` : ''}.`,
       dueOn: g.dueOn,
       jobKind: 'check',
@@ -224,28 +227,46 @@ export function planDues(input: {
       owner,
     });
   }
-  return out.map((x) => ({ ...x, overdue: !x.jobId && x.dueOn <= today && isOverdue(x, input, today) })).sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title));
+  return out
+    .map((x) => ({ ...x, overdue: !x.jobId && x.dueOn <= today && isOverdue(x, input, today) }))
+    .sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.title.localeCompare(b.title));
 }
 
 /** Overdue: what the registers say was due before today (placed on today) and nobody has it. */
-function isOverdue(x: PlanDue, input: { assets: ItAsset[]; inspections?:ItAssetInspection[]; domains: ItDomain[]; accounts: ItAccount[] }, today: IsoDate): boolean {
+function isOverdue(
+  x: PlanDue,
+  input: { assets: ItAsset[]; inspections?: ItAssetInspection[]; domains: ItDomain[]; accounts: ItAccount[] },
+  today: IsoDate,
+): boolean {
   const [what, id, when] = x.key.split(':');
-  if (what === 'domain' || what === 'ssl') return addDays(when, -(what === 'domain' ? RULES.it.value.domainWarnDays : RULES.it.value.sslWarnDays)) < today;
+  if (what === 'domain' || what === 'ssl')
+    return addDays(when, -(what === 'domain' ? RULES.it.value.domainWarnDays : RULES.it.value.sslWarnDays)) < today;
   if (what === 'access') return when < today;
   if (what === 'service' || what === 'inspection') {
-    const tags = input.assets.filter((a) => a.ownerId === id && a.status!=='disposed' && a.status!=='disposal_pending');
+    const tags = input.assets.filter((a) => a.ownerId === id && a.status !== 'disposed' && a.status !== 'disposal_pending');
     return tags.some((a) =>
-      what === 'service' ? !!a.nextServiceOn && a.nextServiceOn < today : !(input.inspections??[]).some(r=>r.assetId===a.id) || ((input.inspections??[]).filter(r=>r.assetId===a.id).sort((a,b)=>b.version-a.version)[0]?.nextDueOn??today)<today,
+      what === 'service'
+        ? !!a.nextServiceOn && a.nextServiceOn < today
+        : !(input.inspections ?? []).some((r) => r.assetId === a.id) ||
+          ((input.inspections ?? []).filter((r) => r.assetId === a.id).sort((a, b) => b.version - a.version)[0]?.nextDueOn ?? today) <
+            today,
     );
   }
   return false;
 }
 
 /** Each person's planned jobs per bucket, with too much or nothing planned flagged. */
-export function planLoad(team: Pick<User, 'id' | 'name' | 'itRole'>[], jobs: ItJob[], buckets: PlanBucket[], span: PlanSpan, today: IsoDate) {
+export function planLoad(
+  team: Pick<User, 'id' | 'name' | 'itRole'>[],
+  jobs: ItJob[],
+  buckets: PlanBucket[],
+  span: PlanSpan,
+  today: IsoDate,
+) {
   const cap = RULES.itPlan.value.weekCap;
   // A cap, when one is set, is per week; a day holds a fifth of it and a month about four weeks' worth. None is set now.
-  const capOf = (b: PlanBucket) => (cap === null ? Infinity : span === 'week' ? Math.ceil(cap / 5) : span === 'month' ? cap : Math.round(cap * 4.3));
+  const capOf = (b: PlanBucket) =>
+    cap === null ? Infinity : span === 'week' ? Math.ceil(cap / 5) : span === 'month' ? cap : Math.round(cap * 4.3);
   return team
     .filter((u) => u.itRole !== 'manager')
     .map((u) => {
@@ -263,4 +284,3 @@ export function planLoad(team: Pick<User, 'id' | 'name' | 'itRole'>[], jobs: ItJ
       return { id: u.id, name: u.name, itRole: u.itRole ?? null, cells, total: cells.reduce((n, c) => n + c.jobs, 0) };
     });
 }
-

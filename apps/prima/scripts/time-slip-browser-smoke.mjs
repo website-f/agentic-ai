@@ -15,9 +15,19 @@ const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
 const dist = resolve(root, 'apps/web/dist-demo');
 const outDir = resolve(root, process.env.TIME_SLIP_UAT_DIR || 'artifacts/time-slip-uat');
 await mkdir(outDir, { recursive: true });
-const { chromium } = process.env.PLAYWRIGHT_MODULE ? await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href) : createRequire(import.meta.url)('playwright');
+const { chromium } = process.env.PLAYWRIGHT_MODULE
+  ? await import(pathToFileURL(resolve(process.env.PLAYWRIGHT_MODULE)).href)
+  : createRequire(import.meta.url)('playwright');
 
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+const TYPES = {
+  '.html': 'text/html',
+  '.js': 'text/javascript',
+  '.css': 'text/css',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json',
+  '.webmanifest': 'application/manifest+json',
+};
 const server = createServer(async (req, res) => {
   const path = new URL(req.url, 'http://x').pathname;
   const file = resolve(dist, '.' + (path === '/' ? '/index.html' : path));
@@ -43,7 +53,12 @@ async function walk(browser, W) {
   };
   const ctx = await browser.newContext({ viewport: { width: W, height: W < 500 ? 844 : 900 }, deviceScaleFactor: 1 });
   const external = [];
-  await ctx.route('**/*', (r) => { const u = new URL(r.request().url()); if (u.origin === origin || u.protocol === 'data:' || u.protocol === 'blob:') return r.continue(); external.push(u.origin); return r.abort(); });
+  await ctx.route('**/*', (r) => {
+    const u = new URL(r.request().url());
+    if (u.origin === origin || u.protocol === 'data:' || u.protocol === 'blob:') return r.continue();
+    external.push(u.origin);
+    return r.abort();
+  });
   // English screens, and every made-up staff member may sign in (test version only).
   await ctx.addInitScript(() => {
     localStorage.setItem('prima.lang', 'en');
@@ -107,7 +122,10 @@ async function walk(browser, W) {
     await p.waitForTimeout(1200);
   };
   const approveFirst = async (note) => {
-    await p.getByLabel(/Comment for/).first().fill(note);
+    await p
+      .getByLabel(/Comment for/)
+      .first()
+      .fill(note);
     await p.getByRole('button', { name: 'Approve', exact: true }).first().click();
     await p.waitForTimeout(1000);
   };
@@ -207,7 +225,10 @@ async function walk(browser, W) {
   log('HR: setting back to head', await approverNow(/the company head \(company staff\) or the department head/));
   log('no page errors', errs.length === 0);
   // The page's web-font stylesheet is blocked like everything else; it is styling only, not data.
-  log('no external calls except the blocked web font (all blocked)', external.every((o) => o === 'https://fonts.googleapis.com' || o === 'https://fonts.gstatic.com'));
+  log(
+    'no external calls except the blocked web font (all blocked)',
+    external.every((o) => o === 'https://fonts.googleapis.com' || o === 'https://fonts.gstatic.com'),
+  );
   if (external.length) console.log('external tried:', [...new Set(external)]);
   if (errs.length) console.log(errs.slice(0, 3));
   await writeFile(`${outDir}/results-${W}.json`, JSON.stringify(out, null, 1));
@@ -224,5 +245,7 @@ try {
   await browser?.close();
   server.close();
 }
-console.log(failed ? `time slip walk-through: ${failed} check(s) failed` : 'time slip walk-through: all checks passed at 1280 px and 390 px');
+console.log(
+  failed ? `time slip walk-through: ${failed} check(s) failed` : 'time slip walk-through: all checks passed at 1280 px and 390 px',
+);
 if (failed) process.exitCode = 1;

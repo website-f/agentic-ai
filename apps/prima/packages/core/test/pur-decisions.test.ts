@@ -7,13 +7,26 @@ const NOW = myt(TODAY, '10:00');
 let n = 0;
 const doc = (what = 'Quote') => {
   n += 1;
-  return { kind: 'document' as const, name: `${what} ${n}.pdf`, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${what} ${n}`).toString('base64')}` };
+  return {
+    kind: 'document' as const,
+    name: `${what} ${n}.pdf`,
+    data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${what} ${n}`).toString('base64')}`,
+  };
 };
 const ITEM = 'stk-co-sasa-test-torch';
 
 function setup(clock = { now: NOW }) {
   const ds = generateDataset({ today: TODAY, now: NOW });
-  const torch: StockItem = { id: ITEM, companyId: 'co-sasa', sku: 'T-001', name: 'Torch', kind: 'EQUIPMENT', size: null, onHand: 2, reorderAt: 5 } as StockItem;
+  const torch: StockItem = {
+    id: ITEM,
+    companyId: 'co-sasa',
+    sku: 'T-001',
+    name: 'Torch',
+    kind: 'EQUIPMENT',
+    size: null,
+    onHand: 2,
+    reorderAt: 5,
+  } as StockItem;
   ds.stockItems.push(torch);
   const svc = new PrimaService(new MemoryStore(ds), () => clock.now);
   return { ds, svc, clock };
@@ -34,11 +47,25 @@ async function quoted(svc: PrimaService, opts: { quotes?: number; online?: numbe
   const { proc } = await people(svc);
   const qty = opts.qty ?? 10;
   const unitPrice = opts.unitPrice ?? 30;
-  const pr = await svc.raisePurRequest(proc, 'co-sasa', { title: 'Synthetic torches', category: 'GUARD_EQUIPMENT', lines: [{ item: 'Torch', stockItemId: ITEM, qty, unitPrice }] });
+  const pr = await svc.raisePurRequest(proc, 'co-sasa', {
+    title: 'Synthetic torches',
+    category: 'GUARD_EQUIPMENT',
+    lines: [{ item: 'Torch', stockItemId: ITEM, qty, unitPrice }],
+  });
   for (let k = 1; k <= (opts.quotes ?? 3); k++)
-    await svc.purStep(proc, pr.id, 'quote', { supplierId: `sup-co-sasa-${k}`, amount: qty * unitPrice + k * 10, ref: `Q${k}`, proof: [doc()] });
+    await svc.purStep(proc, pr.id, 'quote', {
+      supplierId: `sup-co-sasa-${k}`,
+      amount: qty * unitPrice + k * 10,
+      ref: `Q${k}`,
+      proof: [doc()],
+    });
   for (let k = 0; k < (opts.online ?? 1); k++)
-    await svc.purStep(proc, pr.id, 'online', { source: 'Shopee', ref: `listing-${k}`, amount: qty * unitPrice + k, proof: [doc('Listing')] });
+    await svc.purStep(proc, pr.id, 'online', {
+      source: 'Shopee',
+      ref: `listing-${k}`,
+      amount: qty * unitPrice + k,
+      proof: [doc('Listing')],
+    });
   return pr;
 }
 
@@ -59,8 +86,13 @@ describe('Procurement decisions D1 to D5 (23 Nov 2026)', () => {
     expect(checked.approvals[0]).toMatchObject({ tier: 'inventory', byId: im.id });
     expect(checked.status).toBe('awaiting_approval');
     // Raised by the Inventory Manager: no check by themselves; straight to the COO.
-    const own = await svc.raisePurRequest(im, 'co-sasa', { title: 'IM own', category: 'GUARD_EQUIPMENT', lines: [{ item: 'Torch', stockItemId: ITEM, qty: 5, unitPrice: 30 }] });
-    for (let k = 1; k <= 3; k++) await svc.purStep(proc, own.id, 'quote', { supplierId: `sup-co-sasa-${k}`, amount: 150 + k, ref: `Q${k}`, proof: [doc()] });
+    const own = await svc.raisePurRequest(im, 'co-sasa', {
+      title: 'IM own',
+      category: 'GUARD_EQUIPMENT',
+      lines: [{ item: 'Torch', stockItemId: ITEM, qty: 5, unitPrice: 30 }],
+    });
+    for (let k = 1; k <= 3; k++)
+      await svc.purStep(proc, own.id, 'quote', { supplierId: `sup-co-sasa-${k}`, amount: 150 + k, ref: `Q${k}`, proof: [doc()] });
     await svc.purStep(proc, own.id, 'online', { source: 'Lazada', ref: 'l', amount: 150, proof: [doc('Listing')] });
     expect((await svc.purStep(proc, own.id, 'submit', { supplierId: 'sup-co-sasa-1' })).tiers).toEqual(['coo', 'ceo']);
   });
@@ -68,18 +100,42 @@ describe('Procurement decisions D1 to D5 (23 Nov 2026)', () => {
   it('D2: a new supplier goes on one group list, Finance checks it once, and every company can quote from it', async () => {
     const { svc, ds } = setup();
     const { proc, fd } = await people(svc);
-    const s = await svc.addPurSupplier(proc, 'co-arsh', { name: 'Group Torch Supply (synthetic)', ssmNo: 'SSM-SYN-77', categories: ['GUARD_EQUIPMENT'], bankName: 'Synthetic Bank', bankAccount: '900011112222', coiDeclared: true, abcAck: true });
+    const s = await svc.addPurSupplier(proc, 'co-arsh', {
+      name: 'Group Torch Supply (synthetic)',
+      ssmNo: 'SSM-SYN-77',
+      categories: ['GUARD_EQUIPMENT'],
+      bankName: 'Synthetic Bank',
+      bankAccount: '900011112222',
+      coiDeclared: true,
+      abcAck: true,
+    });
     expect(s.companyId).toBe('pwvsb');
-    await expect(svc.addPurSupplier(proc, 'co-sasa', { name: 'Again', ssmNo: 'SSM-SYN-77', categories: [], bankName: 'Synthetic Bank', bankAccount: '900011112222', coiDeclared: true, abcAck: true })).rejects.toThrow(/group supplier list/);
+    await expect(
+      svc.addPurSupplier(proc, 'co-sasa', {
+        name: 'Again',
+        ssmNo: 'SSM-SYN-77',
+        categories: [],
+        bankName: 'Synthetic Bank',
+        bankAccount: '900011112222',
+        coiDeclared: true,
+        abcAck: true,
+      }),
+    ).rejects.toThrow(/group supplier list/);
     await svc.purSupplierStep(fd, s.id, 'verify_bank', 'Bank letter checked');
     await svc.purSupplierStep(fd, s.id, 'review', 'Yearly review done');
     // Used by a company it was not first added for.
-    const pr = await svc.raisePurRequest(proc, 'co-sasa', { title: 'Torches', category: 'GUARD_EQUIPMENT', lines: [{ item: 'Torch', stockItemId: ITEM, qty: 2, unitPrice: 30 }] });
+    const pr = await svc.raisePurRequest(proc, 'co-sasa', {
+      title: 'Torches',
+      category: 'GUARD_EQUIPMENT',
+      lines: [{ item: 'Torch', stockItemId: ITEM, qty: 2, unitPrice: 30 }],
+    });
     const q = await svc.purStep(proc, pr.id, 'quote', { supplierId: s.id, amount: 60, ref: 'GQ1', proof: [doc()] });
     expect(q.quotes[0].supplierId).toBe(s.id);
     expect(ds.purSuppliers.filter((x) => x.ssmNo === 'SSM-SYN-77')).toHaveLength(1);
     // Another company's own (older) list is still refused.
-    await expect(svc.purStep(proc, pr.id, 'quote', { supplierId: 'sup-co-arsh-1', amount: 61, ref: 'X', proof: [doc()] })).rejects.toThrow(/group list/);
+    await expect(svc.purStep(proc, pr.id, 'quote', { supplierId: 'sup-co-arsh-1', amount: 61, ref: 'X', proof: [doc()] })).rejects.toThrow(
+      /group list/,
+    );
   });
 
   it('D3: an online listing may be the source up to the CEO limit; Finance approves the payment before the order; the receipt replaces the e-Invoice', async () => {
@@ -128,7 +184,12 @@ describe('Procurement decisions D1 to D5 (23 Nov 2026)', () => {
     await svc.purStep(coo, pr.id, 'approve', { note: 'Ok' });
     await svc.purStep(ceo, pr.id, 'approve', { note: 'Ok' });
     await svc.purStep(proc, pr.id, 'order', { ref: 'PO-SER-1' });
-    const g = await svc.purStep(sk, pr.id, 'receive', { qty: [10], ref: 'DO-SER-1', proof: [doc('DO')], condition: [{ damaged: 2, note: 'Cracked lens' }] });
+    const g = await svc.purStep(sk, pr.id, 'receive', {
+      qty: [10],
+      ref: 'DO-SER-1',
+      proof: [doc('DO')],
+      condition: [{ damaged: 2, note: 'Cracked lens' }],
+    });
     expect(g.grn!.itemIds).toHaveLength(8);
     const made = ds.physicalItems.filter((i) => i.skuId === 'sku-torch');
     expect(made.length - before).toBe(8);
@@ -142,7 +203,11 @@ describe('Procurement decisions D1 to D5 (23 Nov 2026)', () => {
     const pr = await quoted(svc, { quotes: 1, online: 0 });
     await expect(svc.purStep(proc, pr.id, 'submit', { supplierId: 'sup-co-sasa-1' })).rejects.toThrow(/3 quotes/);
     await expect(svc.purStep(proc, pr.id, 'submit', { supplierId: 'sup-co-sasa-1', urgent: true })).rejects.toThrow(/urgent/);
-    const sub = await svc.purStep(proc, pr.id, 'submit', { supplierId: 'sup-co-sasa-1', urgent: true, urgentReason: 'Site radios down after a flood' });
+    const sub = await svc.purStep(proc, pr.id, 'submit', {
+      supplierId: 'sup-co-sasa-1',
+      urgent: true,
+      urgentReason: 'Site radios down after a flood',
+    });
     expect(sub.tiers).toEqual(['coo']);
     expect(sub.urgent).toMatchObject({ quotesDue: '2026-11-26', ceoSeen: null });
     expect((await svc.purStep(coo, pr.id, 'approve', { note: 'Urgent, approved' })).status).toBe('approved');

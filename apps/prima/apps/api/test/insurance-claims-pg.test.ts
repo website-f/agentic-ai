@@ -32,21 +32,46 @@ describe('insurance claims on PostgreSQL', () => {
       };
     });
     await db.asUser('u-bm-sasa-1', (svc, u) =>
-      svc.saveRecord(u, 'insuranceClaim', null, 'co-sasa', { policyId: pol.id, ref: 'CLM-PG-1', what: 'PG synthetic incident', incidentOn: today, amountClaimed: 1_000 }),
+      svc.saveRecord(u, 'insuranceClaim', null, 'co-sasa', {
+        policyId: pol.id,
+        ref: 'CLM-PG-1',
+        what: 'PG synthetic incident',
+        incidentOn: today,
+        amountClaimed: 1_000,
+      }),
     );
-    const id = await db.asUser('u-bm-sasa-1', async (_svc, _u, store) => (await store.list('insuranceClaims', { companyId: ['co-sasa'] })).find((c) => c.ref === 'CLM-PG-1')!.id);
-    await assert.rejects(db.asUser('u-cm-inas', (svc, u) => svc.insuranceClaimAct(u, id, 'notify', { on: today, insurerRef: 'X', how: 'Email' })), /not found/i);
-    const act = (who: string, action: string, body: Record<string, unknown>) => db.asUser(who, (svc, u) => svc.insuranceClaimAct(u, id, action, body));
+    const id = await db.asUser(
+      'u-bm-sasa-1',
+      async (_svc, _u, store) => (await store.list('insuranceClaims', { companyId: ['co-sasa'] })).find((c) => c.ref === 'CLM-PG-1')!.id,
+    );
+    await assert.rejects(
+      db.asUser('u-cm-inas', (svc, u) => svc.insuranceClaimAct(u, id, 'notify', { on: today, insurerRef: 'X', how: 'Email' })),
+      /not found/i,
+    );
+    const act = (who: string, action: string, body: Record<string, unknown>) =>
+      db.asUser(who, (svc, u) => svc.insuranceClaimAct(u, id, action, body));
     await act('u-bm-sasa-1', 'notify', { on: today, insurerRef: 'INS-PG', how: 'Email' });
-    const docs = await db.asUser('u-bm-sasa-1', async (svc, u) => (await svc.insurance(u)).claims.find((r) => r.claim.id === id)!.missingDocs);
+    const docs = await db.asUser(
+      'u-bm-sasa-1',
+      async (svc, u) => (await svc.insurance(u)).claims.find((r) => r.claim.id === id)!.missingDocs,
+    );
     for (const name of docs) await act('u-bm-sasa-1', 'add_doc', { name, ref: 'PG-DOC' });
     await act('u-bm-sasa-1', 'submit', { on: today });
     await act('u-bm-sasa-1', 'offer', { amount: 1_000, ref: 'OFF-PG', on: today });
-    const both = await Promise.allSettled([act('u-cm-sasa', 'accept', { note: 'Full amount' }), act('u-cm-sasa', 'accept', { note: 'Full amount again' })]);
+    const both = await Promise.allSettled([
+      act('u-cm-sasa', 'accept', { note: 'Full amount' }),
+      act('u-cm-sasa', 'accept', { note: 'Full amount again' }),
+    ]);
     assert.equal(both.filter((r) => r.status === 'fulfilled').length, 1);
-    const paid = await Promise.allSettled([act(fd, 'received', { bankRef: 'ST-PG', on: today }), act(fin, 'received', { bankRef: 'ST-PG', on: today })]);
+    const paid = await Promise.allSettled([
+      act(fd, 'received', { bankRef: 'ST-PG', on: today }),
+      act(fin, 'received', { bankRef: 'ST-PG', on: today }),
+    ]);
     assert.equal(paid.filter((r) => r.status === 'fulfilled').length, 1);
-    const actions = await db.asUser('u-fauzan', async (_svc, _u, store) => (await store.list('audit', {})).filter((a) => a.entityId === id).map((a) => a.action));
-    for (const a of ['insurance.claim.notify', 'insurance.claim.submit', 'insurance.claim.accept', 'insurance.claim.received']) assert.ok(actions.includes(a), a);
+    const actions = await db.asUser('u-fauzan', async (_svc, _u, store) =>
+      (await store.list('audit', {})).filter((a) => a.entityId === id).map((a) => a.action),
+    );
+    for (const a of ['insurance.claim.notify', 'insurance.claim.submit', 'insurance.claim.accept', 'insurance.claim.received'])
+      assert.ok(actions.includes(a), a);
   });
 });

@@ -16,7 +16,22 @@
 //                                           {{4}} month {{5}} due date; Malay first, English below
 //   WHATSAPP_TEMPLATE_LANG                  the templates' language code (default ms)
 //   WHATSAPP_USER_ID                        the system sign-in (default u-whatsapp-link)
-import { BadRequestException, Controller, ForbiddenException, Get, Injectable, Post, Query, Req, UnauthorizedException, type OnModuleDestroy, type OnModuleInit, Body, Param, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  ForbiddenException,
+  Get,
+  Injectable,
+  Post,
+  Query,
+  Req,
+  UnauthorizedException,
+  type OnModuleDestroy,
+  type OnModuleInit,
+  Body,
+  Param,
+  UseGuards,
+} from '@nestjs/common';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Request } from 'express';
 import { AuthGuard, UserId } from './auth';
@@ -35,7 +50,16 @@ export interface WhatsAppConfig {
   lang: string;
 }
 
-const NEEDED = ['WHATSAPP_GRAPH_VERSION', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN', 'WHATSAPP_TEMPLATE_BEFORE', 'WHATSAPP_TEMPLATE_DUE', 'WHATSAPP_TEMPLATE_LATE'] as const;
+const NEEDED = [
+  'WHATSAPP_GRAPH_VERSION',
+  'WHATSAPP_PHONE_NUMBER_ID',
+  'WHATSAPP_ACCESS_TOKEN',
+  'WHATSAPP_APP_SECRET',
+  'WHATSAPP_VERIFY_TOKEN',
+  'WHATSAPP_TEMPLATE_BEFORE',
+  'WHATSAPP_TEMPLATE_DUE',
+  'WHATSAPP_TEMPLATE_LATE',
+] as const;
 
 /** The connector's state for the screen: which settings are missing (names only), and whether sending is on. */
 export function whatsAppState(env: Env = process.env) {
@@ -70,7 +94,12 @@ export interface OutboxItem {
 
 /** The Cloud API template message for one reminder. Template parameters are plain text, cut to a safe length. */
 export function templateRequest(item: OutboxItem, cfg: WhatsAppConfig) {
-  const text = (v: string) => ({ type: 'text', text: String(v).replace(/[\r\n\t]+/g, ' ').slice(0, 120) });
+  const text = (v: string) => ({
+    type: 'text',
+    text: String(v)
+      .replace(/[\r\n\t]+/g, ' ')
+      .slice(0, 120),
+  });
   return {
     url: `https://graph.facebook.com/${cfg.version}/${cfg.phoneNumberId}/messages`,
     init: {
@@ -83,31 +112,50 @@ export function templateRequest(item: OutboxItem, cfg: WhatsAppConfig) {
         template: {
           name: cfg.templates[item.stage],
           language: { code: cfg.lang },
-          components: [{ type: 'body', parameters: [item.params.tenant, item.params.unit, item.params.amount, item.params.period, item.params.dueOn].map(text) }],
+          components: [
+            {
+              type: 'body',
+              parameters: [item.params.tenant, item.params.unit, item.params.amount, item.params.period, item.params.dueOn].map(text),
+            },
+          ],
         },
       }),
     },
   };
 }
 
-type Send = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+type Send = (
+  url: string,
+  init: { method: 'POST'; headers: Record<string, string>; body: string },
+) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 /** Sends one reminder. Returns what Prima records: WhatsApp's message id, or why it was not sent (never the token). */
 /**
  * Only a clear refusal (a 4xx answer from WhatsApp) is safe to try again. No answer, a timeout, a server error (5xx) or
  * a success with no message id may mean the message went, so it is reported as uncertain and never re-sent on its own.
  */
-export async function sendOne(item: OutboxItem, cfg: WhatsAppConfig, send: Send): Promise<{ claimId: string; ok: boolean; uncertain?: boolean; providerId?: string; error?: string }> {
+export async function sendOne(
+  item: OutboxItem,
+  cfg: WhatsAppConfig,
+  send: Send,
+): Promise<{ claimId: string; ok: boolean; uncertain?: boolean; providerId?: string; error?: string }> {
   const req = templateRequest(item, cfg);
   try {
     const res = await send(req.url, req.init);
     const body = (await res.json().catch(() => ({}))) as { messages?: { id?: string }[]; error?: { code?: number; message?: string } };
     if (!res.ok) {
       const refused = res.status >= 400 && res.status < 500;
-      return { claimId: item.claimId, ok: false, uncertain: !refused, error: `WhatsApp answered ${res.status}${body.error?.code ? ` (code ${body.error.code})` : ''}` };
+      return {
+        claimId: item.claimId,
+        ok: false,
+        uncertain: !refused,
+        error: `WhatsApp answered ${res.status}${body.error?.code ? ` (code ${body.error.code})` : ''}`,
+      };
     }
     const providerId = body.messages?.[0]?.id;
-    return providerId ? { claimId: item.claimId, ok: true, providerId } : { claimId: item.claimId, ok: false, uncertain: true, error: 'No message id in the answer' };
+    return providerId
+      ? { claimId: item.claimId, ok: true, providerId }
+      : { claimId: item.claimId, ok: false, uncertain: true, error: 'No message id in the answer' };
   } catch (e) {
     return { claimId: item.claimId, ok: false, uncertain: true, error: e instanceof Error ? e.message.slice(0, 120) : 'send failed' };
   }
@@ -124,19 +172,35 @@ export function verifyWhatsAppSignature(header: unknown, rawBody: Buffer | undef
 }
 
 /** Delivery receipts and text replies out of a webhook body. Anything else (media, reactions) is ignored. */
-export function parseWhatsAppWebhook(body: unknown): { statuses: { providerId: string; status: string; error?: string | null }[]; replies: { from: string; text: string }[] } {
+export function parseWhatsAppWebhook(body: unknown): {
+  statuses: { providerId: string; status: string; error?: string | null }[];
+  replies: { from: string; text: string }[];
+} {
   const statuses: { providerId: string; status: string; error?: string | null }[] = [];
   const replies: { from: string; text: string }[] = [];
   const b = (body ?? {}) as { entry?: { changes?: { field?: string; value?: { statuses?: unknown[]; messages?: unknown[] } }[] }[] };
   for (const e of Array.isArray(b.entry) ? b.entry : [])
     for (const c of Array.isArray(e?.changes) ? e.changes : []) {
       if (c?.field !== 'messages') continue;
-      for (const s of (Array.isArray(c.value?.statuses) ? c.value!.statuses : []) as { id?: unknown; status?: unknown; errors?: { code?: unknown; title?: unknown }[] }[]) {
+      for (const s of (Array.isArray(c.value?.statuses) ? c.value!.statuses : []) as {
+        id?: unknown;
+        status?: unknown;
+        errors?: { code?: unknown; title?: unknown }[];
+      }[]) {
         if (typeof s?.id !== 'string' || typeof s.status !== 'string') continue;
         const err = s.errors?.[0];
-        statuses.push({ providerId: s.id, status: s.status, error: err ? `${String(err.code ?? '')} ${String(err.title ?? '')}`.trim().slice(0, 200) : null });
+        statuses.push({
+          providerId: s.id,
+          status: s.status,
+          error: err ? `${String(err.code ?? '')} ${String(err.title ?? '')}`.trim().slice(0, 200) : null,
+        });
       }
-      for (const m of (Array.isArray(c.value?.messages) ? c.value!.messages : []) as { from?: unknown; type?: unknown; text?: { body?: unknown }; button?: { text?: unknown } }[]) {
+      for (const m of (Array.isArray(c.value?.messages) ? c.value!.messages : []) as {
+        from?: unknown;
+        type?: unknown;
+        text?: { body?: unknown };
+        button?: { text?: unknown };
+      }[]) {
         if (typeof m?.from !== 'string') continue;
         const text = m.type === 'text' ? m.text?.body : m.type === 'button' ? m.button?.text : null;
         if (typeof text === 'string') replies.push({ from: m.from, text: text.slice(0, 300) });
@@ -167,7 +231,9 @@ export class WhatsAppRunner implements OnModuleInit, OnModuleDestroy {
     if (!whatsAppState().sending) return;
     const cfg = whatsAppConfig();
     const tick = () =>
-      void runRentReminders(this.db, cfg).catch((e: unknown) => console.error(`WhatsApp rent reminders: ${e instanceof Error ? e.message : 'failed'}`));
+      void runRentReminders(this.db, cfg).catch((e: unknown) =>
+        console.error(`WhatsApp rent reminders: ${e instanceof Error ? e.message : 'failed'}`),
+      );
     this.timer = setInterval(tick, 30 * 60_000);
     this.timer.unref();
   }
@@ -191,7 +257,8 @@ export class WhatsAppWebhookController {
 
   @Post('webhook')
   async events(@Req() req: Request & { rawBody?: Buffer }, @Body() body: unknown) {
-    if (!verifyWhatsAppSignature(req.headers['x-hub-signature-256'], req.rawBody, process.env.WHATSAPP_APP_SECRET)) throw new UnauthorizedException('Signature not valid.');
+    if (!verifyWhatsAppSignature(req.headers['x-hub-signature-256'], req.rawBody, process.env.WHATSAPP_APP_SECRET))
+      throw new UnauthorizedException('Signature not valid.');
     const parsed = parseWhatsAppWebhook(body);
     if (!parsed.statuses.length && !parsed.replies.length) return { ok: true };
     return this.db.asUser(userId(), (svc, u) => svc.amWhatsAppEvents(u, parsed));
@@ -222,7 +289,12 @@ export class WhatsAppStaffController {
 
   /** The team settles a reminder that may or may not have gone (went, send again, or leave it), with a reason. */
   @Post('units/:id/reminders/:rid/settle')
-  settle(@UserId() uid: string, @Param('id') unitId: string, @Param('rid') rid: string, @Body() b: { outcome?: unknown; reason?: unknown }) {
+  settle(
+    @UserId() uid: string,
+    @Param('id') unitId: string,
+    @Param('rid') rid: string,
+    @Body() b: { outcome?: unknown; reason?: unknown },
+  ) {
     const outcome = b.outcome === 'went' || b.outcome === 'resend' || b.outcome === 'drop' ? b.outcome : null;
     if (!outcome) throw new BadRequestException('outcome must be went, resend or drop');
     const reason = typeof b.reason === 'string' ? b.reason.slice(0, 300) : '';

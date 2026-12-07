@@ -39,7 +39,15 @@ export interface GateOpenConsent {
   id: Id;
   companyId: Id;
   /** The version in force. Null means off for every site of the company. */
-  active: (GateConsentLetter & { version: number; recordedBy: GateConsentPerson; confirmedBy: GateConsentPerson; confirmedAt: IsoDateTime; comment: string }) | null;
+  active:
+    | (GateConsentLetter & {
+        version: number;
+        recordedBy: GateConsentPerson;
+        confirmedBy: GateConsentPerson;
+        confirmedAt: IsoDateTime;
+        comment: string;
+      })
+    | null;
   /** A recorded letter waiting for the second person. */
   pending: (GateConsentLetter & { recordedBy: GateConsentPerson; recordedAt: IsoDateTime; note: string }) | null;
   history: { at: IsoDateTime; by: string; action: 'recorded' | 'confirmed' | 'returned' | 'withdrawn'; note: string }[];
@@ -91,14 +99,20 @@ export function checkConsentLetter(
   if (siteIds.length > maxSites) throw new Error(`A letter covers at most ${maxSites} sites.`);
   const own = new Set(companySiteIds);
   if (siteIds.some((s) => !own.has(s))) throw new Error("Every site must be one of this company's own sites.");
-  const signedBy = String(input.signedBy ?? '').trim().slice(0, 120);
-  const signedRole = String(input.signedRole ?? '').trim().slice(0, 80);
+  const signedBy = String(input.signedBy ?? '')
+    .trim()
+    .slice(0, 120);
+  const signedRole = String(input.signedRole ?? '')
+    .trim()
+    .slice(0, 80);
   if (signedBy.length < 3) throw new Error('Write who signed the letter for the company.');
   if (signedRole.length < 3) throw new Error('Write the post of the person who signed.');
   const signedOn = String(input.signedOn ?? '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(signedOn) || signedOn > today) throw new Error('Give the date the letter was signed (not in the future).');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(signedOn) || signedOn > today)
+    throw new Error('Give the date the letter was signed (not in the future).');
   const until = input.until == null || input.until === '' ? null : String(input.until);
-  if (until !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < today)) throw new Error('The end date must be today or later, or left empty.');
+  if (until !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < today))
+    throw new Error('The end date must be today or later, or left empty.');
   if (until !== null && until < signedOn) throw new Error('The end date is before the signing date.');
   return { siteIds, signedBy, signedRole, signedOn, until };
 }

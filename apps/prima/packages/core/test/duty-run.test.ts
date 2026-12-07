@@ -47,7 +47,9 @@ async function setUp() {
   const f = fresh();
   const g = await f.svc.user(GUARD);
   const person = f.ds.people.find((p) => p.id === g.personId)!;
-  const shift = f.ds.shifts.filter((s) => s.personId === person.id && s.status === 'published' && s.date === TODAY).sort((a, b) => a.start.localeCompare(b.start))[0]!;
+  const shift = f.ds.shifts
+    .filter((s) => s.personId === person.id && s.status === 'published' && s.date === TODAY)
+    .sort((a, b) => a.start.localeCompare(b.start))[0]!;
   const site = f.ds.sites.find((s) => s.id === shift.siteId)!;
   const om = await omFor(f.svc, f.ds, site);
   return { ...f, g, person, shift, site, om };
@@ -55,11 +57,34 @@ async function setUp() {
 
 describe('duty plan breaks from the monthly roster', () => {
   const site = { id: 's1', name: 'Test site', armed: false, patrolIntervalMin: 120 } as unknown as Site;
-  const shift = (id: string, who: string): Shift => ({ id, companyId: 'c1', siteId: 's1', postId: 'p1', personId: who, date: TODAY, start: myt(TODAY, '08:00'), end: myt(TODAY, '20:00'), status: 'published' });
-  const base = { site, date: TODAY, posts: [{ id: 'p1', name: 'Gate', guardsPerShift: 2 }], checkpoints: 4, names: new Map([['a', 'A'], ['b', 'B']]) };
+  const shift = (id: string, who: string): Shift => ({
+    id,
+    companyId: 'c1',
+    siteId: 's1',
+    postId: 'p1',
+    personId: who,
+    date: TODAY,
+    start: myt(TODAY, '08:00'),
+    end: myt(TODAY, '20:00'),
+    status: 'published',
+  });
+  const base = {
+    site,
+    date: TODAY,
+    posts: [{ id: 'p1', name: 'Gate', guardsPerShift: 2 }],
+    checkpoints: 4,
+    names: new Map([
+      ['a', 'A'],
+      ['b', 'B'],
+    ]),
+  };
 
   it('uses the roster break plan (IKEA: paid breaks) in pieces no longer than the plan allows, in turns', () => {
-    const out = planPosts({ ...base, shifts: [shift('x1', 'a'), shift('x2', 'b')], breaks: { minutesPerShift: 120, maxSegmentMinutes: 60, paid: true } });
+    const out = planPosts({
+      ...base,
+      shifts: [shift('x1', 'a'), shift('x2', 'b')],
+      breaks: { minutesPerShift: 120, maxSegmentMinutes: 60, paid: true },
+    });
     for (const who of ['a', 'b']) {
       const br = out.tasks.filter((t) => t.who === who && t.kind === 'meal');
       expect(br.reduce((n, t) => n + t.minutes, 0)).toBe(120);
@@ -77,7 +102,11 @@ describe('duty plan breaks from the monthly roster', () => {
   });
 
   it('runs a 19-hour duty from start to end with no gap', () => {
-    const long: Shift = { ...shift('x1', 'a'), start: myt(TODAY, '06:00'), end: new Date(toMs(myt(TODAY, '06:00')) + 19 * 3600_000).toISOString() };
+    const long: Shift = {
+      ...shift('x1', 'a'),
+      start: myt(TODAY, '06:00'),
+      end: new Date(toMs(myt(TODAY, '06:00')) + 19 * 3600_000).toISOString(),
+    };
     const mine = planPosts({ ...base, shifts: [long] }).tasks.sort((x, y) => x.start.localeCompare(y.start));
     expect(toMs(mine[0].start)).toBe(toMs(long.start));
     expect(toMs(mine.at(-1)!.end)).toBe(toMs(long.end));
@@ -115,7 +144,9 @@ describe('guards mark their own duties; the OM sees how it went', () => {
     expect(first).toBeTruthy();
     const r = await f.svc.duty.markDuty(f.g, f.person, { planId: first.planId, taskId: first.taskId, result: 'done' });
     expect(r).toMatchObject({ ok: true, late: false });
-    await expect(f.svc.duty.markDuty(f.g, f.person, { planId: first.planId, taskId: first.taskId, result: 'done' })).rejects.toThrow(/already marked/);
+    await expect(f.svc.duty.markDuty(f.g, f.person, { planId: first.planId, taskId: first.taskId, result: 'done' })).rejects.toThrow(
+      /already marked/,
+    );
     const view = await f.svc.duty.posts(f.om, f.site.id, TODAY);
     expect(view.run.find((x) => x.taskId === first.taskId)?.state).toBe('done');
     expect(view.runTotals.done).toBe(1);
@@ -129,10 +160,20 @@ describe('guards mark their own duties; the OM sees how it went', () => {
     f.at(new Date(toMs(mine[0].start) - 60 * min).toISOString());
     await expect(f.svc.duty.markDuty(f.g, f.person, { planId: plan.id, taskId: mine[0].id, result: 'done' })).rejects.toThrow(/opens/);
     f.at(mine[0].start);
-    await expect(f.svc.duty.markDuty(f.g, f.person, { planId: plan.id, taskId: mine[0].id, result: 'not_done', note: '' })).rejects.toThrow(/why/);
+    await expect(f.svc.duty.markDuty(f.g, f.person, { planId: plan.id, taskId: mine[0].id, result: 'not_done', note: '' })).rejects.toThrow(
+      /why/,
+    );
     const other = plan.tasks.find((t) => t.who !== f.person.id);
-    if (other) await expect(f.svc.duty.markDuty(f.g, f.person, { planId: plan.id, taskId: other.id, result: 'done' })).rejects.toThrow(/Not allowed/);
-    const ok = await f.svc.duty.markDuty(f.g, f.person, { planId: plan.id, taskId: mine[0].id, result: 'not_done', note: 'Gate jammed, OM told' });
+    if (other)
+      await expect(f.svc.duty.markDuty(f.g, f.person, { planId: plan.id, taskId: other.id, result: 'done' })).rejects.toThrow(
+        /Not allowed/,
+      );
+    const ok = await f.svc.duty.markDuty(f.g, f.person, {
+      planId: plan.id,
+      taskId: mine[0].id,
+      result: 'not_done',
+      note: 'Gate jammed, OM told',
+    });
     expect(ok.ok).toBe(true);
   });
 
@@ -162,10 +203,41 @@ describe('duty plan from the published monthly roster', () => {
     const f = await setUp();
     const month = TODAY.slice(0, 7);
     const vId = `rv-test-${f.site.id}`;
-    f.ds.rosterVersions.push({ id: vId, companyId: f.site.companyId, siteId: f.site.id, month, version: 1, status: 'published', preparedById: f.om.id, steps: [], changeReason: null, replacesId: null, createdAt: NOW, publishedAt: NOW, replacedById: null, lastCheck: null });
+    f.ds.rosterVersions.push({
+      id: vId,
+      companyId: f.site.companyId,
+      siteId: f.site.id,
+      month,
+      version: 1,
+      status: 'published',
+      preparedById: f.om.id,
+      steps: [],
+      changeReason: null,
+      replacesId: null,
+      createdAt: NOW,
+      publishedAt: NOW,
+      replacedById: null,
+      lastCheck: null,
+    });
     const start = myt(TODAY, '07:00');
     const end = new Date(toMs(start) + 19 * 3600_000).toISOString();
-    f.ds.rosterDays.push({ id: `rd-test-1`, companyId: f.site.companyId, rosterVersionId: vId, removed: false, actualById: null, actualCorrection: null, absDecision: null, personId: f.person.id, siteId: f.site.id, postId: null, date: TODAY, planned: 'WORK_D', actual: null, plannedStart: start, plannedEnd: end });
+    f.ds.rosterDays.push({
+      id: `rd-test-1`,
+      companyId: f.site.companyId,
+      rosterVersionId: vId,
+      removed: false,
+      actualById: null,
+      actualCorrection: null,
+      absDecision: null,
+      personId: f.person.id,
+      siteId: f.site.id,
+      postId: null,
+      date: TODAY,
+      planned: 'WORK_D',
+      actual: null,
+      plannedStart: start,
+      plannedEnd: end,
+    });
     const r = await f.svc.duty.posts(f.om, f.site.id, TODAY);
     expect(r.source).toBe('monthly_roster');
     const mine = r.preview.tasks.filter((t) => t.who === f.person.id).sort((a, b) => a.start.localeCompare(b.start));
@@ -181,11 +253,19 @@ describe('on the guard phone', () => {
     const f = await setUp();
     await f.svc.setStaffPin(await f.svc.user('u-cm-sasa'), f.person.id, PIN);
     const code = await f.svc.guardPhone.issueCode(await f.svc.user('u-cm-sasa'), f.person.id);
-    const en = await f.svc.guardPhone.enrol(f.g, { phoneId: code.phoneId, code: code.code, staffNo: f.person.staffNo, deviceLabel: 'test' });
+    const en = await f.svc.guardPhone.enrol(f.g, {
+      phoneId: code.phoneId,
+      code: code.code,
+      staffNo: f.person.staffNo,
+      deviceLabel: 'test',
+    });
     if (!en.ok) throw new Error(en.message);
     await f.svc.guardPhone.registerFace(f.g, en.device, { pin: PIN, photo: pic('reg'), descriptor: me, descriptorBy: 'phone' });
     await f.svc.decideFace(await f.svc.user('u-pwvsb-hr'), f.person.id, true, 'Matches the guard card photo');
-    const si = await f.svc.guardPhone.signIn(f.g, en.device, { pin: PIN, face: { engine: 'phone', descriptor: me, live: true, photo: pic('in') } });
+    const si = await f.svc.guardPhone.signIn(f.g, en.device, {
+      pin: PIN,
+      face: { engine: 'phone', descriptor: me, live: true, photo: pic('in') },
+    });
     if (!si.ok) throw new Error(si.message);
     await f.svc.duty.publishPosts(f.om, f.site.id, TODAY);
     f.at(f.shift.start);

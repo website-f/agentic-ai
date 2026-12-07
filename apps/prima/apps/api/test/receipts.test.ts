@@ -39,9 +39,15 @@ describe('Receipt wallet on PostgreSQL', () => {
     assert.equal(w.receipts.find((x) => x.id === r.id)?.readState, 'off');
     // What the phone read is kept as a suggestion, marked 'phone', with out-of-range parts dropped.
     const [r2] = await db.asUser('u-it-ex1', (svc, u) =>
-      svc.addReceipts(u, [jpg('Phone photo 2.jpg')], [{ date: '2026-10-29', amount: 42.5, merchant: 'Farmasi Mock', kind: 'MEDICAL', by: 'azure', confidence: 0.99 }]),
+      svc.addReceipts(
+        u,
+        [jpg('Phone photo 2.jpg')],
+        [{ date: '2026-10-29', amount: 42.5, merchant: 'Farmasi Mock', kind: 'MEDICAL', by: 'azure', confidence: 0.99 }],
+      ),
     );
-    const [r3] = await db.asUser('u-it-ex1', (svc, u) => svc.addReceipts(u, [jpg('Phone photo 3.jpg')], [{ date: '2999-01-01', amount: -5 }]));
+    const [r3] = await db.asUser('u-it-ex1', (svc, u) =>
+      svc.addReceipts(u, [jpg('Phone photo 3.jpg')], [{ date: '2999-01-01', amount: -5 }]),
+    );
     w = await db.asUser('u-it-ex1', (svc, u) => svc.myReceipts(u));
     assert.deepEqual(
       { ...w.receipts.find((x) => x.id === r2.id)?.read, at: undefined },
@@ -61,7 +67,9 @@ describe('Receipt wallet on PostgreSQL', () => {
         kind: 'MEDICAL',
       }),
     );
-    const c = await db.asUser('u-it-ex1', (svc, u) => svc.submitStaffClaim(u, { kind: 'MEDICAL', date: '2026-10-28', amount: 85, walletIds: [r.id] }, []));
+    const c = await db.asUser('u-it-ex1', (svc, u) =>
+      svc.submitStaffClaim(u, { kind: 'MEDICAL', date: '2026-10-28', amount: 85, walletIds: [r.id] }, []),
+    );
     w = await db.asUser('u-it-ex1', (svc, u) => svc.myReceipts(u));
     assert.equal(w.receipts.find((x) => x.id === r.id)?.claimId, c.id);
     assert.ok(c.headIds?.length);

@@ -33,7 +33,8 @@ export function SiteTasksView({ siteId }: { siteId: string }) {
   if (board.error) return <ErrorNotice error={board.error} />;
   if (!board.data) return <Loading what="site tasks" />;
   const d = board.data;
-  if (mode === 'discuss') return <NeedsForm siteId={siteId} onDone={() => setMode('board')} onIdea={(topic, i) => (setIdea({ topic, i }), setMode('task'))} />;
+  if (mode === 'discuss')
+    return <NeedsForm siteId={siteId} onDone={() => setMode('board')} onIdea={(topic, i) => (setIdea({ topic, i }), setMode('task'))} />;
   if (mode === 'task') return <TaskForm siteId={siteId} idea={idea} onDone={() => (setIdea(null), setMode('board'))} />;
   const last = d.reviews[0];
   return (
@@ -54,7 +55,9 @@ export function SiteTasksView({ siteId }: { siteId: string }) {
       <section className="panel">
         <div className="panel-head">
           <h3>What the client needs</h3>
-          <span className="muted small">{last ? `Last discussed ${last.at.slice(0, 10)} with ${last.clientContact}` : 'Not discussed yet'}</span>
+          <span className="muted small">
+            {last ? `Last discussed ${last.at.slice(0, 10)} with ${last.clientContact}` : 'Not discussed yet'}
+          </span>
         </div>
         {last ? (
           <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -63,7 +66,10 @@ export function SiteTasksView({ siteId }: { siteId: string }) {
             </div>
             {Object.entries(last.answers).map(([k, v]) => (
               <div key={k} className="small">
-                <Chip tone={CONCERN_TONE[v.concern]}>{v.concern === 'none' ? 'Noted' : `${v.concern[0].toUpperCase()}${v.concern.slice(1)} concern`}</Chip> <b>{topicTitle(k)}:</b> {v.answer}
+                <Chip tone={CONCERN_TONE[v.concern]}>
+                  {v.concern === 'none' ? 'Noted' : `${v.concern[0].toUpperCase()}${v.concern.slice(1)} concern`}
+                </Chip>{' '}
+                <b>{topicTitle(k)}:</b> {v.answer}
               </div>
             ))}
             <span className="muted small">By {last.by.name}. Earlier discussions are kept.</span>
@@ -81,12 +87,17 @@ export function SiteTasksView({ siteId }: { siteId: string }) {
         <div className="list">
           {d.tasks.length === 0 && <div className="empty">No tasks yet.</div>}
           {d.tasks.map((t) => (
-            <div key={t.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, ...(t.status === 'stopped' ? { opacity: 0.55 } : {}) }}>
+            <div
+              key={t.id}
+              className="list-item"
+              style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6, ...(t.status === 'stopped' ? { opacity: 0.55 } : {}) }}
+            >
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', gap: 8 }}>
                 <div>
                   <div style={{ fontWeight: 600 }}>{t.title}</div>
                   <div className="muted small">
-                    {t.ref} · {SITE_TASK_FOR_LABEL[t.forRole]} · {t.onDate ? `on ${t.onDate}` : t.days.length === 7 ? 'daily' : t.days.map((x) => DAY[x]).join(' ')}
+                    {t.ref} · {SITE_TASK_FOR_LABEL[t.forRole]} ·{' '}
+                    {t.onDate ? `on ${t.onDate}` : t.days.length === 7 ? 'daily' : t.days.map((x) => DAY[x]).join(' ')}
                     {t.byTime ? ` by ${t.byTime}` : ''}
                     {t.proof === 'photo' ? ' · photo' : ''}
                     {t.needTopic ? ` · for: ${topicTitle(t.needTopic)}` : ''}
@@ -113,7 +124,8 @@ export function SiteTasksView({ siteId }: { siteId: string }) {
           ))}
         </div>
         <div className="muted small" style={{ padding: '8px 12px' }}>
-          ✓ done · ✓ sent later = signed off from an old device time, check it · ✗ not done (reason given) · ! missed · late = past its time today
+          ✓ done · ✓ sent later = signed off from an old device time, check it · ✗ not done (reason given) · ! missed · late = past its time
+          today
         </div>
       </section>
     </div>
@@ -142,7 +154,8 @@ function NeedsForm({ siteId, onDone, onIdea }: { siteId: string; onDone: () => v
   const [answers, setAnswers] = useState<Record<string, { answer: string; concern: NeedConcern }>>({});
   const [agreed, setAgreed] = useState('');
   const act = useAction();
-  const set = (k: string, v: Partial<{ answer: string; concern: NeedConcern }>) => setAnswers((a) => ({ ...a, [k]: { answer: a[k]?.answer ?? '', concern: a[k]?.concern ?? 'none', ...v } }));
+  const set = (k: string, v: Partial<{ answer: string; concern: NeedConcern }>) =>
+    setAnswers((a) => ({ ...a, [k]: { answer: a[k]?.answer ?? '', concern: a[k]?.concern ?? 'none', ...v } }));
   const filled = Object.values(answers).filter((v) => v.answer.trim() || v.concern !== 'none').length;
   return (
     <section className="panel">
@@ -153,10 +166,17 @@ function NeedsForm({ siteId, onDone, onIdea }: { siteId: string; onDone: () => v
         </button>
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <span className="muted small">Go through each area with the client. Write what they say and how worried they are. Skip what does not apply.</span>
+        <span className="muted small">
+          Go through each area with the client. Write what they say and how worried they are. Skip what does not apply.
+        </span>
         <label className="field">
           <span className="label">Who you spoke to at the client</span>
-          <input className="input" value={contact} onChange={(e) => setContact(e.target.value)} placeholder="e.g. Facility manager, Encik ..." />
+          <input
+            className="input"
+            value={contact}
+            onChange={(e) => setContact(e.target.value)}
+            placeholder="e.g. Facility manager, Encik ..."
+          />
         </label>
         {CLIENT_NEEDS.map((sec, si) => (
           <details key={sec.key} open={si === 0} className="panel" style={{ padding: '8px 12px' }}>
@@ -182,7 +202,16 @@ function NeedsForm({ siteId, onDone, onIdea }: { siteId: string; onDone: () => v
                     ))}
                   </ul>
                 </div>
-                <Named label={`Client answer: ${t.title}`}><textarea className="textarea" aria-label={`Client answer: ${t.title}`} value={answers[t.key]?.answer ?? ''} maxLength={600} onChange={(e) => set(t.key, { answer: e.target.value })} placeholder="What the client said" /></Named>
+                <Named label={`Client answer: ${t.title}`}>
+                  <textarea
+                    className="textarea"
+                    aria-label={`Client answer: ${t.title}`}
+                    value={answers[t.key]?.answer ?? ''}
+                    maxLength={600}
+                    onChange={(e) => set(t.key, { answer: e.target.value })}
+                    placeholder="What the client said"
+                  />
+                </Named>
                 <div className="seg" style={{ alignSelf: 'flex-start', flexWrap: 'wrap' }} aria-label={`Concern: ${t.title}`}>
                   {(['none', 'low', 'medium', 'high'] as const).map((c) => (
                     <button key={c} aria-pressed={(answers[t.key]?.concern ?? 'none') === c} onClick={() => set(t.key, { concern: c })}>
@@ -194,7 +223,12 @@ function NeedsForm({ siteId, onDone, onIdea }: { siteId: string; onDone: () => v
                   <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
                     <span className="muted small">Task ideas:</span>
                     {t.tasks.map((x, i) => (
-                      <button key={x.title} className="btn btn-sm" onClick={() => onIdea(t, i)} title="Set this as a task (save the discussion first)">
+                      <button
+                        key={x.title}
+                        className="btn btn-sm"
+                        onClick={() => onIdea(t, i)}
+                        title="Set this as a task (save the discussion first)"
+                      >
                         {x.title}
                       </button>
                     ))}
@@ -206,19 +240,28 @@ function NeedsForm({ siteId, onDone, onIdea }: { siteId: string; onDone: () => v
         ))}
         <label className="field">
           <span className="label">What was agreed with the client</span>
-          <textarea className="textarea" value={agreed} maxLength={2000} onChange={(e) => setAgreed(e.target.value)} placeholder="e.g. Fence round every night with photo, officer check daily, lock-up round at 7.30 pm" />
+          <textarea
+            className="textarea"
+            value={agreed}
+            maxLength={2000}
+            onChange={(e) => setAgreed(e.target.value)}
+            placeholder="e.g. Fence round every night with photo, officer check daily, lock-up round at 7.30 pm"
+          />
         </label>
         <ErrorNotice error={act.error} />
         <button
           className="btn btn-primary"
           disabled={act.busy || contact.trim().length < 3 || !filled || agreed.trim().length < 5}
           onClick={async () => {
-            if (await act.run(() => api.saveNeedsReview(siteId, { clientContact: contact, answers, agreed }), 'Client discussion saved')) onDone();
+            if (await act.run(() => api.saveNeedsReview(siteId, { clientContact: contact, answers, agreed }), 'Client discussion saved'))
+              onDone();
           }}
         >
           Save discussion ({filled} topics)
         </button>
-        <span className="muted small">Then set tasks from what was agreed. Task ideas open the task form ready filled; save the discussion first.</span>
+        <span className="muted small">
+          Then set tasks from what was agreed. Task ideas open the task form ready filled; save the discussion first.
+        </span>
       </div>
     </section>
   );
@@ -227,7 +270,13 @@ function NeedsForm({ siteId, onDone, onIdea }: { siteId: string; onDone: () => v
 /** A task for the guard, officer or patrolling officer: what, which days, by what time, and whether a photo is needed. */
 function TaskForm({ siteId, idea, onDone }: { siteId: string; idea: { topic: NeedTopic; i: number } | null; onDone: () => void }) {
   const pre = idea ? idea.topic.tasks[idea.i] : null;
-  const preDays = !pre ? [0, 1, 2, 3, 4, 5, 6] : pre.days === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : pre.days === 'weekdays' ? [1, 2, 3, 4, 5] : [1];
+  const preDays = !pre
+    ? [0, 1, 2, 3, 4, 5, 6]
+    : pre.days === 'daily'
+      ? [0, 1, 2, 3, 4, 5, 6]
+      : pre.days === 'weekdays'
+        ? [1, 2, 3, 4, 5]
+        : [1];
   const [title, setTitle] = useState(pre?.title ?? '');
   const [detail, setDetail] = useState('');
   const [forRole, setForRole] = useState<SiteTaskFor>(pre?.forRole ?? 'guard');
@@ -281,7 +330,12 @@ function TaskForm({ siteId, idea, onDone }: { siteId: string; idea: { topic: Nee
           ) : (
             <div className="row" style={{ flexWrap: 'wrap', gap: 4 }}>
               {[1, 2, 3, 4, 5, 6, 0].map((x) => (
-                <button key={x} className={days.includes(x) ? 'btn btn-sm btn-primary' : 'btn btn-sm'} aria-pressed={days.includes(x)} onClick={() => setDays((d) => (d.includes(x) ? d.filter((y) => y !== x) : [...d, x]))}>
+                <button
+                  key={x}
+                  className={days.includes(x) ? 'btn btn-sm btn-primary' : 'btn btn-sm'}
+                  aria-pressed={days.includes(x)}
+                  onClick={() => setDays((d) => (d.includes(x) ? d.filter((y) => y !== x) : [...d, x]))}
+                >
                   {DAY[x]}
                 </button>
               ))}
@@ -293,8 +347,7 @@ function TaskForm({ siteId, idea, onDone }: { siteId: string; idea: { topic: Nee
           <input className="input" type="time" value={byTime} onChange={(e) => setByTime(e.target.value)} />
         </label>
         <label className="row small" style={{ gap: 6 }}>
-          <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} />
-          A stamped photo is needed as proof
+          <input type="checkbox" checked={photo} onChange={(e) => setPhoto(e.target.checked)} />A stamped photo is needed as proof
         </label>
         <label className="field">
           <span className="label">Client need it answers (optional)</span>
@@ -349,7 +402,9 @@ function GateSwitch({ siteId, gate, canSet }: { siteId: string; gate: SiteTaskBo
       </div>
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         <span className="muted small">
-          {gate.on ? 'Guards record visitors and vehicles on the shared device.' : 'Off: the site records its gate on its own desktop system. The device does not show the gate.'}
+          {gate.on
+            ? 'Guards record visitors and vehicles on the shared device.'
+            : 'Off: the site records its gate on its own desktop system. The device does not show the gate.'}
           {gate.by ? ` Last changed by ${gate.by} on ${gate.at?.slice(0, 10)}: ${gate.reason}` : ''}
         </span>
         {canSet &&
@@ -357,7 +412,13 @@ function GateSwitch({ siteId, gate, canSet }: { siteId: string; gate: SiteTaskBo
             <>
               <label className="field">
                 <span className="label">{gate.on ? 'How the site records its gate instead' : 'Why the device should record the gate'}</span>
-                <input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder={gate.on ? 'e.g. Client desktop visitor system at the lobby' : 'e.g. Desktop system removed'} />
+                <input
+                  className="input"
+                  value={reason}
+                  maxLength={300}
+                  onChange={(e) => setReason(e.target.value)}
+                  placeholder={gate.on ? 'e.g. Client desktop visitor system at the lobby' : 'e.g. Desktop system removed'}
+                />
               </label>
               <ErrorNotice error={act.error} />
               <div className="row" style={{ gap: 8 }}>
@@ -365,7 +426,13 @@ function GateSwitch({ siteId, gate, canSet }: { siteId: string; gate: SiteTaskBo
                   className="btn btn-primary"
                   disabled={act.busy || reason.trim().length < 3}
                   onClick={async () => {
-                    if (await act.run(() => api.setGateLog(siteId, !gate.on, reason), gate.on ? 'Gate check-in turned off' : 'Gate check-in turned on')) (setOpen(false), setReason(''));
+                    if (
+                      await act.run(
+                        () => api.setGateLog(siteId, !gate.on, reason),
+                        gate.on ? 'Gate check-in turned off' : 'Gate check-in turned on',
+                      )
+                    )
+                      (setOpen(false), setReason(''));
                   }}
                 >
                   {gate.on ? 'Turn off' : 'Turn on'}

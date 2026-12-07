@@ -1,60 +1,59 @@
-import { AccessDenied, actsAsCoo, GOV_OPS_COMPANY_ID } from "./access";
-import { can } from "./access";
-import { isActHead } from "./access";
-import { isGroupLeader } from "./access";
-import { visibleCompanyIds } from "./access";
-import { sha256Hex } from "./audit";
-import { CLEANING_DEFAULT_RATE } from "./cleaning";
-import { CLEANING_TIMING_KEYS } from "./cleaning";
-import { CLEANING_TIMING_LABEL } from "./cleaning";
-import type { CleaningTimings } from "./cleaning";
-import { planCleaningDay } from "./cleaning";
-import { planPeople } from "./cleaning";
-import { setupProblems } from "./cleaning";
-import { stockStatus } from "./cleaning";
-import { clientAckStatus } from "./cleaning";
-import { workingDay } from "./cleaning";
-import { isHhmm } from "./cleaning";
-import { toMin } from "./cleaning";
-import type { CleaningArea } from "./cleaning";
-import type { CleaningClientAck } from "./cleaning";
-import type { CleaningDay } from "./cleaning";
-import type { CleaningDayHours } from "./cleaning";
-import type { CleaningFrequency } from "./cleaning";
-import type { CleaningSite } from "./cleaning";
-import type { CleaningStockEntry } from "./cleaning";
-import type { CleaningTask } from "./cleaning";
-import type { CleaningUnit } from "./cleaning";
-import type { CleaningWorkKind } from "./cleaning";
-import { checkTimeMark } from "./cleaning-proof";
-import { TIME_MARK_LABEL } from "./cleaning-proof";
-import { RULES } from "./rules";
-import { siteKitStatus } from "./site-kit";
-import type { SiteKit } from "./site-kit";
-import type { SiteKitCategory } from "./site-kit";
-import type { SiteKitOwner } from "./site-kit";
-import type { SiteKitMissing } from "./site-kit";
-import type { SiteKitRecord } from "./site-kit";
-import { isOgm, isOpsDirector } from "./ops-access";
-import type { HomeItem } from "./service";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { ReviewConflict } from "./service";
-import type { Store } from "./store";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import { dateOf } from "./time";
-import { fromMs } from "./time";
-import { toMs } from "./time";
-import type { AuthorityGrant } from "./types";
-import type { Contract } from "./types";
-import type { EvidenceDoc } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { Site } from "./types";
-import type { User } from "./types";
-
+import { AccessDenied, actsAsCoo, GOV_OPS_COMPANY_ID } from './access';
+import { can } from './access';
+import { isActHead } from './access';
+import { isGroupLeader } from './access';
+import { visibleCompanyIds } from './access';
+import { sha256Hex } from './audit';
+import { CLEANING_DEFAULT_RATE } from './cleaning';
+import { CLEANING_TIMING_KEYS } from './cleaning';
+import { CLEANING_TIMING_LABEL } from './cleaning';
+import type { CleaningTimings } from './cleaning';
+import { planCleaningDay } from './cleaning';
+import { planPeople } from './cleaning';
+import { setupProblems } from './cleaning';
+import { stockStatus } from './cleaning';
+import { clientAckStatus } from './cleaning';
+import { workingDay } from './cleaning';
+import { isHhmm } from './cleaning';
+import { toMin } from './cleaning';
+import type { CleaningArea } from './cleaning';
+import type { CleaningClientAck } from './cleaning';
+import type { CleaningDay } from './cleaning';
+import type { CleaningDayHours } from './cleaning';
+import type { CleaningFrequency } from './cleaning';
+import type { CleaningSite } from './cleaning';
+import type { CleaningStockEntry } from './cleaning';
+import type { CleaningTask } from './cleaning';
+import type { CleaningUnit } from './cleaning';
+import type { CleaningWorkKind } from './cleaning';
+import { checkTimeMark } from './cleaning-proof';
+import { TIME_MARK_LABEL } from './cleaning-proof';
+import { RULES } from './rules';
+import { siteKitStatus } from './site-kit';
+import type { SiteKit } from './site-kit';
+import type { SiteKitCategory } from './site-kit';
+import type { SiteKitOwner } from './site-kit';
+import type { SiteKitMissing } from './site-kit';
+import type { SiteKitRecord } from './site-kit';
+import { isOgm, isOpsDirector } from './ops-access';
+import type { HomeItem } from './service';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { ReviewConflict } from './service';
+import type { Store } from './store';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import { dateOf } from './time';
+import { fromMs } from './time';
+import { toMs } from './time';
+import type { AuthorityGrant } from './types';
+import type { Contract } from './types';
+import type { EvidenceDoc } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { Site } from './types';
+import type { User } from './types';
 
 export type CleaningAccess = 'manage' | 'view';
 
@@ -115,7 +114,8 @@ function text(v: unknown, what: string, max: number, required = true): string {
 }
 
 function num(v: unknown, what: string, min: number, max: number): number {
-  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) throw new BadRequest(`${what} must be a number from ${min} to ${max}.`);
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max)
+    throw new BadRequest(`${what} must be a number from ${min} to ${max}.`);
   return v;
 }
 
@@ -164,9 +164,14 @@ export function checkSetup(input: CleaningSetupInput): CleaningSetupInput {
   const second = input.secondSession == null ? null : input.secondSession;
   if (second && (!isHhmm(second.start) || !isHhmm(second.end) || toMin(second.end) <= toMin(second.start)))
     throw new BadRequest('Second session: give start and end as HH:MM.');
-  if (!Array.isArray(input.closedDays) || input.closedDays.length > 400 || input.closedDays.some((d) => typeof d !== 'string' || !DATE.test(d)))
+  if (
+    !Array.isArray(input.closedDays) ||
+    input.closedDays.length > 400 ||
+    input.closedDays.some((d) => typeof d !== 'string' || !DATE.test(d))
+  )
     throw new BadRequest('Closed days must be dates (YYYY-MM-DD).');
-  if (typeof input.cycleStart !== 'string' || !DATE.test(input.cycleStart)) throw new BadRequest('Give the first day of the grass and monthly cycles.');
+  if (typeof input.cycleStart !== 'string' || !DATE.test(input.cycleStart))
+    throw new BadRequest('Give the first day of the grass and monthly cycles.');
   const facts = input.facts ?? { acres: null, blocks: null, floors: null, toiletCubicles: null };
   const opt = (v: unknown, what: string, max: number) => (v == null ? null : num(v, what, 0, max));
   if (!Array.isArray(input.crew) || input.crew.length > 200) throw new BadRequest('The crew list is not valid.');
@@ -177,7 +182,13 @@ export function checkSetup(input: CleaningSetupInput): CleaningSetupInput {
     if (c.role !== 'cleaner' && c.role !== 'supervisor') throw new BadRequest(`Crew line ${i + 1}: choose cleaner or supervisor.`);
     if (c.session !== 1 && c.session !== 2) throw new BadRequest(`Crew line ${i + 1}: session is 1 or 2.`);
     if (c.session === 2 && !second) throw new BadRequest(`Crew line ${i + 1}: session 2 needs the second session hours.`);
-    return { id: c.id, name: text(c.name, `Crew line ${i + 1} name`, 120), role: c.role, session: c.session, personId: typeof c.personId === 'string' && c.personId ? c.personId.slice(0, 60) : null };
+    return {
+      id: c.id,
+      name: text(c.name, `Crew line ${i + 1} name`, 120),
+      role: c.role,
+      session: c.session,
+      personId: typeof c.personId === 'string' && c.personId ? c.personId.slice(0, 60) : null,
+    };
   });
   if (!Array.isArray(input.areas) || input.areas.length > 100) throw new BadRequest('At most 100 areas per site.');
   const areaIds = new Set<string>();
@@ -209,12 +220,20 @@ export function checkSetup(input: CleaningSetupInput): CleaningSetupInput {
   if (!Array.isArray(input.supplies) || input.supplies.length > 100) throw new BadRequest('At most 100 supply lines.');
   const eqIds = new Set<string>();
   const equipment = input.equipment.map((e, i) => {
-    if (typeof e?.id !== 'string' || !ID.test(e.id) || eqIds.has(e.id)) throw new BadRequest(`Equipment line ${i + 1}: the id is not valid.`);
+    if (typeof e?.id !== 'string' || !ID.test(e.id) || eqIds.has(e.id))
+      throw new BadRequest(`Equipment line ${i + 1}: the id is not valid.`);
     eqIds.add(e.id);
     const atEnd = e.atEnd === 'hand_over' ? ('hand_over' as const) : ('take_back' as const);
     const handOverRef = text(e.handOverRef, `Equipment line ${i + 1} contract clause`, 120, false);
-    if (atEnd === 'hand_over' && !handOverRef) throw new BadRequest(`Equipment line ${i + 1}: give the contract clause that hands it over.`);
-    return { id: e.id, name: text(e.name, `Equipment line ${i + 1} name`, 120), required: int(e.required, `Equipment line ${i + 1} required`, 0, 1000), atEnd, handOverRef };
+    if (atEnd === 'hand_over' && !handOverRef)
+      throw new BadRequest(`Equipment line ${i + 1}: give the contract clause that hands it over.`);
+    return {
+      id: e.id,
+      name: text(e.name, `Equipment line ${i + 1} name`, 120),
+      required: int(e.required, `Equipment line ${i + 1} required`, 0, 1000),
+      atEnd,
+      handOverRef,
+    };
   });
   const suIds = new Set<string>();
   const supplies = input.supplies.map((s, i) => {
@@ -266,7 +285,8 @@ function timings(t: unknown): Partial<CleaningTimings> | null {
     roundMin: [5, 120],
     reportMin: [0, 60],
   };
-  for (const k of Object.keys(v)) if (!(CLEANING_TIMING_KEYS as readonly string[]).includes(k)) throw new BadRequest('Planner timings are not valid.');
+  for (const k of Object.keys(v))
+    if (!(CLEANING_TIMING_KEYS as readonly string[]).includes(k)) throw new BadRequest('Planner timings are not valid.');
   for (const k of CLEANING_TIMING_KEYS) {
     if (v[k] == null || v[k] === '') continue;
     if (k === 'breakFrom') {
@@ -297,7 +317,8 @@ export class CleaningService {
   /** Part U19: expected life per equipment kind from the inventory settings (empty until the OGM sets it). */
   private async lifeMonths(): Promise<Record<string, number>> {
     if (this.store.hasTable && !(await this.store.hasTable('inventoryRecs'))) return RULES.inventoryControl.value.expectedLifeMonths;
-    const row = (await this.store.get('inventoryRecs', 'inv-settings').catch(() => undefined)) as { d?: { expectedLifeMonths?: Record<string, number> } } | undefined;
+    const row = (await this.store.get('inventoryRecs', 'inv-settings').catch(() => undefined)) as
+      { d?: { expectedLifeMonths?: Record<string, number> } } | undefined;
     return row?.d?.expectedLifeMonths ?? RULES.inventoryControl.value.expectedLifeMonths;
   }
   private async grants(): Promise<AuthorityGrant[]> {
@@ -375,8 +396,17 @@ export class CleaningService {
         access,
         working: workingDay(setup, on),
         day: day ? { status: day.status, summary: day.summary, uncovered: day.uncovered.length } : null,
-        tasks: { total: work.filter((t) => t.status !== 'not_needed').length, notNeeded: work.filter((t) => t.status === 'not_needed').length, done: work.filter((t) => t.status === 'done' || t.status === 'checked').length, checked: work.filter((t) => t.status === 'checked').length, redo: work.filter((t) => t.status === 'redo').length, missed: work.filter((t) => t.status === 'missed').length },
-        stockFlags: stock.supplies.filter((s) => !s.flags.includes('ok') && !s.flags.includes('no_check')).length + stock.equipment.filter((e) => (e.missing ?? 0) > 0).length,
+        tasks: {
+          total: work.filter((t) => t.status !== 'not_needed').length,
+          notNeeded: work.filter((t) => t.status === 'not_needed').length,
+          done: work.filter((t) => t.status === 'done' || t.status === 'checked').length,
+          checked: work.filter((t) => t.status === 'checked').length,
+          redo: work.filter((t) => t.status === 'redo').length,
+          missed: work.filter((t) => t.status === 'missed').length,
+        },
+        stockFlags:
+          stock.supplies.filter((s) => !s.flags.includes('ok') && !s.flags.includes('no_check')).length +
+          stock.equipment.filter((e) => (e.missing ?? 0) > 0).length,
         noStockCheck: stock.supplies.some((s) => s.flags.includes('no_check')),
         problems: setupProblems(setup).length,
         slipsOutstanding: slips.reduce((n, x) => n + x.outstanding.length + x.rejected.length, 0),
@@ -388,10 +418,17 @@ export class CleaningService {
     const have = new Set(setups.map((s) => s.siteId));
     for (const site of sites.values()) {
       if (have.has(site.id)) continue;
-      if ((await this.access(user, site)) === 'manage') startable.push({ siteId: site.id, siteName: site.name, companyName: companies.get(site.companyId) ?? site.companyId });
+      if ((await this.access(user, site)) === 'manage')
+        startable.push({ siteId: site.id, siteName: site.name, companyName: companies.get(site.companyId) ?? site.companyId });
     }
     startable.sort((a, b) => a.companyName.localeCompare(b.companyName) || a.siteName.localeCompare(b.siteName));
-    return { date: on, today: this.today(), rows, startable, canManageAny: rows.some((r) => r.access === 'manage') || startable.length > 0 };
+    return {
+      date: on,
+      today: this.today(),
+      rows,
+      startable,
+      canManageAny: rows.some((r) => r.access === 'manage') || startable.length > 0,
+    };
   }
 
   // ---------- One site ----------
@@ -403,9 +440,13 @@ export class CleaningService {
     const setup = await this.store.get('cleaningSites', setupId(siteId));
     const saved = setup ? await this.store.get('cleaningDays', dayId(siteId, on)) : undefined;
     const preview = setup && !saved ? planCleaningDay({ site: setup, date: on, people: planPeople(setup), absentIds: [] }) : null;
-    const entries = setup ? (await this.store.list('cleaningStock', { companyId: site.companyId, siteId })).sort((a, b) => b.at.localeCompare(a.at)) : [];
+    const entries = setup
+      ? (await this.store.list('cleaningStock', { companyId: site.companyId, siteId })).sort((a, b) => b.at.localeCompare(a.at))
+      : [];
     const ids = new Set<Id>([setup?.id ?? '', saved?.id ?? '', ...entries.map((e) => e.id)]);
-    const docs = setup ? (await this.store.list('evidenceDocs', { companyId: site.companyId })).filter((d) => d.cleaningId && ids.has(d.cleaningId)) : [];
+    const docs = setup
+      ? (await this.store.list('evidenceDocs', { companyId: site.companyId })).filter((d) => d.cleaningId && ids.has(d.cleaningId))
+      : [];
     const meta = (d: EvidenceDoc) => ({
       id: d.id,
       name: d.name,
@@ -419,7 +460,14 @@ export class CleaningService {
     });
     const map = setup?.map ? docs.find((d) => d.id === setup.map!.docId) : undefined;
     return {
-      site: { id: site.id, name: site.name, client: site.client, address: site.address, companyId: site.companyId, sector: site.sector ?? 'private' },
+      site: {
+        id: site.id,
+        name: site.name,
+        client: site.client,
+        address: site.address,
+        companyId: site.companyId,
+        sector: site.sector ?? 'private',
+      },
       access,
       date: on,
       today: this.today(),
@@ -461,7 +509,8 @@ export class CleaningService {
     return this.store.transaction(async (tx) => {
       await tx.lock?.('sites', siteId);
       const cur = await tx.get('cleaningSites', setupId(siteId));
-      if (cur && cur.version !== expectedVersion) throw new ReviewConflict('Someone changed this set-up. Load it again and redo your change.');
+      if (cur && cur.version !== expectedVersion)
+        throw new ReviewConflict('Someone changed this set-up. Load it again and redo your change.');
       if (!cur && expectedVersion !== null) throw new ReviewConflict('This set-up was removed or never saved. Load it again.');
       const row: CleaningSite = {
         ...clean,
@@ -521,12 +570,24 @@ export class CleaningService {
           receivedAt: now,
         });
       const row = await tx.update('cleaningSites', cur.id, {
-        map: { docId: id, name: text(input.name, 'Map name', 120, false) || 'Site map', mime: m[1] as 'application/pdf' | 'image/jpeg' | 'image/png' },
+        map: {
+          docId: id,
+          name: text(input.name, 'Map name', 120, false) || 'Site map',
+          mime: m[1] as 'application/pdf' | 'image/jpeg' | 'image/png',
+        },
         version: cur.version + 1,
         updatedBy: user.name,
         updatedAt: now,
       });
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'cleaning.map', entity: 'cleaning_site', entityId: cur.id, summary: `Site map uploaded for ${site.name} (${Math.round(bytes / 1000)} KB, ${sha256.slice(0, 12)})` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'cleaning.map',
+        entity: 'cleaning_site',
+        entityId: cur.id,
+        summary: `Site map uploaded for ${site.name} (${Math.round(bytes / 1000)} KB, ${sha256.slice(0, 12)})`,
+      });
       return row;
     });
   }
@@ -605,15 +666,37 @@ export class CleaningService {
       if (cur.status === 'published') throw new BadRequest('This day is already published.');
       if (date < this.today()) throw new BadRequest('A past day cannot be published.');
       const setup = await tx.get('cleaningSites', setupId(siteId));
-      if (!setup || setup.version !== cur.planVersion) throw new ReviewConflict('The set-up changed after this plan was made. Make the plan again, then publish.');
-      const row = await tx.update('cleaningDays', cur.id, { status: 'published', publishedAt: now, publishedBy: user.name, log: [...cur.log, { at: now, by: user.name, what: 'Published' }] });
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'cleaning.day.publish', entity: 'cleaning_day', entityId: cur.id, summary: `Published the cleaning plan for ${site.name} on ${date}` });
+      if (!setup || setup.version !== cur.planVersion)
+        throw new ReviewConflict('The set-up changed after this plan was made. Make the plan again, then publish.');
+      const row = await tx.update('cleaningDays', cur.id, {
+        status: 'published',
+        publishedAt: now,
+        publishedBy: user.name,
+        log: [...cur.log, { at: now, by: user.name, what: 'Published' }],
+      });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'cleaning.day.publish',
+        entity: 'cleaning_day',
+        entityId: cur.id,
+        summary: `Published the cleaning plan for ${site.name} on ${date}`,
+      });
       return row;
     });
   }
 
   /** Checks and saves one time-marked proof photo; refuses a photo used before. */
-  private async saveProof(tx: Store, user: User, companyId: Id, linkId: Id, day: IsoDate, p: CleaningProofInput, caption: string): Promise<EvidenceDoc> {
+  private async saveProof(
+    tx: Store,
+    user: User,
+    companyId: Id,
+    linkId: Id,
+    day: IsoDate,
+    p: CleaningProofInput,
+    caption: string,
+  ): Promise<EvidenceDoc> {
     const m = /^data:(image\/jpeg|image\/png);base64,[A-Za-z0-9+/=]+$/.exec(p?.image ?? '');
     if (!m) throw new BadRequest('Proof must be a JPEG or PNG photo with the time mark on it.');
     const bytes = Math.floor(((p.image.length - p.image.indexOf(',') - 1) * 3) / 4);
@@ -628,7 +711,10 @@ export class CleaningService {
     const sha256 = sha256Hex(p.image);
     const id = `doc-${sha256.slice(0, 16)}`;
     const used = await tx.get('evidenceDocs', id);
-    if (used) throw new BadRequest(`This photo was already used as proof (${used.caption || used.name}, ${used.receivedAt.slice(0, 10)}). Use a new photo.`);
+    if (used)
+      throw new BadRequest(
+        `This photo was already used as proof (${used.caption || used.name}, ${used.receivedAt.slice(0, 10)}). Use a new photo.`,
+      );
     const doc: EvidenceDoc = {
       id,
       companyId,
@@ -658,19 +744,27 @@ export class CleaningService {
     user: User,
     siteId: Id,
     date: IsoDate,
-    input: { taskIds: Id[]; action: 'done' | 'checked' | 'redo' | 'missed' | 'not_needed'; note: string; proof: CleaningProofInput | null; expectedStatuses?: Record<Id, CleaningTask['status']> },
+    input: {
+      taskIds: Id[];
+      action: 'done' | 'checked' | 'redo' | 'missed' | 'not_needed';
+      note: string;
+      proof: CleaningProofInput | null;
+      expectedStatuses?: Record<Id, CleaningTask['status']>;
+    },
   ) {
     const site = await this.manage(user, siteId);
     const ids = [...new Set(input.taskIds ?? [])];
     if (!ids.length || ids.length > 30) throw new BadRequest('Choose 1 to 30 tasks.');
     if (!['done', 'checked', 'redo', 'missed', 'not_needed'].includes(input.action)) throw new BadRequest('Choose what happened.');
     const note = text(input.note, 'Note', 500, false);
-    if ((input.action === 'redo' || input.action === 'missed' || input.action === 'not_needed') && !note) throw new BadRequest('Say why (what the supervisor found).');
+    if ((input.action === 'redo' || input.action === 'missed' || input.action === 'not_needed') && !note)
+      throw new BadRequest('Say why (what the supervisor found).');
     if ((input.action === 'checked' || input.action === 'redo') && !input.proof)
       throw new BadRequest("Attach the supervisor's time-marked photo for the check.");
     // Not needed today (Fauzan, 4 Nov 2026): the photo shows the area did not need the job, so a skip is never just a word.
-    if (input.action === 'not_needed' && !input.proof) throw new BadRequest("Attach the supervisor's time-marked photo showing the area does not need the job today.");
-    if (input.action === 'not_needed' && date !== this.today()) throw new BadRequest('Only today\'s work can be marked not needed.');
+    if (input.action === 'not_needed' && !input.proof)
+      throw new BadRequest("Attach the supervisor's time-marked photo showing the area does not need the job today.");
+    if (input.action === 'not_needed' && date !== this.today()) throw new BadRequest("Only today's work can be marked not needed.");
     const now = this.now();
     if (date > this.today()) throw new BadRequest('Work on a future day cannot be recorded yet.');
     return this.store.transaction(async (tx) => {
@@ -695,14 +789,30 @@ export class CleaningService {
         return t;
       });
       if (input.proof && new Set(chosen.map((t) => t.areaId)).size > 1) throw new BadRequest('One photo covers tasks of one area only.');
-      const proof = input.proof ? await this.saveProof(tx, user, site.companyId, day.id, date, input.proof, `${site.name} ${date}: ${chosen[0].title}`) : null;
+      const proof = input.proof
+        ? await this.saveProof(tx, user, site.companyId, day.id, date, input.proof, `${site.name} ${date}: ${chosen[0].title}`)
+        : null;
       const mark = proof ? ` [proof ${proof.id}]` : '';
       const tasks = day.tasks.map((t) => {
         if (!ids.includes(t.id)) return t;
         const n = note ? `${note}${mark}` : mark.trim();
         if (input.action === 'done' || input.action === 'missed' || input.action === 'not_needed')
-          return { ...t, status: input.action, doneBy: user.name, doneById: user.id, doneAt: now, note: [t.note, n].filter(Boolean).join(' | ').slice(0, 1000) };
-        return { ...t, status: input.action, checkedBy: user.name, checkedById: user.id, checkedAt: now, note: [t.note, n].filter(Boolean).join(' | ').slice(0, 1000) };
+          return {
+            ...t,
+            status: input.action,
+            doneBy: user.name,
+            doneById: user.id,
+            doneAt: now,
+            note: [t.note, n].filter(Boolean).join(' | ').slice(0, 1000),
+          };
+        return {
+          ...t,
+          status: input.action,
+          checkedBy: user.name,
+          checkedById: user.id,
+          checkedAt: now,
+          note: [t.note, n].filter(Boolean).join(' | ').slice(0, 1000),
+        };
       });
       // The supervisor's check task follows the work it checks.
       const doneChecks = tasks.map((t) =>
@@ -715,8 +825,23 @@ export class CleaningService {
         // The freed time goes to other due work at once: re-plan the rest of today from now, keeping every record.
         const setup = await tx.get('cleaningSites', setupId(siteId));
         if (setup) {
-          const out = planCleaningDay({ site: setup, date, people: planPeople(setup), absentIds: day.absentIds, keep: doneChecks.filter((t) => t.status !== 'planned'), fromTime: now.slice(11, 16) });
-          if (out.hours) patch = { tasks: out.tasks, uncovered: out.uncovered, watchList: out.watchList, summary: out.summary, generatedAt: now, generatedBy: user.name };
+          const out = planCleaningDay({
+            site: setup,
+            date,
+            people: planPeople(setup),
+            absentIds: day.absentIds,
+            keep: doneChecks.filter((t) => t.status !== 'planned'),
+            fromTime: now.slice(11, 16),
+          });
+          if (out.hours)
+            patch = {
+              tasks: out.tasks,
+              uncovered: out.uncovered,
+              watchList: out.watchList,
+              summary: out.summary,
+              generatedAt: now,
+              generatedBy: user.name,
+            };
         }
       }
       const what = `${input.action === 'not_needed' ? 'not needed today' : input.action}: ${chosen.length} task${chosen.length === 1 ? '' : 's'}${proof ? ' with a time-marked photo' : ''}${input.action === 'not_needed' ? '; rest of the day re-planned' : ''}`;
@@ -728,7 +853,10 @@ export class CleaningService {
         action: `cleaning.task.${input.action}`,
         entity: 'cleaning_day',
         entityId: day.id,
-        summary: `${site.name} ${date}: ${input.action} ${chosen.map((t) => t.title).join('; ').slice(0, 300)}${proof ? ` (photo ${proof.timeMark?.stampedAt}, ${proof.timeMark?.check})` : ''}`,
+        summary: `${site.name} ${date}: ${input.action} ${chosen
+          .map((t) => t.title)
+          .join('; ')
+          .slice(0, 300)}${proof ? ` (photo ${proof.timeMark?.stampedAt}, ${proof.timeMark?.check})` : ''}`,
       });
       return row;
     });
@@ -749,7 +877,11 @@ export class CleaningService {
     const first = `${month}-01`;
     const days: IsoDate[] = [];
     for (let d = first; d.startsWith(month); d = addDays(d, 1)) days.push(d);
-    const saved = new Map((await this.store.list('cleaningDays', { companyId: site.companyId, siteId })).filter((d) => d.date.startsWith(month)).map((d) => [d.date, d]));
+    const saved = new Map(
+      (await this.store.list('cleaningDays', { companyId: site.companyId, siteId }))
+        .filter((d) => d.date.startsWith(month))
+        .map((d) => [d.date, d]),
+    );
     const today = this.today();
     const lines = days
       .filter((d) => workingDay(setup, d) || saved.has(d))
@@ -774,7 +906,8 @@ export class CleaningService {
           deduction: day?.summary.deductionEstimate ?? null,
         };
       });
-    const sum = (k: 'planned' | 'done' | 'checked' | 'redo' | 'missed' | 'notNeeded' | 'notRecorded' | 'uncoveredMin') => lines.reduce((n, l) => n + l[k], 0);
+    const sum = (k: 'planned' | 'done' | 'checked' | 'redo' | 'missed' | 'notNeeded' | 'notRecorded' | 'uncoveredMin') =>
+      lines.reduce((n, l) => n + l[k], 0);
     const entries = (await this.store.list('cleaningStock', { companyId: site.companyId, siteId })).filter((e) => e.date <= `${month}-31`);
     const checks = entries.filter((e) => e.kind === 'check' && e.date.startsWith(month)).sort((a, b) => a.date.localeCompare(b.date));
     const supplies = setup.supplies.map((sup) => {
@@ -783,14 +916,22 @@ export class CleaningService {
       let budget = 0;
       let measured = false;
       for (let i = 1; i < checks.length; i++) {
-        const st = stockStatus(setup, [...entries.filter((e) => e.kind === 'delivery'), checks[i - 1], checks[i]]).supplies.find((x) => x.supply.id === sup.id)!;
+        const st = stockStatus(setup, [...entries.filter((e) => e.kind === 'delivery'), checks[i - 1], checks[i]]).supplies.find(
+          (x) => x.supply.id === sup.id,
+        )!;
         if (st.used !== null && st.budget !== null) {
           used += st.used;
           budget += st.budget;
           measured = true;
         }
       }
-      return { supply: sup.name, unit: sup.unit, used: measured ? Math.round(used * 100) / 100 : null, budget: measured ? Math.round(budget * 100) / 100 : null, usePct: measured && budget ? Math.round((used / budget) * 100) : null };
+      return {
+        supply: sup.name,
+        unit: sup.unit,
+        used: measured ? Math.round(used * 100) / 100 : null,
+        budget: measured ? Math.round(budget * 100) / 100 : null,
+        usePct: measured && budget ? Math.round((used / budget) * 100) : null,
+      };
     });
     const deliveries = entries.filter((e) => e.kind === 'delivery' && e.date.startsWith(month));
     const planned = sum('planned');
@@ -798,7 +939,19 @@ export class CleaningService {
     const slips = entries
       .filter((e) => e.kind === 'client_ack' && e.ack && e.ack.from <= days.at(-1)! && e.ack.to >= first)
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map((e) => ({ id: e.id, signedOn: e.date, signer: e.ack!.signer, outcome: e.ack!.outcome, comment: e.ack!.comment, action: e.ack!.action, from: e.ack!.from, to: e.ack!.to, areas: e.ack!.areaIds.map((id) => setup.areas.find((a) => a.id === id)?.name ?? id), proofIds: e.proofIds, by: e.by }));
+      .map((e) => ({
+        id: e.id,
+        signedOn: e.date,
+        signer: e.ack!.signer,
+        outcome: e.ack!.outcome,
+        comment: e.ack!.comment,
+        action: e.ack!.action,
+        from: e.ack!.from,
+        to: e.ack!.to,
+        areas: e.ack!.areaIds.map((id) => setup.areas.find((a) => a.id === id)?.name ?? id),
+        proofIds: e.proofIds,
+        by: e.by,
+      }));
     return {
       site: { id: site.id, name: site.name, client: site.client },
       access,
@@ -824,7 +977,11 @@ export class CleaningService {
         slipsReceived: slips.length,
         slipsNotAccepted: slips.filter((x) => x.outcome === 'not_accepted').length,
         slipDaysOutstanding: slipStatus.reduce((n, x) => n + x.outstanding.length, 0),
-        shortDeliveries: deliveries.filter((d) => d.received && (d.supplies.some((x) => (x.counted ?? 0) < (x.sent ?? 0)) || d.equipment.some((x) => (x.working ?? 0) < (x.sent ?? 0)))).length,
+        shortDeliveries: deliveries.filter(
+          (d) =>
+            d.received &&
+            (d.supplies.some((x) => (x.counted ?? 0) < (x.sent ?? 0)) || d.equipment.some((x) => (x.working ?? 0) < (x.sent ?? 0))),
+        ).length,
       },
       supplies,
       slips,
@@ -838,8 +995,14 @@ export class CleaningService {
   /** Areas needing a slip with the days done between two dates, and which days a slip covers. */
   private async slipStatus(setup: CleaningSite, entries: CleaningStockEntry[], from: IsoDate, to: IsoDate) {
     if (!setup.areas.some((a) => a.clientAck)) return [];
-    const days = (await this.store.list('cleaningDays', { companyId: setup.companyId, siteId: setup.siteId })).filter((d) => d.date >= from && d.date <= to);
-    return clientAckStatus(setup, days, entries.filter((e) => e.kind === 'client_ack'));
+    const days = (await this.store.list('cleaningDays', { companyId: setup.companyId, siteId: setup.siteId })).filter(
+      (d) => d.date >= from && d.date <= to,
+    );
+    return clientAckStatus(
+      setup,
+      days,
+      entries.filter((e) => e.kind === 'client_ack'),
+    );
   }
 
   /**
@@ -851,20 +1014,33 @@ export class CleaningService {
   async recordClientAck(
     user: User,
     siteId: Id,
-    input: { signedOn: IsoDate; from: IsoDate; to: IsoDate; areaIds: Id[]; signer: string; outcome: CleaningClientAck['outcome']; comment: string; action: string; slip: { name: string; data: string } },
+    input: {
+      signedOn: IsoDate;
+      from: IsoDate;
+      to: IsoDate;
+      areaIds: Id[];
+      signer: string;
+      outcome: CleaningClientAck['outcome'];
+      comment: string;
+      action: string;
+      slip: { name: string; data: string };
+    },
   ) {
     const site = await this.manage(user, siteId);
     const setup = await this.setupFor(siteId);
     const today = this.today();
-    for (const d of [input.signedOn, input.from, input.to]) if (!DATE.test(d ?? '')) throw new BadRequest('Give the date signed and the first and last day of the work.');
+    for (const d of [input.signedOn, input.from, input.to])
+      if (!DATE.test(d ?? '')) throw new BadRequest('Give the date signed and the first and last day of the work.');
     if (input.signedOn > today) throw new BadRequest('The slip cannot be signed in the future.');
     if (input.from > input.to) throw new BadRequest('The first day of the work is after the last day.');
     if (input.to > input.signedOn) throw new BadRequest('The slip cannot cover work after the day it was signed.');
-    if (input.from < addDays(today, -SLIP_LOOKBACK_DAYS)) throw new BadRequest(`A slip is recorded within ${SLIP_LOOKBACK_DAYS} days of the work.`);
+    if (input.from < addDays(today, -SLIP_LOOKBACK_DAYS))
+      throw new BadRequest(`A slip is recorded within ${SLIP_LOOKBACK_DAYS} days of the work.`);
     if (addDays(input.from, 31) < input.to) throw new BadRequest('One slip covers at most 31 days of work.');
     const areaIds = [...new Set(input.areaIds ?? [])];
     if (!areaIds.length || areaIds.length > 30) throw new BadRequest('Choose the work the slip is for.');
-    for (const id of areaIds) if (!setup.areas.some((a) => a.id === id)) throw new BadRequest('One of the chosen areas is not on this site.');
+    for (const id of areaIds)
+      if (!setup.areas.some((a) => a.id === id)) throw new BadRequest('One of the chosen areas is not on this site.');
     if (input.outcome !== 'accepted' && input.outcome !== 'not_accepted') throw new BadRequest('Say whether the client accepted the work.');
     const signer = text(input.signer, 'Who signed for the client', 120);
     const comment = text(input.comment, "The client's comment", 1000, false);
@@ -882,7 +1058,10 @@ export class CleaningService {
       const sha256 = sha256Hex(input.slip.data);
       const docId = `doc-${sha256.slice(0, 16)}`;
       const used = await tx.get('evidenceDocs', docId);
-      if (used) throw new BadRequest(`This file was already used (${used.caption || used.name}, ${used.receivedAt.slice(0, 10)}). Attach the slip itself.`);
+      if (used)
+        throw new BadRequest(
+          `This file was already used (${used.caption || used.name}, ${used.receivedAt.slice(0, 10)}). Attach the slip itself.`,
+        );
       const id = `cack-${siteId}-${sha256.slice(0, 12)}`;
       const names = areaIds.map((a) => setup.areas.find((x) => x.id === a)!.name);
       await tx.insert('evidenceDocs', {
@@ -896,7 +1075,10 @@ export class CleaningService {
         bytes,
         sha256,
         data: input.slip.data,
-        caption: `Client slip ${input.signedOn} (${input.outcome === 'accepted' ? 'accepted' : 'not accepted'}): ${names.join(', ')}`.slice(0, 200),
+        caption: `Client slip ${input.signedOn} (${input.outcome === 'accepted' ? 'accepted' : 'not accepted'}): ${names.join(', ')}`.slice(
+          0,
+          200,
+        ),
         uploadedBy: user.name,
         receivedAt: now,
       });
@@ -937,8 +1119,18 @@ export class CleaningService {
     const { site, access } = await this.siteOf(user, siteId);
     const kit = (await this.store.get('siteKits', `kit-${siteId}`)) ?? null;
     const ids = new Set(kit?.records.flatMap((r) => r.proofIds) ?? []);
-    const proofs = kit ? (await this.store.list('evidenceDocs', { companyId: site.companyId })).filter((d) => ids.has(d.id)).map((d) => ({ id: d.id, caption: d.caption, timeMark: d.timeMark ?? null, receivedAt: d.receivedAt })) : [];
-    return { site: { id: site.id, name: site.name, client: site.client, companyId: site.companyId }, access, kit, status: kit ? siteKitStatus(kit, this.today(), await this.lifeMonths()) : null, proofs };
+    const proofs = kit
+      ? (await this.store.list('evidenceDocs', { companyId: site.companyId }))
+          .filter((d) => ids.has(d.id))
+          .map((d) => ({ id: d.id, caption: d.caption, timeMark: d.timeMark ?? null, receivedAt: d.receivedAt }))
+      : [];
+    return {
+      site: { id: site.id, name: site.name, client: site.client, companyId: site.companyId },
+      access,
+      kit,
+      status: kit ? siteKitStatus(kit, this.today(), await this.lifeMonths()) : null,
+      proofs,
+    };
   }
 
   /** The OM plans what the site needs. Saving a new list needs the version seen. */
@@ -959,29 +1151,71 @@ export class CleaningService {
       // Part T10: shared equipment may name the person responsible (patrolling officer or supervisor named by the OM).
       const r = x.responsible as Record<string, unknown> | null | undefined;
       const rName = r ? text(r.name, `Line ${i + 1} responsible person`, 120, false) : '';
-      const rRole = r && ['patrol_officer', 'supervisor', 'other'].includes(String(r.role)) ? (r.role as 'patrol_officer' | 'supervisor' | 'other') : 'other';
-      const responsible = rName ? { name: rName, role: rRole, personId: typeof r?.personId === 'string' && ID.test(r.personId) ? r.personId : null } : null;
-      return { id: x.id, name: text(x.name, `Line ${i + 1} name`, 120), category: x.category as SiteKitCategory, required: int(x.required, `Line ${i + 1} needed`, 0, 1000), owner: x.owner as SiteKitOwner, note: text(x.note, `Line ${i + 1} note`, 300, false), atEnd, handOverRef, responsible };
+      const rRole =
+        r && ['patrol_officer', 'supervisor', 'other'].includes(String(r.role))
+          ? (r.role as 'patrol_officer' | 'supervisor' | 'other')
+          : 'other';
+      const responsible = rName
+        ? { name: rName, role: rRole, personId: typeof r?.personId === 'string' && ID.test(r.personId) ? r.personId : null }
+        : null;
+      return {
+        id: x.id,
+        name: text(x.name, `Line ${i + 1} name`, 120),
+        category: x.category as SiteKitCategory,
+        required: int(x.required, `Line ${i + 1} needed`, 0, 1000),
+        owner: x.owner as SiteKitOwner,
+        note: text(x.note, `Line ${i + 1} note`, 300, false),
+        atEnd,
+        handOverRef,
+        responsible,
+      };
     });
     const now = this.now();
     return this.store.transaction(async (tx) => {
       await tx.lock?.('sites', siteId);
       const cur = await tx.get('siteKits', `kit-${siteId}`);
       if ((cur?.version ?? null) !== expectedVersion) throw new ReviewConflict('Someone changed this list. Load it again.');
-      const row: SiteKit = { id: `kit-${siteId}`, companyId: site.companyId, siteId, items: clean, records: cur?.records ?? [], gifts: cur?.gifts ?? [], version: (cur?.version ?? 0) + 1, updatedBy: user.name, updatedAt: now };
+      const row: SiteKit = {
+        id: `kit-${siteId}`,
+        companyId: site.companyId,
+        siteId,
+        items: clean,
+        records: cur?.records ?? [],
+        gifts: cur?.gifts ?? [],
+        version: (cur?.version ?? 0) + 1,
+        updatedBy: user.name,
+        updatedAt: now,
+      };
       if (cur) await tx.update('siteKits', row.id, row);
       else await tx.insert('siteKits', row);
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'site_kit.plan', entity: 'site_kit', entityId: row.id, summary: `Fittings plan for ${site.name}: ${clean.map((c) => `${c.required} ${c.name}`).join(', ').slice(0, 300)}` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'site_kit.plan',
+        entity: 'site_kit',
+        entityId: row.id,
+        summary: `Fittings plan for ${site.name}: ${clean
+          .map((c) => `${c.required} ${c.name}`)
+          .join(', ')
+          .slice(0, 300)}`,
+      });
       return row;
     });
   }
 
   /** The OM records an install or the monthly check, with the supervisor's time-marked photo. */
-  async recordSiteKit(user: User, siteId: Id, input: { kind: 'install' | 'check'; date: IsoDate; lines: unknown; note: string; proof: CleaningProofInput }, expectedVersion: number) {
+  async recordSiteKit(
+    user: User,
+    siteId: Id,
+    input: { kind: 'install' | 'check'; date: IsoDate; lines: unknown; note: string; proof: CleaningProofInput },
+    expectedVersion: number,
+  ) {
     const site = await this.manage(user, siteId);
     if (input.kind !== 'install' && input.kind !== 'check') throw new BadRequest('Choose install or check.');
     const today = this.today();
-    if (!DATE.test(input.date ?? '') || input.date > today || input.date < addDays(today, -2)) throw new BadRequest('Record today or the last 2 days.');
+    if (!DATE.test(input.date ?? '') || input.date > today || input.date < addDays(today, -2))
+      throw new BadRequest('Record today or the last 2 days.');
     if (!input.proof) throw new BadRequest("Attach the supervisor's time-marked photo.");
     const now = this.now();
     return this.store.transaction(async (tx) => {
@@ -1000,12 +1234,47 @@ export class CleaningService {
         return { itemId: l.itemId, inPlace, working: inPlace - broken, broken };
       });
       if (!lines.length) throw new BadRequest('Give at least one line.');
-      if (input.kind === 'check' && lines.length !== cur.items.length) throw new BadRequest('A check counts every item on the list (0 if none).');
+      if (input.kind === 'check' && lines.length !== cur.items.length)
+        throw new BadRequest('A check counts every item on the list (0 if none).');
       const recId = `kitrec-${siteId}-${input.date}-${cur.records.length + 1}`;
-      const proof = await this.saveProof(tx, user, site.companyId, recId, input.date, input.proof, `${site.name} ${input.date}: fittings ${input.kind}`);
-      const rec = { id: recId, kind: input.kind, date: input.date, lines, note: text(input.note, 'Note', 500, false), by: user.name, byId: user.id, at: now, proofIds: [proof.id] };
-      const row = await tx.update('siteKits', cur.id, { records: [...cur.records, rec].slice(-120), version: cur.version + 1, updatedBy: user.name, updatedAt: now });
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: `site_kit.${input.kind}`, entity: 'site_kit', entityId: cur.id, summary: `Fittings ${input.kind} at ${site.name}: ${lines.map((l) => `${l.itemId} ${l.working}/${l.inPlace}`).join(', ').slice(0, 300)} (photo ${proof.timeMark?.stampedAt}, ${proof.timeMark?.check})` });
+      const proof = await this.saveProof(
+        tx,
+        user,
+        site.companyId,
+        recId,
+        input.date,
+        input.proof,
+        `${site.name} ${input.date}: fittings ${input.kind}`,
+      );
+      const rec = {
+        id: recId,
+        kind: input.kind,
+        date: input.date,
+        lines,
+        note: text(input.note, 'Note', 500, false),
+        by: user.name,
+        byId: user.id,
+        at: now,
+        proofIds: [proof.id],
+      };
+      const row = await tx.update('siteKits', cur.id, {
+        records: [...cur.records, rec].slice(-120),
+        version: cur.version + 1,
+        updatedBy: user.name,
+        updatedAt: now,
+      });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: `site_kit.${input.kind}`,
+        entity: 'site_kit',
+        entityId: cur.id,
+        summary: `Fittings ${input.kind} at ${site.name}: ${lines
+          .map((l) => `${l.itemId} ${l.working}/${l.inPlace}`)
+          .join(', ')
+          .slice(0, 300)} (photo ${proof.timeMark?.stampedAt}, ${proof.timeMark?.check})`,
+      });
       return row;
     });
   }
@@ -1029,12 +1298,33 @@ export class CleaningService {
       const setup = await tx.get('cleaningSites', setupId(siteId));
       const name = this.refName(input.ref, kit, setup);
       if (!name) throw new BadRequest('That item is not on this site.');
-      const base: SiteKit = kit ?? { id: `kit-${siteId}`, companyId: site.companyId, siteId, items: [], records: [], gifts: [], version: 0, updatedBy: user.name, updatedAt: now };
-      const gifts = [...(base.gifts ?? []).filter((g) => g.ref !== input.ref), { ref: input.ref, qty, reason, by: user.name, byId: user.id, at: now }];
+      const base: SiteKit = kit ?? {
+        id: `kit-${siteId}`,
+        companyId: site.companyId,
+        siteId,
+        items: [],
+        records: [],
+        gifts: [],
+        version: 0,
+        updatedBy: user.name,
+        updatedAt: now,
+      };
+      const gifts = [
+        ...(base.gifts ?? []).filter((g) => g.ref !== input.ref),
+        { ref: input.ref, qty, reason, by: user.name, byId: user.id, at: now },
+      ];
       const row = { ...base, gifts, version: base.version + 1, updatedBy: user.name, updatedAt: now };
       if (kit) await tx.update('siteKits', row.id, row);
       else await tx.insert('siteKits', row);
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'site_kit.gift', entity: 'site_kit', entityId: row.id, summary: `Approved giving ${qty} ${name} to the client of ${site.name} at contract end: ${reason}` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'site_kit.gift',
+        entity: 'site_kit',
+        entityId: row.id,
+        summary: `Approved giving ${qty} ${name} to the client of ${site.name} at contract end: ${reason}`,
+      });
       return row;
     });
   }
@@ -1059,11 +1349,27 @@ export class CleaningService {
         .filter((i) => i.owner !== 'client')
         .map((i) => {
           const inPlace = st?.items.find((x) => x.item.id === i.id)?.inPlace ?? i.required;
-          return { ref: `kit:${i.id}`, name: i.name, owner: i.owner, inPlace, atEnd: i.atEnd ?? 'take_back', handOverRef: i.handOverRef ?? '', gift: gift(`kit:${i.id}`) };
+          return {
+            ref: `kit:${i.id}`,
+            name: i.name,
+            owner: i.owner,
+            inPlace,
+            atEnd: i.atEnd ?? 'take_back',
+            handOverRef: i.handOverRef ?? '',
+            gift: gift(`kit:${i.id}`),
+          };
         }),
       ...(setup?.equipment ?? []).map((e) => {
         const x = eq.find((y) => y.equipment.id === e.id);
-        return { ref: `clean:${e.id}`, name: e.name, owner: 'company' as const, inPlace: x?.working != null ? x.working + (x.broken ?? 0) : e.required, atEnd: e.atEnd ?? 'take_back', handOverRef: e.handOverRef ?? '', gift: gift(`clean:${e.id}`) };
+        return {
+          ref: `clean:${e.id}`,
+          name: e.name,
+          owner: 'company' as const,
+          inPlace: x?.working != null ? x.working + (x.broken ?? 0) : e.required,
+          atEnd: e.atEnd ?? 'take_back',
+          handOverRef: e.handOverRef ?? '',
+          gift: gift(`clean:${e.id}`),
+        };
       }),
     ];
     const done = kit?.records.filter((r) => r.kind === 'take_back') ?? [];
@@ -1089,10 +1395,30 @@ export class CleaningService {
         received: r.received ? { by: r.received.by, at: r.received.at, note: r.received.note } : null,
         missing: r.missing ?? [],
         // Returned kit sorting (3 Dec 2026): what the store counted, and how it sorted it.
-        receivedLines: (r.received?.lines ?? []).filter((l) => l.received > 0).map((l) => ({ ref: l.itemId, name: this.refName(l.itemId, kit, setup) ?? l.itemId, received: l.received, stockItemId: kit?.items.find((x) => `kit:${x.id}` === l.itemId)?.stockItemId ?? null })),
-        sorted: r.sorted ? { by: r.sorted.by, at: r.sorted.at, disposalId: r.sorted.disposalId, toStock: r.sorted.lines.reduce((n, l) => n + l.toStock, 0), out: r.sorted.lines.reduce((n, l) => n + (l.choice ? l.usable + l.notUsable : 0), 0) } : null,
+        receivedLines: (r.received?.lines ?? [])
+          .filter((l) => l.received > 0)
+          .map((l) => ({
+            ref: l.itemId,
+            name: this.refName(l.itemId, kit, setup) ?? l.itemId,
+            received: l.received,
+            stockItemId: kit?.items.find((x) => `kit:${x.id}` === l.itemId)?.stockItemId ?? null,
+          })),
+        sorted: r.sorted
+          ? {
+              by: r.sorted.by,
+              at: r.sorted.at,
+              disposalId: r.sorted.disposalId,
+              toStock: r.sorted.lines.reduce((n, l) => n + l.toStock, 0),
+              out: r.sorted.lines.reduce((n, l) => n + (l.choice ? l.usable + l.notUsable : 0), 0),
+            }
+          : null,
       })),
-      storeItems: isStorekeeper(user) ? (await this.store.list('stockItems', { companyId: [GOV_OPS_COMPANY_ID] })).map((x) => ({ id: x.id, name: `${x.name}${x.size ? ` (${x.size})` : ''}` })) : [],
+      storeItems: isStorekeeper(user)
+        ? (await this.store.list('stockItems', { companyId: [GOV_OPS_COMPANY_ID] })).map((x) => ({
+            id: x.id,
+            name: `${x.name}${x.size ? ` (${x.size})` : ''}`,
+          }))
+        : [],
       endedOn: await this.contractEndOf(site, today),
       canReceive: isStorekeeper(user),
       canWriteOff: isCoo(user),
@@ -1106,7 +1432,10 @@ export class CleaningService {
     if (!list.length) return null;
     const lastOf = (c: Contract) => (c.state === 'terminated' ? (c.endedOn ?? c.endOn) : c.endOn);
     if (list.some((c) => c.startOn <= today && lastOf(c) >= today)) return null;
-    const ended = list.map(lastOf).filter((d) => d < today).sort();
+    const ended = list
+      .map(lastOf)
+      .filter((d) => d < today)
+      .sort();
     const last = ended[ended.length - 1];
     if (!last || daysBetween(last, today) > RULES.closeOut.value.lookbackDays) return null;
     return last;
@@ -1128,20 +1457,32 @@ export class CleaningService {
       if (!kit || !rec) throw new NotFound('Take back');
       if (rec.received) throw new BadRequest('The store has already confirmed this take back.');
       const setup = await tx.get('cleaningSites', setupId(siteId));
-      const given = new Map((Array.isArray(input.lines) ? input.lines : []).map((x: Record<string, unknown>) => [String(x?.ref ?? ''), x?.received]));
+      const given = new Map(
+        (Array.isArray(input.lines) ? input.lines : []).map((x: Record<string, unknown>) => [String(x?.ref ?? ''), x?.received]),
+      );
       const lines = rec.lines.map((l) => {
-        if (!given.has(l.itemId)) throw new BadRequest(`Count every line: ${this.refName(l.itemId, kit, setup) ?? l.itemId} is missing from the count.`);
+        if (!given.has(l.itemId))
+          throw new BadRequest(`Count every line: ${this.refName(l.itemId, kit, setup) ?? l.itemId} is missing from the count.`);
         return { itemId: l.itemId, received: int(given.get(l.itemId), 'Received', 0, Math.max(0, l.inPlace - (l.handedOver ?? 0))) };
       });
       const received = { lines, note, by: user.name, byId: user.id, at: now };
       const missing: SiteKitMissing[] = rec.lines
         .map((l) => ({ l, qty: Math.max(0, l.inPlace - (lines.find((x) => x.itemId === l.itemId)?.received ?? 0) - (l.handedOver ?? 0)) }))
         .filter((x) => x.qty > 0)
-        .map((x) => ({ itemId: x.l.itemId, name: this.refName(x.l.itemId, kit, setup) ?? x.l.itemId, qty: x.qty, explained: null, closed: null }));
+        .map((x) => ({
+          itemId: x.l.itemId,
+          name: this.refName(x.l.itemId, kit, setup) ?? x.l.itemId,
+          qty: x.qty,
+          explained: null,
+          closed: null,
+        }));
       const records = kit.records.map((r) => (r.id === rec.id ? { ...r, received, missing } : r));
       const row = { ...kit, records, version: kit.version + 1, updatedBy: user.name, updatedAt: now };
       await tx.update('siteKits', row.id, row);
-      const short = rec.lines.reduce((n, l) => n + Math.max(0, (l.takenBack ?? 0) - (lines.find((x) => x.itemId === l.itemId)?.received ?? 0)), 0);
+      const short = rec.lines.reduce(
+        (n, l) => n + Math.max(0, (l.takenBack ?? 0) - (lines.find((x) => x.itemId === l.itemId)?.received ?? 0)),
+        0,
+      );
       await tx.audit({
         at: now,
         actor: user.name,
@@ -1159,7 +1500,13 @@ export class CleaningService {
    * A missing item at contract end (audit fix 1): the OM explains it, then the OM records it recovered with proof, or
    * the COO writes it off with a reason. Never closed without the explanation first.
    */
-  async settleMissing(user: User, siteId: Id, recordId: Id, itemId: Id, input: { action: 'explain' | 'recovered' | 'write_off'; note: string; proof?: CleaningProofInput | null }) {
+  async settleMissing(
+    user: User,
+    siteId: Id,
+    recordId: Id,
+    itemId: Id,
+    input: { action: 'explain' | 'recovered' | 'write_off'; note: string; proof?: CleaningProofInput | null },
+  ) {
     const { site, access } = await this.siteOf(user, siteId);
     const action = input.action;
     if (action === 'explain' || action === 'recovered') {
@@ -1167,8 +1514,13 @@ export class CleaningService {
     } else if (action === 'write_off') {
       if (!isCoo(user)) throw new AccessDenied('view', '(only the COO writes off an item not recovered)');
     } else throw new BadRequest('Unknown step.');
-    const note = text(input.note, action === 'explain' ? 'What happened to it' : action === 'recovered' ? 'How it was recovered' : 'Reason for the write-off', 500);
-    if (note.length < (action === 'recovered' ? 5 : RULES.closeOut.value.explainMin)) throw new BadRequest('Write a little more: say what happened.');
+    const note = text(
+      input.note,
+      action === 'explain' ? 'What happened to it' : action === 'recovered' ? 'How it was recovered' : 'Reason for the write-off',
+      500,
+    );
+    if (note.length < (action === 'recovered' ? 5 : RULES.closeOut.value.explainMin))
+      throw new BadRequest('Write a little more: say what happened.');
     if (action === 'recovered' && !input.proof) throw new BadRequest('Attach a time-marked photo or document of the item recovered.');
     const now = this.now();
     return this.store.transaction(async (tx) => {
@@ -1185,14 +1537,37 @@ export class CleaningService {
       if (action === 'explain') next = { ...m, explained: { note, ...stamp } };
       else {
         const proofIds: Id[] = [];
-        if (action === 'recovered') proofIds.push((await this.saveProof(tx, user, site.companyId, `${rec.id}-${itemId}`, this.today(), input.proof!, `${site.name}: ${m.name} recovered after contract end`)).id);
+        if (action === 'recovered')
+          proofIds.push(
+            (
+              await this.saveProof(
+                tx,
+                user,
+                site.companyId,
+                `${rec.id}-${itemId}`,
+                this.today(),
+                input.proof!,
+                `${site.name}: ${m.name} recovered after contract end`,
+              )
+            ).id,
+          );
         next = { ...m, closed: { how: action === 'recovered' ? 'recovered' : 'written_off', note, proofIds, ...stamp } };
       }
-      const records = kit.records.map((r) => (r.id === rec.id ? { ...r, missing: (r.missing ?? []).map((x) => (x.itemId === itemId ? next : x)) } : r));
+      const records = kit.records.map((r) =>
+        r.id === rec.id ? { ...r, missing: (r.missing ?? []).map((x) => (x.itemId === itemId ? next : x)) } : r,
+      );
       const row = { ...kit, records, version: kit.version + 1, updatedBy: user.name, updatedAt: now };
       await tx.update('siteKits', row.id, row);
       const word = action === 'explain' ? 'explained' : action === 'recovered' ? 'recovered' : 'written off';
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: `site_kit.missing_${action}`, entity: 'site_kit', entityId: row.id, summary: `${site.name}: ${m.qty} ${m.name} not back at contract end, ${word}: ${note}` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: `site_kit.missing_${action}`,
+        entity: 'site_kit',
+        entityId: row.id,
+        summary: `${site.name}: ${m.qty} ${m.name} not back at contract end, ${word}: ${note}`,
+      });
       return row;
     });
   }
@@ -1228,16 +1603,37 @@ export class CleaningService {
       const mine = scopes.get(site.companyId)!(site);
       const go = { view: 'sitestock' as const, siteId: site.id, companyId: site.companyId };
       const takeBacks = (kit?.records ?? []).filter((x) => x.kind === 'take_back');
-      const ended = await this.contractEndOf(site, today, contracts.filter((c) => c.companyId === site.companyId));
+      const ended = await this.contractEndOf(
+        site,
+        today,
+        contracts.filter((c) => c.companyId === site.companyId),
+      );
       if (ended && !takeBacks.some((x) => x.date >= addDays(ended, -30))) {
         const days = daysBetween(ended, today);
         const due = addDays(ended, r.omDays);
         const gov = site.sector === 'government';
         const title = `${site.name}: take our items back (contract ended ${ended})`;
-        if (om && mine) out.push({ tone: days > r.omDays ? 'crit' : 'warn', tag: 'Contract end', title, detail: days > r.omDays ? `Overdue since ${due}; it has gone up to the ${gov ? 'OGM' : 'Operations Director'}` : `Record the take back with a time-marked photo by ${due}`, go });
+        if (om && mine)
+          out.push({
+            tone: days > r.omDays ? 'crit' : 'warn',
+            tag: 'Contract end',
+            title,
+            detail:
+              days > r.omDays
+                ? `Overdue since ${due}; it has gone up to the ${gov ? 'OGM' : 'Operations Director'}`
+                : `Record the take back with a time-marked photo by ${due}`,
+            go,
+          });
         else if (head && days > r.omDays && mine && (gov ? isOgm(user) : !isOgm(user)))
-          out.push({ tone: 'crit', tag: 'Contract end', title, detail: `The OM has not recorded the take back ${days - r.omDays} days after it was due; it goes to the COO after ${r.cooAfterDays} days`, go });
-        else if (coo && days > r.cooAfterDays) out.push({ tone: 'crit', tag: 'Contract end', title, detail: `No take back recorded ${days} days after the contract ended`, go });
+          out.push({
+            tone: 'crit',
+            tag: 'Contract end',
+            title,
+            detail: `The OM has not recorded the take back ${days - r.omDays} days after it was due; it goes to the COO after ${r.cooAfterDays} days`,
+            go,
+          });
+        else if (coo && days > r.cooAfterDays)
+          out.push({ tone: 'crit', tag: 'Contract end', title, detail: `No take back recorded ${days} days after the contract ended`, go });
       }
       for (const tb of takeBacks) {
         if (!tb.received) {
@@ -1245,19 +1641,73 @@ export class CleaningService {
           const late = daysBetween(tb.date, today);
           const gov = site.sector === 'government';
           if (head && mine && late > r.omDays && (gov ? isOgm(user) : !isOgm(user)))
-            out.push({ tone: 'crit', tag: 'Store count', title: `${site.name}: the store has not counted the take back of ${tb.date}`, detail: `${late} days since it came back; it goes to the COO after ${r.cooAfterDays} days`, go });
-          else if (coo && late > r.cooAfterDays) out.push({ tone: 'crit', tag: 'Store count', title: `${site.name}: the store has not counted the take back of ${tb.date}`, detail: `${late} days since it came back`, go });
-          if (store) out.push({ tone: 'warn', tag: 'Store count', title: `${site.name}: count what arrived from the take back of ${tb.date}`, detail: `The OM recorded ${tb.lines.reduce((n, l) => n + (l.takenBack ?? 0), 0)} items back; confirm what the store received`, go });
+            out.push({
+              tone: 'crit',
+              tag: 'Store count',
+              title: `${site.name}: the store has not counted the take back of ${tb.date}`,
+              detail: `${late} days since it came back; it goes to the COO after ${r.cooAfterDays} days`,
+              go,
+            });
+          else if (coo && late > r.cooAfterDays)
+            out.push({
+              tone: 'crit',
+              tag: 'Store count',
+              title: `${site.name}: the store has not counted the take back of ${tb.date}`,
+              detail: `${late} days since it came back`,
+              go,
+            });
+          if (store)
+            out.push({
+              tone: 'warn',
+              tag: 'Store count',
+              title: `${site.name}: count what arrived from the take back of ${tb.date}`,
+              detail: `The OM recorded ${tb.lines.reduce((n, l) => n + (l.takenBack ?? 0), 0)} items back; confirm what the store received`,
+              go,
+            });
           continue;
         }
         for (const m of tb.missing ?? []) {
           if (m.closed) continue;
           const age = daysBetween(tb.date, today);
-          if (!m.explained && !(om && mine) && head && mine && age > r.omDays && (site.sector === 'government' ? isOgm(user) : !isOgm(user)))
-            out.push({ tone: 'crit', tag: 'Missing item', title: `${site.name}: ${m.qty} ${m.name} not back, not explained`, detail: `The OM has not explained it ${age} days after the take back; it goes to the COO after ${r.cooAfterDays} days`, go });
-          else if (!m.explained && coo && age > r.cooAfterDays) out.push({ tone: 'crit', tag: 'Missing item', title: `${site.name}: ${m.qty} ${m.name} not back, not explained`, detail: `${age} days after the take back`, go });
-          if (!m.explained && om && mine) out.push({ tone: 'warn', tag: 'Missing item', title: `${site.name}: ${m.qty} ${m.name} not back`, detail: 'Explain what happened, then record it recovered, or the COO writes it off', go });
-          else if (m.explained && coo) out.push({ tone: 'warn', tag: 'Missing item', title: `${site.name}: ${m.qty} ${m.name} not back`, detail: `OM: ${m.explained.note}. Write it off with a reason, or wait for the OM to recover it`, go });
+          if (
+            !m.explained &&
+            !(om && mine) &&
+            head &&
+            mine &&
+            age > r.omDays &&
+            (site.sector === 'government' ? isOgm(user) : !isOgm(user))
+          )
+            out.push({
+              tone: 'crit',
+              tag: 'Missing item',
+              title: `${site.name}: ${m.qty} ${m.name} not back, not explained`,
+              detail: `The OM has not explained it ${age} days after the take back; it goes to the COO after ${r.cooAfterDays} days`,
+              go,
+            });
+          else if (!m.explained && coo && age > r.cooAfterDays)
+            out.push({
+              tone: 'crit',
+              tag: 'Missing item',
+              title: `${site.name}: ${m.qty} ${m.name} not back, not explained`,
+              detail: `${age} days after the take back`,
+              go,
+            });
+          if (!m.explained && om && mine)
+            out.push({
+              tone: 'warn',
+              tag: 'Missing item',
+              title: `${site.name}: ${m.qty} ${m.name} not back`,
+              detail: 'Explain what happened, then record it recovered, or the COO writes it off',
+              go,
+            });
+          else if (m.explained && coo)
+            out.push({
+              tone: 'warn',
+              tag: 'Missing item',
+              title: `${site.name}: ${m.qty} ${m.name} not back`,
+              detail: `OM: ${m.explained.note}. Write it off with a reason, or wait for the OM to recover it`,
+              go,
+            });
         }
       }
     }
@@ -1268,7 +1718,8 @@ export class CleaningService {
   async recordTakeBack(user: User, siteId: Id, input: { date: IsoDate; lines: unknown; note: string; proof: CleaningProofInput }) {
     const site = await this.manage(user, siteId);
     const today = this.today();
-    if (!DATE.test(input.date ?? '') || input.date > today || input.date < addDays(today, -2)) throw new BadRequest('Record today or the last 2 days.');
+    if (!DATE.test(input.date ?? '') || input.date > today || input.date < addDays(today, -2))
+      throw new BadRequest('Record today or the last 2 days.');
     if (!input.proof) throw new BadRequest("Attach the supervisor's time-marked photo of the items collected.");
     const list = await this.closeOutList(user, siteId);
     const byRef = new Map(list.lines.map((l) => [l.ref, l]));
@@ -1280,7 +1731,9 @@ export class CleaningService {
       const takenBack = int(x.takenBack, 'Taken back', 0, 1000);
       const handedOver = int(x.handedOver ?? 0, 'Handed over', 0, 1000);
       if (handedOver > l.mayGive - l.handedOver)
-        throw new BadRequest(`${l.name}: only ${Math.max(0, l.mayGive - l.handedOver)} may be handed over (the contract clause or management's approval).`);
+        throw new BadRequest(
+          `${l.name}: only ${Math.max(0, l.mayGive - l.handedOver)} may be handed over (the contract clause or management's approval).`,
+        );
       return { itemId: l.ref, inPlace: l.inPlace, working: 0, broken: 0, takenBack, handedOver };
     });
     if (!lines.length) throw new BadRequest('Give at least one line.');
@@ -1288,15 +1741,51 @@ export class CleaningService {
     return this.store.transaction(async (tx) => {
       await tx.lock?.('sites', siteId);
       const kit = await tx.get('siteKits', `kit-${siteId}`);
-      const base: SiteKit = kit ?? { id: `kit-${siteId}`, companyId: site.companyId, siteId, items: [], records: [], gifts: [], version: 0, updatedBy: user.name, updatedAt: now };
+      const base: SiteKit = kit ?? {
+        id: `kit-${siteId}`,
+        companyId: site.companyId,
+        siteId,
+        items: [],
+        records: [],
+        gifts: [],
+        version: 0,
+        updatedBy: user.name,
+        updatedAt: now,
+      };
       const recId = `kitrec-${siteId}-${input.date}-${base.records.length + 1}`;
-      const proof = await this.saveProof(tx, user, site.companyId, recId, input.date, input.proof, `${site.name} ${input.date}: items taken back at contract end`);
-      const rec = { id: recId, kind: 'take_back' as const, date: input.date, lines, note: text(input.note, 'Note', 500, false), by: user.name, byId: user.id, at: now, proofIds: [proof.id] };
+      const proof = await this.saveProof(
+        tx,
+        user,
+        site.companyId,
+        recId,
+        input.date,
+        input.proof,
+        `${site.name} ${input.date}: items taken back at contract end`,
+      );
+      const rec = {
+        id: recId,
+        kind: 'take_back' as const,
+        date: input.date,
+        lines,
+        note: text(input.note, 'Note', 500, false),
+        by: user.name,
+        byId: user.id,
+        at: now,
+        proofIds: [proof.id],
+      };
       const row = { ...base, records: [...base.records, rec].slice(-120), version: base.version + 1, updatedBy: user.name, updatedAt: now };
       if (kit) await tx.update('siteKits', row.id, row);
       else await tx.insert('siteKits', row);
       const missing = lines.reduce((n, l) => n + Math.max(0, l.inPlace - (l.takenBack ?? 0) - (l.handedOver ?? 0)), 0);
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'site_kit.take_back', entity: 'site_kit', entityId: row.id, summary: `Contract end at ${site.name}: ${lines.reduce((n, l) => n + (l.takenBack ?? 0), 0)} items back, ${lines.reduce((n, l) => n + (l.handedOver ?? 0), 0)} handed over, ${missing} not recovered (photo ${proof.timeMark?.stampedAt})` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'site_kit.take_back',
+        entity: 'site_kit',
+        entityId: row.id,
+        summary: `Contract end at ${site.name}: ${lines.reduce((n, l) => n + (l.takenBack ?? 0), 0)} items back, ${lines.reduce((n, l) => n + (l.handedOver ?? 0), 0)} handed over, ${missing} not recovered (photo ${proof.timeMark?.stampedAt})`,
+      });
       return row;
     });
   }
@@ -1313,14 +1802,33 @@ export class CleaningService {
    */
   async inventoryBoard(user: User) {
     const all =
-      (user.role === 'pwvsb_officer' && (user.department === 'procurement' || ['ogm', 'ops_director', 'coo'].includes(user.opsTier ?? ''))) ||
+      (user.role === 'pwvsb_officer' &&
+        (user.department === 'procurement' || ['ogm', 'ops_director', 'coo'].includes(user.opsTier ?? ''))) ||
       isGroupLeader(user) ||
       isActHead(user);
     const om = user.role === 'pwvsb_officer' && user.department === 'operations' && (user.opsTier === 'om' || user.opsTier === 'regional');
     if (!all && !om) throw new AccessDenied('view', '(site inventory)');
     const today = this.today();
     const ids = visibleCompanyIds(user, await this.grants(), today);
-    if (!ids.length) return { rows: [], totals: { sites: 0, cleaningFlags: 0, noUniform: 0, unconfirmed: 0, disputed: 0, lostWaiting: 0, fittingsShort: 0, fittingsCheckDue: 0, notRecovered: 0, missingOpen: 0, awaitingStore: 0 }, todo: [] as HomeItem[], rule: RULES.cleaningStock };
+    if (!ids.length)
+      return {
+        rows: [],
+        totals: {
+          sites: 0,
+          cleaningFlags: 0,
+          noUniform: 0,
+          unconfirmed: 0,
+          disputed: 0,
+          lostWaiting: 0,
+          fittingsShort: 0,
+          fittingsCheckDue: 0,
+          notRecovered: 0,
+          missingOpen: 0,
+          awaitingStore: 0,
+        },
+        todo: [] as HomeItem[],
+        rule: RULES.cleaningStock,
+      };
     const companies = new Map((await this.store.list('companies', { id: ids })).map((c) => [c.id, c.name]));
     const sites = await this.store.list('sites', { companyId: ids });
     const setups = new Map((await this.store.list('cleaningSites', { companyId: ids })).map((x) => [x.siteId, x]));
@@ -1339,39 +1847,67 @@ export class CleaningService {
         if (!scopes.get(site.companyId)!(site)) continue;
       }
       const setup = setups.get(site.id);
-      const cs = setup ? stockStatus(setup, stock.filter((e) => e.siteId === site.id)) : null;
-      const guardIds = [...new Set(shifts.filter((x) => x.siteId === site.id).map((x) => x.personId!))].filter((id) => people.get(id)?.status === 'active');
+      const cs = setup
+        ? stockStatus(
+            setup,
+            stock.filter((e) => e.siteId === site.id),
+          )
+        : null;
+      const guardIds = [...new Set(shifts.filter((x) => x.siteId === site.id).map((x) => x.personId!))].filter(
+        (id) => people.get(id)?.status === 'active',
+      );
       const held = issues.filter((i) => guardIds.includes(i.personId) && !i.returned);
       const uniformFor = new Set(held.filter((i) => items.get(i.itemId)?.kind === 'UNIFORM').map((i) => i.personId));
       const security = guardIds.length
         ? {
             guards: guardIds.length,
-            noUniform: guardIds.filter((id) => !uniformFor.has(id)).map((id) => ({ id, name: people.get(id)!.name, staffNo: people.get(id)!.staffNo })),
+            noUniform: guardIds
+              .filter((id) => !uniformFor.has(id))
+              .map((id) => ({ id, name: people.get(id)!.name, staffNo: people.get(id)!.staffNo })),
             unconfirmed: held.filter((i) => !i.acknowledged && !i.disputed).length,
             disputed: held.filter((i) => !!i.disputed).length,
-            lostWaiting: issues.filter((i) => guardIds.includes(i.personId) && i.returned && (i.returned.condition === 'lost' || i.returned.condition === 'damaged') && !i.returned.confirmed).length,
-            held: [...held.reduce((m, i) => {
-              const it = items.get(i.itemId);
-              const k = it ? `${it.kind}|${it.name}` : `?|${i.itemId}`;
-              m.set(k, (m.get(k) ?? 0) + i.qty);
-              return m;
-            }, new Map<string, number>())].map(([k, qty]) => ({ kind: k.split('|')[0], name: k.split('|')[1], qty })).sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)),
+            lostWaiting: issues.filter(
+              (i) =>
+                guardIds.includes(i.personId) &&
+                i.returned &&
+                (i.returned.condition === 'lost' || i.returned.condition === 'damaged') &&
+                !i.returned.confirmed,
+            ).length,
+            held: [
+              ...held.reduce((m, i) => {
+                const it = items.get(i.itemId);
+                const k = it ? `${it.kind}|${it.name}` : `?|${i.itemId}`;
+                m.set(k, (m.get(k) ?? 0) + i.qty);
+                return m;
+              }, new Map<string, number>()),
+            ]
+              .map(([k, qty]) => ({ kind: k.split('|')[0], name: k.split('|')[1], qty }))
+              .sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name)),
           }
         : null;
       const kit = kits.get(site.id);
       const ks = kit ? siteKitStatus(kit, today) : null;
       const fittings = ks
         ? {
-            items: ks.items.filter((i) => (i.short ?? 0) > 0 || (i.broken ?? 0) > 0 || i.lastOn === null).map((i) => ({ name: i.item.name, owner: i.item.owner, required: i.item.required, working: i.working, broken: i.broken })),
+            items: ks.items
+              .filter((i) => (i.short ?? 0) > 0 || (i.broken ?? 0) > 0 || i.lastOn === null)
+              .map((i) => ({ name: i.item.name, owner: i.item.owner, required: i.item.required, working: i.working, broken: i.broken })),
             checkDue: ks.checkDue && !kit!.records.some((r) => r.kind === 'take_back'),
             lastRecord: ks.lastRecord,
             notRecovered: kit!.records
               .filter((r) => r.kind === 'take_back')
-              .reduce((n, r) => n + r.lines.reduce((k, l) => k + Math.max(0, l.inPlace - countedBack(r, l.itemId) - (l.handedOver ?? 0)), 0), 0),
+              .reduce(
+                (n, r) => n + r.lines.reduce((k, l) => k + Math.max(0, l.inPlace - countedBack(r, l.itemId) - (l.handedOver ?? 0)), 0),
+                0,
+              ),
             // Audit fix 1: missing items still open (ACT's flag list), and take-backs the store has not counted yet.
             missingOpen: kit!.records
               .filter((r) => r.kind === 'take_back')
-              .flatMap((r) => (r.missing ?? []).filter((m) => !m.closed).map((m) => ({ name: m.name, qty: m.qty, date: r.date, explained: m.explained?.note ?? null }))),
+              .flatMap((r) =>
+                (r.missing ?? [])
+                  .filter((m) => !m.closed)
+                  .map((m) => ({ name: m.name, qty: m.qty, date: r.date, explained: m.explained?.note ?? null })),
+              ),
             awaitingStore: kit!.records.filter((r) => r.kind === 'take_back' && !r.received).length,
           }
         : null;
@@ -1383,8 +1919,20 @@ export class CleaningService {
         companyName: companies.get(site.companyId) ?? site.companyId,
         cleaning: cs
           ? {
-              flagged: cs.supplies.filter((x) => !x.flags.includes('ok')).map((x) => ({ name: x.supply.name, unit: x.supply.unit, onHand: x.onHand, usePct: x.usePct, daysLeft: x.daysLeft, shortDelivered: x.shortDelivered, flags: x.flags })),
-              equipmentShort: cs.equipment.filter((e) => (e.missing ?? 0) > 0 || (e.broken ?? 0) > 0).map((e) => ({ name: e.equipment.name, required: e.equipment.required, working: e.working, broken: e.broken })),
+              flagged: cs.supplies
+                .filter((x) => !x.flags.includes('ok'))
+                .map((x) => ({
+                  name: x.supply.name,
+                  unit: x.supply.unit,
+                  onHand: x.onHand,
+                  usePct: x.usePct,
+                  daysLeft: x.daysLeft,
+                  shortDelivered: x.shortDelivered,
+                  flags: x.flags,
+                })),
+              equipmentShort: cs.equipment
+                .filter((e) => (e.missing ?? 0) > 0 || (e.broken ?? 0) > 0)
+                .map((e) => ({ name: e.equipment.name, required: e.equipment.required, working: e.working, broken: e.broken })),
               pendingDeliveries: cs.pendingDeliveries.length,
               lastCheck: cs.supplies[0]?.lastCheck ?? cs.equipment[0]?.lastCheck ?? null,
             }
@@ -1423,13 +1971,15 @@ export class CleaningService {
     const eIds = new Set(setup.equipment.map((e) => e.id));
     const seen = new Set<string>();
     const s = supplies.map((x: { supplyId?: unknown; qty?: unknown }) => {
-      if (typeof x?.supplyId !== 'string' || !sIds.has(x.supplyId) || seen.has(x.supplyId)) throw new BadRequest('A supply line is not on this site.');
+      if (typeof x?.supplyId !== 'string' || !sIds.has(x.supplyId) || seen.has(x.supplyId))
+        throw new BadRequest('A supply line is not on this site.');
       seen.add(x.supplyId);
       const q = num(x.qty, 'Quantity', 0, 1_000_000);
       return { supplyId: x.supplyId, sent: mode === 'sent' ? q : null, counted: mode === 'sent' ? null : q };
     });
     const e = equipment.map((x: { equipmentId?: unknown; qty?: unknown; broken?: unknown }) => {
-      if (typeof x?.equipmentId !== 'string' || !eIds.has(x.equipmentId) || seen.has(x.equipmentId)) throw new BadRequest('An equipment line is not on this site.');
+      if (typeof x?.equipmentId !== 'string' || !eIds.has(x.equipmentId) || seen.has(x.equipmentId))
+        throw new BadRequest('An equipment line is not on this site.');
       seen.add(x.equipmentId);
       const q = int(x.qty, 'Quantity', 0, 10_000);
       return {
@@ -1446,7 +1996,8 @@ export class CleaningService {
   /** The OM (or store, through the OM) records supplies and equipment sent to the site. */
   async recordDelivery(user: User, siteId: Id, input: { date: IsoDate; supplies?: unknown; equipment?: unknown; note: string }) {
     const site = await this.manage(user, siteId);
-    if (!DATE.test(input.date ?? '') || input.date > this.today() || input.date < addDays(this.today(), -31)) throw new BadRequest('Give the delivery date (within the last 31 days).');
+    if (!DATE.test(input.date ?? '') || input.date > this.today() || input.date < addDays(this.today(), -31))
+      throw new BadRequest('Give the delivery date (within the last 31 days).');
     const setup = await this.setupFor(siteId);
     const lines = this.stockLines(setup, input, 'sent');
     const now = this.now();
@@ -1466,7 +2017,15 @@ export class CleaningService {
         proofIds: [],
       };
       await tx.insert('cleaningStock', row);
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'cleaning.stock.deliver', entity: 'cleaning_stock', entityId: row.id, summary: `Sent to ${site.name}: ${lines.supplies.length} supply and ${lines.equipment.length} equipment lines` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'cleaning.stock.deliver',
+        entity: 'cleaning_stock',
+        entityId: row.id,
+        summary: `Sent to ${site.name}: ${lines.supplies.length} supply and ${lines.equipment.length} equipment lines`,
+      });
       return row;
     });
   }
@@ -1475,7 +2034,12 @@ export class CleaningService {
    * The OM records what the supervisor says actually arrived, with the supervisor's time-marked photo. A count below
    * what was sent shows as a short delivery (under-giving) on the board.
    */
-  async receiveDelivery(user: User, siteId: Id, entryId: Id, input: { supplies?: unknown; equipment?: unknown; note: string; proof: CleaningProofInput }) {
+  async receiveDelivery(
+    user: User,
+    siteId: Id,
+    entryId: Id,
+    input: { supplies?: unknown; equipment?: unknown; note: string; proof: CleaningProofInput },
+  ) {
     const site = await this.manage(user, siteId);
     const setup = await this.setupFor(siteId);
     const now = this.now();
@@ -1490,27 +2054,42 @@ export class CleaningService {
       const sentE = new Set(cur.equipment.map((x) => x.equipmentId));
       if (got.supplies.some((x) => !sentS.has(x.supplyId)) || got.equipment.some((x) => !sentE.has(x.equipmentId)))
         throw new BadRequest('Count only the lines that were sent.');
-      if (got.supplies.length !== sentS.size || got.equipment.length !== sentE.size) throw new BadRequest('Count every line that was sent (0 if nothing arrived).');
+      if (got.supplies.length !== sentS.size || got.equipment.length !== sentE.size)
+        throw new BadRequest('Count every line that was sent (0 if nothing arrived).');
       const proof = await this.saveProof(tx, user, site.companyId, cur.id, this.today(), input.proof, `${site.name}: delivery received`);
       const supplies = cur.supplies.map((x) => ({ ...x, counted: got.supplies.find((y) => y.supplyId === x.supplyId)!.counted }));
       const equipment = cur.equipment.map((x) => ({ ...x, working: got.equipment.find((y) => y.equipmentId === x.equipmentId)!.working }));
-      const short = supplies.filter((x) => (x.counted ?? 0) < (x.sent ?? 0)).length + equipment.filter((x) => (x.working ?? 0) < (x.sent ?? 0)).length;
+      const short =
+        supplies.filter((x) => (x.counted ?? 0) < (x.sent ?? 0)).length + equipment.filter((x) => (x.working ?? 0) < (x.sent ?? 0)).length;
       const row = await tx.update('cleaningStock', cur.id, {
         supplies,
         equipment,
         received: { by: user.name, byId: user.id, at: now, note: text(input.note, 'Note', 500, false) },
         proofIds: [...cur.proofIds, proof.id],
       });
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'cleaning.stock.receive', entity: 'cleaning_stock', entityId: cur.id, summary: `Received at ${site.name}${short ? `, ${short} line(s) short` : ', all as sent'} (photo ${proof.timeMark?.stampedAt}, ${proof.timeMark?.check})` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'cleaning.stock.receive',
+        entity: 'cleaning_stock',
+        entityId: cur.id,
+        summary: `Received at ${site.name}${short ? `, ${short} line(s) short` : ', all as sent'} (photo ${proof.timeMark?.stampedAt}, ${proof.timeMark?.check})`,
+      });
       return row;
     });
   }
 
   /** The supervisor's count of supplies on hand and equipment working or broken, recorded by the OM with a time-marked photo. */
-  async stockCheck(user: User, siteId: Id, input: { date: IsoDate; supplies?: unknown; equipment?: unknown; note: string; proof: CleaningProofInput }) {
+  async stockCheck(
+    user: User,
+    siteId: Id,
+    input: { date: IsoDate; supplies?: unknown; equipment?: unknown; note: string; proof: CleaningProofInput },
+  ) {
     const site = await this.manage(user, siteId);
     const today = this.today();
-    if (!DATE.test(input.date ?? '') || input.date > today || input.date < addDays(today, -2)) throw new BadRequest('A stock check is for today or the last 2 days.');
+    if (!DATE.test(input.date ?? '') || input.date > today || input.date < addDays(today, -2))
+      throw new BadRequest('A stock check is for today or the last 2 days.');
     if (!input.proof) throw new BadRequest("Attach the supervisor's time-marked photo of the store.");
     const setup = await this.setupFor(siteId);
     const lines = this.stockLines(setup, input, 'check');
@@ -1535,7 +2114,15 @@ export class CleaningService {
         proofIds: [proof.id],
       };
       await tx.insert('cleaningStock', row);
-      await tx.audit({ at: now, actor: user.name, companyId: site.companyId, action: 'cleaning.stock.check', entity: 'cleaning_stock', entityId: row.id, summary: `Stock check at ${site.name} on ${input.date} (photo ${proof.timeMark?.stampedAt}, ${proof.timeMark?.check})` });
+      await tx.audit({
+        at: now,
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'cleaning.stock.check',
+        entity: 'cleaning_stock',
+        entityId: row.id,
+        summary: `Stock check at ${site.name} on ${input.date} (photo ${proof.timeMark?.stampedAt}, ${proof.timeMark?.check})`,
+      });
       return row;
     });
   }

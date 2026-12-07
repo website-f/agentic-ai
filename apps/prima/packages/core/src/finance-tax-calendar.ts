@@ -1,15 +1,14 @@
-import { AccessDenied } from "./access";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { finRegularDues } from "./finance-regular";
-import { finRegularState } from "./finance-regular";
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { FinSettingsValues } from "./types";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { IsoDate } from "./types";
-
+import { AccessDenied } from './access';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { finRegularDues } from './finance-regular';
+import { finRegularState } from './finance-regular';
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { FinSettingsValues } from './types';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { IsoDate } from './types';
 
 export interface FinTaxItem {
   key: string;
@@ -50,13 +49,49 @@ export function finTaxDeadlines(f: Pick<FinStatus, 'fyEnd' | 'sst' | 'einvoice'>
     const due15 = `${year}-${pad(m)}-15`;
     const prev = ym(year, m - 1);
     const wage = `${prev.y}-${pad(prev.m)}`;
-    out.push({ key: `cp204:${year}-${pad(m)}`, dueOn: due15, what: `CP204 tax instalment for ${year}-${pad(m)}`, body: 'LHDN', law: 'Income Tax Act 1967 s.107C(9): by the 15th of each month of the basis period' });
-    out.push({ key: `epf:${wage}`, dueOn: due15, what: `EPF contributions for ${wage} wages`, body: 'KWSP', law: 'EPF Act 1991 s.43 and Regulations: by the 15th of the following month' });
-    out.push({ key: `perkeso:${wage}`, dueOn: due15, what: `SOCSO, EIS and LINDUNG contributions for ${wage} wages`, body: 'PERKESO', law: 'Act 4 and Act 800: by the 15th of the following month' });
-    out.push({ key: `pcb:${wage}`, dueOn: due15, what: `PCB (monthly tax deductions) for ${wage} wages`, body: 'LHDN', law: 'Income Tax (Deduction from Remuneration) Rules 1994: by the 15th of the following month' });
-    out.push({ key: `hrd:${wage}`, dueOn: due15, what: `HRD Corp levy for ${wage} wages`, body: 'HRD Corp', law: 'PSMB Act 2001: by the 15th of the following month' });
+    out.push({
+      key: `cp204:${year}-${pad(m)}`,
+      dueOn: due15,
+      what: `CP204 tax instalment for ${year}-${pad(m)}`,
+      body: 'LHDN',
+      law: 'Income Tax Act 1967 s.107C(9): by the 15th of each month of the basis period',
+    });
+    out.push({
+      key: `epf:${wage}`,
+      dueOn: due15,
+      what: `EPF contributions for ${wage} wages`,
+      body: 'KWSP',
+      law: 'EPF Act 1991 s.43 and Regulations: by the 15th of the following month',
+    });
+    out.push({
+      key: `perkeso:${wage}`,
+      dueOn: due15,
+      what: `SOCSO, EIS and LINDUNG contributions for ${wage} wages`,
+      body: 'PERKESO',
+      law: 'Act 4 and Act 800: by the 15th of the following month',
+    });
+    out.push({
+      key: `pcb:${wage}`,
+      dueOn: due15,
+      what: `PCB (monthly tax deductions) for ${wage} wages`,
+      body: 'LHDN',
+      law: 'Income Tax (Deduction from Remuneration) Rules 1994: by the 15th of the following month',
+    });
+    out.push({
+      key: `hrd:${wage}`,
+      dueOn: due15,
+      what: `HRD Corp levy for ${wage} wages`,
+      body: 'HRD Corp',
+      law: 'PSMB Act 2001: by the 15th of the following month',
+    });
     if (f.einvoice?.setup?.required)
-      out.push({ key: `einv:${wage}`, dueOn: `${year}-${pad(m)}-07`, what: `Consolidated e-Invoice for ${wage} sales`, body: 'LHDN', law: 'LHDN e-Invoice Guideline: within 7 days after the month' });
+      out.push({
+        key: `einv:${wage}`,
+        dueOn: `${year}-${pad(m)}-07`,
+        what: `Consolidated e-Invoice for ${wage} sales`,
+        body: 'LHDN',
+        law: 'LHDN e-Invoice Guideline: within 7 days after the month',
+      });
   }
   // SST-02: two-month taxable periods from the company's cycle; due the last day of the month after the period.
   if (f.sst?.registered) {
@@ -67,7 +102,13 @@ export function finTaxDeadlines(f: Pick<FinStatus, 'fyEnd' | 'sst' | 'einvoice'>
       const d = ym(b.y, b.m + 1);
       const dueOn = lastDay(d.y, d.m);
       if (dueOn.slice(0, 4) !== String(year)) continue;
-      out.push({ key: `sst:${a.y}-${pad(a.m)}`, dueOn, what: `SST-02 return and payment for ${a.y}-${pad(a.m)} to ${b.y}-${pad(b.m)}`, body: 'Customs', law: 'Service Tax Act 2018 s.26: by the last day of the month after the taxable period' });
+      out.push({
+        key: `sst:${a.y}-${pad(a.m)}`,
+        dueOn,
+        what: `SST-02 return and payment for ${a.y}-${pad(a.m)} to ${b.y}-${pad(b.m)}`,
+        body: 'Customs',
+        law: 'Service Tax Act 2018 s.26: by the last day of the month after the taxable period',
+      });
     }
   }
   const add = (dueOn: IsoDate, x: Omit<FinTaxItem, 'status' | 'doneBy' | 'dueOn'>) => {
@@ -81,22 +122,62 @@ export function finTaxDeadlines(f: Pick<FinStatus, 'fyEnd' | 'sst' | 'einvoice'>
       const t = ym(y, fm + months);
       return lastDay(t.y, t.m);
     };
-    add(plus(6), { key: `circulate:${fe}`, what: `Audited accounts for the year ended ${fe} circulated to members`, body: 'SSM', law: 'Companies Act 2016 s.258: within 6 months after the financial year end' });
-    add(plus(7), { key: `lodge:${fe}`, what: `Financial statements for the year ended ${fe} lodged with SSM`, body: 'SSM', law: 'Companies Act 2016 s.259: within 30 days after circulation' });
-    add(plus(7), { key: `formc:${fe}`, what: `Form C (company tax return) for the year ended ${fe}`, body: 'LHDN', law: 'Income Tax Act 1967 s.77A: within 7 months after the financial year end' });
+    add(plus(6), {
+      key: `circulate:${fe}`,
+      what: `Audited accounts for the year ended ${fe} circulated to members`,
+      body: 'SSM',
+      law: 'Companies Act 2016 s.258: within 6 months after the financial year end',
+    });
+    add(plus(7), {
+      key: `lodge:${fe}`,
+      what: `Financial statements for the year ended ${fe} lodged with SSM`,
+      body: 'SSM',
+      law: 'Companies Act 2016 s.259: within 30 days after circulation',
+    });
+    add(plus(7), {
+      key: `formc:${fe}`,
+      what: `Form C (company tax return) for the year ended ${fe}`,
+      body: 'LHDN',
+      law: 'Income Tax Act 1967 s.77A: within 7 months after the financial year end',
+    });
     // CP204 estimate for the basis period starting the day after this year end: 30 days before it starts; revisions in
     // the 6th, 9th and 11th month of the basis period.
     const start = addDays(fe, 1);
-    add(addDays(start, -30), { key: `cp204est:${start}`, what: `CP204 tax estimate for the year starting ${start}`, body: 'LHDN', law: 'Income Tax Act 1967 s.107C(2): 30 days before the basis period starts' });
+    add(addDays(start, -30), {
+      key: `cp204est:${start}`,
+      what: `CP204 tax estimate for the year starting ${start}`,
+      body: 'LHDN',
+      law: 'Income Tax Act 1967 s.107C(2): 30 days before the basis period starts',
+    });
     for (const mth of [6, 9, 11]) {
       const t = ym(y, fm + mth);
-      add(lastDay(t.y, t.m), { key: `cp204a:${start}:${mth}`, what: `CP204A revised estimate, month ${mth} of the year starting ${start} (if the estimate changed)`, body: 'LHDN', law: 'Income Tax Act 1967 s.107C(4): in the 6th, 9th and 11th month' });
+      add(lastDay(t.y, t.m), {
+        key: `cp204a:${start}:${mth}`,
+        what: `CP204A revised estimate, month ${mth} of the year starting ${start} (if the estimate changed)`,
+        body: 'LHDN',
+        law: 'Income Tax Act 1967 s.107C(4): in the 6th, 9th and 11th month',
+      });
     }
   }
   // Employer returns.
-  add(`${year}-02-28`, { key: `ea:${year - 1}`, what: `EA forms to every employee for ${year - 1}`, body: 'LHDN', law: 'Income Tax Act 1967 s.83(1A): by the last day of February' });
-  add(`${year}-03-31`, { key: `forme:${year - 1}`, what: `Form E (employer return) for ${year - 1}`, body: 'LHDN', law: 'Income Tax Act 1967 s.83(1): by 31 March' });
-  add(`${year}-03-31`, { key: `cp58:${year - 1}`, what: `CP58 to agents and dealers paid commissions in ${year - 1}`, body: 'LHDN', law: 'Income Tax Act 1967 s.83A: by 31 March' });
+  add(`${year}-02-28`, {
+    key: `ea:${year - 1}`,
+    what: `EA forms to every employee for ${year - 1}`,
+    body: 'LHDN',
+    law: 'Income Tax Act 1967 s.83(1A): by the last day of February',
+  });
+  add(`${year}-03-31`, {
+    key: `forme:${year - 1}`,
+    what: `Form E (employer return) for ${year - 1}`,
+    body: 'LHDN',
+    law: 'Income Tax Act 1967 s.83(1): by 31 March',
+  });
+  add(`${year}-03-31`, {
+    key: `cp58:${year - 1}`,
+    what: `CP58 to agents and dealers paid commissions in ${year - 1}`,
+    body: 'LHDN',
+    law: 'Income Tax Act 1967 s.83A: by 31 March',
+  });
   return out.sort((a, b) => a.dueOn.localeCompare(b.dueOn) || a.key.localeCompare(b.key));
 }
 
@@ -104,7 +185,12 @@ export function finTaxDeadlines(f: Pick<FinStatus, 'fyEnd' | 'sst' | 'einvoice'>
 export function finTaxCalendar(f: FinStatus, year: number, today: IsoDate, s: Pick<FinSettingsValues, 'matchDays'>): FinTaxItem[] {
   const filings = f.taxFilings ?? [];
   const regularPaid = (body: string, period: string) =>
-    (f.regular ?? []).some((r) => r.body === body && r.status !== 'pending' && finRegularDues(r, addDays(today, 40)).some((d) => d.period === period && finRegularState(f, r, d, today, s) === 'paid'));
+    (f.regular ?? []).some(
+      (r) =>
+        r.body === body &&
+        r.status !== 'pending' &&
+        finRegularDues(r, addDays(today, 40)).some((d) => d.period === period && finRegularState(f, r, d, today, s) === 'paid'),
+    );
   return finTaxDeadlines(f, year).map((x) => {
     const [kind, rest] = [x.key.split(':')[0], x.key.slice(x.key.indexOf(':') + 1)];
     let doneBy: string | null = null;
@@ -122,7 +208,13 @@ export function finTaxCalendar(f: FinStatus, year: number, today: IsoDate, s: Pi
     }
     const body = { epf: 'EPF', perkeso: 'PERKESO', pcb: 'LHDN PCB', hrd: 'HRD Corp', cp204: 'LHDN CP204' }[kind];
     if (!doneBy && body && regularPaid(body, payPeriod)) doneBy = 'Paid from the regular payments list';
-    const status: FinTaxItem['status'] = doneBy ? 'done' : today > x.dueOn ? 'late' : daysBetween(today, x.dueOn) <= FIN_TAX_WARN_DAYS ? 'due' : 'upcoming';
+    const status: FinTaxItem['status'] = doneBy
+      ? 'done'
+      : today > x.dueOn
+        ? 'late'
+        : daysBetween(today, x.dueOn) <= FIN_TAX_WARN_DAYS
+          ? 'due'
+          : 'upcoming';
     return { ...x, status, doneBy };
   });
 }
@@ -131,12 +223,17 @@ export function finTaxCalendar(f: FinStatus, year: number, today: IsoDate, s: Pi
 export function finTaxFile(f: FinStatus, input: Record<string, unknown>, sign: FinSign, canAct: boolean) {
   if (!canAct) throw new AccessDenied('view', '(Finance staff record filings)');
   const year = Number(String(input.key ?? '').match(/\d{4}/)?.[0]);
-  const item = Number.isFinite(year) ? [year - 1, year, year + 1].flatMap((y) => finTaxDeadlines(f, y)).find((x) => x.key === input.key) : null;
+  const item = Number.isFinite(year)
+    ? [year - 1, year, year + 1].flatMap((y) => finTaxDeadlines(f, y)).find((x) => x.key === input.key)
+    : null;
   if (!item) throw new NotFound('Deadline');
-  const ref = String(input.ref ?? '').trim().slice(0, 80);
+  const ref = String(input.ref ?? '')
+    .trim()
+    .slice(0, 80);
   if (ref.length < 3) throw new BadRequest('Give the acknowledgement, receipt or reference number from the portal.');
   const filedOn = String(input.filedOn ?? '');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(filedOn) || filedOn > sign.at.slice(0, 10)) throw new BadRequest('Give the date it was filed (not in the future).');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(filedOn) || filedOn > sign.at.slice(0, 10))
+    throw new BadRequest('Give the date it was filed (not in the future).');
   const filing: FinTaxFiling = { key: item.key, filedOn, ref, sign };
   return {
     patch: { taxFilings: [...(f.taxFilings ?? []).filter((x) => x.key !== item.key), filing] },
@@ -152,7 +249,8 @@ export function finTaxFile(f: FinStatus, input: Record<string, unknown>, sign: F
  * never on an e-Invoice; they are still typed in and verified by a call-back from a second person.
  */
 export function finPayeeFromEInvoice(doc: string): { name: string | null; tin: string | null; brn: string | null; address: string | null } {
-  if (typeof doc !== 'string' || !doc.trim() || doc.length > 400_000) throw new BadRequest('Paste the e-Invoice document from MyInvois (JSON or XML).');
+  if (typeof doc !== 'string' || !doc.trim() || doc.length > 400_000)
+    throw new BadRequest('Paste the e-Invoice document from MyInvois (JSON or XML).');
   const t = doc.trim();
   if (t.startsWith('{')) {
     let j: unknown;

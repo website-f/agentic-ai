@@ -39,12 +39,42 @@ describe('ACT flag lists', () => {
     const svc = new PrimaService(store, () => NOW);
     const base = (await store.list('evidencePhotos', {}))[0] as EvidencePhoto | undefined;
     const photo = (id: string, caseId: string, phash: string, source: EvidencePhoto['source'] = 'in_app_camera') =>
-      ({ ...(base ?? {}), id, companyId: 'c1', siteId: 's1', caseId, visitId: null, takenBy: `Officer ${id}`, capturedAt: NOW, receivedAt: NOW, lat: 3, lng: 101, accuracyM: 5, distanceM: 10, place: 'on_site', time: 'ok', sha256: id.padEnd(64, '0'), bytes: 10, image: '', caption: '', source, phash }) as EvidencePhoto;
+      ({
+        ...(base ?? {}),
+        id,
+        companyId: 'c1',
+        siteId: 's1',
+        caseId,
+        visitId: null,
+        takenBy: `Officer ${id}`,
+        capturedAt: NOW,
+        receivedAt: NOW,
+        lat: 3,
+        lng: 101,
+        accuracyM: 5,
+        distanceM: 10,
+        place: 'on_site',
+        time: 'ok',
+        sha256: id.padEnd(64, '0'),
+        bytes: 10,
+        image: '',
+        caption: '',
+        source,
+        phash,
+      }) as EvidencePhoto;
     await store.insert('evidencePhotos', photo('ph-1', 'case-x1', '3c3c3c3c3c3c3c3c'));
     await store.insert('evidencePhotos', photo('ph-2', 'case-x2', '3c3c3c3c3c3c3c3d'));
     await store.insert('evidencePhotos', photo('ph-3', 'case-x3', '3c3c3c3c3c3c3c3c', 'test_picture'));
     const claims = (await store.list('staffClaims', {})).filter((c) => c.status !== 'rejected');
-    const doc = { id: 'doc-same', companyId: claims[0].companyId, caseId: null, followUpId: null, name: 'receipt.jpg', sha256: 'f'.repeat(64), data: '' };
+    const doc = {
+      id: 'doc-same',
+      companyId: claims[0].companyId,
+      caseId: null,
+      followUpId: null,
+      name: 'receipt.jpg',
+      sha256: 'f'.repeat(64),
+      data: '',
+    };
     await store.insert('evidenceDocs', doc as never);
     await store.insert('staffClaims', { ...claims[0], id: 'clm-a', date: TODAY, receiptIds: ['doc-same'] });
     await store.insert('staffClaims', { ...claims[0], id: 'clm-b', date: TODAY, personName: 'Someone Else', receiptIds: ['doc-same'] });

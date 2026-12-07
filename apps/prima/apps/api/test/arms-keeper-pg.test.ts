@@ -42,8 +42,10 @@ describe('Vault keepers (PostgreSQL)', () => {
 
   it('the Amra reads and counts only their own vault; nobody else gains anything', async () => {
     const as = <T>(uid: string, fn: (svc: any, u: any) => Promise<T>) => db.asUser(uid, fn as never, () => NOW) as Promise<T>;
-    const vaultsSeen = async (uid: string) => ((await as(uid, (svc) => svc.store.list('vaults', {}))) as { id: string }[]).map((v) => v.id).sort();
-    const firearmsSeen = async (uid: string) => (await as(uid, (svc) => svc.store.list('firearms', {}))) as { id: string; vaultId: string; status: string }[];
+    const vaultsSeen = async (uid: string) =>
+      ((await as(uid, (svc) => svc.store.list('vaults', {}))) as { id: string }[]).map((v) => v.id).sort();
+    const firearmsSeen = async (uid: string) =>
+      (await as(uid, (svc) => svc.store.list('firearms', {}))) as { id: string; vaultId: string; status: string }[];
     const vaults = (await admin(`SELECT id FROM prima.vaults WHERE company_id='co-sasa' ORDER BY id`)).rows.map((r) => r.id as string);
     assert.ok(vaults.length >= 2, 'two Sasa vaults in the mock data');
     const [mine, other] = vaults;
@@ -65,17 +67,40 @@ describe('Vault keepers (PostgreSQL)', () => {
     assert.ok((await vaultsSeen('u-cm-sasa')).includes(other));
 
     // The count at the Amra's vault saves (vault and case rows); another vault is refused by the service.
-    const witness = (await admin(`SELECT data->>'staffNo' AS s FROM prima.people WHERE company_id='co-sasa' AND data->>'status'='active' AND data ? 'pinHash' AND id <> $1 ORDER BY id LIMIT 1`, [ae])).rows[0].s as string;
+    const witness = (
+      await admin(
+        `SELECT data->>'staffNo' AS s FROM prima.people WHERE company_id='co-sasa' AND data->>'status'='active' AND data ? 'pinHash' AND id <> $1 ORDER BY id LIMIT 1`,
+        [ae],
+      )
+    ).rows[0].s as string;
     const expected = fs.filter((f) => f.status === 'IN_VAULT').length;
-    const r = (await as('u-ae-sasa', (svc, u) => svc.countVault(u, mine, { counted: expected, witness: { staffNo: witness, pin: demoPin(witness) } }))) as { ok: boolean };
+    const r = (await as('u-ae-sasa', (svc, u) =>
+      svc.countVault(u, mine, { counted: expected, witness: { staffNo: witness, pin: demoPin(witness) } }),
+    )) as { ok: boolean };
     assert.equal(r.ok, true);
-    await assert.rejects(as('u-ae-sasa', (svc, u) => svc.countVault(u, other, { counted: 0, witness: { staffNo: witness, pin: demoPin(witness) } })));
+    await assert.rejects(
+      as('u-ae-sasa', (svc, u) => svc.countVault(u, other, { counted: 0, witness: { staffNo: witness, pin: demoPin(witness) } })),
+    );
 
     // Removing the Amra closes it again.
     await admin(`UPDATE prima.vaults SET data = data - 'custodianPersonId' WHERE id=$1`, [mine]);
     assert.deepEqual(await vaultsSeen('u-ae-sasa'), []);
     // A written authorisation (not removed) opens it; a removed one does not.
-    await admin(`UPDATE prima.vaults SET data = jsonb_set(data, '{authorisedStaff}', $2::jsonb) WHERE id=$1`, [mine, JSON.stringify([{ personId: ae, name: 'x', letterRef: 'L', letterOn: '2026-11-18', givenBy: 'CM', givenById: 'u-cm-sasa', reason: 'r', removedOn: null }])]);
+    await admin(`UPDATE prima.vaults SET data = jsonb_set(data, '{authorisedStaff}', $2::jsonb) WHERE id=$1`, [
+      mine,
+      JSON.stringify([
+        {
+          personId: ae,
+          name: 'x',
+          letterRef: 'L',
+          letterOn: '2026-11-18',
+          givenBy: 'CM',
+          givenById: 'u-cm-sasa',
+          reason: 'r',
+          removedOn: null,
+        },
+      ]),
+    ]);
     assert.deepEqual(await vaultsSeen('u-ae-sasa'), [mine]);
     await admin(`UPDATE prima.vaults SET data = jsonb_set(data, '{authorisedStaff,0,removedOn}', '"2026-11-18"') WHERE id=$1`, [mine]);
     assert.deepEqual(await vaultsSeen('u-ae-sasa'), []);

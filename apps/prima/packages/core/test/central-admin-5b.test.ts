@@ -104,12 +104,19 @@ describe('Company file (5B)', () => {
     });
     expect(saved.directors[0].appointedOn).toBe('2020-01-02');
     const log = (await store.list('audit', {})).filter((a) => a.action.startsWith('corp.file.'));
-    expect(log.map((a) => a.action)).toEqual(['corp.file.save', 'corp.file.mismatch', 'corp.file.save', 'corp.file.save', 'corp.file.checked']);
+    expect(log.map((a) => a.action)).toEqual([
+      'corp.file.save',
+      'corp.file.mismatch',
+      'corp.file.save',
+      'corp.file.save',
+      'corp.file.checked',
+    ]);
   });
 
   it('refuses people outside the corporate wall and staff who only view', async () => {
     const { svc } = fresh();
-    for (const id of ['u-fwm-ex1', 'u-pwvsb-hr', 'u-transport']) await expect(svc.companyFiles(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
+    for (const id of ['u-fwm-ex1', 'u-pwvsb-hr', 'u-transport'])
+      await expect(svc.companyFiles(await svc.user(id))).rejects.toBeInstanceOf(AccessDenied);
     // Another company's manager cannot even see that the company exists.
     await expect(
       svc.saveCompanyFile(await svc.user('u-cm-arsh'), 'co-sasa', {

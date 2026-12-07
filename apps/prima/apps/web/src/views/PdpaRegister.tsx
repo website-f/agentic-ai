@@ -101,18 +101,59 @@ const REGISTER_COLUMNS: DtColumn<Row>[] = [
   },
   { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
   { id: 'system', label: 'Where it is kept', value: (r) => r.item.system, hideBelow: 1100 },
-  { id: 'subjects', label: 'Whose data', value: (r) => r.item.subjects.map((x) => SUBJECT_LABEL[x]).join(', '), translate: true, hideBelow: 1200 },
+  {
+    id: 'subjects',
+    label: 'Whose data',
+    value: (r) => r.item.subjects.map((x) => SUBJECT_LABEL[x]).join(', '),
+    translate: true,
+    hideBelow: 1200,
+  },
   { id: 'basis', label: 'Legal basis', value: (r) => BASIS_LABEL[r.item.basis], translate: true, hideBelow: 1300 },
-  { id: 'kept', label: 'Kept (days)', value: (r) => r.item.retentionDays, sort: 'number', render: (r) => (r.item.retentionDays ? r.item.retentionDays.toLocaleString('en-MY') : 'retention not set') },
-  { id: 'consents', label: 'Consents', value: (r) => (r.needsConsent ? r.consentsGiven : null), sort: 'number', render: (r) => (r.needsConsent ? `${r.consentsGiven} given, ${r.consentsWithdrawn} withdrawn` : '–'), hideBelow: 1200 },
-  { id: 'state', label: 'Status', value: (r) => STATE[r.state].label, translate: true, render: (r) => <Chip tone={STATE[r.state].tone}>{STATE[r.state].label}</Chip> },
+  {
+    id: 'kept',
+    label: 'Kept (days)',
+    value: (r) => r.item.retentionDays,
+    sort: 'number',
+    render: (r) => (r.item.retentionDays ? r.item.retentionDays.toLocaleString('en-MY') : 'retention not set'),
+  },
+  {
+    id: 'consents',
+    label: 'Consents',
+    value: (r) => (r.needsConsent ? r.consentsGiven : null),
+    sort: 'number',
+    render: (r) => (r.needsConsent ? `${r.consentsGiven} given, ${r.consentsWithdrawn} withdrawn` : '–'),
+    hideBelow: 1200,
+  },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (r) => STATE[r.state].label,
+    translate: true,
+    render: (r) => <Chip tone={STATE[r.state].tone}>{STATE[r.state].label}</Chip>,
+  },
 ];
 const REGISTER_FILTERS: DtFilter<Row>[] = [
-  { id: 'show', label: 'Show', value: (r) => (r.state === 'retired' ? 'retired' : 'current'), options: [{ value: 'current', label: 'In use' }, { value: 'retired', label: 'Retired' }] },
+  {
+    id: 'show',
+    label: 'Show',
+    value: (r) => (r.state === 'retired' ? 'retired' : 'current'),
+    options: [
+      { value: 'current', label: 'In use' },
+      { value: 'retired', label: 'Retired' },
+    ],
+  },
   { id: 'state', label: 'Status', value: (r) => r.state, optionLabel: (v) => STATE[v as Row['state']]?.label ?? v },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
   { id: 'basis', label: 'Legal basis', value: (r) => r.item.basis, optionLabel: (v) => BASIS_LABEL[v as Basis] ?? v },
-  { id: 'sensitive', label: 'Sensitive data', value: (r) => (r.item.sensitive ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Sensitive' }, { value: 'no', label: 'Not sensitive' }] },
+  {
+    id: 'sensitive',
+    label: 'Sensitive data',
+    value: (r) => (r.item.sensitive ? 'yes' : 'no'),
+    options: [
+      { value: 'yes', label: 'Sensitive' },
+      { value: 'no', label: 'Not sensitive' },
+    ],
+  },
 ];
 
 export function RegisterPanel() {
@@ -172,7 +213,17 @@ export function RegisterPanel() {
   );
 }
 
-function RegisterLine({ r, officer, companies, startOpen }: { r: Row; officer: boolean; companies: PdpaRegisterBoard['companies']; startOpen?: boolean }) {
+function RegisterLine({
+  r,
+  officer,
+  companies,
+  startOpen,
+}: {
+  r: Row;
+  officer: boolean;
+  companies: PdpaRegisterBoard['companies'];
+  startOpen?: boolean;
+}) {
   const [open, setOpen] = useState(!!startOpen);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState('');
@@ -229,7 +280,15 @@ function RegisterLine({ r, officer, companies, startOpen }: { r: Row; officer: b
           ))}
           {officer && r.state !== 'retired' && !editing && (
             <>
-              <Named label="Review or retire note"><input className="input" aria-label="Review or retire note" placeholder="Note (needed to retire)" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+              <Named label="Review or retire note">
+                <input
+                  className="input"
+                  aria-label="Review or retire note"
+                  placeholder="Note (needed to retire)"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                />
+              </Named>
               <ErrorNotice error={act.error} />
               <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 <button className="btn btn-sm" onClick={() => setEditing(true)}>
@@ -239,7 +298,9 @@ function RegisterLine({ r, officer, companies, startOpen }: { r: Row; officer: b
                   className="btn btn-primary btn-sm"
                   disabled={act.busy || r.problems.length > 0}
                   title={r.problems.length ? 'Fix what is missing first' : undefined}
-                  onClick={() => act.run(() => api.pdpaRegisterStep(i.id, 'review', note), 'Marked reviewed.').then((x) => x && setNote(''))}
+                  onClick={() =>
+                    act.run(() => api.pdpaRegisterStep(i.id, 'review', note), 'Marked reviewed.').then((x) => x && setNote(''))
+                  }
                 >
                   Mark reviewed
                 </button>
@@ -260,24 +321,59 @@ function RegisterLine({ r, officer, companies, startOpen }: { r: Row; officer: b
   );
 }
 
-function RegisterForm({ id, init, companies, onDone }: { id: string | null; init: PdpaRegisterInput; companies: PdpaRegisterBoard['companies']; onDone: () => void }) {
+function RegisterForm({
+  id,
+  init,
+  companies,
+  onDone,
+}: {
+  id: string | null;
+  init: PdpaRegisterInput;
+  companies: PdpaRegisterBoard['companies'];
+  onDone: () => void;
+}) {
   const [f, setF] = useState<PdpaRegisterInput>(init);
   const act = useAction();
   const set = (p: Partial<PdpaRegisterInput>) => setF({ ...f, ...p });
   const toggle = (k: Subject) => set({ subjects: f.subjects.includes(k) ? f.subjects.filter((x) => x !== k) : [...f.subjects, k] });
-  const ready = f.activity.trim().length >= 3 && f.system.trim() && f.dataKinds.trim() && f.purpose.trim().length >= 3 && f.subjects.length > 0;
+  const ready =
+    f.activity.trim().length >= 3 && f.system.trim() && f.dataKinds.trim() && f.purpose.trim().length >= 3 && f.subjects.length > 0;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: '8px 0' }}>
-      <Named label="Company"><Select className="select" aria-label="Company" disabled={!!id} value={f.companyId ?? ''} onChange={(e) => set({ companyId: e.target.value || null })}>
-        <option value="">PWVSB (group)</option>
-        {companies.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </Select></Named>
-      <Named label="Activity"><input className="input" aria-label="Activity" placeholder="Activity, e.g. Staff clock-in location" value={f.activity} onChange={(e) => set({ activity: e.target.value })} /></Named>
-      <Named label="Where it is kept"><input className="input" aria-label="Where it is kept" placeholder="Where it is kept, e.g. Prima Clock, JA, paper file" value={f.system} onChange={(e) => set({ system: e.target.value })} /></Named>
+      <Named label="Company">
+        <Select
+          className="select"
+          aria-label="Company"
+          disabled={!!id}
+          value={f.companyId ?? ''}
+          onChange={(e) => set({ companyId: e.target.value || null })}
+        >
+          <option value="">PWVSB (group)</option>
+          {companies.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </Select>
+      </Named>
+      <Named label="Activity">
+        <input
+          className="input"
+          aria-label="Activity"
+          placeholder="Activity, e.g. Staff clock-in location"
+          value={f.activity}
+          onChange={(e) => set({ activity: e.target.value })}
+        />
+      </Named>
+      <Named label="Where it is kept">
+        <input
+          className="input"
+          aria-label="Where it is kept"
+          placeholder="Where it is kept, e.g. Prima Clock, JA, paper file"
+          value={f.system}
+          onChange={(e) => set({ system: e.target.value })}
+        />
+      </Named>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }} role="group" aria-label="Whose data">
         {(Object.keys(SUBJECT_LABEL) as Subject[]).map((k) => (
           <label key={k} className="small">
@@ -285,40 +381,91 @@ function RegisterForm({ id, init, companies, onDone }: { id: string | null; init
           </label>
         ))}
       </div>
-      <Named label="Kinds of personal data"><textarea className="textarea" aria-label="Kinds of personal data" placeholder="Kinds of personal data, e.g. name, staff number, GPS location" value={f.dataKinds} onChange={(e) => set({ dataKinds: e.target.value })} /></Named>
+      <Named label="Kinds of personal data">
+        <textarea
+          className="textarea"
+          aria-label="Kinds of personal data"
+          placeholder="Kinds of personal data, e.g. name, staff number, GPS location"
+          value={f.dataKinds}
+          onChange={(e) => set({ dataKinds: e.target.value })}
+        />
+      </Named>
       <label className="small">
-        <input type="checkbox" checked={f.sensitive} onChange={(e) => set({ sensitive: e.target.checked })} /> Sensitive data (health, face or fingerprint, religion, criminal record)
+        <input type="checkbox" checked={f.sensitive} onChange={(e) => set({ sensitive: e.target.checked })} /> Sensitive data (health, face
+        or fingerprint, religion, criminal record)
       </label>
-      <textarea className="textarea" aria-label="Purpose" placeholder="Purpose" value={f.purpose} onChange={(e) => set({ purpose: e.target.value })} />
-      <Named label="Legal basis"><Select className="select" aria-label="Legal basis" value={f.basis} onChange={(e) => set({ basis: e.target.value as Basis })}>
-        {(Object.keys(BASIS_LABEL) as Basis[]).map((b) => (
-          <option key={b} value={b}>
-            {BASIS_LABEL[b]}
-          </option>
-        ))}
-      </Select></Named>
+      <textarea
+        className="textarea"
+        aria-label="Purpose"
+        placeholder="Purpose"
+        value={f.purpose}
+        onChange={(e) => set({ purpose: e.target.value })}
+      />
+      <Named label="Legal basis">
+        <Select className="select" aria-label="Legal basis" value={f.basis} onChange={(e) => set({ basis: e.target.value as Basis })}>
+          {(Object.keys(BASIS_LABEL) as Basis[]).map((b) => (
+            <option key={b} value={b}>
+              {BASIS_LABEL[b]}
+            </option>
+          ))}
+        </Select>
+      </Named>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Named label="Retention in days"><input
-          className="input"
-          type="number"
-          min={1}
-          aria-label="Retention in days"
-          placeholder="Kept for (days)"
-          value={f.retentionDays ?? ''}
-          onChange={(e) => set({ retentionDays: e.target.value ? Number(e.target.value) : null })}
-        /></Named>
-        <Named label="Disposal"><input className="input" aria-label="Disposal" placeholder="How it is disposed of" value={f.disposal} onChange={(e) => set({ disposal: e.target.value })} /></Named>
+        <Named label="Retention in days">
+          <input
+            className="input"
+            type="number"
+            min={1}
+            aria-label="Retention in days"
+            placeholder="Kept for (days)"
+            value={f.retentionDays ?? ''}
+            onChange={(e) => set({ retentionDays: e.target.value ? Number(e.target.value) : null })}
+          />
+        </Named>
+        <Named label="Disposal">
+          <input
+            className="input"
+            aria-label="Disposal"
+            placeholder="How it is disposed of"
+            value={f.disposal}
+            onChange={(e) => set({ disposal: e.target.value })}
+          />
+        </Named>
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Named label="Shared with"><input className="input" aria-label="Shared with" placeholder="Shared with (outside the group)" value={f.sharedWith} onChange={(e) => set({ sharedWith: e.target.value })} /></Named>
-        <Named label="Outside Malaysia"><input className="input" aria-label="Outside Malaysia" placeholder="Country outside Malaysia, if any" value={f.outsideMalaysia} onChange={(e) => set({ outsideMalaysia: e.target.value })} /></Named>
-        <Named label="Owner department"><input className="input" aria-label="Owner department" value={f.ownerDept} onChange={(e) => set({ ownerDept: e.target.value })} /></Named>
+        <Named label="Shared with">
+          <input
+            className="input"
+            aria-label="Shared with"
+            placeholder="Shared with (outside the group)"
+            value={f.sharedWith}
+            onChange={(e) => set({ sharedWith: e.target.value })}
+          />
+        </Named>
+        <Named label="Outside Malaysia">
+          <input
+            className="input"
+            aria-label="Outside Malaysia"
+            placeholder="Country outside Malaysia, if any"
+            value={f.outsideMalaysia}
+            onChange={(e) => set({ outsideMalaysia: e.target.value })}
+          />
+        </Named>
+        <Named label="Owner department">
+          <input className="input" aria-label="Owner department" value={f.ownerDept} onChange={(e) => set({ ownerDept: e.target.value })} />
+        </Named>
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <label className="small">
-          <input type="checkbox" checked={f.noticeGiven} onChange={(e) => set({ noticeGiven: e.target.checked })} /> PDPA notice given to the people
+          <input type="checkbox" checked={f.noticeGiven} onChange={(e) => set({ noticeGiven: e.target.checked })} /> PDPA notice given to
+          the people
         </label>
-        <select className="select" aria-label="Impact assessment" value={f.dpia} onChange={(e) => set({ dpia: e.target.value as PdpaRegisterInput['dpia'] })}>
+        <select
+          className="select"
+          aria-label="Impact assessment"
+          value={f.dpia}
+          onChange={(e) => set({ dpia: e.target.value as PdpaRegisterInput['dpia'] })}
+        >
           <option value="not_needed">Impact assessment not needed</option>
           <option value="needed">Impact assessment needed</option>
           <option value="done">Impact assessment done</option>
@@ -343,7 +490,13 @@ function RegisterForm({ id, init, companies, onDone }: { id: string | null; init
 
 type ConsentRow = PdpaRegisterBoard['consents'][number];
 const CONSENT_COLUMNS: DtColumn<ConsentRow>[] = [
-  { id: 'name', label: 'Name', value: (r) => r.consent.subjectName, render: (r) => <strong>{r.consent.subjectName}</strong>, phone: 'title' },
+  {
+    id: 'name',
+    label: 'Name',
+    value: (r) => r.consent.subjectName,
+    render: (r) => <strong>{r.consent.subjectName}</strong>,
+    phone: 'title',
+  },
   { id: 'ref', label: 'Staff or guard number', value: (r) => r.consent.subjectRef, phone: 'sub' },
   { id: 'activity', label: 'Activity', value: (r) => r.activity },
   { id: 'notice', label: 'Notice version', value: (r) => r.consent.noticeVersion, hideBelow: 1100 },
@@ -358,7 +511,15 @@ const CONSENT_COLUMNS: DtColumn<ConsentRow>[] = [
   },
 ];
 const CONSENT_FILTERS: DtFilter<ConsentRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => (r.consent.withdrawn ? 'withdrawn' : 'given'), options: [{ value: 'given', label: 'Consent given' }, { value: 'withdrawn', label: 'Withdrawn' }] },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => (r.consent.withdrawn ? 'withdrawn' : 'given'),
+    options: [
+      { value: 'given', label: 'Consent given' },
+      { value: 'withdrawn', label: 'Withdrawn' },
+    ],
+  },
   { id: 'activity', label: 'Activity', value: (r) => r.activity },
 ];
 
@@ -383,8 +544,8 @@ export function ConsentsPanel() {
         )}
       </div>
       <p className="muted small">
-        Each person's signed consent for an entry that relies on consent (face sign-in, location, dashcam), with the signed form attached. A withdrawal is
-        kept on the register, never deleted. Use the staff or guard number, never the IC number.
+        Each person's signed consent for an entry that relies on consent (face sign-in, location, dashcam), with the signed form attached. A
+        withdrawal is kept on the register, never deleted. Use the staff or guard number, never the IC number.
       </p>
       <PaperConsentPanel />
       {adding && <ConsentForm items={consentItems} onDone={() => setAdding(false)} />}
@@ -401,7 +562,11 @@ export function ConsentsPanel() {
         empty={<div className="empty">No consents recorded yet.</div>}
       />
       {openConsent && (
-        <Drawer title={`${openConsent.consent.subjectName} (${openConsent.consent.subjectRef})`} sub={openConsent.activity} onClose={() => setOpenId(null)}>
+        <Drawer
+          title={`${openConsent.consent.subjectName} (${openConsent.consent.subjectRef})`}
+          sub={openConsent.activity}
+          onClose={() => setOpenId(null)}
+        >
           <ConsentLine r={openConsent} officer={officer} startOpen={officer && !openConsent.consent.withdrawn} />
         </Drawer>
       )}
@@ -434,7 +599,7 @@ function ConsentLine({ r, officer, startOpen }: { r: PdpaRegisterBoard['consents
         <div className="row" style={{ gap: 6 }}>
           <Chip tone={c.withdrawn ? 'neutral' : 'ok'}>{c.withdrawn ? 'Withdrawn' : 'Consent given'}</Chip>
           {officer && !c.withdrawn && (
-            <button className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <button data-no-confirm className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? 'Hide' : 'Withdraw'}
             </button>
           )}
@@ -442,8 +607,26 @@ function ConsentLine({ r, officer, startOpen }: { r: PdpaRegisterBoard['consents
       </div>
       {open && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Date withdrawn"><input className="input" type="date" aria-label="Date withdrawn" max={new Date().toLocaleDateString('en-CA')} min={c.givenOn} value={on} onChange={(e) => setOn(e.target.value)} /></Named>
-          <Named label="How withdrawn"><input className="input" aria-label="How withdrawn" placeholder="How the person withdrew, and what stops now" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+          <Named label="Date withdrawn">
+            <input
+              className="input"
+              type="date"
+              aria-label="Date withdrawn"
+              max={new Date().toLocaleDateString('en-CA')}
+              min={c.givenOn}
+              value={on}
+              onChange={(e) => setOn(e.target.value)}
+            />
+          </Named>
+          <Named label="How withdrawn">
+            <input
+              className="input"
+              aria-label="How withdrawn"
+              placeholder="How the person withdrew, and what stops now"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
           <button
             className="btn btn-primary btn-sm"
             disabled={act.busy || !on || note.trim().length < 3}
@@ -471,38 +654,74 @@ function ConsentForm({ items, onDone }: { items: PdpaRegisterBoard['rows']; onDo
   const act = useAction();
   const set = (p: Partial<PdpaConsentInput>) => setF({ ...f, ...p });
   const item = items.find((r) => r.item.id === f.registerId)?.item;
-  const ready = f.registerId && f.subjectName.trim().length >= 2 && f.subjectRef.trim() && f.noticeVersion.trim() && f.givenOn && proof.length > 0;
+  const ready =
+    f.registerId && f.subjectName.trim().length >= 2 && f.subjectRef.trim() && f.noticeVersion.trim() && f.givenOn && proof.length > 0;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
-      <Named label="Register entry"><Select
-        className="select"
-        aria-label="Register entry"
-        value={f.registerId}
-        onChange={(e) => {
-          const next = items.find((r) => r.item.id === e.target.value)?.item;
-          set({ registerId: e.target.value, subjectKind: next?.subjects[0] ?? f.subjectKind });
-        }}
-      >
-        {items.map((r) => (
-          <option key={r.item.id} value={r.item.id}>
-            {r.item.activity}
-          </option>
-        ))}
-      </Select></Named>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Named label="Name"><input className="input" aria-label="Name" value={f.subjectName} onChange={(e) => set({ subjectName: e.target.value })} /></Named>
-        <Named label="Staff or guard number"><input className="input" aria-label="Staff or guard number" value={f.subjectRef} onChange={(e) => set({ subjectRef: e.target.value })} /></Named>
-        <Named label="Who"><Select className="select" aria-label="Who" value={f.subjectKind} onChange={(e) => set({ subjectKind: e.target.value as Subject })}>
-          {(item?.subjects ?? []).map((k) => (
-            <option key={k} value={k}>
-              {SUBJECT_LABEL[k]}
+      <Named label="Register entry">
+        <Select
+          className="select"
+          aria-label="Register entry"
+          value={f.registerId}
+          onChange={(e) => {
+            const next = items.find((r) => r.item.id === e.target.value)?.item;
+            set({ registerId: e.target.value, subjectKind: next?.subjects[0] ?? f.subjectKind });
+          }}
+        >
+          {items.map((r) => (
+            <option key={r.item.id} value={r.item.id}>
+              {r.item.activity}
             </option>
           ))}
-        </Select></Named>
+        </Select>
+      </Named>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <Named label="Name">
+          <input className="input" aria-label="Name" value={f.subjectName} onChange={(e) => set({ subjectName: e.target.value })} />
+        </Named>
+        <Named label="Staff or guard number">
+          <input
+            className="input"
+            aria-label="Staff or guard number"
+            value={f.subjectRef}
+            onChange={(e) => set({ subjectRef: e.target.value })}
+          />
+        </Named>
+        <Named label="Who">
+          <Select
+            className="select"
+            aria-label="Who"
+            value={f.subjectKind}
+            onChange={(e) => set({ subjectKind: e.target.value as Subject })}
+          >
+            {(item?.subjects ?? []).map((k) => (
+              <option key={k} value={k}>
+                {SUBJECT_LABEL[k]}
+              </option>
+            ))}
+          </Select>
+        </Named>
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Named label="Notice version"><input className="input" aria-label="Notice version" placeholder="Notice version, e.g. v1 Oct 2026" value={f.noticeVersion} onChange={(e) => set({ noticeVersion: e.target.value })} /></Named>
-        <Named label="Date signed"><input className="input" type="date" aria-label="Date signed" max={new Date().toLocaleDateString('en-CA')} value={f.givenOn} onChange={(e) => set({ givenOn: e.target.value })} /></Named>
+        <Named label="Notice version">
+          <input
+            className="input"
+            aria-label="Notice version"
+            placeholder="Notice version, e.g. v1 Oct 2026"
+            value={f.noticeVersion}
+            onChange={(e) => set({ noticeVersion: e.target.value })}
+          />
+        </Named>
+        <Named label="Date signed">
+          <input
+            className="input"
+            type="date"
+            aria-label="Date signed"
+            max={new Date().toLocaleDateString('en-CA')}
+            value={f.givenOn}
+            onChange={(e) => set({ givenOn: e.target.value })}
+          />
+        </Named>
       </div>
       <ProofPicker site={null} refText="PDPA consent" items={proof} onChange={setProof} documentsOnly />
       <ErrorNotice error={act.error} />
@@ -526,10 +745,22 @@ function ConsentForm({ items, onDone }: { items: PdpaRegisterBoard['rows']; onDo
 type BreachCase = PdpaBoard['cases'][number];
 const notRecorded = <span style={{ color: 'var(--crit)' }}>Not recorded</span>;
 const BREACH_COLUMNS: DtColumn<BreachCase>[] = [
-  { id: 'found', label: 'Found', value: (c) => c.breach?.detectedAt, sort: 'date', render: (c) => (c.breach ? dateTimeLabel(c.breach.detectedAt) : '–') },
+  {
+    id: 'found',
+    label: 'Found',
+    value: (c) => c.breach?.detectedAt,
+    sort: 'date',
+    render: (c) => (c.breach ? dateTimeLabel(c.breach.detectedAt) : '–'),
+  },
   { id: 'company', label: 'Company', value: (c) => c.companyName, phone: 'sub' },
   { id: 'title', label: 'What happened', value: (c) => c.title, render: (c) => <strong>{c.title}</strong>, phone: 'title' },
-  { id: 'data', label: 'Data involved', value: (c) => c.breach?.dataKinds, render: (c) => c.breach?.dataKinds || notRecorded, hideBelow: 1200 },
+  {
+    id: 'data',
+    label: 'Data involved',
+    value: (c) => c.breach?.dataKinds,
+    render: (c) => c.breach?.dataKinds || notRecorded,
+    hideBelow: 1200,
+  },
   { id: 'people', label: 'People', value: (c) => c.breach?.affected, sort: 'number' },
   { id: 'cause', label: 'Cause', value: (c) => c.breach?.cause, render: (c) => c.breach?.cause || notRecorded, hideBelow: 1300 },
   {
@@ -537,7 +768,8 @@ const BREACH_COLUMNS: DtColumn<BreachCase>[] = [
     label: 'Commissioner told',
     value: (c) => c.breach?.commissionerAt,
     sort: 'date',
-    render: (c) => (c.breach?.commissionerAt ? dateTimeLabel(c.breach.commissionerAt) : c.clock?.commissionerLate ? 'Late, not told' : 'Not yet'),
+    render: (c) =>
+      c.breach?.commissionerAt ? dateTimeLabel(c.breach.commissionerAt) : c.clock?.commissionerLate ? 'Late, not told' : 'Not yet',
   },
   {
     id: 'subjects',
@@ -552,7 +784,15 @@ const BREACH_COLUMNS: DtColumn<BreachCase>[] = [
   { id: 'keep', label: 'Keep until', value: (c) => c.keepUntil, sort: 'date', hideBelow: 1300 },
 ];
 const BREACH_FILTERS: DtFilter<BreachCase>[] = [
-  { id: 'status', label: 'Status', value: (c) => (c.status === 'closed' ? 'closed' : 'open'), options: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }] },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (c) => (c.status === 'closed' ? 'closed' : 'open'),
+    options: [
+      { value: 'open', label: 'Open' },
+      { value: 'closed', label: 'Closed' },
+    ],
+  },
   { id: 'company', label: 'Company', value: (c) => c.companyName },
 ];
 
@@ -611,8 +851,25 @@ function PaperConsentPanel() {
       <ErrorNotice error={act.error} />
       {d.canSwitch && (
         <div className="hx-form-actions">
-          <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (needed)" value={why} onChange={(e) => setWhy(e.target.value)} style={{ flex: '1 1 220px' }} /></Named>
-          <button className="btn btn-sm" disabled={act.busy || !why.trim()} onClick={() => act.run(() => api.setPaperConsentGate(!d.gateOn, why), d.gateOn ? 'Gate switched off.' : 'Gate switched on.').then((r) => r && (setWhy(''), v.reload()))}>
+          <Named label="Reason">
+            <input
+              className="input"
+              aria-label="Reason"
+              placeholder="Reason (needed)"
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+              style={{ flex: '1 1 220px' }}
+            />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || !why.trim()}
+            onClick={() =>
+              act
+                .run(() => api.setPaperConsentGate(!d.gateOn, why), d.gateOn ? 'Gate switched off.' : 'Gate switched on.')
+                .then((r) => r && (setWhy(''), v.reload()))
+            }
+          >
             {d.gateOn ? 'Switch the gate off' : 'Switch the gate on'}
           </button>
         </div>
@@ -621,11 +878,21 @@ function PaperConsentPanel() {
         <div className="hx-form-grid">
           <label className="field">
             <span className="label">Staff or guard number (never the IC number)</span>
-            <input className="input" aria-label="Staff or guard number" value={f.staffNo ?? ''} onChange={(e) => setF((x) => ({ ...x, staffNo: e.target.value }))} />
+            <input
+              className="input"
+              aria-label="Staff or guard number"
+              value={f.staffNo ?? ''}
+              onChange={(e) => setF((x) => ({ ...x, staffNo: e.target.value }))}
+            />
           </label>
           <label className="field">
             <span className="label">Consented to</span>
-            <Select className="select" aria-label="Consented to" value={f.scope} onChange={(e) => setF((x) => ({ ...x, scope: e.target.value }))}>
+            <Select
+              className="select"
+              aria-label="Consented to"
+              value={f.scope}
+              onChange={(e) => setF((x) => ({ ...x, scope: e.target.value }))}
+            >
               <option value="both">Face and location</option>
               <option value="face">Face only</option>
               <option value="location">Location only</option>
@@ -633,16 +900,33 @@ function PaperConsentPanel() {
           </label>
           <label className="field">
             <span className="label">Date signed</span>
-            <input className="input" type="date" aria-label="Date signed" value={f.signedOn ?? ''} onChange={(e) => setF((x) => ({ ...x, signedOn: e.target.value }))} />
+            <input
+              className="input"
+              type="date"
+              aria-label="Date signed"
+              value={f.signedOn ?? ''}
+              onChange={(e) => setF((x) => ({ ...x, signedOn: e.target.value }))}
+            />
           </label>
           <label className="field">
             <span className="label">Paper reference number</span>
-            <input className="input" aria-label="Paper reference number" value={f.paperRef ?? ''} onChange={(e) => setF((x) => ({ ...x, paperRef: e.target.value }))} />
+            <input
+              className="input"
+              aria-label="Paper reference number"
+              value={f.paperRef ?? ''}
+              onChange={(e) => setF((x) => ({ ...x, paperRef: e.target.value }))}
+            />
           </label>
           <div className="hx-form-actions hx-form-wide">
-          <button className="btn btn-primary btn-sm" disabled={act.busy || !f.staffNo?.trim() || !f.signedOn || !f.paperRef?.trim()} onClick={() => act.run(() => api.recordPaperConsent(f), 'Paper consent recorded.').then((r) => r && (setF({ scope: 'both' }), v.reload()))}>
-            Record paper consent
-          </button>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy || !f.staffNo?.trim() || !f.signedOn || !f.paperRef?.trim()}
+              onClick={() =>
+                act.run(() => api.recordPaperConsent(f), 'Paper consent recorded.').then((r) => r && (setF({ scope: 'both' }), v.reload()))
+              }
+            >
+              Record paper consent
+            </button>
           </div>
         </div>
       )}

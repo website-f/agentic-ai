@@ -17,7 +17,17 @@ const CO = 'co-sasa';
 describe('Part Z duty registers', () => {
   it('Z4/Z5: the company office records, the manager checks with a comment, nobody checks their own, and a checked record is fixed', async () => {
     const { reg } = fresh();
-    const f = { kind: 'factoring', companyId: CO, provider: 'Penyedia T (test)', period: '2026-11', requestedOn: '2026-11-05', invoices: 'INV-T-1, INV-T-2', amount: 5000, stampedBeforePpd: 'yes', status: 'requested' };
+    const f = {
+      kind: 'factoring',
+      companyId: CO,
+      provider: 'Penyedia T (test)',
+      period: '2026-11',
+      requestedOn: '2026-11-05',
+      invoices: 'INV-T-1, INV-T-2',
+      amount: 5000,
+      stampedBeforePpd: 'yes',
+      status: 'requested',
+    };
     await expect(reg('u-pwvsb-hr', 'put', f)).rejects.toBeInstanceOf(AccessDenied);
     await expect(reg('u-ae-sasa', 'put', { ...f, stampedBeforePpd: undefined })).rejects.toThrow(/required/);
     await expect(reg('u-ae-sasa', 'put', { ...f, period: 'Nov' })).rejects.toThrow(/YYYY-MM/);
@@ -27,14 +37,19 @@ describe('Part Z duty registers', () => {
     await expect(reg('u-cm-sasa', 'check', { id: r.id, verdict: 'check', comment: '' })).rejects.toThrow(/comment/);
     await reg('u-cm-sasa', 'check', { id: r.id, verdict: 'return', comment: 'Lampirkan invois (test)' });
     await reg('u-ae-sasa', 'put', { ...f, id: r.id, invoices: 'INV-T-1, INV-T-2, INV-T-3' });
-    const c = (await reg('u-cm-sasa', 'check', { id: r.id, verdict: 'check', comment: 'Disemak (test)' })) as { status: string; d: { checkedBy: string } };
+    const c = (await reg('u-cm-sasa', 'check', { id: r.id, verdict: 'check', comment: 'Disemak (test)' })) as {
+      status: string;
+      d: { checkedBy: string };
+    };
     expect(c.status).toBe('checked');
     await expect(reg('u-ae-sasa', 'put', { ...f, id: r.id })).rejects.toThrow(/checked/);
     // The manager who keeps a record of their own cannot check it.
     const own = (await reg('u-cm-sasa', 'put', { ...f, period: '2026-10' })) as { id: string };
     await expect(reg('u-cm-sasa', 'check', { id: own.id, verdict: 'check', comment: 'ok' })).rejects.toBeInstanceOf(AccessDenied);
     // The board counts it and a periodic register is no longer missing this month.
-    const b = (await reg('u-ae-sasa', 'board', { companyId: CO })) as { registers: { kind: string; rows: number; missing: string | null }[] };
+    const b = (await reg('u-ae-sasa', 'board', { companyId: CO })) as {
+      registers: { kind: string; rows: number; missing: string | null }[];
+    };
     const fac = b.registers.find((x) => x.kind === 'factoring')!;
     expect(fac.rows).toBe(2);
     expect(fac.missing).toBeNull();
@@ -53,7 +68,9 @@ describe('Part Z duty registers', () => {
     await expect(reg('u-cos', 'list', { kind: 'ptptn', companyId: CO })).rejects.toBeInstanceOf(AccessDenied);
     // The FWM blacklist: FWM keeps it, Finance does not see it.
     await reg('u-fwm-ex1', 'put', { kind: 'fwBlacklist', workerRef: 'FW-T-9', reportedOn: '2026-11-10' });
-    await expect(reg('u-fd', 'put', { kind: 'fwBlacklist', workerRef: 'FW-T-9', reportedOn: '2026-11-10' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(reg('u-fd', 'put', { kind: 'fwBlacklist', workerRef: 'FW-T-9', reportedOn: '2026-11-10' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     expect(((await reg('u-fd', 'list', { kind: 'fwBlacklist' })) as { rows: unknown[] }).rows).toHaveLength(0);
   });
 
@@ -64,9 +81,13 @@ describe('Part Z duty registers', () => {
     await expect(reg('u-pwvsb-hr', 'setApprover', { userId: 'u-dcos', reason: 'test' })).rejects.toBeInstanceOf(AccessDenied);
     await reg('u-cos', 'setApprover', { userId: 'u-dcos', reason: 'Pelulus tabung (test)' });
     await expect(reg('u-cos', 'check', { id: r.id, verdict: 'check', comment: 'ok' })).rejects.toBeInstanceOf(AccessDenied);
-    expect(((await reg('u-dcos', 'check', { id: r.id, verdict: 'check', comment: 'Lulus (test)' })) as { status: string }).status).toBe('checked');
+    expect(((await reg('u-dcos', 'check', { id: r.id, verdict: 'check', comment: 'Lulus (test)' })) as { status: string }).status).toBe(
+      'checked',
+    );
     // Kuliah dhuha has no checker: a record is closed on entry.
-    expect(((await reg('u-pwvsb-hr', 'put', { kind: 'kuliahDhuha', heldOn: '2026-11-13', attended: 30 })) as { status: string }).status).toBe('closed');
+    expect(
+      ((await reg('u-pwvsb-hr', 'put', { kind: 'kuliahDhuha', heldOn: '2026-11-13', attended: 30 })) as { status: string }).status,
+    ).toBe('closed');
   });
 
   it('Z10: the rental month sets paid repairs against the checked repair budget, for Asset Management and group leaders only', async () => {
@@ -74,7 +95,12 @@ describe('Part Z duty registers', () => {
     await expect(reg('u-ae-sasa', 'rentalMonth', {})).rejects.toBeInstanceOf(AccessDenied);
     const b = (await reg('u-asset-mm', 'put', { kind: 'repairBudget', period: '2026-11', budget: 3000 })) as { id: string };
     await reg('u-asset-dir', 'check', { id: b.id, verdict: 'check', comment: 'Bajet ok (test)' });
-    const m = (await reg('u-asset-mm', 'rentalMonth', { month: '2026-11' })) as { repairBudget: number; repairPaid: number; over: boolean; homes: number };
+    const m = (await reg('u-asset-mm', 'rentalMonth', { month: '2026-11' })) as {
+      repairBudget: number;
+      repairPaid: number;
+      over: boolean;
+      homes: number;
+    };
     expect(m.repairBudget).toBe(3000);
     expect(m.over).toBe(m.repairPaid > 3000);
     expect(m.homes).toBeGreaterThanOrEqual(0);
@@ -91,16 +117,47 @@ describe('Part Z1/Z2/Z3 on the duty checklists and licences', () => {
   it('Z1: the named checker reviews a duty task, never the person in charge; the layout shows number, window and status', async () => {
     const { svc, gm } = fresh('2026-12-01');
     const SC = `co:${CO}`;
-    await expect(gm('u-cm-sasa', 'dutyAdd', { scope: SC, text: 'Laporan semak (test)', every: 'monthly', fromDay: 1, toDay: 3, picId: 'u-ae-sasa', checkerId: 'u-ae-sasa' })).rejects.toThrow(/self-check/);
-    await expect(gm('u-cm-sasa', 'dutyAdd', { scope: SC, text: 'Laporan semak (test)', every: 'monthly', fromDay: 1, toDay: 3, picId: 'u-ae-sasa', checkerId: 'u-ae-sasa-2' })).rejects.toThrow(/manager or director/);
-    await gm('u-cm-sasa', 'dutyAdd', { scope: SC, text: 'Laporan semak (test)', every: 'monthly', fromDay: 1, toDay: 3, picId: 'u-ae-sasa', checkerId: 'u-gm-sasa' });
+    await expect(
+      gm('u-cm-sasa', 'dutyAdd', {
+        scope: SC,
+        text: 'Laporan semak (test)',
+        every: 'monthly',
+        fromDay: 1,
+        toDay: 3,
+        picId: 'u-ae-sasa',
+        checkerId: 'u-ae-sasa',
+      }),
+    ).rejects.toThrow(/self-check/);
+    await expect(
+      gm('u-cm-sasa', 'dutyAdd', {
+        scope: SC,
+        text: 'Laporan semak (test)',
+        every: 'monthly',
+        fromDay: 1,
+        toDay: 3,
+        picId: 'u-ae-sasa',
+        checkerId: 'u-ae-sasa-2',
+      }),
+    ).rejects.toThrow(/manager or director/);
+    await gm('u-cm-sasa', 'dutyAdd', {
+      scope: SC,
+      text: 'Laporan semak (test)',
+      every: 'monthly',
+      fromDay: 1,
+      toDay: 3,
+      picId: 'u-ae-sasa',
+      checkerId: 'u-gm-sasa',
+    });
     const ae = await svc.user('u-ae-sasa');
     const w = (await svc.myWork(ae)) as { open: { id: string; title: string }[] };
     const t = w.open.find((x) => x.title === 'Laporan semak (test)')!;
     await svc.workTaskDone(ae, t.id, { note: 'Siap (test)', ref: 'fail (test)' });
     await expect(svc.workTaskReview(ae, t.id, true, 'ok')).rejects.toBeInstanceOf(AccessDenied);
     await svc.workTaskReview(await svc.user('u-gm-sasa'), t.id, true, 'Disemak (test)');
-    const d = (await gm('u-cm-sasa', 'duties', { scope: SC })) as { lines: { no: number; text: string; status: string; checkerName: string | null; window: string }[]; calendar: { items: unknown[] } };
+    const d = (await gm('u-cm-sasa', 'duties', { scope: SC })) as {
+      lines: { no: number; text: string; status: string; checkerName: string | null; window: string }[];
+      calendar: { items: unknown[] };
+    };
     const line = d.lines.find((x) => x.text === 'Laporan semak (test)')!;
     expect(line.no).toBe(1);
     expect(line.status).toBe('disemak');
@@ -110,10 +167,20 @@ describe('Part Z1/Z2/Z3 on the duty checklists and licences', () => {
 
   it('Z2: Unit HR or the Director Office changes the group calendar with a reason', async () => {
     const { gm } = fresh();
-    await expect(gm('u-ae-sasa', 'setCalendar', { items: [{ text: 'Gaji', fromDay: 7, toDay: 7 }], reason: 'test' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      gm('u-ae-sasa', 'setCalendar', { items: [{ text: 'Gaji', fromDay: 7, toDay: 7 }], reason: 'test' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await expect(gm('u-pwvsb-hr', 'setCalendar', { items: [{ text: 'Gaji', fromDay: 7, toDay: 7 }] })).rejects.toThrow(/why/);
-    await expect(gm('u-pwvsb-hr', 'setCalendar', { items: [{ text: 'Baki', every: 'weekly' }], reason: 'Ubah (test)' })).rejects.toThrow(/weekday/);
-    const c = (await gm('u-pwvsb-doa', 'setCalendar', { items: [{ text: 'Gaji', fromDay: 7, toDay: 7 }, { text: 'Baki', every: 'weekly', weekday: 4 }], reason: 'Ubah (test)' })) as { items: { text: string }[]; reason: string };
+    await expect(gm('u-pwvsb-hr', 'setCalendar', { items: [{ text: 'Baki', every: 'weekly' }], reason: 'Ubah (test)' })).rejects.toThrow(
+      /weekday/,
+    );
+    const c = (await gm('u-pwvsb-doa', 'setCalendar', {
+      items: [
+        { text: 'Gaji', fromDay: 7, toDay: 7 },
+        { text: 'Baki', every: 'weekly', weekday: 4 },
+      ],
+      reason: 'Ubah (test)',
+    })) as { items: { text: string }[]; reason: string };
     expect(c.items.map((x) => x.text)).toEqual(['Gaji', 'Baki']);
     expect(c.reason).toBe('Ubah (test)');
     expect(((await gm('u-ae-sasa', 'calendar')) as { items: unknown[] }).items).toHaveLength(2);

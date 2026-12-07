@@ -46,11 +46,32 @@ export function branchSplit(a: BranchAgreement | null, s: Pick<BranchSettlement,
   if (a.model === 'B') {
     if (a.managerSalary == null) return none;
     // The manager is paid a salary through payroll; the company keeps the branch result.
-    return { model: a.model, pct: null, costs, net, companyShare: net, managerShare: 0, shortfall: 0, missingTerm: false, lossMonth: net < 0 };
+    return {
+      model: a.model,
+      pct: null,
+      costs,
+      net,
+      companyShare: net,
+      managerShare: 0,
+      shortfall: 0,
+      missingTerm: false,
+      lossMonth: net < 0,
+    };
   }
   const pct = a.companyNetProfitSharePct;
   if (pct == null || !(pct >= 0 && pct <= 100)) return none;
-  if (net < 0) return { model: a.model, pct, costs, net, companyShare: net, managerShare: 0, shortfall: 0, missingTerm: false, lossMonth: true };
+  if (net < 0)
+    return { model: a.model, pct, costs, net, companyShare: net, managerShare: 0, shortfall: 0, missingTerm: false, lossMonth: true };
   const companyShare = r2((net * pct) / 100);
-  return { model: a.model, pct, costs, net, companyShare, managerShare: r2(net - companyShare), shortfall: 0, missingTerm: false, lossMonth: false };
+  return {
+    model: a.model,
+    pct,
+    costs,
+    net,
+    companyShare,
+    managerShare: r2(net - companyShare),
+    shortfall: 0,
+    missingTerm: false,
+    lossMonth: false,
+  };
 }

@@ -48,30 +48,56 @@ describe('ACT fraud anomalies and investigations (masterplan item 241)', () => {
     const board = await svc.actBoard(aud1);
     const key = board.anomalies.find((r) => r.key === 'duplicate_claim')!.items[0].key;
     // Enforcement does not open investigations; an Auditor opens one for their own team.
-    await expect(svc.openActInvestigation(enf1, { title: 'Duplicate claim', anomalyKey: key, note: 'From the anomaly list' })).rejects.toThrow(/the ACT Manager or an ACT Auditor/);
+    await expect(
+      svc.openActInvestigation(enf1, { title: 'Duplicate claim', anomalyKey: key, note: 'From the anomaly list' }),
+    ).rejects.toThrow(/the ACT Manager or an ACT Auditor/);
     const row = await svc.openActInvestigation(aud1, { title: 'Duplicate claim', anomalyKey: key, note: 'From the anomaly list' });
     expect(row.team).toBe(1);
-    await expect(svc.openActInvestigation(dir, { title: 'Again', anomalyKey: key, note: 'Same anomaly' })).rejects.toThrow(/already covers/);
+    await expect(svc.openActInvestigation(dir, { title: 'Again', anomalyKey: key, note: 'Same anomaly' })).rejects.toThrow(
+      /already covers/,
+    );
     // Not ACT, or the other team: refused with a plain reason.
-    await expect(svc.addActEvidence(await svc.user('u-fauzan'), row.id, { name: 'x.pdf', data: file('x'), source: 'HR' })).rejects.toThrow(/ACT only/);
+    await expect(svc.addActEvidence(await svc.user('u-fauzan'), row.id, { name: 'x.pdf', data: file('x'), source: 'HR' })).rejects.toThrow(
+      /ACT only/,
+    );
     await expect(svc.addActEvidence(aud2, row.id, { name: 'x.pdf', data: file('x'), source: 'HR' })).rejects.toThrow(/Team 1/);
     expect((await svc.actBoard(aud2)).investigations.some((i) => i.id === row.id)).toBe(false);
     // The other team sees that someone is looking, not which file.
     const other = (await svc.actBoard(aud2)).anomalies.flatMap((r) => r.items).find((i) => i.key === key)!;
     expect(other.investigation).toEqual({ id: null, ref: 'Under investigation', state: 'open' });
     // Evidence: hash computed by the server, the same file refused twice, no data in the board list.
-    const ev = await svc.addActEvidence(enf1, row.id, { name: 'Receipt copy.pdf', data: file('receipt'), source: 'Copy from the HR claim file' });
+    const ev = await svc.addActEvidence(enf1, row.id, {
+      name: 'Receipt copy.pdf',
+      data: file('receipt'),
+      source: 'Copy from the HR claim file',
+    });
     expect(ev.sha256).toMatch(/^[0-9a-f]{64}$/);
-    await expect(svc.addActEvidence(aud1, row.id, { name: 'Same.pdf', data: file('receipt'), source: 'Again' })).rejects.toThrow(/already in/);
+    await expect(svc.addActEvidence(aud1, row.id, { name: 'Same.pdf', data: file('receipt'), source: 'Again' })).rejects.toThrow(
+      /already in/,
+    );
     const listed = (await svc.actBoard(dir)).investigations.find((i) => i.id === row.id)!;
     expect('data' in listed.evidence[0]).toBe(false);
     const seen = await svc.actEvidence(dir, row.id, ev.id);
     expect(seen.intact).toBe(true);
     // Only the Director closes, with a reason; a referral names where it goes; then nothing more can be added.
-    await expect(svc.actInvestigationStep(aud1, row.id, { action: 'close', outcome: 'referred', text: 'Two claims for one receipt', referredTo: 'HR' })).rejects.toThrow(/Only the ACT Director/);
-    await expect(svc.actInvestigationStep(dir, row.id, { action: 'close', outcome: 'referred', text: 'Two claims for one receipt' })).rejects.toThrow(/who it is referred/);
+    await expect(
+      svc.actInvestigationStep(aud1, row.id, {
+        action: 'close',
+        outcome: 'referred',
+        text: 'Two claims for one receipt',
+        referredTo: 'HR',
+      }),
+    ).rejects.toThrow(/Only the ACT Director/);
+    await expect(
+      svc.actInvestigationStep(dir, row.id, { action: 'close', outcome: 'referred', text: 'Two claims for one receipt' }),
+    ).rejects.toThrow(/who it is referred/);
     await svc.actInvestigationStep(aud1, row.id, { action: 'note', text: 'Claimant interviewed; says it was a resubmission.' });
-    const closed = await svc.actInvestigationStep(dir, row.id, { action: 'close', outcome: 'referred', text: 'Two claims paid for one receipt', referredTo: 'HR' });
+    const closed = await svc.actInvestigationStep(dir, row.id, {
+      action: 'close',
+      outcome: 'referred',
+      text: 'Two claims paid for one receipt',
+      referredTo: 'HR',
+    });
     expect(closed.investigation!.state).toBe('closed');
     await expect(svc.addActEvidence(dir, row.id, { name: 'late.pdf', data: file('late'), source: 'HR' })).rejects.toThrow(/closed/);
     const custody = closed.investigation!.custody.map((c) => c.action);
@@ -131,21 +157,33 @@ describe('ACT fraud anomalies and investigations (masterplan item 241)', () => {
     const dir = await svc.user('u-audit');
     const row = await svc.openActInvestigation(dir, { title: 'Hash check', team: 2, note: 'Synthetic hash test' });
     const raw = Buffer.from('%PDF-1.4 same bytes');
-    const ev = await svc.addActEvidence(dir, row.id, { name: 'One.pdf', data: `data:application/pdf;base64,${raw.toString('base64')}`, source: 'Finance file' });
+    const ev = await svc.addActEvidence(dir, row.id, {
+      name: 'One.pdf',
+      data: `data:application/pdf;base64,${raw.toString('base64')}`,
+      source: 'Finance file',
+    });
     const { createHash } = await import('node:crypto');
     expect(ev.sha256).toBe(createHash('sha256').update(raw).digest('hex'));
     expect(ev.bytes).toBe(raw.length);
     await expect(
-      svc.addActEvidence(dir, row.id, { name: 'One.bin', data: `data:application/octet-stream;base64,${raw.toString('base64')}`, source: 'Same file, other label' }),
+      svc.addActEvidence(dir, row.id, {
+        name: 'One.bin',
+        data: `data:application/octet-stream;base64,${raw.toString('base64')}`,
+        source: 'Same file, other label',
+      }),
     ).rejects.toThrow(/already in/);
-    await expect(svc.addActEvidence(dir, row.id, { name: 'Bad.pdf', data: 'data:application/pdf;base64,abc', source: 'Broken' })).rejects.toThrow(/Attach the file/);
+    await expect(
+      svc.addActEvidence(dir, row.id, { name: 'Bad.pdf', data: 'data:application/pdf;base64,abc', source: 'Broken' }),
+    ).rejects.toThrow(/Attach the file/);
   });
 
   it('gives two investigations opened at once different numbers', async () => {
     const { ds, svc } = fresh();
     plant(ds);
     const dir = await svc.user('u-audit');
-    const rows = await Promise.all([1, 2, 3].map((n) => svc.openActInvestigation(dir, { title: `Parallel ${n}`, team: 1, note: 'Synthetic race test' })));
+    const rows = await Promise.all(
+      [1, 2, 3].map((n) => svc.openActInvestigation(dir, { title: `Parallel ${n}`, team: 1, note: 'Synthetic race test' })),
+    );
     expect(new Set(rows.map((r) => r.investigation!.ref)).size).toBe(3);
     expect(new Set(rows.map((r) => r.id)).size).toBe(3);
   });

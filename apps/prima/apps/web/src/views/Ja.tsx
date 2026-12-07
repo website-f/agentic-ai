@@ -7,7 +7,7 @@ import { Chip, ErrorNotice, Loading, Sev, dateLabel, dateTimeLabel, useLoad, typ
 import { DataTable, type DtColumn } from '../DataTable';
 import '../styles/biz.css';
 import { takeScreenTab } from '../screenTarget';
-
+import { rm } from '../money';
 
 /**
  * JA Group app data (Fauzan, 26 Oct 2026). Guards and officers stay on the JA Group app, which runs their payroll,
@@ -17,7 +17,13 @@ import { takeScreenTab } from '../screenTarget';
 
 type Tab = 'feed' | 'payroll' | 'worker' | 'incident' | 'guard';
 
-const DATASET: Record<JaBoard['datasets'][number], string> = { payroll: 'Payroll', worker: 'Foreign workers', incident: 'Incidents', guard: 'Guards', paySummary: 'Guard pay' };
+const DATASET: Record<JaBoard['datasets'][number], string> = {
+  payroll: 'Payroll',
+  worker: 'Foreign workers',
+  incident: 'Incidents',
+  guard: 'Guards',
+  paySummary: 'Guard pay',
+};
 const PAY: Record<JaBoard['payroll'][number]['status'], [Tone, string]> = {
   draft: ['neutral', 'Draft'],
   approved: ['warn', 'Approved, not paid'],
@@ -31,7 +37,6 @@ const PAPER: Record<JaBoard['papers'][number]['paper'], string> = {
   SPIKPA: 'SPIKPA',
   KDN_LETTER: 'KDN letter',
 };
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export function JaView() {
   const { data, error } = useLoad(() => api.jaBoard(), []);
@@ -48,7 +53,10 @@ export function JaView() {
         <Loading what="JA Group app data" />
       </div>
     );
-  const tabs: Tab[] = [...(data.syncs.length || data.datasets.length > 1 ? (['feed'] as Tab[]) : []), ...data.datasets.filter((d): d is Exclude<typeof d, 'paySummary'> => d !== 'paySummary')];
+  const tabs: Tab[] = [
+    ...(data.syncs.length || data.datasets.length > 1 ? (['feed'] as Tab[]) : []),
+    ...data.datasets.filter((d): d is Exclude<typeof d, 'paySummary'> => d !== 'paySummary'),
+  ];
   const current = tab && tabs.includes(tab) ? tab : tabs[0];
   const stale = data.feeds.flatMap((f) => f.companies.filter((c) => c.state !== 'ok'));
   const openBig = data.incidents.filter((i) => i.status === 'open' && (i.severity === 'P1' || i.severity === 'P2')).length;
@@ -61,7 +69,8 @@ export function JaView() {
         sub={`Guards and officers use the JA Group app. Their payroll, foreign worker papers and incidents come here from its feed, read-only. A company with no data for over ${data.rule.staleHours} hours shows as unknown. Nothing is added or changed here: correct a record in the JA Group app and it arrives with the next feed.`}
       >
         <p className="notice" data-tone="info">
-          Preview with test data: the JA feed is not live yet, so Prima&apos;s own foreign worker, incident, pay and hostel screens stay on until it is.
+          Preview with test data: the JA feed is not live yet, so Prima&apos;s own foreign worker, incident, pay and hostel screens stay on
+          until it is.
         </p>
       </PageHead>
       <Stats>
@@ -94,7 +103,14 @@ export function JaView() {
           />
         )}
         {data.datasets.includes('incident') && (
-          <Stat label="Open P1 or P2" value={openBig} tone={openBig ? 'crit' : 'ok'} note="Serious incidents still open" icon={<SirenIcon size={16} />} onClick={go('incident')} />
+          <Stat
+            label="Open P1 or P2"
+            value={openBig}
+            tone={openBig ? 'crit' : 'ok'}
+            note="Serious incidents still open"
+            icon={<SirenIcon size={16} />}
+            onClick={go('incident')}
+          />
         )}
         {data.datasets.includes('guard') && (
           <Stat
@@ -107,7 +123,14 @@ export function JaView() {
           />
         )}
         {data.datasets.includes('guard') && data.belowMinimumWage.length > 0 && (
-          <Stat label="Below minimum wage" value={data.belowMinimumWage.length} tone="crit" note="Basic pay in JA" icon={<WarningIcon size={16} />} onClick={go('guard')} />
+          <Stat
+            label="Below minimum wage"
+            value={data.belowMinimumWage.length}
+            tone="crit"
+            note="Basic pay in JA"
+            icon={<WarningIcon size={16} />}
+            onClick={go('guard')}
+          />
         )}
       </Stats>
       {tabs.length > 1 && (
@@ -167,7 +190,15 @@ function FeedPanel({ data }: { data: JaBoard }) {
             columns={SYNC_COLUMNS}
             filters={[
               { id: 'dataset', label: 'Dataset', value: (s) => s.dataset, optionLabel: (k) => DATASET[k as Dataset] ?? k },
-              { id: 'refused', label: 'Refused', value: (s) => (s.rejected.length ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Some refused' }, { value: 'no', label: 'All kept' }] },
+              {
+                id: 'refused',
+                label: 'Refused',
+                value: (s) => (s.rejected.length ? 'yes' : 'no'),
+                options: [
+                  { value: 'yes', label: 'Some refused' },
+                  { value: 'no', label: 'All kept' },
+                ],
+              },
             ]}
             searchText={(s) => s.rejected.map((r) => `${r.externalId} ${r.reason}`).join(' ')}
             rowTone={(s) => (s.rejected.length ? 'warn' : undefined)}
@@ -181,7 +212,14 @@ function FeedPanel({ data }: { data: JaBoard }) {
 type Dataset = JaBoard['datasets'][number];
 /** P107: the JA app's deliveries as a table. */
 const SYNC_COLUMNS: DtColumn<JaBoard['syncs'][number]>[] = [
-  { id: 'dataset', label: 'Dataset', value: (s) => DATASET[s.dataset], translate: true, render: (s) => <strong>{DATASET[s.dataset]}</strong>, phone: 'title' },
+  {
+    id: 'dataset',
+    label: 'Dataset',
+    value: (s) => DATASET[s.dataset],
+    translate: true,
+    render: (s) => <strong>{DATASET[s.dataset]}</strong>,
+    phone: 'title',
+  },
   { id: 'at', label: 'Received', value: (s) => s.at, sort: 'date', render: (s) => dateTimeLabel(s.at), phone: 'sub' },
   {
     id: 'kept',
@@ -256,7 +294,15 @@ function PayrollPanel({ data }: { data: JaBoard }) {
           filters={[
             { id: 'period', label: 'Month', value: (p) => p.period },
             { id: 'company', label: 'Company', value: (p) => p.companyName },
-            { id: 'status', label: 'Status', value: (p) => (p.late ? 'late' : p.status), options: [{ value: 'late', label: `Not paid by the ${data.rule.payrollByDay}th` }, ...Object.entries(PAY).map(([k, [, l]]) => ({ value: k, label: l }))] },
+            {
+              id: 'status',
+              label: 'Status',
+              value: (p) => (p.late ? 'late' : p.status),
+              options: [
+                { value: 'late', label: `Not paid by the ${data.rule.payrollByDay}th` },
+                ...Object.entries(PAY).map(([k, [, l]]) => ({ value: k, label: l })),
+              ],
+            },
           ]}
           rowTone={(p) => (p.late ? 'crit' : undefined)}
         />
@@ -298,7 +344,15 @@ function PapersPanel({ data }: { data: JaBoard }) {
           { id: 'paper', label: 'Paper', value: (p) => p.paper, optionLabel: (k) => PAPER[k as PaperRow['paper']] ?? k },
           { id: 'company', label: 'Company', value: (p) => p.companyName },
           { id: 'status', label: 'Status', value: (p) => p.status.replace('_', ' ') },
-          { id: 'feed', label: 'Feed', value: (p) => (p.stale ? 'late' : 'current'), options: [{ value: 'late', label: 'Unknown, feed late' }, { value: 'current', label: 'Current' }] },
+          {
+            id: 'feed',
+            label: 'Feed',
+            value: (p) => (p.stale ? 'late' : 'current'),
+            options: [
+              { value: 'late', label: 'Unknown, feed late' },
+              { value: 'current', label: 'Current' },
+            ],
+          },
         ]}
         searchText={(p) => p.staffNo}
         rowTone={(p) => (!p.stale && (p.daysLeft == null || p.daysLeft <= 7) ? 'crit' : undefined)}
@@ -324,7 +378,13 @@ const PAPER_COLUMNS: DtColumn<PaperRow>[] = [
   },
   { id: 'company', label: 'Company', value: (p) => p.companyName, phone: 'sub' },
   { id: 'paper', label: 'Paper', value: (p) => PAPER[p.paper], translate: true },
-  { id: 'expires', label: 'Expires', value: (p) => p.expiresOn ?? '', sort: 'date', render: (p) => (p.expiresOn ? dateLabel(p.expiresOn) : <span className="muted small">no expiry date on record</span>) },
+  {
+    id: 'expires',
+    label: 'Expires',
+    value: (p) => p.expiresOn ?? '',
+    sort: 'date',
+    render: (p) => (p.expiresOn ? dateLabel(p.expiresOn) : <span className="muted small">no expiry date on record</span>),
+  },
   { id: 'status', label: 'Status', value: (p) => p.status.replace('_', ' '), translate: true, hideBelow: 1100 },
   {
     id: 'left',
@@ -336,14 +396,20 @@ const PAPER_COLUMNS: DtColumn<PaperRow>[] = [
       p.stale ? (
         <Chip tone="unknown">Unknown, feed late</Chip>
       ) : (
-        <Chip tone={p.daysLeft == null || p.daysLeft <= 7 ? 'crit' : 'warn'}>{p.daysLeft == null ? 'No date' : p.daysLeft < 0 ? `${-p.daysLeft} days expired` : `${p.daysLeft} days left`}</Chip>
+        <Chip tone={p.daysLeft == null || p.daysLeft <= 7 ? 'crit' : 'warn'}>
+          {p.daysLeft == null ? 'No date' : p.daysLeft < 0 ? `${-p.daysLeft} days expired` : `${p.daysLeft} days left`}
+        </Chip>
       ),
   },
 ];
 
 function IncidentsPanel({ data }: { data: JaBoard }) {
   return (
-    <Card title="Incidents from the JA app" sub="Reported, escalated and closed in the JA app" actions={<span className="bz-count">{data.incidents.length}</span>}>
+    <Card
+      title="Incidents from the JA app"
+      sub="Reported, escalated and closed in the JA app"
+      actions={<span className="bz-count">{data.incidents.length}</span>}
+    >
       <DataTable
         label="Incidents from the JA app"
         stateKey="it.ja.incidents"
@@ -352,7 +418,15 @@ function IncidentsPanel({ data }: { data: JaBoard }) {
         columns={INCIDENT_COLUMNS}
         filters={[
           { id: 'severity', label: 'Severity', value: (i) => i.severity },
-          { id: 'status', label: 'Status', value: (i) => i.status, options: [{ value: 'open', label: 'Open' }, { value: 'closed', label: 'Closed' }] },
+          {
+            id: 'status',
+            label: 'Status',
+            value: (i) => i.status,
+            options: [
+              { value: 'open', label: 'Open' },
+              { value: 'closed', label: 'Closed' },
+            ],
+          },
           { id: 'company', label: 'Company', value: (i) => i.companyName },
           { id: 'category', label: 'Category', value: (i) => i.category },
         ]}
@@ -372,7 +446,9 @@ const INCIDENT_COLUMNS: DtColumn<JaBoard['incidents'][number]>[] = [
     render: (i) => (
       <span>
         <strong>{i.category}</strong>
-        <span className="small" style={{ display: 'block' }}>{i.summary}</span>
+        <span className="small" style={{ display: 'block' }}>
+          {i.summary}
+        </span>
       </span>
     ),
     phone: 'title',
@@ -380,7 +456,13 @@ const INCIDENT_COLUMNS: DtColumn<JaBoard['incidents'][number]>[] = [
   { id: 'severity', label: 'Severity', value: (i) => i.severity, render: (i) => <Sev s={i.severity} /> },
   { id: 'company', label: 'Company', value: (i) => `${i.companyName}${i.siteCode ? ` · ${i.siteCode}` : ''}`, phone: 'sub' },
   { id: 'at', label: 'When', value: (i) => i.occurredAt, sort: 'date', render: (i) => dateTimeLabel(i.occurredAt) },
-  { id: 'status', label: 'Status', value: (i) => (i.status === 'open' ? 'Open' : 'Closed'), translate: true, render: (i) => <Chip tone={i.status === 'open' ? 'warn' : 'ok'}>{i.status === 'open' ? 'Open' : 'Closed'}</Chip> },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (i) => (i.status === 'open' ? 'Open' : 'Closed'),
+    translate: true,
+    render: (i) => <Chip tone={i.status === 'open' ? 'warn' : 'ok'}>{i.status === 'open' ? 'Open' : 'Closed'}</Chip>,
+  },
 ];
 
 /**
@@ -462,14 +544,36 @@ function GuardsPanel({ data }: { data: JaBoard }) {
           rows={data.guards}
           rowKey={(g) => g.companyId}
           columns={[
-            { id: 'company', label: 'Company', value: (g) => g.companyName, render: (g) => <strong>{g.companyName}</strong>, phone: 'title' },
+            {
+              id: 'company',
+              label: 'Company',
+              value: (g) => g.companyName,
+              render: (g) => <strong>{g.companyName}</strong>,
+              phone: 'title',
+            },
             { id: 'active', label: 'Active', value: (g) => g.active, sort: 'number' },
             { id: 'suspended', label: 'Suspended', value: (g) => g.suspended, sort: 'number' },
             { id: 'left', label: 'Left', value: (g) => g.left, sort: 'number' },
             { id: 'foreign', label: 'Foreign', value: (g) => g.foreign, sort: 'number' },
-            { id: 'feed', label: 'Feed', value: (g) => (g.stale ? 'feed late' : 'Current'), translate: true, render: (g) => (g.stale ? <Chip tone="unknown">feed late</Chip> : <Chip tone="ok">Current</Chip>) },
+            {
+              id: 'feed',
+              label: 'Feed',
+              value: (g) => (g.stale ? 'feed late' : 'Current'),
+              translate: true,
+              render: (g) => (g.stale ? <Chip tone="unknown">feed late</Chip> : <Chip tone="ok">Current</Chip>),
+            },
           ]}
-          filters={[{ id: 'feed', label: 'Feed', value: (g) => (g.stale ? 'late' : 'current'), options: [{ value: 'late', label: 'feed late' }, { value: 'current', label: 'Current' }] }]}
+          filters={[
+            {
+              id: 'feed',
+              label: 'Feed',
+              value: (g) => (g.stale ? 'late' : 'current'),
+              options: [
+                { value: 'late', label: 'feed late' },
+                { value: 'current', label: 'Current' },
+              ],
+            },
+          ]}
           empty={<Empty title="No guard records received yet." />}
         />
       </Card>

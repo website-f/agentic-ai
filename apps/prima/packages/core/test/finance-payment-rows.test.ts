@@ -17,7 +17,15 @@ describe('B3: Finance payments in their own table', () => {
     // Nothing moved yet: the old payments still read through the wrapper.
     const desk0 = await svc.finance.desk(fd);
     expect(desk0.companies.find((c) => c.companyId === T1)!.payments.map((p) => p.id)).toEqual(before);
-    const p = await svc.finance.createPayment(de, T1, { payeeId: 'payee-pwvsb-001', purpose: 'UAT stationery', amount: 99.5, dueOn: '2026-12-01', bankId: f.banks[0].id, sqlRef: 'PI-B3-1', evidence: ['inv.pdf'] });
+    const p = await svc.finance.createPayment(de, T1, {
+      payeeId: 'payee-pwvsb-001',
+      purpose: 'UAT stationery',
+      amount: 99.5,
+      dueOn: '2026-12-01',
+      bankId: f.banks[0].id,
+      sqlRef: 'PI-B3-1',
+      evidence: ['inv.pdf'],
+    });
     // Every payment of the company is now a row of its own, in order; the status row holds none.
     expect(ds.finStatus.find((x) => x.companyId === T1)!.payments).toEqual([]);
     const rows = ds.finPayments.filter((r) => r.companyId === T1).sort((a, b) => a.seq - b.seq);

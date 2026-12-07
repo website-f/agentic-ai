@@ -58,17 +58,32 @@ function common(values: number[], tol: number): LearntFigure | null {
 }
 
 export function learnJaPay(lines: JaPayLearnLine[]): JaPayProposal {
-  const basic = common(lines.filter((l) => l.basic > 0).map((l) => l.basic), 1);
+  const basic = common(
+    lines.filter((l) => l.basic > 0).map((l) => l.basic),
+    1,
+  );
   const withOt = lines.filter((l) => l.otHours > 0 && l.otPay > 0);
-  const otRate = common(withOt.map((l) => l.otPay / l.otHours), 0.05);
-  const allowances = common(lines.map((l) => l.allowances), 1);
+  const otRate = common(
+    withOt.map((l) => l.otPay / l.otHours),
+    0.05,
+  );
+  const allowances = common(
+    lines.map((l) => l.allowances),
+    1,
+  );
   const outliers: JaPayProposal['outliers'] = [];
   for (const l of lines) {
     const why: string[] = [];
     if (basic && Math.abs(l.basic - basic.value) > 1)
-      why.push(l.basic < basic.value ? `basic RM${l.basic.toFixed(2)}, less than RM${basic.value.toFixed(2)} (part month or unpaid days?)` : `basic RM${l.basic.toFixed(2)}, more than RM${basic.value.toFixed(2)}`);
-    if (otRate && l.otHours > 0 && l.otPay > 0 && Math.abs(l.otPay / l.otHours - otRate.value) > 0.05) why.push(`overtime RM${r2(l.otPay / l.otHours).toFixed(2)} an hour, not RM${otRate.value.toFixed(2)}`);
-    if (allowances && Math.abs(l.allowances - allowances.value) > 1) why.push(`allowances RM${l.allowances.toFixed(2)}, not RM${allowances.value.toFixed(2)}`);
+      why.push(
+        l.basic < basic.value
+          ? `basic RM${l.basic.toFixed(2)}, less than RM${basic.value.toFixed(2)} (part month or unpaid days?)`
+          : `basic RM${l.basic.toFixed(2)}, more than RM${basic.value.toFixed(2)}`,
+      );
+    if (otRate && l.otHours > 0 && l.otPay > 0 && Math.abs(l.otPay / l.otHours - otRate.value) > 0.05)
+      why.push(`overtime RM${r2(l.otPay / l.otHours).toFixed(2)} an hour, not RM${otRate.value.toFixed(2)}`);
+    if (allowances && Math.abs(l.allowances - allowances.value) > 1)
+      why.push(`allowances RM${l.allowances.toFixed(2)}, not RM${allowances.value.toFixed(2)}`);
     if (why.length) outliers.push({ staffNo: l.staffNo, name: l.name, why });
   }
   return { guards: lines.length, basic, otRate, allowances, outliers: outliers.sort((a, b) => a.staffNo.localeCompare(b.staffNo)) };
@@ -89,11 +104,14 @@ export const formulaAllowances = (a: PayFormulaAmounts) => r2(a.fixedAllowances.
 export function learntVsFormula(p: JaPayProposal, a: PayFormulaAmounts | null, divisor = ORP_DIVISOR): string[] {
   if (!a) return ['No pay formula is set for this site yet.'];
   const out: string[] = [];
-  if (p.basic && Math.abs(p.basic.value - a.basicMonthly) > 1) out.push(`JA pays basic RM${p.basic.value.toFixed(2)}; the formula has RM${a.basicMonthly.toFixed(2)}.`);
+  if (p.basic && Math.abs(p.basic.value - a.basicMonthly) > 1)
+    out.push(`JA pays basic RM${p.basic.value.toFixed(2)}; the formula has RM${a.basicMonthly.toFixed(2)}.`);
   const rate = formulaOtRate(a, divisor);
-  if (p.otRate && Math.abs(p.otRate.value - rate) > 0.05) out.push(`JA pays overtime at RM${p.otRate.value.toFixed(2)} an hour; the formula works out RM${rate.toFixed(2)}.`);
+  if (p.otRate && Math.abs(p.otRate.value - rate) > 0.05)
+    out.push(`JA pays overtime at RM${p.otRate.value.toFixed(2)} an hour; the formula works out RM${rate.toFixed(2)}.`);
   const allow = formulaAllowances(a);
-  if (p.allowances && Math.abs(p.allowances.value - allow) > 1) out.push(`JA pays allowances of RM${p.allowances.value.toFixed(2)}; the formula has RM${allow.toFixed(2)}.`);
+  if (p.allowances && Math.abs(p.allowances.value - allow) > 1)
+    out.push(`JA pays allowances of RM${p.allowances.value.toFixed(2)}; the formula has RM${allow.toFixed(2)}.`);
   return out;
 }
 
@@ -102,12 +120,14 @@ export function learntChanges(now: JaPayProposal, before: JaPayProposal | null):
   if (!before) return [];
   const out: string[] = [];
   const cmp = (label: string, a: LearntFigure | null, b: LearntFigure | null, tol: number, unit = '') => {
-    if (a && b && Math.abs(a.value - b.value) > tol) out.push(`${label} RM${b.value.toFixed(2)}${unit} last month, RM${a.value.toFixed(2)}${unit} now.`);
+    if (a && b && Math.abs(a.value - b.value) > tol)
+      out.push(`${label} RM${b.value.toFixed(2)}${unit} last month, RM${a.value.toFixed(2)}${unit} now.`);
   };
   cmp('Basic', now.basic, before.basic, 1);
   cmp('Overtime', now.otRate, before.otRate, 0.05, ' an hour');
   cmp('Allowances', now.allowances, before.allowances, 1);
-  if (before.guards && Math.abs(now.guards - before.guards) / before.guards >= 0.2) out.push(`${before.guards} guards last month, ${now.guards} now.`);
+  if (before.guards && Math.abs(now.guards - before.guards) / before.guards >= 0.2)
+    out.push(`${before.guards} guards last month, ${now.guards} now.`);
   return out;
 }
 
@@ -116,7 +136,11 @@ export function learntChanges(now: JaPayProposal, before: JaPayProposal | null):
  * the learnt overtime rate as a fixed base when it is above the statutory rate, and the learnt allowances as one line
  * when they differ. A learnt overtime rate below the statutory one is not used: the law's rate is paid.
  */
-export function amountsFromLearnt(base: PayFormulaAmounts, p: JaPayProposal, divisor = ORP_DIVISOR): { amounts: PayFormulaAmounts; notes: string[] } {
+export function amountsFromLearnt(
+  base: PayFormulaAmounts,
+  p: JaPayProposal,
+  divisor = ORP_DIVISOR,
+): { amounts: PayFormulaAmounts; notes: string[] } {
   const a: PayFormulaAmounts = { ...base, fixedAllowances: base.fixedAllowances.map((x) => ({ ...x })) };
   const notes: string[] = [];
   if (p.basic) a.basicMonthly = p.basic.value;
@@ -128,7 +152,10 @@ export function amountsFromLearnt(base: PayFormulaAmounts, p: JaPayProposal, div
     } else {
       a.otRateBase = 'statutory';
       delete a.otFixedBase;
-      if (p.otRate.value < statutory - 0.05) notes.push(`JA's overtime rate RM${p.otRate.value.toFixed(2)} an hour is below the law's RM${statutory.toFixed(2)}; the formula pays the law's rate.`);
+      if (p.otRate.value < statutory - 0.05)
+        notes.push(
+          `JA's overtime rate RM${p.otRate.value.toFixed(2)} an hour is below the law's RM${statutory.toFixed(2)}; the formula pays the law's rate.`,
+        );
     }
   } else notes.push("JA's file gives no overtime hours, so the overtime rate stays as the formula has it.");
   if (p.allowances && Math.abs(p.allowances.value - formulaAllowances(a)) > 1)

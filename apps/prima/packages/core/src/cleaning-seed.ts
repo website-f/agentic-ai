@@ -1,18 +1,17 @@
-import { kpmSchoolAreas } from "./cleaning";
-import { kpmSchoolStock } from "./cleaning";
-import { kpmWeek } from "./cleaning";
-import { planCleaningDay } from "./cleaning";
-import { planPeople } from "./cleaning";
-import type { CleaningSite } from "./cleaning";
-import type { CleaningStockEntry } from "./cleaning";
-import { addDays } from "./time";
-import { fromMs } from "./time";
-import { toMs } from "./time";
-import { weekday } from "./time";
-import type { Dataset } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-
+import { kpmSchoolAreas } from './cleaning';
+import { kpmSchoolStock } from './cleaning';
+import { kpmWeek } from './cleaning';
+import { planCleaningDay } from './cleaning';
+import { planPeople } from './cleaning';
+import type { CleaningSite } from './cleaning';
+import type { CleaningStockEntry } from './cleaning';
+import { addDays } from './time';
+import { fromMs } from './time';
+import { toMs } from './time';
+import { weekday } from './time';
+import type { Dataset } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
 
 /** 1x1 PNG: stands in for a time-marked photo in test data. */
 const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
@@ -28,7 +27,9 @@ export function seedCleaning(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
   ];
   sites.forEach((site, k) => {
     const two = k === 0;
-    const facts = two ? { acres: 7.5, blocks: 8, floors: 13, toiletCubicles: 34 } : { acres: 4.2, blocks: 5, floors: 9, toiletCubicles: 18 };
+    const facts = two
+      ? { acres: 7.5, blocks: 8, floors: 13, toiletCubicles: 34 }
+      : { acres: 4.2, blocks: 5, floors: 9, toiletCubicles: 18 };
     const sizes: Record<string, number> = two
       ? { floors: 3800, fittings: 900, carpets: 220, rubbish: 40, hedges: 600, drains: 450, pots: 80, fertilise: 1200, soil: 1200 }
       : { floors: 2100, fittings: 500, carpets: 0, rubbish: 22, hedges: 350, drains: 260, pots: 40, fertilise: 700, soil: 700 };
@@ -46,7 +47,14 @@ export function seedCleaning(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
       personId: null,
     }));
     const stock = kpmSchoolStock();
-    const perDay: Record<string, number> = { 'floor-cleaner': two ? 1.5 : 0.8, 'toilet-cleaner': two ? 1 : 0.5, 'hand-soap': two ? 0.8 : 0.4, tissue: two ? 12 : 6, bags: two ? 30 : 15, freshener: 0.5 };
+    const perDay: Record<string, number> = {
+      'floor-cleaner': two ? 1.5 : 0.8,
+      'toilet-cleaner': two ? 1 : 0.5,
+      'hand-soap': two ? 0.8 : 0.4,
+      tissue: two ? 12 : 6,
+      bags: two ? 30 : 15,
+      freshener: 0.5,
+    };
     const setup: CleaningSite = {
       id: `clean-${site.id}`,
       companyId: site.companyId,
@@ -99,7 +107,11 @@ export function seedCleaning(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
       siteId: site.id,
       kind: 'delivery',
       date: dDel,
-      supplies: setup.supplies.map((s) => ({ supplyId: s.id, sent: Math.ceil(s.perDay * 20), counted: s.id === 'tissue' ? Math.ceil(s.perDay * 20) - 24 : Math.ceil(s.perDay * 20) })),
+      supplies: setup.supplies.map((s) => ({
+        supplyId: s.id,
+        sent: Math.ceil(s.perDay * 20),
+        counted: s.id === 'tissue' ? Math.ceil(s.perDay * 20) - 24 : Math.ceil(s.perDay * 20),
+      })),
       equipment: setup.equipment.slice(0, 3).map((e) => ({ equipmentId: e.id, sent: 1, working: 1, broken: null })),
       note: 'Monthly supplies from the store (test)',
       by: om.name,
@@ -117,8 +129,19 @@ export function seedCleaning(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
         siteId: site.id,
         kind: 'check',
         date: d,
-        supplies: setup.supplies.map((s) => ({ supplyId: s.id, sent: null, counted: Math.max(0, Math.round(s.perDay * factor * 10) / 10) })),
-        equipment: n ? setup.equipment.map((e, i) => ({ equipmentId: e.id, sent: null, working: i === 3 && k === 0 ? e.required - 1 : e.required, broken: i === 3 && k === 0 ? 1 : 0 })) : [],
+        supplies: setup.supplies.map((s) => ({
+          supplyId: s.id,
+          sent: null,
+          counted: Math.max(0, Math.round(s.perDay * factor * 10) / 10),
+        })),
+        equipment: n
+          ? setup.equipment.map((e, i) => ({
+              equipmentId: e.id,
+              sent: null,
+              working: i === 3 && k === 0 ? e.required - 1 : e.required,
+              broken: i === 3 && k === 0 ? 1 : 0,
+            }))
+          : [],
         note: n ? 'Grass cutter 2 not starting (test)' : 'Store counted (test)',
         by: om.name,
         byId: om.id,
@@ -187,16 +210,44 @@ export function seedCleaning(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
     const items =
       k === 0
         ? [
-            { id: 'table', name: 'Folding table (store room)', category: 'furniture' as const, required: 1, owner: 'company' as const, note: '' },
-            { id: 'chairs', name: 'Plastic chair', category: 'furniture' as const, required: 4, owner: 'company' as const, note: 'Crew rest area' },
+            {
+              id: 'table',
+              name: 'Folding table (store room)',
+              category: 'furniture' as const,
+              required: 1,
+              owner: 'company' as const,
+              note: '',
+            },
+            {
+              id: 'chairs',
+              name: 'Plastic chair',
+              category: 'furniture' as const,
+              required: 4,
+              owner: 'company' as const,
+              note: 'Crew rest area',
+            },
             { id: 'fan', name: 'Standing fan', category: 'fan_light' as const, required: 1, owner: 'company' as const, note: '' },
           ]
         : [
-            { id: 'post', name: 'Guard post (pondok)', category: 'shelter' as const, required: 1, owner: k === 1 ? ('client' as const) : ('company' as const), note: 'Main gate' },
+            {
+              id: 'post',
+              name: 'Guard post (pondok)',
+              category: 'shelter' as const,
+              required: 1,
+              owner: k === 1 ? ('client' as const) : ('company' as const),
+              note: 'Main gate',
+            },
             { id: 'chair', name: 'Chair', category: 'furniture' as const, required: 2, owner: 'company' as const, note: '' },
             { id: 'table', name: 'Table', category: 'furniture' as const, required: 1, owner: 'company' as const, note: '' },
             { id: 'fan', name: 'Fan', category: 'fan_light' as const, required: 1, owner: 'company' as const, note: '' },
-            { id: 'cctv', name: 'CCTV camera at the gate', category: 'cctv' as const, required: 2, owner: 'rented' as const, note: 'Recorder in the guard post' },
+            {
+              id: 'cctv',
+              name: 'CCTV camera at the gate',
+              category: 'cctv' as const,
+              required: 2,
+              owner: 'rented' as const,
+              note: 'Recorder in the guard post',
+            },
           ];
     const d = addDays(today, k === 2 ? -40 : -6);
     const recId = `kitrec-${site.id}-${d}-1`;

@@ -1,5 +1,5 @@
-import type { User } from "./types";
-import { registerWall } from "./walls";
+import type { User } from './types';
+import { registerWall } from './walls';
 
 /**
  * Part N4: only the CEO adds a company to the company list. The database wall of the same name (module company-add-v1)

@@ -38,8 +38,9 @@ describe('Prima Home link over HTTP', () => {
 
   async function start(env: Record<string, string | undefined>) {
     if (app) await app.close();
-    for (const [k, v] of Object.entries(env)) if (v === undefined) delete process.env[k];
-    else process.env[k] = v;
+    for (const [k, v] of Object.entries(env))
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
     app = await createApp();
     await app.listen(0, '127.0.0.1');
     base = `http://127.0.0.1:${(app.getHttpServer().address() as AddressInfo).port}`;
@@ -63,10 +64,32 @@ describe('Prima Home link over HTTP', () => {
     ...over,
   });
 
-  async function signed(opts: { keyId?: string; secret?: string; body: unknown; signPath?: string; sendPath?: string; signMethod?: string; now?: Date; nonce?: string; tamper?: boolean }) {
+  async function signed(opts: {
+    keyId?: string;
+    secret?: string;
+    body: unknown;
+    signPath?: string;
+    sendPath?: string;
+    signMethod?: string;
+    now?: Date;
+    nonce?: string;
+    tamper?: boolean;
+  }) {
     const body = JSON.stringify(opts.body);
-    const headers = await gateKit.signFeedRequest({ method: opts.signMethod ?? 'POST', path: opts.signPath ?? PATH, body, keyId: opts.keyId ?? 'ph-test-in-2026a', secret: gateKit.utf8(opts.secret ?? SECRET_A), now: opts.now, nonce: opts.nonce });
-    const res = await fetch(`${base}${opts.sendPath ?? opts.signPath ?? PATH}`, { method: 'POST', headers, body: opts.tamper ? body.replace('pass_', 'pasz_') : body });
+    const headers = await gateKit.signFeedRequest({
+      method: opts.signMethod ?? 'POST',
+      path: opts.signPath ?? PATH,
+      body,
+      keyId: opts.keyId ?? 'ph-test-in-2026a',
+      secret: gateKit.utf8(opts.secret ?? SECRET_A),
+      now: opts.now,
+      nonce: opts.nonce,
+    });
+    const res = await fetch(`${base}${opts.sendPath ?? opts.signPath ?? PATH}`, {
+      method: 'POST',
+      headers,
+      body: opts.tamper ? body.replace('pass_', 'pasz_') : body,
+    });
     const text = await res.text();
     return { status: res.status, body: text ? JSON.parse(text) : null, text };
   }
@@ -83,9 +106,47 @@ describe('Prima Home link over HTTP', () => {
     const b = sites.find((s) => s.company_id !== A.companyId)!;
     B = { companyId: b.company_id, siteId: b.id };
     // IT gives the link's system sign-in a line for company A only.
-    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', ['gr-ph-test-a', A.companyId, { id: 'gr-ph-test-a', userId: 'u-primahome-link', companyId: A.companyId, scope: 'monitor', basis: 'Synthetic link test only', validFrom: '2026-01-01', validTo: '2027-12-31' }]);
+    await owner.query('INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)', [
+      'gr-ph-test-a',
+      A.companyId,
+      {
+        id: 'gr-ph-test-a',
+        userId: 'u-primahome-link',
+        companyId: A.companyId,
+        scope: 'monitor',
+        basis: 'Synthetic link test only',
+        validFrom: '2026-01-01',
+        validTo: '2027-12-31',
+      },
+    ]);
     // Site A is tied to estate est-a (02).
-    const tie = { id: 'phs-AAAAAAAA', companyId: A.companyId, siteId: A.siteId, siteCode: 'A', siteName: 'Site A', estateId: 'est-a', from: '2026-01-01', until: null, status: 'active', reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om', requestedAt: '2026-01-01T09:00:00+08:00', decidedBy: 'CM', decidedById: 'u-cm', decidedAt: '2026-01-01T10:00:00+08:00', decisionNote: 'ok', screensOn: false, screensLog: [], endedBy: null, endedById: null, endedAt: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null };
+    const tie = {
+      id: 'phs-AAAAAAAA',
+      companyId: A.companyId,
+      siteId: A.siteId,
+      siteCode: 'A',
+      siteName: 'Site A',
+      estateId: 'est-a',
+      from: '2026-01-01',
+      until: null,
+      status: 'active',
+      reason: 'Synthetic tie',
+      requestedBy: 'OM',
+      requestedById: 'u-om',
+      requestedAt: '2026-01-01T09:00:00+08:00',
+      decidedBy: 'CM',
+      decidedById: 'u-cm',
+      decidedAt: '2026-01-01T10:00:00+08:00',
+      decisionNote: 'ok',
+      screensOn: false,
+      screensLog: [],
+      endedBy: null,
+      endedById: null,
+      endedAt: null,
+      endReason: null,
+      keyScopeRemovedAt: null,
+      keyScopeRemovedBy: null,
+    };
     await owner.query('INSERT INTO prima.primahome_sites (id, company_id, data) VALUES ($1, $2, $3)', [tie.id, A.companyId, tie]);
     Object.assign(process.env, { ALLOW_DEV_LOGIN: 'true', DEV_TOKEN_SECRET: 'dev-secret-for-tests-only-0123456789' });
     db = new Db();
@@ -105,11 +166,35 @@ describe('Prima Home link over HTTP', () => {
     assert.equal(r.status, 404);
     assert.deepEqual(await sendDue(db, false), { sent: 0, held: 0, retry: 0, batch: 0 });
     const keys = [
-      { keyId: 'ph-test-in-2026a', secret: SECRET_A, companyId: A.companyId, sites: [{ siteId: A.siteId, estateId: 'est-a' }], notAfter: null },
-      { keyId: 'ph-test-in-2026b', secret: SECRET_B, companyId: B.companyId, sites: [{ siteId: B.siteId, estateId: 'est-b' }], notAfter: null },
-      { keyId: 'ph-test-in-2025z', secret: SECRET_OLD, companyId: A.companyId, sites: [{ siteId: A.siteId, estateId: 'est-a' }], notAfter: '2026-01-01T00:00:00Z' },
+      {
+        keyId: 'ph-test-in-2026a',
+        secret: SECRET_A,
+        companyId: A.companyId,
+        sites: [{ siteId: A.siteId, estateId: 'est-a' }],
+        notAfter: null,
+      },
+      {
+        keyId: 'ph-test-in-2026b',
+        secret: SECRET_B,
+        companyId: B.companyId,
+        sites: [{ siteId: B.siteId, estateId: 'est-b' }],
+        notAfter: null,
+      },
+      {
+        keyId: 'ph-test-in-2025z',
+        secret: SECRET_OLD,
+        companyId: A.companyId,
+        sites: [{ siteId: A.siteId, estateId: 'est-a' }],
+        notAfter: '2026-01-01T00:00:00Z',
+      },
     ];
-    await start({ PRIMAHOME_LINK: 'on', PRIMAHOME_IN_KEYS_JSON: JSON.stringify(keys), PRIMAHOME_OUT_KEY_ID: 'ps-test-out-2026a', PRIMAHOME_OUT_SECRET: 'synthetic-ps-out-secret-0123456789abcdef', PRIMAHOME_BASE_URL: 'http://127.0.0.1:9' });
+    await start({
+      PRIMAHOME_LINK: 'on',
+      PRIMAHOME_IN_KEYS_JSON: JSON.stringify(keys),
+      PRIMAHOME_OUT_KEY_ID: 'ps-test-out-2026a',
+      PRIMAHOME_OUT_SECRET: 'synthetic-ps-out-secret-0123456789abcdef',
+      PRIMAHOME_BASE_URL: 'http://127.0.0.1:9',
+    });
   });
 
   it('takes a v2-signed batch and gives each message its own status', async () => {
@@ -128,7 +213,11 @@ describe('Prima Home link over HTTP', () => {
     const body = JSON.stringify({ messages: [msg(A, 'est-a', 'ph-test-in-2026a')] });
     const ts = new Date().toISOString();
     const sig = createHmac('sha256', SECRET_A).update(`${ts}.`).update(body).digest('hex');
-    const res = await fetch(`${base}${PATH}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-api-key': 'ph-test-in-2026a', 'x-timestamp': ts, 'x-signature': sig }, body });
+    const res = await fetch(`${base}${PATH}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': 'ph-test-in-2026a', 'x-timestamp': ts, 'x-signature': sig },
+      body,
+    });
     assert.equal(res.status, 401);
   });
 
@@ -155,9 +244,17 @@ describe('Prima Home link over HTTP', () => {
   it('the same batch again: every message duplicate, and only the nonce table changes', async () => {
     const batch = { messages: [msg(A, 'est-a', 'ph-test-in-2026a'), msg(A, 'est-a', 'ph-test-in-2026a')] };
     assert.equal((await signed({ body: batch })).status, 200);
-    const before = { inbox: await count('primahome_inbox'), outbox: await count('primahome_outbox'), audit: await count('audit'), nonces: await count('primahome_nonces') };
+    const before = {
+      inbox: await count('primahome_inbox'),
+      outbox: await count('primahome_outbox'),
+      audit: await count('audit'),
+      nonces: await count('primahome_nonces'),
+    };
     const again = await signed({ body: batch });
-    assert.deepEqual(again.body.results.map((x: { status: string }) => x.status), ['duplicate', 'duplicate']);
+    assert.deepEqual(
+      again.body.results.map((x: { status: string }) => x.status),
+      ['duplicate', 'duplicate'],
+    );
     assert.equal(await count('primahome_inbox'), before.inbox);
     assert.equal(await count('primahome_outbox'), before.outbox);
     assert.equal(await count('audit'), before.audit);
@@ -167,27 +264,81 @@ describe('Prima Home link over HTTP', () => {
   it('RLS: the link signed in for company A never reads or writes company B rows', async () => {
     // A row for company B written by the owner (as if company B had its own line).
     const id = uuid();
-    await owner.query('INSERT INTO prima.primahome_inbox (id, company_id, data) VALUES ($1, $2, $3)', [id, B.companyId, { id, companyId: B.companyId, siteId: B.siteId, estateId: 'est-b', kind: 'pass.upserted', subjectId: 'pass_b', revision: 1, correlationId: null, keyId: 'ph-test-in-2026b', occurredAt: new Date().toISOString(), receivedAt: new Date().toISOString(), status: 'held', reason: 'not_handled_yet', payload: {}, appliedAt: null, closedAt: null, closedBy: null, closedReason: null }]);
+    await owner.query('INSERT INTO prima.primahome_inbox (id, company_id, data) VALUES ($1, $2, $3)', [
+      id,
+      B.companyId,
+      {
+        id,
+        companyId: B.companyId,
+        siteId: B.siteId,
+        estateId: 'est-b',
+        kind: 'pass.upserted',
+        subjectId: 'pass_b',
+        revision: 1,
+        correlationId: null,
+        keyId: 'ph-test-in-2026b',
+        occurredAt: new Date().toISOString(),
+        receivedAt: new Date().toISOString(),
+        status: 'held',
+        reason: 'not_handled_yet',
+        payload: {},
+        appliedAt: null,
+        closedAt: null,
+        closedBy: null,
+        closedReason: null,
+      },
+    ]);
     const seen = await db.asUser('u-primahome-link', (_svc, _u, store) => store.list('primaHomeInbox', {}));
     assert.ok(seen.length > 0);
     assert.ok(seen.every((r) => r.companyId === A.companyId));
     assert.equal(await db.asUser('u-primahome-link', (_svc, _u, store) => store.get('primaHomeInbox', id)), undefined);
     await assert.rejects(
-      db.asUser('u-primahome-link', (_svc, _u, store) => store.insert('primaHomeInbox', { ...seen[0], id: uuid(), companyId: B.companyId })),
+      db.asUser('u-primahome-link', (_svc, _u, store) =>
+        store.insert('primaHomeInbox', { ...seen[0], id: uuid(), companyId: B.companyId }),
+      ),
       /row-level security|violates/,
     );
     // Company B's key is valid, but the link has no line for company B: refused, nothing saved.
     const r = await signed({ keyId: 'ph-test-in-2026b', secret: SECRET_B, body: { messages: [msg(B, 'est-b', 'ph-test-in-2026b')] } });
-    assert.deepEqual(r.body.results.map((x: { status: string; reason?: string }) => [x.status, x.reason]), [['refused', 'out_of_scope']]);
+    assert.deepEqual(
+      r.body.results.map((x: { status: string; reason?: string }) => [x.status, x.reason]),
+      [['refused', 'out_of_scope']],
+    );
     // Nothing is deleted, and a received message never changes.
     await assert.rejects(owner.query('DELETE FROM prima.primahome_inbox WHERE id = $1', [id]), /never deleted/);
-    await assert.rejects(owner.query(`UPDATE prima.primahome_inbox SET data = jsonb_set(data, '{payload}', '{"x":1}') WHERE id = $1`, [id]), /never changes/);
+    await assert.rejects(
+      owner.query(`UPDATE prima.primahome_inbox SET data = jsonb_set(data, '{payload}', '{"x":1}') WHERE id = $1`, [id]),
+      /never changes/,
+    );
   });
 
   it('IT sees the site link and its held list through the wall; Prima Home kinds not built yet are counted, not listed', async () => {
     // A kind held for a later piece (as before piece 10): written by the owner, since every contract kind has a handler now.
     const id = uuid();
-    await owner.query('INSERT INTO prima.primahome_inbox (id, company_id, data) VALUES ($1, $2, $3)', [id, A.companyId, { id, companyId: A.companyId, siteId: A.siteId, estateId: 'est-a', kind: 'guard.task', subjectId: 'later_1', revision: 1, correlationId: null, keyId: 'ph-test-in-2026a', occurredAt: new Date().toISOString(), receivedAt: new Date().toISOString(), status: 'held', reason: 'not_handled_yet', payload: {}, appliedAt: null, closedAt: null, closedBy: null, closedReason: null }]);
+    await owner.query('INSERT INTO prima.primahome_inbox (id, company_id, data) VALUES ($1, $2, $3)', [
+      id,
+      A.companyId,
+      {
+        id,
+        companyId: A.companyId,
+        siteId: A.siteId,
+        estateId: 'est-a',
+        kind: 'guard.task',
+        subjectId: 'later_1',
+        revision: 1,
+        correlationId: null,
+        keyId: 'ph-test-in-2026a',
+        occurredAt: new Date().toISOString(),
+        receivedAt: new Date().toISOString(),
+        status: 'held',
+        reason: 'not_handled_yet',
+        payload: {},
+        appliedAt: null,
+        closedAt: null,
+        closedBy: null,
+        closedReason: null,
+      },
+    ]);
     const view = await db.asUser('u-it-mgr', (svc, u) => svc.primaHome.siteLink(u, A.siteId));
     assert.equal(view.installed, true);
     assert.ok(view.held.length > 0);
@@ -197,28 +348,78 @@ describe('Prima Home link over HTTP', () => {
   });
 
   it('02: a tie is write-once in its site, estate and request; company B never sees company A ties; one open tie per estate', async () => {
-    await assert.rejects(owner.query(`UPDATE prima.primahome_sites SET data = jsonb_set(data, '{estateId}', '"est-z"') WHERE id = 'phs-AAAAAAAA'`), /keeps its site/);
+    await assert.rejects(
+      owner.query(`UPDATE prima.primahome_sites SET data = jsonb_set(data, '{estateId}', '"est-z"') WHERE id = 'phs-AAAAAAAA'`),
+      /keeps its site/,
+    );
     await assert.rejects(owner.query(`DELETE FROM prima.primahome_sites WHERE id = 'phs-AAAAAAAA'`), /never deleted/);
-    const other = { id: 'phs-BBBBBBBB', companyId: B.companyId, siteId: B.siteId, siteCode: 'B', siteName: 'Site B', estateId: 'est-a', from: '2026-01-01', until: null, status: 'requested', reason: 'Same estate', requestedBy: 'OM', requestedById: 'u-om', requestedAt: '2026-01-01T09:00:00+08:00', decidedBy: null, decidedById: null, decidedAt: null, decisionNote: null, screensOn: false, screensLog: [], endedBy: null, endedById: null, endedAt: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null };
-    await assert.rejects(owner.query('INSERT INTO prima.primahome_sites (id, company_id, data) VALUES ($1, $2, $3)', [other.id, B.companyId, other]), /duplicate key|unique/);
+    const other = {
+      id: 'phs-BBBBBBBB',
+      companyId: B.companyId,
+      siteId: B.siteId,
+      siteCode: 'B',
+      siteName: 'Site B',
+      estateId: 'est-a',
+      from: '2026-01-01',
+      until: null,
+      status: 'requested',
+      reason: 'Same estate',
+      requestedBy: 'OM',
+      requestedById: 'u-om',
+      requestedAt: '2026-01-01T09:00:00+08:00',
+      decidedBy: null,
+      decidedById: null,
+      decidedAt: null,
+      decisionNote: null,
+      screensOn: false,
+      screensLog: [],
+      endedBy: null,
+      endedById: null,
+      endedAt: null,
+      endReason: null,
+      keyScopeRemovedAt: null,
+      keyScopeRemovedBy: null,
+    };
+    await assert.rejects(
+      owner.query('INSERT INTO prima.primahome_sites (id, company_id, data) VALUES ($1, $2, $3)', [other.id, B.companyId, other]),
+      /duplicate key|unique/,
+    );
     // A company B manager sees no company A tie or message.
-    const cmB = (await owner.query(`SELECT id FROM prima.users WHERE data->>'role' = 'company_manager' AND data->'companyIds' ? $1 LIMIT 1`, [B.companyId])).rows[0]?.id as string | undefined;
+    const cmB = (
+      await owner.query(`SELECT id FROM prima.users WHERE data->>'role' = 'company_manager' AND data->'companyIds' ? $1 LIMIT 1`, [
+        B.companyId,
+      ])
+    ).rows[0]?.id as string | undefined;
     if (cmB) {
-      const seen = await db.asUser(cmB, async (_svc, _u, store) => ({ ties: await store.list('primaHomeSites', {}), inbox: await store.list('primaHomeInbox', {}) }));
+      const seen = await db.asUser(cmB, async (_svc, _u, store) => ({
+        ties: await store.list('primaHomeSites', {}),
+        inbox: await store.list('primaHomeInbox', {}),
+      }));
       assert.ok(seen.ties.every((t) => t.companyId !== A.companyId));
       assert.ok(seen.inbox.every((t) => t.companyId !== A.companyId));
     }
   });
 
   it('the link system sign-in is refused on a screen route', async () => {
-    const res = await fetch(`${base}/api/primahome/sites/${A.siteId}`, { headers: { authorization: `Bearer ${issueToken('u-primahome-link')}` } });
+    const res = await fetch(`${base}/api/primahome/sites/${A.siteId}`, {
+      headers: { authorization: `Bearer ${issueToken('u-primahome-link')}` },
+    });
     assert.equal(res.status, 403);
   });
 
   it('Prima Home down for an hour: the outbox grows, then drains in order with the same messageIds', async () => {
     const ids: string[] = [];
     for (let i = 0; i < 3; i++) {
-      const row = await db.asUser('u-primahome-link', (svc, _u, store) => svc.primaHome.enqueue(store, { kind: 'gate.exited', companyId: A.companyId, siteId: A.siteId, estateId: 'est-a', subjectId: 'gate:http-1', payload: { gateRef: 'http-1' } }));
+      const row = await db.asUser('u-primahome-link', (svc, _u, store) =>
+        svc.primaHome.enqueue(store, {
+          kind: 'gate.exited',
+          companyId: A.companyId,
+          siteId: A.siteId,
+          estateId: 'est-a',
+          subjectId: 'gate:http-1',
+          payload: { gateRef: 'http-1' },
+        }),
+      );
       ids.push(row!.id);
     }
     const down = async () => {
@@ -236,13 +437,25 @@ describe('Prima Home link over HTTP', () => {
     assert.deepEqual(await sendDue(db, false, up), { sent: 3, held: 0, retry: 0, batch: 3 });
     assert.deepEqual(got, [ids]);
     assert.deepEqual(await sendDue(db, false, up), { sent: 0, held: 0, retry: 0, batch: 0 });
-    await assert.rejects(owner.query(`UPDATE prima.primahome_outbox SET data = jsonb_set(data, '{sentAt}', 'null') WHERE id = $1`, [ids[0]]), /stays sent/);
+    await assert.rejects(
+      owner.query(`UPDATE prima.primahome_outbox SET data = jsonb_set(data, '{sentAt}', 'null') WHERE id = $1`, [ids[0]]),
+      /stays sent/,
+    );
   });
 
   it('a payload with a guard staff number never reaches the outbox', async () => {
     const before = await count('primahome_outbox');
     await assert.rejects(
-      db.asUser('u-primahome-link', (svc, _u, store) => svc.primaHome.enqueue(store, { kind: 'gate.entered', companyId: A.companyId, siteId: A.siteId, estateId: 'est-a', subjectId: 'gate:x', payload: { gateRef: 'x', inBy: 'G0001' } })),
+      db.asUser('u-primahome-link', (svc, _u, store) =>
+        svc.primaHome.enqueue(store, {
+          kind: 'gate.entered',
+          companyId: A.companyId,
+          siteId: A.siteId,
+          estateId: 'est-a',
+          subjectId: 'gate:x',
+          payload: { gateRef: 'x', inBy: 'G0001' },
+        }),
+      ),
       /inBy/,
     );
     assert.equal(await count('primahome_outbox'), before);

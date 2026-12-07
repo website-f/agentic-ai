@@ -1,5 +1,8 @@
 /** Metadata-only SharePoint contract. No credentials or document content. Optional browser links are server-validated, not downloads. */
-export interface SharePointIdentity { serviceId: 'sharepoint'; userId: string }
+export interface SharePointIdentity {
+  serviceId: 'sharepoint';
+  userId: string;
+}
 export interface SharePointStatus extends SharePointIdentity {
   status: 'NotConfigured' | 'ConfiguredNotVerified';
   sites: { key: string; name: string; hasApprovedLibraries: boolean }[];
@@ -25,7 +28,9 @@ export interface SharePointItems extends SharePointIdentity {
 export interface ConnectionsClient {
   sharePointRequestPreview(url: string, signal?: AbortSignal): Promise<ConnectionRequestPreview>;
   sharePointRequest(url: string, requestId: string, expectedUserId: string, signal?: AbortSignal): Promise<ConnectionRequestReceipt>;
-  sharePointRequests(signal?: AbortSignal): Promise<SharePointIdentity & { requests: Omit<ConnectionRequestReceipt, 'serviceId' | 'userId'>[] }>;
+  sharePointRequests(
+    signal?: AbortSignal,
+  ): Promise<SharePointIdentity & { requests: Omit<ConnectionRequestReceipt, 'serviceId' | 'userId'>[] }>;
 
   sharePointStatus(signal?: AbortSignal): Promise<SharePointStatus>;
   sharePointCheck(siteKey: string, signal?: AbortSignal): Promise<SharePointCheck>;
@@ -33,5 +38,16 @@ export interface ConnectionsClient {
   sharePointItems(siteKey: string, libraryId: string, signal?: AbortSignal): Promise<SharePointItems>;
 }
 
-export interface ConnectionRequestReceipt extends SharePointIdentity { requestId: string; id: string; reference: string; status: string; at: string }
-export interface ConnectionRequestPreview extends SharePointIdentity { canonicalUrl: string; host: string; kind: 'site' | 'library'; status: 'RequestPreview' }
+export interface ConnectionRequestReceipt extends SharePointIdentity {
+  requestId: string;
+  id: string;
+  reference: string;
+  status: string;
+  at: string;
+}
+export interface ConnectionRequestPreview extends SharePointIdentity {
+  canonicalUrl: string;
+  host: string;
+  kind: 'site' | 'library';
+  status: 'RequestPreview';
+}

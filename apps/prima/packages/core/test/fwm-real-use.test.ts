@@ -19,7 +19,11 @@ const fresh = () => {
   const svc = new PrimaService(new MemoryStore(ds), () => at.now);
   return { ds, at, svc, np };
 };
-const pdf = (name: string) => ({ kind: 'document' as const, name, data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name}`).toString('base64')}` });
+const pdf = (name: string) => ({
+  kind: 'document' as const,
+  name,
+  data: `data:application/pdf;base64,${Buffer.from(`%PDF-1.4 ${name}`).toString('base64')}`,
+});
 const item = async (svc: PrimaService, uid: string, personId: string, paper = 'PLKS_PERMIT') =>
   (await svc.fwmBoard(await svc.user(uid))).items.find((i) => i.person.id === personId && i.paper === paper)!;
 
@@ -32,16 +36,25 @@ describe('FWM records papers in Prima from the paper itself', () => {
     expect((await item(svc, 'u-fwm-ex1', np.id)).stage?.paused).toBe(true);
     const input = { mode: 'new' as const, number: 'UAT-PLKS-2', issuedOn: TODAY, expiresOn: addDays(TODAY, 395) };
     await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', input, [])).rejects.toThrow(/copy/);
-    await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...input, issuedOn: '2025-11-01' }, [pdf('a.pdf')])).rejects.toThrow(/Correct/);
-    await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...input, expiresOn: addDays(TODAY, 10) }, [pdf('a.pdf')])).rejects.toThrow(/expire after/);
-    await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...input, issuedOn: addDays(TODAY, 1) }, [pdf('a.pdf')])).rejects.toThrow(/future/);
+    await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...input, issuedOn: '2025-11-01' }, [pdf('a.pdf')])).rejects.toThrow(
+      /Correct/,
+    );
+    await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...input, expiresOn: addDays(TODAY, 10) }, [pdf('a.pdf')])).rejects.toThrow(
+      /expire after/,
+    );
+    await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...input, issuedOn: addDays(TODAY, 1) }, [pdf('a.pdf')])).rejects.toThrow(
+      /future/,
+    );
     const saved = await svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', input, [pdf('uat-plks-copy.pdf')]);
     expect(saved).toMatchObject({ source: 'prima', recordedById: 'u-fwm-ex1', expiresOn: addDays(TODAY, 395) });
     expect((await svc.fwmDocs(fwm, saved.id)).length).toBe(1);
     // More than 120 days away again: off the ladder; the worker's file shows the new paper.
     const board = await svc.fwmBoard(fwm);
     expect(board.items.some((i) => i.person.id === np.id && i.paper === 'PLKS_PERMIT')).toBe(false);
-    expect(board.workers.find((w) => w.id === np.id)!.papers.find((p) => p.paper === 'PLKS_PERMIT')).toMatchObject({ source: 'prima', expiresOn: addDays(TODAY, 395) });
+    expect(board.workers.find((w) => w.id === np.id)!.papers.find((p) => p.paper === 'PLKS_PERMIT')).toMatchObject({
+      source: 'prima',
+      expiresOn: addDays(TODAY, 395),
+    });
     expect(ds.fwRenewals.find((r) => r.personId === np.id)!.doneCredentialId).toBe(saved.id);
     expect(ds.audit.at(-1)!.action).toBe('fwm.paper');
   });
@@ -52,19 +65,41 @@ describe('FWM records papers in Prima from the paper itself', () => {
     const fix = { mode: 'correct' as const, number: 'UAT-PLKS-1', issuedOn: '2025-11-20', expiresOn: addDays(TODAY, 31) };
     await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', fix, [])).rejects.toThrow(/what was wrong/);
     // A later expiry keeps the worker legal for longer: it needs the copy.
-    await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...fix, reason: 'Day typed wrong from the sticker' }, [])).rejects.toThrow(/copy/);
-    const saved = await svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...fix, reason: 'Day typed wrong from the sticker' }, [pdf('uat-sticker.pdf')]);
+    await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...fix, reason: 'Day typed wrong from the sticker' }, [])).rejects.toThrow(
+      /copy/,
+    );
+    const saved = await svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...fix, reason: 'Day typed wrong from the sticker' }, [
+      pdf('uat-sticker.pdf'),
+    ]);
     // An earlier expiry (the safe direction) needs only the reason.
-    await svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...fix, expiresOn: addDays(TODAY, 29), reason: 'Checked again: one day earlier' }, []);
+    await svc.recordFwPaper(
+      fwm,
+      np.id,
+      'PLKS_PERMIT',
+      { ...fix, expiresOn: addDays(TODAY, 29), reason: 'Checked again: one day earlier' },
+      [],
+    );
     expect(saved.expiresOn).toBe(addDays(TODAY, 31));
-    expect(saved.corrections![0]).toMatchObject({ reason: 'Day typed wrong from the sticker', byId: 'u-fwm-ex2', before: { expiresOn: addDays(TODAY, 30) } });
-    await expect(svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...fix, expiresOn: addDays(TODAY, 29), reason: 'again' }, [])).rejects.toThrow(/Nothing changed/);
+    expect(saved.corrections![0]).toMatchObject({
+      reason: 'Day typed wrong from the sticker',
+      byId: 'u-fwm-ex2',
+      before: { expiresOn: addDays(TODAY, 30) },
+    });
+    await expect(
+      svc.recordFwPaper(fwm, np.id, 'PLKS_PERMIT', { ...fix, expiresOn: addDays(TODAY, 29), reason: 'again' }, []),
+    ).rejects.toThrow(/Nothing changed/);
   });
 
   it('keeps only the last 4 characters of a passport number', async () => {
     const { svc, np } = fresh();
     const fwm = await svc.user('u-fwm-ex3');
-    const saved = await svc.recordFwPaper(fwm, np.id, 'PASSPORT', { mode: 'new', number: 'PA 1234 5678', issuedOn: TODAY, expiresOn: addDays(TODAY, 3650) }, [pdf('uat-pp.pdf')]);
+    const saved = await svc.recordFwPaper(
+      fwm,
+      np.id,
+      'PASSPORT',
+      { mode: 'new', number: 'PA 1234 5678', issuedOn: TODAY, expiresOn: addDays(TODAY, 3650) },
+      [pdf('uat-pp.pdf')],
+    );
     expect(saved.number).toBe('****5678');
   });
 
@@ -96,7 +131,9 @@ describe('Acknowledgement within 1 working day at 30 days or less (rule FWM-ACK)
     expect(late.acksOwed.every((a) => a.late)).toBe(true);
     expect((await svc.fwmBoard(await svc.user('u-cos'))).counts.ackLate).toBeGreaterThan(0);
     await svc.ackFwPaper(await svc.user('u-cos'), i.credentialId!, 'Asked FWM for the FWCMS slip today');
-    await expect(svc.ackFwPaper(await svc.user('u-cos'), i.credentialId!, '')).rejects.toThrow(/already acknowledged|Nothing to acknowledge/);
+    await expect(svc.ackFwPaper(await svc.user('u-cos'), i.credentialId!, '')).rejects.toThrow(
+      /already acknowledged|Nothing to acknowledge/,
+    );
     const after = await item(svc, 'u-fwm-ex1', np.id);
     expect(after.acks.map((a) => a.level)).toEqual(['CHIEF_OF_STAFF']);
     expect(after.acksOwed.map((a) => a.level)).toEqual(['FWM']);
@@ -116,7 +153,14 @@ describe('Acknowledgement within 1 working day at 30 days or less (rule FWM-ACK)
     const { svc, ds } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
     const board = await svc.fwmBoard(fwm);
-    expect(board.workers[0].papers.map((p) => p.paper)).toEqual(['PLKS_PERMIT', 'PASSPORT', 'FOMEMA', 'FW_INSURANCE', 'SPIKPA', 'KDN_LETTER']);
+    expect(board.workers[0].papers.map((p) => p.paper)).toEqual([
+      'PLKS_PERMIT',
+      'PASSPORT',
+      'FOMEMA',
+      'FW_INSURANCE',
+      'SPIKPA',
+      'KDN_LETTER',
+    ]);
     const missingKdn = board.items.filter((i) => i.paper === 'KDN_LETTER' && i.stage === null);
     for (const m of missingKdn) {
       const p = ds.people.find((x) => x.id === m.person.id)!;
@@ -124,19 +168,31 @@ describe('Acknowledgement within 1 working day at 30 days or less (rule FWM-ACK)
     }
     const young = ds.people.find((p) => p.nationality === 'NP' && p.status === 'active' && p.hiredOn > addDays(TODAY, -365))!;
     expect(board.items.some((i) => i.person.id === young.id && i.paper === 'KDN_LETTER' && i.stage === null)).toBe(false);
-    const saved = await svc.recordFwPaper(fwm, young.id, 'SPIKPA', { mode: 'new', number: 'UAT-SPK-1', issuedOn: TODAY, expiresOn: addDays(TODAY, 3650) }, [pdf('uat-spikpa.pdf')]);
+    const saved = await svc.recordFwPaper(
+      fwm,
+      young.id,
+      'SPIKPA',
+      { mode: 'new', number: 'UAT-SPK-1', issuedOn: TODAY, expiresOn: addDays(TODAY, 3650) },
+      [pdf('uat-spikpa.pdf')],
+    );
     expect(saved.type).toBe('SPIKPA');
   });
 
   it('needs no acknowledgement once the renewal is submitted', async () => {
     const { svc, np } = fresh();
-    await svc.submitFwRenewal(await svc.user('u-fwm-ex1'), np.id, 'PLKS_PERMIT', { submittedOn: TODAY, channel: 'FWCMS' }, [pdf('uat-r.pdf')]);
+    await svc.submitFwRenewal(await svc.user('u-fwm-ex1'), np.id, 'PLKS_PERMIT', { submittedOn: TODAY, channel: 'FWCMS' }, [
+      pdf('uat-r.pdf'),
+    ]);
     expect((await item(svc, 'u-cos', np.id)).acksOwed).toEqual([]);
   });
 });
 
 describe('The same board in Prima and the JA Group app', () => {
-  const jaWorker = (staffNo: string, papers: { paper: string; expiresOn: string | null; renewalSubmittedOn?: string | null }[], extra: Record<string, unknown> = {}) => ({
+  const jaWorker = (
+    staffNo: string,
+    papers: { paper: string; expiresOn: string | null; renewalSubmittedOn?: string | null }[],
+    extra: Record<string, unknown> = {},
+  ) => ({
     company: 'SASA',
     externalId: `W-${staffNo}`,
     updatedAt: `${TODAY}T09:00:00+08:00`,
@@ -151,14 +207,27 @@ describe('The same board in Prima and the JA Group app', () => {
   it('shows both dates, counts to the earlier one and lets FWM take the JA date', async () => {
     const { svc, np } = fresh();
     const feed = await svc.user('u-ja-sync');
-    await svc.jaIngest(feed, 'worker', [jaWorker(np.staffNo, [{ paper: 'PLKS', expiresOn: addDays(TODAY, 20) }, { paper: 'KDN_LETTER', expiresOn: addDays(TODAY, 40) }])], ['SASA']);
+    await svc.jaIngest(
+      feed,
+      'worker',
+      [
+        jaWorker(np.staffNo, [
+          { paper: 'PLKS', expiresOn: addDays(TODAY, 20) },
+          { paper: 'KDN_LETTER', expiresOn: addDays(TODAY, 40) },
+        ]),
+      ],
+      ['SASA'],
+    );
     const i = await item(svc, 'u-fwm-ex1', np.id);
     expect(i).toMatchObject({ datesDiffer: true, countedFrom: 'ja', expiresOn: addDays(TODAY, 20), primaExpiresOn: addDays(TODAY, 30) });
     expect(i.ja?.stale).toBe(false);
     const board = await svc.fwmBoard(await svc.user('u-fwm-ex1'));
     expect(board.alignment!.datesDiffer.some((d) => d.person.id === np.id)).toBe(true);
     // The KDN letter is on the ladder too (Fauzan, 5 Nov 2026), from the JA date when Prima has none.
-    expect(board.items.find((x) => x.person.id === np.id && x.paper === 'KDN_LETTER')).toMatchObject({ countedFrom: 'ja', expiresOn: addDays(TODAY, 40) });
+    expect(board.items.find((x) => x.person.id === np.id && x.paper === 'KDN_LETTER')).toMatchObject({
+      countedFrom: 'ja',
+      expiresOn: addDays(TODAY, 40),
+    });
     await svc.recordFwPaper(await svc.user('u-fwm-ex1'), np.id, 'PLKS_PERMIT', { mode: 'ja' }, []);
     const after = await item(svc, 'u-fwm-ex1', np.id);
     expect(after).toMatchObject({ datesDiffer: false, source: 'ja', primaExpiresOn: addDays(TODAY, 20) });
@@ -168,11 +237,26 @@ describe('The same board in Prima and the JA Group app', () => {
   it('pauses on a JA renewal submission only for the date it is about', async () => {
     const { svc, np } = fresh();
     const feed = await svc.user('u-ja-sync');
-    await svc.jaIngest(feed, 'worker', [jaWorker(np.staffNo, [{ paper: 'PLKS', expiresOn: addDays(TODAY, 30), renewalSubmittedOn: TODAY }])], ['SASA']);
-    expect((await item(svc, 'u-fwm-ex1', np.id))).toMatchObject({ jaSubmitted: true, stage: { paused: true } });
-    await svc.jaIngest(feed, 'worker', [{ ...jaWorker(np.staffNo, [{ paper: 'PLKS', expiresOn: addDays(TODAY, 45), renewalSubmittedOn: TODAY }]), updatedAt: `${TODAY}T09:30:00+08:00` }], ['SASA']);
+    await svc.jaIngest(
+      feed,
+      'worker',
+      [jaWorker(np.staffNo, [{ paper: 'PLKS', expiresOn: addDays(TODAY, 30), renewalSubmittedOn: TODAY }])],
+      ['SASA'],
+    );
+    expect(await item(svc, 'u-fwm-ex1', np.id)).toMatchObject({ jaSubmitted: true, stage: { paused: true } });
+    await svc.jaIngest(
+      feed,
+      'worker',
+      [
+        {
+          ...jaWorker(np.staffNo, [{ paper: 'PLKS', expiresOn: addDays(TODAY, 45), renewalSubmittedOn: TODAY }]),
+          updatedAt: `${TODAY}T09:30:00+08:00`,
+        },
+      ],
+      ['SASA'],
+    );
     // Prima's own 30-day date is earlier and nobody submitted for it: not paused.
-    expect((await item(svc, 'u-fwm-ex1', np.id))).toMatchObject({ jaSubmitted: false, datesDiffer: true, stage: { paused: false } });
+    expect(await item(svc, 'u-fwm-ex1', np.id)).toMatchObject({ jaSubmitted: false, datesDiffer: true, stage: { paused: false } });
   });
 
   it('puts workers only in the JA app on the ladder and lets FWM add them to Prima', async () => {
@@ -182,7 +266,10 @@ describe('The same board in Prima and the JA Group app', () => {
       feed,
       'worker',
       [
-        jaWorker('UAT-NP-9001', [{ paper: 'PLKS', expiresOn: addDays(TODAY, 10) }, { paper: 'FWIG', expiresOn: addDays(TODAY, 200) }]),
+        jaWorker('UAT-NP-9001', [
+          { paper: 'PLKS', expiresOn: addDays(TODAY, 10) },
+          { paper: 'FWIG', expiresOn: addDays(TODAY, 200) },
+        ]),
         jaWorker('UAT-NP-9002', [{ paper: 'PLKS', expiresOn: addDays(TODAY, 5) }], { status: 'absconded' }),
       ],
       ['SASA'],
@@ -196,19 +283,29 @@ describe('The same board in Prima and the JA Group app', () => {
     expect(board.items.some((i) => i.person.staffNo === 'UAT-NP-9002')).toBe(false);
     const ja = board.alignment!.jaOnly.find((w) => w.staffNo === 'UAT-NP-9001')!;
     const branch = ds.branches.find((b) => b.companyId === 'co-sasa')!;
-    await expect(svc.addFwWorkerFromJa(await svc.user('u-coo'), ja.recordId, { branchId: branch.id, hiredOn: '2024-01-10', dob: '1995-04-01' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.addFwWorkerFromJa(fwm, ja.recordId, { branchId: branch.id, hiredOn: '2024-01-10', dob: '2015-04-01' })).rejects.toThrow(/age/);
+    await expect(
+      svc.addFwWorkerFromJa(await svc.user('u-coo'), ja.recordId, { branchId: branch.id, hiredOn: '2024-01-10', dob: '1995-04-01' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.addFwWorkerFromJa(fwm, ja.recordId, { branchId: branch.id, hiredOn: '2024-01-10', dob: '2015-04-01' }),
+    ).rejects.toThrow(/age/);
     const other = ds.branches.find((b) => b.companyId !== 'co-sasa')!;
-    await expect(svc.addFwWorkerFromJa(fwm, ja.recordId, { branchId: other.id, hiredOn: '2024-01-10', dob: '1995-04-01' })).rejects.toThrow(/branch/);
+    await expect(svc.addFwWorkerFromJa(fwm, ja.recordId, { branchId: other.id, hiredOn: '2024-01-10', dob: '1995-04-01' })).rejects.toThrow(
+      /branch/,
+    );
     const added = await svc.addFwWorkerFromJa(fwm, ja.recordId, { branchId: branch.id, hiredOn: '2024-01-10', dob: '1995-04-01' });
     expect(added.papers).toBe(2);
     expect(added.person).toMatchObject({ nationality: 'NP', staffNo: 'UAT-NP-9001', companyId: 'co-sasa', idMasked: '' });
-    await expect(svc.addFwWorkerFromJa(fwm, ja.recordId, { branchId: branch.id, hiredOn: '2024-01-10', dob: '1995-04-01' })).rejects.toThrow(/already in Prima/);
+    await expect(
+      svc.addFwWorkerFromJa(fwm, ja.recordId, { branchId: branch.id, hiredOn: '2024-01-10', dob: '1995-04-01' }),
+    ).rejects.toThrow(/already in Prima/);
     const now = (await svc.fwmBoard(fwm)).items.find((i) => i.person.staffNo === 'UAT-NP-9001' && i.paper === 'PLKS_PERMIT')!;
     expect(now).toMatchObject({ jaOnly: false, source: 'ja', datesDiffer: false });
     expect(now.canAck).toBe(true);
     const absconded = (await svc.fwmBoard(fwm)).alignment!.jaOnly.find((w) => w.staffNo === 'UAT-NP-9002')!;
-    await expect(svc.addFwWorkerFromJa(fwm, absconded.recordId, { branchId: branch.id, hiredOn: '2024-01-10', dob: '1995-04-01' })).rejects.toThrow(/absconded/);
+    await expect(
+      svc.addFwWorkerFromJa(fwm, absconded.recordId, { branchId: branch.id, hiredOn: '2024-01-10', dob: '1995-04-01' }),
+    ).rejects.toThrow(/absconded/);
   });
 
   it('flags Prima workers missing from a current JA feed, and treats a late feed as unknown', async () => {
@@ -229,7 +326,13 @@ describe('The same board in Prima and the JA Group app', () => {
   it('gives the JA app what FWM recorded in Prima, to the JA feed sign-in only', async () => {
     const { svc, np, at, ds } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
-    await svc.recordFwPaper(fwm, np.id, 'PASSPORT', { mode: 'new', number: 'PA12345678', issuedOn: TODAY, expiresOn: addDays(TODAY, 3650) }, [pdf('uat-pp.pdf')]);
+    await svc.recordFwPaper(
+      fwm,
+      np.id,
+      'PASSPORT',
+      { mode: 'new', number: 'PA12345678', issuedOn: TODAY, expiresOn: addDays(TODAY, 3650) },
+      [pdf('uat-pp.pdf')],
+    );
     await svc.submitFwRenewal(fwm, np.id, 'FOMEMA', { submittedOn: TODAY, channel: 'FOMEMA' }, [pdf('uat-f.pdf')]).catch(() => undefined);
     await expect(svc.jaFwPaperChanges(fwm, null)).rejects.toBeInstanceOf(AccessDenied);
     at.now = myt(TODAY, '10:05');
@@ -263,20 +366,64 @@ describe('Review round (5 Nov 2026): privacy, pauses and JA stand-in dates', () 
 
   it('pauses on a Prima renewal even while the JA app holds an earlier date', async () => {
     const { svc, np } = fresh();
-    await svc.jaIngest(await svc.user('u-ja-sync'), 'worker', [{ company: 'SASA', externalId: 'W-P', updatedAt: `${TODAY}T09:00:00+08:00`, staffNo: np.staffNo, name: 'UAT', nationality: 'Nepal', status: 'active', papers: [{ paper: 'PLKS', expiresOn: addDays(TODAY, 12) }] }], ['SASA']);
-    expect((await item(svc, 'u-fwm-ex1', np.id))).toMatchObject({ datesDiffer: true, stage: { urgent: true } });
-    await svc.submitFwRenewal(await svc.user('u-fwm-ex1'), np.id, 'PLKS_PERMIT', { submittedOn: TODAY, channel: 'FWCMS' }, [pdf('uat-r2.pdf')]);
+    await svc.jaIngest(
+      await svc.user('u-ja-sync'),
+      'worker',
+      [
+        {
+          company: 'SASA',
+          externalId: 'W-P',
+          updatedAt: `${TODAY}T09:00:00+08:00`,
+          staffNo: np.staffNo,
+          name: 'UAT',
+          nationality: 'Nepal',
+          status: 'active',
+          papers: [{ paper: 'PLKS', expiresOn: addDays(TODAY, 12) }],
+        },
+      ],
+      ['SASA'],
+    );
+    expect(await item(svc, 'u-fwm-ex1', np.id)).toMatchObject({ datesDiffer: true, stage: { urgent: true } });
+    await svc.submitFwRenewal(await svc.user('u-fwm-ex1'), np.id, 'PLKS_PERMIT', { submittedOn: TODAY, channel: 'FWCMS' }, [
+      pdf('uat-r2.pdf'),
+    ]);
     expect((await item(svc, 'u-fwm-ex1', np.id)).stage).toMatchObject({ paused: true });
   });
 
   it('lets FWM record the real paper on the same day a JA date was taken', async () => {
     const { svc, ds } = fresh();
     const fwm = await svc.user('u-fwm-ex1');
-    await svc.jaIngest(await svc.user('u-ja-sync'), 'worker', [{ company: 'SASA', externalId: 'W-S', updatedAt: `${TODAY}T09:00:00+08:00`, staffNo: 'UAT-NP-7001', name: 'UAT New', nationality: 'Nepal', status: 'active', papers: [{ paper: 'SPIKPA', expiresOn: addDays(TODAY, 300) }] }], ['SASA']);
+    await svc.jaIngest(
+      await svc.user('u-ja-sync'),
+      'worker',
+      [
+        {
+          company: 'SASA',
+          externalId: 'W-S',
+          updatedAt: `${TODAY}T09:00:00+08:00`,
+          staffNo: 'UAT-NP-7001',
+          name: 'UAT New',
+          nationality: 'Nepal',
+          status: 'active',
+          papers: [{ paper: 'SPIKPA', expiresOn: addDays(TODAY, 300) }],
+        },
+      ],
+      ['SASA'],
+    );
     const ja = (await svc.fwmBoard(fwm)).alignment!.jaOnly.find((w) => w.staffNo === 'UAT-NP-7001')!;
-    const { person } = await svc.addFwWorkerFromJa(fwm, ja.recordId, { branchId: ds.branches.find((b) => b.companyId === 'co-sasa')!.id, hiredOn: '2025-01-01', dob: '1996-01-01' });
+    const { person } = await svc.addFwWorkerFromJa(fwm, ja.recordId, {
+      branchId: ds.branches.find((b) => b.companyId === 'co-sasa')!.id,
+      hiredOn: '2025-01-01',
+      dob: '1996-01-01',
+    });
     // The JA date was recorded today with today standing in as the issue date; the real paper issued today still goes in.
-    const real = await svc.recordFwPaper(fwm, person.id, 'SPIKPA', { mode: 'new', number: 'UAT-SPK-9', issuedOn: TODAY, expiresOn: addDays(TODAY, 365) }, [pdf('uat-spk.pdf')]);
+    const real = await svc.recordFwPaper(
+      fwm,
+      person.id,
+      'SPIKPA',
+      { mode: 'new', number: 'UAT-SPK-9', issuedOn: TODAY, expiresOn: addDays(TODAY, 365) },
+      [pdf('uat-spk.pdf')],
+    );
     expect(real).toMatchObject({ source: 'prima', expiresOn: addDays(TODAY, 365) });
   });
 });

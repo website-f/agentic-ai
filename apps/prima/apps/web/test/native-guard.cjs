@@ -1,7 +1,11 @@
 // Guard phone app helpers (apps/web/src/native-guard.ts), evaluated from the exact TS with a stubbed Capacitor.
 // Synthetic values only; no phone, browser or server.
 const J = (x) => JSON.parse(JSON.stringify(x));
-const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict'), path = require('node:path'), ts = require('typescript');
+const fs = require('node:fs'),
+  vm = require('node:vm'),
+  assert = require('node:assert/strict'),
+  path = require('node:path'),
+  ts = require('typescript');
 const source = fs.readFileSync(path.join(__dirname, '../src/native-guard.ts'), 'utf8');
 const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 function load(native, platform = 'android') {
@@ -19,7 +23,13 @@ function load(native, platform = 'android') {
   };
   vm.runInNewContext(compiled, {
     exports: out,
-    require: (id) => (id === '@capacitor/core' ? { Capacitor: { isNativePlatform: () => native, getPlatform: () => platform }, registerPlugin: (n) => (n === 'DutyBeat' ? beat : plugin) } : {}),
+    require: (id) =>
+      id === '@capacitor/core'
+        ? {
+            Capacitor: { isNativePlatform: () => native, getPlatform: () => platform },
+            registerPlugin: (n) => (n === 'DutyBeat' ? beat : plugin),
+          }
+        : {},
     Date,
     URLSearchParams,
   });
@@ -46,18 +56,28 @@ function load(native, platform = 'android') {
   assert.equal(app.freshFix(null, 1_000_000), null);
 
   // 4. The office link, pasted into the app, gives the enrolment; anything else gives nothing.
-  assert.deepEqual(J(app.enrolLinkParts('https://prima.example/#guard-phone?u=u-1&p=gp-2&c=ABCD2345')), { userId: 'u-1', phoneId: 'gp-2', code: 'ABCD2345' });
+  assert.deepEqual(J(app.enrolLinkParts('https://prima.example/#guard-phone?u=u-1&p=gp-2&c=ABCD2345')), {
+    userId: 'u-1',
+    phoneId: 'gp-2',
+    code: 'ABCD2345',
+  });
   assert.deepEqual(J(app.enrolLinkParts('  #guard-phone?c=ZZ99ZZ99&u=u-9&p=gp-9 ')), { userId: 'u-9', phoneId: 'gp-9', code: 'ZZ99ZZ99' });
   assert.equal(app.enrolLinkParts('https://prima.example/#guard-phone?u=u-1&p=gp-2'), null);
   assert.equal(app.enrolLinkParts('hello'), null);
 
   // 5. In a browser the watcher never starts; in the app it starts with a visible notice and stops cleanly.
-  const stopWeb = await web.watchOnDuty(() => assert.fail('no fix in a browser'), () => {});
+  const stopWeb = await web.watchOnDuty(
+    () => assert.fail('no fix in a browser'),
+    () => {},
+  );
   stopWeb();
   assert.equal(web.calls.length, 0);
   const got = [];
   const errs = [];
-  const stop = await app.watchOnDuty((f) => got.push(f), (m) => errs.push(m));
+  const stop = await app.watchOnDuty(
+    (f) => got.push(f),
+    (m) => errs.push(m),
+  );
   assert.equal(app.calls[0][0], 'add');
   assert.match(app.calls[0][1].backgroundMessage, /only during your shift/);
   assert.equal(app.calls[0][1].requestPermissions, true);
@@ -78,7 +98,11 @@ function load(native, platform = 'android') {
   assert.equal(app.nativeSender('android', null), false);
   assert.equal(app.nativeSender('android', { url: 'http://api.example/x', token: 't' }), false);
   const droid = load(true, 'android');
-  const stopBeat = await droid.watchOnDuty(() => {}, () => {}, { target, intervalSec: 60 });
+  const stopBeat = await droid.watchOnDuty(
+    () => {},
+    () => {},
+    { target, intervalSec: 60 },
+  );
   assert.equal(droid.calls.length, 1);
   assert.equal(droid.calls[0][0], 'beat-start');
   assert.deepEqual(J([droid.calls[0][1].url, droid.calls[0][1].token, droid.calls[0][1].intervalSec]), [target.url, 'tok-1', 60]);
@@ -87,10 +111,18 @@ function load(native, platform = 'android') {
   await new Promise((r) => setTimeout(r, 0));
   assert.deepEqual(J(droid.calls.at(-1)), ['beat-stop']);
   const iphone = load(true, 'ios');
-  await iphone.watchOnDuty(() => {}, () => {}, { target, intervalSec: 60 });
+  await iphone.watchOnDuty(
+    () => {},
+    () => {},
+    { target, intervalSec: 60 },
+  );
   assert.equal(iphone.calls[0][0], 'add');
   const noSign = load(true, 'android');
-  await noSign.watchOnDuty(() => {}, () => {}, { target: null, intervalSec: 60 });
+  await noSign.watchOnDuty(
+    () => {},
+    () => {},
+    { target: null, intervalSec: 60 },
+  );
   assert.equal(noSign.calls[0][0], 'add');
   console.log('native-guard: all checks passed');
 })().catch((e) => {

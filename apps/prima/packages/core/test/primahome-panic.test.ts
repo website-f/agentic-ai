@@ -22,23 +22,93 @@ async function setup() {
   const guard = ds.people.find((p) => p.companyId === site.companyId && p.status === 'active' && p.staffNo && p.pinHash)!;
   const sign = { staffNo: guard.staffNo!, pin: demoPin(guard.staffNo!) };
   const photo = (n: number) => ({ image: jpeg(n), lat: site.lat, lng: site.lng, accuracyM: 8 });
-  ds.grants.push({ id: 'gr-ph-pnc', userId: 'u-primahome-link', companyId: site.companyId, scope: 'monitor', basis: 'Synthetic test', validFrom: TODAY, validTo: '2027-12-31' } as (typeof ds.grants)[number]);
-  svc.primaHomeInKeys = [{ keyId: 'ph-test-in-pnc', secret: 'x'.repeat(40), companyId: site.companyId, sites: [{ siteId: site.id, estateId: 'est-sasa' }], notAfter: null }];
+  ds.grants.push({
+    id: 'gr-ph-pnc',
+    userId: 'u-primahome-link',
+    companyId: site.companyId,
+    scope: 'monitor',
+    basis: 'Synthetic test',
+    validFrom: TODAY,
+    validTo: '2027-12-31',
+  } as (typeof ds.grants)[number]);
+  svc.primaHomeInKeys = [
+    {
+      keyId: 'ph-test-in-pnc',
+      secret: 'x'.repeat(40),
+      companyId: site.companyId,
+      sites: [{ siteId: site.id, estateId: 'est-sasa' }],
+      notAfter: null,
+    },
+  ];
   ds.primaHomeSites.push({
-    id: 'phs-PANICSXX', companyId: site.companyId, siteId: site.id, siteCode: site.code, siteName: site.name, estateId: 'est-sasa', from: '2026-12-01', until: null, status: 'active',
-    reason: 'Synthetic tie', requestedBy: 'OM', requestedById: 'u-om-klang', requestedAt: NOW, decidedBy: 'CM', decidedById: 'u-cm-sasa', decidedAt: NOW, decisionNote: 'ok',
-    screensOn: true, screensLog: [], endedAt: null, endedBy: null, endedById: null, endReason: null, keyScopeRemovedAt: null, keyScopeRemovedBy: null,
+    id: 'phs-PANICSXX',
+    companyId: site.companyId,
+    siteId: site.id,
+    siteCode: site.code,
+    siteName: site.name,
+    estateId: 'est-sasa',
+    from: '2026-12-01',
+    until: null,
+    status: 'active',
+    reason: 'Synthetic tie',
+    requestedBy: 'OM',
+    requestedById: 'u-om-klang',
+    requestedAt: NOW,
+    decidedBy: 'CM',
+    decidedById: 'u-cm-sasa',
+    decidedAt: NOW,
+    decisionNote: 'ok',
+    screensOn: true,
+    screensLog: [],
+    endedAt: null,
+    endedBy: null,
+    endedById: null,
+    endReason: null,
+    keyScopeRemovedAt: null,
+    keyScopeRemovedBy: null,
   } as PrimaHomeSite);
   const link = await svc.user('u-primahome-link');
   const om = await svc.user('u-om-klang');
   const send = async (kind: string, subjectId: string, payload: Record<string, unknown>, revision = 1) => {
     const at = iso(Date.parse(clock.now));
-    const r = await svc.primaHome.receive(link, 'ph-test-in-pnc', { messages: [{ messageId: uuid(), kind, version: 1, estateId: 'est-sasa', companyId: site.companyId, siteId: site.id, source: 'prima-home', subjectId, revision, correlationId: null, occurredAt: at, sentAt: at, keyId: 'ph-test-in-pnc', payload }] });
+    const r = await svc.primaHome.receive(link, 'ph-test-in-pnc', {
+      messages: [
+        {
+          messageId: uuid(),
+          kind,
+          version: 1,
+          estateId: 'est-sasa',
+          companyId: site.companyId,
+          siteId: site.id,
+          source: 'prima-home',
+          subjectId,
+          revision,
+          correlationId: null,
+          occurredAt: at,
+          sentAt: at,
+          keyId: 'ph-test-in-pnc',
+          payload,
+        },
+      ],
+    });
     return r.results[0];
   };
   const panic = (panicId: string, over: Record<string, unknown> = {}) =>
-    send('panic.raised', `panic:${panicId}`, { panicId, unitLabel: 'B-12-03', residentName: 'Sample Resident', phoneMasked: '+60 12-xxx 0000', callRef: 'call-ref-1', place: { kind: 'common_area', label: 'Pool deck', lat: null, lng: null }, silent: false, medicalNote: null, safeContact: 'call', pressedAt: clock.now, ...over });
-  const progress = () => ds.primaHomeOutbox.filter((r) => r.kind === 'panic.progress').map((r) => r.envelope.payload as Record<string, unknown>);
+    send('panic.raised', `panic:${panicId}`, {
+      panicId,
+      unitLabel: 'B-12-03',
+      residentName: 'Sample Resident',
+      phoneMasked: '+60 12-xxx 0000',
+      callRef: 'call-ref-1',
+      place: { kind: 'common_area', label: 'Pool deck', lat: null, lng: null },
+      silent: false,
+      medicalNote: null,
+      safeContact: 'call',
+      pressedAt: clock.now,
+      ...over,
+    });
+  const progress = () =>
+    ds.primaHomeOutbox.filter((r) => r.kind === 'panic.progress').map((r) => r.envelope.payload as Record<string, unknown>);
   const panicOf = (panicId: string) => ds.homePanics.find((p) => p.panicId === panicId) as HomePanic;
   return { ds, svc, clock, dev, site, guard, sign, photo, send, link, om, panic, progress, panicOf };
 }
@@ -95,8 +165,15 @@ describe('Prima Home panic, alerts and CMS', () => {
     expect(panicOf('pnc-b').status).toBe('ringing');
     await svc.homePanicStep(dev, panicOf('pnc-a').id, 'on_the_way', sign);
     await svc.homePanicStep(dev, panicOf('pnc-a').id, 'arrived', sign);
-    await expect(svc.homePanicStep(dev, panicOf('pnc-a').id, 'resolved', { ...sign, outcome: 'real', note: 'Resident fell, helped up' })).rejects.toThrow(/photo/);
-    await svc.homePanicStep(dev, panicOf('pnc-a').id, 'resolved', { ...sign, outcome: 'real', note: 'Resident fell, helped up', photo: photo(1) });
+    await expect(
+      svc.homePanicStep(dev, panicOf('pnc-a').id, 'resolved', { ...sign, outcome: 'real', note: 'Resident fell, helped up' }),
+    ).rejects.toThrow(/photo/);
+    await svc.homePanicStep(dev, panicOf('pnc-a').id, 'resolved', {
+      ...sign,
+      outcome: 'real',
+      note: 'Resident fell, helped up',
+      photo: photo(1),
+    });
     const done = panicOf('pnc-a');
     expect(done.status).toBe('resolved');
     expect(Object.values(done.times).every(Boolean)).toBe(true);
@@ -106,7 +183,16 @@ describe('Prima Home panic, alerts and CMS', () => {
     await expect(svc.homePanicStep(dev, done.id, 'help_given', { ...sign })).rejects.toThrow(/already closed/);
     await svc.homePanicCheck(om, done.id, 'Called the resident, all fine');
     const steps = progress().filter((p) => p.panicId === 'pnc-a');
-    expect(steps.map((p) => p.step)).toEqual(['received', 'escalated', 'escalated', 'acknowledged', 'on_the_way', 'arrived', 'resolved', 'checked']);
+    expect(steps.map((p) => p.step)).toEqual([
+      'received',
+      'escalated',
+      'escalated',
+      'acknowledged',
+      'on_the_way',
+      'arrived',
+      'resolved',
+      'checked',
+    ]);
     expect(steps.find((p) => p.step === 'resolved')).toMatchObject({ outcome: 'real', byRole: 'guard' });
     expect(String(steps.find((p) => p.step === 'resolved')!.photoRef)).toMatch(/^ps-photo:/);
     const all = JSON.stringify(ds.primaHomeOutbox.filter((r) => r.kind === 'panic.progress').map((r) => r.envelope));
@@ -138,7 +224,15 @@ describe('Prima Home panic, alerts and CMS', () => {
     await expect(svc.setDuressPin(dev, { ...sign, duressPin: sign.pin })).rejects.toThrow(/different/);
     await svc.setDuressPin(dev, { ...sign, duressPin: other });
     expect(JSON.stringify(ds.guardDuressPins)).not.toContain(other);
-    const visitor = { name: 'Sample Visitor', idKind: 'mykad' as const, idNumber: '900101-14-5678', idRead: 'scan' as const, host: 'Clinic admin', purpose: 'Deliver forms', face: { score: 0.93, live: true } };
+    const visitor = {
+      name: 'Sample Visitor',
+      idKind: 'mykad' as const,
+      idNumber: '900101-14-5678',
+      idRead: 'scan' as const,
+      host: 'Clinic admin',
+      purpose: 'Deliver forms',
+      face: { score: 0.93, live: true },
+    };
     const normal = await svc.gateIn(dev, { ...sign, kind: 'visitor', visitor, photo: photo(1), clientRef: 'dur-ref-000a' });
     const forced = await svc.gateIn(dev, { ...sign, pin: other, kind: 'visitor', visitor, photo: photo(2), clientRef: 'dur-ref-000b' });
     expect(Object.keys(forced).sort()).toEqual(Object.keys(normal).sort());
@@ -146,34 +240,86 @@ describe('Prima Home panic, alerts and CMS', () => {
     const c = ds.cases.find((x) => x.title.startsWith('Duress code at the gate'))!;
     expect(c).toMatchObject({ severity: 'P1', level: 'OM' });
     expect(ds.cases.filter((x) => x.title.startsWith('Duress'))).toHaveLength(1);
-    await expect(svc.gateIn(dev, { ...sign, pin: '0101' === sign.pin || '0101' === other ? '0202' : '0101', kind: 'visitor', visitor, photo: photo(3) })).rejects.toThrow(/PIN is wrong/);
+    await expect(
+      svc.gateIn(dev, {
+        ...sign,
+        pin: '0101' === sign.pin || '0101' === other ? '0202' : '0101',
+        kind: 'visitor',
+        visitor,
+        photo: photo(3),
+      }),
+    ).rejects.toThrow(/PIN is wrong/);
   });
 
   it('watch list from Prima Home: a plate raises VEHICLE_WATCH, ended stops it; an ID matched by hash is flagged', async () => {
     const { ds, svc, dev, sign, photo, send, site } = await setup();
-    const visitor = { name: 'Sample Visitor', idKind: 'mykad' as const, idNumber: '900101-14-5678', idRead: 'scan' as const, host: 'Clinic admin', purpose: 'Deliver forms', face: { score: 0.93, live: true } };
-    expect((await send('watchlist.upserted', 'wl-1', { entryId: 'wl-1', plate: 'wxy 9876', reasonCode: 'banned', until: null })).status).toBe('saved');
-    const hit = await svc.gateIn(dev, { ...sign, kind: 'vehicle', vehicle: { plate: 'WXY9876', plateRead: 'scan' }, photo: photo(1), clientRef: 'wl-ref-000a' });
+    const visitor = {
+      name: 'Sample Visitor',
+      idKind: 'mykad' as const,
+      idNumber: '900101-14-5678',
+      idRead: 'scan' as const,
+      host: 'Clinic admin',
+      purpose: 'Deliver forms',
+      face: { score: 0.93, live: true },
+    };
+    expect(
+      (await send('watchlist.upserted', 'wl-1', { entryId: 'wl-1', plate: 'wxy 9876', reasonCode: 'banned', until: null })).status,
+    ).toBe('saved');
+    const hit = await svc.gateIn(dev, {
+      ...sign,
+      kind: 'vehicle',
+      vehicle: { plate: 'WXY9876', plateRead: 'scan' },
+      photo: photo(1),
+      clientRef: 'wl-ref-000a',
+    });
     expect(hit.entry.flags).toContain('PLATE_ON_WATCH');
     expect(ds.siteAlarms.find((a) => a.id === hit.alarmId)).toMatchObject({ kind: 'VEHICLE_WATCH', siteId: site.id });
     await send('watchlist.ended', 'wl-1', { entryId: 'wl-1' }, 2);
-    const clear = await svc.gateIn(dev, { ...sign, kind: 'vehicle', vehicle: { plate: 'WXY9876', plateRead: 'scan' }, photo: photo(2), clientRef: 'wl-ref-000b' });
+    const clear = await svc.gateIn(dev, {
+      ...sign,
+      kind: 'vehicle',
+      vehicle: { plate: 'WXY9876', plateRead: 'scan' },
+      photo: photo(2),
+      clientRef: 'wl-ref-000b',
+    });
     expect(clear.entry.flags).not.toContain('PLATE_ON_WATCH');
     // ID entry: the device hashes the ID it read with the entry's salt and sends the entry id; the number never travels.
     const idHash = await gateKit.watchIdHash('wl-salt', 'mykad', '900101-14-5678');
-    await send('watchlist.upserted', 'wl-2', { entryId: 'wl-2', name: 'Sample Banned', reasonCode: 'trespass', until: null, idKind: 'mykad', idLast4: '5678', idSalt: 'wl-salt', idHash });
+    await send('watchlist.upserted', 'wl-2', {
+      entryId: 'wl-2',
+      name: 'Sample Banned',
+      reasonCode: 'trespass',
+      until: null,
+      idKind: 'mykad',
+      idLast4: '5678',
+      idSalt: 'wl-salt',
+      idHash,
+    });
     const sync = await svc.primaHomeGateSync(dev, {});
     expect(sync.on && sync.watch.find((w) => w.entryId === 'wl-2')).toMatchObject({ idSalt: 'wl-salt', idHash });
     const r = await svc.gateIn(dev, { ...sign, kind: 'visitor', visitor, photo: photo(3), clientRef: 'wl-ref-000c', watchEntryId: 'wl-2' });
     expect(r.entry.flags).toContain('ID_ON_WATCH');
     expect(ds.siteAlarms.some((a) => a.id === `alm-wl-${r.entry.id}`)).toBe(true);
-    await expect(svc.gateIn(dev, { ...sign, kind: 'visitor', visitor, photo: photo(4), clientRef: 'wl-ref-000d', watchEntryId: 'wl-none' })).rejects.toThrow(/not on this site/);
-    expect(await send('watchlist.upserted', 'wl-3', { entryId: 'wl-3', reasonCode: 'x', until: null })).toMatchObject({ status: 'held', reason: 'bad_payload' });
+    await expect(
+      svc.gateIn(dev, { ...sign, kind: 'visitor', visitor, photo: photo(4), clientRef: 'wl-ref-000d', watchEntryId: 'wl-none' }),
+    ).rejects.toThrow(/not on this site/);
+    expect(await send('watchlist.upserted', 'wl-3', { entryId: 'wl-3', reasonCode: 'x', until: null })).toMatchObject({
+      status: 'held',
+      reason: 'bad_payload',
+    });
   });
 
   it('a resident report opens an OM case and the answers go back as case.reply; the device line-down reaches the OM', async () => {
     const { ds, svc, send, om, link, clock, dev, site } = await setup();
-    await send('resident.report', 'report:r-1', { reportId: 'r-1', unitLabel: 'B-12-03', place: 'Car park B2', kind: 'suspicious', text: 'Someone trying car doors', photoRef: null, at: NOW });
+    await send('resident.report', 'report:r-1', {
+      reportId: 'r-1',
+      unitLabel: 'B-12-03',
+      place: 'Car park B2',
+      kind: 'suspicious',
+      text: 'Someone trying car doors',
+      photoRef: null,
+      at: NOW,
+    });
     const c = ds.cases.find((x) => x.homeReport?.reportId === 'r-1')!;
     expect(c).toMatchObject({ severity: 'P2', siteId: site.id, level: 'OM' });
     await svc.homeReportReply(om, c.id, { status: 'in_progress', replyText: 'Patrol sent to B2' });

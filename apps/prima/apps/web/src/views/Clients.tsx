@@ -23,7 +23,12 @@ import { FromLibraryPanel } from './office/library/FromLibraryPanel';
 type Account = ClientBoard['accounts'][number];
 
 const TONE_LABEL: Record<Account['tone'], string> = { crit: 'Needs attention', warn: 'Follow up', unknown: 'Unknown', ok: 'In order' };
-const STAGE_LABEL: Record<Account['stage'], string> = { onboarding: 'Onboarding', active: 'Active', offboarding: 'Offboarding', ended: 'Ended' };
+const STAGE_LABEL: Record<Account['stage'], string> = {
+  onboarding: 'Onboarding',
+  active: 'Active',
+  offboarding: 'Offboarding',
+  ended: 'Ended',
+};
 const STAGE_TONE: Record<Account['stage'], Tone> = { onboarding: 'info', active: 'ok', offboarding: 'warn', ended: 'neutral' };
 const VIA: Record<'meeting' | 'visit' | 'call' | 'email' | 'form', string> = {
   meeting: 'Meeting',
@@ -136,7 +141,13 @@ export function ClientsView() {
       {tabs}
       <ClientPortalPanel />
       <Stats>
-        <Stat label="Clients" value={data.accounts.length} icon={<UsersThreeIcon size={16} />} tone="info" onClick={() => setFilter('all')} />
+        <Stat
+          label="Clients"
+          value={data.accounts.length}
+          icon={<UsersThreeIcon size={16} />}
+          tone="info"
+          onClick={() => setFilter('all')}
+        />
         <Stat
           label="Need attention"
           value={crit}
@@ -145,14 +156,24 @@ export function ClientsView() {
           note={filter === 'attention' ? 'Showing clients to follow up' : undefined}
           onClick={() => setFilter('attention')}
         />
-        <Stat label="Unknown" value={unknown} tone={unknown ? 'unknown' : 'ok'} icon={<SmileyIcon size={16} />} note="Never visited, rated or billed on record" />
+        <Stat
+          label="Unknown"
+          value={unknown}
+          tone={unknown ? 'unknown' : 'ok'}
+          icon={<SmileyIcon size={16} />}
+          note="Never visited, rated or billed on record"
+        />
         <Stat label="Onboarding / offboarding" value={`${onboarding} / ${offboarding}`} icon={<BuildingsIcon size={16} />} />
       </Stats>
 
       {(showMeetings || showCompanies) && (
         <div className={showMeetings && showCompanies ? 'bz-two' : 'bz-stack'}>
           {showMeetings && (
-            <Card title="Monthly operations meetings" sub="The COO meets each company's operations every month. Schedule and file the minutes in Meetings." flush>
+            <Card
+              title="Monthly operations meetings"
+              sub="The COO meets each company's operations every month. Schedule and file the minutes in Meetings."
+              flush
+            >
               <ul className="bz-rows">
                 {data.opsMeetings.map((m) => (
                   <li key={m.companyId} className="bz-row">
@@ -177,7 +198,8 @@ export function ClientsView() {
                       <span className="bz-row-main">
                         <span className="bz-row-title">{c.companyName}</span>
                         <span className="bz-row-meta">
-                          {c.clients} clients · satisfaction {c.avgScore ?? 'unknown'} of 5 · {c.onboarding} onboarding · {c.offboarding} offboarding
+                          {c.clients} clients · satisfaction {c.avgScore ?? 'unknown'} of 5 · {c.onboarding} onboarding · {c.offboarding}{' '}
+                          offboarding
                         </span>
                       </span>
                       {c.crit ? <Chip tone="crit">{c.crit} need attention</Chip> : <Chip tone="ok">No urgent issue</Chip>}
@@ -222,7 +244,9 @@ export function ClientsView() {
               )
             }
           >
-            {needle ? 'No client matches the search.' : 'A new client starts onboarding: contract, survey, award, deployment, billing and PDPA.'}
+            {needle
+              ? 'No client matches the search.'
+              : 'A new client starts onboarding: contract, survey, award, deployment, billing and PDPA.'}
           </Empty>
         ) : (
           <ul className="bz-rows">
@@ -275,7 +299,19 @@ function ClientLine({ a, act, onOpen }: { a: Account; act: boolean; onOpen: () =
   );
 }
 
-function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: boolean; canBill: boolean; onClose: () => void; onFile: () => void }) {
+function ClientDetail({
+  a,
+  act,
+  canBill,
+  onClose,
+  onFile,
+}: {
+  a: Account;
+  act: boolean;
+  canBill: boolean;
+  onClose: () => void;
+  onFile: () => void;
+}) {
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<ProofInput[]>([]);
   const [score, setScore] = useState(0);
@@ -309,7 +345,12 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
       <div className="bz-chips">
         <Chip tone={a.tone}>{TONE_LABEL[a.tone]}</Chip>
         <Chip tone={STAGE_TONE[a.stage]}>{STAGE_LABEL[a.stage]}</Chip>
-        <button type="button" className="btn btn-sm" onClick={onFile} title="Due diligence, the person in charge, client contacts, renewal and requests">
+        <button
+          type="button"
+          className="btn btn-sm"
+          onClick={onFile}
+          title="Due diligence, the person in charge, client contacts, renewal and requests"
+        >
           Open the client file
         </button>
       </div>
@@ -450,7 +491,9 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
                       className="btn btn-ghost btn-sm"
                       disabled={action.busy || note.trim().length < 5}
                       title="The client says it is not fixed: write what is still wrong in the note, and pick how they said it"
-                      onClick={() => action.run(() => api.reopenClientComplaint(a.id, c.id, via, note), 'Complaint opened again.').then(clear)}
+                      onClick={() =>
+                        action.run(() => api.reopenClientComplaint(a.id, c.id, via, note), 'Complaint opened again.').then(clear)
+                      }
                     >
                       Client says not fixed: open again
                     </button>
@@ -467,7 +510,10 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
         <section className="bz-sec">
           <h3>Record an update</h3>
           <div className="bz-act">
-            <p className="bz-note">The note and proof go with the action you take here or above: a step marked done, a complaint closed, a contact, a report, a rating or offboarding.</p>
+            <p className="bz-note">
+              The note and proof go with the action you take here or above: a step marked done, a complaint closed, a contact, a report, a
+              rating or offboarding.
+            </p>
             <label className="field">
               <span className="label">Note</span>
               <input className="input" aria-label="Note" placeholder="Note" value={note} onChange={(e) => setNote(e.target.value)} />
@@ -493,7 +539,13 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
             <div className="bz-cl-pair">
               <label className="field">
                 <span className="label">Report month</span>
-                <input className="input" type="month" aria-label="Report month" value={period} onChange={(e) => setPeriod(e.target.value)} />
+                <input
+                  className="input"
+                  type="month"
+                  aria-label="Report month"
+                  value={period}
+                  onChange={(e) => setPeriod(e.target.value)}
+                />
               </label>
               <button
                 className="btn"
@@ -518,7 +570,12 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
               </label>
               <label className="field">
                 <span className="label">How they said it</span>
-                <Select className="select" aria-label="How they said it" value={via} onChange={(e) => setVia(e.target.value as keyof typeof VIA)}>
+                <Select
+                  className="select"
+                  aria-label="How they said it"
+                  value={via}
+                  onChange={(e) => setVia(e.target.value as keyof typeof VIA)}
+                >
                   {(Object.keys(VIA) as (keyof typeof VIA)[]).map((k) => (
                     <option key={k} value={k}>
                       {VIA[k]}
@@ -550,7 +607,9 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
                 className="btn"
                 disabled={action.busy || from.trim().length < 2 || note.trim().length < 3}
                 title="Write the complaint in the note"
-                onClick={() => action.run(() => api.clientComplaint(a.id, { from, via, what: note, proof }), 'Complaint logged.').then(clear)}
+                onClick={() =>
+                  action.run(() => api.clientComplaint(a.id, { from, via, what: note, proof }), 'Complaint logged.').then(clear)
+                }
               >
                 Log complaint (in the note)
               </button>
@@ -646,7 +705,13 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
             <div className="bz-cl-bill">
               <label className="field">
                 <span className="label">Invoiced to</span>
-                <input className="input" type="month" aria-label="Invoiced to" value={bill.invoicedTo} onChange={(e) => setBill({ ...bill, invoicedTo: e.target.value })} />
+                <input
+                  className="input"
+                  type="month"
+                  aria-label="Invoiced to"
+                  value={bill.invoicedTo}
+                  onChange={(e) => setBill({ ...bill, invoicedTo: e.target.value })}
+                />
               </label>
               <label className="field">
                 <span className="label">Overdue RM</span>
@@ -677,7 +742,9 @@ function ClientDetail({ a, act, canBill, onClose, onFile }: { a: Account; act: b
               <button
                 className="btn btn-sm"
                 disabled={action.busy}
-                onClick={() => action.run(() => api.clientBilling(a.id, { ...bill, invoicedTo: bill.invoicedTo || null }), 'Billing updated.')}
+                onClick={() =>
+                  action.run(() => api.clientBilling(a.id, { ...bill, invoicedTo: bill.invoicedTo || null }), 'Billing updated.')
+                }
               >
                 Update billing
               </button>
@@ -707,17 +774,37 @@ function SlipWaiver({ a }: { a: Account }) {
     <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 6 }} data-slip-waiver>
       <div style={{ fontWeight: 600 }}>Let an invoice go before the client's slip (COO)</div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <Named label="Slip month"><input className="input" type="month" aria-label="Slip month" value={period} onChange={(e) => setPeriod(e.target.value)} /></Named>
+        <Named label="Slip month">
+          <input className="input" type="month" aria-label="Slip month" value={period} onChange={(e) => setPeriod(e.target.value)} />
+        </Named>
         {slip ? (
           <Chip tone="ok">Slip uploaded</Chip>
         ) : waived ? (
-          <Chip tone="warn">Let go by {waived.by}: {waived.reason}</Chip>
+          <Chip tone="warn">
+            Let go by {waived.by}: {waived.reason}
+          </Chip>
         ) : invoiced ? (
           <Chip tone="neutral">Invoice already recorded</Chip>
         ) : (
           <>
-            <Named label="Reason"><input className="input" aria-label="Reason" placeholder="Reason (at least 10 characters)" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
-            <button className="btn btn-sm btn-decide-yes" disabled={act.busy || reason.trim().length < 10} onClick={() => act.run(() => api.waiveClientSlip(a.id, period, reason), 'The invoice may go; the slip is still owed.').then((r) => r && setReason(''))}>
+            <Named label="Reason">
+              <input
+                className="input"
+                aria-label="Reason"
+                placeholder="Reason (at least 10 characters)"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </Named>
+            <button
+              className="btn btn-sm btn-decide-yes"
+              disabled={act.busy || reason.trim().length < 10}
+              onClick={() =>
+                act
+                  .run(() => api.waiveClientSlip(a.id, period, reason), 'The invoice may go; the slip is still owed.')
+                  .then((r) => r && setReason(''))
+              }
+            >
               Let it go
             </button>
           </>
@@ -735,14 +822,17 @@ function InvoiceForm({ a }: { a: Account }) {
   const [period, setPeriod] = useState(prev.toISOString().slice(0, 7));
   const [channel, setChannel] = useState<'hand' | 'email' | 'portal'>('hand');
   // Item 12 (Fauzan, 3 Dec 2026): when Finance already invoiced the month in SQL Account, that amount is filled in.
-  const [amount, setAmount] = useState(a.invoiceSuggest?.from === 'finance' && a.invoiceSuggest.period === period ? a.invoiceSuggest.amount : 0);
+  const [amount, setAmount] = useState(
+    a.invoiceSuggest?.from === 'finance' && a.invoiceSuggest.period === period ? a.invoiceSuggest.amount : 0,
+  );
   const [portal, setPortal] = useState(a.invoicePortal ?? '');
   const [proof, setProof] = useState<ProofInput[]>([]);
   const act = useAction();
   const existing = (a.invoices ?? []).find((v) => v.period === period);
   // Audit fix A4 (Fauzan, 1 Dec 2026): last month's amount from the contracts, or the last invoice, to check and use.
   const sug = a.invoiceSuggest ?? null;
-  const waits = !existing && !(a.workAcks ?? []).some((w) => w.period === period) && !(a.slipWaivers ?? []).some((w) => w.period === period);
+  const waits =
+    !existing && !(a.workAcks ?? []).some((w) => w.period === period) && !(a.slipWaivers ?? []).some((w) => w.period === period);
   return (
     <div className="bz-act">
       <span className="label">Record an invoice sent</span>
@@ -784,13 +874,21 @@ function InvoiceForm({ a }: { a: Account }) {
           </button>
         )}
       </div>
-      {!existing && sug && sug.period === period && <div className="muted small">Prima's amount: RM{sug.amount.toFixed(2)}. {sug.note}.</div>}
+      {!existing && sug && sug.period === period && (
+        <div className="muted small">
+          Prima's amount: RM{sug.amount.toFixed(2)}. {sug.note}.
+        </div>
+      )}
       <ProofPicker site={null} refText="Invoice" items={proof} onChange={setProof} documentsOnly required />
       <div className="bz-actions">
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !proof.length || (!existing && !amount)}
-          onClick={() => act.run(() => api.clientInvoice(a.id, period, channel, existing ? null : amount, proof), 'Recorded.').then((r) => r && setProof([]))}
+          onClick={() =>
+            act
+              .run(() => api.clientInvoice(a.id, period, channel, existing ? null : amount, proof), 'Recorded.')
+              .then((r) => r && setProof([]))
+          }
         >
           Record
         </button>
@@ -806,7 +904,11 @@ function InvoiceForm({ a }: { a: Account }) {
             onChange={(e) => setPortal(e.target.value)}
           />
         </label>
-        <button className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => act.run(() => api.setInvoicePortal(a.id, portal || null), 'Saved.')}>
+        <button
+          className="btn btn-ghost btn-sm"
+          disabled={act.busy}
+          onClick={() => act.run(() => api.setInvoicePortal(a.id, portal || null), 'Saved.')}
+        >
           Save system
         </button>
       </div>
@@ -831,11 +933,19 @@ function WorkAckForm({ a }: { a: Account }) {
   const [proof, setProof] = useState<ProofInput[]>([]);
   const act = useAction();
   const done = (a.workAcks ?? []).some((w) => w.period === period);
-  const ready = proof.length > 0 && signer.trim().length >= 2 && comment.trim().length >= 2 && (outcome === 'satisfied' || action.trim().length >= 3) && !done;
+  const ready =
+    proof.length > 0 &&
+    signer.trim().length >= 2 &&
+    comment.trim().length >= 2 &&
+    (outcome === 'satisfied' || action.trim().length >= 3) &&
+    !done;
   return (
     <div className="bz-act">
       <span className="label">Client's acknowledgement of the month's work (due by the 10th)</span>
-      <p className="bz-note">Upload the slip or the signed paper, and copy what the client wrote about the work. If the slip has no comment, write "No comment written".</p>
+      <p className="bz-note">
+        Upload the slip or the signed paper, and copy what the client wrote about the work. If the slip has no comment, write "No comment
+        written".
+      </p>
       <div className="bz-cl-bill">
         <label className="field">
           <span className="label">Month of work</span>
@@ -847,11 +957,22 @@ function WorkAckForm({ a }: { a: Account }) {
         </label>
         <label className="field">
           <span className="label">Signed by</span>
-          <input className="input" aria-label="Signed by" placeholder="Signed by (name and post)" value={signer} onChange={(e) => setSigner(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Signed by"
+            placeholder="Signed by (name and post)"
+            value={signer}
+            onChange={(e) => setSigner(e.target.value)}
+          />
         </label>
         <label className="field">
           <span className="label">Client's view</span>
-          <select className="select" aria-label="Client's view" value={outcome} onChange={(e) => setOutcome(e.target.value as typeof outcome)}>
+          <select
+            className="select"
+            aria-label="Client's view"
+            value={outcome}
+            onChange={(e) => setOutcome(e.target.value as typeof outcome)}
+          >
             <option value="satisfied">Satisfied</option>
             <option value="complaints">Complaints about the work</option>
           </select>
@@ -859,12 +980,25 @@ function WorkAckForm({ a }: { a: Account }) {
       </div>
       <label className="field">
         <span className="label">Client's comment</span>
-        <textarea className="input" aria-label="Client's comment" placeholder="Client's comment on the work, as written" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
+        <textarea
+          className="input"
+          aria-label="Client's comment"
+          placeholder="Client's comment on the work, as written"
+          rows={2}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+        />
       </label>
       {outcome === 'complaints' && (
         <label className="field">
           <span className="label">What will be done</span>
-          <input className="input" aria-label="What will be done" placeholder="What will be done about it (e.g. redo by a date)" value={action} onChange={(e) => setAction(e.target.value)} />
+          <input
+            className="input"
+            aria-label="What will be done"
+            placeholder="What will be done about it (e.g. redo by a date)"
+            value={action}
+            onChange={(e) => setAction(e.target.value)}
+          />
         </label>
       )}
       <ProofPicker site={null} refText="Acknowledgement" items={proof} onChange={setProof} documentsOnly required />
@@ -874,13 +1008,18 @@ function WorkAckForm({ a }: { a: Account }) {
           className="btn btn-primary btn-sm"
           disabled={act.busy || !ready}
           onClick={() =>
-            act.run(() => api.clientWorkAck(a.id, { period, signedOn, signer, outcome, comment, action, proof }), 'Acknowledgement recorded.').then((r) => {
-              if (r) {
-                setProof([]);
-                setComment('');
-                setAction('');
-              }
-            })
+            act
+              .run(
+                () => api.clientWorkAck(a.id, { period, signedOn, signer, outcome, comment, action, proof }),
+                'Acknowledgement recorded.',
+              )
+              .then((r) => {
+                if (r) {
+                  setProof([]);
+                  setComment('');
+                  setAction('');
+                }
+              })
           }
         >
           Record acknowledgement
@@ -925,12 +1064,15 @@ function ShareLinks({ a }: { a: Account }) {
     <section className="bz-sec">
       <h3>Client report links</h3>
       <p className="bz-note">
-        Read-only page for this client: its own sites, patrol scans, supervisor visits, incidents, emergency alerts, complaints and invoices sent. No staff names, no case
-        details, no amounts owed. Invoices show as sent, never as paid. Invoices and monthly reports appear only for months wholly inside the period.
+        Read-only page for this client: its own sites, patrol scans, supervisor visits, incidents, emergency alerts, complaints and invoices
+        sent. No staff names, no case details, no amounts owed. Invoices show as sent, never as paid. Invoices and monthly reports appear
+        only for months wholly inside the period.
       </p>
       {view.error && <ErrorNotice error={{ message: view.error, findings: [] }} />}
       {!d && !view.error && <Loading what="links" />}
-      {d && !d.linksOn && <div className="notice">Report links are switched off on this server until the link key and public address are set.</div>}
+      {d && !d.linksOn && (
+        <div className="notice">Report links are switched off on this server until the link key and public address are set.</div>
+      )}
       {d?.canCreate && d.linksOn && (
         <div className="bz-act">
           <div className="bz-form">
@@ -946,15 +1088,34 @@ function ShareLinks({ a }: { a: Account }) {
             </label>
             <label className="field">
               <span className="label">Report from</span>
-              <input className="input" type="date" aria-label="Report from" value={form.from} max={today} onChange={(e) => setForm({ ...form, from: e.target.value })} />
+              <input
+                className="input"
+                type="date"
+                aria-label="Report from"
+                value={form.from}
+                max={today}
+                onChange={(e) => setForm({ ...form, from: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Report to</span>
-              <input className="input" type="date" aria-label="Report to" value={form.to} max={today} onChange={(e) => setForm({ ...form, to: e.target.value })} />
+              <input
+                className="input"
+                type="date"
+                aria-label="Report to"
+                value={form.to}
+                max={today}
+                onChange={(e) => setForm({ ...form, to: e.target.value })}
+              />
             </label>
             <label className="field">
               <span className="label">Link open for</span>
-              <Select className="select" aria-label="Link open for" value={form.days} onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}>
+              <Select
+                className="select"
+                aria-label="Link open for"
+                value={form.days}
+                onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}
+              >
                 {[1, 3, 7, 14, 30].map((n) => (
                   <option key={n} value={n}>
                     Open {n} day{n > 1 ? 's' : ''}
@@ -987,7 +1148,9 @@ function ShareLinks({ a }: { a: Account }) {
               </span>
             </div>
           ) : (
-            <span>Link made. This test build has no server, so the link cannot be opened from outside: use Preview to see the client page.</span>
+            <span>
+              Link made. This test build has no server, so the link cannot be opened from outside: use Preview to see the client page.
+            </span>
           )}
         </div>
       )}
@@ -1013,7 +1176,15 @@ function ShareLinks({ a }: { a: Account }) {
                   </td>
                   <td>{dateLabel(l.expiresOn)}</td>
                   <td>{l.views ? `${l.views}x, last ${dateTimeLabel(l.lastViewAt!)}` : 'Not yet'}</td>
-                  <td>{l.revokedAt ? <Chip tone="neutral">Revoked</Chip> : l.live ? <Chip tone="ok">Open</Chip> : <Chip tone="neutral">Expired</Chip>}</td>
+                  <td>
+                    {l.revokedAt ? (
+                      <Chip tone="neutral">Revoked</Chip>
+                    ) : l.live ? (
+                      <Chip tone="ok">Open</Chip>
+                    ) : (
+                      <Chip tone="neutral">Expired</Chip>
+                    )}
+                  </td>
                   <td className="bz-cl-nowrap">
                     <button
                       className="btn btn-ghost btn-sm"
@@ -1024,6 +1195,7 @@ function ShareLinks({ a }: { a: Account }) {
                     </button>
                     {l.live && d.canRevoke !== false && (
                       <button
+                        data-no-confirm
                         className="btn btn-ghost btn-sm"
                         onClick={() => {
                           setRevoking(l.id);
@@ -1044,13 +1216,24 @@ function ShareLinks({ a }: { a: Account }) {
         <div className="bz-act">
           <label className="field">
             <span className="label">Why revoke</span>
-            <input className="input" aria-label="Why revoke" placeholder="Why (required)" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <input
+              className="input"
+              aria-label="Why revoke"
+              placeholder="Why (required)"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
           </label>
           <div className="bz-actions">
             <button
+              data-step="final"
               className="btn btn-sm"
               disabled={act.busy || reason.trim().length < 5}
-              onClick={() => act.run(() => api.revokeClientShareLink(a.id, revoking, reason), 'Link revoked.').then((r) => r !== undefined && setRevoking(null))}
+              onClick={() =>
+                act
+                  .run(() => api.revokeClientShareLink(a.id, revoking, reason), 'Link revoked.')
+                  .then((r) => r !== undefined && setRevoking(null))
+              }
             >
               Revoke link
             </button>
@@ -1065,13 +1248,15 @@ function ShareLinks({ a }: { a: Account }) {
           <div style={{ fontWeight: 600 }}>Sent by the client through the link</div>
           {d.fromLink.ratings.map((r) => (
             <div key={r.at}>
-              {dateTimeLabel(r.at)}: score {r.score} of 5 from {r.from ?? 'the client'}{r.comment ? `: ${r.comment}` : ''}
+              {dateTimeLabel(r.at)}: score {r.score} of 5 from {r.from ?? 'the client'}
+              {r.comment ? `: ${r.comment}` : ''}
             </div>
           ))}
           {d.fromLink.requests.map((q) => (
             <div key={q.id}>
               {dateTimeLabel(q.at)}: request from {q.from}: {q.what}
-              {q.neededBy ? ` (needed by ${dateLabel(q.neededBy)})` : ''} <Chip tone={q.status === 'open' ? 'warn' : 'neutral'}>{q.status === 'open' ? 'Open' : 'Closed'}</Chip>
+              {q.neededBy ? ` (needed by ${dateLabel(q.neededBy)})` : ''}{' '}
+              <Chip tone={q.status === 'open' ? 'warn' : 'neutral'}>{q.status === 'open' ? 'Open' : 'Closed'}</Chip>
             </div>
           ))}
           <div className="muted">The Operations Manager in the area closes requests under Requests on this client.</div>
@@ -1103,7 +1288,14 @@ export function ClientPortalPanel() {
       {!d && !view.error && <Loading what="client portal" />}
       {d && (
         <>
-          <div className="muted">{d.role === 'om' ? 'You make the links and handle what clients send.' : d.role === 'company' ? 'You monitor your clients\' links and what they send.' : 'You oversee every client portal.'} {d.openRequests} open request{d.openRequests === 1 ? '' : 's'} from clients.</div>
+          <div className="muted">
+            {d.role === 'om'
+              ? 'You make the links and handle what clients send.'
+              : d.role === 'company'
+                ? "You monitor your clients' links and what they send."
+                : 'You oversee every client portal.'}{' '}
+            {d.openRequests} open request{d.openRequests === 1 ? '' : 's'} from clients.
+          </div>
           {d.rows.length === 0 ? (
             <div className="muted">No clients in your view.</div>
           ) : (
@@ -1126,8 +1318,14 @@ export function ClientPortalPanel() {
                       <td>{r.companyName}</td>
                       <td>{r.liveLinks}</td>
                       <td>{r.views ? `${r.views}x${r.lastViewAt ? `, last ${dateTimeLabel(r.lastViewAt)}` : ''}` : 'Not yet'}</td>
-                      <td>{r.lastScore ?? 'None yet'}{r.lowScores ? <Chip tone="warn">{r.lowScores} low</Chip> : null}</td>
-                      <td>{r.openRequests}{r.lateRequests ? <Chip tone="crit">{r.lateRequests} late</Chip> : null}</td>
+                      <td>
+                        {r.lastScore ?? 'None yet'}
+                        {r.lowScores ? <Chip tone="warn">{r.lowScores} low</Chip> : null}
+                      </td>
+                      <td>
+                        {r.openRequests}
+                        {r.lateRequests ? <Chip tone="crit">{r.lateRequests} late</Chip> : null}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -1143,7 +1341,11 @@ export function ClientPortalPanel() {
 /** What the client sees on the link, shown to staff inside Prima. Opening it here is not counted as a client view. */
 function SharePreview({ r, onClose }: { r: ClientShareReport; onClose: () => void }) {
   return (
-    <Drawer title={`Client page: ${r.clientName}`} sub={`Period ${dateLabel(r.from)} to ${dateLabel(r.to)}. Open until ${dateLabel(r.expiresOn)}. Preview only.`} onClose={onClose}>
+    <Drawer
+      title={`Client page: ${r.clientName}`}
+      sub={`Period ${dateLabel(r.from)} to ${dateLabel(r.to)}. Open until ${dateLabel(r.expiresOn)}. Preview only.`}
+      onClose={onClose}
+    >
       <section className="bz-sec">
         <h3>Sites</h3>
         <div className="table-wrap" tabIndex={0}>
@@ -1236,7 +1438,11 @@ function NewClientForm({ options, onDone }: { options: ClientBoard['canAdd']; on
   const [siteIds, setSiteIds] = useState<string[]>([]);
   const [ends, setEnds] = useState('');
   return (
-    <Drawer title="New client" sub="Onboarding starts with every step open: contract, survey, award, deployment, billing and PDPA." onClose={onDone}>
+    <Drawer
+      title="New client"
+      sub="Onboarding starts with every step open: contract, survey, award, deployment, billing and PDPA."
+      onClose={onDone}
+    >
       <div className="bz-form">
         {options.length > 1 && (
           <label className="field bz-span">
@@ -1260,7 +1466,13 @@ function NewClientForm({ options, onDone }: { options: ClientBoard['canAdd']; on
         )}
         <label className="field bz-span">
           <span className="label">Client name</span>
-          <input className="input" aria-label="Client name" placeholder="Client name" value={name} onChange={(e) => setName(e.target.value)} />
+          <input
+            className="input"
+            aria-label="Client name"
+            placeholder="Client name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
         </label>
         <fieldset className="bz-span bz-cl-sites">
           <legend className="label">Sites for this client (add a new site first under Sites if it is not listed)</legend>
@@ -1331,7 +1543,8 @@ function InfoPackBody({ clientId, siteIds }: { clientId: string; siteIds: string
       <ul style={{ margin: 0, paddingLeft: 18 }}>
         {data.papers.map((p) => (
           <li key={p.what}>
-            {p.what}: {p.reference ?? 'no record'} {p.expiresOn ? `(to ${dateLabel(p.expiresOn)})` : ''} <Chip tone={tone(p.state)}>{p.state}</Chip>
+            {p.what}: {p.reference ?? 'no record'} {p.expiresOn ? `(to ${dateLabel(p.expiresOn)})` : ''}{' '}
+            <Chip tone={tone(p.state)}>{p.state}</Chip>
           </li>
         ))}
         {data.insurance.map((p, i) => (
@@ -1356,17 +1569,44 @@ function InfoPackBody({ clientId, siteIds }: { clientId: string; siteIds: string
       </ol>
       <div style={{ fontWeight: 600 }}>Record a site risk briefing (before a guard's first shift here)</div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        <Named label="Site"><Select className="select" value={brief.siteId} onChange={(e) => setBrief({ ...brief, siteId: e.target.value })} aria-label="Site">
-          {data.sites.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </Select></Named>
-        <Named label="Guard record ID"><input placeholder="Guard record ID" value={brief.personId} onChange={(e) => setBrief({ ...brief, personId: e.target.value })} aria-label="Guard record ID" /></Named>
-        <Named label="Briefing date"><input type="date" value={brief.on} onChange={(e) => setBrief({ ...brief, on: e.target.value })} aria-label="Briefing date" /></Named>
-        <Named label="What it covered"><input placeholder="What it covered" value={brief.note} onChange={(e) => setBrief({ ...brief, note: e.target.value })} aria-label="What it covered" /></Named>
-        <button className="btn btn-sm" disabled={act.busy || !brief.personId || !brief.siteId || !brief.on} onClick={() => act.run(() => api.recordRiskBriefing({ ...brief, personId: brief.personId.trim() }), 'Briefing recorded')}>
+        <Named label="Site">
+          <Select
+            className="select"
+            value={brief.siteId}
+            onChange={(e) => setBrief({ ...brief, siteId: e.target.value })}
+            aria-label="Site"
+          >
+            {data.sites.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
+        <Named label="Guard record ID">
+          <input
+            placeholder="Guard record ID"
+            value={brief.personId}
+            onChange={(e) => setBrief({ ...brief, personId: e.target.value })}
+            aria-label="Guard record ID"
+          />
+        </Named>
+        <Named label="Briefing date">
+          <input type="date" value={brief.on} onChange={(e) => setBrief({ ...brief, on: e.target.value })} aria-label="Briefing date" />
+        </Named>
+        <Named label="What it covered">
+          <input
+            placeholder="What it covered"
+            value={brief.note}
+            onChange={(e) => setBrief({ ...brief, note: e.target.value })}
+            aria-label="What it covered"
+          />
+        </Named>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy || !brief.personId || !brief.siteId || !brief.on}
+          onClick={() => act.run(() => api.recordRiskBriefing({ ...brief, personId: brief.personId.trim() }), 'Briefing recorded')}
+        >
           Record
         </button>
       </div>

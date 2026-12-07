@@ -26,7 +26,12 @@ type Fetch = typeof fetch;
 /** Signed like every feed into Prima: X-Api-Key, X-Timestamp, X-Signature = HMAC-SHA256 of "timestamp.body". */
 export function primaHeaders(body: string, key: string, secret: string, now = Date.now()): Record<string, string> {
   const ts = new Date(now).toISOString();
-  return { 'content-type': 'application/json', 'x-api-key': key, 'x-timestamp': ts, 'x-signature': createHmac('sha256', secret).update(`${ts}.${body}`).digest('hex') };
+  return {
+    'content-type': 'application/json',
+    'x-api-key': key,
+    'x-timestamp': ts,
+    'x-signature': createHmac('sha256', secret).update(`${ts}.${body}`).digest('hex'),
+  };
 }
 
 export class Connector {
@@ -38,7 +43,12 @@ export class Connector {
 
   private async prima(path: 'next' | 'report', body: unknown): Promise<unknown> {
     const text = JSON.stringify(body);
-    const res = await this.send(`${this.cfg.primaUrl.replace(/\/+$/, '')}/api/integrations/sql-connector/v1/${path}`, { method: 'POST', headers: primaHeaders(text, this.cfg.primaKey, this.cfg.primaSecret), body: text, signal: AbortSignal.timeout(30_000) });
+    const res = await this.send(`${this.cfg.primaUrl.replace(/\/+$/, '')}/api/integrations/sql-connector/v1/${path}`, {
+      method: 'POST',
+      headers: primaHeaders(text, this.cfg.primaKey, this.cfg.primaSecret),
+      body: text,
+      signal: AbortSignal.timeout(30_000),
+    });
     const raw = await res.text();
     if (!res.ok) throw new Error(`Prima answered HTTP ${res.status}: ${raw.slice(0, 200)}`);
     return raw ? JSON.parse(raw) : null;
@@ -55,12 +65,17 @@ export class Connector {
       let answer: Record<string, unknown>;
       if (!book) {
         // A book this connector has no key for: for a post nothing was sent, so Prima may try again later.
-        answer = t.kind === 'post' ? { kind: 'post', ok: false, error: 'network', message: `This connector has no SQL Account key for book ${t.book}.` } : { kind: t.kind, error: `No key for book ${t.book}` };
+        answer =
+          t.kind === 'post'
+            ? { kind: 'post', ok: false, error: 'network', message: `This connector has no SQL Account key for book ${t.book}.` }
+            : { kind: t.kind, error: `No key for book ${t.book}` };
       } else {
         const api = this.apiFor(book);
         if (t.kind === 'post') {
           const r = await api.post(t.payload);
-          answer = r.ok ? { kind: 'post', ok: true, docNo: r.docNo, docKey: r.docKey } : { kind: 'post', ok: false, error: r.error, message: r.message };
+          answer = r.ok
+            ? { kind: 'post', ok: true, docNo: r.docNo, docKey: r.docKey }
+            : { kind: 'post', ok: false, error: r.error, message: r.message };
         } else {
           try {
             if (t.kind === 'find') {

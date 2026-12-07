@@ -6,18 +6,26 @@ const { localOnly } = require('./browser-local-only.cjs');
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { openScreen, menuOffers } = require('./browser-nav.cjs');
-const OUT = process.argv[2];
+const OUT = require('./browser-shots.cjs').shotDir('special-ops-browser-uat');
 const W = Number(process.argv[3] || 1280);
 const results = [];
 let n = 0;
 const step = async (name, fn) => {
-  try { await fn(); results.push({ n: ++n, name, ok: true }); console.log(`ok ${n} ${name}`); }
-  catch (e) { await globalThis.__p.screenshot({ path: OUT + '/fail-' + (n + 1) + '.png' }).catch(() => {}); results.push({ n: ++n, name, ok: false, error: String(e.message).slice(0, 1200) }); console.log(`FAIL ${n} ${name}: ${e.message.slice(0, 300)}`); }
+  try {
+    await fn();
+    results.push({ n: ++n, name, ok: true });
+    console.log(`ok ${n} ${name}`);
+  } catch (e) {
+    await globalThis.__p.screenshot({ path: OUT + '/fail-' + (n + 1) + '.png' }).catch(() => {});
+    results.push({ n: ++n, name, ok: false, error: String(e.message).slice(0, 1200) });
+    console.log(`FAIL ${n} ${name}: ${e.message.slice(0, 300)}`);
+  }
 };
 (async () => {
   const b = await chromium.launch();
   const ctx = await b.newContext({ viewport: { width: W, height: 900 } });
-  const p = await ctx.newPage(); require('./phone-tabs.cjs')(p);
+  const p = await ctx.newPage();
+  require('./phone-tabs.cjs')(p);
   await localOnly(p);
   p.setDefaultTimeout(8000);
   globalThis.__p = p;
@@ -29,20 +37,41 @@ const step = async (name, fn) => {
     await p.reload();
     await p.waitForTimeout(800);
     const agree = p.getByRole('button', { name: /Saya setuju|I agree|agree/i }).first();
-    if (await agree.waitFor({ timeout: 4000 }).then(() => true, () => false)) await agree.click();
+    if (
+      await agree.waitFor({ timeout: 4000 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      await agree.click();
     await p.waitForTimeout(300);
   };
-  const dismiss = async () => { const g = p.locator('.confid-gate button'); if (await g.isVisible().catch(() => false)) { await g.first().click(); await p.waitForTimeout(300); } };
+  const dismiss = async () => {
+    const g = p.locator('.confid-gate button');
+    if (await g.isVisible().catch(() => false)) {
+      await g.first().click();
+      await p.waitForTimeout(300);
+    }
+  };
   // The grouped menu: sidebar, phone bar and More sheet, opening closed sections as a person would.
   const nav = async (label) => {
-    await p.waitForTimeout(500); await dismiss();
+    await p.waitForTimeout(500);
+    await dismiss();
     await openScreen(p, label, { settle: 700 });
   };
   // Is a menu entry offered at all (desktop sidebar, or the phone bar plus its More sheet)?
-  const offered = async (label) => { await dismiss(); return menuOffers(p, label); };
-  const toast = async (re) => { await p.getByText(re).first().waitFor({ timeout: 4000 }); };
+  const offered = async (label) => {
+    await dismiss();
+    return menuOffers(p, label);
+  };
+  const toast = async (re) => {
+    await p.getByText(re).first().waitFor({ timeout: 4000 });
+  };
   await p.goto(process.env.UAT_URL || 'http://localhost:5180/');
-  await p.evaluate(() => { localStorage.removeItem('prima-demo-log-v1'); localStorage.setItem('prima.lang', 'en'); });
+  await p.evaluate(() => {
+    localStorage.removeItem('prima-demo-log-v1');
+    localStorage.setItem('prima.lang', 'en');
+  });
   const TITLE = `Buy cartridges UAT ${W}`;
 
   // ---- Special Ops: arms request: enter, return, correct, resubmit, authorise, denial ----
@@ -52,7 +81,11 @@ const step = async (name, fn) => {
     await p.getByRole('button', { name: 'New arms request' }).click();
     const d = p.locator('.drawer, [role=dialog]').last();
     await d.getByText('Short title').locator('..').locator('input').fill(TITLE);
-    await d.getByText('Why, and what papers you have').locator('..').locator('textarea').fill('Range practice; quotation QT-TEST-01 on file');
+    await d
+      .getByText('Why, and what papers you have')
+      .locator('..')
+      .locator('textarea')
+      .fill('Range practice; quotation QT-TEST-01 on file');
     await d.getByText('Quantity', { exact: true }).locator('..').locator('input').fill('800');
     await d.getByText('Estimated cost, RM (optional)').locator('..').locator('input').fill('2400');
     await shot('arms-raise-form');
@@ -66,30 +99,39 @@ const step = async (name, fn) => {
     await p.getByText('Arms control → your company → Arms requests → New arms request').first().waitFor();
     await shot('arms-guide');
   });
-  await step('Arms Control: no send back without a reason; the Assistant is refused (the Manager decides) and the Manager sends it back', async () => {
-    // D1 (Arms Control and CMS gaps, 23 Nov 2026): the Arms Control Manager decides; the Assistant prepares.
-    await signIn('u-pwvsb-arms-asst');
-    await nav('Arms control');
-    await p.locator('[role=tab]:visible', { hasText: /^Requests/ }).first().click();
-    {
+  await step(
+    'Arms Control: no send back without a reason; the Assistant is refused (the Manager decides) and the Manager sends it back',
+    async () => {
+      // D1 (Arms Control and CMS gaps, 23 Nov 2026): the Arms Control Manager decides; the Assistant prepares.
+      await signIn('u-pwvsb-arms-asst');
+      await nav('Arms control');
+      await p
+        .locator('[role=tab]:visible', { hasText: /^Requests/ })
+        .first()
+        .click();
+      {
+        const item = p.locator('.list-item').filter({ hasText: TITLE }).first();
+        await item.waitFor();
+        assert.equal(await item.getByRole('button', { name: 'Send back' }).isDisabled(), true);
+        await item.getByPlaceholder('Reason (needed for a decision)').fill('Two sessions need 400 at most');
+        await item.getByRole('button', { name: 'Send back' }).click();
+        await toast(/Only the Arms Control Manager decides this/);
+      }
+      await signIn('u-pwvsb-arms');
+      await nav('Arms control');
+      await p
+        .locator('[role=tab]:visible', { hasText: /^Requests/ })
+        .first()
+        .click();
       const item = p.locator('.list-item').filter({ hasText: TITLE }).first();
       await item.waitFor();
       assert.equal(await item.getByRole('button', { name: 'Send back' }).isDisabled(), true);
       await item.getByPlaceholder('Reason (needed for a decision)').fill('Two sessions need 400 at most');
       await item.getByRole('button', { name: 'Send back' }).click();
-      await toast(/Only the Arms Control Manager decides this/);
-    }
-    await signIn('u-pwvsb-arms');
-    await nav('Arms control');
-    await p.locator('[role=tab]:visible', { hasText: /^Requests/ }).first().click();
-    const item = p.locator('.list-item').filter({ hasText: TITLE }).first();
-    await item.waitFor();
-    assert.equal(await item.getByRole('button', { name: 'Send back' }).isDisabled(), true);
-    await item.getByPlaceholder('Reason (needed for a decision)').fill('Two sessions need 400 at most');
-    await item.getByRole('button', { name: 'Send back' }).click();
-    await toast(/send back recorded/i);
-    await shot('arms-sent-back');
-  });
+      await toast(/send back recorded/i);
+      await shot('arms-sent-back');
+    },
+  );
   await step('Another company user (the manager) sees it sent back but has no resubmit button', async () => {
     await signIn('u-cm-sasa');
     await nav('Arms control');
@@ -110,13 +152,21 @@ const step = async (name, fn) => {
     await shot('arms-resubmit-form');
     await item.getByRole('button', { name: 'Correct and resubmit' }).click();
     await toast(/sent again to Arms Control/);
-    await p.locator('.list-item').filter({ hasText: TITLE }).first().getByText(/400 pcs/).waitFor();
+    await p
+      .locator('.list-item')
+      .filter({ hasText: TITLE })
+      .first()
+      .getByText(/400 pcs/)
+      .waitFor();
     await shot('arms-resubmitted');
   });
   await step('The Arms Control Manager passes the corrected request to the company', async () => {
     await signIn('u-pwvsb-arms');
     await nav('Arms control');
-    await p.locator('[role=tab]:visible', { hasText: /^Requests/ }).first().click();
+    await p
+      .locator('[role=tab]:visible', { hasText: /^Requests/ })
+      .first()
+      .click();
     const item = p.locator('.list-item').filter({ hasText: TITLE }).first();
     await item.getByPlaceholder('Reason (needed for a decision)').fill('Quantity now matches two sessions');
     // Part R13: a buy goes only to a licensed dealer, named by Arms Control from the supplier file.
@@ -145,7 +195,10 @@ const step = async (name, fn) => {
     assert.equal(await p.locator('[role=tab]:visible', { hasText: /Legal points/ }).count(), 0);
     await signIn('u-fauzan');
     await nav('Arms control');
-    await p.locator('[role=tab]:visible', { hasText: /Legal points/ }).first().click();
+    await p
+      .locator('[role=tab]:visible', { hasText: /Legal points/ })
+      .first()
+      .click();
     await p.getByText('Legal points for the directors').waitFor();
     await shot('legal-directors');
   });
@@ -172,7 +225,10 @@ const step = async (name, fn) => {
     const item = p.locator('.list-item').filter({ hasText: ITEM }).first();
     await item.getByLabel(new RegExp(`Reason for ${ITEM}`)).fill('Approve my own');
     await item.getByRole('button', { name: 'Approve' }).click();
-    await p.getByText(/Someone else decides/).first().waitFor();
+    await p
+      .getByText(/Someone else decides/)
+      .first()
+      .waitFor();
     await shot('asset-self-approve-refused');
   });
   await step('The Finance Director approves with a reason', async () => {
@@ -221,7 +277,9 @@ const step = async (name, fn) => {
     await signIn('u-gm-sasa');
     assert.equal(await offered('Asset Management'), false);
   });
-  await step('No page errors', async () => { assert.deepEqual(errors, []); });
+  await step('No page errors', async () => {
+    assert.deepEqual(errors, []);
+  });
   require('node:fs').writeFileSync(`${OUT}/results-${W}.json`, JSON.stringify({ width: W, results, errors }, null, 2));
   await b.close();
   process.exit(results.every((r) => r.ok) && !errors.length ? 0 : 1);

@@ -23,14 +23,25 @@ describe('uniform requests on PostgreSQL', () => {
     db = new Db();
     owner = new Client({ connectionString: URL });
     await owner.connect();
-    const shirt = { id: SHIRT, companyId: 'goodwill', sku: 'UNI-T', name: 'Synthetic shirt', kind: 'UNIFORM', size: 'M', onHand: 1, reorderAt: 0 };
+    const shirt = {
+      id: SHIRT,
+      companyId: 'goodwill',
+      sku: 'UNI-T',
+      name: 'Synthetic shirt',
+      kind: 'UNIFORM',
+      size: 'M',
+      onHand: 1,
+      reorderAt: 0,
+    };
     await owner.query(`INSERT INTO prima.stock_items (id, company_id, data) VALUES ($1, 'goodwill', $2)`, [SHIRT, shirt]);
     const g = await owner.query(
       `SELECT id, data->>'staffNo' AS "staffNo" FROM prima.people WHERE data->>'companyId' = 'co-arsh' AND data->>'status' = 'active' AND data->>'role' = 'guard' ORDER BY id LIMIT 1`,
     );
     guard = g.rows[0];
     po = (
-      await owner.query(`SELECT id FROM prima.people WHERE data->>'companyId' = 'co-arsh' AND data->>'status' = 'active' AND data->>'role' = 'patrol_officer' ORDER BY id LIMIT 1`)
+      await owner.query(
+        `SELECT id FROM prima.people WHERE data->>'companyId' = 'co-arsh' AND data->>'status' = 'active' AND data->>'role' = 'patrol_officer' ORDER BY id LIMIT 1`,
+      )
     ).rows[0].id;
   });
   after(async () => {
@@ -49,7 +60,9 @@ describe('uniform requests on PostgreSQL', () => {
     await owner.query(readFileSync(resolve(__dirname, '../../../../db/modules/uniform-requests-v1.sql'), 'utf8'));
     const cat = await owner.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'prima.stock_requests'::regclass`);
     assert.deepEqual(cat.rows[0], { relrowsecurity: true, relforcerowsecurity: true });
-    const r = (await db.asUser('u-om-klang', (svc, u) => svc.requestUniform(u, { staffNo: guard.staffNo, stockItemId: SHIRT, qty: 1, reason: 'Worn out' }))) as {
+    const r = (await db.asUser('u-om-klang', (svc, u) =>
+      svc.requestUniform(u, { staffNo: guard.staffNo, stockItemId: SHIRT, qty: 1, reason: 'Worn out' }),
+    )) as {
       id: string;
     };
     // The company wall: a company that does not see Goodwill's store reads no request rows.
@@ -71,7 +84,10 @@ describe('uniform requests on PostgreSQL', () => {
     assert.equal(issues.rows[0].n, 1);
     const left = await owner.query(`SELECT (data->>'onHand')::int AS n FROM prima.stock_items WHERE id = $1`, [SHIRT]);
     assert.equal(left.rows[0].n, 0);
-    const mine = (await db.asUser('u-om-klang', (svc, u) => svc.myItems(u))) as { toPassOn: { issue: { itemId: string } }[]; canRequestUniform: boolean };
+    const mine = (await db.asUser('u-om-klang', (svc, u) => svc.myItems(u))) as {
+      toPassOn: { issue: { itemId: string } }[];
+      canRequestUniform: boolean;
+    };
     assert.equal(mine.canRequestUniform, true);
     assert.equal(mine.toPassOn.filter((x) => x.issue.itemId === SHIRT).length, 1);
   });

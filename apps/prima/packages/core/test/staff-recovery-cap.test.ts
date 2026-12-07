@@ -16,7 +16,15 @@ describe('staff pay recoveries: half-of-gross limit (B2)', () => {
     return { ...p, basicPay: 3000, allowances: [], hiredOn: '2020-01-01', leaving: null } as Person;
   };
   const line = (recoveries: { id: string; label: string; amount: number }[]) =>
-    buildStaffPayLine({ person: person(), period: '2026-11', unpaidDivisor: 26, leaves: [], claims: [], recoveries, kept: { extra: [], pcb: 0 } });
+    buildStaffPayLine({
+      person: person(),
+      period: '2026-11',
+      unpaidDivisor: 26,
+      leaves: [],
+      claims: [],
+      recoveries,
+      kept: { extra: [], pcb: 0 },
+    });
 
   it('takes recoveries in order up to half of gross and carries the rest', () => {
     const l = line([
@@ -53,10 +61,13 @@ describe('staff pay recoveries: half-of-gross limit (B2)', () => {
     const hr = ds.users.find((u) => u.id === 'u-pwvsb-hr')!;
     const staff = ds.users.find((x) => x.department === 'it' && x.personId && x.itRole !== 'manager' && x.itRole !== 'lead')!;
     const p = ds.people.find((x) => x.id === staff.personId)!;
-    for (const x of ds.people) if (x.companyId === p.companyId && x.role === 'office' && !x.bank) x.bank = { bank: 'Test Bank', accountMasked: '****0000' } as never;
+    for (const x of ds.people)
+      if (x.companyId === p.companyId && x.role === 'office' && !x.bank) x.bank = { bank: 'Test Bank', accountMasked: '****0000' } as never;
     const big = Math.round(((p.basicPay ?? 0) + 1000) * 100) / 100;
     // The service builds a short-stay helper on each call, so the made-up recovery is put on its prototype.
-    vi.spyOn(ShortStayService.prototype, 'recoveriesDue').mockImplementation(async (pid: string) => (pid === p.id ? [{ id: 'ssr-test-1', bookingId: 'BK-TEST', amount: big } as never] : []));
+    vi.spyOn(ShortStayService.prototype, 'recoveriesDue').mockImplementation(async (pid: string) =>
+      pid === p.id ? [{ id: 'ssr-test-1', bookingId: 'BK-TEST', amount: big } as never] : [],
+    );
     const oct = await svc.prepareStaffPay(hr, p.companyId, '2026-10');
     const l1 = oct.lines.find((l) => l.personId === p.id)!;
     expect(l1.recoveryIds ?? []).toEqual([]);

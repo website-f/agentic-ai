@@ -38,7 +38,8 @@ export const ASSISTANT_RULES = {
   noisyFalseAlarms: 3,
 } as const;
 
-export type PatternId = 'vault_risk' | 'cit_panic_route' | 'intrusion_confirmed' | 'post_empty_alarm' | 'site_dark' | 'system_wide' | 'single';
+export type PatternId =
+  'vault_risk' | 'cit_panic_route' | 'intrusion_confirmed' | 'post_empty_alarm' | 'site_dark' | 'system_wide' | 'single';
 
 export interface Finding {
   /** Stable while the same alarms are grouped the same way: pattern + the alarm ids. */
@@ -171,7 +172,9 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
     }
     // CIT: a panic and an off-route from the same vehicle.
     if (a.kind === 'VEHICLE_PANIC') {
-      const off = open.filter((x) => x.deviceId === a.deviceId && x.kind === 'VEHICLE_OFF_ROUTE' && mins(x.openedAt, a.openedAt) <= R.sameSiteWindowMin);
+      const off = open.filter(
+        (x) => x.deviceId === a.deviceId && x.kind === 'VEHICLE_OFF_ROUTE' && mins(x.openedAt, a.openedAt) <= R.sameSiteWindowMin,
+      );
       if (off.length)
         candidates.push({
           pattern: 'cit_panic_route',
@@ -197,7 +200,10 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
           boost: 40,
           severity: 'critical',
           title: `Pencerobohan disokong lebih dari satu sistem di ${siteName(a.siteId)}`,
-          why: `pencerobohan berlaku bersama ${more.map((x) => kindBm(x.kind)).filter((v, i, l) => l.indexOf(v) === i).join(' dan ')}`,
+          why: `pencerobohan berlaku bersama ${more
+            .map((x) => kindBm(x.kind))
+            .filter((v, i, l) => l.indexOf(v) === i)
+            .join(' dan ')}`,
           steps: [
             'Semak kamera berhampiran zon penggera di platform video.',
             'Hubungi pos tapak dan pegawai bertugas syarikat; jangan minta pengawal bertindak seorang diri.',
@@ -206,14 +212,24 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
     }
     // Empty post: a guard missing while a serious alarm is open at the same site.
     if (a.kind === 'GUARD_NO_SHOW' || a.kind === 'GUARD_LEFT_POST') {
-      const serious = open.filter((x) => x !== a && x.siteId === a.siteId && (x.severity === 'critical' || x.severity === 'high') && x.kind !== 'GUARD_NO_SHOW' && x.kind !== 'GUARD_LEFT_POST');
+      const serious = open.filter(
+        (x) =>
+          x !== a &&
+          x.siteId === a.siteId &&
+          (x.severity === 'critical' || x.severity === 'high') &&
+          x.kind !== 'GUARD_NO_SHOW' &&
+          x.kind !== 'GUARD_LEFT_POST',
+      );
       if (serious.length)
         candidates.push({
           pattern: 'post_empty_alarm',
           alarms: [...serious, a],
           boost: 35,
           title: `Pos mungkin kosong semasa penggera di ${siteName(a.siteId)}`,
-          why: `${kindBm(a.kind)} semasa ${serious.map((x) => kindBm(x.kind)).filter((v, i, l) => l.indexOf(v) === i).join(' dan ')} masih terbuka`,
+          why: `${kindBm(a.kind)} semasa ${serious
+            .map((x) => kindBm(x.kind))
+            .filter((v, i, l) => l.indexOf(v) === i)
+            .join(' dan ')} masih terbuka`,
           steps: [
             'Minta OM atau pegawai peronda menghantar pengganti atau peronda ke tapak.',
             'Semak kamera tapak untuk melihat sama ada pos dijaga.',
@@ -229,7 +245,9 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
     // The largest set that went silent within the window of each other (sliding from each one in turn).
     let together: Alarm[] = [];
     for (const start of sorted) {
-      const set = sorted.filter((x) => Date.parse(x.openedAt) >= Date.parse(start.openedAt) && mins(x.openedAt, start.openedAt) <= R.siteDarkWindowMin);
+      const set = sorted.filter(
+        (x) => Date.parse(x.openedAt) >= Date.parse(start.openedAt) && mins(x.openedAt, start.openedAt) <= R.siteDarkWindowMin,
+      );
       if (set.length > together.length) together = set;
     }
     if (together.length >= R.siteDarkMinDevices)
@@ -251,7 +269,9 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
   for (const kind of ['GUARD_NO_SHOW', 'DEVICE_OFFLINE', 'PATROL_MISSED'] as EventKind[]) {
     const list = open.filter((a) => a.kind === kind).sort((x, y) => Date.parse(x.openedAt) - Date.parse(y.openedAt));
     for (let i = 0; i < list.length; i++) {
-      const burst = list.filter((x) => Date.parse(x.openedAt) >= Date.parse(list[i].openedAt) && mins(x.openedAt, list[i].openedAt) <= R.wideWindowMin);
+      const burst = list.filter(
+        (x) => Date.parse(x.openedAt) >= Date.parse(list[i].openedAt) && mins(x.openedAt, list[i].openedAt) <= R.wideWindowMin,
+      );
       const sites = new Set(burst.map((x) => x.siteId));
       if (sites.size >= R.wideMinSites) {
         candidates.push({
@@ -261,7 +281,9 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
           title: `${kindBm(kind)} di ${sites.size} tapak serentak`,
           why: `banyak tapak menunjukkan ${kindBm(kind)} dalam ${R.wideWindowMin} minit: semak sistem sumbernya dahulu`,
           steps: [
-            kind === 'DEVICE_OFFLINE' ? 'Semak sambungan internet bilik kawalan CMS dan pelayan gerbang sebelum menghubungi setiap tapak.' : 'Semak sama ada suapan kehadiran dan rondaan JA masih menghantar data (lihat "Sistem bersambung").',
+            kind === 'DEVICE_OFFLINE'
+              ? 'Semak sambungan internet bilik kawalan CMS dan pelayan gerbang sebelum menghubungi setiap tapak.'
+              : 'Semak sama ada suapan kehadiran dan rondaan JA masih menghantar data (lihat "Sistem bersambung").',
             'Hubungi dua atau tiga tapak untuk mengesahkan keadaan sebenar.',
             'Setiap penggera kekal dalam senarai dan diuruskan seperti biasa.',
           ],
@@ -331,10 +353,17 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
     // sits in its own finding (each alarm joins one finding only).
     if (g.pattern !== 'post_empty_alarm' && (sev === 'critical' || sev === 'high')) {
       const sites = new Set(g.alarms.map((a) => a.siteId));
-      const missing = open.filter((x) => (x.kind === 'GUARD_NO_SHOW' || x.kind === 'GUARD_LEFT_POST') && sites.has(x.siteId) && !g.alarms.includes(x));
+      const missing = open.filter(
+        (x) => (x.kind === 'GUARD_NO_SHOW' || x.kind === 'GUARD_LEFT_POST') && sites.has(x.siteId) && !g.alarms.includes(x),
+      );
       if (missing.length) {
         score += 15;
-        reasons.push(`Pos mungkin kosong: ${missing.map((x) => kindBm(x.kind)).filter((v, i, l) => l.indexOf(v) === i).join(' dan ')} di tapak yang sama`);
+        reasons.push(
+          `Pos mungkin kosong: ${missing
+            .map((x) => kindBm(x.kind))
+            .filter((v, i, l) => l.indexOf(v) === i)
+            .join(' dan ')} di tapak yang sama`,
+        );
         g.steps = [...g.steps, 'Minta OM atau pegawai peronda menghantar pengganti atau peronda ke tapak.'];
       }
     }
@@ -342,7 +371,9 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
     const allActioned = g.alarms.every((a) => a.state === 'actioned');
     if (allActioned) {
       score = Math.max(0, score - 40);
-      reasons.push(`Sudah ada yang bertindak (${[...new Set(g.alarms.map((a) => a.actionBy))].join(', ')}): diletak lebih rendah, masih perlu ditutup`);
+      reasons.push(
+        `Sudah ada yang bertindak (${[...new Set(g.alarms.map((a) => a.actionBy))].join(', ')}): diletak lebih rendah, masih perlu ditutup`,
+      );
     }
 
     const steps = [...g.steps];
@@ -351,14 +382,19 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
       if (a.state === 'open') steps.push('Akui penggera ini.');
       const n = lastNotice.get(a.id);
       if (n) steps.push(`Telefon ${n.to.name} (${n.to.role.replace(/_/g, ' ')}) jika belum menjawab.`);
-      if (VIDEO.includes(deviceKind(a.deviceId)!) || a.kind === 'DEVICE_OFFLINE') steps.push('Semak sama ada peranti lain di tapak ini masih dalam talian.');
+      if (VIDEO.includes(deviceKind(a.deviceId)!) || a.kind === 'DEVICE_OFFLINE')
+        steps.push('Semak sama ada peranti lain di tapak ini masih dalam talian.');
       else steps.push('Semak rakaman kamera berhampiran di platform video.');
     }
-    if (!allActioned && g.alarms.some((a) => a.state !== 'actioned')) steps.push('Catat siapa di lapangan yang bertindak; peringatan berhenti hanya selepas itu.');
+    if (!allActioned && g.alarms.some((a) => a.state !== 'actioned'))
+      steps.push('Catat siapa di lapangan yang bertindak; peringatan berhenti hanya selepas itu.');
     if (g.alarms.some((a) => gapAlarms.has(a.id))) steps.push('Beritahu syarikat untuk mengisi peranan yang kosong dalam Prima.');
     for (const a of g.alarms) {
       const f = falseByDevice.get(a.deviceId) ?? 0;
-      if (f >= R.noisyFalseAlarms) steps.push(`${a.deviceId} mencatat ${f} penggera palsu dalam 7 hari: cadangkan penyelenggaraan. Penggera ini tetap dilayan sebagai sebenar sehingga disahkan.`);
+      if (f >= R.noisyFalseAlarms)
+        steps.push(
+          `${a.deviceId} mencatat ${f} penggera palsu dalam 7 hari: cadangkan penyelenggaraan. Penggera ini tetap dilayan sebagai sebenar sehingga disahkan.`,
+        );
     }
 
     const ids = g.alarms.map((a) => a.id).sort();
@@ -378,9 +414,16 @@ export function assess(hub: Hub, nowMs: number): AssistantView {
       allActioned,
     };
   });
-  findings.sort((x, y) => y.score - x.score || SEV_RANK[x.severity] - SEV_RANK[y.severity] || Date.parse(x.firstOpenedAt) - Date.parse(y.firstOpenedAt));
+  findings.sort(
+    (x, y) => y.score - x.score || SEV_RANK[x.severity] - SEV_RANK[y.severity] || Date.parse(x.firstOpenedAt) - Date.parse(y.firstOpenedAt),
+  );
 
-  return { at: new Date(nowMs).toISOString(), findings, systems: watchSystems(hub, nowMs), limits: { decides: false, commands: false, hidesAlarms: false, outsideService: false, thresholdsProposed: true } };
+  return {
+    at: new Date(nowMs).toISOString(),
+    findings,
+    systems: watchSystems(hub, nowMs),
+    limits: { decides: false, commands: false, hidesAlarms: false, outsideService: false, thresholdsProposed: true },
+  };
 }
 
 /** Watches the connected systems themselves. A system never heard from is unknown, never green (masterplan V15). */
@@ -419,12 +462,28 @@ function watchSystems(hub: Hub, nowMs: number): SystemWatch[] {
       note = `Senyap sejak ${myt(last)}. Semak sambungan sistem ini.`;
     } else if (devices.offline || devices.unknown || ref) {
       state = 'attention';
-      note = [devices.offline ? `${devices.offline} luar talian` : '', devices.unknown ? `${devices.unknown} belum didengar` : '', ref ? `${ref} mesej ditolak dalam 24 jam` : ''].filter(Boolean).join(', ') + '.';
+      note =
+        [
+          devices.offline ? `${devices.offline} luar talian` : '',
+          devices.unknown ? `${devices.unknown} belum didengar` : '',
+          ref ? `${ref} mesej ditolak dalam 24 jam` : '',
+        ]
+          .filter(Boolean)
+          .join(', ') + '.';
     } else {
       state = 'ok';
       note = 'Semua peranti didengar dalam tempoh senyap masing-masing.';
     }
-    out.push({ system: s.system, label: s.label, devices, events24h: ev, refused24h: ref, lastHeard: last ? iso(last) : null, state, note });
+    out.push({
+      system: s.system,
+      label: s.label,
+      devices,
+      events24h: ev,
+      refused24h: ref,
+      lastHeard: last ? iso(last) : null,
+      state,
+      note,
+    });
   }
 
   // The JA attendance and patrol feed: watched while any shift is running.
@@ -448,7 +507,16 @@ function watchSystems(hub: Hub, nowMs: number): SystemWatch[] {
       state = 'ok';
       note = `Terakhir didengar ${myt(last)}.`;
     }
-    out.push({ system: 'ja_feed', label: 'Kehadiran dan rondaan (JA)', devices: { total: 0, online: 0, offline: 0, unknown: 0 }, events24h: ev, refused24h: ref, lastHeard: iso(last), state, note });
+    out.push({
+      system: 'ja_feed',
+      label: 'Kehadiran dan rondaan (JA)',
+      devices: { total: 0, online: 0, offline: 0, unknown: 0 },
+      events24h: ev,
+      refused24h: ref,
+      lastHeard: iso(last),
+      state,
+      note,
+    });
   }
 
   // Prima link: what is waiting to go and what Prima did not accept.
@@ -462,7 +530,11 @@ function watchSystems(hub: Hub, nowMs: number): SystemWatch[] {
     refused24h: parked,
     lastHeard: null,
     state: parked || waiting ? 'attention' : 'ok',
-    note: parked ? `${parked} item tidak diterima Prima; disimpan dan dicuba semula.` : waiting ? `${waiting} item menunggu untuk dihantar.` : 'Tiada item menunggu.',
+    note: parked
+      ? `${parked} item tidak diterima Prima; disimpan dan dicuba semula.`
+      : waiting
+        ? `${waiting} item menunggu untuk dihantar.`
+        : 'Tiada item menunggu.',
   });
   const order: Record<SystemState, number> = { quiet: 0, unknown: 1, attention: 2, ok: 3 };
   return out.sort((a, b) => order[a.state] - order[b.state]);

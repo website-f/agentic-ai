@@ -26,7 +26,8 @@ const env = (over: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => ({
   M365_USAGE_CLIENT_SECRET: 'SECRET_PRIVATE',
   ...over,
 });
-const u = (id: string, over: Partial<User>): User => ({ id, name: `Name ${id}`, title: 't', role: 'admin_exec', companyIds: [], siteIds: [], ...over }) as User;
+const u = (id: string, over: Partial<User>): User =>
+  ({ id, name: `Name ${id}`, title: 't', role: 'admin_exec', companyIds: [], siteIds: [], ...over }) as User;
 const manager = u('cm', { role: 'company_manager', companyIds: ['co-a'], entraOid: oidA });
 const staff = u('ae', { role: 'admin_exec', companyIds: ['co-a'], entraOid: oidB });
 const outsider = u('ae2', { role: 'admin_exec', companyIds: ['co-b'] });
@@ -45,20 +46,41 @@ function fakeGraph(opts: { failDevices?: boolean; badRedirect?: boolean; failSig
     const url = String(input);
     const auth = new Headers(init?.headers).get('authorization');
     asked.push({ url, auth });
-    if (url.includes('/oauth2/v2.0/token')) return new Response(JSON.stringify({ access_token: 'TOKEN', expires_in: 3600 }), { status: 200 });
+    if (url.includes('/oauth2/v2.0/token'))
+      return new Response(JSON.stringify({ access_token: 'TOKEN', expires_in: 3600 }), { status: 200 });
     if (url.includes('/reports/get')) {
-      const name = url.includes('ActiveUser') ? 'active' : url.includes('Mailbox') ? 'mailbox' : url.includes('SharePointActivity') ? 'sp' : url.includes('M365AppUserDetail') ? 'apps' : 'acts';
+      const name = url.includes('ActiveUser')
+        ? 'active'
+        : url.includes('Mailbox')
+          ? 'mailbox'
+          : url.includes('SharePointActivity')
+            ? 'sp'
+            : url.includes('M365AppUserDetail')
+              ? 'apps'
+              : 'acts';
       const loc = opts.badRedirect ? 'https://evil.example.invalid/x' : `https://reports.office.com/data/download/${name}`;
       return new Response(null, { status: 302, headers: { location: loc } });
     }
     if (url === 'https://reports.office.com/data/download/active') return new Response(ACTIVE_CSV, { status: 200 });
     if (url === 'https://reports.office.com/data/download/mailbox')
-      return new Response('User Principal Name,Is Deleted,Storage Used (Byte),Prohibit Send Quota (Byte)\ncm@example.invalid,False,10,100\n', { status: 200 });
+      return new Response(
+        'User Principal Name,Is Deleted,Storage Used (Byte),Prohibit Send Quota (Byte)\ncm@example.invalid,False,10,100\n',
+        { status: 200 },
+      );
     if (url === 'https://reports.office.com/data/download/apps')
-      return new Response('Report Refresh Date,User Principal Name,Last Activation Date,Last Activity Date,Report Period,Windows,Mac,Mobile,Web,Outlook,Word,Excel,PowerPoint,OneNote,Teams\n2026-11-21,cm@example.invalid,,2026-11-20,30,Yes,No,No,No,Yes,No,No,No,Yes,Yes\n2026-11-21,ae@example.invalid,,,30,No,No,No,No,No,No,No,No,No,No\n', { status: 200 });
+      return new Response(
+        'Report Refresh Date,User Principal Name,Last Activation Date,Last Activity Date,Report Period,Windows,Mac,Mobile,Web,Outlook,Word,Excel,PowerPoint,OneNote,Teams\n2026-11-21,cm@example.invalid,,2026-11-20,30,Yes,No,No,No,Yes,No,No,No,Yes,Yes\n2026-11-21,ae@example.invalid,,,30,No,No,No,No,No,No,No,No,No,No\n',
+        { status: 200 },
+      );
     if (url === 'https://reports.office.com/data/download/sp')
-      return new Response('Report Refresh Date,User Principal Name,Is Deleted,Deleted Date,Last Activity Date,Viewed Or Edited File Count,Synced File Count,Shared Internally File Count,Shared Externally File Count,Visited Page Count,Assigned Products,Report Period\n2026-11-21,cm@example.invalid,False,,2026-11-20,3,0,0,0,2,MICROSOFT 365 BUSINESS PREMIUM,30\n', { status: 200 });
-    if (url === 'https://reports.office.com/data/download/acts') return new Response('User Principal Name,Product Type,Windows,Mac\ncm@example.invalid,MICROSOFT 365 APPS FOR BUSINESS,0,0\n', { status: 200 });
+      return new Response(
+        'Report Refresh Date,User Principal Name,Is Deleted,Deleted Date,Last Activity Date,Viewed Or Edited File Count,Synced File Count,Shared Internally File Count,Shared Externally File Count,Visited Page Count,Assigned Products,Report Period\n2026-11-21,cm@example.invalid,False,,2026-11-20,3,0,0,0,2,MICROSOFT 365 BUSINESS PREMIUM,30\n',
+        { status: 200 },
+      );
+    if (url === 'https://reports.office.com/data/download/acts')
+      return new Response('User Principal Name,Product Type,Windows,Mac\ncm@example.invalid,MICROSOFT 365 APPS FOR BUSINESS,0,0\n', {
+        status: 200,
+      });
     if (url.includes('userRegistrationDetails'))
       return new Response(
         JSON.stringify({
@@ -76,15 +98,29 @@ function fakeGraph(opts: { failDevices?: boolean; badRedirect?: boolean; failSig
         : new Response(
             JSON.stringify({
               value: [
-                { userId: oidA, appId: '2793995e-0a7d-40d7-bd35-6968ba142197', createdDateTime: '2026-11-20T01:02:03Z', ipAddress: '198.51.100.7', location: { city: 'SHOULD NOT BE KEPT' }, status: { errorCode: 0 } },
-                { userId: oidB, appId: '2793995e-0a7d-40d7-bd35-6968ba142197', createdDateTime: '2026-11-20T01:02:03Z', status: { errorCode: 50126 } },
+                {
+                  userId: oidA,
+                  appId: '2793995e-0a7d-40d7-bd35-6968ba142197',
+                  createdDateTime: '2026-11-20T01:02:03Z',
+                  ipAddress: '198.51.100.7',
+                  location: { city: 'SHOULD NOT BE KEPT' },
+                  status: { errorCode: 0 },
+                },
+                {
+                  userId: oidB,
+                  appId: '2793995e-0a7d-40d7-bd35-6968ba142197',
+                  createdDateTime: '2026-11-20T01:02:03Z',
+                  status: { errorCode: 50126 },
+                },
                 { userId: oidB, appId: PRIMA_APP, createdDateTime: '2026-11-21T08:00:00Z', status: { errorCode: 0 } },
               ],
             }),
             { status: 200 },
           );
     if (url.includes('managedDevices'))
-      return opts.failDevices ? new Response('{"error":"SECRET_BODY"}', { status: 403 }) : new Response(JSON.stringify({ value: [{ userId: oidA, complianceState: 'compliant' }] }), { status: 200 });
+      return opts.failDevices
+        ? new Response('{"error":"SECRET_BODY"}', { status: 403 })
+        : new Response(JSON.stringify({ value: [{ userId: oidA, complianceState: 'compliant' }] }), { status: 200 });
     return new Response('not found', { status: 404 });
   }) as typeof fetch;
   return { http, asked };
@@ -165,13 +201,19 @@ describe('run and board endpoints', () => {
     }) as unknown as Db;
 
   it('run answers 503 while off or not installed, 401 to a wrong key, and stores counts only', async () => {
-    await assert.rejects(new UsageController(db(manager), new UsageRuntime(null, null, new MemoryUsageStore())).run(key, {}), /switched off/);
+    await assert.rejects(
+      new UsageController(db(manager), new UsageRuntime(null, null, new MemoryUsageStore())).run(key, {}),
+      /switched off/,
+    );
     const store = new MemoryUsageStore();
     const rt = usageRuntime(env(), store, fakeGraph().http);
     const c = new UsageController(db(manager), rt);
     await assert.rejects(c.run('x'.repeat(40), {}), /key not valid/);
     await assert.rejects(c.run(undefined, {}), /key not valid/);
-    await assert.rejects(new UsageController(db(manager), usageRuntime(env(), new MemoryUsageStore(false), fakeGraph().http)).run(key, {}), /not (installed|switched on)/);
+    await assert.rejects(
+      new UsageController(db(manager), usageRuntime(env(), new MemoryUsageStore(false), fakeGraph().http)).run(key, {}),
+      /not (installed|switched on)/,
+    );
     const out = await c.run(key, {});
     assert.equal(out.people, 3);
     assert.equal(out.linked, 2);
@@ -188,7 +230,10 @@ describe('run and board endpoints', () => {
     assert.equal(mine.mine?.checks.authenticator, 'missing');
     assert.equal(mine.people?.length, 0);
     const cm = await new UsageController(db(manager), rt).board('cm', {});
-    assert.deepEqual(cm.people?.map((p) => p.id), ['ae']);
+    assert.deepEqual(
+      cm.people?.map((p) => p.id),
+      ['ae'],
+    );
     assert.equal(cm.mine?.checks.device, 'ok');
     assert.equal(cm.mine?.checks.labels, 'unknown');
     assert.equal(cm.mine?.checks.my_apps, 'ok');
@@ -220,7 +265,12 @@ describe('Microsoft use store on PostgreSQL', { skip: !process.env.DATABASE_URL 
       assert.equal(await store.ready(), false);
       await pool.query(readFileSync(join(__dirname, '../../../../db/modules/m365-usage-v1.sql'), 'utf8'));
       assert.equal(await store.ready(), true);
-      const day = { asOf: '2026-11-23', refreshed: '2026-11-21', namesHidden: false, people: [{ userId: 'ae', linked: true, managed: false, checks: { teams: 'ok' as const }, idle: false }] };
+      const day = {
+        asOf: '2026-11-23',
+        refreshed: '2026-11-21',
+        namesHidden: false,
+        people: [{ userId: 'ae', linked: true, managed: false, checks: { teams: 'ok' as const }, idle: false }],
+      };
       await store.save(day);
       await store.save({ ...day, people: [] });
       assert.deepEqual((await store.latest())?.people, []);
@@ -252,7 +302,13 @@ describe('Prima and Microsoft links', () => {
     assert.equal(s.planner, 'off');
     assert.equal(m365LinkStates({ PLANNER_API_KEY: 'p'.repeat(40), PLANNER_SIGNING_SECRET: 's'.repeat(40) }).planner, 'partly');
     // The sender (step 7) makes it On only together with the feed back from Planner.
-    const sender = { PLANNER_OUT_ENABLED: 'true', ENTRA_TENANT_ID: tenant, PLANNER_CLIENT_ID: client, PLANNER_CLIENT_SECRET: 'x'.repeat(30), PLANNER_PLAN_ID: 'SynPlanAbcdefghij0123' };
+    const sender = {
+      PLANNER_OUT_ENABLED: 'true',
+      ENTRA_TENANT_ID: tenant,
+      PLANNER_CLIENT_ID: client,
+      PLANNER_CLIENT_SECRET: 'x'.repeat(30),
+      PLANNER_PLAN_ID: 'SynPlanAbcdefghij0123',
+    };
     assert.equal(m365LinkStates(sender).planner, 'partly');
     assert.equal(m365LinkStates({ ...sender, PLANNER_API_KEY: 'p'.repeat(40), PLANNER_SIGNING_SECRET: 's'.repeat(40) }).planner, 'on');
   });
@@ -263,7 +319,10 @@ describe('Prima and Microsoft links', () => {
     const it = u('it', { role: 'pwvsb_officer', department: 'it', itRole: 'executive', entraOid: oidA });
     const all = [...users, it];
     const dbFor = (viewer: User) =>
-      ({ pool: { query: async () => ({ rows: all.map((data) => ({ data })) }) }, asUser: async (_u: string, fn: (s: unknown, v: User) => unknown) => fn({}, viewer) }) as unknown as Db;
+      ({
+        pool: { query: async () => ({ rows: all.map((data) => ({ data })) }) },
+        asUser: async (_u: string, fn: (s: unknown, v: User) => unknown) => fn({}, viewer),
+      }) as unknown as Db;
     await new UsageController(dbFor(it), rt).run(key, {});
     const itBoard = await new UsageController(dbFor(it), rt).board('it', {});
     assert.equal(itBoard.links?.length, 10);

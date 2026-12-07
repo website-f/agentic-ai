@@ -28,7 +28,8 @@ async function setup() {
     for (const h of ds.hostelStays.filter((x) => x.personId === who)) await store.update('hostelStays', h.id, { personId: 'p-elsewhere' });
   }
   // Only our guard works these three sites: 10 days at each, 8 hours a day.
-  for (const a of ds.attendance.filter((a) => [g.id, p1.id, p2.id].includes(a.siteId))) await store.update('attendance', a.id, { siteId: 'elsewhere' });
+  for (const a of ds.attendance.filter((a) => [g.id, p1.id, p2.id].includes(a.siteId)))
+    await store.update('attendance', a.id, { siteId: 'elsewhere' });
   let n = 0;
   for (const [i, site] of [g, p1, p2].entries())
     for (let d = 1; d <= 10; d++) {
@@ -51,7 +52,15 @@ async function setup() {
       });
     }
   // One RM100 hostel bill for a hostel only this guard stayed in.
-  await store.insert('hostelStays', { id: 'hs-rec', companyId, hostelId: 'h-rec', personId: guard.id, personName: 'Synthetic guard', from: '2026-01-01', to: null });
+  await store.insert('hostelStays', {
+    id: 'hs-rec',
+    companyId,
+    hostelId: 'h-rec',
+    personId: guard.id,
+    personName: 'Synthetic guard',
+    from: '2026-01-01',
+    to: null,
+  });
   const bill: HostelBill = {
     id: 'hb-rec',
     companyId,

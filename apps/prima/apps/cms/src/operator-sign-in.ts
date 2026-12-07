@@ -37,7 +37,8 @@ export function cmsEntraConfig(env: NodeJS.ProcessEnv = process.env): CmsEntraCo
   if (env.CMS_ENTRA_SIGN_IN !== 'true') return null;
   const tenantId = (env.CMS_ENTRA_TENANT_ID ?? '').trim().toLowerCase();
   const clientId = (env.CMS_ENTRA_CLIENT_ID ?? '').trim().toLowerCase();
-  if (!GUID.test(tenantId) || !GUID.test(clientId)) throw new Error('CMS_ENTRA_SIGN_IN=true needs CMS_ENTRA_TENANT_ID and CMS_ENTRA_CLIENT_ID (GUIDs).');
+  if (!GUID.test(tenantId) || !GUID.test(clientId))
+    throw new Error('CMS_ENTRA_SIGN_IN=true needs CMS_ENTRA_TENANT_ID and CMS_ENTRA_CLIENT_ID (GUIDs).');
   const grace = Number(env.CMS_SHIFT_GRACE_MIN ?? SHIFT_GRACE_MIN);
   return {
     tenantId,

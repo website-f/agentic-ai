@@ -1,19 +1,17 @@
-import type { FwCostCharge } from "./types";
-import type { Branch } from "./types";
-import type { BranchAccount } from "./types";
-import type { BranchPurchase } from "./types";
-import type { StaffPayRun } from "./types";
-import type { BranchBusinessCase } from "./types";
-import type { BranchSettlement } from "./types";
-import type { BranchSettlementLine } from "./types";
-import type { BranchTreasuryDay } from "./types";
-import type { Company } from "./types";
-import type { IsoDate } from "./types";
-import { agreementOn } from "./branches";
-import type { BranchApprovalPolicy } from "./types";
-import type { BranchApprovalRule } from "./types";
-
-
+import type { FwCostCharge } from './types';
+import type { Branch } from './types';
+import type { BranchAccount } from './types';
+import type { BranchPurchase } from './types';
+import type { StaffPayRun } from './types';
+import type { BranchBusinessCase } from './types';
+import type { BranchSettlement } from './types';
+import type { BranchSettlementLine } from './types';
+import type { BranchTreasuryDay } from './types';
+import type { Company } from './types';
+import type { IsoDate } from './types';
+import { agreementOn } from './branches';
+import type { BranchApprovalPolicy } from './types';
+import type { BranchApprovalRule } from './types';
 
 // Masterplan chapter 03 (V11, V12, V12.1): a branch is inside its licensed company. These helpers keep the parts of
 // the chapter that are pure rules: what a branch needs before it is activated, what a month's settlement is made of,
@@ -78,8 +76,14 @@ export function settlementTotals(lines: BranchSettlementLine[]) {
   // A Model B manager's salary is a wage: it sits in the wages bucket, with its own line kind so it can be checked.
   const wages = r2(byKind.wages + byKind.manager_salary);
   const statutory = r2(byKind.statutory);
-  const other = r2(BRANCH_COST_KINDS.filter((k) => k !== 'wages' && k !== 'manager_salary' && k !== 'statutory').reduce((n, k) => n + byKind[k], 0));
-  return { billing: r2(billing), costs: { wages, statutory, other }, byKind: Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, r2(v)])) };
+  const other = r2(
+    BRANCH_COST_KINDS.filter((k) => k !== 'wages' && k !== 'manager_salary' && k !== 'statutory').reduce((n, k) => n + byKind[k], 0),
+  );
+  return {
+    billing: r2(billing),
+    costs: { wages, statutory, other },
+    byKind: Object.fromEntries(Object.entries(byKind).map(([k, v]) => [k, r2(v)])),
+  };
 }
 
 /**
@@ -123,7 +127,14 @@ export function accountProblem(
 }
 
 /** Steps to close a branch (masterplan 157), in order. Each needs a note; the last needs the final settlement paid. */
-export const TERMINATION_STEPS = ['notice_given', 'clients_moved', 'guards_moved', 'assets_returned', 'final_settlement', 'closed'] as const;
+export const TERMINATION_STEPS = [
+  'notice_given',
+  'clients_moved',
+  'guards_moved',
+  'assets_returned',
+  'final_settlement',
+  'closed',
+] as const;
 export type TerminationStep = (typeof TERMINATION_STEPS)[number];
 
 export const TERMINATION_LABEL: Record<TerminationStep, string> = {
@@ -158,11 +169,17 @@ export function cash13Summary(bc: Pick<BranchBusinessCase, 'openingCash' | 'cash
   });
   const lowest = weeks.reduce((m, w) => Math.min(m, w.closing), bc.openingCash);
   const firstShort = weeks.find((w) => w.closing < 0)?.week ?? null;
-  return { weeks, lowest: r2(lowest), firstShortWeek: firstShort, closing: weeks.length ? weeks[weeks.length - 1].closing : bc.openingCash };
+  return {
+    weeks,
+    lowest: r2(lowest),
+    firstShortWeek: firstShort,
+    closing: weeks.length ? weeks[weeks.length - 1].closing : bc.openingCash,
+  };
 }
 
 /** A ringgit amount with at most two decimals. */
-export const isMoney = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e11 && Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
+export const isMoney = (n: unknown): n is number =>
+  typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 1e11 && Math.abs(Math.round(n * 100) - n * 100) < 1e-6;
 
 /** Input problems with a business case, or null. Every amount is a ringgit figure with at most two decimals. */
 export function businessCaseProblem(input: {
@@ -177,7 +194,8 @@ export function businessCaseProblem(input: {
   cash13: { week: number; inflow: number; outflow: number }[];
 }): string | null {
   if (!Number.isInteger(input.sites) || input.sites < 0 || input.sites > 5000) return 'Give the number of sites expected (a whole number).';
-  if (!Number.isInteger(input.guards) || input.guards < 0 || input.guards > 100000) return 'Give the number of guards expected (a whole number).';
+  if (!Number.isInteger(input.guards) || input.guards < 0 || input.guards > 100000)
+    return 'Give the number of guards expected (a whole number).';
   for (const [k, label] of [
     ['monthlyBilling', 'expected monthly billing'],
     ['monthlyCosts', 'expected monthly costs'],
@@ -185,13 +203,15 @@ export function businessCaseProblem(input: {
     ['openingCash', 'opening cash'],
   ] as const)
     if (!isMoney(input[k]) || input[k] < 0) return `Give the ${label} in ringgit (0 or more, up to 2 decimals).`;
-  if ((input.fundingSource ?? '').trim().length < 3) return 'Say where the start-up money comes from (e.g. company cash, or the PWVSB loan reference).';
+  if ((input.fundingSource ?? '').trim().length < 3)
+    return 'Say where the start-up money comes from (e.g. company cash, or the PWVSB loan reference).';
   if ((input.assumptions ?? '').trim().length < 10) return 'Write the main assumptions (clients, rates, start date).';
   if (!Array.isArray(input.cash13) || input.cash13.length !== 13) return 'The cash forecast needs exactly 13 weeks.';
   for (let i = 0; i < 13; i++) {
     const w = input.cash13[i];
     if (!w || w.week !== i + 1) return 'Weeks must be numbered 1 to 13 in order.';
-    if (!isMoney(w.inflow) || w.inflow < 0 || !isMoney(w.outflow) || w.outflow < 0) return `Week ${i + 1}: money in and money out must be 0 or more, up to 2 decimals.`;
+    if (!isMoney(w.inflow) || w.inflow < 0 || !isMoney(w.outflow) || w.outflow < 0)
+      return `Week ${i + 1}: money in and money out must be 0 or more, up to 2 decimals.`;
   }
   return null;
 }
@@ -212,10 +232,14 @@ export function treasuryView(days: BranchTreasuryDay[], floatLimit: number | nul
   else {
     if (ageDays! > TREASURY_STALE_DAYS) flags.push(`Last balance is ${ageDays} days old (from ${latest.on})`);
     const payrollSoon =
-      latest.payrollDueOn && latest.payrollDueAmount != null && Math.round((Date.parse(latest.payrollDueOn) - Date.parse(today)) / 86_400_000) <= 7;
+      latest.payrollDueOn &&
+      latest.payrollDueAmount != null &&
+      Math.round((Date.parse(latest.payrollDueOn) - Date.parse(today)) / 86_400_000) <= 7;
     const need = r2((payrollSoon ? latest.payrollDueAmount! : 0) + latest.paymentsDue7d);
-    if (need > latest.bankBalance) flags.push(`Bank balance RM${latest.bankBalance.toFixed(2)} is below what is due in 7 days (RM${need.toFixed(2)})`);
-    if (floatLimit != null && latest.floatHeld > floatLimit) flags.push(`Cash float RM${latest.floatHeld.toFixed(2)} is over the limit of RM${floatLimit.toFixed(2)}`);
+    if (need > latest.bankBalance)
+      flags.push(`Bank balance RM${latest.bankBalance.toFixed(2)} is below what is due in 7 days (RM${need.toFixed(2)})`);
+    if (floatLimit != null && latest.floatHeld > floatLimit)
+      flags.push(`Cash float RM${latest.floatHeld.toFixed(2)} is over the limit of RM${floatLimit.toFixed(2)}`);
     if (floatLimit == null) flags.push('No cash float limit set by the company manager');
   }
   const state: 'unknown' | 'attention' | 'ok' = !latest || ageDays! > TREASURY_STALE_DAYS ? 'unknown' : flags.length ? 'attention' : 'ok';
@@ -238,7 +262,8 @@ export const BRANCH_PURCHASE_KINDS = ['equipment', 'transport', 'hostel', 'insur
 export type BranchPurchaseKind = (typeof BRANCH_PURCHASE_KINDS)[number];
 
 /** Firearms and ammunition are licensed under the Arms Act 1960: they go through Arms Control, never a branch purchase. */
-const ARMS = /\b(fire ?arms?|guns?|pistols?|revolvers?|shotguns?|rifles?|ammo|ammunition|cartridges?|bullets?|peluru|senjata( api)?|senapang|pistol)\b/i;
+const ARMS =
+  /\b(fire ?arms?|guns?|pistols?|revolvers?|shotguns?|rifles?|ammo|ammunition|cartridges?|bullets?|peluru|senjata( api)?|senapang|pistol)\b/i;
 export function isArmsItem(text: string): boolean {
   return ARMS.test(text);
 }
@@ -247,7 +272,13 @@ export function isArmsItem(text: string): boolean {
 export function purchaseLines(purchases: BranchPurchase[] | undefined, period: string): BranchSettlementLine[] {
   return (purchases ?? [])
     .filter((p) => purchaseCounts(p) && p.on.slice(0, 7) === period)
-    .map((p) => ({ kind: p.kind, ref: p.invoiceRef, siteId: null, amount: p.amount, note: `${p.category === 'expense' ? 'Expense, ' : ''}${p.supplier}: ${p.item}`.slice(0, 200) }));
+    .map((p) => ({
+      kind: p.kind,
+      ref: p.invoiceRef,
+      siteId: null,
+      amount: p.amount,
+      note: `${p.category === 'expense' ? 'Expense, ' : ''}${p.supplier}: ${p.item}`.slice(0, 200),
+    }));
 }
 
 /** Pay for one branch's staff from the company's staff pay run: wages (gross) and the employer's statutory share. */
@@ -263,8 +294,22 @@ export function branchStaffPay(run: StaffPayRun | null, personIds: Set<string>) 
 export function staffPayLines(pay: ReturnType<typeof branchStaffPay>): BranchSettlementLine[] {
   if (!pay || !pay.people) return [];
   const out: BranchSettlementLine[] = [];
-  if (pay.wages > 0) out.push({ kind: 'wages', ref: pay.runId, siteId: null, amount: pay.wages, note: `Branch staff pay, ${pay.people} staff (Prima staff payroll)` });
-  if (pay.statutory > 0) out.push({ kind: 'statutory', ref: `${pay.runId}-ER`, siteId: null, amount: pay.statutory, note: 'Employer EPF, SOCSO, EIS and HRD for branch staff' });
+  if (pay.wages > 0)
+    out.push({
+      kind: 'wages',
+      ref: pay.runId,
+      siteId: null,
+      amount: pay.wages,
+      note: `Branch staff pay, ${pay.people} staff (Prima staff payroll)`,
+    });
+  if (pay.statutory > 0)
+    out.push({
+      kind: 'statutory',
+      ref: `${pay.runId}-ER`,
+      siteId: null,
+      amount: pay.statutory,
+      note: 'Employer EPF, SOCSO, EIS and HRD for branch staff',
+    });
   return out;
 }
 
@@ -276,13 +321,21 @@ export function staffPayLines(pay: ReturnType<typeof branchStaffPay>): BranchSet
  */
 export function recruitmentCostLines(charges: FwCostCharge[] | undefined, branchId: string, period: string): BranchSettlementLine[] {
   return (charges ?? [])
-    .filter((c) => c.direction === 'host_pays_fwm' && c.month === period && (c.status === 'billed' || c.status === 'paid') && !!c.invoiceRef)
+    .filter(
+      (c) => c.direction === 'host_pays_fwm' && c.month === period && (c.status === 'billed' || c.status === 'paid') && !!c.invoiceRef,
+    )
     .map((c) => {
       const mine = c.lines.filter((l) => l.hostBranchId === branchId);
       return { c, amount: r2(mine.reduce((t, l) => t + l.amount, 0)), workers: mine.length };
     })
     .filter((x) => x.amount > 0)
-    .map(({ c, amount, workers }) => ({ kind: 'recruitment_cost' as const, ref: c.invoiceRef!, siteId: null, amount, note: `FWM recruitment cost ${c.month}, ${workers} worker(s) placed here (charge ${c.id})`.slice(0, 200) }));
+    .map(({ c, amount, workers }) => ({
+      kind: 'recruitment_cost' as const,
+      ref: c.invoiceRef!,
+      siteId: null,
+      amount,
+      note: `FWM recruitment cost ${c.month}, ${workers} worker(s) placed here (charge ${c.id})`.slice(0, 200),
+    }));
 }
 
 /** Add lines the month must carry that the preparer has not already listed (same kind and reference). */
@@ -314,7 +367,9 @@ export function marginCounts(s: Pick<BranchSettlement, 'status' | 'lines'>): boo
 }
 
 /** The management fee % a CEO setting may change: Model A (of billing) and Model C (of net profit) only. */
-export function feePctOf(a: { model: string; companyBillingSharePct: number | null; companyNetProfitSharePct: number | null } | null): number | null {
+export function feePctOf(
+  a: { model: string; companyBillingSharePct: number | null; companyNetProfitSharePct: number | null } | null,
+): number | null {
   if (!a) return null;
   return a.model === 'A' ? a.companyBillingSharePct : a.model === 'C' ? a.companyNetProfitSharePct : null;
 }
@@ -343,7 +398,13 @@ export function isSalariedBranch(b: Pick<Branch, 'agreements' | 'model'>, on: Is
 export function managerSalaryCheck(signed: number | null, lines: BranchSettlementLine[]) {
   const paid = r2(lines.filter((l) => l.kind === 'manager_salary').reduce((t, l) => t + l.amount, 0));
   const has = lines.some((l) => l.kind === 'manager_salary');
-  return { signed, paid, has, differs: signed != null && has && Math.abs(paid - signed) >= 0.005, diff: signed == null ? null : r2(paid - signed) };
+  return {
+    signed,
+    paid,
+    has,
+    differs: signed != null && has && Math.abs(paid - signed) >= 0.005,
+    diff: signed == null ? null : r2(paid - signed),
+  };
 }
 
 /**
@@ -354,9 +415,24 @@ export function managerPayLines(pay: ReturnType<typeof branchStaffPay>, managerP
   if (!pay || !managerPersonId) return [];
   const l = pay.lines.find((x) => x.personId === managerPersonId);
   if (!l || !(l.gross > 0)) return [];
-  const out: BranchSettlementLine[] = [{ kind: 'manager_salary', ref: `${pay.runId}-BM`, siteId: null, amount: r2(l.gross), note: 'Branch Manager salary (Prima staff payroll)' }];
+  const out: BranchSettlementLine[] = [
+    {
+      kind: 'manager_salary',
+      ref: `${pay.runId}-BM`,
+      siteId: null,
+      amount: r2(l.gross),
+      note: 'Branch Manager salary (Prima staff payroll)',
+    },
+  ];
   const er = r2(l.epfEr + l.socsoEr + l.eisEr + l.hrd);
-  if (er > 0) out.push({ kind: 'statutory', ref: `${pay.runId}-BM-ER`, siteId: null, amount: er, note: 'Employer EPF, SOCSO, EIS and HRD for the Branch Manager' });
+  if (er > 0)
+    out.push({
+      kind: 'statutory',
+      ref: `${pay.runId}-BM-ER`,
+      siteId: null,
+      amount: er,
+      note: 'Employer EPF, SOCSO, EIS and HRD for the Branch Manager',
+    });
   return out;
 }
 
@@ -385,7 +461,9 @@ export function approvalPolicyOf(b: Pick<Branch, 'approvalPolicy'>): Pick<Branch
 export function approvalRuleProblem(r: BranchApprovalRule, what: string): string | null {
   if (!['company_manager', 'none'].includes(r?.consent)) return `${what}: choose the consent step (company manager or none).`;
   if (!['fd_or_ceo', 'fd', 'ceo', 'company_manager'].includes(r?.approver)) return `${what}: choose who approves.`;
-  if (r.consent === 'company_manager' && r.approver === 'company_manager') return `${what}: the company manager approves, so choose no separate consent step.`;
-  if (!isMoney(r.noApprovalUpTo) || r.noApprovalUpTo < 0) return `${what}: give the no-approval limit in ringgit (0 when every request needs approval).`;
+  if (r.consent === 'company_manager' && r.approver === 'company_manager')
+    return `${what}: the company manager approves, so choose no separate consent step.`;
+  if (!isMoney(r.noApprovalUpTo) || r.noApprovalUpTo < 0)
+    return `${what}: give the no-approval limit in ringgit (0 when every request needs approval).`;
   return null;
 }

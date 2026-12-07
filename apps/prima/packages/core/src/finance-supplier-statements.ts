@@ -1,17 +1,16 @@
-import { AccessDenied } from "./access";
-import { noSecrets } from "./finance";
-import { requireReason } from "./finance";
-import { text } from "./finance";
-import type { FinCashCtx } from "./finance-cash";
-import { RULES } from "./rules";
-import { BadRequest } from "./service";
-import { NotFound } from "./service";
-import { addDays } from "./time";
-import type { FinSign } from "./types";
-import type { FinStatus } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-
+import { AccessDenied } from './access';
+import { noSecrets } from './finance';
+import { requireReason } from './finance';
+import { text } from './finance';
+import type { FinCashCtx } from './finance-cash';
+import { RULES } from './rules';
+import { BadRequest } from './service';
+import { NotFound } from './service';
+import { addDays } from './time';
+import type { FinSign } from './types';
+import type { FinStatus } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
 
 type Out<T> = { patch: Partial<FinStatus>; action: string; summary: string; result: T };
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -52,7 +51,11 @@ export function finBigSuppliers(f: FinStatus, endOn: IsoDate) {
     if (p.status === 'released' && p.payeeKind === 'supplier' && p.payeeId && p.releasedOn && p.releasedOn > from && p.releasedOn <= endOn)
       paid.set(p.payeeId, (paid.get(p.payeeId) ?? 0) + p.amount);
   return [...paid.entries()]
-    .map(([payeeId, amount]) => ({ payeeId, supplier: (f.payees ?? []).find((x) => x.id === payeeId)?.name ?? payeeId, paid12m: r2(amount) }))
+    .map(([payeeId, amount]) => ({
+      payeeId,
+      supplier: (f.payees ?? []).find((x) => x.id === payeeId)?.name ?? payeeId,
+      paid12m: r2(amount),
+    }))
     .sort((a, b) => b.paid12m - a.paid12m)
     .slice(0, RULES.financeSupplierStatements.value.topSuppliers);
 }
@@ -61,7 +64,10 @@ export function finSupplierStatementsView(f: FinStatus, today: IsoDate) {
   const { quarter, endOn } = finLastQuarter(today);
   const dueOn = addDays(endOn, RULES.financeSupplierStatements.value.dueDays);
   const checks = f.supplierChecks ?? [];
-  const rows = finBigSuppliers(f, endOn).map((s) => ({ ...s, check: checks.find((c) => c.payeeId === s.payeeId && c.quarter === quarter) ?? null }));
+  const rows = finBigSuppliers(f, endOn).map((s) => ({
+    ...s,
+    check: checks.find((c) => c.payeeId === s.payeeId && c.quarter === quarter) ?? null,
+  }));
   return {
     quarter,
     endOn,
@@ -83,7 +89,8 @@ export function finSupplierStatementAction(ctx: FinCashCtx, f: FinStatus, action
     const big = finBigSuppliers(f, endOn).find((x) => x.payeeId === input.payeeId) ?? null;
     const payee = (f.payees ?? []).find((x) => x.id === input.payeeId);
     if (!payee) throw new NotFound('Supplier');
-    if (list.some((c) => c.payeeId === payee.id && c.quarter === quarter)) throw new BadRequest(`${payee.name} is already checked for ${quarter}.`);
+    if (list.some((c) => c.payeeId === payee.id && c.quarter === quarter))
+      throw new BadRequest(`${payee.name} is already checked for ${quarter}.`);
     const money = (v: unknown, what: string) => {
       const n = Number(v);
       if (!Number.isFinite(n) || Math.abs(n) > 1_000_000_000) throw new BadRequest(`${what}: give an amount in RM.`);

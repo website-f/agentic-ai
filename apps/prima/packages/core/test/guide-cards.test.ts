@@ -1,6 +1,21 @@
 // Guide cards: one role-scoped mapping for the screen and Arisha (Arisha review section A, 2 Nov 2026). Synthetic data.
 import { describe, expect, it } from 'vitest';
-import { GUIDE_VERSION, IMPORTABLE_KINDS, SERVER_FIELD_RULES, MemoryStore, arishaGuideView, guideCardsFor, withOrgLinks, PrimaService, RECORD_KINDS, allGuideCards, generateDataset, guideCardProblems, myt, registerGuideCards } from '../src';
+import {
+  GUIDE_VERSION,
+  IMPORTABLE_KINDS,
+  SERVER_FIELD_RULES,
+  MemoryStore,
+  arishaGuideView,
+  guideCardsFor,
+  withOrgLinks,
+  PrimaService,
+  RECORD_KINDS,
+  allGuideCards,
+  generateDataset,
+  guideCardProblems,
+  myt,
+  registerGuideCards,
+} from '../src';
 
 const TODAY = '2026-10-26';
 const NOW = myt(TODAY, '10:30');
@@ -37,7 +52,8 @@ describe('guide cards', () => {
     expect(staff.fields.map((f) => f.key)).toEqual(RECORD_KINDS.officeStaff.fields.map((f) => f.key));
     expect(staff.feeds.map((f) => f.desk)).toContain('IT');
     // Restricted fields never carry an example value.
-    for (const f of RECORD_KINDS.officeStaff.fields.filter((x) => x.restricted)) expect(staff.fields.find((g) => g.key === f.key)!.example).toMatch(/no example/);
+    for (const f of RECORD_KINDS.officeStaff.fields.filter((x) => x.restricted))
+      expect(staff.fields.find((g) => g.key === f.key)!.example).toMatch(/no example/);
     // A form whose note names a check step never claims "no reviewer" (office staff pay waits for the HR Director).
     expect(staff.steps.review.en).toMatch(/Chief of Staff or Deputy/);
     for (const c of allGuideCards().filter((x) => x.id.startsWith('record.'))) {
@@ -53,7 +69,22 @@ describe('guide cards', () => {
     const hr = user('u-pwvsb-hr');
     const card = allGuideCards().find((c) => c.id === 'record.officeStaff')!;
     expect(card.fields.find((f) => f.key === 'idFull')!.rule?.en).toMatch(/Needed when adding/);
-    const ok = { staffNo: 'SYN-G1', name: 'Synthetic Guide', jobTitle: 'Admin Executive', branchId: 'br-pwvsb-hq', employmentType: 'permanent', hiredOn: '2026-11-01', nationality: 'MY', idFull: '900101011234', gender: 'F', dob: '1990-01-01', phone: '012-345 6789', basicPay: 3000, payReason: 'Offer letter', status: 'active' };
+    const ok = {
+      staffNo: 'SYN-G1',
+      name: 'Synthetic Guide',
+      jobTitle: 'Admin Executive',
+      branchId: 'br-pwvsb-hq',
+      employmentType: 'permanent',
+      hiredOn: '2026-11-01',
+      nationality: 'MY',
+      idFull: '900101011234',
+      gender: 'F',
+      dob: '1990-01-01',
+      phone: '012-345 6789',
+      basicPay: 3000,
+      payReason: 'Offer letter',
+      status: 'active',
+    };
     const broken: Record<string, Record<string, unknown>> = {
       idFull: { idFull: '' },
       email: { email: 'not-an-email' },
@@ -65,12 +96,20 @@ describe('guide cards', () => {
     };
     expect(Object.keys(broken).sort()).toEqual(Object.keys(SERVER_FIELD_RULES.officeStaff!).sort());
     for (const [k, change] of Object.entries(broken))
-      await expect(svc.saveRecord(hr, 'officeStaff', null, 'pwvsb', { ...ok, staffNo: `SYN-G-${k}`, ...change } as never), k).rejects.toThrow();
+      await expect(
+        svc.saveRecord(hr, 'officeStaff', null, 'pwvsb', { ...ok, staffNo: `SYN-G-${k}`, ...change } as never),
+        k,
+      ).rejects.toThrow();
     await expect(svc.saveRecord(hr, 'officeStaff', null, 'pwvsb', ok as never)).resolves.toBeTruthy();
   });
 
   it('refuses a second, different card under an id already used', () => {
-    const card = { ...allGuideCards()[0], id: 'test.once', allowed: () => true, sources: [{ what: { bm: 'x', en: 'x' }, askDesk: 'it' as const }] };
+    const card = {
+      ...allGuideCards()[0],
+      id: 'test.once',
+      allowed: () => true,
+      sources: [{ what: { bm: 'x', en: 'x' }, askDesk: 'it' as const }],
+    };
     registerGuideCards([card as never]);
     registerGuideCards([card as never]);
     expect(() => registerGuideCards([{ ...card } as never])).toThrow(/already registered/);

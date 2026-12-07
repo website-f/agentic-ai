@@ -33,12 +33,21 @@ describe('work KPIs (database)', () => {
 
   it('keeps a department head to their own department', async () => {
     const r = await db.asUser('u-it-mgr', (svc, u) => svc.workKpi(u));
-    assert.deepEqual(r.departments.map((d) => d.dept), ['it']);
+    assert.deepEqual(
+      r.departments.map((d) => d.dept),
+      ['it'],
+    );
   });
 
   it('refuses an admin executive and an integration sign-in', async () => {
-    await assert.rejects(db.asUser('u-ae-arsh', (svc, u) => svc.workKpi(u)), /workflow KPIs/);
-    await assert.rejects(db.asUser('u-ja-sync', (svc, u) => svc.workKpi(u)), /workflow KPIs/);
+    await assert.rejects(
+      db.asUser('u-ae-arsh', (svc, u) => svc.workKpi(u)),
+      /workflow KPIs/,
+    );
+    await assert.rejects(
+      db.asUser('u-ja-sync', (svc, u) => svc.workKpi(u)),
+      /workflow KPIs/,
+    );
   });
 
   it('skips a table that is not installed instead of failing the whole screen', async () => {
@@ -64,7 +73,15 @@ describe('work KPIs once the module is applied (database)', () => {
     const admin = new Client({ connectionString: URL });
     await admin.connect();
     try {
-      for (const module of ['tender-opportunities-v1.sql', 'cleaning-ops-v1.sql', 'uniform-requests-v1.sql', 'office-am-v1.sql', 'am-extras-v1.sql', 'short-stays-v1.sql']) await admin.query(readFileSync(join(__dirname, '../../../../db/modules', module), 'utf8'));
+      for (const module of [
+        'tender-opportunities-v1.sql',
+        'cleaning-ops-v1.sql',
+        'uniform-requests-v1.sql',
+        'office-am-v1.sql',
+        'am-extras-v1.sql',
+        'short-stays-v1.sql',
+      ])
+        await admin.query(readFileSync(join(__dirname, '../../../../db/modules', module), 'utf8'));
     } finally {
       await admin.end();
     }

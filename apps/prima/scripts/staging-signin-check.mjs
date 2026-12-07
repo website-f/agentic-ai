@@ -1,4 +1,4 @@
-// After a staging deployment: opens the website in a headless browser, presses "Sign in with Microsoft" and checks
+// After a staging deployment: opens the website in a headless browser, presses "Sign in with Microsoft" (BM: "Log masuk dengan Microsoft") and checks
 // that Microsoft's sign-in page opens for the right app, tenant and API scope, with no Microsoft error (for example
 // a wrong redirect address). It cannot sign anyone in; the CEO's own sign-in is the final test.
 // Usage: node scripts/staging-signin-check.mjs <website URL> <tenant ID> <web app client ID> <API App ID URI>
@@ -11,7 +11,7 @@ const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
   await page.goto(web, { waitUntil: 'networkidle' });
-  await page.getByRole('button', { name: /sign in with microsoft/i }).click({ timeout: 30_000 });
+  await page.getByRole('button', { name: /sign in with microsoft|log masuk dengan microsoft/i }).click({ timeout: 30_000 });
   await page.waitForURL(/login\.microsoftonline\.com/, { timeout: 30_000 });
   await page.waitForLoadState('networkidle');
   const url = new URL(page.url());
@@ -27,7 +27,9 @@ try {
   if (q.get('redirect_uri') !== `${web}/`) fail(`Sign-in returns to ${q.get('redirect_uri')}, expected ${web}/.`);
   // Microsoft shows either its e-mail box (the request was accepted) or an AADSTS error, such as a wrong return address.
   const shown = await page
-    .waitForFunction(() => document.querySelector('input[name="loginfmt"]') || /AADSTS\d+/.test(document.body?.innerText ?? ''), null, { timeout: 30_000 })
+    .waitForFunction(() => document.querySelector('input[name="loginfmt"]') || /AADSTS\d+/.test(document.body?.innerText ?? ''), null, {
+      timeout: 30_000,
+    })
     .then(() => true)
     .catch(() => false);
   const text = await page.locator('body').innerText();

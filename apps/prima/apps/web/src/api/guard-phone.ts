@@ -18,7 +18,8 @@ export type GuardMyLeave = R<'myLeave'>;
 export type GuardMyDuties = R<'myDuties'>;
 export type GuardDutyMarkInput = { planId: string; taskId: string; result: 'done' | 'not_done'; note?: string };
 export type GuardLeaveInput = Parameters<GuardPhoneService['requestLeave']>[2];
-export type GuardChallenge = { engine: 'phone' } | { engine: 'server'; token: string; steps: ('centre' | 'left' | 'right')[]; expiresAt: string };
+export type GuardChallenge =
+  { engine: 'phone' } | { engine: 'server'; token: string; steps: ('centre' | 'left' | 'right')[]; expiresAt: string };
 export type GuardSignInInput = { pin: string; descriptor?: number[]; live?: boolean; photo?: string; token?: string; frames?: string[] };
 export type GuardFix = { lat: number | null; lng: number | null; accuracyM: number | null };
 
@@ -167,7 +168,8 @@ export class HttpGuardPhone extends StoredDevice implements GuardPhoneClient {
   }
   sos(fix: GuardFix) {
     // Signed in: the session. Not signed in (or it ran out): the phone's own secret. Never held up for a PIN or face.
-    if (this.token) return this.call<GuardSos>('/me/sos', fix, true).catch(() => this.call<GuardSos>('/sos', { device: this.need(), ...fix }));
+    if (this.token)
+      return this.call<GuardSos>('/me/sos', fix, true).catch(() => this.call<GuardSos>('/sos', { device: this.need(), ...fix }));
     return this.call<GuardSos>('/sos', { device: this.need(), ...fix });
   }
   myLeave() {
@@ -252,7 +254,12 @@ export class DemoGuardPhone extends StoredDevice implements GuardPhoneClient {
   }
   async signIn(input: GuardSignInInput) {
     const d = this.need();
-    const r = await this.run(d.userId, (g, u) => g.signIn(u, d, { pin: input.pin, face: { engine: 'phone', descriptor: input.descriptor ?? null, live: input.live === true, photo: input.photo ?? '' } }));
+    const r = await this.run(d.userId, (g, u) =>
+      g.signIn(u, d, {
+        pin: input.pin,
+        face: { engine: 'phone', descriptor: input.descriptor ?? null, live: input.live === true, photo: input.photo ?? '' },
+      }),
+    );
     if (!r.ok) throw new ApiError(r.message, r.reason === 'locked' ? 423 : 401);
     this.setToken(r.session.id);
   }

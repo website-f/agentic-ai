@@ -21,11 +21,22 @@ async function releaseOne(db: Db, amount: number, n: number) {
   const p = await db.asUser('u-fin-t1-de1', async (svc, u) => {
     const f = await svc.finance.desk(u);
     const bankId = f.companies.find((c) => c.companyId === T1)!.banks[0].id;
-    return svc.finance.createPayment(u, T1, { payeeId: PAYEE, purpose: `Synthetic supplies PG ${n}`, amount, dueOn: '2026-12-20', bankId, sqlRef: `PI-PG-${n}`, evidence: ['i.pdf'], invoiceNo: `PG-${n}` });
+    return svc.finance.createPayment(u, T1, {
+      payeeId: PAYEE,
+      purpose: `Synthetic supplies PG ${n}`,
+      amount,
+      dueOn: '2026-12-20',
+      bankId,
+      sqlRef: `PI-PG-${n}`,
+      evidence: ['i.pdf'],
+      invoiceNo: `PG-${n}`,
+    });
   });
   await db.asUser('u-fin-t1-dep', (svc, u) => svc.finance.paymentStep(u, T1, p.id, 'review', { comment: 'ok' }));
   await db.asUser('u-fd', (svc, u) => svc.finance.paymentStep(u, T1, p.id, 'approve', { comment: 'Synthetic supplies approved.' }));
-  await db.asUser('u-fin-t1-de2', (svc, u) => svc.finance.paymentStep(u, T1, p.id, 'release', { bankRef: `M2U-PG-${n}`, accountLast4: '1000', accountName: NAME }));
+  await db.asUser('u-fin-t1-de2', (svc, u) =>
+    svc.finance.paymentStep(u, T1, p.id, 'release', { bankRef: `M2U-PG-${n}`, accountLast4: '1000', accountName: NAME }),
+  );
   return p.id;
 }
 
@@ -48,7 +59,10 @@ describe('SQL Account posting link on PostgreSQL', () => {
     const view = await db.asUser('u-fd', (svc, u) => svc.financeSqlPosting.view(u));
     assert.equal(view.installed, false);
     assert.equal((await owner.query("SELECT to_regclass('prima.sql_postings') AS t")).rows[0].t, null);
-    await assert.rejects(db.asUser('u-fd', (svc, u) => svc.financeSqlPosting.setSwitch(u, T1, { on: false, reason: 'Testing the switch here.' })), /not (installed|switched on)/);
+    await assert.rejects(
+      db.asUser('u-fd', (svc, u) => svc.financeSqlPosting.setSwitch(u, T1, { on: false, reason: 'Testing the switch here.' })),
+      /not (installed|switched on)/,
+    );
     assert.ok(id);
   });
 
@@ -69,25 +83,58 @@ describe('SQL Account posting link on PostgreSQL', () => {
     const t2 = await db.asUser('u-fin-t2-lead', (svc, u) => svc.financeSqlPosting.view(u));
     assert.equal(t2.installed && t2.companies.some((c) => c.companyId === T1), false);
     const seen = await db.asUser('u-cm-sasa', (_svc, _u, store) => store.list('sqlPostings'));
-    assert.equal(seen.some((j) => j.companyId === T1), false);
+    assert.equal(
+      seen.some((j) => j.companyId === T1),
+      false,
+    );
 
     // The key must name the row's own company: a job can never point at another company's book.
     const bad = { ...rows.rows[0].data, id: 'sqlp-bad', key: `co-other|BOOK|GL_PV|payment:${id}|r9` };
-    await assert.rejects(owner.query('INSERT INTO prima.sql_postings (id, company_id, data) VALUES ($1, $2, $3)', ['sqlp-bad', T1, bad]), /sql_postings_key_company/);
+    await assert.rejects(
+      owner.query('INSERT INTO prima.sql_postings (id, company_id, data) VALUES ($1, $2, $3)', ['sqlp-bad', T1, bad]),
+      /sql_postings_key_company/,
+    );
     // And one key, one row.
     const dup = { ...rows.rows[0].data, id: 'sqlp-dup' };
-    await assert.rejects(owner.query('INSERT INTO prima.sql_postings (id, company_id, data) VALUES ($1, $2, $3)', ['sqlp-dup', T1, dup]), /sql_postings_key_unique/);
+    await assert.rejects(
+      owner.query('INSERT INTO prima.sql_postings (id, company_id, data) VALUES ($1, $2, $3)', ['sqlp-dup', T1, dup]),
+      /sql_postings_key_unique/,
+    );
   });
   it('upload file first (1 Dec 2026): codes checked, posting off; the file lists it and a pasted listing marks it posted once', async () => {
     const id = await releaseOne(db, 333.33, 3);
     // The confirmed set-up and an approved chart of accounts with bank codes (synthetic), written by the owner.
-    const f = (await owner.query("SELECT data FROM prima.fin_status WHERE company_id = $1", [T1])).rows[0].data;
+    const f = (await owner.query('SELECT data FROM prima.fin_status WHERE company_id = $1', [T1])).rows[0].data;
     const sign = { by: 'u-fd', byId: 'u-fd', at: '2026-11-01T02:00:00.000Z', comment: 'synthetic' };
-    f.sqlDiscovery = { companyFile: 'SYN-BOOK', copyBook: 'SYN-COPY', deployment: 'on_premises', version: 'x', modules: { restApi: 'unknown', asset: 'unknown', project: 'unknown', consolidation: 'unknown', bankFeed: 'unknown' }, partnerDoc: 'p.pdf', recorded: sign, confirmed: sign };
-    f.coaMaps = [{ version: 1, from: '2026-01', accounts: [], na: [], banks: f.banks.map((b: { id: string }, i: number) => ({ bankId: b.id, code: `310-00${i}` })), projects: [], note: '', proposed: sign, approved: sign, returned: null }];
+    f.sqlDiscovery = {
+      companyFile: 'SYN-BOOK',
+      copyBook: 'SYN-COPY',
+      deployment: 'on_premises',
+      version: 'x',
+      modules: { restApi: 'unknown', asset: 'unknown', project: 'unknown', consolidation: 'unknown', bankFeed: 'unknown' },
+      partnerDoc: 'p.pdf',
+      recorded: sign,
+      confirmed: sign,
+    };
+    f.coaMaps = [
+      {
+        version: 1,
+        from: '2026-01',
+        accounts: [],
+        na: [],
+        banks: f.banks.map((b: { id: string }, i: number) => ({ bankId: b.id, code: `310-00${i}` })),
+        projects: [],
+        note: '',
+        proposed: sign,
+        approved: sign,
+        returned: null,
+      },
+    ];
     await owner.query('UPDATE prima.fin_status SET data = $2 WHERE company_id = $1', [T1, f]);
     await db.asUser('u-fin-t1-de1', (svc, u) => svc.financeSqlPosting.codeAction(u, T1, 'payeeCode', { payeeId: PAYEE, code: '400-S001' }));
-    await db.asUser('u-fin-t1-dep', (svc, u) => svc.financeSqlPosting.codeAction(u, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'Matches the supplier list' }));
+    await db.asUser('u-fin-t1-dep', (svc, u) =>
+      svc.financeSqlPosting.codeAction(u, T1, 'payeeCodeCheck', { payeeId: PAYEE, comment: 'Matches the supplier list' }),
+    );
 
     const file = await db.asUser('u-fin-t1-de1', (svc, u) => svc.financeSqlPosting.uploadFile(u, T1, 'GL_PV'));
     const ref = `PRIMA-${id}-r1`;

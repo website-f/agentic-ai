@@ -17,13 +17,30 @@ function setup() {
   return { hub, dir, add: (min: number) => (t += min * 60_000) };
 }
 
-const cfg = { url: 'https://prima.example.invalid/api/integrations/cms/v1/events', directoryUrl: 'https://prima.example.invalid/d', key: 'k', secret: 's' };
+const cfg = {
+  url: 'https://prima.example.invalid/api/integrations/cms/v1/events',
+  directoryUrl: 'https://prima.example.invalid/d',
+  key: 'k',
+  secret: 's',
+};
 
 describe('shift handover at the CMS desk', () => {
   it('the outgoing Head Control writes it with the open alarms; the incoming one takes it; the record goes to Prima', async () => {
     const { hub, add } = setup();
     hub.ingest(
-      makeEvent({ id: 'ev-ho-1', kind: 'INTRUSION', companyId: 'co-jbk', siteId: 'site-jbk-plaza', deviceId: 'panel-plaza', source: 'sia-dc09', summary: 'Zone 3 intrusion', detail: { zone: 3 }, clipUrl: 'https://cms.internal/clip/1', occurredAt: T0.toISOString(), receivedAt: T0.toISOString() }),
+      makeEvent({
+        id: 'ev-ho-1',
+        kind: 'INTRUSION',
+        companyId: 'co-jbk',
+        siteId: 'site-jbk-plaza',
+        deviceId: 'panel-plaza',
+        source: 'sia-dc09',
+        summary: 'Zone 3 intrusion',
+        detail: { zone: 3 },
+        clipUrl: 'https://cms.internal/clip/1',
+        occurredAt: T0.toISOString(),
+        receivedAt: T0.toISOString(),
+      }),
     );
     // Only the rostered person writes it.
     assert.throws(() => hub.giveHandover('Sample Head Control B', 'nothing open'), HubError);
@@ -42,10 +59,19 @@ describe('shift handover at the CMS desk', () => {
     assert.throws(() => hub.takeHandover('Sample Head Control B', true, 'again please'), /sudah diambil/);
 
     let body: { handovers?: { id: string; outgoing: { openAlarms: Record<string, unknown>[] } | null }[] } | null = null;
-    const r = await flush([...hub.toPrima], [], cfg, async (_u, init) => {
-      body = JSON.parse(String(init.body));
-      return { ok: true, status: 200, json: async () => ({ received: { events: 1, closedAlarms: 0, handovers: 1 }, refused: [] }) };
-    }, newLinkState(), undefined, undefined, hub.handoversToPrima);
+    const r = await flush(
+      [...hub.toPrima],
+      [],
+      cfg,
+      async (_u, init) => {
+        body = JSON.parse(String(init.body));
+        return { ok: true, status: 200, json: async () => ({ received: { events: 1, closedAlarms: 0, handovers: 1 }, refused: [] }) };
+      },
+      newLinkState(),
+      undefined,
+      undefined,
+      hub.handoversToPrima,
+    );
     assert.equal(r.error, undefined);
     assert.equal(hub.handoversToPrima.length, 0);
     const sent = JSON.stringify(body!.handovers);
@@ -60,12 +86,37 @@ describe('shift handover at the CMS desk', () => {
     hub.giveHandover('Demo operator', 'nothing open');
     hub.takeHandover('Sample Head Control B', true, 'board checked, nothing open');
     const q = hub.handoversToPrima;
-    const bad = await flush([], [], cfg, async () => ({ ok: true, status: 200, json: async () => ({ received: { events: 0, closedAlarms: 0 } }) }), newLinkState(), undefined, undefined, q);
+    const bad = await flush(
+      [],
+      [],
+      cfg,
+      async () => ({ ok: true, status: 200, json: async () => ({ received: { events: 0, closedAlarms: 0 } }) }),
+      newLinkState(),
+      undefined,
+      undefined,
+      q,
+    );
     assert.match(bad.error!, /handover count/);
     assert.equal(q.length, 1);
     const state = newLinkState();
     for (let i = 0; i < 5; i++)
-      await flush([], [], cfg, async () => ({ ok: true, status: 200, json: async () => ({ received: { events: 0, closedAlarms: 0, handovers: 1 }, refused: [{ list: 'handovers', id: q[0]?.id, reason: 'seat not on the roster' }] }) }), state, undefined, undefined, q);
+      await flush(
+        [],
+        [],
+        cfg,
+        async () => ({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            received: { events: 0, closedAlarms: 0, handovers: 1 },
+            refused: [{ list: 'handovers', id: q[0]?.id, reason: 'seat not on the roster' }],
+          }),
+        }),
+        state,
+        undefined,
+        undefined,
+        q,
+      );
     assert.equal(q.length, 0);
     assert.equal(state.parked[0].kind, 'handover');
   });
@@ -82,7 +133,11 @@ describe('shift handover at the CMS desk', () => {
     const noRoster = new Hub(old, () => T0);
     assert.throws(() => noRoster.giveHandover('Demo operator', 'nothing open'), /belum diterima/);
     assert.equal(noRoster.deskHandover().roster, false);
-    assert.deepEqual(directoryProblems({ ...old, desk: [{ id: 'x', post: 'BOSS', start: T0.toISOString(), end: T0.toISOString(), staffName: null }] }).length, 2);
+    assert.deepEqual(
+      directoryProblems({ ...old, desk: [{ id: 'x', post: 'BOSS', start: T0.toISOString(), end: T0.toISOString(), staffName: null }] })
+        .length,
+      2,
+    );
   });
 
   it('when the outgoing Head Control is not on the desk, the incoming one takes over without a written handover', () => {

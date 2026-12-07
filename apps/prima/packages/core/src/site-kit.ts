@@ -1,7 +1,6 @@
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
 
 export type SiteKitCategory = 'furniture' | 'shelter' | 'fan_light' | 'cctv' | 'equipment' | 'other';
 export type SiteKitOwner = 'company' | 'client' | 'rented';
@@ -53,7 +52,15 @@ export interface SiteKitRecord {
    * what has no choice goes straight back into store stock. Gift and destroy go through one disposal case (Part U).
    */
   sorted?: {
-    lines: { itemId: Id; usable: number; notUsable: number; choice: 'gift' | 'destroy' | null; giftTo: string; stockItemId: Id | null; toStock: number }[];
+    lines: {
+      itemId: Id;
+      usable: number;
+      notUsable: number;
+      choice: 'gift' | 'destroy' | null;
+      giftTo: string;
+      stockItemId: Id | null;
+      toStock: number;
+    }[];
     note: string;
     by: string;
     byId: Id;
@@ -119,7 +126,11 @@ export function siteKitStatus(kit: SiteKit, today: IsoDate, lifeMonths: Record<s
     const l = rec?.lines.find((x) => x.itemId === item.id);
     const installedOn = kit.records.find((r) => r.kind === 'install' && r.lines.some((x) => x.itemId === item.id))?.date ?? null;
     const life = lifeMonths[item.category] ?? lifeMonths[item.name] ?? null;
-    const pastLife = !!(installedOn && life && Date.parse(`${today}T00:00:00Z`) - Date.parse(`${installedOn}T00:00:00Z`) > life * 30 * 86_400_000);
+    const pastLife = !!(
+      installedOn &&
+      life &&
+      Date.parse(`${today}T00:00:00Z`) - Date.parse(`${installedOn}T00:00:00Z`) > life * 30 * 86_400_000
+    );
     return {
       installedOn,
       pastLife,
@@ -152,10 +163,29 @@ export function siteKitStatus(kit: SiteKit, today: IsoDate, lifeMonths: Record<s
 export function kpmGuardKit(maxPerShift: number, guards: number): SiteKitItem[] {
   const m = Math.max(1, Math.floor(maxPerShift));
   const g = Math.max(m, Math.floor(guards));
-  const item = (id: string, name: string, required: number, note: string): SiteKitItem => ({ id, name, category: 'equipment', required, owner: 'company', note, atEnd: 'take_back', handOverRef: '' });
+  const item = (id: string, name: string, required: number, note: string): SiteKitItem => ({
+    id,
+    name,
+    category: 'equipment',
+    required,
+    owner: 'company',
+    note,
+    atEnd: 'take_back',
+    handOverRef: '',
+  });
   return [
-    item('kpm-tour-points', 'Guard tour points (RFID/NFC)', 4, 'At least 4, where the premise administrator sets; working within 1 month of the start'),
-    item('kpm-tour-device', 'Guard tour device with data plan', 1, 'Rugged; face recognition and geofence; repaired within 72 h in Sabah, Sarawak, Labuan (48 h elsewhere)'),
+    item(
+      'kpm-tour-points',
+      'Guard tour points (RFID/NFC)',
+      4,
+      'At least 4, where the premise administrator sets; working within 1 month of the start',
+    ),
+    item(
+      'kpm-tour-device',
+      'Guard tour device with data plan',
+      1,
+      'Rugged; face recognition and geofence; repaired within 72 h in Sabah, Sarawak, Labuan (48 h elsewhere)',
+    ),
     ...(m > 1
       ? [
           item('kpm-radio', 'Walkie-talkie', m, 'One per guard on the busiest shift; 1 km range; waterproof'),

@@ -5,7 +5,11 @@
 // treatment (8 Nov merge).
 import type { Id, IsoDate, IsoDateTime, User } from './types';
 
-export interface StandInStamp { by: string; byId: Id; at: IsoDateTime }
+export interface StandInStamp {
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+}
 export type CashStandInKind = 'arrival' | 'exceptional';
 export interface CashStandIn {
   /** Dates the CEO is away: the FD may decide any cash request in them. */
@@ -13,7 +17,19 @@ export interface CashStandIn {
   /** One named request the CEO asked the FD to decide. */
   requests: { id: Id; kind: CashStandInKind; companyId: Id; ref: string; reason: string; set: StandInStamp; ended: StandInStamp | null }[];
   /** Every decision the FD made as stand-in: the CEO's notice until seen. */
-  uses: { id: Id; kind: CashStandInKind; companyId: Id; ref: string; approved: boolean; reason: string; amount: number; by: string; byId: Id; at: IsoDateTime; seen: StandInStamp | null }[];
+  uses: {
+    id: Id;
+    kind: CashStandInKind;
+    companyId: Id;
+    ref: string;
+    approved: boolean;
+    reason: string;
+    amount: number;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    seen: StandInStamp | null;
+  }[];
 }
 
 export const emptyStandIn = (): CashStandIn => ({ windows: [], requests: [], uses: [] });
@@ -35,7 +51,10 @@ export function standInView(s: CashStandIn | undefined, today: IsoDate) {
   return {
     activeWindow: x.windows.find((w) => !w.ended && w.from <= today && today <= w.to) ?? null,
     windows: x.windows.slice(-20).reverse(),
-    requests: x.requests.filter((r) => !r.ended).slice(-50).reverse(),
+    requests: x.requests
+      .filter((r) => !r.ended)
+      .slice(-50)
+      .reverse(),
     unseen: x.uses.filter((u) => !u.seen).reverse(),
     uses: x.uses.slice(-50).reverse(),
   };

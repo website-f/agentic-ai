@@ -31,7 +31,17 @@ const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url')
 function jwt(oid: string) {
   const sec = Math.floor(Date.now() / 1000);
   const head = b64({ alg: 'RS256', typ: 'JWT', kid: 'synthetic-key' });
-  const body = b64({ ver: '2.0', iss: `https://login.microsoftonline.com/${tenant}/v2.0`, aud: `api://${apiId}`, azp: spa, tid: tenant, oid, scp: 'access_as_user', nbf: sec - 60, exp: sec + 3600 });
+  const body = b64({
+    ver: '2.0',
+    iss: `https://login.microsoftonline.com/${tenant}/v2.0`,
+    aud: `api://${apiId}`,
+    azp: spa,
+    tid: tenant,
+    oid,
+    scp: 'access_as_user',
+    nbf: sec - 60,
+    exp: sec + 3600,
+  });
   return `${head}.${body}.${createSign('RSA-SHA256').update(`${head}.${body}`).sign(pair.privateKey).toString('base64url')}`;
 }
 const ctx = (r: AuthedRequest) => ({ switchToHttp: () => ({ getRequest: () => r }) }) as unknown as ExecutionContext;
@@ -44,7 +54,20 @@ function inScope<T>(fn: () => Promise<T>): Promise<T> {
 
 describe('Staging View as (PostgreSQL)', () => {
   let db: Db;
-  const keys = ['ENTRA_TENANT_ID', 'ENTRA_API_CLIENT_ID', 'ENTRA_SPA_CLIENT_ID', 'ENTRA_API_APP_ID_URI', 'ENTRA_SCOPE', 'ALLOW_DEV_LOGIN', 'DEV_TOKEN_SECRET', 'LEADERSHIP_ONBOARDING_ONLY', 'VIEW_AS', 'VIEW_AS_VIEWERS', 'PRIMA_STAGE', 'PRIMA_ROLLOUTS'];
+  const keys = [
+    'ENTRA_TENANT_ID',
+    'ENTRA_API_CLIENT_ID',
+    'ENTRA_SPA_CLIENT_ID',
+    'ENTRA_API_APP_ID_URI',
+    'ENTRA_SCOPE',
+    'ALLOW_DEV_LOGIN',
+    'DEV_TOKEN_SECRET',
+    'LEADERSHIP_ONBOARDING_ONLY',
+    'VIEW_AS',
+    'VIEW_AS_VIEWERS',
+    'PRIMA_STAGE',
+    'PRIMA_ROLLOUTS',
+  ];
   const saved = new Map<string, string | undefined>();
   const sql = async (q: string, p: unknown[] = []) => {
     const c = new Client({ connectionString: URL });
@@ -55,13 +78,21 @@ describe('Staging View as (PostgreSQL)', () => {
       await c.end();
     }
   };
-  const viewAsAudits = async () => (await sql(`SELECT data FROM prima.audit WHERE data->>'action' = 'VIEW_AS' ORDER BY seq`)).rows.map((r) => r.data);
+  const viewAsAudits = async () =>
+    (await sql(`SELECT data FROM prima.audit WHERE data->>'action' = 'VIEW_AS' ORDER BY seq`)).rows.map((r) => r.data);
   before(async () => {
     for (const k of keys) {
       saved.set(k, process.env[k]);
       delete process.env[k];
     }
-    Object.assign(process.env, { ENTRA_TENANT_ID: tenant, ENTRA_API_CLIENT_ID: apiId, ENTRA_SPA_CLIENT_ID: spa, ALLOW_DEV_LOGIN: 'true', DEV_TOKEN_SECRET: 'synthetic-only', PRIMA_ROLLOUTS: 'all_office' });
+    Object.assign(process.env, {
+      ENTRA_TENANT_ID: tenant,
+      ENTRA_API_CLIENT_ID: apiId,
+      ENTRA_SPA_CLIENT_ID: spa,
+      ALLOW_DEV_LOGIN: 'true',
+      DEV_TOKEN_SECRET: 'synthetic-only',
+      PRIMA_ROLLOUTS: 'all_office',
+    });
     resetEntraSetup();
     entraSetup(async (kid) => (kid === 'synthetic-key' ? pair.publicKey : null));
     await resetDb(URL, myt('2026-11-30', '08:00'));
@@ -107,7 +138,17 @@ describe('Staging View as (PostgreSQL)', () => {
       assert.equal(me.id, TARGET);
       // ...and nothing can be written, whatever a route tries.
       await assert.rejects(
-        db.asUser(r.userId!, async (_svc, _u, store) => store.audit({ at: myt('2026-11-30', '09:00'), actor: 'x', companyId: null, action: 'TEST', entity: 'user', entityId: 'x', summary: 'x' })),
+        db.asUser(r.userId!, async (_svc, _u, store) =>
+          store.audit({
+            at: myt('2026-11-30', '09:00'),
+            actor: 'x',
+            companyId: null,
+            action: 'TEST',
+            entity: 'user',
+            entityId: 'x',
+            summary: 'x',
+          }),
+        ),
         /read-only transaction/,
       );
       const status = new ViewAsController(db).status(r);
@@ -242,7 +283,11 @@ describe('Staging View as (PostgreSQL)', () => {
     await app.listen(0, '127.0.0.1');
     try {
       const base = await app.getUrl();
-      const h = (viewAs: string | null) => ({ authorization: `Bearer ${jwt(VIEWER_OID)}`, 'content-type': 'application/json', ...(viewAs ? { 'x-prima-view-as': viewAs } : {}) });
+      const h = (viewAs: string | null) => ({
+        authorization: `Bearer ${jwt(VIEWER_OID)}`,
+        'content-type': 'application/json',
+        ...(viewAs ? { 'x-prima-view-as': viewAs } : {}),
+      });
       const me = await fetch(`${base}/api/me`, { headers: h(TARGET) });
       assert.equal(me.status, 200);
       assert.equal(((await me.json()) as { user: { id: string } }).user.id, TARGET);
@@ -252,7 +297,8 @@ describe('Staging View as (PostgreSQL)', () => {
       assert.deepEqual(await status.json(), { allowed: true, viewerId: VIEWER, viewingId: TARGET, posts: [] });
       // The confidentiality prompt while viewing is the viewer's own (review, 30 Nov 2026: the viewed person's prompt left
       // the viewer stuck). Agreeing happens as yourself; nothing is recorded for the person viewed.
-      const conf = async () => (await (await fetch(`${base}/api/me/confidentiality`, { headers: h(TARGET) })).json()) as { accepted: boolean; viewAs?: boolean };
+      const conf = async () =>
+        (await (await fetch(`${base}/api/me/confidentiality`, { headers: h(TARGET) })).json()) as { accepted: boolean; viewAs?: boolean };
       assert.deepEqual([(await conf()).accepted, (await conf()).viewAs], [false, true]);
       assert.equal((await fetch(`${base}/api/me/confidentiality`, { method: 'POST', headers: h(TARGET), body: '{}' })).status, 403);
       assert.equal((await fetch(`${base}/api/me/confidentiality`, { method: 'POST', headers: h(null), body: '{}' })).status, 201);
@@ -269,7 +315,10 @@ describe('Staging View as (PostgreSQL)', () => {
     const SECOND = 'u-audit'; // the ACT Director, her second post
     await sql(`UPDATE prima.users SET data = jsonb_set(data, '{entraOid}', to_jsonb($2::text)) WHERE id = $1`, [SECOND, VIEWER_OID]);
     const post = (p: string | null, method = 'GET') =>
-      ({ method, headers: { authorization: `Bearer ${jwt(VIEWER_OID)}`, ...(p ? { 'x-prima-post': p } : {}) } }) as unknown as AuthedRequest;
+      ({
+        method,
+        headers: { authorization: `Bearer ${jwt(VIEWER_OID)}`, ...(p ? { 'x-prima-post': p } : {}) },
+      }) as unknown as AuthedRequest;
     try {
       await inScope(async () => {
         // No post named: the first by id. Both are hers, with writes and Microsoft as usual.
@@ -279,7 +328,10 @@ describe('Staging View as (PostgreSQL)', () => {
         assert.equal(verifiedEntraAssertion(a)?.userId, SECOND);
         const st = new ViewAsController(db).status(a);
         assert.equal(st.viewerId, SECOND);
-        assert.deepEqual(st.posts.map((p) => p.id), [SECOND, VIEWER]);
+        assert.deepEqual(
+          st.posts.map((p) => p.id),
+          [SECOND, VIEWER],
+        );
         assert.ok(!('entraOid' in st.posts[0]));
       });
       await inScope(async () => {

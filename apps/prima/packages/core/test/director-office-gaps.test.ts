@@ -14,13 +14,39 @@ const fresh = (mut?: (ds: ReturnType<typeof generateDataset>) => void) => {
   return { ds, store, svc: new PrimaService(store, () => NOW) };
 };
 const company = (over: Partial<Company> = {}): Company =>
-  ({ id: 'co-new', code: 'NEW', name: 'New Co (mock)', isPilot: false, headOfCompany: '', state: 'Selangor', guardCount: 0, siteCount: 0, ...over }) as Company;
-const officeExec = (id: string): User => ({ id, name: `CoS office ${id} (mock)`, title: 'Corporate Admin executive', role: 'pwvsb_officer', department: 'chief_of_staff', companyIds: [], siteIds: [] }) as User;
+  ({
+    id: 'co-new',
+    code: 'NEW',
+    name: 'New Co (mock)',
+    isPilot: false,
+    headOfCompany: '',
+    state: 'Selangor',
+    guardCount: 0,
+    siteCount: 0,
+    ...over,
+  }) as Company;
+const officeExec = (id: string): User =>
+  ({
+    id,
+    name: `CoS office ${id} (mock)`,
+    title: 'Corporate Admin executive',
+    role: 'pwvsb_officer',
+    department: 'chief_of_staff',
+    companyIds: [],
+    siteIds: [],
+  }) as User;
 
 describe('B1-B3: what Prima opens by itself each year', () => {
   it('makes a company file from the company record, December year end by default, inventing nothing', () => {
     const p = corpProfileFromCompany(company({ ssmNo: '202001000001 (1234567-A)', registeredOn: '2020-03-15' }));
-    expect(p).toMatchObject({ id: 'cp-co-new', regNo: '202001000001 (1234567-A)', incorporatedOn: '2020-03-15', fyeMonth: 12, auditor: '', directors: [] });
+    expect(p).toMatchObject({
+      id: 'cp-co-new',
+      regNo: '202001000001 (1234567-A)',
+      incorporatedOn: '2020-03-15',
+      fyeMonth: 12,
+      auditor: '',
+      directors: [],
+    });
   });
 
   it('opens the annual return 90 days ahead, the financial statements from the year end, never twice', () => {
@@ -42,7 +68,9 @@ describe('B1-B3: what Prima opens by itself each year', () => {
     const c = company();
     expect(dueYearlyFilings(corpProfileFromCompany(c), c, TODAY, new Set(), RULE).some((f) => f.kind === 'ANNUAL_RETURN')).toBe(false);
     const later = company({ registeredOn: '2019-07-01' });
-    expect(dueYearlyFilings(corpProfileFromCompany(later), later, TODAY, new Set(), RULE).some((f) => f.kind === 'ANNUAL_RETURN')).toBe(false);
+    expect(dueYearlyFilings(corpProfileFromCompany(later), later, TODAY, new Set(), RULE).some((f) => f.kind === 'ANNUAL_RETURN')).toBe(
+      false,
+    );
   });
 
   it('opens the audit of the latest year end with the auditor on file, and marks the statements ready once signed', () => {
@@ -54,7 +82,10 @@ describe('B1-B3: what Prima opens by itself each year', () => {
     expect(dueYearlyAudit(p, c, TODAY, new Set([a.id]), RULE)).toBeNull();
     const fs = dueYearlyFilings(p, c, TODAY, new Set(), RULE).find((f) => f.kind === 'FINANCIAL_STATEMENTS')!;
     expect(fsReadiness(fs, [a])).toEqual({ auditSigned: false, auditSignedOn: null });
-    expect(fsReadiness(fs, [{ ...a, signed: { on: '2027-02-01', opinion: 'unmodified', ref: 'X' } }])).toEqual({ auditSigned: true, auditSignedOn: '2027-02-01' });
+    expect(fsReadiness(fs, [{ ...a, signed: { on: '2027-02-01', opinion: 'unmodified', ref: 'X' } }])).toEqual({
+      auditSigned: true,
+      auditSignedOn: '2027-02-01',
+    });
   });
 
   it('opens a company file and its year for a company that has none when Corporate Admin opens the board', async () => {
@@ -96,10 +127,24 @@ describe('B7, D1, D3: who records filings', () => {
   it('B7: Corporate Admin opens another filing with a due date and basis; the company cannot', async () => {
     const { svc } = fresh();
     const dcos = await svc.user('u-dcos');
-    const f = await svc.openCorpFiling(dcos, { companyId: 'co-sasa', title: 'Change of registered address', dueOn: '2026-12-07', basis: 'Companies Act 2016 s.46, 14 days' });
+    const f = await svc.openCorpFiling(dcos, {
+      companyId: 'co-sasa',
+      title: 'Change of registered address',
+      dueOn: '2026-12-07',
+      basis: 'Companies Act 2016 s.46, 14 days',
+    });
     expect(f).toMatchObject({ kind: 'OTHER', status: 'open', openedBy: { by: dcos.name } });
-    await expect(svc.openCorpFiling(dcos, { companyId: 'co-sasa', title: 'x', dueOn: '2026-12-07', basis: 'b' })).rejects.toThrow(/Say what/);
-    await expect(svc.openCorpFiling(await svc.user('u-cm-sasa'), { companyId: 'co-sasa', title: 'Change of address', dueOn: '2026-12-07', basis: 's.46' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.openCorpFiling(dcos, { companyId: 'co-sasa', title: 'x', dueOn: '2026-12-07', basis: 'b' })).rejects.toThrow(
+      /Say what/,
+    );
+    await expect(
+      svc.openCorpFiling(await svc.user('u-cm-sasa'), {
+        companyId: 'co-sasa',
+        title: 'Change of address',
+        dueOn: '2026-12-07',
+        basis: 's.46',
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
   });
 
   it('D3: the secretary firm keys in its lodgement and the SSM receipt, but does not mark papers ready', async () => {
@@ -119,7 +164,24 @@ describe('B7, D1, D3: who records filings', () => {
   it('D1: the Chief of Staff monitors, and stands in only while the Deputy is on approved leave', async () => {
     const leave = (status: LeaveRequest['status']) => (ds: ReturnType<typeof generateDataset>) => {
       ds.users.find((u) => u.id === 'u-dcos')!.personId = 'p-dcos-mock';
-      ds.leaveRequests.push({ id: 'lv-dcos', companyId: 'co-pwvsb', personId: 'p-dcos-mock', kind: 'annual', from: '2026-11-20', to: '2026-11-27', days: 6, reason: 'Leave (mock)', proofIds: [], requestedAt: NOW, requestedBy: 'x', via: 'company', status, decidedBy: null, decidedAt: null, decisionNote: null } as unknown as LeaveRequest);
+      ds.leaveRequests.push({
+        id: 'lv-dcos',
+        companyId: 'co-pwvsb',
+        personId: 'p-dcos-mock',
+        kind: 'annual',
+        from: '2026-11-20',
+        to: '2026-11-27',
+        days: 6,
+        reason: 'Leave (mock)',
+        proofIds: [],
+        requestedAt: NOW,
+        requestedBy: 'x',
+        via: 'company',
+        status,
+        decidedBy: null,
+        decidedAt: null,
+        decisionNote: null,
+      } as unknown as LeaveRequest);
     };
     const pending = fresh(leave('pending'));
     const cos = await pending.svc.user('u-cos');
@@ -139,14 +201,24 @@ describe('B7, D1, D3: who records filings', () => {
   it('D1: the Deputy names a Chief of Staff office executive who records steps for that company only, never approves', async () => {
     const { svc, ds } = fresh((ds) => {
       ds.users.push(officeExec('u-cos-exec'), officeExec('u-cos-other'));
-      ds.grants.push({ id: 'grant-cos-exec', companyId: 'co-sasa', userId: 'u-cos-exec', validFrom: '2026-01-01', validTo: '2027-12-31', scope: 'act', basis: 'synthetic' } as never);
+      ds.grants.push({
+        id: 'grant-cos-exec',
+        companyId: 'co-sasa',
+        userId: 'u-cos-exec',
+        validFrom: '2026-01-01',
+        validTo: '2027-12-31',
+        scope: 'act',
+        basis: 'synthetic',
+      } as never);
     });
     const dcos = await svc.user('u-dcos');
     const exec = await svc.user('u-cos-exec');
     await expect(svc.corpBoard(exec)).rejects.toBeInstanceOf(AccessDenied);
     expect((await svc.corpFilingExecChoices(dcos)).map((p) => p.id)).toEqual(expect.arrayContaining(['u-cos-exec', 'u-cos-other']));
     await expect(svc.setCorpFilingExec(dcos, { companyId: 'co-sasa', userId: 'u-cos-exec', reason: '' })).rejects.toThrow(/reason/);
-    await expect(svc.setCorpFilingExec(dcos, { companyId: 'co-sasa', userId: 'u-cosec', reason: 'x' })).rejects.toThrow(/Chief of Staff office/);
+    await expect(svc.setCorpFilingExec(dcos, { companyId: 'co-sasa', userId: 'u-cosec', reason: 'x' })).rejects.toThrow(
+      /Chief of Staff office/,
+    );
     await svc.setCorpFilingExec(dcos, { companyId: 'co-sasa', userId: 'u-cos-exec', reason: 'Handles Sasa filings' });
     const b = await svc.corpBoard(exec);
     expect(new Set(b.filings.map((f) => f.filing.companyId))).toEqual(new Set(['co-sasa']));
@@ -154,7 +226,9 @@ describe('B7, D1, D3: who records filings', () => {
     expect((await svc.corpFilingStep(exec, open.filing.id, 'prepare')).status).toBe('prepared');
     const w = ds.corpChanges.find((c) => c.status === 'awaiting_pwvsb' && c.companyId === 'co-sasa');
     if (w) await expect(svc.decideCorpChange(exec, w.id, 'approve', 'ok', 'cl')).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.openCorpFiling(exec, { companyId: 'co-sasa', title: 'Change of address', dueOn: '2026-12-07', basis: 's.46' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.openCorpFiling(exec, { companyId: 'co-sasa', title: 'Change of address', dueOn: '2026-12-07', basis: 's.46' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
     await expect(svc.setCorpFilingExec(exec, { companyId: 'co-sasa', userId: null, reason: 'x' })).rejects.toBeInstanceOf(AccessDenied);
   });
 });
@@ -175,7 +249,14 @@ describe('D2, B5: reports to the Director Office', () => {
 
   it('D2: once a head of the Director Office is named, other Director Office staff stop changing the list', async () => {
     const { svc } = fresh((ds) => {
-      ds.users.push({ id: 'u-do-2', name: 'DO staff (mock)', role: 'pwvsb_officer', department: 'director_office', companyIds: [], siteIds: [] } as User);
+      ds.users.push({
+        id: 'u-do-2',
+        name: 'DO staff (mock)',
+        role: 'pwvsb_officer',
+        department: 'director_office',
+        companyIds: [],
+        siteIds: [],
+      } as User);
       ds.users.find((u) => u.id === 'u-pwvsb-doa')!.headOf = ['d_director_office'];
     });
     expect((await svc.reports(await svc.user('u-pwvsb-doa'))).canEdit).toBe(true);

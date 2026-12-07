@@ -4,7 +4,17 @@ import { Named } from '../named';
 // stays in the JA app or another app; Prima prepares and publishes the plan.
 import { Select } from '../SearchSelect';
 import { useEffect, useState } from 'react';
-import { SITE_KIT_CATEGORY_LABEL, SITE_KIT_OWNER_LABEL, dateOf, KPM_GUARD_RULES, kpmGuardKit, kpmGuardTerms, type SiteKitCategory, type SiteKitItem, type SiteKitOwner } from '@prima/core';
+import {
+  SITE_KIT_CATEGORY_LABEL,
+  SITE_KIT_OWNER_LABEL,
+  dateOf,
+  KPM_GUARD_RULES,
+  kpmGuardKit,
+  kpmGuardTerms,
+  type SiteKitCategory,
+  type SiteKitItem,
+  type SiteKitOwner,
+} from '@prima/core';
 import { api, type CleaningProofInput, type GuardTermsInput, type OfficerHoursInput } from '../api';
 import { useApp, useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
@@ -15,6 +25,7 @@ import { PlusIcon } from '@phosphor-icons/react';
 import { ImportButton } from './ImportDrawer';
 import { DataTable } from '../DataTable';
 import { DeploymentProposalPanel } from './DeploymentProposal';
+import { rm as RM } from '../money';
 
 // ---------- Site stock and fittings ----------
 
@@ -31,7 +42,10 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
       <div className="page-head">
         <div>
           <h1>Site stock and fittings</h1>
-          <p>Cleaning supplies and equipment, guard uniforms and site fittings at every site you can see. Inventory monitors; the OM who covers the site records.</p>
+          <p>
+            Cleaning supplies and equipment, guard uniforms and site fittings at every site you can see. Inventory monitors; the OM who
+            covers the site records.
+          </p>
         </div>
         <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
           {/* P91: the OM adds a site's fittings, or loads them from the old list, from the top of the screen.
@@ -65,9 +79,23 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
                 <Kpi label="Sites" value={b.totals.sites} />
                 <Kpi label="Cleaning stock flags" value={b.totals.cleaningFlags} tone={b.totals.cleaningFlags ? 'warn' : 'ok'} />
                 <Kpi label="Guards with no uniform on record" value={b.totals.noUniform} tone={b.totals.noUniform ? 'crit' : 'ok'} />
-                <Kpi label="Issues not confirmed / disputed" value={`${b.totals.unconfirmed} / ${b.totals.disputed}`} tone={b.totals.disputed ? 'warn' : 'neutral'} />
-                <Kpi label="Fittings short or broken" value={b.totals.fittingsShort} tone={b.totals.fittingsShort ? 'warn' : 'ok'} note={`${b.totals.fittingsCheckDue} checks due`} />
-                <Kpi label="Not recovered at contract end" value={b.totals.notRecovered} tone={b.totals.notRecovered ? 'crit' : 'ok'} note={`${b.totals.missingOpen} missing items open, ${b.totals.awaitingStore} store counts waiting`} />
+                <Kpi
+                  label="Issues not confirmed / disputed"
+                  value={`${b.totals.unconfirmed} / ${b.totals.disputed}`}
+                  tone={b.totals.disputed ? 'warn' : 'neutral'}
+                />
+                <Kpi
+                  label="Fittings short or broken"
+                  value={b.totals.fittingsShort}
+                  tone={b.totals.fittingsShort ? 'warn' : 'ok'}
+                  note={`${b.totals.fittingsCheckDue} checks due`}
+                />
+                <Kpi
+                  label="Not recovered at contract end"
+                  value={b.totals.notRecovered}
+                  tone={b.totals.notRecovered ? 'crit' : 'ok'}
+                  note={`${b.totals.missingOpen} missing items open, ${b.totals.awaitingStore} store counts waiting`}
+                />
               </section>
               {b.todo.length > 0 && (
                 <section className="panel" data-close-out-todo>
@@ -136,7 +164,13 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
                       },
                     ]}
                     columns={[
-                      { id: 'site', label: 'Site', value: (r) => r.siteName, phone: 'title', render: (r) => <span style={{ fontWeight: 600 }}>{r.siteName}</span> },
+                      {
+                        id: 'site',
+                        label: 'Site',
+                        value: (r) => r.siteName,
+                        phone: 'title',
+                        render: (r) => <span style={{ fontWeight: 600 }}>{r.siteName}</span>,
+                      },
                       { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
                       {
                         id: 'cleaning',
@@ -145,8 +179,13 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
                         exportValue: (r) =>
                           r.cleaning
                             ? [
-                                ...r.cleaning.flagged.map((f) => `${f.name}: ${f.flags.map((x) => x.replace('_', ' ')).join(', ')}${f.usePct != null ? ` (${f.usePct}%)` : ''}`),
-                                ...r.cleaning.equipmentShort.map((e) => `${e.name}: ${e.working ?? '–'} of ${e.required} working${e.broken ? `, ${e.broken} broken` : ''}`),
+                                ...r.cleaning.flagged.map(
+                                  (f) =>
+                                    `${f.name}: ${f.flags.map((x) => x.replace('_', ' ')).join(', ')}${f.usePct != null ? ` (${f.usePct}%)` : ''}`,
+                                ),
+                                ...r.cleaning.equipmentShort.map(
+                                  (e) => `${e.name}: ${e.working ?? '–'} of ${e.required} working${e.broken ? `, ${e.broken} broken` : ''}`,
+                                ),
                                 ...(r.cleaning.pendingDeliveries ? [`${r.cleaning.pendingDeliveries} deliveries not yet received`] : []),
                                 `Last check ${r.cleaning.lastCheck ?? 'none'}`,
                               ].join('; ')
@@ -157,7 +196,16 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
                           r.cleaning ? (
                             <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
                               {r.cleaning.flagged.map((f) => (
-                                <Chip key={f.name} tone={f.flags.includes('over_use') || f.flags.includes('short_delivery') ? 'crit' : f.flags.includes('no_check') ? 'unknown' : 'warn'}>
+                                <Chip
+                                  key={f.name}
+                                  tone={
+                                    f.flags.includes('over_use') || f.flags.includes('short_delivery')
+                                      ? 'crit'
+                                      : f.flags.includes('no_check')
+                                        ? 'unknown'
+                                        : 'warn'
+                                  }
+                                >
                                   {f.name}: {f.flags.map((x) => x.replace('_', ' ')).join(', ')}
                                   {f.usePct != null ? ` (${f.usePct}%)` : ''}
                                 </Chip>
@@ -168,7 +216,9 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
                                   {e.broken ? `, ${e.broken} broken` : ''}
                                 </Chip>
                               ))}
-                              {r.cleaning.pendingDeliveries > 0 && <Chip tone="info">{r.cleaning.pendingDeliveries} deliveries not yet received</Chip>}
+                              {r.cleaning.pendingDeliveries > 0 && (
+                                <Chip tone="info">{r.cleaning.pendingDeliveries} deliveries not yet received</Chip>
+                              )}
                               <span className="muted">Last check {r.cleaning.lastCheck ? dateLabel(r.cleaning.lastCheck) : 'none'}</span>
                             </div>
                           ) : (
@@ -221,11 +271,17 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
                         exportValue: (r) =>
                           r.fittings
                             ? [
-                                ...r.fittings.items.map((i) => `${i.name}: ${i.working ?? 'not recorded'} of ${i.required}${i.broken ? `, ${i.broken} broken` : ''}`),
+                                ...r.fittings.items.map(
+                                  (i) =>
+                                    `${i.name}: ${i.working ?? 'not recorded'} of ${i.required}${i.broken ? `, ${i.broken} broken` : ''}`,
+                                ),
                                 ...(r.fittings.checkDue ? ['Monthly check due'] : []),
                                 ...(r.fittings.notRecovered ? [`${r.fittings.notRecovered} not recovered`] : []),
                                 ...(r.fittings.awaitingStore ? ['Store count waiting'] : []),
-                                ...r.fittings.missingOpen.map((m) => `Missing since ${m.date}: ${m.qty} ${m.name}${m.explained ? ` (OM: ${m.explained})` : ' (not explained)'}`),
+                                ...r.fittings.missingOpen.map(
+                                  (m) =>
+                                    `Missing since ${m.date}: ${m.qty} ${m.name}${m.explained ? ` (OM: ${m.explained})` : ' (not explained)'}`,
+                                ),
                               ].join('; ') || 'All in place'
                             : '',
                         sort: 'number',
@@ -263,7 +319,9 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
                         value: (r) => [
                           ...(r.cleaning && (r.cleaning.flagged.length || r.cleaning.equipmentShort.length) ? ['cleaning'] : []),
                           ...(r.security && r.security.noUniform.length ? ['uniform'] : []),
-                          ...(r.fittings && (r.fittings.items.length || r.fittings.checkDue || r.fittings.notRecovered) ? ['fittings'] : []),
+                          ...(r.fittings && (r.fittings.items.length || r.fittings.checkDue || r.fittings.notRecovered)
+                            ? ['fittings']
+                            : []),
                         ],
                         options: [
                           { value: 'cleaning', label: 'Cleaning stock flags' },
@@ -293,14 +351,22 @@ function FittingsPicker({ siteId, setSiteId, today }: { siteId: string | null; s
   return (
     <>
       <div className="row">
-        <Named label="Site"><Select className="select" aria-label="Site" value={siteId ?? ''} onChange={(e) => setSiteId(e.target.value)} style={{ maxWidth: 380 }}>
-          {siteId && !sites.data?.some((s) => s.site.id === siteId) && <option value={siteId}>{siteId}</option>}
-          {sites.data?.map((s) => (
-            <option key={s.site.id} value={s.site.id}>
-              {s.site.code} · {s.site.name}
-            </option>
-          ))}
-        </Select></Named>
+        <Named label="Site">
+          <Select
+            className="select"
+            aria-label="Site"
+            value={siteId ?? ''}
+            onChange={(e) => setSiteId(e.target.value)}
+            style={{ maxWidth: 380 }}
+          >
+            {siteId && !sites.data?.some((s) => s.site.id === siteId) && <option value={siteId}>{siteId}</option>}
+            {sites.data?.map((s) => (
+              <option key={s.site.id} value={s.site.id}>
+                {s.site.code} · {s.site.name}
+              </option>
+            ))}
+          </Select>
+        </Named>
       </div>
       {siteId && <Fittings siteId={siteId} today={today} />}
     </>
@@ -326,9 +392,22 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
   const addItem = () => {
     let n = items.length + 1;
     while (items.some((x) => x.id === `item-${n}`)) n++;
-    setItems([...items, { id: `item-${n}`, name: 'New item', category: 'furniture', required: 1, owner: 'company', note: '', atEnd: 'take_back', handOverRef: '' }]);
+    setItems([
+      ...items,
+      {
+        id: `item-${n}`,
+        name: 'New item',
+        category: 'furniture',
+        required: 1,
+        owner: 'company',
+        note: '',
+        atEnd: 'take_back',
+        handOverRef: '',
+      },
+    ]);
   };
-  const mgmt = me.user.role === 'director' || (me.user.role === 'pwvsb_officer' && (me.user.opsTier === 'coo' || me.user.opsTier === 'ceo'));
+  const mgmt =
+    me.user.role === 'director' || (me.user.role === 'pwvsb_officer' && (me.user.opsTier === 'coo' || me.user.opsTier === 'ceo'));
   return (
     <>
       <section className="panel">
@@ -363,10 +442,21 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
                 return (
                   <tr key={it.id}>
                     <td>
-                      <input className="input" disabled={!manage} value={it.name} onChange={(e) => set(i, { name: e.target.value })} aria-label="Item name" />
+                      <input
+                        className="input"
+                        disabled={!manage}
+                        value={it.name}
+                        onChange={(e) => set(i, { name: e.target.value })}
+                        aria-label="Item name"
+                      />
                     </td>
                     <td>
-                      <Select className="select" disabled={!manage} value={it.category} onChange={(e) => set(i, { category: e.target.value as SiteKitCategory })}>
+                      <Select
+                        className="select"
+                        disabled={!manage}
+                        value={it.category}
+                        onChange={(e) => set(i, { category: e.target.value as SiteKitCategory })}
+                      >
                         {CATS.map((c) => (
                           <option key={c} value={c}>
                             {SITE_KIT_CATEGORY_LABEL[c]}
@@ -375,10 +465,24 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
                       </Select>
                     </td>
                     <td>
-                      <input className="input" type="number" min={0} disabled={!manage} value={it.required} onChange={(e) => set(i, { required: Number(e.target.value) })} style={{ width: 70 }} aria-label={`${it.name} needed`} />
+                      <input
+                        className="input"
+                        type="number"
+                        min={0}
+                        disabled={!manage}
+                        value={it.required}
+                        onChange={(e) => set(i, { required: Number(e.target.value) })}
+                        style={{ width: 70 }}
+                        aria-label={`${it.name} needed`}
+                      />
                     </td>
                     <td>
-                      <Select className="select" disabled={!manage} value={it.owner} onChange={(e) => set(i, { owner: e.target.value as SiteKitOwner })}>
+                      <Select
+                        className="select"
+                        disabled={!manage}
+                        value={it.owner}
+                        onChange={(e) => set(i, { owner: e.target.value as SiteKitOwner })}
+                      >
                         {OWNERS.map((o) => (
                           <option key={o} value={o}>
                             {SITE_KIT_OWNER_LABEL[o]}
@@ -396,11 +500,25 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
                       )}
                     </td>
                     <td>
-                      <select className="select" disabled={!manage || it.owner === 'client'} value={it.atEnd ?? 'take_back'} onChange={(e) => set(i, { atEnd: e.target.value as 'take_back' | 'hand_over' })}>
+                      <select
+                        className="select"
+                        disabled={!manage || it.owner === 'client'}
+                        value={it.atEnd ?? 'take_back'}
+                        onChange={(e) => set(i, { atEnd: e.target.value as 'take_back' | 'hand_over' })}
+                      >
                         <option value="take_back">Take back</option>
                         <option value="hand_over">Hand over (contract says)</option>
                       </select>
-                      {it.atEnd === 'hand_over' && <input className="input" disabled={!manage} placeholder="Contract clause" value={it.handOverRef ?? ''} onChange={(e) => set(i, { handOverRef: e.target.value })} aria-label="Contract clause" />}
+                      {it.atEnd === 'hand_over' && (
+                        <input
+                          className="input"
+                          disabled={!manage}
+                          placeholder="Contract clause"
+                          value={it.handOverRef ?? ''}
+                          onChange={(e) => set(i, { handOverRef: e.target.value })}
+                          aria-label="Contract clause"
+                        />
+                      )}
                     </td>
                   </tr>
                 );
@@ -427,7 +545,11 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
             >
               Add KPM guard equipment
             </button>
-            <button className="btn btn-primary btn-sm" disabled={!dirty || act.busy} onClick={() => act.run(() => api.saveSiteKit(siteId, items, d.kit?.version ?? null), 'Fittings plan saved.')}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={!dirty || act.busy}
+              onClick={() => act.run(() => api.saveSiteKit(siteId, items, d.kit?.version ?? null), 'Fittings plan saved.')}
+            >
               Save plan
             </button>
             <button className="btn btn-sm" disabled={!d.kit || dirty} onClick={() => setRec('install')}>
@@ -446,30 +568,56 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
             <h2>Records</h2>
           </div>
           <div className="list">
-            {[...d.kit.records].reverse().slice(0, 12).map((r) => (
-              <div key={r.id} className="list-item">
-                <div>
-                  <div style={{ fontWeight: 600 }}>
-                    {r.kind === 'install' ? 'Install' : r.kind === 'check' ? 'Monthly check' : 'Contract end'} · {dateLabel(r.date)}
+            {[...d.kit.records]
+              .reverse()
+              .slice(0, 12)
+              .map((r) => (
+                <div key={r.id} className="list-item">
+                  <div>
+                    <div style={{ fontWeight: 600 }}>
+                      {r.kind === 'install' ? 'Install' : r.kind === 'check' ? 'Monthly check' : 'Contract end'} · {dateLabel(r.date)}
+                    </div>
+                    <div className="small muted">
+                      By {r.by}
+                      {r.note ? ` · ${r.note}` : ''}
+                    </div>
                   </div>
-                  <div className="small muted">
-                    By {r.by}
-                    {r.note ? ` · ${r.note}` : ''}
-                  </div>
+                  <Chip tone="neutral">{r.lines.length} lines</Chip>
                 </div>
-                <Chip tone="neutral">{r.lines.length} lines</Chip>
-              </div>
-            ))}
+              ))}
           </div>
         </section>
       )}
       <CloseOut siteId={siteId} today={today} manage={manage} mgmt={mgmt} />
-      {rec && d.kit && <KitRecordDrawer siteId={siteId} kind={rec} items={d.kit.items} version={d.kit.version} today={today} onClose={() => setRec(null)} />}
+      {rec && d.kit && (
+        <KitRecordDrawer
+          siteId={siteId}
+          kind={rec}
+          items={d.kit.items}
+          version={d.kit.version}
+          today={today}
+          onClose={() => setRec(null)}
+        />
+      )}
     </>
   );
 }
 
-function KitRecordDrawer({ siteId, kind, items, version, today, onClose }: { siteId: string; kind: 'install' | 'check'; items: SiteKitItem[]; version: number; today: string; onClose: () => void }) {
+function KitRecordDrawer({
+  siteId,
+  kind,
+  items,
+  version,
+  today,
+  onClose,
+}: {
+  siteId: string;
+  kind: 'install' | 'check';
+  items: SiteKitItem[];
+  version: number;
+  today: string;
+  onClose: () => void;
+}) {
   const [vals, setVals] = useState<Record<string, { inPlace: string; broken: string }>>({});
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<CleaningProofInput | null>(null);
@@ -485,8 +633,30 @@ function KitRecordDrawer({ siteId, kind, items, version, today, onClose }: { sit
           <div key={i.id} className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
             <span>{i.name}</span>
             <span className="row" style={{ flexWrap: 'nowrap' }}>
-              <Named label={`${i.name} in place`}><input className="input" type="number" min={0} placeholder="in place" value={vals[i.id]?.inPlace ?? ''} onChange={(e) => setVals({ ...vals, [i.id]: { broken: vals[i.id]?.broken ?? '', inPlace: e.target.value } })} style={{ width: 80 }} aria-label={`${i.name} in place`} /></Named>
-              <Named label={`${i.name} broken`}><input className="input" type="number" min={0} placeholder="broken" value={vals[i.id]?.broken ?? ''} onChange={(e) => setVals({ ...vals, [i.id]: { inPlace: vals[i.id]?.inPlace ?? '', broken: e.target.value } })} style={{ width: 80 }} aria-label={`${i.name} broken`} /></Named>
+              <Named label={`${i.name} in place`}>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  placeholder="in place"
+                  value={vals[i.id]?.inPlace ?? ''}
+                  onChange={(e) => setVals({ ...vals, [i.id]: { broken: vals[i.id]?.broken ?? '', inPlace: e.target.value } })}
+                  style={{ width: 80 }}
+                  aria-label={`${i.name} in place`}
+                />
+              </Named>
+              <Named label={`${i.name} broken`}>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  placeholder="broken"
+                  value={vals[i.id]?.broken ?? ''}
+                  onChange={(e) => setVals({ ...vals, [i.id]: { inPlace: vals[i.id]?.inPlace ?? '', broken: e.target.value } })}
+                  style={{ width: 80 }}
+                  aria-label={`${i.name} broken`}
+                />
+              </Named>
             </span>
           </div>
         ))}
@@ -500,7 +670,10 @@ function KitRecordDrawer({ siteId, kind, items, version, today, onClose }: { sit
           className="btn btn-primary"
           disabled={act.busy || !proof || !lines.length}
           onClick={async () => {
-            const r = await act.run(() => api.recordSiteKit(siteId, { kind, date: today, lines, note, proof: proof! }, version), 'Recorded.');
+            const r = await act.run(
+              () => api.recordSiteKit(siteId, { kind, date: today, lines, note, proof: proof! }, version),
+              'Recorded.',
+            );
             if (r) onClose();
           }}
         >
@@ -517,7 +690,12 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
   const [gift, setGift] = useState<{ ref: string; name: string } | null>(null);
   const [count, setCount] = useState<string | null>(null);
   const [sort, setSort] = useState<string | null>(null);
-  const [settle, setSettle] = useState<{ recordId: string; itemId: string; name: string; action: 'explain' | 'recovered' | 'write_off' } | null>(null);
+  const [settle, setSettle] = useState<{
+    recordId: string;
+    itemId: string;
+    name: string;
+    action: 'explain' | 'recovered' | 'write_off';
+  } | null>(null);
   const d = c.data;
   if (c.error) return <ErrorNotice error={c.error} />;
   if (!d || !d.lines.length) return null;
@@ -525,11 +703,15 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
     <section className="panel">
       <div className="panel-head">
         <h2>Contract end: take everything back</h2>
-        {d.closed && <Chip tone={d.notRecovered ? 'crit' : 'ok'}>{d.notRecovered ? `${d.notRecovered} not recovered` : 'All recovered'}</Chip>}
+        {d.closed && (
+          <Chip tone={d.notRecovered ? 'crit' : 'ok'}>{d.notRecovered ? `${d.notRecovered} not recovered` : 'All recovered'}</Chip>
+        )}
       </div>
       <div className="small muted panel-body">
         Every item comes back unless the contract hands it over, or the COO or CEO approves giving it with a reason.
-        {d.endedOn && !d.closed ? ` The contract ended on ${d.endedOn}: the OM records the take back within ${d.rule.value.omDays} days, then it goes to the ${'Operations Director or OGM'}, and to the COO after ${d.rule.value.cooAfterDays} days.` : ''}
+        {d.endedOn && !d.closed
+          ? ` The contract ended on ${d.endedOn}: the OM records the take back within ${d.rule.value.omDays} days, then it goes to the ${'Operations Director or OGM'}, and to the COO after ${d.rule.value.cooAfterDays} days.`
+          : ''}
       </div>
       <div className="table-wrap" tabIndex={0}>
         <table>
@@ -548,7 +730,11 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
                 <td>
                   {l.name}
                   <div className="small muted">
-                    {l.atEnd === 'hand_over' ? `Contract: ${l.handOverRef}` : l.gift ? `Approved by ${l.gift.by}: ${l.gift.reason}` : 'Take back'}
+                    {l.atEnd === 'hand_over'
+                      ? `Contract: ${l.handOverRef}`
+                      : l.gift
+                        ? `Approved by ${l.gift.by}: ${l.gift.reason}`
+                        : 'Take back'}
                   </div>
                 </td>
                 <td className="mono">{l.inPlace}</td>
@@ -583,7 +769,10 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
               Take back of {t.date} by {t.by}
             </strong>
             {t.received && t.sorted ? (
-              <Chip tone="ok">Sorted ({t.sorted.by}): {t.sorted.toStock} back in stock{t.sorted.out ? `, ${t.sorted.out} to gift or destroy (disposal case)` : ''}</Chip>
+              <Chip tone="ok">
+                Sorted ({t.sorted.by}): {t.sorted.toStock} back in stock
+                {t.sorted.out ? `, ${t.sorted.out} to gift or destroy (disposal case)` : ''}
+              </Chip>
             ) : t.received && d.canReceive && t.receivedLines.length > 0 ? (
               <button className="btn btn-sm btn-primary" data-anchor="take-back-sort" onClick={() => setSort(t.id)}>
                 Check usability and sort
@@ -619,23 +808,36 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
                         {m.explained ? `${m.explained.note} (${m.explained.by})` : <span className="muted">Not explained yet</span>}
                         {m.closed && (
                           <div>
-                            <Chip tone={m.closed.how === 'recovered' ? 'ok' : 'warn'}>{m.closed.how === 'recovered' ? 'Recovered' : 'Written off'}</Chip> {m.closed.note} ({m.closed.by})
+                            <Chip tone={m.closed.how === 'recovered' ? 'ok' : 'warn'}>
+                              {m.closed.how === 'recovered' ? 'Recovered' : 'Written off'}
+                            </Chip>{' '}
+                            {m.closed.note} ({m.closed.by})
                           </div>
                         )}
                       </td>
                       <td>
                         {!m.closed && manage && !m.explained && (
-                          <button className="btn btn-sm" onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'explain' })}>
+                          <button
+                            className="btn btn-sm"
+                            onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'explain' })}
+                          >
                             Explain
                           </button>
                         )}
                         {!m.closed && manage && (
-                          <button className="btn btn-sm" onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'recovered' })}>
+                          <button
+                            className="btn btn-sm"
+                            onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'recovered' })}
+                          >
                             Recovered
                           </button>
                         )}
                         {!m.closed && d.canWriteOff && m.explained && (
-                          <button data-no-confirm="" className="btn btn-sm btn-decide-no" onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'write_off' })}>
+                          <button
+                            data-no-confirm=""
+                            className="btn btn-sm btn-decide-no"
+                            onClick={() => setSettle({ recordId: t.id, itemId: m.itemId, name: m.name, action: 'write_off' })}
+                          >
                             Write off
                           </button>
                         )}
@@ -650,7 +852,15 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
       ))}
       {open && <TakeBackDrawer siteId={siteId} lines={d.lines} today={today} onClose={() => setOpen(false)} />}
       {count && <StoreCountDrawer siteId={siteId} recordId={count} lines={d.lines} onClose={() => setCount(null)} />}
-      {sort && <SortTakeBackDrawer siteId={siteId} recordId={sort} lines={d.takeBacks.find((x) => x.id === sort)?.receivedLines ?? []} storeItems={d.storeItems} onClose={() => setSort(null)} />}
+      {sort && (
+        <SortTakeBackDrawer
+          siteId={siteId}
+          recordId={sort}
+          lines={d.takeBacks.find((x) => x.id === sort)?.receivedLines ?? []}
+          storeItems={d.storeItems}
+          onClose={() => setSort(null)}
+        />
+      )}
       {settle && <SettleMissingDrawer siteId={siteId} today={today} item={settle} onClose={() => setSettle(null)} />}
       {gift && <GiftDrawer siteId={siteId} item={gift} onClose={() => setGift(null)} />}
     </section>
@@ -658,7 +868,17 @@ function CloseOut({ siteId, today, manage, mgmt }: { siteId: string; today: stri
 }
 
 /** The storekeeper's count of what arrived at the store (audit fix 1, Fauzan, 1 Dec 2026). */
-function StoreCountDrawer({ siteId, recordId, lines, onClose }: { siteId: string; recordId: string; lines: { ref: string; name: string; takenBack: number }[]; onClose: () => void }) {
+function StoreCountDrawer({
+  siteId,
+  recordId,
+  lines,
+  onClose,
+}: {
+  siteId: string;
+  recordId: string;
+  lines: { ref: string; name: string; takenBack: number }[];
+  onClose: () => void;
+}) {
   const [vals, setVals] = useState<Record<string, string>>({});
   const [note, setNote] = useState('');
   const act = useAction();
@@ -672,7 +892,15 @@ function StoreCountDrawer({ siteId, recordId, lines, onClose }: { siteId: string
               {l.name} <span className="small muted">(OM says {l.takenBack} back)</span>
             </span>
             <Named label={`${l.name} received`}>
-              <input className="input" type="number" min={0} value={vals[l.ref] ?? ''} onChange={(e) => setVals({ ...vals, [l.ref]: e.target.value })} style={{ width: 80 }} aria-label={`${l.name} received`} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={vals[l.ref] ?? ''}
+                onChange={(e) => setVals({ ...vals, [l.ref]: e.target.value })}
+                style={{ width: 80 }}
+                aria-label={`${l.name} received`}
+              />
             </Named>
           </div>
         ))}
@@ -685,7 +913,14 @@ function StoreCountDrawer({ siteId, recordId, lines, onClose }: { siteId: string
           className="btn btn-primary"
           disabled={act.busy || !done}
           onClick={async () => {
-            const r = await act.run(() => api.confirmTakeBackReceipt(siteId, recordId, { lines: lines.map((l) => ({ ref: l.ref, received: Number(vals[l.ref]) })), note }), 'Store count saved.');
+            const r = await act.run(
+              () =>
+                api.confirmTakeBackReceipt(siteId, recordId, {
+                  lines: lines.map((l) => ({ ref: l.ref, received: Number(vals[l.ref]) })),
+                  note,
+                }),
+              'Store count saved.',
+            );
             if (r) onClose();
           }}
         >
@@ -700,15 +935,35 @@ function StoreCountDrawer({ siteId, recordId, lines, onClose }: { siteId: string
  * Returned kit (Fauzan, 3 Dec 2026): the store confirms how many of each line are usable and chooses gift or destroy.
  * A line with no choice goes straight back into store stock (usable only); gift and destroy open one disposal case.
  */
-function SortTakeBackDrawer({ siteId, recordId, lines, storeItems, onClose }: { siteId: string; recordId: string; lines: { ref: string; name: string; received: number; stockItemId: string | null }[]; storeItems: { id: string; name: string }[]; onClose: () => void }) {
-  const [vals, setVals] = useState<Record<string, { usable: string; choice: '' | 'gift' | 'destroy'; giftTo: string; stockItemId: string }>>(() =>
-    Object.fromEntries(lines.map((l) => [l.ref, { usable: String(l.received), choice: '' as const, giftTo: '', stockItemId: l.stockItemId ?? '' }])),
+function SortTakeBackDrawer({
+  siteId,
+  recordId,
+  lines,
+  storeItems,
+  onClose,
+}: {
+  siteId: string;
+  recordId: string;
+  lines: { ref: string; name: string; received: number; stockItemId: string | null }[];
+  storeItems: { id: string; name: string }[];
+  onClose: () => void;
+}) {
+  const [vals, setVals] = useState<
+    Record<string, { usable: string; choice: '' | 'gift' | 'destroy'; giftTo: string; stockItemId: string }>
+  >(() =>
+    Object.fromEntries(
+      lines.map((l) => [l.ref, { usable: String(l.received), choice: '' as const, giftTo: '', stockItemId: l.stockItemId ?? '' }]),
+    ),
   );
   const [note, setNote] = useState('');
   const act = useAction();
   const set = (ref: string, patch: Partial<(typeof vals)[string]>) => setVals({ ...vals, [ref]: { ...vals[ref], ...patch } });
   return (
-    <Drawer title="Check usability and sort" sub="No choice: it goes back into store stock. Not usable: choose gift or destroy." onClose={onClose}>
+    <Drawer
+      title="Check usability and sort"
+      sub="No choice: it goes back into store stock. Not usable: choose gift or destroy."
+      onClose={onClose}
+    >
       <div style={{ display: 'grid', gap: 12 }}>
         {lines.map((l) => {
           const v = vals[l.ref];
@@ -720,11 +975,25 @@ function SortTakeBackDrawer({ siteId, recordId, lines, storeItems, onClose }: { 
               </strong>
               <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                 <Named label={`${l.name} usable`}>
-                  <input className="input" type="number" min={0} max={l.received} style={{ width: 80 }} aria-label={`${l.name} usable`} value={v.usable} onChange={(e) => set(l.ref, { usable: e.target.value })} />
+                  <input
+                    className="input"
+                    type="number"
+                    min={0}
+                    max={l.received}
+                    style={{ width: 80 }}
+                    aria-label={`${l.name} usable`}
+                    value={v.usable}
+                    onChange={(e) => set(l.ref, { usable: e.target.value })}
+                  />
                 </Named>
                 <span className="small muted">{notUsable} not usable</span>
                 <Named label={`${l.name} choice`}>
-                  <select className="input" aria-label={`${l.name} choice`} value={v.choice} onChange={(e) => set(l.ref, { choice: e.target.value as '' | 'gift' | 'destroy' })}>
+                  <select
+                    className="input"
+                    aria-label={`${l.name} choice`}
+                    value={v.choice}
+                    onChange={(e) => set(l.ref, { choice: e.target.value as '' | 'gift' | 'destroy' })}
+                  >
                     <option value="">Back into store stock</option>
                     <option value="gift">Gift</option>
                     <option value="destroy">Destroy</option>
@@ -732,12 +1001,23 @@ function SortTakeBackDrawer({ siteId, recordId, lines, storeItems, onClose }: { 
                 </Named>
                 {v.choice === 'gift' && (
                   <Named label={`${l.name} given to`}>
-                    <input className="input" aria-label={`${l.name} given to`} placeholder="Given to" value={v.giftTo} onChange={(e) => set(l.ref, { giftTo: e.target.value })} />
+                    <input
+                      className="input"
+                      aria-label={`${l.name} given to`}
+                      placeholder="Given to"
+                      value={v.giftTo}
+                      onChange={(e) => set(l.ref, { giftTo: e.target.value })}
+                    />
                   </Named>
                 )}
                 {!v.choice && (
                   <Named label={`${l.name} store item`}>
-                    <select className="input" aria-label={`${l.name} store item`} value={v.stockItemId} onChange={(e) => set(l.ref, { stockItemId: e.target.value })}>
+                    <select
+                      className="input"
+                      aria-label={`${l.name} store item`}
+                      value={v.stockItemId}
+                      onChange={(e) => set(l.ref, { stockItemId: e.target.value })}
+                    >
                       <option value="">Choose the store item</option>
                       {storeItems.map((x) => (
                         <option key={x.id} value={x.id}>
@@ -748,7 +1028,11 @@ function SortTakeBackDrawer({ siteId, recordId, lines, storeItems, onClose }: { 
                   </Named>
                 )}
               </div>
-              {!v.choice && notUsable > 0 && <span className="small" data-tone="warn">Only usable items go back into stock: choose gift or destroy for this line.</span>}
+              {!v.choice && notUsable > 0 && (
+                <span className="small" data-tone="warn">
+                  Only usable items go back into stock: choose gift or destroy for this line.
+                </span>
+              )}
             </div>
           );
         })}
@@ -762,7 +1046,17 @@ function SortTakeBackDrawer({ siteId, recordId, lines, storeItems, onClose }: { 
           disabled={act.busy}
           onClick={async () => {
             const r = await act.run(
-              () => api.sortTakeBack(siteId, recordId, { lines: lines.map((l) => ({ ref: l.ref, usable: Number(vals[l.ref].usable), choice: vals[l.ref].choice || null, giftTo: vals[l.ref].giftTo, stockItemId: vals[l.ref].stockItemId || null })), note }),
+              () =>
+                api.sortTakeBack(siteId, recordId, {
+                  lines: lines.map((l) => ({
+                    ref: l.ref,
+                    usable: Number(vals[l.ref].usable),
+                    choice: vals[l.ref].choice || null,
+                    giftTo: vals[l.ref].giftTo,
+                    stockItemId: vals[l.ref].stockItemId || null,
+                  })),
+                  note,
+                }),
               'Sorted. Stock updated; gift and destroy lines are in a disposal case.',
             );
             if (r) onClose();
@@ -775,12 +1069,24 @@ function SortTakeBackDrawer({ siteId, recordId, lines, storeItems, onClose }: { 
   );
 }
 
-function SettleMissingDrawer({ siteId, today, item, onClose }: { siteId: string; today: string; item: { recordId: string; itemId: string; name: string; action: 'explain' | 'recovered' | 'write_off' }; onClose: () => void }) {
+function SettleMissingDrawer({
+  siteId,
+  today,
+  item,
+  onClose,
+}: {
+  siteId: string;
+  today: string;
+  item: { recordId: string; itemId: string; name: string; action: 'explain' | 'recovered' | 'write_off' };
+  onClose: () => void;
+}) {
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<CleaningProofInput | null>(null);
   const act = useAction();
-  const title = item.action === 'explain' ? 'Explain the missing item' : item.action === 'recovered' ? 'Record it recovered' : 'Write it off';
-  const label = item.action === 'explain' ? 'What happened to it' : item.action === 'recovered' ? 'How it was recovered' : 'Reason for the write-off';
+  const title =
+    item.action === 'explain' ? 'Explain the missing item' : item.action === 'recovered' ? 'Record it recovered' : 'Write it off';
+  const label =
+    item.action === 'explain' ? 'What happened to it' : item.action === 'recovered' ? 'How it was recovered' : 'Reason for the write-off';
   return (
     <Drawer title={title} sub={item.name} onClose={onClose}>
       <div style={{ display: 'grid', gap: 10 }}>
@@ -788,13 +1094,18 @@ function SettleMissingDrawer({ siteId, today, item, onClose }: { siteId: string;
           <span className="label">{label} (required)</span>
           <textarea className="input" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
-        {item.action === 'recovered' && <TimeMarkedPhoto date={today} value={proof} onChange={setProof} label="Time-marked photo of the item back at the store" />}
+        {item.action === 'recovered' && (
+          <TimeMarkedPhoto date={today} value={proof} onChange={setProof} label="Time-marked photo of the item back at the store" />
+        )}
         <ErrorNotice error={act.error} />
         <button
           className={`btn btn-primary${item.action === 'write_off' ? ' btn-decide-no' : ''}`}
           disabled={act.busy || !note.trim() || (item.action === 'recovered' && !proof)}
           onClick={async () => {
-            const r = await act.run(() => api.settleMissing(siteId, item.recordId, item.itemId, { action: item.action, note, proof }), 'Saved.');
+            const r = await act.run(
+              () => api.settleMissing(siteId, item.recordId, item.itemId, { action: item.action, note, proof }),
+              'Saved.',
+            );
             if (r) onClose();
           }}
         >
@@ -825,7 +1136,10 @@ function GiftDrawer({ siteId, item, onClose }: { siteId: string; item: { ref: st
           className="btn btn-primary btn-decide-yes"
           disabled={act.busy || !reason.trim()}
           onClick={async () => {
-            const r = await act.run(() => api.approveSiteGift(siteId, { ref: item.ref, qty: Number(qty), reason }), 'Approved. The OM may hand it over at contract end.');
+            const r = await act.run(
+              () => api.approveSiteGift(siteId, { ref: item.ref, qty: Number(qty), reason }),
+              'Approved. The OM may hand it over at contract end.',
+            );
             if (r) onClose();
           }}
         >
@@ -836,12 +1150,24 @@ function GiftDrawer({ siteId, item, onClose }: { siteId: string; item: { ref: st
   );
 }
 
-function TakeBackDrawer({ siteId, lines, today, onClose }: { siteId: string; lines: { ref: string; name: string; inPlace: number; mayGive: number; handedOver: number }[]; today: string; onClose: () => void }) {
+function TakeBackDrawer({
+  siteId,
+  lines,
+  today,
+  onClose,
+}: {
+  siteId: string;
+  lines: { ref: string; name: string; inPlace: number; mayGive: number; handedOver: number }[];
+  today: string;
+  onClose: () => void;
+}) {
   const [vals, setVals] = useState<Record<string, { back: string; given: string }>>({});
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<CleaningProofInput | null>(null);
   const act = useAction();
-  const out = lines.filter((l) => vals[l.ref]?.back?.trim() || vals[l.ref]?.given?.trim()).map((l) => ({ ref: l.ref, takenBack: Number(vals[l.ref]?.back || 0), handedOver: Number(vals[l.ref]?.given || 0) }));
+  const out = lines
+    .filter((l) => vals[l.ref]?.back?.trim() || vals[l.ref]?.given?.trim())
+    .map((l) => ({ ref: l.ref, takenBack: Number(vals[l.ref]?.back || 0), handedOver: Number(vals[l.ref]?.given || 0) }));
   return (
     <Drawer title="Take back at contract end" onClose={onClose}>
       <div style={{ display: 'grid', gap: 10 }}>
@@ -851,8 +1177,32 @@ function TakeBackDrawer({ siteId, lines, today, onClose }: { siteId: string; lin
               {l.name} <span className="small muted">({l.inPlace} in place)</span>
             </span>
             <span className="row" style={{ flexWrap: 'nowrap' }}>
-              <Named label={`${l.name} taken back`}><input className="input" type="number" min={0} placeholder="back" value={vals[l.ref]?.back ?? ''} onChange={(e) => setVals({ ...vals, [l.ref]: { given: vals[l.ref]?.given ?? '', back: e.target.value } })} style={{ width: 70 }} aria-label={`${l.name} taken back`} /></Named>
-              <Named label={`${l.name} handed over`}><input className="input" type="number" min={0} max={l.mayGive - l.handedOver} disabled={l.mayGive - l.handedOver <= 0} placeholder="given" value={vals[l.ref]?.given ?? ''} onChange={(e) => setVals({ ...vals, [l.ref]: { back: vals[l.ref]?.back ?? '', given: e.target.value } })} style={{ width: 70 }} aria-label={`${l.name} handed over`} /></Named>
+              <Named label={`${l.name} taken back`}>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  placeholder="back"
+                  value={vals[l.ref]?.back ?? ''}
+                  onChange={(e) => setVals({ ...vals, [l.ref]: { given: vals[l.ref]?.given ?? '', back: e.target.value } })}
+                  style={{ width: 70 }}
+                  aria-label={`${l.name} taken back`}
+                />
+              </Named>
+              <Named label={`${l.name} handed over`}>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  max={l.mayGive - l.handedOver}
+                  disabled={l.mayGive - l.handedOver <= 0}
+                  placeholder="given"
+                  value={vals[l.ref]?.given ?? ''}
+                  onChange={(e) => setVals({ ...vals, [l.ref]: { back: vals[l.ref]?.back ?? '', given: e.target.value } })}
+                  style={{ width: 70 }}
+                  aria-label={`${l.name} handed over`}
+                />
+              </Named>
             </span>
           </div>
         ))}
@@ -866,7 +1216,10 @@ function TakeBackDrawer({ siteId, lines, today, onClose }: { siteId: string; lin
           className="btn btn-primary"
           disabled={act.busy || !proof || !out.length}
           onClick={async () => {
-            const r = await act.run(() => api.recordTakeBack(siteId, { date: today, lines: out, note, proof: proof! }), 'Take back recorded.');
+            const r = await act.run(
+              () => api.recordTakeBack(siteId, { date: today, lines: out, note, proof: proof! }),
+              'Take back recorded.',
+            );
             if (r) onClose();
           }}
         >
@@ -900,7 +1253,10 @@ export function DutyView() {
       <div className="page-head">
         <div>
           <h1>Guard duty plans</h1>
-          <p>Minute-by-minute duties for each post from the monthly roster, and each patrolling officer's daily route. Prima plans and publishes; each guard marks every duty done on their own phone, and you see done, late and missed here.</p>
+          <p>
+            Minute-by-minute duties for each post from the monthly roster, and each patrolling officer's daily route. Prima plans and
+            publishes; each guard marks every duty done on their own phone, and you see done, late and missed here.
+          </p>
         </div>
         <div className="row">
           <SopHelp id="ops-duty-plan" />
@@ -915,18 +1271,35 @@ export function DutyView() {
               Deployment proposal
             </button>
           </div>
-          <Named label="Date"><input className="input" type="date" aria-label="Date" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} style={{ maxWidth: 170 }} /></Named>
+          <Named label="Date">
+            <input
+              className="input"
+              type="date"
+              aria-label="Date"
+              value={date}
+              onChange={(e) => e.target.value && setDate(e.target.value)}
+              style={{ maxWidth: 170 }}
+            />
+          </Named>
         </div>
       </div>
       {mode === 'posts' && (
         <>
-          <Named label="Site"><Select className="select" aria-label="Site" value={siteId} onChange={(e) => setSiteId(e.target.value)} style={{ maxWidth: 380 }}>
-            {sites.data?.map((s) => (
-              <option key={s.site.id} value={s.site.id}>
-                {s.site.code} · {s.site.name}
-              </option>
-            ))}
-          </Select></Named>
+          <Named label="Site">
+            <Select
+              className="select"
+              aria-label="Site"
+              value={siteId}
+              onChange={(e) => setSiteId(e.target.value)}
+              style={{ maxWidth: 380 }}
+            >
+              {sites.data?.map((s) => (
+                <option key={s.site.id} value={s.site.id}>
+                  {s.site.code} · {s.site.name}
+                </option>
+              ))}
+            </Select>
+          </Named>
           {siteId && <PostPlan siteId={siteId} date={date} />}
         </>
       )}
@@ -936,13 +1309,21 @@ export function DutyView() {
           <ErrorNotice error={officers.error} />
           {officers.data && !officers.data.length && <div className="empty">No patrolling officers on sites you cover.</div>}
           {!!officers.data?.length && (
-            <Named label="Officer"><Select className="select" aria-label="Officer" value={officerId} onChange={(e) => setOfficerId(e.target.value)} style={{ maxWidth: 380 }}>
-              {officers.data.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name} · {o.sites} sites
-                </option>
-              ))}
-            </Select></Named>
+            <Named label="Officer">
+              <Select
+                className="select"
+                aria-label="Officer"
+                value={officerId}
+                onChange={(e) => setOfficerId(e.target.value)}
+                style={{ maxWidth: 380 }}
+              >
+                {officers.data.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name} · {o.sites} sites
+                  </option>
+                ))}
+              </Select>
+            </Named>
           )}
           {officerId && <RoutePlan officerId={officerId} date={date} />}
         </>
@@ -954,8 +1335,22 @@ export function DutyView() {
 type Duty = { id: string; who: string; whoName: string; kind: string; title: string; start: string; end: string; minutes: number };
 
 type RunLine = { taskId: string; state: string; at: string | null; note: string };
-const RUN_TONE: Record<string, 'ok' | 'warn' | 'crit' | 'neutral'> = { done: 'ok', late: 'warn', not_done: 'warn', missed: 'crit', now: 'neutral', to_come: 'neutral' };
-const RUN_TEXT: Record<string, string> = { done: 'Done', late: 'Done late', not_done: 'Not done', missed: 'Missed', now: 'Due now', to_come: 'To come' };
+const RUN_TONE: Record<string, 'ok' | 'warn' | 'crit' | 'neutral'> = {
+  done: 'ok',
+  late: 'warn',
+  not_done: 'warn',
+  missed: 'crit',
+  now: 'neutral',
+  to_come: 'neutral',
+};
+const RUN_TEXT: Record<string, string> = {
+  done: 'Done',
+  late: 'Done late',
+  not_done: 'Not done',
+  missed: 'Missed',
+  now: 'Due now',
+  to_come: 'To come',
+};
 
 function DutyColumns({ tasks, run }: { tasks: Duty[]; run?: RunLine[] }) {
   const runBy = new Map((run ?? []).map((r) => [r.taskId, r]));
@@ -981,7 +1376,9 @@ function DutyColumns({ tasks, run }: { tasks: Duty[]; run?: RunLine[] }) {
                     <div className="small muted">{t.minutes} min</div>
                     {runBy.get(t.id) && (
                       <div className="row" style={{ gap: 4 }}>
-                        <Chip tone={RUN_TONE[runBy.get(t.id)!.state] ?? 'neutral'}>{RUN_TEXT[runBy.get(t.id)!.state] ?? runBy.get(t.id)!.state}</Chip>
+                        <Chip tone={RUN_TONE[runBy.get(t.id)!.state] ?? 'neutral'}>
+                          {RUN_TEXT[runBy.get(t.id)!.state] ?? runBy.get(t.id)!.state}
+                        </Chip>
                         {runBy.get(t.id)!.at && <span className="small muted">at {hhmm(runBy.get(t.id)!.at!)}</span>}
                         {runBy.get(t.id)!.note && <span className="small">{runBy.get(t.id)!.note}</span>}
                       </div>
@@ -1016,7 +1413,11 @@ function PostPlan({ siteId, date }: { siteId: string; date: string }) {
             {d.outOfDate && <Chip tone="warn">Roster changed since publishing</Chip>}
             {d.saved && <Chip tone="ok">Published by {d.saved.publishedBy}</Chip>}
             {d.access === 'manage' ? (
-              <button className="btn btn-primary btn-sm" disabled={act.busy || (!!d.saved && !d.outOfDate)} onClick={() => act.run(() => api.publishDutyPosts(siteId, date), 'Duty plan published.')}>
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={act.busy || (!!d.saved && !d.outOfDate)}
+                onClick={() => act.run(() => api.publishDutyPosts(siteId, date), 'Duty plan published.')}
+              >
                 {d.saved ? 'Publish again' : 'Publish'}
               </button>
             ) : (
@@ -1040,7 +1441,9 @@ function PostPlan({ siteId, date }: { siteId: string; date: string }) {
           </div>
         )}
         <div className="small muted" style={{ padding: '0 12px' }}>
-          {d.source === 'monthly_roster' ? 'Made from the published monthly roster.' : 'Made from the shift list (no monthly roster published for this month).'}
+          {d.source === 'monthly_roster'
+            ? 'Made from the published monthly roster.'
+            : 'Made from the shift list (no monthly roster published for this month).'}
         </div>
         <DutyColumns tasks={plan.tasks} run={d.saved ? d.run : undefined} />
       </section>
@@ -1050,7 +1453,6 @@ function PostPlan({ siteId, date }: { siteId: string; date: string }) {
 }
 
 type PostsView = Awaited<ReturnType<typeof api.dutyPosts>>;
-const RM = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * The site's contract terms (Fauzan, 4 Nov 2026, from the KPM guard contract): guards each shift needs and the rate per
@@ -1064,13 +1466,29 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
   const start = () =>
     setEdit(
       t
-        ? { contractRef: t.contractRef, ratePerGuardHour: t.ratePerGuardHour, shifts: t.shifts.map((x) => ({ ...x })), minCheckpoints: t.minCheckpoints, officerVisitDays: t.officerVisitDays, dailyReportBy: t.dailyReportBy, guardRules: t.guardRules ?? null }
+        ? {
+            contractRef: t.contractRef,
+            ratePerGuardHour: t.ratePerGuardHour,
+            shifts: t.shifts.map((x) => ({ ...x })),
+            minCheckpoints: t.minCheckpoints,
+            officerVisitDays: t.officerVisitDays,
+            dailyReportBy: t.dailyReportBy,
+            guardRules: t.guardRules ?? null,
+          }
         : { contractRef: '', ratePerGuardHour: null, ...kpmGuardTerms(1), guardRules: null },
     );
-  const NO_RULES: NonNullable<GuardTermsInput['guardRules']> = { maxAge: null, malaysiansOnly: false, csgWithinMonths: null, vettingWithinWorkingDays: null, urineTestWithinDays: null, maxRelatives: null };
+  const NO_RULES: NonNullable<GuardTermsInput['guardRules']> = {
+    maxAge: null,
+    malaysiansOnly: false,
+    csgWithinMonths: null,
+    vettingWithinWorkingDays: null,
+    urineTestWithinDays: null,
+    maxRelatives: null,
+  };
   const gr = edit?.guardRules ?? NO_RULES;
   const setGr = (patch: Partial<typeof NO_RULES>) => edit && setEdit({ ...edit, guardRules: { ...gr, ...patch } });
-  const setShift = (i: number, patch: Partial<GuardTermsInput['shifts'][number]>) => edit && setEdit({ ...edit, shifts: edit.shifts.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+  const setShift = (i: number, patch: Partial<GuardTermsInput['shifts'][number]>) =>
+    edit && setEdit({ ...edit, shifts: edit.shifts.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   return (
     <section className="panel">
       <div className="panel-head">
@@ -1084,7 +1502,12 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
           )}
         </div>
       </div>
-      {!t && !edit && <div className="small muted panel-body">Enter the guards each shift needs and the rate per guard-hour from the client's contract, so the plan checks the roster and shows what a gap would cost.</div>}
+      {!t && !edit && (
+        <div className="small muted panel-body">
+          Enter the guards each shift needs and the rate per guard-hour from the client's contract, so the plan checks the roster and shows
+          what a gap would cost.
+        </div>
+      )}
       {t && d.cover && !edit && (
         <>
           <div className="table-wrap" tabIndex={0}>
@@ -1117,11 +1540,14 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
           </div>
           {d.cover.offTimes.length > 0 && (
             <div className="notice" data-tone="warn">
-              Guards are rostered at {d.cover.offTimes.join(', ')}, which is not a shift time in the contract. They are not counted as cover. Change the roster or the terms.
+              Guards are rostered at {d.cover.offTimes.join(', ')}, which is not a shift time in the contract. They are not counted as
+              cover. Change the roster or the terms.
             </div>
           )}
           <div className="small panel-body">
-            {t.ratePerGuardHour != null ? `${RM(t.ratePerGuardHour)} per guard-hour · month's price ≈ ${RM(d.cover.monthlyPrice!)} · each missed clocking ≈ ${RM(d.cover.missedClockingCost!)}` : 'No rate per guard-hour entered.'}
+            {t.ratePerGuardHour != null
+              ? `${RM(t.ratePerGuardHour)} per guard-hour · month's price ≈ ${RM(d.cover.monthlyPrice!)} · each missed clocking ≈ ${RM(d.cover.missedClockingCost!)}`
+              : 'No rate per guard-hour entered.'}
             {' · '}Guard tour points: at least {t.minCheckpoints} ({d.site.checkpoints} set)
             {t.officerVisitDays ? ` · Officer visits at least every ${t.officerVisitDays} days` : ''}
             {t.dailyReportBy ? ` · Daily report to the premise administrator by ${t.dailyReportBy} next day` : ''}
@@ -1176,42 +1602,104 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
             </label>
             <label className="field">
               <span className="label">Rate per guard-hour (RM)</span>
-              <input className="input" type="number" min={0} step="0.01" value={edit.ratePerGuardHour ?? ''} onChange={(e) => setEdit({ ...edit, ratePerGuardHour: e.target.value === '' ? null : Number(e.target.value) })} style={{ width: 120 }} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                step="0.01"
+                value={edit.ratePerGuardHour ?? ''}
+                onChange={(e) => setEdit({ ...edit, ratePerGuardHour: e.target.value === '' ? null : Number(e.target.value) })}
+                style={{ width: 120 }}
+              />
             </label>
             <label className="field">
               <span className="label">Guard tour points (least)</span>
-              <input className="input" type="number" min={0} value={edit.minCheckpoints} onChange={(e) => setEdit({ ...edit, minCheckpoints: Number(e.target.value) || 0 })} style={{ width: 90 }} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={edit.minCheckpoints}
+                onChange={(e) => setEdit({ ...edit, minCheckpoints: Number(e.target.value) || 0 })}
+                style={{ width: 90 }}
+              />
             </label>
             <label className="field">
               <span className="label">Officer visit every (days)</span>
-              <input className="input" type="number" min={1} value={edit.officerVisitDays ?? ''} onChange={(e) => setEdit({ ...edit, officerVisitDays: e.target.value === '' ? null : Number(e.target.value) })} style={{ width: 90 }} />
+              <input
+                className="input"
+                type="number"
+                min={1}
+                value={edit.officerVisitDays ?? ''}
+                onChange={(e) => setEdit({ ...edit, officerVisitDays: e.target.value === '' ? null : Number(e.target.value) })}
+                style={{ width: 90 }}
+              />
             </label>
             <label className="field">
               <span className="label">Daily report by</span>
-              <input className="input" type="time" value={edit.dailyReportBy ?? ''} onChange={(e) => setEdit({ ...edit, dailyReportBy: e.target.value || null })} />
+              <input
+                className="input"
+                type="time"
+                value={edit.dailyReportBy ?? ''}
+                onChange={(e) => setEdit({ ...edit, dailyReportBy: e.target.value || null })}
+              />
             </label>
           </div>
           <div className="label">What the contract says about the guards (compared with our rules and flagged; our rules apply)</div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <label className="field">
               <span className="label">Oldest age allowed</span>
-              <input className="input" type="number" min={0} value={gr.maxAge ?? ''} onChange={(e) => setGr({ maxAge: e.target.value === '' ? null : Number(e.target.value) })} style={{ width: 80 }} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={gr.maxAge ?? ''}
+                onChange={(e) => setGr({ maxAge: e.target.value === '' ? null : Number(e.target.value) })}
+                style={{ width: 80 }}
+              />
             </label>
             <label className="field">
               <span className="label">CSG within (months)</span>
-              <input className="input" type="number" min={0} value={gr.csgWithinMonths ?? ''} onChange={(e) => setGr({ csgWithinMonths: e.target.value === '' ? null : Number(e.target.value) })} style={{ width: 80 }} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={gr.csgWithinMonths ?? ''}
+                onChange={(e) => setGr({ csgWithinMonths: e.target.value === '' ? null : Number(e.target.value) })}
+                style={{ width: 80 }}
+              />
             </label>
             <label className="field">
               <span className="label">KDN vetting within (working days)</span>
-              <input className="input" type="number" min={0} value={gr.vettingWithinWorkingDays ?? ''} onChange={(e) => setGr({ vettingWithinWorkingDays: e.target.value === '' ? null : Number(e.target.value) })} style={{ width: 100 }} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={gr.vettingWithinWorkingDays ?? ''}
+                onChange={(e) => setGr({ vettingWithinWorkingDays: e.target.value === '' ? null : Number(e.target.value) })}
+                style={{ width: 100 }}
+              />
             </label>
             <label className="field">
               <span className="label">Urine test within (days)</span>
-              <input className="input" type="number" min={0} value={gr.urineTestWithinDays ?? ''} onChange={(e) => setGr({ urineTestWithinDays: e.target.value === '' ? null : Number(e.target.value) })} style={{ width: 80 }} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={gr.urineTestWithinDays ?? ''}
+                onChange={(e) => setGr({ urineTestWithinDays: e.target.value === '' ? null : Number(e.target.value) })}
+                style={{ width: 80 }}
+              />
             </label>
             <label className="field">
               <span className="label">Most related guards</span>
-              <input className="input" type="number" min={0} value={gr.maxRelatives ?? ''} onChange={(e) => setGr({ maxRelatives: e.target.value === '' ? null : Number(e.target.value) })} style={{ width: 80 }} />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                value={gr.maxRelatives ?? ''}
+                onChange={(e) => setGr({ maxRelatives: e.target.value === '' ? null : Number(e.target.value) })}
+                style={{ width: 80 }}
+              />
             </label>
             <label className="row small" style={{ gap: 4 }}>
               <input type="checkbox" checked={gr.malaysiansOnly} onChange={(e) => setGr({ malaysiansOnly: e.target.checked })} />
@@ -1224,13 +1712,50 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
           <div className="label">Shifts and guards the contract needs</div>
           {edit.shifts.map((x, i) => (
             <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-              <Named label="Shift name"><input className="input" aria-label="Shift name" value={x.name} onChange={(e) => setShift(i, { name: e.target.value })} style={{ maxWidth: 140 }} /></Named>
-              <Named label="Shift start"><input className="input" type="time" aria-label="Shift start" value={x.start} onChange={(e) => setShift(i, { start: e.target.value })} /></Named>
-              <Named label="Shift end"><input className="input" type="time" aria-label="Shift end" value={x.end} onChange={(e) => setShift(i, { end: e.target.value })} /></Named>
-              <Named label="Guards"><input className="input" type="number" min={0} aria-label="Guards" value={x.guards} onChange={(e) => setShift(i, { guards: Number(e.target.value) || 0 })} style={{ width: 80 }} /></Named>
+              <Named label="Shift name">
+                <input
+                  className="input"
+                  aria-label="Shift name"
+                  value={x.name}
+                  onChange={(e) => setShift(i, { name: e.target.value })}
+                  style={{ maxWidth: 140 }}
+                />
+              </Named>
+              <Named label="Shift start">
+                <input
+                  className="input"
+                  type="time"
+                  aria-label="Shift start"
+                  value={x.start}
+                  onChange={(e) => setShift(i, { start: e.target.value })}
+                />
+              </Named>
+              <Named label="Shift end">
+                <input
+                  className="input"
+                  type="time"
+                  aria-label="Shift end"
+                  value={x.end}
+                  onChange={(e) => setShift(i, { end: e.target.value })}
+                />
+              </Named>
+              <Named label="Guards">
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  aria-label="Guards"
+                  value={x.guards}
+                  onChange={(e) => setShift(i, { guards: Number(e.target.value) || 0 })}
+                  style={{ width: 80 }}
+                />
+              </Named>
               <span className="small">guards</span>
               {edit.shifts.length > 1 && (
-                <button className="btn btn-ghost btn-sm" onClick={() => setEdit({ ...edit, shifts: edit.shifts.filter((_, j) => j !== i) })}>
+                <button
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setEdit({ ...edit, shifts: edit.shifts.filter((_, j) => j !== i) })}
+                >
                   Remove
                 </button>
               )}
@@ -1238,11 +1763,22 @@ function ContractTerms({ siteId, d }: { siteId: string; d: PostsView }) {
           ))}
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {edit.shifts.length < 4 && (
-              <button className="btn btn-sm" onClick={() => setEdit({ ...edit, shifts: [...edit.shifts, { name: `Shift ${edit.shifts.length + 1}`, start: '08:00', end: '20:00', guards: 1 }] })}>
+              <button
+                className="btn btn-sm"
+                onClick={() =>
+                  setEdit({
+                    ...edit,
+                    shifts: [...edit.shifts, { name: `Shift ${edit.shifts.length + 1}`, start: '08:00', end: '20:00', guards: 1 }],
+                  })
+                }
+              >
                 Add a shift
               </button>
             )}
-            <button className="btn btn-ghost btn-sm" onClick={() => setEdit({ ...edit, ...kpmGuardTerms(edit.shifts[0]?.guards || 1), guardRules: { ...KPM_GUARD_RULES } })}>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => setEdit({ ...edit, ...kpmGuardTerms(edit.shifts[0]?.guards || 1), guardRules: { ...KPM_GUARD_RULES } })}
+            >
               Use the KPM school contract (2 x 12 h, 4 points, weekly visit, report by 9am)
             </button>
           </div>
@@ -1286,7 +1822,13 @@ function RoutePlan({ officerId, date }: { officerId: string; date: string }) {
     return (
       <>
         <ErrorNotice error={r.error} />
-        <button className="btn btn-sm" onClick={() => { setHours(null); setDraft(null); }}>
+        <button
+          className="btn btn-sm"
+          onClick={() => {
+            setHours(null);
+            setDraft(null);
+          }}
+        >
           Back to the usual hours
         </button>
       </>
@@ -1302,7 +1844,13 @@ function RoutePlan({ officerId, date }: { officerId: string; date: string }) {
         <div className="row">
           {d.saved && <Chip tone="ok">Published by {d.saved.publishedBy}</Chip>}
           {d.access === 'manage' ? (
-            <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => act.run(() => api.publishDutyRoute(officerId, date, d.saved?.publishedAt ?? null, d.hours), 'Route published.')}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy}
+              onClick={() =>
+                act.run(() => api.publishDutyRoute(officerId, date, d.saved?.publishedAt ?? null, d.hours), 'Route published.')
+              }
+            >
               {d.saved ? 'Publish again' : 'Publish'}
             </button>
           ) : (
@@ -1314,18 +1862,50 @@ function RoutePlan({ officerId, date }: { officerId: string; date: string }) {
         <div className="panel-body row" style={{ alignItems: 'flex-end' }}>
           <label className="field">
             <span className="label">Starts</span>
-            <input className="input" type="time" aria-label="Officer starts" disabled={d.access !== 'manage'} value={draft.start} onChange={(e) => setDraft({ ...draft, start: e.target.value })} />
+            <input
+              className="input"
+              type="time"
+              aria-label="Officer starts"
+              disabled={d.access !== 'manage'}
+              value={draft.start}
+              onChange={(e) => setDraft({ ...draft, start: e.target.value })}
+            />
           </label>
           <label className="field">
             <span className="label">Ends (next day if earlier)</span>
-            <input className="input" type="time" aria-label="Officer ends" disabled={d.access !== 'manage'} value={draft.end} onChange={(e) => setDraft({ ...draft, end: e.target.value })} />
+            <input
+              className="input"
+              type="time"
+              aria-label="Officer ends"
+              disabled={d.access !== 'manage'}
+              value={draft.end}
+              onChange={(e) => setDraft({ ...draft, end: e.target.value })}
+            />
           </label>
           <label className="field">
             <span className="label">Meal break (min)</span>
-            <input className="input" type="number" min={0} max={120} aria-label="Meal break minutes" disabled={d.access !== 'manage'} value={draft.mealMin} onChange={(e) => setDraft({ ...draft, mealMin: Number(e.target.value) })} style={{ width: 90 }} />
+            <input
+              className="input"
+              type="number"
+              min={0}
+              max={120}
+              aria-label="Meal break minutes"
+              disabled={d.access !== 'manage'}
+              value={draft.mealMin}
+              onChange={(e) => setDraft({ ...draft, mealMin: Number(e.target.value) })}
+              style={{ width: 90 }}
+            />
           </label>
           {d.access === 'manage' && (
-            <button className="btn btn-sm" disabled={!hm(draft.start) || !hm(draft.end) || (draft.start === d.hours.start && draft.end === d.hours.end && draft.mealMin === d.hours.mealMin)} onClick={() => setHours(draft)}>
+            <button
+              className="btn btn-sm"
+              disabled={
+                !hm(draft.start) ||
+                !hm(draft.end) ||
+                (draft.start === d.hours.start && draft.end === d.hours.end && draft.mealMin === d.hours.mealMin)
+              }
+              onClick={() => setHours(draft)}
+            >
               Plan with these hours
             </button>
           )}

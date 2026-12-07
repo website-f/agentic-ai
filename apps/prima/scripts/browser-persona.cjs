@@ -7,7 +7,8 @@ async function openPersonaChooser(page, switchName) {
   const more = page.getByRole('button', { name: 'More', exact: true }).last();
   await page.waitForTimeout(300);
   if (!(await chooser.isVisible()) && !(await visibleSwitch.count()) && (await more.isVisible().catch(() => false))) {
-    await more.click(); await page.waitForTimeout(400);
+    await more.click();
+    await page.waitForTimeout(400);
   }
   try {
     await chooser.or(visibleSwitch).first().waitFor({ state: 'visible' });

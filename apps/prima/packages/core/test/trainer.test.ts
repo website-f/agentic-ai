@@ -6,7 +6,7 @@ const TODAY = '2026-11-05';
 const svc = new PrimaService(new MemoryStore(generateDataset({ today: TODAY, now: myt(TODAY, '10:00') })), () => myt(TODAY, '10:00'));
 
 describe('in-app trainer', () => {
-  it('answers from the person\'s own cards and refuses another department\'s task', async () => {
+  it("answers from the person's own cards and refuses another department's task", async () => {
     const it1 = svc.guideCards(await svc.user('u-it-ex1'));
     const hr = svc.guideCards(await svc.user('u-pwvsb-hr'));
     const own = hr.cards[0];

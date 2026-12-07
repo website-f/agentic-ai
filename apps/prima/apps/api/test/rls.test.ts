@@ -11,7 +11,17 @@ import { extractionAudit } from '../src/arisha-it-extraction-audit';
 import { ItExtractionPreviewService } from '../src/arisha-it-extraction';
 import { officePayload, officeSign } from '../src/office';
 import { OfficeController } from '../src/controllers';
-import { AuthGuard, OfficeSystemGuard, entraSetup, issueToken, pilotAdmits, resetEntraSetup, userForEntra, verifyFeed, verifyToken } from '../src/auth';
+import {
+  AuthGuard,
+  OfficeSystemGuard,
+  entraSetup,
+  issueToken,
+  pilotAdmits,
+  resetEntraSetup,
+  userForEntra,
+  verifyFeed,
+  verifyToken,
+} from '../src/auth';
 import { linkEntra } from '../src/entra-link';
 import { createHmac, createSign, generateKeyPairSync } from 'node:crypto';
 import type { ExecutionContext } from '@nestjs/common';
@@ -67,98 +77,211 @@ describe('database company wall', () => {
     await owner.connect();
     try {
       await owner.query("DELETE FROM prima.web_settings WHERE id = 'settings'");
-      const results = await Promise.all([
+      const results = (await Promise.all([
         db.asUser('u-it-mgr', (svc, u) => svc.websites.act(u, 'runSchedule', {})),
         db.asUser('u-it-lead', (svc, u) => svc.websites.act(u, 'runSchedule', {})),
-      ]) as { ran: boolean }[];
-      assert.equal(results.filter(r => r.ran).length, 1);
-      const duplicateKeys = await owner.query("SELECT data->>'key' AS key FROM prima.web_notices WHERE data->>'key' IS NOT NULL GROUP BY data->>'key' HAVING count(*) > 1");
+      ])) as { ran: boolean }[];
+      assert.equal(results.filter((r) => r.ran).length, 1);
+      const duplicateKeys = await owner.query(
+        "SELECT data->>'key' AS key FROM prima.web_notices WHERE data->>'key' IS NOT NULL GROUP BY data->>'key' HAVING count(*) > 1",
+      );
       assert.equal(duplicateKeys.rowCount, 0);
       const settings = await owner.query("SELECT data FROM prima.web_settings WHERE id = 'settings'");
       assert.equal(settings.rowCount, 1);
       assert.ok(settings.rows[0].data.lastScheduleRun);
-    } finally { await owner.end(); }
+    } finally {
+      await owner.end();
+    }
   });
 
   it('keeps ungranted website company writes fail-closed, then provisions only synthetic test-company access', async () => {
-    await assert.rejects(db.asUser('u-it-mgr', (svc,u) => svc.websites.act(u,'raiseIssue',{
-      companyId:'co-arsh',severity:'normal',description:'Unscoped synthetic issue',ownerId:'u-it-lead',
-    })), /Company not found/);
+    await assert.rejects(
+      db.asUser('u-it-mgr', (svc, u) =>
+        svc.websites.act(u, 'raiseIssue', {
+          companyId: 'co-arsh',
+          severity: 'normal',
+          description: 'Unscoped synthetic issue',
+          ownerId: 'u-it-lead',
+        }),
+      ),
+      /Company not found/,
+    );
     // Existing company RLS is intentional. The following concurrency fixtures need
     // explicit company grants; no production role or company-wall policy is widened.
-    for (const userId of ['u-it-mgr','u-it-lead']) {
+    for (const userId of ['u-it-mgr', 'u-it-lead']) {
       const id = `test-website-scope-${userId}`;
-      await db.pool.query("INSERT INTO prima.grants(id,company_id,data) VALUES($1,'co-arsh',$2)", [id, {
-        id,userId,companyId:'co-arsh',scope:'monitor',basis:'Disposable website concurrency test only',
-        validFrom:dateOf(nowMyt()),validTo:addDays(dateOf(nowMyt()),1),
-      }]);
+      await db.pool.query("INSERT INTO prima.grants(id,company_id,data) VALUES($1,'co-arsh',$2)", [
+        id,
+        {
+          id,
+          userId,
+          companyId: 'co-arsh',
+          scope: 'monitor',
+          basis: 'Disposable website concurrency test only',
+          validFrom: dateOf(nowMyt()),
+          validTo: addDays(dateOf(nowMyt()), 1),
+        },
+      ]);
     }
   });
 
   it('serializes website social updates and a duplicate SharePoint decision under restricted transactions', async () => {
-    await Promise.all(['Recovery first account','Recovery second account'].map(name=>db.asUser('u-it-mgr',(svc,u)=>svc.websites.act(u,'saveSocial',{companyId:'co-arsh',platform:'facebook',name}))));
-    const b=await db.asUser('u-it-mgr',(svc,u)=>svc.websites.board(u));
-    assert.ok(b.allowed);if(!b.allowed)throw new Error('Not allowed');
-    const accounts=b.social.filter(x=>x.account.name.startsWith('Recovery '));assert.equal(accounts.length,2);assert.equal(new Set(accounts.map(x=>x.account.id)).size,2);
-    await db.asUser('u-fauzan',(svc,u)=>svc.websites.act(u,'setConnector',{key:'sharepoint',on:true,note:'Synthetic database test'}));
-    const site=b.sites.find(x=>x.site.status==='live'&&x.site.companyId==='co-arsh')!.site;
-    await db.asUser('u-it-mgr',(svc,u)=>svc.websites.syncFromFeed(u,{at:nowMyt(),sharepoint:{ok:true,data:{requests:[{id:'recovery-concurrent-sp',kind:'change',title:'Synthetic concurrent request',detail:'Test only',siteUrl:site.url,requestedBy:'Synthetic',at:nowMyt(),link:''}]}}}));
-    const decisions=await Promise.allSettled([1,2].map(()=>db.asUser('u-it-mgr',(svc,u)=>svc.websites.act(u,'spDecide',{id:'recovery-concurrent-sp',accept:true,note:'Synthetic acceptance'}))));
-    assert.equal(decisions.filter(x=>x.status==='fulfilled').length,1);
-    const after=await db.asUser('u-it-mgr',(svc,u)=>svc.websites.board(u));assert.ok(after.allowed);if(after.allowed)assert.equal(after.issues.filter(x=>x.issue.origin.kind==='sharepoint'&&x.issue.origin.id==='recovery-concurrent-sp').length,1);
+    await Promise.all(
+      ['Recovery first account', 'Recovery second account'].map((name) =>
+        db.asUser('u-it-mgr', (svc, u) => svc.websites.act(u, 'saveSocial', { companyId: 'co-arsh', platform: 'facebook', name })),
+      ),
+    );
+    const b = await db.asUser('u-it-mgr', (svc, u) => svc.websites.board(u));
+    assert.ok(b.allowed);
+    if (!b.allowed) throw new Error('Not allowed');
+    const accounts = b.social.filter((x) => x.account.name.startsWith('Recovery '));
+    assert.equal(accounts.length, 2);
+    assert.equal(new Set(accounts.map((x) => x.account.id)).size, 2);
+    await db.asUser('u-fauzan', (svc, u) =>
+      svc.websites.act(u, 'setConnector', { key: 'sharepoint', on: true, note: 'Synthetic database test' }),
+    );
+    const site = b.sites.find((x) => x.site.status === 'live' && x.site.companyId === 'co-arsh')!.site;
+    await db.asUser('u-it-mgr', (svc, u) =>
+      svc.websites.syncFromFeed(u, {
+        at: nowMyt(),
+        sharepoint: {
+          ok: true,
+          data: {
+            requests: [
+              {
+                id: 'recovery-concurrent-sp',
+                kind: 'change',
+                title: 'Synthetic concurrent request',
+                detail: 'Test only',
+                siteUrl: site.url,
+                requestedBy: 'Synthetic',
+                at: nowMyt(),
+                link: '',
+              },
+            ],
+          },
+        },
+      }),
+    );
+    const decisions = await Promise.allSettled(
+      [1, 2].map(() =>
+        db.asUser('u-it-mgr', (svc, u) =>
+          svc.websites.act(u, 'spDecide', { id: 'recovery-concurrent-sp', accept: true, note: 'Synthetic acceptance' }),
+        ),
+      ),
+    );
+    assert.equal(decisions.filter((x) => x.status === 'fulfilled').length, 1);
+    const after = await db.asUser('u-it-mgr', (svc, u) => svc.websites.board(u));
+    assert.ok(after.allowed);
+    if (after.allowed)
+      assert.equal(
+        after.issues.filter((x) => x.issue.origin.kind === 'sharepoint' && x.issue.origin.id === 'recovery-concurrent-sp').length,
+        1,
+      );
   });
 
   it('rolls back linked website and IT resolution together on failure', async () => {
-    const issue=await db.asUser('u-it-mgr',(svc,u)=>svc.websites.act(u,'raiseIssue',{companyId:'co-arsh',severity:'normal',description:'Synthetic rollback website issue',ownerId:'u-it-lead'})) as {id:string;itTicketId:string};
-    await assert.rejects(db.asUser('u-it-lead',async(svc,u)=>{
-      await svc.websites.act(u,'issueStep',{issueId:issue.id,step:'resolve',note:'Synthetic fix',evidence:'Synthetic proof'});
-      throw new Error('Synthetic rollback');
-    }),/Synthetic rollback/);
-    const b=await db.asUser('u-it-mgr',(svc,u)=>svc.websites.board(u));assert.ok(b.allowed);if(b.allowed)assert.equal(b.issues.find(x=>x.issue.id===issue.id)?.issue.status,'open');
-    const ticket=await db.asUser('u-it-mgr',async(_svc,_u,store)=>store.get('itTickets',issue.itTicketId));assert.equal(ticket?.status,'open');assert.equal(ticket?.resolvedAt,null);
+    const issue = (await db.asUser('u-it-mgr', (svc, u) =>
+      svc.websites.act(u, 'raiseIssue', {
+        companyId: 'co-arsh',
+        severity: 'normal',
+        description: 'Synthetic rollback website issue',
+        ownerId: 'u-it-lead',
+      }),
+    )) as { id: string; itTicketId: string };
+    await assert.rejects(
+      db.asUser('u-it-lead', async (svc, u) => {
+        await svc.websites.act(u, 'issueStep', { issueId: issue.id, step: 'resolve', note: 'Synthetic fix', evidence: 'Synthetic proof' });
+        throw new Error('Synthetic rollback');
+      }),
+      /Synthetic rollback/,
+    );
+    const b = await db.asUser('u-it-mgr', (svc, u) => svc.websites.board(u));
+    assert.ok(b.allowed);
+    if (b.allowed) assert.equal(b.issues.find((x) => x.issue.id === issue.id)?.issue.status, 'open');
+    const ticket = await db.asUser('u-it-mgr', async (_svc, _u, store) => store.get('itTickets', issue.itTicketId));
+    assert.equal(ticket?.status, 'open');
+    assert.equal(ticket?.resolvedAt, null);
   });
 
   it('keeps both concurrent maintenance entries on the same asset', async () => {
-    const asset = await db.asUser('u-it-mgr', async (svc,u) => (await svc.itBoard(u)).assets!.find(x => x.asset.status !== 'disposed')!.asset);
+    const asset = await db.asUser(
+      'u-it-mgr',
+      async (svc, u) => (await svc.itBoard(u)).assets!.find((x) => x.asset.status !== 'disposed')!.asset,
+    );
     await Promise.all([
-      db.asUser('u-it-mgr',(svc,u)=>svc.itMaintenance(u,asset.id,'service','Synthetic concurrent service',0)),
-      db.asUser('u-it-ex1',(svc,u)=>svc.itMaintenance(u,asset.id,'repair','Synthetic concurrent repair',12.34)),
+      db.asUser('u-it-mgr', (svc, u) => svc.itMaintenance(u, asset.id, 'service', 'Synthetic concurrent service', 0)),
+      db.asUser('u-it-ex1', (svc, u) => svc.itMaintenance(u, asset.id, 'repair', 'Synthetic concurrent repair', 12.34)),
     ]);
-    const after = await db.asUser('u-it-mgr',async(svc,u)=>(await svc.itBoard(u)).assets!.find(x=>x.asset.id===asset.id)!.asset);
-    assert.equal(after.maintenance!.length,(asset.maintenance?.length??0)+2);
-    assert.ok(after.maintenance!.some(x=>x.note==='Synthetic concurrent service'&&x.cost===0));
-    assert.ok(after.maintenance!.some(x=>x.note==='Synthetic concurrent repair'&&x.cost===12.34));
+    const after = await db.asUser('u-it-mgr', async (svc, u) => (await svc.itBoard(u)).assets!.find((x) => x.asset.id === asset.id)!.asset);
+    assert.equal(after.maintenance!.length, (asset.maintenance?.length ?? 0) + 2);
+    assert.ok(after.maintenance!.some((x) => x.note === 'Synthetic concurrent service' && x.cost === 0));
+    assert.ok(after.maintenance!.some((x) => x.note === 'Synthetic concurrent repair' && x.cost === 12.34));
   });
 
   it('commits minimized extraction start before model and preserves append-only correlated outcomes', async () => {
-    const body={kind:'tickets',source:{type:'paste',label:'PRIVATE_AUDIT_LABEL',text:'PRIVATE_AUDIT_TEXT',dataClass:'synthetic'},acknowledgement:{version:'it-extraction-v1',sendToAzure:true}};
-    let calls=0,attempt='';
-    const svc=new ItExtractionPreviewService({extract:async()=>{
-      calls++;
-      // Separate connection sees committed start: no model call is enclosed in its transaction.
-      const rows=await asApp('', "SELECT data FROM prima.audit WHERE data->>'action'='arisha.extraction.started' ORDER BY seq DESC LIMIT 1");
-      assert.equal(rows.rowCount,1);attempt=rows.rows[0].data.entityId;
-      assert.ok(!JSON.stringify(rows.rows).includes('PRIVATE_AUDIT'));
-      return {rows:[]};
-    }},{enabled:true,arishaEnabled:true,sourceTypes:['paste'],dataClasses:['synthetic']},1000,extractionAudit(db));
-    const result=await svc.preview({id:'u-fauzan',opsTier:'ceo',verifiedEntra:true},body);
-    assert.equal(calls,1);assert.equal(result.extractionId,attempt);
-    const events=await asApp('', "SELECT data FROM prima.audit WHERE data->>'entityId'=$1 ORDER BY seq",[attempt]);
-    assert.equal(events.rowCount,2);assert.deepEqual(events.rows.map(r=>r.data.action),['arisha.extraction.started','arisha.extraction.terminal']);
-    assert.equal(JSON.parse(events.rows[1].data.summary).outcome,'success');
-    await assert.rejects(asApp('', "DELETE FROM prima.audit WHERE data->>'entityId'=$1",[attempt]));
-    const failed=new ItExtractionPreviewService({extract:async()=>{throw Error('PRIVATE_PROVIDER');}},{enabled:true,arishaEnabled:true,sourceTypes:['paste'],dataClasses:['synthetic']},1000,extractionAudit(db));
-    await assert.rejects(failed.preview({id:'u-fauzan',opsTier:'ceo',verifiedEntra:true},body),{message:'MODEL_UNAVAILABLE'});
+    const body = {
+      kind: 'tickets',
+      source: { type: 'paste', label: 'PRIVATE_AUDIT_LABEL', text: 'PRIVATE_AUDIT_TEXT', dataClass: 'synthetic' },
+      acknowledgement: { version: 'it-extraction-v1', sendToAzure: true },
+    };
+    let calls = 0,
+      attempt = '';
+    const svc = new ItExtractionPreviewService(
+      {
+        extract: async () => {
+          calls++;
+          // Separate connection sees committed start: no model call is enclosed in its transaction.
+          const rows = await asApp(
+            '',
+            "SELECT data FROM prima.audit WHERE data->>'action'='arisha.extraction.started' ORDER BY seq DESC LIMIT 1",
+          );
+          assert.equal(rows.rowCount, 1);
+          attempt = rows.rows[0].data.entityId;
+          assert.ok(!JSON.stringify(rows.rows).includes('PRIVATE_AUDIT'));
+          return { rows: [] };
+        },
+      },
+      { enabled: true, arishaEnabled: true, sourceTypes: ['paste'], dataClasses: ['synthetic'] },
+      1000,
+      extractionAudit(db),
+    );
+    const result = await svc.preview({ id: 'u-fauzan', opsTier: 'ceo', verifiedEntra: true }, body);
+    assert.equal(calls, 1);
+    assert.equal(result.extractionId, attempt);
+    const events = await asApp('', "SELECT data FROM prima.audit WHERE data->>'entityId'=$1 ORDER BY seq", [attempt]);
+    assert.equal(events.rowCount, 2);
+    assert.deepEqual(
+      events.rows.map((r) => r.data.action),
+      ['arisha.extraction.started', 'arisha.extraction.terminal'],
+    );
+    assert.equal(JSON.parse(events.rows[1].data.summary).outcome, 'success');
+    await assert.rejects(asApp('', "DELETE FROM prima.audit WHERE data->>'entityId'=$1", [attempt]));
+    const failed = new ItExtractionPreviewService(
+      {
+        extract: async () => {
+          throw Error('PRIVATE_PROVIDER');
+        },
+      },
+      { enabled: true, arishaEnabled: true, sourceTypes: ['paste'], dataClasses: ['synthetic'] },
+      1000,
+      extractionAudit(db),
+    );
+    await assert.rejects(failed.preview({ id: 'u-fauzan', opsTier: 'ceo', verifiedEntra: true }, body), { message: 'MODEL_UNAVAILABLE' });
     // The chain is global. The disposable test-owner connection sees every company;
     // asApp('') intentionally filters company rows and cannot verify a complete chain.
-    const all=await db.pool.query("SELECT data FROM prima.audit ORDER BY seq");
-    assert.equal(verifyChain(all.rows.map(r=>r.data)),null);
+    const all = await db.pool.query('SELECT data FROM prima.audit ORDER BY seq');
+    assert.equal(verifyChain(all.rows.map((r) => r.data)), null);
     assert.ok(!JSON.stringify(all.rows).includes('PRIVATE_PROVIDER'));
   });
 
   it('keeps durable Arisha proposals tenant-scoped and serializes duplicate submission/commit', async () => {
-    const payload = { type: 'record' as const, kind: 'checkpoint' as const, id: null,
-      values: { siteId: 'unused', name: 'Synthetic Arisha RLS proposal', tagCode: 'ARISHA-RLS-TEST' } };
+    const payload = {
+      type: 'record' as const,
+      kind: 'checkpoint' as const,
+      id: null,
+      values: { siteId: 'unused', name: 'Synthetic Arisha RLS proposal', tagCode: 'ARISHA-RLS-TEST' },
+    };
     const site = await asApp('co-sasa', 'SELECT id FROM prima.sites LIMIT 1');
     payload.values.siteId = site.rows[0].id;
     const submit = () => db.asUser('u-audit', (svc, u) => svc.arishaDrafts.submit(u, payload, 'co-sasa', 'human'));
@@ -166,52 +289,70 @@ describe('database company wall', () => {
     assert.equal(a.id, b.id);
     assert.equal((await asApp('co-sasa', 'SELECT id FROM prima.arisha_drafts WHERE id=$1', [a.id])).rowCount, 1);
     assert.equal((await asApp('co-inas', 'SELECT id FROM prima.arisha_drafts WHERE id=$1', [a.id])).rowCount, 0);
-    await assert.rejects(asApp('co-inas', 'INSERT INTO prima.arisha_drafts(id,data) VALUES($1,$2)', ['forged-draft', {id:'forged-draft',companyId:'co-sasa'}]), /row-level security/);
-    await assert.rejects(db.asUser('u-audit', (svc,u) => svc.arishaDrafts.commit(u,a.id,1)), /Not allowed/);
-    const commit = () => db.asUser('u-fauzan', (svc,u) => svc.arishaDrafts.commit(u,a.id,1));
+    await assert.rejects(
+      asApp('co-inas', 'INSERT INTO prima.arisha_drafts(id,data) VALUES($1,$2)', [
+        'forged-draft',
+        { id: 'forged-draft', companyId: 'co-sasa' },
+      ]),
+      /row-level security/,
+    );
+    await assert.rejects(
+      db.asUser('u-audit', (svc, u) => svc.arishaDrafts.commit(u, a.id, 1)),
+      /Not allowed/,
+    );
+    const commit = () => db.asUser('u-fauzan', (svc, u) => svc.arishaDrafts.commit(u, a.id, 1));
     const [first, repeated] = await Promise.all([commit(), commit()]);
     assert.equal(first.resultId, repeated.resultId);
     assert.equal(first.status, 'committed');
     const created = await asApp('co-sasa', "SELECT id FROM prima.checkpoints WHERE data->>'tagCode'=$1", ['ARISHA-RLS-TEST']);
-    assert.equal(created.rowCount,1);
-    const rows = await db.asUser('u-fauzan',(svc,u) => svc.arishaDrafts.list(u));
-    assert.ok(rows.some(d => d.id === a.id));
-    assert.ok(!('sourceVersion' in rows.find(d => d.id === a.id)!));
+    assert.equal(created.rowCount, 1);
+    const rows = await db.asUser('u-fauzan', (svc, u) => svc.arishaDrafts.list(u));
+    assert.ok(rows.some((d) => d.id === a.id));
+    assert.ok(!('sourceVersion' in rows.find((d) => d.id === a.id)!));
   });
 
   it('serializes Finance direct-screen and draft writers before reading their shared paper array', async () => {
     const f = (await asApp('co-sasa', "SELECT data FROM prima.fin_status WHERE id='fin-co-sasa'")).rows[0].data;
-    const [paperA,paperB] = f.audit;
-    for (const paper of [paperA,paperB]) await db.asUser('u-fd',(svc,u) => svc.setFinPack(u,'co-sasa','audit',paper.id,'todo'));
-    const draft = await db.asUser('u-audit',(svc,u) => svc.arishaDrafts.submit(u,{type:'finance-paper',pack:'audit',itemId:paperA.id,status:'prepared'},'co-sasa','human'));
-    const blocker = new Client({connectionString:URL}); await blocker.connect();
-    let committed: Promise<unknown>|undefined, direct: Promise<unknown>|undefined;
-    const waitForLocks = async (count:number) => {
-      for (let n=0;n<100;n++) {
+    const [paperA, paperB] = f.audit;
+    for (const paper of [paperA, paperB]) await db.asUser('u-fd', (svc, u) => svc.setFinPack(u, 'co-sasa', 'audit', paper.id, 'todo'));
+    const draft = await db.asUser('u-audit', (svc, u) =>
+      svc.arishaDrafts.submit(u, { type: 'finance-paper', pack: 'audit', itemId: paperA.id, status: 'prepared' }, 'co-sasa', 'human'),
+    );
+    const blocker = new Client({ connectionString: URL });
+    await blocker.connect();
+    let committed: Promise<unknown> | undefined, direct: Promise<unknown> | undefined;
+    const waitForLocks = async (count: number) => {
+      for (let n = 0; n < 100; n++) {
         // The blocker keeps one transaction open to hold the finance row lock.
         // PostgreSQL caches pg_stat_activity within that transaction; refresh its
         // statistics snapshot before observing each newly blocked writer.
         // https://www.postgresql.org/docs/16/monitoring-stats.html
         await blocker.query('SELECT pg_stat_clear_snapshot()');
-        const state = await blocker.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%prima.fin_status%'");
+        const state = await blocker.query(
+          "SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE '%prima.fin_status%'",
+        );
         if (state.rows[0].n >= count) return;
-        await new Promise(resolve => setTimeout(resolve,20));
+        await new Promise((resolve) => setTimeout(resolve, 20));
       }
       throw new Error('Finance writers did not reach the test lock barrier.');
     };
     try {
       await blocker.query('BEGIN');
       await blocker.query("SELECT id FROM prima.fin_status WHERE id='fin-co-sasa' FOR UPDATE");
-      committed = db.asUser('u-fd',(svc,u) => svc.arishaDrafts.commit(u,draft.id,draft.version));
+      committed = db.asUser('u-fd', (svc, u) => svc.arishaDrafts.commit(u, draft.id, draft.version));
       await waitForLocks(1);
-      direct = db.asUser('u-fd',(svc,u) => svc.setFinPack(u,'co-sasa','audit',paperB.id,'prepared'));
+      direct = db.asUser('u-fd', (svc, u) => svc.setFinPack(u, 'co-sasa', 'audit', paperB.id, 'prepared'));
       await waitForLocks(2);
       await blocker.query('COMMIT');
-      await Promise.all([committed,direct]);
-    } finally { await blocker.query('ROLLBACK').catch(()=>undefined); await blocker.end(); await Promise.allSettled([committed,direct].filter(Boolean)); }
+      await Promise.all([committed, direct]);
+    } finally {
+      await blocker.query('ROLLBACK').catch(() => undefined);
+      await blocker.end();
+      await Promise.allSettled([committed, direct].filter(Boolean));
+    }
     const updated = (await asApp('co-sasa', "SELECT data FROM prima.fin_status WHERE id='fin-co-sasa'")).rows[0].data;
-    assert.equal(updated.audit.find((p:{id:string})=>p.id===paperA.id).status,'prepared');
-    assert.equal(updated.audit.find((p:{id:string})=>p.id===paperB.id).status,'prepared');
+    assert.equal(updated.audit.find((p: { id: string }) => p.id === paperA.id).status, 'prepared');
+    assert.equal(updated.audit.find((p: { id: string }) => p.id === paperB.id).status, 'prepared');
   });
 
   it('shows the app role only the companies in app.company_ids', async () => {
@@ -231,26 +372,40 @@ describe('database company wall', () => {
     const before = await asApp('co-sasa', "SELECT data->>'code' AS code, data->>'ssmNo' AS ssm FROM prima.companies WHERE id = 'co-sasa'");
     assert.equal(before.rows[0].ssm, null);
     // A non-CEO transaction has company read access but no company-master UPDATE policy.
-    const unauthorized = await asApp('co-sasa', "UPDATE prima.companies SET data = jsonb_set(data, '{name}', '\"Forged Name\"'::jsonb) WHERE id = 'co-sasa' RETURNING id");
+    const unauthorized = await asApp(
+      'co-sasa',
+      "UPDATE prima.companies SET data = jsonb_set(data, '{name}', '\"Forged Name\"'::jsonb) WHERE id = 'co-sasa' RETURNING id",
+    );
     assert.equal(unauthorized.rowCount, 0);
-    const result = await db.asUser('u-fauzan', (svc, user) => svc.saveRecord(user, 'company', null, 'co-sasa', {
-      name: 'Sasa Security Services Sdn Bhd',
-      ssmNo: '201901002101',
-      registeredOn: '2019-01-14',
-      registeredAddress: 'No. 1 Jalan Contoh, Selangor',
-      businessAddress: 'No. 2 Jalan Contoh, Selangor',
-      state: 'Selangor',
-      headOfCompany: 'Head of company',
-      sourceRef: 'SSM profile no. 201901002101, dated 2026-10-30',
-      verificationStatus: 'verified',
-    }));
+    const result = await db.asUser('u-fauzan', (svc, user) =>
+      svc.saveRecord(user, 'company', null, 'co-sasa', {
+        name: 'Sasa Security Services Sdn Bhd',
+        ssmNo: '201901002101',
+        registeredOn: '2019-01-14',
+        registeredAddress: 'No. 1 Jalan Contoh, Selangor',
+        businessAddress: 'No. 2 Jalan Contoh, Selangor',
+        state: 'Selangor',
+        headOfCompany: 'Head of company',
+        sourceRef: 'SSM profile no. 201901002101, dated 2026-10-30',
+        verificationStatus: 'verified',
+      }),
+    );
     assert.equal((result as { id: string }).id, 'co-sasa');
     const after = await asApp('co-sasa', "SELECT data->>'code' AS code, data->>'ssmNo' AS ssm FROM prima.companies WHERE id = 'co-sasa'");
     assert.equal(after.rows[0].code, before.rows[0].code);
     assert.equal(after.rows[0].ssm, '201901002101');
-    await assert.rejects(db.asUser('u-fd', (svc, user) => svc.saveRecord(user, 'company', null, 'co-sasa', {
-      name: 'Forged', ssmNo: '201901002109', state: 'Selangor', sourceRef: 'No proof', verificationStatus: 'draft',
-    })), /Not allowed/);
+    await assert.rejects(
+      db.asUser('u-fd', (svc, user) =>
+        svc.saveRecord(user, 'company', null, 'co-sasa', {
+          name: 'Forged',
+          ssmNo: '201901002109',
+          state: 'Selangor',
+          sourceRef: 'No proof',
+          verificationStatus: 'draft',
+        }),
+      ),
+      /Not allowed/,
+    );
   });
 
   it('shows nothing when no company is set', async () => {
@@ -320,7 +475,11 @@ describe('database company wall', () => {
     assert.equal(res.filter((r) => r.status === 'fulfilled').length, 1);
     const all = new Client({ connectionString: URL });
     await all.connect();
-    const n = (await all.query(`SELECT count(*)::int AS n FROM prima.audit WHERE data->>'action' = 'it.job.accept' AND data->>'entityId' = $1`, [row.job.id])).rows[0].n;
+    const n = (
+      await all.query(`SELECT count(*)::int AS n FROM prima.audit WHERE data->>'action' = 'it.job.accept' AND data->>'entityId' = $1`, [
+        row.job.id,
+      ])
+    ).rows[0].n;
     await all.end();
     assert.equal(n, 1);
   });
@@ -333,7 +492,10 @@ describe('database company wall', () => {
   });
 
   it('keeps tenders and quotations behind the company wall', async () => {
-    const res = await asApp('co-arsh', 'SELECT DISTINCT company_id FROM prima.quotations UNION SELECT DISTINCT company_id FROM prima.tenders');
+    const res = await asApp(
+      'co-arsh',
+      'SELECT DISTINCT company_id FROM prima.quotations UNION SELECT DISTINCT company_id FROM prima.tenders',
+    );
     assert.deepEqual(
       res.rows.map((r) => r.company_id),
       ['co-arsh'],
@@ -383,7 +545,9 @@ describe('database company wall', () => {
       for (const r of sites) if ((await svc.siteDetail(user, r.site.id)).patrol.canSet) north.push(r.site.id);
       return north[0];
     });
-    const saved = await db.asUser('u-rom-north', (svc, user) => svc.setPatrolInterval(user, arshCentral, { minutes: 60, note: 'Client request' }));
+    const saved = await db.asUser('u-rom-north', (svc, user) =>
+      svc.setPatrolInterval(user, arshCentral, { minutes: 60, note: 'Client request' }),
+    );
     assert.equal(saved.intervalMin, 60);
     const back = await db.asUser('u-cm-arsh', (svc, user) => svc.siteDetail(user, arshCentral));
     assert.equal(back.patrol.intervalMin, 60);
@@ -394,7 +558,9 @@ describe('database company wall', () => {
     assert.ok(board.suppliers.length > 0 && board.jobs.length > 0);
     const gap = board.cms.find((c) => c.state === 'uncovered');
     assert.ok(gap);
-    const name = board.cmsStaff.find((n) => !board.cms.some((c) => c.shift.staffName === n && c.shift.start < gap.shift.end && gap.shift.start < c.shift.end));
+    const name = board.cmsStaff.find(
+      (n) => !board.cms.some((c) => c.shift.staffName === n && c.shift.start < gap.shift.end && gap.shift.start < c.shift.end),
+    );
     const r = await db.asUser('u-pwvsb-arms-asst', (svc, user) => svc.assignCmsShift(user, gap.shift.id, name!));
     assert.equal(r.staffName, name);
     await assert.rejects(
@@ -423,7 +589,10 @@ describe('database company wall', () => {
     assert.ok(board.hours);
     const later = board.roster.flatMap((r) => r.seats).find((s) => s.state === 'later' && s.shift.staffName);
     assert.ok(later);
-    await assert.rejects(db.asUser('u-cms-head', (svc, user) => svc.releaseCmsSeat(user, later.shift.id, 'MC (mock)')), /Not allowed/);
+    await assert.rejects(
+      db.asUser('u-cms-head', (svc, user) => svc.releaseCmsSeat(user, later.shift.id, 'MC (mock)')),
+      /Not allowed/,
+    );
     const r = await db.asUser('u-pwvsb-arms', (svc, user) => svc.releaseCmsSeat(user, later.shift.id, 'MC (mock)'));
     assert.equal(r.staffName, null);
     assert.equal(r.released?.at(-1)?.reason, 'MC (mock)');
@@ -469,7 +638,10 @@ describe('database company wall', () => {
   it('runs the CMS desk and settings through the app role, with phone records behind the company wall', async () => {
     const board = await db.asUser('u-cms-head', (svc, user) => svc.cms(user));
     assert.ok(board.callbacks.length > 0 && board.extensions.length > 0);
-    const res = await asApp('co-arsh', 'SELECT DISTINCT company_id FROM prima.phone_calls UNION SELECT DISTINCT company_id FROM prima.phone_extensions');
+    const res = await asApp(
+      'co-arsh',
+      'SELECT DISTINCT company_id FROM prima.phone_calls UNION SELECT DISTINCT company_id FROM prima.phone_extensions',
+    );
     assert.deepEqual(
       res.rows.map((r) => r.company_id),
       ['co-arsh'],
@@ -490,7 +662,10 @@ describe('database company wall', () => {
   it('lets CMS watch every site and turn a real alarm into the company own case', async () => {
     const board = await db.asUser('u-cms-head', (svc, user) => svc.cms(user));
     assert.ok(board.ops.tiles.sites > 0 && board.ops.alarms.length > 0);
-    const res = await asApp('co-inas', 'SELECT DISTINCT company_id FROM prima.site_alarms UNION SELECT DISTINCT company_id FROM prima.site_systems');
+    const res = await asApp(
+      'co-inas',
+      'SELECT DISTINCT company_id FROM prima.site_alarms UNION SELECT DISTINCT company_id FROM prima.site_systems',
+    );
     assert.deepEqual(
       res.rows.map((r) => r.company_id),
       ['co-inas'],
@@ -516,7 +691,11 @@ describe('database company wall', () => {
     );
     assert.equal(r.record.byDesk, 'cms');
     await assert.rejects(
-      db.asUser('u-cms-head', (svc, user) => svc.followUpAttendance(user, { shiftId: ns.shiftId, issue: 'NO_SHOW', kind: 'EXCUSED', note: 'MC' }), morning),
+      db.asUser(
+        'u-cms-head',
+        (svc, user) => svc.followUpAttendance(user, { shiftId: ns.shiftId, issue: 'NO_SHOW', kind: 'EXCUSED', note: 'MC' }),
+        morning,
+      ),
       /Not allowed/,
     );
     const res = await asApp('co-arsh', 'SELECT DISTINCT company_id FROM prima.attendance_followups');
@@ -529,12 +708,20 @@ describe('database company wall', () => {
     const jpeg = 'data:image/jpeg;base64,' + Buffer.from('api-photo'.repeat(30)).toString('base64');
     const visit = await db.asUser('u-sv-sasa', async (svc, user) => {
       const site = await svc.siteDetail(user, user.siteIds[2]);
-      const v = await svc.startSiteVisit(user, site.site.id, { lat: site.site.lat, lng: site.site.lng, accuracyM: 5, purpose: 'Routine check' });
+      const v = await svc.startSiteVisit(user, site.site.id, {
+        lat: site.site.lat,
+        lng: site.site.lng,
+        accuracyM: 5,
+        purpose: 'Routine check',
+      });
       await svc.addVisitPhoto(user, v.id, { image: jpeg, lat: site.site.lat, lng: site.site.lng, accuracyM: 5 });
       return svc.closeSiteVisit(user, v.id, 'All in order');
     });
     assert.equal(visit.status, 'closed');
-    const res = await asApp('co-inas', 'SELECT DISTINCT company_id FROM prima.evidence_photos UNION SELECT DISTINCT company_id FROM prima.site_visits');
+    const res = await asApp(
+      'co-inas',
+      'SELECT DISTINCT company_id FROM prima.evidence_photos UNION SELECT DISTINCT company_id FROM prima.site_visits',
+    );
     assert.ok(res.rows.every((x) => x.company_id === 'co-inas'));
     const own = await asApp('co-sasa', 'SELECT count(*)::int AS n FROM prima.evidence_photos');
     assert.ok(own.rows[0].n >= 2);
@@ -708,7 +895,19 @@ describe('database company wall', () => {
     const id = np.rows[0].id as string;
     const today = await db.asUser('u-fwm-ex1', async (svc) => dateOf(svc.now()));
     const saved = await db.asUser('u-fwm-ex1', (svc, u) =>
-      svc.recordFwPaper(u, id, 'FOMEMA', { mode: 'correct', number: 'RLS-FOMEMA-1', issuedOn: addDays(today, -340), expiresOn: addDays(today, 25), reason: 'RLS test: synthetic date' }, [proof()]),
+      svc.recordFwPaper(
+        u,
+        id,
+        'FOMEMA',
+        {
+          mode: 'correct',
+          number: 'RLS-FOMEMA-1',
+          issuedOn: addDays(today, -340),
+          expiresOn: addDays(today, 25),
+          reason: 'RLS test: synthetic date',
+        },
+        [proof()],
+      ),
     );
     assert.equal(saved.source, 'prima');
     const wall = await asApp('co-arsh', 'SELECT count(*)::int AS n FROM prima.credentials WHERE id = $1', [saved.id]);
@@ -716,20 +915,45 @@ describe('database company wall', () => {
     // Another company's manager does not see it; the FWM despatch cannot record.
     const cm = await db.asUser('u-cm-arsh', (svc, u) => svc.fwmBoard(u));
     assert.ok(!cm.items.some((i) => i.credentialId === saved.id));
-    await assert.rejects(db.asUser('u-fwm-desp', (svc, u) => svc.recordFwPaper(u, id, 'FOMEMA', { mode: 'new', number: 'RLS-X', issuedOn: today, expiresOn: addDays(today, 400) }, [proof()])));
+    await assert.rejects(
+      db.asUser('u-fwm-desp', (svc, u) =>
+        svc.recordFwPaper(u, id, 'FOMEMA', { mode: 'new', number: 'RLS-X', issuedOn: today, expiresOn: addDays(today, 400) }, [proof()]),
+      ),
+    );
     // At 25 days FWM and the Chief of Staff acknowledge; the COO is not reached yet.
     await db.asUser('u-cos', (svc, u) => svc.ackFwPaper(u, saved.id, 'RLS ack'));
-    await assert.rejects(db.asUser('u-coo', (svc, u) => svc.ackFwPaper(u, saved.id, '')), /Nothing to acknowledge/);
+    await assert.rejects(
+      db.asUser('u-coo', (svc, u) => svc.ackFwPaper(u, saved.id, '')),
+      /Nothing to acknowledge/,
+    );
     const row = await asApp('co-sasa', "SELECT data->'fwAcks' AS acks FROM prima.credentials WHERE id = $1", [saved.id]);
     assert.equal(row.rows[0].acks[0].level, 'CHIEF_OF_STAFF');
     // A worker sent by the JA app is added by FWM, and Prima's recorded paper goes back to the JA app.
     await db.asUser('u-ja-sync', (svc, u) =>
-      svc.jaIngest(u, 'worker', [{ company: 'SASA', externalId: 'RLS-W-1', updatedAt: new Date().toISOString(), staffNo: 'RLS-NP-1', name: 'RLS Worker', nationality: 'Nepal', status: 'active', papers: [{ paper: 'PLKS', expiresOn: addDays(today, 60) }] }], ['SASA']),
+      svc.jaIngest(
+        u,
+        'worker',
+        [
+          {
+            company: 'SASA',
+            externalId: 'RLS-W-1',
+            updatedAt: new Date().toISOString(),
+            staffNo: 'RLS-NP-1',
+            name: 'RLS Worker',
+            nationality: 'Nepal',
+            status: 'active',
+            papers: [{ paper: 'PLKS', expiresOn: addDays(today, 60) }],
+          },
+        ],
+        ['SASA'],
+      ),
     );
     const board = await db.asUser('u-fwm-ex1', (svc, u) => svc.fwmBoard(u));
     const ja = board.alignment!.jaOnly.find((w) => w.staffNo === 'RLS-NP-1')!;
     const branch = await asApp('co-sasa', "SELECT id FROM prima.branches WHERE company_id = 'co-sasa' LIMIT 1");
-    const added = await db.asUser('u-fwm-ex1', (svc, u) => svc.addFwWorkerFromJa(u, ja.recordId, { branchId: branch.rows[0].id, hiredOn: '2024-02-01', dob: '1994-03-03' }));
+    const added = await db.asUser('u-fwm-ex1', (svc, u) =>
+      svc.addFwWorkerFromJa(u, ja.recordId, { branchId: branch.rows[0].id, hiredOn: '2024-02-01', dob: '1994-03-03' }),
+    );
     assert.equal(added.papers, 1);
     const back = await db.asUser('u-ja-sync', (svc, u) => svc.jaFwPaperChanges(u, null));
     assert.ok(back.records.some((r) => r.kind === 'paper' && r.staffNo === np.rows[0].staff && r.paper === 'FOMEMA'));
@@ -758,7 +982,13 @@ describe('database company wall', () => {
       }
     }
     const w = await db.asUser('u-it-lead', (svc, u) =>
-      svc.workTaskAdd(u, { userId: 'u-it-ex1', title: 'COO RLS work check', doneMeans: 'Output attached with the reference.', dueAt: new Date(Date.parse(svc.now()) + 2 * 86_400_000).toISOString(), priority: 'normal' }),
+      svc.workTaskAdd(u, {
+        userId: 'u-it-ex1',
+        title: 'COO RLS work check',
+        doneMeans: 'Output attached with the reference.',
+        dueAt: new Date(Date.parse(svc.now()) + 2 * 86_400_000).toISOString(),
+        priority: 'normal',
+      }),
     );
     await db.asUser('u-it-ex1', (svc, u) => svc.workTaskDone(u, w.id, { note: 'Attached', ref: 'RLS-1' }));
     await db.asUser('u-coo', (svc, u) => svc.workTaskReview(u, w.id, true, 'Seen it working on site.'));
@@ -769,7 +999,13 @@ describe('database company wall', () => {
     assert.ok(!(await db.asUser('u-it-lead', (svc, u) => svc.myWork(u))).cooNotices.some((x) => x.recId === w.id));
     // Finance is not a department the COO directly monitors: refused even with a reason.
     const f = await db.asUser('u-fin-t1-lead', (svc, u) =>
-      svc.workTaskAdd(u, { userId: 'u-fin-t1-de1', title: 'COO RLS finance check', doneMeans: 'Output attached with the reference.', dueAt: new Date(Date.parse(svc.now()) + 2 * 86_400_000).toISOString(), priority: 'normal' }),
+      svc.workTaskAdd(u, {
+        userId: 'u-fin-t1-de1',
+        title: 'COO RLS finance check',
+        doneMeans: 'Output attached with the reference.',
+        dueAt: new Date(Date.parse(svc.now()) + 2 * 86_400_000).toISOString(),
+        priority: 'normal',
+      }),
     );
     await db.asUser('u-fin-t1-de1', (svc, u) => svc.workTaskDone(u, f.id, { note: 'Attached', ref: 'RLS-2' }));
     await assert.rejects(db.asUser('u-coo', (svc, u) => svc.workTaskReview(u, f.id, true, 'Looks right from the bank file.')));
@@ -778,13 +1014,27 @@ describe('database company wall', () => {
   it('a manager moves and readjusts work with a reason on PostgreSQL; a colleague cannot (Fauzan, 2 Nov 2026)', async () => {
     const due = (svc: { now(): string }, days: number) => new Date(Date.parse(svc.now()) + days * 86_400_000).toISOString();
     const w = await db.asUser('u-it-lead', (svc, u) =>
-      svc.workTaskAdd(u, { userId: 'u-it-ex1', title: 'Rebalance RLS move check', doneMeans: 'Output attached with the reference.', dueAt: due(svc, 2), priority: 'normal' }),
+      svc.workTaskAdd(u, {
+        userId: 'u-it-ex1',
+        title: 'Rebalance RLS move check',
+        doneMeans: 'Output attached with the reference.',
+        dueAt: due(svc, 2),
+        priority: 'normal',
+      }),
     );
-    await assert.rejects(db.asUser('u-it-ex2', (svc, u) => svc.workTaskReassign(u, w.id, { expectedVersion: w.version, toUserId: 'u-it-ex2', reason: 'I will take it' })));
+    await assert.rejects(
+      db.asUser('u-it-ex2', (svc, u) =>
+        svc.workTaskReassign(u, w.id, { expectedVersion: w.version, toUserId: 'u-it-ex2', reason: 'I will take it' }),
+      ),
+    );
     // Two managers' screens loaded the same version and move at once: exactly one wins, the other is told to reload.
     const race = await Promise.allSettled([
-      db.asUser('u-it-lead', (svc, u) => svc.workTaskReassign(u, w.id, { expectedVersion: w.version, toUserId: 'u-it-ex3', reason: 'Ex1 is on site all week' })),
-      db.asUser('u-it-mgr', (svc, u) => svc.workTaskReassign(u, w.id, { expectedVersion: w.version, toUserId: 'u-it-ex4', reason: 'Ex4 has room this week' })),
+      db.asUser('u-it-lead', (svc, u) =>
+        svc.workTaskReassign(u, w.id, { expectedVersion: w.version, toUserId: 'u-it-ex3', reason: 'Ex1 is on site all week' }),
+      ),
+      db.asUser('u-it-mgr', (svc, u) =>
+        svc.workTaskReassign(u, w.id, { expectedVersion: w.version, toUserId: 'u-it-ex4', reason: 'Ex4 has room this week' }),
+      ),
     ]);
     assert.equal(race.filter((x) => x.status === 'fulfilled').length, 1, 'one move wins');
     const lost = race.find((x) => x.status === 'rejected') as PromiseRejectedResult;
@@ -792,12 +1042,20 @@ describe('database company wall', () => {
     const moved = (race.find((x) => x.status === 'fulfilled') as PromiseFulfilledResult<{ userId: string; version: string }>).value;
     assert.ok(['u-it-ex3', 'u-it-ex4'].includes(moved.userId));
     const adj = await db.asUser('u-it-lead', (svc, u) =>
-      svc.workTaskAdjust(u, w.id, { expectedVersion: moved.version, priority: 'high', dueAt: due(svc, 3), reason: 'Vendor moved the window' }),
+      svc.workTaskAdjust(u, w.id, {
+        expectedVersion: moved.version,
+        priority: 'high',
+        dueAt: due(svc, 3),
+        reason: 'Vendor moved the window',
+      }),
     );
     assert.equal(adj.priority, 'high');
     assert.equal(adj.changes?.length, 2);
     const mine = await db.asUser(moved.userId, (svc, u) => svc.myWork(u));
-    assert.ok(mine.open.some((t) => t.id === w.id), 'the new person has it');
+    assert.ok(
+      mine.open.some((t) => t.id === w.id),
+      'the new person has it',
+    );
     const advice = await db.asUser('u-it-lead', (svc, u) => svc.workRebalance(u));
     assert.deepEqual(advice.people.map((p) => p.userId).sort(), ['u-it-ex1', 'u-it-ex2', 'u-it-ex3', 'u-it-ex4']);
   });
@@ -805,8 +1063,23 @@ describe('database company wall', () => {
   it('allocates distinct task identities for concurrent same-target requests at the same timestamp under RLS', async () => {
     const fixed = new Date().toISOString();
     const due = new Date(Date.parse(fixed) + 86_400_000).toISOString();
-    const tasks = await Promise.all(Array.from({ length: 4 }, (_, i) => db.asUser('u-it-lead', (svc, u) => svc.workTaskAdd(u, { userId: 'u-it-ex1', title: `Synthetic fixed-time task ${i}`, doneMeans: 'Evidence recorded and reviewed', dueAt: due, priority: 'normal' }), () => fixed)));
-    assert.equal(new Set(tasks.map(t => t.id)).size, 4);
+    const tasks = await Promise.all(
+      Array.from({ length: 4 }, (_, i) =>
+        db.asUser(
+          'u-it-lead',
+          (svc, u) =>
+            svc.workTaskAdd(u, {
+              userId: 'u-it-ex1',
+              title: `Synthetic fixed-time task ${i}`,
+              doneMeans: 'Evidence recorded and reviewed',
+              dueAt: due,
+              priority: 'normal',
+            }),
+          () => fixed,
+        ),
+      ),
+    );
+    assert.equal(new Set(tasks.map((t) => t.id)).size, 4);
     await db.asUser('u-it-ex1', async (_svc, _user, store) => {
       for (const task of tasks) assert.equal((await store.get('workTasks', task.id))?.userId, 'u-it-ex1');
     });
@@ -816,13 +1089,21 @@ describe('database company wall', () => {
     // An explicit overdue fixture, independent of workloads added by other integrated modules.
     await db.asUser('u-it-lead', async (svc, u, store) => {
       const now = Date.parse(svc.now());
-      const task = await svc.workTaskAdd(u, { userId: 'u-it-ex1', title: 'Synthetic overdue AI quota case', doneMeans: 'Evidence recorded', dueAt: new Date(now + 86_400_000).toISOString(), priority: 'normal' });
+      const task = await svc.workTaskAdd(u, {
+        userId: 'u-it-ex1',
+        title: 'Synthetic overdue AI quota case',
+        doneMeans: 'Evidence recorded',
+        dueAt: new Date(now + 86_400_000).toISOString(),
+        priority: 'normal',
+      });
       await store.update('workTasks', task.id, { dueAt: new Date(now - 5 * 86_400_000).toISOString() });
     });
     const r = await db.asUser('u-it-mgr', (svc, u) => svc.workRebalance(u));
     assert.ok(r.advice.length > 0, 'the synthetic team has at least one case');
     const id = r.advice[0].id;
-    const asks = await Promise.allSettled(Array.from({ length: 14 }, () => db.asUser('u-it-mgr', (svc, u) => svc.workRebalanceAiCase(u, id))));
+    const asks = await Promise.allSettled(
+      Array.from({ length: 14 }, () => db.asUser('u-it-mgr', (svc, u) => svc.workRebalanceAiCase(u, id))),
+    );
     assert.equal(asks.filter((x) => x.status === 'fulfilled').length, 10, 'exactly the daily cap gets through');
     for (const x of asks) if (x.status === 'rejected') assert.match(String(x.reason?.message), /10 times today/);
   });
@@ -830,7 +1111,15 @@ describe('database company wall', () => {
   it('serializes competing COO decisions, repeated acknowledgements and a notice arriving during one', async () => {
     const due = (svc: { now(): string }) => new Date(Date.parse(svc.now()) + 2 * 86_400_000).toISOString();
     const finished = async (title: string) => {
-      const w = await db.asUser('u-it-lead', (svc, u) => svc.workTaskAdd(u, { userId: 'u-it-ex2', title, doneMeans: 'Output attached with the reference.', dueAt: due(svc), priority: 'normal' }));
+      const w = await db.asUser('u-it-lead', (svc, u) =>
+        svc.workTaskAdd(u, {
+          userId: 'u-it-ex2',
+          title,
+          doneMeans: 'Output attached with the reference.',
+          dueAt: due(svc),
+          priority: 'normal',
+        }),
+      );
       await db.asUser('u-it-ex2', (svc, u) => svc.workTaskDone(u, w.id, { note: 'Attached', ref: 'RLS-C' }));
       return w;
     };
@@ -878,8 +1167,13 @@ describe('database company wall', () => {
     assert.deepEqual(cn.find((x) => x.id !== c1)!.seen, []);
     assert.equal((await row(c.id)).status, 'accepted');
     // 4. FWM: the COO and FWM decide one OM task at the same moment: exactly one lands.
-    const np = await asApp('co-sasa', "SELECT id FROM prima.people WHERE company_id = 'co-sasa' AND data->>'nationality' = 'NP' AND data->>'role' = 'guard' LIMIT 1");
-    const t = await db.asUser('u-fwm-ex1', (svc, u) => svc.createFwmTask(u, np.rows[0].id, { kind: 'JIM', what: 'COO RLS race FWM', place: 'Shah Alam', dueOn: dateOf(svc.now()) }));
+    const np = await asApp(
+      'co-sasa',
+      "SELECT id FROM prima.people WHERE company_id = 'co-sasa' AND data->>'nationality' = 'NP' AND data->>'role' = 'guard' LIMIT 1",
+    );
+    const t = await db.asUser('u-fwm-ex1', (svc, u) =>
+      svc.createFwmTask(u, np.rows[0].id, { kind: 'JIM', what: 'COO RLS race FWM', place: 'Shah Alam', dueOn: dateOf(svc.now()) }),
+    );
     if (t.omUserId) {
       await db.asUser(t.omUserId, (svc, u) => svc.doneFwmTask(u, t.id, 'Done', [proof()]));
       const both = await Promise.allSettled([
@@ -887,7 +1181,10 @@ describe('database company wall', () => {
         db.asUser('u-fwm-ex2', (svc, u) => svc.reviewFwmTask(u, t.id, false, 'The slip is not stamped.')),
       ]);
       assert.equal(both.filter((r) => r.status === 'fulfilled').length, 1);
-      assert.match(String((both.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason?.message), /Only a task reported done/);
+      assert.match(
+        String((both.find((r) => r.status === 'rejected') as PromiseRejectedResult).reason?.message),
+        /Only a task reported done/,
+      );
     }
   });
 
@@ -946,7 +1243,8 @@ describe('database company wall', () => {
 });
 
 describe('HR rollout switch (HR Phase 3, Fauzan 1 Nov 2026)', () => {
-  const u = (o: Record<string, unknown>) => ({ id: 'x', name: 'X', title: 'X', role: 'pwvsb_officer', companyIds: [], siteIds: [], ...o }) as never;
+  const u = (o: Record<string, unknown>) =>
+    ({ id: 'x', name: 'X', title: 'X', role: 'pwvsb_officer', companyIds: [], siteIds: [], ...o }) as never;
   it('admits the Chief of Staff, Deputy and Vice Chairman only when HR_ROLLOUT=true, and leaves the IT pilot as it was', () => {
     const cos = u({ leadership: 'cos', department: 'chief_of_staff' });
     const vc = u({ leadership: 'vice_chairman' });
@@ -1002,7 +1300,17 @@ describe('Microsoft sign-in links to one staff record', () => {
   function token(oid: string, aud = `api://${API}`) {
     const now = Math.floor(Date.now() / 1000);
     const head = b64({ alg: 'RS256', kid: 'k1' });
-    const body = b64({ ver: '2.0', iss: `https://login.microsoftonline.com/${TENANT}/v2.0`, aud, azp: SPA, tid: TENANT, oid, scp: 'access_as_user', nbf: now - 60, exp: now + 3600 });
+    const body = b64({
+      ver: '2.0',
+      iss: `https://login.microsoftonline.com/${TENANT}/v2.0`,
+      aud,
+      azp: SPA,
+      tid: TENANT,
+      oid,
+      scp: 'access_as_user',
+      nbf: now - 60,
+      exp: now + 3600,
+    });
     return `${head}.${body}.${createSign('RSA-SHA256').update(`${head}.${body}`).sign(pair.privateKey).toString('base64url')}`;
   }
   function ctx(authorization?: string) {
@@ -1067,7 +1375,10 @@ describe('Microsoft sign-in links to one staff record', () => {
   });
 
   it('refuses an unlinked account and names its ID for IT', async () => {
-    await assert.rejects(guard.canActivate(ctx(`Bearer ${token('0a0a0a0a-0000-4000-8000-0000000000ff')}`).c), /Ask IT to link account ID 0a0a0a0a-0000-4000-8000-0000000000ff/);
+    await assert.rejects(
+      guard.canActivate(ctx(`Bearer ${token('0a0a0a0a-0000-4000-8000-0000000000ff')}`).c),
+      /Ask IT to link account ID 0a0a0a0a-0000-4000-8000-0000000000ff/,
+    );
   });
 
   it('refuses a linked account outside the pilot', async () => {
@@ -1093,8 +1404,18 @@ describe('Microsoft sign-in links to one staff record', () => {
         method: 'POST',
         originalUrl: over.url ?? '/api/me',
         rawBody: Buffer.from('{"a":1}'),
-        headers: { 'x-office-ts': ts, 'x-office-user': call.user, 'x-office-via': call.via, 'x-office-signature': sig } as Record<string, string>,
-      } as { method: string; originalUrl: string; rawBody: Buffer; headers: Record<string, string>; userId?: string; office?: { via: string } };
+        headers: { 'x-office-ts': ts, 'x-office-user': call.user, 'x-office-via': call.via, 'x-office-signature': sig } as Record<
+          string,
+          string
+        >,
+      } as {
+        method: string;
+        originalUrl: string;
+        rawBody: Buffer;
+        headers: Record<string, string>;
+        userId?: string;
+        office?: { via: string };
+      };
       return { req, c: { switchToHttp: () => ({ getRequest: () => req }) } as unknown as ExecutionContext };
     };
     try {
@@ -1106,7 +1427,10 @@ describe('Microsoft sign-in links to one staff record', () => {
       await assert.rejects(guard.canActivate(office({ secret: 'x'.repeat(40) }).c), /Open Prima from the office again/);
       await assert.rejects(guard.canActivate(office({ body: '{"a":2}' }).c), /Open Prima from the office again/);
       await assert.rejects(guard.canActivate(office({ url: '/api/payroll' }).c), /Open Prima from the office again/);
-      await assert.rejects(guard.canActivate(office({ ts: new Date(Date.now() - 6 * 60_000).toISOString() }).c), /Open Prima from the office again/);
+      await assert.rejects(
+        guard.canActivate(office({ ts: new Date(Date.now() - 6 * 60_000).toISOString() }).c),
+        /Open Prima from the office again/,
+      );
       await assert.rejects(guard.canActivate(office({ via: 'root' }).c), /Open Prima from the office again/);
       // The office itself (no person) never opens a screen or a record.
       await assert.rejects(guard.canActivate(office({ user: '', via: 'system' }).c), /Open Prima from the office again/);
@@ -1132,7 +1456,10 @@ describe('Microsoft sign-in links to one staff record', () => {
       sys.req.rawBody = Buffer.alloc(0);
       const ts = new Date().toISOString();
       sys.req.headers['x-office-ts'] = ts;
-      sys.req.headers['x-office-signature'] = officeSign(SECRET, officePayload(ts, 'GET', '/api/office/staff', { user: '', via: 'system' }, ''));
+      sys.req.headers['x-office-signature'] = officeSign(
+        SECRET,
+        officePayload(ts, 'GET', '/api/office/staff', { user: '', via: 'system' }, ''),
+      );
       assert.equal(new OfficeSystemGuard().canActivate(sys.c), true);
       assert.throws(() => new OfficeSystemGuard().canActivate(office().c), /Only the Agentic Office/);
       const staff = await new OfficeController(db).staff();
@@ -1169,4 +1496,3 @@ describe('Microsoft sign-in links to one staff record', () => {
     assert.equal(req.userId, 'u-fauzan');
   });
 });
-

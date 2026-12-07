@@ -28,7 +28,11 @@ export const HR_LEGAL_POINTS: HrLegalPoint[] = [
     title: 'Staff privacy notice and consent screen removed',
     issue:
       'The in-app privacy notice and consent step for staff was removed at the CEO’s request (1086117). Staff details, clock-in photos and locations are kept without an in-app notice. It is not restored automatically; the directors decide how notice is given.',
-    sources: ['Personal Data Protection Act 2010 s.6 (consent) and s.7 (notice and choice)', 'PDPA (Amendment) Act 2024', 'docs/HR_PHASE3.md, Fauzan’s answers on the HR gaps doc'],
+    sources: [
+      'Personal Data Protection Act 2010 s.6 (consent) and s.7 (notice and choice)',
+      'PDPA (Amendment) Act 2024',
+      'docs/HR_PHASE3.md, Fauzan’s answers on the HR gaps doc',
+    ],
     affects: 'clock_locations',
   },
   {
@@ -37,14 +41,19 @@ export const HR_LEGAL_POINTS: HrLegalPoint[] = [
     title: 'Face data for clock in',
     issue:
       'Registered faces (128 numbers and a photo) are kept for staff clock in. Face data is biometric. The directors confirm the basis and how staff are told, and whether a photo-only clock in stays available.',
-    sources: ['PDPA (Amendment) Act 2024: biometric data as sensitive personal data', 'PDPA 2010 s.40 (sensitive personal data)', 'prima.staff_faces'],
+    sources: [
+      'PDPA (Amendment) Act 2024: biometric data as sensitive personal data',
+      'PDPA 2010 s.40 (sensitive personal data)',
+      'prima.staff_faces',
+    ],
     affects: 'faces',
   },
   {
     id: 'face-retention',
     area: 'retention',
     title: 'Faces of staff who have left',
-    issue: 'There is no deletion date yet for the face of a staff member who has left. The directors set how long it is kept after the last day.',
+    issue:
+      'There is no deletion date yet for the face of a staff member who has left. The directors set how long it is kept after the last day.',
     sources: ['PDPA 2010 s.10 (retention principle)', 'prima.staff_faces'],
     affects: 'faces_of_leavers',
   },
@@ -54,7 +63,11 @@ export const HR_LEGAL_POINTS: HrLegalPoint[] = [
     title: 'Full IC and salary account of leavers',
     issue:
       'Full IC and salary account numbers of staff who left are kept behind the HR wall with no deletion date. The employee register needs six years after leaving; the directors set the retention period and who removes them.',
-    sources: ['PDPA 2010 s.10 (retention principle)', 'Employment Regulations 1957 (register of employees kept six years)', 'prima.staff_ids, prima.staff_accounts'],
+    sources: [
+      'PDPA 2010 s.10 (retention principle)',
+      'Employment Regulations 1957 (register of employees kept six years)',
+      'prima.staff_ids, prima.staff_accounts',
+    ],
     affects: 'leavers_numbers',
   },
   {
@@ -63,7 +76,11 @@ export const HR_LEGAL_POINTS: HrLegalPoint[] = [
     title: 'Guards’ full numbers received from the JA app',
     issue:
       'Each licensed company employs its own guards. Their full IC and salary account now come from the JA app to PWVSB HR (slice 3G). The directors confirm the basis for each company passing them to PWVSB HR.',
-    sources: ['PDPA 2010 s.8 (disclosure principle)', 'Management agreements between PWVSB and each company (masterplan V8)', 'docs/JA_GUARD_FEED.md'],
+    sources: [
+      'PDPA 2010 s.8 (disclosure principle)',
+      'Management agreements between PWVSB and each company (masterplan V8)',
+      'docs/JA_GUARD_FEED.md',
+    ],
     affects: 'guard_numbers',
   },
 ];

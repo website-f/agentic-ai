@@ -1,24 +1,57 @@
-import {workflowMetricProblems} from './it-workflow-metrics-readiness';
-import {cleanupSchemaProblems} from './it-cleanup-readiness';
-import type {CleanupKind, ActAudit, CompanyItRentals, PostChange, GateEntry} from '@prima/core';
-import {procurementProblems} from './procurement-readiness';
-import {rentalCorrectionProblems} from './rental-correction-readiness';
+import { workflowMetricProblems } from './it-workflow-metrics-readiness';
+import { cleanupSchemaProblems } from './it-cleanup-readiness';
+import type { CleanupKind, ActAudit, CompanyItRentals, PostChange, GateEntry } from '@prima/core';
+import { procurementProblems } from './procurement-readiness';
+import { rentalCorrectionProblems } from './rental-correction-readiness';
 import { randomUUID } from 'node:crypto';
 import { hrItProblems } from './hr-it-readiness';
 import { itOperationsProblems } from './it-operations-readiness';
 import { itManualProblems } from './it-manual-readiness';
 import { amExtrasInstalled } from './am-extras-readiness';
 import { cleaningOpsInstalled } from './cleaning-ops-readiness';
-import { ITEM_TABLE_NAMES, ITEM_V2_TABLE_NAMES, itemRegisterInstalled, itemRegisterProblems, itemRegisterV2Installed, itemRegisterV2Problems } from './item-register-readiness';
+import {
+  ITEM_TABLE_NAMES,
+  ITEM_V2_TABLE_NAMES,
+  itemRegisterInstalled,
+  itemRegisterProblems,
+  itemRegisterV2Installed,
+  itemRegisterV2Problems,
+} from './item-register-readiness';
 import { REMOVABLE_TABLES, LINK_SKIP_TABLES } from '@prima/core';
-import { GENESIS_HASH, RefusedAfterSave, chainEntry, type AuditBody, type AuditEntry, type Filter, type Id, type Range, type Row, type Store, type SpeakUpWall, type TableName, type ItTicket, type GroupHistoryLookupRow, type GroupPersonNotes, type RehireStatus, BadRequest } from '@prima/core';
+import {
+  GENESIS_HASH,
+  RefusedAfterSave,
+  chainEntry,
+  type AuditBody,
+  type AuditEntry,
+  type Filter,
+  type Id,
+  type Range,
+  type Row,
+  type Store,
+  type SpeakUpWall,
+  type TableName,
+  type ItTicket,
+  type GroupHistoryLookupRow,
+  type GroupPersonNotes,
+  type RehireStatus,
+  BadRequest,
+} from '@prima/core';
 import type { PoolClient } from 'pg';
 
 /**
  * Tables from a proposed module (db/modules) that a database may not have yet. Reading one that is missing says so in
  * words instead of failing as a server error, and never reads as an empty (all clear) register.
  */
-const ROSTER_TABLES = ['siteCoverage', 'rosterVersions', 'rosterDays', 'attendanceBreaks', 'rosterEvidence', 'guardAllowances', 'lumpSumAgreements'] as const;
+const ROSTER_TABLES = [
+  'siteCoverage',
+  'rosterVersions',
+  'rosterDays',
+  'attendanceBreaks',
+  'rosterEvidence',
+  'guardAllowances',
+  'lumpSumAgreements',
+] as const;
 const ROSTER_MISSING = 'The guard roster is not switched on yet. Ask IT (module guard-roster-v1).';
 const MODULE_TABLES: Partial<Record<TableName, string>> = {
   // P88 (office): every table of the new upstream modules says so in words until the CEO approves installing it.
@@ -54,11 +87,12 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   postNotes: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
   postSectors: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
   postPlans: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
+  postCustoms: 'Adding posts is not switched on yet. Ask IT (module custom-posts-v1, after staff-posts-v1).',
   coachSigns: 'Train my team is not switched on yet. Ask IT (module team-training-v1).',
   leadTracks: 'Train my team is not switched on yet. Ask IT (module team-training-v1).',
   postHandovers: 'Train my team is not switched on yet. Ask IT (module team-training-v1).',
   archiveFiles: 'The data and file manager is not switched on yet. Ask IT (module archive-v1).',
-  assistantMemory: 'The agent\'s skill library is not switched on yet. Ask IT (module assistant-v1).',
+  assistantMemory: "The agent's skill library is not switched on yet. Ask IT (module assistant-v1).",
   fwMoves: 'Hostel moves are not switched on yet. Ask IT (module fw-moves-v1).',
   hostelNeeds: 'Hostel needs are not switched on yet. Ask IT (module fw-moves-v1).',
   hostelRecs: 'Hostel inventory and checks are not switched on yet. Ask IT (module fw-moves-v1).',
@@ -155,389 +189,404 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
 
 // Exported for the per-request read snapshots (read-cache.ts, P83).
 export const TABLE: Record<TableName, string> = {
-itMetricStreams:'prima.it_metric_streams',
-itMetricReceipts:'prima.it_metric_receipts',
-itMetricTargets:'prima.it_metric_targets',
-itMetricCalendars:'prima.it_metric_calendars',
-arishaDrafts: 'prima.arisha_drafts',
-itemSkus: 'prima.item_skus',
-physicalItems: 'prima.item_units',
-itemLots: 'prima.item_lots',
-itemEvents: 'prima.item_events',
-itemMovements: 'prima.item_movements',
-itemCases: 'prima.item_cases',
-itemCounts: 'prima.item_counts',
-itemSyncJobs: 'prima.item_sync_jobs',
-itemRequests: 'prima.item_requests',
-itemSettings: 'prima.item_settings',
-itemDocs: 'prima.item_docs',
-uniformRecords: 'prima.item_uniform_records',
-itemLabelPrints: 'prima.item_label_prints',
-itemSqlBooks: 'prima.item_sql_books',
-itemSyncBatches: 'prima.item_sync_batches',
-itemSqlSnapshots: 'prima.item_sql_snapshots',
-itemCounters: 'prima.item_counters',
-itemScanDenials: 'prima.item_scan_denials',
-itImportReviews: 'prima.it_import_reviews',
-companies: 'prima.companies',
-branches: 'prima.branches',
-sites: 'prima.sites',
-posts: 'prima.posts',
-people: 'prima.people',
-credentials: 'prima.credentials',
-licences: 'prima.licences',
-shifts: 'prima.shifts',
-attendance: 'prima.attendance',
-cases: 'prima.cases',
-checkpoints: 'prima.checkpoints',
-scans: 'prima.scans',
-tenders: 'prima.tenders',
-quotations: 'prima.quotations',
-vaults: 'prima.vaults',
-firearms: 'prima.firearms',
-armsMovements: 'prima.arms_movements',
-armedJobs: 'prima.armed_jobs',
-cmsShifts: 'prima.cms_shifts',
-cmsStaff: 'prima.cms_staff',
-cmsSettings: 'prima.cms_settings',
-tenderProtocols: 'prima.tender_protocols',
-reportDefs: 'prima.report_defs',
-reportSubmissions: 'prima.report_submissions',
-tenderGroups: 'prima.tender_groups',
-meetings: 'prima.meetings',
-staffClocks: 'prima.staff_clocks',
-locationPings: 'prima.location_pings',
-remoteArrangements: 'prima.remote_arrangements',
-remoteDays: 'prima.remote_days',
-workTasks: 'prima.work_tasks',
-workCheckIns: 'prima.work_check_ins',
-helpRequests: 'prima.help_requests',
-oneOnOnes: 'prima.one_on_ones',
-playbookSignoffs: 'prima.playbook_signoffs',
-branchChecks: 'prima.branch_checks',
-branchVisits: 'prima.branch_visits',
-phoneExtensions: 'prima.phone_extensions',
-phoneCalls: 'prima.phone_calls',
-siteSystems: 'prima.site_systems',
-siteAlarms: 'prima.site_alarms',
-siteDispatches: 'prima.site_dispatches',
-postLogs: 'prima.post_logs',
-siteVehicles: 'prima.site_vehicles',
-gateEntries: 'prima.gate_entries',
-siteNeedsReviews: 'prima.site_needs_reviews',
-siteTasks: 'prima.site_tasks',
-siteTaskLogs: 'prima.site_task_logs',
-clientCodes: 'prima.client_codes',
-clientCodeChecks: 'prima.client_code_checks',
-clientInspections: 'prima.client_inspections',
-selfAudits: 'prima.self_audits',
-sqlPostings: 'prima.sql_postings',
-guardPayPreparers: 'prima.guard_pay_preparers',
-sitePnlEntries: 'prima.site_pnl_entries',
-sitePnlCloses: 'prima.site_pnl_closes',
-siteTeamMarks: 'prima.site_team_marks',
-sqlPostingExceptions: 'prima.sql_posting_exceptions',
-rbaTraceReviews: 'prima.rba_trace_reviews',
-ethicsDeclarations: 'prima.ethics_declarations',
-rbaCommittees: 'prima.rba_committees',
-rbaCommitteeRosters: 'prima.rba_committee_rosters',
-evidenceVideos: 'prima.evidence_videos',
-attendanceFollowUps: 'prima.attendance_followups',
-evidencePhotos: 'prima.evidence_photos',
-evidenceDocs: 'prima.evidence_docs',
-leaveRequests: 'prima.leave_requests',
-socsoClaims: 'prima.socso_claims',
-fwRenewals: 'prima.fw_renewals',
-fwmTasks: 'prima.fwm_tasks',
-hostels: 'prima.hostels',
-hostelStays: 'prima.hostel_stays',
-hostelBills: 'prima.hostel_bills',
-utilityCharges: 'prima.utility_charges',
-staffClaims: 'prima.staff_claims',
-tripApprovals: 'prima.trip_approvals',
-staffPayRuns: 'prima.staff_pay_runs',
-finStatus: 'prima.fin_status',
-finPayments: 'prima.fin_payments',
-contracts: 'prima.contracts',
-branchSettlements: 'prima.branch_settlements',
-branchActions: 'prima.branch_actions',
-corpProfiles: 'prima.corp_profiles',
-creditLoans: 'prima.credit_loans',
-creditDefaults: 'prima.credit_defaults',
-purSuppliers: 'prima.pur_suppliers',
-purRequests: 'prima.pur_requests',
-stockItems: 'prima.stock_items',
-stockIssues: 'prima.stock_issues',
-stockRequests: 'prima.stock_requests',
-govMandates: 'prima.gov_mandates',
-grcObligations: 'prima.grc_obligations',
-whistleReports: 'prima.whistle_reports',
-giftEntries: 'prima.gift_entries',
-oshAssessments: 'prima.osh_assessments',
-corpAudits: 'prima.corp_audits',
-salesLeads: 'prima.sales_leads',
-legalMatters: 'prima.legal_matters',
-corpFilings: 'prima.corp_filings',
-corpChanges: 'prima.corp_changes',
-itPurchases: 'prima.it_purchases',
-webCompanies: 'prima.web_companies',
-webDomains: 'prima.web_domains',
-webSites: 'prima.web_sites',
-webReviews: 'prima.web_reviews',
-webChecks: 'prima.web_checks',
-webIssues: 'prima.web_issues',
-webDnsChanges: 'prima.web_dns_changes',
-webNotices: 'prima.web_notices',
-webSettings: 'prima.web_settings',
-itAssets: 'prima.it_assets',
-itDomains: 'prima.it_domains',
-payChanges: 'prima.pay_changes',
-itTickets: 'prima.it_tickets',
-itOnboarding: 'prima.it_onboarding',
-itTenderTasks: 'prima.it_tender_tasks',
-itJobs: 'prima.it_jobs',
-itRentalBills: 'prima.it_rental_bills',
-itRentalCorrectionRequests:'prima.it_rental_correction_requests',
-itRentalCorrectionReviews:'prima.it_rental_correction_reviews',
-itRentalReplacements:'prima.it_rental_replacements',
-itRentalReplacementPayments:'prima.it_rental_replacement_payments',
-itRentalCorrectionReceipts:'prima.it_rental_correction_receipts',
-itRentalRates: 'prima.it_rental_rates',
-itAssetInspections: 'prima.it_asset_inspections',
-itOperationalReceipts: 'prima.it_operational_receipts',
-itPurchaseFinanceAuthorities:'prima.it_purchase_finance_authorities',
-itProcurementPackets:'prima.it_procurement_packets',
-itProcurementReceipts:'prima.it_procurement_receipts',
-itCleanupNominations:'prima.it_cleanup_nominations',
-itCleanupArchives:'prima.it_cleanup_archives',
-itCleanupReceipts:'prima.it_cleanup_receipts',
-itCleanupPlanBindings:'prima.it_cleanup_plan_bindings',
-hrItRequests:'prima.hr_it_requests',
-hrItApprovals:'prima.hr_it_approvals',
-hrItDelegations:'prima.hr_it_delegations',
-hrItAuthorityMappings:'prima.hr_it_authority_mappings',
-hrItReceipts:'prima.hr_it_receipts',
-confidentialityAcks: 'prima.confidentiality_acks',
-itAccounts: 'prima.it_accounts',
-itAccessRequests: 'prima.it_access_requests',
-itCodeHolders: 'prima.it_code_holders',
-itSettings: 'prima.it_settings',
-payFormulas: 'prima.pay_formulas',
-payFormulaUses: 'prima.pay_formula_uses',
-siteHoursApprovals: 'prima.site_hours_approvals',
-publicHolidayLists: 'prima.public_holiday_lists',
-guardPayRuns: 'prima.guard_pay_runs',
-guardPayAdvances: 'prima.guard_pay_advances',
-guardLoans: 'prima.guard_loans',
-statutoryVersions: 'prima.statutory_versions',
-payLawVersions: 'prima.pay_law_versions',
-itManualReceipts: 'prima.it_manual_receipts',
-claimRates: 'prima.claim_rates',
-memos: 'prima.memos',
-pdpaCases: 'prima.pdpa_cases',
-pdpaDpos: 'prima.pdpa_dpos',
-pdpaRequests: 'prima.pdpa_requests',
-bcmSystems: 'prima.bcm_systems',
-bcmDrills: 'prima.bcm_drills',
-amDepnPostings: 'prima.am_depn_postings',
-staffIds: 'prima.staff_ids',
-staffAccounts: 'prima.staff_accounts',
-staffFaces: 'prima.staff_faces',
-publicHolidays: 'prima.public_holidays',
-allowanceTypes: 'prima.allowance_types',
-flexRequests: 'prima.flex_requests',
-vacancies: 'prima.vacancies',
-staffMovements: 'prima.staff_movements',
-// P81: staff check-in by place (checkin.ts).
-checkinPlaces: 'prima.checkin_places',
-checkinRules: 'prima.checkin_rules',
-checkinSettings: 'prima.checkin_settings',
-checkinEvents: 'prima.checkin_events',
-ownerTestCheckins: 'prima.owner_test_checkins',
-clockSnaps: 'prima.clock_snaps',
-loginHandovers: 'prima.login_handovers',
-hrFilings: 'prima.hr_filings',
-hrCases: 'prima.hr_cases',
-applicants: 'prima.applicants',
-officeOsh: 'prima.office_osh',
-staffTraining: 'prima.staff_training',
-staffAppraisals: 'prima.staff_appraisals',
-hrPolicies: 'prima.hr_policies',
-staffOvertime: 'prima.staff_overtime',
-hrLegalChecks: 'prima.hr_legal_checks',
-policyAcks: 'prima.policy_acks',
-doorEvents: 'prima.door_events',
-actFindings: 'prima.act_findings',
-actAudits: 'prima.act_audits',
-actImprovements: 'prima.act_improvements',
-vehicles: 'prima.vehicles',
-products: 'prima.products',
-clientAccounts: 'prima.client_accounts',
-expenseRequests: 'prima.expense_requests',
-jaRecords: 'prima.ja_records',
-jaSyncs: 'prima.ja_syncs',
-amUnits: 'prima.am_units',
-amWorkOrders: 'prima.am_work_orders',
-amAssets: 'prima.am_assets',
-amProperties: 'prima.am_properties',
-vehicleRequests: 'prima.vehicle_requests',
-siteVisits: 'prima.site_visits',
-armsSuppliers: 'prima.arms_suppliers',
-supplierItems: 'prima.supplier_items',
-dealerLicences: 'prima.dealer_licences',
-vaultEvents: 'prima.vault_events',
-ammoStocks: 'prima.ammo_stocks',
-armsAgreements: 'prima.arms_agreements',
-armsRequests: 'prima.arms_requests',
-insurancePolicies: 'prima.insurance_policies',
-insuranceClaims: 'prima.insurance_claims',
-insuranceGuarantees: 'prima.insurance_guarantees',
-vaultWatches: 'prima.vault_watches',
-users: 'prima.users',
-grants: 'prima.grants',
-audit: 'prima.audit',
-offlineLeases: 'prima.offline_leases',
-offlineOps: 'prima.offline_ops',
-panelFirms: 'prima.panel_firms',
-delegations: 'prima.delegations',
-criticalRoles: 'prima.critical_roles',
-legalHolds: 'prima.legal_holds',
-legalHoldVersions: 'prima.legal_hold_versions',
-orgEvents:'prima.org_events',
-// P81: past attendance from the InfoTech monthly PDF reports.
-attendanceImports: 'prima.attendance_imports',
-attendanceDays: 'prima.attendance_days',
-attendanceMatches: 'prima.attendance_matches',
-orgTasks:'prima.org_tasks',
-orgNotices:'prima.org_notices',
-orgImports:'prima.org_imports',
-orgImportOks:'prima.org_import_oks',
-problemReports:'prima.problem_reports',
-orgLines:'prima.org_lines',
-orgUnits:'prima.org_units',
-accountRequests:'prima.account_requests',
-postChanges:'prima.post_changes',
-postNotes:'prima.post_notes',
-postSectors:'prima.post_sectors',
-postPlans:'prima.post_plans',
-coachSigns:'prima.coach_signs',
-leadTracks:'prima.lead_tracks',
-postHandovers:'prima.post_handovers',
-archiveFiles:'prima.archive_files',assistantMemory:'prima.assistant_memory',
-sharedLogins:'prima.shared_logins',
-sharedLoginKinds:'prima.shared_login_kinds',
-requestTypeSwitches:'prima.request_type_switches',
-hrLists:'prima.hr_lists',
-cosCover:'prima.cos_cover',
-consentGates:'prima.consent_gates',
-pdpaInbox:'prima.pdpa_inbox',
-pdpaPurgeOks:'prima.pdpa_purge_oks',
-fwMoves:'prima.fw_moves',
-hostelNeeds:'prima.hostel_needs',
-hostelRecs:'prima.hostel_recs',
-stayRequests:'prima.stay_requests',
-ssRecs:'prima.short_stay_recs',
-itPolicyRecs:'prima.it_policy_recs', armsPolicyRecs:'prima.arms_policy_recs', officeAmRecs:'prima.office_am_recs', kdnRecs:'prima.kdn_recs', toolboxRecs:'prima.toolbox_recs', inventoryRecs:'prima.inventory_recs', amRentalRecs:'prima.am_rental_recs', groupMonthRecs:'prima.group_month_recs', dutyRegisterRecs:'prima.duty_register_recs', clockFiles:'prima.clock_files', clockNumbers:'prima.clock_numbers', fwGapRecs:'prima.fw_gap_recs', fwMedicalClaims:'prima.fw_medical_claims', integrityRecs:'prima.integrity_recs',
-companyDesks: 'prima.company_desks',
-companyRunLinks: 'prima.company_run_links',
-fwWelfareChecks: 'prima.fw_welfare_checks',
-fwPlacements: 'prima.fw_placements',
-fwPlacementHosts: 'prima.fw_placement_hosts',
-fwCostRates: 'prima.fw_cost_rates',
-fwCostCharges: 'prima.fw_cost_charges',
-timeSlips: 'prima.time_slips',
-staffOtClaims: 'prima.staff_ot_claims',
-payReviews: 'prima.pay_reviews',
-actingHeads: 'prima.acting_heads',
-siteKeys: 'prima.site_keys',
-locationHolds: 'prima.location_holds',
-companyJobPages: 'prima.company_job_pages',
-creditTemplates: 'prima.credit_templates',
-siteRunbooks: 'prima.site_runbooks',
-gateOpenConsents: 'prima.gate_open_consents',
-gateOpenRequests: 'prima.gate_open_requests',
-dutyMarks: 'prima.duty_marks',
-webSessions: 'prima.web_sessions',
-signInChecks: 'prima.sign_in_checks',
-siteDeviceLinks: 'prima.site_device_links',
-primaHomeInbox: 'prima.primahome_inbox',
-primaHomeOutbox: 'prima.primahome_outbox',
-primaHomeLinkState: 'prima.primahome_link_state',
-primaHomeSites: 'prima.primahome_sites',
-homeParcelEvents: 'prima.home_parcel_events',
-homeEstateEvents: 'prima.home_estate_events',
-homePanics: 'prima.home_panics',
-homeDeviceSeen: 'prima.home_device_seen',
-homeFigures: 'prima.home_figures',
-homeReports: 'prima.home_reports',
-cmsClips: 'prima.cms_clips',
-cmsClipParts: 'prima.cms_clip_parts',
-guardDuressPins: 'prima.guard_duress_pins',
-gateRefusals: 'prima.gate_refusals',
-gateInsideChecks: 'prima.gate_inside_checks',
-gateKeepSettings: 'prima.gate_keep_settings',
-gateSiteSettings: 'prima.gate_site_settings',
-gateChecks: 'prima.gate_checks',
-archiveKeep: 'prima.archive_keep',
-lostItems: 'prima.lost_items',
-mandatoryLeave: 'prima.mandatory_leave',
-warrantyClaims: 'prima.warranty_claims',
-companyPapers: 'prima.company_papers',
-autoReports: 'prima.auto_reports',
-autoReportLayouts: 'prima.auto_report_layouts',
-fleetRecords: 'prima.fleet_records',
-timeSlipSettings: 'prima.time_slip_settings',
-siteCoverage: 'prima.site_coverage',
-rosterVersions: 'prima.roster_versions',
-rosterDays: 'prima.roster_days',
-attendanceBreaks: 'prima.attendance_breaks',
-rosterEvidence: 'prima.roster_evidence',
-guardAllowances: 'prima.guard_allowances',
-lumpSumAgreements: 'prima.lump_sum_agreements',
-staffDirectory: 'prima.staff_directory',
-staffDirectoryBatches: 'prima.staff_directory_batches',
-cleaningSites: 'prima.cleaning_sites',
-cleaningDays: 'prima.cleaning_days',
-cleaningStock: 'prima.cleaning_stock',
-siteKits: 'prima.site_kits',
-dutyPlans: 'prima.duty_plans',
-guardTerms: 'prima.guard_terms',
-personLinks: 'prima.person_links',
-groupPeople: 'prima.group_people',
-groupPersonNotes: 'prima.group_person_notes',
-hireChecks: 'prima.hire_checks',
-tenderOpportunities: 'prima.tender_opportunities',
-tenderSources: 'prima.tender_sources',
-regRelatedParties: 'prima.reg_related_parties',
-regInterests: 'prima.reg_interests',
-regCommittees: 'prima.reg_committees',
-regRisks: 'prima.reg_risks',
-regSettings: 'prima.reg_settings',
-siteSurveys: 'prima.site_surveys',
-siteSurveyPhotos: 'prima.site_survey_photos',
-pdpaRegister: 'prima.pdpa_register',
-pdpaConsents: 'prima.pdpa_consents',
-pdpaSettings: 'prima.pdpa_settings',
-qmsRequirements: 'prima.qms_requirements',
-qmsEntries: 'prima.qms_entries',
-qmsFoundation: 'prima.qms_foundation',
-compProfiles: 'prima.comp_profiles',
-compAssessments: 'prima.comp_assessments',
-fwStatCharges: 'prima.fw_stat_charges',
-hrScreenings: 'prima.hr_screenings',
-amContractors: 'prima.am_contractors',
-amLettings: 'prima.am_lettings',
-amMeters: 'prima.am_meters',
-amBookings: 'prima.am_bookings',
-amHarvests: 'prima.am_harvests',
-amPmPlans: 'prima.am_pm_plans',
-guardPhones: 'prima.guard_phones',
-guardPhoneSessions: 'prima.guard_phone_sessions',
-guardPings: 'prima.guard_pings',
-qmsItems: 'prima.qms_items',
-qmsNonconformities: 'prima.qms_nonconformities',
-fwRecruitFiles: 'prima.fw_recruit_files',
-receiptMarks: 'prima.receipt_marks'
+  itMetricStreams: 'prima.it_metric_streams',
+  itMetricReceipts: 'prima.it_metric_receipts',
+  itMetricTargets: 'prima.it_metric_targets',
+  itMetricCalendars: 'prima.it_metric_calendars',
+  arishaDrafts: 'prima.arisha_drafts',
+  itemSkus: 'prima.item_skus',
+  physicalItems: 'prima.item_units',
+  itemLots: 'prima.item_lots',
+  itemEvents: 'prima.item_events',
+  itemMovements: 'prima.item_movements',
+  itemCases: 'prima.item_cases',
+  itemCounts: 'prima.item_counts',
+  itemSyncJobs: 'prima.item_sync_jobs',
+  itemRequests: 'prima.item_requests',
+  itemSettings: 'prima.item_settings',
+  itemDocs: 'prima.item_docs',
+  uniformRecords: 'prima.item_uniform_records',
+  itemLabelPrints: 'prima.item_label_prints',
+  itemSqlBooks: 'prima.item_sql_books',
+  itemSyncBatches: 'prima.item_sync_batches',
+  itemSqlSnapshots: 'prima.item_sql_snapshots',
+  itemCounters: 'prima.item_counters',
+  itemScanDenials: 'prima.item_scan_denials',
+  itImportReviews: 'prima.it_import_reviews',
+  companies: 'prima.companies',
+  branches: 'prima.branches',
+  sites: 'prima.sites',
+  posts: 'prima.posts',
+  people: 'prima.people',
+  credentials: 'prima.credentials',
+  licences: 'prima.licences',
+  shifts: 'prima.shifts',
+  attendance: 'prima.attendance',
+  cases: 'prima.cases',
+  checkpoints: 'prima.checkpoints',
+  scans: 'prima.scans',
+  tenders: 'prima.tenders',
+  quotations: 'prima.quotations',
+  vaults: 'prima.vaults',
+  firearms: 'prima.firearms',
+  armsMovements: 'prima.arms_movements',
+  armedJobs: 'prima.armed_jobs',
+  cmsShifts: 'prima.cms_shifts',
+  cmsStaff: 'prima.cms_staff',
+  cmsSettings: 'prima.cms_settings',
+  tenderProtocols: 'prima.tender_protocols',
+  reportDefs: 'prima.report_defs',
+  reportSubmissions: 'prima.report_submissions',
+  tenderGroups: 'prima.tender_groups',
+  meetings: 'prima.meetings',
+  staffClocks: 'prima.staff_clocks',
+  locationPings: 'prima.location_pings',
+  remoteArrangements: 'prima.remote_arrangements',
+  remoteDays: 'prima.remote_days',
+  workTasks: 'prima.work_tasks',
+  workCheckIns: 'prima.work_check_ins',
+  helpRequests: 'prima.help_requests',
+  oneOnOnes: 'prima.one_on_ones',
+  playbookSignoffs: 'prima.playbook_signoffs',
+  branchChecks: 'prima.branch_checks',
+  branchVisits: 'prima.branch_visits',
+  phoneExtensions: 'prima.phone_extensions',
+  phoneCalls: 'prima.phone_calls',
+  siteSystems: 'prima.site_systems',
+  siteAlarms: 'prima.site_alarms',
+  siteDispatches: 'prima.site_dispatches',
+  postLogs: 'prima.post_logs',
+  siteVehicles: 'prima.site_vehicles',
+  gateEntries: 'prima.gate_entries',
+  siteNeedsReviews: 'prima.site_needs_reviews',
+  siteTasks: 'prima.site_tasks',
+  siteTaskLogs: 'prima.site_task_logs',
+  clientCodes: 'prima.client_codes',
+  clientCodeChecks: 'prima.client_code_checks',
+  clientInspections: 'prima.client_inspections',
+  selfAudits: 'prima.self_audits',
+  sqlPostings: 'prima.sql_postings',
+  guardPayPreparers: 'prima.guard_pay_preparers',
+  sitePnlEntries: 'prima.site_pnl_entries',
+  sitePnlCloses: 'prima.site_pnl_closes',
+  siteTeamMarks: 'prima.site_team_marks',
+  sqlPostingExceptions: 'prima.sql_posting_exceptions',
+  rbaTraceReviews: 'prima.rba_trace_reviews',
+  ethicsDeclarations: 'prima.ethics_declarations',
+  rbaCommittees: 'prima.rba_committees',
+  rbaCommitteeRosters: 'prima.rba_committee_rosters',
+  evidenceVideos: 'prima.evidence_videos',
+  attendanceFollowUps: 'prima.attendance_followups',
+  evidencePhotos: 'prima.evidence_photos',
+  evidenceDocs: 'prima.evidence_docs',
+  leaveRequests: 'prima.leave_requests',
+  socsoClaims: 'prima.socso_claims',
+  fwRenewals: 'prima.fw_renewals',
+  fwmTasks: 'prima.fwm_tasks',
+  hostels: 'prima.hostels',
+  hostelStays: 'prima.hostel_stays',
+  hostelBills: 'prima.hostel_bills',
+  utilityCharges: 'prima.utility_charges',
+  staffClaims: 'prima.staff_claims',
+  tripApprovals: 'prima.trip_approvals',
+  staffPayRuns: 'prima.staff_pay_runs',
+  finStatus: 'prima.fin_status',
+  finPayments: 'prima.fin_payments',
+  contracts: 'prima.contracts',
+  branchSettlements: 'prima.branch_settlements',
+  branchActions: 'prima.branch_actions',
+  corpProfiles: 'prima.corp_profiles',
+  creditLoans: 'prima.credit_loans',
+  creditDefaults: 'prima.credit_defaults',
+  purSuppliers: 'prima.pur_suppliers',
+  purRequests: 'prima.pur_requests',
+  stockItems: 'prima.stock_items',
+  stockIssues: 'prima.stock_issues',
+  stockRequests: 'prima.stock_requests',
+  govMandates: 'prima.gov_mandates',
+  grcObligations: 'prima.grc_obligations',
+  whistleReports: 'prima.whistle_reports',
+  giftEntries: 'prima.gift_entries',
+  oshAssessments: 'prima.osh_assessments',
+  corpAudits: 'prima.corp_audits',
+  salesLeads: 'prima.sales_leads',
+  legalMatters: 'prima.legal_matters',
+  corpFilings: 'prima.corp_filings',
+  corpChanges: 'prima.corp_changes',
+  itPurchases: 'prima.it_purchases',
+  webCompanies: 'prima.web_companies',
+  webDomains: 'prima.web_domains',
+  webSites: 'prima.web_sites',
+  webReviews: 'prima.web_reviews',
+  webChecks: 'prima.web_checks',
+  webIssues: 'prima.web_issues',
+  webDnsChanges: 'prima.web_dns_changes',
+  webNotices: 'prima.web_notices',
+  webSettings: 'prima.web_settings',
+  itAssets: 'prima.it_assets',
+  itDomains: 'prima.it_domains',
+  payChanges: 'prima.pay_changes',
+  itTickets: 'prima.it_tickets',
+  itOnboarding: 'prima.it_onboarding',
+  itTenderTasks: 'prima.it_tender_tasks',
+  itJobs: 'prima.it_jobs',
+  itRentalBills: 'prima.it_rental_bills',
+  itRentalCorrectionRequests: 'prima.it_rental_correction_requests',
+  itRentalCorrectionReviews: 'prima.it_rental_correction_reviews',
+  itRentalReplacements: 'prima.it_rental_replacements',
+  itRentalReplacementPayments: 'prima.it_rental_replacement_payments',
+  itRentalCorrectionReceipts: 'prima.it_rental_correction_receipts',
+  itRentalRates: 'prima.it_rental_rates',
+  itAssetInspections: 'prima.it_asset_inspections',
+  itOperationalReceipts: 'prima.it_operational_receipts',
+  itPurchaseFinanceAuthorities: 'prima.it_purchase_finance_authorities',
+  itProcurementPackets: 'prima.it_procurement_packets',
+  itProcurementReceipts: 'prima.it_procurement_receipts',
+  itCleanupNominations: 'prima.it_cleanup_nominations',
+  itCleanupArchives: 'prima.it_cleanup_archives',
+  itCleanupReceipts: 'prima.it_cleanup_receipts',
+  itCleanupPlanBindings: 'prima.it_cleanup_plan_bindings',
+  hrItRequests: 'prima.hr_it_requests',
+  hrItApprovals: 'prima.hr_it_approvals',
+  hrItDelegations: 'prima.hr_it_delegations',
+  hrItAuthorityMappings: 'prima.hr_it_authority_mappings',
+  hrItReceipts: 'prima.hr_it_receipts',
+  confidentialityAcks: 'prima.confidentiality_acks',
+  itAccounts: 'prima.it_accounts',
+  itAccessRequests: 'prima.it_access_requests',
+  itCodeHolders: 'prima.it_code_holders',
+  itSettings: 'prima.it_settings',
+  payFormulas: 'prima.pay_formulas',
+  payFormulaUses: 'prima.pay_formula_uses',
+  siteHoursApprovals: 'prima.site_hours_approvals',
+  publicHolidayLists: 'prima.public_holiday_lists',
+  guardPayRuns: 'prima.guard_pay_runs',
+  guardPayAdvances: 'prima.guard_pay_advances',
+  guardLoans: 'prima.guard_loans',
+  statutoryVersions: 'prima.statutory_versions',
+  payLawVersions: 'prima.pay_law_versions',
+  itManualReceipts: 'prima.it_manual_receipts',
+  claimRates: 'prima.claim_rates',
+  memos: 'prima.memos',
+  pdpaCases: 'prima.pdpa_cases',
+  pdpaDpos: 'prima.pdpa_dpos',
+  pdpaRequests: 'prima.pdpa_requests',
+  bcmSystems: 'prima.bcm_systems',
+  bcmDrills: 'prima.bcm_drills',
+  amDepnPostings: 'prima.am_depn_postings',
+  staffIds: 'prima.staff_ids',
+  staffAccounts: 'prima.staff_accounts',
+  staffFaces: 'prima.staff_faces',
+  publicHolidays: 'prima.public_holidays',
+  allowanceTypes: 'prima.allowance_types',
+  flexRequests: 'prima.flex_requests',
+  vacancies: 'prima.vacancies',
+  staffMovements: 'prima.staff_movements',
+  // P81: staff check-in by place (checkin.ts).
+  checkinPlaces: 'prima.checkin_places',
+  checkinRules: 'prima.checkin_rules',
+  checkinSettings: 'prima.checkin_settings',
+  checkinEvents: 'prima.checkin_events',
+  ownerTestCheckins: 'prima.owner_test_checkins',
+  clockSnaps: 'prima.clock_snaps',
+  loginHandovers: 'prima.login_handovers',
+  hrFilings: 'prima.hr_filings',
+  hrCases: 'prima.hr_cases',
+  applicants: 'prima.applicants',
+  officeOsh: 'prima.office_osh',
+  staffTraining: 'prima.staff_training',
+  staffAppraisals: 'prima.staff_appraisals',
+  hrPolicies: 'prima.hr_policies',
+  staffOvertime: 'prima.staff_overtime',
+  hrLegalChecks: 'prima.hr_legal_checks',
+  policyAcks: 'prima.policy_acks',
+  doorEvents: 'prima.door_events',
+  actFindings: 'prima.act_findings',
+  actAudits: 'prima.act_audits',
+  actImprovements: 'prima.act_improvements',
+  vehicles: 'prima.vehicles',
+  products: 'prima.products',
+  clientAccounts: 'prima.client_accounts',
+  expenseRequests: 'prima.expense_requests',
+  jaRecords: 'prima.ja_records',
+  jaSyncs: 'prima.ja_syncs',
+  amUnits: 'prima.am_units',
+  amWorkOrders: 'prima.am_work_orders',
+  amAssets: 'prima.am_assets',
+  amProperties: 'prima.am_properties',
+  vehicleRequests: 'prima.vehicle_requests',
+  siteVisits: 'prima.site_visits',
+  armsSuppliers: 'prima.arms_suppliers',
+  supplierItems: 'prima.supplier_items',
+  dealerLicences: 'prima.dealer_licences',
+  vaultEvents: 'prima.vault_events',
+  ammoStocks: 'prima.ammo_stocks',
+  armsAgreements: 'prima.arms_agreements',
+  armsRequests: 'prima.arms_requests',
+  insurancePolicies: 'prima.insurance_policies',
+  insuranceClaims: 'prima.insurance_claims',
+  insuranceGuarantees: 'prima.insurance_guarantees',
+  vaultWatches: 'prima.vault_watches',
+  users: 'prima.users',
+  grants: 'prima.grants',
+  audit: 'prima.audit',
+  offlineLeases: 'prima.offline_leases',
+  offlineOps: 'prima.offline_ops',
+  panelFirms: 'prima.panel_firms',
+  delegations: 'prima.delegations',
+  criticalRoles: 'prima.critical_roles',
+  legalHolds: 'prima.legal_holds',
+  legalHoldVersions: 'prima.legal_hold_versions',
+  orgEvents: 'prima.org_events',
+  // P81: past attendance from the InfoTech monthly PDF reports.
+  attendanceImports: 'prima.attendance_imports',
+  attendanceDays: 'prima.attendance_days',
+  attendanceMatches: 'prima.attendance_matches',
+  orgTasks: 'prima.org_tasks',
+  orgNotices: 'prima.org_notices',
+  orgImports: 'prima.org_imports',
+  orgImportOks: 'prima.org_import_oks',
+  problemReports: 'prima.problem_reports',
+  orgLines: 'prima.org_lines',
+  orgUnits: 'prima.org_units',
+  accountRequests: 'prima.account_requests',
+  postChanges: 'prima.post_changes',
+  postNotes: 'prima.post_notes',
+  postSectors: 'prima.post_sectors',
+  postPlans: 'prima.post_plans',
+  postCustoms: 'prima.post_customs',
+  coachSigns: 'prima.coach_signs',
+  leadTracks: 'prima.lead_tracks',
+  postHandovers: 'prima.post_handovers',
+  archiveFiles: 'prima.archive_files',
+  assistantMemory: 'prima.assistant_memory',
+  sharedLogins: 'prima.shared_logins',
+  sharedLoginKinds: 'prima.shared_login_kinds',
+  requestTypeSwitches: 'prima.request_type_switches',
+  hrLists: 'prima.hr_lists',
+  cosCover: 'prima.cos_cover',
+  consentGates: 'prima.consent_gates',
+  pdpaInbox: 'prima.pdpa_inbox',
+  pdpaPurgeOks: 'prima.pdpa_purge_oks',
+  fwMoves: 'prima.fw_moves',
+  hostelNeeds: 'prima.hostel_needs',
+  hostelRecs: 'prima.hostel_recs',
+  stayRequests: 'prima.stay_requests',
+  ssRecs: 'prima.short_stay_recs',
+  itPolicyRecs: 'prima.it_policy_recs',
+  armsPolicyRecs: 'prima.arms_policy_recs',
+  officeAmRecs: 'prima.office_am_recs',
+  kdnRecs: 'prima.kdn_recs',
+  toolboxRecs: 'prima.toolbox_recs',
+  inventoryRecs: 'prima.inventory_recs',
+  amRentalRecs: 'prima.am_rental_recs',
+  groupMonthRecs: 'prima.group_month_recs',
+  dutyRegisterRecs: 'prima.duty_register_recs',
+  clockFiles: 'prima.clock_files',
+  clockNumbers: 'prima.clock_numbers',
+  fwGapRecs: 'prima.fw_gap_recs',
+  fwMedicalClaims: 'prima.fw_medical_claims',
+  integrityRecs: 'prima.integrity_recs',
+  companyDesks: 'prima.company_desks',
+  companyRunLinks: 'prima.company_run_links',
+  fwWelfareChecks: 'prima.fw_welfare_checks',
+  fwPlacements: 'prima.fw_placements',
+  fwPlacementHosts: 'prima.fw_placement_hosts',
+  fwCostRates: 'prima.fw_cost_rates',
+  fwCostCharges: 'prima.fw_cost_charges',
+  timeSlips: 'prima.time_slips',
+  staffOtClaims: 'prima.staff_ot_claims',
+  payReviews: 'prima.pay_reviews',
+  actingHeads: 'prima.acting_heads',
+  siteKeys: 'prima.site_keys',
+  locationHolds: 'prima.location_holds',
+  companyJobPages: 'prima.company_job_pages',
+  creditTemplates: 'prima.credit_templates',
+  siteRunbooks: 'prima.site_runbooks',
+  gateOpenConsents: 'prima.gate_open_consents',
+  gateOpenRequests: 'prima.gate_open_requests',
+  dutyMarks: 'prima.duty_marks',
+  webSessions: 'prima.web_sessions',
+  signInChecks: 'prima.sign_in_checks',
+  siteDeviceLinks: 'prima.site_device_links',
+  primaHomeInbox: 'prima.primahome_inbox',
+  primaHomeOutbox: 'prima.primahome_outbox',
+  primaHomeLinkState: 'prima.primahome_link_state',
+  primaHomeSites: 'prima.primahome_sites',
+  homeParcelEvents: 'prima.home_parcel_events',
+  homeEstateEvents: 'prima.home_estate_events',
+  homePanics: 'prima.home_panics',
+  homeDeviceSeen: 'prima.home_device_seen',
+  homeFigures: 'prima.home_figures',
+  homeReports: 'prima.home_reports',
+  cmsClips: 'prima.cms_clips',
+  cmsClipParts: 'prima.cms_clip_parts',
+  guardDuressPins: 'prima.guard_duress_pins',
+  gateRefusals: 'prima.gate_refusals',
+  gateInsideChecks: 'prima.gate_inside_checks',
+  gateKeepSettings: 'prima.gate_keep_settings',
+  gateSiteSettings: 'prima.gate_site_settings',
+  gateChecks: 'prima.gate_checks',
+  archiveKeep: 'prima.archive_keep',
+  lostItems: 'prima.lost_items',
+  mandatoryLeave: 'prima.mandatory_leave',
+  warrantyClaims: 'prima.warranty_claims',
+  companyPapers: 'prima.company_papers',
+  autoReports: 'prima.auto_reports',
+  autoReportLayouts: 'prima.auto_report_layouts',
+  fleetRecords: 'prima.fleet_records',
+  timeSlipSettings: 'prima.time_slip_settings',
+  siteCoverage: 'prima.site_coverage',
+  rosterVersions: 'prima.roster_versions',
+  rosterDays: 'prima.roster_days',
+  attendanceBreaks: 'prima.attendance_breaks',
+  rosterEvidence: 'prima.roster_evidence',
+  guardAllowances: 'prima.guard_allowances',
+  lumpSumAgreements: 'prima.lump_sum_agreements',
+  staffDirectory: 'prima.staff_directory',
+  staffDirectoryBatches: 'prima.staff_directory_batches',
+  cleaningSites: 'prima.cleaning_sites',
+  cleaningDays: 'prima.cleaning_days',
+  cleaningStock: 'prima.cleaning_stock',
+  siteKits: 'prima.site_kits',
+  dutyPlans: 'prima.duty_plans',
+  guardTerms: 'prima.guard_terms',
+  personLinks: 'prima.person_links',
+  groupPeople: 'prima.group_people',
+  groupPersonNotes: 'prima.group_person_notes',
+  hireChecks: 'prima.hire_checks',
+  tenderOpportunities: 'prima.tender_opportunities',
+  tenderSources: 'prima.tender_sources',
+  regRelatedParties: 'prima.reg_related_parties',
+  regInterests: 'prima.reg_interests',
+  regCommittees: 'prima.reg_committees',
+  regRisks: 'prima.reg_risks',
+  regSettings: 'prima.reg_settings',
+  siteSurveys: 'prima.site_surveys',
+  siteSurveyPhotos: 'prima.site_survey_photos',
+  pdpaRegister: 'prima.pdpa_register',
+  pdpaConsents: 'prima.pdpa_consents',
+  pdpaSettings: 'prima.pdpa_settings',
+  qmsRequirements: 'prima.qms_requirements',
+  qmsEntries: 'prima.qms_entries',
+  qmsFoundation: 'prima.qms_foundation',
+  compProfiles: 'prima.comp_profiles',
+  compAssessments: 'prima.comp_assessments',
+  fwStatCharges: 'prima.fw_stat_charges',
+  hrScreenings: 'prima.hr_screenings',
+  amContractors: 'prima.am_contractors',
+  amLettings: 'prima.am_lettings',
+  amMeters: 'prima.am_meters',
+  amBookings: 'prima.am_bookings',
+  amHarvests: 'prima.am_harvests',
+  amPmPlans: 'prima.am_pm_plans',
+  guardPhones: 'prima.guard_phones',
+  guardPhoneSessions: 'prima.guard_phone_sessions',
+  guardPings: 'prima.guard_pings',
+  qmsItems: 'prima.qms_items',
+  qmsNonconformities: 'prima.qms_nonconformities',
+  fwRecruitFiles: 'prima.fw_recruit_files',
+  receiptMarks: 'prima.receipt_marks',
 };
 
 /**
@@ -549,226 +598,244 @@ receiptMarks: 'prima.receipt_marks'
 // rows: plain column comparisons such as company_id = $1 or id = ANY($1). Conditions on JSON fields (data->>'x',
 // data @> ...) are checked only after the wall, row by row (review, 3 Nov 2026). So company and id filters below go to
 // the plain columns, and callers add a company filter wherever they know it.
-const COMPANY_INDEXED = new Set<TableName>(['branches', 'sites', 'posts', 'people', 'credentials', 'licences', 'shifts', 'attendance', 'cases', 'firearms', 'armsMovements', 'contracts', 'staffClaims', 'finStatus',
+const COMPANY_INDEXED = new Set<TableName>([
+  'branches',
+  'sites',
+  'posts',
+  'people',
+  'credentials',
+  'licences',
+  'shifts',
+  'attendance',
+  'cases',
+  'firearms',
+  'armsMovements',
+  'contracts',
+  'staffClaims',
+  'finStatus',
   // P81: a month of report attendance is thousands of day rows; a person's month is read by id (primary key).
-  'attendanceImports', 'attendanceDays', 'attendanceMatches', 'finPayments']);
+  'attendanceImports',
+  'attendanceDays',
+  'attendanceMatches',
+  'finPayments',
+]);
 
 /** Tables whose rows carry companyId in a company_id column. */
 const HAS_COMPANY_COLUMN = new Set<TableName>([
-// P81: report attendance and check-in by place.
-'attendanceImports',
-'attendanceDays',
-'attendanceMatches',
-'checkinPlaces',
-'checkinRules',
-'checkinSettings',
-'checkinEvents',
-'fwGapRecs',
-'fwMedicalClaims',
-'integrityRecs',
-'receiptMarks',
-'clockFiles',
-'clockNumbers',
-'inventoryRecs',
-'siteHoursApprovals',
-'publicHolidayLists',
-'guardPayRuns',
-'guardPayAdvances',
-'guardLoans',
-'payChanges',
-'creditLoans',
-'creditDefaults',
-'purSuppliers',
-'purRequests',
-'stockItems',
-'stockIssues',
-'stockRequests',
-'govMandates',
-'grcObligations',
-'oshAssessments',
-'corpAudits',
-'salesLeads',
-'legalMatters',
-'corpProfiles',
-'corpFilings',
-'corpChanges',
-'branchSettlements',
-'branchActions',
-'contracts',
-'finStatus',
-'finPayments',
-'staffPayRuns',
-'jaRecords',
-'socsoClaims',
-'fwRenewals',
-'fwmTasks',
-'hostels',
-'hostelStays',
-'hostelBills',
-'utilityCharges',
-'staffClaims',
-'tripApprovals',
-'meetings',
-'staffClocks',
-'locationPings',
-'clockSnaps',
-'remoteArrangements',
-'remoteDays',
-'flexRequests',
-'vacancies',
-'applicants',
-'staffMovements',
-'hrFilings',
-'hrCases',
-'officeOsh',
-'staffTraining',
-'staffAppraisals',
-'policyAcks',
-'workTasks',
-'workCheckIns',
-'helpRequests',
-'oneOnOnes',
-'playbookSignoffs',
-'branchChecks',
-'branchVisits',
-'branches',
-'sites',
-'posts',
-'people',
-'credentials',
-'licences',
-'shifts',
-'attendance',
-'cases',
-'checkpoints',
-'scans',
-'tenders',
-'quotations',
-'vaults',
-'firearms',
-'armsMovements',
-'armedJobs',
-'dealerLicences',
-'vaultWatches',
-'vaultEvents',
-'ammoStocks',
-'armsAgreements',
-'armsRequests',
-'insurancePolicies',
-'insuranceClaims',
-'insuranceGuarantees',
-'phoneExtensions',
-'phoneCalls',
-'siteSystems',
-'siteAlarms',
-'siteDispatches',
-'postLogs',
-'siteVehicles',
-'gateEntries',
-'siteNeedsReviews',
-'siteTasks',
-'siteTaskLogs',
-'clientCodes',
-'clientCodeChecks',
-'clientInspections',
-'selfAudits',
-'sqlPostings',
-'sqlPostingExceptions',
-'guardPayPreparers',
-'sitePnlEntries',
-'sitePnlCloses',
-'siteTeamMarks',
-'rbaTraceReviews',
-'ethicsDeclarations',
-'rbaCommittees',
-'rbaCommitteeRosters',
-'evidenceVideos',
-'attendanceFollowUps',
-'evidencePhotos',
-'evidenceDocs',
-'leaveRequests',
-'siteVisits',
-'grants',
-'delegations',
-'criticalRoles',
-'legalHolds',
-'legalHoldVersions',
-'companyDesks',
-'fwWelfareChecks',
-'fwPlacements',
-'fwPlacementHosts',
-'fwCostRates',
-'fwCostCharges',
-'timeSlips',
-'timeSlipSettings',
-'staffOtClaims',
-'payReviews',
-'actingHeads',
-'siteKeys',
-'locationHolds',
-'companyJobPages',
-'creditTemplates',
-'siteRunbooks',
-'gateOpenConsents',
-'gateOpenRequests',
-'dutyMarks',
-'webSessions',
-'signInChecks',
-'siteDeviceLinks',
-'primaHomeInbox',
-'primaHomeOutbox',
-'primaHomeLinkState',
-'primaHomeSites',
-'homeParcelEvents',
-'homeEstateEvents',
-'homePanics',
-'homeDeviceSeen',
-'homeFigures',
-'homeReports',
-'cmsClips',
-'cmsClipParts',
-'guardDuressPins',
-'gateRefusals',
-'gateInsideChecks',
-'gateKeepSettings',
-'gateSiteSettings',
-'gateChecks',
-'lostItems',
-'mandatoryLeave',
-'warrantyClaims',
-'companyPapers',
-'autoReports',
-'fleetRecords',
-'siteCoverage',
-'rosterVersions',
-'rosterDays',
-'attendanceBreaks',
-'rosterEvidence',
-'guardAllowances',
-'lumpSumAgreements',
-'cleaningSites',
-'cleaningDays',
-'cleaningStock',
-'siteKits',
-'dutyPlans',
-'guardTerms',
-'regRelatedParties',
-'regInterests',
-'regCommittees',
-'regRisks',
-'regSettings',
-'siteSurveys',
-'siteSurveyPhotos',
-'qmsEntries',
-'compAssessments',
-'fwStatCharges',
-'hrScreenings',
-'guardPhones',
-'guardPhoneSessions',
-'guardPings',
-'qmsNonconformities',
-'fwRecruitFiles',
-...ROSTER_TABLES
+  // P81: report attendance and check-in by place.
+  'attendanceImports',
+  'attendanceDays',
+  'attendanceMatches',
+  'checkinPlaces',
+  'checkinRules',
+  'checkinSettings',
+  'checkinEvents',
+  'fwGapRecs',
+  'fwMedicalClaims',
+  'integrityRecs',
+  'receiptMarks',
+  'clockFiles',
+  'clockNumbers',
+  'inventoryRecs',
+  'siteHoursApprovals',
+  'publicHolidayLists',
+  'guardPayRuns',
+  'guardPayAdvances',
+  'guardLoans',
+  'payChanges',
+  'creditLoans',
+  'creditDefaults',
+  'purSuppliers',
+  'purRequests',
+  'stockItems',
+  'stockIssues',
+  'stockRequests',
+  'govMandates',
+  'grcObligations',
+  'oshAssessments',
+  'corpAudits',
+  'salesLeads',
+  'legalMatters',
+  'corpProfiles',
+  'corpFilings',
+  'corpChanges',
+  'branchSettlements',
+  'branchActions',
+  'contracts',
+  'finStatus',
+  'finPayments',
+  'staffPayRuns',
+  'jaRecords',
+  'socsoClaims',
+  'fwRenewals',
+  'fwmTasks',
+  'hostels',
+  'hostelStays',
+  'hostelBills',
+  'utilityCharges',
+  'staffClaims',
+  'tripApprovals',
+  'meetings',
+  'staffClocks',
+  'locationPings',
+  'clockSnaps',
+  'remoteArrangements',
+  'remoteDays',
+  'flexRequests',
+  'vacancies',
+  'applicants',
+  'staffMovements',
+  'hrFilings',
+  'hrCases',
+  'officeOsh',
+  'staffTraining',
+  'staffAppraisals',
+  'policyAcks',
+  'workTasks',
+  'workCheckIns',
+  'helpRequests',
+  'oneOnOnes',
+  'playbookSignoffs',
+  'branchChecks',
+  'branchVisits',
+  'branches',
+  'sites',
+  'posts',
+  'people',
+  'credentials',
+  'licences',
+  'shifts',
+  'attendance',
+  'cases',
+  'checkpoints',
+  'scans',
+  'tenders',
+  'quotations',
+  'vaults',
+  'firearms',
+  'armsMovements',
+  'armedJobs',
+  'dealerLicences',
+  'vaultWatches',
+  'vaultEvents',
+  'ammoStocks',
+  'armsAgreements',
+  'armsRequests',
+  'insurancePolicies',
+  'insuranceClaims',
+  'insuranceGuarantees',
+  'phoneExtensions',
+  'phoneCalls',
+  'siteSystems',
+  'siteAlarms',
+  'siteDispatches',
+  'postLogs',
+  'siteVehicles',
+  'gateEntries',
+  'siteNeedsReviews',
+  'siteTasks',
+  'siteTaskLogs',
+  'clientCodes',
+  'clientCodeChecks',
+  'clientInspections',
+  'selfAudits',
+  'sqlPostings',
+  'sqlPostingExceptions',
+  'guardPayPreparers',
+  'sitePnlEntries',
+  'sitePnlCloses',
+  'siteTeamMarks',
+  'rbaTraceReviews',
+  'ethicsDeclarations',
+  'rbaCommittees',
+  'rbaCommitteeRosters',
+  'evidenceVideos',
+  'attendanceFollowUps',
+  'evidencePhotos',
+  'evidenceDocs',
+  'leaveRequests',
+  'siteVisits',
+  'grants',
+  'delegations',
+  'criticalRoles',
+  'legalHolds',
+  'legalHoldVersions',
+  'companyDesks',
+  'fwWelfareChecks',
+  'fwPlacements',
+  'fwPlacementHosts',
+  'fwCostRates',
+  'fwCostCharges',
+  'timeSlips',
+  'timeSlipSettings',
+  'staffOtClaims',
+  'payReviews',
+  'actingHeads',
+  'siteKeys',
+  'locationHolds',
+  'companyJobPages',
+  'creditTemplates',
+  'siteRunbooks',
+  'gateOpenConsents',
+  'gateOpenRequests',
+  'dutyMarks',
+  'webSessions',
+  'signInChecks',
+  'siteDeviceLinks',
+  'primaHomeInbox',
+  'primaHomeOutbox',
+  'primaHomeLinkState',
+  'primaHomeSites',
+  'homeParcelEvents',
+  'homeEstateEvents',
+  'homePanics',
+  'homeDeviceSeen',
+  'homeFigures',
+  'homeReports',
+  'cmsClips',
+  'cmsClipParts',
+  'guardDuressPins',
+  'gateRefusals',
+  'gateInsideChecks',
+  'gateKeepSettings',
+  'gateSiteSettings',
+  'gateChecks',
+  'lostItems',
+  'mandatoryLeave',
+  'warrantyClaims',
+  'companyPapers',
+  'autoReports',
+  'fleetRecords',
+  'siteCoverage',
+  'rosterVersions',
+  'rosterDays',
+  'attendanceBreaks',
+  'rosterEvidence',
+  'guardAllowances',
+  'lumpSumAgreements',
+  'cleaningSites',
+  'cleaningDays',
+  'cleaningStock',
+  'siteKits',
+  'dutyPlans',
+  'guardTerms',
+  'regRelatedParties',
+  'regInterests',
+  'regCommittees',
+  'regRisks',
+  'regSettings',
+  'siteSurveys',
+  'siteSurveyPhotos',
+  'qmsEntries',
+  'compAssessments',
+  'fwStatCharges',
+  'hrScreenings',
+  'guardPhones',
+  'guardPhoneSessions',
+  'guardPings',
+  'qmsNonconformities',
+  'fwRecruitFiles',
+  ...ROSTER_TABLES,
 ]);
 
 /**
@@ -778,7 +845,10 @@ const HAS_COMPANY_COLUMN = new Set<TableName>([
  */
 const PAY_FORMULAS_MISSING = 'Pay formulas are not switched on yet. Ask IT (module pay-formulas-v1).';
 const GUARD_PAY_MISSING = 'The guard pay run is not switched on in this database yet (module guard-pay-v1 not installed).';
-const missingMessage = (table: TableName) => (table === 'guardPayRuns' || table === 'guardPayAdvances' || table === 'guardLoans' || table === 'statutoryVersions' ? GUARD_PAY_MISSING : PAY_FORMULAS_MISSING);
+const missingMessage = (table: TableName) =>
+  table === 'guardPayRuns' || table === 'guardPayAdvances' || table === 'guardLoans' || table === 'statutoryVersions'
+    ? GUARD_PAY_MISSING
+    : PAY_FORMULAS_MISSING;
 
 export class PgStore implements Store {
   constructor(private client: PoolClient) {}
@@ -788,8 +858,16 @@ export class PgStore implements Store {
   amExtrasReady(): Promise<boolean> {
     return (this.amExtrasPresence ??= amExtrasInstalled(this.client));
   }
-  private static readonly AM_EXTRAS = new Set<TableName>(['amContractors', 'amLettings', 'amMeters', 'amBookings', 'amHarvests', 'amPmPlans']);
-  private static readonly AM_EXTRAS_MISSING = 'Asset Management contractors, letting, meters, bookings, harvest and planned maintenance are not set up in this database yet.';
+  private static readonly AM_EXTRAS = new Set<TableName>([
+    'amContractors',
+    'amLettings',
+    'amMeters',
+    'amBookings',
+    'amHarvests',
+    'amPmPlans',
+  ]);
+  private static readonly AM_EXTRAS_MISSING =
+    'Asset Management contractors, letting, meters, bookings, harvest and planned maintenance are not set up in this database yet.';
   /** Quality and compliance needs the reviewed module db/modules/quality-compliance-v1.sql (CEO-run). Catalog only. */
   async qualityReady(): Promise<boolean> {
     const r = await this.client.query(
@@ -814,13 +892,19 @@ export class PgStore implements Store {
   private cleaningOpsReady(): Promise<boolean> {
     return (this.cleaningOps ??= cleaningOpsInstalled(this.client));
   }
-  private static readonly CLEANING_OPS = new Set<TableName>(['cleaningSites', 'cleaningDays', 'cleaningStock', 'siteKits', 'dutyPlans', 'guardTerms']);
+  private static readonly CLEANING_OPS = new Set<TableName>([
+    'cleaningSites',
+    'cleaningDays',
+    'cleaningStock',
+    'siteKits',
+    'dutyPlans',
+    'guardTerms',
+  ]);
 
   private officeReady: boolean | null = null;
   /** Whether the optional company office module (db/modules/company-office-v1.sql) is applied in this database. */
   async companyOfficeReady(): Promise<boolean> {
-    if (this.officeReady === null)
-      this.officeReady = await this.relationExists('prima.company_desks');
+    if (this.officeReady === null) this.officeReady = await this.relationExists('prima.company_desks');
     return this.officeReady;
   }
   private speakUpWall: Promise<SpeakUpWall | null> | null = null;
@@ -833,7 +917,15 @@ export class PgStore implements Store {
       const wall: SpeakUpWall = {
         byCode: async (code) => (await c.query('SELECT prima.speak_up_by_code($1) AS r', [code])).rows[0]?.r ?? null,
         append: async (code, message, note, afterCloseDays, today) =>
-          (await c.query('SELECT prima.speak_up_append($1, $2::jsonb, $3::jsonb, $4, $5::date) AS r', [code, JSON.stringify(message), JSON.stringify(note), afterCloseDays, today])).rows[0].r,
+          (
+            await c.query('SELECT prima.speak_up_append($1, $2::jsonb, $3::jsonb, $4, $5::date) AS r', [
+              code,
+              JSON.stringify(message),
+              JSON.stringify(note),
+              afterCloseDays,
+              today,
+            ])
+          ).rows[0].r,
         meta: async () => (await c.query('SELECT r FROM prima.speak_up_meta() AS r')).rows.map((x) => x.r),
         nextNumber: async () => Number((await c.query('SELECT prima.speak_up_next_number() AS n')).rows[0].n),
       };
@@ -847,7 +939,10 @@ export class PgStore implements Store {
     const ok = await (this.companyNamesFn ??= (async () =>
       (await this.client.query("SELECT to_regprocedure('prima.company_names()') IS NOT NULL AS ok")).rows[0].ok === true)());
     if (!ok) return null;
-    return (await this.client.query('SELECT id, name FROM prima.company_names()')).rows.map((r) => ({ id: String(r.id), name: String(r.name) }));
+    return (await this.client.query('SELECT id, name FROM prima.company_names()')).rows.map((r) => ({
+      id: String(r.id),
+      name: String(r.name),
+    }));
   }
 
   private actTimingsFn: Promise<boolean> | null = null;
@@ -862,8 +957,7 @@ export class PgStore implements Store {
   private runLinksReady: boolean | null = null;
   /** Whether the optional module for companies run by another office (db/modules/company-run-links-v1.sql) is applied. */
   async companyRunLinksReady(): Promise<boolean> {
-    if (this.runLinksReady === null)
-      this.runLinksReady = await this.relationExists('prima.company_run_links');
+    if (this.runLinksReady === null) this.runLinksReady = await this.relationExists('prima.company_run_links');
     return this.runLinksReady;
   }
 
@@ -895,36 +989,88 @@ export class PgStore implements Store {
   }
   private static readonly ITEMS = new Set<TableName>(ITEM_TABLE_NAMES);
   private static readonly ITEMS_OFF = 'The item register is not installed in this database yet.';
-  private cleanupPresence?:Promise<boolean>;
-  async itCleanupProblems(){return [...new Set([...(await cleanupSchemaProblems(this.client)),...(await itManualProblems(this.client)),...(await itOperationsProblems(this.client)),...(await procurementProblems(this.client)),...(await rentalCorrectionProblems(this.client))])];}
-  private cleanupInstalled(){return this.cleanupPresence??=(async()=>{
-    const r=await this.client.query(`SELECT to_regclass('prima.it_cleanup_archives') IS NOT NULL OR to_regclass('prima.it_cleanup_nominations') IS NOT NULL OR to_regclass('prima.it_cleanup_receipts') IS NOT NULL OR to_regclass('prima.it_cleanup_plan_bindings') IS NOT NULL OR EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='prima' AND left(p.proname,3)='ic_') AS installed`);
-    if(r.rows[0]?.installed===false)return false;if(r.rows[0]?.installed!==true||(await this.itCleanupProblems()).length)throw Error('Controlled cleanup protections need setup.');return true;
-  })();}
-  async itCleanupArchived(kind:CleanupKind,id:string){if(!await this.cleanupInstalled())return false;const r=await this.client.query('SELECT prima.ic_archived($1,$2) AS archived',[kind,id]);if(typeof r.rows[0]?.archived!=='boolean')throw Error('Archive state unavailable.');return r.rows[0].archived as boolean;}
+  private cleanupPresence?: Promise<boolean>;
+  async itCleanupProblems() {
+    return [
+      ...new Set([
+        ...(await cleanupSchemaProblems(this.client)),
+        ...(await itManualProblems(this.client)),
+        ...(await itOperationsProblems(this.client)),
+        ...(await procurementProblems(this.client)),
+        ...(await rentalCorrectionProblems(this.client)),
+      ]),
+    ];
+  }
+  private cleanupInstalled() {
+    return (this.cleanupPresence ??= (async () => {
+      const r = await this.client.query(
+        `SELECT to_regclass('prima.it_cleanup_archives') IS NOT NULL OR to_regclass('prima.it_cleanup_nominations') IS NOT NULL OR to_regclass('prima.it_cleanup_receipts') IS NOT NULL OR to_regclass('prima.it_cleanup_plan_bindings') IS NOT NULL OR EXISTS(SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='prima' AND left(p.proname,3)='ic_') AS installed`,
+      );
+      if (r.rows[0]?.installed === false) return false;
+      if (r.rows[0]?.installed !== true || (await this.itCleanupProblems()).length)
+        throw Error('Controlled cleanup protections need setup.');
+      return true;
+    })());
+  }
+  async itCleanupArchived(kind: CleanupKind, id: string) {
+    if (!(await this.cleanupInstalled())) return false;
+    const r = await this.client.query('SELECT prima.ic_archived($1,$2) AS archived', [kind, id]);
+    if (typeof r.rows[0]?.archived !== 'boolean') throw Error('Archive state unavailable.');
+    return r.rows[0].archived as boolean;
+  }
   /** P123: the same prima.ic_archived check for every id, in one query instead of one round trip per row. */
-  async itCleanupArchivedMany(kind:CleanupKind,ids:string[]){if(!ids.length)return [];if(!await this.cleanupInstalled())return ids.map(()=>false);const r=await this.client.query('SELECT prima.ic_archived($1,x.id) AS archived FROM unnest($2::text[]) WITH ORDINALITY AS x(id,n) ORDER BY x.n',[kind,ids]);if(r.rows.length!==ids.length||r.rows.some((x:{archived?:unknown})=>typeof x.archived!=='boolean'))throw Error('Archive state unavailable.');return r.rows.map((x:{archived:boolean})=>x.archived);}
-  async itCleanupDependencies(kind:CleanupKind,id:string){if(!await this.cleanupInstalled())return {complete:false,reasons:['cleanup_storage_unavailable']};const r=await this.client.query('SELECT prima.ic_dependencies($1,$2) AS value',[kind,id]);const v=r.rows[0]?.value;if(!v||typeof v.complete!=='boolean'||!Array.isArray(v.reasons)||v.reasons.length>30||v.reasons.some((x:unknown)=>typeof x!=='string'||! /^[A-Za-z0-9_]{1,100}$/.test(x)))return {complete:false,reasons:['dependency_coverage_missing']};return v as {complete:boolean;reasons:string[]};}
-
+  async itCleanupArchivedMany(kind: CleanupKind, ids: string[]) {
+    if (!ids.length) return [];
+    if (!(await this.cleanupInstalled())) return ids.map(() => false);
+    const r = await this.client.query(
+      'SELECT prima.ic_archived($1,x.id) AS archived FROM unnest($2::text[]) WITH ORDINALITY AS x(id,n) ORDER BY x.n',
+      [kind, ids],
+    );
+    if (r.rows.length !== ids.length || r.rows.some((x: { archived?: unknown }) => typeof x.archived !== 'boolean'))
+      throw Error('Archive state unavailable.');
+    return r.rows.map((x: { archived: boolean }) => x.archived);
+  }
+  async itCleanupDependencies(kind: CleanupKind, id: string) {
+    if (!(await this.cleanupInstalled())) return { complete: false, reasons: ['cleanup_storage_unavailable'] };
+    const r = await this.client.query('SELECT prima.ic_dependencies($1,$2) AS value', [kind, id]);
+    const v = r.rows[0]?.value;
+    if (
+      !v ||
+      typeof v.complete !== 'boolean' ||
+      !Array.isArray(v.reasons) ||
+      v.reasons.length > 30 ||
+      v.reasons.some((x: unknown) => typeof x !== 'string' || !/^[A-Za-z0-9_]{1,100}$/.test(x))
+    )
+      return { complete: false, reasons: ['dependency_coverage_missing'] };
+    return v as { complete: boolean; reasons: string[] };
+  }
 
   async siteSurveyProblems(): Promise<string[]> {
-    const r = await this.client.query(`SELECT to_regclass('prima.site_surveys') IS NOT NULL AS surveys, to_regclass('prima.site_survey_photos') IS NOT NULL AS photos,
+    const r = await this.client
+      .query(`SELECT to_regclass('prima.site_surveys') IS NOT NULL AS surveys, to_regclass('prima.site_survey_photos') IS NOT NULL AS photos,
       EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'site_survey_guard' AND tgrelid = to_regclass('prima.site_surveys')) AS guard`);
     const row = r.rows[0] ?? {};
-    return [...(row.surveys ? [] : ['site_surveys_missing']), ...(row.photos ? [] : ['site_survey_photos_missing']), ...(row.guard ? [] : ['site_survey_guard_missing'])];
+    return [
+      ...(row.surveys ? [] : ['site_surveys_missing']),
+      ...(row.photos ? [] : ['site_survey_photos_missing']),
+      ...(row.guard ? [] : ['site_survey_guard_missing']),
+    ];
   }
 
   async createItTicket(body: Omit<ItTicket, 'id' | 'ref'>): Promise<ItTicket> {
     // Same transaction lock for ordinary, website and imported requests. No new read/grant authority.
     await this.client.query("SELECT pg_advisory_xact_lock(hashtext('prima:it-ticket-reference'))");
     const id = `it-t-${randomUUID()}`;
-    const result = await this.client.query(`
+    const result = await this.client.query(
+      `
       INSERT INTO prima.it_tickets(id, data)
       SELECT $1, $2::jsonb || jsonb_build_object('id',$1::text,'ref',
         'IT-' || CASE WHEN length(n::text)<4 THEN lpad(n::text,4,'0') ELSE n::text END)
       FROM (SELECT coalesce(max(substring(data->>'ref' from 4)::numeric),0)+1 AS n
         FROM prima.it_tickets WHERE data->>'ref' ~ '^IT-[0-9]{1,18}$') allocated WHERE n <= 999999999999999999
-      RETURNING data`, [id, JSON.stringify(body)]);
+      RETURNING data`,
+      [id, JSON.stringify(body)],
+    );
     if (result.rows.length !== 1) throw new Error('Ticket reference range exhausted.');
     return result.rows[0].data as ItTicket;
   }
@@ -940,7 +1086,9 @@ export class PgStore implements Store {
     const m = /^prima\.([a-z0-9_]+)$/.exec(qualified);
     if (!m) return (await this.client.query('SELECT to_regclass($1) IS NOT NULL AS ok', [qualified])).rows[0]?.ok === true;
     const mine = (this.relations ??= this.client
-      .query(`SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'prima' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`)
+      .query(
+        `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'prima' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`,
+      )
       .then((r) => new Set(r.rows.map((x: { relname: string }) => x.relname))));
     try {
       return (await mine).has(m[1]);
@@ -967,7 +1115,9 @@ export class PgStore implements Store {
   async removedEntries<T extends TableName>(table: T): Promise<Row<T>[]> {
     if (!REMOVABLE_TABLES.has(table)) return [];
     await this.needModule(table);
-    const res = await this.client.query(`SELECT data FROM ${TABLE[table]} WHERE coalesce(data->'entryRemoved', 'null'::jsonb) <> 'null'::jsonb`);
+    const res = await this.client.query(
+      `SELECT data FROM ${TABLE[table]} WHERE coalesce(data->'entryRemoved', 'null'::jsonb) <> 'null'::jsonb`,
+    );
     return res.rows.map((r) => r.data as Row<T>);
   }
 
@@ -983,7 +1133,9 @@ export class PgStore implements Store {
         `SELECT table_schema || '.' || table_name AS t FROM information_schema.columns WHERE column_name = 'data' AND data_type = 'jsonb'`,
       );
       const have = new Set(r.rows.map((x: { t: string }) => x.t));
-      this.linkTables = Object.entries(TABLE).filter(([k, t]) => !LINK_SKIP_TABLES.has(k) && have.has(t)).map(([, t]) => t);
+      this.linkTables = Object.entries(TABLE)
+        .filter(([k, t]) => !LINK_SKIP_TABLES.has(k) && have.has(t))
+        .map(([, t]) => t);
       this.linkTables = [...new Set(this.linkTables)];
     }
     const own = TABLE[table];
@@ -1007,7 +1159,10 @@ export class PgStore implements Store {
    */
   async gateStillInside(companyId: string, siteId: string): Promise<GateEntry[] | null> {
     if (!(await this.hasTable('gateRefusals'))) return null;
-    const r = await this.client.query(`SELECT data FROM prima.gate_entries WHERE company_id = $1 AND data->>'siteId' = $2 AND data->'outAt' = 'null'::jsonb`, [companyId, siteId]);
+    const r = await this.client.query(
+      `SELECT data FROM prima.gate_entries WHERE company_id = $1 AND data->>'siteId' = $2 AND data->'outAt' = 'null'::jsonb`,
+      [companyId, siteId],
+    );
     return r.rows.map((x) => x.data as GateEntry);
   }
 
@@ -1025,23 +1180,42 @@ export class PgStore implements Store {
   /** Whether the optional pay formulas module (db/modules/pay-formulas-v1.sql) is applied in this database. */
   async payFormulasReady(): Promise<boolean> {
     if (this.payFormulasPresent === null)
-      this.payFormulasPresent = await this.allExist(['prima.pay_formulas', 'prima.pay_formula_uses', 'prima.site_hours_approvals', 'prima.public_holiday_lists', 'prima.pay_law_versions']);
+      this.payFormulasPresent = await this.allExist([
+        'prima.pay_formulas',
+        'prima.pay_formula_uses',
+        'prima.site_hours_approvals',
+        'prima.public_holiday_lists',
+        'prima.pay_law_versions',
+      ]);
     return this.payFormulasPresent;
   }
   private guardPayPresent: boolean | null = null;
   /** Whether the optional guard pay module (db/modules/guard-pay-v1.sql) is applied in this database. */
   async guardPayReady(): Promise<boolean> {
     if (this.guardPayPresent === null)
-      this.guardPayPresent = await this.allExist(['prima.guard_pay_runs', 'prima.guard_pay_advances', 'prima.statutory_versions', 'prima.guard_loans']);
+      this.guardPayPresent = await this.allExist([
+        'prima.guard_pay_runs',
+        'prima.guard_pay_advances',
+        'prima.statutory_versions',
+        'prima.guard_loans',
+      ]);
     return this.guardPayPresent;
   }
   private async payFormulaTable(table: TableName): Promise<'ready' | 'missing' | 'other'> {
-    if (table === 'guardPayRuns' || table === 'guardPayAdvances' || table === 'guardLoans' || table === 'statutoryVersions') return (await this.guardPayReady()) ? 'ready' : 'missing';
-    if (table !== 'payFormulas' && table !== 'payFormulaUses' && table !== 'siteHoursApprovals' && table !== 'publicHolidayLists' && table !== 'payLawVersions') return 'other';
+    if (table === 'guardPayRuns' || table === 'guardPayAdvances' || table === 'guardLoans' || table === 'statutoryVersions')
+      return (await this.guardPayReady()) ? 'ready' : 'missing';
+    if (
+      table !== 'payFormulas' &&
+      table !== 'payFormulaUses' &&
+      table !== 'siteHoursApprovals' &&
+      table !== 'publicHolidayLists' &&
+      table !== 'payLawVersions'
+    )
+      return 'other';
     return (await this.payFormulasReady()) ? 'ready' : 'missing';
   }
 
-async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>): Promise<Row<T>[]> {
+  async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>): Promise<Row<T>[]> {
     await this.needModule(table);
     if ((await this.payFormulaTable(table)) === 'missing') return [];
     if (PgStore.ITEMS.has(table) && !(await this.itemsOn(table))) return [];
@@ -1125,18 +1299,45 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
     return res.rows[0]?.data as Row<T> | undefined;
   }
 
-  async workflowMetricProblems():Promise<string[]>{return workflowMetricProblems(this.client);}
-  async workflowMetricLock(ref:import('@prima/core').MetricRef|null):Promise<void>{await this.client.query('SELECT prima.wm_lock($1::jsonb)',[ref]);}
-  async workflowMetricBoundary(streamId:string,_actorId:string,_today:string):Promise<boolean>{const r=await this.client.query('SELECT prima.wm_boundary($1) AS changed',[streamId]);return r.rows[0]?.changed===true;}
-  async workflowMetricNextSegment(ref:import('@prima/core').MetricRef):Promise<number>{const r=await this.client.query('SELECT prima.wm_next_segment($1::jsonb) AS segment',[ref]);const n=r.rows[0]?.segment;if(!Number.isSafeInteger(n)||n<1)throw Error('Invalid workflow coverage segment.');return n;}
+  async workflowMetricProblems(): Promise<string[]> {
+    return workflowMetricProblems(this.client);
+  }
+  async workflowMetricLock(ref: import('@prima/core').MetricRef | null): Promise<void> {
+    await this.client.query('SELECT prima.wm_lock($1::jsonb)', [ref]);
+  }
+  async workflowMetricBoundary(streamId: string, _actorId: string, _today: string): Promise<boolean> {
+    const r = await this.client.query('SELECT prima.wm_boundary($1) AS changed', [streamId]);
+    return r.rows[0]?.changed === true;
+  }
+  async workflowMetricNextSegment(ref: import('@prima/core').MetricRef): Promise<number> {
+    const r = await this.client.query('SELECT prima.wm_next_segment($1::jsonb) AS segment', [ref]);
+    const n = r.rows[0]?.segment;
+    if (!Number.isSafeInteger(n) || n < 1) throw Error('Invalid workflow coverage segment.');
+    return n;
+  }
 
-  hrItTrustedTenant(): string | null { return process.env.ENTRA_TENANT_ID ?? null; }
-  async hrItProblems(): Promise<string[]> { const raw=this.hrItTrustedTenant(); const tenant=raw&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw)?raw.toLowerCase():''; await this.client.query("SELECT set_config('app.hr_it_tenant', $1, true)",[tenant]); return hrItProblems(this.client); }
-  async procurementProblems(): Promise<string[]> { return [...await itManualProblems(this.client), ...await procurementProblems(this.client)]; }
-  async rentalCorrectionProblems(): Promise<string[]> { return rentalCorrectionProblems(this.client); }
-  async itOperationsProblems(): Promise<string[]> { return [...await itManualProblems(this.client), ...await itOperationsProblems(this.client)]; }
+  hrItTrustedTenant(): string | null {
+    return process.env.ENTRA_TENANT_ID ?? null;
+  }
+  async hrItProblems(): Promise<string[]> {
+    const raw = this.hrItTrustedTenant();
+    const tenant = raw && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(raw) ? raw.toLowerCase() : '';
+    await this.client.query("SELECT set_config('app.hr_it_tenant', $1, true)", [tenant]);
+    return hrItProblems(this.client);
+  }
+  async procurementProblems(): Promise<string[]> {
+    return [...(await itManualProblems(this.client)), ...(await procurementProblems(this.client))];
+  }
+  async rentalCorrectionProblems(): Promise<string[]> {
+    return rentalCorrectionProblems(this.client);
+  }
+  async itOperationsProblems(): Promise<string[]> {
+    return [...(await itManualProblems(this.client)), ...(await itOperationsProblems(this.client))];
+  }
 
-  async itManualProblems(): Promise<string[]> { return itManualProblems(this.client); }
+  async itManualProblems(): Promise<string[]> {
+    return itManualProblems(this.client);
+  }
 
   /** The Finance team recorded for a company (hand-over receivers); the number only, read by the module's function. */
   async orgFinanceTeam(companyId: Id): Promise<number | null> {
@@ -1156,7 +1357,8 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
     await this.needModule(table);
     if (table === 'companyDesks' && !(await this.companyOfficeReady())) throw new BadRequest('Company office module not installed');
     if (table === 'companyRunLinks' && !(await this.companyRunLinksReady())) throw new BadRequest('Company run links module not installed');
-    if (PgStore.CLEANING_OPS.has(table) && !(await this.cleaningOpsReady())) throw new BadRequest('Cleaning and duty plans are not installed in this database yet.');
+    if (PgStore.CLEANING_OPS.has(table) && !(await this.cleaningOpsReady()))
+      throw new BadRequest('Cleaning and duty plans are not installed in this database yet.');
     if (PgStore.AM_EXTRAS.has(table) && !(await this.amExtrasReady())) throw new BadRequest(PgStore.AM_EXTRAS_MISSING);
     if (table === 'audit') return;
     // P93: one person's clock steps (opening Prima, check-in, check-out, sign-out, a second tab or phone) one at a time,
@@ -1170,7 +1372,8 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
     if (table === 'offlineOps') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`offline-op:${id}`]);
     // One person's lease count (id `user:<userId>`): two lease requests at once cannot both take the last slot.
     // Leases are never changed (no UPDATE right), so the advisory lock is all there is to take.
-    if (table === 'offlineLeases') return void (await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`offline-lease:${id}`]));
+    if (table === 'offlineLeases')
+      return void (await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`offline-lease:${id}`]));
     // Office desks serialize per company, even before the first desk row exists.
     if (table === 'companyDesks' && !(await this.companyOfficeReady())) throw new Error('Company office module not installed');
     if (table === 'companyDesks') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`company-desks:${id}`]);
@@ -1237,8 +1440,16 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
     // Pay formula saves serialize on one key, even before any row exists (new codes and place choices).
     if ((await this.payFormulaTable(table)) === 'missing') throw new Error(missingMessage(table));
     // A company's month serializes even before its run row exists (two HR officers preparing at once).
-    if (table === 'guardPayRuns' || table === 'guardPayAdvances' || table === 'guardLoans' || table === 'statutoryVersions') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`guard-pay:${id}`]);
-    if ((table === 'payFormulas' || table === 'payFormulaUses' || table === 'siteHoursApprovals' || table === 'publicHolidayLists' || table === 'payLawVersions') && id.startsWith('pay-formulas:')) {
+    if (table === 'guardPayRuns' || table === 'guardPayAdvances' || table === 'guardLoans' || table === 'statutoryVersions')
+      await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`guard-pay:${id}`]);
+    if (
+      (table === 'payFormulas' ||
+        table === 'payFormulaUses' ||
+        table === 'siteHoursApprovals' ||
+        table === 'publicHolidayLists' ||
+        table === 'payLawVersions') &&
+      id.startsWith('pay-formulas:')
+    ) {
       await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [id]);
       return;
     }
@@ -1309,7 +1520,8 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
     await this.needModule(table);
     if (table === 'companyDesks' && !(await this.companyOfficeReady())) throw new BadRequest('Company office module not installed');
     if (table === 'companyRunLinks' && !(await this.companyRunLinksReady())) throw new BadRequest('Company run links module not installed');
-    if (PgStore.CLEANING_OPS.has(table) && !(await this.cleaningOpsReady())) throw new BadRequest('Cleaning and duty plans are not installed in this database yet.');
+    if (PgStore.CLEANING_OPS.has(table) && !(await this.cleaningOpsReady()))
+      throw new BadRequest('Cleaning and duty plans are not installed in this database yet.');
     if (PgStore.AM_EXTRAS.has(table) && !(await this.amExtrasReady())) throw new BadRequest(PgStore.AM_EXTRAS_MISSING);
     if (table === 'audit') throw new Error('Use audit() to append to the audit log');
     if ((await this.payFormulaTable(table)) === 'missing') throw new Error(missingMessage(table));
@@ -1333,7 +1545,14 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
    */
   async insertMany<T extends TableName>(table: T, rows: Row<T>[]): Promise<void> {
     if (table === 'audit') throw new Error('Use audit() to append to the audit log');
-    const special = table === 'companyDesks' || table === 'companyRunLinks' || PgStore.ITEMS.has(table) || PgStore.CLEANING_OPS.has(table) || PgStore.AM_EXTRAS.has(table) || MODULE_TABLES[table] !== undefined || (await this.payFormulaTable(table)) !== 'other';
+    const special =
+      table === 'companyDesks' ||
+      table === 'companyRunLinks' ||
+      PgStore.ITEMS.has(table) ||
+      PgStore.CLEANING_OPS.has(table) ||
+      PgStore.AM_EXTRAS.has(table) ||
+      MODULE_TABLES[table] !== undefined ||
+      (await this.payFormulaTable(table)) !== 'other';
     if (!HAS_COMPANY_COLUMN.has(table) || special) {
       for (const row of rows) await this.insert(table, row);
       return;
@@ -1351,7 +1570,8 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
     await this.needModule(table);
     if (table === 'companyDesks' && !(await this.companyOfficeReady())) throw new BadRequest('Company office module not installed');
     if (table === 'companyRunLinks' && !(await this.companyRunLinksReady())) throw new BadRequest('Company run links module not installed');
-    if (PgStore.CLEANING_OPS.has(table) && !(await this.cleaningOpsReady())) throw new BadRequest('Cleaning and duty plans are not installed in this database yet.');
+    if (PgStore.CLEANING_OPS.has(table) && !(await this.cleaningOpsReady()))
+      throw new BadRequest('Cleaning and duty plans are not installed in this database yet.');
     if (PgStore.AM_EXTRAS.has(table) && !(await this.amExtrasReady())) throw new BadRequest(PgStore.AM_EXTRAS_MISSING);
     if ('id' in patch || 'companyId' in patch) throw new Error('id and companyId cannot be changed');
     if ((await this.payFormulaTable(table)) === 'missing') throw new Error(missingMessage(table));
@@ -1365,7 +1585,10 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
       if (res.rowCount === 0) throw new Error(`Not found: ${table} ${id}`);
       return res.rows[0].data as Row<T>;
     }
-    const res = await this.client.query(`UPDATE ${TABLE[table]} SET data = data || $2::jsonb WHERE id = $1 RETURNING data`, [id, JSON.stringify(patch)]);
+    const res = await this.client.query(`UPDATE ${TABLE[table]} SET data = data || $2::jsonb WHERE id = $1 RETURNING data`, [
+      id,
+      JSON.stringify(patch),
+    ]);
     if (res.rowCount === 0) throw new Error(`Not found: ${table} ${id}`);
     return res.rows[0].data as Row<T>;
   }
@@ -1381,7 +1604,9 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
     const fn = await this.client.query(`SELECT to_regprocedure('prima.it_company_rentals(text)') IS NOT NULL AS ok`);
     if (!fn.rows[0]?.ok) return empty;
     const r = (await this.client.query('SELECT prima.it_company_rentals($1) AS r', [companyId])).rows[0]?.r;
-    return r ? { companyId, devices: r.devices ?? [], bills: (r.bills ?? []).map((b: { total: unknown }) => ({ ...b, total: Number(b.total) })) } : empty;
+    return r
+      ? { companyId, devices: r.devices ?? [], bills: (r.bills ?? []).map((b: { total: unknown }) => ({ ...b, total: Number(b.total) })) }
+      : empty;
   }
 
   /** Accounts and Access: an approved request is written by prima.apply_account_request, which checks every rule again. */
@@ -1410,8 +1635,22 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
   }
 
   /** Staff posts: the post change is written by prima.set_staff_post, which checks every rule again (module staff-posts-v1). */
-  async setStaffPost(input: { id: Id; userId: Id; post: string; detail: Record<string, unknown>; title: string; reason: string }): Promise<PostChange> {
-    const res = await this.client.query('SELECT prima.set_staff_post($1, $2, $3, $4::jsonb, $5, $6) AS r', [input.id, input.userId, input.post, JSON.stringify(input.detail), input.title, input.reason]);
+  async setStaffPost(input: {
+    id: Id;
+    userId: Id;
+    post: string;
+    detail: Record<string, unknown>;
+    title: string;
+    reason: string;
+  }): Promise<PostChange> {
+    const res = await this.client.query('SELECT prima.set_staff_post($1, $2, $3, $4::jsonb, $5, $6) AS r', [
+      input.id,
+      input.userId,
+      input.post,
+      JSON.stringify(input.detail),
+      input.title,
+      input.reason,
+    ]);
     return res.rows[0].r;
   }
 
@@ -1437,8 +1676,18 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
   }
 
   /** "Do not hire again" set or lifted by lookup, through prima.history_set_mark. */
-  async historySetMark(idKey: string, mark: { status: RehireStatus; setAt: string; setBy: string }, entry: GroupPersonNotes['rehire'][number], actorPersonId: Id | null): Promise<Id[]> {
-    const res = await this.client.query('SELECT prima.history_set_mark($1, $2::jsonb, $3::jsonb, $4) AS g', [idKey, JSON.stringify(mark), JSON.stringify(entry), actorPersonId]);
+  async historySetMark(
+    idKey: string,
+    mark: { status: RehireStatus; setAt: string; setBy: string },
+    entry: GroupPersonNotes['rehire'][number],
+    actorPersonId: Id | null,
+  ): Promise<Id[]> {
+    const res = await this.client.query('SELECT prima.history_set_mark($1, $2::jsonb, $3::jsonb, $4) AS g', [
+      idKey,
+      JSON.stringify(mark),
+      JSON.stringify(entry),
+      actorPersonId,
+    ]);
     return (res.rows[0].g as string[] | null) ?? [];
   }
 
@@ -1451,7 +1700,11 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
   /** Expire and clear Arisha IT import reviews; the database function changes and audits each in one step. */
   async tidyItImportReviews(by: string): Promise<{ id: string; kind: string; outcome: 'expired' | 'purged' }[]> {
     const res = await this.client.query('SELECT review_id, review_kind, outcome FROM prima.tidy_it_import_reviews($1)', [by]);
-    return res.rows.map((r: { review_id: string; review_kind: string; outcome: 'expired' | 'purged' }) => ({ id: r.review_id, kind: r.review_kind, outcome: r.outcome }));
+    return res.rows.map((r: { review_id: string; review_kind: string; outcome: 'expired' | 'purged' }) => ({
+      id: r.review_id,
+      kind: r.review_kind,
+      outcome: r.outcome,
+    }));
   }
 
   /** Readiness for the staff directory: both tables with forced row-level security, its policies and the app role's rights. */

@@ -21,7 +21,8 @@ function setup() {
   const svc = new PrimaService(store, () => myt('2026-10-31', '10:00'));
   return { ds, store, svc };
 }
-const users = (svc: PrimaService) => Promise.all(['u-fin-t1-de1', 'u-fin-t1-dep', 'u-fin-t1-lead', 'u-fd', 'u-fauzan', 'u-coo'].map((id) => svc.user(id)));
+const users = (svc: PrimaService) =>
+  Promise.all(['u-fin-t1-de1', 'u-fin-t1-dep', 'u-fin-t1-lead', 'u-fd', 'u-fauzan', 'u-coo'].map((id) => svc.user(id)));
 
 const figures = (period: string, over: Record<string, unknown> = {}) => ({
   period,
@@ -79,7 +80,12 @@ describe('Statement agreement FS-01 to FS-12 (item 76)', () => {
     const p = (await svc.financeControls.view(de, C)).ledger.period;
     await expect(svc.financeControls.figuresAction(coo, C, 'record', figures(p))).rejects.toThrow();
     // Retained earnings moved 30,000 but the result is 35,000: FS-03 is off by RM5,000 (seeded demo results said 0).
-    const r = (await svc.financeControls.figuresAction(de, C, 'record', figures(p, { pl: { result: 35_000, reOpening: 120_000, reClosing: 150_000 } }))) as {
+    const r = (await svc.financeControls.figuresAction(
+      de,
+      C,
+      'record',
+      figures(p, { pl: { result: 35_000, reOpening: 120_000, reClosing: 150_000 } }),
+    )) as {
       tests: { id: string; diff: number | null }[];
     };
     expect(r.tests.find((t) => t.id === 'FS-03')!.diff).toBe(-5000);
@@ -134,9 +140,15 @@ describe('Chart of accounts mapping (item 72)', () => {
     // Two bank accounts on one ledger line are refused.
     if (banks.length > 1)
       await expect(
-        svc.financeControls.coaAction(de, C, 'propose', { from: '2026-11', accounts: accounts(codes), banks: banks.map((b) => `${b}, 1010-000`).join('\n') }),
+        svc.financeControls.coaAction(de, C, 'propose', {
+          from: '2026-11',
+          accounts: accounts(codes),
+          banks: banks.map((b) => `${b}, 1010-000`).join('\n'),
+        }),
       ).rejects.toThrow(/own ledger code/);
-    const partial = (await svc.financeControls.coaAction(de, C, 'propose', { from: '2026-11', accounts: '1000-000, Cash, cash' })) as { gaps: string[] };
+    const partial = (await svc.financeControls.coaAction(de, C, 'propose', { from: '2026-11', accounts: '1000-000, Cash, cash' })) as {
+      gaps: string[];
+    };
     expect(partial.gaps.join(' ')).toMatch(/inventory/);
     await expect(svc.financeControls.coaAction(fd, C, 'approve', { version: 1, comment: 'ok' })).rejects.toThrow(/Not complete/);
     await svc.financeControls.coaAction(fd, C, 'return', { version: 1, comment: 'Give the whole chart, please.' });
@@ -147,7 +159,9 @@ describe('Chart of accounts mapping (item 72)', () => {
       banks: banks.map((b, i) => `${b}, ${codes[i]}`).join('\n'),
     });
     for (const u of [de, dep, lead])
-      await expect(svc.financeControls.coaAction(u, C, 'approve', { version: 2, comment: 'ok' })).rejects.toThrow(/Finance Director or the CEO/);
+      await expect(svc.financeControls.coaAction(u, C, 'approve', { version: 2, comment: 'ok' })).rejects.toThrow(
+        /Finance Director or the CEO/,
+      );
     await expect(svc.financeControls.coaAction(fd, C, 'approve', { version: 2 })).rejects.toThrow(/comment/);
     await svc.financeControls.coaAction(fd, C, 'approve', { version: 2, comment: 'Matches the SQL chart (demo)' });
     const row = (await svc.financeControls.view(de, C)).ledger;
@@ -156,7 +170,9 @@ describe('Chart of accounts mapping (item 72)', () => {
       [2, true, false],
     ]);
     // Not in force before its first month.
-    const f = { coaMaps: [{ ...(row.coaPending ?? {}), version: 2, from: '2026-11', approved: { by: 'x', byId: 'x', at: '', comment: '' } } as never] };
+    const f = {
+      coaMaps: [{ ...(row.coaPending ?? {}), version: 2, from: '2026-11', approved: { by: 'x', byId: 'x', at: '', comment: '' } } as never],
+    };
     expect(finCoaFor(f, '2026-10')).toBeNull();
     expect(finCoaFor(f, '2026-12')).not.toBeNull();
   });
@@ -238,7 +254,10 @@ describe('SQL Account connector (item 71): read-only and switched off', () => {
     ];
     await fc.coaAction(de, C, 'propose', {
       from: p,
-      accounts: [...required.map((c, i) => `9${String(i).padStart(3, '0')}, ${c} (demo), ${c}`), ...codes.map((c) => `${c}, Bank (demo), bank`)].join('\n'),
+      accounts: [
+        ...required.map((c, i) => `9${String(i).padStart(3, '0')}, ${c} (demo), ${c}`),
+        ...codes.map((c) => `${c}, Bank (demo), bank`),
+      ].join('\n'),
       na: 'inventory, No stock held by this company (demo)',
       banks: banks.map((b, i) => `${b}, ${codes[i]}`).join('\n'),
     });

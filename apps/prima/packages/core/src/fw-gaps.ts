@@ -125,8 +125,12 @@ export interface FwBulkCheck {
   expiresOn?: IsoDate;
 }
 
-const s = (v: unknown, max = 300) => String(v ?? '').trim().slice(0, max);
-const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+const s = (v: unknown, max = 300) =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
+const isDate = (v: unknown): v is IsoDate =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 
 /** A date as FWM's lists write it: 2027-03-31, 31/03/2027, 31-03-2027 or 31.03.2027 (day first, the Malaysian way). */
 export function fwListDate(v: unknown): IsoDate | null {
@@ -140,7 +144,10 @@ export function fwListDate(v: unknown): IsoDate | null {
 
 /** The paper as FWM's lists name it (Prima codes, the JA app's codes or plain words). */
 export function fwListPaper(v: unknown): FwPaper | null {
-  const t = s(v, 60).toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+  const t = s(v, 60)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, ' ')
+    .trim();
   if (!t) return null;
   if ((FW_PAPERS as string[]).includes(t.replace(/ /g, '_'))) return t.replace(/ /g, '_') as FwPaper;
   if (/^(PLKS|PERMIT|WORK PERMIT|PERMIT KERJA|VP TE|VPTE)\b/.test(t) || t.includes('PLKS')) return 'PLKS_PERMIT';
@@ -156,7 +163,7 @@ export function fwListPaper(v: unknown): FwPaper | null {
 export function fwLevyShare(yearly: number, daysUsed: number, daysInMonth: number): number {
   if (!(yearly > 0) || !(daysInMonth > 0)) return 0;
   const f = Math.min(1, Math.max(0, daysUsed / daysInMonth));
-  return Math.round(((yearly / RULES.fwmLevy.value.monthsCovered) * f) * 100) / 100;
+  return Math.round((yearly / RULES.fwmLevy.value.monthsCovered) * f * 100) / 100;
 }
 
 /** The levy a renewal paid that covers a month: paid on or before the month's end and less than 12 months before it. */
@@ -185,7 +192,10 @@ export class FwGapsService {
     return !this.store.hasTable || (await this.store.hasTable('fwGapRecs'));
   }
   private async need() {
-    if (!(await this.installed())) throw new BadRequest('Foreign worker exits, absconding cases, quotas and caseload are not switched on yet. Ask IT (module fw-gaps-v1).');
+    if (!(await this.installed()))
+      throw new BadRequest(
+        'Foreign worker exits, absconding cases, quotas and caseload are not switched on yet. Ask IT (module fw-gaps-v1).',
+      );
   }
   private async recs(ids: Id[]): Promise<FwGapRec[]> {
     if (!ids.length || !(await this.installed())) return [];
@@ -243,16 +253,40 @@ export class FwGapsService {
     const companyId = s(i.companyId, 80);
     if (!(await this.svc.visibleCompanyIdsOf(user)).includes(companyId)) throw new AccessDenied('view', companyId);
     const exec = await this.store.get('users', s(i.execId, 120));
-    if (!exec || exec.department !== 'fwm' || exec.fwmRole === 'despatch' || exec.integration) throw new BadRequest('Choose an FWM Executive, the Deputy or the Manager.');
+    if (!exec || exec.department !== 'fwm' || exec.fwmRole === 'despatch' || exec.integration)
+      throw new BadRequest('Choose an FWM Executive, the Deputy or the Manager.');
     const id = `fwcl-${companyId}`;
     await this.store.lock?.('fwGapRecs', id);
     const cur = (await this.store.get('fwGapRecs', id)) as FwCaseloadRec | undefined;
     if (cur?.execId === exec.id) throw new BadRequest(`${exec.name} already owns this company's workers.`);
     const note = `Owner: ${exec.name}${cur ? ` (was ${cur.execName})` : ''}`;
     return this.store.transaction(async (tx) => {
-      if (cur) await tx.update('fwGapRecs', id, { execId: exec.id, execName: exec.name, history: [...cur.history, this.hist(user, note)] } as Partial<FwGapRec>);
-      else await tx.insert('fwGapRecs', { id, companyId, kind: 'caseload', execId: exec.id, execName: exec.name, history: [this.hist(user, note)], createdAt: this.now(), createdBy: user.name } as FwCaseloadRec);
-      await tx.audit({ at: this.now(), actor: user.name, companyId, action: 'fwm.caseload', entity: 'company', entityId: companyId, summary: note });
+      if (cur)
+        await tx.update('fwGapRecs', id, {
+          execId: exec.id,
+          execName: exec.name,
+          history: [...cur.history, this.hist(user, note)],
+        } as Partial<FwGapRec>);
+      else
+        await tx.insert('fwGapRecs', {
+          id,
+          companyId,
+          kind: 'caseload',
+          execId: exec.id,
+          execName: exec.name,
+          history: [this.hist(user, note)],
+          createdAt: this.now(),
+          createdBy: user.name,
+        } as FwCaseloadRec);
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId,
+        action: 'fwm.caseload',
+        entity: 'company',
+        entityId: companyId,
+        summary: note,
+      });
       return tx.get('fwGapRecs', id);
     });
   }
@@ -260,7 +294,10 @@ export class FwGapsService {
   // ---------- B1 bulk paper dates ----------
 
   /** Check each row of FWM's list against Prima; nothing is saved. */
-  private async checkBulk(user: User, rowsIn: unknown): Promise<{ rows: FwBulkCheck[]; load: (FwBulkCheck & { person: Person; number: string })[] }> {
+  private async checkBulk(
+    user: User,
+    rowsIn: unknown,
+  ): Promise<{ rows: FwBulkCheck[]; load: (FwBulkCheck & { person: Person; number: string })[] }> {
     this.staff(user);
     const raw = Array.isArray(rowsIn) ? (rowsIn as FwBulkRow[]) : [];
     if (!raw.length) throw new BadRequest('The list is empty. Use the template: company, staff no, paper, number, issued on, expires on.');
@@ -288,25 +325,70 @@ export class FwGapsService {
       const co = coOf(s(r?.company, 120));
       if (!co) return rows.push({ ...base, why: `Company "${s(r?.company, 60)}" is not one you can see (use its code or full name).` });
       const person = people.find((p) => p.companyId === co.id && p.staffNo.trim().toUpperCase() === staffNo.toUpperCase());
-      if (!person) return rows.push({ ...base, companyName: co.name, why: `No worker ${staffNo || '(blank)'} in ${co.name}. Add the worker first (or from the JA app).` });
+      if (!person)
+        return rows.push({
+          ...base,
+          companyName: co.name,
+          why: `No worker ${staffNo || '(blank)'} in ${co.name}. Add the worker first (or from the JA app).`,
+        });
       const more = { name: person.name, companyName: co.name };
       if (person.nationality === 'MY') return rows.push({ ...base, ...more, why: 'Malaysian: FWM keeps foreign workers only.' });
-      if (!paper) return rows.push({ ...base, ...more, why: `Paper "${s(r?.paper, 40)}" not known (PLKS, passport, FOMEMA, insurance, SPIKPA, KDN letter).` });
+      if (!paper)
+        return rows.push({
+          ...base,
+          ...more,
+          why: `Paper "${s(r?.paper, 40)}" not known (PLKS, passport, FOMEMA, insurance, SPIKPA, KDN letter).`,
+        });
       const issuedOn = fwListDate(r?.issuedOn);
       const expiresOn = fwListDate(r?.expiresOn);
       if (!expiresOn) return rows.push({ ...base, ...more, why: 'Expiry date missing or not a date (use 31/03/2027 or 2027-03-31).' });
-      if (!issuedOn || issuedOn > today) return rows.push({ ...base, ...more, expiresOn, why: 'Issue date missing, not a date, or in the future.' });
-      if (expiresOn <= issuedOn) return rows.push({ ...base, ...more, issuedOn, expiresOn, why: 'The expiry must be after the issue date.' });
+      if (!issuedOn || issuedOn > today)
+        return rows.push({ ...base, ...more, expiresOn, why: 'Issue date missing, not a date, or in the future.' });
+      if (expiresOn <= issuedOn)
+        return rows.push({ ...base, ...more, issuedOn, expiresOn, why: 'The expiry must be after the issue date.' });
       const key = `${person.id}|${paper}`;
-      if (seen.has(key)) return rows.push({ ...base, ...more, issuedOn, expiresOn, why: 'The same worker and paper appear twice in the list.' });
+      if (seen.has(key))
+        return rows.push({ ...base, ...more, issuedOn, expiresOn, why: 'The same worker and paper appear twice in the list.' });
       seen.add(key);
       const number = fwPaperNumber(paper, s(r?.number, 60)).slice(0, 60);
       const cur = latestCredentials(creds.filter((c) => c.personId === person.id && c.companyId === person.companyId)).get(paper) ?? null;
-      if (cur?.source === 'prima') return rows.push({ ...base, ...more, issuedOn, expiresOn, status: 'skip', why: `Prima already has this paper from a copy (expires ${cur.expiresOn}); the list never replaces it.` });
-      if (cur?.expiresOn && expiresOn <= cur.expiresOn) return rows.push({ ...base, ...more, issuedOn, expiresOn, status: 'skip', why: `Prima already has ${cur.expiresOn}, the same or later.` });
+      if (cur?.source === 'prima')
+        return rows.push({
+          ...base,
+          ...more,
+          issuedOn,
+          expiresOn,
+          status: 'skip',
+          why: `Prima already has this paper from a copy (expires ${cur.expiresOn}); the list never replaces it.`,
+        });
+      if (cur?.expiresOn && expiresOn <= cur.expiresOn)
+        return rows.push({
+          ...base,
+          ...more,
+          issuedOn,
+          expiresOn,
+          status: 'skip',
+          why: `Prima already has ${cur.expiresOn}, the same or later.`,
+        });
       // A JA date has no real issue date; any other paper on record must be older than the one on the list.
-      if (cur && cur.source !== 'ja' && issuedOn <= cur.issuedOn) return rows.push({ ...base, ...more, issuedOn, expiresOn, why: `The paper on record was issued ${cur.issuedOn}; the list's paper must be issued after it. Check the row, or correct the paper on the board.` });
-      const ok: FwBulkCheck = { ...base, ...more, issuedOn, expiresOn, status: 'load', why: cur?.expiresOn ? `Replaces ${cur.expiresOn} (${cur.source === 'ja' ? 'from JA' : cur.source === 'list' ? 'an earlier list' : 'sample'})` : 'New on the board' };
+      if (cur && cur.source !== 'ja' && issuedOn <= cur.issuedOn)
+        return rows.push({
+          ...base,
+          ...more,
+          issuedOn,
+          expiresOn,
+          why: `The paper on record was issued ${cur.issuedOn}; the list's paper must be issued after it. Check the row, or correct the paper on the board.`,
+        });
+      const ok: FwBulkCheck = {
+        ...base,
+        ...more,
+        issuedOn,
+        expiresOn,
+        status: 'load',
+        why: cur?.expiresOn
+          ? `Replaces ${cur.expiresOn} (${cur.source === 'ja' ? 'from JA' : cur.source === 'list' ? 'an earlier list' : 'sample'})`
+          : 'New on the board',
+      };
       rows.push(ok);
       load.push({ ...ok, person, number });
     });
@@ -315,7 +397,14 @@ export class FwGapsService {
 
   private async bulkPreview(user: User, i: Record<string, unknown>) {
     const { rows } = await this.checkBulk(user, i.rows);
-    return { rows, counts: { load: rows.filter((r) => r.status === 'load').length, skip: rows.filter((r) => r.status === 'skip').length, error: rows.filter((r) => r.status === 'error').length } };
+    return {
+      rows,
+      counts: {
+        load: rows.filter((r) => r.status === 'load').length,
+        skip: rows.filter((r) => r.status === 'skip').length,
+        error: rows.filter((r) => r.status === 'error').length,
+      },
+    };
   }
 
   private async bulkSave(user: User, i: Record<string, unknown>) {
@@ -344,9 +433,23 @@ export class FwGapsService {
         perCompany.set(r.person.companyId, (perCompany.get(r.person.companyId) ?? 0) + 1);
       }
       for (const [companyId, n] of perCompany)
-        await tx.audit({ at, actor: user.name, companyId, action: 'fwm.paper.list', entity: 'company', entityId: companyId, summary: `${ref}: ${n} paper date${n === 1 ? '' : 's'} loaded from FWM's list (copy not seen yet)` });
+        await tx.audit({
+          at,
+          actor: user.name,
+          companyId,
+          action: 'fwm.paper.list',
+          entity: 'company',
+          entityId: companyId,
+          summary: `${ref}: ${n} paper date${n === 1 ? '' : 's'} loaded from FWM's list (copy not seen yet)`,
+        });
     });
-    return { ref, loaded: load.length, skipped: rows.filter((r) => r.status === 'skip').length, errors: rows.filter((r) => r.status === 'error').length, rows };
+    return {
+      ref,
+      loaded: load.length,
+      skipped: rows.filter((r) => r.status === 'skip').length,
+      errors: rows.filter((r) => r.status === 'error').length,
+      rows,
+    };
   }
 
   // ---------- B3 levy ----------
@@ -360,7 +463,8 @@ export class FwGapsService {
     if (!(await this.svc.visibleCompanyIdsOf(user)).includes(r.companyId)) throw new AccessDenied('view', r.companyId);
     if (r.paper !== 'PLKS_PERMIT') throw new BadRequest('The levy is recorded on the work permit (PLKS) renewal.');
     const amount = Number(i.amount);
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) throw new BadRequest('Give the levy paid in RM (up to 2 decimals).');
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6)
+      throw new BadRequest('Give the levy paid in RM (up to 2 decimals).');
     const paidOn = this.date(i.paidOn, 'Levy paid on', { notFuture: true });
     const ref = s(i.ref, 60);
     if (ref.length < 3) throw new BadRequest('Give the levy receipt or FWCMS payment reference.');
@@ -370,8 +474,19 @@ export class FwGapsService {
     return this.store.transaction(async (tx) => {
       const docIds = await this.proof(user, r.companyId, i.proof, r.id, 'Levy receipt', true, tx);
       const levy = { amount, paidOn, ref, docIds, by: user.name, at };
-      const saved = await tx.update('fwRenewals', r.id, { levy, note: r.levy ? `${r.note}${r.note ? ' · ' : ''}Levy changed: ${reason}`.slice(0, 600) : r.note });
-      await tx.audit({ at, actor: user.name, companyId: r.companyId, action: 'fwm.levy', entity: 'person', entityId: r.personId, summary: `Levy RM${amount.toFixed(2)} paid ${paidOn} (${ref}) on the work permit renewal${r.levy ? `; was RM${r.levy.amount.toFixed(2)}: ${reason}` : ''}` });
+      const saved = await tx.update('fwRenewals', r.id, {
+        levy,
+        note: r.levy ? `${r.note}${r.note ? ' · ' : ''}Levy changed: ${reason}`.slice(0, 600) : r.note,
+      });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: r.companyId,
+        action: 'fwm.levy',
+        entity: 'person',
+        entityId: r.personId,
+        summary: `Levy RM${amount.toFixed(2)} paid ${paidOn} (${ref}) on the work permit renewal${r.levy ? `; was RM${r.levy.amount.toFixed(2)}: ${reason}` : ''}`,
+      });
       return saved;
     });
   }
@@ -390,9 +505,11 @@ export class FwGapsService {
     if (!FW_EXIT_REASON_LABEL[reason]) throw new BadRequest('Choose why the worker is leaving.');
     if (reason === 'ABSCONDED' && !abscond) throw new BadRequest('An absconding exit opens from the absconding case once FWM reports it.');
     const lastDay = this.date(i.lastDay, 'Last day');
-    if (lastDay > addDays(this.today(), 180)) throw new BadRequest('The last day is more than 6 months away; open the file nearer the time.');
-    const all = await (tx ?? this.store).list('fwGapRecs', { companyId: [p.companyId] }) as FwGapRec[];
-    if (all.some((r) => r.kind === 'exit' && r.personId === p.id && r.status === 'open')) throw new BadRequest(`${p.staffNo} already has an open exit file.`);
+    if (lastDay > addDays(this.today(), 180))
+      throw new BadRequest('The last day is more than 6 months away; open the file nearer the time.');
+    const all = (await (tx ?? this.store).list('fwGapRecs', { companyId: [p.companyId] })) as FwGapRec[];
+    if (all.some((r) => r.kind === 'exit' && r.personId === p.id && r.status === 'open'))
+      throw new BadRequest(`${p.staffNo} already has an open exit file.`);
     const id = this.newId('fwx', p.staffNo);
     const rec: FwExitRec = {
       id,
@@ -418,7 +535,15 @@ export class FwGapsService {
     };
     const go = async (t: Store) => {
       await t.insert('fwGapRecs', rec);
-      await t.audit({ at: this.now(), actor: user.name, companyId: p.companyId, action: 'fwm.exit.open', entity: 'person', entityId: p.id, summary: `${p.staffNo}: exit file ${FW_EXIT_REASON_LABEL[reason]}, last day ${lastDay}, report due ${rec.reportDue}` });
+      await t.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: p.companyId,
+        action: 'fwm.exit.open',
+        entity: 'person',
+        entityId: p.id,
+        summary: `${p.staffNo}: exit file ${FW_EXIT_REASON_LABEL[reason]}, last day ${lastDay}, report due ${rec.reportDue}`,
+      });
       return rec;
     };
     return tx ? go(tx) : this.store.transaction(go);
@@ -469,7 +594,15 @@ export class FwGapsService {
         note = 'Exit file closed';
       } else throw new BadRequest('Unknown exit step.');
       const saved = await tx.update('fwGapRecs', r.id, { ...patch, history: [...r.history, this.hist(user, note)] } as Partial<FwGapRec>);
-      await tx.audit({ at, actor: user.name, companyId: r.companyId, action: `fwm.exit.${step}`, entity: 'person', entityId: r.personId, summary: `${r.staffNo}: ${note}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: r.companyId,
+        action: `fwm.exit.${step}`,
+        entity: 'person',
+        entityId: r.personId,
+        summary: `${r.staffNo}: ${note}`,
+      });
       return saved;
     });
   }
@@ -478,18 +611,23 @@ export class FwGapsService {
 
   private async raiseAbscond(user: User, i: Record<string, unknown>) {
     const role = this.role(user);
-    if (role !== 'om' && role !== 'company' && role !== 'staff') throw new AccessDenied('hr.monitor', '(the OM, the company manager or FWM raises a missing worker)');
+    if (role !== 'om' && role !== 'company' && role !== 'staff')
+      throw new AccessDenied('hr.monitor', '(the OM, the company manager or FWM raises a missing worker)');
     await this.need();
     const p = await this.worker(user, i.personId);
     const lastSeenOn = this.date(i.lastSeenOn, 'Last seen on', { notFuture: true });
     const days = RULES.fwmAbscond.value.missingDays;
     const missing = daysBetween(lastSeenOn, this.today());
-    if (missing < days) throw new BadRequest(`Last seen ${missing} day${missing === 1 ? '' : 's'} ago. A case is raised after ${days} days missing with no contact; until then keep trying to reach the worker.`);
+    if (missing < days)
+      throw new BadRequest(
+        `Last seen ${missing} day${missing === 1 ? '' : 's'} ago. A case is raised after ${days} days missing with no contact; until then keep trying to reach the worker.`,
+      );
     const contactTried = s(i.contactTried, 300);
     if (contactTried.length < 10) throw new BadRequest('Say how you tried to reach the worker (phone, hostel, friends).');
     await this.store.lock?.('people', p.id);
     const all = (await this.store.list('fwGapRecs', { companyId: [p.companyId] })) as FwGapRec[];
-    if (all.some((r) => r.kind === 'abscond' && r.personId === p.id && r.status !== 'found' && !r.exitId)) throw new BadRequest(`A missing-worker case for ${p.staffNo} is already open.`);
+    if (all.some((r) => r.kind === 'abscond' && r.personId === p.id && r.status !== 'found' && !r.exitId))
+      throw new BadRequest(`A missing-worker case for ${p.staffNo} is already open.`);
     const rec: FwAbscondRec = {
       id: this.newId('fwa', p.staffNo),
       companyId: p.companyId,
@@ -512,7 +650,15 @@ export class FwGapsService {
     };
     return this.store.transaction(async (tx) => {
       await tx.insert('fwGapRecs', rec);
-      await tx.audit({ at: this.now(), actor: user.name, companyId: p.companyId, action: 'fwm.abscond.raise', entity: 'person', entityId: p.id, summary: `${p.staffNo}: missing since ${lastSeenOn}, raised to FWM` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: p.companyId,
+        action: 'fwm.abscond.raise',
+        entity: 'person',
+        entityId: p.id,
+        summary: `${p.staffNo}: missing since ${lastSeenOn}, raised to FWM`,
+      });
       return rec;
     });
   }
@@ -536,8 +682,20 @@ export class FwGapsService {
       const note = s(i.note, 300);
       if (note.length < 5) throw new BadRequest('Say where the worker was found.');
       return this.store.transaction(async (tx) => {
-        const saved = await tx.update('fwGapRecs', r.id, { status: 'found', foundOn, history: [...r.history, this.hist(user, `Found ${foundOn}: ${note}`)] } as Partial<FwGapRec>);
-        await tx.audit({ at, actor: user.name, companyId: r.companyId, action: 'fwm.abscond.found', entity: 'person', entityId: r.personId, summary: `${r.staffNo}: found ${foundOn}` });
+        const saved = await tx.update('fwGapRecs', r.id, {
+          status: 'found',
+          foundOn,
+          history: [...r.history, this.hist(user, `Found ${foundOn}: ${note}`)],
+        } as Partial<FwGapRec>);
+        await tx.audit({
+          at,
+          actor: user.name,
+          companyId: r.companyId,
+          action: 'fwm.abscond.found',
+          entity: 'person',
+          entityId: r.personId,
+          summary: `${r.staffNo}: found ${foundOn}`,
+        });
         return saved;
       });
     }
@@ -551,10 +709,34 @@ export class FwGapsService {
       return this.store.transaction(async (tx) => {
         const pDocs = await this.proof(user, r.companyId, i.policeProof, r.id, 'Police report copy', true, tx);
         const iDocs = await this.proof(user, r.companyId, i.immigrationProof, r.id, 'Immigration notice copy', true, tx);
-        const reported: FwAbscondRec = { ...r, status: 'reported', police: { ref: pref, on: pOn, docIds: pDocs, by: user.name }, immigration: { ref: iref, on: iOn, docIds: iDocs, by: user.name } };
-        const exit = await this.openExit(user, { personId: r.personId, reason: 'ABSCONDED', lastDay: r.lastSeenOn, note: `From the missing-worker case ${r.id}` }, tx, reported);
-        const saved = await tx.update('fwGapRecs', r.id, { status: 'reported', police: reported.police, immigration: reported.immigration, exitId: exit.id, history: [...r.history, this.hist(user, `Reported: police ${pref}, Immigration ${iref}; exit file opened`)] } as Partial<FwGapRec>);
-        await tx.audit({ at, actor: user.name, companyId: r.companyId, action: 'fwm.abscond.report', entity: 'person', entityId: r.personId, summary: `${r.staffNo}: police ${pref} (${pOn}), Immigration ${iref} (${iOn}); exit file ${exit.id}` });
+        const reported: FwAbscondRec = {
+          ...r,
+          status: 'reported',
+          police: { ref: pref, on: pOn, docIds: pDocs, by: user.name },
+          immigration: { ref: iref, on: iOn, docIds: iDocs, by: user.name },
+        };
+        const exit = await this.openExit(
+          user,
+          { personId: r.personId, reason: 'ABSCONDED', lastDay: r.lastSeenOn, note: `From the missing-worker case ${r.id}` },
+          tx,
+          reported,
+        );
+        const saved = await tx.update('fwGapRecs', r.id, {
+          status: 'reported',
+          police: reported.police,
+          immigration: reported.immigration,
+          exitId: exit.id,
+          history: [...r.history, this.hist(user, `Reported: police ${pref}, Immigration ${iref}; exit file opened`)],
+        } as Partial<FwGapRec>);
+        await tx.audit({
+          at,
+          actor: user.name,
+          companyId: r.companyId,
+          action: 'fwm.abscond.report',
+          entity: 'person',
+          entityId: r.personId,
+          summary: `${r.staffNo}: police ${pref} (${pOn}), Immigration ${iref} (${iOn}); exit file ${exit.id}`,
+        });
         return saved;
       });
     }
@@ -593,7 +775,15 @@ export class FwGapsService {
     };
     return this.store.transaction(async (tx) => {
       await tx.insert('fwGapRecs', rec);
-      await tx.audit({ at: this.now(), actor: user.name, companyId, action: 'fwm.quota.add', entity: 'company', entityId: companyId, summary: `Quota ${ref}: ${placesAsked} places applied ${appliedOn}` });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId,
+        action: 'fwm.quota.add',
+        entity: 'company',
+        entityId: companyId,
+        summary: `Quota ${ref}: ${placesAsked} places applied ${appliedOn}`,
+      });
       return rec;
     });
   }
@@ -616,7 +806,9 @@ export class FwGapsService {
         const approvedOn = this.date(i.approvedOn, 'Approved on', { notFuture: true });
         const places = Math.floor(Number(i.places));
         if (!(places > 0 && places <= r.placesAsked)) throw new BadRequest(`Give the places approved (1 to ${r.placesAsked}).`);
-        const validTo = i.validTo ? this.date(i.validTo, 'Valid to') : addDays(addMonthsIso(approvedOn, RULES.fwmQuota.value.validMonths), -1);
+        const validTo = i.validTo
+          ? this.date(i.validTo, 'Valid to')
+          : addDays(addMonthsIso(approvedOn, RULES.fwmQuota.value.validMonths), -1);
         if (validTo <= approvedOn) throw new BadRequest('Valid to must be after the approval date.');
         const letterDocIds = await this.proof(user, r.companyId, i.proof, r.id, 'Quota approval letter', true, tx);
         patch = { status: 'approved', approvedOn, places, validTo, letterDocIds };
@@ -636,7 +828,15 @@ export class FwGapsService {
         note = `Places used: ${used} of ${r.places}${s(i.note, 200) ? ` (${s(i.note, 200)})` : ''}`;
       } else throw new BadRequest('Unknown quota step.');
       const saved = await tx.update('fwGapRecs', r.id, { ...patch, history: [...r.history, this.hist(user, note)] } as Partial<FwGapRec>);
-      await tx.audit({ at, actor: user.name, companyId: r.companyId, action: `fwm.quota.${step}`, entity: 'company', entityId: r.companyId, summary: `Quota ${r.ref}: ${note}` });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: r.companyId,
+        action: `fwm.quota.${step}`,
+        entity: 'company',
+        entityId: r.companyId,
+        summary: `Quota ${r.ref}: ${note}`,
+      });
       return saved;
     });
   }
@@ -657,8 +857,18 @@ export class FwGapsService {
       .filter((h) => role !== 'company' || user.companyIds.includes(h.companyId))
       .map((h) => {
         const daysLeft = daysBetween(today, h.cert!.expiresOn);
-        const step = daysLeft < 0 ? 0 : [...RULES.fwmHostelCert.value.remindDays].sort((a, b) => a - b).find((d) => daysLeft <= d) ?? first;
-        return { hostelId: h.id, name: h.name, companyId: h.companyId, companyName: companies.find((c) => c.id === h.companyId)?.name ?? h.companyId, certNo: h.cert!.number, expiresOn: h.cert!.expiresOn, daysLeft, step };
+        const step =
+          daysLeft < 0 ? 0 : ([...RULES.fwmHostelCert.value.remindDays].sort((a, b) => a - b).find((d) => daysLeft <= d) ?? first);
+        return {
+          hostelId: h.id,
+          name: h.name,
+          companyId: h.companyId,
+          companyName: companies.find((c) => c.id === h.companyId)?.name ?? h.companyId,
+          certNo: h.cert!.number,
+          expiresOn: h.cert!.expiresOn,
+          daysLeft,
+          step,
+        };
       })
       .sort((a, b) => a.daysLeft - b.daysLeft);
   }
@@ -673,8 +883,12 @@ export class FwGapsService {
     const companies = await this.store.list('companies', { id: ids });
     const coName = (id: Id) => companies.find((c) => c.id === id)?.name ?? id;
     // Rows are already inside the company wall; a company manager sees only their own companies, an OM their own cases.
-    const own = (r: FwGapRec) => (role === 'company' ? user.companyIds.includes(r.companyId) : role === 'om' ? r.kind === 'abscond' && r.raisedById === user.id : true);
-    const people = role === 'om' || role === 'company' || role === 'staff' ? (await this.store.list('people', { companyId: ids })).filter((p) => p.nationality !== 'MY' && p.status !== 'left') : [];
+    const own = (r: FwGapRec) =>
+      role === 'company' ? user.companyIds.includes(r.companyId) : role === 'om' ? r.kind === 'abscond' && r.raisedById === user.id : true;
+    const people =
+      role === 'om' || role === 'company' || role === 'staff'
+        ? (await this.store.list('people', { companyId: ids })).filter((p) => p.nationality !== 'MY' && p.status !== 'left')
+        : [];
     const exits = recs
       .filter((r): r is FwExitRec => r.kind === 'exit' && (role === 'staff' || role === 'escalation' || own(r)))
       .map((r) => {
@@ -692,30 +906,53 @@ export class FwGapsService {
       .sort((a, b) => Number(a.status === 'closed') - Number(b.status === 'closed') || a.reportDue.localeCompare(b.reportDue));
     const absconds = recs
       .filter((r): r is FwAbscondRec => r.kind === 'abscond' && (role === 'staff' || role === 'escalation' || own(r)))
-      .map((r) => ({ ...r, companyName: coName(r.companyId), daysMissing: daysBetween(r.lastSeenOn, today), canFound: r.status === 'raised' && (role === 'staff' || r.raisedById === user.id), canReport: r.status === 'raised' && role === 'staff' }))
+      .map((r) => ({
+        ...r,
+        companyName: coName(r.companyId),
+        daysMissing: daysBetween(r.lastSeenOn, today),
+        canFound: r.status === 'raised' && (role === 'staff' || r.raisedById === user.id),
+        canReport: r.status === 'raised' && role === 'staff',
+      }))
       .sort((a, b) => Number(a.status !== 'raised') - Number(b.status !== 'raised') || b.createdAt.localeCompare(a.createdAt));
-    const quotas = role === 'staff' || role === 'escalation' || role === 'company'
-      ? recs
-          .filter((r): r is FwQuotaRec => r.kind === 'quota' && (role !== 'company' || user.companyIds.includes(r.companyId)))
-          .map((r) => {
-            const daysLeft = r.validTo ? daysBetween(today, r.validTo) : null;
-            return { ...r, companyName: coName(r.companyId), daysLeft, remind: r.status === 'approved' && r.used < r.places && daysLeft !== null && daysLeft <= Math.max(...RULES.fwmQuota.value.remindDays), expired: daysLeft !== null && daysLeft < 0 };
-          })
-          .sort((a, b) => (a.validTo ?? '9999').localeCompare(b.validTo ?? '9999'))
-      : [];
+    const quotas =
+      role === 'staff' || role === 'escalation' || role === 'company'
+        ? recs
+            .filter((r): r is FwQuotaRec => r.kind === 'quota' && (role !== 'company' || user.companyIds.includes(r.companyId)))
+            .map((r) => {
+              const daysLeft = r.validTo ? daysBetween(today, r.validTo) : null;
+              return {
+                ...r,
+                companyName: coName(r.companyId),
+                daysLeft,
+                remind:
+                  r.status === 'approved' &&
+                  r.used < r.places &&
+                  daysLeft !== null &&
+                  daysLeft <= Math.max(...RULES.fwmQuota.value.remindDays),
+                expired: daysLeft !== null && daysLeft < 0,
+              };
+            })
+            .sort((a, b) => (a.validTo ?? '9999').localeCompare(b.validTo ?? '9999'))
+        : [];
     const caseloadMap = new Map<Id, FwCaseloadRec>();
     for (const r of recs) if (r.kind === 'caseload') caseloadMap.set(r.companyId, r);
-    const team = role === 'staff' ? (await this.store.list('users', {})).filter((u) => u.department === 'fwm' && u.fwmRole !== 'despatch' && !u.integration).map((u) => ({ id: u.id, name: u.name, fwmRole: u.fwmRole ?? null })) : [];
-    const caseload = role === 'staff' || role === 'escalation'
-      ? companies
-          .map((c) => {
-            const workers = people.filter((p) => p.companyId === c.id).length;
-            const r = caseloadMap.get(c.id);
-            return { companyId: c.id, companyName: c.name, workers, execId: r?.execId ?? null, execName: r?.execName ?? null };
-          })
-          .filter((c) => c.workers > 0 || c.execId)
-          .sort((a, b) => a.companyName.localeCompare(b.companyName))
-      : [];
+    const team =
+      role === 'staff'
+        ? (await this.store.list('users', {}))
+            .filter((u) => u.department === 'fwm' && u.fwmRole !== 'despatch' && !u.integration)
+            .map((u) => ({ id: u.id, name: u.name, fwmRole: u.fwmRole ?? null }))
+        : [];
+    const caseload =
+      role === 'staff' || role === 'escalation'
+        ? companies
+            .map((c) => {
+              const workers = people.filter((p) => p.companyId === c.id).length;
+              const r = caseloadMap.get(c.id);
+              return { companyId: c.id, companyName: c.name, workers, execId: r?.execId ?? null, execName: r?.execName ?? null };
+            })
+            .filter((c) => c.workers > 0 || c.execId)
+            .sort((a, b) => a.companyName.localeCompare(b.companyName))
+        : [];
     return {
       role,
       installed,
@@ -731,11 +968,24 @@ export class FwGapsService {
       certs: await this.certsDue(user),
       /** FWM staff work from this screen (they have no home page): the same reminders as a Do today list. */
       todo: role === 'staff' ? await this.homeItems(user) : [],
-      workers: role === 'om' || role === 'company' || role === 'staff' ? people.map((p) => ({ id: p.id, staffNo: p.staffNo, name: p.name, companyId: p.companyId, companyName: coName(p.companyId) })).sort((a, b) => a.staffNo.localeCompare(b.staffNo)) : [],
+      workers:
+        role === 'om' || role === 'company' || role === 'staff'
+          ? people
+              .map((p) => ({ id: p.id, staffNo: p.staffNo, name: p.name, companyId: p.companyId, companyName: coName(p.companyId) }))
+              .sort((a, b) => a.staffNo.localeCompare(b.staffNo))
+          : [],
       companies: companies.map((c) => ({ id: c.id, name: c.name, code: c.code ?? null })),
       reasons: Object.entries(FW_EXIT_REASON_LABEL).map(([value, label]) => ({ value, label })),
       papers: FW_PAPERS.map((p) => ({ value: p, label: FW_PAPER_LABEL[p] })),
-      rules: { bulk: RULES.fwmBulkLoad, cert: RULES.fwmHostelCert, levy: RULES.fwmLevy, exit: RULES.fwmExit, abscond: RULES.fwmAbscond, quota: RULES.fwmQuota, caseload: RULES.fwmCaseload },
+      rules: {
+        bulk: RULES.fwmBulkLoad,
+        cert: RULES.fwmHostelCert,
+        levy: RULES.fwmLevy,
+        exit: RULES.fwmExit,
+        abscond: RULES.fwmAbscond,
+        quota: RULES.fwmQuota,
+        caseload: RULES.fwmCaseload,
+      },
     };
   }
 
@@ -759,13 +1009,44 @@ export class FwGapsService {
     if (role === 'staff') {
       const raised = recs.filter((r): r is FwAbscondRec => r.kind === 'abscond' && r.status === 'raised');
       if (raised.length)
-        out.push({ tone: 'crit', tag: 'Foreign workers', title: `${raised.length} missing worker${raised.length === 1 ? '' : 's'} raised by the OM`, detail: 'Check, then file the police report and the Immigration notice, or close it if found', go: { view: 'fwm', tab: 'exits' } } as HomeItem);
-      const late = recs.filter((r): r is FwExitRec => r.kind === 'exit' && r.status === 'open' && (!r.labour || !r.immigration) && r.reportDue <= addDays(today, 3));
+        out.push({
+          tone: 'crit',
+          tag: 'Foreign workers',
+          title: `${raised.length} missing worker${raised.length === 1 ? '' : 's'} raised by the OM`,
+          detail: 'Check, then file the police report and the Immigration notice, or close it if found',
+          go: { view: 'fwm', tab: 'exits' },
+        } as HomeItem);
+      const late = recs.filter(
+        (r): r is FwExitRec =>
+          r.kind === 'exit' && r.status === 'open' && (!r.labour || !r.immigration) && r.reportDue <= addDays(today, 3),
+      );
       if (late.length)
-        out.push({ tone: late.some((r) => r.reportDue < today) ? 'crit' : 'warn', tag: 'Foreign workers', title: `${late.length} leaver report${late.length === 1 ? '' : 's'} due to Labour and Immigration`, detail: `Nearest due ${late.map((r) => r.reportDue).sort()[0]}`, go: { view: 'fwm', tab: 'exits' } } as HomeItem);
-      const q = recs.filter((r): r is FwQuotaRec => r.kind === 'quota' && r.status === 'approved' && r.used < r.places && !!r.validTo && daysBetween(today, r.validTo) <= Math.max(...RULES.fwmQuota.value.remindDays));
+        out.push({
+          tone: late.some((r) => r.reportDue < today) ? 'crit' : 'warn',
+          tag: 'Foreign workers',
+          title: `${late.length} leaver report${late.length === 1 ? '' : 's'} due to Labour and Immigration`,
+          detail: `Nearest due ${late.map((r) => r.reportDue).sort()[0]}`,
+          go: { view: 'fwm', tab: 'exits' },
+        } as HomeItem);
+      const q = recs.filter(
+        (r): r is FwQuotaRec =>
+          r.kind === 'quota' &&
+          r.status === 'approved' &&
+          r.used < r.places &&
+          !!r.validTo &&
+          daysBetween(today, r.validTo) <= Math.max(...RULES.fwmQuota.value.remindDays),
+      );
       if (q.length)
-        out.push({ tone: q.some((r) => daysBetween(today, r.validTo!) <= 30) ? 'warn' : 'info', tag: 'Foreign workers', title: `${q.length} quota${q.length === 1 ? '' : 's'} with unused places ending soon`, detail: q.slice(0, 3).map((r) => `${r.ref} to ${r.validTo}`).join(', '), go: { view: 'fwm', tab: 'quotas' } } as HomeItem);
+        out.push({
+          tone: q.some((r) => daysBetween(today, r.validTo!) <= 30) ? 'warn' : 'info',
+          tag: 'Foreign workers',
+          title: `${q.length} quota${q.length === 1 ? '' : 's'} with unused places ending soon`,
+          detail: q
+            .slice(0, 3)
+            .map((r) => `${r.ref} to ${r.validTo}`)
+            .join(', '),
+          go: { view: 'fwm', tab: 'quotas' },
+        } as HomeItem);
     }
     return out;
   }

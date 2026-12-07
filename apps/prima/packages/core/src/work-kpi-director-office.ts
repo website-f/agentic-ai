@@ -1,7 +1,6 @@
-import { toMs } from "./time";
-import { endOfOfficeDay } from "./work-kpi";
-import { registerWorkKpiAdapter } from "./work-kpi";
-
+import { toMs } from './time';
+import { endOfOfficeDay } from './work-kpi';
+import { registerWorkKpiAdapter } from './work-kpi';
 
 /**
  * Director Office tenders and quotations on the Work KPIs screen (Fauzan, 5 Nov 2026: "Kpi will be done for all").
@@ -27,11 +26,17 @@ registerWorkKpiAdapter({
   },
   limits: {
     director_office: {
-      unknown: ['Checking the drafted tender checklist: Prima does not record when the papers reached the Director Office', 'Watching tender sites: checks are recorded as they happen, without a time the work was due'],
+      unknown: [
+        'Checking the drafted tender checklist: Prima does not record when the papers reached the Director Office',
+        'Watching tender sites: checks are recorded as they happen, without a time the work was due',
+      ],
       notTimed: [],
     },
     company_office: {
-      unknown: ['Preparing a quotation: Prima does not record when the client asked for it', 'Tenders found and entered by a company on its own: only the entry is kept, not when the company first saw it'],
+      unknown: [
+        'Preparing a quotation: Prima does not record when the client asked for it',
+        'Tenders found and entered by a company on its own: only the entry is kept, not when the company first saw it',
+      ],
       notTimed: ['The company manager’s signature on a tender', 'Approval of a quotation', 'The client’s or buyer’s decision'],
     },
   },
@@ -41,22 +46,79 @@ registerWorkKpiAdapter({
     for (const o of data.tenderOpportunities ?? []) {
       const assigned = o.entries.filter((e) => e.setBy === 'DOA').sort((a, b) => toMs(a.at) - toMs(b.at))[0];
       if (o.origin === 'DOA' && assigned)
-        put.step({ dept: 'director_office', workflow: 'opportunity', stage: 'assign', kind: 'work', recordId: o.id, companyId: null, byId: assigned.userId, by: assigned.by, arrivedAt: o.foundAt, doneAt: assigned.at });
+        put.step({
+          dept: 'director_office',
+          workflow: 'opportunity',
+          stage: 'assign',
+          kind: 'work',
+          recordId: o.id,
+          companyId: null,
+          byId: assigned.userId,
+          by: assigned.by,
+          arrivedAt: o.foundAt,
+          doneAt: assigned.at,
+        });
     }
     for (const q of data.quotations ?? []) {
       // Sending is the company's own part, from the approval reaching it; the approval itself is not timed.
       if (q.approvedAt && q.sent)
-        put.step({ dept: 'company_office', workflow: 'quotation', stage: 'send', kind: 'work', recordId: q.id, companyId: q.companyId, byId: q.sent.userId, by: q.sent.by, arrivedAt: q.approvedAt, doneAt: q.sent.at });
+        put.step({
+          dept: 'company_office',
+          workflow: 'quotation',
+          stage: 'send',
+          kind: 'work',
+          recordId: q.id,
+          companyId: q.companyId,
+          byId: q.sent.userId,
+          by: q.sent.by,
+          arrivedAt: q.approvedAt,
+          doneAt: q.sent.at,
+        });
     }
     for (const t of data.tenders ?? []) {
       const due = endOfOfficeDay(t.closesOn);
       const prep = (t.verifications ?? []).find((v) => v.level === 'PREPARER');
       const mgr = (t.verifications ?? []).find((v) => v.level === 'MANAGER');
       if (t.checklistReview && prep)
-        put.step({ dept: 'company_office', workflow: 'tender', stage: 'prepare', kind: 'work', recordId: t.id, companyId: t.companyId, byId: prep.userId, by: prep.by, arrivedAt: t.checklistReview.at, doneAt: prep.at, dueAt: due });
+        put.step({
+          dept: 'company_office',
+          workflow: 'tender',
+          stage: 'prepare',
+          kind: 'work',
+          recordId: t.id,
+          companyId: t.companyId,
+          byId: prep.userId,
+          by: prep.by,
+          arrivedAt: t.checklistReview.at,
+          doneAt: prep.at,
+          dueAt: due,
+        });
       if (mgr && t.submission) {
-        put.step({ dept: 'company_office', workflow: 'tender', stage: 'submit', kind: 'work', recordId: t.id, companyId: t.companyId, byId: null, by: t.submission.by, arrivedAt: mgr.at, doneAt: t.submission.at, dueAt: due });
-        put.finished({ dept: 'company_office', workflow: 'tender', recordId: t.id, companyId: t.companyId, preparer: prep?.by ?? null, finishedAt: t.submission.at, returns: null, reopens: null, evidenceComplete: t.submission.proofIds.length > 0, requesterConfirmed: null });
+        put.step({
+          dept: 'company_office',
+          workflow: 'tender',
+          stage: 'submit',
+          kind: 'work',
+          recordId: t.id,
+          companyId: t.companyId,
+          byId: null,
+          by: t.submission.by,
+          arrivedAt: mgr.at,
+          doneAt: t.submission.at,
+          dueAt: due,
+        });
+        put.finished({
+          dept: 'company_office',
+          workflow: 'tender',
+          recordId: t.id,
+          companyId: t.companyId,
+          preparer: prep?.by ?? null,
+          finishedAt: t.submission.at,
+          returns: null,
+          reopens: null,
+          evidenceComplete: t.submission.proofIds.length > 0,
+          requesterConfirmed: null,
+        });
       }
     }
   },
@@ -80,7 +142,9 @@ registerWorkKpiAdapter({
   },
   limits: {
     director_office: {
-      unknown: ['Reports due to the Director Office: the sender is timed against the due day on the Reports screen, not the Director Office'],
+      unknown: [
+        'Reports due to the Director Office: the sender is timed against the due day on the Reports screen, not the Director Office',
+      ],
       notTimed: ['CEO instructions: timed for the person who was given each one, against its own due time'],
     },
   },
@@ -88,9 +152,31 @@ registerWorkKpiAdapter({
     for (const m of data.meetings ?? []) {
       if (m.status !== 'held') continue;
       if (m.department === 'director_office' && m.minutes)
-        put.step({ dept: 'director_office', workflow: 'meeting', stage: 'minutes', kind: 'work', recordId: m.id, companyId: m.companyId ?? null, byId: null, by: m.minutes.by, arrivedAt: m.end, doneAt: m.minutes.at });
+        put.step({
+          dept: 'director_office',
+          workflow: 'meeting',
+          stage: 'minutes',
+          kind: 'work',
+          recordId: m.id,
+          companyId: m.companyId ?? null,
+          byId: null,
+          by: m.minutes.by,
+          arrivedAt: m.end,
+          doneAt: m.minutes.at,
+        });
       if (m.summary?.checkedBy && m.summary.checkedAt)
-        put.step({ dept: 'director_office', workflow: 'meeting', stage: 'summary_check', kind: 'check', recordId: m.id, companyId: m.companyId ?? null, byId: null, by: m.summary.checkedBy, arrivedAt: m.summary.at, doneAt: m.summary.checkedAt });
+        put.step({
+          dept: 'director_office',
+          workflow: 'meeting',
+          stage: 'summary_check',
+          kind: 'check',
+          recordId: m.id,
+          companyId: m.companyId ?? null,
+          byId: null,
+          by: m.summary.checkedBy,
+          arrivedAt: m.summary.at,
+          doneAt: m.summary.checkedAt,
+        });
     }
   },
 });

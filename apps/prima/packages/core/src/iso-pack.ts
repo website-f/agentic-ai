@@ -72,24 +72,51 @@ export interface IsoSource {
 }
 
 export const ISO_SOURCES: Record<IsoSourceId, IsoSource> = {
-  foundation: { label: 'QMS foundation: scope, policy, issues, interested parties, processes', screen: { view: 'quality', tab: 'foundation' }, group: true, workflows: ['N13'] },
+  foundation: {
+    label: 'QMS foundation: scope, policy, issues, interested parties, processes',
+    screen: { view: 'quality', tab: 'foundation' },
+    group: true,
+    workflows: ['N13'],
+  },
   objectives: { label: 'Quality objectives and progress', screen: { view: 'quality', tab: 'objectives' }, group: true, workflows: ['N13'] },
   documents: { label: 'Controlled documents in force', screen: { view: 'quality', tab: 'documents' }, group: true, workflows: ['N13'] },
   reviews: { label: 'Management reviews held', screen: { view: 'quality', tab: 'review' }, group: true, workflows: ['ACT-7'] },
-  procedures: { label: 'Procedures written by Prima from its workflows, and its rules', screen: { view: 'quality', tab: 'procedures' }, group: true, workflows: [] },
-  contracts: { label: 'Contracts, contract review and mobilisation', screen: { view: 'contracts' }, workflows: ['COM-2', 'COM-3', 'COM-4'] },
+  procedures: {
+    label: 'Procedures written by Prima from its workflows, and its rules',
+    screen: { view: 'quality', tab: 'procedures' },
+    group: true,
+    workflows: [],
+  },
+  contracts: {
+    label: 'Contracts, contract review and mobilisation',
+    screen: { view: 'contracts' },
+    workflows: ['COM-2', 'COM-3', 'COM-4'],
+  },
   instructions: { label: 'Assignment instructions signed by the client', screen: { view: 'contracts' }, workflows: ['COM-3'] },
-  clientCare: { label: 'Client reports, satisfaction, work acknowledgements and complaints', screen: { view: 'clients' }, workflows: ['COM-4', 'OPS-7', 'COM-5'] },
+  clientCare: {
+    label: 'Client reports, satisfaction, work acknowledgements and complaints',
+    screen: { view: 'clients' },
+    workflows: ['COM-4', 'OPS-7', 'COM-5'],
+  },
   roster: { label: 'Published roster shifts (last 7 days of the period)', screen: { view: 'roster' }, workflows: ['OPS-1', 'OPS-10'] },
   attendance: { label: 'Attendance records (last 7 days of the period)', screen: { view: 'attendance' }, workflows: ['OPS-1', 'OPS-2'] },
   patrol: { label: 'Patrol checkpoint scans (last 7 days of the period)', screen: { view: 'attendance' }, workflows: ['OPS-1'] },
   cases: { label: 'Incident cases', screen: { view: 'cases' }, workflows: ['OPS-3', 'SO-3'] },
-  faults: { label: 'Service faults and client complaints (nonconforming service)', screen: { view: 'quality', tab: 'faults' }, workflows: ['ACT-7'] },
+  faults: {
+    label: 'Service faults and client complaints (nonconforming service)',
+    screen: { view: 'quality', tab: 'faults' },
+    workflows: ['ACT-7'],
+  },
   findings: { label: 'ACT findings and corrective actions', screen: { view: 'audit' }, workflows: ['ACT-1'] },
   audits: { label: 'ACT audits done', screen: { view: 'audit' }, workflows: ['ACT-1', 'ACT-2'] },
   improvements: { label: 'Improvements (ACT)', screen: { view: 'audit' }, group: true, workflows: ['ACT-1'] },
   competence: { label: 'Competency assessments', screen: { view: 'quality', tab: 'matrix' }, countsOnly: true, workflows: ['HR-19'] },
-  credentials: { label: 'Licences and certificates of staff (KDN, CSG, firearm)', screen: { view: 'people' }, countsOnly: true, workflows: ['OPS-11', 'SO-8'] },
+  credentials: {
+    label: 'Licences and certificates of staff (KDN, CSG, firearm)',
+    screen: { view: 'people' },
+    countsOnly: true,
+    workflows: ['OPS-11', 'SO-8'],
+  },
   training: { label: 'Training log', screen: { view: 'hr' }, countsOnly: true, workflows: ['HR-19', 'HR-21'] },
   screening: { label: 'Screening case files decided', screen: { view: 'hr' }, countsOnly: true, workflows: ['HR-2'] },
   conduct: { label: 'Code of conduct and policy acknowledgements', screen: { view: 'hr' }, countsOnly: true, workflows: ['HR-12'] },
@@ -279,7 +306,13 @@ const day = (v: unknown) => (typeof v === 'string' ? v.slice(0, 10) : '');
  * Reads each source once for one company and period. Each read goes through the person's own store (a department
  * wall still holds); a source that is not installed or cannot be read shows as not known, never as none.
  */
-export async function readIsoSources(store: Store, companyId: Id, from: IsoDate, to: IsoDate, wanted: IsoSourceId[]): Promise<Record<string, IsoFound>> {
+export async function readIsoSources(
+  store: Store,
+  companyId: Id,
+  from: IsoDate,
+  to: IsoDate,
+  wanted: IsoSourceId[],
+): Promise<Record<string, IsoFound>> {
   const inP = (v: unknown) => {
     const d = day(v);
     return !!d && d >= from && d <= to;
@@ -298,20 +331,35 @@ export async function readIsoSources(store: Store, companyId: Id, from: IsoDate,
       const items = await list('qmsFoundation');
       const live = items.filter((i) => i.status === 'approved' || i.status === 'active');
       const agreed = (k: string) => live.filter((i) => i.kind === k).length;
-      return { count: live.length, detail: `Scope agreed: ${agreed('scope') ? 'yes' : 'no'}; policy agreed: ${agreed('policy') ? 'yes' : 'no'}; ${plural(live.filter((i) => i.kind === 'process').length, 'process', 'processes')} mapped; ${plural(live.filter((i) => i.kind === 'issue').length, 'issue')}; ${plural(live.filter((i) => i.kind === 'party').length, 'interested party', 'interested parties')}.` };
+      return {
+        count: live.length,
+        detail: `Scope agreed: ${agreed('scope') ? 'yes' : 'no'}; policy agreed: ${agreed('policy') ? 'yes' : 'no'}; ${plural(live.filter((i) => i.kind === 'process').length, 'process', 'processes')} mapped; ${plural(live.filter((i) => i.kind === 'issue').length, 'issue')}; ${plural(live.filter((i) => i.kind === 'party').length, 'interested party', 'interested parties')}.`,
+      };
     },
     objectives: async () => {
       const o = (await list('qmsItems')).filter((i) => i.kind === 'objective' && i.status !== 'retired');
-      return { count: o.length, detail: `${o.filter((i) => i.status === 'done').length} reached; ${o.filter((i) => (i.progress ?? []).some((p) => inP(p.on))).length} with progress recorded in the period.`, samples: o.slice(0, 3).map((i) => i.title) };
+      return {
+        count: o.length,
+        detail: `${o.filter((i) => i.status === 'done').length} reached; ${o.filter((i) => (i.progress ?? []).some((p) => inP(p.on))).length} with progress recorded in the period.`,
+        samples: o.slice(0, 3).map((i) => i.title),
+      };
     },
     documents: async () => {
       const d = (await list('qmsItems')).filter((i) => i.kind === 'document');
       const inForce = d.filter((i) => i.status === 'approved');
-      return { count: inForce.length, detail: `${plural(inForce.length, 'document')} in force; ${plural(d.filter((i) => i.status === 'draft').length, 'version')} waiting for approval.`, samples: inForce.slice(0, 3).map((i) => `${i.code} v${i.version}`) };
+      return {
+        count: inForce.length,
+        detail: `${plural(inForce.length, 'document')} in force; ${plural(d.filter((i) => i.status === 'draft').length, 'version')} waiting for approval.`,
+        samples: inForce.slice(0, 3).map((i) => `${i.code} v${i.version}`),
+      };
     },
     reviews: async () => {
       const r = (await list('qmsItems')).filter((i) => i.kind === 'review' && inP(i.heldOn));
-      return { count: r.length, detail: `${r.filter((i) => i.status === 'approved').length} agreed by the CEO; ${r.reduce((n, i) => n + (i.decisions?.length ?? 0), 0)} decisions recorded.`, samples: r.slice(0, 3).map((i) => `Review held ${i.heldOn}`) };
+      return {
+        count: r.length,
+        detail: `${r.filter((i) => i.status === 'approved').length} agreed by the CEO; ${r.reduce((n, i) => n + (i.decisions?.length ?? 0), 0)} decisions recorded.`,
+        samples: r.slice(0, 3).map((i) => `Review held ${i.heldOn}`),
+      };
     },
     procedures: async () => ({
       count: WORKFLOW_CATALOGUE.length,
@@ -320,12 +368,23 @@ export async function readIsoSources(store: Store, companyId: Id, from: IsoDate,
     contracts: async () => {
       const c = await list('contracts', co);
       const reviews = c.flatMap((x) => x.reviews ?? []).filter((r) => inP(r.doneAt));
-      return { count: c.length, detail: `${plural(c.filter((x) => inP(x.startOn)).length, 'contract')} started in the period; ${plural(c.filter((x) => x.state === 'active').length, 'active contract')}; ${plural(reviews.length, 'contract review step')} done in the period.`, samples: c.filter((x) => inP(x.startOn) || x.state === 'active').slice(0, 3).map((x) => `${x.ref} from ${x.startOn}`) };
+      return {
+        count: c.length,
+        detail: `${plural(c.filter((x) => inP(x.startOn)).length, 'contract')} started in the period; ${plural(c.filter((x) => x.state === 'active').length, 'active contract')}; ${plural(reviews.length, 'contract review step')} done in the period.`,
+        samples: c
+          .filter((x) => inP(x.startOn) || x.state === 'active')
+          .slice(0, 3)
+          .map((x) => `${x.ref} from ${x.startOn}`),
+      };
     },
     instructions: async () => {
       const s = await list('sites', co);
       const signed = s.filter((x) => x.instructions?.clientSigned);
-      return { count: signed.length, detail: `${signed.length} of ${plural(s.length, 'site')} have assignment instructions signed by the client.`, samples: signed.slice(0, 3).map((x) => x.code) };
+      return {
+        count: signed.length,
+        detail: `${signed.length} of ${plural(s.length, 'site')} have assignment instructions signed by the client.`,
+        samples: signed.slice(0, 3).map((x) => x.code),
+      };
     },
     clientCare: async () => {
       const a = await list('clientAccounts', co);
@@ -334,7 +393,10 @@ export async function readIsoSources(store: Store, companyId: Id, from: IsoDate,
       const acks = a.flatMap((x) => x.workAcks ?? []).filter((r) => inP(r.at)).length;
       const complaints = a.flatMap((x) => x.complaints ?? []).filter((r) => inP(r.at)).length;
       const avg = ratings.length ? (ratings.reduce((n, r) => n + r.score, 0) / ratings.length).toFixed(1) : '-';
-      return { count: reports + ratings.length + acks + complaints, detail: `${plural(reports, 'client report')} sent; ${plural(ratings.length, 'satisfaction rating')} (average ${avg} of 5); ${plural(acks, 'signed work acknowledgement')}; ${plural(complaints, 'complaint')} recorded.` };
+      return {
+        count: reports + ratings.length + acks + complaints,
+        detail: `${plural(reports, 'client report')} sent; ${plural(ratings.length, 'satisfaction rating')} (average ${avg} of 5); ${plural(acks, 'signed work acknowledgement')}; ${plural(complaints, 'complaint')} recorded.`,
+      };
     },
     roster: async () => {
       const s = (await list('shifts', co, { field: 'date', from: weekFrom, before: beforeEnd })).filter((x) => x.status === 'published');
@@ -342,7 +404,10 @@ export async function readIsoSources(store: Store, companyId: Id, from: IsoDate,
     },
     attendance: async () => {
       const a = await list('attendance', co, { field: 'clockIn', from: weekFrom, before: beforeEnd });
-      return { count: a.length, detail: `${plural(a.length, 'clock-in')} from ${weekFrom} to ${to}; ${a.filter((x) => x.locked).length} locked by the supervisor.` };
+      return {
+        count: a.length,
+        detail: `${plural(a.length, 'clock-in')} from ${weekFrom} to ${to}; ${a.filter((x) => x.locked).length} locked by the supervisor.`,
+      };
     },
     patrol: async () => {
       const s = await list('scans', co, { field: 'at', from: weekFrom, before: beforeEnd });
@@ -350,127 +415,239 @@ export async function readIsoSources(store: Store, companyId: Id, from: IsoDate,
     },
     cases: async () => {
       const c = (await list('cases', co)).filter((x) => inP(x.openedAt));
-      return { count: c.length, detail: `${plural(c.length, 'case')} opened in the period; ${c.filter((x) => x.status === 'closed' || x.status === 'resolved').length} resolved or closed.`, samples: c.slice(0, 3).map((x) => `${x.ref} ${x.type} ${day(x.openedAt)}`) };
+      return {
+        count: c.length,
+        detail: `${plural(c.length, 'case')} opened in the period; ${c.filter((x) => x.status === 'closed' || x.status === 'resolved').length} resolved or closed.`,
+        samples: c.slice(0, 3).map((x) => `${x.ref} ${x.type} ${day(x.openedAt)}`),
+      };
     },
     faults: async () => {
       const f = (await list('qmsNonconformities', co)).filter((x) => inP(x.detectedOn));
-      return { count: f.length, detail: `${plural(f.length, 'service fault')} found in the period; ${f.filter((x) => x.status === 'closed').length} closed; ${f.filter((x) => x.rootCause).length} with a root cause.`, samples: f.slice(0, 3).map((x) => `${x.ref} ${x.detectedOn}`) };
+      return {
+        count: f.length,
+        detail: `${plural(f.length, 'service fault')} found in the period; ${f.filter((x) => x.status === 'closed').length} closed; ${f.filter((x) => x.rootCause).length} with a root cause.`,
+        samples: f.slice(0, 3).map((x) => `${x.ref} ${x.detectedOn}`),
+      };
     },
     findings: async () => {
       const f = (await list('actFindings', co)).filter((x) => inP(x.raisedAt));
-      return { count: f.length, detail: `${plural(f.length, 'finding')} raised in the period; ${f.filter((x) => x.status === 'closed').length} closed after ACT checked the fix.`, samples: f.slice(0, 3).map((x) => `${x.ref} ${x.area} ${x.status}`) };
+      return {
+        count: f.length,
+        detail: `${plural(f.length, 'finding')} raised in the period; ${f.filter((x) => x.status === 'closed').length} closed after ACT checked the fix.`,
+        samples: f.slice(0, 3).map((x) => `${x.ref} ${x.area} ${x.status}`),
+      };
     },
     audits: async () => {
       const a = (await list('actAudits', co)).filter((x) => inP(x.doneOn));
-      return { count: a.length, detail: `${plural(a.length, 'audit')} done in the period; ${a.filter((x) => x.result === 'findings').length} with findings.`, samples: a.slice(0, 3).map((x) => `${x.area} ${x.doneOn}`) };
+      return {
+        count: a.length,
+        detail: `${plural(a.length, 'audit')} done in the period; ${a.filter((x) => x.result === 'findings').length} with findings.`,
+        samples: a.slice(0, 3).map((x) => `${x.area} ${x.doneOn}`),
+      };
     },
     improvements: async () => {
       const i = (await list('actImprovements')).filter((x) => inP(x.createdAt));
-      return { count: i.length, detail: `${plural(i.length, 'improvement')} started in the period; ${i.filter((x) => x.result).length} with a result.`, samples: i.slice(0, 3).map((x) => x.ref) };
+      return {
+        count: i.length,
+        detail: `${plural(i.length, 'improvement')} started in the period; ${i.filter((x) => x.result).length} with a result.`,
+        samples: i.slice(0, 3).map((x) => x.ref),
+      };
     },
     competence: async () => {
       const a = (await list('compAssessments', co)).filter((x) => inP(x.assessedOn));
-      return { count: a.length, detail: `${plural(a.length, 'assessment')} in the period; ${a.filter((x) => x.result === 'competent').length} competent; ${a.filter((x) => x.afterTraining).length} checking that training worked.` };
+      return {
+        count: a.length,
+        detail: `${plural(a.length, 'assessment')} in the period; ${a.filter((x) => x.result === 'competent').length} competent; ${a.filter((x) => x.afterTraining).length} checking that training worked.`,
+      };
     },
     credentials: async () => {
       const c = await list('credentials', co);
       const valid = c.filter((x) => !x.expiresOn || x.expiresOn >= to).length;
-      return { count: c.length, detail: `${plural(c.length, 'licence or certificate', 'licences and certificates')} on file; ${valid} in date on ${to}; ${c.length - valid} expired.` };
+      return {
+        count: c.length,
+        detail: `${plural(c.length, 'licence or certificate', 'licences and certificates')} on file; ${valid} in date on ${to}; ${c.length - valid} expired.`,
+      };
     },
     training: async () => {
       const t = (await list('staffTraining', co)).filter((x) => inP(x.from));
-      return { count: t.length, detail: `${plural(t.length, 'course')} attended in the period, ${t.reduce((n, x) => n + (x.hours || 0), 0)} hours; ${t.filter((x) => x.certificateRef).length} with a certificate.` };
+      return {
+        count: t.length,
+        detail: `${plural(t.length, 'course')} attended in the period, ${t.reduce((n, x) => n + (x.hours || 0), 0)} hours; ${t.filter((x) => x.certificateRef).length} with a certificate.`,
+      };
     },
     screening: async () => {
       const s = await list('hrScreenings', co);
       const decided = s.filter((x) => inP(x.decision?.at));
-      return { count: decided.length, detail: `${plural(decided.length, 'screening case')} decided in the period; ${s.filter((x) => x.repeatDueOn && x.repeatDueOn < to).length} repeat screenings overdue on ${to}.` };
+      return {
+        count: decided.length,
+        detail: `${plural(decided.length, 'screening case')} decided in the period; ${s.filter((x) => x.repeatDueOn && x.repeatDueOn < to).length} repeat screenings overdue on ${to}.`,
+      };
     },
     conduct: async () => {
       const a = (await list('policyAcks', co)).filter((x) => inP(x.at));
-      return { count: a.length, detail: `${plural(a.length, 'acknowledgement')} in the period; ${a.filter((x) => x.method === 'briefing').length} given at a briefing.` };
+      return {
+        count: a.length,
+        detail: `${plural(a.length, 'acknowledgement')} in the period; ${a.filter((x) => x.method === 'briefing').length} given at a briefing.`,
+      };
     },
     suppliers: async () => {
       const s = await list('purSuppliers', co);
-      const rated = s.filter((x) => ((x as { performance?: { on: IsoDate }[] }).performance ?? []).some((r) => r.on >= addDays(to, -365) && r.on <= to));
-      return { count: s.length, detail: `${plural(s.length, 'supplier')}; ${rated.length} rated in the 12 months to ${to}; ${s.filter((x) => x.blocked).length} stopped.` };
+      const rated = s.filter((x) =>
+        ((x as { performance?: { on: IsoDate }[] }).performance ?? []).some((r) => r.on >= addDays(to, -365) && r.on <= to),
+      );
+      return {
+        count: s.length,
+        detail: `${plural(s.length, 'supplier')}; ${rated.length} rated in the 12 months to ${to}; ${s.filter((x) => x.blocked).length} stopped.`,
+      };
     },
     purchases: async () => {
       const p = (await list('purRequests', co)).filter((x) => inP(x.at));
-      return { count: p.length, detail: `${plural(p.length, 'purchase')} raised in the period; ${p.filter((x) => (x.quotes?.length ?? 0) >= 3).length} with three quotes; ${p.filter((x) => ['approved', 'ordered', 'received', 'posted'].includes(x.status)).length} approved.`, samples: p.slice(0, 3).map((x) => x.ref) };
+      return {
+        count: p.length,
+        detail: `${plural(p.length, 'purchase')} raised in the period; ${p.filter((x) => (x.quotes?.length ?? 0) >= 3).length} with three quotes; ${p.filter((x) => ['approved', 'ordered', 'received', 'posted'].includes(x.status)).length} approved.`,
+        samples: p.slice(0, 3).map((x) => x.ref),
+      };
     },
     memos: async () => {
       const m = (await list('memos')).filter((x) => inP(x.publishedAt) && !x.withdrawn);
-      return { count: m.length, detail: `${plural(m.length, 'memo')} published in the period.`, samples: m.slice(0, 3).map((x) => `${x.ref ?? ''} ${x.title}`.trim().slice(0, 80)) };
+      return {
+        count: m.length,
+        detail: `${plural(m.length, 'memo')} published in the period.`,
+        samples: m.slice(0, 3).map((x) => `${x.ref ?? ''} ${x.title}`.trim().slice(0, 80)),
+      };
     },
     meetings: async () => {
-      const m = (await list('meetings')).filter((x) => (x.companyId === companyId || x.companyId === null) && x.status === 'held' && inP(x.start));
+      const m = (await list('meetings')).filter(
+        (x) => (x.companyId === companyId || x.companyId === null) && x.status === 'held' && inP(x.start),
+      );
       const kinds = [...new Set(m.map((x) => x.kind))];
-      return { count: m.length, detail: `${plural(m.length, 'meeting')} held in the period${kinds.length ? ` (${kinds.join(', ')})` : ''}; ${m.filter((x) => x.minutes).length} with minutes.`, samples: m.slice(0, 3).map((x) => `${x.kind} ${day(x.start)}`) };
+      return {
+        count: m.length,
+        detail: `${plural(m.length, 'meeting')} held in the period${kinds.length ? ` (${kinds.join(', ')})` : ''}; ${m.filter((x) => x.minutes).length} with minutes.`,
+        samples: m.slice(0, 3).map((x) => `${x.kind} ${day(x.start)}`),
+      };
     },
     licences: async () => {
       const l = await list('licences', co);
-      return { count: l.length, detail: `${plural(l.length, 'licence')} on file; ${l.filter((x) => x.expiresOn && x.expiresOn >= to).length} in date on ${to}.`, samples: l.slice(0, 3).map((x) => `${x.type} ${x.reference}`) };
+      return {
+        count: l.length,
+        detail: `${plural(l.length, 'licence')} on file; ${l.filter((x) => x.expiresOn && x.expiresOn >= to).length} in date on ${to}.`,
+        samples: l.slice(0, 3).map((x) => `${x.type} ${x.reference}`),
+      };
     },
     insurance: async () => {
       const p = (await list('insurancePolicies', co)).filter((x) => x.status !== 'cancelled');
-      return { count: p.length, detail: `${plural(p.length, 'policy', 'policies')}; ${p.filter((x) => x.expiresOn >= to && x.startsOn <= to).length} in force on ${to}.`, samples: p.slice(0, 3).map((x) => `${x.kind} ${x.policyNo}`) };
+      return {
+        count: p.length,
+        detail: `${plural(p.length, 'policy', 'policies')}; ${p.filter((x) => x.expiresOn >= to && x.startsOn <= to).length} in force on ${to}.`,
+        samples: p.slice(0, 3).map((x) => `${x.kind} ${x.policyNo}`),
+      };
     },
     obligations: async () => {
       const o = await list('grcObligations', co);
-      const fresh = o.filter((x) => x.evidence && x.evidence.on <= to && x.evidence.on >= addDays(to, -Math.round((x.everyMonths || 12) * 30.4)));
-      return { count: o.length, detail: `${plural(o.length, 'obligation')} on the register; ${fresh.length} with evidence inside their period.`, samples: o.slice(0, 3).map((x) => x.title.slice(0, 80)) };
+      const fresh = o.filter(
+        (x) => x.evidence && x.evidence.on <= to && x.evidence.on >= addDays(to, -Math.round((x.everyMonths || 12) * 30.4)),
+      );
+      return {
+        count: o.length,
+        detail: `${plural(o.length, 'obligation')} on the register; ${fresh.length} with evidence inside their period.`,
+        samples: o.slice(0, 3).map((x) => x.title.slice(0, 80)),
+      };
     },
     itAssets: async () => {
       const a = (await list('itAssets')).filter((x) => x.ownerId === companyId);
-      return { count: a.length, detail: `${plural(a.length, 'device')} on the register; ${a.filter((x) => x.lastCheckedOn && x.lastCheckedOn >= addDays(to, -365)).length} checked in the last 12 months.`, samples: a.slice(0, 3).map((x) => `${x.tag} ${x.kind}`) };
+      return {
+        count: a.length,
+        detail: `${plural(a.length, 'device')} on the register; ${a.filter((x) => x.lastCheckedOn && x.lastCheckedOn >= addDays(to, -365)).length} checked in the last 12 months.`,
+        samples: a.slice(0, 3).map((x) => `${x.tag} ${x.kind}`),
+      };
     },
     itTickets: async () => {
       const t = (await list('itTickets')).filter((x) => inP(x.at));
-      return { count: t.length, detail: `${plural(t.length, 'ticket')} raised in the period; ${t.filter((x) => x.status === 'resolved').length} resolved; ${t.filter((x) => x.confirmedAt).length} confirmed by the requester.`, samples: t.slice(0, 3).map((x) => x.ref) };
+      return {
+        count: t.length,
+        detail: `${plural(t.length, 'ticket')} raised in the period; ${t.filter((x) => x.status === 'resolved').length} resolved; ${t.filter((x) => x.confirmedAt).length} confirmed by the requester.`,
+        samples: t.slice(0, 3).map((x) => x.ref),
+      };
     },
     itAccess: async () => {
       const r = (await list('itAccessRequests')).filter((x) => inP(x.decidedAt));
-      return { count: r.length, detail: `${plural(r.length, 'access request')} decided in the period; ${r.filter((x) => x.action === 'remove').length} removals.`, samples: r.slice(0, 3).map((x) => `${x.ref} ${x.action} ${x.status}`) };
+      return {
+        count: r.length,
+        detail: `${plural(r.length, 'access request')} decided in the period; ${r.filter((x) => x.action === 'remove').length} removals.`,
+        samples: r.slice(0, 3).map((x) => `${x.ref} ${x.action} ${x.status}`),
+      };
     },
     pdpa: async () => {
       const req = (await list('pdpaRequests', co)).filter((x) => inP(x.receivedOn));
       const cases = (await list('pdpaCases')).filter((x) => (x.companyId === companyId || x.companyId === null) && inP(x.openedAt));
-      return { count: req.length + cases.length, detail: `${plural(req.length, 'data request')} received in the period (${req.filter((x) => x.status !== 'open').length} answered); ${plural(cases.length, 'PDPA case')} opened.`, samples: req.slice(0, 3).map((x) => `${x.ref} ${x.kind}`) };
+      return {
+        count: req.length + cases.length,
+        detail: `${plural(req.length, 'data request')} received in the period (${req.filter((x) => x.status !== 'open').length} answered); ${plural(cases.length, 'PDPA case')} opened.`,
+        samples: req.slice(0, 3).map((x) => `${x.ref} ${x.kind}`),
+      };
     },
     continuity: async () => {
       const sys = await list('bcmSystems');
       const drills = (await list('bcmDrills')).filter((x) => inP(x.on));
-      return { count: sys.length + drills.length, detail: `${plural(sys.length, 'critical system')} with recovery times and copies; ${plural(drills.length, 'drill')} held in the period.`, samples: drills.slice(0, 3).map((x) => `${x.playbookId} ${x.on}`) };
+      return {
+        count: sys.length + drills.length,
+        detail: `${plural(sys.length, 'critical system')} with recovery times and copies; ${plural(drills.length, 'drill')} held in the period.`,
+        samples: drills.slice(0, 3).map((x) => `${x.playbookId} ${x.on}`),
+      };
     },
     osh: async () => {
       const a = await list('oshAssessments', co);
       const inPeriod = a.filter((x) => inP(x.assessedOn));
-      return { count: inPeriod.length, detail: `${plural(inPeriod.length, 'assessment')} in the period; ${a.filter((x) => x.nextReviewOn < to).length} past their review date on ${to}.`, samples: inPeriod.slice(0, 3).map((x) => `${x.controlsRef} ${x.assessedOn}`) };
+      return {
+        count: inPeriod.length,
+        detail: `${plural(inPeriod.length, 'assessment')} in the period; ${a.filter((x) => x.nextReviewOn < to).length} past their review date on ${to}.`,
+        samples: inPeriod.slice(0, 3).map((x) => `${x.controlsRef} ${x.assessedOn}`),
+      };
     },
     injuries: async () => {
       const c = (await list('socsoClaims', co)).filter((x) => inP(x.incidentAt));
-      return { count: c.length, detail: `${plural(c.length, 'injury', 'injuries')} reported in the period; ${c.filter((x) => x.reportedAt).length} sent to PERKESO.` };
+      return {
+        count: c.length,
+        detail: `${plural(c.length, 'injury', 'injuries')} reported in the period; ${c.filter((x) => x.reportedAt).length} sent to PERKESO.`,
+      };
     },
     arms: async () => {
       const m = (await list('armsMovements', co)).filter((x) => inP(x.issuedAt));
-      return { count: m.length, detail: `${plural(m.length, 'firearm issue')} in the period; ${m.filter((x) => x.returnedAt).length} returned; ${m.filter((x) => x.issueCheck === 'rfid').length} checked by RFID scan.` };
+      return {
+        count: m.length,
+        detail: `${plural(m.length, 'firearm issue')} in the period; ${m.filter((x) => x.returnedAt).length} returned; ${m.filter((x) => x.issueCheck === 'rfid').length} checked by RFID scan.`,
+      };
     },
     vault: async () => {
       const e = (await list('vaultEvents', co)).filter((x) => inP(x.at));
-      return { count: e.length, detail: `${plural(e.length, 'vault event')} in the period; ${e.filter((x) => x.kind === 'DOOR_FORCED').length} forced; ${e.filter((x) => x.kind === 'ACCESS_DENIED').length} access denied.` };
+      return {
+        count: e.length,
+        detail: `${plural(e.length, 'vault event')} in the period; ${e.filter((x) => x.kind === 'DOOR_FORCED').length} forced; ${e.filter((x) => x.kind === 'ACCESS_DENIED').length} access denied.`,
+      };
     },
     siteVisits: async () => {
       const v = (await list('siteVisits', co)).filter((x) => inP(x.startedAt));
-      return { count: v.length, detail: `${plural(v.length, 'site visit')} in the period; ${v.filter((x) => x.findings).length} with findings written.`, samples: v.slice(0, 3).map((x) => `${day(x.startedAt)} ${x.purpose}`.slice(0, 80)) };
+      return {
+        count: v.length,
+        detail: `${plural(v.length, 'site visit')} in the period; ${v.filter((x) => x.findings).length} with findings written.`,
+        samples: v.slice(0, 3).map((x) => `${day(x.startedAt)} ${x.purpose}`.slice(0, 80)),
+      };
     },
     inspections: async () => {
       const i = (await list('clientInspections', co)).filter((x) => inP(x.date));
-      return { count: i.length, detail: `${plural(i.length, 'inspection')} in the period.`, samples: i.slice(0, 3).map((x) => `${x.ref} ${x.date}`) };
+      return {
+        count: i.length,
+        detail: `${plural(i.length, 'inspection')} in the period.`,
+        samples: i.slice(0, 3).map((x) => `${x.ref} ${x.date}`),
+      };
     },
     speakUp: async () => {
       const r = (await list('whistleReports')).filter((x) => (x.companyId === companyId || x.companyId === null) && inP(x.at));
-      return { count: r.length, detail: `${plural(r.length, 'report')} received in the period; ${r.filter((x) => x.closedAt).length} closed.` };
+      return {
+        count: r.length,
+        detail: `${plural(r.length, 'report')} received in the period; ${r.filter((x) => x.closedAt).length} closed.`,
+      };
     },
   };
 
@@ -480,9 +657,19 @@ export async function readIsoSources(store: Store, companyId: Id, from: IsoDate,
     const base = { source: id, label: src.label, screen: src.screen, group: !!src.group };
     try {
       const got = await readers[id]();
-      out[id] = { ...base, count: got.count, detail: got.detail, samples: src.countsOnly ? [] : (got.samples ?? []).map((x) => String(x).slice(0, 100)) };
+      out[id] = {
+        ...base,
+        count: got.count,
+        detail: got.detail,
+        samples: src.countsOnly ? [] : (got.samples ?? []).map((x) => String(x).slice(0, 100)),
+      };
     } catch {
-      out[id] = { ...base, count: null, detail: 'Not known: this part of Prima is not switched on yet, or these records are kept by another department.', samples: [] };
+      out[id] = {
+        ...base,
+        count: null,
+        detail: 'Not known: this part of Prima is not switched on yet, or these records are kept by another department.',
+        samples: [],
+      };
     }
   }
   return out;

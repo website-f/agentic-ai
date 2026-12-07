@@ -3,11 +3,10 @@ import type { KkmAnswers } from '@prima/core';
 import { api, type Commercial } from '../api';
 import { Chip, ErrorNotice, dateTimeLabel, useAction } from '../ui';
 import { Help } from '../help';
+import { rm } from '../money';
 
 type Row = Commercial['tenders'][number];
 type Kkm = NonNullable<Row['kkm']>;
-
-const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * KKM guarding tenders (Fauzan, 2 Dec 2026: "Kkm ruling"; decision card "All four"): the guide's checklist, a score
@@ -35,13 +34,19 @@ export function TenderKkmPanel({ row }: { row: Row }) {
         )}
       </h3>
       <Help className="muted small">
-        The buyer is the Ministry of Health, so its guide applies (Edisi 2, 30 Sep 2025): a missing or expired TCC fails the bid at opening, a missing Wajib paper
-        fails it, and the technical and financial marks each need 70%. This is an estimate from your answers; the tender document and the committee decide.
+        The buyer is the Ministry of Health, so its guide applies (Edisi 2, 30 Sep 2025): a missing or expired TCC fails the bid at opening,
+        a missing Wajib paper fails it, and the technical and financial marks each need 70%. This is an estimate from your answers; the
+        tender document and the committee decide.
       </Help>
       {!k.checklistAdded && working && (row.canWork || row.central) && (
         <div className="notice" data-tone="warn">
           The KKM checklist (TCC, 10 technical and 7 financial papers) is not on this tender yet.{' '}
-          <button className="btn btn-sm" data-kkm-add disabled={act.busy} onClick={() => act.run(() => api.addTenderKkmChecklist(t.id), 'KKM checklist added.')}>
+          <button
+            className="btn btn-sm"
+            data-kkm-add
+            disabled={act.busy}
+            onClick={() => act.run(() => api.addTenderKkmChecklist(t.id), 'KKM checklist added.')}
+          >
             Add KKM checklist
           </button>
         </div>
@@ -58,7 +63,11 @@ export function TenderKkmPanel({ row }: { row: Row }) {
       )}
       <ScoreTable title="Technical (Jadual 4)" part={s.technical} />
       <ScoreTable title="Financial (Jadual 6)" part={s.financial} />
-      {s.bankPct != null && <p className="muted small">Bank balance is {s.bankPct}% of the HIJ for the whole contract (the stricter reading; the tender document decides).</p>}
+      {s.bankPct != null && (
+        <p className="muted small">
+          Bank balance is {s.bankPct}% of the HIJ for the whole contract (the stricter reading; the tender document decides).
+        </p>
+      )}
       {k.prefilled.length > 0 && <p className="muted small">From Prima's records until you answer: {k.prefilled.join(', ')}.</p>}
       {k.saved && (
         <p className="muted small">
@@ -158,9 +167,14 @@ function Hij({ k }: { k: Kkm }) {
           {k.price.text}
         </p>
       ) : (
-        <p className="muted small">Enter your own price a guard a month to see where it sits. Each company prices its own; Prima never sets it.</p>
+        <p className="muted small">
+          Enter your own price a guard a month to see where it sits. Each company prices its own; Prima never sets it.
+        </p>
       )}
-      <Help className="muted small">The wage follows the minimum wage order in force (RM{h.wage.toLocaleString('en-MY')} now). Guards and months come from the tender record.</Help>
+      <Help className="muted small">
+        The wage follows the minimum wage order in force (RM{h.wage.toLocaleString('en-MY')} now). Guards and months come from the tender
+        record.
+      </Help>
     </div>
   );
 }
@@ -194,7 +208,13 @@ function KkmEditor({ row, k, onClose }: { row: Row; k: Kkm; onClose: () => void 
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 6 }}>
         {YES.map((y) => (
           <label key={y.key} className="small">
-            <input type="checkbox" data-kkm-yes={y.key} checked={a[y.key] === true} onChange={(e) => set({ [y.key]: e.target.checked } as Partial<KkmAnswers>)} /> {y.label}
+            <input
+              type="checkbox"
+              data-kkm-yes={y.key}
+              checked={a[y.key] === true}
+              onChange={(e) => set({ [y.key]: e.target.checked } as Partial<KkmAnswers>)}
+            />{' '}
+            {y.label}
           </label>
         ))}
       </div>
@@ -247,11 +267,24 @@ function KkmEditor({ row, k, onClose }: { row: Row; k: Kkm; onClose: () => void 
         </label>
         <label className="small">
           Variance the tender allows (%)
-          <input data-kkm="variancePct" type="number" min="0" max="100" step="0.1" value={variance} onChange={(e) => setVariance(e.target.value)} />
+          <input
+            data-kkm="variancePct"
+            type="number"
+            min="0"
+            max="100"
+            step="0.1"
+            value={variance}
+            onChange={(e) => setVariance(e.target.value)}
+          />
         </label>
         <label className="small">
-          <input type="checkbox" data-kkm-yes="priceInRange" checked={a.priceInRange === true} onChange={(e) => set({ priceInRange: e.target.checked })} /> Price within the variance (1
-          mark)
+          <input
+            type="checkbox"
+            data-kkm-yes="priceInRange"
+            checked={a.priceInRange === true}
+            onChange={(e) => set({ priceInRange: e.target.checked })}
+          />{' '}
+          Price within the variance (1 mark)
         </label>
       </div>
       <div className="row" style={{ gap: 6, marginTop: 8 }}>
@@ -261,7 +294,10 @@ function KkmEditor({ row, k, onClose }: { row: Row; k: Kkm; onClose: () => void 
           disabled={act.busy}
           onClick={() =>
             act
-              .run(() => api.setTenderKkm(row.tender.id, { answers: a, ourMonthly: numOrNull(own), variancePct: numOrNull(variance) }), 'KKM answers saved.')
+              .run(
+                () => api.setTenderKkm(row.tender.id, { answers: a, ourMonthly: numOrNull(own), variancePct: numOrNull(variance) }),
+                'KKM answers saved.',
+              )
               .then((r) => r && onClose())
           }
         >
@@ -276,7 +312,19 @@ function KkmEditor({ row, k, onClose }: { row: Row; k: Kkm; onClose: () => void 
   );
 }
 
-function NumIn({ label, k, a, set, step = '1' }: { label: string; k: keyof KkmAnswers; a: KkmAnswers; set: (p: Partial<KkmAnswers>) => void; step?: string }) {
+function NumIn({
+  label,
+  k,
+  a,
+  set,
+  step = '1',
+}: {
+  label: string;
+  k: keyof KkmAnswers;
+  a: KkmAnswers;
+  set: (p: Partial<KkmAnswers>) => void;
+  step?: string;
+}) {
   const v = a[k];
   return (
     <label className="small">

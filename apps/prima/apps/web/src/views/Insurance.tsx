@@ -318,7 +318,17 @@ function Policies({ data }: { data: Insurance }) {
       return next;
     });
   return (
-    <Card title="Policies" sub={`Renewal starts ${data.rules.renewDays} days before expiry`} actions={<><ImportFor kind="insurancePolicy" /><AddFor kind="insurancePolicy" label="Add policy" /></>} flush>
+    <Card
+      title="Policies"
+      sub={`Renewal starts ${data.rules.renewDays} days before expiry`}
+      actions={
+        <>
+          <ImportFor kind="insurancePolicy" />
+          <AddFor kind="insurancePolicy" label="Add policy" />
+        </>
+      }
+      flush
+    >
       <DataTable
         label="Policies"
         stateKey="insurance.policies"
@@ -338,7 +348,11 @@ function Policies({ data }: { data: Insurance }) {
           if (!s) return null;
           return (
             <div data-no-row-click>
-              {s === 'renew' ? <RenewForm r={r} onDone={() => setStep(r.policy.id, null)} /> : <CancelForm policyId={r.policy.id} onDone={() => setStep(r.policy.id, null)} />}
+              {s === 'renew' ? (
+                <RenewForm r={r} onDone={() => setStep(r.policy.id, null)} />
+              ) : (
+                <CancelForm policyId={r.policy.id} onDone={() => setStep(r.policy.id, null)} />
+              )}
             </div>
           );
         }}
@@ -388,14 +402,21 @@ const PREMIUM_COLUMNS: DtColumn<PolicyRow>[] = [
   },
 ];
 const PREMIUM_FILTERS: DtFilter<PolicyRow>[] = [
-  { id: 'state', label: 'Premiums', value: (r) => r.premium, options: (Object.keys(PREMIUM_ORDER) as PremiumState[]).map((k) => ({ value: k, label: PREMIUM[k].label })) },
+  {
+    id: 'state',
+    label: 'Premiums',
+    value: (r) => r.premium,
+    options: (Object.keys(PREMIUM_ORDER) as PremiumState[]).map((k) => ({ value: k, label: PREMIUM[k].label })),
+  },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
 ];
 
 function Premiums({ data }: { data: Insurance }) {
   const rows = [...data.policies].sort((a, b) => a.policy.premiumDueOn.localeCompare(b.policy.premiumDueOn));
   rows.sort((a, b) => PREMIUM_ORDER[a.premium] - PREMIUM_ORDER[b.premium]);
-  const groups = (Object.keys(PREMIUM_ORDER) as PremiumState[]).map((k) => ({ k, rows: rows.filter((r) => r.premium === k) })).filter((g) => g.rows.length);
+  const groups = (Object.keys(PREMIUM_ORDER) as PremiumState[])
+    .map((k) => ({ k, rows: rows.filter((r) => r.premium === k) }))
+    .filter((g) => g.rows.length);
   const table = useTableState('insurance.premiums');
   const chosen = table.state.f.state ?? '';
   // P107: the Record payment form open under a row.
@@ -523,7 +544,12 @@ const CLAIM_COLUMNS: DtColumn<ClaimRow>[] = [
   },
 ];
 const CLAIM_FILTERS: DtFilter<ClaimRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => r.claim.status, options: (Object.keys(CLAIM_STATUS) as ClaimRow['claim']['status'][]).map((k) => ({ value: k, label: CLAIM_STATUS[k].label })) },
+  {
+    id: 'status',
+    label: 'Status',
+    value: (r) => r.claim.status,
+    options: (Object.keys(CLAIM_STATUS) as ClaimRow['claim']['status'][]).map((k) => ({ value: k, label: CLAIM_STATUS[k].label })),
+  },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
   {
     id: 'covered',
@@ -543,7 +569,12 @@ function Claims({ data }: { data: Insurance }) {
     <Card
       title="Claims"
       sub={`Tell the insurer within ${data.rules.noticeDays} days of the incident; chase after ${data.rules.claimAge} days`}
-      actions={<><ImportFor kind="insuranceClaim" /><AddFor kind="insuranceClaim" label="Add claim" /></>}
+      actions={
+        <>
+          <ImportFor kind="insuranceClaim" />
+          <AddFor kind="insuranceClaim" label="Add claim" />
+        </>
+      }
       flush
     >
       <DataTable
@@ -573,11 +604,23 @@ function Claims({ data }: { data: Insurance }) {
 type ClaimRow = Insurance['claims'][number];
 
 const CLAIM_STEPS = ['Insurer told', 'Documents', 'Adjuster assessing', 'Offer', 'Settled'];
-const CLAIM_AT: Record<ClaimRow['claim']['status'], number> = { to_notify: 0, notified: 1, documents: 1, assessing: 2, offered: 3, settled: 5, rejected: -1 };
+const CLAIM_AT: Record<ClaimRow['claim']['status'], number> = {
+  to_notify: 0,
+  notified: 1,
+  documents: 1,
+  assessing: 2,
+  offered: 3,
+  settled: 5,
+  rejected: -1,
+};
 
 /** Where a claim is: the steps it has passed and the one it waits on. */
 function claimSteps(c: ClaimRow['claim']): { label: string; state: StepState }[] {
-  if (c.status === 'rejected') return [{ label: CLAIM_STEPS[0], state: c.notifiedOn ? 'done' : 'todo' }, { label: 'Rejected', state: 'stopped' }];
+  if (c.status === 'rejected')
+    return [
+      { label: CLAIM_STEPS[0], state: c.notifiedOn ? 'done' : 'todo' },
+      { label: 'Rejected', state: 'stopped' },
+    ];
   const at = CLAIM_AT[c.status];
   return CLAIM_STEPS.map((label, i) => ({ label, state: i < at ? 'done' : i === at ? 'now' : 'todo' }));
 }
@@ -591,10 +634,18 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
   const input = (k: string, label: string, type = 'text') => (
     <label className="field">
       <span className="label">{label}</span>
-      <input className="input" type={type} aria-label={label} placeholder={type === 'date' ? undefined : label} value={f[k] ?? ''} onChange={set(k)} />
+      <input
+        className="input"
+        type={type}
+        aria-label={label}
+        placeholder={type === 'date' ? undefined : label}
+        value={f[k] ?? ''}
+        onChange={set(k)}
+      />
     </label>
   );
-  const step = (action: string, body: Record<string, unknown>, done: string) => act.run(() => api.insuranceClaimAct(c.id, action, body), done).then((x) => x !== undefined && setF({}));
+  const step = (action: string, body: Record<string, unknown>, done: string) =>
+    act.run(() => api.insuranceClaimAct(c.id, action, body), done).then((x) => x !== undefined && setF({}));
   const keep = r.can.keep;
   const s = CLAIM_STATUS[c.status];
   const facts: [string, string][] = [['Claimed', rm(c.amountClaimed)]];
@@ -610,7 +661,9 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
         <Chip tone={s.tone}>{s.label}</Chip>
       </div>
       <Steps steps={claimSteps(c)} />
-      <Help className="bz-note">Staff record each step with its reference. Prima does not contact the insurer, accept offers by itself or receive money.</Help>
+      <Help className="bz-note">
+        Staff record each step with its reference. Prima does not contact the insurer, accept offers by itself or receive money.
+      </Help>
       {!r.covered && (
         <div className="notice" data-tone="warn">
           The incident date is outside the policy period. Check cover with the insurer or broker.
@@ -632,7 +685,11 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
               ))}
             </ul>
           )}
-          {r.missingDocs.length > 0 && <div className="notice" data-tone="info">Usually still needed: {r.missingDocs.join(', ')}. The insurer&apos;s own list wins.</div>}
+          {r.missingDocs.length > 0 && (
+            <div className="notice" data-tone="info">
+              Usually still needed: {r.missingDocs.join(', ')}. The insurer&apos;s own list wins.
+            </div>
+          )}
         </section>
       )}
       {keep && c.status === 'to_notify' && (
@@ -641,7 +698,11 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
           {input('insurerRef', 'Insurer claim reference')}
           {input('how', 'How (email, letter, portal, broker)')}
           <div className="bz-actions">
-            <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => step('notify', { on: f.on, insurerRef: f.insurerRef, how: f.how }, 'Recorded: insurer told.')}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy}
+              onClick={() => step('notify', { on: f.on, insurerRef: f.insurerRef, how: f.how }, 'Recorded: insurer told.')}
+            >
               Record insurer told
             </button>
           </div>
@@ -663,7 +724,11 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
           {input('name', 'Document name')}
           {input('ref', 'Document reference or file number')}
           <div className="bz-actions">
-            <button className="btn btn-sm" disabled={act.busy} onClick={() => step('add_doc', { name: f.name, ref: f.ref }, 'Document added.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy}
+              onClick={() => step('add_doc', { name: f.name, ref: f.ref }, 'Document added.')}
+            >
               Add document
             </button>
           </div>
@@ -671,7 +736,11 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
             <>
               {input('on', 'Date documents went to the insurer', 'date')}
               <div className="bz-actions">
-                <button className="btn btn-primary btn-sm" disabled={act.busy || r.missingDocs.length > 0} onClick={() => step('submit', { on: f.on }, 'Sent for assessment.')}>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy || r.missingDocs.length > 0}
+                  onClick={() => step('submit', { on: f.on }, 'Sent for assessment.')}
+                >
                   Sent for assessment
                 </button>
               </div>
@@ -688,7 +757,9 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
             <button
               className="btn btn-sm"
               disabled={act.busy}
-              onClick={() => step('offer', { amount: Number(f.amount), ref: f.ref, on: f.on }, 'Offer recorded. The company manager accepts it.')}
+              onClick={() =>
+                step('offer', { amount: Number(f.amount), ref: f.ref, on: f.on }, 'Offer recorded. The company manager accepts it.')
+              }
             >
               Record offer
             </button>
@@ -699,7 +770,11 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
         <div className="bz-act">
           {input('note', 'Comment (why the company accepts)')}
           <div className="bz-actions">
-            <button className="btn btn-primary btn-sm btn-decide-yes" disabled={act.busy} onClick={() => step('accept', { note: f.note }, 'Offer accepted. Finance records the money when it arrives.')}>
+            <button
+              className="btn btn-primary btn-sm btn-decide-yes"
+              disabled={act.busy}
+              onClick={() => step('accept', { note: f.note }, 'Offer accepted. Finance records the money when it arrives.')}
+            >
               Accept offer for the company
             </button>
           </div>
@@ -710,7 +785,11 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
           {input('bankRef', 'Bank statement reference')}
           {input('on', 'Date money reached the bank', 'date')}
           <div className="bz-actions">
-            <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => step('received', { bankRef: f.bankRef, on: f.on }, 'Money received recorded. Claim settled.')}>
+            <button
+              className="btn btn-primary btn-sm"
+              disabled={act.busy}
+              onClick={() => step('received', { bankRef: f.bankRef, on: f.on }, 'Money received recorded. Claim settled.')}
+            >
               Record money received
             </button>
           </div>
@@ -724,7 +803,11 @@ function ClaimDrawer({ row: r, onClose }: { row: ClaimRow; onClose: () => void }
             {input('ref', 'Letter reference')}
             {input('on', 'Date', 'date')}
             <div className="bz-actions">
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => step('reject', { reason: f.reason, ref: f.ref, on: f.on }, 'Rejection recorded.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() => step('reject', { reason: f.reason, ref: f.ref, on: f.on }, 'Rejection recorded.')}
+              >
                 Record rejection
               </button>
             </div>
@@ -809,10 +892,21 @@ const GUARANTEE_COLUMNS: DtColumn<GuaranteeRow>[] = [
       </>
     ),
   },
-  { id: 'state', label: 'Status', value: (r) => GUARANTEE_STATE[r.state].label, translate: true, render: (r) => <Chip tone={GUARANTEE_STATE[r.state].tone}>{GUARANTEE_STATE[r.state].label}</Chip> },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (r) => GUARANTEE_STATE[r.state].label,
+    translate: true,
+    render: (r) => <Chip tone={GUARANTEE_STATE[r.state].tone}>{GUARANTEE_STATE[r.state].label}</Chip>,
+  },
 ];
 const GUARANTEE_FILTERS: DtFilter<GuaranteeRow>[] = [
-  { id: 'state', label: 'Status', value: (r) => r.state, options: (Object.keys(GUARANTEE_STATE) as GuaranteeRow['state'][]).map((k) => ({ value: k, label: GUARANTEE_STATE[k].label })) },
+  {
+    id: 'state',
+    label: 'Status',
+    value: (r) => r.state,
+    options: (Object.keys(GUARANTEE_STATE) as GuaranteeRow['state'][]).map((k) => ({ value: k, label: GUARANTEE_STATE[k].label })),
+  },
   { id: 'company', label: 'Company', value: (r) => r.companyName },
 ];
 
@@ -821,7 +915,12 @@ function Guarantees({ data }: { data: Insurance }) {
     <Card
       title="Guarantees and bonds"
       sub="Must stay valid until the contract ends; ask for release after"
-      actions={<><ImportFor kind="insuranceGuarantee" /><AddFor kind="insuranceGuarantee" label="Add guarantee" /></>}
+      actions={
+        <>
+          <ImportFor kind="insuranceGuarantee" />
+          <AddFor kind="insuranceGuarantee" label="Add guarantee" />
+        </>
+      }
       flush
     >
       <DataTable
@@ -841,7 +940,15 @@ function Guarantees({ data }: { data: Insurance }) {
 }
 
 /** Adds for the company chosen at the top of the screen. */
-function AddFor({ kind, label, primary = false }: { kind: 'insurancePolicy' | 'insuranceClaim' | 'insuranceGuarantee'; label: string; primary?: boolean }) {
+function AddFor({
+  kind,
+  label,
+  primary = false,
+}: {
+  kind: 'insurancePolicy' | 'insuranceClaim' | 'insuranceGuarantee';
+  label: string;
+  primary?: boolean;
+}) {
   const { companyId, company } = useApp();
   return <RecordButton kind={kind} companyId={companyId} label={company ? `${label} (${company.code})` : label} primary={primary} />;
 }
@@ -855,7 +962,8 @@ function ImportFor({ kind }: { kind: 'insurancePolicy' | 'insuranceClaim' | 'ins
 type CompanyRow = Insurance['rows'][number];
 type CoverState = 'unknown' | 'gaps' | 'due' | 'ok';
 
-const coverState = (r: CompanyRow): CoverState => (!r.hasDetail ? 'unknown' : r.missing.length + r.lapsed ? 'gaps' : r.expiring ? 'due' : 'ok');
+const coverState = (r: CompanyRow): CoverState =>
+  !r.hasDetail ? 'unknown' : r.missing.length + r.lapsed ? 'gaps' : r.expiring ? 'due' : 'ok';
 const COVER_TONE: Record<CoverState, Tone> = { unknown: 'unknown', gaps: 'crit', due: 'warn', ok: 'ok' };
 const COVER_OPTIONS: { value: CoverState; label: string }[] = [
   { value: 'gaps', label: 'Cover gaps' },
@@ -907,7 +1015,14 @@ function companyColumns(armedCoverOnArmsBoard: boolean): DtColumn<CompanyRow>[] 
         ),
     },
     { id: 'claims', label: 'Claims open', value: (r) => known(r, r.claimsOpen), sort: 'number', hideBelow: 1100 },
-    { id: 'guarantees', label: 'Guarantees', value: (r) => known(r, r.guaranteesLive), sort: 'money', render: (r) => (r.hasDetail ? rm(r.guaranteesLive) : '–'), hideBelow: 1100 },
+    {
+      id: 'guarantees',
+      label: 'Guarantees',
+      value: (r) => known(r, r.guaranteesLive),
+      sort: 'money',
+      render: (r) => (r.hasDetail ? rm(r.guaranteesLive) : '–'),
+      hideBelow: 1100,
+    },
     {
       id: 'other',
       label: 'Other cover',
@@ -944,7 +1059,11 @@ function companyColumns(armedCoverOnArmsBoard: boolean): DtColumn<CompanyRow>[] 
       render: (r) => {
         if (!r.hasDetail) return <Chip tone="unknown">Unknown</Chip>;
         const gaps = r.missing.length + r.lapsed;
-        return <Chip tone={COVER_TONE[coverState(r)]}>{gaps ? `${gaps} cover gap${gaps === 1 ? '' : 's'}` : r.expiring ? 'Renewals due' : 'Covered'}</Chip>;
+        return (
+          <Chip tone={COVER_TONE[coverState(r)]}>
+            {gaps ? `${gaps} cover gap${gaps === 1 ? '' : 's'}` : r.expiring ? 'Renewals due' : 'Covered'}
+          </Chip>
+        );
       },
     },
   ];
@@ -952,7 +1071,11 @@ function companyColumns(armedCoverOnArmsBoard: boolean): DtColumn<CompanyRow>[] 
 
 function Companies({ data }: { data: Insurance }) {
   return (
-    <Card title="By company" sub="Also shows insurance watched on other screens: group insurance licence, foreign worker and armed-service cover" flush>
+    <Card
+      title="By company"
+      sub="Also shows insurance watched on other screens: group insurance licence, foreign worker and armed-service cover"
+      flush
+    >
       <DataTable
         label="By company"
         stateKey="insurance.companies"
@@ -1039,7 +1162,13 @@ function RenewForm({ r, onDone }: { r: PolicyRow; onDone: () => void }) {
         </label>
         <label className="field">
           <span className="label">Sum insured (RM)</span>
-          <input className="input" type="number" min={1} value={f.sumInsured} onChange={(e) => set({ sumInsured: Number(e.target.value) })} />
+          <input
+            className="input"
+            type="number"
+            min={1}
+            value={f.sumInsured}
+            onChange={(e) => set({ sumInsured: Number(e.target.value) })}
+          />
         </label>
         <label className="field">
           <span className="label">Premium (RM)</span>
@@ -1059,12 +1188,22 @@ function RenewForm({ r, onDone }: { r: PolicyRow; onDone: () => void }) {
         </label>
         <label className="field bz-span">
           <span className="label">Policy schedule kept at</span>
-          <input className="input" placeholder="Document name or link" value={f.scheduleRef ?? ''} onChange={(e) => set({ scheduleRef: e.target.value || null })} />
+          <input
+            className="input"
+            placeholder="Document name or link"
+            value={f.scheduleRef ?? ''}
+            onChange={(e) => set({ scheduleRef: e.target.value || null })}
+          />
         </label>
       </div>
       <KeyIn
         paper="insurance"
-        typed={{ ref: f.policyNo, startsOn: touched.startsOn ? f.startsOn : '', expiresOn: touched.expiresOn ? f.expiresOn : '', amount: touched.premium ? f.premium : '' }}
+        typed={{
+          ref: f.policyNo,
+          startsOn: touched.startsOn ? f.startsOn : '',
+          expiresOn: touched.expiresOn ? f.expiresOn : '',
+          amount: touched.premium ? f.premium : '',
+        }}
         onFields={(read, ok) => {
           setChecked(ok);
           const x: Partial<InsuranceRenewInput> = {};
@@ -1083,7 +1222,9 @@ function RenewForm({ r, onDone }: { r: PolicyRow; onDone: () => void }) {
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !checked || !f.insurer.trim() || !f.policyNo.trim()}
-          onClick={() => act.run(() => api.renewInsurancePolicy(p.id, f), 'Renewed. Next year is on the register.').then((x) => x && onDone())}
+          onClick={() =>
+            act.run(() => api.renewInsurancePolicy(p.id, f), 'Renewed. Next year is on the register.').then((x) => x && onDone())
+          }
         >
           Save renewal
         </button>
@@ -1104,7 +1245,13 @@ function CancelForm({ policyId, onDone }: { policyId: string; onDone: () => void
       <div className="bz-form">
         <label className="field">
           <span className="label">Cancelled from</span>
-          <input className="input" type="date" max={new Date().toLocaleDateString('en-CA')} value={on} onChange={(e) => setOn(e.target.value)} />
+          <input
+            className="input"
+            type="date"
+            max={new Date().toLocaleDateString('en-CA')}
+            value={on}
+            onChange={(e) => setOn(e.target.value)}
+          />
         </label>
         <label className="field">
           <span className="label">Reason</span>
@@ -1116,7 +1263,11 @@ function CancelForm({ policyId, onDone }: { policyId: string; onDone: () => void
         <button
           className="btn btn-sm"
           disabled={act.busy || !on || reason.trim().length < 5}
-          onClick={() => act.run(() => api.cancelInsurancePolicy(policyId, { on, reason }), 'Policy cancelled and kept as history.').then((x) => x && onDone())}
+          onClick={() =>
+            act
+              .run(() => api.cancelInsurancePolicy(policyId, { on, reason }), 'Policy cancelled and kept as history.')
+              .then((x) => x && onDone())
+          }
         >
           Confirm cancel
         </button>
@@ -1138,7 +1289,13 @@ function PremiumForm({ policyId, onClose }: { policyId: string; onClose: () => v
     <div className="bz-act">
       <label className="field">
         <span className="label">Date paid</span>
-        <input className="input" type="date" max={new Date().toLocaleDateString('en-CA')} value={paidOn} onChange={(e) => setPaidOn(e.target.value)} />
+        <input
+          className="input"
+          type="date"
+          max={new Date().toLocaleDateString('en-CA')}
+          value={paidOn}
+          onChange={(e) => setPaidOn(e.target.value)}
+        />
       </label>
       <label className="field">
         <span className="label">Payment reference</span>
@@ -1149,7 +1306,9 @@ function PremiumForm({ policyId, onClose }: { policyId: string; onClose: () => v
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !paidOn || ref.trim().length < 3}
-          onClick={() => act.run(() => api.recordInsurancePremium(policyId, { paidOn, ref }), 'Premium recorded as paid.').then((x) => x && onClose())}
+          onClick={() =>
+            act.run(() => api.recordInsurancePremium(policyId, { paidOn, ref }), 'Premium recorded as paid.').then((x) => x && onClose())
+          }
         >
           Save
         </button>
@@ -1212,12 +1371,20 @@ const HISTORY_COLUMNS: DtColumn<HistoryRow>[] = [
     render: (r) => (
       <>
         {rm(r.policy.premium)}
-        {r.policy.premiumPayment ? <span className="bz-sub" style={{ display: 'block' }}>{`paid ref ${r.policy.premiumPayment.ref}`}</span> : null}
+        {r.policy.premiumPayment ? (
+          <span className="bz-sub" style={{ display: 'block' }}>{`paid ref ${r.policy.premiumPayment.ref}`}</span>
+        ) : null}
       </>
     ),
   },
   { id: 'company', label: 'Company', value: (r) => r.companyName, hideBelow: 1200 },
-  { id: 'why', label: 'Why', value: (r) => (r.why === 'cancelled' ? 'Cancelled' : 'Renewed'), translate: true, render: (r) => <Chip tone="neutral">{r.why === 'cancelled' ? 'Cancelled' : 'Renewed'}</Chip> },
+  {
+    id: 'why',
+    label: 'Why',
+    value: (r) => (r.why === 'cancelled' ? 'Cancelled' : 'Renewed'),
+    translate: true,
+    render: (r) => <Chip tone="neutral">{r.why === 'cancelled' ? 'Cancelled' : 'Renewed'}</Chip>,
+  },
 ];
 const HISTORY_FILTERS: DtFilter<HistoryRow>[] = [
   {
@@ -1283,14 +1450,25 @@ function CaseToCheck({ r }: { r: Insurance['casesToCheck'][number] }) {
             {r.ref} · {r.severity} · {r.companyName} · incident {dateLabel(r.incidentOn)}
           </div>
         </div>
-        <Chip tone={r.noticeLeft < 7 ? 'crit' : 'warn'}>{r.noticeLeft >= 0 ? `${r.noticeLeft} days to tell the insurer` : `Notice ${-r.noticeLeft} days late`}</Chip>
+        <Chip tone={r.noticeLeft < 7 ? 'crit' : 'warn'}>
+          {r.noticeLeft >= 0 ? `${r.noticeLeft} days to tell the insurer` : `Notice ${-r.noticeLeft} days late`}
+        </Chip>
       </div>
       {r.can && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <button className="btn btn-sm" aria-pressed={mode === 'claim'} disabled={!r.policies.length} onClick={() => setMode(mode === 'claim' ? null : 'claim')}>
+          <button
+            className="btn btn-sm"
+            aria-pressed={mode === 'claim'}
+            disabled={!r.policies.length}
+            onClick={() => setMode(mode === 'claim' ? null : 'claim')}
+          >
             Open claim
           </button>
-          <button className="btn btn-sm" aria-pressed={mode === 'no_claim'} onClick={() => setMode(mode === 'no_claim' ? null : 'no_claim')}>
+          <button
+            className="btn btn-sm"
+            aria-pressed={mode === 'no_claim'}
+            onClick={() => setMode(mode === 'no_claim' ? null : 'no_claim')}
+          >
             No claim
           </button>
           {!r.policies.length && <span className="muted small">No policy covers the incident date.</span>}
@@ -1307,16 +1485,46 @@ function CaseToCheck({ r }: { r: Insurance['casesToCheck'][number] }) {
               ))}
             </select>
           </Named>
-          <Named label="Amount to claim"><input className="input" inputMode="decimal" aria-label="Amount to claim" placeholder="RM, an estimate is fine" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
-          <button className="btn btn-primary btn-sm" disabled={act.busy || !policyId || !(Number(amount) > 0)} onClick={() => act.run(() => api.caseInsurance(r.caseId, { action: 'claim', policyId, amountClaimed: Number(amount), note }), 'Claim opened. Tell the insurer next.')}>
+          <Named label="Amount to claim">
+            <input
+              className="input"
+              inputMode="decimal"
+              aria-label="Amount to claim"
+              placeholder="RM, an estimate is fine"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </Named>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || !policyId || !(Number(amount) > 0)}
+            onClick={() =>
+              act.run(
+                () => api.caseInsurance(r.caseId, { action: 'claim', policyId, amountClaimed: Number(amount), note }),
+                'Claim opened. Tell the insurer next.',
+              )
+            }
+          >
             Open the claim
           </button>
         </div>
       )}
       {mode === 'no_claim' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Why no claim"><input className="input" aria-label="Why no claim" placeholder="For example: nothing lost, below the excess" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
-          <button className="btn btn-primary btn-sm" disabled={act.busy || note.trim().length < 5} onClick={() => act.run(() => api.caseInsurance(r.caseId, { action: 'no_claim', note }), 'Saved: no claim.')}>
+          <Named label="Why no claim">
+            <input
+              className="input"
+              aria-label="Why no claim"
+              placeholder="For example: nothing lost, below the excess"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || note.trim().length < 5}
+            onClick={() => act.run(() => api.caseInsurance(r.caseId, { action: 'no_claim', note }), 'Saved: no claim.')}
+          >
             Save
           </button>
         </div>
@@ -1341,7 +1549,10 @@ function ClientClaims({ data }: { data: Insurance }) {
     <section className="panel">
       <div className="panel-head">
         <h2>Client loss claims</h2>
-        <span className="muted small">Agreed by the company manager, paid or credited by Finance, then recovered from the insurer or, only with signed consent, the guard</span>
+        <span className="muted small">
+          Agreed by the company manager, paid or credited by Finance, then recovered from the insurer or, only with signed consent, the
+          guard
+        </span>
       </div>
       <div className="list">
         {data.clientClaims.map((r) => (
@@ -1358,13 +1569,14 @@ function ClientClaimLine({ r }: { r: Insurance['clientClaims'][number] }) {
   const [note, setNote] = useState('');
   const [amount, setAmount] = useState('');
   const [ref, setRef] = useState('');
-  const [guardId, setGuardId] = useState("");
+  const [guardId, setGuardId] = useState('');
   const [on, setOn] = useState('');
   const [how, setHow] = useState<'paid' | 'credit_note'>('credit_note');
   const [from, setFrom] = useState<'insurer' | 'guard' | 'none'>(r.insuranceClaimRef ? 'insurer' : 'none');
   const [proof, setProof] = useState<ProofInput[]>([]);
   const s = CLIENT_CLAIM_STATUS[cc.status];
-  const step = (action: Parameters<typeof api.caseClientClaim>[1], body: Record<string, unknown>, done: string) => act.run(() => api.caseClientClaim(r.caseId, action, body), done);
+  const step = (action: Parameters<typeof api.caseClientClaim>[1], body: Record<string, unknown>, done: string) =>
+    act.run(() => api.caseClientClaim(r.caseId, action, body), done);
   return (
     <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
       <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
@@ -1374,16 +1586,39 @@ function ClientClaimLine({ r }: { r: Insurance['clientClaims'][number] }) {
             {r.ref} · {r.companyName} · client asks {rm(cc.amount)} ({cc.clientRef})
             {cc.decided ? ` · ${cc.status === 'disputed' ? 'disputed' : `agreed ${rm(cc.decided.amount)}`} by ${cc.decided.by}` : ''}
             {cc.settled ? ` · ${cc.settled.how === 'paid' ? 'paid' : 'credited'} ${dateLabel(cc.settled.on)} (${cc.settled.ref})` : ''}
-            {cc.recovery ? ` · ${cc.recovery.from === 'none' ? `not recovered: ${cc.recovery.note}` : `recovered ${rm(cc.recovery.amount)} from the ${cc.recovery.from}`}` : ''}
+            {cc.recovery
+              ? ` · ${cc.recovery.from === 'none' ? `not recovered: ${cc.recovery.note}` : `recovered ${rm(cc.recovery.amount)} from the ${cc.recovery.from}`}`
+              : ''}
           </div>
         </div>
         <Chip tone={s.tone}>{s.label}</Chip>
       </div>
       {r.can.decide && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-          <Named label="Comment"><input className="input" aria-label="Comment" placeholder="What you checked" value={note} onChange={(e) => setNote(e.target.value)} /></Named>
-          <Named label="Amount agreed"><input className="input" inputMode="decimal" aria-label="Amount agreed" placeholder={`Up to ${rm(cc.amount)}`} value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
-          <button className="btn btn-primary btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('agree', { note, amount: amount ? Number(amount) : undefined }, 'Claim agreed.')}>
+          <Named label="Comment">
+            <input
+              className="input"
+              aria-label="Comment"
+              placeholder="What you checked"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
+          <Named label="Amount agreed">
+            <input
+              className="input"
+              inputMode="decimal"
+              aria-label="Amount agreed"
+              placeholder={`Up to ${rm(cc.amount)}`}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+          </Named>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || !note.trim()}
+            onClick={() => step('agree', { note, amount: amount ? Number(amount) : undefined }, 'Claim agreed.')}
+          >
             Agree
           </button>
           {cc.status === 'received' && (
@@ -1392,7 +1627,11 @@ function ClientClaimLine({ r }: { r: Insurance['clientClaims'][number] }) {
             </button>
           )}
           {cc.status === 'disputed' && (
-            <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('drop', { note }, 'Closed with nothing paid.')}>
+            <button
+              className="btn btn-sm"
+              disabled={act.busy || !note.trim()}
+              onClick={() => step('drop', { note }, 'Closed with nothing paid.')}
+            >
               Close, nothing paid
             </button>
           )}
@@ -1401,14 +1640,33 @@ function ClientClaimLine({ r }: { r: Insurance['clientClaims'][number] }) {
       {r.can.settle && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="How">
-            <select className="input" aria-label="How" value={how} onChange={(e) => setHow(e.target.value === 'paid' ? 'paid' : 'credit_note')}>
+            <select
+              className="input"
+              aria-label="How"
+              value={how}
+              onChange={(e) => setHow(e.target.value === 'paid' ? 'paid' : 'credit_note')}
+            >
               <option value="credit_note">Credit note on the invoice</option>
               <option value="paid">Paid to the client</option>
             </select>
           </Named>
-          <Named label="Reference"><input className="input" aria-label="Reference" placeholder={how === 'paid' ? 'Bank reference' : 'Credit note number'} value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
-          <Named label="Date"><input className="input" type="date" aria-label="Date" value={on} onChange={(e) => setOn(e.target.value)} /></Named>
-          <button className="btn btn-primary btn-sm" disabled={act.busy || !ref.trim() || !on} onClick={() => step('settle', { how, ref, on }, 'Payment recorded.')}>
+          <Named label="Reference">
+            <input
+              className="input"
+              aria-label="Reference"
+              placeholder={how === 'paid' ? 'Bank reference' : 'Credit note number'}
+              value={ref}
+              onChange={(e) => setRef(e.target.value)}
+            />
+          </Named>
+          <Named label="Date">
+            <input className="input" type="date" aria-label="Date" value={on} onChange={(e) => setOn(e.target.value)} />
+          </Named>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || !ref.trim() || !on}
+            onClick={() => step('settle', { how, ref, on }, 'Payment recorded.')}
+          >
             Record
           </button>
         </div>
@@ -1439,18 +1697,58 @@ function ClientClaimLine({ r }: { r: Insurance['clientClaims'][number] }) {
                     </select>
                   </Named>
                 ) : (
-                  <Named label="Guard"><input className="input" aria-label="Guard" placeholder="Guard's name or staff number" value={ref} onChange={(e) => setRef(e.target.value)} /></Named>
+                  <Named label="Guard">
+                    <input
+                      className="input"
+                      aria-label="Guard"
+                      placeholder="Guard's name or staff number"
+                      value={ref}
+                      onChange={(e) => setRef(e.target.value)}
+                    />
+                  </Named>
                 )}
-                <Named label="Amount the guard repays"><input className="input" inputMode="decimal" aria-label="Amount the guard repays" value={amount} onChange={(e) => setAmount(e.target.value)} /></Named>
+                <Named label="Amount the guard repays">
+                  <input
+                    className="input"
+                    inputMode="decimal"
+                    aria-label="Amount the guard repays"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                  />
+                </Named>
               </>
             )}
-            <Named label="Note"><input className="input" aria-label="Note" placeholder={from === 'none' ? 'Why it is not recovered' : 'Short note'} value={note} onChange={(e) => setNote(e.target.value)} /></Named>
+            <Named label="Note">
+              <input
+                className="input"
+                aria-label="Note"
+                placeholder={from === 'none' ? 'Why it is not recovered' : 'Short note'}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
           </div>
-          {from === 'guard' && <ProofPicker site={null} refText={`${r.ref} guard consent`} items={proof} onChange={setProof} documentsOnly required />}
-          <button className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }} disabled={act.busy || !note.trim()} onClick={() => step('recover', { from, note, ref, personId: guardId || undefined, amount: amount ? Number(amount) : undefined, proof }, 'Recovery recorded.')}>
+          {from === 'guard' && (
+            <ProofPicker site={null} refText={`${r.ref} guard consent`} items={proof} onChange={setProof} documentsOnly required />
+          )}
+          <button
+            className="btn btn-primary btn-sm"
+            style={{ alignSelf: 'flex-start' }}
+            disabled={act.busy || !note.trim()}
+            onClick={() =>
+              step(
+                'recover',
+                { from, note, ref, personId: guardId || undefined, amount: amount ? Number(amount) : undefined, proof },
+                'Recovery recorded.',
+              )
+            }
+          >
             Record recovery
           </button>
-          <Help className="muted small">Prima keeps the guard's consent and the amount. A guard picked from the list gets the recovery on their charges, where HR reviews it before the pay run; Prima never changes pay by itself.</Help>
+          <Help className="muted small">
+            Prima keeps the guard's consent and the amount. A guard picked from the list gets the recovery on their charges, where HR
+            reviews it before the pay run; Prima never changes pay by itself.
+          </Help>
         </div>
       )}
       <ErrorNotice error={act.error} />

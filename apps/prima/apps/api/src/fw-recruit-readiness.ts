@@ -24,7 +24,13 @@ export async function fwRecruitProblems(client: Pick<PoolClient, 'query'>): Prom
   if (p.rows.length !== 1 || !wall) out.push('prima.fw_recruit_files must have exactly its company wall policy.');
   else {
     const want = '(company_id = ANY (prima.visible_companies()))';
-    if (wall.permissive !== 'PERMISSIVE' || wall.cmd !== 'ALL' || JSON.stringify(wall.roles) !== '["public"]' || wall.qual !== want || wall.with_check !== want)
+    if (
+      wall.permissive !== 'PERMISSIVE' ||
+      wall.cmd !== 'ALL' ||
+      JSON.stringify(wall.roles) !== '["public"]' ||
+      wall.qual !== want ||
+      wall.with_check !== want
+    )
       out.push('The recruitment company wall differs from the reviewed module.');
   }
   return out;

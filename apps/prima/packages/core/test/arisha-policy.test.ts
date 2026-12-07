@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ARISHA_DRAFT_RECORD_FIELDS, ARISHA_DRAFT_RECORD_KINDS, arishaLeader, arishaMayDraftRecord,
-  arishaMayPrepareFinance, arishaPilotAllowed, arishaRecordFieldsFor, arishaRecordKindsFor,
-  arishaMayDraftCompany, ARISHA_COMPANY_DRAFT_FIELDS,
+  ARISHA_DRAFT_RECORD_FIELDS,
+  ARISHA_DRAFT_RECORD_KINDS,
+  arishaLeader,
+  arishaMayDraftRecord,
+  arishaMayPrepareFinance,
+  arishaPilotAllowed,
+  arishaRecordFieldsFor,
+  arishaRecordKindsFor,
+  arishaMayDraftCompany,
+  ARISHA_COMPANY_DRAFT_FIELDS,
   type ArishaPilotUser,
 } from '../src/arisha-policy';
 import { RECORD_KINDS } from '../src/records';
@@ -47,8 +54,10 @@ describe('Arisha leadership drafting policy (not commit authority)', () => {
     expect(arishaMayDraftRecord(leaders[0], 'company')).toBe(false);
     expect(Object.isFrozen(ARISHA_COMPANY_DRAFT_FIELDS)).toBe(true);
     expect(ARISHA_COMPANY_DRAFT_FIELDS).toContain('sourceRef');
-    for (const protectedKey of ['id', 'code', 'companyId', 'verificationStatus']) expect(ARISHA_COMPANY_DRAFT_FIELDS).not.toContain(protectedKey);
-    for (const key of ARISHA_COMPANY_DRAFT_FIELDS) expect(RECORD_KINDS.company.fields.some(f => f.key === key && !f.restricted)).toBe(true);
+    for (const protectedKey of ['id', 'code', 'companyId', 'verificationStatus'])
+      expect(ARISHA_COMPANY_DRAFT_FIELDS).not.toContain(protectedKey);
+    for (const key of ARISHA_COMPANY_DRAFT_FIELDS)
+      expect(RECORD_KINDS.company.fields.some((f) => f.key === key && !f.restricted)).toBe(true);
   });
 
   it('fails closed for all other registry kinds and hostile property names', () => {

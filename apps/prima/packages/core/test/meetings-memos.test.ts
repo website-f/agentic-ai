@@ -319,7 +319,8 @@ describe('Regular meetings for every staff member (rule MTG-PLAN)', () => {
     expect(every('fin-close')).toBe('month');
     const general = plan.find((p) => p.seriesKey === 'grp-general:group')!;
     expect(general.every).toBe('month');
-    for (const id of ['u-cm-sasa', 'u-cm-arsh', 'u-chair', 'u-vchair', 'u-pwvsb-doa', 'u-fin-t1-lead', 'u-it-mgr']) expect(general.inviteeIds).toContain(id);
+    for (const id of ['u-cm-sasa', 'u-cm-arsh', 'u-chair', 'u-vchair', 'u-pwvsb-doa', 'u-fin-t1-lead', 'u-it-mgr'])
+      expect(general.inviteeIds).toContain(id);
     expect(general.inviteeIds).not.toContain('u-it-lead');
     // Two meetings in the same fortnight are refused; the next fortnight is fine.
     const cm = await svc.user('u-cm-sasa');
@@ -362,12 +363,20 @@ describe('Regular meetings for every staff member (rule MTG-PLAN)', () => {
     });
     const later = addDays(TODAY, 2);
     await expect(svc.changeMeeting(doa, m.id, { start: myt(later, '14:00'), end: myt(later, '15:00'), reason: '' })).rejects.toThrow(/why/);
-    const moved = await svc.changeMeeting(doa, m.id, { start: myt(later, '14:00'), end: myt(later, '15:00'), reason: 'CEO is away on the first date' });
+    const moved = await svc.changeMeeting(doa, m.id, {
+      start: myt(later, '14:00'),
+      end: myt(later, '15:00'),
+      reason: 'CEO is away on the first date',
+    });
     expect(moved.start).toBe(myt(later, '14:00'));
     expect(moved.changes!.at(-1)).toMatchObject({ by: doa.name });
     // Someone outside the company office cannot move it.
     await expect(
-      svc.changeMeeting(await svc.user('u-cm-arsh'), m.id, { start: myt(later, '16:00'), end: myt(later, '17:00'), reason: 'Not my meeting' }),
+      svc.changeMeeting(await svc.user('u-cm-arsh'), m.id, {
+        start: myt(later, '16:00'),
+        end: myt(later, '17:00'),
+        reason: 'Not my meeting',
+      }),
     ).rejects.toBeInstanceOf(AccessDenied);
   });
 

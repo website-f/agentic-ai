@@ -30,7 +30,13 @@ export function CentralAdminGuide({ view, tab }: { view: GuideCard['view']; tab?
       x.en
     );
   return (
-    <details className="notice" data-tone="info" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} aria-label="Panduan / Guide">
+    <details
+      className="notice"
+      data-tone="info"
+      open={open}
+      onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}
+      aria-label="Panduan / Guide"
+    >
       <summary>
         {lang !== 'en' ? 'Panduan langkah demi langkah' : 'Step-by-step guide'} ({cards.length}){' '}
         {/* P80: the guide's date, not its version code ("central-admin-guide 2026-11-03.1"). */}

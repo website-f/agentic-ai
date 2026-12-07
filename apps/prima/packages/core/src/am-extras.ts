@@ -1,13 +1,25 @@
-import { addDays } from "./time";
-import { daysBetween } from "./time";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-
+import { addDays } from './time';
+import { daysBetween } from './time';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
 
 // ---------- Contractors ----------
 
-export const AM_TRADES = ['CIVIL', 'ROOFING', 'PLUMBING', 'ELECTRICAL', 'AIRCOND', 'PAINTING', 'LANDSCAPE', 'PEST', 'CLEANING', 'LIFT', 'FIRE', 'GENERAL'] as const;
+export const AM_TRADES = [
+  'CIVIL',
+  'ROOFING',
+  'PLUMBING',
+  'ELECTRICAL',
+  'AIRCOND',
+  'PAINTING',
+  'LANDSCAPE',
+  'PEST',
+  'CLEANING',
+  'LIFT',
+  'FIRE',
+  'GENERAL',
+] as const;
 export type AmTrade = (typeof AM_TRADES)[number];
 export const AM_TRADE_LABEL: Record<AmTrade, string> = {
   CIVIL: 'Building and civil works',
@@ -63,7 +75,17 @@ export const AM_AD_LABEL: Record<AmAdChannel, string> = {
   WORD_OF_MOUTH: 'Word of mouth',
   OTHER: 'Other',
 };
-export const AM_LOST_REASONS = ['PRICE', 'LOCATION', 'CONDITION', 'SIZE', 'NO_RESPONSE', 'CHOSE_OTHER', 'UNIT_LET', 'NOT_SUITABLE', 'OTHER'] as const;
+export const AM_LOST_REASONS = [
+  'PRICE',
+  'LOCATION',
+  'CONDITION',
+  'SIZE',
+  'NO_RESPONSE',
+  'CHOSE_OTHER',
+  'UNIT_LET',
+  'NOT_SUITABLE',
+  'OTHER',
+] as const;
 export type AmLostReason = (typeof AM_LOST_REASONS)[number];
 export const AM_LOST_LABEL: Record<AmLostReason, string> = {
   PRICE: 'Rent too high',
@@ -89,7 +111,16 @@ export interface AmEnquiry {
   use: string;
   status: AmEnquiryStatus;
   viewingOn: IsoDate | null;
-  offer: { rent: number; startOn: IsoDate; months: number; depositMonths: number; reason: string; by: string; byId: Id; at: IsoDateTime } | null;
+  offer: {
+    rent: number;
+    startOn: IsoDate;
+    months: number;
+    depositMonths: number;
+    reason: string;
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+  } | null;
   /** The Asset Director approves every offer, by someone other than whoever made it. */
   decision: { approve: boolean; note: string; by: string; byId: Id; at: IsoDateTime } | null;
   signed: { agreementRef: string; on: IsoDate; by: string; at: IsoDateTime } | null;
@@ -143,7 +174,13 @@ export const AM_STAY_TYPES = ['ROOM', 'CHALET', 'HALL', 'CAMPSITE', 'HOUSE'] as 
 /** The resort kinds of room (a homestay house is HOUSE, set through the short-stay screen, Part P26). */
 export const AM_RESORT_TYPES = ['ROOM', 'CHALET', 'HALL', 'CAMPSITE'] as const;
 export type AmStayType = (typeof AM_STAY_TYPES)[number];
-export const AM_STAY_LABEL: Record<AmStayType, string> = { ROOM: 'Room', CHALET: 'Chalet', HALL: 'Function hall', CAMPSITE: 'Camping pitch', HOUSE: 'Whole house' };
+export const AM_STAY_LABEL: Record<AmStayType, string> = {
+  ROOM: 'Room',
+  CHALET: 'Chalet',
+  HALL: 'Function hall',
+  CAMPSITE: 'Camping pitch',
+  HOUSE: 'Whole house',
+};
 
 /** A resort's rooms and the price list, set by the Asset Director. Stored on the property record. */
 export interface AmStaySetup {
@@ -342,7 +379,8 @@ export interface AmPmPlan {
 
 // ---------- Pure helpers ----------
 
-export const isDate = (v: unknown): v is IsoDate => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+export const isDate = (v: unknown): v is IsoDate =>
+  typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
 
 /** Same day of month n months later, kept inside short months (31 Jan + 1 month = 28 or 29 Feb). */
 export function addMonths(d: IsoDate, n: number): IsoDate {
@@ -357,10 +395,22 @@ export function addMonths(d: IsoDate, n: number): IsoDate {
 export const nights = (b: Pick<AmBooking, 'checkIn' | 'checkOut'>) => Math.max(0, daysBetween(b.checkIn, b.checkOut));
 const r2 = (n: number) => Math.round(n * 100) / 100;
 /** The guest's bill: room charge, extras, service tax, tourism tax (foreign guests) and the state fee. */
-export function bookingBill(b: Pick<AmBooking, 'checkIn' | 'checkOut' | 'qty' | 'rate' | 'type' | 'taxRates' | 'foreign' | 'charges'> & { rateBasis?: AmBooking['rateBasis']; persons?: number }) {
+export function bookingBill(
+  b: Pick<AmBooking, 'checkIn' | 'checkOut' | 'qty' | 'rate' | 'type' | 'taxRates' | 'foreign' | 'charges'> & {
+    rateBasis?: AmBooking['rateBasis'];
+    persons?: number;
+  },
+) {
   const n = nights(b);
   const persons = Math.max(1, b.persons ?? 1);
-  const units = b.rateBasis === 'PER_PERSON_NIGHT' ? persons * n : b.rateBasis === 'PER_PERSON_STAY' ? persons : b.rateBasis === 'PER_PERSON_MONTH' ? persons * Math.max(1, Math.ceil(n / 30)) : b.qty * n;
+  const units =
+    b.rateBasis === 'PER_PERSON_NIGHT'
+      ? persons * n
+      : b.rateBasis === 'PER_PERSON_STAY'
+        ? persons
+        : b.rateBasis === 'PER_PERSON_MONTH'
+          ? persons * Math.max(1, Math.ceil(n / 30))
+          : b.qty * n;
   const room = r2(b.rate * units);
   const extras = r2((b.charges ?? []).reduce((x, c) => x + c.amount, 0));
   const t = b.taxRates;
@@ -375,18 +425,30 @@ export const bookingTotal = (b: Parameters<typeof bookingBill>[0]) => bookingBil
 export const roomsOut = (stay: AmStaySetup | null | undefined, type: AmStayType, night: IsoDate) =>
   (stay?.rooms ?? []).filter((r) => r.type === type && r.out && r.out.from <= night && night <= r.out.until).length;
 /** Rooms of a type that can be sold on a night. */
-export const sellable = (stay: AmStaySetup | null | undefined, type: AmStayType, night: IsoDate) => Math.max(0, (stay?.capacity[type] ?? 0) - roomsOut(stay, type, night));
+export const sellable = (stay: AmStaySetup | null | undefined, type: AmStayType, night: IsoDate) =>
+  Math.max(0, (stay?.capacity[type] ?? 0) - roomsOut(stay, type, night));
 export const bookingPaid = (b: Pick<AmBooking, 'payments'>) => Math.round(b.payments.reduce((n, p) => n + p.amount, 0) * 100) / 100;
 /** Whether a booking still takes its rooms on its nights. An expired hold no longer does. */
 export const bookingHolds = (b: AmBooking, today: IsoDate) =>
   b.status === 'confirmed' || b.status === 'checked_in' || (b.status === 'held' && b.holdUntil >= today);
 
 /** Units of one type already taken on each night of [from, to) at one resort, by other bookings. */
-export function nightsTaken(bookings: AmBooking[], propertyId: Id, type: AmStayType, from: IsoDate, to: IsoDate, today: IsoDate, except?: Id) {
+export function nightsTaken(
+  bookings: AmBooking[],
+  propertyId: Id,
+  type: AmStayType,
+  from: IsoDate,
+  to: IsoDate,
+  today: IsoDate,
+  except?: Id,
+) {
   const out: { night: IsoDate; taken: number }[] = [];
   for (let d = from; d < to; d = addDays(d, 1)) {
     const taken = bookings
-      .filter((b) => b.id !== except && b.propertyId === propertyId && b.type === type && bookingHolds(b, today) && b.checkIn <= d && d < b.checkOut)
+      .filter(
+        (b) =>
+          b.id !== except && b.propertyId === propertyId && b.type === type && bookingHolds(b, today) && b.checkIn <= d && d < b.checkOut,
+      )
       .reduce((n, b) => n + b.qty, 0);
     out.push({ night: d, taken });
   }
@@ -399,7 +461,10 @@ export const harvestLeft = (h: Pick<AmHarvest, 'pickedKg' | 'sales' | 'spoiledKg
 
 /** Average of the last few usages, for spotting a jump (a leak, a fault, someone tapping the supply). */
 export function usageBaseline(readings: AmMeterReading[], n = 3): number | null {
-  const xs = readings.filter((r) => r.usage != null).slice(-n).map((r) => r.usage!);
+  const xs = readings
+    .filter((r) => r.usage != null)
+    .slice(-n)
+    .map((r) => r.usage!);
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
 }
 

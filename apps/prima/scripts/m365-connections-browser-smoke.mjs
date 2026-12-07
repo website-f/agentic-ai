@@ -55,9 +55,39 @@ export const api={
 let server, browser;
 const results = [];
 try {
-  await writeFile(resolve(dir, 'index.html'), '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>');
-  await writeFile(resolve(dir, 'main.tsx'), `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{ConnectionsView}from'../apps/web/src/views/Connections';import '../apps/web/src/styles.css';function Fixture(){const[userId,setUserId]=useState('u-alya');window.__setUser=id=>{window.__m365.userId=id;setUserId(id);};return <ConnectionsView key={userId} userId={userId}/>;}createRoot(document.getElementById('root')).render(<React.StrictMode><Fixture/></React.StrictMode>);`);
-  server = await createServer({ configFile: false, root: dir, cacheDir: resolve(dir, '.vite-cache'), optimizeDeps: { entries: [resolve(dir, 'main.tsx')], include: ['react', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'] }, logLevel: 'error', esbuild: { jsx: 'automatic' }, server: { host: '127.0.0.1', port: 0, fs: { allow: [root] } }, plugins: [{ name: 'synthetic-m365-api', enforce: 'pre', resolveId(id, importer) { if ((id === '../api' && importer?.endsWith('/views/Connections.tsx')) || (id === './api' && importer?.endsWith('/src/ui.tsx'))) return '\0synthetic-m365-api'; }, load(id) { if (id === '\0synthetic-m365-api') return apiCode; } }] });
+  await writeFile(
+    resolve(dir, 'index.html'),
+    '<html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>',
+  );
+  await writeFile(
+    resolve(dir, 'main.tsx'),
+    `import React,{useState} from 'react';import{createRoot}from'react-dom/client';import{ConnectionsView}from'../apps/web/src/views/Connections';import '../apps/web/src/styles.css';function Fixture(){const[userId,setUserId]=useState('u-alya');window.__setUser=id=>{window.__m365.userId=id;setUserId(id);};return <ConnectionsView key={userId} userId={userId}/>;}createRoot(document.getElementById('root')).render(<React.StrictMode><Fixture/></React.StrictMode>);`,
+  );
+  server = await createServer({
+    configFile: false,
+    root: dir,
+    cacheDir: resolve(dir, '.vite-cache'),
+    optimizeDeps: {
+      entries: [resolve(dir, 'main.tsx')],
+      include: ['react', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
+    },
+    logLevel: 'error',
+    esbuild: { jsx: 'automatic' },
+    server: { host: '127.0.0.1', port: 0, fs: { allow: [root] } },
+    plugins: [
+      {
+        name: 'synthetic-m365-api',
+        enforce: 'pre',
+        resolveId(id, importer) {
+          if ((id === '../api' && importer?.endsWith('/views/Connections.tsx')) || (id === './api' && importer?.endsWith('/src/ui.tsx')))
+            return '\0synthetic-m365-api';
+        },
+        load(id) {
+          if (id === '\0synthetic-m365-api') return apiCode;
+        },
+      },
+    ],
+  });
   await server.listen();
   // Prebundle and transform before the browser opens, so Vite never reloads the page mid-test (CI flake, 3 Nov 2026).
   await server.transformRequest('/main.tsx');
@@ -66,24 +96,38 @@ try {
   const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
   browser = await chromium.launch({ headless: true });
   if (shots) await mkdir(shots, { recursive: true });
-  for (const viewport of [{ width: 1280, height: 1000 }, { width: 390, height: 844 }]) {
+  for (const viewport of [
+    { width: 1280, height: 1000 },
+    { width: 390, height: 844 },
+  ]) {
     const tag = String(viewport.width);
     const page = await browser.newPage({ viewport });
-    const errors = []; let outside = 0;
-    page.on('pageerror', e => errors.push(e.message));
-    await page.route('**/*', route => { const u = new URL(route.request().url()); if (u.origin === origin) return route.continue(); outside++; return route.abort(); });
-    const shot = async name => { if (shots) await page.screenshot({ path: resolve(shots, `${tag}-${name}.png`), fullPage: true }); };
+    const errors = [];
+    let outside = 0;
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route('**/*', (route) => {
+      const u = new URL(route.request().url());
+      if (u.origin === origin) return route.continue();
+      outside++;
+      return route.abort();
+    });
+    const shot = async (name) => {
+      if (shots) await page.screenshot({ path: resolve(shots, `${tag}-${name}.png`), fullPage: true });
+    };
     const step = (name, ok = true) => results.push({ viewport: tag, step: name, ok });
     await page.goto(origin);
     const panel = page.getByRole('region', { name: 'Your Microsoft 365 connections', exact: true });
     const outlook = panel.getByRole('region', { name: 'Outlook', exact: true });
     const teams = panel.getByRole('region', { name: 'Teams', exact: true });
     await outlook.getByRole('status', { name: 'Outlook status: Configured, not checked' }).waitFor();
-    assert.equal(await page.evaluate(() => window.__m365.calls.every(c => c.method === 'GET')), true, 'Opening reads Prima status only');
-    await shot('01-first-view'); step('A: first view shows configured, not checked; no Microsoft call');
+    assert.equal(await page.evaluate(() => window.__m365.calls.every((c) => c.method === 'GET')), true, 'Opening reads Prima status only');
+    await shot('01-first-view');
+    step('A: first view shows configured, not checked; no Microsoft call');
 
     // A: duplicate clicks while a check is running produce one request.
-    await page.evaluate(() => { window.__m365.hold = '/connections/m365/outlook/check'; });
+    await page.evaluate(() => {
+      window.__m365.hold = '/connections/m365/outlook/check';
+    });
     const check = outlook.getByRole('button', { name: 'Check', exact: true });
     await check.click();
     await page.waitForFunction(() => window.__m365.pending.length === 1);
@@ -91,8 +135,9 @@ try {
     await check.click({ force: true }).catch(() => {});
     await page.evaluate(() => window.__m365.pending.shift()());
     await outlook.getByRole('status', { name: 'Outlook status: Connected' }).waitFor();
-    assert.equal(await page.evaluate(() => window.__m365.calls.filter(c => c.path === '/connections/m365/outlook/check').length), 1);
-    await shot('02-outlook-connected'); step('A: duplicate click sends one check; Outlook connected with time shown');
+    assert.equal(await page.evaluate(() => window.__m365.calls.filter((c) => c.path === '/connections/m365/outlook/check').length), 1);
+    await shot('02-outlook-connected');
+    step('A: duplicate click sends one check; Outlook connected with time shown');
 
     // A: Teams private channel (member) verified; shared channel (not a member) refused; other company refused.
     const linkBox = teams.getByRole('textbox', { name: 'Check a Teams channel link' });
@@ -103,11 +148,13 @@ try {
     assert.equal(await open.getAttribute('target'), '_blank');
     await teams.getByText('this channel only (not the whole team)', { exact: false }).waitFor();
     await teams.getByRole('status', { name: 'Teams status: Configured, not checked' }).waitFor();
-    await shot('03-teams-private-verified'); step('A: private channel link verified for a member (channel only, team status unchanged); opens in Teams');
+    await shot('03-teams-private-verified');
+    step('A: private channel link verified for a member (channel only, team status unchanged); opens in Teams');
     await linkBox.fill('https://teams.microsoft.com/l/channel/19%3Ashared%40thread.tacv2/x?groupId=g&tenantId=t');
     await teams.getByRole('button', { name: 'Check link' }).click();
     await teams.getByText('you are not a member of this channel', { exact: false }).waitFor();
-    await shot('04-teams-shared-not-member'); step('A: shared channel link refused (not a member)');
+    await shot('04-teams-shared-not-member');
+    step('A: shared channel link refused (not a member)');
     await linkBox.fill('https://teams.microsoft.com/l/channel/19%3Ainas%40thread.tacv2/x?groupId=g&tenantId=t');
     await teams.getByRole('button', { name: 'Check link' }).click();
     await teams.getByText('belongs to a company you do not work with', { exact: false }).waitFor();
@@ -122,7 +169,8 @@ try {
     await outlook.getByText('Prima has forgotten its check for you', { exact: false }).waitFor();
     await outlook.getByText('does not remove the Microsoft permission', { exact: false }).waitFor();
     await outlook.getByRole('status', { name: 'Outlook status: Configured, not checked' }).waitFor();
-    await shot('05-outlook-disconnected'); step('A: disconnect forgets the check; no tokens shown');
+    await shot('05-outlook-disconnected');
+    step('A: disconnect forgets the check; no tokens shown');
     await outlook.getByRole('button', { name: 'Check', exact: true }).click();
     await outlook.getByRole('status', { name: 'Outlook status: Connected' }).waitFor();
     step('A: reconnect by checking again');
@@ -134,14 +182,17 @@ try {
 
     // Switch to identity B: nothing of A's status is visible; B's Outlook needs consent.
     await page.evaluate(() => window.__setUser('u-badri'));
-    const outlookB = page.getByRole('region', { name: 'Your Microsoft 365 connections', exact: true }).getByRole('region', { name: 'Outlook', exact: true });
+    const outlookB = page
+      .getByRole('region', { name: 'Your Microsoft 365 connections', exact: true })
+      .getByRole('region', { name: 'Outlook', exact: true });
     await outlookB.getByRole('status', { name: 'Outlook status: Configured, not checked' }).waitFor();
-    assert.equal(await page.getByText('Synthetic Sasa team').count(), 0, 'B never sees A\'s team');
+    assert.equal(await page.getByText('Synthetic Sasa team').count(), 0, "B never sees A's team");
     await outlookB.getByRole('button', { name: 'Check', exact: true }).click();
     await outlookB.getByRole('status', { name: 'Outlook status: Consent needed' }).waitFor();
     await outlookB.getByRole('button', { name: 'Reconnect' }).click();
     await page.waitForFunction(() => window.__m365.reauth === 1);
-    await shot('06-identity-b-consent-needed'); step('B: separate status; consent needed offers Reconnect (Microsoft sign-in)');
+    await shot('06-identity-b-consent-needed');
+    step('B: separate status; consent needed offers Reconnect (Microsoft sign-in)');
     const teamsB = page.getByRole('region', { name: 'Teams', exact: true });
     const boxB = teamsB.getByRole('textbox', { name: 'Check a Teams channel link' });
     await boxB.fill('https://teams.microsoft.com/l/channel/19%3Aprivate%40thread.tacv2/x?groupId=g&tenantId=t');
@@ -149,7 +200,7 @@ try {
     await teamsB.getByText('you are not a member of this channel', { exact: false }).waitFor();
     step('B: private channel refused for a non-member');
     await page.evaluate(() => window.__setUser('u-alya'));
-    step('Switching back to A shows A\'s own status only');
+    step("Switching back to A shows A's own status only");
 
     assert.equal(await page.getByText(/access_token|GRAPH_|client_secret/).count(), 0);
     assert.deepEqual(errors, []);

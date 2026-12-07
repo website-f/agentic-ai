@@ -1,8 +1,7 @@
-import { sha256Hex } from "./audit";
-import { isHrDirector } from "./access";
-import { assetRole } from "./access";
-import type { User } from "./types";
-
+import { sha256Hex } from './audit';
+import { isHrDirector } from './access';
+import { assetRole } from './access';
+import type { User } from './types';
 
 export type DraftHelpKind = 'bq' | 'job-post' | 'bill';
 export const DRAFT_HELP_KINDS: readonly DraftHelpKind[] = ['bq', 'job-post', 'bill'];
@@ -158,7 +157,8 @@ export interface BillHelpInput {
   text: string;
 }
 
-export type DraftHelpInput = { kind: 'bq'; input: BqHelpInput } | { kind: 'job-post'; input: PostHelpInput } | { kind: 'bill'; input: BillHelpInput };
+export type DraftHelpInput =
+  { kind: 'bq'; input: BqHelpInput } | { kind: 'job-post'; input: PostHelpInput } | { kind: 'bill'; input: BillHelpInput };
 
 const num = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 const isoDay = (x: string) => /^\d{4}-\d{2}-\d{2}$/.test(x) && new Date(`${x}T00:00:00Z`).toISOString().slice(0, 10) === x;
@@ -190,7 +190,8 @@ export function draftHelpInput(kind: DraftHelpKind, raw: unknown): DraftHelpInpu
       measurements,
       notes: redactPersonal(text(raw.notes, 'Notes', 2000)),
     };
-    if (!Object.keys(measurements).length && !Object.keys(details).length) throw new DraftHelpInputError('Fill in the job details or a measurement first.');
+    if (!Object.keys(measurements).length && !Object.keys(details).length)
+      throw new DraftHelpInputError('Fill in the job details or a measurement first.');
     return { kind, input };
   }
   if (kind === 'job-post') {
@@ -200,7 +201,8 @@ export function draftHelpInput(kind: DraftHelpKind, raw: unknown): DraftHelpInpu
     if (!Number.isInteger(headcount) || headcount < 1 || headcount > 500) throw new DraftHelpInputError('The headcount is not valid.');
     const payFrom = raw.payFrom == null ? null : num(raw.payFrom);
     const payTo = raw.payTo == null ? null : num(raw.payTo);
-    if ((raw.payFrom != null && (payFrom == null || payFrom < 0)) || (raw.payTo != null && (payTo == null || payTo < 0))) throw new DraftHelpInputError('The pay is not valid.');
+    if ((raw.payFrom != null && (payFrom == null || payFrom < 0)) || (raw.payTo != null && (payTo == null || payTo < 0)))
+      throw new DraftHelpInputError('The pay is not valid.');
     if (payFrom != null && payTo != null && payTo < payFrom) throw new DraftHelpInputError('The pay range is not valid.');
     const closingDate = raw.closingDate == null || raw.closingDate === '' ? null : text(raw.closingDate, 'The closing date', 10);
     if (closingDate && !isoDay(closingDate)) throw new DraftHelpInputError('The closing date is not valid.');
@@ -267,7 +269,12 @@ export interface BqSuggestion {
 
 function unitOf(u: unknown): BqUnit | null {
   if (typeof u !== 'string') return null;
-  const s = u.trim().replace(/^m2$/i, 'm²').replace(/^m3$/i, 'm³').replace(/^ls$/i, 'LS').replace(/^nos?\.?$/i, 'no');
+  const s = u
+    .trim()
+    .replace(/^m2$/i, 'm²')
+    .replace(/^m3$/i, 'm³')
+    .replace(/^ls$/i, 'LS')
+    .replace(/^nos?\.?$/i, 'no');
   return (BQ_UNITS as readonly string[]).includes(s) ? (s as BqUnit) : null;
 }
 const CLEAN_LINE = (s: string, max: number) => s.replace(/\s+/g, ' ').trim().slice(0, max);
@@ -304,7 +311,15 @@ export function checkBqSuggestion(raw: unknown): { suggestion: BqSuggestion; war
       const basis = line.basis === 'measured' && working ? 'measured' : 'estimate';
       if (basis === 'estimate') warnings.add('HAS_ESTIMATED_QUANTITIES');
       if (line.optional) warnings.add('HAS_OPTIONAL_ITEMS');
-      return { code: `${code}${li + 1}`, item: CLEAN_LINE(line.item as string, 400), qty: r2(qty as number), unit: unit as BqUnit, working: working || 'Anggaran', basis, optional: line.optional as boolean };
+      return {
+        code: `${code}${li + 1}`,
+        item: CLEAN_LINE(line.item as string, 400),
+        qty: r2(qty as number),
+        unit: unit as BqUnit,
+        working: working || 'Anggaran',
+        basis,
+        optional: line.optional as boolean,
+      };
     });
     if (!lines.length) bad('empty section');
     total += lines.length;
@@ -324,7 +339,9 @@ export function checkBqSuggestion(raw: unknown): { suggestion: BqSuggestion; war
  * The suggestion as plain BQ lines for the Asset Management form (PR #82's AmBqLine shape): the rate is always empty
  * and comes later from our past awarded quotes or the contractor. The section goes into the item text.
  */
-export function bqSuggestionLines(s: BqSuggestion): { id: string; item: string; unit: string; qty: number; rate: null; rateFrom: null; note: string }[] {
+export function bqSuggestionLines(
+  s: BqSuggestion,
+): { id: string; item: string; unit: string; qty: number; rate: null; rateFrom: null; note: string }[] {
   return s.sections.flatMap((sec) =>
     sec.lines.map((l) => ({
       id: `sg-${l.code}`,
@@ -365,7 +382,8 @@ export function checkPostSuggestion(raw: unknown, f: PostHelpInput): { suggestio
   if (typeof r.bm !== 'string' || typeof r.en !== 'string') bad('shape');
   const bm = (r.bm as string).replace(/\r\n?/g, '\n').trim();
   const en = (r.en as string).replace(/\r\n?/g, '\n').trim();
-  if (!bm || !en || bm.length > DRAFT_HELP_RULE.maxPostChars || en.length > DRAFT_HELP_RULE.maxPostChars || CONTROL.test(bm + en)) bad('length');
+  if (!bm || !en || bm.length > DRAFT_HELP_RULE.maxPostChars || en.length > DRAFT_HELP_RULE.maxPostChars || CONTROL.test(bm + en))
+    bad('length');
   const all = `${bm}\n${en}`;
   const found = personalNumbersIn(all);
   if (found.ic.length) bad('ic');
@@ -404,9 +422,41 @@ export interface BillSuggestion {
 }
 
 const BM_MONTHS: Record<string, number> = {
-  jan: 1, januari: 1, january: 1, feb: 2, februari: 2, february: 2, mac: 3, mar: 3, march: 3, apr: 4, april: 4,
-  mei: 5, may: 5, jun: 6, june: 6, jul: 7, julai: 7, july: 7, ogos: 8, ogo: 8, aug: 8, august: 8, sep: 9, sept: 9,
-  september: 9, okt: 10, oct: 10, oktober: 10, october: 10, nov: 11, november: 11, dis: 12, dec: 12, disember: 12, december: 12,
+  jan: 1,
+  januari: 1,
+  january: 1,
+  feb: 2,
+  februari: 2,
+  february: 2,
+  mac: 3,
+  mar: 3,
+  march: 3,
+  apr: 4,
+  april: 4,
+  mei: 5,
+  may: 5,
+  jun: 6,
+  june: 6,
+  jul: 7,
+  julai: 7,
+  july: 7,
+  ogos: 8,
+  ogo: 8,
+  aug: 8,
+  august: 8,
+  sep: 9,
+  sept: 9,
+  september: 9,
+  okt: 10,
+  oct: 10,
+  oktober: 10,
+  october: 10,
+  nov: 11,
+  november: 11,
+  dis: 12,
+  dec: 12,
+  disember: 12,
+  december: 12,
 };
 /** Reads DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY, DD/MM/YY, YYYY-MM-DD and "01 Okt 2026" (Malaysian bills: day first). */
 export function readBillDate(s: string): string | null {
@@ -414,8 +464,10 @@ export function readBillDate(s: string): string | null {
   let y: number, m: number, d: number;
   let x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
   if (x) [y, m, d] = [Number(x[1]), Number(x[2]), Number(x[3])];
-  else if ((x = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})$/.exec(t))) [d, m, y] = [Number(x[1]), Number(x[2]), Number(x[3].length === 2 ? `20${x[3]}` : x[3])];
-  else if ((x = /^(\d{1,2})[\s\-]([A-Za-z]{3,9})[\s\-,]+(\d{4})$/.exec(t)) && BM_MONTHS[x[2].toLowerCase()]) [d, m, y] = [Number(x[1]), BM_MONTHS[x[2].toLowerCase()], Number(x[3])];
+  else if ((x = /^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{2}|\d{4})$/.exec(t)))
+    [d, m, y] = [Number(x[1]), Number(x[2]), Number(x[3].length === 2 ? `20${x[3]}` : x[3])];
+  else if ((x = /^(\d{1,2})[\s\-]([A-Za-z]{3,9})[\s\-,]+(\d{4})$/.exec(t)) && BM_MONTHS[x[2].toLowerCase()])
+    [d, m, y] = [Number(x[1]), BM_MONTHS[x[2].toLowerCase()], Number(x[3])];
   else return null;
   const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   return isoDay(iso) ? iso : null;
@@ -503,7 +555,10 @@ export interface DraftHelpResult<T = BqSuggestion | PostSuggestion | BillSuggest
   warnings: string[];
 }
 
-export function checkDraftHelpOutput(input: DraftHelpInput, raw: unknown): { suggestion: BqSuggestion | PostSuggestion | BillSuggestion; warnings: string[] } {
+export function checkDraftHelpOutput(
+  input: DraftHelpInput,
+  raw: unknown,
+): { suggestion: BqSuggestion | PostSuggestion | BillSuggestion; warnings: string[] } {
   if (input.kind === 'bq') return checkBqSuggestion(raw);
   if (input.kind === 'job-post') return checkPostSuggestion(raw, input.input);
   return checkBillSuggestion(raw, input.input.text);

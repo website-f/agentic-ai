@@ -1,15 +1,19 @@
-import type { HomeItem } from "./service";
-import type { HomeView } from "./service";
-import type { CompanyLicence } from "./types";
-import type { Id } from "./types";
-import type { IsoDate } from "./types";
-import type { IsoDateTime } from "./types";
-import type { User } from "./types";
-import { registerRollout } from "./rollouts";
-
+import type { HomeItem } from './service';
+import type { HomeView } from './service';
+import type { CompanyLicence } from './types';
+import type { Id } from './types';
+import type { IsoDate } from './types';
+import type { IsoDateTime } from './types';
+import type { User } from './types';
+import { registerRollout } from './rollouts';
 
 /** The size Fauzan set for every company office (2 Nov 2026). */
-export const OFFICE_TEAM = { heads: 1, minExecs: 2, maxExecs: 8, source: 'Fauzan, 2 Nov 2026: 1 Company Manager or GM and 2 to 8 executives per company' };
+export const OFFICE_TEAM = {
+  heads: 1,
+  minExecs: 2,
+  maxExecs: 8,
+  source: 'Fauzan, 2 Nov 2026: 1 Company Manager or GM and 2 to 8 executives per company',
+};
 
 export type OfficeDesk = 'people' | 'clients' | 'tenders' | 'licences' | 'cases' | 'office';
 
@@ -111,7 +115,8 @@ export function officeTeam(users: User[], companyId: Id, today: IsoDate, links: 
   const lentFrom = new Map<Id, Id>();
   if (!parentId) return { ...own, lentFrom, runBy: null as Id | null };
   const parent = ownOfficeTeam(users, parentId, today);
-  for (const u of [...parent.heads, ...parent.besideHead, ...parent.execs]) if (!u.companyIds.includes(companyId)) lentFrom.set(u.id, parentId);
+  for (const u of [...parent.heads, ...parent.besideHead, ...parent.execs])
+    if (!u.companyIds.includes(companyId)) lentFrom.set(u.id, parentId);
   const heads = parent.heads.length ? parent.heads : own.heads;
   const uniq = (xs: User[]) => xs.filter((u, i) => xs.findIndex((x) => x.id === u.id) === i);
   const besideHead = uniq([...own.heads, ...own.besideHead, ...parent.besideHead]).filter((u) => !heads.some((h) => h.id === u.id));
@@ -165,12 +170,16 @@ export function withRunCompanies<T extends User>(user: T, links: RunLink[]): T {
 }
 
 /**
- * Who sets which office runs a company (Fauzan, 3 Nov 2026: "cos will set"): the Chief of Staff, and the CEO as owner
- * and master admin. Not the Deputy, not Company Managers. The database module enforces the same two accounts.
+ * Who sets which office runs a company (Fauzan, 3 Nov 2026: "cos will set"; 7 Dec 2026: "Let cos or dcos also set
+ * this"): the Chief of Staff or the Deputy Chief of Staff, and the CEO as owner and master admin. Not Company Managers.
+ * The database modules enforce the same accounts (company-run-links-v1, and run-by-dcos-v1 for the Deputy).
  */
 export function canSetRunBy(user: User): boolean {
   if (user.integration) return false;
-  return (user.role === 'pwvsb_officer' && user.leadership === 'cos') || (user.role === 'director' && user.opsTier === 'ceo');
+  return (
+    (user.role === 'pwvsb_officer' && (user.leadership === 'cos' || user.leadership === 'deputy_cos')) ||
+    (user.role === 'director' && user.opsTier === 'ceo')
+  );
 }
 
 /** The KDN licence as already recorded in the company's licences (nothing keyed again). A fact shown, never a block. */
@@ -202,8 +211,15 @@ export function teamFindings(heads: User[], execs: User[], besideHead: User[] = 
     message: `${u.name} still has a Company Manager account beside the GM, who heads the office. HR to change it to an executive account or close it.`,
   }));
   if (!heads.length && !execs.length && !besideHead.length)
-    return [{ tone: 'neutral', rule: 'OFFICE-TEAM', message: 'Office people not entered yet. HR adds the Company Manager or GM and the executives.' }];
-  if (!heads.length) out.push({ tone: 'crit', rule: 'OFFICE-TEAM', message: 'No Company Manager or GM. Nobody can share out the work or approve.' });
+    return [
+      {
+        tone: 'neutral',
+        rule: 'OFFICE-TEAM',
+        message: 'Office people not entered yet. HR adds the Company Manager or GM and the executives.',
+      },
+    ];
+  if (!heads.length)
+    out.push({ tone: 'crit', rule: 'OFFICE-TEAM', message: 'No Company Manager or GM. Nobody can share out the work or approve.' });
   if (heads.length > OFFICE_TEAM.heads)
     out.push({
       tone: 'warn',

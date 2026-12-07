@@ -1,4 +1,12 @@
-import { ArrowRightIcon, CalendarCheckIcon, CheckCircleIcon, ClockIcon, UserCheckIcon, UserMinusIcon, WarningIcon } from '@phosphor-icons/react';
+import {
+  ArrowRightIcon,
+  CalendarCheckIcon,
+  CheckCircleIcon,
+  ClockIcon,
+  UserCheckIcon,
+  UserMinusIcon,
+  WarningIcon,
+} from '@phosphor-icons/react';
 import { api } from '../api';
 import { useApp } from '../App';
 import { Chip, ErrorNotice, ExpiryChip, Loading, Sev, dateLabel, hhmm, useAction, useLoad } from '../ui';
@@ -16,14 +24,15 @@ import { ProfitControlsPanel } from './ProfitControls';
 export function CompanyView() {
   const { companyId, go, me } = useApp();
   // HR asks the company head to sign vacancies and to accept staff moving in; the head cannot open the HR screen.
-  const headHr = me.user.role === 'company_manager' ? (
-    <>
-      <VacanciesPanel />
-      <StaffMovementPanel onlyIfAny />
-      {/* F1 (Fauzan, 11 Nov 2026): the company manager sees its own company's unbilled sites. */}
-      <UnbilledSitesPanel companyId={companyId} />
-    </>
-  ) : null;
+  const headHr =
+    me.user.role === 'company_manager' ? (
+      <>
+        <VacanciesPanel />
+        <StaffMovementPanel onlyIfAny />
+        {/* F1 (Fauzan, 11 Nov 2026): the company manager sees its own company's unbilled sites. */}
+        <UnbilledSitesPanel companyId={companyId} />
+      </>
+    ) : null;
   const { data, error } = useLoad(() => api.dashboard(companyId), [companyId]);
   if (error)
     return (
@@ -56,7 +65,11 @@ export function CompanyView() {
   const open = cases.filter((c) => c.status !== 'resolved');
   return (
     <div className="page ld">
-      <PageHead title={data.company.name} sub={<>Head of company: {data.company.headOfCompany || 'not recorded yet'}</>} actions={<LicenceAdd companyId={data.company.id} />}>
+      <PageHead
+        title={data.company.name}
+        sub={<>Head of company: {data.company.headOfCompany || 'not recorded yet'}</>}
+        actions={<LicenceAdd companyId={data.company.id} />}
+      >
         {branches.length > 0 && (
           <div className="ld-branches" aria-label="Branches">
             <span className="label">Branches</span>
@@ -266,7 +279,13 @@ function Licences({
   companyId,
   onAll,
 }: {
-  licences: { type: string; label: string; expiresOn: string | null; status: 'OK' | 'DUE' | 'OVERDUE' | 'UNKNOWN'; daysLeft: number | null }[];
+  licences: {
+    type: string;
+    label: string;
+    expiresOn: string | null;
+    status: 'OK' | 'DUE' | 'OVERDUE' | 'UNKNOWN';
+    daysLeft: number | null;
+  }[];
   companyId: string;
   onAll: () => void;
 }) {
@@ -373,10 +392,13 @@ function ReplaceBlocked({ shiftIds, name }: { shiftIds: string[]; name: string }
             className="btn btn-primary btn-sm"
             disabled={act.busy}
             onClick={() =>
-              act.run(async () => {
-                for (const p of ready) await api.assign(p.shiftId, p.personId);
-                return ready.length;
-              }, `${ready.length} shift${ready.length === 1 ? '' : 's'} given to the replacement.`)
+              act.run(
+                async () => {
+                  for (const p of ready) await api.assign(p.shiftId, p.personId);
+                  return ready.length;
+                },
+                `${ready.length} shift${ready.length === 1 ? '' : 's'} given to the replacement.`,
+              )
             }
           >
             {`Confirm ${ready.length} swap${ready.length === 1 ? '' : 's'}`}

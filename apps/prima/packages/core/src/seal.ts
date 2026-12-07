@@ -51,7 +51,15 @@ export async function sealForInhouse(key: { keyId: string; jwk: JsonWebKey }, co
     s.digest('SHA-256', plain),
   ]);
   const wrapped = await s.encrypt({ name: 'RSA-OAEP' }, pub, raw);
-  return { alg: SEAL_ALG, keyId: key.keyId, wrappedKey: b64url(wrapped), iv: b64url(iv), ciphertext: b64url(ciphertext), plainSha256: hex(digest), contents: parts };
+  return {
+    alg: SEAL_ALG,
+    keyId: key.keyId,
+    wrappedKey: b64url(wrapped),
+    iv: b64url(iv),
+    ciphertext: b64url(ciphertext),
+    plainSha256: hex(digest),
+    contents: parts,
+  };
 }
 
 /**
@@ -72,7 +80,11 @@ export async function openSealed(privateJwk: JsonWebKey, b: SealedBundle): Promi
 /** A throwaway key pair for tests and the browser test version. A real in-house key is made on the in-house server. */
 export async function makeTestInhouseKey(keyId = 'test-inhouse-key'): Promise<{ keyId: string; jwk: JsonWebKey; privateJwk: JsonWebKey }> {
   const s = subtle();
-  const pair = await s.generateKey({ name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['encrypt', 'decrypt']);
+  const pair = await s.generateKey(
+    { name: 'RSA-OAEP', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['encrypt', 'decrypt'],
+  );
   const [jwk, privateJwk] = await Promise.all([s.exportKey('jwk', pair.publicKey), s.exportKey('jwk', pair.privateKey)]);
   return { keyId, jwk, privateJwk };
 }

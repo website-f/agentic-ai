@@ -35,7 +35,19 @@ describe('Sign-in check periods (rule SIGNIN-CHECK)', () => {
   const exec = ds.users.find((x) => x.role === 'admin_exec')! as User;
   const ceo = u('u-fauzan');
   const act = u('u-audit');
-  const setting = (over: Partial<SignInCheck>): SignInCheck => ({ id: exec.id, userId: exec.id, companyId: 'x', lockMinutes: null, fresh: null, reason: 'synthetic test reason', by: 'HR', byId: 'u-pwvsb-hr', at: myt(today, '08:00'), history: [], ...over });
+  const setting = (over: Partial<SignInCheck>): SignInCheck => ({
+    id: exec.id,
+    userId: exec.id,
+    companyId: 'x',
+    lockMinutes: null,
+    fresh: null,
+    reason: 'synthetic test reason',
+    by: 'HR',
+    byId: 'u-pwvsb-hr',
+    at: myt(today, '08:00'),
+    history: [],
+    ...over,
+  });
 
   it('money and HR jobs sign in daily, others weekly, the CEO and the ACT Director monthly whatever HR sets', () => {
     expect(freshSignInFor(fin)).toBe('daily');
@@ -64,22 +76,31 @@ describe('Sign-in check periods (rule SIGNIN-CHECK)', () => {
     // Eight days ago: too old.
     expect(checkWebSession({ ...base, signedInMs: T0 - 8 * DAY })).toMatchObject({ kind: 'locked', reason: 'fresh_sign_in' });
     // Daily for money jobs: 25 hours is too old.
-    expect(checkWebSession({ ...base, user: fin, signedInMs: T0 - 25 * 3_600_000 })).toMatchObject({ kind: 'locked', reason: 'fresh_sign_in' });
+    expect(checkWebSession({ ...base, user: fin, signedInMs: T0 - 25 * 3_600_000 })).toMatchObject({
+      kind: 'locked',
+      reason: 'fresh_sign_in',
+    });
     // The CEO: 29 days is fine, 31 is not.
     expect(checkWebSession({ ...base, user: ceo, signedInMs: T0 - 29 * DAY }).kind).toBe('new');
     expect(checkWebSession({ ...base, user: ceo, signedInMs: T0 - 31 * DAY })).toMatchObject({ kind: 'locked', reason: 'fresh_sign_in' });
   });
 
   it('an open tab locks for a fresh sign-in when its period runs out, even while in use', () => {
-    const s = (checkWebSession({ existing: null, user: fin, id: ID, label: 'Edge', idleSeconds: 0, nowMs: T0, signedInMs: T0 - 23 * 3_600_000 }) as { session: WebSession }).session;
-    expect(checkWebSession({ existing: s, user: fin, id: ID, label: '', idleSeconds: 0, nowMs: T0 + 30 * 60_000, signedInMs: null }).kind).toBe('touch');
+    const s = (
+      checkWebSession({ existing: null, user: fin, id: ID, label: 'Edge', idleSeconds: 0, nowMs: T0, signedInMs: T0 - 23 * 3_600_000 }) as {
+        session: WebSession;
+      }
+    ).session;
+    expect(
+      checkWebSession({ existing: s, user: fin, id: ID, label: '', idleSeconds: 0, nowMs: T0 + 30 * 60_000, signedInMs: null }).kind,
+    ).toBe('touch');
     const due = checkWebSession({ existing: s, user: fin, id: ID, label: '', idleSeconds: 0, nowMs: T0 + 2 * 3_600_000, signedInMs: null });
     expect(due).toMatchObject({ kind: 'locked', reason: 'fresh_sign_in', patch: { endReason: 'fresh_sign_in' } });
   });
 });
 
-describe('HR sets each person\'s sign-in check', () => {
-  it('HR Admin and HR Director set it with a reason; never their own, the CEO\'s or the ACT Director\'s; others cannot', async () => {
+describe("HR sets each person's sign-in check", () => {
+  it("HR Admin and HR Director set it with a reason; never their own, the CEO's or the ACT Director's; others cannot", async () => {
     const { ds, svc, u } = setup();
     const hr = u('u-pwvsb-hr');
     const cos = u('u-cos');
@@ -93,11 +114,21 @@ describe('HR sets each person\'s sign-in check', () => {
     expect(board.rows.some((r) => ds.users.find((x) => x.id === r.userId)?.role === 'guard')).toBe(false);
 
     await expect(svc.signInChecksBoard(exec)).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.setSignInCheck(exec, { userId: cos.id, fresh: 'weekly', reason: 'synthetic reason here' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.setSignInCheck(hr, { userId: hr.id, fresh: 'weekly', reason: 'synthetic reason here' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.setSignInCheck(hr, { userId: 'u-fauzan', fresh: 'daily', reason: 'synthetic reason here' })).rejects.toThrow(/once a month/);
-    await expect(svc.setSignInCheck(hr, { userId: 'u-audit', fresh: 'daily', reason: 'synthetic reason here' })).rejects.toThrow(/once a month/);
-    await expect(svc.setSignInCheck(hr, { userId: exec.id, lockMinutes: 45, reason: 'synthetic reason here' })).rejects.toThrow(/lock time/);
+    await expect(svc.setSignInCheck(exec, { userId: cos.id, fresh: 'weekly', reason: 'synthetic reason here' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
+    await expect(svc.setSignInCheck(hr, { userId: hr.id, fresh: 'weekly', reason: 'synthetic reason here' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
+    await expect(svc.setSignInCheck(hr, { userId: 'u-fauzan', fresh: 'daily', reason: 'synthetic reason here' })).rejects.toThrow(
+      /once a month/,
+    );
+    await expect(svc.setSignInCheck(hr, { userId: 'u-audit', fresh: 'daily', reason: 'synthetic reason here' })).rejects.toThrow(
+      /once a month/,
+    );
+    await expect(svc.setSignInCheck(hr, { userId: exec.id, lockMinutes: 45, reason: 'synthetic reason here' })).rejects.toThrow(
+      /lock time/,
+    );
     await expect(svc.setSignInCheck(hr, { userId: exec.id, fresh: 'weekly', reason: 'short' })).rejects.toThrow(/why/);
 
     await svc.setSignInCheck(hr, { userId: exec.id, lockMinutes: 30, fresh: 'daily', reason: 'Handles client cash at the counter' });

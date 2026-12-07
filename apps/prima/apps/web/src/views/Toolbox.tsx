@@ -36,15 +36,38 @@ type View = {
   can: { prepare: boolean; verify: boolean };
 };
 type Board = {
-  rows: { scope: string; name: string; lastMeeting: string | null; late: boolean; openLines: number; staleMax: number; tell: string | null; red: number; director: string | null; directorVisit: string; directorMissed: boolean }[];
+  rows: {
+    scope: string;
+    name: string;
+    lastMeeting: string | null;
+    late: boolean;
+    openLines: number;
+    staleMax: number;
+    tell: string | null;
+    red: number;
+    director: string | null;
+    directorVisit: string;
+    directorMissed: boolean;
+  }[];
   can: { rotation: boolean; central: boolean };
 };
 type Talks = { days: number; rows: { siteId: string; siteName: string; state: string | null; last: string | null; due: boolean }[] };
 
 const send = (op: string) => (i: Record<string, unknown>) => api.toolboxAct(op, i);
 const STATUS: readonly string[] = ['baru', 'dalam_proses', 'menunggu', 'selesai', 'tiada'];
-const STATUS_LABEL: Record<string, string> = { baru: 'Baru', dalam_proses: 'Dalam proses', menunggu: 'Menunggu', selesai: 'Selesai', tiada: 'Tiada' };
-const MEETING_STATUS: Record<string, string> = { draft: 'Draf', submitted: 'Menunggu pengesahan', returned: 'Dikembalikan', verified: 'Disahkan' };
+const STATUS_LABEL: Record<string, string> = {
+  baru: 'Baru',
+  dalam_proses: 'Dalam proses',
+  menunggu: 'Menunggu',
+  selesai: 'Selesai',
+  tiada: 'Tiada',
+};
+const MEETING_STATUS: Record<string, string> = {
+  draft: 'Draf',
+  submitted: 'Menunggu pengesahan',
+  returned: 'Dikembalikan',
+  verified: 'Disahkan',
+};
 
 /** P105: central departments by name, not by their code (the board sends `dept:<code>`). */
 export const DEPT_BM: Record<string, string> = {
@@ -65,7 +88,8 @@ export const DEPT_BM: Record<string, string> = {
   transport: 'Pengangkutan',
   act: 'ACT',
 };
-export const scopeName = (name: string) => DEPT_BM[name] ?? (/^Unit [a-z_]+$/.test(name) ? `Unit ${DEPT_BM[name.slice(5)] ?? name.slice(5)}` : name);
+export const scopeName = (name: string) =>
+  DEPT_BM[name] ?? (/^Unit [a-z_]+$/.test(name) ? `Unit ${DEPT_BM[name.slice(5)] ?? name.slice(5)}` : name);
 
 /** People an organiser may name (from the Meetings board). */
 export type PickPerson = { id: string; name: string; title?: string };
@@ -76,7 +100,13 @@ export type PickPerson = { id: string; name: string; title?: string };
 export function personField(k: string, l: string, people: PickPerson[]): Field {
   // t: 'text' keeps OpForm from reading a key such as ownerId as a company pick-list.
   if (!people.length) return { k, l: `${l} (ID pengguna)`, t: 'text' };
-  return { k, l, t: 'select', o: people.map((p) => p.id), labels: Object.fromEntries(people.map((p) => [p.id, p.title ? `${p.name} (${p.title})` : p.name])) };
+  return {
+    k,
+    l,
+    t: 'select',
+    o: people.map((p) => p.id),
+    labels: Object.fromEntries(people.map((p) => [p.id, p.title ? `${p.name} (${p.title})` : p.name])),
+  };
 }
 
 type BoardRow = Board['rows'][number];
@@ -88,14 +118,26 @@ type MineRow = { id: string; title: string; start: string; kind: string; seriesK
  * in Bahasa Melayu, so the column and filter names are too (the table's own words are translated as everywhere).
  */
 const BOARD_COLUMNS: DtColumn<BoardRow>[] = [
-  { id: 'name', label: 'Syarikat atau jabatan', value: (r) => scopeName(r.name), render: (r) => <strong>{scopeName(r.name)}</strong>, phone: 'title' },
+  {
+    id: 'name',
+    label: 'Syarikat atau jabatan',
+    value: (r) => scopeName(r.name),
+    render: (r) => <strong>{scopeName(r.name)}</strong>,
+    phone: 'title',
+  },
   {
     id: 'status',
     label: 'Status',
     value: (r) => (r.late ? 'Belum disahkan dalam 2 minggu' : 'Terkini'),
     render: (r) => (r.late ? <Chip tone="warn">Belum disahkan dalam 2 minggu</Chip> : <Chip tone="ok">Terkini</Chip>),
   },
-  { id: 'last', label: 'Terakhir', value: (r) => r.lastMeeting, sort: 'date', render: (r) => (r.lastMeeting ? dateLabel(r.lastMeeting) : 'tiada') },
+  {
+    id: 'last',
+    label: 'Terakhir',
+    value: (r) => r.lastMeeting,
+    sort: 'date',
+    render: (r) => (r.lastMeeting ? dateLabel(r.lastMeeting) : 'tiada'),
+  },
   { id: 'open', label: 'Baris terbuka', value: (r) => r.openLines, sort: 'number' },
   { id: 'stale', label: 'Tiada perubahan (mesyuarat)', value: (r) => r.staleMax, sort: 'number', hideBelow: 1500, phone: 'hidden' },
   { id: 'red', label: 'Merah', value: (r) => r.red, sort: 'number' },
@@ -104,7 +146,8 @@ const BOARD_COLUMNS: DtColumn<BoardRow>[] = [
     id: 'visit',
     label: 'Lawatan pengarah pusat',
     value: (r) => (r.directorMissed ? 'Tiada' : r.directorVisit === 'ada' ? 'Ada' : 'Belum'),
-    render: (r) => (r.directorMissed ? <Chip tone="crit">Lawatan pengarah pusat: tiada</Chip> : r.directorVisit === 'ada' ? 'Ada' : 'Belum'),
+    render: (r) =>
+      r.directorMissed ? <Chip tone="crit">Lawatan pengarah pusat: tiada</Chip> : r.directorVisit === 'ada' ? 'Ada' : 'Belum',
   },
   { id: 'tell', label: 'Dimaklumkan kepada', value: (r) => r.tell, hideBelow: 1600, phone: 'hidden' },
 ];
@@ -163,7 +206,9 @@ export function ToolboxPanel({ meetings, people = [] }: { meetings: MineRow[]; p
   const { data } = useLoad(() => api.toolboxAct('board', {}) as Promise<Board>, []);
   const talks = useLoad(() => api.toolboxAct('siteTalks', {}) as Promise<Talks>, []);
   const [open, setOpen] = useState<string | null>(null);
-  const mine = meetings.filter((m) => m.kind === 'toolbox' || m.seriesKey?.startsWith('co-office:') || m.seriesKey?.startsWith('dept-toolbox:'));
+  const mine = meetings.filter(
+    (m) => m.kind === 'toolbox' || m.seriesKey?.startsWith('co-office:') || m.seriesKey?.startsWith('dept-toolbox:'),
+  );
   // Sites with no talk in the period first, then by name (the table's usual order; it searches and pages them).
   const siteRows = [...(talks.data?.rows ?? [])].sort((a, b) => Number(b.due) - Number(a.due) || a.siteName.localeCompare(b.siteName));
   return (
@@ -189,7 +234,13 @@ export function ToolboxPanel({ meetings, people = [] }: { meetings: MineRow[]; p
             rowDetail={
               data.can.rotation
                 ? (r) => (
-                    <OpForm title="Tetapkan pengarah pusat" op="rotation" send={send('rotation')} fixed={{ scope: r.scope }} fields={[personField('directorId', 'Pengarah pusat', people), { k: 'reason', l: 'Sebab' }]} />
+                    <OpForm
+                      title="Tetapkan pengarah pusat"
+                      op="rotation"
+                      send={send('rotation')}
+                      fixed={{ scope: r.scope }}
+                      fields={[personField('directorId', 'Pengarah pusat', people), { k: 'reason', l: 'Sebab' }]}
+                    />
                   )
                 : undefined
             }
@@ -221,7 +272,8 @@ export function ToolboxPanel({ meetings, people = [] }: { meetings: MineRow[]; p
           <div className="panel-head">
             <h3>Taklimat toolbox tapak (OM)</h3>
             <span className="muted small">
-              Setiap tapak sekurang-kurangnya sekali dalam {talks.data.days} hari · {talks.data.rows.filter((r) => r.due).length} belum ada taklimat
+              Setiap tapak sekurang-kurangnya sekali dalam {talks.data.days} hari · {talks.data.rows.filter((r) => r.due).length} belum ada
+              taklimat
             </span>
           </div>
           {/* P107: a data table in place of the search box and the 40-site cap; "Rekod taklimat" sits under each site. */}
@@ -262,11 +314,17 @@ function ToolboxMeeting({ id, people }: { id: string; people: PickPerson[] }) {
   const { data, error } = useLoad(() => api.toolboxAct('view', { meetingId: id }) as Promise<View>, [id]);
   const act = useAction();
   const [text, setText] = useState<string | null>(null);
-  if (error) return <p className="notice" data-tone="warn">{error}</p>;
+  if (error)
+    return (
+      <p className="notice" data-tone="warn">
+        {error}
+      </p>
+    );
   if (!data) return <Loading what="toolbox" />;
   const M = { meetingId: id };
   const locked = data.status === 'submitted' || data.status === 'verified';
-  const tick = (key: string, v: 'changed' | 'nochange') => act.run(() => api.toolboxAct('draft', { ...M, ticks: { [key]: v } }), 'Disimpan.');
+  const tick = (key: string, v: 'changed' | 'nochange') =>
+    act.run(() => api.toolboxAct('draft', { ...M, ticks: { [key]: v } }), 'Disimpan.');
   const pdf = () =>
     act.run(async () => {
       const p = (await api.toolboxAct('pdf', M)) as { name: string; base64: string };
@@ -274,7 +332,13 @@ function ToolboxMeeting({ id, people }: { id: string; people: PickPerson[] }) {
       return p;
     }, 'Minit dimuat turun.');
   const lineFields: Field[] = [
-    { k: 'section', l: 'Seksyen', t: 'select', o: data.agenda.map((a) => a.key), labels: Object.fromEntries(data.agenda.map((a) => [a.key, `${a.key}) ${a.title}`])) },
+    {
+      k: 'section',
+      l: 'Seksyen',
+      t: 'select',
+      o: data.agenda.map((a) => a.key),
+      labels: Object.fromEntries(data.agenda.map((a) => [a.key, `${a.key}) ${a.title}`])),
+    },
     { k: 'matter', l: 'Perkara' },
     { k: 'status', l: 'Status', t: 'select', o: STATUS, labels: STATUS_LABEL },
     personField('ownerId', 'Pemilik (pilihan)', people),
@@ -286,7 +350,9 @@ function ToolboxMeeting({ id, people }: { id: string; people: PickPerson[] }) {
       <strong>
         {data.title} · {data.bil}
       </strong>{' '}
-      <Chip tone={data.status === 'verified' ? 'ok' : data.status === 'submitted' ? 'info' : 'neutral'}>{MEETING_STATUS[data.status] ?? statusWord(data.status)}</Chip>
+      <Chip tone={data.status === 'verified' ? 'ok' : data.status === 'submitted' ? 'info' : 'neutral'}>
+        {MEETING_STATUS[data.status] ?? statusWord(data.status)}
+      </Chip>
       <div className="muted small">
         {data.packAt ? `Data setakat ${data.packAt.slice(0, 16).replace('T', ' ')}` : 'Pek status belum dibina'}
         {data.preparedBy ? ` · disediakan oleh ${data.preparedBy}` : ''}
@@ -295,11 +361,17 @@ function ToolboxMeeting({ id, people }: { id: string; people: PickPerson[] }) {
       </div>
       <div className="row">
         {data.can.prepare && !locked && (
-          <button className="btn btn-sm" disabled={act.busy} onClick={() => void act.run(() => api.toolboxAct('build', M), 'Pek status dibina.')}>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy}
+            onClick={() => void act.run(() => api.toolboxAct('build', M), 'Pek status dibina.')}
+          >
             Bina pek status
           </button>
         )}
-        {data.can.prepare && <OpForm title="Baris status" op="line" send={send('line')} fixed={{ scope: data.scope }} fields={lineFields} />}
+        {data.can.prepare && (
+          <OpForm title="Baris status" op="line" send={send('line')} fixed={{ scope: data.scope }} fields={lineFields} />
+        )}
         {data.status === 'verified' && (
           <button className="btn btn-sm" disabled={act.busy} onClick={() => void pdf()}>
             Minit (PDF)
@@ -316,10 +388,20 @@ function ToolboxMeeting({ id, people }: { id: string; people: PickPerson[] }) {
             <>
               {' '}
               {/* P105: the chosen answer is shown as pressed; the other can still be picked to change it. */}
-              <button className={`btn btn-sm${data.ticks[a.key] && !data.ticks[a.key].startsWith('nochange') ? ' btn-primary' : ''}`} aria-pressed={!!data.ticks[a.key] && !data.ticks[a.key].startsWith('nochange')} disabled={act.busy} onClick={() => void tick(a.key, 'changed')}>
+              <button
+                className={`btn btn-sm${data.ticks[a.key] && !data.ticks[a.key].startsWith('nochange') ? ' btn-primary' : ''}`}
+                aria-pressed={!!data.ticks[a.key] && !data.ticks[a.key].startsWith('nochange')}
+                disabled={act.busy}
+                onClick={() => void tick(a.key, 'changed')}
+              >
                 Berubah
               </button>{' '}
-              <button className={`btn btn-sm${data.ticks[a.key]?.startsWith('nochange') ? ' btn-primary' : ''}`} aria-pressed={!!data.ticks[a.key]?.startsWith('nochange')} disabled={act.busy} onClick={() => void tick(a.key, 'nochange')}>
+              <button
+                className={`btn btn-sm${data.ticks[a.key]?.startsWith('nochange') ? ' btn-primary' : ''}`}
+                aria-pressed={!!data.ticks[a.key]?.startsWith('nochange')}
+                disabled={act.busy}
+                onClick={() => void tick(a.key, 'nochange')}
+              >
                 Tiada perubahan
               </button>
             </>
@@ -338,7 +420,18 @@ function ToolboxMeeting({ id, people }: { id: string; people: PickPerson[] }) {
                   {l.ownerName ? ` · ${l.ownerName}` : ''}
                   {l.target ? ` · sasaran ${l.target}` : ''}
                   {l.stale >= 3 ? ` · tiada perubahan ${l.stale} mesyuarat` : ''}
-                  {data.can.prepare && <OpForm title="Kemas kini" op="line" send={send('line')} fixed={{ scope: data.scope, id: l.id }} fields={[{ k: 'status', l: 'Status', t: 'select', o: STATUS, labels: STATUS_LABEL }, { k: 'note', l: 'Nota' }]} />}
+                  {data.can.prepare && (
+                    <OpForm
+                      title="Kemas kini"
+                      op="line"
+                      send={send('line')}
+                      fixed={{ scope: data.scope, id: l.id }}
+                      fields={[
+                        { k: 'status', l: 'Status', t: 'select', o: STATUS, labels: STATUS_LABEL },
+                        { k: 'note', l: 'Nota' },
+                      ]}
+                    />
+                  )}
                 </li>
               ))}
           </ul>
@@ -347,28 +440,71 @@ function ToolboxMeeting({ id, people }: { id: string; people: PickPerson[] }) {
       {data.text !== null && (
         <div style={{ marginTop: 8 }}>
           <strong>Minit</strong>
-          <textarea rows={6} style={{ width: '100%' }} disabled={locked || !data.can.prepare} value={text ?? data.text} onChange={(e) => setText(e.target.value)} />
+          <textarea
+            rows={6}
+            style={{ width: '100%' }}
+            disabled={locked || !data.can.prepare}
+            value={text ?? data.text}
+            onChange={(e) => setText(e.target.value)}
+          />
           {data.aiNotes && (
             <p className="small">
-              {data.aiNotes.checked ? <Chip tone="ok">Nota AI disemak</Chip> : <Chip tone="warn">Nota AI - belum disemak</Chip>} {data.aiNotes.docNames.join(', ')}
+              {data.aiNotes.checked ? <Chip tone="ok">Nota AI disemak</Chip> : <Chip tone="warn">Nota AI - belum disemak</Chip>}{' '}
+              {data.aiNotes.docNames.join(', ')}
             </p>
           )}
           {data.can.prepare && !locked && (
             <div className="row">
-              <button className="btn btn-sm" disabled={act.busy || text === null} onClick={() => void act.run(() => api.toolboxAct('draft', { ...M, text }), 'Draf disimpan.')}>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || text === null}
+                onClick={() => void act.run(() => api.toolboxAct('draft', { ...M, text }), 'Draf disimpan.')}
+              >
                 Simpan draf
               </button>
-              <OpForm title="Tampal / muat naik nota AI (Loop, Notes)" op="draft" send={send('draft')} fixed={M} fields={[{ k: 'aiText', l: 'Teks nota AI', t: 'area' }, { k: 'aiFile', l: 'Fail eksport', t: 'proof' }]} />
-              {data.aiNotes && !data.aiNotes.checked && <OpForm title="Saya sudah semak nota AI" op="draft" send={send('draft')} fixed={{ ...M, aiChecked: true }} fields={[]} />}
-              <OpForm title="Hantar untuk pengesahan" op="submit" send={send('submit')} fixed={M} fields={[{ k: 'sameReason', l: 'Sebab jika sama seperti mesyuarat lepas' }, { k: 'datesReason', l: 'Sebab jika ada tarikh selepas mesyuarat' }]} />
+              <OpForm
+                title="Tampal / muat naik nota AI (Loop, Notes)"
+                op="draft"
+                send={send('draft')}
+                fixed={M}
+                fields={[
+                  { k: 'aiText', l: 'Teks nota AI', t: 'area' },
+                  { k: 'aiFile', l: 'Fail eksport', t: 'proof' },
+                ]}
+              />
+              {data.aiNotes && !data.aiNotes.checked && (
+                <OpForm title="Saya sudah semak nota AI" op="draft" send={send('draft')} fixed={{ ...M, aiChecked: true }} fields={[]} />
+              )}
+              <OpForm
+                title="Hantar untuk pengesahan"
+                op="submit"
+                send={send('submit')}
+                fixed={M}
+                fields={[
+                  { k: 'sameReason', l: 'Sebab jika sama seperti mesyuarat lepas' },
+                  { k: 'datesReason', l: 'Sebab jika ada tarikh selepas mesyuarat' },
+                ]}
+              />
             </div>
           )}
         </div>
       )}
       <div className="row" style={{ marginTop: 6 }}>
-        {data.can.verify && <OpForm title="Sahkan" op="verify" send={send('verify')} fixed={M} fields={[{ k: 'comment', l: 'Ulasan' }]} done="Disahkan." />}
-        {data.can.verify && <OpForm title="Kembalikan" op="verify" send={send('verify')} fixed={{ ...M, return: true }} fields={[{ k: 'comment', l: 'Sebab' }]} />}
-        {data.status === 'verified' && data.can.prepare && <OpForm title="Pembetulan (versi baharu)" op="correct" send={send('correct')} fixed={M} fields={[{ k: 'reason', l: 'Sebab' }]} />}
+        {data.can.verify && (
+          <OpForm title="Sahkan" op="verify" send={send('verify')} fixed={M} fields={[{ k: 'comment', l: 'Ulasan' }]} done="Disahkan." />
+        )}
+        {data.can.verify && (
+          <OpForm
+            title="Kembalikan"
+            op="verify"
+            send={send('verify')}
+            fixed={{ ...M, return: true }}
+            fields={[{ k: 'comment', l: 'Sebab' }]}
+          />
+        )}
+        {data.status === 'verified' && data.can.prepare && (
+          <OpForm title="Pembetulan (versi baharu)" op="correct" send={send('correct')} fixed={M} fields={[{ k: 'reason', l: 'Sebab' }]} />
+        )}
         <OpForm title="Ulasan pengarah" op="remarks" send={send('remarks')} fixed={M} fields={[{ k: 'text', l: 'Ulasan' }]} />
       </div>
       {data.scope.startsWith('co:') && <Registers companyId={data.scope.slice(3)} />}
@@ -390,7 +526,13 @@ function Registers({ companyId }: { companyId: string }) {
           { k: 'state', l: 'Negeri' },
           { k: 'zone', l: 'Zon' },
           { k: 'address', l: 'Alamat penuh' },
-          { k: 'kdnStatus', l: 'Status KDN', t: 'select', o: ['lulus', 'dalam_proses', 'batal'], labels: { lulus: 'Lulus', dalam_proses: 'Dalam proses', batal: 'Batal' } },
+          {
+            k: 'kdnStatus',
+            l: 'Status KDN',
+            t: 'select',
+            o: ['lulus', 'dalam_proses', 'batal'],
+            labels: { lulus: 'Lulus', dalam_proses: 'Dalam proses', batal: 'Batal' },
+          },
           { k: 'pbtStatus', l: 'Status lesen PBT' },
           { k: 'vault', l: 'Bilik kebal', t: 'check' },
           { k: 'chosen', l: 'Cawangan pilihan zon', t: 'check' },

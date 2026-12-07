@@ -30,10 +30,14 @@ describe('Contract end, deposits and retention', () => {
       doc: 'Contract clause 9.2',
     })) as { id: string; client: string };
     expect(d.client).toBe(c.clientName);
-    await expect(svc.financeControls.depositAction(lead, C, 'check', { depositId: d.id, comment: 'Checked to clause 9.2' })).rejects.toThrow();
+    await expect(
+      svc.financeControls.depositAction(lead, C, 'check', { depositId: d.id, comment: 'Checked to clause 9.2' }),
+    ).rejects.toThrow();
     await svc.financeControls.depositAction(dep, C, 'check', { depositId: d.id, comment: 'Checked to clause 9.2' });
     // Claiming before the contract ends needs a reason.
-    await expect(svc.financeControls.depositAction(lead, C, 'claim', { depositId: d.id, ref: 'CL-1', docs: 'Claim letter' })).rejects.toThrow(/not ended/);
+    await expect(
+      svc.financeControls.depositAction(lead, C, 'claim', { depositId: d.id, ref: 'CL-1', docs: 'Claim letter' }),
+    ).rejects.toThrow(/not ended/);
 
     // The company manager terminates the contract today: billing stops after October.
     const cm = ds.users.find((u) => u.role === 'company_manager' && u.companyIds.includes(C))!;

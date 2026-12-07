@@ -25,7 +25,10 @@ export function bindDutyContext(c: DutyOfflineContext | null, expectedGeneration
   current = c ? { ...c } : null;
 }
 export function dutyLease() {
-  if (!current) throw new OfflineContextError('Offline access is locked. Open the duty screen online with an enrolled device. Pending records are retained.');
+  if (!current)
+    throw new OfflineContextError(
+      'Offline access is locked. Open the duty screen online with an enrolled device. Pending records are retained.',
+    );
   return { context: { ...current }, generation };
 }
 export type DutyLease = ReturnType<typeof dutyLease>;

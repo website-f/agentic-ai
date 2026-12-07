@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { isKkmBuyer, KKM_CHECKLIST, KKM_WAJIB_IDS, kkmEnvelopeWarnings, kkmHij, kkmPriceCheck, kkmRetender, kkmScore } from '../src/kkm-tender';
+import {
+  isKkmBuyer,
+  KKM_CHECKLIST,
+  KKM_WAJIB_IDS,
+  kkmEnvelopeWarnings,
+  kkmHij,
+  kkmPriceCheck,
+  kkmRetender,
+  kkmScore,
+} from '../src/kkm-tender';
 import { RULES } from '../src/rules';
 
 describe('KKM tender guide (Fauzan, 2 Dec 2026, "All four")', () => {
@@ -10,7 +19,14 @@ describe('KKM tender guide (Fauzan, 2 Dec 2026, "All four")', () => {
   });
 
   it('knows a KKM buyer', () => {
-    for (const b of ['Kementerian Kesihatan Malaysia', 'JKN Negeri Sembilan', 'Hospital Tuanku Jaafar', 'Pejabat Kesihatan Daerah Seremban', 'Klinik Kesihatan Ampangan', 'PKD Kuala Pilah'])
+    for (const b of [
+      'Kementerian Kesihatan Malaysia',
+      'JKN Negeri Sembilan',
+      'Hospital Tuanku Jaafar',
+      'Pejabat Kesihatan Daerah Seremban',
+      'Klinik Kesihatan Ampangan',
+      'PKD Kuala Pilah',
+    ])
       expect(isKkmBuyer(b)).toBe(true);
     for (const b of ['Jabatan Kerja Raya', 'Majlis Bandaraya', '', null]) expect(isKkmBuyer(b)).toBe(false);
   });
@@ -41,7 +57,32 @@ describe('KKM tender guide (Fauzan, 2 Dec 2026, "All four")', () => {
   it('a full answer set scores 100 and passes; nothing known fails both', () => {
     const hij = kkmHij({ guards: 10 });
     const full = kkmScore(
-      { tcc: true, specOk: true, hq: 'same', insurance: true, kwsp: true, perkeso: true, uniformSets: 2, equipment: ['gts', 'cone', 'walkie', 'raincoat', 'table', 'clamping', 'punch', 'other'], vehicles: 2, computer: true, phoneFax: true, staff: 8, vettingMonths: 3, firearm: true, cit: true, priceInRange: true, bankAvg: 60_000, liquidityRatio: 1.2, currentRatio: 1.5, credit: true, experience5y: 6, kdn: true, csg: true, pikm: true },
+      {
+        tcc: true,
+        specOk: true,
+        hq: 'same',
+        insurance: true,
+        kwsp: true,
+        perkeso: true,
+        uniformSets: 2,
+        equipment: ['gts', 'cone', 'walkie', 'raincoat', 'table', 'clamping', 'punch', 'other'],
+        vehicles: 2,
+        computer: true,
+        phoneFax: true,
+        staff: 8,
+        vettingMonths: 3,
+        firearm: true,
+        cit: true,
+        priceInRange: true,
+        bankAvg: 60_000,
+        liquidityRatio: 1.2,
+        currentRatio: 1.5,
+        credit: true,
+        experience5y: 6,
+        kdn: true,
+        csg: true,
+        pikm: true,
+      },
       hij.total,
     );
     expect(full.technical.score).toBe(100);
@@ -56,7 +97,22 @@ describe('KKM tender guide (Fauzan, 2 Dec 2026, "All four")', () => {
 
   it('marks lost show where, and a bank balance of 1-3% stands in for credit', () => {
     const hij = kkmHij({ guards: 10 });
-    const s = kkmScore({ tcc: true, hq: 'neighbour', uniformSets: 1, equipment: ['gts', 'walkie'], vehicles: 1, staff: 2, vettingMonths: 9, bankAvg: hij.total * 0.02, liquidityRatio: 0.8, experience5y: 3, kdn: true }, hij.total);
+    const s = kkmScore(
+      {
+        tcc: true,
+        hq: 'neighbour',
+        uniformSets: 1,
+        equipment: ['gts', 'walkie'],
+        vehicles: 1,
+        staff: 2,
+        vettingMonths: 9,
+        bankAvg: hij.total * 0.02,
+        liquidityRatio: 0.8,
+        experience5y: 3,
+        kdn: true,
+      },
+      hij.total,
+    );
     const t = Object.fromEntries(s.technical.lines.map((l) => [l.key, l]));
     expect(t.hq.got).toBe(8);
     expect(t.uniform.got).toBe(5);
@@ -121,7 +177,17 @@ describe('KKM guide on a company tender', () => {
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     return { ds, svc };
   }
-  const base = { kind: 'TENDER' as const, ref: 'KKM-0001', title: 'Kawalan keselamatan Hospital Mock', buyer: 'Hospital Mock, Kementerian Kesihatan Malaysia', channel: 'GOVERNMENT' as const, source: 'Tender watcher', closesOn: addDays(TODAY, 20), guards: 10, note: '' };
+  const base = {
+    kind: 'TENDER' as const,
+    ref: 'KKM-0001',
+    title: 'Kawalan keselamatan Hospital Mock',
+    buyer: 'Hospital Mock, Kementerian Kesihatan Malaysia',
+    channel: 'GOVERNMENT' as const,
+    source: 'Tender watcher',
+    closesOn: addDays(TODAY, 20),
+    guards: 10,
+    note: '',
+  };
 
   it('a KKM tender gets the checklist, a score from records, saved answers and the HIJ; another company cannot touch it', async () => {
     const { ds, svc } = fresh();
@@ -145,7 +211,11 @@ describe('KKM guide on a company tender', () => {
     expect(row.kkm!.score.tccFails).toBe(true);
     expect(row.kkm!.prefilled).toContain('experience5y');
     // Answers and own price saved: confirmation only.
-    const saved = await svc.setTenderKkm(ae, t().id, { answers: { tcc: true, hq: 'same', equipment: ['gts', 'cone', 'bogus'], uniformSets: 2, experience5y: 5 }, ourMonthly: 4300, variancePct: 5 });
+    const saved = await svc.setTenderKkm(ae, t().id, {
+      answers: { tcc: true, hq: 'same', equipment: ['gts', 'cone', 'bogus'], uniformSets: 2, experience5y: 5 },
+      ourMonthly: 4300,
+      variancePct: 5,
+    });
     expect(saved).toEqual({ id: t().id, ok: true });
     expect(t().kkm!.answers.equipment).toEqual(['gts', 'cone']);
     row = (await svc.commercial(ae, 'co-sasa')).tenders.find((r) => r.tender.id === t().id)!;
@@ -163,7 +233,9 @@ describe('KKM guide on a company tender', () => {
   it('a technical file named like the KDN licence is flagged; a non-KKM tender has no KKM part', async () => {
     const { ds, svc } = fresh();
     const ae = await svc.user('u-ae-sasa');
-    const kkm = ds.tenders.find((x) => x.companyId === 'co-sasa' && isKkmBuyer(x.buyer) && (x.status === 'open' || x.status === 'preparing'))!;
+    const kkm = ds.tenders.find(
+      (x) => x.companyId === 'co-sasa' && isKkmBuyer(x.buyer) && (x.status === 'open' || x.status === 'preparing'),
+    )!;
     expect(kkm).toBeTruthy();
     await svc.setTenderBidFiles(ae, kkm.id, [
       { part: 'TEKNIKAL', required: 'Lesen KDN.pdf' },

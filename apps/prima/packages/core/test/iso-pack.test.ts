@@ -46,7 +46,10 @@ describe('register: five standards', () => {
     const rows = starterRequirements({ by: 'Test', byId: 'u-test' }, myt(TODAY, '10:00'));
     for (const std of QMS_STANDARD_CODES)
       for (const [ref, sources] of Object.entries(CLAUSE_SOURCES[std])) {
-        expect(rows.some((r) => r.standard === std && r.ref === ref), `${std} ${ref}`).toBe(true);
+        expect(
+          rows.some((r) => r.standard === std && r.ref === ref),
+          `${std} ${ref}`,
+        ).toBe(true);
         for (const s of sources) expect(ISO_SOURCES[s], `${std} ${ref} ${s}`).toBeTruthy();
       }
     const codes = new Set(WORKFLOW_CATALOGUE.map((w) => w.code));
@@ -88,7 +91,11 @@ describe('procedures written from the workflows', () => {
     const unknown = [...new Set(WORKFLOW_CATALOGUE.flatMap((w) => w.screens))].filter((s) => !views.has(s));
     expect(unknown).toEqual([]);
     // Every record source opens a real screen too.
-    expect(Object.values(ISO_SOURCES).map((s) => s.screen.view).filter((v) => !views.has(v))).toEqual([]);
+    expect(
+      Object.values(ISO_SOURCES)
+        .map((s) => s.screen.view)
+        .filter((v) => !views.has(v)),
+    ).toEqual([]);
   });
 });
 

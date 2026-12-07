@@ -1,21 +1,14 @@
 import { Help } from '../help';
 import { Named } from '../named';
-import { Fragment, useMemo, useState } from "react";
-import { api } from "../api";
-import {
-  Chip,
-  ErrorNotice,
-  Kpi,
-  Loading,
-  dateLabel,
-  useAction,
-  useLoad,
-} from "../ui";
+import { Fragment, useMemo, useState } from 'react';
+import { api } from '../api';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
 import { chartPeopleByPost, useChartHolders } from './StaffPostsChart';
 import { useRouteTab } from '../App';
 import { PageHead } from '../kit';
 import { PostsEditor } from './PostsEditor';
+import { RunByForm } from './Office';
 
 /**
  * Staff posts (Fauzan, 28 Nov 2026: "Staff mapping so we can set what staff for what post. What it need to do. What
@@ -25,24 +18,21 @@ import { PostsEditor } from './PostsEditor';
  * reason (decision card, 28 Nov 2026). The server checks every rule again; this screen only helps.
  */
 type Map = Awaited<ReturnType<typeof api.orgPosts>>;
-type PostRow = Map["rows"][number];
+type PostRow = Map['rows'][number];
 
-const STATUS: Record<
-  PostRow["status"],
-  { tone: "ok" | "warn" | "crit" | "neutral" | "info"; text: string }
-> = {
-  ok: { tone: "ok", text: "Filled" },
-  vacant: { tone: "crit", text: "Vacant" },
-  short: { tone: "warn", text: "Short" },
-  over: { tone: "info", text: "Over plan" },
-  open: { tone: "neutral", text: "No one yet" },
+const STATUS: Record<PostRow['status'], { tone: 'ok' | 'warn' | 'crit' | 'neutral' | 'info'; text: string }> = {
+  ok: { tone: 'ok', text: 'Filled' },
+  vacant: { tone: 'crit', text: 'Vacant' },
+  short: { tone: 'warn', text: 'Short' },
+  over: { tone: 'info', text: 'Over plan' },
+  open: { tone: 'neutral', text: 'No one yet' },
 };
-const GROUPS: { key: "all" | PostRow["group"]; label: string }[] = [
-  { key: "all", label: "All posts" },
-  { key: "leaders", label: "Leaders" },
-  { key: "central", label: "Central departments" },
-  { key: "operations", label: "Operations" },
-  { key: "company", label: "Company offices" },
+const GROUPS: { key: 'all' | PostRow['group']; label: string }[] = [
+  { key: 'all', label: 'All posts' },
+  { key: 'leaders', label: 'Leaders' },
+  { key: 'central', label: 'Central departments' },
+  { key: 'operations', label: 'Operations' },
+  { key: 'company', label: 'Company offices' },
 ];
 
 const STAFF_POST_TABS = ['posts', 'duties'] as const;
@@ -93,28 +83,26 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
   const byPost = useMemo(() => chartPeopleByPost(chart.s, m.rows), [chart.s, m.rows]);
   const onChart = (key: string) => (byPost.get(key) ?? []).map((p) => p.name);
   const onChartOnly = (r: PostRow) => !r.filled && onChart(r.key).length > 0;
-  const [group, setGroup] = useState<"all" | PostRow["group"]>("all");
-  const [find, setFind] = useState("");
+  const [group, setGroup] = useState<'all' | PostRow['group']>('all');
+  const [find, setFind] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const q = find.trim().toLowerCase();
-  const narrow =
-    typeof window !== "undefined" &&
-    !!window.matchMedia?.("(max-width: 700px)").matches;
+  const narrow = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 700px)').matches;
   const rows = useMemo(
     () =>
       m.rows.filter(
         (r) =>
-          (group === "all" || r.group === group) &&
+          (group === 'all' || r.group === group) &&
           (!q ||
-            `${r.label} ${r.unit} ${r.holders.map((h) => `${h.name} ${h.title}`).join(" ")} ${onChart(r.key).join(" ")}`
+            `${r.label} ${r.unit} ${r.holders.map((h) => `${h.name} ${h.title}`).join(' ')} ${onChart(r.key).join(' ')}`
               .toLowerCase()
               .includes(q)),
       ),
     [m, group, q, byPost],
   );
-  const vacant = m.rows.filter((r) => r.status === "vacant" && !onChartOnly(r)).length;
+  const vacant = m.rows.filter((r) => r.status === 'vacant' && !onChartOnly(r)).length;
   const fromChart = m.rows.filter(onChartOnly).length;
-  const short = m.rows.filter((r) => r.status === "short").length;
+  const short = m.rows.filter((r) => r.status === 'short').length;
   return (
     <>
       <section className="panel">
@@ -123,38 +111,21 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
         </div>
         <div className="panel-body">
           <Help className="muted small">
-            Every post (jawatan) in the group, top down: who fills it, who it
-            reports to, who is under each holder, and what the post must do.
-            Reporting lines follow the org chart.{" "}
+            Every post (jawatan) in the group, top down: who fills it, who it reports to, who is under each holder, and what the post must
+            do. Reporting lines follow the org chart.{' '}
             {m.canSet
               ? "You can set a person's post with a reason; it takes effect at once and is kept in the history."
-              : "The Chief of Staff, the Deputy Chief of Staff or the CEO sets posts."}{" "}
-            {m.whole
-              ? "You see the whole group."
-              : "You see names in your own line only."}
+              : 'The Chief of Staff, the Deputy Chief of Staff or the CEO sets posts.'}{' '}
+            {m.whole ? 'You see the whole group.' : 'You see names in your own line only.'}
           </Help>
-          {!m.installed && (
-            <p className="small">
-              The table shows posts from each account. Changing them is not switched on yet. Ask IT.
-            </p>
-          )}
+          {!m.installed && <p className="small">The table shows posts from each account. Changing them is not switched on yet. Ask IT.</p>}
         </div>
         <Kpis>
           <Kpi label="Posts" value={m.rows.length} />
-          <Kpi label="Vacant" value={vacant} tone={vacant ? "crit" : "ok"} />
+          <Kpi label="Vacant" value={vacant} tone={vacant ? 'crit' : 'ok'} />
           {fromChart > 0 && <Kpi label="Filled on the org chart" value={fromChart} tone="info" />}
-          <Kpi
-            label="Short of plan"
-            value={short}
-            tone={short ? "warn" : "ok"}
-          />
-          {m.whole && (
-            <Kpi
-              label="Staff with no post"
-              value={m.unmatched.length}
-              tone={m.unmatched.length ? "warn" : "ok"}
-            />
-          )}
+          <Kpi label="Short of plan" value={short} tone={short ? 'warn' : 'ok'} />
+          {m.whole && <Kpi label="Staff with no post" value={m.unmatched.length} tone={m.unmatched.length ? 'warn' : 'ok'} />}
         </Kpis>
       </section>
       <Mine m={m} />
@@ -163,14 +134,10 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
         <div className="panel-head">
           <h3>Post map</h3>
         </div>
-        <div className="panel-body" style={{ display: "grid", gap: 6 }}>
-          <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+        <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {GROUPS.map((g) => (
-              <button
-                key={g.key}
-                className={`btn btn-sm${group === g.key ? " btn-primary" : ""}`}
-                onClick={() => setGroup(g.key)}
-              >
+              <button key={g.key} className={`btn btn-sm${group === g.key ? ' btn-primary' : ''}`} onClick={() => setGroup(g.key)}>
                 {g.label}
               </button>
             ))}
@@ -189,40 +156,32 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                   key={r.key}
                   className="list-item"
                   style={{
-                    flexDirection: "column",
-                    alignItems: "stretch",
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
                     gap: 4,
-                    marginLeft:
-                      q || group !== "all" ? 0 : Math.min(r.level, 4) * 10,
+                    marginLeft: q || group !== 'all' ? 0 : Math.min(r.level, 4) * 10,
                   }}
                 >
-                  <div
-                    className="row"
-                    style={{ gap: 6, flexWrap: "wrap", alignItems: "center" }}
-                  >
-                    <strong>{r.label}</strong>{" "}
-                    <Chip tone={onChartOnly(r) ? "info" : STATUS[r.status].tone}>
-                      {onChartOnly(r) ? "On the org chart" : STATUS[r.status].text}
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <strong>{r.label}</strong>{' '}
+                    <Chip tone={onChartOnly(r) ? 'info' : STATUS[r.status].tone}>
+                      {onChartOnly(r) ? 'On the org chart' : STATUS[r.status].text}
                     </Chip>
                   </div>
-                  <div className="small muted">{`${r.unit} · reports to ${r.reportsTo.join(" or ") || "nobody (top)"} · planned ${r.planned ?? "not set"}`}</div>
+                  <div className="small muted">{`${r.unit} · reports to ${r.reportsTo.join(' or ') || 'nobody (top)'} · planned ${r.planned ?? 'not set'}`}</div>
                   <div className="small">
-                    {r.holders.map((h) => h.name).join(", ") ||
-                      (onChart(r.key).length ? `On the org chart: ${onChart(r.key).join(", ")}` : "Nobody")}
-                    {r.hiddenHolders > 0
-                      ? ` (+${r.hiddenHolders} outside your line)`
-                      : ""}
-                    {r.holders.reduce((n, h) => n + h.underCount, 0)
-                      ? ` · ${r.holders.reduce((n, h) => n + h.underCount, 0)} under`
-                      : ""}
+                    {r.holders.map((h) => h.name).join(', ') ||
+                      (onChart(r.key).length ? `On the org chart: ${onChart(r.key).join(', ')}` : 'Nobody')}
+                    {r.hiddenHolders > 0 ? ` (+${r.hiddenHolders} outside your line)` : ''}
+                    {r.holders.reduce((n, h) => n + h.underCount, 0) ? ` · ${r.holders.reduce((n, h) => n + h.underCount, 0)} under` : ''}
                   </div>
                   <button
                     className="btn btn-sm"
-                    style={{ alignSelf: "flex-start" }}
+                    style={{ alignSelf: 'flex-start' }}
                     aria-expanded={open === r.key}
                     onClick={() => setOpen(open === r.key ? null : r.key)}
                   >
-                    {open === r.key ? "Close" : "Duties"}
+                    {open === r.key ? 'Close' : 'Duties'}
                   </button>
                   {open === r.key && <Detail r={r} m={m} onDone={reload} />}
                 </div>
@@ -249,39 +208,30 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                       <tr>
                         <td
                           style={{
-                            paddingLeft:
-                              8 +
-                              (q || group !== "all"
-                                ? 0
-                                : Math.min(r.level, 6) * 16),
+                            paddingLeft: 8 + (q || group !== 'all' ? 0 : Math.min(r.level, 6) * 16),
                           }}
                         >
-                          {r.level > 0 && !q && group === "all" ? "└ " : ""}
-                          <strong>{r.label}</strong>{" "}
-                          <Chip tone={onChartOnly(r) ? "info" : STATUS[r.status].tone}>
-                            {onChartOnly(r) ? "On the org chart" : STATUS[r.status].text}
+                          {r.level > 0 && !q && group === 'all' ? '└ ' : ''}
+                          <strong>{r.label}</strong>{' '}
+                          <Chip tone={onChartOnly(r) ? 'info' : STATUS[r.status].tone}>
+                            {onChartOnly(r) ? 'On the org chart' : STATUS[r.status].text}
                           </Chip>
                         </td>
                         <td>{r.unit}</td>
                         <td>
-                          {r.reportsTo.join(r.key === "act_director" ? " and " : " or ") || "Nobody (top)"}
-                          {r.dotted.length > 0 && (
-                            <div className="muted">{`Dotted: ${r.dotted.map((d) => d.to).join(", ")}`}</div>
-                          )}
+                          {r.reportsTo.join(r.key === 'act_director' ? ' and ' : ' or ') || 'Nobody (top)'}
+                          {r.dotted.length > 0 && <div className="muted">{`Dotted: ${r.dotted.map((d) => d.to).join(', ')}`}</div>}
                         </td>
-                        <td>{r.planned ?? "Not set"}</td>
+                        <td>{r.planned ?? 'Not set'}</td>
                         <td>
                           {r.holders.map((h) => (
                             <div key={h.id}>
                               {h.name}
-                              {h.companies.length ? (
-                                <span className="muted">{` (${h.companies.join(", ")})`}</span>
-                              ) : null}
+                              {h.companies.length ? <span className="muted">{` (${h.companies.join(', ')})`}</span> : null}
+                              {h.alsoRuns.length > 0 && <div className="small">{`Also runs: ${h.alsoRuns.join(', ')}`}</div>}
                             </div>
                           ))}
-                          {r.hiddenHolders > 0 && (
-                            <div className="muted">{`${r.hiddenHolders} outside your line`}</div>
-                          )}
+                          {r.hiddenHolders > 0 && <div className="muted">{`${r.hiddenHolders} outside your line`}</div>}
                           {!r.filled &&
                             (onChart(r.key).length ? (
                               <div title="Placed in this role on the org chart; their Prima post is not set yet.">
@@ -297,19 +247,14 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                               <span className="muted">Nobody</span>
                             ))}
                         </td>
-                        <td>
-                          {r.holders.reduce((n, h) => n + h.underCount, 0) ||
-                            "—"}
-                        </td>
+                        <td>{r.holders.reduce((n, h) => n + h.underCount, 0) || '—'}</td>
                         <td>
                           <button
                             className="btn btn-sm"
                             aria-expanded={open === r.key}
-                            onClick={() =>
-                              setOpen(open === r.key ? null : r.key)
-                            }
+                            onClick={() => setOpen(open === r.key ? null : r.key)}
                           >
-                            {open === r.key ? "Close" : "Duties"}
+                            {open === r.key ? 'Close' : 'Duties'}
                           </button>
                         </td>
                       </tr>
@@ -336,6 +281,8 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
         </div>
       </section>
       {m.checks.length > 0 && <Checks m={m} />}
+      {m.customs.canSet && <CustomForm m={m} onDone={reload} />}
+      <RunBy m={m} onDone={reload} />
       <Sectors m={m} onDone={reload} />
       <Raci m={m} />
       {m.whole && m.unmatched.length > 0 && (
@@ -345,8 +292,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
           </div>
           <div className="panel-body">
             <Help className="muted small">
-              Their job fields fit no post. Set their post here, or check the
-              account in Accounts and access.
+              Their job fields fit no post. Set their post here, or check the account in Accounts and access.
             </Help>
             <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
               {m.unmatched.map((u) => (
@@ -400,15 +346,12 @@ function Mine({ m }: { m: Map }) {
       <div className="panel-head">
         <h3>My post</h3>
       </div>
-      <div className="panel-body" style={{ display: "grid", gap: 6 }}>
+      <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
         <div>
-          <strong>{m.me.post ?? "No post matched"}</strong>{" "}
-          <span className="muted small">{m.me.title}</span>
+          <strong>{m.me.post ?? 'No post matched'}</strong> <span className="muted small">{m.me.title}</span>
         </div>
         <div className="small">
-          {m.me.manager
-            ? `Reports to ${m.me.manager.name} (${m.me.manager.post})`
-            : "Reports to nobody in the chart."}
+          {m.me.manager ? `Reports to ${m.me.manager.name} (${m.me.manager.post})` : 'Reports to nobody in the chart.'}
         </div>
         {row && <Duties r={row} />}
         <div className="small">
@@ -430,7 +373,7 @@ function Mine({ m }: { m: Map }) {
 
 function Duties({ r }: { r: PostRow }) {
   return (
-    <div className="small" style={{ display: "grid", gap: 4 }}>
+    <div className="small" style={{ display: 'grid', gap: 4 }}>
       <div>
         <strong>What this post must do</strong>
         <ul style={{ margin: 0, paddingLeft: 18 }}>
@@ -442,9 +385,7 @@ function Duties({ r }: { r: PostRow }) {
           ))}
         </ul>
       </div>
-      {r.approves.length > 0 && (
-        <div>{`Approves or decides: ${r.approves.join("; ")}.`}</div>
-      )}
+      {r.approves.length > 0 && <div>{`Approves or decides: ${r.approves.join('; ')}.`}</div>}
       {r.dotted.length > 0 && (
         <div>
           <strong>Dotted lines (not the line manager)</strong>
@@ -455,21 +396,20 @@ function Duties({ r }: { r: PostRow }) {
           </ul>
         </div>
       )}
-      <div className="muted">{`Basis: ${r.basis}.${r.hrLinesBy ? ` HR lines by ${r.hrLinesBy.by}, ${dateLabel(r.hrLinesBy.at)}.` : ""}`}</div>
+      <div className="muted">{`Basis: ${r.basis}.${r.hrLinesBy ? ` HR lines by ${r.hrLinesBy.by}, ${dateLabel(r.hrLinesBy.at)}.` : ''}`}</div>
     </div>
   );
 }
 
 function Detail({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }) {
   return (
-    <div style={{ display: "grid", gap: 8 }}>
+    <div style={{ display: 'grid', gap: 8 }}>
       <Duties r={r} />
       {r.holders.map((h) => (
         <div key={h.id} className="small">
           <strong>{h.name}</strong> <span className="muted">{h.title}</span>
-          {h.managerName && (
-            <span>{` · reports to ${h.managerName}${h.managerAssumed ? " (assumed: no line yet)" : ""}`}</span>
-          )}
+          {h.alsoRuns.length > 0 && <span>{` · also runs ${h.alsoRuns.join(', ')}`}</span>}
+          {h.managerName && <span>{` · reports to ${h.managerName}${h.managerAssumed ? ' (assumed: no line yet)' : ''}`}</span>}
           {h.under.length > 0 ? (
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {h.under.map((u) => (
@@ -477,55 +417,46 @@ function Detail({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }) {
               ))}
             </ul>
           ) : (
-            <span className="muted">
-              {h.underCount
-                ? ` · ${h.underCount} under (outside your line)`
-                : " · nobody under"}
-            </span>
+            <span className="muted">{h.underCount ? ` · ${h.underCount} under (outside your line)` : ' · nobody under'}</span>
           )}
         </div>
       ))}
+      {r.custom && (
+        <div className="small muted">{`Added post on the access of ${r.custom.basedOnLabel}${r.custom.company ? `, ${r.custom.company}` : ''}. ${r.basis}`}</div>
+      )}
       {r.planEditable && <PlanForm r={r} onDone={onDone} />}
-      {m.canSet && <NoteForm r={r} onDone={onDone} />}
+      {r.custom && m.customs.canSet && <CustomHold r={r} m={m} onDone={onDone} />}
+      {r.custom && m.customs.canSet && <CustomForm m={m} edit={r} onDone={onDone} />}
+      {m.canSet && !r.custom && <NoteForm r={r} onDone={onDone} />}
     </div>
   );
 }
 
 function NoteForm({ r, onDone }: { r: PostRow; onDone: () => void }) {
   const act = useAction();
-  const [lines, setLines] = useState(r.hrLines.join("\n"));
-  const [reason, setReason] = useState("");
+  const [lines, setLines] = useState(r.hrLines.join('\n'));
+  const [reason, setReason] = useState('');
   return (
-    <div className="panel" style={{ padding: 8, display: "grid", gap: 6 }}>
+    <div className="panel" style={{ padding: 8, display: 'grid', gap: 6 }}>
       <ErrorNotice error={act.error} />
       <label className="field">
-        <span>
-          HR job description lines for this post (one per line, at most 20)
-        </span>
-        <textarea
-          className="input"
-          rows={3}
-          value={lines}
-          onChange={(e) => setLines(e.target.value)}
-        />
+        <span>HR job description lines for this post (one per line, at most 20)</span>
+        <textarea className="input" rows={3} value={lines} onChange={(e) => setLines(e.target.value)} />
       </label>
-      <Named label="Reason"><input
-        className="input"
-        aria-label="Reason"
+      <Named label="Reason">
+        <input
+          className="input"
+          aria-label="Reason"
 
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-      /></Named>
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Named>
       <button
         className="btn btn-sm"
         disabled={act.busy || reason.trim().length < 3}
         onClick={() =>
-          act
-            .run(
-              () => api.orgPostsAct("note", { post: r.key, lines, reason }),
-              "Job description saved.",
-            )
-            .then((x) => x && onDone())
+          act.run(() => api.orgPostsAct('note', { post: r.key, lines, reason }), 'Job description saved.').then((x) => x && onDone())
         }
       >
         Save job description
@@ -536,127 +467,103 @@ function NoteForm({ r, onDone }: { r: PostRow; onDone: () => void }) {
 
 function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
   const act = useAction();
-  const [who, setWho] = useState("");
-  const [post, setPost] = useState("");
-  const [title, setTitle] = useState("");
-  const [companyId, setCompanyId] = useState("");
-  const [financeTeam, setFinanceTeam] = useState("");
-  const [actTeam, setActTeam] = useState("");
-  const [opsSector, setOpsSector] = useState("");
+  const [who, setWho] = useState('');
+  const [post, setPost] = useState('');
+  const [title, setTitle] = useState('');
+  const [companyId, setCompanyId] = useState('');
+  const [financeTeam, setFinanceTeam] = useState('');
+  const [actTeam, setActTeam] = useState('');
+  const [opsSector, setOpsSector] = useState('');
   const [regionIds, setRegionIds] = useState<string[]>([]);
   const [areaStates, setAreaStates] = useState<string[]>([]);
-  const [reason, setReason] = useState("");
+  const [reason, setReason] = useState('');
   const t = m.templates.find((x) => x.key === post);
-  const pickMany = (e: React.ChangeEvent<HTMLSelectElement>) =>
-    [...e.target.selectedOptions].map((o) => o.value);
+  const pickMany = (e: React.ChangeEvent<HTMLSelectElement>) => [...e.target.selectedOptions].map((o) => o.value);
   const person = m.people.find((p) => p.id === who);
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Set a staff member's post</h3>
       </div>
-      <div className="panel-body" style={{ display: "grid", gap: 6 }}>
+      <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
         <Help className="muted small">
-          The post decides what screens and approvals the person gets. It
-          changes at once; their org chart line and any unit they head stay.
-          Moving into a company office post ends their other company access.
-          Leaders' posts and your own are not set here.
+          The post decides what screens and approvals the person gets. It changes at once; their org chart line and any unit they head stay.
+          Moving into a company office post ends their other company access. Leaders' posts and your own are not set here.
         </Help>
         <ErrorNotice error={act.error} />
-        <Named label="Staff member"><select
-          className="input"
-          aria-label="Staff member"
-          value={who}
-          onChange={(e) => setWho(e.target.value)}
-        >
-          <option value="">Choose the staff member…</option>
-          {m.people.map((p) => (
-            <option key={p.id} value={p.id}>
-              {`${p.name} (${p.title}), now ${p.post}`}
-            </option>
-          ))}
-        </select></Named>
-        <Named label="Post"><select
-          className="input"
-          aria-label="Post"
-          value={post}
-          onChange={(e) => setPost(e.target.value)}
-        >
-          <option value="">Choose the post…</option>
-          {m.templates.map((x) => (
-            <option key={x.key} value={x.key}>
-              {x.label}
-            </option>
-          ))}
-        </select></Named>
-        <Named label="Job title"><input
-          className="input"
-          aria-label="Job title"
-          placeholder={t ? `Job title (empty: ${t.label})` : "Job title"}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        /></Named>
-        {t?.where === "office" && (
-          <Named label="Company"><select
-            className="input"
-            aria-label="Company"
-            value={companyId}
-            onChange={(e) => setCompanyId(e.target.value)}
-          >
-            <option value="">Choose the company…</option>
-            {m.companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
+        <Named label="Staff member">
+          <select className="input" aria-label="Staff member" value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="">Choose the staff member…</option>
+            {m.people.map((p) => (
+              <option key={p.id} value={p.id}>
+                {`${p.name} (${p.title}), now ${p.post}`}
               </option>
             ))}
-          </select></Named>
-        )}
-        {t?.needs.includes("financeTeam") && (
-          <Named label="Finance team"><select
-            className="input"
-            aria-label="Finance team"
-            value={financeTeam}
-            onChange={(e) => setFinanceTeam(e.target.value)}
-          >
-            <option value="">Finance team…</option>
-            {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-              <option key={n} value={n}>{`Team ${n}`}</option>
+          </select>
+        </Named>
+        <Named label="Post">
+          <select className="input" aria-label="Post" value={post} onChange={(e) => setPost(e.target.value)}>
+            <option value="">Choose the post…</option>
+            {m.templates.map((x) => (
+              <option key={x.key} value={x.key}>
+                {x.label}
+              </option>
             ))}
-          </select></Named>
-        )}
-        {t?.needs.includes("actTeam") && (
-          <Named label="ACT team"><select
+          </select>
+        </Named>
+        <Named label="Job title">
+          <input
             className="input"
-            aria-label="ACT team"
-            value={actTeam}
-            onChange={(e) => setActTeam(e.target.value)}
-          >
-            <option value="">ACT team…</option>
-            <option value="1">Team 1</option>
-            <option value="2">Team 2</option>
-          </select></Named>
+            aria-label="Job title"
+            placeholder={t ? `Job title (empty: ${t.label})` : 'Job title'}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+        </Named>
+        {t?.where === 'office' && (
+          <Named label="Company">
+            <select className="input" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+              <option value="">Choose the company…</option>
+              {m.companies.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Named>
         )}
-        {t?.needs.includes("opsSector") && (
-          <Named label="Side"><select
-            className="input"
-            aria-label="Side"
-            value={opsSector}
-            onChange={(e) => setOpsSector(e.target.value)}
-          >
-            <option value="">Both sides</option>
-            <option value="government">Government (Goodwill Empire)</option>
-            <option value="private">Private (Sasa Team)</option>
-          </select></Named>
+        {t?.needs.includes('financeTeam') && (
+          <Named label="Finance team">
+            <select className="input" aria-label="Finance team" value={financeTeam} onChange={(e) => setFinanceTeam(e.target.value)}>
+              <option value="">Finance team…</option>
+              {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                <option key={n} value={n}>{`Team ${n}`}</option>
+              ))}
+            </select>
+          </Named>
         )}
-        {t?.needs.includes("regionIds") && (
+        {t?.needs.includes('actTeam') && (
+          <Named label="ACT team">
+            <select className="input" aria-label="ACT team" value={actTeam} onChange={(e) => setActTeam(e.target.value)}>
+              <option value="">ACT team…</option>
+              <option value="1">Team 1</option>
+              <option value="2">Team 2</option>
+            </select>
+          </Named>
+        )}
+        {t?.needs.includes('opsSector') && (
+          <Named label="Side">
+            <select className="input" aria-label="Side" value={opsSector} onChange={(e) => setOpsSector(e.target.value)}>
+              <option value="">Both sides</option>
+              <option value="government">Government (Goodwill Empire)</option>
+              <option value="private">Private (Sasa Team)</option>
+            </select>
+          </Named>
+        )}
+        {t?.needs.includes('regionIds') && (
           <label className="field">
             <span>Regions covered</span>
-            <select
-              className="input"
-              multiple
-              value={regionIds}
-              onChange={(e) => setRegionIds(pickMany(e))}
-            >
+            <select className="input" multiple value={regionIds} onChange={(e) => setRegionIds(pickMany(e))}>
               {m.regions.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
@@ -665,15 +572,10 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
             </select>
           </label>
         )}
-        {t?.needs.includes("areaStates") && (
+        {t?.needs.includes('areaStates') && (
           <label className="field">
             <span>States the OM covers</span>
-            <select
-              className="input"
-              multiple
-              value={areaStates}
-              onChange={(e) => setAreaStates(pickMany(e))}
-            >
+            <select className="input" multiple value={areaStates} onChange={(e) => setAreaStates(pickMany(e))}>
               {m.states.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -682,13 +584,15 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
             </select>
           </label>
         )}
-        <Named label="Reason"><input
-          className="input"
-          aria-label="Reason"
-          placeholder="Reason, e.g. Promoted to IT Lead from 1 Dec"
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        /></Named>
+        <Named label="Reason">
+          <input
+            className="input"
+            aria-label="Reason"
+            placeholder="Reason, e.g. Promoted to IT Lead from 1 Dec"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Named>
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !who || !post || reason.trim().length < 3}
@@ -696,7 +600,7 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
             act
               .run(
                 () =>
-                  api.orgPostsAct("set", {
+                  api.orgPostsAct('set', {
                     userId: who,
                     post,
                     title: title || undefined,
@@ -711,18 +615,10 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
                 // Agentic Office (P151): a money post waits for a second CoS, DCoS or CEO (integrity module); say so.
                 (r) =>
                   (r as { pending?: boolean } | undefined)?.pending
-                    ? `${person?.name ?? "Staff member"} as ${t?.label ?? "the new post"}: waiting for a second person to confirm it (Integrity checks).`
-                    : `${person?.name ?? "Staff member"} is now ${t?.label ?? "in the new post"}.`,
+                    ? `${person?.name ?? 'Staff member'} as ${t?.label ?? 'the new post'}: waiting for a second person to confirm it (Integrity checks).`
+                    : `${person?.name ?? 'Staff member'} is now ${t?.label ?? 'in the new post'}.`,
               )
-              .then(
-                (r) =>
-                  r &&
-                  (setWho(""),
-                  setPost(""),
-                  setTitle(""),
-                  setReason(""),
-                  onDone()),
-              )
+              .then((r) => r && (setWho(''), setPost(''), setTitle(''), setReason(''), onDone()))
           }
         >
           Set post
@@ -740,15 +636,13 @@ function Checks({ m }: { m: Map }) {
       <div className="panel-head">
         <h3>Structure checks</h3>
       </div>
-      <div className="panel-body" style={{ display: "grid", gap: 6 }}>
+      <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
         <p className="muted small">
-          Prima runs these by itself from the chart and today's roster. It
-          never moves anyone; a head or the HR Director acts.
+          Prima runs these by itself from the chart and today's roster. It never moves anyone; a head or the HR Director acts.
         </p>
         {m.checks.map((c) => (
           <div key={c.key} className="small">
-            <Chip tone={c.ok ? "ok" : "warn"}>{c.ok ? "OK" : "Check"}</Chip>{" "}
-            {c.text}
+            <Chip tone={c.ok ? 'ok' : 'warn'}>{c.ok ? 'OK' : 'Check'}</Chip> {c.text}
             {c.people.length > 0 && (
               <ul style={{ margin: 0, paddingLeft: 18 }}>
                 {c.people.map((x) => (
@@ -763,6 +657,247 @@ function Checks({ m }: { m: Map }) {
   );
 }
 
+/**
+ * Add a post (Fauzan, 7 Dec 2026, card "New post on an existing access"): its own name, company or unit, reports-to and
+ * duties, on the access of an existing post. No new permission: the server checks everything again.
+ */
+function CustomForm({ m, edit, onDone }: { m: Map; edit?: PostRow; onDone: () => void }) {
+  const act = useAction();
+  const c = edit?.custom;
+  const [label, setLabel] = useState(edit?.label ?? '');
+  const [basedOn, setBasedOn] = useState(c?.basedOn ?? '');
+  const [companyId, setCompanyId] = useState(c?.companyId ?? '');
+  const [unit, setUnit] = useState(c ? edit!.unit.split(' · ')[0] : '');
+  const [reportsTo, setReportsTo] = useState(c?.reportsToKey ?? '');
+  const [duties, setDuties] = useState(edit?.duties.join('\n') ?? '');
+  const [reason, setReason] = useState('');
+  const base = m.customs.bases.find((b) => b.key === basedOn);
+  const body = (
+    <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
+      {!edit && (
+        <Help className="muted small">
+          For a post that is not on the list, such as an Assistant in one company or a Data entry clerk. Give it a name, where it sits, who
+          it reports to and its duties, and pick the existing post whose access it uses. It gets no new permission: the people in it keep
+          exactly what the base post can do.
+        </Help>
+      )}
+      <ErrorNotice error={act.error} />
+      <Named label="Post name">
+        <input
+          className="input"
+          aria-label="Post name"
+          value={label}
+          maxLength={80}
+          onChange={(e) => setLabel(e.target.value)}
+          placeholder="For example: Assistant"
+        />
+      </Named>
+      <Named label="Uses the access of">
+        <select className="input" aria-label="Uses the access of" value={basedOn} onChange={(e) => setBasedOn(e.target.value)}>
+          <option value="">Choose the existing post…</option>
+          {m.customs.bases.map((b) => (
+            <option key={b.key} value={b.key}>
+              {b.label}
+            </option>
+          ))}
+        </select>
+      </Named>
+      {base?.office && (
+        <Named label="Company">
+          <select className="input" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+            <option value="">Choose the company…</option>
+            {m.companies.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </Named>
+      )}
+      <Named label="Unit">
+        <input
+          className="input"
+          aria-label="Unit"
+          value={unit}
+          maxLength={80}
+          onChange={(e) => setUnit(e.target.value)}
+          placeholder="Empty: the base post's unit"
+        />
+      </Named>
+      <Named label="Reports to">
+        <select className="input" aria-label="Reports to" value={reportsTo} onChange={(e) => setReportsTo(e.target.value)}>
+          <option value="">Choose the post it reports to…</option>
+          {m.customs.reportsTo
+            .filter((x) => x.key !== c?.id)
+            .map((x) => (
+              <option key={x.key} value={x.key}>
+                {x.label}
+              </option>
+            ))}
+        </select>
+      </Named>
+      <label className="field">
+        <span>Duties (one per line, at most 12)</span>
+        <textarea className="input" rows={3} value={duties} onChange={(e) => setDuties(e.target.value)} />
+      </label>
+      <Named label="Reason">
+        <input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Named>
+      <div className="row" style={{ gap: 6 }}>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy || reason.trim().length < 3 || !label.trim() || !basedOn || !reportsTo}
+          onClick={() =>
+            act
+              .run(
+                () =>
+                  api.orgPostsAct('custom', {
+                    id: c?.id,
+                    label,
+                    basedOn,
+                    companyId: companyId || null,
+                    unit,
+                    reportsTo,
+                    duties: duties.split('\n'),
+                    reason,
+                  }),
+                edit ? 'Post saved.' : 'Post added.',
+              )
+              .then((x) => {
+                if (!x) return;
+                if (!edit) {
+                  setLabel('');
+                  setDuties('');
+                  setReason('');
+                }
+                onDone();
+              })
+          }
+        >
+          {edit ? 'Save post' : 'Add post'}
+        </button>
+        {edit && !edit.filled && (
+          <button
+            data-step="final"
+            className="btn btn-sm"
+            disabled={act.busy || reason.trim().length < 3}
+            onClick={() => act.run(() => api.orgPostsAct('custom-end', { id: c!.id, reason }), 'Post ended.').then((x) => x && onDone())}
+          >
+            End this post
+          </button>
+        )}
+      </div>
+    </div>
+  );
+  if (edit)
+    return (
+      <div className="panel" style={{ padding: 8 }}>
+        {body}
+      </div>
+    );
+  return (
+    <section className="panel" data-anchor="add-post">
+      <div className="panel-head">
+        <h3>Add a post</h3>
+      </div>
+      {body}
+    </section>
+  );
+}
+
+/** Put a person in an added post or take them out. Only people already on its base post (and in its company) are offered. */
+function CustomHold({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }) {
+  const act = useAction();
+  const [who, setWho] = useState('');
+  const [reason, setReason] = useState('');
+  const c = r.custom!;
+  const fit = m.people.filter(
+    (p) => p.postKey === c.basedOn && (!c.companyId || p.companyIds.includes(c.companyId)) && p.customId !== c.id,
+  );
+  return (
+    <div className="panel" style={{ padding: 8, display: 'grid', gap: 6 }}>
+      <ErrorNotice error={act.error} />
+      <Named label="Put in this post">
+        <select className="input" aria-label="Put in this post" value={who} onChange={(e) => setWho(e.target.value)}>
+          <option value="">
+            {fit.length
+              ? 'Choose the staff member…'
+              : `Nobody on ${c.basedOnLabel}${c.company ? ` in ${c.company}` : ''} yet: set their post above first`}
+          </option>
+          {fit.map((p) => (
+            <option key={p.id} value={p.id}>{`${p.name} (${p.title}), now ${p.post}`}</option>
+          ))}
+        </select>
+      </Named>
+      <Named label="Reason">
+        <input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Named>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy || !who || reason.trim().length < 3}
+          onClick={() =>
+            act
+              .run(() => api.orgPostsAct('custom-hold', { id: c.id, userId: who, reason }), 'Put in the post.')
+              .then((x) => x && (setWho(''), onDone()))
+          }
+        >
+          Put in post
+        </button>
+        {r.holders.map((h) => (
+          <button
+            key={h.id}
+            data-step="final"
+            className="btn btn-sm"
+            disabled={act.busy || reason.trim().length < 3}
+            onClick={() =>
+              act
+                .run(() => api.orgPostsAct('custom-hold', { id: c.id, userId: h.id, hold: false, reason }), 'Taken out of the post.')
+                .then((x) => x && onDone())
+            }
+          >
+            {`Take out ${h.name}`}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Managers holding more than one company (Fauzan, 7 Dec 2026: "So at the staff post column?" and "Let cos or dcos also
+ * set this"): which companies another company's office runs, settable here by the CoS, the DCoS or the CEO, as on
+ * Company office. The server checks every rule again.
+ */
+function RunBy({ m, onDone }: { m: Map; onDone: () => void }) {
+  const rb = m.runBy;
+  if (!rb.canSet && !rb.rows.some((r) => r.runs.length)) return null;
+  const running = rb.rows.filter((r) => r.runs.length);
+  return (
+    <>
+      <section className="panel" data-anchor="run-by">
+        <div className="panel-head">
+          <h3>Managers holding more than one company</h3>
+        </div>
+        <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
+          <Help className="muted small">
+            A Company Manager or GM can also run another company (one without a licence, or without enough work of its own). They head it
+            with the same rights as in their own company, and their executives can work there too. One level only.
+          </Help>
+          {running.map((r) => (
+            <div key={r.company.id} className="small">
+              <strong>{`The ${r.company.name} office`}</strong>
+              {` also runs ${r.runs.map((x) => x.name).join(', ')}`}
+            </div>
+          ))}
+          {!running.length && <p className="muted small">No company is run by another office yet.</p>}
+        </div>
+      </section>
+      {rb.canSet && <RunByForm rows={rb.rows} onDone={onDone} />}
+    </>
+  );
+}
+
 function Sectors({ m, onDone }: { m: Map; onDone: () => void }) {
   const sv = m.sectors;
   if (!sv.list.length && !m.canSet && !sv.notInSector.length) return null;
@@ -771,27 +906,25 @@ function Sectors({ m, onDone }: { m: Map; onDone: () => void }) {
       <div className="panel-head">
         <h3>Company sectors</h3>
       </div>
-      <div className="panel-body" style={{ display: "grid", gap: 6 }}>
+      <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
         <Help className="muted small">
           {`Each sector holds up to ${sv.max} licensed companies. Its head is the Company Manager of one of them, keeps that company and reports to the CEO; the other company heads report to the sector head. Companies in no sector stay under the COO.`}
         </Help>
         {sv.list.map((x) => (
           <div key={x.id} className="small">
             <strong>{x.name}</strong>
-            {" · head "}
+            {' · head '}
             {x.head ? (
               <>
                 {`${x.head.name} (${x.head.title})`}
-                {!x.head.valid && (
-                  <Chip tone="warn">Not a Company Manager of these companies</Chip>
-                )}
+                {!x.head.valid && <Chip tone="warn">Not a Company Manager of these companies</Chip>}
               </>
             ) : (
               <Chip tone="warn">No head yet</Chip>
             )}
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {x.companies.map((c) => (
-                <li key={c.id}>{`${c.name}${c.head ? `: ${c.head}` : ": no Company Manager"}`}</li>
+                <li key={c.id}>{`${c.name}${c.head ? `: ${c.head}` : ': no Company Manager'}`}</li>
               ))}
             </ul>
             <span className="muted">{`Set by ${x.by}, ${dateLabel(x.at)}: ${x.reason}`}</span>
@@ -801,7 +934,7 @@ function Sectors({ m, onDone }: { m: Map; onDone: () => void }) {
         {sv.notInSector.length > 0 && (
           <div className="small">
             <strong>{`Companies in no sector (${sv.notInSector.length})`}</strong>
-            <div className="muted">{sv.notInSector.map((c) => c.name).join(", ")}</div>
+            <div className="muted">{sv.notInSector.map((c) => c.name).join(', ')}</div>
           </div>
         )}
         {m.canSet && <SectorForm m={m} onDone={onDone} />}
@@ -813,40 +946,50 @@ function Sectors({ m, onDone }: { m: Map; onDone: () => void }) {
 function SectorForm({ m, onDone }: { m: Map; onDone: () => void }) {
   const act = useAction();
   const sv = m.sectors;
-  const [id, setId] = useState("");
-  const [name, setName] = useState("");
+  const [id, setId] = useState('');
+  const [name, setName] = useState('');
   const [companyIds, setCompanyIds] = useState<string[]>([]);
-  const [headId, setHeadId] = useState("");
-  const [reason, setReason] = useState("");
+  const [headId, setHeadId] = useState('');
+  const [reason, setReason] = useState('');
   const pickSector = (v: string) => {
     setId(v);
     const x = sv.list.find((s) => s.id === v);
-    setName(x?.name ?? "");
+    setName(x?.name ?? '');
     setCompanyIds(x ? x.companies.map((c) => c.id) : []);
-    setHeadId(x?.head?.id ?? "");
+    setHeadId(x?.head?.id ?? '');
   };
   const taken = new Set(sv.list.filter((x) => x.id !== id).flatMap((x) => x.companies.map((c) => c.id)));
   const choices = m.companies.filter((c) => !taken.has(c.id));
   const heads = sv.heads.filter((h) => h.companyId && companyIds.includes(h.companyId));
   return (
-    <div className="panel" style={{ padding: 8, display: "grid", gap: 6 }}>
+    <div className="panel" style={{ padding: 8, display: 'grid', gap: 6 }}>
       <strong className="small">Set a sector</strong>
       <ErrorNotice error={act.error} />
-      <Named label="Sector"><select className="input" aria-label="Sector" value={id} onChange={(e) => pickSector(e.target.value)}>
-        <option value="">New sector</option>
-        {sv.list.map((x) => (
-          <option key={x.id} value={x.id}>
-            {x.name}
-          </option>
-        ))}
-      </select></Named>
-      <Named label="Sector name"><input className="input" aria-label="Sector name" placeholder="Sector name, for example Northern sector" value={name} onChange={(e) => setName(e.target.value)} /></Named>
+      <Named label="Sector">
+        <select className="input" aria-label="Sector" value={id} onChange={(e) => pickSector(e.target.value)}>
+          <option value="">New sector</option>
+          {sv.list.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </Named>
+      <Named label="Sector name">
+        <input
+          className="input"
+          aria-label="Sector name"
+          placeholder="Sector name, for example Northern sector"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Named>
       <div className="small">{`Companies (${companyIds.length} of ${sv.max})`}</div>
-      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {choices.map((c) => {
           const on = companyIds.includes(c.id);
           return (
-            <label key={c.id} className="small" style={{ display: "flex", gap: 4, alignItems: "center" }}>
+            <label key={c.id} className="small" style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
               <input
                 type="checkbox"
                 checked={on}
@@ -858,25 +1001,32 @@ function SectorForm({ m, onDone }: { m: Map; onDone: () => void }) {
           );
         })}
       </div>
-      <Named label="Sector head"><select className="input" aria-label="Sector head" value={headId} onChange={(e) => setHeadId(e.target.value)}>
-        <option value="">No head yet</option>
-        {heads.map((h) => (
-          <option key={h.id} value={h.id}>
-            {`${h.name} (${h.title})`}
-          </option>
-        ))}
-      </select></Named>
-      <Named label="Reason"><input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+      <Named label="Sector head">
+        <select className="input" aria-label="Sector head" value={headId} onChange={(e) => setHeadId(e.target.value)}>
+          <option value="">No head yet</option>
+          {heads.map((h) => (
+            <option key={h.id} value={h.id}>
+              {`${h.name} (${h.title})`}
+            </option>
+          ))}
+        </select>
+      </Named>
+      <Named label="Reason">
+        <input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Named>
       <button
         className="btn btn-sm btn-primary"
         disabled={act.busy || reason.trim().length < 3 || name.trim().length < 2 || !companyIds.length}
         onClick={() =>
           act
-            .run(() => api.orgPostsAct("sector", { id: id || undefined, name, companyIds, headId: headId || null, reason }), "Sector saved.")
+            .run(
+              () => api.orgPostsAct('sector', { id: id || undefined, name, companyIds, headId: headId || null, reason }),
+              'Sector saved.',
+            )
             .then((x) => {
               if (!x) return;
-              pickSector("");
-              setReason("");
+              pickSector('');
+              setReason('');
               onDone();
             })
         }
@@ -889,27 +1039,43 @@ function SectorForm({ m, onDone }: { m: Map; onDone: () => void }) {
 
 function PlanForm({ r, onDone }: { r: PostRow; onDone: () => void }) {
   const act = useAction();
-  const [min, setMin] = useState(r.plannedSet ? String(r.plannedSet.min) : "");
-  const [max, setMax] = useState(r.plannedSet ? String(r.plannedSet.max) : "");
-  const [reason, setReason] = useState("");
+  const [min, setMin] = useState(r.plannedSet ? String(r.plannedSet.min) : '');
+  const [max, setMax] = useState(r.plannedSet ? String(r.plannedSet.max) : '');
+  const [reason, setReason] = useState('');
   return (
-    <div className="panel" style={{ padding: 8, display: "grid", gap: 6 }}>
-      <strong className="small">{`Planned number${r.perCompany ? " per company" : ""}`}</strong>
+    <div className="panel" style={{ padding: 8, display: 'grid', gap: 6 }}>
+      <strong className="small">{`Planned number${r.perCompany ? ' per company' : ''}`}</strong>
       {r.plannedSet && (
         <span className="muted small">{`Set by ${r.plannedSet.by}, ${dateLabel(r.plannedSet.at)}: ${r.plannedSet.reason}`}</span>
       )}
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 6 }}>
-        <Named label="Least"><input className="input" inputMode="numeric" aria-label="Least" value={min} onChange={(e) => setMin(e.target.value)} /></Named>
-        <Named label="Most"><input className="input" inputMode="numeric" aria-label="Most" placeholder="Most (blank: same)" value={max} onChange={(e) => setMax(e.target.value)} /></Named>
+        <Named label="Least">
+          <input className="input" inputMode="numeric" aria-label="Least" value={min} onChange={(e) => setMin(e.target.value)} />
+        </Named>
+        <Named label="Most">
+          <input
+            className="input"
+            inputMode="numeric"
+            aria-label="Most"
+            placeholder="Most (blank: same)"
+            value={max}
+            onChange={(e) => setMax(e.target.value)}
+          />
+        </Named>
       </div>
-      <Named label="Reason"><input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} /></Named>
+      <Named label="Reason">
+        <input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Named>
       <button
         className="btn btn-sm"
-        disabled={act.busy || reason.trim().length < 3 || min.trim() === ""}
+        disabled={act.busy || reason.trim().length < 3 || min.trim() === ''}
         onClick={() =>
           act
-            .run(() => api.orgPostsAct("plan", { post: r.key, min: Number(min), max: max.trim() === "" ? undefined : Number(max), reason }), "Planned number saved.")
+            .run(
+              () => api.orgPostsAct('plan', { post: r.key, min: Number(min), max: max.trim() === '' ? undefined : Number(max), reason }),
+              'Planned number saved.',
+            )
             .then((x) => x && onDone())
         }
       >
@@ -920,22 +1086,26 @@ function PlanForm({ r, onDone }: { r: PostRow; onDone: () => void }) {
 }
 
 function Raci({ m }: { m: Map }) {
-  const cell = (xs: Map["raci"][number]["r"]) =>
+  const cell = (xs: Map['raci'][number]['r']) =>
     xs.length ? (
       xs.map((x) => (
         <div key={x.post}>
           {x.post}
           <span className="muted">
-            {x.vacant ? " (vacant)" : x.names.length ? `: ${x.names.join(", ")}${x.hidden ? ` +${x.hidden}` : ""}` : x.hidden ? ` (${x.hidden})` : ""}
+            {x.vacant
+              ? ' (vacant)'
+              : x.names.length
+                ? `: ${x.names.join(', ')}${x.hidden ? ` +${x.hidden}` : ''}`
+                : x.hidden
+                  ? ` (${x.hidden})`
+                  : ''}
           </span>
         </div>
       ))
     ) : (
       <span className="muted">—</span>
     );
-  const narrow =
-    typeof window !== "undefined" &&
-    !!window.matchMedia?.("(max-width: 700px)").matches;
+  const narrow = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 700px)').matches;
   return (
     <section className="panel">
       <div className="panel-head">
@@ -943,24 +1113,23 @@ function Raci({ m }: { m: Map }) {
       </div>
       <div className="panel-body">
         <Help className="muted small">
-          R prepares, A decides last, C is consulted or approves first, I is
-          told. Prima fills in who holds each post today and checks each row
-          by itself, so the table follows every post change.
+          R prepares, A decides last, C is consulted or approves first, I is told. Prima fills in who holds each post today and checks each
+          row by itself, so the table follows every post change.
         </Help>
       </div>
       {narrow ? (
         <div className="list">
           {m.raci.map((r) => (
-            <div key={r.key} className="list-item small" style={{ flexDirection: "column", alignItems: "stretch", gap: 4 }}>
+            <div key={r.key} className="list-item small" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
               <strong>{r.decision}</strong>
               {r.flags.map((f) => (
                 <div key={f}>
                   <Chip tone="warn">{f}</Chip>
                 </div>
               ))}
-              {(["r", "a", "c", "i"] as const).map((k) =>
+              {(['r', 'a', 'c', 'i'] as const).map((k) =>
                 r[k].length ? (
-                  <div key={k} className="row" style={{ gap: 6, alignItems: "flex-start", flexWrap: "nowrap" }}>
+                  <div key={k} className="row" style={{ gap: 6, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
                     <strong style={{ minWidth: 16 }}>{k.toUpperCase()}</strong>
                     <div style={{ flex: 1, minWidth: 0 }}>{cell(r[k])}</div>
                   </div>
@@ -971,38 +1140,38 @@ function Raci({ m }: { m: Map }) {
           ))}
         </div>
       ) : (
-      <div className="table-wrap" tabIndex={0}>
-        <table className="table small">
-          <thead>
-            <tr>
-              <th>Decision</th>
-              <th>R</th>
-              <th>A</th>
-              <th>C</th>
-              <th>I</th>
-            </tr>
-          </thead>
-          <tbody>
-            {m.raci.map((r) => (
-              <tr key={r.key}>
-                <td>
-                  <strong>{r.decision}</strong>
-                  {r.flags.map((f) => (
-                    <div key={f}>
-                      <Chip tone="warn">{f}</Chip>
-                    </div>
-                  ))}
-                  <div className="muted">{r.basis}</div>
-                </td>
-                <td>{cell(r.r)}</td>
-                <td>{cell(r.a)}</td>
-                <td>{cell(r.c)}</td>
-                <td>{cell(r.i)}</td>
+        <div className="table-wrap" tabIndex={0}>
+          <table className="table small">
+            <thead>
+              <tr>
+                <th>Decision</th>
+                <th>R</th>
+                <th>A</th>
+                <th>C</th>
+                <th>I</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              {m.raci.map((r) => (
+                <tr key={r.key}>
+                  <td>
+                    <strong>{r.decision}</strong>
+                    {r.flags.map((f) => (
+                      <div key={f}>
+                        <Chip tone="warn">{f}</Chip>
+                      </div>
+                    ))}
+                    <div className="muted">{r.basis}</div>
+                  </td>
+                  <td>{cell(r.r)}</td>
+                  <td>{cell(r.a)}</td>
+                  <td>{cell(r.c)}</td>
+                  <td>{cell(r.i)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   );

@@ -35,7 +35,11 @@ function readOut(): [string, number][] {
 }
 /** Marks newer than the last sync (plus a minute for the outbox to send): after that the server's list counts. */
 function handedOut(syncedAt: number): Set<string> {
-  return new Set(readOut().filter(([, at]) => at + 60_000 > syncedAt).map(([id]) => id));
+  return new Set(
+    readOut()
+      .filter(([, at]) => at + 60_000 > syncedAt)
+      .map(([id]) => id),
+  );
 }
 function unmark(ids: string[]) {
   try {
@@ -71,7 +75,11 @@ export function HomeParcelPanel({ held, onParcel }: { held: HomeGateHeld; onParc
           {shelf.length} on the shelf{locked.length ? ` · ${locked.length} locked` : ''}
         </span>
       </div>
-      {missing > 0 && <div className="notice" data-tone="warn">{missing} parcel(s) marked missing at the last shift count. The OM has been told.</div>}
+      {missing > 0 && (
+        <div className="notice" data-tone="warn">
+          {missing} parcel(s) marked missing at the last shift count. The OM has been told.
+        </div>
+      )}
       {held.primary && (
         <div className="big-actions">
           <button className="btn btn-primary" data-parcel-open="in" onClick={() => onParcel('in')}>
@@ -167,12 +175,19 @@ function LabelPhoto({ onDone, caption }: { onDone: (p: PhotoInput | null) => voi
   const [has, setHas] = useState(false);
   useEffect(() => {
     if (src.current && view.current) maskInto(view.current, src.current, box);
-    onDone(src.current && box && box.w > 4 && box.h > 4 && view.current ? { image: view.current.toDataURL('image/jpeg', 0.75), ...fix.current, capturedAt: deviceNow(), caption, source: 'in_app_camera' } : null);
+    onDone(
+      src.current && box && box.w > 4 && box.h > 4 && view.current
+        ? { image: view.current.toDataURL('image/jpeg', 0.75), ...fix.current, capturedAt: deviceNow(), caption, source: 'in_app_camera' }
+        : null,
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [box, has]);
   const pos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    return [((e.clientX - r.left) * e.currentTarget.width) / r.width, ((e.clientY - r.top) * e.currentTarget.height) / r.height] as [number, number];
+    return [((e.clientX - r.left) * e.currentTarget.width) / r.width, ((e.clientY - r.top) * e.currentTarget.height) / r.height] as [
+      number,
+      number,
+    ];
   };
   return (
     <div className="field">
@@ -196,13 +211,24 @@ function LabelPhoto({ onDone, caption }: { onDone: (p: PhotoInput | null) => voi
           }}
         />
       </label>
-      {has && <span className="muted small">Drag a box over the unit number and the name. Everything else stays blurred and only this blurred picture is kept.</span>}
+      {has && (
+        <span className="muted small">
+          Drag a box over the unit number and the name. Everything else stays blurred and only this blurred picture is kept.
+        </span>
+      )}
       <canvas
         ref={view}
         data-label-mask
         width={10}
         height={10}
-        style={{ display: has ? 'block' : 'none', width: '100%', maxWidth: 420, touchAction: 'none', border: '1px solid var(--line, #ccc)', borderRadius: 6 }}
+        style={{
+          display: has ? 'block' : 'none',
+          width: '100%',
+          maxWidth: 420,
+          touchAction: 'none',
+          border: '1px solid var(--line, #ccc)',
+          borderRadius: 6,
+        }}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           start.current = pos(e);
@@ -237,7 +263,13 @@ function SlipPhoto({ onDone }: { onDone: (p: PhotoInput | null) => void }) {
           if (!f) return onDone(null);
           const [c, at] = await Promise.all([toCanvas(f, 1200), gps()]);
           setHas(true);
-          onDone({ image: c.toDataURL('image/jpeg', 0.7), ...at, capturedAt: deviceNow(), caption: 'Courier return slip', source: 'in_app_camera' });
+          onDone({
+            image: c.toDataURL('image/jpeg', 0.7),
+            ...at,
+            capturedAt: deviceNow(),
+            caption: 'Courier return slip',
+            source: 'in_app_camera',
+          });
         }}
       />
     </label>
@@ -252,8 +284,22 @@ export function HomeParcelDesk({ mode, held, onDone }: { mode: ParcelMode; held:
   const [pin, setPin] = useState('');
   const act = useAction();
   const pinOk = !!staffNo && pin.length === 4;
-  const title = typeof mode === 'string' ? { in: 'Parcel in', collect: 'Hand over by code', count: 'Shift count', return: 'Back to courier' }[mode] : mode.fix === 'correct' ? 'Reopen a hand-over' : 'Problem with a parcel';
-  const go: Go = (op, body, done = sent) => act.run(() => submit({ kind: 'parcel', op, body: { staffNo, pin, clientRef: newClientRef(), recordedAt: deviceNow(), ...body } as HomeParcelInput }), done);
+  const title =
+    typeof mode === 'string'
+      ? { in: 'Parcel in', collect: 'Hand over by code', count: 'Shift count', return: 'Back to courier' }[mode]
+      : mode.fix === 'correct'
+        ? 'Reopen a hand-over'
+        : 'Problem with a parcel';
+  const go: Go = (op, body, done = sent) =>
+    act.run(
+      () =>
+        submit({
+          kind: 'parcel',
+          op,
+          body: { staffNo, pin, clientRef: newClientRef(), recordedAt: deviceNow(), ...body } as HomeParcelInput,
+        }),
+      done,
+    );
   const shared = { held, pinOk, busy: act.busy, go, onDone };
   return (
     <section className="panel" data-parcel-desk={typeof mode === 'string' ? mode : mode.fix}>
@@ -292,14 +338,25 @@ function ParcelIn({ held, pinOk, busy, go, onDone }: Shared) {
     <>
       <label className="field">
         <span className="label">Unit on the label</span>
-        <input className="input" list="ph-parcel-units" value={unit === PARCEL_UNIT_NOT_KNOWN ? '' : unit} onChange={(e) => setUnit(e.target.value.toUpperCase().trim())} data-parcel-unit />
+        <input
+          className="input"
+          list="ph-parcel-units"
+          value={unit === PARCEL_UNIT_NOT_KNOWN ? '' : unit}
+          onChange={(e) => setUnit(e.target.value.toUpperCase().trim())}
+          data-parcel-unit
+        />
         <datalist id="ph-parcel-units">
           {held.units.map((u) => (
             <option key={u.unitLabel} value={u.unitLabel} />
           ))}
         </datalist>
       </label>
-      <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} aria-pressed={unit === PARCEL_UNIT_NOT_KNOWN} onClick={() => setUnit(PARCEL_UNIT_NOT_KNOWN)}>
+      <button
+        className="btn btn-sm"
+        style={{ alignSelf: 'flex-start' }}
+        aria-pressed={unit === PARCEL_UNIT_NOT_KNOWN}
+        onClick={() => setUnit(PARCEL_UNIT_NOT_KNOWN)}
+      >
         {NOT_KNOWN_LABEL}
       </button>
       {unit && !known && <span className="muted small">Not on the unit list. Check the label, or choose "{NOT_KNOWN_LABEL}".</span>}
@@ -346,7 +403,14 @@ function ParcelIn({ held, pinOk, busy, go, onDone }: Shared) {
               disabled={busy || !pinOk || !shelf || !photo}
               data-parcel-act="shelf"
               onClick={async () => {
-                if (await go('in', { unitLabel: unit, shelf, large, cold, photo }, (x) => (x.sent ? `On shelf ${shelf}. Prima Home sends the resident a code.` : `On shelf ${shelf}. No internet: saved on this device and sent later.`))) onDone();
+                if (
+                  await go('in', { unitLabel: unit, shelf, large, cold, photo }, (x) =>
+                    x.sent
+                      ? `On shelf ${shelf}. Prima Home sends the resident a code.`
+                      : `On shelf ${shelf}. No internet: saved on this device and sent later.`,
+                  )
+                )
+                  onDone();
               }}
             >
               Put on the shelf
@@ -374,7 +438,8 @@ function ParcelCollect({ held, pinOk, busy, go, onDone }: Shared) {
   const check = async () => {
     setMsg(null);
     const withCode = mine.filter((p) => p.code);
-    if (!withCode.length) return setMsg('No code for this unit yet. Ask the resident to wait for the Prima Home message, or call the office.');
+    if (!withCode.length)
+      return setMsg('No code for this unit yet. Ask the resident to wait for the Prima Home message, or call the office.');
     for (const p of withCode) {
       if ((await gateKit.hashPassCode(p.code!.salt, code)) === p.code!.codeHash) {
         wrong.delete(unit);
@@ -415,7 +480,13 @@ function ParcelCollect({ held, pinOk, busy, go, onDone }: Shared) {
           disabled={busy || !pinOk || name.trim().length < 2}
           data-parcel-act="handover"
           onClick={async () => {
-            if (await go('collect', { parcelId: found.id, unitLabel: found.unitLabel, collectedByRole: role, collectedByName: name.trim() }, 'Handed over')) {
+            if (
+              await go(
+                'collect',
+                { parcelId: found.id, unitLabel: found.unitLabel, collectedByRole: role, collectedByName: name.trim() },
+                'Handed over',
+              )
+            ) {
               markHandedOut([found.id, found.intakeId]);
               onDone();
             }
@@ -429,21 +500,44 @@ function ParcelCollect({ held, pinOk, busy, go, onDone }: Shared) {
     <>
       <label className="field">
         <span className="label">Unit</span>
-        <input className="input" list="ph-parcel-collect" value={unit} onChange={(e) => (setUnit(e.target.value.toUpperCase().trim()), setMsg(null))} data-parcel-unit />
+        <input
+          className="input"
+          list="ph-parcel-collect"
+          value={unit}
+          onChange={(e) => (setUnit(e.target.value.toUpperCase().trim()), setMsg(null))}
+          data-parcel-unit
+        />
         <datalist id="ph-parcel-collect">
           {[...new Set(shelf.map((p) => p.unitLabel))].map((u) => (
             <option key={u} value={u} />
           ))}
         </datalist>
       </label>
-      {unit && <span className="muted small">{mine.length ? `${mine.length} parcel(s) for unit ${unit}` : `No parcel on the shelf for unit ${unit}.`}</span>}
+      {unit && (
+        <span className="muted small">
+          {mine.length ? `${mine.length} parcel(s) for unit ${unit}` : `No parcel on the shelf for unit ${unit}.`}
+        </span>
+      )}
       {mine.length > 0 && left > 0 && (
         <>
           <label className="field">
             <span className="label">Resident's 6-digit code</span>
-            <input className="input" inputMode="numeric" autoComplete="off" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} data-parcel-code />
+            <input
+              className="input"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={6}
+              value={code}
+              onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+              data-parcel-code
+            />
           </label>
-          <button className="btn btn-primary" data-parcel-act="check" disabled={busy || !pinOk || code.length !== 6} onClick={() => void check()}>
+          <button
+            className="btn btn-primary"
+            data-parcel-act="check"
+            disabled={busy || !pinOk || code.length !== 6}
+            onClick={() => void check()}
+          >
             Check code
           </button>
         </>
@@ -496,7 +590,11 @@ function ParcelCount({ held, pinOk, busy, go, onDone }: Shared) {
         disabled={busy || !pinOk || !all}
         data-parcel-act="count"
         onClick={async () => {
-          const r = await go('count', { confirmed: shelf.filter((p) => mark[p.id] === 'here').map((p) => p.id), missing: missing.map((p) => p.id) }, missing.length ? `Count saved: ${missing.length} missing, the OM is told` : 'Count saved: all here');
+          const r = await go(
+            'count',
+            { confirmed: shelf.filter((p) => mark[p.id] === 'here').map((p) => p.id), missing: missing.map((p) => p.id) },
+            missing.length ? `Count saved: ${missing.length} missing, the OM is told` : 'Count saved: all here',
+          );
           if (r) onDone();
         }}
       >
@@ -517,7 +615,11 @@ function ParcelReturn({ held, pinOk, busy, go, onDone }: Shared) {
       <div className="list">
         {list.map((p) => (
           <label key={p.id} className="list-item check">
-            <input type="checkbox" checked={pick.includes(p.id)} onChange={(e) => setPick(e.target.checked ? [...pick, p.id] : pick.filter((x) => x !== p.id))} />
+            <input
+              type="checkbox"
+              checked={pick.includes(p.id)}
+              onChange={(e) => setPick(e.target.checked ? [...pick, p.id] : pick.filter((x) => x !== p.id))}
+            />
             <span>
               {p.shelf} · unit {unitText(p.unitLabel)} · in {hhmm(p.receivedAt)}
               {p.status === 'locked' ? ' · locked' : ''}
@@ -556,7 +658,9 @@ function ParcelFix({ pinOk, busy, go, onDone, fix, parcel }: Shared & { fix: 'co
         Unit {unitText(parcel.unitLabel)} · shelf {parcel.shelf} · in {hhmm(parcel.receivedAt)}
       </span>
       <label className="field">
-        <span className="label">{fix === 'correct' ? 'What went wrong with the hand-over' : 'What is wrong (damaged, wrong unit, opened...)'}</span>
+        <span className="label">
+          {fix === 'correct' ? 'What went wrong with the hand-over' : 'What is wrong (damaged, wrong unit, opened...)'}
+        </span>
         <input className="input" value={note} onChange={(e) => setNote(e.target.value)} data-parcel-note />
       </label>
       <button
@@ -564,7 +668,13 @@ function ParcelFix({ pinOk, busy, go, onDone, fix, parcel }: Shared & { fix: 'co
         disabled={busy || !pinOk || note.trim().length < 5}
         data-parcel-act="fix"
         onClick={async () => {
-          if (await go(fix, { parcelId: parcel.id, unitLabel: parcel.unitLabel, note: note.trim() }, fix === 'correct' ? 'Hand-over reopened: the parcel is back on the shelf' : 'Problem recorded for the OM')) {
+          if (
+            await go(
+              fix,
+              { parcelId: parcel.id, unitLabel: parcel.unitLabel, note: note.trim() },
+              fix === 'correct' ? 'Hand-over reopened: the parcel is back on the shelf' : 'Problem recorded for the OM',
+            )
+          ) {
             if (fix === 'correct') unmark([parcel.id, parcel.intakeId]);
             onDone();
           }

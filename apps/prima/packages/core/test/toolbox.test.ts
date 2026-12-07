@@ -18,7 +18,18 @@ function fresh() {
   const svc = new PrimaService(store, () => clock.now);
   const act = async (uid: string, op: string, i: Record<string, unknown>) => svc.toolboxAct(await svc.user(uid), op, i);
   const meet = async (start: string, seriesKey = 'co-office:co-sasa', uid = 'u-cm-sasa', attendeeIds: string[] = []) =>
-    svc.scheduleMeeting(await svc.user(uid), { companyId: null, kind: 'toolbox', title: 'Toolbox (test)', start: myt(start, '09:00'), end: myt(start, '10:00'), location: 'HQ', attendees: [], agenda: 'Standard', seriesKey, attendeeIds });
+    svc.scheduleMeeting(await svc.user(uid), {
+      companyId: null,
+      kind: 'toolbox',
+      title: 'Toolbox (test)',
+      start: myt(start, '09:00'),
+      end: myt(start, '10:00'),
+      location: 'HQ',
+      attendees: [],
+      agenda: 'Standard',
+      seriesKey,
+      attendeeIds,
+    });
   return { ds, svc, act, meet, clock };
 }
 const allTicks = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 'nochange']));
@@ -26,7 +37,11 @@ const allTicks = (keys: string[]) => Object.fromEntries(keys.map((k) => [k, 'noc
 describe('Part X toolbox meetings', () => {
   it('X1/X2: the standing company and department toolbox use kind toolbox, the new checklist and the standard agenda', async () => {
     const { svc, meet, act } = fresh();
-    expect(defaultMeetingPrep('toolbox').map((p) => p.label).slice(-3)).toEqual(['Status pack built (Bina pek status)', 'Open lines from the last meeting listed', 'Attendance confirmed']);
+    expect(
+      defaultMeetingPrep('toolbox')
+        .map((p) => p.label)
+        .slice(-3),
+    ).toEqual(['Status pack built (Bina pek status)', 'Open lines from the last meeting listed', 'Attendance confirmed']);
     expect(defaultMeetingPrep('toolbox').some((p) => /Safety topic/.test(p.label))).toBe(false);
     const m = await meet('2026-11-17');
     expect(m.kind).toBe('toolbox');
@@ -36,7 +51,12 @@ describe('Part X toolbox meetings', () => {
     const plan = (await svc.meetings(await svc.user('u-it-mgr'))).plan.find((p) => p.seriesKey === 'dept-toolbox:it')!;
     expect(plan.kind).toBe('toolbox');
     // Central Admin may not drop a standard section; a company may add its own but not drop one.
-    await expect(act('u-dcos', 'setSetting', { reason: 'test change', agenda: { company: RULES.toolbox.value.agenda.company.filter((x) => x.key !== 'f') } })).rejects.toThrow(/cannot be dropped: f/);
+    await expect(
+      act('u-dcos', 'setSetting', {
+        reason: 'test change',
+        agenda: { company: RULES.toolbox.value.agenda.company.filter((x) => x.key !== 'f') },
+      }),
+    ).rejects.toThrow(/cannot be dropped: f/);
     await expect(act('u-cm-sasa', 'addSection', { scope: 'co:co-sasa', drop: 'f', title: 'x' })).rejects.toThrow(/cannot be dropped/);
     await act('u-cm-sasa', 'addSection', { scope: 'co:co-sasa', title: 'Projek khas (test)' });
     expect(((await act('u-ae-sasa', 'view', { meetingId: m.id })) as { agenda: { key: string }[] }).agenda.at(-1)!.key).toBe('x1');
@@ -50,12 +70,29 @@ describe('Part X toolbox meetings', () => {
     const acc = ds.clientAccounts.find((a) => a.companyId === 'co-sasa')!;
     acc.startedOn = '2026-01-01';
     acc.invoices = [{ period: '2026-02', amount: 10000, at: NOW, by: 'x', hand: null, email: null, portal: null }];
-    await act('u-fd', 'receipt', { companyId: 'co-sasa', accountId: acc.id, period: '2026-02', amount: 9000, deductions: [{ kind: 'factoring', amount: 500 }] });
-    await expect(act('u-cm-sasa', 'receipt', { companyId: 'co-sasa', accountId: acc.id, period: '2026-02', amount: 1 })).rejects.toBeInstanceOf(AccessDenied);
-    await act('u-fd', 'personal', { companyId: 'co-sasa', what: 'Pinjaman kenderaan', name: 'Director A (test)', amount: 1200, paidOn: '2026-11-05' });
+    await act('u-fd', 'receipt', {
+      companyId: 'co-sasa',
+      accountId: acc.id,
+      period: '2026-02',
+      amount: 9000,
+      deductions: [{ kind: 'factoring', amount: 500 }],
+    });
+    await expect(
+      act('u-cm-sasa', 'receipt', { companyId: 'co-sasa', accountId: acc.id, period: '2026-02', amount: 1 }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await act('u-fd', 'personal', {
+      companyId: 'co-sasa',
+      what: 'Pinjaman kenderaan',
+      name: 'Director A (test)',
+      amount: 1200,
+      paidOn: '2026-11-05',
+    });
     await act('u-fd', 'personal', { companyId: 'co-sasa', what: 'Zakat', name: 'Director A (test)', amount: 300 });
     await act('u-ae-sasa', 'build', { meetingId: m.id });
-    const v = (await act('u-ae-sasa', 'view', { meetingId: m.id })) as { pack: Record<string, { text: string; source: string; red?: boolean }[]>; packAt: string };
+    const v = (await act('u-ae-sasa', 'view', { meetingId: m.id })) as {
+      pack: Record<string, { text: string; source: string; red?: boolean }[]>;
+      packAt: string;
+    };
     expect(v.packAt).toBe(NOW);
     expect(v.pack.d.some((l) => l.text.includes('Jan: belum invois') && l.red)).toBe(true);
     expect(v.pack.d.some((l) => /Feb: RM10000 diterima RM9000 potongan RM500 baki RM500/.test(l.text))).toBe(true);
@@ -81,9 +118,20 @@ describe('Part X toolbox meetings', () => {
     const keys = RULES.toolbox.value.agenda.company.map((x) => x.key);
     clock.now = myt('2026-11-03', '11:00');
     await act('u-ae-sasa', 'build', { meetingId: m1.id });
-    const line = (await act('u-ae-sasa', 'line', { scope: 'co:co-sasa', section: 'b', matter: 'Cawangan Kedah perlu alamat baharu (test)', status: 'dalam_proses', ownerId: 'u-ae-sasa', target: '2026-11-30' })) as { id: string };
+    const line = (await act('u-ae-sasa', 'line', {
+      scope: 'co:co-sasa',
+      section: 'b',
+      matter: 'Cawangan Kedah perlu alamat baharu (test)',
+      status: 'dalam_proses',
+      ownerId: 'u-ae-sasa',
+      target: '2026-11-30',
+    })) as { id: string };
     await expect(act('u-ae-sasa', 'submit', { meetingId: m1.id })).rejects.toThrow(/tiada perubahan/);
-    await act('u-ae-sasa', 'draft', { meetingId: m1.id, text: 'Minit mesyuarat toolbox pertama (test). Semua seksyen dibincang.', ticks: allTicks(keys) });
+    await act('u-ae-sasa', 'draft', {
+      meetingId: m1.id,
+      text: 'Minit mesyuarat toolbox pertama (test). Semua seksyen dibincang.',
+      ticks: allTicks(keys),
+    });
     await act('u-ae-sasa', 'submit', { meetingId: m1.id });
     // The preparer cannot verify; the company manager cannot while a director attended; a comment is required.
     await expect(act('u-ae-sasa', 'verify', { meetingId: m1.id, comment: 'ok fine' })).rejects.toThrow(/someone else/);
@@ -98,11 +146,19 @@ describe('Part X toolbox meetings', () => {
     const m2 = await meet('2026-11-17');
     clock.now = myt('2026-11-17', '11:00');
     await act('u-ae-sasa', 'build', { meetingId: m2.id });
-    let v = (await act('u-ae-sasa', 'view', { meetingId: m2.id })) as { lines: { id: string; stale: number }[]; bil: string; pack: Record<string, { text: string }[]> };
+    let v = (await act('u-ae-sasa', 'view', { meetingId: m2.id })) as {
+      lines: { id: string; stale: number }[];
+      bil: string;
+      pack: Record<string, { text: string }[]>;
+    };
     expect(v.bil).toBe('Bil 2/2026');
     expect(v.lines.find((l) => l.id === line.id)!.stale).toBe(1);
     expect(v.pack.b.some((l) => l.text.includes('Cawangan Kedah'))).toBe(true);
-    await act('u-ae-sasa', 'draft', { meetingId: m2.id, text: 'Minit mesyuarat toolbox pertama (test). Semua seksyen dibincang.', ticks: allTicks(keys) });
+    await act('u-ae-sasa', 'draft', {
+      meetingId: m2.id,
+      text: 'Minit mesyuarat toolbox pertama (test). Semua seksyen dibincang.',
+      ticks: allTicks(keys),
+    });
     await expect(act('u-ae-sasa', 'submit', { meetingId: m2.id })).rejects.toThrow(/Sama seperti mesyuarat lepas/);
     await act('u-ae-sasa', 'line', { scope: 'co:co-sasa', id: line.id, status: 'selesai', note: 'Alamat baharu diperoleh (test)' });
     await act('u-ae-sasa', 'draft', { meetingId: m2.id, text: 'Minit kedua (test): cawangan Kedah selesai pada 2026-12-01.' });
@@ -131,12 +187,43 @@ describe('Part X toolbox meetings', () => {
 
   it('X8: registers stay behind the company wall and never hold an IC number; one chosen branch per zone', async () => {
     const { act } = fresh();
-    await act('u-ae-sasa', 'branch', { companyId: 'co-sasa', state: 'Kedah', zone: 'Utara', kdnStatus: 'lulus', vault: true, chosen: true, chosenOn: '2026-10-01', chosenReason: 'Employer choice (test)' });
-    await expect(act('u-ae-sasa', 'branch', { companyId: 'co-sasa', state: 'Perlis', zone: 'Utara', kdnStatus: 'lulus', chosen: true, chosenOn: '2026-10-01', chosenReason: 'x choice' })).rejects.toThrow(/already has a chosen branch/);
-    await expect(act('u-ae-sasa', 'nominee', { companyId: 'co-sasa', name: 'Nominee 800101-01-1234', position: 'Pengarah', addedOn: '2026-01-01' })).rejects.toThrow(/IC number/);
+    await act('u-ae-sasa', 'branch', {
+      companyId: 'co-sasa',
+      state: 'Kedah',
+      zone: 'Utara',
+      kdnStatus: 'lulus',
+      vault: true,
+      chosen: true,
+      chosenOn: '2026-10-01',
+      chosenReason: 'Employer choice (test)',
+    });
+    await expect(
+      act('u-ae-sasa', 'branch', {
+        companyId: 'co-sasa',
+        state: 'Perlis',
+        zone: 'Utara',
+        kdnStatus: 'lulus',
+        chosen: true,
+        chosenOn: '2026-10-01',
+        chosenReason: 'x choice',
+      }),
+    ).rejects.toThrow(/already has a chosen branch/);
+    await expect(
+      act('u-ae-sasa', 'nominee', { companyId: 'co-sasa', name: 'Nominee 800101-01-1234', position: 'Pengarah', addedOn: '2026-01-01' }),
+    ).rejects.toThrow(/IC number/);
     await act('u-ae-sasa', 'nominee', { companyId: 'co-sasa', name: 'Nominee A (test)', position: 'Pengarah', addedOn: '2026-01-01' });
-    await act('u-ae-sasa', 'pgm', { companyId: 'co-sasa', contractRef: 'KPM-1 (test)', pgmYear: 2025, zone: 'Utara', approvedOn: '2026-03-01', approvedAmount: 5000, receivedAmount: 2000 });
-    await expect(act('u-cm-arsh', 'branch', { companyId: 'co-sasa', state: 'Johor', kdnStatus: 'lulus' })).rejects.toBeInstanceOf(AccessDenied);
+    await act('u-ae-sasa', 'pgm', {
+      companyId: 'co-sasa',
+      contractRef: 'KPM-1 (test)',
+      pgmYear: 2025,
+      zone: 'Utara',
+      approvedOn: '2026-03-01',
+      approvedAmount: 5000,
+      receivedAmount: 2000,
+    });
+    await expect(act('u-cm-arsh', 'branch', { companyId: 'co-sasa', state: 'Johor', kdnStatus: 'lulus' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
     const regs = (await act('u-cm-sasa', 'registers', { companyId: 'co-sasa' })) as { kind: string }[];
     expect(regs.map((r) => r.kind).sort()).toEqual(['branch', 'nominee', 'pgm']);
     await expect(act('u-cm-arsh', 'registers', { companyId: 'co-sasa' })).rejects.toBeInstanceOf(AccessDenied);
@@ -151,10 +238,18 @@ describe('Part X toolbox meetings', () => {
     expect(ceo.rows.find((r) => r.scope === 'co:co-sasa')!.directorMissed).toBe(true);
     const cm = (await act('u-cm-sasa', 'board', {})) as { rows: { scope: string }[] };
     expect(cm.rows.map((r) => r.scope)).toEqual(['co:co-sasa']);
-    await expect(act('u-cm-sasa', 'rotation', { scope: 'co:co-sasa', directorId: 'u-coo', reason: 'rotation' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(act('u-dcos', 'rotation', { scope: 'co:co-sasa', directorId: 'u-cm-sasa', reason: 'rotation' })).rejects.toThrow(/central management director/);
+    await expect(act('u-cm-sasa', 'rotation', { scope: 'co:co-sasa', directorId: 'u-coo', reason: 'rotation' })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
+    await expect(act('u-dcos', 'rotation', { scope: 'co:co-sasa', directorId: 'u-cm-sasa', reason: 'rotation' })).rejects.toThrow(
+      /central management director/,
+    );
     await act('u-dcos', 'rotation', { scope: 'co:co-sasa', directorId: 'u-coo', reason: 'Nov-Dec rotation (test)' });
-    expect(((await act('u-fauzan', 'board', {})) as { rows: { scope: string; director: string | null }[] }).rows.find((r) => r.scope === 'co:co-sasa')!.director).toBeTruthy();
+    expect(
+      ((await act('u-fauzan', 'board', {})) as { rows: { scope: string; director: string | null }[] }).rows.find(
+        (r) => r.scope === 'co:co-sasa',
+      )!.director,
+    ).toBeTruthy();
     const home = await svc.toolbox.homeItems(await svc.user('u-fauzan'));
     expect(home.some((h) => /Lawatan pengarah pusat: tiada/.test(h.title))).toBe(true);
   });
@@ -175,11 +270,21 @@ describe('Part X toolbox meetings', () => {
 
   it('X19: the OM records a site talk with a stamped photo; sites without one this month are due', async () => {
     const { ds, act } = fresh();
-    const site = ds.sites.find((x) => x.companyId === 'co-sasa' && (x.state ?? ds.branches.find((b) => b.id === x.branchId)?.state) === 'Selangor')!;
+    const site = ds.sites.find(
+      (x) => x.companyId === 'co-sasa' && (x.state ?? ds.branches.find((b) => b.id === x.branchId)?.state) === 'Selangor',
+    )!;
     const photo = { kind: 'photo', image: png(1), lat: site.lat, lng: site.lng, accuracyM: 8 };
     await expect(act('u-om-klang', 'siteTalk', { siteId: site.id, safety: 'Kebakaran (test)', headcount: 4 })).rejects.toThrow(/photo/);
-    await expect(act('u-cm-sasa', 'siteTalk', { siteId: site.id, safety: 'x test', headcount: 4, photos: [photo] })).rejects.toBeInstanceOf(AccessDenied);
-    await act('u-om-klang', 'siteTalk', { siteId: site.id, safety: 'Kebakaran (test)', ops: ['Post orders (test)'], headcount: 4, photos: [photo] });
+    await expect(act('u-cm-sasa', 'siteTalk', { siteId: site.id, safety: 'x test', headcount: 4, photos: [photo] })).rejects.toBeInstanceOf(
+      AccessDenied,
+    );
+    await act('u-om-klang', 'siteTalk', {
+      siteId: site.id,
+      safety: 'Kebakaran (test)',
+      ops: ['Post orders (test)'],
+      headcount: 4,
+      photos: [photo],
+    });
     const list = (await act('u-om-klang', 'siteTalks', {})) as { rows: { siteId: string; due: boolean }[] };
     expect(list.rows.find((r) => r.siteId === site.id)!.due).toBe(false);
     expect(list.rows.some((r) => r.due)).toBe(true);

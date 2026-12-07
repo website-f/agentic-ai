@@ -1,6 +1,16 @@
 import { Select } from '../SearchSelect';
 import { useMemo, useState } from 'react';
-import { ArrowLeftIcon, ArrowRightIcon, BriefcaseIcon, BuildingsIcon, CheckCircleIcon, QuestionIcon, TrayIcon, UsersThreeIcon, WarningIcon } from '@phosphor-icons/react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  BriefcaseIcon,
+  BuildingsIcon,
+  CheckCircleIcon,
+  QuestionIcon,
+  TrayIcon,
+  UsersThreeIcon,
+  WarningIcon,
+} from '@phosphor-icons/react';
 import type { HomeLink, OfficeGuideRole } from '@prima/core';
 import { OFFICE_GUIDE_VERSION, officeGuideFor } from '@prima/core';
 import { useLang } from '../i18n';
@@ -62,17 +72,35 @@ const OFFICE_COLUMNS: DtColumn<OfficeRow>[] = [
     ),
     phone: 'title',
   },
-  { id: 'state', label: 'Office', value: (r) => officeState(r.tone), translate: true, render: (r) => <Chip tone={r.tone}>{officeState(r.tone)}</Chip> },
+  {
+    id: 'state',
+    label: 'Office',
+    value: (r) => officeState(r.tone),
+    translate: true,
+    render: (r) => <Chip tone={r.tone}>{officeState(r.tone)}</Chip>,
+  },
   {
     id: 'heads',
     label: 'Head',
     value: (r) => r.heads.map((h) => h.name).join(', '),
-    render: (r) => (r.heads.length ? r.heads.map((h) => <Person key={h.name} name={h.name} sub={h.job} size={26} />) : <span className="muted small">No head entered</span>),
+    render: (r) =>
+      r.heads.length ? (
+        r.heads.map((h) => <Person key={h.name} name={h.name} sub={h.job} size={26} />)
+      ) : (
+        <span className="muted small">No head entered</span>
+      ),
     phone: 'sub',
     hideBelow: 1100,
   },
   { id: 'execs', label: 'Executives', value: (r) => r.execCount, sort: 'number' },
-  { id: 'desks', label: 'Desks shared out', value: (r) => (r.unassigned === null ? null : r.desksAssigned), sort: 'number', render: (r) => (r.unassigned === null ? '–' : `${r.desksAssigned} of ${r.desksTotal}`), hideBelow: 1200 },
+  {
+    id: 'desks',
+    label: 'Desks shared out',
+    value: (r) => (r.unassigned === null ? null : r.desksAssigned),
+    sort: 'number',
+    render: (r) => (r.unassigned === null ? '–' : `${r.desksAssigned} of ${r.desksTotal}`),
+    hideBelow: 1200,
+  },
   {
     id: 'open',
     label: 'Open work',
@@ -84,13 +112,40 @@ const OFFICE_COLUMNS: DtColumn<OfficeRow>[] = [
       </Chip>
     ),
   },
-  { id: 'kdn', label: 'KDN licence', value: (r) => KDN_LABEL[r.kdnLicence][1], translate: true, render: (r) => <Chip tone={KDN_LABEL[r.kdnLicence][0]}>{KDN_LABEL[r.kdnLicence][1]}</Chip>, hideBelow: 1280 },
-  { id: 'notes', label: 'To fix', value: (r) => r.findings.map((f) => f.message).join(' '), sort: false, render: (r) => <span className="small">{r.findings.map((f) => f.message).join(' ') || '–'}</span>, hideBelow: 1500 },
+  {
+    id: 'kdn',
+    label: 'KDN licence',
+    value: (r) => KDN_LABEL[r.kdnLicence][1],
+    translate: true,
+    render: (r) => <Chip tone={KDN_LABEL[r.kdnLicence][0]}>{KDN_LABEL[r.kdnLicence][1]}</Chip>,
+    hideBelow: 1280,
+  },
+  {
+    id: 'notes',
+    label: 'To fix',
+    value: (r) => r.findings.map((f) => f.message).join(' '),
+    sort: false,
+    render: (r) => <span className="small">{r.findings.map((f) => f.message).join(' ') || '–'}</span>,
+    hideBelow: 1500,
+  },
 ];
 const OFFICE_FILTERS: DtFilter<OfficeRow>[] = [
   { id: 'state', label: 'Office', value: (r) => r.tone, optionLabel: (t) => officeState(t as Tone) },
-  { id: 'kdn', label: 'KDN licence', value: (r) => r.kdnLicence, optionLabel: (k) => KDN_LABEL[k as CompanyOffice['kdnLicence']]?.[1] ?? k },
-  { id: 'pilot', label: 'Pilot', value: (r) => (r.company.isPilot ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Pilot companies' }, { value: 'no', label: 'Not in the pilot' }] },
+  {
+    id: 'kdn',
+    label: 'KDN licence',
+    value: (r) => r.kdnLicence,
+    optionLabel: (k) => KDN_LABEL[k as CompanyOffice['kdnLicence']]?.[1] ?? k,
+  },
+  {
+    id: 'pilot',
+    label: 'Pilot',
+    value: (r) => (r.company.isPilot ? 'yes' : 'no'),
+    options: [
+      { value: 'yes', label: 'Pilot companies' },
+      { value: 'no', label: 'Not in the pilot' },
+    ],
+  },
 ];
 
 const WORK_COLUMNS: DtColumn<WorkRow>[] = [
@@ -115,7 +170,16 @@ const QUEUE_COLUMNS: DtColumn<QueueRow>[] = [
   { id: 'tag', label: 'Status', value: (q) => q.tag, translate: true, render: (q) => <Chip tone={q.tone}>{q.tag}</Chip> },
 ];
 const QUEUE_FILTERS: DtFilter<QueueRow>[] = [
-  { id: 'whose', label: 'Whose work', value: (q) => (q.mine ? 'mine' : 'others'), options: [{ value: 'mine', label: 'Show only mine' }, { value: 'others', label: 'Other people' }], allLabel: 'The whole office' },
+  {
+    id: 'whose',
+    label: 'Whose work',
+    value: (q) => (q.mine ? 'mine' : 'others'),
+    options: [
+      { value: 'mine', label: 'Show only mine' },
+      { value: 'others', label: 'Other people' },
+    ],
+    allLabel: 'The whole office',
+  },
   { id: 'desk', label: 'Desk', value: (q) => q.deskLabel },
   { id: 'tag', label: 'Status', value: (q) => q.tag },
 ];
@@ -155,8 +219,8 @@ function AllOffices({ open }: { open: (id: string) => void }) {
         title="Company offices"
         sub={
           <>
-            {officeRule(data.rule)} All offices in one place: staffing, desk cover and every company's open work. Each company still acts on its own work; totals
-            are a management view, not combined company records.
+            {officeRule(data.rule)} All offices in one place: staffing, desk cover and every company's open work. Each company still acts on
+            its own work; totals are a management view, not combined company records.
           </>
         }
         actions={<SopHelp id="board-office-desks" />}
@@ -230,7 +294,10 @@ function AllOffices({ open }: { open: (id: string) => void }) {
           rows={workRows}
           rowKey={(w) => w.key}
           columns={WORK_COLUMNS}
-          filters={[{ ...WORK_FILTERS[0], optionLabel: (d) => data.byDesk.find((x) => x.desk === d)?.label ?? d }, ...WORK_FILTERS.slice(1)]}
+          filters={[
+            { ...WORK_FILTERS[0], optionLabel: (d) => data.byDesk.find((x) => x.desk === d)?.label ?? d },
+            ...WORK_FILTERS.slice(1),
+          ]}
           onRowClick={goWork}
           rowTone={(w) => (w.tone === 'crit' ? 'crit' : w.tone === 'warn' ? 'warn' : undefined)}
           empty={<Empty title="Nothing waiting." />}
@@ -244,11 +311,16 @@ function AllOffices({ open }: { open: (id: string) => void }) {
 }
 
 /**
- * Chief of Staff (Fauzan, 3 Nov 2026: "cos will set") and the CEO: a company without a licence, or without enough work of its own, can be run by another
+ * Chief of Staff or Deputy (Fauzan, 3 Nov 2026: "cos will set"; 7 Dec 2026: "Let cos or dcos also set this") and the CEO: a company without a licence, or without enough work of its own, can be run by another
  * company's office. Its head then manages and monitors it and can give its desks to their own executives. One level only;
  * a reason is required and every change is audited. The server checks all of this again.
  */
-function RunByForm({ rows }: { rows: CompanyOffices['rows'] }) {
+export type RunByRow = {
+  company: { id: string; name: string };
+  runBy: { id: string; name: string } | null;
+  runs: { id: string; name: string }[];
+};
+export function RunByForm({ rows, onDone }: { rows: RunByRow[]; onDone?: () => void }) {
   const act = useAction();
   const [companyId, setCompanyId] = useState('');
   const [runBy, setRunBy] = useState('');
@@ -265,6 +337,7 @@ function RunByForm({ rows }: { rows: CompanyOffices['rows'] }) {
       setReason('');
       setCompanyId('');
       setRunBy('');
+      onDone?.();
     }
   };
   return (
@@ -369,8 +442,8 @@ function OneOffice({ companyId, back }: { companyId: string; back?: () => void }
         title={`${data.company.name} office`}
         sub={
           <>
-            {officeRule(data.rule)} {data.role === 'head' ? 'You share' : 'The Company Manager or GM shares'} the work out by desk. Each desk has an owner and a
-            backup, so the work moves to the backup when the owner is on leave.
+            {officeRule(data.rule)} {data.role === 'head' ? 'You share' : 'The Company Manager or GM shares'} the work out by desk. Each
+            desk has an owner and a backup, so the work moves to the backup when the owner is on leave.
           </>
         }
         actions={
@@ -398,8 +471,8 @@ function OneOffice({ companyId, back }: { companyId: string; back?: () => void }
       />
       {data.runBy && (
         <div className="notice" data-tone="info">
-          Run by the {data.runBy.name} office: its {data.role === 'head' ? 'head (you)' : 'Company Manager or GM'} leads this office, and its executives can
-          hold desks here. {KDN_LABEL[data.kdnLicence][1]}.
+          Run by the {data.runBy.name} office: its {data.role === 'head' ? 'head (you)' : 'Company Manager or GM'} leads this office, and
+          its executives can hold desks here. {KDN_LABEL[data.kdnLicence][1]}.
         </div>
       )}
       {!data.ready && (
@@ -451,10 +524,7 @@ function OneOffice({ companyId, back }: { companyId: string; back?: () => void }
       )}
 
       <div className="ld-main-side">
-        <Card
-          title={data.role === 'exec' ? 'Work' : 'Office work by desk'}
-          flush
-        >
+        <Card title={data.role === 'exec' ? 'Work' : 'Office work by desk'} flush>
           <DataTable
             label={data.role === 'exec' ? 'Work' : 'Office work by desk'}
             stateKey={`board.office.queue.${data.role === 'exec' ? 'exec' : 'head'}`}
@@ -483,7 +553,11 @@ function OneOffice({ companyId, back }: { companyId: string; back?: () => void }
                       <Chip tone={t.open ? 'warn' : 'ok'}>{t.open} open</Chip>
                     </span>
                     <span className="ld-row-meta ld-row-full">
-                      {t.desks.length ? `Owns: ${t.desks.join(', ')}` : t.job === 'Executive' ? 'No desk yet' : 'Approvals, arms and anything not shared out'}
+                      {t.desks.length
+                        ? `Owns: ${t.desks.join(', ')}`
+                        : t.job === 'Executive'
+                          ? 'No desk yet'
+                          : 'Approvals, arms and anything not shared out'}
                       {t.backupFor.length > 0 && ` · Backup for: ${t.backupFor.join(', ')}`}
                     </span>
                   </li>
@@ -607,7 +681,8 @@ function DeskForm({ office, onDone }: { office: CompanyOffice; onDone: () => voi
     <div className="ld-deskform">
       {office.suggested && (
         <p className="notice" data-tone="info">
-          Filled with a fair first split: desks go round the executives, and each backup is the next person along. Change anything before saving.
+          Filled with a fair first split: desks go round the executives, and each backup is the next person along. Change anything before
+          saving.
         </p>
       )}
       <ul className="ld-deskform-rows">
@@ -646,7 +721,13 @@ function DeskForm({ office, onDone }: { office: CompanyOffice; onDone: () => voi
       </ul>
       <label className="field">
         <span className="label">Note (optional)</span>
-        <input className="input" value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="For example: new executive joined" />
+        <input
+          className="input"
+          value={note}
+          maxLength={300}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="For example: new executive joined"
+        />
       </label>
       {act.error && (
         <div className="notice" data-tone="crit">
@@ -703,7 +784,12 @@ function OfficeGuide({ role }: { role: OfficeGuideRole | null }) {
       <ul className="ld-guide">
         {cards.map((c) => (
           <li key={c.id}>
-            <button type="button" className="ld-guide-toggle" aria-expanded={openId === c.id} onClick={() => setOpenId(openId === c.id ? null : c.id)}>
+            <button
+              type="button"
+              className="ld-guide-toggle"
+              aria-expanded={openId === c.id}
+              onClick={() => setOpenId(openId === c.id ? null : c.id)}
+            >
               <T v={c.title} />
             </button>
             {openId === c.id && (
@@ -721,7 +807,8 @@ function OfficeGuide({ role }: { role: OfficeGuideRole | null }) {
                   <ul>
                     {c.fields.map((f) => (
                       <li key={f.key}>
-                        <strong>{f.label}</strong> {f.required ? L('(wajib)', '(needed)') : L('(pilihan)', '(optional)')}: <T v={f.format} />{' '}
+                        <strong>{f.label}</strong> {f.required ? L('(wajib)', '(needed)') : L('(pilihan)', '(optional)')}:{' '}
+                        <T v={f.format} />{' '}
                         <span className="muted">
                           {L('Contoh (rekaan)', 'Example (made up)')}: {f.example}
                         </span>

@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { AccessDenied, BadRequest, HR_GUIDE_CARDS, NotFound, HR_GUIDE_CHECKED_AGAINST, MemoryStore, PrimaService, RECORD_KINDS, generateDataset, hasOwnStaffRecord, hrGuideCardsFor } from '../src';
+import {
+  AccessDenied,
+  BadRequest,
+  HR_GUIDE_CARDS,
+  NotFound,
+  HR_GUIDE_CHECKED_AGAINST,
+  MemoryStore,
+  PrimaService,
+  RECORD_KINDS,
+  generateDataset,
+  hasOwnStaffRecord,
+  hrGuideCardsFor,
+} from '../src';
 
 const TODAY = '2026-11-02';
 const NOW = '2026-11-02T02:00:00.000Z';
@@ -17,7 +29,16 @@ describe('HR guide cards in the shared guide-card shape (Arisha review, section 
   it('every card has BM and English, says what is entered once, names a desk (never a person) and the method checked', () => {
     expect(HR_GUIDE_CARDS.length).toBe(15);
     for (const c of HR_GUIDE_CARDS) {
-      const texts = [c.title, c.purpose, c.who, c.screen.action, c.enteredOnce, ...Object.values(c.steps), ...c.sources.map((s) => s.what), ...c.notVerified];
+      const texts = [
+        c.title,
+        c.purpose,
+        c.who,
+        c.screen.action,
+        c.enteredOnce,
+        ...Object.values(c.steps),
+        ...c.sources.map((s) => s.what),
+        ...c.notVerified,
+      ];
       for (const x of texts) {
         expect(x.bm.trim(), c.id).not.toBe('');
         expect(x.en.trim(), c.id).not.toBe('');
@@ -54,8 +75,19 @@ describe('HR guide cards in the shared guide-card shape (Arisha review, section 
     expect(ids(ceo)).toContain('hr.hr-case');
     expect(ids(feed)).toEqual([]);
     // The server agrees: someone without the filing or overtime card is refused by the action itself.
-    await expect(svc.recordHrFiling(cm, { kind: 'CP22' as never, companyId: cm.companyIds[0], personId: null, period: '2026-11', ref: 'TEST-1', filedOn: TODAY })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.setStaffOvertime(staff, { enabled: true, normal: 1.5, restDay: 2, publicHoliday: 3, personIds: [], comment: 'test only' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.recordHrFiling(cm, {
+        kind: 'CP22' as never,
+        companyId: cm.companyIds[0],
+        personId: null,
+        period: '2026-11',
+        ref: 'TEST-1',
+        filedOn: TODAY,
+      }),
+    ).rejects.toBeInstanceOf(AccessDenied);
+    await expect(
+      svc.setStaffOvertime(staff, { enabled: true, normal: 1.5, restDay: 2, publicHoliday: 3, personIds: [], comment: 'test only' }),
+    ).rejects.toBeInstanceOf(AccessDenied);
   });
 });
 
@@ -79,14 +111,29 @@ describe('Arisha review at 5a1eeb8 (3 Nov 2026)', () => {
     const other = ds.users.find((u) => u.department === 'it' && u.personId && u.id !== me.id)!;
     const hr = ds.users.find((u) => u.id === 'u-pwvsb-hr')!;
     const doc = { kind: 'document' as const, name: 'mc-test.pdf', data: 'data:application/pdf;base64,JVBERi0xLjQK' };
-    const mc = { kind: 'SICK' as const, from: TODAY, to: TODAY, reason: 'Demam (sintetik)', illness: 'Demam', clinic: 'Klinik Ujian', mcNo: 'KU-0001' };
+    const mc = {
+      kind: 'SICK' as const,
+      from: TODAY,
+      to: TODAY,
+      reason: 'Demam (sintetik)',
+      illness: 'Demam',
+      clinic: 'Klinik Ujian',
+      mcNo: 'KU-0001',
+    };
     const first = (await svc.requestLeave(me, { personId: me.personId!, ...mc, proof: [doc] })) as { id: string; proofIds: string[] };
     // Pending: nothing to correct yet.
     await expect(svc.requestLeave(me, { personId: me.personId!, ...mc, correctsId: first.id })).rejects.toBeInstanceOf(BadRequest);
     await svc.decideLeave(hr, first.id, false, 'Tarikh salah (synthetic)');
     // Someone else cannot carry this MC into their own request.
     await expect(svc.requestLeave(other, { personId: other.personId!, ...mc, correctsId: first.id })).rejects.toBeInstanceOf(NotFound);
-    const again = (await svc.requestLeave(me, { personId: me.personId!, ...mc, correctsId: first.id })) as { id: string; proofIds: string[]; mcNo: string; clinic: string; illness: string; correctsId: string };
+    const again = (await svc.requestLeave(me, { personId: me.personId!, ...mc, correctsId: first.id })) as {
+      id: string;
+      proofIds: string[];
+      mcNo: string;
+      clinic: string;
+      illness: string;
+      correctsId: string;
+    };
     expect(again.proofIds).toEqual(first.proofIds);
     expect([again.mcNo, again.clinic, again.illness, again.correctsId]).toEqual(['KU-0001', 'Klinik Ujian', 'Demam', first.id]);
     // Only once: a second correction of the same refusal is refused.

@@ -30,9 +30,23 @@ const SYSTEM =
   'For each, "what" says plainly what the papers require, in English, in one sentence; "quote" is an exact substring of that paper, copied word for word; "paper" is the paper name exactly as given. ' +
   'Do not list things the checklist already covers. Do not guess or give advice. If nothing is missing, return an empty list. Output only the supplied JSON schema.';
 
-export async function checkOnline(cfg: ArishaConfig, token: () => Promise<string>, http: typeof fetch, input: TenderAiCheckInput): Promise<unknown> {
+export async function checkOnline(
+  cfg: ArishaConfig,
+  token: () => Promise<string>,
+  http: typeof fetch,
+  input: TenderAiCheckInput,
+): Promise<unknown> {
   const endpoint = new URL(cfg.endpoint);
-  if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password || endpoint.port || endpoint.pathname !== '/' || endpoint.search || endpoint.hash || !endpoint.hostname.endsWith('.openai.azure.com'))
+  if (
+    endpoint.protocol !== 'https:' ||
+    endpoint.username ||
+    endpoint.password ||
+    endpoint.port ||
+    endpoint.pathname !== '/' ||
+    endpoint.search ||
+    endpoint.hash ||
+    !endpoint.hostname.endsWith('.openai.azure.com')
+  )
     throw new Error('MODEL_UNAVAILABLE');
   const schema = {
     type: 'object',
@@ -45,7 +59,12 @@ export async function checkOnline(cfg: ArishaConfig, token: () => Promise<string
           type: 'object',
           additionalProperties: false,
           required: ['kind', 'what', 'quote', 'paper'],
-          properties: { kind: { type: 'string', enum: ['MISSING', 'DIFFERENT'] }, what: { type: 'string' }, quote: { type: 'string' }, paper: { type: 'string' } },
+          properties: {
+            kind: { type: 'string', enum: ['MISSING', 'DIFFERENT'] },
+            what: { type: 'string' },
+            quote: { type: 'string' },
+            paper: { type: 'string' },
+          },
         },
       },
     },
@@ -76,7 +95,14 @@ export async function checkOnline(cfg: ArishaConfig, token: () => Promise<string
     const raw = await res.text();
     if (raw.length > 64_000) throw new Error('INVALID_MODEL_OUTPUT');
     const choice = JSON.parse(raw).choices?.[0];
-    if (!choice || choice.finish_reason !== 'stop' || choice.message?.refusal || choice.message?.tool_calls || typeof choice.message?.content !== 'string') throw new Error('INVALID_MODEL_OUTPUT');
+    if (
+      !choice ||
+      choice.finish_reason !== 'stop' ||
+      choice.message?.refusal ||
+      choice.message?.tool_calls ||
+      typeof choice.message?.content !== 'string'
+    )
+      throw new Error('INVALID_MODEL_OUTPUT');
     return JSON.parse(choice.message.content);
   } finally {
     clearTimeout(timer);

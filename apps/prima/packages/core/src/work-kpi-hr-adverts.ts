@@ -33,7 +33,18 @@ registerWorkKpiAdapter({
           const rework = prev.action === 'return';
           // The first submission is timed from when the post opened; later drafts and edits are part of the same work.
           if (rework || prev.action === 'opened')
-            put.step({ dept: 'hr', workflow: 'job_advert', stage: rework ? 'rework' : 'write', kind: 'work', recordId: v.id, companyId: v.companyId, byId: e.byId, by: e.by, arrivedAt: prev.at, doneAt: e.at });
+            put.step({
+              dept: 'hr',
+              workflow: 'job_advert',
+              stage: rework ? 'rework' : 'write',
+              kind: 'work',
+              recordId: v.id,
+              companyId: v.companyId,
+              byId: e.byId,
+              by: e.by,
+              arrivedAt: prev.at,
+              doneAt: e.at,
+            });
           prev = e;
         } else if (e.action === 'return') {
           returns += 1;
@@ -41,9 +52,32 @@ registerWorkKpiAdapter({
         } else if (e.action === 'approve') {
           prev = e;
         } else if (e.action === 'record_posted' && prev.action === 'approve') {
-          put.step({ dept: 'hr', workflow: 'job_advert', stage: 'post', kind: 'work', recordId: v.id, companyId: v.companyId, byId: e.byId, by: e.by, arrivedAt: prev.at, doneAt: e.at });
+          put.step({
+            dept: 'hr',
+            workflow: 'job_advert',
+            stage: 'post',
+            kind: 'work',
+            recordId: v.id,
+            companyId: v.companyId,
+            byId: e.byId,
+            by: e.by,
+            arrivedAt: prev.at,
+            doneAt: e.at,
+          });
           // One advert is one finished item, however many times it is approved and posted again.
-          if (!finished) put.finished({ dept: 'hr', workflow: 'job_advert', recordId: v.id, companyId: v.companyId, preparer: a.writtenBy, finishedAt: e.at, returns, reopens: null, evidenceComplete: null, requesterConfirmed: null });
+          if (!finished)
+            put.finished({
+              dept: 'hr',
+              workflow: 'job_advert',
+              recordId: v.id,
+              companyId: v.companyId,
+              preparer: a.writtenBy,
+              finishedAt: e.at,
+              returns,
+              reopens: null,
+              evidenceComplete: null,
+              requesterConfirmed: null,
+            });
           finished = true;
           prev = e;
         }

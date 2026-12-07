@@ -37,7 +37,18 @@ async function asApp(companyIds: string, walls: string, sql: string) {
 const count = async (companyIds: string, walls: string, table: string) =>
   Number((await asApp(companyIds, walls, `SELECT count(*) AS n FROM prima.${table}`)).rows[0].n);
 
-const ARMS_TABLES = ['vaults', 'firearms', 'arms_movements', 'armed_jobs', 'dealer_licences', 'vault_watches', 'vault_events', 'ammo_stocks', 'arms_agreements', 'arms_requests'];
+const ARMS_TABLES = [
+  'vaults',
+  'firearms',
+  'arms_movements',
+  'armed_jobs',
+  'dealer_licences',
+  'vault_watches',
+  'vault_events',
+  'ammo_stocks',
+  'arms_agreements',
+  'arms_requests',
+];
 
 describe('Special Ops walls (database)', () => {
   let db: Db;
@@ -64,9 +75,11 @@ describe('Special Ops walls (database)', () => {
 
   it('refuses to write an arms row without the arms wall', async () => {
     await assert.rejects(
-      asApp('co-sasa', '', `UPDATE prima.firearms SET data = data || '{"status":"LOST"}' WHERE company_id = 'co-sasa' RETURNING id`).then((r) => {
-        if (r.rowCount === 0) throw new Error('no row visible');
-      }),
+      asApp('co-sasa', '', `UPDATE prima.firearms SET data = data || '{"status":"LOST"}' WHERE company_id = 'co-sasa' RETURNING id`).then(
+        (r) => {
+          if (r.rowCount === 0) throw new Error('no row visible');
+        },
+      ),
     );
   });
 
@@ -92,12 +105,22 @@ describe('Special Ops walls (database)', () => {
 
   it('lets Arms Control save a supplier, a price list item and a CMS staff member (read-only before slice 4A)', async () => {
     const sup = await db.asUser('u-pwvsb-arms', (svc, user) =>
-      svc.saveRecord(user, 'armsSupplier', null, null, { name: 'Test Arms Supply Sdn Bhd', supplies: 'Ammunition', contact: '03-0000 0000' }),
+      svc.saveRecord(user, 'armsSupplier', null, null, {
+        name: 'Test Arms Supply Sdn Bhd',
+        supplies: 'Ammunition',
+        contact: '03-0000 0000',
+      }),
     );
     const supplierId = (sup as { id: string }).id;
     assert.ok(supplierId);
     const item = await db.asUser('u-pwvsb-arms', (svc, user) =>
-      svc.saveRecord(user, 'supplierItem', null, null, { supplierId, category: 'Ammunition', name: 'Test round', unit: 'box', unitPrice: 100 }),
+      svc.saveRecord(user, 'supplierItem', null, null, {
+        supplierId,
+        category: 'Ammunition',
+        name: 'Test round',
+        unit: 'box',
+        unitPrice: 100,
+      }),
     );
     assert.ok((item as { id: string }).id);
     const staff = await db.asUser('u-pwvsb-arms', (svc, user) =>
@@ -115,7 +138,8 @@ describe('Special Ops walls (database)', () => {
       // The older flag still works through the shared switch.
       assert.equal(pilotAdmits(u(id), { SPECIAL_OPS_ROLLOUT: 'true' }), true, `${id} refused with the legacy flag`);
     }
-    for (const id of ['u-cos', 'u-pdpa', 'u-cm-sasa', 'u-ae-arsh']) assert.equal(pilotAdmits(u(id), { PRIMA_ROLLOUTS: 'special_ops' }), false, `${id} let in`);
+    for (const id of ['u-cos', 'u-pdpa', 'u-cm-sasa', 'u-ae-arsh'])
+      assert.equal(pilotAdmits(u(id), { PRIMA_ROLLOUTS: 'special_ops' }), false, `${id} let in`);
     // The IT pilot is unchanged.
     for (const id of ['u-it-ex1', 'u-coo', 'u-fauzan', 'u-fd']) assert.equal(pilotAdmits(u(id), {}), true);
   });

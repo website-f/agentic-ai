@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, can, companiesRunBy, generateDataset, myt, officeTeam, runByCompanyId, withRunCompanies, type User } from '../src';
+import {
+  MemoryStore,
+  PrimaService,
+  can,
+  companiesRunBy,
+  generateDataset,
+  myt,
+  officeTeam,
+  runByCompanyId,
+  withRunCompanies,
+  type User,
+} from '../src';
 
 // Companies run by another company's office (Fauzan, 3 Nov 2026: a Company Manager also manages and monitors companies
 // that sit under him, usually without a licence or without enough work of their own, and delegates their work to his
@@ -42,16 +53,30 @@ describe('run links', () => {
 });
 
 describe('the Chief of Staff sets which office runs a company', () => {
-  it('only the CEO, with a reason, one level, and audited', async () => {
+  it('only the CoS, the DCoS or the CEO, with a reason, one level, and audited', async () => {
     const { svc, ds } = fresh();
     const boss = await ceo(svc);
-    for (const id of ['u-gm-sasa', 'u-cm-arsh', 'u-dcos'])
-      await expect(svc.setCompanyRunBy(await svc.user(id), 'co-06', { runByCompanyId: 'co-sasa', reason: 'x' }), id).rejects.toThrow(/Not allowed/);
+    for (const id of ['u-gm-sasa', 'u-cm-arsh'])
+      await expect(svc.setCompanyRunBy(await svc.user(id), 'co-06', { runByCompanyId: 'co-sasa', reason: 'x' }), id).rejects.toThrow(
+        /Not allowed/,
+      );
     // The Chief of Staff sets and ends it.
     const cos = await svc.user('u-cos');
     await svc.setCompanyRunBy(cos, 'co-07', { runByCompanyId: 'co-arsh', reason: 'Synthetic CoS decision' });
     expect(ds.audit.at(-1)).toEqual(expect.objectContaining({ action: 'office.runBy', actor: cos.name }));
     await svc.setCompanyRunBy(cos, 'co-07', { runByCompanyId: null, reason: 'Synthetic: ended' });
+    // Fauzan, 7 Dec 2026: "Let cos or dcos also set this".
+    const dcos = await svc.user('u-dcos');
+    await svc.setCompanyRunBy(dcos, 'co-07', { runByCompanyId: 'co-arsh', reason: 'Synthetic DCoS decision' });
+    expect(ds.audit.at(-1)).toEqual(expect.objectContaining({ action: 'office.runBy', actor: dcos.name }));
+    // Staff posts shows it next to the Arsh head, and offers the same setting to the Deputy.
+    const map = await svc.posts.map(dcos);
+    expect(map.runBy.canSet).toBe(true);
+    expect(map.runBy.rows.find((r) => r.company.id === 'co-arsh')?.runs.map((x) => x.id)).toEqual(['co-07']);
+    const arshHead = map.rows.flatMap((r) => r.holders).find((h) => h.id === 'u-cm-arsh');
+    expect(arshHead?.alsoRuns.length).toBe(1);
+    expect((await svc.posts.map(await svc.user('u-cm-arsh'))).runBy.canSet).toBe(false);
+    await svc.setCompanyRunBy(dcos, 'co-07', { runByCompanyId: null, reason: 'Synthetic: ended' });
     await expect(svc.setCompanyRunBy(boss, 'co-06', { runByCompanyId: 'co-sasa', reason: '  ' })).rejects.toThrow(/reason/);
     await expect(svc.setCompanyRunBy(boss, 'co-06', { runByCompanyId: 'co-06', reason: 'x' })).rejects.toThrow(/own office/);
     await expect(svc.setCompanyRunBy(boss, 'co-06', { runByCompanyId: null, reason: 'x' })).rejects.toThrow(/Nothing changed/);
@@ -62,8 +87,12 @@ describe('the Chief of Staff sets which office runs a company', () => {
     expect(ds.audit.at(-1)).toEqual(expect.objectContaining({ action: 'office.runBy', companyId: 'co-06', actor: boss.name }));
     expect(ds.audit.at(-1)!.summary).toMatch(/its own office → .*Reason: Board decision 3 Nov/);
     // No chains: a run company cannot run another, and a company that runs others cannot itself be run.
-    await expect(svc.setCompanyRunBy(boss, 'co-07', { runByCompanyId: 'co-06', reason: 'x' })).rejects.toThrow(/itself run by another office/);
-    await expect(svc.setCompanyRunBy(boss, 'co-sasa', { runByCompanyId: 'co-arsh', reason: 'x' })).rejects.toThrow(/already runs other companies/);
+    await expect(svc.setCompanyRunBy(boss, 'co-07', { runByCompanyId: 'co-06', reason: 'x' })).rejects.toThrow(
+      /itself run by another office/,
+    );
+    await expect(svc.setCompanyRunBy(boss, 'co-sasa', { runByCompanyId: 'co-arsh', reason: 'x' })).rejects.toThrow(
+      /already runs other companies/,
+    );
     await expect(svc.setCompanyRunBy(boss, 'co-06', { runByCompanyId: 'co-sasa', reason: 'again' })).rejects.toThrow(/Nothing changed/);
     // Ending it goes back to the company's own office.
     await svc.setCompanyRunBy(boss, 'co-06', { runByCompanyId: null, reason: 'Licence granted' });

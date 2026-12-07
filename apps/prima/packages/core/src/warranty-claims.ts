@@ -33,7 +33,17 @@ export interface WarrantyClaim {
   reportedAt: IsoDateTime;
   proofIds: Id[];
   status: WarrantyStatus;
-  check: { by: string; byId: Id; at: IsoDateTime; warrantyTo: IsoDate; fromRecord: boolean; supplier: string; inWarranty: boolean; note: string; docIds: Id[] } | null;
+  check: {
+    by: string;
+    byId: Id;
+    at: IsoDateTime;
+    warrantyTo: IsoDate;
+    fromRecord: boolean;
+    supplier: string;
+    inWarranty: boolean;
+    note: string;
+    docIds: Id[];
+  } | null;
   sent: { by: string; byId: Id; at: IsoDateTime; on: IsoDate; supplierRef: string } | null;
   outcome: { by: string; byId: Id; at: IsoDateTime; result: WarrantyResult; note: string; replacementSerial: string | null } | null;
   /** The IT asset's status before it went to the supplier, put back when it returns. */

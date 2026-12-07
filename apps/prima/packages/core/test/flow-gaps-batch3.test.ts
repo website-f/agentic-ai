@@ -14,8 +14,16 @@ describe('flow gap 9: cancel an armed job before it starts', () => {
     const arms = await svc.arms(cm, 'co-sasa');
     const crew = arms.crewChoices.slice(-2).map((p) => p.id);
     const job = await svc.planArmedJob(cm, {
-      companyId: 'co-sasa', kind: 'CIT' as const, client: 'Bank Ujian Berhad', detail: 'Branch run, synthetic', start: myt(addDays(TODAY, 2), '08:00'),
-      end: myt(addDays(TODAY, 2), '12:00'), crew, vehicle: 'Armoured van TEST1', states: [arms.homeState ?? 'Selangor'], policeApproval: null,
+      companyId: 'co-sasa',
+      kind: 'CIT' as const,
+      client: 'Bank Ujian Berhad',
+      detail: 'Branch run, synthetic',
+      start: myt(addDays(TODAY, 2), '08:00'),
+      end: myt(addDays(TODAY, 2), '12:00'),
+      crew,
+      vehicle: 'Armoured van TEST1',
+      states: [arms.homeState ?? 'Selangor'],
+      policeApproval: null,
     });
     return { ds, store, svc, cm, crew, job, sv: await svc.user('u-sv-sasa') };
   }
@@ -25,13 +33,25 @@ describe('flow gap 9: cancel an armed job before it starts', () => {
     await expect(svc.cancelArmedJob(sv, job.id, 'Client called it off')).rejects.toThrow();
     await expect(svc.cancelArmedJob(cm, job.id, 'no')).rejects.toThrow(/Say why/);
     const c = await svc.cancelArmedJob(cm, job.id, 'Client called it off by letter');
-    expect(c).toMatchObject({ status: 'cancelled', firearmIds: [], cancelled: expect.objectContaining({ reason: 'Client called it off by letter' }) });
+    expect(c).toMatchObject({
+      status: 'cancelled',
+      firearmIds: [],
+      cancelled: expect.objectContaining({ reason: 'Client called it off by letter' }),
+    });
     await expect(svc.cancelArmedJob(cm, job.id, 'Client called it off again')).rejects.toThrow(/already cancelled/);
     await expect(svc.updateArmedJob(cm, job.id, 'in_progress', 'Left the base')).rejects.toThrow();
     // The same crew can be booked for the same hours again.
     const again = await svc.planArmedJob(cm, {
-      companyId: 'co-sasa', kind: 'CIT' as const, client: 'Bank Lain Berhad', detail: 'Branch run, synthetic', start: job.start, end: job.end, crew,
-      vehicle: 'Armoured van TEST2', states: job.states, policeApproval: null,
+      companyId: 'co-sasa',
+      kind: 'CIT' as const,
+      client: 'Bank Lain Berhad',
+      detail: 'Branch run, synthetic',
+      start: job.start,
+      end: job.end,
+      crew,
+      vehicle: 'Armoured van TEST2',
+      states: job.states,
+      policeApproval: null,
     });
     expect(again.status).toBe('scheduled');
     expect((await store.list('audit')).some((a) => a.action === 'arms.job.cancel' && a.entityId === job.id)).toBe(true);
@@ -41,7 +61,12 @@ describe('flow gap 9: cancel an armed job before it starts', () => {
     const { ds, store, svc, cm, job } = await setup();
     const gun = ds.firearms.find((f) => f.companyId === 'co-sasa')!;
     await store.update('armedJobs', job.id, { firearmIds: [gun.id] });
-    await store.insert('armsMovements', { id: 'am-test-out', firearmId: gun.id, companyId: 'co-sasa', returnedAt: null } as unknown as ArmsMovement);
+    await store.insert('armsMovements', {
+      id: 'am-test-out',
+      firearmId: gun.id,
+      companyId: 'co-sasa',
+      returnedAt: null,
+    } as unknown as ArmsMovement);
     await expect(svc.cancelArmedJob(cm, job.id, 'Client called it off')).rejects.toThrow(/out of the vault/);
     await store.update('armedJobs', job.id, { firearmIds: [], start: myt('2026-10-28', '09:00') });
     await expect(svc.cancelArmedJob(cm, job.id, 'Client called it off')).rejects.toThrow(/has started/);
@@ -62,10 +87,23 @@ describe('flow gap 8: company status', () => {
     const ceo = await svc.user('u-fauzan');
     const cos = await svc.user('u-cos');
     const ae = await svc.user('u-ae-arsh');
-    const quote = () => svc.createQuotation(ae, 'co-arsh', { client: 'Synthetic JMB', siteName: 'Tower A', tenderId: null, guards: 4, hoursPerDay: 12, ratePerGuard: 3200, validDays: 30 });
-    await expect(svc.companyStatusAct(cos, 'co-arsh', 'set', { status: 'paused', reason: 'Licence renewal pending at KDN' })).rejects.toThrow();
+    const quote = () =>
+      svc.createQuotation(ae, 'co-arsh', {
+        client: 'Synthetic JMB',
+        siteName: 'Tower A',
+        tenderId: null,
+        guards: 4,
+        hoursPerDay: 12,
+        ratePerGuard: 3200,
+        validDays: 30,
+      });
+    await expect(
+      svc.companyStatusAct(cos, 'co-arsh', 'set', { status: 'paused', reason: 'Licence renewal pending at KDN' }),
+    ).rejects.toThrow();
     await expect(svc.companyStatusAct(ceo, 'co-arsh', 'set', { status: 'paused', reason: 'short' })).rejects.toThrow(/Say why/);
-    await expect(svc.companyStatusAct(ceo, 'co-arsh', 'set', { status: 'closed', reason: 'Licence renewal pending at KDN' })).rejects.toThrow(/Closing/);
+    await expect(
+      svc.companyStatusAct(ceo, 'co-arsh', 'set', { status: 'closed', reason: 'Licence renewal pending at KDN' }),
+    ).rejects.toThrow(/Closing/);
     const c = await svc.companyStatusAct(ceo, 'co-arsh', 'set', { status: 'paused', reason: 'Licence renewal pending at KDN' });
     expect(c.status).toBe('paused');
     await expect(quote()).rejects.toThrow(/takes no new/);
@@ -97,7 +135,9 @@ describe('flow gap 8: company status', () => {
     await expect(svc.companyStatusAct(cos, 'co-arsh', 'close', { reason: 'All done' })).rejects.toThrow();
     const closed = await svc.companyStatusAct(ceo, 'co-arsh', 'close', { reason: 'All steps confirmed' });
     expect(closed.status).toBe('closed');
-    await expect(svc.companyStatusAct(ceo, 'co-arsh', 'set', { status: 'live', reason: 'Reopen the company please' })).rejects.toThrow(/closed/);
+    await expect(svc.companyStatusAct(ceo, 'co-arsh', 'set', { status: 'live', reason: 'Reopen the company please' })).rejects.toThrow(
+      /closed/,
+    );
   });
 });
 
@@ -116,18 +156,30 @@ describe('flow gap 7: the yearly pay review', () => {
     const store = new MemoryStore(ds);
     const svc = new PrimaService(store, () => new Date((tick += 1000)).toISOString());
     if (await store.get('staffPayRuns', 'sp-co-sasa-2026-12')) await store.update('staffPayRuns', 'sp-co-sasa-2026-12', { stage: 'draft' });
-    return { ds, store, svc, hr: await svc.user('u-pwvsb-hr'), cos: await svc.user('u-cos'), dcos: await svc.user('u-dcos'), cm: await svc.user('u-cm-sasa') };
+    return {
+      ds,
+      store,
+      svc,
+      hr: await svc.user('u-pwvsb-hr'),
+      cos: await svc.user('u-cos'),
+      dcos: await svc.user('u-dcos'),
+      cm: await svc.user('u-cm-sasa'),
+    };
   }
 
   it('HR sets increments and bonus, the HR Director approves, consent is recorded, the increments apply and the bonus is paid', async () => {
     const { store, svc, hr, cos, dcos, cm } = await setup();
     await expect(svc.payReview(cm, 'co-sasa', '2026')).rejects.toThrow();
-    await expect(svc.payReviewAct(cos, 'co-sasa', '2026', 'open', { effectivePeriod: '2026-12', budgetIncrement: 500, budgetBonus: 5000 })).rejects.toThrow();
+    await expect(
+      svc.payReviewAct(cos, 'co-sasa', '2026', 'open', { effectivePeriod: '2026-12', budgetIncrement: 500, budgetBonus: 5000 }),
+    ).rejects.toThrow();
     let r = await svc.payReviewAct(hr, 'co-sasa', '2026', 'open', { effectivePeriod: '2026-12', budgetIncrement: 500, budgetBonus: 5000 });
     expect(r.status).toBe('draft');
     expect(r.lines.length).toBeGreaterThan(1);
     const [a, b] = r.lines.filter((l) => l.personId !== hr.personId && l.personId !== cos.personId && l.personId !== dcos.personId);
-    await expect(svc.payReviewAct(hr, 'co-sasa', '2026', 'line', { personId: a.personId, increment: a.basic + 1, bonus: 0 })).rejects.toThrow(/promotion/);
+    await expect(
+      svc.payReviewAct(hr, 'co-sasa', '2026', 'line', { personId: a.personId, increment: a.basic + 1, bonus: 0 }),
+    ).rejects.toThrow(/promotion/);
     await svc.payReviewAct(hr, 'co-sasa', '2026', 'line', { personId: a.personId, increment: 300, bonus: 4000, note: 'Rated 4' });
     r = await svc.payReviewAct(hr, 'co-sasa', '2026', 'line', { personId: b.personId, increment: 250, bonus: 2000, note: 'Rated 4' });
     // Over both budgets: a reason is needed to send it.
@@ -141,14 +193,20 @@ describe('flow gap 7: the yearly pay review', () => {
     r = await svc.payReviewAct(cos, 'co-sasa', '2026', 'approve', { note: 'Checked against the bands and appraisals' });
     expect(r.status).toBe('approved');
     // The approver does not record the consent; another recorder does.
-    await expect(svc.payReviewAct(cos, 'co-sasa', '2026', 'consent', { how: 'meeting', givenOn: TODAY, note: 'Agreed at the board' })).rejects.toThrow();
-    await expect(svc.payReviewAct(dcos, 'co-sasa', '2026', 'consent', { how: 'meeting', givenOn: '2027-01-01', note: 'Agreed at the board' })).rejects.toThrow(/up to today/);
+    await expect(
+      svc.payReviewAct(cos, 'co-sasa', '2026', 'consent', { how: 'meeting', givenOn: TODAY, note: 'Agreed at the board' }),
+    ).rejects.toThrow();
+    await expect(
+      svc.payReviewAct(dcos, 'co-sasa', '2026', 'consent', { how: 'meeting', givenOn: '2027-01-01', note: 'Agreed at the board' }),
+    ).rejects.toThrow(/up to today/);
     r = await svc.payReviewAct(dcos, 'co-sasa', '2026', 'consent', { how: 'meeting', givenOn: TODAY, note: 'Agreed at the board' });
     expect(r.status).toBe('consented');
     // The bonus goes into the effective month's payroll as its own line: EPF and PCB, not SOCSO or HRD.
     const run = await svc.prepareStaffPay(hr, 'co-sasa', '2026-12');
     const line = run.lines.find((l) => l.personId === a.personId)!;
-    expect(line.allowanceLines.filter((x) => x.typeId === STAFF_PAY_BONUS)).toEqual([expect.objectContaining({ label: 'Bonus 2026', amount: 4000, epf: true, socso: false, pcb: true, hrd: false })]);
+    expect(line.allowanceLines.filter((x) => x.typeId === STAFF_PAY_BONUS)).toEqual([
+      expect.objectContaining({ label: 'Bonus 2026', amount: 4000, epf: true, socso: false, pcb: true, hrd: false }),
+    ]);
     // Apply: basic pay rises from the start month, with a verified pay change kept for each person.
     const before = (await store.get('people', a.personId))!.basicPay!;
     r = await svc.payReviewAct(hr, 'co-sasa', '2026', 'apply', {});
@@ -166,6 +224,8 @@ describe('flow gap 7: the yearly pay review', () => {
     const view = await svc.payReview(hr, 'co-sasa', '2026');
     const someone = view.review!.lines[0];
     const self = { ...hr, personId: someone.personId };
-    await expect(svc.payReviewAct(self, 'co-sasa', '2026', 'line', { personId: someone.personId, increment: 100, bonus: 0 })).rejects.toThrow(/own increment/);
+    await expect(
+      svc.payReviewAct(self, 'co-sasa', '2026', 'line', { personId: someone.personId, increment: 100, bonus: 0 }),
+    ).rejects.toThrow(/own increment/);
   });
 });

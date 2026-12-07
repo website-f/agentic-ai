@@ -85,7 +85,12 @@ export function decide(read: PlateRead, siteId: string, lists: GateLists): { ver
   return { verdict: 'unknown' };
 }
 
-export function plateEvent(read: PlateRead, dir: DirectoryIndex, lists: GateLists, receivedAt = new Date().toISOString()): CmsEvent | { refused: string } {
+export function plateEvent(
+  read: PlateRead,
+  dir: DirectoryIndex,
+  lists: GateLists,
+  receivedAt = new Date().toISOString(),
+): CmsEvent | { refused: string } {
   const cam = dir.devices.get(read.cameraId);
   if (!cam || cam.kind !== 'anpr') return { refused: `ANPR camera ${read.cameraId} not in the directory` };
   const site = dir.sites.get(cam.siteId)!;
@@ -105,13 +110,28 @@ export function plateEvent(read: PlateRead, dir: DirectoryIndex, lists: GateList
   const detail = { plate, confidence: read.confidence, lane: read.lane ?? null, verdict };
   switch (verdict) {
     case 'blocked':
-      return makeEvent({ ...base, kind: 'GATE_PLATE_BLOCKED', summary: `Blocked vehicle ${plate} at ${site.name}${vehicle?.reason ? `: ${vehicle.reason}` : ''}`, detail });
+      return makeEvent({
+        ...base,
+        kind: 'GATE_PLATE_BLOCKED',
+        summary: `Blocked vehicle ${plate} at ${site.name}${vehicle?.reason ? `: ${vehicle.reason}` : ''}`,
+        detail,
+      });
     case 'registered':
       return makeEvent({ ...base, kind: 'GATE_PLATE_ALLOWED', summary: `${plate} (${vehicle!.owner}) at ${site.name}`, detail });
     case 'visitor':
-      return makeEvent({ ...base, kind: 'GATE_VISITOR_ARRIVED', summary: `Visitor ${visitor!.name} for ${visitor!.host}, ${plate}, at ${site.name}`, detail: { ...detail, visitorId: visitor!.id } });
+      return makeEvent({
+        ...base,
+        kind: 'GATE_VISITOR_ARRIVED',
+        summary: `Visitor ${visitor!.name} for ${visitor!.host}, ${plate}, at ${site.name}`,
+        detail: { ...detail, visitorId: visitor!.id },
+      });
     case 'unclear':
-      return makeEvent({ ...base, kind: 'GATE_PLATE_UNKNOWN', summary: `Plate read unclear (${plate}?) at ${site.name}: check by eye`, detail });
+      return makeEvent({
+        ...base,
+        kind: 'GATE_PLATE_UNKNOWN',
+        summary: `Plate read unclear (${plate}?) at ${site.name}: check by eye`,
+        detail,
+      });
     default:
       return makeEvent({ ...base, kind: 'GATE_PLATE_UNKNOWN', summary: `Unknown vehicle ${plate} at ${site.name}`, detail });
   }
@@ -133,7 +153,15 @@ export interface BrandProfile {
 }
 
 export const PROFILES: Record<string, BrandProfile> = {
-  generic: { plate: 'plate', confidence: 'confidence', confidenceScale: 1, at: 'time', cameraId: 'cameraId', lane: 'lane', imageUrl: 'imageUrl' },
+  generic: {
+    plate: 'plate',
+    confidence: 'confidence',
+    confidenceScale: 1,
+    at: 'time',
+    cameraId: 'cameraId',
+    lane: 'lane',
+    imageUrl: 'imageUrl',
+  },
 };
 
 function pick(o: unknown, path: string): unknown {

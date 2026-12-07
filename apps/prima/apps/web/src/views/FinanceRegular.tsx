@@ -5,6 +5,10 @@ import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction, type Tone } from '../ui';
 import { Empty } from '../kit';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { rmOr } from '../money';
+import { DraftHelp } from '../DraftHelp';
+
+const rm = rmOr('–');
 
 /**
  * Regular payments, guarantees and hostel bills (Fauzan, 2 Nov 2026). Hire purchase, building loans, bills, rent,
@@ -15,7 +19,6 @@ import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 
 type Co = FinDesk['companies'][number];
 type Reg = FinControls['regular'][number];
-const rm = (n: number | null | undefined) => (n == null ? '–' : `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 const KIND: Record<string, string> = {
   hire_purchase: 'Hire purchase',
   loan: 'Loan (building, term)',
@@ -49,7 +52,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function useGo(companyId: string) {
   const act = useAction();
-  const go = (area: 'regular' | 'guarantees', action: string, input: Record<string, unknown>, msg: string) => act.run(() => api.finControlAction(companyId, area, action, input), msg);
+  const go = (area: 'regular' | 'guarantees', action: string, input: Record<string, unknown>, msg: string) =>
+    act.run(() => api.finControlAction(companyId, area, action, input), msg);
   return { act, go };
 }
 
@@ -116,7 +120,13 @@ const REG_COLUMNS: DtColumn<Reg>[] = [
       </>
     ),
   },
-  { id: 'amount', label: 'Amount', value: (r) => r.amount, sort: 'money', render: (r) => (r.amount == null ? 'amount from each bill' : rm(r.amount)) },
+  {
+    id: 'amount',
+    label: 'Amount',
+    value: (r) => r.amount,
+    sort: 'money',
+    render: (r) => (r.amount == null ? 'amount from each bill' : rm(r.amount)),
+  },
   {
     id: 'method',
     label: 'Paid by',
@@ -159,9 +169,9 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
       <div className="panel-head">
         <h3>Regular payments</h3>
         <Help className="muted small fin-intro">
-          Hire purchase, loans, bills, rent, insurance, EPF, PERKESO, HRD, PCB, CP204 and zakat. A second person checks each entry against the agreement or letter.
-          Transfers are paid from here for exactly the amount due; direct debits are found on the bank statement by Prima. Statutory, zakat, tax and levy are approved by the
-          Finance Director or the CEO.
+          Hire purchase, loans, bills, rent, insurance, EPF, PERKESO, HRD, PCB, CP204 and zakat. A second person checks each entry against
+          the agreement or letter. Transfers are paid from here for exactly the amount due; direct debits are found on the bank statement by
+          Prima. Statutory, zakat, tax and levy are approved by the Finance Director or the CEO.
         </Help>
         <div className="row">
           {co.canAct && (
@@ -169,9 +179,10 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
               className="btn btn-sm btn-primary"
               disabled={act.busy}
               onClick={async () => {
-                const r = (await act.run(() => api.finControlAction(v.companyId, 'regular', 'prepareDue', {}), 'Done. The payments wait for review.')) as
-                  | { prepared: unknown[]; skipped: { name: string; reason: string }[] }
-                  | undefined;
+                const r = (await act.run(
+                  () => api.finControlAction(v.companyId, 'regular', 'prepareDue', {}),
+                  'Done. The payments wait for review.',
+                )) as { prepared: unknown[]; skipped: { name: string; reason: string }[] } | undefined;
                 if (r) setPrep(r);
               }}
             >
@@ -322,7 +333,10 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
                 ...f,
                 dueDay: Number(f.dueDay),
                 amount: f.amount ? Number(f.amount) : null,
-                fromPayroll: f.kind === 'statutory' && ['EPF', 'PERKESO', 'HRD Corp', 'LHDN PCB'].includes(f.body ?? '') && (f.fromPayroll ?? 'yes') === 'yes',
+                fromPayroll:
+                  f.kind === 'statutory' &&
+                  ['EPF', 'PERKESO', 'HRD Corp', 'LHDN PCB'].includes(f.body ?? '') &&
+                  (f.fromPayroll ?? 'yes') === 'yes',
               };
               if (fin) Object.assign(body, { principal: Number(f.principal), instalments: Number(f.instalments) });
               if (await go('regular', 'add', body, 'Added. Someone else checks it next.')) setAdding(false);
@@ -375,51 +389,125 @@ function RegularDetail({ v, co, r }: { v: FinControls; co: Co; r: Reg }) {
                   </span>
                   <span className="row">
                     {st && <Chip tone={st[1]}>{st[0]}</Chip>}
-                    {co.canAct && r.status === 'active' && r.method === 'transfer' && d.expected != null && !d.paymentId && (d.state === 'due' || d.state === 'late' || d.state === 'upcoming') && (
-                      <button
-                        className="btn btn-sm"
-                        disabled={pay.busy}
-                        onClick={() =>
-                          pay.run(
-                            () =>
-                              api.finCreatePayment(v.companyId, {
-                                regularId: r.id,
-                                regularPeriod: d.period,
-                                purpose: `${r.name} ${d.period}`,
-                                amount: d.expected,
-                                dueOn: d.dueOn,
-                                bankId: r.bankId,
-                                sqlRef: f[`sql-${d.period}`] ?? '',
-                                evidence: [d.bill?.doc ?? `${r.reference} schedule`],
-                              }),
-                            'Payment prepared. It goes for review and approval as usual.',
-                          )
-                        }
-                      >
-                        Prepare payment
-                      </button>
-                    )}
+                    {co.canAct &&
+                      r.status === 'active' &&
+                      r.method === 'transfer' &&
+                      d.expected != null &&
+                      !d.paymentId &&
+                      (d.state === 'due' || d.state === 'late' || d.state === 'upcoming') && (
+                        <button
+                          className="btn btn-sm"
+                          disabled={pay.busy}
+                          onClick={() =>
+                            pay.run(
+                              () =>
+                                api.finCreatePayment(v.companyId, {
+                                  regularId: r.id,
+                                  regularPeriod: d.period,
+                                  purpose: `${r.name} ${d.period}`,
+                                  amount: d.expected,
+                                  dueOn: d.dueOn,
+                                  bankId: r.bankId,
+                                  sqlRef: f[`sql-${d.period}`] ?? '',
+                                  evidence: [d.bill?.doc ?? `${r.reference} schedule`],
+                                }),
+                              'Payment prepared. It goes for review and approval as usual.',
+                            )
+                          }
+                        >
+                          Prepare payment
+                        </button>
+                      )}
                   </span>
                   {co.canAct && r.status === 'active' && r.method === 'transfer' && d.expected != null && !d.paymentId && (
-                    <input className="input" placeholder="SQL Account payment voucher no." value={f[`sql-${d.period}`] ?? ''} onChange={set(`sql-${d.period}`)} />
+                    <input
+                      className="input"
+                      placeholder="SQL Account payment voucher no."
+                      value={f[`sql-${d.period}`] ?? ''}
+                      onChange={set(`sql-${d.period}`)}
+                    />
                   )}
                   {co.canAct && r.status === 'active' && r.amount == null && !d.paymentId && !d.debited && (
                     <span className="row">
-                      <input className="input" placeholder="Billed amount" inputMode="decimal" value={f[`amt-${d.period}`] ?? ''} onChange={set(`amt-${d.period}`)} />
+                      <input
+                        className="input"
+                        placeholder="Billed amount"
+                        inputMode="decimal"
+                        value={f[`amt-${d.period}`] ?? ''}
+                        onChange={set(`amt-${d.period}`)}
+                      />
                       {(() => {
                         // A14 (Fauzan, 2 Nov 2026): copy last month's amount, then change it if the bill differs.
-                        const last = [...r.dues].filter((x) => x.bill && x.period < d.period).sort((x, y) => y.period.localeCompare(x.period))[0];
+                        const last = [...r.dues]
+                          .filter((x) => x.bill && x.period < d.period)
+                          .sort((x, y) => y.period.localeCompare(x.period))[0];
                         return last?.bill ? (
-                          <button className="btn btn-sm btn-ghost" onClick={() => set(`amt-${d.period}`)({ target: { value: String(last.bill!.amount) } })}>
+                          <button
+                            className="btn btn-sm btn-ghost"
+                            onClick={() => set(`amt-${d.period}`)({ target: { value: String(last.bill!.amount) } })}
+                          >
                             Same as {last.period} ({rm(last.bill.amount)})
                           </button>
                         ) : null;
                       })()}
-                      <input className="input" placeholder="Bill or contribution file name" value={f[`doc-${d.period}`] ?? ''} onChange={set(`doc-${d.period}`)} />
-                      <input className="input" placeholder="If unusual, why" value={f[`why-${d.period}`] ?? ''} onChange={set(`why-${d.period}`)} />
+                      <input
+                        className="input"
+                        placeholder="Bill or contribution file name"
+                        value={f[`doc-${d.period}`] ?? ''}
+                        onChange={set(`doc-${d.period}`)}
+                      />
+                      <input
+                        className="input"
+                        placeholder="If unusual, why"
+                        value={f[`why-${d.period}`] ?? ''}
+                        onChange={set(`why-${d.period}`)}
+                      />
+                      {r.kind === 'bill' && (
+                        <span style={{ flexBasis: '100%' }}>
+                          <textarea
+                            className="input"
+                            rows={3}
+                            aria-label={`Bill text ${d.period}`}
+                            placeholder="Optional: paste the bill's text for a suggested amount and bill number"
+                            value={f[`txt-${d.period}`] ?? ''}
+                            onChange={set(`txt-${d.period}`)}
+                          />
+                          {(f[`txt-${d.period}`] ?? '').trim().length > 20 && (
+                            <DraftHelp
+                              kind="bill"
+                              form={() => ({ text: f[`txt-${d.period}`] ?? '' })}
+                              onUse={(u) => {
+                                // Fills the amount and the bill number only; the bill file, the unusual-amount check and
+                                // "whoever recorded it does not prepare its payment" stay as they are.
+                                if (u.kind !== 'bill') return;
+                                const amt = u.suggestion.fields.amountDue?.value;
+                                const no = u.suggestion.fields.billNo?.value;
+                                setF((x) => ({
+                                  ...x,
+                                  ...(typeof amt === 'number' ? { [`amt-${d.period}`]: String(amt) } : {}),
+                                  ...(no != null && !x[`doc-${d.period}`] ? { [`doc-${d.period}`]: `Bill ${no}` } : {}),
+                                }));
+                              }}
+                            />
+                          )}
+                        </span>
+                      )}
                       <button
                         className="btn btn-sm"
-                        onClick={() => go('regular', 'bill', { regularId: r.id, period: d.period, amount: Number(f[`amt-${d.period}`]), doc: f[`doc-${d.period}`], unusual: f[`why-${d.period}`] }, 'Bill recorded.')}
+                        onClick={() =>
+                          go(
+                            'regular',
+                            'bill',
+                            {
+                              regularId: r.id,
+                              period: d.period,
+                              amount: Number(f[`amt-${d.period}`]),
+                              doc: f[`doc-${d.period}`],
+                              unusual: f[`why-${d.period}`],
+                            },
+                            'Bill recorded.',
+                          )
+                        }
                       >
                         Record bill
                       </button>
@@ -438,7 +526,11 @@ function RegularDetail({ v, co, r }: { v: FinControls; co: Co; r: Reg }) {
                 </button>
               )}
               {r.status !== 'ended' && (
-                <button className="btn btn-sm" onClick={() => go('regular', 'end', { regularId: r.id, comment: f.comment }, 'Ended.')}>
+                <button
+                  data-step="final"
+                  className="btn btn-sm"
+                  onClick={() => go('regular', 'end', { regularId: r.id, comment: f.comment }, 'Ended.')}
+                >
                   End (settled or closed)
                 </button>
               )}
@@ -455,13 +547,15 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState<Record<string, string>>({ kind: 'IG' });
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const tone = (s: string): Tone => (s === 'refunded' || s === 'ended' ? 'ok' : s === 'called' ? 'crit' : s === 'pending' ? 'warn' : 'info');
+  const tone = (s: string): Tone =>
+    s === 'refunded' || s === 'ended' ? 'ok' : s === 'called' ? 'crit' : s === 'pending' ? 'warn' : 'info';
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>IG and BG: guarantees and cash collateral ({rm(v.collateralHeld)} held)</h3>
         <Help className="muted small fin-intro">
-          When the client releases a guarantee or it expires, claim the cash collateral back from the insurer or bank. Prima finds the refund on the bank statement.
+          When the client releases a guarantee or it expires, claim the cash collateral back from the insurer or bank. Prima finds the
+          refund on the bank statement.
         </Help>
         {co.canAct && (
           <button className="btn btn-sm" onClick={() => setAdding((x) => !x)}>
@@ -484,7 +578,11 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
               value={f.contractId ?? ''}
               onChange={(e) => {
                 const c = v.contractEnd.contracts.find((x) => x.id === e.target.value);
-                setF((x) => ({ ...x, contractId: e.target.value, ...(c ? { beneficiary: c.client, purpose: x.purpose || `Contract ${c.ref}` } : {}) }));
+                setF((x) => ({
+                  ...x,
+                  contractId: e.target.value,
+                  ...(c ? { beneficiary: c.client, purpose: x.purpose || `Contract ${c.ref}` } : {}),
+                }));
               }}
             >
               <option value="">Not linked (tender, other)</option>
@@ -529,7 +627,15 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
           <button
             className="btn btn-primary"
             onClick={async () => {
-              if (await go('guarantees', 'add', { ...f, amount: Number(f.amount), collateral: Number(f.collateral || 0) }, 'Added. Someone else checks it next.')) setAdding(false);
+              if (
+                await go(
+                  'guarantees',
+                  'add',
+                  { ...f, amount: Number(f.amount), collateral: Number(f.collateral || 0) },
+                  'Added. Someone else checks it next.',
+                )
+              )
+                setAdding(false);
             }}
           >
             Add
@@ -618,19 +724,40 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
         rowDetail={(g) =>
           co.canAct && !['ended', 'refunded', 'called'].includes(g.status) ? (
             <div className="row">
-              <input className="input" placeholder="Comment, document or claim reference" value={f[`x-${g.id}`] ?? ''} onChange={set(`x-${g.id}`)} />
+              <input
+                className="input"
+                placeholder="Comment, document or claim reference"
+                value={f[`x-${g.id}`] ?? ''}
+                onChange={set(`x-${g.id}`)}
+              />
               {g.status === 'pending' && (
-                <button className="btn btn-sm" onClick={() => go('guarantees', 'check', { guaranteeId: g.id, comment: f[`x-${g.id}`] }, 'Checked.')}>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => go('guarantees', 'check', { guaranteeId: g.id, comment: f[`x-${g.id}`] }, 'Checked.')}
+                >
                   Check
                 </button>
               )}
               {g.status === 'active' && (
-                <button className="btn btn-sm" onClick={() => go('guarantees', 'release', { guaranteeId: g.id, doc: f[`x-${g.id}`] }, "Client's release recorded.")}>
+                <button
+                  className="btn btn-sm"
+                  onClick={() => go('guarantees', 'release', { guaranteeId: g.id, doc: f[`x-${g.id}`] }, "Client's release recorded.")}
+                >
                   Client released it (letter)
                 </button>
               )}
               {g.claimNow && (
-                <button className="btn btn-sm" onClick={() => go('guarantees', 'claim', { guaranteeId: g.id, ref: f[`x-${g.id}`], docs: [g.release?.doc ?? 'Expiry', f[`x-${g.id}`]] }, 'Claim recorded. Prima looks for the refund.')}>
+                <button
+                  className="btn btn-sm"
+                  onClick={() =>
+                    go(
+                      'guarantees',
+                      'claim',
+                      { guaranteeId: g.id, ref: f[`x-${g.id}`], docs: [g.release?.doc ?? 'Expiry', f[`x-${g.id}`]] },
+                      'Claim recorded. Prima looks for the refund.',
+                    )
+                  }
+                >
                   Claim sent
                 </button>
               )}
@@ -651,8 +778,8 @@ export function HostelWatch({ v }: { v: FinControls }) {
       <div className="panel-head">
         <h3>Hostel bills</h3>
         <Help className="muted small fin-intro">
-          Once FWM and the COO approve, record the payment here: the account, the day and the bank reference. FWM and the company see it as paid straight
-          away, with the record, and Prima looks for it on the bank statement. No slip is needed.
+          Once FWM and the COO approve, record the payment here: the account, the day and the bank reference. FWM and the company see it as
+          paid straight away, with the record, and Prima looks for it on the bank statement. No slip is needed.
         </Help>
       </div>
       {/* P107: hostel bills as a table; "Record payment" opens the same small form under the row. */}
@@ -693,7 +820,9 @@ export function HostelWatch({ v }: { v: FinControls }) {
             label: 'Status',
             value: hostelStatus,
             translate: true,
-            render: (b) => <Chip tone={b.unseen || b.overdue ? 'crit' : b.onStatement ? 'ok' : b.mayRecord ? 'warn' : 'info'}>{hostelStatus(b)}</Chip>,
+            render: (b) => (
+              <Chip tone={b.unseen || b.overdue ? 'crit' : b.onStatement ? 'ok' : b.mayRecord ? 'warn' : 'info'}>{hostelStatus(b)}</Chip>
+            ),
           },
         ]}
         filters={[
@@ -717,7 +846,15 @@ export function HostelWatch({ v }: { v: FinControls }) {
 
 type Hostel = FinControls['hostel'][number];
 const hostelStatus = (b: Hostel) =>
-  b.unseen ? 'Not on bank statement' : b.onStatement ? 'Seen in bank' : b.mayRecord ? 'Approved, to pay' : b.overdue ? 'Overdue' : b.status.replace('_', ' ');
+  b.unseen
+    ? 'Not on bank statement'
+    : b.onStatement
+      ? 'Seen in bank'
+      : b.mayRecord
+        ? 'Approved, to pay'
+        : b.overdue
+          ? 'Overdue'
+          : b.status.replace('_', ' ');
 
 /** Record a hostel bill's payment (under its row when "Record payment" is pressed). */
 function HostelPay({ b, v }: { b: Hostel; v: FinControls }) {
@@ -728,7 +865,7 @@ function HostelPay({ b, v }: { b: Hostel; v: FinControls }) {
   const [ref, setRef] = useState('');
   return (
     <div className="fin-stack">
-      {(
+      {
         <div className="row fin-end">
           <Field label="Paid from">
             <Select className="select" value={bankId} onChange={(e) => setBankId(e.target.value)}>
@@ -747,14 +884,20 @@ function HostelPay({ b, v }: { b: Hostel; v: FinControls }) {
             <input className="input" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="e.g. IBG 2611020034" />
           </Field>
           <button
+            data-step="money"
             className="btn btn-primary btn-sm"
             disabled={act.busy || !bankId || ref.trim().length < 3}
-            onClick={() => act.run(() => api.finControlAction(v.companyId, 'hostel', 'paid', { billId: b.id, bankId, on, ref }), `Recorded. FWM now sees it paid (${rm(b.amount)}).`)}
+            onClick={() =>
+              act.run(
+                () => api.finControlAction(v.companyId, 'hostel', 'paid', { billId: b.id, bankId, on, ref }),
+                `Recorded. FWM now sees it paid (${rm(b.amount)}).`,
+              )
+            }
           >
             Save, {rm(b.amount)}
           </button>
         </div>
-      )}
+      }
       <ErrorNotice error={act.error} />
     </div>
   );
@@ -774,18 +917,27 @@ function BatchApprove({ co, companyId }: { co: Co; companyId: string }) {
     <div className="fin-padb">
       <div className="fin-strong">Approve reviewed regular payments together</div>
       <div className="muted small">
-        {ready.map((p) => `${p.payee} ${rm(p.amount)} (${p.regularPeriod})`).join(' · ')} · total {rm(ready.reduce((n, p) => n + p.amount, 0))}
+        {ready.map((p) => `${p.payee} ${rm(p.amount)} (${p.regularPeriod})`).join(' · ')} · total{' '}
+        {rm(ready.reduce((n, p) => n + p.amount, 0))}
       </div>
       {ready.length > 0 && (
         <>
           <Field label="Your comment (one for all)">
-            <input className="input" value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Instalments and contributions agreed to the list" />
+            <input
+              className="input"
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
+              placeholder="Instalments and contributions agreed to the list"
+            />
           </Field>
           <button
             className="btn btn-primary btn-sm btn-decide-yes"
             disabled={act.busy}
             onClick={async () => {
-              const r = await act.run(() => api.finControlAction(companyId, 'regular', 'approveBatch', { paymentIds: ready.map((p) => p.id), comment }), 'Approved.');
+              const r = await act.run(
+                () => api.finControlAction(companyId, 'regular', 'approveBatch', { paymentIds: ready.map((p) => p.id), comment }),
+                'Approved.',
+              );
               if (r) setResult(r as { approved: string[]; refused: { id: string; reason: string }[] });
             }}
           >
@@ -795,7 +947,8 @@ function BatchApprove({ co, companyId }: { co: Co; companyId: string }) {
       )}
       {result && (
         <div className="muted small">
-          {result.approved.length} approved.{result.refused.length > 0 && ` Not approved: ${result.refused.map((x) => `${x.id} (${x.reason})`).join('; ')}.`}
+          {result.approved.length} approved.
+          {result.refused.length > 0 && ` Not approved: ${result.refused.map((x) => `${x.id} (${x.reason})`).join('; ')}.`}
         </div>
       )}
       <ErrorNotice error={act.error} />

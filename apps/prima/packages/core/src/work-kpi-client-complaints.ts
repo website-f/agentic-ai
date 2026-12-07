@@ -18,8 +18,30 @@ registerWorkKpiAdapter({
       for (const c of a.complaints ?? []) {
         if (!c.resolvedAt) continue;
         const recordId = `${a.id}:${c.id}`;
-        put.step({ dept: 'operations', workflow: 'complaint', stage: 'resolve', kind: 'work', recordId, companyId: a.companyId, byId: null, by: c.resolvedBy ?? 'Not recorded', arrivedAt: c.at, doneAt: c.resolvedAt });
-        put.finished({ dept: 'operations', workflow: 'complaint', recordId, companyId: a.companyId, preparer: c.resolvedBy, finishedAt: c.resolvedAt, returns: null, reopens: null, evidenceComplete: c.docIds.length > 0, requesterConfirmed: null });
+        put.step({
+          dept: 'operations',
+          workflow: 'complaint',
+          stage: 'resolve',
+          kind: 'work',
+          recordId,
+          companyId: a.companyId,
+          byId: null,
+          by: c.resolvedBy ?? 'Not recorded',
+          arrivedAt: c.at,
+          doneAt: c.resolvedAt,
+        });
+        put.finished({
+          dept: 'operations',
+          workflow: 'complaint',
+          recordId,
+          companyId: a.companyId,
+          preparer: c.resolvedBy,
+          finishedAt: c.resolvedAt,
+          returns: null,
+          reopens: null,
+          evidenceComplete: c.docIds.length > 0,
+          requesterConfirmed: null,
+        });
       }
   },
 });

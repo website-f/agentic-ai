@@ -37,7 +37,18 @@ function clock(userId: string, day: string, from: string, to: string, flags: Sta
     face: null,
     source: 'login' as const,
   });
-  return { id: `sc-test-${userId}-${day}-${from}`, userId, userName: userId, companyId: null, in: shot(from), out: shot(to), flags, lastPingAt: null, pings: 0, mode: 'login' };
+  return {
+    id: `sc-test-${userId}-${day}-${from}`,
+    userId,
+    userName: userId,
+    companyId: null,
+    in: shot(from),
+    out: shot(to),
+    flags,
+    lastPingAt: null,
+    pings: 0,
+    mode: 'login',
+  };
 }
 
 const ask = { date: TODAY, from: '14:00', to: '16:00', reason: 'Bank appointment' };

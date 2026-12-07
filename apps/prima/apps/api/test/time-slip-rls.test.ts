@@ -86,20 +86,31 @@ describe('time slip (database, row-level security)', () => {
     const other = await db.asUser('u-cm-sasa', (svc, u) => svc.timeSlipBoard(u), at(NOW));
     assert.equal(other.rows.length, 0);
     // The row is not even visible to them, so it is not found; deciding is refused either way.
-    await assert.rejects(db.asUser('u-cm-sasa', (svc, u) => svc.decideTimeSlip(u, a.id, true, 'ok'), at(NOW)), /not found/);
+    await assert.rejects(
+      db.asUser('u-cm-sasa', (svc, u) => svc.decideTimeSlip(u, a.id, true, 'ok'), at(NOW)),
+      /not found/,
+    );
     const own = await db.asUser('u-cm-arsh', (svc, u) => svc.timeSlipBoard(u), at(NOW));
     assert.deepEqual(
       own.rows.map((r) => r.slip.id),
       [a.id],
     );
     // A company user never reads a central staff slip row directly.
-    const direct = await asApp('SELECT count(*)::int AS n FROM prima.time_slips WHERE company_id IS NULL', [], { userId: 'u-cm-arsh', group: false, companies: 'co-arsh' });
+    const direct = await asApp('SELECT count(*)::int AS n FROM prima.time_slips WHERE company_id IS NULL', [], {
+      userId: 'u-cm-arsh',
+      group: false,
+      companies: 'co-arsh',
+    });
     assert.equal(direct.rows[0].n, 0);
   });
 
   it('lets everyone read the approver setting but only group users write it, and the service only HR', async () => {
     await assert.rejects(
-      asApp(`INSERT INTO prima.time_slip_settings (id, company_id, data) VALUES ('x', NULL, '{}'::jsonb)`, [], { userId: 'u-cm-arsh', group: false, companies: 'co-arsh' }),
+      asApp(`INSERT INTO prima.time_slip_settings (id, company_id, data) VALUES ('x', NULL, '{}'::jsonb)`, [], {
+        userId: 'u-cm-arsh',
+        group: false,
+        companies: 'co-arsh',
+      }),
       /row-level security/,
     );
     await assert.rejects(
