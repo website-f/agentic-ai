@@ -1415,6 +1415,14 @@ async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>):
     return res.rows[0].r;
   }
 
+  /** P178: taking someone out of their post goes through prima.clear_staff_post (module office-staff-posts-clear-v1). */
+  async clearStaffPost(input: { id: Id; userId: Id; reason: string }): Promise<PostChange> {
+    if ((await this.client.query(`SELECT to_regprocedure('prima.clear_staff_post(text,text,text)') IS NOT NULL AS ok`)).rows[0].ok !== true)
+      throw new BadRequest('Taking someone out of a post is not switched on yet. Ask IT (module office-staff-posts-clear-v1).');
+    const res = await this.client.query('SELECT prima.clear_staff_post($1, $2, $3) AS r', [input.id, input.userId, input.reason]);
+    return res.rows[0].r;
+  }
+
   /** Offboarding goes through prima.close_access: the API holds no other right to change accounts or grants. */
   async closeAccess(userId: Id, from: string, closed: { by: string; at: string; reason: string }): Promise<number> {
     const res = await this.client.query('SELECT prima.close_access($1, $2::date, $3::jsonb) AS n', [userId, from, JSON.stringify(closed)]);

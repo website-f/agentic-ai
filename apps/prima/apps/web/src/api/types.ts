@@ -1084,7 +1084,7 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   orgChart(): Promise<Awaited<ReturnType<PrimaService['org']['chart']>>>;
   /** Staff posts (Fauzan, 28 Nov 2026): the post map; the CoS, DCoS or CEO sets a post or job description lines. */
   orgPosts(): Promise<Awaited<ReturnType<PrimaService['posts']['map']>>>;
-  orgPostsAct(action: 'set' | 'note' | 'sector' | 'plan', input: Record<string, unknown>): Promise<unknown>;
+  orgPostsAct(action: 'set' | 'clear' | 'note' | 'sector' | 'plan', input: Record<string, unknown>): Promise<unknown>;
   orgTraining(): Promise<Awaited<ReturnType<PrimaService['training']['board']>>>;
   orgTrainingAct(action: TrainingAction, input: Record<string, unknown>): Promise<unknown>;
   orgSetLine(input: { userId: string; managerId: string | null; reason: string; until?: string | null }): Promise<unknown>;

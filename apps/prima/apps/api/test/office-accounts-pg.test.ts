@@ -6,6 +6,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, it } from 'node:test';
 import { Pool } from 'pg';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { CENTRAL_EMPLOYER_IDS, verifyChain, type AuditEntry, type Person, type User } from '@prima/core';
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
@@ -411,5 +413,32 @@ describe('office accounts in the database', () => {
       const chain = (await pool.query('SELECT data FROM prima.audit ORDER BY seq')).rows.map((r) => r.data as AuditEntry);
       assert.equal(verifyChain(chain), null);
     });
+  });
+  it('P178: once Prima sets (or clears) a post on Staff posts, the office no longer asks its own level over it', async () => {
+    const mod = (name: string) => readFileSync(resolve(__dirname, `../../../../db/modules/${name}.sql`), 'utf8');
+    for (const m of ['accounts-access-v1', 'staff-posts-v1', 'office-staff-posts-clear-v1']) await pool.query(mod(m));
+    await upsert({ officeUserId: 'us_01jpost', name: 'Nur Post', title: 'Staff', role: 'pwvsb_officer', companyIds: ['co-sasa'] });
+    // Before any post change the office decides, as before.
+    await upsert({ officeUserId: 'us_01jpost', name: 'Nur Post', title: 'Branch manager', role: 'admin_exec', companyIds: ['co-arsh'] });
+    assert.equal((await user('u-off-us_01jpost'))!.role, 'admin_exec');
+    await db.asUser('u-fauzan', (svc, u) => svc.posts.setPost(u, { userId: 'u-off-us_01jpost', post: 'hr', reason: 'Synthetic post from Staff posts' }));
+    const set = (await user('u-off-us_01jpost'))!;
+    assert.equal(set.role, 'pwvsb_officer');
+    assert.equal(set.department, 'hr');
+    // The office calls again with its own level: the post stays, only the name follows the office.
+    await upsert({ officeUserId: 'us_01jpost', name: 'Nur Post binti Ali', title: 'Branch manager', role: 'admin_exec', companyIds: ['co-arsh'] });
+    const kept = (await user('u-off-us_01jpost'))!;
+    assert.equal(kept.role, 'pwvsb_officer');
+    assert.equal(kept.department, 'hr');
+    assert.equal(kept.title, set.title);
+    assert.deepEqual(kept.companyIds, set.companyIds);
+    assert.equal(kept.name, 'Nur Post binti Ali');
+    // Taken out of the post on Staff posts: plain staff, and the office still does not put its level back.
+    await db.asUser('u-fauzan', (svc, u) => svc.posts.clearPost(u, { userId: 'u-off-us_01jpost', reason: 'Synthetic start again' }));
+    await upsert({ officeUserId: 'us_01jpost', name: 'Nur Post binti Ali', title: 'Branch manager', role: 'admin_exec', companyIds: ['co-arsh'] });
+    const cleared = (await user('u-off-us_01jpost'))!;
+    assert.equal(cleared.role, 'pwvsb_officer');
+    assert.equal(cleared.department, undefined);
+    assert.equal(cleared.title, 'Staff');
   });
 });

@@ -40,6 +40,13 @@ import { PgStore } from './pg-store';
 
 export const OFFICE_ACCOUNT_PREFIX = 'u-off-';
 
+/** P178: whether Prima's Staff posts screen has set or cleared this account's post (the post then decides its access). */
+async function postSetInPrima(client: PoolClient, id: string): Promise<boolean> {
+  const there = (await client.query(`SELECT to_regclass('prima.post_changes') IS NOT NULL AS ok`)).rows[0]?.ok === true;
+  if (!there) return false;
+  return (await client.query(`SELECT 1 FROM prima.post_changes WHERE data->>'userId' = $1 LIMIT 1`, [id])).rows.length > 0;
+}
+
 /**
  * The roles an office account may have (least privilege, packages/core/src/access.ts):
  *  - admin_exec: a company's manager view without the Company Manager's decisions. seesCompanyOverview() gives it the
@@ -213,15 +220,20 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
     const found = old?.personId ? null : await findOwnRecord(client, id, input);
     const recordCo = linkedBefore ?? found?.companyId ?? null;
     const access = accessFor(input, recordCo);
+    // P178 (Fitri, 7 Dec 2026: "follow the original Prima posts, make sure the role and its permission take action
+    // immediately"): once the Chief of Staff, the Deputy or the CEO has set (or cleared) this person's post on Prima's
+    // Staff posts screen (prima.post_changes), the post decides their role, companies, title and department. The office
+    // still keeps their name and record link, but no longer asks its own level over the post.
+    const postHeld = old ? await postSetInPrima(client, id) : false;
     // P106: a licensed company's own office staff (their own staff record is there) are never in a central-only
     // department, whatever level the office asked.
-    if (input.department && CENTRAL_ONLY_DEPARTMENTS.includes(input.department) && (access.role !== 'pwvsb_officer' || (recordCo && !isCentralEmployer(recordCo))))
+    if (!postHeld && input.department && CENTRAL_ONLY_DEPARTMENTS.includes(input.department) && (access.role !== 'pwvsb_officer' || (recordCo && !isCentralEmployer(recordCo))))
       throw new AccountRefused(`An office account in ${input.department} must be central staff (pwvsb_officer); their own staff record is in ${recordCo}, so they are its office staff.`);
     let user: User;
     if (old) {
       // Only the allowed fields change; whatever else the record holds (an entraOid IT linked, its sites) stays.
       const { department: _drop, ...rest } = old;
-      user = {
+      user = postHeld ? { ...old, name: input.name, ...(found ? { personId: found.personId } : {}) } : {
         ...rest,
         name: input.name,
         title: input.title,

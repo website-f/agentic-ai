@@ -158,6 +158,8 @@ export interface Store {
   siteDeviceAccount?(linkId: Id): Promise<Id>;
   /** Staff posts: the database store calls prima.set_staff_post (module staff-posts-v1), which checks every rule again. */
   setStaffPost?(input: { id: Id; userId: Id; post: string; detail: import('./staff-posts').PostDetail; title: string; reason: string }): Promise<import('./staff-posts').PostChange>;
+  /** P178: taking someone out of their post; the database store calls prima.clear_staff_post (module office-staff-posts-clear-v1). */
+  clearStaffPost?(input: { id: Id; userId: Id; reason: string }): Promise<import('./staff-posts').PostChange>;
   closeAccess?(userId: Id, from: IsoDate, closed: NonNullable<User['accessClosed']>): Promise<number>;
   /**
    * The Finance team (a number) recorded for a company, read past the company wall by the database's own function

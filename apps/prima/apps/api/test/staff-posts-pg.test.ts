@@ -153,4 +153,26 @@ describe('Staff posts (PostgreSQL)', () => {
       /row-level security|permission/,
     );
   });
+  it('P178: taking someone out of a post (office-staff-posts-clear-v1): refused in words before, then cleared at once and kept in the history', async () => {
+    await assert.rejects(db.asUser('u-fauzan', (svc, u) => svc.posts.clearPost(u, { userId: 'u-it-ex2', reason: 'Synthetic start again' }), () => NOW), /office-staff-posts-clear-v1/);
+    await admin(mod('office-staff-posts-clear-v1'));
+    await admin(mod('office-staff-posts-clear-v1'));
+    const r = await db.asUser('u-fauzan', (svc, u) => svc.posts.clearPost(u, { userId: 'u-it-ex2', reason: 'Synthetic start again' }), () => NOW);
+    assert.equal(r.post, 'none');
+    const u = (await admin(`SELECT data FROM prima.users WHERE id = 'u-it-ex2'`)).rows[0].data;
+    assert.equal(u.itRole, undefined);
+    assert.equal(u.role, 'pwvsb_officer');
+    assert.equal(u.title, 'Staff');
+    const h = (await admin(`SELECT data FROM prima.post_changes WHERE data->>'userId' = 'u-it-ex2' AND data->>'post' = 'none'`)).rows;
+    assert.equal(h.length, 1);
+    await assert.rejects(db.asUser('u-fauzan', (svc, u) => svc.posts.clearPost(u, { userId: 'u-it-ex2', reason: 'Synthetic again' }), () => NOW), /holds no post|Holds no post/);
+    // A bypass is refused by the database: not the CoS, DCoS or CEO, a leader's account, own account.
+    const call = (uid: string, userId: string) =>
+      db.asUser(uid, (svc) => (svc as any).store.clearStaffPost({ id: `post-${'c'.repeat(15)}${uid.length % 10}`, userId, reason: 'Synthetic bypass' }), () => NOW);
+    await assert.rejects(call('u-it-mgr', 'u-it-ex4'), /Chief of Staff/);
+    await assert.rejects(call('u-cos', 'u-chair'), /not set here/);
+    await assert.rejects(call('u-cos', 'u-cos'), /not set here/);
+    const still = (await admin(`SELECT data FROM prima.users WHERE id = 'u-it-ex4'`)).rows[0].data;
+    assert.equal(still.itRole, 'executive');
+  });
 });

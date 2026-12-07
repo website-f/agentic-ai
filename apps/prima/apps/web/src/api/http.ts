@@ -1563,7 +1563,7 @@ export class HttpApi implements Api {
   orgPosts() {
     return this.call<Awaited<ReturnType<Api['orgPosts']>>>('GET', '/org/posts');
   }
-  orgPostsAct(action: 'set' | 'note' | 'sector' | 'plan', input: Record<string, unknown>) {
+  orgPostsAct(action: 'set' | 'clear' | 'note' | 'sector' | 'plan', input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/org/posts/${action}`, input);
   }
   orgTraining() {

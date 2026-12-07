@@ -222,6 +222,11 @@
       "file": "duty-marks-v1.sql",
       "marker": "to_regclass('prima.duty_marks') IS NOT NULL",
       "why": "P176 (Fitri, 5 Dec 2026: upstream ee49aaab merged, 'make sure all workflow is in our current prima'): guard duty marks; after cleaning-ops-v1."
+    },
+    {
+      "file": "office-staff-posts-clear-v1.sql",
+      "marker": "to_regprocedure('prima.clear_staff_post(text,text,text)') IS NOT NULL",
+      "why": "P178 (Fitri, 7 Dec 2026: 'clear all staff posts, do from scratch, follow the original Prima'): take a staff member out of their post (prima.clear_staff_post); after staff-posts-v1."
     }
   ],
   "heldBack": [

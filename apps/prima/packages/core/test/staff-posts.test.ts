@@ -224,3 +224,30 @@ describe('structure changes from the best-practice comparison (Fauzan, 28 Nov 20
     expect(ex.raci.find((r) => r.key === 'staff_payroll')!.r[0].names).toEqual([]);
   });
 });
+
+describe('staff posts: taking someone out of a post (P178, Agentic Office)', () => {
+  it('clears every job field at once, keeps the history as "No post", and refuses a second clear', async () => {
+    const { svc, store } = setup();
+    const ceo = await svc.user('u-fauzan');
+    await svc.posts.setPost(ceo, { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic promotion test' });
+    const r = await svc.posts.clearPost(ceo, { userId: 'u-it-ex2', reason: 'Synthetic start again' });
+    expect(r).toMatchObject({ post: 'none', was: 'it_lead' });
+    const u = await store.get('users', 'u-it-ex2');
+    expect(u!.itRole).toBeUndefined();
+    expect(u!.role).toBe('pwvsb_officer');
+    expect(u!.title).toBe('Staff');
+    expect(postOf(u!)).toBeNull();
+    const m = await svc.posts.map(ceo);
+    expect(m.history.find((h) => h.to === 'No post')).toMatchObject({ name: u!.name, from: 'IT Lead', to: 'No post' });
+    expect(m.unmatched.some((x) => x.id === 'u-it-ex2')).toBe(true);
+    await expect(svc.posts.clearPost(ceo, { userId: 'u-it-ex2', reason: 'Again' })).rejects.toThrow(/holds no post/);
+  });
+
+  it('is refused for staff who are not the CoS, DCoS or CEO, for their own account and without a reason', async () => {
+    const { svc } = setup();
+    const ceo = await svc.user('u-fauzan');
+    await expect(svc.posts.clearPost(ceo, { userId: 'u-it-ex2', reason: '' })).rejects.toThrow(/reason/);
+    await expect(svc.posts.clearPost(ceo, { userId: 'u-fauzan', reason: 'Synthetic own' })).rejects.toThrow(/own post/);
+    await expect(svc.posts.clearPost(await svc.user('u-it-mgr'), { userId: 'u-it-ex2', reason: 'Synthetic try' })).rejects.toThrow();
+  });
+});

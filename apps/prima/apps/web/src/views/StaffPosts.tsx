@@ -12,7 +12,7 @@ import {
   useLoad,
 } from "../ui";
 import { Kpis } from '../kpis';
-import { OrgChartPosts, chartPeopleByPost, useChartHolders } from './StaffPostsChart';
+import { chartPeopleByPost, useChartHolders } from './StaffPostsChart';
 import { useRouteTab } from '../App';
 import { PageHead } from '../kit';
 import { PostsEditor } from './PostsEditor';
@@ -335,7 +335,6 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
           )}
         </div>
       </section>
-      {chart.s && <OrgChartPosts s={chart.s} />}
       {m.checks.length > 0 && <Checks m={m} />}
       <Sectors m={m} onDone={reload} />
       <Raci m={m} />

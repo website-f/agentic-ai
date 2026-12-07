@@ -322,3 +322,34 @@ th,
 .page > h2 {
   margin-top: 4px;
 }
+
+/* P178: Staff posts, "Put people in" picker and tick lists. */
+.posts-pick {
+  max-height: 18rem;
+  overflow: auto;
+  display: grid;
+  gap: 2px;
+  margin: 8px 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line, #e3e6ea);
+  border-radius: 10px;
+}
+.posts-pick label,
+.posts-ticks label {
+  align-items: flex-start;
+  padding: 5px 2px;
+  cursor: pointer;
+}
+.posts-ticks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 2px 12px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.post-holders {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

@@ -385,7 +385,7 @@ export class StaffPostsService {
     const companyName = new Map(companies.map((c) => [c.id, c.name]));
     const licensed = companies.filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id));
     const noteOf = new Map(notes.map((x) => [x.id, x]));
-    const label = (key: string) => POSTS.find((p) => p.key === key)?.label ?? key;
+    const label = (key: string) => (key === 'none' ? 'No post' : POSTS.find((p) => p.key === key)?.label ?? key);
     const person = (u: User) => {
       const m = managerOf.get(u.id);
       return {
@@ -611,6 +611,67 @@ export class StaffPostsService {
       });
       if (ask) await this.second!.closeAsk(tx, me, ask, 'done', reason);
       return { id, post: t.key, title, endedGrants: change.endedGrants.length, headOf: chartHeadsOf(target) };
+    });
+  }
+
+  /**
+   * P178 (Agentic Office, Fitri 7 Dec 2026: "clear all staff posts, do from scratch"): the CoS, DCoS or CEO takes a staff
+   * member out of their post, straight away, with a reason. Every job field is cleared; the account is plain central
+   * staff (their own record, clock, leave and claims). Same accounts as setPost; kept in the post history as "none".
+   * On PostgreSQL prima.clear_staff_post (module office-staff-posts-clear-v1) checks the same rules again.
+   */
+  async clearPost(user: User, input: Record<string, unknown>) {
+    if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
+    const reason = tidy(input.reason);
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? ''))) throw new BadRequest('Give the reason (3 to 300 characters).');
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('postChanges', 'posts');
+      const today = this.today();
+      const me = await tx.get('users', user.id);
+      if (!me || !setsWholeChart(me) || accessClosed(me, today)) throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets staff posts)');
+      const target = await tx.get('users', String(input.userId ?? ''));
+      if (!target) throw new NotFound('Staff member');
+      if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post; another of the CoS, DCoS or CEO does)');
+      const why = postSettableReason(target, today);
+      if (why) throw new BadRequest(`${target.name}'s post is not set here: ${why}.`);
+      const was = postOf(target);
+      const rec = (u: User) => u as unknown as Record<string, unknown>;
+      const office = target.role === 'company_manager' || target.role === 'admin_exec';
+      const at = this.clock();
+      const id = `post-${sha256Hex(`${target.id}|none|${at}|${me.id}`).slice(0, 16)}`;
+      let change: PostChange;
+      if (tx.clearStaffPost) {
+        change = await tx.clearStaffPost({ id, userId: target.id, reason });
+      } else {
+        const before = Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS].filter((f) => rec(target)[f] !== undefined).map((f) => [f, rec(target)[f]]));
+        const out = { ...target } as Record<string, unknown>;
+        for (const f of [...POST_FIELDS, ...POST_DETAIL_FIELDS]) delete out[f];
+        Object.assign(out, { role: 'pwvsb_officer', title: 'Staff' }, office ? { companyIds: [] } : {});
+        if ([...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].every((f) => JSON.stringify(out[f] ?? null) === JSON.stringify(rec(target)[f] ?? null)))
+          throw new BadRequest(`${target.name} holds no post.`);
+        const patch = Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].map((f) => [f, out[f]]));
+        await tx.update('users', target.id, patch as Partial<User>);
+        const endedGrants: Id[] = [];
+        if (office)
+          for (const g of await tx.list('grants', {}))
+            if (g.userId === target.id && g.validTo >= today) {
+              const end = dateOf(new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString());
+              await tx.update('grants', g.id, { validTo: end < g.validFrom ? g.validFrom : end });
+              endedGrants.push(g.id);
+            }
+        change = { id, userId: target.id, name: target.name, before: { fields: before, title: target.title }, post: 'none', title: 'Staff', detail: {}, reason, by: me.name, byId: me.id, at, endedGrants };
+        await tx.insert('postChanges', change);
+      }
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'org.post_set',
+        entity: 'hr.monitor',
+        entityId: id,
+        summary: `${target.name}: post ${postLabelOfFields(change.before.fields)} -> no post${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}. Reason: ${reason}`.slice(0, 900),
+      });
+      return { id, post: 'none', was, endedGrants: change.endedGrants.length };
     });
   }
 

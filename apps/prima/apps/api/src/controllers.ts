@@ -4956,6 +4956,7 @@ export class AppController {
   orgPostsAct(@UserId() uid: string, @Param('action') action: string, @Body() b: Record<string, unknown>) {
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send an object');
     if (action === 'set') return this.db.asUser(uid, (svc, u) => svc.posts.setPost(u, b));
+    if (action === 'clear') return this.db.asUser(uid, (svc, u) => svc.posts.clearPost(u, b));
     if (action === 'note') return this.db.asUser(uid, (svc, u) => svc.posts.setNote(u, b));
     if (action === 'sector') return this.db.asUser(uid, (svc, u) => svc.posts.setSector(u, b));
     if (action === 'plan') return this.db.asUser(uid, (svc, u) => svc.posts.setPlan(u, b));

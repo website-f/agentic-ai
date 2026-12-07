@@ -711,7 +711,7 @@ export class DemoApi implements Api {
         return this.svc.training.receiveHandover(u, input);
       }
       case 'orgPostsAct':
-        return a[0] === 'set' ? this.svc.posts.setPost(u, a[1]) : a[0] === 'sector' ? this.svc.posts.setSector(u, a[1]) : a[0] === 'plan' ? this.svc.posts.setPlan(u, a[1]) : this.svc.posts.setNote(u, a[1]);
+        return a[0] === 'set' ? this.svc.posts.setPost(u, a[1]) : a[0] === 'clear' ? this.svc.posts.clearPost(u, a[1]) : a[0] === 'sector' ? this.svc.posts.setSector(u, a[1]) : a[0] === 'plan' ? this.svc.posts.setPlan(u, a[1]) : this.svc.posts.setNote(u, a[1]);
       case 'replyProblem':
         return this.svc.problems.reply(u, a[0], a[1]);
       case 'setFinalPay':
@@ -2894,7 +2894,7 @@ export class DemoApi implements Api {
   orgPosts() {
     return this.read((s, u) => s.posts.map(u));
   }
-  orgPostsAct(action: 'set' | 'note' | 'sector' | 'plan', input: Record<string, unknown>) {
+  orgPostsAct(action: 'set' | 'clear' | 'note' | 'sector' | 'plan', input: Record<string, unknown>) {
     return this.write<unknown>('orgPostsAct', [action, input]);
   }
   orgTraining() {
