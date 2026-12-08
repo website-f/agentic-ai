@@ -37,7 +37,7 @@ export function startersFor(screen: string): Starter[] {
 }
 
 export default function EmptyWho({ screen, max = 2 }: { screen: string; max?: number }) {
-  const { go, canOpen } = useApp();
+  const app = useApp() as ReturnType<typeof useApp> | null;
   const list = startersFor(screen).slice(0, max);
   if (!list.length) return null;
   return (
@@ -56,8 +56,8 @@ export default function EmptyWho({ screen, max = 2 }: { screen: string; max?: nu
                   <span>On this screen:</span> <span>{s.press}</span>
                 </span>
               )
-            ) : canOpen?.(s.view) ? (
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => go({ view: s.view, tab: s.tab })}>
+            ) : app?.canOpen?.(s.view) ? (
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => app.go({ view: s.view, tab: s.tab })}>
                 <span>Open</span> <span>{viewLabel(s.view) ?? s.view}</span>
               </button>
             ) : (

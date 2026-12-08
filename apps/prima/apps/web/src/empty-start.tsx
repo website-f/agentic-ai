@@ -108,8 +108,9 @@ export function EmptyStart({ title, children, upload, add }: {
  * the toolbar and the server still decide.
  */
 export function EmptyHow() {
-  const { route } = useApp();
-  const screen = route?.view as ViewName | undefined;
+  // Null-safe: kit Empty is also drawn outside Prima's app frame (guard phone, office pages), where there is no route.
+  const app = useApp() as ReturnType<typeof useApp> | null;
+  const screen = app?.route?.view as ViewName | undefined;
   const tools = screen ? SCREEN_TOOLS[screen] : undefined;
   if (!screen || !tools || tools.none || tools.self) return null;
   const canUpload = screenImportKinds(screen).length > 0;
@@ -117,7 +118,7 @@ export function EmptyHow() {
     <div className="k-empty-how" data-empty-how="">
       {tools.readOnly ? (
         <p className="k-empty-hint">{tools.readOnly}</p>
-      ) : (
+      ) : selfServiceNow() ? null : (
         <div className="k-empty-actions">
           {canUpload && (
             <button type="button" className="btn btn-sm" onClick={() => openScreenTool('upload')}>

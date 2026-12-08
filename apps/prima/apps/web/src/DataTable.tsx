@@ -84,7 +84,7 @@ import {
   XIcon,
 } from '@phosphor-icons/react';
 import type { ImportKind } from '@prima/core';
-import { Empty, Search } from './kit';
+import { Empty, NOT_KEYED_IN, Search } from './kit';
 import { EmptyHow, EmptyStart } from './empty-start';
 import { Drawer, ErrorNotice, Loading, RefreshContext, dateLabel, money, notify } from './ui';
 import { activateDrawer } from './drawer-focus';
@@ -624,7 +624,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
         // P180p: a list's own "nothing yet" words (not a kit Empty, which says it itself) get how and who adds them.
         <>
           {empty ?? <Empty title="Nothing here yet." />}
-          {isValidElement(empty) && empty.type !== Empty && /yet/i.test(emptyWords(empty)) && <EmptyHow />}
+          {isValidElement(empty) && empty.type !== Empty && /\byet\b/i.test(emptyWords(empty)) && !NOT_KEYED_IN.test(emptyWords(empty)) && <EmptyHow />}
         </>
       );
   else if (!view.rows.length)
