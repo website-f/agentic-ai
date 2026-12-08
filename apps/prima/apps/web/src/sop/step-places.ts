@@ -451,7 +451,7 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
     { view: "purchasing", tab: "requests", press: "Record invoice / three-way match; entered in SQL Account" },
   ],
   "PUR-2": [
-    { view: "purchasing", tab: "store", press: "Issue from store" },
+    { view: "purchasing", tab: "store", press: "Store › item › Issue" },
     { view: "equiprequests", tab: "ask", press: "My items: Confirm / Not right (also My details)" },
     { view: "purchasing", tab: "store", press: "Not confirmed or disputed list" },
   ],
@@ -587,8 +587,8 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
   "N5": [
     { view: "equiprequests", tab: "ask", press: "Warranty claims: report the fault with a photo" },
     { view: "purchasing", tab: "store", press: "Check warranty" },
-    { view: "purchasing", tab: "store", press: "Send to supplier" },
-    { view: "purchasing", tab: "store", press: "Record the outcome" },
+    { view: "purchasing", tab: "store", press: "Warranty claim › Sent to the supplier" },
+    { view: "purchasing", tab: "store", press: "Warranty claim › Record outcome" },
   ],
   "N6": [
     { view: "home", press: "Bell › Choose my email and Teams alerts" },
@@ -1104,7 +1104,7 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
   "IT-9": [
     'auto',
     'auto',
-    { view: "it", tab: "signedin", press: "Sign out my other computers" },
+    { view: "it", tab: "signedin", press: "Signed-in computers › Sign out all the others" },
     { view: "it", tab: "signedin", press: "Sign out (with a reason)" },
   ],
   "IT-10": [
@@ -1166,7 +1166,7 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
     'auto',
     'outside',
     { view: "duty", press: "Guard duty plans: duty run done / late / not done / missed" },
-    { view: "guardroster", tab: "grid", press: "Republish the monthly roster" },
+    { view: "guardroster", tab: "grid", press: "Change the published roster (new version), then publish it again" },
   ],
   "IT-11": [
     { view: "people", press: "Guards (names and staff numbers, read only)" },
