@@ -200,7 +200,44 @@ def azure_base(base_url: str) -> str:
     return f"https://{host}/openai/v1"
 
 
+# P179 (Fitri, 8 Dec 2026: "Azure Foundry 2 not working"): the Prima staging Azure OpenAI turned key
+# sign-in off (Fauzan's "Entra only, no keys" rule), so every call answered 403
+# AuthenticationTypeDisabled. An Azure provider whose key is "managed-identity" signs in as the
+# server's own Azure identity instead (the VM's managed identity, given "Cognitive Services OpenAI
+# User" on that one resource): a token from the instance metadata service, kept until 5 minutes
+# before it expires. No AI key is stored for it.
+ENTRA_KEYS = frozenset({"entra", "managed-identity"})
+_IMDS = (
+    "http://169.254.169.254/metadata/identity/oauth2/token"
+    "?api-version=2018-02-01&resource=https://cognitiveservices.azure.com"
+)
+_entra_token: tuple[str, float] = ("", 0.0)
+
+
+def uses_entra(key: str, host: str) -> bool:
+    return host.endswith(AZURE_HOSTS) and key.strip().lower() in ENTRA_KEYS
+
+
+def entra_token() -> str:
+    """The server's Azure identity token for Azure AI (cached; one local metadata call a day)."""
+    global _entra_token
+    tok, until = _entra_token
+    if tok and time.time() < until:
+        return tok
+    import urllib.request  # noqa: PLC0415 - only Entra providers need it
+
+    req = urllib.request.Request(_IMDS, headers={"Metadata": "true"})
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # never via a proxy
+    with opener.open(req, timeout=5) as r:
+        data = jsonlib.loads(r.read())
+    tok = str(data["access_token"])
+    _entra_token = (tok, time.time() + max(60, int(data.get("expires_in") or 3600) - 300))
+    return tok
+
+
 def _headers(key: str, host: str = "") -> dict[str, str]:
+    if uses_entra(key, host):
+        return {"Authorization": f"Bearer {entra_token()}", "User-Agent": "agentic-ai/0.1"}
     h = {"Authorization": f"Bearer {key}", "User-Agent": "agentic-ai/0.1"}
     # P80: Azure AI Foundry's OpenAI-compatible v1 endpoint takes its resource key in the
     # "api-key" header (Bearer is for Entra tokens); sent only to Azure's own hosts.

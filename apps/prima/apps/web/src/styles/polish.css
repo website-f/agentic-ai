@@ -325,8 +325,12 @@ th,
 
 /* P178: Staff posts, "Put people in" picker and tick lists. */
 .posts-pick {
+  /* P179: inside the drawer's flex column a scrolling box may shrink to one clipped line; keep it a real list. */
+  flex: 0 0 auto;
+  min-height: 9rem;
   max-height: 18rem;
   overflow: auto;
+  align-content: start;
   display: grid;
   gap: 2px;
   margin: 8px 0;
