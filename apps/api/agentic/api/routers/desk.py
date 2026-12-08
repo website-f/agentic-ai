@@ -30,6 +30,7 @@ their workspace.
 import contextlib
 import json
 import re
+from collections.abc import Iterable
 from datetime import UTC, datetime, time, timedelta
 from typing import Any, Literal
 from urllib.parse import quote, urlsplit
@@ -39,6 +40,8 @@ from fastapi import APIRouter, Depends, Query, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
+from sqlalchemy.orm.util import identity_key
 
 from ...agents import launch
 from ...assistants.access import may_assist
@@ -715,14 +718,18 @@ async def _procedures(
     mine = set(agent_ids)
     flows.sort(key=lambda w: (not (mine & set(w.agent_ids or [])), w.name.lower()))
     follower_ids = {i for w in flows for i in (w.agent_ids or [])}
-    followers = {
-        a.id: a
-        for a in (
-            await db.scalars(
-                select(Agent).where(Agent.id.in_(follower_ids), Agent.status != "retired")
-            )
-        ).all()
-    }
+    followers = (
+        {
+            a.id: a
+            for a in (
+                await db.scalars(
+                    select(Agent).where(Agent.id.in_(follower_ids), Agent.status != "retired")
+                )
+            ).all()
+        }
+        if follower_ids
+        else {}
+    )
     if can_assign is None:
         can_assign = await assignable(db, principal)
     can = {a.id for a in can_assign}
@@ -810,6 +817,27 @@ async def follow_workflow(
     return {"workflow_id": w.id, "agent_ids": ids}
 
 
+# P181g: the desk lists documents by title only; their text and values (the biggest columns,
+# read on every 20 s poll of every open desk) stay in the database.
+_NO_BODY = (defer(Document.body), defer(Document.values))
+
+
+async def _agent_names(db: AsyncSession, ids: Iterable[str | None]) -> dict[str, str]:
+    """P181g: these agents' names. None asked: no query. The ones this request has already
+    loaded (the person's own AI workers, the ones they can assign) come from the session."""
+    want = {i for i in ids if i}
+    names: dict[str, str] = {}
+    for i in want:
+        a = db.identity_map.get(identity_key(Agent, i))
+        if a is not None and "name" in a.__dict__:  # loaded, not expired
+            names[i] = a.name
+    rest = want - names.keys()
+    if rest:
+        for a in (await db.scalars(select(Agent).where(Agent.id.in_(rest)))).all():
+            names[a.id] = a.name
+    return names
+
+
 async def _work(
     db: AsyncSession, principal: Principal, agent_ids: list[str]
 ) -> list[dict[str, Any]]:
@@ -825,14 +853,7 @@ async def _work(
         )
     ).all()
     ids = [t.id for t in rows]
-    names = {
-        a.id: a.name
-        for a in (
-            await db.scalars(
-                select(Agent).where(Agent.id.in_({t.assignee_agent_id for t in rows} - {None}))
-            )
-        ).all()
-    }
+    names = await _agent_names(db, (t.assignee_agent_id for t in rows))
     made: dict[str, list[dict[str, Any]]] = {}
     if ids:
         roots = func.coalesce(Task.root_task_id, Task.id)
@@ -843,6 +864,7 @@ async def _work(
         docs = (
             await db.scalars(
                 select(Document)
+                .options(*_NO_BODY)
                 .where(Document.task_id.in_(list(root_of)))
                 .order_by(Document.created_at)
             )
@@ -905,16 +927,11 @@ async def _files(db: AsyncSession, principal: Principal) -> dict[str, Any]:
     dq = select(Document).where(
         Document.workspace_id == ws, Document.owner_user_id == principal.user.id
     )
-    docs = (await db.scalars(dq.order_by(Document.updated_at.desc()).limit(20))).all()
+    docs = (
+        await db.scalars(dq.options(*_NO_BODY).order_by(Document.updated_at.desc()).limit(20))
+    ).all()
     doc_total = await db.scalar(dq.with_only_columns(func.count()).order_by(None))
-    agents = {
-        a.id: a.name
-        for a in (
-            await db.scalars(
-                select(Agent).where(Agent.id.in_({x.agent_id for x in [*files, *docs]} - {None}))
-            )
-        ).all()
-    }
+    agents = await _agent_names(db, (x.agent_id for x in [*files, *docs]))
     return {
         "files": [
             {
@@ -993,6 +1010,7 @@ async def _waiting(db: AsyncSession, principal: Principal, agent_ids: list[str])
     docs = (
         await db.scalars(
             select(Document)
+            .options(*_NO_BODY)
             .where(
                 Document.workspace_id == principal.workspace_id,
                 Document.owner_user_id == principal.user.id,

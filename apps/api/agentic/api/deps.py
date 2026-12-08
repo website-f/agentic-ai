@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import Depends, HTTPException, Request, Response, status
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from ..core.access import docs_allows, docs_given, is_prima_only, prima_only_allows
 from ..core.config import settings
@@ -221,6 +222,10 @@ def clear_session_cookies(response: Response) -> None:
     response.delete_cookie(CSRF_COOKIE, path="/")
 
 
+# P181g: db.info key of the rows the sign-in check loaded (kept for the request's session).
+_REQUEST_ROWS = "principal_rows"
+
+
 async def _load_principal(request: Request, db: AsyncSession) -> Principal:
     token = session_token(request)
     if not token:
@@ -229,35 +234,49 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
     # query (it was two, on every request: 526k + 464k calls on the live server). Outer joins
     # keep the two refusals apart: no session row is "session ended", a session whose person
     # left the workspace (or was switched off) is "access removed".
+    # P181g: the workspace as a row (not only its settings) and the member's branches joined in
+    # (they were a second query, a selectin load, on every request). The rows are kept on the
+    # request's session (db.info) for the rest of the request: the session holds what it loaded
+    # only weakly, so the membership and the workspace were dropped as soon as this returned and
+    # every later db.get() of them in the same request (the Prima proxy asked for the membership
+    # three times, /api/auth/me for both) went back to the database.
     found = (
-        await db.execute(
-            select(AuthSession, User, Membership, Workspace.settings, CustomRole)
-            .outerjoin(
-                Membership,
-                and_(
-                    Membership.user_id == AuthSession.user_id,
-                    Membership.workspace_id == AuthSession.workspace_id,
-                ),
+        (
+            await db.execute(
+                select(AuthSession, User, Membership, Workspace, CustomRole)
+                .outerjoin(
+                    Membership,
+                    and_(
+                        Membership.user_id == AuthSession.user_id,
+                        Membership.workspace_id == AuthSession.workspace_id,
+                    ),
+                )
+                .outerjoin(User, User.id == Membership.user_id)
+                .outerjoin(Workspace, Workspace.id == Membership.workspace_id)
+                # P159: the custom role they follow (same query: no extra round trip).
+                .outerjoin(
+                    CustomRole,
+                    and_(
+                        CustomRole.id == Membership.custom_role_id,
+                        CustomRole.workspace_id == Membership.workspace_id,
+                    ),
+                )
+                .where(AuthSession.id == token_hash(token))
+                .options(joinedload(Membership.branch_rows))
             )
-            .outerjoin(User, User.id == Membership.user_id)
-            .outerjoin(Workspace, Workspace.id == Membership.workspace_id)
-            # P159: the custom role they follow (same query: no extra round trip).
-            .outerjoin(
-                CustomRole,
-                and_(
-                    CustomRole.id == Membership.custom_role_id,
-                    CustomRole.workspace_id == Membership.workspace_id,
-                ),
-            )
-            .where(AuthSession.id == token_hash(token))
         )
-    ).first()
+        .unique()
+        .first()
+    )
+    if found is not None:
+        db.info[_REQUEST_ROWS] = tuple(found)
     session = found[0] if found is not None else None
     if session is None or session.expires_at <= datetime.now(UTC):
         raise api_error(
             status.HTTP_401_UNAUTHORIZED, "session_expired", "Your session ended. Sign in again."
         )
-    user, m, ws_settings = found[1], found[2], found[3]
+    user, m, ws = found[1], found[2], found[3]
+    ws_settings = ws.settings if ws is not None else None
     custom = found[4] if m is not None and m.role != "owner" else None
     if m is None or user is None or not user.is_active:
         raise api_error(

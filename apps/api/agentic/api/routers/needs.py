@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from sqlalchemy import and_, func, or_, select
+from sqlalchemy import Text, and_, cast, func, literal_column, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...core.db import get_db
@@ -65,6 +65,10 @@ async def needs(
     ws, role = principal.workspace_id, principal.role
     items: list[dict[str, Any]] = []
     entries: list[dict[str, Any]] = []
+    # P181g: each kind's query is collected here and all are asked at once below (one query,
+    # UNION ALL), instead of one round trip each (~17 on every bell poll). In call order, so the
+    # kinds come out in the same order as before; ready-made kinds (services) keep their place.
+    kinds: list[tuple[str, Any, str, dict[str, Any] | None, Any, list[dict[str, Any]]]] = []
 
     async def add(
         key: str,
@@ -79,22 +83,7 @@ async def needs(
         newest = (
             q.with_only_columns(*cols, func.count().over()).order_by(cols[2].desc()).limit(PER_KIND)
         )
-        rows = (await db.execute(newest)).all()
-        n = int(rows[0][3]) if rows else 0
-        if not n:
-            return
-        items.append({"key": key, "count": n, "to": to, "search": search or {}})
-        for rid, title, at, _ in rows:
-            entries.append(
-                {
-                    "key": key,
-                    "id": rid,
-                    "title": (str(title or "").strip().splitlines() or [""])[0][:160],
-                    "at": at,
-                    "to": to,
-                    "search": link(rid) if link else (search or {}),
-                }
-            )
+        kinds.append((key, newest, to, search, link, []))
 
     if can(role, "approvals.decide"):
         q = select(Approval.id).where(Approval.workspace_id == ws, Approval.status == "pending")
@@ -221,12 +210,13 @@ async def needs(
         st = compliance.state(await db.get(Workspace, ws))
         waiting = {k: r for k, r in st.requests.items() if st.lock and k not in st.approved}
         if waiting:
-            items.append(
+            ready: list[dict[str, Any]] = [
                 {"key": "services", "count": len(waiting), "to": "/approved-services", "search": {}}
-            )
+            ]
+            kinds.append(("services", None, "/approved-services", None, None, ready))
             for key, r in waiting.items():
                 at = r.get("last_at")
-                entries.append(
+                ready.append(
                     {
                         "key": "services",
                         "id": key,
@@ -237,6 +227,30 @@ async def needs(
                     }
                 )
     await _p109_needs(db, principal, add)
+    found = await _newest_of_each(db, [k[1] for k in kinds if k[1] is not None])
+    asked = 0
+    for key, stmt, to, search, link, ready in kinds:
+        if stmt is None:  # services: its item first, then its entries
+            items.append(ready[0])
+            entries.extend(ready[1:])
+            continue
+        rows = found[asked]
+        asked += 1
+        n = int(rows[0][3]) if rows else 0
+        if not n:
+            continue
+        items.append({"key": key, "count": n, "to": to, "search": search or {}})
+        for rid, title, at, _ in rows:
+            entries.append(
+                {
+                    "key": key,
+                    "id": rid,
+                    "title": (str(title or "").strip().splitlines() or [""])[0][:160],
+                    "at": at,
+                    "to": to,
+                    "search": link(rid) if link else (search or {}),
+                }
+            )
     seen = _seen_at(principal)
     entries.sort(key=lambda e: e["at"] or datetime.min.replace(tzinfo=UTC), reverse=True)
     for e in entries:
@@ -250,6 +264,38 @@ async def needs(
         "entries": entries,
         "seen_at": seen,
     }
+
+
+async def _newest_of_each(db: AsyncSession, stmts: list[Any]) -> list[list[Any]]:
+    """P181g: the rows of each kind's query (id, title, when, count of all), asked in one query.
+    Each keeps its own ORDER BY ... LIMIT inside a subquery; UNION ALL keeps no order between
+    or within them, so each kind's rows are put back newest first (NULLs first, as Postgres's
+    DESC does)."""
+    if not stmts:
+        return []
+    parts = []
+    for i, stmt in enumerate(stmts):
+        sub = stmt.subquery()
+        c0, c1, c2, c3 = list(sub.c)[:4]
+        parts.append(
+            select(
+                literal_column(str(i)).label("kind"),
+                cast(c0, Text).label("rid"),
+                cast(c1, Text).label("title"),
+                c2.label("at"),
+                c3.label("n"),
+            )
+        )
+    query = parts[0] if len(parts) == 1 else union_all(*parts)
+    out: list[list[Any]] = [[] for _ in stmts]
+    for kind, rid, title, at, n in (await db.execute(query)).all():
+        out[int(kind)].append((rid, title, at, n))
+    for rows in out:
+        rows.sort(key=lambda r: (r[2] is None, r[2] or _MIN_AT), reverse=True)
+    return out
+
+
+_MIN_AT = datetime.min.replace(tzinfo=UTC)
 
 
 @router.post("/needs/seen")
