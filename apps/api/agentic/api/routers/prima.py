@@ -137,8 +137,9 @@ async def people_list(
     persons = await people.people(db, principal.workspace_id)
     guess = people.suggestions(persons, client.matchable(staff))
     linked = {p.link.prima_user_id: p.user_id for p in persons if p.link}
-    # P82: owners (the developer is one) and, P109, admins open Prima as its top record.
+    # P181i: only the developer who chose to opens Prima as its top record (not theirs).
     top = client.top_of(staff)
+    borrowing = client.borrowers(await db.get(Workspace, principal.workspace_id))
     return {
         "staff": [_staff_row(r, linked.get(r.id)) for r in staff],
         "top": {"id": top.id, "name": top.name, "title": top.title, "top": top.top}
@@ -151,7 +152,7 @@ async def people_list(
                 "email": p.email,
                 "role": p.role,
                 "microsoft": bool(p.ms_oid),
-                "opens_as": top.top if top and p.role in client.TOP_ROLES else None,
+                "opens_as": top.top if top and p.user_id in borrowing else None,
                 "link": (
                     {"prima_user_id": p.link.prima_user_id, "prima_name": p.link.prima_name,
                      "how": p.link.how}
@@ -176,12 +177,6 @@ async def people_link(
         record = None
         if body.prima_user_id:
             staff = await client.staff()
-            m = await db.get(Membership, (principal.workspace_id, body.user_id))
-            if m is not None and m.role in client.TOP_ROLES and client.top_of(staff):
-                raise PrimaError(
-                    409,
-                    Msg("Owners open Prima as its top record. They need no link of their own."),
-                )
             record = next((r for r in staff if r.id == body.prima_user_id), None)
             if record is None:
                 raise PrimaError(404, Msg("That Prima record does not exist."))
@@ -428,7 +423,8 @@ async def _opens_as_out(db: AsyncSession, principal: Principal) -> dict[str, obj
     return {
         "enabled": client.enabled(ws),
         "can_choose": mine,
-        "opens_as": (m.prima_opens_as if m is not None and mine else "top"),
+        # P181i: "top" only while they chose to open Prima as its top record; else "own".
+        "opens_as": "top" if m is not None and mine and await client.borrows_top(db, m) else "own",
         "department": m.prima_department if m is not None and mine else None,
         "departments": list(client.PRIMA_DEPARTMENTS),
         "account": (
@@ -453,8 +449,9 @@ async def opens_as_put(
     principal: Principal = Depends(require_developer),
     db: AsyncSession = Depends(get_db),
 ) -> object:
-    """P106: the developer opens Prima as its top record (the CEO, the default) or as their
-    own account in a Prima department they pick; switching back works; each change audited."""
+    """P106: the developer opens Prima as their own account in a Prima department they pick (P181i:
+    the default) or, by choice, as its top record (the CEO); switching back works; each change
+    audited."""
     if not client.enabled(principal.workspace_id):
         return _refused(PrimaError(404, Msg("Prima is not set up on this server.")))
     m = await db.get(Membership, (principal.workspace_id, principal.user.id))
@@ -471,13 +468,13 @@ async def opens_as_put(
 async def chart_self(
     principal: Principal = Depends(current_principal), db: AsyncSession = Depends(get_db)
 ) -> dict[str, object]:
-    """P152: who this person is on Prima's org chart. Owners, admins and the developer open
-    Prima as its top record (client.opens_as_top), so Prima's own "me" is the CEO; the chart
-    marks and finds this record instead (people.chart_self), or nobody when they have none.
-    shared is false for everyone else: Prima's "me" is already them."""
+    """P152: who this person is on Prima's org chart. The developer who chose to open Prima as its
+    top record (client.borrows_top; P181i: nobody else) has the CEO as Prima's own "me"; the
+    chart marks and finds their own record instead (people.chart_self), or nobody when they have
+    none. shared is false for everyone else: Prima's "me" is already them."""
     ws = principal.workspace_id
     m = await db.get(Membership, (ws, principal.user.id))
-    if m is None or not client.enabled(ws) or not client.opens_as_top(m) or client.opens_own(m):
+    if m is None or not client.enabled(ws) or not await client.borrows_top(db, m):
         return {"shared": False, "prima_id": None}
     try:
         staff = await _staff_cached()
@@ -562,10 +559,14 @@ async def _forward(
             if m is not None and chosen is None and not client.all_of_prima(m)
             else []
         )
+        # P181i: whose record they use when it is not theirs (the developer's explicit choice).
+        top = None
+        if m is not None and await client.borrows_top(db, m):
+            top = await client.top_record()
         body_out = _with_office(
             ans,
             principal,
-            own=m is not None and client.opens_own(m),
+            as_top=(top.top or "ceo") if top is not None else None,
             hidden=hide,
             docs=docs_given(m.access, m.role, m.prima_modules, m.prima_screens, cr)
             if m is not None
@@ -588,7 +589,7 @@ _POST_CHANGE = re.compile(r"^/?api/org/posts/(set|clear)/?$")
 def _with_office(
     ans: client.Answer,
     principal: Principal,
-    own: bool = False,
+    as_top: str | None = None,
     hidden: list[str] | None = None,
     docs: frozenset[str] = frozenset(),
 ) -> bytes:
@@ -611,12 +612,13 @@ def _with_office(
         "hidden": list(hidden or []),
         # P101 (Fitri, 12 Nov 2026: "why it says welcome fauzan while i am logged in as
         # developer"): the person signed in to the office, for Prima's greeting and name.
-        # Owners and the developer (an owner) open Prima as its top record
-        # (client.opens_as_top), which several people share, so its name is not theirs.
         "name": principal.user.name,
-        # P106: the developer who chose their own Prima account (client.opens_own) is not on
-        # the shared record: Prima's web then shows them as themselves.
-        "asTop": principal.role in client.TOP_ROLES and not own,
+        # P181i (Fitri, 9 Dec 2026: "in Prima sometimes I see me as Fauzan"): true only while
+        # they use someone else's record: the developer who chose to open Prima as its top
+        # record (client.borrows_top). Prima's web then shows an always-visible banner "You are
+        # using <name>'s record (CEO)" with a way back. Everyone else is on their own record.
+        "asTop": as_top is not None,
+        "asTopKind": as_top,
         # P135 (Fitri, 26 Nov 2026: members and roles "fully managed on Prima"): Prima shows the
         # office's Members & organization screens to whoever may run them here.
         "people": any(

@@ -425,13 +425,8 @@ async def run(
         email = (m.user.email or "").lower() if m.user else ""
         if email.endswith(PREVIEW_DOMAIN):
             continue
-        # The owner and admins open Prima as its top record (client.opens_as_top): never linked.
-        if (
-            lk is None
-            and r.id not in links
-            and not r.id.startswith(OFFICE_ACCOUNT_PREFIX)
-            and not client.opens_as_top(m)
-        ):
+        # P181i: owners and admins too: they open Prima as their own record, not its top record.
+        if lk is None and r.id not in links and not r.id.startswith(OFFICE_ACCOUNT_PREFIX):
             if not await db.scalar(
                 select(PrimaLink).where(
                     PrimaLink.workspace_id == ws_id, PrimaLink.user_id == m.user_id

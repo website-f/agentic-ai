@@ -6,7 +6,7 @@ record, Arisha's turns are charged to the one asking, not to the record's own pe
 from sqlalchemy import select
 
 from agentic.core.db import SessionLocal
-from agentic.models import LLMCall, Membership, User
+from agentic.models import LLMCall, Membership, User, Workspace
 from agentic.prima import client as prima_client
 from agentic.prima import model
 from agentic.teams import allowance
@@ -66,6 +66,15 @@ async def test_arisha_through_the_top_record_is_charged_to_the_one_asking(client
     owner = await _user_id("owner@example.com")
     await as_role(client, "ceo.person@example.com", "staff", branch_id=org["branch"]["id"])
     ceo_person = await _link("ceo.person@example.com", "u-ceo")
+    # P181i: only the developer who chose to opens Prima as the top record (not their own).
+    async with SessionLocal() as db:
+        u = await db.get(User, owner)
+        u.is_developer = True
+        m = await db.get(Membership, (ws, owner))
+        m.prima_opens_as = "top"
+        w = await db.get(Workspace, ws)
+        w.settings = {**(w.settings or {}), prima_client.BORROW_KEY: [owner]}
+        await db.commit()
 
     # The owner asked through the office proxy: noted, and charged to the owner.
     await prima_client.note_top_asker("u-ceo", ws, owner)

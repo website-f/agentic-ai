@@ -2569,12 +2569,11 @@ async def member_prima(
         e.screens = [v for v in e.screens if v not in hide]
         out["effective"] = _effective_out(e)
         return out
-    if prima_client.opens_as_top(m):
+    if await prima_client.borrows_top(db, m):
+        # P181i: only the developer, by their own choice (set on the Prima page).
         out["role"], out["role_label"] = "director", _prima_role("director")
         out["where"] = render(
-            Msg("Admins open Prima as its top record (the CEO).")
-            if m.role == "admin"
-            else Msg("Owners open Prima as its top record (the CEO).")
+            Msg("The developer chose to open Prima as its top record (the CEO), on the Prima page.")
         )
         top = None if prima_client.all_of_prima(m) else chosen
         lead = screen_access.leaders(top)

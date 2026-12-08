@@ -9,7 +9,8 @@ the Organization page, the office:
 2. else asks Prima to add the company through Prima's own route (POST /api/companies, Part N4:
    only the CEO adds a company, with its SSM number, primary state, the source document and a
    reason, as a draft the Deputy Chief of Staff checks against SSM), signed as the acting owner
-   or admin, who opens Prima as its CEO record (client.opens_as_top). The name goes in capitals.
+   or admin, through Prima's CEO record (only the CEO adds a company in Prima; P181i they no
+   longer open Prima as it, this one call is made for them and audited). The name goes in capitals.
    Prima's SSM details are never invented: without them the organization stays "not linked"
    with the reason, and the owner adds them from the Organization page.
 
@@ -141,10 +142,11 @@ def _message(ans: client.Answer) -> str:
 async def _as_ceo(
     db: AsyncSession, ws_id: str, user_id: str, method: str, url: str, body: bytes = b""
 ) -> client.Answer:
-    """Ask Prima as its CEO record, for this owner or admin (they open Prima as it, P82/P109).
-    Anyone else is refused here; Prima applies its own rules (only the CEO adds a company)."""
+    """Ask Prima as its CEO record, for this owner or admin (P82/P109: the office's own organization
+    work; P181i: they open Prima itself as themselves). Anyone else is refused here; Prima applies
+    its own rules (only the CEO adds a company). Audited with the person's name."""
     m = await db.get(Membership, (ws_id, user_id))
-    if m is None or not client.opens_as_top(m):
+    if m is None or m.role not in client.TOP_ROLES or (m.user is not None and m.user.hidden):
         raise PrimaError(
             403,
             Msg(

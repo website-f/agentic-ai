@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ..i18n import Msg
 from ..models import Membership, PrimaLink, User
 from ..services import audit
-from .client import TOP_ROLES, PrimaError, StaffRecord
+from .client import PrimaError, StaffRecord
 
 
 @dataclass(frozen=True)
@@ -29,6 +29,8 @@ class Person:
     role: str
     ms_oid: str | None
     link: PrimaLink | None
+    # P181i: their own work email (Members; the staff lists'), lower case, or None.
+    work_email: str | None = None
 
 
 def name_key(name: str) -> str:
@@ -60,36 +62,63 @@ async def people(db: AsyncSession, workspace_id: str) -> list[Person]:
             role=m.role,
             ms_oid=(m.ms_oid or "").lower() or None,
             link=links.get(u.id),
+            work_email=(m.work_email or "").strip().lower() or None,
         )
         for m, u in rows
     ]
 
 
+def emails_of(p: Person, persons: list[Person]) -> set[str]:
+    """P181i: the email addresses that are surely this person's: their sign-in email (they sign in
+    with it) and their work email when no other member has the same one (a shared mailbox is
+    nobody's alone)."""
+    out = {p.email.strip().lower()} if p.email and p.email.strip() else set()
+    work = p.work_email
+    shared = any(o.user_id != p.user_id and work in (o.work_email, o.email) for o in persons)
+    if work and not shared:
+        out.add(work)
+    return out
+
+
 def suggestions(persons: list[Person], staff: list[StaffRecord]) -> dict[str, str]:
     """user_id -> Prima record id, for unlinked people and records only: the record IT gave
-    the person's Microsoft account, else the only record with the same name (and nobody else
-    in the office with that name). P82: owners (P109: and admins) open Prima as its top record
-    (its CEO, else its COO) with no link, so they get no suggestion while Prima has one."""
+    the person's Microsoft account, else (P181i) the record whose email is surely theirs
+    (emails_of), else the only record with the same name (and nobody else in the office with that
+    name). P181i: owners and admins too (they no longer open Prima as its top record). A name
+    alone never picks the top record (the CEO, else the COO), a closed record, or a record with
+    an email that is not theirs (anyone may change their own name: P141), as Prima's own
+    office-accounts.ts finds a record by name only when it has no email."""
     taken = {p.link.prima_user_id for p in persons if p.link}
-    has_top = any(r.top for r in staff)
     free = [r for r in staff if r.id not in taken]
     by_oid = {r.entra_oid: r.id for r in free if r.entra_oid}
+    by_email: dict[str, list[str]] = {}
+    for r in free:
+        if r.email and not r.closed:
+            by_email.setdefault(r.email, []).append(r.id)
     by_name: dict[str, list[str]] = {}
     for r in free:
-        by_name.setdefault(name_key(r.name), []).append(r.id)
+        if r.top or r.closed:
+            continue
+        # Every record with this name counts toward "only one", but only one with no email may be
+        # picked by name.
+        by_name.setdefault(name_key(r.name), []).append("" if r.email else r.id)
     office_names: dict[str, int] = {}
     for p in persons:
         office_names[name_key(p.name)] = office_names.get(name_key(p.name), 0) + 1
     out: dict[str, str] = {}
     for p in persons:
-        if p.link or (p.role in TOP_ROLES and has_top):
+        if p.link:
             continue
         if p.ms_oid and p.ms_oid in by_oid:
             out[p.user_id] = by_oid[p.ms_oid]
             continue
+        mine = {rid for e in emails_of(p, persons) for rid in by_email.get(e, [])}
+        if len(mine) == 1:
+            out[p.user_id] = next(iter(mine))
+            continue
         key = name_key(p.name)
         hits = by_name.get(key, [])
-        if key and len(hits) == 1 and office_names[key] == 1:
+        if key and len(hits) == 1 and hits[0] and office_names[key] == 1:
             out[p.user_id] = hits[0]
     # Never the same record for two people.
     counts: dict[str, int] = {}
@@ -154,8 +183,9 @@ async def set_link(
 # ---------------------------------------------------------------- P152 who "you" are on the chart
 #
 # Fitri (30 Nov 2026: "why in org chart, when i click me, it shows fauzan? it supposed to show me
-# (system dev), same like global admins"). Owners, admins and the developer open Prima as its top
-# record (client.opens_as_top), so Prima's chart marks the CEO's box "You" and Me finds it. The
+# (system dev), same like global admins"). Whoever opens Prima as its top record without it being
+# theirs (P181i: only the developer by choice, client.borrows_top) has Prima's chart mark the CEO's
+# box "You". The
 # chart asks the office who is really looking (routers/prima.py chart-self): their own Prima staff
 # record, found as the links are (the Microsoft account IT gave it, a sign-in or work email on
 # it, else the only record with their name while nobody else here has it), never a record linked

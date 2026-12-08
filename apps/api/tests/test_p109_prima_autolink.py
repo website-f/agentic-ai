@@ -7,7 +7,8 @@ existing ones now"; "Staff: own records only").
 - The office decides the level of their own account: staff, HODs and the like are central staff
   with no grant (pwvsb_officer, own records only), a branch manager the company's manager view
   (admin_exec); an account given an earlier level is brought to it on their next open.
-- Admins (high management) open Prima as its top record, like owners, with no branch.
+- P181i: admins and owners open Prima as themselves too (only the CEO record's own person opens
+  as it), with PWVSB (central staff) for their own account when they have no branch.
 - Members are linked when they are added (prima/autolink.py), best effort.
 - `python -m agentic.prima.link_all` links everyone already in the office: counts only,
   --dry-run writes nothing, a second run changes nothing.
@@ -142,10 +143,11 @@ async def test_members_open_prima_without_microsoft_at_their_office_level(client
     assert len(fake.accounts()) == n + 1
 
 
-async def test_admins_open_prima_as_the_top_record(client, fake, records):  # noqa: F811
-    """Admins (high management) open Prima as its top record like owners: no branch, no
-    Microsoft, no link; what they record is in the office's log under their name; the
-    two-person check holds for them; they are not the developer."""
+async def test_admins_open_prima_as_themselves(client, fake, records):  # noqa: F811
+    """P181i (was P109 "admins open Prima as its top record"): an admin (high management) opens
+    Prima as their own record, here their own account (no staff record is theirs; no branch, so
+    PWVSB central staff), never as the CEO's. Their office rights are unchanged; the owner may
+    link them to a staff record like anyone."""
     await office(client)
     await client.post("/api/branches", json={"name": "Other Co"}, headers=csrf(client))
     adm = await member(client, "adm@example.com", "admin")
@@ -153,51 +155,31 @@ async def test_admins_open_prima_as_the_top_record(client, fake, records):  # no
     c = await signed_in("adm@example.com", adm["temp_password"])
     try:
         s = (await c.get("/api/prima/status")).json()
-        assert s["linked"] and s["me"]["name"] == "Fauzan", s
+        assert s["linked"] and s["me"]["name"] != "Fauzan", s
         me = (await c.get("/api/prima/api/me")).json()
-        assert me["office"]["asTop"] is True and me["office"]["name"] != "Fauzan"
+        assert me["user"]["id"] == f"u-off-{adm_id}" and me["office"]["asTop"] is False
         r = await _post(c, "api/claims", {"amount": 5})
-        assert r.status_code == 200 and r.json()["as"] == "u-ceo"
+        assert r.status_code == 200 and r.json()["as"] == f"u-off-{adm_id}"
         assert (await c.get("/api/prima/opens-as")).status_code == 403  # developer only
     finally:
         await c.aclose()
-    rows = await _audits("prima.recorded")
-    assert [(r.actor, r.target) for r in rows] == [(f"user:{adm_id}", "u-ceo")]
-    async with SessionLocal() as db:
-        assert await db.get(PrimaLink, (ws, adm_id)) is None
-    assert fake.accounts() == []
+    assert await _audits("prima.recorded") == []  # nothing through a shared record
+    assert _last_account(fake, adm_id)["companyIds"] == ["pwvsb"]
+    assert _last_account(fake, adm_id)["role"] == "pwvsb_officer"
 
-    # The owner's Prima page: the admin opens it as the CEO; no record to link them to.
+    # The owner's Prima page: the admin opens as themselves, and may be linked to a record.
     d = (await client.get("/api/prima/people")).json()
     row = next(p for p in d["people"] if p["user_id"] == adm_id)
-    assert row["opens_as"] == "ceo" and row["suggestion"] is None
+    assert row["opens_as"] is None
     r = await client.post(
         "/api/prima/people/link", json={"user_id": adm_id, "prima_user_id": "u-hr"},
         headers=csrf(client),
     )  # fmt: skip
-    assert r.status_code == 409
+    assert r.status_code == 200, r.text
     w = (await client.get(f"/api/members/{adm_id}/prima")).json()
-    assert w["role"] == "director" and w["where"].startswith("Admins open Prima")
-
-    # Made admin from staff with their own Prima account: through the CEO record they never OK
-    # what they loaded with it (P106), and their own account is kept.
+    assert w["role"] != "director" and not w["where"].startswith("Admins open Prima")
     async with SessionLocal() as db:
-        db.add(PrimaLink(workspace_id=ws, user_id=adm_id, prima_user_id=f"u-off-{adm_id}",
-                         prima_name="Adm", how="auto",
-                         linked_by="auto:account:pwvsb_officer"))  # fmt: skip
-        await db.commit()
-    fake.made[f"u-off-{adm_id}"] = {"id": f"u-off-{adm_id}", "name": "Adm", "title": "Staff",
-                                    "role": "pwvsb_officer", "companyIds": ["co-maju"],
-                                    "entraOid": None, "canSignIn": True}  # fmt: skip
-    fake.loads = [{"id": "oimp-9", "byId": f"u-off-{adm_id}", "by": "Adm"}]
-    c = await _login(client, "adm@example.com")
-    try:
-        r = await _post(c, "api/org/import-loads/oimp-9/ok", {"comment": "ok"})
-        assert r.status_code == 403 and r.json()["code"] == "own_work"
-    finally:
-        await c.aclose()
-    async with SessionLocal() as db:
-        assert (await db.get(PrimaLink, (ws, adm_id))).prima_user_id == f"u-off-{adm_id}"
+        assert (await prima.link_for(db, ws, adm_id)).prima_user_id == "u-hr"
 
 
 async def _login(client, email: str):
@@ -230,7 +212,8 @@ async def test_members_are_linked_when_added(client, fake, records, monkeypatch)
     async with SessionLocal() as db:
         assert (await db.get(PrimaLink, (ws, siti_id))).prima_user_id == f"u-off-{siti_id}"
         assert (await db.get(PrimaLink, (ws, boss_id))).linked_by == "auto:account:admin_exec"
-        assert await db.get(PrimaLink, (ws, adm_id)) is None  # opens as the CEO record
+        # P181i: an admin gets their own account too (no branch: PWVSB central staff).
+        assert (await db.get(PrimaLink, (ws, adm_id))).prima_user_id == f"u-off-{adm_id}"
     assert _last_account(fake, siti_id)["role"] == "pwvsb_officer"
     assert _last_account(fake, boss_id)["role"] == "admin_exec"
 
@@ -303,7 +286,7 @@ async def test_link_all_counts_writes_nothing_on_a_dry_run_and_is_idempotent(
     await _microsoft("clerk@example.com", OID)
     await member(client, "rina@example.com", "staff", branch_id=other["id"])  # unmapped
     await member(client, "viewer@example.com", "viewer")  # no branch (two branches)
-    await member(client, "adm@example.com", "admin")  # the CEO record
+    await member(client, "adm@example.com", "admin")  # P181i: own account (was the CEO record)
     await member(client, "old@example.com", "staff", branch_id=bid)  # made before P109
     await member(client, "set@example.com", "staff", branch_id=bid)  # linked by the owner
     owner_id, ws = await _ids("owner@example.com")
@@ -322,8 +305,9 @@ async def test_link_all_counts_writes_nothing_on_a_dry_run_and_is_idempotent(
             audits = await db.scalar(select(func.count()).select_from(AuditLog))
         return links, audits, len(fake.accounts())
 
+    # P181i: the owner and the admin get their own accounts (before, both opened as the CEO).
     want = {
-        "top": 2, "already": 1, "refreshed": 1, "microsoft": 1, "name": 1, "account": 1,
+        "already": 1, "refreshed": 1, "microsoft": 1, "name": 1, "account": 3,
         "refused:unmapped": 1, "refused:no_branch": 1,
     }  # fmt: skip
     before = await state()
@@ -332,15 +316,14 @@ async def test_link_all_counts_writes_nothing_on_a_dry_run_and_is_idempotent(
 
     assert dict(await link_all.link_all(ws, dry=False)) == want
     links, _, accounts = await state()
-    assert links == before[0] + 3 and accounts == 2  # siti made, old brought to its level
+    # siti, the owner and the admin made, old brought to its level
+    assert links == before[0] + 5 and accounts == 4
     async with SessionLocal() as db:
         assert (await db.get(PrimaLink, (ws, old_id))).linked_by == "auto:account:pwvsb_officer"
         assert (await db.get(PrimaLink, (ws, set_id))).prima_user_id == "u-set"  # kept
 
     again = await link_all.link_all(ws, dry=False)
-    assert dict(again) == {
-        "top": 2, "already": 5, "refused:unmapped": 1, "refused:no_branch": 1,
-    }  # fmt: skip
+    assert dict(again) == {"already": 7, "refused:unmapped": 1, "refused:no_branch": 1}
     assert (await state())[2] == accounts
 
     # The command prints counts only: no names, no emails.

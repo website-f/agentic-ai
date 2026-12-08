@@ -40,6 +40,7 @@ from .ms_p179 import MS_P179
 from .ms_p179p import MS_P179P
 from .ms_p180a import MS_P180A
 from .ms_p180m import MS_P180M
+from .ms_p181i import MS_P181I
 
 # P177a: merged here, not in ms.py (kept out of that big shared file on purpose).
 MS.update({k: v for k, v in MS_P177A.items() if k not in MS})
@@ -51,6 +52,8 @@ MS.update({k: v for k, v in MS_P179P.items() if k not in MS})
 MS.update({k: v for k, v in MS_P180M.items() if k not in MS})
 # P180a: the bug check.
 MS.update({k: v for k, v in MS_P180A.items() if k not in MS})
+# P181i: everyone opens Prima as their own record.
+MS.update({k: v for k, v in MS_P181I.items() if k not in MS})
 
 LANGS: tuple[str, ...] = ("en", "ms")
 DEFAULT = "en"

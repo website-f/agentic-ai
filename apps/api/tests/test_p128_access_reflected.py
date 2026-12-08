@@ -23,7 +23,7 @@ import pytest
 from sqlalchemy import select
 
 from agentic.core.db import SessionLocal
-from agentic.models import AuditLog, Membership, PrimaLink
+from agentic.models import AuditLog, Membership, PrimaLink, User, Workspace
 from agentic.prima import autolink, modules, screen_access
 from agentic.prima import client as prima
 
@@ -303,11 +303,21 @@ async def test_a_refused_department_never_closes_prima_and_is_shown(client, fake
     assert refusing.made[f"u-off-{uid}"]["department"] == "procurement"
 
 
-async def test_owners_and_admins_see_the_top_record_screens(client, fake):
+async def test_owners_and_admins_see_their_own_record_screens(client, fake):
+    """P181i: owners and admins open Prima as their own record, so Members > Access explains
+    their own record's screens; the top record's only for the developer who chose to use it."""
     o = await office(client)
     await member(client, "ada@example.com", "admin", branch_id=o["branch"]["id"])
-    owner, _ = await _ids("owner@example.com")
+    owner, ws = await _ids("owner@example.com")
     ada, _ = await _ids("ada@example.com")
+    e = (await _explain(client, owner))["effective"]
+    assert e["how"] != "top" and e["role"] == "pwvsb_officer"
+    async with SessionLocal() as db:
+        (await db.get(User, owner)).is_developer = True
+        (await db.get(Membership, (ws, owner))).prima_opens_as = "top"
+        w = await db.get(Workspace, ws)
+        w.settings = {**(w.settings or {}), prima.BORROW_KEY: [owner]}
+        await db.commit()
     e = (await _explain(client, owner))["effective"]
     assert e["how"] == "top" and "finance" in {s["id"] for s in e["screens"]}
     r = await client.put(
@@ -317,4 +327,6 @@ async def test_owners_and_admins_see_the_top_record_screens(client, fake):
     assert r.status_code == 200, r.text
     e = (await _explain(client, ada))["effective"]
     ids = {s["id"] for s in e["screens"]}
-    assert "finance" in ids and "staffpay" not in ids and e["needs"] == []
+    # Their own record's screens: finance needs the Finance department on it (Prima's rule).
+    assert e["how"] != "top" and "staffpay" not in ids
+    assert "finance" in ids or any(n["id"] == "finance" for n in e["needs"]), e
