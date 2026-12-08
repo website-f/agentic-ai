@@ -278,6 +278,9 @@ STAFF_OK = {
     "/api/brain/dreams",  # the nightly tidy-up, only their own agents' share (test_staff_policy)
     # scoped to their own AI (test_p29_security)
     "/api/brain/facts", "/api/brain/page", "/api/brain/pages", "/api/brain/search",
+    # P180m/P181m: entity pages and the memory map, by the same readable-pages rule as
+    # /api/brain/pages (_page_where); lesson drafts only for the agents they see (_draft_visible).
+    "/api/brain/entities", "/api/brain/entity-graph", "/api/lessons/drafts",
     "/api/devices/my-pc-status", "/api/lessons", "/api/learning/digest",  # their own PC and AI
     "/api/procedures/summary",  # P96: learned work of the agents they see (their own AI)
     "/api/desk/meetings",  # P97: today's meetings from their own calendar
