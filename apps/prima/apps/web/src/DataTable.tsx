@@ -85,7 +85,7 @@ import {
 } from '@phosphor-icons/react';
 import type { ImportKind } from '@prima/core';
 import { Empty, Search } from './kit';
-import { EmptyStart } from './empty-start';
+import { EmptyHow, EmptyStart } from './empty-start';
 import { Drawer, ErrorNotice, Loading, RefreshContext, dateLabel, money, notify } from './ui';
 import { activateDrawer } from './drawer-focus';
 import { useBackClose } from './back-close';
@@ -123,6 +123,16 @@ import './styles/datatable.css';
 
 // The universal importer (P81) loads only when a table offers it.
 const ImportButton = lazy(() => import('./views/ImportDrawer').then((m) => ({ default: m.ImportButton })));
+
+/** The plain words of an empty-list element (its title, else its text), to tell a "nothing yet" list. */
+const emptyWords = (n: ReactNode): string =>
+  typeof n === 'string' || typeof n === 'number'
+    ? String(n)
+    : Array.isArray(n)
+      ? n.map(emptyWords).join('')
+      : isValidElement<{ title?: ReactNode; children?: ReactNode }>(n)
+        ? emptyWords(n.props.title ?? n.props.children)
+        : '';
 
 export type { SortKind, SortDir, TableState } from './datatable-model';
 
@@ -589,6 +599,8 @@ export function DataTable<T>(props: DataTableProps<T>) {
       onAdd || onImport || importKind ? (
         <EmptyStart
           title={isValidElement<{ title?: ReactNode }>(empty) && empty.props.title ? empty.props.title : 'Nothing here yet.'}
+          // P180p: the list's own words on how to start are kept (an Empty's children), not dropped for the screen's line.
+          children={isValidElement<{ title?: ReactNode; children?: ReactNode }>(empty) && empty.props.title ? empty.props.children : undefined}
           upload={
             importKind ? (
               <Suspense fallback={null}>
@@ -609,7 +621,11 @@ export function DataTable<T>(props: DataTableProps<T>) {
           }
         />
       ) : (
-        (empty ?? <Empty title="Nothing here yet." />)
+        // P180p: a list's own "nothing yet" words (not a kit Empty, which says it itself) get how and who adds them.
+        <>
+          {empty ?? <Empty title="Nothing here yet." />}
+          {isValidElement(empty) && empty.type !== Empty && /yet/i.test(emptyWords(empty)) && <EmptyHow />}
+        </>
       );
   else if (!view.rows.length)
     body = (

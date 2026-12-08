@@ -12,6 +12,7 @@
  */
 import { Children, isValidElement, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Ctx } from './App';
+import { EmptyHow } from './empty-start';
 import { Help } from './help';
 import { NAV_INFO } from './nav-catalog';
 
@@ -252,6 +253,8 @@ export function Empty({ title, children, action }: { title: ReactNode; children?
       <strong>{title}</strong>
       {children && <p>{children}</p>}
       {action}
+      {/* P180p: a list that is empty "yet" says how its records get there and who adds them (empty-start.tsx). */}
+      {!children && !action && typeof title === 'string' && /yet/i.test(title) && <EmptyHow />}
     </div>
   );
 }
