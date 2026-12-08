@@ -443,6 +443,8 @@ async def relink_top_people(
                 p.user_id in {r[0] for r in rows}
                 and linked.get(p.user_id) == top.id
                 and p.user_id != named_top
+                # A link a person or this command set (--top) stays; only a guessed one goes.
+                and str(getattr(p.link, "linked_by", "") or "").startswith("auto:")
                 and not prima.verified_top(p, top, persons)
             ):
                 let_go.add(p.user_id)
