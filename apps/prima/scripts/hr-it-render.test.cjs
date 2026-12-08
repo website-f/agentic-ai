@@ -129,6 +129,8 @@ function fixture(board = base()) {
               }),
             };
           }
+          // The office's ? help beside the title (P121) is a .tsx with its own catalogue; nothing to render here.
+          if (id === '../sop/SopHelp') return { SopHelp: () => null };
           return load(path.resolve(path.dirname(p), id + '.ts'));
         },
       },

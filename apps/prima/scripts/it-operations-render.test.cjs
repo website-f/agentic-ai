@@ -58,7 +58,8 @@ function fixture(board = base()) {
     state = [],
     calls = [],
     closed = 0;
-  const jsx = (type, props) => ({ type, props: props || {} });
+  // The office lists these records in its DataTable (P107): the stub below draws each row's cells and row end in place.
+  const jsx = (type, props) => (type && type.inline ? type(props || {}) : { type, props: props || {} });
   const useState = (initial) => {
     const i = cursor++;
     if (!(i in state)) state[i] = typeof initial === 'function' ? initial() : initial;
@@ -76,6 +77,26 @@ function fixture(board = base()) {
       exports,
       require: (id) => {
         if (id === '../SearchSelect') return { Select: 'select' };
+        if (id === '../DataTable')
+          return {
+            DataTable: Object.assign(
+              (t) => ({
+                type: 'div',
+                props: {
+                  children: [
+                    t.label,
+                    ...(t.rows.length
+                      ? t.rows.map((r) => ({
+                          type: 'div',
+                          props: { children: [...t.columns.map((col) => (col.render ? col.render(r) : col.value ? col.value(r) : null)), t.rowEnd ? t.rowEnd(r) : null] },
+                        }))
+                      : [t.empty ?? null]),
+                  ],
+                },
+              }),
+              { inline: true },
+            ),
+          };
         if (id === 'react') return { useState, useReducer: (_f, v) => useState(v), useMemo: (fn) => useState(fn)[0], useEffect() {} };
         if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'fragment' };
         if (id === '../App') return { useApp: () => ({ me: { user: { id: 'u1' } } }) };
