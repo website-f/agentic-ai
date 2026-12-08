@@ -84,7 +84,7 @@ export const usePrima = create<PrimaState>((set, get) => ({
   frame: null,
   load: (userId) => {
     if (get().userId === userId) return;
-    let menu: PrimaMenu | null = null;
+    let menu: PrimaMenu | null;
     let menuAt = 0;
     try {
       const raw = JSON.parse(localStorage.getItem(key(userId)) ?? "null") as { menu?: unknown; at?: unknown } | null;

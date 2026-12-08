@@ -59,8 +59,9 @@ def test_the_table_is_prima_menu_rule_as_it_is_now():
         seen |= set(p["views"])
     for j in t["jobs"].values():
         seen |= set(j["views"])
-    # A site device's own screen, the AI data preview (one named CEO record only) and, P129, HR / IT coordination:
-    # upstream #169 took it off every menu (accounts approved in Accounts and access open the IT checklist instead).
+    # A site device's own screen, the AI data preview (one named CEO record only) and, P129, HR / IT
+    # coordination: upstream #169 took it off every menu (accounts approved in Accounts and access
+    # open the IT checklist instead).
     missing = [
         # P139: Members and organization opens from the office's people right, not a Prima job.
         v

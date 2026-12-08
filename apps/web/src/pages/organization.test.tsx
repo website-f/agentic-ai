@@ -183,7 +183,7 @@ describe("Organization", { timeout: 30_000 }, () => {
     const bar = screen.getByRole("region", { name: "Ticked rows" });
     fireEvent.click(within(bar).getByRole("button", { name: /Export ticked/ }));
     await waitFor(() => expect(saved).toHaveLength(1));
-    const lines = (await blobText(saved[0]!.blob)).replace(/^﻿/, "").split("\r\n");
+    const lines = (await blobText(saved[0]!.blob)).replace(/^\uFEFF/, "").split("\r\n");
     expect(lines).toHaveLength(3);
     expect(lines[0]).toContain('"Company","Short name","Prima company","Departments","Members"');
     expect(lines[1]).toContain('"Syarikat 01 Sdn Bhd","s1","","2","0"');
