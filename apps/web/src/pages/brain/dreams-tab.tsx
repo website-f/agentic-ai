@@ -64,12 +64,29 @@ function ChangeRow({ dream, change, index, canManage }: { dream: Dream; change: 
       </li>
     );
   }
+  if (change.kind === "lesson_draft") {
+    // P181m: lessons drafted from the work behind a scorecard's weak spot.
+    return (
+      <li className="grid min-w-0 gap-1.5 px-4 py-3">
+        <p className="text-[13px] font-medium break-words">{change.agent}</p>
+        <ul className="grid gap-0.5 text-[13px]">
+          {(change.texts ?? []).map((x) => <li key={x} className="break-words">{x}</li>)}
+        </ul>
+        <p className="text-[12px] text-muted">
+          {change.auto ? t("{n} approved by the learning autopilot", { n: change.auto }) : t("Drafted from work that went wrong · review in")}{" "}
+          {change.auto ? null : <a href="/learning?tab=lessons" className="text-accent hover:underline">{t("Learning > Lessons")}</a>}
+        </p>
+      </li>
+    );
+  }
   if (change.kind === "skill") {
     const text = {
       merge: t("Proposed merging {other} into {name}", { other: change.other ?? "", name: change.name ?? "" }),
       retire: t("Proposed retiring {name} (unused for {days} days)", { name: change.name ?? "", days: change.days ?? 0 }),
       flag: t("{name} was accepted only {pct}% of the last {uses} times", { name: change.name ?? "", pct: Math.round((change.success_rate ?? 0) * 100), uses: change.uses ?? 0 }),
       vault_edit: t("{name} was edited in the vault; waiting for review", { name: change.name ?? "" }),
+      lessons: t("{n} lessons people taught went into the Pitfalls of {name}", { n: change.lessons ?? 0, name: change.name ?? "" }),
+      repair: t("{n} Pitfalls lines for {name}, drafted from {agent}'s sent-back and failed work", { n: change.lines ?? 0, name: change.name ?? "", agent: change.agent ?? "" }),
     }[change.action ?? "merge"];
     return (
       <li className="grid min-w-0 gap-1 px-4 py-3">

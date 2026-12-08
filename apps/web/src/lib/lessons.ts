@@ -7,7 +7,7 @@ import { msg } from "@/i18n";
 
 import { api } from "./api";
 
-export type LessonVia = "send_back" | "ask_human" | "denial" | "chat" | "remember" | "edit";
+export type LessonVia = "send_back" | "ask_human" | "denial" | "chat" | "remember" | "edit" | "scorecard";
 
 export interface Lesson {
   id: string;
@@ -115,4 +115,63 @@ export const VIA_LABEL: Record<LessonVia, string> = {
   chat: msg("corrected it in chat"),
   remember: msg("asked it to remember"),
   edit: msg("edited the lesson"),
+  scorecard: msg("approved a lesson drafted from work that went wrong"),
+};
+
+// ---------------------------------------------------------------- P181m drafts
+
+/** A lesson the nightly dream drafted from an agent's sent-back or failed work (the weak spot
+ * its scorecard named). A person approves (maybe after editing) or rejects it. */
+export interface LessonDraft {
+  id: string;
+  text: string;
+  when: string | null;
+  do: string | null;
+  dont: string | null;
+  field: string | null;
+  example: string | null;
+  topic: string;
+  topic_label: string;
+  area: "send_backs" | "failures" | "tool_errors";
+  agent_id: string;
+  agent_name: string | null;
+  private: boolean;
+  tasks: number;
+  task_ids: string[];
+  evidence: string[];
+  status: "pending" | "approved" | "rejected" | "superseded";
+  lesson_id: string | null;
+  decided_by: string | null;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  created_at: string;
+  can_decide: boolean;
+}
+
+export interface LessonDraftList {
+  items: LessonDraft[];
+  pending: number;
+  can_decide: boolean;
+}
+
+export const draftKeys = {
+  all: ["lessons", "drafts"] as const,
+};
+
+export const lessonDraftsQuery = queryOptions({
+  queryKey: draftKeys.all,
+  queryFn: () => api<LessonDraftList>("/api/lessons/drafts"),
+  staleTime: 15_000,
+});
+
+export const approveDraft = (id: string, body: LessonEdit = {}) =>
+  api<{ draft: LessonDraft; lesson: Lesson }>(`/api/lessons/drafts/${id}/approve`, "POST", body);
+export const rejectDraft = (id: string, note?: string) =>
+  api<LessonDraft>(`/api/lessons/drafts/${id}/reject`, "POST", note ? { note } : {});
+
+/** Why the draft was written: the scorecard's weak spot it came from. */
+export const DRAFT_AREA: Record<LessonDraft["area"], string> = {
+  send_backs: msg("Sent back often"),
+  failures: msg("Tasks failed"),
+  tool_errors: msg("Tool errors"),
 };

@@ -605,7 +605,18 @@ async def test_memory_settings_and_router_off(client: httpx.AsyncClient, llm, te
     o = await office(client)
     agent = await new_agent(client, o, "Aina")
     got = (await client.get("/api/brain/memory-settings")).json()
-    assert got == dict.fromkeys(("router", "feedback", "episodes", "graph", "scorecard"), True)
+    assert got == dict.fromkeys(
+        (
+            "router",
+            "feedback",
+            "episodes",
+            "graph",
+            "scorecard",
+            "shared_episodes",  # P181m
+            "lesson_drafts",  # P181m
+        ),
+        True,
+    )
     r = await client.put("/api/brain/memory-settings", json={"router": False}, headers=csrf(client))
     assert r.json()["router"] is False and r.json()["feedback"] is True
     task = await new_task(client, agent, "Who is the contact at Maju?")

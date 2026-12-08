@@ -68,6 +68,7 @@ VIA_LABEL = {
     "chat": "corrected it in chat",
     "remember": "asked it to remember",
     "edit": "edited the lesson",
+    "scorecard": "approved a lesson drafted from work that went wrong",  # P181m brain/drafts.py
 }
 
 _EPEROLEHAN = re.compile(

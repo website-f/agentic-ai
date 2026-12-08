@@ -61,7 +61,12 @@ _RULES: dict[str, re.Pattern[str]] = {
     PAST: re.compile(
         r"\b(last time|previous(ly)?|before this|earlier|remember when|did (we|you) (ever|already)"
         r"|again like|same as (last|before)|hari tu|dulu|sebelum (ni|ini)|haritu|tempoh hari|"
-        r"macam (dulu|hari tu|sebelum)|pernah)\b",
+        r"macam (dulu|hari tu|sebelum)|pernah"
+        # P181m: "the report like last month", "as usual": the way it was done before.
+        r"|(like|as|same as) (last|the previous|previous) (week|month|quarter|year|one|report)"
+        r"|as usual|as we always do|the usual way|like usual"
+        r"|(macam|seperti|sama macam|sama seperti) (bulan|minggu|tahun|suku) (lepas|lalu)"
+        r"|(macam|seperti) biasa)\b",
         re.I,
     ),
     HOWTO: re.compile(

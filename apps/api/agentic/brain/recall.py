@@ -131,7 +131,8 @@ async def recall_block(
 
     P180m: the memory router (brain/route.py) chooses the layers and their budgets from the
     request (`mode` "task" or "chat"); past tasks of this agent (brain/episodes.py) ride along
-    when they fit; items are ranked by how often they were used before (brain/feedback.py);
+    when they fit (P181m: and other agents' the scope allows, after its own, labelled);
+    items are ranked by how often they were used before (brain/feedback.py);
     and the recall is logged with its route (`info`, when given, receives the route and the
     log id). Each part has a workspace switch (brain/switches.py)."""
     from ..knowledge.search import auto_section  # late: knowledge imports brain
@@ -157,7 +158,15 @@ async def recall_block(
         mark=False,
     )
     ep_pairs = (
-        await episodes.search(db, agent, query, qvec, r.episodes, exclude_task_id=task_id)
+        await episodes.search(
+            db,
+            agent,
+            query,
+            qvec,
+            r.episodes,
+            exclude_task_id=task_id,
+            shared=sw["shared_episodes"],
+        )
         if r.episodes
         else []
     )
@@ -173,13 +182,13 @@ async def recall_block(
             ep_hits[: r.episodes],
         )
     rows = {e.id: e for e, _ in ep_pairs}
-    ep_hits = [h for h in ep_hits if h.id in rows]
+    ep_hits = episodes.own_first([h for h in ep_hits if h.id in rows])
     library, _ = await auto_section(db, agent, query, qvec, used=used) if r.library else ([], 0)
     sections = route.fit(
         [
             (FACTS, [_fact_line(h, tz) for h in fact_hits]),
             (PAGES, [_page_line(h) for h in page_hits]),
-            (EPISODES, [episodes.line(rows[h.id], tz) for h in ep_hits]),
+            (EPISODES, [episodes.line(rows[h.id], tz, episodes.by_of(h)) for h in ep_hits]),
             (HISTORY, [defuse(f"- {h.title} ({_day(h.when, tz)}): {h.snippet}") for h in hist]),
         ],
         r.max_chars,
@@ -263,12 +272,15 @@ async def recall_tool(
     eps: list[str] = []
     if include_history:  # P180m: and the agent's own past tasks like this
         ws = await db.get(Workspace, agent.workspace_id)
-        if memory_settings(ws.settings if ws is not None else None)["episodes"]:
+        sw = memory_settings(ws.settings if ws is not None else None)
+        if sw["episodes"]:
             qvec = await embed.embed_one(query)
-            eps = [
-                episodes.line(e, tz)
-                for e, _ in (await episodes.search(db, agent, query, qvec, 3, exclude_task_id))[:3]
-            ]
+            found = await episodes.search(
+                db, agent, query, qvec, 3, exclude_task_id, shared=sw["shared_episodes"]
+            )
+            mine = [p for p in found if not p[1].meta.get("shared")][:3]
+            theirs = [p for p in found if p[1].meta.get("shared")][: max(1, 3 - len(mine))]
+            eps = [episodes.line(e, tz, episodes.by_of(h)) for e, h in mine + theirs]
     if not (fact_hits or page_hits or hist or eps):
         return (
             "Nothing in memory matches that. Ask a person if you need it, "

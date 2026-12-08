@@ -1,11 +1,14 @@
 """P180m: the memory core's newer parts, to inspect and to switch off.
 
 - /api/brain/memory-settings     the workspace switches (router, feedback, episodes, graph,
-                                 scorecard); all on unless switched off
+                                 scorecard, P181m shared_episodes, lesson_drafts); all on
+                                 unless switched off
 - /api/brain/route-preview       what the memory router would choose for a text
 - /api/brain/recall-log          recent recalls: route, items, what was used
 - /api/brain/feedback            recall numbers per intent over the last days
 - /api/brain/entities, /entity   entity pages and an entity's neighbourhood
+- /api/brain/entity-graph        P181m: the memory map (entity pages and their links, capped,
+                                 with search and expand-around)
 - /api/brain/episodes            an agent's past task episodes
 - /api/brain/scorecards          each agent's scorecard trend; /api/agents/{id}/scorecard
 """
@@ -38,6 +41,8 @@ class MemorySettings(BaseModel):
     episodes: bool = True
     graph: bool = True
     scorecard: bool = True
+    shared_episodes: bool = True  # P181m
+    lesson_drafts: bool = True  # P181m
 
 
 class MemorySettingsIn(BaseModel):
@@ -46,6 +51,8 @@ class MemorySettingsIn(BaseModel):
     episodes: bool | None = None
     graph: bool | None = None
     scorecard: bool | None = None
+    shared_episodes: bool | None = None
+    lesson_drafts: bool | None = None
 
 
 class PreviewIn(BaseModel):
@@ -244,6 +251,28 @@ async def entity(
             name=name,
         )
     return out
+
+
+@router.get("/brain/entity-graph")
+async def entity_graph(
+    limit: int = Query(default=graph.MAP_LIMIT, ge=5, le=300),
+    q: str | None = Query(default=None, max_length=120),
+    around: str | None = Query(default=None, max_length=400),
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """P181m: the memory map. Entity pages and the pages linked with them (nodes) and those
+    links (edges), only what this person may read, at most `limit` nodes; `q` finds pages by
+    title or path (and their neighbours); `around` gives one page and its neighbours, to
+    expand the map from a node. Click a node: /api/brain/entity?path=... for its facts."""
+    return await graph.entity_graph(
+        db,
+        principal.workspace_id,
+        await _page_where(db, principal),
+        limit=limit,
+        q=q,
+        around=around,
+    )
 
 
 # ---------------------------------------------------------------- episodes and scorecards

@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LessonNote } from "@/components/lesson-note";
-import type { Lesson, LessonDigest, LessonList } from "@/lib/lessons";
+import type { Lesson, LessonDigest, LessonDraft, LessonDraftList, LessonList } from "@/lib/lessons";
 
 import { AgentLessons, LessonsView } from "./lessons";
 
@@ -25,9 +25,22 @@ function lesson(over: Partial<Lesson> = {}): Lesson {
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
 
-function server(list: LessonList, digest?: LessonDigest) {
+function draft(over: Partial<LessonDraft> = {}): LessonDraft {
+  return {
+    id: "ld_1", text: "Check the discount tier before pricing a quotation.", when: null, do: null, dont: null, field: null, example: null,
+    topic: "general", topic_label: "general work", area: "send_backs", agent_id: "ag_1", agent_name: "Tina", private: false,
+    tasks: 3, task_ids: ["tk_1", "tk_2", "tk_3"], evidence: ['"Quotation 1 for Maju": sent back: use the 2026 price list'],
+    status: "pending", lesson_id: null, decided_by: null, decided_by_name: null, decided_at: null,
+    created_at: new Date().toISOString(), can_decide: true, ...over,
+  };
+}
+
+function server(list: LessonList, digest?: LessonDigest, drafts?: LessonDraftList) {
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+    // P181m: lessons drafted from work that went wrong.
+    if (path.endsWith("/approve") && init?.method === "POST") return json({ draft: { ...draft(), status: "approved" }, lesson: lesson() });
+    if (path.startsWith("/api/lessons/drafts")) return json(drafts ?? { items: [], pending: 0, can_decide: false });
     if (path.startsWith("/api/learning/digest")) {
       return json(digest ?? { day: "2026-11-09", previous: "2026-11-08", next: null, lessons: [], repeated: [], skills: [], folds: [], totals: { lessons: 0, replaced: 0, repeated: 0, skills: 0 } });
     }
@@ -103,6 +116,25 @@ describe("Lessons view", () => {
     expect(screen.getByText("taught 2 times")).toBeInTheDocument();
     expect(screen.getByText("eperolehan-tender")).toBeInTheDocument();
     expect(screen.getByText("No lessons yet")).toBeInTheDocument();
+  });
+
+  it("P181m: drafts from weak spots wait for a person, who approves them on the server", async () => {
+    const fetch = server({ items: [], topics: [], agents: [], can_edit: true }, undefined, { items: [draft()], pending: 1, can_decide: true });
+    vi.stubGlobal("fetch", fetch);
+    render(routed(<LessonsView />));
+    const card = await screen.findByLabelText("Drafts to review");
+    expect(within(card).getByText("Check the discount tier before pricing a quotation.")).toBeInTheDocument();
+    expect(within(card).getByText(/from 3 tasks that went wrong/)).toBeInTheDocument();
+    expect(within(card).getByText("Sent back often")).toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: /^Approve$/ }));
+    await waitFor(() => expect(fetch.mock.calls.some(([p, i]) => String(p) === "/api/lessons/drafts/ld_1/approve" && (i as RequestInit | undefined)?.method === "POST")).toBe(true));
+  });
+
+  it("P181m: no drafts card when nothing waits", async () => {
+    vi.stubGlobal("fetch", server({ items: [lesson()], topics: [], agents: [], can_edit: false }));
+    render(routed(<LessonsView />));
+    expect(await screen.findByText("Write the brand and model in Catatan.")).toBeInTheDocument();
+    expect(screen.queryByText("Drafts to review")).toBeNull();
   });
 
   it("an agent's page lists what people taught it", async () => {
