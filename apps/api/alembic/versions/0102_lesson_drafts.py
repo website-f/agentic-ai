@@ -15,7 +15,7 @@ switch in workspaces.settings["memory"] ("shared_episodes", and "lesson_drafts" 
 Hangs off workspaces and agents with ON DELETE CASCADE. Downgrade drops the table.
 
 Revision ID: 0102
-Revises: 0101
+Revises: 0105
 Create Date: 2026-12-09 02:00:00
 """
 
@@ -27,7 +27,7 @@ from pgvector.sqlalchemy import Vector
 from sqlalchemy.dialects.postgresql import JSONB
 
 revision: str = "0102"
-down_revision: str | None = "0101"
+down_revision: str | None = "0105"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
