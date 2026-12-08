@@ -102,7 +102,9 @@ function noDemoBackend(): Plugin {
  * exact API address it was built for (or to the website itself when the API is same-origin).
  */
 export function pinApiInCsp(json: string, apiUrl: string): string {
-  const to = apiUrl ? new URL(apiUrl).origin : '';
+  // P179 (office): the office serves Prima's API on its own site ("/api/prima"), a relative address with no origin of
+  // its own; the page's own origin ('self') already covers it.
+  const to = /^https?:\/\//i.test(apiUrl) ? new URL(apiUrl).origin : '';
   const out = json.replace(/ https:\/\/\*\.azurecontainerapps\.io/g, to ? ` ${to}` : '');
   if (out === json) throw new Error('staticwebapp.config.json no longer names the API wildcard: update pinApiInCsp.');
   return out;
