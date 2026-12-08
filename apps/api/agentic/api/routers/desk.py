@@ -635,10 +635,14 @@ async def rename_folder(
 # ---------------------------------------------------------------- the desk
 
 
-async def assignable(db: AsyncSession, principal: Principal) -> list[Agent]:
+async def assignable(
+    db: AsyncSession, principal: Principal, own: list[Agent] | None = None
+) -> list[Agent]:
     """Agents this person may hand workflows to: their own AI workers, and for people who
-    manage agents, the company agents in their scope (never someone else's personal one)."""
-    own = await my_agents(db, principal)
+    manage agents, the company agents in their scope (never someone else's personal one).
+    `own`: my_agents when the caller has it already (P181f: the desk asked twice)."""
+    if own is None:
+        own = await my_agents(db, principal)
     out = list(own)
     if "agents.manage" in principal.permissions:
         seen = {a.id for a in own}
@@ -1049,7 +1053,7 @@ async def desk(
             ).all()
         }
     cards = [_agent_card(a, current.get(a.id), open_count.get(a.id, 0)) for a in agents]
-    can_assign = await assignable(db, principal)
+    can_assign = await assignable(db, principal, agents)
     pins = await _my_pins(db, principal)
     from ...models import Branch, Department
 

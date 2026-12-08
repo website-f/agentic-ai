@@ -8,7 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from ...core.access import is_prima_only
 from ...core.config import settings
 from ...core.db import get_db
-from ...core.security import hash_password, needs_rehash, verify_password
+from ...core.security import (
+    hash_password,
+    hash_password_async,
+    needs_rehash,
+    verify_password_async,
+)
 from ...models import AuthSession, Membership, PushSubscription, User, Workspace
 from ...prima import client as prima_client
 from ...services import audit, loginguard, signin_mail, two_factor
@@ -235,11 +240,13 @@ async def login(
         )
 
     user = await db.scalar(select(User).where(User.email == email))
-    password_ok = verify_password(user.password_hash if user else None, body.password)
+    # P181f: argon2 off the event loop (core/security.py), so a burst of sign-ins does not
+    # pause everyone else's calls on this process.
+    password_ok = await verify_password_async(user.password_hash if user else None, body.password)
     # P92: or the temporary password emailed to them (never their real one). Every failure
     # makes this second check (against a dummy hash when there is no code): flat timing.
     code_hash = None if password_ok else signin_mail.live_code_hash(user)
-    code_ok = not password_ok and verify_password(code_hash, body.password)
+    code_ok = not password_ok and await verify_password_async(code_hash, body.password)
     if not (password_ok or code_ok) or not user:
         await loginguard.register_failure(email, ip)
         await signins.record(
@@ -278,7 +285,7 @@ async def login(
         await signin_mail.remember_used(user.id, code_hash)
         note = ", emailed password"
     elif needs_rehash(user.password_hash):
-        user.password_hash = hash_password(body.password)
+        user.password_hash = await hash_password_async(body.password)
     await loginguard.clear(email)
     if two_factor.enabled(user):
         # P57: no session yet. The code from their app (or a recovery code) comes next.
@@ -477,7 +484,7 @@ async def change_password(
     user = await db.get(User, principal.user.id)
     assert user is not None
     # P92: after signing in with an emailed password, that password counts as the current one.
-    if not verify_password(user.password_hash, body.current_password) and not (
+    if not await verify_password_async(user.password_hash, body.current_password) and not (
         user.must_change_password
         and await signin_mail.used_code_matches(user.id, body.current_password)
     ):
@@ -488,7 +495,7 @@ async def change_password(
         raise api_error(
             status.HTTP_400_BAD_REQUEST, "same_password", "Pick a password you have not used here."
         )
-    user.password_hash = hash_password(body.new_password)
+    user.password_hash = await hash_password_async(body.new_password)
     user.must_change_password = False
     signin_mail.clear_code(user)
     await signin_mail.forget_used(user.id)

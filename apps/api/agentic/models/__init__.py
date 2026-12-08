@@ -589,6 +589,7 @@ class Task(Timestamps, Base):
         Index("ix_tasks_assignee_status", "assignee_agent_id", "status"),  # P96
         Index("ix_tasks_assignee_user_status", "assignee_user_id", "status"),  # P97
         Index("ix_tasks_ws_due", "workspace_id", "due_at"),  # P109 calendar and Gantt
+        Index("ix_tasks_ws_created_by", "workspace_id", "created_by"),  # P181f (0105)
     )
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("tk"))

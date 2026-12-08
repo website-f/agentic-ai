@@ -1,9 +1,11 @@
 """Password hashing (argon2id), session tokens, and role permissions."""
 
+import asyncio
 import hashlib
 import secrets
 import string
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
 from contextvars import ContextVar
 from typing import Any
 
@@ -32,6 +34,25 @@ def verify_password(password_hash: str | None, password: str) -> bool:
 
 def needs_rehash(password_hash: str) -> bool:
     return _ph.check_needs_rehash(password_hash)
+
+
+# P181f: one argon2id check is ~50-100 ms of CPU (and 64 MiB) and ran on the api's event loop,
+# so a burst of sign-ins at shift change paused every other request of that process for it.
+# argon2 releases the GIL, so these run beside the loop; two at a time per process caps the
+# memory (2 x 64 MiB) where the loop ran one at a time before.
+_HASH_POOL = ThreadPoolExecutor(max_workers=2, thread_name_prefix="argon2")
+
+
+async def verify_password_async(password_hash: str | None, password: str) -> bool:
+    """verify_password off the event loop (same answer, same flat timing)."""
+    return await asyncio.get_running_loop().run_in_executor(
+        _HASH_POOL, verify_password, password_hash, password
+    )
+
+
+async def hash_password_async(password: str) -> str:
+    """hash_password off the event loop."""
+    return await asyncio.get_running_loop().run_in_executor(_HASH_POOL, hash_password, password)
 
 
 def new_token() -> str:
