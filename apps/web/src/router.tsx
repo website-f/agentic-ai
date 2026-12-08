@@ -478,7 +478,7 @@ const sopsRoute = createRoute({
 });
 const libraryRoute = createRoute({ getParentRoute: () => libraryFrameRoute, path: "/library" });
 
-const BRAIN_TABS = ["pages", "facts", "search", "graph", "dreams"] as const;
+const BRAIN_TABS = ["pages", "facts", "search", "graph", "dreams", "scorecards"] as const;
 const brainRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/brain",

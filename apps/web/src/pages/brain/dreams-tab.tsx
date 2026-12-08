@@ -41,6 +41,29 @@ function ChangeRow({ dream, change, index, canManage }: { dream: Dream; change: 
     onError: (e) => toast.error(errorMessage(e)),
   });
   const fact = change.kind === "merge" || change.kind === "contradiction";
+  if (change.kind === "demote" || change.kind === "entity" || change.kind === "scorecard") {
+    // P180m: memory the agents never used, entity pages built from facts, scorecards.
+    const line = change.kind === "demote"
+      ? t("Recalled {recalls} times, used {used}: confidence {before} to {after}", { recalls: change.recalls ?? 0, used: change.used ?? 0, before: (change.before ?? 0).toFixed(2), after: (change.after ?? 0).toFixed(2) })
+      : change.kind === "entity"
+        ? t("Entity page from {n} facts", { n: change.facts ?? 0 }) + (change.new ? ` · ${t("new page")}` : "")
+        : `${t("Works on next:")} ${(change.focus ?? []).join(", ")}`;
+    return (
+      <li className="grid min-w-0 gap-1.5 px-4 py-3">
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+          <p className={cn("min-w-0 flex-1 basis-56 text-[13px] break-words", change.kind === "entity" && "font-mono text-[12.5px] break-all")}>
+            {change.kind === "demote" ? change.text : change.kind === "entity" ? change.path : change.agent}
+          </p>
+          {change.kind === "demote" && canManage ? (
+            change.undone ? <Pill>{t("Undone")}</Pill> : (
+              <Button size="sm" variant="ghost" loading={undo.isPending} onClick={() => undo.mutate()}><ArrowCounterClockwiseIcon size={14} /> {t("Undo")}</Button>
+            )
+          ) : null}
+        </div>
+        <p className="text-[12px] text-muted break-words">{line}{change.kind === "scorecard" && change.why ? ` · ${change.why}` : ""}</p>
+      </li>
+    );
+  }
   if (change.kind === "skill") {
     const text = {
       merge: t("Proposed merging {other} into {name}", { other: change.other ?? "", name: change.name ?? "" }),
