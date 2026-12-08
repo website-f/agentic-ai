@@ -1106,6 +1106,14 @@ async def update_task(
             await task_parts.set_people(db, t, [], [], principal.actor)  # P109: AI work now
     told: list[str] = []
     if "assignee_user_id" in changes and changes["assignee_user_id"] != t.assignee_user_id:
+        if before_person and before_person != principal.user.id and t.created_by != principal.actor:
+            # P180a: taking the first assignee off, as PUT /tasks/{id}/people has it: whoever
+            # gave the task, or someone who may give that person work (not a co-assignee or a
+            # watcher putting themselves in their place).
+            try:
+                await people.may_assign(db, people.actor_of(principal), before_person)
+            except people.PeopleError as e:
+                raise people_error(e) from e
         person = await _person(db, principal, changes["assignee_user_id"])
         # P109: the new person takes the first one's place; the other assignees stay.
         rest = [u for u in await task_parts.assignee_ids(db, t) if u != before_person]
@@ -1132,6 +1140,8 @@ async def update_task(
         await objectives.relink_tree(db, t, old, t.objective_id)  # its parts follow it
     new_status = changes.get("status")
     before = t.status
+    if new_status == "cancelled" and new_status != t.status:
+        await _may_end_person_task(db, principal, t, doers_ok=True)
     if new_status and new_status != t.status and people.is_person_task(t):
         try:  # P97: a person's task moves by its own rules and never starts a run
             new_status = people.land(
@@ -1374,6 +1384,31 @@ async def _cancel_open_descendants(db: AsyncSession, root: Task, actor: str) -> 
     return n
 
 
+async def _may_end_person_task(
+    db: AsyncSession, principal: Principal, t: Task, *, doers_ok: bool
+) -> None:
+    """P180a: a person's task given by someone else is cancelled by whoever gave it, its
+    assignees (doers_ok) or a manager over the first assignee, and deleted (its comments,
+    checklist and timeline gone for good) only by the giver or such a manager; a watcher or
+    co-assignee seeing it is not enough."""
+    if not people.is_person_task(t) or t.created_by == principal.actor:
+        return
+    me = principal.user.id
+    if doers_ok and me in {t.assignee_user_id, *await task_parts.assignee_ids(db, t)}:
+        return
+    first = t.assignee_user_id
+    try:
+        if not first or first == me:
+            raise people.PeopleError(
+                403,
+                "giver_only",
+                "Only the person who gave this task, or a manager over it, can do that.",
+            )
+        await people.may_assign(db, people.actor_of(principal), first)
+    except people.PeopleError as e:
+        raise people_error(e) from e
+
+
 @router.delete("/tasks/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_task(
     task_id: str,
@@ -1386,6 +1421,7 @@ async def delete_task(
     person who asked for it, the owner of the assistant that did it, or a manager over it.
     `cascade=true`: cancel any sub-tasks still open first, so a stopped task can be removed."""
     t = await _task(db, principal, task_id)
+    await _may_end_person_task(db, principal, t, doers_ok=False)
     if t.status not in FINISHED:
         raise api_error(
             status.HTTP_409_CONFLICT,
@@ -1440,6 +1476,7 @@ async def cancel_task(
     db: AsyncSession = Depends(get_db),
 ) -> TaskOut:
     t = await _task(db, principal, task_id)
+    await _may_end_person_task(db, principal, t, doers_ok=True)
     if t.status in RUNNING and t.workflow_id and not launch.restartable(t):
         try:
             await dispatch.cancel_task(t.workflow_id)
@@ -1497,7 +1534,9 @@ async def accept_task(
         )
     if people.is_person_task(t):  # P97: the person who did it does not accept their own work
         try:
-            people.land(t, "done", people.actor_of(principal))
+            # P180a: every assignee is a doer (not only the first), as PATCH status=done has it:
+            # a second assignee no longer accepts their own work past the review.
+            people.land(t, "done", people.actor_of(principal), await task_parts.assignee_ids(db, t))
         except people.PeopleError as e:
             raise people_error(e) from e
     await runtime.set_task_status(

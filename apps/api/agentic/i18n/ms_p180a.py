@@ -9,4 +9,8 @@ MS_P180A: dict[str, str] = {
         "jadi mel baharu disemak setiap beberapa minit. Pejabat akan bertanya kepada Microsoft "
         "sekali lagi setiap hari."
     ),
+    "Only the person who gave this task, or a manager over it, can do that.": (
+        "Hanya orang yang memberi tugasan ini, atau pengurus di atasnya, boleh berbuat demikian."
+    ),
+    "This draft is being sent already.": "Draf ini sedang dihantar.",
 }

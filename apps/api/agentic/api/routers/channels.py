@@ -226,13 +226,18 @@ async def act(body: ActIn, db: AsyncSession = Depends(get_db)) -> dict[str, str]
     a = await db.get(Approval, t.approval_id)
     if a is None:
         raise api_error(status.HTTP_404_NOT_FOUND, "approval_not_found", "That approval is gone.")
-    role = await db.scalar(
-        select(Membership.role).where(
+    m = await db.scalar(
+        select(Membership).where(
             Membership.workspace_id == a.workspace_id,
             Membership.user_id == t.user_id,
             Membership.access != "prima_only",  # P99: Prima-only people are not in the office
         )
     )
+    # P180a: with their own permission changes and custom role (P150/P159), as the dashboard
+    # and Telegram: approvals.decide taken from someone stays taken on the phone's button.
+    from ...org.member_role import role_of
+
+    role = await role_of(db, m) if m is not None else None
     user = await db.get(User, t.user_id)
     from ..scope import member_sees_agent
 

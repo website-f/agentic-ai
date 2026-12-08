@@ -255,6 +255,9 @@ async def decide(
     db: AsyncSession, principal: Any, r: PersonRequest, approve: bool, reason: str
 ) -> PersonRequest:
     """Approve (and do what was asked) or decline, with a reason; the caller commits."""
+    # P180a: the row is locked until the caller commits, so two people deciding at once (or a
+    # decision racing the asker's cancel) do not both act (releasing and removing a mailbox).
+    await db.refresh(r, with_for_update=True)
     if r.status != "pending":
         raise RequestError(409, "already_decided", "This request was decided already.")
     if r.requested_by == principal.user.id:
@@ -287,6 +290,7 @@ async def cancel(
 ) -> PersonRequest:
     if r.requested_by != principal.user.id:
         raise RequestError(403, "not_yours", "Only the person who asked can cancel it.")
+    await db.refresh(r, with_for_update=True)  # P180a: as decide()
     if r.status != "pending":
         raise RequestError(409, "already_decided", "This request was decided already.")
     if r.kind == WORK_MAIL and remove_account:  # P124: the waiting account goes with it
