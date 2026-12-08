@@ -36,7 +36,8 @@ test('clear how-to questions find the right steps in English and Malay, at once'
     ['roster', 'ms', 'macam mana nak tambah syif', /How to add shifts/],
     ['roster', 'ms', 'cara terbitkan jadual minggu ini', /How to publish the week/],
     ['roster', 'en', 'what does draft mean', /Draft/],
-    ['roster', 'ms', 'apa maksud draf', /Draft/],
+    // The Malay answer names the term in Malay ("Draf", i18n row 'Draft'); /Draf/ matches both languages.
+    ['roster', 'ms', 'apa maksud draf', /Draf/],
     ['roster', 'en', 'where do I find leave requests', /Leave requests/],
     ['attendance', 'ms', 'kunci hari', /How to lock a day/],
     ['items', 'en', 'print labels', /print labels/],

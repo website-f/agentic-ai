@@ -4151,16 +4151,6 @@ button.k-stat:focus-visible {
     font-weight: 800;
     font-size: 1.1rem !important;
   }
-  .arisha-avatar {
-    width: 44px;
-    height: 44px;
-    opacity: 0.85;
-    overflow: hidden;
-  }
-  .arisha-avatar > * {
-    width: 100% !important;
-    height: 100% !important;
-  }
 }
 
 /* Forms placed straight in a card get the card's inner margin too. */
