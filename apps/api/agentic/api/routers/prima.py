@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
+from starlette.requests import ClientDisconnect
 
 from ...core.access import docs_given
 from ...core.db import get_db
@@ -520,7 +521,13 @@ def _timing(started: float, ans: client.Answer) -> str:
 async def _forward(
     request: Request, path: str, principal: Principal, db: AsyncSession, started: float = 0.0
 ) -> Response:
-    body = await request.body() if request.method == "POST" else b""
+    try:
+        body = await request.body() if request.method == "POST" else b""
+    except ClientDisconnect:
+        # P180a: the person left (closed the tab, lost signal) while their upload was still
+        # coming in. Nothing to forward and nobody to answer: a quiet 499 (nginx's "client
+        # closed request"), not a full traceback in the server log for every one.
+        return Response(status_code=499)
     # P155: one Prima call for the Sign-in and usage report (a Valkey count; never fails).
     from ...usage import activity
 
