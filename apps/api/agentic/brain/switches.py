@@ -8,11 +8,23 @@ so a workspace that never saw the setting has everything on.
 - episodes: finished tasks are kept as episodes and recalled for similar new tasks
 - graph: entity pages built from facts, automatic links to them, the neighbourhood view
 - scorecard: the dream measures each agent and names what to improve
+- shared_episodes (P181m): an agent's recall of past tasks also includes other team agents'
+  work where the memory scope allows it (brain/episodes.py), ranked below its own
+- lesson_drafts (P181m): the dream drafts lessons and skill repairs from the sent-back and
+  failed work behind a scorecard's weak spots, for a person to approve (brain/drafts.py)
 """
 
 from typing import Any
 
-PARTS: tuple[str, ...] = ("router", "feedback", "episodes", "graph", "scorecard")
+PARTS: tuple[str, ...] = (
+    "router",
+    "feedback",
+    "episodes",
+    "graph",
+    "scorecard",
+    "shared_episodes",
+    "lesson_drafts",
+)
 
 
 def memory_settings(ws_settings: dict[str, Any] | None) -> dict[str, bool]:

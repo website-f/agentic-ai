@@ -490,3 +490,119 @@ async def drop_auto_links(db: AsyncSession, workspace_id: str) -> None:
     await db.execute(
         delete(BrainLink).where(BrainLink.workspace_id == workspace_id, BrainLink.auto.is_(True))
     )
+
+
+# ---------------------------------------------------------------- P181m the memory map
+
+
+MAP_LIMIT = 60
+MAP_AROUND = 120
+_MAP_SKIP_KINDS = ("dream", "log", "index")
+
+
+async def entity_graph(
+    db: AsyncSession,
+    workspace_id: str,
+    page_filter: Any,
+    *,
+    limit: int = MAP_LIMIT,
+    q: str | None = None,
+    around: str | None = None,
+) -> dict[str, Any]:
+    """P181m: the entity pages and the pages linked with them, for the Brain's memory map.
+
+    Nodes are pages (id = path; kind "entity" for an entity page), edges the links between
+    them (written [[links]] and the brain's automatic ones) where at least one end is an
+    entity page. Only what `page_filter` lets the asker read. To stay fast it returns at most
+    `limit` nodes: entity pages first, the best linked first; `q` keeps the pages whose title
+    or path holds the words, and their neighbours; `around` (a path) returns that page and its
+    neighbours, for expand-on-click. Each node says how many of its links are not shown."""
+    rows = (
+        await db.execute(
+            select(
+                BrainPage.id, BrainPage.path, BrainPage.title, BrainPage.kind, BrainPage.name
+            ).where(
+                BrainPage.workspace_id == workspace_id,
+                BrainPage.kind.not_in(_MAP_SKIP_KINDS),
+                BrainPage.path != "index.md",
+                page_filter,
+            )
+        )
+    ).all()
+    pages = {pid: (path, title, kind, name) for pid, path, title, kind, name in rows}
+    ents = {
+        pid for pid, (path, _, kind, _) in pages.items() if kind == "wiki" and is_entity_path(path)
+    }
+    empty: dict[str, Any] = {"nodes": [], "edges": [], "total": 0, "truncated": False}
+    if not ents:
+        return empty
+    by_name: dict[str, str] = {}
+    for pid in sorted(pages, key=lambda p: (p not in ents, pages[p][0])):
+        by_name.setdefault(pages[pid][3], pid)
+    edges: dict[tuple[str, str], bool] = {}
+    for src, dst_name, auto in (
+        await db.execute(
+            select(BrainLink.src_page_id, BrainLink.dst_name, BrainLink.auto).where(
+                BrainLink.workspace_id == workspace_id
+            )
+        )
+    ).all():
+        dst = by_name.get(dst_name)
+        if src not in pages or not dst or dst == src or (src not in ents and dst not in ents):
+            continue
+        edges[(src, dst)] = edges.get((src, dst), True) and bool(auto)
+    near: dict[str, set[str]] = defaultdict(set)
+    for s, d in edges:
+        near[s].add(d)
+        near[d].add(s)
+    every = ents | set(near)
+    degree = {p: len(near.get(p, ())) for p in every}
+
+    def rank(p: str) -> tuple[bool, int, str]:
+        return (p not in ents, -degree[p], (pages[p][1] or pages[p][0]).lower())
+
+    if around:
+        center = next((p for p in every if pages[p][0] == around), None)
+        if center is None:
+            return empty
+        keep = [center, *sorted(near.get(center, ()), key=rank)[: MAP_AROUND - 1]]
+    elif q and q.strip():
+        words = [w for w in q.lower().split() if w]
+        seeds = sorted(
+            (p for p in every if all(w in f"{pages[p][1]} {pages[p][0]}".lower() for w in words)),
+            key=rank,
+        )
+        keep = list(seeds[:limit])
+        for s in seeds:
+            for n in sorted(near.get(s, ()), key=rank):
+                if len(keep) >= limit:
+                    break
+                if n not in keep:
+                    keep.append(n)
+    else:
+        keep = sorted(every, key=rank)[:limit]
+    kept = set(keep)
+    shown: dict[str, int] = defaultdict(int)
+    out_edges = []
+    for (s, d), auto in sorted(edges.items()):
+        if s in kept and d in kept:
+            out_edges.append({"source": pages[s][0], "target": pages[d][0], "auto": auto})
+            shown[s] += 1
+            shown[d] += 1
+    nodes = [
+        {
+            "id": pages[p][0],
+            "path": pages[p][0],
+            "title": pages[p][1] or pages[p][3],
+            "kind": "entity" if p in ents else pages[p][2],
+            "degree": degree[p],
+            "more": max(0, degree[p] - shown[p]),
+        }
+        for p in keep
+    ]
+    return {
+        "nodes": nodes,
+        "edges": out_edges,
+        "total": len(every),
+        "truncated": len(every) > len(kept),
+    }

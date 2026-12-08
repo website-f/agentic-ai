@@ -122,6 +122,8 @@ def item(kind: str, h: Hit) -> dict[str, Any]:
         d["snippet"] = (h.snippet or "")[:400]
     if kind == "episode":
         d["steps"] = list(h.meta.get("steps") or [])[:16]
+        if h.meta.get("shared"):  # P181m: another agent's past task
+            d["by"] = h.meta.get("agent_id")
     return d
 
 

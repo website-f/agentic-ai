@@ -1034,6 +1034,44 @@ class AgentScorecard(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class BrainLessonDraft(Base):
+    """P181m: a lesson the dream drafted from an agent's sent-back or failed work (a weak spot
+    its scorecard named), waiting for a person, or the autopilot, to approve (brain/drafts.py).
+    Approved, it becomes a lesson (a brain fact, source_kind "lesson")."""
+
+    __tablename__ = "brain_lesson_drafts"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending', 'approved', 'rejected', 'superseded')", name="ck_bld_status"
+        ),
+        Index("ix_brain_lesson_drafts_ws_status", "workspace_id", "status", "created_at"),
+        Index("ix_brain_lesson_drafts_agent", "agent_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("ld"))
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"))
+    # Where the lesson goes once approved: the agent's company (branch_id), or only the agent
+    # (private: a person's own AI keeps what it learns).
+    branch_id: Mapped[str | None] = mapped_column(String(40))
+    private: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    area: Mapped[str] = mapped_column(String(24))  # send_backs | failures | tool_errors
+    topic: Mapped[str] = mapped_column(String(64))
+    text: Mapped[str] = mapped_column(Text)
+    fields: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)  # when, do, dont, ...
+    episode_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    task_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    evidence: Mapped[list[str]] = mapped_column(JSONB, default=list)  # short, redacted notes
+    embedding: Mapped[Any] = mapped_column(Vector(EMBED_DIMS), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="pending")
+    fact_id: Mapped[str | None] = mapped_column(String(40))
+    decided_by: Mapped[str | None] = mapped_column(String(80))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decision_note: Mapped[str | None] = mapped_column(Text)
+    day: Mapped[date] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 # ---------------------------------------------------------------- P4 skills
 
 

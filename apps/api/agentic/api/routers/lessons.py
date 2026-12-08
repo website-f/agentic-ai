@@ -8,6 +8,10 @@
                                        owner/admin); the lesson it replaced comes back
 - GET  /api/learning/digest            one day: lessons learned, skills improved, repeated
                                        mistakes (no model call)
+- GET  /api/lessons/drafts             P181m: lessons the dream drafted from work that went
+                                       wrong (brain/drafts.py), pending by default
+- POST /api/lessons/drafts/{id}/approve  the draft (optionally edited) becomes a lesson
+- POST /api/lessons/drafts/{id}/reject   not a lesson; the point is not drafted again
 
 Who sees what: owners and workspace roles see every lesson except other people's private
 assistants'; everyone else (staff included) sees the lessons of the agents they see, which for
@@ -23,12 +27,21 @@ from pydantic import BaseModel, Field
 from sqlalchemy import ColumnElement, and_, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ...brain import drafts as brain_drafts
 from ...brain import facts as brain_facts
 from ...brain import lessons
 from ...brain.scope import Viewer, for_person, sees_fact
 from ...core.db import get_db
 from ...core.security import can
-from ...models import Agent, BrainFact, Skill, SkillProposal, SkillVersion, Workspace
+from ...models import (
+    Agent,
+    BrainFact,
+    BrainLessonDraft,
+    Skill,
+    SkillProposal,
+    SkillVersion,
+    Workspace,
+)
 from ...services import audit
 from ..deps import Principal, api_error, require
 from ..table import TableParams, like, sql_page
@@ -234,6 +247,193 @@ class LessonEditIn(BaseModel):
     field: str | None = Field(default=None, max_length=lessons.MAX_FIELD)
     example: str | None = Field(default=None, max_length=lessons.MAX_FIELD)
     topic: str | None = Field(default=None, max_length=60)
+
+
+# ---------------------------------------------------------------- P181m drafts
+
+
+def _draft_visible(v: Viewer, principal: Principal) -> ColumnElement[bool]:
+    """Drafts of the agents this person sees, in the companies they see."""
+    conds = [BrainLessonDraft.workspace_id == principal.workspace_id]
+    if v.agent_ids is not None:
+        conds.append(BrainLessonDraft.agent_id.in_(sorted(v.agent_ids) or [""]))
+    if v.branch_ids is not None:
+        conds.append(
+            or_(
+                BrainLessonDraft.branch_id.is_(None),
+                BrainLessonDraft.branch_id.in_(sorted(v.branch_ids) or [""]),
+            )
+        )
+    return and_(*conds)
+
+
+async def _draft_out(
+    db: AsyncSession, rows: list[BrainLessonDraft], principal: Principal
+) -> list[dict[str, Any]]:
+    from .brain import _names as actor_names
+
+    agents = dict(
+        (
+            await db.execute(
+                select(Agent.id, Agent.name).where(Agent.id.in_({d.agent_id for d in rows} or {""}))
+            )
+        ).all()
+    )
+    names = await actor_names(db, {d.decided_by for d in rows if d.decided_by})
+    manage = can(principal.role, "brain.manage")
+    return [
+        {
+            "id": d.id,
+            "text": d.text,
+            **{k: (d.fields or {}).get(k) or None for k in lessons.FIELDS},
+            "topic": d.topic,
+            "topic_label": lessons.topic_label(d.topic),
+            "area": d.area,
+            "agent_id": d.agent_id,
+            "agent_name": agents.get(d.agent_id),
+            "private": d.private,
+            "tasks": len(d.task_ids or []),
+            "task_ids": list(d.task_ids or [])[:10],
+            "evidence": list(d.evidence or [])[:4],
+            "status": d.status,
+            "lesson_id": d.fact_id,
+            "decided_by": d.decided_by,
+            "decided_by_name": names.get(d.decided_by or "")
+            or ("Learning autopilot" if d.decided_by == "system:autopilot" else None),
+            "decided_at": d.decided_at,
+            "created_at": d.created_at,
+            "can_decide": manage and d.status == "pending",
+        }
+        for d in rows
+    ]
+
+
+async def _draft(db: AsyncSession, principal: Principal, draft_id: str) -> BrainLessonDraft:
+    v = await _viewer(db, principal)
+    d = await db.scalar(
+        select(BrainLessonDraft).where(
+            BrainLessonDraft.id == draft_id, _draft_visible(v, principal)
+        )
+    )
+    if d is None:
+        raise api_error(status.HTTP_404_NOT_FOUND, "draft_not_found", "That draft is not here.")
+    return d
+
+
+@router.get("/lessons/drafts")
+async def list_drafts(
+    state: Literal["pending", "decided", "all"] = "pending",
+    agent_id: str | None = Query(default=None, max_length=40),
+    limit: int = Query(default=50, ge=1, le=200),
+    principal: Principal = Depends(require("read")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """Lessons the nightly dream drafted from each agent's sent-back and failed work (the weak
+    spots its scorecard named), newest first. Owners and admins approve or reject them."""
+    v = await _viewer(db, principal)
+    conds = [_draft_visible(v, principal)]
+    if state == "pending":
+        conds.append(BrainLessonDraft.status == "pending")
+    elif state == "decided":
+        conds.append(BrainLessonDraft.status != "pending")
+    if agent_id:
+        conds.append(BrainLessonDraft.agent_id == agent_id)
+    rows = list(
+        (
+            await db.scalars(
+                select(BrainLessonDraft)
+                .where(*conds)
+                .order_by(BrainLessonDraft.created_at.desc())
+                .limit(limit)
+            )
+        ).all()
+    )
+    pending = await db.scalar(
+        select(func.count())
+        .select_from(BrainLessonDraft)
+        .where(_draft_visible(v, principal), BrainLessonDraft.status == "pending")
+    )
+    return {
+        "items": await _draft_out(db, rows, principal),
+        "pending": int(pending or 0),
+        "can_decide": can(principal.role, "brain.manage"),
+    }
+
+
+class DraftDecisionIn(BaseModel):
+    text: str | None = Field(default=None, max_length=lessons.MAX_TEXT)
+    when: str | None = Field(default=None, max_length=lessons.MAX_FIELD)
+    do: str | None = Field(default=None, max_length=lessons.MAX_FIELD)
+    dont: str | None = Field(default=None, max_length=lessons.MAX_FIELD)
+    field: str | None = Field(default=None, max_length=lessons.MAX_FIELD)
+    example: str | None = Field(default=None, max_length=lessons.MAX_FIELD)
+
+
+class DraftRejectIn(BaseModel):
+    note: str | None = Field(default=None, max_length=500)
+
+
+@router.post("/lessons/drafts/{draft_id}/approve")
+async def approve_draft(
+    draft_id: str,
+    body: DraftDecisionIn | None = None,
+    principal: Principal = Depends(require("brain.manage")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    d = await _draft(db, principal, draft_id)
+    try:
+        fact = await brain_drafts.approve(
+            db, d, principal.actor, (body.model_dump(exclude_unset=True) if body else None)
+        )
+    except brain_drafts.DraftError as e:
+        if d.status != "pending":
+            raise api_error(
+                status.HTTP_409_CONFLICT, "draft_decided", "This draft was already decided."
+            ) from e
+        raise api_error(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "bad_lesson",
+            "Write the lesson as one short sentence, with no passwords, codes or other secrets.",
+        ) from e
+    await audit.record(
+        db,
+        principal.workspace_id,
+        principal.actor,
+        "lesson.draft_approved",
+        target=d.id,
+        after={"lesson": fact.id, "text": fact.text},
+    )
+    await db.commit()
+    return {
+        "draft": (await _draft_out(db, [d], principal))[0],
+        "lesson": _out(fact, await _names(db, [fact]), principal),
+    }
+
+
+@router.post("/lessons/drafts/{draft_id}/reject")
+async def reject_draft(
+    draft_id: str,
+    body: DraftRejectIn | None = None,
+    principal: Principal = Depends(require("brain.manage")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    d = await _draft(db, principal, draft_id)
+    try:
+        await brain_drafts.reject(db, d, principal.actor, body.note if body else None)
+    except brain_drafts.DraftError as e:
+        raise api_error(
+            status.HTTP_409_CONFLICT, "draft_decided", "This draft was already decided."
+        ) from e
+    await audit.record(
+        db,
+        principal.workspace_id,
+        principal.actor,
+        "lesson.draft_rejected",
+        target=d.id,
+        before={"text": d.text},
+    )
+    await db.commit()
+    return (await _draft_out(db, [d], principal))[0]
 
 
 @router.patch("/lessons/{lesson_id}")

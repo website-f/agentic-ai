@@ -22,7 +22,7 @@ from ..models import BrainDream, BrainFact, BrainPage, Workspace
 from ..services import events
 from ..skills import curator as skills_curator
 from ..skills import store as skills_store
-from . import feedback, graph, scorecard, store
+from . import drafts, feedback, graph, scorecard, store
 from .facts import end, has_list, parse_json, same_numbers
 from .search import tune_scan
 from .switches import memory_settings
@@ -270,6 +270,17 @@ def diary(
     if cards:
         out += ["", f"## What the agents work on next ({len(cards)})"]
         out += [f"- {c['agent']}: {', '.join(c['focus'])} ({c['why']})" for c in cards]
+    drafted = [c for c in changes if c["kind"] == "lesson_draft"]
+    if drafted:
+        out += [
+            "",
+            f"## Lessons drafted from work that went wrong ({sum(c['drafts'] for c in drafted)})",
+            "They wait in Learning > Lessons, Drafts to review.",
+        ]
+        for c in drafted:
+            tail = f", {c['auto']} approved by the autopilot" if c.get("auto") else ""
+            out.append(f"- {c['agent']}: {_n(c['drafts'], 'draft')}{tail}")
+            out += [f"  - {t}" for t in c.get("texts") or []]
     skills = [c for c in changes if c["kind"] == "skill"]
     if skills:
         out += ["", f"## Skills ({len(skills)})", "Proposals wait in Skills > Proposals."]
@@ -285,6 +296,9 @@ def diary(
                     "vault_edit": f"- {name} was edited in the vault; the edit waits for review",
                     "lessons": f"- {c.get('lessons')} lesson(s) people taught went into {name}'s "
                     "Pitfalls"
+                    + (" (live after its tests)" if c.get("live") else " (waiting for review)"),
+                    "repair": f"- {c.get('lines')} Pitfalls line(s) for {name}, drafted from "
+                    f"{c.get('agent')}'s sent-back and failed work"
                     + (" (live after its tests)" if c.get("live") else " (waiting for review)"),
                 }.get(action, f"- {name}")
             )
@@ -334,6 +348,11 @@ async def run_dream(
             changes += await skills_curator.run(db, ws)
         except Exception:  # noqa: BLE001 - the curator must never sink the dream
             log.warning("skill curator failed for %s", ws.id, exc_info=True)
+            await db.rollback()
+        try:  # P181m: the scorecards' weak spots become lesson drafts and skill repairs
+            changes += await drafts.run(db, ws, day)
+        except Exception:  # noqa: BLE001 - drafts must never sink the dream
+            log.warning("lesson drafts failed for %s", ws.id, exc_info=True)
             await db.rollback()
         try:  # P180m: entity pages from the day's facts (brain/graph.py)
             changes += await graph.build(db, ws)
