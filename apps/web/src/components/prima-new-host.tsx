@@ -36,7 +36,9 @@ function PrimaNewFrame() {
   const pathname = useRouterState({ select: (st) => st.location.pathname });
   const hash = useRouterState({ select: (st) => st.location.hash });
   const frame = useRef<HTMLIFrameElement>(null);
-  const reported = useRef("");
+  // The screen the page opened on, read once: the frame starts there and it counts as reported.
+  const [first] = useState(() => primaScreen(window.location.hash));
+  const reported = useRef(first ? first.slice(1) : "");
   const shown = pathname === PRIMA_NEW_PATH;
   const shownRef = useRef(shown);
   useEffect(() => {
@@ -44,8 +46,6 @@ function PrimaNewFrame() {
   }, [shown]);
   const [src] = useState(() => {
     handPrimaLanguage(useLang.getState().lang);
-    const first = primaScreen(window.location.hash);
-    if (first) reported.current = first.slice(1);
     return APP + (first || "#sys");
   });
   const post = (msg: Record<string, unknown>) => {
