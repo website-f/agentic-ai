@@ -528,6 +528,7 @@ async def prima_relink(workspace: str | None, apply: bool, top_email: str | None
 
     async with SessionLocal() as db:
         ws = await _workspace(db, workspace)
+        slug = ws.slug  # read now: the rollback below expires the row
         if not prima.enabled(ws.id):
             sys.exit("Prima is not set up on this server (PRIMA_URL, PRIMA_SECRET).")
         with use_lang("en"):
@@ -537,7 +538,7 @@ async def prima_relink(workspace: str | None, apply: bool, top_email: str | None
                 sys.exit(f"Stopped: {e}")
         if not apply:
             await db.rollback()
-    print(f"Workspace: {ws.slug}")
+    print(f"Workspace: {slug}")
     for r in rows:
         print(f"- {r['name']} ({r['role']}): was {r['before']} -> {r['after']}")
     if not any(r["top"] for r in rows):
