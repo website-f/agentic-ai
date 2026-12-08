@@ -43,7 +43,16 @@ from ..core.valkey import valkey
 from ..i18n import Msg
 from ..models import MailItem, MailSubscription, MicrosoftAccount, SharedMailbox
 from . import app, auth, graph, hooks
-from .errors import Forbidden, Gone, MicrosoftError, NotConfigured, NotFound, ReconnectNeeded
+from .errors import (
+    Forbidden,
+    Gone,
+    GraphError,
+    MicrosoftError,
+    NotConfigured,
+    NotFound,
+    ReconnectNeeded,
+    Throttled,
+)
 
 log = logging.getLogger("agentic.microsoft.sync")
 
@@ -57,6 +66,15 @@ FIRST_SYNC = timedelta(days=7)
 MAX_PAGES = 40  # per round; a longer backlog continues next round from the stored link
 LOCK_TTL = 300
 SUB_RETRY = 900  # seconds before trying again to subscribe a mailbox that failed
+# P180a: Microsoft says the mailbox cannot be watched at all ("The mailbox is either inactive,
+# soft-deleted, or is hosted on-premise": no Exchange Online mailbox behind the account). Asking
+# again every 15 minutes only fills the log: once a day, or at once when the person reconnects.
+SUB_RETRY_UNUSABLE = 86_400
+# P180a: a delta round that failed waits before the next one. Without this a failing mailbox was
+# asked every minute (its last_sync_at only moves on success); a mailbox Microsoft says does not
+# exist waits longer (reconnecting asks at once).
+SYNC_RETRY = 180
+SYNC_RETRY_UNUSABLE = 6 * 3600
 PENDING = "ms:pending"
 INBOX = "mailFolders('inbox')/messages"
 
@@ -115,6 +133,43 @@ def _owner_filter(box: Box) -> Any:
 
 async def subscriptions_of(db: AsyncSession, box: Box) -> list[MailSubscription]:
     return list((await db.scalars(select(MailSubscription).where(_owner_filter(box)))).all())
+
+
+_UNUSABLE_CODES = frozenset({"MailboxNotEnabledForRESTAPI", "MailboxNotSupportedForRESTAPI"})
+_UNUSABLE_WORDS = ("inactive, soft-deleted", "hosted on-premise")
+UNUSABLE = "mailbox"  # the value of ms:subretry:<box> when the mailbox cannot be watched
+
+
+def mailbox_unusable(e: Exception) -> bool:
+    """P180a: Graph's answer means there is no Exchange Online mailbox to watch or read behind
+    this box (inactive, soft-deleted, on-premises, or not enabled for the REST API), so trying
+    again soon cannot help. A 404 on the box's own inbox means the same."""
+    if not isinstance(e, GraphError):
+        return False
+    text = str(e).lower()
+    return (
+        isinstance(e, NotFound)
+        or e.code in _UNUSABLE_CODES
+        or any(w in text for w in _UNUSABLE_WORDS)
+    )
+
+
+def webhooks_note() -> Msg:
+    """P180a: why a mailbox is not live when Microsoft said it cannot be watched
+    (`webhooks_unusable`)."""
+    return Msg(
+        "Microsoft says this mailbox cannot send live updates (it is inactive, or kept on the "
+        "company's own mail server rather than in Microsoft 365), so new mail is checked every "
+        "few minutes instead. The office asks Microsoft again once a day."
+    )
+
+
+async def webhooks_unusable(box_id: str) -> bool:
+    """P180a: Microsoft said this mailbox cannot be watched (until the daily try again)."""
+    try:
+        return (await valkey().get(f"ms:subretry:{box_id}")) in (UNUSABLE, UNUSABLE.encode())
+    except Exception:  # noqa: BLE001 - only a note on the page
+        return False
 
 
 async def webhooks_state(db: AsyncSession, box: Box) -> str:
@@ -299,6 +354,7 @@ async def subscribe(db: AsyncSession, box: Box, base: str) -> MailSubscription |
     )
     db.add(sub)
     await db.commit()
+    await valkey().delete(f"ms:subretry:{box.id}")
     return sub
 
 
@@ -387,6 +443,9 @@ async def queue(*members: str) -> None:
 async def queue_box(box: Box, *, subscribe_too: bool = True) -> None:
     """Ask the worker to (re)subscribe and sync this box soon."""
     r = ref(box)
+    if subscribe_too:
+        # P180a: connected again (or changed): what Microsoft said before is asked again now.
+        await valkey().delete(f"ms:subretry:{box.id}", f"ms:syncwait:{box.id}")
     await queue(*([f"resub|{r}"] if subscribe_too else []), f"sync|{r}")
 
 
@@ -439,8 +498,10 @@ async def run_sync(kind: str, box_id: str) -> str:
                 return "skipped"
             try:
                 await sync_box(db, box)
+                await valkey().delete(f"ms:syncwait:{box_id}")
             except MicrosoftError as e:
                 log.info("mail sync failed for %s %s: %s", kind, box_id, e)
+                await valkey().set(f"ms:syncwait:{box_id}", "1", ex=_sync_wait(e))
                 await record_failure(db, box, e)
                 return "failed"
             return "ok"
@@ -459,12 +520,36 @@ async def resubscribe(kind: str, box_id: str) -> str:
         try:
             return "ok" if await subscribe(db, box, base) else "polling"
         except MicrosoftError as e:
-            log.info("subscription failed for %s %s: %s", kind, box_id, e)
-            await valkey().set(f"ms:subretry:{box_id}", "1", ex=SUB_RETRY)
+            unusable = mailbox_unusable(e)
+            log.info(
+                "subscription failed for %s %s: %s%s",
+                kind,
+                box_id,
+                e,
+                " (asking again in a day)" if unusable else "",
+            )
+            await valkey().set(
+                f"ms:subretry:{box_id}",
+                UNUSABLE if unusable else "1",
+                ex=SUB_RETRY_UNUSABLE if unusable else SUB_RETRY,
+            )
             if isinstance(e, ReconnectNeeded):
                 return "failed"
+            if unusable and kind == "personal":
+                # P180a: the mail is still checked by polling; the page says why it is not live
+                # (webhooks_unusable), not as an error that the next good delta round clears.
+                return "unusable"
             await record_failure(db, box, e)
             return "failed"
+
+
+def _sync_wait(e: MicrosoftError) -> int:
+    """P180a: seconds before the next delta round of a box whose round failed."""
+    if mailbox_unusable(e):
+        return SYNC_RETRY_UNUSABLE
+    if isinstance(e, Throttled):
+        return 2 * SYNC_RETRY
+    return SYNC_RETRY
 
 
 async def renew_one(sub_id: str) -> str:
@@ -558,7 +643,9 @@ async def tick() -> dict[str, int]:
                 and not await valkey().exists(f"ms:subretry:{box.id}")
             )
             every = SAFETY_EVERY if is_live else POLL_EVERY
-            due = box.last_sync_at is None or t - box.last_sync_at >= every
+            due = (box.last_sync_at is None or t - box.last_sync_at >= every) and not (
+                await valkey().exists(f"ms:syncwait:{box.id}")
+            )
             plan.append((kind_of(box), box.id, want_sub, due))
     for sub_id in expiring:
         r = await renew_one(sub_id)

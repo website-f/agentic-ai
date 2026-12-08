@@ -47,7 +47,12 @@ MAX_ATTEMPTS = 3
 
 
 class Retry(Exception):
-    """A temporary failure: let Temporal try again."""
+    """A temporary failure: let Temporal try again. `after` (seconds, 0 = Temporal's own
+    backoff): how long the service asked us to wait (Retry-After), P180a."""
+
+    def __init__(self, message: str, after: float = 0.0) -> None:
+        super().__init__(message)
+        self.after = after
 
 
 def token_hash(token: str) -> str:
@@ -745,7 +750,7 @@ async def deliver(db: AsyncSession, delivery_id: str) -> str:
         d.last_error = _redact(str(e))
         if retryable and d.attempts < MAX_ATTEMPTS:
             await db.commit()
-            raise Retry(d.last_error) from e
+            raise Retry(d.last_error, getattr(e, "after", 0.0)) from e
         d.state = "failed"
     except webpush.BadSubscription as e:
         d.state, d.last_error = "failed", str(e)
@@ -797,7 +802,9 @@ async def _send_email(db: AsyncSession, d: Delivery) -> None:
             d.state, d.last_error = "skipped", "Microsoft 365 is not connected for email."
             return
         if e.kind in ("throttled", "unavailable", "failed"):
-            raise Retry(f"email: {e.kind}") from e
+            # P180a: Microsoft's Retry-After is honoured (the worker's next try waits that long,
+            # not Temporal's 5 s / 15 s, which only hit the limit again and lost the email).
+            raise Retry(f"email: {e.kind}", e.retry_after) from e
         d.state, d.last_error = "failed", f"email: {e.kind}"
         return
     d.state, d.sent_at = "sent", datetime.now(UTC)
