@@ -101,12 +101,21 @@ def _bad(e: BrainEpisode) -> bool:
     )
 
 
-def _area_of(e: BrainEpisode) -> str:
+def _areas_of(e: BrainEpisode) -> list[str]:
+    """The weak spots this episode is evidence for, the most telling first."""
+    out = []
     if e.verdict == "failed" or e.outcome == "failed":
-        return "failures"
+        out.append("failures")
     if e.sent_backs or e.verdict == "sent_back":
-        return "send_backs"
-    return "tool_errors"
+        out.append("send_backs")
+    if e.tool_errors:
+        out.append("tool_errors")
+    return out
+
+
+def _area_of(e: BrainEpisode, wanted: set[str] | None = None) -> str:
+    areas = _areas_of(e)
+    return next((a for a in areas if wanted is None or a in wanted), areas[0] if areas else "")
 
 
 async def _errors(db: AsyncSession, task_ids: list[str]) -> dict[str, list[str]]:
@@ -388,9 +397,15 @@ async def for_agent_card(
                 .limit(60)
             )
         ).all()
-        cases = [e for e in rows if _bad(e) and e.id not in used and _area_of(e) in wanted]
+        cases = [e for e in rows if e.id not in used and wanted & set(_areas_of(e))]
         cases = cases[:MAX_CASES]
-    repair = await _repair_skill(db, ws, agent, skill_focus, window) if skill_focus else None
+    personal = bool(agent.owner_user_id) or bool(getattr(agent, "is_twin", False))
+    # A person's own AI's work never goes into a shared skill (as lessons.fold_into_skills).
+    repair = (
+        await _repair_skill(db, ws, agent, skill_focus, window)
+        if skill_focus and not personal
+        else None
+    )
     if not cases and repair is None:
         return []
     shown = list(cases)
@@ -430,7 +445,7 @@ async def for_agent_card(
     made: list[BrainLessonDraft] = []
     by_id = {e.id: e for e in cases}
     topic = topics[0] if topics else lessons.GENERAL
-    personal = bool(agent.owner_user_id) or bool(getattr(agent, "is_twin", False))
+    wanted_areas = {str(f["area"]) for f in areas}
     for raw in (got.get("lessons") or [])[:PER_AGENT] if cases else []:
         if not isinstance(raw, dict):
             continue
@@ -452,7 +467,7 @@ async def for_agent_card(
             agent_id=me,
             branch_id=None if personal else agent.branch_id,
             private=personal,
-            area=_area_of(cited[0]),
+            area=_area_of(cited[0], wanted_areas) or "send_backs",
             topic=topic,
             text=text,
             fields={k: v for k, v in fields.items() if v},
