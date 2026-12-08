@@ -39,6 +39,8 @@ const STAFF = 'SASA0002';
         localStorage.clear();
         localStorage.setItem('prima-demo-user', 'u-dev-sasa-001');
         localStorage.setItem('prima-demo-all-staff', '1');
+        // English screens: the language buttons sit under More on a phone, so the EN press below can miss.
+        localStorage.setItem('prima.lang', 'en');
         if (on) localStorage.setItem('prima-demo-primahome', '1');
       }, estate);
       await page.reload();

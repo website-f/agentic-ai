@@ -120,6 +120,10 @@ try {
     await lead.getByLabel('Paid on').fill(day);
     await lead.getByText('PCB checked').click();
     await lead.getByRole('button', { name: 'Record paid' }).click();
+    // A money button now shows a review sheet first (data-step="money"); its go button presses Record paid.
+    const review = page.locator('[data-act-sheet="money"]');
+    await review.getByText('Check before you pay').waitFor();
+    await review.locator('[data-confirm-go]').click();
     const paid = panelOf(page, 'Salary and claim payouts');
     await paid.getByRole('heading', { name: 'Paid in the last three months' }).waitFor();
     await paid.getByText(/ref SAL-NOV-SYNTH-1/).waitFor();

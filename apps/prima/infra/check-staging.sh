@@ -84,7 +84,12 @@ case "$(guard_origin_state "$WEB_ORIGIN" "$(envv WEB_ORIGIN)" "$(envv GUARD_PHON
   web-only) ok "only $WEB_ORIGIN may call the API from a browser" ;;
   trial)
     ok "$WEB_ORIGIN and the Prima Guard test app (${GUARD_APP_ORIGINS[*]}) may call the API"
-    warn "the guard phone trial is on in staging; switch it off with: infra/guard-phone-staging-on.sh --off --apply"
+    # Since 7 Dec 2026 (Fauzan: "Full build, on now everywhere") rollout guard_phones lets every guard in; only the old
+    # test-guard-only trial still gets the reminder.
+    case ",$(envv PRIMA_ROLLOUTS)," in
+      *,guard_phones,*) ok "guard phone app is on for every guard and supervisor (rollout guard_phones)" ;;
+      *) warn "the guard phone app is on for the test guard only; for every guard run infra/staging-all-on.sh --apply, or switch it off with: infra/guard-phone-staging-on.sh --off --apply" ;;
+    esac
     [[ "$(envv GUARD_PHONE_SECRET)" == secretref:* ]] && ok "guard phone token key comes from a secret" ||
       no "GUARD_PHONE=on but GUARD_PHONE_SECRET is not a Key Vault secret reference"
     ;;

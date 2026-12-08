@@ -133,10 +133,16 @@ const step = (name, ok) => {
     // A private site in the team award's scope (not a branch-partner site) in the synthetic demo data.
     await showAll(coo);
     const cooRow = coo.locator('table').nth(1).locator('tbody tr', { hasText: 'International School Bangi 13' }).first();
+    // Wait for the row and the form instead of fixed pauses: the nightly runner is slower than a laptop.
+    await cooRow.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
     await cooRow.scrollIntoViewIfNeeded().catch(() => {});
     await cooRow.click().catch(() => {});
-    await p.waitForTimeout(1500);
-    const hasWeights = (await coo.getByRole('button', { name: 'Save duty weights' }).count()) > 0;
+    const hasWeights = await coo
+      .getByRole('button', { name: 'Save duty weights' })
+      .first()
+      .waitFor({ timeout: 15000 })
+      .then(() => true)
+      .catch(() => false);
     step(`${w}: the COO sees the duty weights form`, hasWeights);
     if (hasWeights) {
       const box = coo.getByLabel(/^Weight for /).first();
@@ -147,8 +153,14 @@ const step = (name, ok) => {
         .first()
         .fill('Synthetic: OM runs this site day to day');
       await coo.getByRole('button', { name: 'Save duty weights' }).first().click();
-      await p.waitForTimeout(2000);
-      step(`${w}: duty weights saved`, /Duty weights saved|Set duty weights from/i.test(await p.innerText('body')));
+      // Wait for the answer instead of a fixed 2 s: the nightly runner is slower than a laptop.
+      const saved = await p
+        .getByText(/Duty weights saved|Set duty weights from/i)
+        .first()
+        .waitFor({ timeout: 15000 })
+        .then(() => true)
+        .catch(() => false);
+      step(`${w}: duty weights saved`, saved);
       await p.screenshot({ path: `${S}/${w}-04-coo-duty-weights.png`, fullPage: false });
     }
 
