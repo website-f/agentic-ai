@@ -219,8 +219,9 @@ class CustomRole(Timestamps, Base):
     prima_add: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     prima_hide: Mapped[list[str]] = mapped_column(JSONB, default=list, server_default="[]")
     created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
-    # P179p: the Prima post this role stands for (prima/post_roles.py): a core POSTS key, or
-    # "custom:<org position id>" for a post added on Staff posts. None: a role named by hand.
+    # P179p: the Prima post this role stands for (prima/post_roles.py): a core POSTS key, a
+    # Prima added post's id "cp-..." (P181c, custom-posts-v1), or "custom:<org position id>" for
+    # an office added post not moved to Prima yet. None: a role named by hand.
     prima_post: Mapped[str | None] = mapped_column(String(60))
 
 

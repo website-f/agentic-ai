@@ -346,6 +346,20 @@ async def _unit(db: AsyncSession, ws: str, unit_id: str) -> OrgUnit:
     return u
 
 
+CUSTOM_POST_IN_PRIMA = (
+    "Posts added on Staff posts are kept in Prima now. Add, change or end them on Staff posts."
+)
+
+
+def _not_an_added_post(aliases: object) -> None:
+    """P181c (Fitri, 9 Dec 2026: "move to Fauzan's custom posts"): the office's own added posts
+    (an org position with the alias `prima:<post>`, P178) are retired. They are kept as they are
+    for rollback and moved by `python -m agentic.admin custom-posts-to-prima`; nothing here
+    writes them any more."""
+    if any(isinstance(a, str) and a.startswith("prima:") for a in aliases or []):
+        raise api_error(status.HTTP_409_CONFLICT, "custom_post_in_prima", CUSTOM_POST_IN_PRIMA)
+
+
 async def _position(db: AsyncSession, ws: str, position_id: str) -> OrgPosition:
     p = await db.get(OrgPosition, position_id)
     if p is None or p.workspace_id != ws:
@@ -1223,6 +1237,7 @@ async def add_position(
 ) -> PositionOut:
     await _editor(db, principal)
     ws = principal.workspace_id
+    _not_an_added_post(_aliases(body.aliases))
     title = _text(body.title, 160)
     if not title:
         raise api_error(
@@ -1268,6 +1283,7 @@ async def update_position(
     await _editor(db, principal)
     ws = principal.workspace_id
     p = await _position(db, ws, position_id)
+    _not_an_added_post(p.aliases)
     before = _position_state(p)
     sent = body.model_fields_set
     if "title" in sent:
@@ -1327,6 +1343,7 @@ async def remove_position(
     await _editor(db, principal)
     ws = principal.workspace_id
     p = await _position(db, ws, position_id)
+    _not_an_added_post(p.aliases)
     holders = list(
         (
             await db.scalars(
