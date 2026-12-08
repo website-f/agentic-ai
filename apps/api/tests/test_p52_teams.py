@@ -8,7 +8,7 @@ import httpx
 from agentic.agents import runtime
 from agentic.agents.tools import ToolContext
 from agentic.core.db import SessionLocal
-from agentic.microsoft import access, http
+from agentic.microsoft import access, http, swr
 from agentic.models import MicrosoftAccount, Workspace
 
 from .conftest import csrf  # noqa: F401
@@ -82,6 +82,7 @@ async def test_my_teams_chats_and_my_ai_only(client, llm, temporal, ms):
         a = await db.get(MicrosoftAccount, (await my_account()).id)
         a.scopes = f"{a.scopes} https://graph.microsoft.com/Chat.Read"
         await db.commit()
+    await swr.bump(*reversed(await user_id("owner@example.com")))  # P148a: as a reconnect does
     assert (await client.get("/api/integrations/microsoft/account")).json()["teams_ok"] is True
 
     chats = (await client.get("/api/integrations/microsoft/teams/chats")).json()

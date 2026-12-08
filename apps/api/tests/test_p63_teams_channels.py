@@ -9,7 +9,7 @@ from agentic.agents import runtime
 from agentic.agents.teams_tools import CHANNELS_OFF
 from agentic.agents.tools import ToolContext
 from agentic.core.db import SessionLocal
-from agentic.microsoft import access, http
+from agentic.microsoft import access, http, swr
 from agentic.models import MicrosoftAccount, Workspace
 
 from .conftest import csrf  # noqa: F401
@@ -133,6 +133,7 @@ async def grant_channels() -> None:
         a = await db.get(MicrosoftAccount, (await my_account()).id)
         a.scopes = f"{a.scopes} https://graph.microsoft.com/Chat.Read https://graph.microsoft.com/ChannelMessage.Read.All"
         await db.commit()
+    await swr.bump(*reversed(await user_id("owner@example.com")))  # P148a: as a reconnect does
 
 
 async def test_channel_posts_need_the_admin_scope(client, llm, temporal, ms):
