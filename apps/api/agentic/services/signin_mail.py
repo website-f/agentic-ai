@@ -36,7 +36,12 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.db import SessionLocal
-from ..core.security import hash_password, temp_password, verify_password
+from ..core.security import (
+    hash_password_async,
+    temp_password,
+    verify_password,
+    verify_password_async,
+)
 from ..core.valkey import valkey
 from ..core.workspace_settings import SystemMail, system_mail, valid_address
 from ..i18n import Msg
@@ -125,7 +130,7 @@ async def remember_used(user_id: str, code_hash: str) -> None:
 
 async def used_code_matches(user_id: str, password: str) -> bool:
     raw = await valkey().get(_used_key(user_id))
-    return bool(raw) and verify_password(str(raw), password)
+    return bool(raw) and await verify_password_async(str(raw), password)
 
 
 async def forget_used(user_id: str) -> None:
@@ -263,7 +268,7 @@ async def issue(
     """A new temporary password for `user`, stored as a hash, then emailed. When the email
     fails the code is taken back. Raises sendmail.SendError. Commits."""
     code = temp_password()
-    code_hash = hash_password(code)
+    code_hash = await hash_password_async(code)  # P181f: off the event loop
     sent = now()
     user.signin_code_hash = code_hash
     user.signin_code_expires_at = sent + CODE_TTL

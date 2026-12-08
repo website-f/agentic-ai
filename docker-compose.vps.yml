@@ -97,6 +97,12 @@ services:
     # P103: it ran at 791 MB of 1 GB (the embedding model is ~300 MB) and was OOM-killed once by a skill import.
     mem_limit: 2g
     cpus: 2.0
+    # P181f: stays ONE process on purpose. It holds every linked PC's socket (devices/hub.py keeps one
+    # registry per process), runs the migrations, the seed and the start-up jobs, and is the pool's spare.
+    # Everything else (people's screens, Prima, live events) is served by the api-prima pool below.
+    # A stop lets calls in flight finish (15 s) before the container is killed (Docker waits 30 s).
+    command: ["sh", "-c", "alembic upgrade head && python -m agentic.seed && exec uvicorn agentic.api.main:app --host 0.0.0.0 --port 8501 --proxy-headers --ws-per-message-deflate false --timeout-keep-alive 75 --timeout-graceful-shutdown 15 --forwarded-allow-ips '${AGENTIC_FORWARDED_ALLOW_IPS:-127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}'"]
+    stop_grace_period: 30s
     # Meeting recordings (minutes) stream to /data/media, shared with the worker. Point
     # AGENTIC_MEDIA_DIR at a host folder on a disk with room for a few 1 GB uploads at once
     # (install -d -o 10001 -g 10001 data/media); originals are deleted after extraction and
@@ -108,17 +114,24 @@ services:
   api-prima:
     # P173 (3 Dec 2026): the pool that serves every call except the linked PCs' (nginx web.conf).
     # One uvicorn process used one core at most, so a burst of people (or one slow report) queued
-    # everyone behind it; now AGENTIC_POOL_WORKERS processes share the port. Each process keeps
-    # a database pool of 12 + 8: 4 x 20 + api 30 + workers 2 x 64 + Temporal ~40 stays under
-    # Postgres max_connections 400. Each process loads the ~300 MB search model once.
-    command: ["sh", "-c", "exec uvicorn agentic.api.main:app --host 0.0.0.0 --port 8501 --workers ${AGENTIC_POOL_WORKERS:-4} --proxy-headers --ws-per-message-deflate false --timeout-keep-alive 75 --forwarded-allow-ips '${AGENTIC_FORWARDED_ALLOW_IPS:-127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}'"]
+    # everyone behind it; now AGENTIC_POOL_WORKERS processes share the port.
+    # P181f (9 Dec 2026, ~280 staff, peaks at clock-in and payroll): 6 processes (was 4), and the
+    # live event streams (/api/events) moved here too (each process has its own Valkey subscription,
+    # services/hub.py). Each process keeps a database pool of 12 + 8: 6 x 20 = 120, + api 30
+    # + workers 2 x 64 + Temporal ~40 = ~320, under Postgres max_connections 400. Each process
+    # loads the ~300 MB search model once (~780 MB per process measured), so 7 GB.
+    # --limit-concurrency: past this many open connections + calls in one process it answers 503
+    # (nginx then tries the main api) instead of piling up until it runs out of memory; an open
+    # event stream counts as one. --timeout-graceful-shutdown: a restart lets calls in flight finish.
+    command: ["sh", "-c", "exec uvicorn agentic.api.main:app --host 0.0.0.0 --port 8501 --workers ${AGENTIC_POOL_WORKERS:-6} --proxy-headers --ws-per-message-deflate false --timeout-keep-alive 75 --timeout-graceful-shutdown 15 --limit-concurrency ${AGENTIC_POOL_LIMIT_CONCURRENCY:-2000} --backlog 4096 --forwarded-allow-ips '${AGENTIC_FORWARDED_ALLOW_IPS:-127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}'"]
+    stop_grace_period: 30s
     environment:
       <<: *prod-env
       AGENTIC_API_ROLE: prima
       AGENTIC_DB_POOL_SIZE: ${AGENTIC_POOL_DB_POOL:-12}
       AGENTIC_DB_MAX_OVERFLOW: ${AGENTIC_POOL_DB_OVERFLOW:-8}
-    mem_limit: 5g
-    cpus: 4.0
+    mem_limit: ${AGENTIC_POOL_MEM:-7g}
+    cpus: 6.0
     volumes:
       - "${AGENTIC_VAULT_DIR:-vault}:/data/vault"
       - "${AGENTIC_MEDIA_DIR:-media}:/data/media"
@@ -142,6 +155,12 @@ services:
 
   web:
     ports: !override ["127.0.0.1:${AGENTIC_PORT:-8500}:8080"]
+    # P181f: a quarter core compressed every api answer (gzip 6) for everyone and capped nginx at
+    # one worker's worth of CPU; static files are now compressed once at build time (gzip_static),
+    # but the api's JSON still is per answer. 2 cores and room for proxy buffers.
+    mem_limit: 256m
+    cpus: 2.0
+    ulimits: { nofile: { soft: 65536, hard: 65536 } }
 
   browser:
     # The per-agent persistent profiles volume (browserprofiles -> /data/browser-profiles) and
@@ -185,12 +204,30 @@ services:
     # than it saves on short app queries; the office's database has it off since P103), random
     # reads priced as the SSD they are, and statements of 300 ms or more logged so a slow Prima
     # screen shows up in `docker logs agentic-prima-db-1` (statement text only, no values).
+    # P181f (9 Dec 2026): it ran on 160 MB of shared buffers and 4 MB per sort in a 512 MB box. The
+    # whole database (~160 MB) now stays in shared buffers with room to grow, sorts and hashes of the
+    # bigger HR/attendance lists stay in memory, and query statistics are on (pg_stat_statements:
+    # preloading it needs this restart; `CREATE EXTENSION pg_stat_statements` in the postgres
+    # database, never in prima, then reads every database's statements without touching Prima's
+    # schema check). max_connections 100 covers prima-api's pool (DB_POOL_MAX 25) + accounts 2 + setup.
     command: >
       postgres
       -c jit=off
       -c random_page_cost=1.1
       -c log_min_duration_statement=300ms
       -c log_parameter_max_length=0
+      -c shared_buffers=1GB
+      -c effective_cache_size=3GB
+      -c work_mem=16MB
+      -c maintenance_work_mem=256MB
+      -c effective_io_concurrency=200
+      -c max_connections=100
+      -c track_io_timing=on
+      -c shared_preload_libraries=pg_stat_statements
+      -c pg_stat_statements.track=top
+      -c pg_stat_statements.max=5000
+    shm_size: 256mb
+    mem_limit: 3g
 
   prima-setup:
     environment:
@@ -206,6 +243,24 @@ services:
       PIN_PEPPER: ${PRIMA_PIN_PEPPER:?set PRIMA_PIN_PEPPER in .env}
       OFFICE_SIGNING_SECRET: ${PRIMA_OFFICE_SECRET:?set PRIMA_OFFICE_SECRET in .env}
       PRIMA_DATA_MODE: ${PRIMA_DATA_MODE:-staging-pilot}
+      # P181f: Prima's database pool (db.ts, default 10). One Prima screen opens with a burst of calls
+      # (the HR screen: 23) and every office pool process forwards to this one API, so 10 queued them.
+      DB_POOL_MAX: ${PRIMA_DB_POOL_MAX:-25}
+      # libuv's thread pool (default 4) also serves zlib, file reads and DNS beside the PDF workers.
+      UV_THREADPOOL_SIZE: ${PRIMA_UV_THREADPOOL_SIZE:-8}
+      # P181f: Prima counts the office's calls per person's address (the office forwards it), 600 a
+      # minute by default (security.ts). Everyone in one office shares that address (NAT), so ~25
+      # people opening Prima together (~25 calls each) were refused. Prima is reached only through
+      # the office, whose nginx already limits each address (200 a second, web.conf): 100 a second.
+      RATE_LIMIT_PER_MIN: ${PRIMA_RATE_LIMIT_PER_MIN:-6000}
+      RATE_LIMIT_PER_IP_PER_MIN: ${PRIMA_RATE_LIMIT_PER_IP_PER_MIN:-30000}
+    # P181f: stays ONE Node process on purpose: an attendance upload arrives in chunks kept in that
+    # process's memory (attendance-reports.controller.ts), key-in keeps its found rows in memory,
+    # the rate limits count per process, and its timers (auto reports, Planner sync, Teams
+    # approvals, tender watcher, WhatsApp) would each run once per copy. Room for the PDF workers.
+    mem_limit: 1536m
+    cpus: 2.0
+    stop_grace_period: 30s
 
   # P75: Prima's accounts service (office accounts), with the schema owner's login.
   prima-accounts:

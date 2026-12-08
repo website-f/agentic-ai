@@ -268,10 +268,10 @@ async def activity_beat(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
     """One minute of screen time (at most one a minute counts, however many tabs send it)."""
-    ws = await db.get(Workspace, principal.workspace_id)
-    counted = await activity.beat(
-        db, principal.workspace_id, principal.user.id, ws.timezone if ws else None
-    )
+    # P181f: every open screen sends this each minute: only the time zone, not the workspace's
+    # whole row (its settings JSON).
+    tz = await db.scalar(select(Workspace.timezone).where(Workspace.id == principal.workspace_id))
+    counted = await activity.beat(db, principal.workspace_id, principal.user.id, tz)
     return {"counted": counted}
 
 

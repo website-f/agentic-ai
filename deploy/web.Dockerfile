@@ -36,9 +36,22 @@ RUN PRIMA_BASE=/prima/ VITE_ALLOW_SAME_ORIGIN_API=true VITE_API_URL=/api/prima V
  && npm run build:demo -w @prima/web
 
 
+# P181f: every text file of both apps compressed once here (gzip -9, the original kept beside it),
+# so nginx sends the .gz (gzip_static, web.conf) instead of compressing the same scripts again for
+# every person, on the web container's small CPU share.
+FROM node:22-alpine AS static
+COPY --from=build /repo/apps/web/dist /out
+COPY --from=prima /prima/apps/web/dist /out/prima
+COPY --from=prima /prima/apps/web/dist-demo /out/prima/demo
+# Not downloads/ (the PC agent is checked byte for byte against its SHA-256 by the installers).
+RUN find /out -path /out/downloads -prune -o -type f -size +1k \
+      \( -name '*.js' -o -name '*.mjs' -o -name '*.css' -o -name '*.html' -o -name '*.svg' \
+         -o -name '*.json' -o -name '*.webmanifest' -o -name '*.wasm' -o -name '*.txt' \) \
+      -exec sh -c 'for f; do gzip -9 -c "$f" > "$f.gz" && touch -r "$f" "$f.gz"; done' _ {} +
+
+
 FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
+COPY deploy/nginx/nginx.conf /etc/nginx/nginx.conf
 COPY deploy/nginx/web.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
-COPY --from=prima /prima/apps/web/dist /usr/share/nginx/html/prima
-COPY --from=prima /prima/apps/web/dist-demo /usr/share/nginx/html/prima/demo
+COPY --from=static /out /usr/share/nginx/html
 EXPOSE 8080
