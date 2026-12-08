@@ -429,6 +429,7 @@ async def test_connect_is_bound_to_the_starting_session(client, llm, temporal, m
         "copilot_ok": False,  # P147: only after "Allow Microsoft 365 Copilot"
         "last_sync_at": None,
         "webhooks": "polling",
+        "webhooks_note": None,  # P180a: only when Microsoft cannot watch the mailbox
         "last_error": None,
     }
     # The callback was cancelled at Microsoft.
