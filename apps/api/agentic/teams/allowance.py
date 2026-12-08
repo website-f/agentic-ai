@@ -268,9 +268,9 @@ async def used_by_person(db: AsyncSession, ws: Workspace) -> dict[str, int]:
 async def state(db: AsyncSession, ws: Workspace, user_id: str) -> Allowance:
     p = periods(ws.timezone)
     resets = (p.day_start + timedelta(days=1)).isoformat()
-    m = await db.scalar(
-        select(Membership).where(Membership.workspace_id == ws.id, Membership.user_id == user_id)
-    )
+    # P181g: by primary key, so the member the request's sign-in already loaded is used
+    # (deps._load_principal keeps it) instead of a query (and its branches) again.
+    m = await db.get(Membership, (ws.id, user_id))
     base = limit_of(ws, m) if m is not None else None
     if base is None:
         return Allowance(user_id, await used_today(db, ws, user_id), None, 0, p.day, resets)
@@ -297,9 +297,9 @@ async def check(db: AsyncSession, ws: Workspace, user_id: str | None) -> Allowan
 
 async def grant(db: AsyncSession, ws: Workspace, user_id: str) -> int:
     """A manager approved more for today: half the person's allowance again. Returns it."""
-    m = await db.scalar(
-        select(Membership).where(Membership.workspace_id == ws.id, Membership.user_id == user_id)
-    )
+    # P181g: by primary key, so the member the request's sign-in already loaded is used
+    # (deps._load_principal keeps it) instead of a query (and its branches) again.
+    m = await db.get(Membership, (ws.id, user_id))
     base = limit_of(ws, m) if m is not None else None
     if not base:
         return 0

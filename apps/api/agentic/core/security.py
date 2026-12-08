@@ -296,7 +296,20 @@ def use_settings(ws_settings: Mapping[str, Any] | None) -> None:
     """The role table for the rest of this request (or task): the workspace's own, else the
     defaults. Set on every signed-in request, so nothing carries over from another."""
     changes = role_overrides(ws_settings)
-    _table.set({r: effective(r, ws_settings) for r in ROLES} if changes else None)
+    if not changes:
+        _table.set(None)
+        return
+    # P181g: effective() for each role, from the changes read once (it read them again per role).
+    table: dict[str, frozenset[str]] = {}
+    for r in ROLES:
+        default = PERMISSIONS.get(r, frozenset())
+        change = changes.get(r)
+        table[r] = (
+            default
+            if change is None
+            else frozenset((default | set(change["grant"])) - set(change["revoke"]))
+        )
+    _table.set(table)
 
 
 def role_permissions(role: str) -> frozenset[str]:
