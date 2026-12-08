@@ -75,7 +75,11 @@ def timeout_for(url: str) -> httpx.Timeout:
 
 # P123: one kept-alive client per event loop (and transport: tests swap it), as microsoft/http.py,
 # instead of a new client and a new connection to Prima for every call.
-LIMITS = httpx.Limits(max_connections=40, max_keepalive_connections=20, keepalive_expiry=60)
+# P181f: idle connections are let go after 4 s, before Prima's Node server closes them (its
+# keepAliveTimeout is Node's 5 s): with 60 s here a call could go down a socket Prima was just
+# closing and fail with a reset. Busy connections are reused as before; a new one on the
+# private Docker network costs about a millisecond.
+LIMITS = httpx.Limits(max_connections=40, max_keepalive_connections=20, keepalive_expiry=4)
 _shared: dict[tuple[int, int], httpx.AsyncClient] = {}
 
 # Prima's own paths only, in a plain alphabet so the path Prima sees is the one signed.

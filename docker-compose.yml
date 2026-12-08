@@ -322,6 +322,8 @@ services:
       interval: 15s
       timeout: 3s
       retries: 5
+    # P181f: deploy/nginx/nginx.conf asks for 65536 open files (8192 connections per worker).
+    ulimits: { nofile: { soft: 65536, hard: 65536 } }
     mem_limit: 64m
     cpus: 0.25
     networks: [edge]
