@@ -324,12 +324,21 @@ export class HttpApi implements Api {
     // In the office, signing out of Prima is signing out of the office (P99 for Prima-only people; P123 for everyone:
     // Prima is the app people open first, with the Agentic Office inside it).
     if (this.office) {
+      // P181i: as the office's own sign-out (apps/web use-sign-out.ts): this device stops getting this person's
+      // notifications (approvals with Approve buttons), so the next person on it does not get them; and this tab's
+      // remembered searches and filters are not left for them either.
+      const pushEndpoint = await officePushOff();
       await fetch('/api/auth/logout', {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'content-type': 'application/json', 'x-csrf-token': officeCsrf() },
-        body: '{}',
+        body: JSON.stringify(pushEndpoint ? { push_endpoint: pushEndpoint } : {}),
       }).catch(() => undefined);
+      try {
+        sessionStorage.clear();
+      } catch {
+        /* private window */
+      }
       window.top?.location.assign('/login');
       return;
     }
@@ -4791,4 +4800,25 @@ export class HttpApi implements Api {
       `/quality/operations${opts.companyId ? `?companyId=${encodeURIComponent(opts.companyId)}` : ''}`,
     );
   }
+}
+
+/**
+ * P181i: this device's web-push subscription for the office (its service worker at the site root), dropped before
+ * signing out; its endpoint, for the office to forget, or null. Never holds up signing out for more than 3 seconds.
+ */
+async function officePushOff(): Promise<string | null> {
+  const off = (async () => {
+    try {
+      if (!('serviceWorker' in navigator)) return null;
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      const sub = await reg?.pushManager?.getSubscription();
+      if (!sub) return null;
+      const endpoint = sub.endpoint;
+      await sub.unsubscribe().catch(() => false);
+      return endpoint;
+    } catch {
+      return null;
+    }
+  })();
+  return Promise.race([off, new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000))]);
 }
