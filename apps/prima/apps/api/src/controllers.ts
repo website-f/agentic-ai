@@ -84,6 +84,8 @@ import {
   CENTRAL_FULL_NAMES,
   accessClosed,
   postOf,
+  customPostOf,
+  type CustomPost,
   arishaMayConsult,
   dateOf,
   fromMs,
@@ -671,9 +673,53 @@ export class AuthController {
 export class OfficeController {
   constructor(private db: Db) {}
 
+  /**
+   * P181c (office, Fitri 9 Dec 2026: "move to Fauzan's custom posts"): the added posts (module custom-posts-v1,
+   * prima.post_customs), read as prima_app (its read policy: every signed-in person may read them; the API's own role
+   * has no grant on the table). Null when the module is not installed; never a failed call.
+   */
+  private async postCustoms(): Promise<CustomPost[] | null> {
+    const client = await this.db.pool.connect();
+    try {
+      const there = await client.query(`SELECT to_regclass('prima.post_customs') IS NOT NULL AS ok`);
+      if (!there.rows[0]?.ok) return null;
+      await client.query('BEGIN');
+      await client.query('SET LOCAL ROLE prima_app');
+      await client.query(`SELECT set_config('app.user_id', '', true)`);
+      const got = await client.query(`SELECT data FROM prima.post_customs ORDER BY data->>'label', id`);
+      await client.query('COMMIT');
+      return got.rows.map((r) => r.data as CustomPost);
+    } catch {
+      await client.query('ROLLBACK').catch(() => undefined);
+      return null;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** P181c (office): every added post with who is in it, so the office's roles follow Fauzan's added posts. */
+  @Get('post-customs')
+  async postCustomsList() {
+    const all = await this.postCustoms();
+    return {
+      installed: all !== null,
+      customs: (all ?? []).map((c) => ({
+        id: c.id,
+        label: c.label,
+        unit: c.unit,
+        companyId: c.companyId ?? null,
+        basedOn: c.basedOn,
+        reportsTo: c.reportsTo,
+        holderIds: Array.isArray(c.holderIds) ? c.holderIds : [],
+        endedAt: c.endedAt ?? null,
+      })),
+    };
+  }
+
   @Get('staff')
   async staff() {
     const res = await this.db.pool.query(`SELECT data FROM prima.users WHERE NOT (data ? 'integration') ORDER BY data->>'name', id`);
+    const customs = ((await this.postCustoms()) ?? []).filter((c) => !c.endedAt);
     // P132 (office): the email on each account's staff record, so a person added in Prima can sign in to the office
     // with it. Staff records sit behind the company wall: read as prima_app with the wall opened for the companies the
     // accounts name (as companies() below), and only the email of the records the accounts point at.
@@ -728,6 +774,8 @@ export class OfficeController {
         personId: u.personId ?? null,
         // P179p (office): the post this account holds (staff-posts.ts), so the office role follows Prima's post.
         post: postOf(u),
+        // P181c (office): the added post (custom-posts-v1) this account is in today, so its office role follows it.
+        customPost: customPostOf(u, customs)?.id ?? null,
       };
     });
   }
