@@ -1,7 +1,10 @@
-import { useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { SCREEN_TOOLS, screenImportKinds } from '@prima/core';
 import { useApp, type ViewName } from './App';
 import { NAV_INFO } from './nav-catalog';
+
+// P180p: who adds the records of an empty list, from the workflow catalogue (large, so loaded only when needed).
+const EmptyWho = lazy(() => import('./sop/empty-who'));
 
 /**
  * P177b (Fitri, 7 Dec 2026: "if no data then we can import the data ... let the user know what to do in prima"): a record
@@ -88,6 +91,48 @@ export function EmptyStart({ title, children, upload, add }: {
           {canUpload && <p className="k-empty-hint">Already keep this list in Excel or CSV? Upload it: Prima checks and matches every row before saving.</p>}
         </>
       )}
+      {!canUpload && !canAdd && tools?.readOnly && <p className="k-empty-hint">{tools.readOnly}</p>}
+      {screen && (
+        <Suspense fallback={null}>
+          <EmptyWho screen={screen} />
+        </Suspense>
+      )}
+    </div>
+  );
+}
+
+/**
+ * P180p (Fitri, 8 Dec 2026: "if no data and where to add"): under a list that is empty "yet" (kit Empty, DataTable),
+ * how its records get there: the screen toolbar's Upload existing data / + Add a record where the screen keeps
+ * records, or why nothing is keyed in here; then who starts that work and on which screen (EmptyWho). Adds no right:
+ * the toolbar and the server still decide.
+ */
+export function EmptyHow() {
+  // Null-safe: kit Empty is also drawn outside Prima's app frame (guard phone, office pages), where there is no route.
+  const app = useApp() as ReturnType<typeof useApp> | null;
+  const screen = app?.route?.view as ViewName | undefined;
+  const tools = screen ? SCREEN_TOOLS[screen] : undefined;
+  if (!screen || !tools || tools.none || tools.self) return null;
+  const canUpload = screenImportKinds(screen).length > 0;
+  return (
+    <div className="k-empty-how" data-empty-how="">
+      {tools.readOnly ? (
+        <p className="k-empty-hint">{tools.readOnly}</p>
+      ) : selfServiceNow() ? null : (
+        <div className="k-empty-actions">
+          {canUpload && (
+            <button type="button" className="btn btn-sm" onClick={() => openScreenTool('upload')}>
+              Upload existing data
+            </button>
+          )}
+          <button type="button" className="btn btn-sm" onClick={() => openScreenTool('keyin')}>
+            + Add a record
+          </button>
+        </div>
+      )}
+      <Suspense fallback={null}>
+        <EmptyWho screen={screen} />
+      </Suspense>
     </div>
   );
 }

@@ -12,6 +12,7 @@
  */
 import { Children, isValidElement, useContext, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { Ctx } from './App';
+import { EmptyHow } from './empty-start';
 import { Help } from './help';
 import { NAV_INFO } from './nav-catalog';
 
@@ -245,6 +246,9 @@ export function Steps({ steps }: { steps: { label: ReactNode; state: StepState; 
   );
 }
 
+/** P180p: an empty "yet" that already says how, or waits for a module, a feed or the month (no Add/Upload offered). */
+export const NOT_KEYED_IN = /installed|switched on|received|finished|scanned|\.\s+\S/i;
+
 export function Empty({ title, children, action }: { title: ReactNode; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="k-empty">
@@ -252,6 +256,9 @@ export function Empty({ title, children, action }: { title: ReactNode; children?
       <strong>{title}</strong>
       {children && <p>{children}</p>}
       {action}
+      {/* P180p: a list that is empty "yet" says how its records get there and who adds them (empty-start.tsx); not one
+          that already says so, or that waits for a module, a feed or the month to finish. */}
+      {!children && !action && typeof title === 'string' && /\byet\b/i.test(title) && !NOT_KEYED_IN.test(title) && <EmptyHow />}
     </div>
   );
 }

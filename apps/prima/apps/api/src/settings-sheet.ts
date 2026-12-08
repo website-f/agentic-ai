@@ -168,6 +168,8 @@ export const SETTINGS_SHEET: SheetRow[] = [
   { name: "PRIMA_API_DB_USER", kind: 'secret', area: "Server", what: "Secret (only whether it is set is recorded)", office: "<set>" },
   { name: "PRIMA_DATA_MODE", kind: 'switch', area: "Server", what: "Data mode (demo, staging pilot or real)", office: "staging-pilot" },
   { name: "PRIMA_DIRECTORY_URL", kind: 'setting', area: "Server", what: "Address", office: "<unset>" },
+  // P180p: the ethics declaration gate (ethics-gate.ts, P179); 'off' stops the refusal (the screen still asks). Office value not recorded yet.
+  { name: "PRIMA_ETHICS_GATE", kind: 'switch', area: "Sign-in", what: "Refuse Prima to staff who have not signed the ethics declaration (off = ask only)" },
   { name: "PRIMA_EVENTS_URL", kind: 'setting', area: "Server", what: "Address", office: "<unset>" },
   { name: "PRIMA_IMPORT_AI_ENABLED", kind: 'switch', area: "Server", what: "AI help in bulk imports", office: "<unset>" },
   { name: "PRIMA_ORG_LINKS", kind: 'switch', area: "Server", what: "Org chart links from the office", office: "true" },

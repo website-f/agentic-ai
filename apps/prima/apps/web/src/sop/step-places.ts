@@ -71,6 +71,72 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
     { view: "branches", press: "Approve settlement" },
     'auto',
   ],
+  "HOME-1": [
+    { view: "sites", press: "Site › Prima Home: estate, device screens and link › Tie this site to a Prima Home estate" },
+    { view: "sites", press: "Site › Prima Home: estate › Approve / Reject (with comment)" },
+    'outside',
+    { view: "sites", press: "Site › Prima Home screens on this site device › Turn on for this site" },
+    { view: "sites", press: "Site › Prima Home estate › End the tie (IT: Key scope taken out)" },
+  ],
+  "HOME-2": [
+    { view: "device", press: "Gate (Prima Home) › Invited guest › Check QR / Check code" },
+    { view: "device", press: "Gate (Prima Home) › Walk-in / Rider / Contractor › Ask unit, then Call the unit" },
+    { view: "device", press: "Gate visit › Check the ID; Add a person in the vehicle" },
+    { view: "device", press: "Gate (Prima Home) › Police, Bomba or ambulance" },
+    { view: "device", press: "Still inside › Out / Patrol check" },
+    { view: "device", press: "Gate visit › Refuse entry" },
+    'auto',
+  ],
+  "HOME-3": [
+    { view: "sites", press: "Site › Prima Home gate: settings, daily check, spot check › Save settings" },
+    { view: "sites", press: "Site › Prima Home gate › Record day check" },
+    { view: "sites", press: "Site › Prima Home gate › Weekly spot check" },
+    { view: "sites", press: "Site › Gate records › Keep period › Set keep period" },
+    { view: "sites", press: "Site › Prima Home gate › Go-live drills › Passed / Failed" },
+  ],
+  "HOME-4": [
+    { view: "device", press: "Parcels › Parcel in › Put on the shelf" },
+    { view: "device", press: "Parcels › Hand over by code › Check code" },
+    { view: "device", press: "Parcels › Handed over; Reopen (within 12 hours)" },
+    { view: "device", press: "Parcels › Shift count (Here / Missing)" },
+    { view: "device", press: "Parcels › Back to courier › Give back" },
+    { view: "home", press: "Home › parcel lines (missing, locked, left over 7 days)" },
+  ],
+  "HOME-5": [
+    'auto',
+    { view: "device", press: "Panic › Steps (staff number + PIN) › Resolve panic (Real / False alarm, photo)" },
+    'auto',
+    { view: "sites", press: "Site › Prima Home gate › Residents' panics › Checked" },
+    { view: "device", press: "Gate (Prima Home) › Set my duress PIN" },
+    { view: "cases", press: "Case › Resident report from Prima Home › answer the resident" },
+  ],
+  "HOME-6": [
+    'auto',
+    { view: "sites", press: "Site › Prima Home gate › Figures and monthly report › Checked, send / Send correction" },
+    'auto',
+    { view: "sites", press: "Site › Prima Home gate › Monthly security report › Checked, send (Home: Semak laporan keselamatan)" },
+    { view: "sites", press: "Site › Prima Home gate settings › what Prima Home sees (duty coverage, patrol rounds, incidents) › Save settings" },
+    { view: "clients", press: "Client › Requests and complaints (via Prima Home)" },
+  ],
+  "HOME-7": [
+    'outside',
+    { view: "device", press: "Estate › Courier returns / Wrongly parked car / Lost and found (staff number + PIN)" },
+    { view: "device", press: "Estate › Fire roll call" },
+    { view: "device", press: "Estate › Tasks for residents / Children who may not leave alone" },
+    { view: "sites", press: "Site › Prima Home gate › Thanks from residents" },
+  ],
+  "HOME-8": [
+    'outside',
+    'auto',
+    'auto',
+    'auto',
+  ],
+  "HOME-9": [
+    { view: "sites", press: "Site › Prima Home gate opening › Record the signed letter" },
+    { view: "sites", press: "Site › Prima Home gate opening › Confirm the letter / Send back" },
+    { view: "sites", press: "Site › Prima Home gate opening › Withdraw the consent" },
+    'auto',
+  ],
   "COM-1": [
     { view: "commercial", tab: "leads", press: "Leads and client research › Research (SSM, payment record, provider, survey)" },
     { view: "commercial", tab: "leads", press: "Accept the risk" },
@@ -222,8 +288,9 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
   "PAY-2": [
     { view: "guardpay", press: "Guard pay › Prepare the month, Submit to the COO" },
     { view: "guardpay", press: "Guard pay run › Approve" },
-    { view: "guardpay", press: "Guard pay run › Draft files for Finance" },
     'auto',
+    { view: "guardpay", press: "Guard pay run › I checked: nobody is paid twice; Draft files for Finance; Mark paid" },
+    { view: "mine", press: "My duty › My payslips (guard)" },
   ],
   "PAY-3": [
     { view: "advances", press: "Wage advances › Set advances" },
@@ -384,7 +451,7 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
     { view: "purchasing", tab: "requests", press: "Record invoice / three-way match; entered in SQL Account" },
   ],
   "PUR-2": [
-    { view: "purchasing", tab: "store", press: "Issue from store" },
+    { view: "purchasing", tab: "store", press: "Store › item › Issue" },
     { view: "equiprequests", tab: "ask", press: "My items: Confirm / Not right (also My details)" },
     { view: "purchasing", tab: "store", press: "Not confirmed or disputed list" },
   ],
@@ -520,8 +587,8 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
   "N5": [
     { view: "equiprequests", tab: "ask", press: "Warranty claims: report the fault with a photo" },
     { view: "purchasing", tab: "store", press: "Check warranty" },
-    { view: "purchasing", tab: "store", press: "Send to supplier" },
-    { view: "purchasing", tab: "store", press: "Record the outcome" },
+    { view: "purchasing", tab: "store", press: "Warranty claim › Sent to the supplier" },
+    { view: "purchasing", tab: "store", press: "Warranty claim › Record outcome" },
   ],
   "N6": [
     { view: "home", press: "Bell › Choose my email and Teams alerts" },
@@ -817,6 +884,16 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
     'auto',
     { view: "home", press: "End now (with reason)" },
   ],
+  "ORG-5": [
+    { view: "office", press: "Company office › Companies run by another office › Save (with reason); or Staff posts › Job duties and access › Managers holding more than one company" },
+    'auto',
+    { view: "posts", tab: "duties", press: "Job duties and access › Post map › \"Also runs\" next to the manager" },
+  ],
+  "ORG-6": [
+    { view: "posts", tab: "duties", press: "Job duties and access › Add a post (on an existing post's access, with reason)" },
+    { view: "posts", tab: "duties", press: "Added post › Put in this post › Put in post" },
+    { view: "posts", tab: "duties", press: "Added post › Take out <name> / End this post" },
+  ],
   "HR-19": [
     { view: "training", press: "Train my team › Sign \"Shown how\"" },
     { view: "training", press: "Sign \"Did it with the manager\"" },
@@ -1027,7 +1104,7 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
   "IT-9": [
     'auto',
     'auto',
-    { view: "it", tab: "signedin", press: "Sign out my other computers" },
+    { view: "it", tab: "signedin", press: "Signed-in computers › Sign out all the others" },
     { view: "it", tab: "signedin", press: "Sign out (with a reason)" },
   ],
   "IT-10": [
@@ -1089,7 +1166,7 @@ export const STEP_PLACES: Record<string, StepPlace[]> = {
     'auto',
     'outside',
     { view: "duty", press: "Guard duty plans: duty run done / late / not done / missed" },
-    { view: "guardroster", tab: "grid", press: "Republish the monthly roster" },
+    { view: "guardroster", tab: "grid", press: "Change the published roster (new version), then publish it again" },
   ],
   "IT-11": [
     { view: "people", press: "Guards (names and staff numbers, read only)" },

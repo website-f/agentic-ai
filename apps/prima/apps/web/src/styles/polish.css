@@ -251,6 +251,33 @@
   font-size: 0.8rem;
   color: var(--muted);
 }
+/* P180p: how an empty "yet" list gets its records, and who adds them (empty-start.tsx EmptyHow, sop/empty-who.tsx) */
+.k-empty-how {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+.k-empty-who {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  margin-top: 4px;
+}
+.k-empty-who ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.k-empty-who li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 4px 8px;
+  max-width: 60ch;
+}
 
 /* ---------- Home: "Next for you" and the start-with buttons ---------- */
 .home-next {
