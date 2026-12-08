@@ -1,6 +1,7 @@
 """FastAPI app: `uvicorn agentic.api.main:app`."""
 
 import asyncio
+import gc
 import hmac
 import logging
 from contextlib import asynccontextmanager
@@ -9,6 +10,7 @@ from typing import Any
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.datastructures import MutableHeaders
 
 from .. import __version__
 from ..brain import embed
@@ -105,6 +107,15 @@ async def lifespan(_: FastAPI):
         await loop_watch.stop()
 
 
+def _freeze_startup_objects(_: object = None) -> None:
+    """P181g: once the app and its search model are loaded, move everything alive into Python's
+    permanent generation (gc.freeze), so the collector's full passes stop walking the ~600k
+    objects of the app's code, routes, models and the search model (each pass paused the
+    process for that long). Objects made by requests are collected exactly as before."""
+    gc.collect()
+    gc.freeze()
+
+
 @asynccontextmanager
 async def _lifespan_parts():
     if settings.api_role == "prima":
@@ -115,6 +126,7 @@ async def _lifespan_parts():
         # P173: it now serves every call but the PCs' (several processes), searches included:
         # load the search model in the background so a process's first search is not slow.
         pool_warm = asyncio.create_task(embed.warm())
+        pool_warm.add_done_callback(_freeze_startup_objects)
         yield
         pool_warm.cancel()
         await close_valkey()
@@ -122,6 +134,7 @@ async def _lifespan_parts():
         return
     # Load the embedding model in the background so the first search is not slow.
     warm = asyncio.create_task(embed.warm())
+    warm.add_done_callback(_freeze_startup_objects)
     from ..devices import hub, tunnel  # P58: the egress proxy's way through a company computer
 
     # P94: this process holds the PC sockets and has none yet: online flags left by the
@@ -167,12 +180,12 @@ from .held_guard import HoldForApproval  # noqa: E402
 app.add_middleware(HoldForApproval)
 
 
-@app.middleware("http")
-async def csrf_guard(request: Request, call_next):
+def csrf_refusal(request: Request) -> JSONResponse | None:
     """Two layers for state-changing API calls:
     1. JSON only: a cross-site HTML form cannot send application/json without a CORS
        preflight, and this API allows no cross-origin requests.
     2. Double-submit token: the X-CSRF-Token header must match the agentic_csrf cookie.
+    None: the call goes on.
     """
     path = request.url.path
     if (
@@ -201,7 +214,27 @@ async def csrf_guard(request: Request, call_next):
             header = request.headers.get(CSRF_HEADER, "")
             if not cookie or not hmac.compare_digest(cookie, header):
                 return _error(403, "csrf_failed", tr("Reload the page and try again."))
-    return await call_next(request)
+    return None
+
+
+class CsrfGuard:
+    """csrf_refusal on every http call. P181g: a plain ASGI middleware (it was an
+    @app.middleware("http") one, whose task group and body streams cost CPU on every call,
+    reads included, though only POST/PUT/PATCH/DELETE are ever checked)."""
+
+    def __init__(self, app_) -> None:
+        self.app = app_
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http" and scope.get("method") in UNSAFE_METHODS:
+            answer = csrf_refusal(Request(scope))
+            if answer is not None:
+                await answer(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(CsrfGuard)
 
 
 class LanguageMiddleware:
@@ -230,14 +263,33 @@ def request_lang(request: Request) -> str:
     return normalize(getattr(request.state, "lang", None)) or current_lang()
 
 
-@app.middleware("http")
-async def security_headers(request: Request, call_next):
-    response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("Referrer-Policy", "same-origin")
-    if request.url.path.startswith("/api/") and not request.url.path.startswith("/api/docs"):
-        response.headers.setdefault("Cache-Control", "no-store")
-    return response
+class SecurityHeaders:
+    """nosniff, same-origin referrer and no-store on API answers, unless the route set its own.
+    P181g: a plain ASGI middleware (it was an @app.middleware("http") one; see CsrfGuard)."""
+
+    def __init__(self, app_) -> None:
+        self.app = app_
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        path = scope["path"]
+        no_store = path.startswith("/api/") and not path.startswith("/api/docs")
+
+        async def send_with_headers(message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                headers.setdefault("X-Content-Type-Options", "nosniff")
+                headers.setdefault("Referrer-Policy", "same-origin")
+                if no_store:
+                    headers.setdefault("Cache-Control", "no-store")
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+app.add_middleware(SecurityHeaders)
 
 
 def _error(status_code: int, code: str, message: str, fields: dict | None = None) -> JSONResponse:
@@ -700,3 +752,9 @@ from ..devices import bridge as _devices_bridge  # noqa: E402
 # P173: the pool processes (api-prima) hold no PC socket: they reach PCs like the worker does.
 if settings.api_role != "prima":
     _devices_bridge.serve_here()
+
+# P181g: the router remembers which of its ~100 branches answers each path (api/fast_routes.py),
+# instead of asking them all on every call. Last, after every route is included.
+from . import fast_routes  # noqa: E402
+
+fast_routes.install(app.router)
