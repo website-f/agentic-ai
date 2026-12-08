@@ -27,6 +27,8 @@ const SWITCHES: Array<{ key: keyof MemorySettings; label: string; hint: string }
   { key: "episodes", label: msg("Past tasks"), hint: msg("Each finished task is kept in a few lines, and a similar new task starts with what worked and what did not.") },
   { key: "graph", label: msg("Entity pages and automatic links"), hint: msg("Pages for the companies, people and sites the facts keep naming, with what is true now and what changed, linked to every page that names them.") },
   { key: "scorecard", label: msg("Agent scorecards"), hint: msg("Every night each agent is measured and the weakest area is worked on first.") },
+  { key: "shared_episodes", label: msg("Learn from each other's past tasks"), hint: msg("An agent also sees how other team agents did similar work, after its own and labelled with who did it. Never across an isolated company, and never a private assistant's or a person's own AI's work.") },
+  { key: "lesson_drafts", label: msg("Lesson drafts from weak spots"), hint: msg("At night, the work behind a scorecard's weak spot is turned into draft lessons and skill repairs for you to approve in Learning > Lessons and Skills > Proposals.") },
 ];
 
 const FOCUS_LABEL: Record<ScorecardFocus["area"], string> = {

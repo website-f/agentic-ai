@@ -85,7 +85,7 @@ export interface SearchResult {
 export interface DreamChange {
   /** P180m: demote (a fact recalled often, never used), entity (a page built from facts),
    * scorecard (what an agent works on next). */
-  kind: "merge" | "contradiction" | "import" | "conflict" | "skill" | "demote" | "entity" | "scorecard";
+  kind: "merge" | "contradiction" | "import" | "conflict" | "skill" | "demote" | "entity" | "scorecard" | "lesson_draft";
   fact?: string;
   text?: string;
   before?: number;
@@ -99,7 +99,14 @@ export interface DreamChange {
   agent_id?: string;
   focus?: string[];
   why?: string;
-  action?: "merge" | "retire" | "flag" | "vault_edit";
+  action?: "merge" | "retire" | "flag" | "vault_edit" | "lessons" | "repair";
+  /** P181m: lesson drafts from a scorecard's weak spots (lesson_draft), a skill repair. */
+  drafts?: number;
+  auto?: number;
+  texts?: string[];
+  lines?: number;
+  lessons?: number;
+  live?: boolean;
   name?: string;
   other?: string;
   days?: number;
@@ -235,6 +242,10 @@ export interface MemorySettings {
   episodes: boolean;
   graph: boolean;
   scorecard: boolean;
+  /** P181m: agents learn from each other's past tasks (inside the memory walls). */
+  shared_episodes: boolean;
+  /** P181m: the dream drafts lessons and skill repairs from work that went wrong. */
+  lesson_drafts: boolean;
 }
 
 export interface ScorecardMetrics {
@@ -301,3 +312,85 @@ export const feedbackQuery = queryOptions({
   queryKey: memoryKeys.feedback,
   queryFn: () => api<FeedbackSummary>("/api/brain/feedback"),
 });
+
+// ---------------------------------------------------------------- P181m memory map
+
+/** A node of the memory map: a page (an entity page, or a page linked with one). */
+export interface MapNode {
+  id: string;
+  path: string;
+  title: string;
+  kind: PageKind | "entity";
+  degree: number;
+  /** Links of this page not shown yet (expand to see them). */
+  more: number;
+}
+
+export interface MemoryMap {
+  nodes: MapNode[];
+  edges: { source: string; target: string; auto: boolean }[];
+  total: number;
+  truncated: boolean;
+}
+
+export interface EntityFact {
+  id: string;
+  text: string;
+  since: string;
+  until: string | null;
+  end_reason: string | null;
+  source: string | null;
+}
+
+/** GET /api/brain/entity: an entity's facts over time and its links both ways. */
+export interface EntityDetail {
+  title: string;
+  path: string | null;
+  body: string | null;
+  facts_now: EntityFact[];
+  facts_before: EntityFact[];
+  links: { name: string; path: string | null; title: string | null; auto: boolean }[];
+  backlinks: { path: string; title: string; auto: boolean }[];
+  named_with: { title: string; path: string; facts: number }[];
+}
+
+export const MAP_LIMIT = 60;
+
+export const mapKeys = {
+  map: (q: string, limit: number) => ["brain", "map", q, limit] as const,
+  around: (path: string) => ["brain", "map-around", path] as const,
+  entity: (path: string) => ["brain", "entity", path] as const,
+};
+
+export const memoryMapQuery = (q: string, limit = MAP_LIMIT) =>
+  queryOptions({
+    queryKey: mapKeys.map(q, limit),
+    queryFn: () => api<MemoryMap>(`/api/brain/entity-graph?${new URLSearchParams({ limit: String(limit), ...(q ? { q } : {}) })}`),
+    staleTime: 30_000,
+  });
+export const mapAroundQuery = (path: string) =>
+  queryOptions({
+    queryKey: mapKeys.around(path),
+    queryFn: () => api<MemoryMap>(`/api/brain/entity-graph?${new URLSearchParams({ around: path })}`),
+    staleTime: 30_000,
+  });
+export const entityQuery = (path: string) =>
+  queryOptions({
+    queryKey: mapKeys.entity(path),
+    queryFn: () => api<EntityDetail>(`/api/brain/entity?${new URLSearchParams({ path })}`),
+    staleTime: 30_000,
+  });
+
+/** Map colours by kind (the categorical series, as the Graph tab). */
+export const MAP_KIND: Record<MapNode["kind"], { label: string; color: string }> = {
+  entity: { label: msg("Entity"), color: "var(--series-6)" },
+  wiki: { label: msg("Knowledge"), color: "var(--series-1)" },
+  decision: { label: msg("Decision"), color: "var(--series-2)" },
+  raw: { label: msg("Source"), color: "var(--series-3)" },
+  agent: { label: msg("Agent memory"), color: "var(--series-4)" },
+  skill: { label: msg("Skill"), color: "var(--series-7)" },
+  root: { label: msg("Vault file"), color: "var(--series-other)" },
+  log: { label: msg("Log"), color: "var(--series-other)" },
+  dream: { label: msg("Dream diary"), color: "var(--series-other)" },
+  index: { label: msg("Vault file"), color: "var(--series-other)" },
+};

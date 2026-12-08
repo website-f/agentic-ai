@@ -7,12 +7,14 @@ import {
   ArrowCounterClockwiseIcon,
   CaretLeftIcon,
   CaretRightIcon,
+  CheckIcon,
   GraduationCapIcon,
   LightbulbIcon,
   PencilSimpleIcon,
   RepeatIcon,
   SparkleIcon,
   TrashIcon,
+  XIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -32,7 +34,9 @@ import { Stat, StatGrid } from "@/components/ui/stat";
 import { locale, t as tr, useT } from "@/i18n";
 import { errorMessage } from "@/lib/api";
 import {
+  approveDraft,
   digestQuery,
+  DRAFT_AREA,
   editLesson,
   forgetLesson,
   lessonKeys,
@@ -43,6 +47,9 @@ import {
   type Lesson,
   type LessonDigest,
   type LessonEdit,
+  lessonDraftsQuery,
+  rejectDraft,
+  type LessonDraft,
 } from "@/lib/lessons";
 import { everyRow } from "@/lib/table-export";
 import { timeAgo } from "@/lib/utils";
@@ -147,6 +154,119 @@ function EditLesson({ l, onClose }: { l: Lesson; onClose: () => void }) {
         <FormError message={save.error ? errorMessage(save.error) : null} />
       </div>
     </ResponsiveDialog>
+  );
+}
+
+/** P181m: one lesson the dream drafted from an agent's sent-back or failed work. */
+function DraftRow({ d, onEdit }: { d: LessonDraft; onEdit: (d: LessonDraft) => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const done = () => void qc.invalidateQueries({ queryKey: lessonKeys.all });
+  const approve = useMutation({
+    mutationFn: () => approveDraft(d.id),
+    onSuccess: () => { done(); toast.success(tr("Approved. The agents use this lesson from now on.")); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const reject = useMutation({
+    mutationFn: () => rejectDraft(d.id),
+    onSuccess: () => { done(); toast.success(tr("Rejected. It will not be drafted again.")); },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const parts: [string, string | null][] = [[t("When"), d.when], [t("Do"), d.do], [t("Don't"), d.dont], [t("Field"), d.field], [t("Example"), d.example]];
+  const shown = parts.filter(([, v]) => v && !d.text.toLowerCase().includes(v.toLowerCase()));
+  return (
+    <li className="grid min-w-0 gap-1.5 px-4 py-3">
+      <p className="text-[14px] break-words">{d.text}</p>
+      {shown.length ? (
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-0.5 text-[12.5px]">
+          {shown.map(([k, v]) => (
+            <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="break-words">{v}</dd></div>
+          ))}
+        </dl>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted">
+        <Pill tone="warn">{t(DRAFT_AREA[d.area])}</Pill>
+        <Pill tone={d.topic === "eperolehan" ? "accent" : "neutral"}>{d.topic_label}</Pill>
+        {d.agent_name ? <span>{d.agent_name}</span> : null}
+        <span>· {d.tasks === 1 ? t("from 1 task that went wrong") : t("from {n} tasks that went wrong", { n: d.tasks })}</span>
+        {d.private ? <Pill tone="info">{t("only this AI")}</Pill> : null}
+        <span>· {timeAgo(d.created_at)}</span>
+      </div>
+      {d.evidence.length ? (
+        <details className="text-[12.5px]">
+          <summary className="cursor-pointer text-muted">{t("What happened")}</summary>
+          <ul className="mt-1 grid list-disc gap-0.5 pl-5">{d.evidence.map((x) => <li key={x} className="break-words">{x}</li>)}</ul>
+        </details>
+      ) : null}
+      {d.can_decide ? (
+        <div className="flex flex-wrap gap-1.5 pt-0.5">
+          <Button size="sm" className="max-sm:h-9" loading={approve.isPending} onClick={() => approve.mutate()}><CheckIcon size={14} /> {t("Approve")}</Button>
+          <Button size="sm" variant="outline" className="max-sm:h-9" onClick={() => onEdit(d)}><PencilSimpleIcon size={14} /> {t("Edit and approve")}</Button>
+          <Button size="sm" variant="ghost" className="max-sm:h-9" loading={reject.isPending} onClick={() => reject.mutate()}><XIcon size={14} /> {t("Reject")}</Button>
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function EditDraft({ d, onClose }: { d: LessonDraft; onClose: () => void }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [form, setForm] = useState<Record<keyof LessonEdit, string>>({
+    text: d.text, when: d.when ?? "", do: d.do ?? "", dont: d.dont ?? "", field: d.field ?? "", example: d.example ?? "",
+  });
+  const save = useMutation({
+    mutationFn: () => approveDraft(d.id, form),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: lessonKeys.all });
+      toast.success(tr("Approved. The agents use this lesson from now on."));
+      onClose();
+    },
+  });
+  const set = (k: keyof LessonEdit) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
+  return (
+    <ResponsiveDialog open onOpenChange={(o) => !o && onClose()} title={t("Edit and approve")}
+      description={t("Drafted from {name}'s work that went wrong. Put it in your words; the agents use it from now on.", { name: d.agent_name ?? t("the agent") })}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>{t("Cancel")}</Button>
+          <Button loading={save.isPending} disabled={form.text.trim().length < 8} onClick={() => save.mutate()}>{t("Approve")}</Button>
+        </>
+      }>
+      <div className="grid gap-3">
+        <TextareaField label={t("The lesson, in one sentence")} value={form.text} onChange={set("text")} maxLength={300} />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={t("When")} value={form.when} onChange={set("when")} maxLength={200} />
+          <Field label={t("Field or step")} value={form.field} onChange={set("field")} maxLength={200} />
+          <Field label={t("Do")} value={form.do} onChange={set("do")} maxLength={200} />
+          <Field label={t("Don't")} value={form.dont} onChange={set("dont")} maxLength={200} />
+        </div>
+        <Field label={t("Example")} value={form.example} onChange={set("example")} maxLength={200} />
+        <FormError message={save.error ? errorMessage(save.error) : null} />
+      </div>
+    </ResponsiveDialog>
+  );
+}
+
+/** P181m: lessons the nightly dream drafted from each agent's weak spots, for a person to
+ * approve. Shown only while some wait. */
+export function LessonDrafts() {
+  const t = useT();
+  const q = useQuery(lessonDraftsQuery);
+  const [editing, setEditing] = useState<LessonDraft | null>(null);
+  const items = q.data?.items ?? [];
+  if (!items.length) return null;
+  return (
+    <Card aria-label={t("Drafts to review")}>
+      <CardHeader icon={<IconTile icon={SparkleIcon} tone="warn" size="sm" />} title={t("Drafts to review")}
+        description={t("Each night the agents' scorecards name their weak spots, and the work behind them is turned into draft lessons. Approve the ones that are right; skill repairs wait in Skills > Proposals.")} />
+      <CardBody className="p-0">
+        <ul className="grid grid-cols-[minmax(0,1fr)] divide-y divide-border">
+          {items.map((d) => <DraftRow key={d.id} d={d} onEdit={setEditing} />)}
+        </ul>
+      </CardBody>
+      {editing ? <EditDraft key={editing.id} d={editing} onClose={() => setEditing(null)} /> : null}
+    </Card>
   );
 }
 
@@ -303,6 +423,7 @@ export function LessonsView() {
   ];
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+      <LessonDrafts />
       <Digest day={day} onDay={setDay} />
       <Card aria-label={t("Lessons")}>
         <CardHeader icon={<IconTile icon={LightbulbIcon} tone="warn" size="sm" />} title={t("Lessons")}
