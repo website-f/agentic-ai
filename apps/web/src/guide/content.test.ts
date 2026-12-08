@@ -11,6 +11,10 @@ import { GUIDE_FLOWS, GUIDE_PAGES, pageById } from "./targets";
 import { whereOf } from "./where";
 import { ALL_NAV, NAV } from "@/nav";
 
+// P133: Organization left the sidebar (companies, departments and people are kept in Prima); its
+// chapter stays for the organization chart, opened from My workspace ("Open the organization chart").
+const OFF_SIDEBAR = new Set(["organization"]);
+
 const ROUTES = new Set([...routerSource.matchAll(/path:\s*"([^"]+)"/g)].map((m) => m[1]!));
 const TARGET_IDS = new Set(GUIDE_PAGES.flatMap((p) => p.targets.map((t) => t.id)));
 
@@ -67,7 +71,7 @@ describe("guide content", () => {
     expect(at.every((i) => i >= 0), GUIDE_GROUPS.join()).toBe(true);
     expect([...at].sort((a, b) => a - b)).toEqual(at);
     // Each chapter sits under the section its page is in ("Where to find it" starts there).
-    for (const p of GUIDE_PAGES) expect(whereOf(p.route)?.trail[0]?.label, p.id).toBe(p.group);
+    for (const p of GUIDE_PAGES) if (!OFF_SIDEBAR.has(p.id)) expect(whereOf(p.route)?.trail[0]?.label, p.id).toBe(p.group);
   });
 
   it("has a chapter for every page in the sidebar (P102)", () => {
@@ -91,7 +95,8 @@ describe("guide content", () => {
     expect(labels("/channels")).toEqual(["Settings", "Channels tab"]);
     expect(whereOf("/settings/members")?.folded).toBe(true);
     expect(labels("/brain")).toEqual(["AI team", "Knowledge & skills", "Brain tab"]); // an advanced page, but a hub tab
-    for (const p of GUIDE_PAGES) expect(whereOf(p.route), p.id).toBeDefined();
+    for (const p of GUIDE_PAGES) if (!OFF_SIDEBAR.has(p.id)) expect(whereOf(p.route), p.id).toBeDefined();
+    for (const id of OFF_SIDEBAR) expect(whereOf(pageById(id)!.route), id).toBeUndefined();
   });
 
   it("captions every recorded flow", () => {
