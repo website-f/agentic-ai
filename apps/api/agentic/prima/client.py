@@ -22,8 +22,18 @@ linked". A signed-in office member is enough: no Microsoft step first (P70 is go
 linked when added (prima/autolink.py, in the background) or on their first Prima open, and
 everyone already in the office by `python -m agentic.prima.link_all`. "Staff: own records only":
 the office decides each own account's Prima level (prima_role), and an account made at an
-earlier level is brought to it on their next open (_account_due). Admins (high management) open
-Prima as its top record like owners (opens_as_top).
+earlier level is brought to it on their next open (_account_due).
+
+P181i (Fitri, 9 Dec 2026: "in Prima sometimes I see me as Fauzan"): nobody opens Prima as someone
+else's record by default any more. Before, every owner and admin (and the developer) opened Prima
+as its top record (the CEO, Fauzan's), so they appeared and acted as him. Now only the person who
+really is the top record opens as it: their saved link is to it, or its Microsoft account or its
+email is verifiably theirs (_is_top_person), never their name alone. Everyone else, owners and
+admins included, opens as their own record (the same matching as every member) or their own Prima
+account; their office rights do not change. The developer may still choose to open as the top
+record (set_opens_as "top", remembered in the workspace's BORROW_KEY): an explicit, audited
+choice, shown in Prima as a banner with a one-click way back. `python -m agentic.admin
+prima-relink` moved the people who opened as it before.
 
 Tests swap in a fake Prima: `client.transport = httpx.MockTransport(handler)`.
 """
@@ -37,6 +47,7 @@ import re
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import TYPE_CHECKING
 from urllib.parse import unquote
 
 import httpx
@@ -50,6 +61,9 @@ from ..i18n.labels import role_label
 from ..models import Branch, CustomRole, Membership, PrimaLink, Workspace
 from ..services import audit
 from . import modules
+
+if TYPE_CHECKING:
+    from .people import Person
 
 log = logging.getLogger(__name__)
 
@@ -120,11 +134,21 @@ COMPANIES_KEY = "prima_companies"
 # branch manager gets the company's manager view without its decisions (admin_exec: the company
 # overview, not commercial approval, arms, discipline or staff numbers); everyone else, admins
 # included, is central staff (pwvsb_officer) with no grant or department: their own record,
-# clock, leave and claims, and no HR or pay wall. The owner opens Prima as its top record.
+# clock, leave and claims, and no HR or pay wall. P181i: owners too (only the top record's own
+# person opens Prima as it).
 PRIMA_ROLES = {"branch_manager": "admin_exec"}
-# P109: the office roles that open Prima as its top record (the CEO, else the COO), with no link
-# of their own: owners (the developer is one) and admins (high management, Fitri 17 Nov 2026).
+# P109: owners (the developer is one) and admins (high management). Until P181i they opened Prima as
+# its top record; now they open it as themselves like everyone (see the top of this file). Still
+# used for what they may do in the office around Prima (org_link) and their account's company.
 TOP_ROLES = frozenset({"owner", "admin"})
+# P181i: workspace settings key: the office user ids of developers who chose (set_opens_as "top")
+# to open Prima as its top record. Only an explicit choice counts: the column's old default "top"
+# no longer means anything on its own.
+BORROW_KEY = "prima_opens_top"
+# P181i: the Prima company of an owner's or admin's own account when they sit in no branch (owners
+# never do): PWVSB, the central employer (Prima's core access.ts GROUP_EMPLOYER_ID), so they are
+# central staff with their own record only, and Prima always knows it (office-accounts.ts).
+CENTRAL_COMPANY = "pwvsb"
 # P109: linked_by of an own account, with the Prima role it was last given ("auto:account:<role>"),
 # so an account given an earlier level (P75/P81) is brought to the office's level once.
 ACCOUNT_LINK = "auto:account"
@@ -637,6 +661,9 @@ async def _account_company(db: AsyncSession, m: Membership) -> str:
             )
         ).all()
         branch_id = only[0] if len(only) == 1 else None
+    if branch_id is None and m.role in TOP_ROLES:
+        # P181i: owners sit in no branch; they and admins without one are central staff.
+        return CENTRAL_COMPANY
     if branch_id is None:
         raise PrimaError(
             403,
@@ -666,15 +693,15 @@ async def link_for(db: AsyncSession, workspace_id: str, user_id: str) -> PrimaLi
     added, P109 autolink), when the match is sure (people.suggestions): the record IT gave their
     verified Microsoft account, else the only record with exactly their name while nobody else
     in the office has it; else their own Prima account (P75). The owner sees and can change
-    every link on the Prima page. P82: every owner, the developer and (P109) every admin opens
-    Prima as its top record with no link (opens_as_top)."""
+    every link on the Prima page. P181i: owners and admins too; only the top record's own person
+    opens as it (_is_top_person), and the developer when they chose to (borrows_top)."""
     link, _ = await ensure(db, workspace_id, user_id)
     assert link is not None
     return link
 
 
 # What ensure() did (or, dry, would do), for link_all's counts.
-OUTCOMES = ("top", "already", "refreshed", "microsoft", "name", "account")
+OUTCOMES = ("top", "already", "refreshed", "microsoft", "email", "name", "account")
 
 
 async def ensure(
@@ -694,16 +721,11 @@ async def ensure(
     m = await db.get(Membership, (workspace_id, user_id))
     if m is None:
         raise _not_linked()
-    if opens_own(m):
-        # P106: the developer chose to open Prima as their own account (set_opens_as).
-        if dry:
-            return None, "top"
-        return await _own_link(db, m), "top"
-    if opens_as_top(m):
+    if await borrows_top(db, m):
+        # P181i: the developer chose to open Prima as its top record (set_opens_as "top"). Their
+        # own link, if any, is kept: their way back, and the two-person check's (P106).
         top = await top_record()
         if top is not None:
-            if not dry:
-                await _let_go(db, workspace_id, user_id)
             return PrimaLink(
                 workspace_id=workspace_id,
                 user_id=user_id,
@@ -713,6 +735,11 @@ async def ensure(
                 linked_by=TOP_LINK,
             ), "top"
         # Prima has no top record: they open it by their own link, as anyone else.
+    if opens_own(m):
+        # P106: the developer chose to open Prima as their own account (set_opens_as).
+        if dry:
+            return None, "account"
+        return await _own_link(db, m), "account"
     link = await db.get(PrimaLink, (workspace_id, user_id))
     if link is not None and (link.relink_needed or _account_due(m, link)):
         if dry:
@@ -726,74 +753,127 @@ async def ensure(
     if records is None:
         records = matchable(await staff())
     persons = await people.people(db, workspace_id)
-    rid = people.suggestions(persons, records).get(user_id)
-    record = next((r for r in records if r.id == rid), None)
     me = next((p for p in persons if p.user_id == user_id), None)
     if me is None:
         raise _not_linked()  # their account is switched off: they cannot sign in either
+    top = top_of(records)
+    if top is not None and _is_top_person(me, top, persons):
+        # P181i: the top record's own person (its Microsoft account or email is theirs): linked
+        # to it like anyone to their record, so nobody else opens as it by default.
+        if dry:
+            return None, "top"
+        how = "microsoft" if me.ms_oid and top.entra_oid == me.ms_oid else "owner"
+        return await _save_link(db, m, top, how, TOP_SELF_LINK), "top"
+    rid = people.suggestions(persons, records).get(user_id)
+    record = next((r for r in records if r.id == rid), None)
     if record is None:
-        # P75: no record of their own in Prima: they get one, from their office role. An
-        # owner or admin opens Prima as its top record (P74), never as a made account.
-        if me.role in TOP_ROLES:
-            raise _not_linked()
+        # P75: no record of their own in Prima: they get one, from their office role. P181i:
+        # owners and admins too (before, they opened Prima as its top record instead).
         if dry:
             await _account_company(db, m)
             return None, "account"
         return await _own_account(db, m, me.name, me.email), "account"
-    how = "microsoft" if me.ms_oid and record.entra_oid == me.ms_oid else "name"
+    if me.ms_oid and record.entra_oid == me.ms_oid:
+        outcome = "microsoft"
+    elif record.email and record.email in people.emails_of(me, persons):
+        outcome = "email"  # P181i: saved as how="owner" (the table's kinds), linked_by auto:email
+    else:
+        outcome = "name"
     if dry:
-        return None, how
+        return None, outcome
+    how = "owner" if outcome == "email" else outcome
+    return await _save_link(db, m, record, how, f"auto:{outcome}"), outcome
+
+
+async def _save_link(
+    db: AsyncSession, m: Membership, record: StaffRecord, how: str, linked_by: str
+) -> PrimaLink:
+    """Save their link to this Prima record (made automatically) and audit it."""
     link = PrimaLink(
-        workspace_id=workspace_id,
-        user_id=user_id,
+        workspace_id=m.workspace_id,
+        user_id=m.user_id,
         prima_user_id=record.id,
         prima_name=record.name[:200],
         how=how,
-        linked_by=f"auto:{how}",
+        linked_by=linked_by,
     )
     db.add(link)
     try:
         await db.commit()
-    except IntegrityError:  # opened twice at once: the other request linked it
+    except IntegrityError:  # opened twice at once (or the record was just linked to someone)
         await db.rollback()
-        link = await db.get(PrimaLink, (workspace_id, user_id))
-        if link is None:
+        got = await db.get(PrimaLink, (m.workspace_id, m.user_id))
+        if got is None:
             raise _not_linked() from None
-        return link, "already"
+        return got
+    by = {
+        "microsoft": "Microsoft account",
+        "name": "name",
+        "owner": "email",
+    }.get(how, how)
     await audit.record(
         db,
-        workspace_id,
+        m.workspace_id,
         "system:prima",
         "prima.link",
-        target=user_id,
-        note=f"Linked to Prima record {record.id} by their "
-        + ("Microsoft account" if how == "microsoft" else "name"),
+        target=m.user_id,
+        after={"prima_user_id": record.id, "how": how, "linked_by": linked_by},
+        note=f"Linked to Prima record {record.id} by their {by}"
+        + (" (they are Prima's top record)" if linked_by == TOP_SELF_LINK else ""),
     )
     await db.commit()
-    return link, how
+    return link
 
 
-# P82: every office owner, and the system's developer, opens Prima as its top record (the CEO,
-# else the COO): they run the company. No link, no Microsoft step, and several people may share
-# that record; the office's audit log says which of them recorded what (call). The top record
-# is asked of Prima at most every TOP_TTL seconds, not on every call.
+def _is_top_person(me: "Person", top: StaffRecord, persons: "list[Person]") -> bool:
+    """P181i: whether this office person really is Prima's top record: the Microsoft account IT
+    recorded on it is theirs (verified by Microsoft), or its email is their sign-in email or their
+    own work email (one no other member shares). Never by name; never when it is linked to
+    someone else already."""
+    if any(p.link and p.link.prima_user_id == top.id and p.user_id != me.user_id for p in persons):
+        return False
+    return verified_top(me, top, persons)
+
+
+def verified_top(me: "Person", top: StaffRecord, persons: "list[Person]") -> bool:
+    """P181i: the top record's Microsoft account or email is surely this person's."""
+    from .people import emails_of  # late: people builds on this module
+
+    if me.ms_oid and top.entra_oid and me.ms_oid == top.entra_oid:
+        return True
+    return bool(top.email) and top.email in emails_of(me, persons)
+
+
+# P82: the top record (Prima's CEO, else its COO). Until P181i every owner, admin and the developer
+# opened Prima as it; now only its own person (saved link) and the developer who chose to (P106,
+# borrows_top). The office's audit log says which person recorded what through it (call). The top
+# record is asked of Prima at most every TOP_TTL seconds, not on every call.
 TOP_LINK = "auto:top"  # linked_by of the link link_for hands back for them (never saved)
+# P181i: linked_by of the saved link of the top record's own person (_is_top_person).
+TOP_SELF_LINK = "auto:top-self"
 TOP_TTL = 300.0
 _TOP: dict[str, tuple[float, StaffRecord | None]] = {}
 
 
-def opens_as_top(m: Membership) -> bool:
-    """An owner, the developer (deps.is_developer: an owner the operator marked) or, P109, an
-    admin (high management; Fitri, 17 Nov 2026). Admins are not developers: the own-account
-    switch (opens_own) stays the developer's."""
-    from ..api.deps import is_developer  # late: the api builds on this module
+def borrowers(ws: Workspace | None) -> set[str]:
+    """P181i: office user ids that chose (set_opens_as "top") to open Prima as its top record."""
+    raw = ((ws.settings if ws else None) or {}).get(BORROW_KEY) or []
+    return {str(u) for u in raw} if isinstance(raw, list) else set()
 
-    return m.role in TOP_ROLES or is_developer(m.user, m.role)
+
+async def borrows_top(db: AsyncSession, m: Membership) -> bool:
+    """P181i: this person opens Prima as its top record although it is not theirs: only the
+    developer, only by an explicit choice (set_opens_as "top"), and never a hidden account (the
+    P172 auditor: it never acts as anyone)."""
+    if m.prima_opens_as != "top" or not opens_own_allowed(m) or (m.user and m.user.hidden):
+        return False
+    return m.user_id in borrowers(await db.get(Workspace, m.workspace_id))
 
 
 def all_of_prima(m: Membership) -> bool:
-    """Every Prima screen whatever was chosen (P99): owners and the developer. An admin opens
-    Prima as its top record too, but keeps the screens the owner chose for them, if any."""
+    """Every Prima screen whatever was chosen (P99): owners and the developer (an admin keeps the
+    screens the owner chose for them, if any). P181i: the office's own narrowing only; Prima's
+    own rules for the record they open as (their own) still decide what opens."""
     from ..api.deps import is_developer  # late: the api builds on this module
 
     return m.role == "owner" or is_developer(m.user, m.role)
@@ -820,23 +900,13 @@ def opens_own(m: Membership) -> bool:
 
 async def _own_link(db: AsyncSession, m: Membership) -> PrimaLink:
     """The developer's own Prima account (made the first time, brought up to date when their
-    department changed). A link they had to anything else is let go first."""
+    department changed). P181i: a staff record linked to them is their own record too and is
+    kept (before, owners' links were leftovers from before P82 and were let go here)."""
     from . import people  # late: people builds on this module
 
     link = await db.get(PrimaLink, (m.workspace_id, m.user_id))
     if link is not None and link.prima_user_id != own_account_id(m.user_id):
-        await db.delete(link)
-        await audit.record(
-            db,
-            m.workspace_id,
-            "system:prima",
-            "prima.unlink",
-            target=m.user_id,
-            before={"prima_user_id": link.prima_user_id},
-            note="The developer opens Prima as their own account",
-        )
-        await db.commit()
-        link = None
+        return link
     if link is None:
         me = next(
             (p for p in await people.people(db, m.workspace_id) if p.user_id == m.user_id), None
@@ -852,19 +922,37 @@ async def _own_link(db: AsyncSession, m: Membership) -> PrimaLink:
 async def set_opens_as(
     db: AsyncSession, m: Membership, opens_as: str, department: str | None, actor: str
 ) -> PrimaLink | None:
-    """The developer's choice: Prima's top record ("top", the default) or their own account
-    ("own", made or brought up to date now, so a problem shows at once). Saying the same again
-    changes nothing; each change is audited (who, from, to). Their own account (if made) is
-    kept while they open the top record. The caller checks the developer; this checks again."""
+    """The developer's choice: Prima's top record ("top": P181i an explicit choice, remembered in
+    the workspace's BORROW_KEY, never the default) or their own account ("own", made or brought up
+    to date now, so a problem shows at once). Saying the same again changes nothing; each change
+    is audited (who, from, to). Their own link (if any) is kept while they open the top record.
+    The caller checks the developer; this checks again. A hidden account (P172) never opens Prima
+    as anyone else."""
     if not opens_own_allowed(m):
         raise PrimaError(403, Msg("Only the system's developer chooses how they open Prima."))
     if opens_as not in OPENS_AS:
         raise PrimaError(400, Msg("Pick how to open Prima."))
     if department is not None and department not in PRIMA_DEPARTMENTS:
         raise PrimaError(400, Msg("Pick a Prima department from the list."))
-    before = {"opens_as": m.prima_opens_as, "department": m.prima_department}
+    if opens_as == "top" and m.user is not None and m.user.hidden:
+        raise PrimaError(403, Msg("A hidden account opens Prima as itself only."))
+    ws = await db.get(Workspace, m.workspace_id)
+    was_top = await borrows_top(db, m)
+    before = {
+        "opens_as": "top" if was_top else "own",
+        "department": m.prima_department,
+    }
     after = {"opens_as": opens_as, "department": department}
     m.prima_opens_as, m.prima_department = opens_as, department
+    if ws is not None and (opens_as == "top") != was_top:
+        keep = dict(ws.settings or {})
+        ids = borrowers(ws)
+        if opens_as == "top":
+            ids.add(m.user_id)
+        else:
+            ids.discard(m.user_id)
+        keep[BORROW_KEY] = sorted(ids)
+        ws.settings = keep
     link: PrimaLink | None = None
     try:
         if opens_as == "own":
@@ -883,7 +971,7 @@ async def set_opens_as(
             after=after,
             note="Opens Prima as their own account"
             if opens_as == "own"
-            else "Opens Prima as its top record",
+            else "Chose to open Prima as its top record (someone else's record)",
         )
     await db.commit()
     return link
@@ -921,8 +1009,10 @@ async def _check_not_own_work(
     else:
         return
     own = await db.get(PrimaLink, (workspace_id, user_id))
-    if not item or own is None or own.prima_user_id != own_account_id(user_id):
-        return  # they never had an own account: nothing of theirs to OK
+    if not item or own is None or own.prima_user_id == top_id:
+        # They have no record of their own (P181i: their own staff record counts as theirs as
+        # much as an own account): nothing of theirs to OK.
+        return
     if await _made_by_own(kind, item, own, top_id, client_ip):
         raise PrimaError(
             403,
@@ -995,27 +1085,6 @@ async def top_record() -> StaffRecord | None:
     top = top_of(await staff())
     _TOP[url] = (now, top)
     return top
-
-
-async def _let_go(db: AsyncSession, workspace_id: str, user_id: str) -> None:
-    """An owner's own link from before P82 (a staff record by name, or the top record itself)
-    is let go once, so that record is free for its own person."""
-    old = await db.get(PrimaLink, (workspace_id, user_id))
-    if old is None or old.prima_user_id == own_account_id(user_id):
-        # P106: the developer's own account is theirs alone (no staff record to free): kept for
-        # when they open Prima as it again, and for the two-person check (_check_not_own_work).
-        return
-    await db.delete(old)
-    await audit.record(
-        db,
-        workspace_id,
-        "system:prima",
-        "prima.unlink",
-        target=user_id,
-        before={"prima_user_id": old.prima_user_id},
-        note="Owners open Prima as its top record, with no link of their own",
-    )
-    await db.commit()
 
 
 async def check_chosen(
@@ -1102,7 +1171,7 @@ async def role_screens(db: AsyncSession, m: Membership) -> frozenset[str] | None
         return screen_access.views(screen_access.OFFICER, dept) | screen_access.views(
             screen_access.OFFICER, dept, False
         )
-    if opens_as_top(m):
+    if await borrows_top(db, m):
         return frozenset(screen_access.leaders(None))
     link = await db.get(PrimaLink, (m.workspace_id, m.user_id))
     if link is not None and link.how != "auto":

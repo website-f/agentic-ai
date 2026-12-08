@@ -168,9 +168,11 @@ async def test_which_member_a_prima_person_is(client, fake):
     assert d["status"] == "member" and d["how"] == "linked", d
     assert d["member"]["user_id"] == linked["member"]["user_id"]
     assert d["member"]["email"] == "linked@example.com" and d["draft"] is None
-    # The person was read from Prima as the asker (the owner opens it as the CEO record).
+    # The person was read from Prima as the asker (P181i: the owner's own record, here their own
+    # account; no longer the CEO record).
+    owner_id, _ = await _ids("owner@example.com")
     asked = [r for r in fake.seen if r.url.raw_path.decode() == "/api/people/p-hana"]
-    assert asked and asked[-1].headers["x-office-user"] == "u-ceo"
+    assert asked and asked[-1].headers["x-office-user"] == f"u-off-{owner_id}"
 
     # 2. By work email, whatever its case.
     d = (await client.get("/api/prima-members/p-siti")).json()

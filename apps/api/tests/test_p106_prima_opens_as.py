@@ -1,7 +1,8 @@
-"""P106: the developer opens Prima as the CEO record (the default) or as their own Prima account
-(migration 0066), so they can prepare loads someone else OKs; a Prima department per member
-(transport, procurement, hr) for their own Prima account; and the two-person check the office
-keeps across the switch (nobody OKs through the shared record what they made themselves).
+"""P106: the developer opens Prima as their own Prima account (P181i: the default) or, by an
+explicit choice, as the CEO record (migration 0066), so they can prepare loads someone else OKs;
+a Prima department per member (transport, procurement, hr) for their own Prima account; and the
+two-person check the office keeps across the switch (nobody OKs through the shared record what
+they made themselves).
 
 Fitri (owner and developer, 16 Nov 2026): "give it to me first developer and make it I can custom
 add it as well. and then me and fauzan give you permission to load the data inside."
@@ -28,8 +29,9 @@ from .test_office_roles import member, signed_in
 
 SECRET = "o" * 40
 COMPANIES = [{"id": "co-maju", "name": "Maju Sdn Bhd"}]
-CEO = {"id": "u-ceo", "name": "Fauzan", "title": "CEO", "role": "director",
-       "entraOid": None, "canSignIn": True, "top": "ceo"}  # fmt: skip
+# P181i: the CEO record's email is Fauzan's sign-in email: he (only he) opens Prima as it.
+CEO = {"id": "u-ceo", "name": "Fauzan", "title": "CEO", "role": "director", "entraOid": None,
+       "canSignIn": True, "top": "ceo", "email": "fauzan@example.com"}  # fmt: skip
 OTHER = {"id": "u-hr", "name": "Hana HR", "title": "HR", "role": "pwvsb_officer",
          "entraOid": None, "canSignIn": True, "department": "hr"}  # fmt: skip
 
@@ -175,23 +177,24 @@ async def test_the_developer_switches_between_the_ceo_record_and_their_own_accou
     uid, ws, _ = await _developer(client)
     own = f"u-off-{uid}"
 
-    # Today's behaviour is the default: the CEO record, which Prima's web shows as such.
+    # P181i: the default is her own record (here her own account: no staff record is hers),
+    # never the CEO's; Prima's web shows her as herself.
     d = (await client.get("/api/prima/opens-as")).json()
-    assert d["can_choose"] and d["opens_as"] == "top" and d["account"] is None
+    assert d["can_choose"] and d["opens_as"] == "own" and d["account"] is None
     assert d["departments"] == list(prima_client.PRIMA_DEPARTMENTS)  # P125: every office department
     me = (await client.get("/api/prima/api/me")).json()
-    assert me["user"]["id"] == "u-ceo" and me["office"]["asTop"] is True
-    assert fake.accounts() == []
+    assert me["user"]["id"] == own and me["office"]["asTop"] is False
+    assert len(fake.accounts()) == 1 and "department" not in fake.accounts()[0]
 
-    # Own account, in procurement (the Goodwill item import): made at once, central staff.
+    # Own account, in procurement (the Goodwill item import): brought up to date at once.
     r = await _put(client, opens_as="own", department="procurement")
     assert r.status_code == 200, r.text
     d = r.json()
     assert d["opens_as"] == "own" and d["department"] == "procurement"
     assert d["account"] == {"id": own, "name": "Owner One", "department": "procurement"}
     acc = fake.accounts()
-    assert len(acc) == 1 and acc[0]["role"] == "pwvsb_officer"
-    assert acc[0]["department"] == "procurement" and acc[0]["companyIds"] == ["co-maju"]
+    assert len(acc) == 2 and acc[-1]["role"] == "pwvsb_officer"
+    assert acc[-1]["department"] == "procurement" and acc[-1]["companyIds"] == ["co-maju"]
     me = (await client.get("/api/prima/api/me")).json()
     assert me["user"]["id"] == own
     # P101: she is herself in Prima now: not the shared record, and her own name.
@@ -202,7 +205,7 @@ async def test_the_developer_switches_between_the_ceo_record_and_their_own_accou
 
     # Saying the same again changes nothing: no new account call, no new audit row.
     r = await _put(client, opens_as="own", department="procurement")
-    assert r.status_code == 200 and len(fake.accounts()) == 1
+    assert r.status_code == 200 and len(fake.accounts()) == 2
     assert len(await _audits("prima.opens_as")) == 1
 
     # The staff directory needs HR: the same account, now in hr.
@@ -210,11 +213,13 @@ async def test_the_developer_switches_between_the_ceo_record_and_their_own_accou
     assert r.json()["account"]["department"] == "hr"
     assert fake.accounts()[-1]["department"] == "hr" and fake.made[own]["department"] == "hr"
 
-    # Back to the CEO record: her own account is kept (for next time and the two-person check).
+    # By her explicit choice, the CEO record: her own account is kept (for next time and the
+    # two-person check), and Prima's web shows the band "You are using Fauzan's record (CEO)".
     r = await _put(client, opens_as="top", department="hr")
     assert r.json()["opens_as"] == "top" and r.json()["account"]["id"] == own
     me = (await client.get("/api/prima/api/me")).json()
     assert me["user"]["id"] == "u-ceo" and me["office"]["asTop"] is True
+    assert me["office"]["asTopKind"] == "ceo"
     async with SessionLocal() as db:
         assert (await prima.link_for(db, ws, uid)).prima_user_id == "u-ceo"
         assert (await db.get(PrimaLink, (ws, uid))).prima_user_id == own
@@ -227,7 +232,7 @@ async def test_the_developer_switches_between_the_ceo_record_and_their_own_accou
     # Every switch is in the office's audit log: who, from, to.
     rows = await _audits("prima.opens_as")
     assert [(r.before, r.after) for r in rows] == [
-        ({"opens_as": "top", "department": None}, {"opens_as": "own", "department": "procurement"}),
+        ({"opens_as": "own", "department": None}, {"opens_as": "own", "department": "procurement"}),
         ({"opens_as": "own", "department": "procurement"}, {"opens_as": "own", "department": "hr"}),
         ({"opens_as": "own", "department": "hr"}, {"opens_as": "top", "department": "hr"}),
         ({"opens_as": "top", "department": "hr"}, {"opens_as": "own", "department": "hr"}),
@@ -256,15 +261,18 @@ async def test_only_the_developer_chooses(client, fake):
         assert (await c.get("/api/prima/opens-as")).status_code == 403
     finally:
         await c.aclose()
-    # Someone who was set "own" and is no longer the developer opens the CEO record again.
+    # P181i: an owner who is not the developer opens Prima as their own record (here their own
+    # account), whatever was stored; never the CEO record.
     uid, ws = await _ids("owner@example.com")
     async with SessionLocal() as db:
         m = await db.get(Membership, (ws, uid))
-        m.prima_opens_as = "own"
+        m.prima_opens_as = "top"
         await db.commit()
     async with SessionLocal() as db:
-        assert (await prima.link_for(db, ws, uid)).prima_user_id == "u-ceo"
-    assert fake.accounts() == [] and await _audits("prima.opens_as") == []
+        assert (await prima.link_for(db, ws, uid)).prima_user_id == f"u-off-{uid}"
+    assert len(fake.accounts()) == 1 and await _audits("prima.opens_as") == []
+    # Nor can they pick the CEO record through the developer's switch.
+    assert (await _put(client, opens_as="top")).status_code == 403
 
     # The developer: a department outside the list is refused, before anything is made.
     async with SessionLocal() as db:
@@ -272,11 +280,12 @@ async def test_only_the_developer_chooses(client, fake):
         u.is_developer = True
         await db.commit()
     r = await _put(client, opens_as="own", department="director_office")  # P125: never offered
-    assert r.status_code == 422 and fake.accounts() == []
+    assert r.status_code == 422 and len(fake.accounts()) == 1
 
 
 async def test_a_problem_making_the_account_keeps_the_ceo_record(client, fake):
-    """No company for her branch: the switch is refused with the plain reason, nothing saved."""
+    """No company for her branch: the switch is refused with the plain reason, nothing saved
+    (P181i: she stays on her own record, the default; never the CEO's)."""
     await office(client)
     async with SessionLocal() as db:
         u = await db.scalar(select(User).where(User.email == "owner@example.com"))
@@ -285,7 +294,7 @@ async def test_a_problem_making_the_account_keeps_the_ceo_record(client, fake):
     r = await _put(client, opens_as="own", department="procurement")
     assert r.status_code == 403 and r.json()["code"] == "company_needed"
     d = (await client.get("/api/prima/opens-as")).json()
-    assert d["opens_as"] == "top" and d["department"] is None
+    assert d["opens_as"] == "own" and d["department"] is None
     assert await _audits("prima.opens_as") == []
 
 
@@ -423,7 +432,8 @@ async def test_nobody_oks_through_the_ceo_record_what_they_loaded_themselves(cli
     r = await _post(client, "api/staff-directory/decide", {"batchId": "sdb-1", "approve": True})
     assert r.status_code == 403 and r.json()["code"] == "own_work"
 
-    # Fauzan (another owner, never had an own account) OKs her load: two people.
+    # Fauzan (another owner, the CEO record's own person: P181i his email is on it) OKs her
+    # load: two people.
     fauzan = await member(client, "fauzan@example.com", "owner")
     c = await signed_in("fauzan@example.com", fauzan["temp_password"])
     try:

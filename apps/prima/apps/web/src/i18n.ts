@@ -28868,6 +28868,27 @@ const ROWS: Row[] = [
   ['HR guide', 'Panduan HR', null],
   ['Extracted proposal', 'Cadangan yang diekstrak', null],
   ['This import workspace is restricted to the exact CEO account.', 'Ruang kerja import ini terhad kepada akaun CEO yang tepat.', null],
+  // P181i: My details overview (views/MyOverview.tsx)
+  ['About me', 'Tentang saya', null],
+  ['All my requests', 'Semua permohonan saya', null],
+  ['Annual leave left', 'Baki cuti tahunan', null],
+  ['Apply for leave', 'Mohon cuti', null],
+  ['HR has not added your phone number yet. Ask HR to add it to your staff record.', 'HR belum menambah nombor telefon anda. Minta HR menambahnya pada rekod staf anda.', null],
+  ['HR has not set your leave entitlement yet. Ask HR to check your staff record.', 'HR belum menetapkan kelayakan cuti anda. Minta HR menyemak rekod staf anda.', null],
+  ['Leave history', 'Sejarah cuti', null],
+  ['My leave', 'Cuti saya', null],
+  ['My organisation', 'Organisasi saya', null],
+  ['My papers', 'Dokumen saya', null],
+  ['See my place', 'Lihat kedudukan saya', null],
+  ['Sick leave left', 'Baki cuti sakit', null],
+  ['Signed in as', 'Log masuk sebagai', null],
+  ['You have not asked for leave yet.', 'Anda belum memohon cuti.', null],
+  ['You have not asked for leave yet. What you ask for shows here with where it stands.', 'Anda belum memohon cuti. Apa yang anda mohon dipaparkan di sini bersama statusnya.', null],
+  ['Not approved', 'Tidak diluluskan', null],
+  ['Staff no.', 'No. staf', null],
+  ['Nothing is waiting for a decision.', 'Tiada apa-apa menunggu keputusan.', null],
+  ['Nobody is set above you yet. Your head or HR sets your reporting line on the org chart.', 'Belum ada sesiapa ditetapkan di atas anda. Ketua anda atau HR menetapkan garis laporan anda pada carta organisasi.', null],
+  ['My requests', 'Permohonan saya', null],
 ];
 
 const DICT = new Map<string, [string, string]>();

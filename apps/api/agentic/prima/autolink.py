@@ -4,9 +4,9 @@ are added in the Agentic Office, make them auto linked").
 After an add is saved (Members > Add, Import from Excel, `python -m agentic.members_import`),
 the people added are linked by the same path as their first Prima open (client.ensure): their
 own staff record when the match is sure, else their own Prima account at the level of their
-office role, in the Prima company of their branch. Owners and admins open Prima as its top
-record and need nothing. In the api it runs after the answer has gone (a background task), so
-it never holds up or undoes the add. A refusal (no company for their branch yet, Prima not
+office role, in the Prima company of their branch. P181i: owners and admins too (only the top
+record's own person is linked to it). In the api it runs after the answer has gone (a background
+task), so it never holds up or undoes the add. A refusal (no company for their branch yet, Prima not
 answering) is logged by reason, never by name, and tried again when they first open Prima.
 Everyone added before P109: `python -m agentic.prima.link_all`.
 """

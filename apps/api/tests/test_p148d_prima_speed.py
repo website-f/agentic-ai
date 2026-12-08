@@ -24,7 +24,8 @@ async def test_a_forwarded_call_says_where_its_time_went(client, prima_on, monke
     await office(client)
     monkeypatch.setattr(test_p66, "STAFF", [*STAFF, CEO])
     r = await client.get("/api/prima/api/leave")
-    assert r.status_code == 200 and r.json()["as"] == "u-ceo"
+    # P181i: the owner opens Prima as their own record (Owner One's, by name), not the CEO's.
+    assert r.status_code == 200 and r.json()["as"] == "u-owner"
     assert re.fullmatch(r"office;dur=\d+\.\d, prima-call;dur=\d+\.\d", r.headers["server-timing"])
 
     # Prima's own figures follow the office's, as Prima sent them.

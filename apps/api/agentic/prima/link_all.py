@@ -8,7 +8,9 @@ existing ones now"). Inside the api container:
   sure (the Microsoft account IT recorded on it, else the only record of exactly their name),
   else their own Prima account at the level of their office role in the Prima company of their
   branch. An own account made at an earlier level is brought to the office's level.
-- Owners, admins and the developer open Prima as its top record (the CEO): counted, untouched.
+- P181i: owners and admins too. Only the top record's own person is linked to it (its Microsoft
+  account or email is theirs, never by name); the developer who chose to open Prima as it is
+  counted and left as they chose.
 - Prints counts only, never names or emails. --dry-run changes nothing (no link, no Prima
   account, no audit row). Running it again changes nothing new (idempotent).
 - Prima is asked for its staff list once; each person is saved on their own, so one refusal
@@ -29,10 +31,11 @@ from . import client
 
 # Printed in this order (key: label).
 LABELS = (
-    ("top", "open as the CEO record (owners, admins, developer): nothing to do"),
+    ("top", "the top record's own person, or the developer who chose to open as it"),
     ("already", "already linked"),
     ("refreshed", "own Prima account brought to the office's level (or relinked)"),
     ("microsoft", "linked to their Prima record by Microsoft account"),
+    ("email", "linked to their Prima record by email"),
     ("name", "linked to their Prima record by name"),
     ("account", "own Prima account made"),
     ("refused:no_branch", "refused: company needed (no branch)"),
@@ -94,7 +97,7 @@ async def link_all(workspace_id: str, *, dry: bool) -> Counter[str]:
             if not active:
                 counts["inactive"] += 1
                 continue
-            if client.opens_as_top(m):
+            if await client.borrows_top(db, m):
                 counts["top"] += 1
                 continue
             no_branch = m.branch_id is None  # read now: a rollback below expires `m`

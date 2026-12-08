@@ -12,6 +12,7 @@ from ...core.security import (
     hash_password,
     hash_password_async,
     needs_rehash,
+    token_hash,
     verify_password_async,
 )
 from ...models import AuthSession, Membership, PushSubscription, User, Workspace
@@ -448,12 +449,21 @@ class LogoutIn(BaseModel):
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 async def logout(
+    request: Request,
     response: Response,
     body: LogoutIn | None = None,
     principal: Principal = Depends(principal_allow_pw_change),
     db: AsyncSession = Depends(get_db),
 ) -> Response:
+    from .role_preview import BACK_COOKIE  # late: role_preview builds on this router's helpers
+
     await db.execute(delete(AuthSession).where(AuthSession.id == principal.session_id))
+    back = request.cookies.get(BACK_COOKIE)
+    if back:
+        # P181i: signed out while trying a role (P131) instead of pressing Back: the starter's own
+        # session kept aside in this browser ends too, so the next person on it cannot take it up.
+        await db.execute(delete(AuthSession).where(AuthSession.id == token_hash(back)))
+        response.delete_cookie(BACK_COOKIE, path="/")
     if body is not None and body.push_endpoint:
         # Signed out here: this device stops getting approval buttons. Only the person's own.
         await db.execute(

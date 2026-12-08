@@ -17,6 +17,15 @@ custom-posts-to-prima (P181c) moves the posts added on Staff posts that the offi
 role: prima/custom_posts_move.py. Dry run by default (a table of what it would add, take and
 skip); --apply does it through Prima's API as Prima's CEO record (or --actor, a Prima account of
 the Chief of Staff, the Deputy or the CEO). Run again any time: what is done is skipped.
+    docker compose exec api python -m agentic.admin prima-relink [--top ceo@example.com] [--apply]
+
+prima-relink (P181i) moves the owners, admins and developer who opened Prima as its top record
+(the CEO's, so they appeared and acted as him) to their own record: their own staff record when the
+match is sure (Microsoft account, email, else the only record of their name) or their own Prima
+account. Only the top record's own person is linked to it: found by its Microsoft account or email,
+or named with --top. Without --apply it changes nothing and prints what it would do, one line per
+person. Each change is audited ("prima.relink"); a hidden auditor is never linked (it opens Prima
+as its own account), and a developer who chose to open Prima as the top record keeps that choice.
 
 memory-backfill (P180m) writes task episodes for tasks finished in the last N days and builds
 entity pages from the facts, so the memory core is useful from day one. No model calls.
@@ -58,6 +67,7 @@ from .models import (
     McpServer,
     Membership,
     MicrosoftAccount,
+    PrimaLink,
     Task,
     User,
     Workspace,
@@ -378,6 +388,164 @@ async def custom_posts_to_prima(apply: bool, actor: str | None, workspace: str |
         print("Nothing changed. Run again with --apply to do it.")
 
 
+async def _workspace(db, workspace: str | None) -> Workspace:
+    spaces = (await db.scalars(select(Workspace).order_by(Workspace.created_at))).all()
+    if workspace:
+        spaces = [w for w in spaces if workspace in (w.slug, w.id)]
+    if not spaces:
+        sys.exit(f"No workspace {workspace}." if workspace else "No workspace yet.")
+    if len(spaces) > 1:
+        names = ", ".join(w.slug for w in spaces)
+        sys.exit(f"More than one workspace ({names}): pick one with --workspace <slug>.")
+    return spaces[0]
+
+
+async def relink_top_people(
+    db, ws_id: str, *, apply: bool, top_email: str | None = None
+) -> list[dict[str, str]]:
+    """P181i: one row per owner, admin or developer of the workspace: {name, role, before, after,
+    top ("yes" when they are, or are now linked to, the top record)}.
+    `apply` False changes nothing. See prima-relink in this module's docstring."""
+    from .prima import client as prima
+    from .prima import people as prima_people
+
+    records = prima.matchable(await prima.staff())
+    top = prima.top_of(records)
+    ws = await db.get(Workspace, ws_id)
+    borrowing = prima.borrowers(ws)
+    named_top: str | None = None
+    if top_email:
+        u = await db.scalar(select(User).where(User.email == top_email.strip().lower()))
+        if u is None or await db.get(Membership, (ws_id, u.id)) is None:
+            raise ValueError(f"No member with the email {top_email}.")
+        if top is None:
+            raise ValueError("Prima has no top record (CEO or COO) to link.")
+        named_top = u.id
+    rows = (
+        await db.execute(
+            select(Membership.user_id, User.name, User.hidden, User.is_developer, Membership.role)
+            .join(User, User.id == Membership.user_id)
+            .where(Membership.workspace_id == ws_id, User.is_active.is_(True))
+            .order_by(User.name)
+        )
+    ).all()
+    top_name = f"{top.name}'s record ({(top.top or 'ceo').upper()})" if top else "the top record"
+    rows = [r for r in rows if r[4] in prima.TOP_ROLES or (r[3] and r[4] == "owner")]
+    persons = await prima_people.people(db, ws_id)
+    linked = {p.user_id: p.link.prima_user_id for p in persons if p.link}
+    # First let go of every link to the top record that is not surely its holder's (an old link
+    # by name, say), so the real top person can take it below. Dry, only in this session (the
+    # caller rolls it back).
+    let_go: set[str] = set()
+    if top is not None:
+        for p in persons:
+            if (
+                p.user_id in {r[0] for r in rows}
+                and linked.get(p.user_id) == top.id
+                and p.user_id != named_top
+                and not prima.verified_top(p, top, persons)
+            ):
+                let_go.add(p.user_id)
+                if apply:
+                    await prima_people.set_link(db, ws_id, p.user_id, None, ACTOR)
+                else:
+                    await db.execute(
+                        delete(PrimaLink).where(
+                            PrimaLink.workspace_id == ws_id, PrimaLink.user_id == p.user_id
+                        )
+                    )
+    out: list[dict[str, str]] = []
+    for uid, name, hidden, dev, role in rows:
+        m = await db.get(Membership, (ws_id, uid))
+        assert m is not None
+        persons = await prima_people.people(db, ws_id)
+        me = next((p for p in persons if p.user_id == uid), None)
+        link = me.link if me else None
+        chose_own = prima.opens_own(m)
+        if chose_own:
+            before = "their own Prima account (the developer's choice)"
+        elif uid in borrowing and dev and not hidden:
+            before = f"{top_name}, by their own choice"
+        elif top is not None and linked.get(uid) == top.id:
+            before = f"{top_name} (linked)"
+        else:
+            before = f"{top_name} (as every owner and admin until P181i)"
+        if hidden:
+            if apply and uid in borrowing:
+                await prima.set_opens_as(db, m, "own", m.prima_department, ACTOR)
+            after = "its own Prima account on its next Prima open (hidden: not linked now)"
+        elif chose_own:
+            after = "unchanged"
+        elif uid in borrowing and dev:
+            after = f"unchanged: keeps {top_name} by choice, with the banner and a way back"
+        elif named_top == uid:
+            assert top is not None
+            if link is not None and link.prima_user_id == top.id:
+                after = f"{top_name}: already linked"
+            else:
+                if apply:
+                    await prima_people.set_link(db, ws_id, uid, top, ACTOR)
+                after = f"{top_name}: linked (named with --top)"
+        else:
+            try:
+                _, how = await prima.ensure(db, ws_id, uid, records=records, dry=not apply)
+            except prima.PrimaError as e:
+                await db.rollback()
+                after = f"refused: {e.message} ({e.code or e.status})"
+            else:
+                after = {
+                    "top": f"{top_name}: it is theirs (its Microsoft account or email)",
+                    "already": "already linked to their own record",
+                    "refreshed": "their own Prima account, brought up to date",
+                    "microsoft": "their own staff record (by Microsoft account)",
+                    "email": "their own staff record (by email)",
+                    "name": "their own staff record (by name)",
+                    "account": "their own Prima account (no staff record of theirs found)",
+                }.get(how, how)
+            if uid in let_go:
+                after = f"unlinked from the top record (not surely theirs), then {after}"
+        is_top = after.startswith(f"{top_name}:") and top is not None
+        out.append({"name": name, "role": role, "before": before, "after": after,
+                    "top": "yes" if is_top else ""})  # fmt: skip
+        if apply and after != "unchanged" and not after.startswith("refused"):
+            await audit.record(
+                db,
+                ws_id,
+                ACTOR,
+                "prima.relink",
+                target=uid,
+                before={"opens_as": before},
+                after={"opens_as": after},
+                note="P181i: opens Prima as themselves, not as its top record",
+            )
+            await db.commit()
+    return out
+
+
+async def prima_relink(workspace: str | None, apply: bool, top_email: str | None) -> None:
+    from .i18n import use_lang
+    from .prima import client as prima
+
+    async with SessionLocal() as db:
+        ws = await _workspace(db, workspace)
+        if not prima.enabled(ws.id):
+            sys.exit("Prima is not set up on this server (PRIMA_URL, PRIMA_SECRET).")
+        with use_lang("en"):
+            try:
+                rows = await relink_top_people(db, ws.id, apply=apply, top_email=top_email)
+            except (ValueError, prima.PrimaError) as e:
+                sys.exit(f"Stopped: {e}")
+        if not apply:
+            await db.rollback()
+    print(f"Workspace: {ws.slug}")
+    for r in rows:
+        print(f"- {r['name']} ({r['role']}): was {r['before']} -> {r['after']}")
+    if not any(r["top"] for r in rows):
+        print("Nobody here was found to be the top record's own person. If one of them is, run")
+        print("again with --top <their sign-in email>.")
+    print("Done." if apply else "Dry run: nothing was changed. Run again with --apply.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m agentic.admin")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -402,6 +570,10 @@ def main() -> None:
     cp.add_argument("--apply", action="store_true", help="do it (default: a dry run)")
     cp.add_argument("--actor", default=None, help="the Prima account to act as (default: CEO)")
     cp.add_argument("--workspace", default=None, help="slug, when there is more than one")
+    pr = sub.add_parser("prima-relink")
+    pr.add_argument("--workspace", default=None, help="slug, when there is more than one")
+    pr.add_argument("--top", default=None, help="sign-in email of the top record's own person")
+    pr.add_argument("--apply", action="store_true", help="make the changes (default: dry run)")
     rk = sub.add_parser("rotate-master-key")
     rk.add_argument("--from-dev", action="store_true", help="the old key is a dev install's")
     a = ap.parse_args()
@@ -420,6 +592,8 @@ def main() -> None:
                 await developer_off(a.email)
             elif a.cmd == "make-auditor":
                 await make_auditor(a.email, a.password, a.name, a.workspace)
+            elif a.cmd == "prima-relink":
+                await prima_relink(a.workspace, a.apply, a.top)
             elif a.cmd == "memory-backfill":
                 await memory_backfill(a.days)
             elif a.cmd == "custom-posts-to-prima":

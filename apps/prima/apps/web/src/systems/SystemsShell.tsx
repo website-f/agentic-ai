@@ -22,6 +22,7 @@ import { Launcher } from '../Launcher';
 import { ScreenTools } from '../ScreenTools';
 import { Select } from '../SearchSelect';
 import { StaffViewAsBar } from '../StaffViewAs';
+import { BorrowedRecordBanner } from '../views/office/BorrowedRecord';
 import { useBackClose } from '../back-close';
 import { watchFieldNames } from '../field-names';
 import { LANGS, useLang } from '../i18n';
@@ -375,6 +376,7 @@ export function SystemsShell(props: SystemsShellProps) {
           {!me.user.integration && <CleanupReceiptRecovery key={`crr:${me.user.id}:${routeNow.view}`} owner={me.user.id} />}
           {api.mode === 'demo' && demoAdminOn() && <DemoAdminBar me={me} onSwitch={onSwitch} />}
           {api.mode === 'server' && !(api as { office?: boolean }).office && <StaffViewAsBar me={me} />}
+          {(api as { office?: boolean }).office && <BorrowedRecordBanner me={me} />}
           {api.mode === 'demo' && (
             <div className="sx-demo">
               <strong>{L('Test version.', 'Versi ujian.')}</strong>
@@ -428,6 +430,7 @@ export function SystemsShell(props: SystemsShellProps) {
           openMyAi={openMyAi}
           onSignOut={onSignOut}
           onReset={onReset}
+          openMine={menu.some((n) => n.view === 'mine') ? () => openScreen('mine') : undefined}
         />
       )}
     </>
@@ -542,6 +545,7 @@ function AccountPanel({
   openMyAi,
   onSignOut,
   onReset,
+  openMine,
 }: {
   me: Me;
   agentic: boolean;
@@ -550,6 +554,8 @@ function AccountPanel({
   openMyAi: () => void;
   onSignOut: () => void;
   onReset: () => void;
+  /** P181i: My details (my organisation, leave, payslips, requests), when it is in their menu. */
+  openMine?: () => void;
 }) {
   const L = useL();
   const { lang, setLang } = useLang();
@@ -575,6 +581,20 @@ function AccountPanel({
             <XIcon size={18} weight="bold" aria-hidden="true" />
           </button>
         </div>
+        {openMine && (
+          <div className="sx-account-section sx-account-list">
+            <button type="button" className="sx-row-btn" onClick={() => (onClose(), openMine())}>
+              <span className="sx-row-mark" aria-hidden="true">
+                <UserCircleIcon size={16} weight="fill" />
+              </span>
+              <span>
+                <strong>{L('My details', 'Butiran saya')}</strong>
+                <small>{L('My organisation, leave, payslips, requests', 'Organisasi, cuti, slip gaji, permohonan saya')}</small>
+              </span>
+              <CaretRightIcon size={14} aria-hidden="true" />
+            </button>
+          </div>
+        )}
         <div className="sx-account-section">
           <span className="sx-label">
             <TranslateIcon size={16} aria-hidden="true" /> {L('Language', 'Bahasa')}

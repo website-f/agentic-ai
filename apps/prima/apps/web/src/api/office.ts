@@ -573,6 +573,10 @@ export const office = {
   /** P152: who is really looking at Prima's org chart. Owners, admins and the developer open Prima as its CEO record
    * (shared), so the chart marks their own staff record (prima_id) or, when they have none, nobody. */
   chartSelf: () => officeFetch<{ shared: boolean; prima_id: string | null }>('GET', '/api/prima/chart-self'),
+  /** P106/P181i: how the developer opens Prima (only they may ask): their own record, or by choice the top record. */
+  opensAs: () => officeFetch<{ opens_as: 'top' | 'own'; department: PrimaDepartment | null }>('GET', '/api/prima/opens-as'),
+  setOpensAs: (opensAs: 'top' | 'own', department: PrimaDepartment | null) =>
+    officeFetch<{ opens_as: 'top' | 'own'; department: PrimaDepartment | null }>('PUT', '/api/prima/opens-as', { opens_as: opensAs, department }),
 
   // Organization (routers/org.py)
   companies: () => officeFetch<OfficeCompany[]>('GET', '/api/branches'),

@@ -110,6 +110,7 @@ async def test_a_prima_only_person_reaches_prima_and_nothing_else(client, prima_
         assert office_part.pop("name") == me["user"]["name"]
         assert office_part == {
             "primaOnly": True, "modules": None, "always": list(modules.ALWAYS), "asTop": False,
+            "asTopKind": None,  # P181i: whose record, only while using someone else's
             "hidden": [], "people": False,  # P150: screens hidden from them; P135
             # P153/P154: no Library, Forms or AI reports until someone adds them.
             "docs": {
@@ -336,7 +337,8 @@ async def test_the_prima_role_and_where_it_is_set(client, prima_on):  # noqa: F8
     assert d["enabled"] and d["role"] == "pwvsb_officer" and "Not opened Prima yet" in d["where"]
     owner_id, _ = await _ids("owner@example.com")
     d = (await client.get(f"/api/members/{owner_id}/prima")).json()
-    assert d["role"] == "director" and "top record" in d["where"]
+    # P181i: an owner opens Prima as their own record (their own account), not the CEO's.
+    assert d["role"] == "pwvsb_officer" and "top record" not in d["where"]
     await _microsoft("owner@example.com", "0a0a0a0a-0000-4000-8000-0000000000aa")
     await _microsoft("siti@example.com")  # Prima's record u-aina has this Microsoft account
     async with SessionLocal() as db:

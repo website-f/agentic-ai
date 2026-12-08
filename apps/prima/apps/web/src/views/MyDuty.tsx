@@ -29,6 +29,8 @@ import { MyGuardPayslips } from './GuardPay';
 import { PoliciesPanel } from './HrDevelop';
 import { MyOfficeName } from './office/MyOfficeName';
 import { MyClockRecordsTab, MyContributionsTab, MyPayslipsTab, PayslipReady } from './my-hr/MyHr';
+import { MyOverview, MyRequestsTab } from './MyOverview';
+import { MyPlaceView } from './OrgMyPlace';
 
 const PERSON_ROLE: Record<string, string> = {
   guard: 'Guard',
@@ -38,9 +40,22 @@ const PERSON_ROLE: Record<string, string> = {
 };
 
 type Tab = 'roster' | 'clock' | 'patrol' | 'me';
-type MeTab = 'work' | 'training' | 'hours' | 'leave' | 'socso' | 'warnings' | 'benefits' | 'payslips' | 'contributions' | 'clockins';
-// My HR (Fitri, 1 Dec 2026): office staff also see their payslips, contributions and clock-in records here.
-const HR_TABS: MeTab[] = ['payslips', 'contributions', 'clockins'];
+type MeTab =
+  | 'work'
+  | 'training'
+  | 'hours'
+  | 'leave'
+  | 'socso'
+  | 'warnings'
+  | 'benefits'
+  | 'payslips'
+  | 'contributions'
+  | 'clockins'
+  | 'org'
+  | 'requests';
+// My HR (Fitri, 1 Dec 2026): office staff also see their payslips, contributions and clock-in records here. P181i: and
+// their place in the organisation and every request of theirs with where it stands.
+const HR_TABS: MeTab[] = ['payslips', 'contributions', 'clockins', 'org', 'requests'];
 const ME_TABS: MeTab[] = ['work', 'training', 'hours', 'leave', 'socso', 'warnings', 'benefits', ...HR_TABS];
 
 const CLOCK: Record<Duty['clockRecord'][number]['status'], { label: string; tone: Tone }> = {
@@ -441,6 +456,20 @@ function MyDutyLinked() {
         <>
           {officeAccount && <MyOfficeName />}
           {staff && (
+            <MyOverview
+              d={d}
+              onApplyLeave={() => {
+                setAskLeave((n) => n + 1);
+                setMeTab('leave');
+                toMyTabs();
+              }}
+              onTab={(t) => {
+                setMeTab(t);
+                toMyTabs();
+              }}
+            />
+          )}
+          {staff && (
             <QuickActions
               onLeave={() => {
                 setAskLeave((n) => n + 1);
@@ -462,12 +491,15 @@ function MyDutyLinked() {
                       ['payslips', 'Payslips'],
                       ['contributions', 'Contributions'],
                       ['clockins', 'Clock-in records'],
+                      ['leave', 'Leave'],
+                      ['requests', 'My requests'],
+                      ['org', 'My organisation'],
                     ]
                   : []),
                 ['work', 'Papers'],
                 ['training', 'Training'],
                 ['hours', jaOwns('payroll') ? 'Hours' : 'Hours and pay'],
-                ['leave', 'Leave'],
+                ...(staff ? [] : [['leave', 'Leave']]),
                 ['socso', 'SOCSO'],
                 ['warnings', 'Warnings'],
                 ['benefits', 'Benefits'],
@@ -491,6 +523,16 @@ function MyDutyLinked() {
             {staff && meTab === 'payslips' && <MyPayslipsTab />}
             {staff && meTab === 'contributions' && <MyContributionsTab />}
             {staff && meTab === 'clockins' && <MyClockRecordsTab />}
+            {staff && meTab === 'org' && <MyPlaceView />}
+            {staff && meTab === 'requests' && (
+              <MyRequestsTab
+                d={d}
+                onApplyLeave={() => {
+                  setAskLeave((n) => n + 1);
+                  setMeTab('leave');
+                }}
+              />
+            )}
           </Card>
         </>
       )}
