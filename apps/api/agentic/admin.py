@@ -9,6 +9,10 @@
     docker compose exec api python -m agentic.admin stuck-tasks [--fail]
     docker compose exec -e AGENTIC_OLD_MASTER_KEY=... api python -m agentic.admin rotate-master-key
     docker compose exec api python -m agentic.admin rotate-master-key --from-dev
+    docker compose exec api python -m agentic.admin memory-backfill [--days 90]
+
+memory-backfill (P180m) writes task episodes for tasks finished in the last N days and builds
+entity pages from the facts, so the memory core is useful from day one. No model calls.
 
 rotate-master-key moves every stored secret (provider keys, channel tokens, Google and MCP
 credentials, vault logins, the web-push key) from the old master key to the one the app runs
@@ -324,6 +328,19 @@ async def rotate_master_key(from_dev: bool) -> None:
     print(f"{moved} secret(s) moved to the new master key, {skipped} already on it.")
 
 
+async def memory_backfill(days: int) -> None:
+    """P180m: episodes for recently finished tasks, and entity pages from the facts, so the
+    memory core is useful from the first day instead of after weeks of new work."""
+    from .brain import episodes, graph
+
+    async with SessionLocal() as db:
+        made = await episodes.backfill(db, days)
+        pages = 0
+        for ws in (await db.scalars(select(Workspace))).all():
+            pages += len(await graph.build(db, ws))
+    print(f"{made} task episode(s) written, {pages} entity page(s) written or updated.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m agentic.admin")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -342,6 +359,8 @@ def main() -> None:
     ma.add_argument("--workspace", default=None, help="slug, when there is more than one")
     st = sub.add_parser("stuck-tasks")
     st.add_argument("--fail", action="store_true", help="mark them failed so they can be retried")
+    mb = sub.add_parser("memory-backfill")
+    mb.add_argument("--days", type=int, default=90, help="tasks finished in the last N days")
     rk = sub.add_parser("rotate-master-key")
     rk.add_argument("--from-dev", action="store_true", help="the old key is a dev install's")
     a = ap.parse_args()
@@ -360,6 +379,8 @@ def main() -> None:
                 await developer_off(a.email)
             elif a.cmd == "make-auditor":
                 await make_auditor(a.email, a.password, a.name, a.workspace)
+            elif a.cmd == "memory-backfill":
+                await memory_backfill(a.days)
             elif a.cmd == "rotate-master-key":
                 await rotate_master_key(a.from_dev)
             else:

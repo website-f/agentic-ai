@@ -17,8 +17,34 @@ from ..models import BrainDream, Task, Workspace
 log = logging.getLogger("agentic.worker.brain")
 
 
+async def _p180m_after_task(task_id: str) -> None:
+    """P180m, before the (model) fact learning: the task's episode, and which of the memory
+    recalled for it was used. No model call; each part has a workspace switch."""
+    from ..brain import episodes, feedback
+    from ..brain.switches import for_workspace
+
+    async with SessionLocal() as db:
+        task = await db.get(Task, task_id)
+        if task is None:
+            return
+        sw = await for_workspace(db, task.workspace_id)
+        if sw["episodes"]:
+            try:
+                await episodes.record(db, task)
+            except Exception:  # noqa: BLE001 - memory is best effort
+                await db.rollback()
+                log.warning("episode of %s failed", task_id, exc_info=True)
+        if sw["feedback"]:
+            try:
+                await feedback.settle_task(db, task)
+            except Exception:  # noqa: BLE001
+                await db.rollback()
+                log.warning("recall feedback of %s failed", task_id, exc_info=True)
+
+
 @activity.defn
 async def brain_learn_task(task_id: str) -> int:
+    await _p180m_after_task(task_id)
     async with SessionLocal() as db:
         learned = await learn.learn_from_task(db, task_id)
         if learned is None:
@@ -44,6 +70,19 @@ async def brain_learn_task(task_id: str) -> int:
 
 @activity.defn
 async def brain_learn_chat(message_id: int) -> int:
+    # P180m: which of the memory recalled for this turn the reply used (no model call).
+    try:
+        from ..brain import feedback
+        from ..brain.switches import for_workspace
+        from ..models import AgentMessage
+
+        async with SessionLocal() as db:
+            reply = await db.get(AgentMessage, message_id)
+            if reply is not None and reply.session_id:
+                if (await for_workspace(db, reply.workspace_id))["feedback"]:
+                    await feedback.settle_session(db, reply.session_id, reply.id)
+    except Exception:  # noqa: BLE001 - feedback is best effort; learning goes on
+        log.warning("recall feedback of message %s failed", message_id, exc_info=True)
     async with SessionLocal() as db:
         learned = await learn.learn_from_chat(db, message_id)
         return learned.total if learned else 0

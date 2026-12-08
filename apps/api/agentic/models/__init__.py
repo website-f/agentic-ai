@@ -872,6 +872,9 @@ class BrainLink(Base):
         ForeignKey("brain_pages.id", ondelete="CASCADE"), index=True
     )
     dst_name: Mapped[str] = mapped_column(String(200))  # resolved by BrainPage.name at read time
+    # P180m (migration 0101): added by the brain (the page names an entity page), not written
+    # as a [[link]] in the page. The page text is never rewritten for it.
+    auto: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class BrainFact(Base):
@@ -926,6 +929,109 @@ class BrainDream(Base):
     error: Mapped[str | None] = mapped_column(Text)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# ---------------------------------------------------------------- P180m memory core
+
+
+class BrainRecallLog(Base):
+    """One automatic recall (a task run or a chat turn): the memory router's route, what was
+    recalled and, once the work is done, what of it was used (brain/feedback.py)."""
+
+    __tablename__ = "brain_recall_log"
+    __table_args__ = (
+        Index("ix_brain_recall_log_ws_created", "workspace_id", "created_at"),
+        Index("ix_brain_recall_log_task", "task_id"),
+        Index("ix_brain_recall_log_session", "session_id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    agent_id: Mapped[str | None] = mapped_column(String(40))
+    task_id: Mapped[str | None] = mapped_column(String(40))
+    session_id: Mapped[str | None] = mapped_column(String(40))
+    mode: Mapped[str] = mapped_column(String(8))  # task | chat
+    intent: Mapped[str] = mapped_column(String(24))
+    route: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    # [{"kind": "fact"|"page"|"episode", "id": ..., "text": ..., "path": ...}]
+    items: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    used: Mapped[list[str] | None] = mapped_column(JSONB)  # "kind:id" of the items used
+    took_ms: Mapped[int] = mapped_column(Integer, default=0)
+    settled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class BrainItemUsage(Base):
+    """How often a recalled item was recalled and actually used, both decayed over time."""
+
+    __tablename__ = "brain_item_usage"
+
+    workspace_id: Mapped[str] = mapped_column(
+        ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(12), primary_key=True)  # fact | page | episode
+    item_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    recalls: Mapped[float] = mapped_column(Float, default=0.0)
+    uses: Mapped[float] = mapped_column(Float, default=0.0)
+    recalled_total: Mapped[int] = mapped_column(Integer, default=0)
+    used_total: Mapped[int] = mapped_column(Integer, default=0)
+    last_recalled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class BrainEpisode(Base):
+    """A finished task in a few lines: what it was for, how it was done, how it ended and what
+    the person said. Recalled for similar new tasks (brain/episodes.py)."""
+
+    __tablename__ = "brain_episodes"
+    __table_args__ = (
+        Index("ix_brain_episodes_ws_agent", "workspace_id", "agent_id", "created_at"),
+        Index("ix_brain_episodes_tsv", "tsv", postgresql_using="gin"),
+    )
+
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("ep"))
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    branch_id: Mapped[str | None] = mapped_column(String(40))
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"))
+    task_id: Mapped[str] = mapped_column(ForeignKey("tasks.id", ondelete="CASCADE"), unique=True)
+    title: Mapped[str] = mapped_column(String(200))
+    goal: Mapped[str] = mapped_column(Text, default="")
+    tools: Mapped[list[list[Any]]] = mapped_column(JSONB, default=list)  # [[name, calls, errors]]
+    steps: Mapped[list[str]] = mapped_column(JSONB, default=list)  # tool names in order
+    outcome: Mapped[str] = mapped_column(String(16))  # review | done | failed
+    verdict: Mapped[str | None] = mapped_column(String(16))  # accepted | sent_back | failed
+    sent_backs: Mapped[int] = mapped_column(Integer, default=0)
+    tool_errors: Mapped[int] = mapped_column(Integer, default=0)
+    retries: Mapped[int] = mapped_column(Integer, default=0)
+    tokens: Mapped[int] = mapped_column(Integer, default=0)
+    cost_usd: Mapped[float | None] = mapped_column(Numeric(14, 6))
+    seconds: Mapped[int | None] = mapped_column(Integer)
+    note: Mapped[str] = mapped_column(Text, default="")
+    tsv: Mapped[Any] = mapped_column(
+        TSVECTOR, Computed("to_tsvector('simple', title || ' ' || goal)", persisted=True)
+    )
+    embedding: Mapped[Any] = mapped_column(Vector(EMBED_DIMS), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class AgentScorecard(Base):
+    """An agent's measured day, written by the dream (brain/scorecard.py)."""
+
+    __tablename__ = "agent_scorecards"
+    __table_args__ = (
+        UniqueConstraint("agent_id", "day", name="uq_agent_scorecards_agent_day"),
+        Index("ix_agent_scorecards_ws_day", "workspace_id", "day"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    workspace_id: Mapped[str] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"))
+    agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id", ondelete="CASCADE"))
+    day: Mapped[date] = mapped_column(Date)
+    metrics: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    focus: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 # ---------------------------------------------------------------- P4 skills

@@ -20,6 +20,7 @@ from .pages import TIER, UNSEARCHED, snippet
 from .scope import Viewer
 
 RRF_K = 60
+GENERATED_HEADING = "What the office knows"  # brain/graph.py HEADING
 FRESH_DAYS = 180  # how fast a fact's freshness bonus fades
 WEAK_MATCH = 0.4  # a fact sharing one word with the query, not its meaning
 POOL = 30
@@ -88,7 +89,12 @@ async def tune_scan(db: AsyncSession) -> None:
 
 
 def _chunk_scope(v: Viewer) -> Any:
-    conds = [BrainChunk.workspace_id == v.workspace_id, BrainChunk.kind.not_in(UNSEARCHED)]
+    conds = [
+        BrainChunk.workspace_id == v.workspace_id,
+        BrainChunk.kind.not_in(UNSEARCHED),
+        # P180m: an entity page's rebuilt part repeats facts, which are recalled on their own.
+        BrainChunk.heading != GENERATED_HEADING,
+    ]
     if v.branch_ids is not None:
         conds.append(or_(BrainChunk.branch_id.is_(None), BrainChunk.branch_id.in_(v.branch_ids)))
     return and_(*conds)

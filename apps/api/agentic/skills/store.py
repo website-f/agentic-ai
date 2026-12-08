@@ -688,6 +688,14 @@ async def settle(db: AsyncSession, task_id: str, outcome: str) -> None:
     except Exception:  # noqa: BLE001 - a routine's tally must not stop the task settling
         await db.rollback()
         log.warning("routine settle failed for %s", task_id, exc_info=True)
+    try:  # P180m: the task's episode hears the person's verdict (brain/episodes.py)
+        from ..brain import episodes  # late: the brain imports the skills
+
+        await episodes.set_verdict(db, task_id, outcome)
+        await db.commit()
+    except Exception:  # noqa: BLE001 - an episode's verdict must not stop the task settling
+        await db.rollback()
+        log.warning("episode verdict failed for %s", task_id, exc_info=True)
     if outcome == "accepted":
         from . import autopilot  # late: the autopilot imports this module
 

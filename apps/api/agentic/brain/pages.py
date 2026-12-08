@@ -160,7 +160,8 @@ _MD_LINK = re.compile(r"\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|([^\]\n]*))?\]\]")
 
 def plain(text: str) -> str:
     """Markdown to readable text for snippets: [[a|b]] -> b, **x** -> x, # headings dropped."""
-    t = _MD_LINK.sub(lambda m: (m.group(2) or m.group(1)).strip(), text)
+    t = re.sub(r"<!--.*?-->", " ", text, flags=re.S)  # P180m: markers (brain/graph.py)
+    t = _MD_LINK.sub(lambda m: (m.group(2) or m.group(1)).strip(), t)
     t = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", t)
     t = re.sub(r"(\*\*|__|`)", "", t)
     return re.sub(r"^#{1,6}\s+", "", t, flags=re.M)

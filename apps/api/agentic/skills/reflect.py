@@ -7,6 +7,7 @@ how to do this" or corrected the agent in chat. Only then a model drafts a propo
 proven itself; otherwise a person reviews it.
 """
 
+import hashlib
 import json
 import logging
 import re
@@ -89,6 +90,10 @@ SELF_CHECK = "Self-check before handing in:"  # agents/verify.py PREFIX (P19)
 CADENCE = 8  # every this many finished tasks with real tool work, reflect anyway (Hermes)
 
 
+def hash_text(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()[:16]
+
+
 def _proposed_itself(msgs: list[AgentMessage]) -> bool:
     return any(
         (c.get("function") or {}).get("name") == "propose_skill"
@@ -98,7 +103,13 @@ def _proposed_itself(msgs: list[AgentMessage]) -> bool:
     )
 
 
-def _trigger(task: Task, msgs: list[AgentMessage], tasks_since: int = 0) -> str | None:
+def _trigger(
+    task: Task,
+    msgs: list[AgentMessage],
+    tasks_since: int = 0,
+    cadence: int = CADENCE,
+    pattern: str | None = None,
+) -> str | None:
     if _proposed_itself(msgs):
         return None  # the agent already saved what it learned
     tool_calls = sum(1 for m in msgs if m.role == "tool")
@@ -118,7 +129,9 @@ def _trigger(task: Task, msgs: list[AgentMessage], tasks_since: int = 0) -> str 
     asked = [task.brief] + [m.content or "" for m in msgs if m.role == "user"]
     if any(REMEMBER.search(a) for a in asked):
         return "someone asked to remember how to do this"
-    if tasks_since >= CADENCE and tool_calls >= 3:
+    if pattern:  # P180m: the same way worked again and again (brain/episodes.pattern)
+        return pattern
+    if tasks_since >= cadence and tool_calls >= 3:
         return f"a regular check after {tasks_since} tasks"
     return None
 
@@ -217,6 +230,42 @@ async def evaluate(db: AsyncSession, p: SkillProposal) -> dict[str, Any] | None:
     return result
 
 
+async def _p180m_signals(
+    db: AsyncSession, task: Task, agent: Agent, msgs: list[AgentMessage]
+) -> tuple[int, str | None]:
+    """P180m: how soon this agent reflects (sooner while its scorecard says people send much
+    back), and whether this work repeats a way that was accepted before (episodes). A task
+    that followed a skill already is not a new pattern."""
+    from ..brain import episodes, scorecard  # late: the brain imports the skills
+
+    cadence, pattern = CADENCE, None
+    try:
+        cadence = await scorecard.reflect_cadence(db, agent, CADENCE)
+        used_skill = any(
+            (c.get("function") or {}).get("name") == "use_skill"
+            for m in msgs
+            if m.role == "assistant"
+            for c in m.tool_calls or []
+        )
+        if not used_skill and task.status != "failed":
+            pattern = await episodes.pattern(db, task)
+        if pattern:
+            # Once per way of working a fortnight, and never when a skill covers it already.
+            from ..core.valkey import valkey
+            from .store import HINT_SIMILARITY, nearest
+
+            near = await nearest(db, agent.workspace_id, await embed.embed_one(task.title))
+            if near is not None and near[1] >= HINT_SIMILARITY:
+                pattern = None
+            else:
+                key = f"skills:pattern:{agent.clone_of or agent.id}:{hash_text(pattern)}"
+                if not await valkey().set(key, "1", ex=14 * 86400, nx=True):
+                    pattern = None
+    except Exception:  # noqa: BLE001 - the usual triggers still apply
+        log.debug("no episode signals for %s", task.id, exc_info=True)
+    return cadence, pattern
+
+
 async def reflect_on_task(db: AsyncSession, task_id: str) -> SkillProposal | None:
     task = await db.get(Task, task_id)
     finished = ("review", "done", "failed")
@@ -235,7 +284,8 @@ async def reflect_on_task(db: AsyncSession, task_id: str) -> SkillProposal | Non
             )
         ).all()
     )
-    why = _trigger(task, msgs, await _tasks_since(agent.id))
+    cadence, pattern = await _p180m_signals(db, task, agent, msgs)
+    why = _trigger(task, msgs, await _tasks_since(agent.id), cadence, pattern)
     if why is None:
         return None
     await _tasks_since(agent.id, reset=True)

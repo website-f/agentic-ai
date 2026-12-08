@@ -984,8 +984,9 @@ async def _scoped_dream(
     ids = {
         str(c.get(k))
         for c in d.changes or []
-        if c.get("kind") in ("merge", "contradiction")
-        for k in ("ended", "kept")
+        if c.get("kind") in ("merge", "contradiction", "demote")
+        for k in ("ended", "kept", "fact")
+        if c.get(k)
     }
     facts = (
         {f.id: f for f in (await db.scalars(select(BrainFact).where(BrainFact.id.in_(ids)))).all()}
@@ -998,7 +999,10 @@ async def _scoped_dream(
         if kind in ("merge", "contradiction"):
             pair = [facts.get(str(c.get("ended"))), facts.get(str(c.get("kept")))]
             ok = all(f is not None and sees_fact(v, f) for f in pair)
-        elif kind in ("import", "conflict"):
+        elif kind == "demote":  # P180m: a fact recalled often and never used
+            f = facts.get(str(c.get("fact")))
+            ok = f is not None and sees_fact(v, f)
+        elif kind in ("import", "conflict", "entity"):
             path = str(c.get("path") or "")
             branch = await _page_branch(db, principal.workspace_id, path)
             ok = await _readable_page(db, principal, path, branch)

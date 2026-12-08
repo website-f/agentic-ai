@@ -1275,6 +1275,19 @@ async def _attached_files_note(db: AsyncSession, task: Task, tz: str) -> str:
 REFRESH_NOTE = "(Memory for this run, not from the person.)"
 
 
+def _route_note(info: dict[str, Any]) -> dict[str, Any]:
+    """P180m: the memory router's choice, on the task's "memory" event (brain/route.py)."""
+    r = info.get("route") or {}
+    if not r:
+        return {}
+    return {
+        "intent": r.get("intent"),
+        "episodes": info.get("episodes", 0),
+        "recall_log": info.get("log_id"),
+        "recall_ms": info.get("took_ms"),
+    }
+
+
 async def _refresh_memory(
     db: AsyncSession, task: Task, agent: Agent, ws: Workspace, history: list[AgentMessage]
 ) -> bool:
@@ -1290,7 +1303,10 @@ async def _refresh_memory(
     last = history[-1]
     said = (last.content or "") if last.role == "user" else ""
     query = f"{task.title}\n{said[:1500] or (task.brief or '')[:1500]}"
-    block, n_facts, n_pages = await recall_block(db, agent, query, ws.timezone)
+    info: dict[str, Any] = {}
+    block, n_facts, n_pages = await recall_block(
+        db, agent, query, ws.timezone, mode="task", task_id=task.id, info=info
+    )
     taught, n_lessons = await brain_lessons.block_for_task(db, agent, task)
     block = "\n\n".join(b for b in (block, taught) if b)
     mark = {"recall_run": task.run_count}
@@ -1312,7 +1328,13 @@ async def _refresh_memory(
             f"looked in memory again for run {task.run_count}: "
             f"{_count(n_facts, 'fact')}, {_count(n_pages, 'page')} and "
             f"{_count(n_lessons, 'lesson')}",
-            {"facts": n_facts, "pages": n_pages, "lessons": n_lessons, "run": task.run_count},
+            {
+                "facts": n_facts,
+                "pages": n_pages,
+                "lessons": n_lessons,
+                "run": task.run_count,
+                **_route_note(info),
+            },
         )
     return bool(block)
 
@@ -1459,8 +1481,15 @@ async def _run_task_step(task_id: str) -> StepResult:
             content += await site_playbook.block_for_task(db, agent, task)  # P97
             if task.output_schema:
                 content += "\n\n" + delegation.schema_note(task.output_schema)
+            info: dict[str, Any] = {}
             block, n_facts, n_pages = await recall_block(
-                db, agent, f"{task.title}\n{task.brief}", ws.timezone
+                db,
+                agent,
+                f"{task.title}\n{task.brief}",
+                ws.timezone,
+                mode="task",
+                task_id=task.id,
+                info=info,
             )
             # P92: the lessons people taught on this kind of work, every time (not only the
             # ones that happen to match the words of this brief).
@@ -1482,8 +1511,18 @@ async def _run_task_step(task_id: str) -> StepResult:
                     "memory",
                     f"agent:{agent.id}",
                     f"recalled {_count(n_facts, 'fact')} and {_count(n_pages, 'page')}"
-                    + (f" and {_count(n_lessons, 'lesson')}" if n_lessons else ""),
-                    {"facts": n_facts, "pages": n_pages, "lessons": n_lessons},
+                    + (f" and {_count(n_lessons, 'lesson')}" if n_lessons else "")
+                    + (
+                        f" and {_count(info['episodes'], 'past task')}"
+                        if info.get("episodes")
+                        else ""
+                    ),
+                    {
+                        "facts": n_facts,
+                        "pages": n_pages,
+                        "lessons": n_lessons,
+                        **_route_note(info),
+                    },
                 )
             history = await _history(db, task_id=task.id)
         elif await _refresh_memory(db, task, agent, ws, history):
@@ -2488,7 +2527,7 @@ async def _recall_lane(
             query = await _recall_query(db, session_id, asked_id, text)
         with timing.step("recall.memory"):
             block, _, _ = await recall_block(
-                db, a, query, tz, exclude_session_id=session_id, used=recalled
+                db, a, query, tz, exclude_session_id=session_id, used=recalled, mode="chat"
             )
         with timing.step("recall.lessons"):
             taught = await brain_lessons.block_for_chat(db, a, query)
