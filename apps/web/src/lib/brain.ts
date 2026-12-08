@@ -83,7 +83,22 @@ export interface SearchResult {
 }
 
 export interface DreamChange {
-  kind: "merge" | "contradiction" | "import" | "conflict" | "skill";
+  /** P180m: demote (a fact recalled often, never used), entity (a page built from facts),
+   * scorecard (what an agent works on next). */
+  kind: "merge" | "contradiction" | "import" | "conflict" | "skill" | "demote" | "entity" | "scorecard";
+  fact?: string;
+  text?: string;
+  before?: number;
+  after?: number;
+  recalls?: number;
+  used?: number;
+  title?: string;
+  facts?: number;
+  new?: boolean;
+  agent?: string;
+  agent_id?: string;
+  focus?: string[];
+  why?: string;
   action?: "merge" | "retire" | "flag" | "vault_edit";
   name?: string;
   other?: string;
@@ -210,3 +225,79 @@ export function factScope(f: Fact): string {
   if (f.branch_name) return f.branch_name;
   return t("Every company");
 }
+
+// ---------------------------------------------------------------- P180m memory core
+
+/** The workspace's memory switches (all on unless switched off). */
+export interface MemorySettings {
+  router: boolean;
+  feedback: boolean;
+  episodes: boolean;
+  graph: boolean;
+  scorecard: boolean;
+}
+
+export interface ScorecardMetrics {
+  tasks: number;
+  judged: number;
+  accepted: number;
+  sent_back: number;
+  failed: number;
+  tool_errors: number;
+  tool_calls: number;
+  acceptance_rate: number | null;
+  first_time_rate: number | null;
+  send_back_rate: number | null;
+  failure_rate: number | null;
+  tool_error_rate: number | null;
+  retries_per_task: number | null;
+  cost_per_task: number | null;
+  tokens_per_task: number | null;
+  minutes_per_task: number | null;
+  recall_use_rate: number | null;
+  trend: Partial<Record<string, number>>;
+  window_days: number;
+}
+
+export interface ScorecardFocus {
+  area: "send_backs" | "skill" | "failures" | "tool_errors" | "memory" | "cost";
+  why: string;
+  action?: string;
+  skill?: string;
+}
+
+export interface Scorecard {
+  agent_id: string;
+  agent: string;
+  day: string | null;
+  metrics: ScorecardMetrics | null;
+  focus: ScorecardFocus[];
+  series: Array<{ day: string } & Partial<Record<string, number | null>>>;
+}
+
+export interface FeedbackSummary {
+  recalls: number;
+  items: number;
+  used: number;
+  use_rate: number | null;
+  by_intent: Record<string, { recalls: number; items: number; used: number }>;
+}
+
+export const memoryKeys = {
+  settings: ["brain", "memory-settings"] as const,
+  scorecards: ["brain", "scorecards"] as const,
+  feedback: ["brain", "feedback"] as const,
+};
+
+export const memorySettingsQuery = queryOptions({
+  queryKey: memoryKeys.settings,
+  queryFn: () => api<MemorySettings>("/api/brain/memory-settings"),
+});
+export const scorecardsQuery = queryOptions({
+  queryKey: memoryKeys.scorecards,
+  queryFn: () => api<Scorecard[]>("/api/brain/scorecards"),
+});
+export const feedbackQuery = queryOptions({
+  queryKey: memoryKeys.feedback,
+  queryFn: () => api<FeedbackSummary>("/api/brain/feedback"),
+});

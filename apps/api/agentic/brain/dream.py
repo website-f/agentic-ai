@@ -22,9 +22,10 @@ from ..models import BrainDream, BrainFact, BrainPage, Workspace
 from ..services import events
 from ..skills import curator as skills_curator
 from ..skills import store as skills_store
-from . import store
+from . import feedback, graph, scorecard, store
 from .facts import end, has_list, parse_json, same_numbers
 from .search import tune_scan
+from .switches import memory_settings
 
 log = logging.getLogger("agentic.brain.dream")
 
@@ -174,6 +175,31 @@ async def _consolidate(
     return changes
 
 
+async def _p180m_before_skills(
+    db: AsyncSession, ws: Workspace, day: date, stats: dict[str, Any]
+) -> list[dict[str, Any]]:
+    """P180m, before the skill curator: settle the recalls the day's work-end hooks missed,
+    demote facts recalled often and never used, and write the agents' scorecards (so the
+    curator's optimizer can take the skill they name). Each step is best effort."""
+    sw = memory_settings(ws.settings)
+    out: list[dict[str, Any]] = []
+    if sw["feedback"]:
+        try:
+            stats["recalls_settled"] = await feedback.settle_stale(db, ws.id)
+            out += await feedback.demote(db, ws.id)
+            await db.commit()
+        except Exception:  # noqa: BLE001
+            log.warning("recall feedback failed for %s", ws.id, exc_info=True)
+            await db.rollback()
+    if sw["scorecard"]:
+        try:
+            out += await scorecard.write(db, ws, day)
+        except Exception:  # noqa: BLE001
+            log.warning("scorecards failed for %s", ws.id, exc_info=True)
+            await db.rollback()
+    return out
+
+
 def _n(n: int, word: str) -> str:
     return f"{n} {word}" + ("" if n == 1 else "s")
 
@@ -224,6 +250,26 @@ def diary(
             f"- {c['path']}: the dashboard copy was kept, the vault copy saved beside it"
             for c in conflicts
         ]
+    demoted = [c for c in changes if c["kind"] == "demote"]
+    if demoted:
+        out += ["", f"## Recalled but never used ({len(demoted)})"]
+        out += [
+            f'- "{c["text"]}" was recalled {c["recalls"]} times and used {c["used"]}; '
+            f"confidence {c['before']:.2f} -> {c['after']:.2f}"
+            for c in demoted
+        ]
+    entities = [c for c in changes if c["kind"] == "entity"]
+    if entities:
+        out += ["", f"## Entity pages ({len(entities)})"]
+        out += [
+            f"- [[{c['path'].rsplit('/', 1)[-1][:-3]}]] {c['title']}: {_n(c['facts'], 'fact')}"
+            + (" (new page)" if c.get("new") else "")
+            for c in entities
+        ]
+    cards = [c for c in changes if c["kind"] == "scorecard"]
+    if cards:
+        out += ["", f"## What the agents work on next ({len(cards)})"]
+        out += [f"- {c['agent']}: {', '.join(c['focus'])} ({c['why']})" for c in cards]
     skills = [c for c in changes if c["kind"] == "skill"]
     if skills:
         out += ["", f"## Skills ({len(skills)})", "Proposals wait in Skills > Proposals."]
@@ -279,6 +325,7 @@ async def run_dream(
             "conflicts": len(sync.conflicts),
         }
         changes += await _consolidate(db, ws, stats)
+        changes += await _p180m_before_skills(db, ws, day, stats)
         changes += [
             {"kind": "skill", "action": "vault_edit", "name": n}
             for n in await skills_store.ingest_vault(db, ws, sync.imported)
@@ -287,6 +334,11 @@ async def run_dream(
             changes += await skills_curator.run(db, ws)
         except Exception:  # noqa: BLE001 - the curator must never sink the dream
             log.warning("skill curator failed for %s", ws.id, exc_info=True)
+            await db.rollback()
+        try:  # P180m: entity pages from the day's facts (brain/graph.py)
+            changes += await graph.build(db, ws)
+        except Exception:  # noqa: BLE001 - the graph must never sink the dream
+            log.warning("entity pages failed for %s", ws.id, exc_info=True)
             await db.rollback()
         await store.rebuild_index(db, ws)
         stats["facts_learned"] = await db.scalar(
@@ -340,6 +392,13 @@ async def undo(db: AsyncSession, d: BrainDream, index: int) -> dict[str, Any]:
     if not 0 <= index < len(changes):
         raise IndexError("no such change")
     c = changes[index]
+    if c["kind"] == "demote":  # P180m
+        if not c.get("undone"):
+            await feedback.undo_demote(db, c)
+            c["undone"] = True
+            d.changes = changes
+            await db.commit()
+        return c
     if c["kind"] not in ("merge", "contradiction"):
         raise ValueError("Vault imports are undone in git, not here.")
     if not c.get("undone"):

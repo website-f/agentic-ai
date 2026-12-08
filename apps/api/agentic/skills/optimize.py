@@ -291,9 +291,26 @@ async def nightly_pick(db: AsyncSession, ws: Workspace) -> Skill | None:
             )
         ).all()
     )
-    for s in (
-        await db.scalars(select(Skill).where(Skill.workspace_id == ws.id, Skill.status == "active"))
-    ).all():
+    active = list(
+        (
+            await db.scalars(
+                select(Skill).where(Skill.workspace_id == ws.id, Skill.status == "active")
+            )
+        ).all()
+    )
+    # P180m: a skill the agents' scorecards name (it keeps ending in send-backs or failures)
+    # goes first (brain/scorecard.py).
+    try:
+        from ..brain import scorecard  # late: the brain imports the skills
+
+        named = await scorecard.skills_to_improve(db, ws)
+    except Exception:  # noqa: BLE001 - the usual pick still works
+        named = []
+    by_id = {s.id: s for s in active}
+    for sid in named:
+        if sid in by_id and sid not in recent:
+            return by_id[sid]
+    for s in active:
         if s.id in recent:
             continue
         ev = s.last_eval or {}

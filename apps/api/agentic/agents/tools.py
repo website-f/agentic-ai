@@ -772,7 +772,8 @@ TOOLS: dict[str, Tool] = {
             "recall",
             "Search memory",
             "Search the office brain: facts the team learned, wiki pages, and optionally your "
-            "past conversations. Use it before asking a person something the office may know.",
+            "past conversations and past tasks. Use it before asking a person something the "
+            "office may know.",
             {
                 "type": "object",
                 "properties": {

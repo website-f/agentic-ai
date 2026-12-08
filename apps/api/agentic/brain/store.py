@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import BrainChunk, BrainLink, BrainPage, Branch, Workspace
 from ..services import events
-from . import embed, vault
+from . import embed, graph, vault
 from .pages import (
     MAX_PAGE_CHARS,
     PathError,
@@ -106,11 +106,14 @@ async def _index(db: AsyncSession, page: BrainPage) -> None:
                 embedding=vectors[i] if vectors else None,
             )
         )
-    for name in links_of(content):
-        if name and name != page.name:
-            db.add(
-                BrainLink(workspace_id=page.workspace_id, src_page_id=page.id, dst_name=name[:200])
-            )
+    written = {n for n in links_of(content) if n and n != page.name}
+    for name in written:
+        db.add(BrainLink(workspace_id=page.workspace_id, src_page_id=page.id, dst_name=name[:200]))
+    # P180m: links to the entity pages this page names, and for an entity page, links from the
+    # pages that already name it (brain/graph.py; the page text is not changed).
+    await graph.auto_links(db, page, content, written)
+    if graph.is_entity_path(page.path):
+        await graph.link_mentions(db, page)
 
 
 def _fill(page: BrainPage, path: str, body: str) -> None:

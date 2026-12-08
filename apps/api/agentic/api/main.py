@@ -363,6 +363,11 @@ from .routers import custom_roles as custom_roles_router  # noqa: E402
 
 app.include_router(custom_roles_router.router)
 
+# P180m: the memory core's router, feedback, episodes, graph and scorecards (/api/brain/...).
+from .routers import memory as memory_router  # noqa: E402
+
+app.include_router(memory_router.router)
+
 for r in (
     system.router,
     auth.router,

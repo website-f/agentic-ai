@@ -17,11 +17,12 @@ import { DreamsTab } from "./dreams-tab";
 import { FactsTab } from "./facts-tab";
 import { GraphTab } from "./graph-tab";
 import { PagesTab } from "./pages-tab";
+import { ScorecardsTab } from "./scorecards-tab";
 import { SearchTab } from "./search-tab";
 
-export const BRAIN_TABS = ["pages", "facts", "search", "graph", "dreams"] as const;
+export const BRAIN_TABS = ["pages", "facts", "search", "graph", "dreams", "scorecards"] as const;
 export type BrainTab = (typeof BRAIN_TABS)[number];
-const LABELS: Record<BrainTab, string> = { pages: msg("Pages"), facts: msg("Facts"), search: msg("Search"), graph: msg("Graph"), dreams: msg("Dreams") };
+const LABELS: Record<BrainTab, string> = { pages: msg("Pages"), facts: msg("Facts"), search: msg("Search"), graph: msg("Graph"), dreams: msg("Dreams"), scorecards: msg("Scorecards") };
 
 export interface BrainSearch {
   tab?: BrainTab;
@@ -116,6 +117,8 @@ export function BrainPage() {
             <SearchTab initial={search.q} onOpenPage={(path) => go({ tab: "pages", path })} />
           ) : tab === "graph" ? (
             <GraphTab onOpenPage={(path) => go({ tab: "pages", path })} />
+          ) : tab === "scorecards" ? (
+            <ScorecardsTab canManage={canManage} />
           ) : (
             <DreamsTab selected={search.dream ?? null} onSelect={(id) => go({ tab: "dreams", dream: id })} canManage={canManage}
               hour={ov?.dream_hour ?? 2} timezone={ov?.timezone ?? ""} />
