@@ -718,8 +718,11 @@ export interface Me {
     name?: string;
     /** P135: may run the office's Members & organization screens (shown in Prima). */
     people?: boolean;
-    /** P101: they open Prima as its shared top record (owners and the developer), so `user` is not them. */
+    /** P101: they open Prima as its shared top record, so `user` is not them. P181i: only the developer, by an explicit
+     *  choice (everyone else opens Prima as their own record); Prima then shows a banner with the way back. */
     asTop?: boolean;
+    /** P181i: which top record they use while asTop ('ceo' or 'coo'). */
+    asTopKind?: string | null;
     /** P153: the office's Library, Forms and AI reports, drawn by Prima: which this person has. */
     /** P153/P154: the office's Library, Forms and AI reports this person has; ai: the AI helpers in them (their AI worker). */
     docs?: { library: boolean; forms: boolean; formsManage: boolean; reports: boolean; ai?: boolean };

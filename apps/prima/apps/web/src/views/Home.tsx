@@ -589,13 +589,21 @@ function HowPrimaWorks() {
 /** P176 (Fitri, 5 Dec 2026: "add shortcut like apply leave or payslips view"): the person's own things, one tap each. */
 function MyOwnShortcuts() {
   const { me, go, canOpen } = useApp();
-  if (!me.user.personId || !canOpen?.('mine')) return null;
+  if (!canOpen?.('mine')) return null;
+  // P181i: My details first, for everyone; with no staff record linked yet it says why and what to do.
+  const linked = !!me.user.personId;
   const items: { label: string; run: () => void; primary?: boolean }[] = [
-    { label: L('Mohon cuti', 'Apply for leave'), run: () => go({ view: 'mine', tab: 'apply-leave' }), primary: true },
-    { label: L('Slip gaji saya', 'My payslips'), run: () => go({ view: 'mine', tab: 'payslips' }) },
-    { label: L('Rekod masuk kerja', 'Clock-in records'), run: () => go({ view: 'mine', tab: 'clockins' }) },
+    { label: L('Butiran saya', 'My details'), run: () => go({ view: 'mine' }), primary: !linked },
+    ...(linked
+      ? [
+          { label: L('Mohon cuti', 'Apply for leave'), run: () => go({ view: 'mine', tab: 'apply-leave' }), primary: true },
+          { label: L('Slip gaji saya', 'My payslips'), run: () => go({ view: 'mine', tab: 'payslips' }) },
+          { label: L('Rekod masuk kerja', 'Clock-in records'), run: () => go({ view: 'mine', tab: 'clockins' }) },
+          { label: L('Organisasi saya', 'My organisation'), run: () => go({ view: 'mine', tab: 'org' }) },
+          { label: L('Permohonan saya', 'My requests'), run: () => go({ view: 'mine', tab: 'requests' }) },
+        ]
+      : []),
     ...(canOpen?.('claims') ? [{ label: L('Tuntutan', 'Claims'), run: () => go({ view: 'claims' }) }] : []),
-    { label: L('Butiran saya', 'My details'), run: () => go({ view: 'mine' }) },
   ];
   return (
     <section className="home-section my-own" aria-label={L('Untuk anda', 'For you')}>

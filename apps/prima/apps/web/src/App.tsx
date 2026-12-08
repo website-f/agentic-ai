@@ -41,6 +41,7 @@ import {
 } from '@prima/core';
 import { DemoAdminBar, DemoAdminCard, demoAdminOn } from './DemoAdmin';
 import { StaffViewAsBar } from './StaffViewAs';
+import { BorrowedRecordBanner } from './views/office/BorrowedRecord';
 import { watchFieldNames } from './field-names';
 import { ApiError, api, type Me } from './api';
 import { CaretRightIcon, ChatCircleDotsIcon, HouseIcon, MagnifyingGlassIcon, SquaresFourIcon, XIcon } from '@phosphor-icons/react';
@@ -2499,9 +2500,22 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
             </nav>
             <div className="rail-foot">
               <div>
-                <div style={{ fontWeight: 600 }} data-no-translate>
-                  {myName(me)}
-                </div>
+                {/* P181i: my name opens My details (my organisation, leave, payslips, requests). */}
+                {nav.some((n) => n.view === 'mine') ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm rail-me"
+                    style={{ fontWeight: 600, padding: 0 }}
+                    onClick={() => go({ view: 'mine' })}
+                    title="My details"
+                  >
+                    <span data-no-translate>{myName(me)}</span>
+                  </button>
+                ) : (
+                  <div style={{ fontWeight: 600 }} data-no-translate>
+                    {myName(me)}
+                  </div>
+                )}
                 {asTop(me) ? (
                   <div className="muted small">
                     <span>Opens Prima as</span> <span data-no-translate>{me.user.title || me.user.name}</span>
@@ -2536,6 +2550,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
           {!me.user.integration && <CleanupReceiptRecovery key={`crr:${me.user.id}:${route.view}`} owner={me.user.id} />}
           {api.mode === 'demo' && demoAdminOn() && <DemoAdminBar me={me} onSwitch={onSwitch} />}
           {api.mode === 'server' && !inOffice && <StaffViewAsBar me={me} />}
+          {inOffice && <BorrowedRecordBanner me={me} />}
           {api.mode === 'demo' && (
             <div className="demo-band">
               <strong>Test version.</strong>
