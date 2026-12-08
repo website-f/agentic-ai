@@ -88,6 +88,8 @@ export interface MicrosoftAccount {
   copilot_ok?: boolean;
   last_sync_at: string | null;
   webhooks: WebhookMode;
+  /** P180a: why the mailbox is not live when Microsoft said it cannot be watched (in the UI language). */
+  webhooks_note?: string | null;
   /** What Microsoft last said, when something went wrong (already in the UI language). */
   last_error?: string | null;
 }

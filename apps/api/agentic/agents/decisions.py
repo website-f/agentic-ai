@@ -123,12 +123,14 @@ async def _may_grant(db: AsyncSession, a: Approval, actor: str) -> bool:
     user_id = actor.removeprefix("user:")
     if user_id == str((a.args or {}).get("user_id") or ""):
         return False
-    role = await db.scalar(
-        select(Membership.role).where(
-            Membership.workspace_id == a.workspace_id, Membership.user_id == user_id
-        )
-    )
-    return role is not None and any(can(role, p) for p in GRANTERS)
+    m = await db.get(Membership, (a.workspace_id, user_id))
+    if m is None:
+        return False
+    # P180a: with their own permission changes and custom role (P150/P159).
+    from ..org.member_role import role_of
+
+    role = await role_of(db, m)
+    return any(can(role, p) for p in GRANTERS)
 
 
 async def _resolved(a: Approval, via: str) -> Approval:

@@ -55,7 +55,7 @@ function desk(extra: Partial<Desk> = {}): Desk {
     pins: [
       pin("p1", { title: "Claims SOP", name: "Claims checking", label: "Claims SOP", folder: "Every month" }),
       pin("p2", { kind: "link", ref: "https://www.eperolehan.gov.my/", url: "https://www.eperolehan.gov.my/", title: "ePerolehan", sub: "www.eperolehan.gov.my" }),
-      pin("p3", { kind: "route", ref: "/settings/members", url: "/settings/members", title: "Members" }),
+      pin("p3", { kind: "route", ref: "/settings/office-access", url: "/settings/office-access", title: "Office access" }),
       pin("p4", { kind: "task", title: "Old task", missing: true }),
     ],
     procedures: { sops: [], sop_total: 0, workflows: [], workflow_total: 0 },
@@ -126,10 +126,11 @@ describe("the desk's rules", () => {
 
   it("marks a pin unavailable when it is gone or its page is not for this role", () => {
     expect(unavailable(pin("a", { missing: true }), STAFF)).toBe(true);
-    expect(unavailable(pin("b", { kind: "route", ref: "/settings/members" }), STAFF)).toBe(true);
+    // P133: Members moved into Prima; Office access is the office page staff cannot open.
+    expect(unavailable(pin("b", { kind: "route", ref: "/settings/office-access" }), STAFF)).toBe(true);
     expect(unavailable(pin("c", { kind: "route", ref: "/tasks?task=x" }), STAFF)).toBe(false);
     expect(unavailable(pin("d", { kind: "route", ref: "/prima#clock" }), STAFF)).toBe(false);
-    expect(unavailable(pin("e", { kind: "route", ref: "/settings/members?add=1" }), ["members.manage"])).toBe(false);
+    expect(unavailable(pin("e", { kind: "route", ref: "/settings/office-access?x=1" }), ["members.manage"])).toBe(false);
   });
 
   it("opens a web link in a new tab, Prima as its own app, the rest in place", () => {
@@ -203,7 +204,7 @@ describe("DeskHome", { timeout: 30_000 }, () => {
     const gone = tile(/Old task/);
     expect(gone).toBeDisabled();
     expect(gone).toHaveTextContent("Not available");
-    expect(tile(/Members/)).toBeDisabled();
+    expect(tile(/Office access/)).toBeDisabled();
     const open = vi.fn();
     vi.stubGlobal("open", open);
     fireEvent.click(tile(/ePerolehan/));

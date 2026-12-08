@@ -85,7 +85,11 @@ export function AccountSwitcher() {
   const box = useMailboxPick((s) => s.box);
   const pickBox = useMailboxPick((s) => s.pickBox);
   const [removing, setRemoving] = useState<MsAccount | null>(null);
-  const [adding, setAdding] = useState(false);
+  // Back from "Allow shared mailboxes": the add dialog opens again by itself.
+  const [adding, setAdding] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    return SHARED_MAILBOXES_SHOWN && q.get("shared") === "1" && q.get("ms") === "connected";
+  });
   const [unsharing, setUnsharing] = useState<string | null>(null);
   const list = (accounts.data?.accounts ?? []).filter((a) => a.connected);
   const current = list.find((a) => a.id === picked && !a.primary) ?? list.find((a) => a.primary) ?? null;
@@ -102,11 +106,6 @@ export function AccountSwitcher() {
     // A mailbox removed (or no longer in the list): back to the account's own mail.
     if (box && (!SHARED_MAILBOXES_SHOWN || (shared.data && !shownBox))) pickBox(null);
   }, [box, shared.data, shownBox, pickBox]);
-  useEffect(() => {
-    // Back from "Allow shared mailboxes": the add dialog opens again by itself.
-    const q = new URLSearchParams(window.location.search);
-    if (SHARED_MAILBOXES_SHOWN && q.get("shared") === "1" && q.get("ms") === "connected") setAdding(true);
-  }, []);
   const pick = (a: MsAccount) => pickMs(a.primary ? null : a.id);
   const add = useMutation({
     mutationFn: startAnotherConnect,

@@ -237,6 +237,8 @@ async def send_draft(db: AsyncSession, d: EmailDraft, box: Box, actor: str) -> N
 
 async def _failed(db: AsyncSession, d: EmailDraft, e: graph.GraphError) -> None:
     """A refusal (4xx) fails the draft for good; anything else can be tried again."""
+    if d.status == "sent":  # P180a: never undo a send that went through
+        return
     if e.status not in (0, 429) and e.status < 500:
         d.status, d.error = "failed", str(e)[:500]
     else:

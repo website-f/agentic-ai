@@ -350,9 +350,13 @@ async def _chat(
 
         # P169: a member that said a request this size is too big for it is not asked again
         # (the next member answers instead of the person getting "request too large").
-        cap = await size_cap(p.id, model_id)
-        if cap and request_tokens(messages, tools) > cap:
-            attempts.append({"member": label, "skipped": f"request over its {cap}-token limit"})
+        # P180a: its own name. Called `cap` it replaced the wait cap above, so after the first
+        # member asked, a rate limit was never waited out (the work failed instead).
+        size_limit = await size_cap(p.id, model_id)
+        if size_limit and request_tokens(messages, tools) > size_limit:
+            attempts.append(
+                {"member": label, "skipped": f"request over its {size_limit}-token limit"}
+            )
             continue
 
         known = ms.quirks | client.local_quirks(p.tier, model_id)

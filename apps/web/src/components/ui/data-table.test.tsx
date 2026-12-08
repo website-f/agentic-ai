@@ -366,7 +366,7 @@ describe("P107: export, row actions, delete with a confirmation, bulk delete", (
     fireEvent.click(screen.getByRole("button", { name: /Export/ }));
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]!.name).toMatch(/^people-\d{4}-\d{2}-\d{2}\.csv$/);
-    const lines = (await blobText(saved[0]!.blob)).replace(/^﻿/, "").split("\r\n");
+    const lines = (await blobText(saved[0]!.blob)).replace(/^\uFEFF/, "").split("\r\n");
     expect(lines).toHaveLength(16); // heading + the 15 North rows over two pages
     expect(lines[0]).toBe('"Name","Used","Team","Email"');
   });

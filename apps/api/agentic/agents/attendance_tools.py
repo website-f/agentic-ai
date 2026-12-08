@@ -119,7 +119,11 @@ async def _summary(ctx: ToolContext, args: dict[str, Any]) -> str:
     if person is None:
         return "Error: Prima is used only for a person who asked you. Nobody asked for this one."
     place = str(args.get("place") or "").strip()
-    today = date.today()
+    from ..services import clock
+
+    # P180a: the company's day (Malaysia), not the server's UTC one: before 8 am "today" was
+    # yesterday and the month's first morning read the month before.
+    today = await clock.today(ctx.db, ctx.workspace.id)
     start = _day(args.get("from"), today.replace(day=1))
     end = min(_day(args.get("to"), today), today)
     if end < start:

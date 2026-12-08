@@ -94,7 +94,10 @@ async def set_task_people(
     have = {r.user_id for r in rows}
     actor = people.actor_of(principal)
     try:
-        new_a = [u for u in body.assignee_user_ids or [] if u not in have]
+        # P180a: a watcher made an assignee is given work too: checked like anyone new (a
+        # staff member could add their manager as a watcher, then give them the task).
+        doers = {r.user_id for r in rows if r.role == task_parts.ASSIGNEE}
+        new_a = [u for u in body.assignee_user_ids or [] if u not in doers]
         new_w = [u for u in body.watcher_user_ids or [] if u not in have]
         await task_parts.check_people(db, actor, new_a, new_w)
         # Taking someone else off: whoever gave the task, or someone who may give them work.

@@ -33,7 +33,8 @@ def _params(sig: str) -> dict[str, object]:
         out["params"] = p
     b = re.search(r"@Body\(\)\s*\w+\??\s*:\s*(.+?)(?:,\s*@|\)\s*(?::\s*[^{]+)?\{\s*$)", sig, re.S)
     if b:
-        # A trailing comma is Prettier's (upstream e5f64fa2 formats every controller), not part of the type.
+        # A trailing comma is Prettier's (upstream e5f64fa2 formats every controller), not part of
+        # the type.
         out["body"] = re.sub(r"\s+", " ", b.group(1)).strip().rstrip(",").strip()[:300]
     elif "@Body()" in sig:
         out["body"] = "object"
@@ -41,8 +42,9 @@ def _params(sig: str) -> dict[str, object]:
 
 
 def _signature(after: str) -> str:
-    """The method's signature after its route decorator, up to and including the opening brace of its body. Brackets
-    are counted, so a parameter list or body type over several lines (Prettier, upstream e5f64fa2) stays whole."""
+    """The method's signature after its route decorator, up to and including the opening brace of
+    its body. Brackets are counted, so a parameter list or body type over several lines (Prettier,
+    upstream e5f64fa2) stays whole."""
     m = _METHOD.search(after)
     i = after.find("(", m.start() if m else 0)
     depth = 0

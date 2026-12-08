@@ -69,7 +69,20 @@ async def my_assigned_tasks(
             )
         ).all()
     )
-    end_of_day = now.replace(hour=23, minute=59, second=59)
+    # P180a: the end of the company's day (Malaysia), not of the UTC one (which counted tasks due
+    # before 8 am tomorrow as due today and missed today's after midnight).
+    from zoneinfo import ZoneInfo
+
+    from ...models import Workspace
+
+    w = await db.get(Workspace, ws)
+    try:
+        zone = ZoneInfo((w.timezone if w else "") or "UTC")
+    except Exception:  # noqa: BLE001 - a bad zone name: UTC
+        zone = ZoneInfo("UTC")
+    local = now.astimezone(zone)
+    end_of_day = local.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1)
+    end_of_day = end_of_day.astimezone(UTC) - timedelta(microseconds=1)
     counts = (
         await db.execute(
             select(

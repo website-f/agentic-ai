@@ -221,7 +221,18 @@ class Scope:
                 )
             )
         if self.kind == "branch" and self.branch_ids:
-            parts.append(self.branch_col(Task.branch_id))  # unassigned work in their branches
+            # Work in their branches, but never other people's assistants' (P180a: a private
+            # assistant sits in its owner's company, so its tasks did too: a branch manager's
+            # task lists showed the CEO's Chief of Staff's briefs and results; sees_task refuses).
+            parts.append(
+                and_(
+                    self.branch_col(Task.branch_id),
+                    or_(
+                        Task.assignee_agent_id.is_(None),
+                        Task.assignee_agent_id.not_in(self._others_private_ids()),
+                    ),
+                )
+            )
         return or_(*parts)
 
     def sees_person_task(self, t: Task) -> bool:
@@ -250,7 +261,12 @@ class Scope:
         if self.department_id:
             dept = select(Agent.id).where(Agent.department_id == self.department_id)
             parts.append(and_(Task.visibility == "department", Task.assignee_agent_id.in_(dept)))
-        return and_(Task.assignee_agent_id.not_in(self._others_private_ids()), or_(*parts))
+        # P180a: a person's task has no agent (NULL is never "not in"): it is shared too.
+        not_private = or_(
+            Task.assignee_agent_id.is_(None),
+            Task.assignee_agent_id.not_in(self._others_private_ids()),
+        )
+        return and_(not_private, or_(*parts))
 
     def shares_task(self, t: Task, agent: Agent | None) -> bool:
         """May look at this task (read only) because it was shared with them."""

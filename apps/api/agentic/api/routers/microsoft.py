@@ -669,6 +669,7 @@ async def _account_answer(db: AsyncSession, principal: Any) -> dict[str, Any]:
                 else {}
             ),
         }
+    hooks = await sync.webhooks_state(db, acct)
     return {
         "connected": True,
         "email": acct.email,
@@ -697,7 +698,11 @@ async def _account_answer(db: AsyncSession, principal: Any) -> dict[str, Any]:
         "copilot_ok": (acct.tenant_id or "").lower() != CONSUMER_TENANT
         and auth.copilot_granted(acct.scopes or ""),
         "last_sync_at": acct.last_sync_at,
-        "webhooks": await sync.webhooks_state(db, acct),
+        "webhooks": hooks,
+        # P180a: why the mailbox is not live when Microsoft said it cannot be watched.
+        "webhooks_note": render(sync.webhooks_note())
+        if hooks == "polling" and await sync.webhooks_unusable(acct.id)
+        else None,
         "last_error": render(acct.last_error) if acct.last_error else None,
     }
 

@@ -377,6 +377,7 @@ export function OutlookConnection({ bare, className }: { bare?: boolean; classNa
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-medium break-all">{acct.display_name || acct.email}</p>
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-muted sm:gap-x-1.5"><Meta items={accountMeta(acct, t)} /></p>
+            {!reconnect && acct.webhooks_note ? <p className="mt-1 text-[12.5px] break-words text-muted">{acct.webhooks_note}</p> : null}
             {reconnect ? (
               <p role="alert" className="mt-1.5 text-[12.5px] break-words text-danger">
                 {t("Microsoft stopped accepting this connection (the password changed, or access was removed). Reconnect to fix it.")}

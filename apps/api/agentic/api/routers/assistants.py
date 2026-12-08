@@ -631,6 +631,22 @@ async def send_draft(
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any]:
     """The person approves: Gmail or Outlook sends the draft from its mailbox."""
+    from ...core.valkey import valkey
+
+    # P180a: one send at a time per draft (a double tap, or the phone and the desktop together,
+    # posted a Teams message twice, and Outlook's second try then marked a sent draft failed).
+    key = f"draft:sending:{draft_id}"
+    if not await valkey().set(key, "1", nx=True, ex=120):
+        raise api_error(
+            status.HTTP_409_CONFLICT, "not_pending", "This draft is being sent already."
+        )
+    try:
+        return await _send_draft(draft_id, principal, db)
+    finally:
+        await valkey().delete(key)
+
+
+async def _send_draft(draft_id: str, principal: Principal, db: AsyncSession) -> dict[str, Any]:
     md, box = await _ms_draft(db, principal, draft_id)
     if md is not None:
         if md.status != "pending":

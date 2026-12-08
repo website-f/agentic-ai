@@ -55,6 +55,24 @@ log = logging.getLogger(__name__)
 
 transport: httpx.AsyncBaseTransport | None = None
 TIMEOUT = httpx.Timeout(30.0, connect=5.0)
+# P180a: Prima's AI calls run longer than 30 s by design: Arisha's whole question has 90 s (up to
+# six model turns of 30 s each, apps/prima/apps/api/src/arisha.ts DEFAULT_BUDGETS), the AI
+# columns of an import and the AI rebalance ask her too, the quotation sheet's AI has 60 s, draft
+# help 45 s. With the 30 s above the office gave up first and the person saw "Prima is not
+# answering" (a 503) while Prima was still working. These wait a little past Prima's own budget
+# (nginx gives /api/prima/ 120 s), so Prima's own answer, its refusals included, comes back.
+AI_TIMEOUT = httpx.Timeout(100.0, connect=5.0)
+_AI_PATH = re.compile(
+    r"^/api/(arisha(/.*)?|work/rebalance/ask-ai|org/import/[^/?]+/ai-columns|quote-sheet/ai"
+    r"|draft-help/[^/?]+|key-in/[^/?]+)/?(\?.*)?$"
+)
+
+
+def timeout_for(url: str) -> httpx.Timeout:
+    """P180a: how long to wait for Prima on this call: its AI calls longer than the rest."""
+    return AI_TIMEOUT if _AI_PATH.match(url) else TIMEOUT
+
+
 # P123: one kept-alive client per event loop (and transport: tests swap it), as microsoft/http.py,
 # instead of a new client and a new connection to Prima for every call.
 LIMITS = httpx.Limits(max_connections=40, max_keepalive_connections=20, keepalive_expiry=60)
@@ -1121,6 +1139,7 @@ async def _send(
             (base or settings.prima_url).rstrip("/") + url,
             headers=headers,
             content=body or None,
+            timeout=timeout_for(url),
         )
     except httpx.HTTPError as e:
         raise PrimaError(
