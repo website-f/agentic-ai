@@ -581,8 +581,9 @@ async def _forward(
 
 
 # P179p: Prima's staff post changes (orgPostsAct 'set' and 'clear': prima.set_staff_post and
-# prima.clear_staff_post).
-_POST_CHANGE = re.compile(r"^/?api/org/posts/(set|clear)/?$")
+# prima.clear_staff_post), and (P181c) an added post made, changed, filled or ended
+# ('custom', 'custom-hold', 'custom-end': Fauzan's custom-posts-v1).
+_POST_CHANGE = re.compile(r"^/?api/org/posts/(set|clear|custom|custom-hold|custom-end)/?$")
 
 
 def _with_office(

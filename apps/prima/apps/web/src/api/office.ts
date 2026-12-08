@@ -138,7 +138,10 @@ export interface CustomRole {
   members: number;
   created_at: string;
   updated_at: string;
-  /** P179p: the Prima post this role is (a post key, or "custom:<id>" for a post added on Staff posts); null: named by hand. */
+  /**
+   * P179p: the Prima post this role is (a post key; an added post's Prima id "cp-..." (P181c, Fauzan's custom-posts-v1);
+   * or "custom:<id>" for an office added post not moved to Prima yet); null: named by hand.
+   */
   prima_post?: string | null;
 }
 

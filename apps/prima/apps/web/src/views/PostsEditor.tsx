@@ -7,7 +7,6 @@ import { useApp } from '../App';
 import { Card, Empty, Stat, Stats } from '../kit';
 import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
-import { onStructureChanged, structure, type PositionRow, type Structure } from '../api/structure';
 
 /**
  * P178 (Fitri, 7 Dec 2026: "clear the staff posts and do from scratch, they are not in sync with the original Prima. Follow
@@ -20,11 +19,13 @@ import { onStructureChanged, structure, type PositionRow, type Structure } from 
  * someone out is prima.clear_staff_post (module office-staff-posts-clear-v1). The Chief of Staff, the Deputy or the CEO
  * does both, with a reason; the server checks every rule again.
  *
- * A post that Prima does not have (for example "Payroll Executive") is added as a custom post: its own name, the Prima
- * post whose access it carries ("works like") and the post it sits under. It is kept by the office (an org position
- * with the aliases `prima:<post>` and `under:<post>`); its holders are the people in the "works like" post whose job
- * title is the custom name. Before P178 this tab edited the office's own role list from the PDFs (P145/P176), which was
- * not Prima's; that list was cleared on live.
+ * A post that Prima does not have (for example "Payroll Executive") is an added post, Fauzan's (P181c, Fitri 9 Dec 2026:
+ * "move to Fauzan's custom posts"; module custom-posts-v1, prima.post_customs): its own name on the access of an
+ * existing post, its company for a company office post, the post it reports to and its duties, made, changed and ended
+ * through Prima's own calls (orgPostsAct custom / custom-hold / custom-end). A person in it must hold its base post,
+ * so "Put people in" sets the base post first when needed, then puts them in. The office's own added posts (P178, org
+ * positions) are retired; `python -m agentic.admin custom-posts-to-prima` moved them here. Before P178 this tab edited
+ * the office's own role list from the PDFs (P145/P176), which was not Prima's; that list was cleared on live.
  */
 
 type Map = Awaited<ReturnType<typeof api.orgPosts>>;
@@ -33,6 +34,8 @@ export type PostsMap = Map;
 type PrimaRow = Map['rows'][number];
 type Holder = PrimaRow['holders'][number];
 type Template = Map['templates'][number];
+/** An added post (Fauzan's custom-posts-v1), as the posts map gives it. */
+export type CustomInfo = NonNullable<PrimaRow['custom']>;
 type Status = 'ok' | 'vacant' | 'short' | 'over' | 'open';
 
 export interface Row {
@@ -50,7 +53,7 @@ export interface Row {
   title: string;
   duties: string[];
   approves: string[];
-  custom: PositionRow | null;
+  custom: CustomInfo | null;
   why: string | null;
   /** Prima's own posts: HR's own job description lines, and whether the planned number may be changed here. */
   hrLines: string[];
@@ -61,8 +64,7 @@ export interface Row {
 const STATUS_WORD: Record<Status, string> = { ok: 'Filled', vacant: 'Vacant', short: 'Short of plan', over: 'Over plan', open: 'Nobody yet' };
 const STATUS_TONE: Record<Status, 'ok' | 'crit' | 'warn' | 'info' | 'neutral'> = { ok: 'ok', vacant: 'crit', short: 'warn', over: 'info', open: 'neutral' };
 const REASON = "Staff posts set up again from Prima's post list";
-const tag = (p: PositionRow, k: string) => p.aliases.find((a) => a.startsWith(`${k}:`))?.slice(k.length + 1) ?? '';
-const isCustom = (p: PositionRow) => !!tag(p, 'prima');
+const NL = String.fromCharCode(10);
 
 /** Why Prima does not set this post on this screen (a leader's account, or a post set by its own decision). */
 function notHere(r: PrimaRow): string | null {
@@ -91,57 +93,40 @@ function takeAddAsk(): boolean {
   }
 }
 
-export function buildRows(m: Map, s: Structure | null): Row[] {
-  const customs = (s?.positions ?? []).filter(isCustom);
-  const customTitles = new Map<string, Set<string>>();
-  for (const c of customs) {
-    const t = tag(c, 'prima');
-    customTitles.set(t, new Set([...(customTitles.get(t) ?? []), c.title.trim().toLowerCase()]));
-  }
+export function buildRows(m: Map): Row[] {
   const tplOf = new Set(m.templates.map((t) => t.key));
-  const holdersOfCustom = (c: PositionRow) =>
-    (m.rows.find((r) => r.key === tag(c, 'prima'))?.holders ?? []).filter((h) => h.title.trim().toLowerCase() === c.title.trim().toLowerCase());
-  const out: Row[] = [];
-  const customRow = (c: PositionRow, depth: number, boss: string): Row => {
-    const holders = holdersOfCustom(c);
-    const plan = c.headcount;
-    const status: Status = !holders.length ? (plan === 0 ? 'ok' : plan == null ? 'open' : 'vacant') : plan == null ? 'ok' : holders.length < plan ? 'short' : holders.length > plan ? 'over' : 'ok';
-    const like = m.templates.find((t) => t.key === tag(c, 'prima'));
-    return {
-      key: `custom:${c.id}`,
-      label: c.title,
-      unit: like ? `Works like ${like.label}` : 'Custom post',
-      boss,
-      depth,
-      holders,
-      status,
-      planned: plan == null ? null : String(plan),
-      tpl: like ? like.key : null,
-      title: c.title,
-      duties: (c.duties ?? '').split('\n').map((x) => x.trim()).filter(Boolean),
-      approves: [],
-      custom: c,
-      why: like ? null : 'The Prima post this one works like is not there any more. Edit the post and choose it again.',
-      hrLines: [],
-      planEditable: false,
-      plannedSet: null,
-    };
-  };
-  const addCustomsUnder = (under: string, depth: number, boss: string) => {
-    for (const c of customs.filter((x) => tag(x, 'under') === under).sort((a, b) => a.title.localeCompare(b.title))) {
-      out.push(customRow(c, depth, boss));
-      addCustomsUnder(`custom:${c.id}`, depth + 1, c.title);
+  return m.rows.map((r): Row => {
+    const boss = r.reportsTo.join(' or ') || '(top)';
+    if (r.custom) {
+      // An added post: people in it carry its base post's access; Prima lists them here, not under the base post.
+      const like = m.templates.find((t) => t.key === r.custom!.basedOn);
+      return {
+        key: r.key,
+        label: r.label,
+        unit: r.unit,
+        boss,
+        depth: r.level,
+        holders: r.holders,
+        status: r.status,
+        planned: null,
+        tpl: like ? like.key : null,
+        title: r.label,
+        duties: r.duties,
+        approves: r.approves,
+        custom: r.custom,
+        why: like || !m.canSet ? null : `People are not put in this post here: its access (${r.custom.basedOnLabel}) is set by its own decision.`,
+        hrLines: [],
+        planEditable: false,
+        plannedSet: null,
+      };
     }
-  };
-  for (const r of m.rows) {
-    const mine = customTitles.get(r.key);
-    out.push({
+    return {
       key: r.key,
       label: r.label,
       unit: r.unit,
-      boss: r.reportsTo.join(' or ') || '(top)',
+      boss,
       depth: r.level,
-      holders: mine ? r.holders.filter((h) => !mine.has(h.title.trim().toLowerCase())) : r.holders,
+      holders: r.holders,
       status: r.status,
       planned: r.planned,
       tpl: r.settable && tplOf.has(r.key) ? r.key : null,
@@ -153,35 +138,31 @@ export function buildRows(m: Map, s: Structure | null): Row[] {
       hrLines: r.hrLines,
       planEditable: r.planEditable,
       plannedSet: r.plannedSet ? { min: r.plannedSet.min, max: r.plannedSet.max } : null,
-    });
-    addCustomsUnder(r.key, r.level + 1, r.label);
-  }
-  const placed = new Set(out.map((r) => r.key));
-  for (const c of customs) if (!placed.has(`custom:${c.id}`)) out.push(customRow(c, 0, '(top)'));
-  return out;
+    };
+  });
+}
+
+/** Take everyone out of an added post (they go back to its base post), then end it. Prima keeps it on record. */
+async function endCustom(r: Row) {
+  const reason = 'Post deleted on Staff posts';
+  for (const h of r.holders) await api.orgPostsAct('custom-hold', { id: r.custom!.id, userId: h.id, hold: false, reason });
+  await api.orgPostsAct('custom-end', { id: r.custom!.id, reason });
 }
 
 export function PostsEditor() {
   const { go, canOpen } = useApp();
   const load = useLoad(() => api.orgPosts(), []);
-  const office = useLoad(() => structure.get().catch(() => null), []);
-  const reloadOffice = office.reload;
-  useEffect(() => onStructureChanged(reloadOffice), [reloadOffice]);
   const [people, setPeople] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{ post: PositionRow | null; under?: string } | null>(null);
+  const [editing, setEditing] = useState<{ post: Row | null; under?: string } | null>(null);
   const [placing, setPlacing] = useState<{ id: string; name: string; title: string } | null>(null);
   const m = load.data;
-  const s = office.data ?? null;
   // P179p: "Add a role" on Members & organization > Roles and access opens the add-a-post form here (roles are posts).
-  const canAdd = !!m?.canSet && !!s?.can_edit;
+  const canAdd = !!m?.customs.canSet;
   useEffect(() => {
     if (canAdd && takeAddAsk()) setEditing({ post: null });
   }, [canAdd]);
-  const rows = useMemo(() => (m ? buildRows(m, s) : []), [m, s]);
-  const reload = () => {
-    load.reload();
-    office.reload();
-  };
+  const rows = useMemo(() => (m ? buildRows(m) : []), [m]);
+  const reload = () => load.reload();
   if (load.error && !m)
     return (
       <Card title="Posts">
@@ -190,7 +171,7 @@ export function PostsEditor() {
     );
   if (!m) return <Loading what="the posts" />;
   const can = m.canSet;
-  const canCustom = can && !!s?.can_edit;
+  const canCustom = can && m.customs.canSet;
   const vacant = rows.filter((r) => r.status === 'vacant').length;
   const short = rows.filter((r) => r.status === 'short').length;
   const open = people ? rows.find((r) => r.key === people) ?? null : null;
@@ -208,7 +189,7 @@ export function PostsEditor() {
           {r.custom && (
             <>
               {' '}
-              <Chip tone="info">Added here</Chip>
+              <Chip tone="info">Added post</Chip>
             </>
           )}
         </span>
@@ -278,7 +259,7 @@ export function PostsEditor() {
             access changes at once, and the org chart places them under the post above.
           </li>
           <li>
-            <strong>Not in the list?</strong> <em>Add a post</em> with its own name, the Prima post whose access it carries, and the post it sits under.
+            <strong>Not in the list?</strong> <em>Add a post</em> with its own name, the existing post whose access it uses, and the post it reports to.
           </li>
           <li>
             <strong>Wrong person?</strong> Open the post and press <em>Take out</em>, or put them in another post.
@@ -286,6 +267,7 @@ export function PostsEditor() {
         </ol>
         {!can && <p className="muted small">You can see the posts. The Chief of Staff, the Deputy Chief of Staff or the CEO puts people in them.</p>}
         {!m.installed && <p className="small" style={{ color: 'var(--crit)' }}>Setting posts is not switched on in this Prima yet (module staff-posts-v1). Ask IT.</p>}
+        {m.installed && can && !m.customs.installed && <p className="small muted">Adding posts is not switched on in this Prima yet (module custom-posts-v1). Ask IT.</p>}
         <Stats>
           <Stat label="Posts" value={rows.length} />
           <Stat label="Vacant" value={vacant} tone={vacant ? 'crit' : 'ok'} />
@@ -308,11 +290,11 @@ export function PostsEditor() {
         actions={(r) => [
           { label: r.tpl && can ? 'Put people in' : 'People in this post', onClick: () => setPeople(r.key) },
           ...(canCustom ? [{ label: 'Add a post under this one', onClick: () => setEditing({ post: null, under: r.key }) }] : []),
-          ...(canCustom && r.custom ? [{ label: 'Edit post', onClick: () => setEditing({ post: r.custom }) }] : []),
+          ...(canCustom && r.custom ? [{ label: 'Edit post', onClick: () => setEditing({ post: r }) }] : []),
         ]}
-        onDelete={canCustom ? (r) => (r.custom ? structure.removePosition(r.custom.id, true) : Promise.reject(new Error("Prima's own posts stay. Only a post added here can be deleted."))) : undefined}
+        onDelete={canCustom ? (r) => (r.custom ? endCustom(r).finally(reload) : Promise.reject(new Error("Prima's own posts stay. Only an added post can be deleted."))) : undefined}
         deleteLabel="Delete post"
-        deleteNote="Only a post added here can be deleted. The people in it keep their access until you put them in another post or take them out."
+        deleteNote="Only an added post can be deleted (Prima keeps it on record as ended). The people in it go back to the post whose access it uses and keep that access."
         empty={<Empty title="No posts.">Prima's post list could not be read.</Empty>}
       />
       {m.unmatched.length > 0 && (
@@ -332,7 +314,7 @@ export function PostsEditor() {
         </Card>
       )}
       {open && <PeopleInPost m={m} r={open} rows={rows} can={can} onClose={() => setPeople(null)} onChanged={reload} />}
-      {editing && s && <CustomPostForm m={m} s={s} rows={rows} post={editing.post} under={editing.under} onClose={() => setEditing(null)} onSaved={reload} />}
+      {editing && <CustomPostForm m={m} rows={rows} post={editing.post} under={editing.under} onClose={() => setEditing(null)} onSaved={reload} />}
       {placing && <PlaceOne m={m} who={placing} rows={rows} onClose={() => setPlacing(null)} onChanged={reload} />}
     </>
   );
@@ -373,11 +355,11 @@ function Ticks({ all, value, onChange, label }: { all: { id: string; name: strin
   );
 }
 
-export function DetailFields({ m, t, d, set }: { m: Map; t: Template | undefined; d: Detail; set: (d: Detail) => void }) {
+export function DetailFields({ m, t, d, set, fixedCompany }: { m: Map; t: Template | undefined; d: Detail; set: (d: Detail) => void; fixedCompany?: boolean }) {
   if (!t) return null;
   return (
     <>
-      {t.where === 'office' && (
+      {t.where === 'office' && !fixedCompany && (
         <Named label="Company they work for">
           <Select className="input" value={d.companyId} onChange={(e) => set({ ...d, companyId: e.target.value })} searchable>
             <option value="">Choose the company…</option>
@@ -466,6 +448,66 @@ export async function putIn(ids: string[], names: Record<string, string>, post: 
   return { done, waiting, failed };
 }
 
+/** For an added post: whether this person already holds its base post (and is in its company). */
+export function onBase(m: Map, c: CustomInfo, id: string): boolean {
+  const p = m.people.find((x) => x.id === id);
+  return !!p && p.postKey === c.basedOn && (!c.companyId || p.companyIds.includes(c.companyId));
+}
+
+/** The details a post change needs for this row: an added post's company is its own. */
+export const detailFor = (r: Row | undefined, d: Detail): Detail => (r?.custom?.companyId ? { ...d, companyId: r.custom.companyId } : d);
+
+/**
+ * Puts each person in a row's post. An added post (Fauzan's custom-posts-v1): the base post is set first for whoever
+ * does not hold it yet (with the added post's name as their job title), then they are put in the added post. A plain
+ * post: whoever is in an added post leaves it first (Prima would keep them on its list for when they return).
+ */
+export async function putInRow(m: Map, r: Row, ids: string[], names: Record<string, string>, d: Detail): Promise<{ done: number; waiting: number; failed: string[] }> {
+  const c = r.custom;
+  if (!c) {
+    const failed: string[] = [];
+    const go: string[] = [];
+    for (const id of ids) {
+      const was = m.people.find((x) => x.id === id)?.customId;
+      try {
+        if (was) await api.orgPostsAct('custom-hold', { id: was, userId: id, hold: false, reason: d.reason.trim() });
+        go.push(id);
+      } catch (e) {
+        failed.push(`${names[id] ?? id}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    const res = await putIn(go, names, r.tpl!, r.title, d);
+    return { ...res, failed: [...failed, ...res.failed] };
+  }
+  let done = 0;
+  let waiting = 0;
+  const failed: string[] = [];
+  for (const id of ids) {
+    const name = names[id] ?? id;
+    try {
+      if (!onBase(m, c, id)) {
+        const res = (await api.orgPostsAct('set', body(id, c.basedOn, r.label, detailFor(r, d)))) as { pending?: boolean } | null;
+        if (res && res.pending) {
+          waiting++;
+          failed.push(`${name}: ${c.basedOnLabel} waits for a second person to confirm. Put them in ${r.label} once it is confirmed.`);
+          continue;
+        }
+      }
+      await api.orgPostsAct('custom-hold', { id: c.id, userId: id, reason: d.reason.trim() });
+      done++;
+    } catch (e) {
+      failed.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return { done, waiting, failed };
+}
+
+/** Whether the details are complete for putting these people in the row's post (none needed when all hold the base post). */
+export function detailOkFor(m: Map, r: Row | undefined, t: Template | undefined, ids: string[], d: Detail): boolean {
+  if (r?.custom && ids.length && ids.every((id) => onBase(m, r.custom!, id))) return d.reason.trim().length >= 3;
+  return detailOk(t, detailFor(r, d));
+}
+
 function PeopleInPost({ m, r, rows, can, onClose, onChanged }: { m: Map; r: Row; rows: Row[]; can: boolean; onClose: () => void; onChanged: () => void }) {
   const act = useAction();
   const [q, setQ] = useState('');
@@ -509,7 +551,15 @@ function PeopleInPost({ m, r, rows, can, onClose, onChanged }: { m: Map; r: Row;
       {taking && (
         <div className="panel" style={{ padding: 12, marginTop: 8 }}>
           <p className="small">
-            Take <strong>{taking.name}</strong> out of {r.label}? They lose this post&apos;s access now and keep only their own record, clock, leave and claims.
+            {r.custom ? (
+              <>
+                Take <strong>{taking.name}</strong> out of {r.label}? They go back to {r.custom.basedOnLabel} and keep its access.
+              </>
+            ) : (
+              <>
+                Take <strong>{taking.name}</strong> out of {r.label}? They lose this post&apos;s access now and keep only their own record, clock, leave and claims.
+              </>
+            )}
           </p>
           <Named label="Reason">
             <input className="input" value={d.reason} maxLength={300} onChange={(e) => setD({ ...d, reason: e.target.value })} />
@@ -521,7 +571,8 @@ function PeopleInPost({ m, r, rows, can, onClose, onChanged }: { m: Map; r: Row;
               disabled={act.busy || d.reason.trim().length < 3}
               onClick={() =>
                 act.run(async () => {
-                  await api.orgPostsAct('clear', { userId: taking.id, reason: d.reason.trim() });
+                  if (r.custom) await api.orgPostsAct('custom-hold', { id: r.custom.id, userId: taking.id, hold: false, reason: d.reason.trim() });
+                  else await api.orgPostsAct('clear', { userId: taking.id, reason: d.reason.trim() });
                   setTaking(null);
                   onChanged();
                 }, `${taking.name} taken out of the post.`)
@@ -560,17 +611,18 @@ function PeopleInPost({ m, r, rows, can, onClose, onChanged }: { m: Map; r: Row;
             {!choices.length && <p className="muted small">Nobody matches.</p>}
           </div>
           {picked.length > 0 && <p className="small">{picked.length} ticked.</p>}
+          {r.custom && <p className="small muted">They need the post {r.custom.basedOnLabel}{r.custom.company ? ` in ${r.custom.company}` : ''}: whoever does not hold it yet is put in it first.</p>}
           <div className="form-grid">
-            <DetailFields m={m} t={t} d={d} set={setD} />
+            <DetailFields m={m} t={t} d={d} set={setD} fixedCompany={!!r.custom?.companyId} />
           </div>
           <button
             type="button"
             className="btn btn-primary"
             style={{ marginTop: 10 }}
-            disabled={!picked.length || !detailOk(t, d) || act.busy}
+            disabled={!picked.length || !detailOkFor(m, r, t, picked, d) || act.busy}
             onClick={() =>
               act.run(async () => {
-                const res = await putIn(picked, names, r.tpl!, r.title, d);
+                const res = await putInRow(m, r, picked, names, d);
                 setOut(res.failed);
                 setPicked([]);
                 onChanged();
@@ -610,8 +662,6 @@ function PeopleInPost({ m, r, rows, can, onClose, onChanged }: { m: Map; r: Row;
     </Drawer>
   );
 }
-
-const NL = String.fromCharCode(10);
 
 /** Prima's own posts: HR adds its own job description lines and sets the planned number (staff-posts-v1). */
 function AmendPrimaPost({ r, onChanged }: { r: Row; onChanged: () => void }) {
@@ -699,13 +749,13 @@ function PlaceOne({ m, who, rows, onClose, onChanged }: { m: Map; who: { id: str
                 .filter((x) => x.tpl && !x.why)
                 .map((x) => (
                   <option key={x.key} value={x.key}>
-                    {`${'  '.repeat(Math.min(x.depth, 6))}${x.label}${x.custom ? ' (added here)' : ''}`}
+                    {`${'  '.repeat(Math.min(x.depth, 6))}${x.label}${x.custom ? ' (added post)' : ''}`}
                   </option>
                 ))}
             </Select>
           </Named>
           <div className="form-grid">
-            <DetailFields m={m} t={t} d={d} set={setD} />
+            <DetailFields m={m} t={t} d={d} set={setD} fixedCompany={!!r?.custom?.companyId} />
           </div>
           <p className="small muted">They get this post&apos;s access straight away.</p>
           <ErrorNotice error={act.error} />
@@ -713,10 +763,10 @@ function PlaceOne({ m, who, rows, onClose, onChanged }: { m: Map; who: { id: str
             <button
               type="button"
               className="btn btn-primary"
-              disabled={!r || !detailOk(t, d) || act.busy}
+              disabled={!r || !detailOkFor(m, r, t, [who.id], d) || act.busy}
               onClick={() =>
                 act.run(async () => {
-                  const res = await putIn([who.id], { [who.id]: who.name }, r!.tpl!, r!.title, d);
+                  const res = await putInRow(m, r!, [who.id], { [who.id]: who.name }, d);
                   if (res.failed.length) throw new Error(res.failed[0]);
                   onChanged();
                   onClose();
@@ -735,59 +785,81 @@ function PlaceOne({ m, who, rows, onClose, onChanged }: { m: Map; who: { id: str
   );
 }
 
-function CustomPostForm({ m, s, rows, post, under, onClose, onSaved }: { m: Map; s: Structure; rows: Row[]; post: PositionRow | null; under?: string; onClose: () => void; onSaved: () => void }) {
+function CustomPostForm({ m, rows, post, under, onClose, onSaved }: { m: Map; rows: Row[]; post: Row | null; under?: string; onClose: () => void; onSaved: () => void }) {
   const act = useAction();
-  const [title, setTitle] = useState(post?.title ?? '');
-  const [like, setLike] = useState(post ? tag(post, 'prima') : rows.find((r) => r.key === under)?.tpl ?? '');
-  const [boss, setBoss] = useState(post ? tag(post, 'under') : under ?? '');
-  const [plan, setPlan] = useState(post?.headcount != null ? String(post.headcount) : '');
-  const [duties, setDuties] = useState(post?.duties ?? '');
-  const self = post ? `custom:${post.id}` : '';
-  const clash = rows.some((r) => r.key !== self && r.label.trim().toLowerCase() === title.trim().toLowerCase());
-  const ok = title.trim().length >= 2 && !!like && !!boss && !clash && (plan.trim() === '' || Number.isFinite(Number(plan)));
-  const unit = s.units.find((u) => !u.parent_id && !u.hidden) ?? s.units[0];
-  const holders = post ? rows.find((r) => r.key === self)?.holders ?? [] : [];
+  const c = post?.custom ?? null;
+  const [label, setLabel] = useState(post?.label ?? '');
+  const [like, setLike] = useState(c?.basedOn ?? rows.find((r) => r.key === under)?.tpl ?? '');
+  const [companyId, setCompanyId] = useState(c?.companyId ?? '');
+  const [unit, setUnit] = useState(c && post ? post.unit.split(' · ')[0] : '');
+  const [boss, setBoss] = useState(c?.reportsToKey ?? under ?? '');
+  const [duties, setDuties] = useState(post?.duties.join(NL) ?? '');
+  const [reason, setReason] = useState(c ? '' : 'Added on Staff posts');
+  const base = m.customs.bases.find((b) => b.key === like);
+  const office = !!base?.office;
+  const held = (post?.holders.length ?? 0) > 0;
+  const lines = duties
+    .split(NL)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const name = label.trim().toLowerCase();
+  // Prima refuses the name of one of its own posts, and the name of another added post in the same company.
+  const clash = rows.some((r) => r.key !== post?.key && r.label.trim().toLowerCase() === name && (!r.custom || (r.custom.companyId ?? '') === (office ? companyId : '')));
+  const dutiesOk = lines.length >= 1 && lines.length <= 12 && lines.every((x) => x.length <= 200);
+  const ok = label.trim().length >= 2 && label.trim().length <= 80 && !!base && !!boss && !clash && dutiesOk && reason.trim().length >= 3 && (!office || !!companyId);
   const save = () =>
     act.run(async () => {
-      const headcount = plan.trim() === '' ? null : Math.max(0, Math.min(999, Math.round(Number(plan))));
-      const aliases = [`prima:${like}`, `under:${boss}`];
-      const changedShape = post && (tag(post, 'prima') !== like || tag(post, 'under') !== boss);
-      if (post && !changedShape) await structure.updatePosition(post.id, { title: title.trim(), headcount, duties: duties.trim() || null });
-      else {
-        if (!unit) throw new Error('The office has no unit to keep the post in. Open Prima from the office and try again.');
-        await structure.addPosition({ title: title.trim(), unit_id: unit.id, reports_to_id: null, headcount, duties: duties.trim() || null, aliases });
-        if (post) await structure.removePosition(post.id, true);
-      }
-      // The people in it carry the post's name as their job title (and the access of the post it works like).
-      if (post && holders.length && (post.title !== title.trim() || tag(post, 'prima') !== like)) {
-        const res = await putIn(holders.map((h) => h.id), Object.fromEntries(holders.map((h) => [h.id, h.name])), like, title.trim(), { ...noDetail, reason: `Post renamed to ${title.trim()}` });
-        if (res.failed.length) throw new Error(`Saved, but some people were not moved: ${res.failed.join('; ')}`);
-      }
+      await api.orgPostsAct('custom', {
+        id: c?.id,
+        label: label.trim(),
+        basedOn: like,
+        companyId: office ? companyId : null,
+        unit: unit.trim(),
+        reportsTo: boss,
+        duties: lines,
+        reason: reason.trim(),
+      });
       onSaved();
       onClose();
     }, post ? 'Post saved.' : 'Post added. Now put people in it.');
   return (
-    <Drawer title={post ? `Edit post: ${post.title}` : 'Add a post'} sub="A post Prima does not have, with its own name" onClose={onClose}>
+    <Drawer title={post ? `Edit post: ${post.label}` : 'Add a post'} sub="A post Prima does not have, on the access of an existing post" onClose={onClose}>
       <div className="form-grid">
         <Named label="Post name">
-          <input className="input" value={title} maxLength={160} onChange={(e) => setTitle(e.target.value)} placeholder="For example: Payroll Executive" autoFocus />
+          <input className="input" value={label} maxLength={80} onChange={(e) => setLabel(e.target.value)} placeholder="For example: Payroll Executive" autoFocus />
         </Named>
         {clash && <p className="small" style={{ color: 'var(--crit)' }}>There is already a post with this name: open it instead.</p>}
-        <Named label="Works like (the access it gives)">
-          <Select className="input" value={like} onChange={(e) => setLike(e.target.value)} searchable>
-            <option value="">Choose the Prima post whose access it carries…</option>
-            {m.templates.map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.label}
+        <Named label="Uses the access of">
+          <Select className="input" value={like} onChange={(e) => setLike(e.target.value)} searchable disabled={held}>
+            <option value="">Choose the existing post whose access it uses…</option>
+            {m.customs.bases.map((b) => (
+              <option key={b.key} value={b.key}>
+                {b.label}
               </option>
             ))}
           </Select>
         </Named>
-        <Named label="Sits under (reports to)">
+        {office && (
+          <Named label="Company">
+            <Select className="input" value={companyId} onChange={(e) => setCompanyId(e.target.value)} searchable disabled={held}>
+              <option value="">Choose the company…</option>
+              {m.companies.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </Select>
+          </Named>
+        )}
+        {held && <p className="small muted">Take the people out of the post to change whose access it uses or its company.</p>}
+        <Named label="Department or unit (optional)">
+          <input className="input" value={unit} maxLength={80} onChange={(e) => setUnit(e.target.value)} placeholder="Empty: the department of the post whose access it uses" />
+        </Named>
+        <Named label="Reports to">
           <Select className="input" value={boss} onChange={(e) => setBoss(e.target.value)} searchable>
             <option value="">Choose the post above…</option>
             {rows
-              .filter((r) => r.key !== self)
+              .filter((r) => r.key !== post?.key)
               .map((r) => (
                 <option key={r.key} value={r.key}>
                   {`${'  '.repeat(Math.min(r.depth, 6))}${r.label}`}
@@ -795,14 +867,15 @@ function CustomPostForm({ m, s, rows, post, under, onClose, onSaved }: { m: Map;
               ))}
           </Select>
         </Named>
-        <Named label="Planned number of people (optional)">
-          <input className="input" inputMode="numeric" value={plan} onChange={(e) => setPlan(e.target.value.replace(/[^0-9]/g, ''))} placeholder="For example: 2" />
+        <Named label="Duties (one line each, 1 to 12)">
+          <textarea className="input" rows={4} value={duties} maxLength={2600} onChange={(e) => setDuties(e.target.value)} placeholder="What this post does, one line each" />
         </Named>
-        <Named label="Duties (optional)">
-          <textarea className="input" rows={4} value={duties} maxLength={4000} onChange={(e) => setDuties(e.target.value)} placeholder="What this post does, one line each" />
+        {!dutiesOk && duties.trim() !== '' && <p className="small" style={{ color: 'var(--crit)' }}>Write 1 to 12 duties, each up to 200 characters.</p>}
+        <Named label="Reason (kept in the post history)">
+          <input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
         </Named>
       </div>
-      <p className="small muted">People put in this post get the access of the post it works like, with this name as their job title.</p>
+      <p className="small muted">People in this post keep exactly the access of the post it uses, with this name as their post. It gives no new permission.</p>
       <ErrorNotice error={act.error} />
       <div className="row" style={{ gap: 8, marginTop: 12 }}>
         <button type="button" className="btn btn-primary" disabled={!ok || act.busy} onClick={save}>

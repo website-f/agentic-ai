@@ -226,6 +226,9 @@ class StaffRecord:
     # P179p: the Prima post the account holds (core staff-posts.ts postOf), from a newer Prima;
     # None: no post (or an older Prima). The office role follows it (prima/post_roles.py).
     post: str | None = None
+    # P181c: the added post (Fauzan's custom-posts-v1, an id "cp-...") the account is in today,
+    # from a newer Prima; None: none (or an older Prima). Its office role follows it.
+    custom_post: str | None = None
 
 
 @dataclass(frozen=True)
@@ -302,8 +305,56 @@ async def staff() -> list[StaffRecord]:
             ops_tier=(str(r["opsTier"])[:40] if r.get("opsTier") else None),
             closed=bool(r.get("closed")),
             post=(str(r["post"])[:60] if isinstance(r.get("post"), str) and r["post"] else None),
+            custom_post=(
+                str(r["customPost"])[:60]
+                if isinstance(r.get("customPost"), str) and r["customPost"]
+                else None
+            ),
         )
         for r in (rows if isinstance(rows, list) else [])
+        if isinstance(r, dict) and r.get("id")
+    ]
+
+
+@dataclass(frozen=True)
+class PostCustom:
+    """P181c: a post added on Staff posts (Fauzan's module custom-posts-v1, prima.post_customs):
+    its own name on the access of an existing post (based_on), the post it reports to, its company
+    (a company office post) and who is in it. An ended one is kept by Prima with ended set."""
+
+    id: str
+    label: str
+    based_on: str
+    reports_to: str
+    company_id: str | None = None
+    unit: str = ""
+    holder_ids: tuple[str, ...] = ()
+    ended: bool = False
+
+
+async def post_customs() -> list[PostCustom] | None:
+    """Every added post (the office's own signed call). None when Prima cannot say (an older
+    Prima without the feed); empty when the module is not installed there."""
+    ans = await _send("GET", "/api/office/post-customs", "", "system", b"", "")
+    if ans.status == 404:
+        return None
+    if ans.status != 200:
+        raise PrimaError(503, Msg("Prima is not answering right now. Try again in a minute."))
+    data = ans.json()
+    if not isinstance(data, dict) or not data.get("installed"):
+        return None if not isinstance(data, dict) else []
+    return [
+        PostCustom(
+            id=str(r["id"])[:60],
+            label=" ".join(str(r.get("label") or "").split())[:80],
+            based_on=str(r.get("basedOn") or "")[:60],
+            reports_to=str(r.get("reportsTo") or "")[:60],
+            company_id=(str(r["companyId"])[:80] if r.get("companyId") else None),
+            unit=str(r.get("unit") or "")[:80],
+            holder_ids=tuple(str(h)[:120] for h in (r.get("holderIds") or []) if h),
+            ended=bool(r.get("endedAt")),
+        )
+        for r in (data.get("customs") or [])
         if isinstance(r, dict) and r.get("id")
     ]
 

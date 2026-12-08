@@ -29,7 +29,8 @@ Change the role and everyone who follows it has the change from their next click
 Every change is audited; IT support's are held for approval (org/held.py: /api/org and
 /api/members are held areas).
 
-P179p, roles are Prima posts (prima/post_roles.py): one custom role per Prima post (prima_post).
+P179p, roles are Prima posts (prima/post_roles.py): one custom role per Prima post (prima_post),
+and (P181c) one per post added on Staff posts, which are Fauzan's (prima.post_customs, "cp-...").
 - GET    /api/org/post-roles                  every post with its role, the Prima screens the post
                                                opens and who is in it (same readers as above)
 A post role is changed with PUT above (its name stays the post's; the post cannot be changed);
@@ -54,8 +55,8 @@ from ...core.security import (
     member_effective,
     role_permissions,
 )
-from ...models import CustomRole, Membership, User, Workspace
-from ...prima import autolink, modules, post_roles
+from ...models import Branch, CustomRole, Membership, User, Workspace
+from ...prima import autolink, client, modules, post_roles
 from ...services import audit, events
 from ..deps import Principal, api_error, current_principal, require
 from ..schemas import (
@@ -305,9 +306,10 @@ async def list_post_roles(
     """Every Prima post with its office role (made when missing), the Prima screens the post
     opens by Prima's own menu rule, and the people in it."""
     ws = principal.workspace_id
-    roles = await post_roles.ensure(db, ws)
+    upstream = await post_roles.read_upstream()
+    roles = await post_roles.ensure(db, ws, upstream)
     await db.commit()
-    customs = await post_roles.custom_posts(db, ws)
+    customs = await post_roles.custom_posts(db, ws, upstream)
     settings = await _ws_settings(db, ws)
     ids = [r.id for r in roles.values()]
     people: dict[str, list[PostHolder]] = {}
@@ -325,6 +327,17 @@ async def list_post_roles(
         for rid, uid, name in rows.all():
             people.setdefault(rid, []).append(PostHolder(id=uid, name=name))
     table = post_roles.posts()
+    # P181c: a Prima added post for one company shows that company (the office's branch name).
+    cmap = client.company_map(await db.get(Workspace, ws))
+    names = {
+        b.id: b.name
+        for b in (
+            await db.scalars(
+                select(Branch).where(Branch.workspace_id == ws, Branch.id.in_(list(cmap)))
+            )
+        ).all()
+    }
+    company_name = {pid: names[bid] for bid, pid in cmap.items() if bid in names}
     out: list[PostRoleOut] = []
     for key, p in table.items():
         r = roles.get(key)
@@ -351,7 +364,14 @@ async def list_post_roles(
                 key=c.key,
                 label={"en": c.title, "ms": c.title},
                 group="added",
-                unit=str(like["unit"]) if like else "",
+                unit=" · ".join(
+                    x
+                    for x in (
+                        c.unit or (str(like["unit"]) if like else ""),
+                        company_name.get(c.company_id or "", c.company_id or ""),
+                    )
+                    if x
+                ),
                 works_like=c.like,
                 under=c.under or None,
                 role=_out(r, settings, len(people.get(r.id, []))),

@@ -10,6 +10,13 @@
     docker compose exec -e AGENTIC_OLD_MASTER_KEY=... api python -m agentic.admin rotate-master-key
     docker compose exec api python -m agentic.admin rotate-master-key --from-dev
     docker compose exec api python -m agentic.admin memory-backfill [--days 90]
+    docker compose exec api python -m agentic.admin custom-posts-to-prima [--apply] [--actor ID]
+
+custom-posts-to-prima (P181c) moves the posts added on Staff posts that the office kept itself
+(P178) to Prima's own added posts (Fauzan's custom-posts-v1), with their people and their office
+role: prima/custom_posts_move.py. Dry run by default (a table of what it would add, take and
+skip); --apply does it through Prima's API as Prima's CEO record (or --actor, a Prima account of
+the Chief of Staff, the Deputy or the CEO). Run again any time: what is done is skipped.
 
 memory-backfill (P180m) writes task episodes for tasks finished in the last N days and builds
 entity pages from the facts, so the memory core is useful from day one. No model calls.
@@ -341,6 +348,36 @@ async def memory_backfill(days: int) -> None:
     print(f"{made} task episode(s) written, {pages} entity page(s) written or updated.")
 
 
+async def custom_posts_to_prima(apply: bool, actor: str | None, workspace: str | None) -> None:
+    """P181c: the office's own added posts become Prima's (prima/custom_posts_move.py)."""
+    from .core.config import settings
+    from .prima import custom_posts_move, mirror
+
+    async with SessionLocal() as db:
+        spaces = (await db.scalars(select(Workspace).order_by(Workspace.created_at))).all()
+        pick = workspace or settings.prima_workspace
+        if pick:
+            spaces = [w for w in spaces if pick in (w.slug, w.id)]
+        if not spaces:
+            sys.exit(f"No workspace {pick}." if pick else "No workspace yet.")
+        if len(spaces) > 1:
+            names = ", ".join(w.slug for w in spaces)
+            sys.exit(f"More than one workspace ({names}): pick one with --workspace <slug>.")
+        ws = spaces[0]
+        await db.commit()
+        try:
+            res = await custom_posts_move.run(db, ws.id, apply=apply, actor=actor)
+        except custom_posts_move.MoveError as e:
+            sys.exit(str(e))
+    print(res.table())
+    print(res.summary())
+    if apply and any(ln.done for ln in res.lines):
+        await mirror.tick_one(ws.id)  # the office roles follow now, not at the next run
+        print("The office roles follow Prima's added posts now (mirror run).")
+    elif not apply:
+        print("Nothing changed. Run again with --apply to do it.")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="python -m agentic.admin")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -361,6 +398,10 @@ def main() -> None:
     st.add_argument("--fail", action="store_true", help="mark them failed so they can be retried")
     mb = sub.add_parser("memory-backfill")
     mb.add_argument("--days", type=int, default=90, help="tasks finished in the last N days")
+    cp = sub.add_parser("custom-posts-to-prima")
+    cp.add_argument("--apply", action="store_true", help="do it (default: a dry run)")
+    cp.add_argument("--actor", default=None, help="the Prima account to act as (default: CEO)")
+    cp.add_argument("--workspace", default=None, help="slug, when there is more than one")
     rk = sub.add_parser("rotate-master-key")
     rk.add_argument("--from-dev", action="store_true", help="the old key is a dev install's")
     a = ap.parse_args()
@@ -381,6 +422,8 @@ def main() -> None:
                 await make_auditor(a.email, a.password, a.name, a.workspace)
             elif a.cmd == "memory-backfill":
                 await memory_backfill(a.days)
+            elif a.cmd == "custom-posts-to-prima":
+                await custom_posts_to_prima(a.apply, a.actor, a.workspace)
             elif a.cmd == "rotate-master-key":
                 await rotate_master_key(a.from_dev)
             else:

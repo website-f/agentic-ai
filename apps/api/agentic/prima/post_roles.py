@@ -8,9 +8,19 @@ actually posts, so make it sync across Prima and Agentic."
 A Prima post (core staff-posts.ts POSTS, 52 of them; the job fields on a Prima account) is the
 role a person has. The office keeps one custom role (models.CustomRole, P159) per post, marked
 with `prima_post`: its base office level (DEFAULT_BASE, editable), the office permissions given or
-taken on top, and the Prima screens hidden or added. Posts added on Staff posts (an office org
-position with the aliases `prima:<post it works like>` and `under:<post>`) get one too, keyed
-`custom:<position id>`, based like the post they work like.
+taken on top, and the Prima screens hidden or added.
+
+Posts added on Staff posts (P181c, Fitri 9 Dec 2026: "move to Fauzan's custom posts") are
+Fauzan's: rows of prima.post_customs (module custom-posts-v1), an own name on the access of an
+existing post, made and filled through Prima's own API. Each gets a role too, keyed by its Prima
+id ("cp-..."), based like the post whose access it uses; a person is in one when Prima says so
+(client.StaffRecord.custom_post).
+
+The office's earlier added posts (P178: an office org position with the aliases
+`prima:<post it works like>` and `under:<post>`, holders = people in that post whose job title is
+its name; role key `custom:<position id>`) are retired: nothing writes them any more and they are
+kept for rollback. Until `python -m agentic.admin custom-posts-to-prima --apply` moves one to
+Prima (and marks it `upstream:<cp id>`), it still counts, so nobody's role changes in between.
 
 - ensure(): makes the missing post roles and keeps their names in step with Prima's labels. It
   never changes what someone edited (base level, permissions, Prima screens). Run on every
@@ -18,7 +28,8 @@ position with the aliases `prima:<post it works like>` and `under:<post>`) get o
 - The mirror puts each member whose Prima account holds a post into that post's role (a lower
   level is held for the owner, as every downgrade is); a post taken away drops the role.
 - The office proxy (api/routers/prima.py) runs the mirror for the workspace a moment after a
-  post is set or cleared in Prima (sync_soon), so the office role follows within seconds.
+  post is set or cleared in Prima, or an added post changes (sync_soon), so the office role
+  follows within seconds.
 """
 
 from __future__ import annotations
@@ -32,12 +43,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models import CustomRole, Membership
 from ..org.structure_models import OrgPosition
-from . import screen_access
+from . import client, screen_access
 
 log = logging.getLogger(__name__)
 
 ACTOR = "system:prima-posts"
-CUSTOM_PREFIX = "custom:"
+CUSTOM_PREFIX = "custom:"  # P178's office-made added posts (retired, until moved to Prima)
+UPSTREAM_PREFIX = "cp-"  # Fauzan's added posts (prima.post_customs ids)
+MOVED_TAG = "upstream"  # an office added post moved to Prima: alias "upstream:<cp id>"
 NAME_MAX = 80
 
 # The office level each post starts with (Fitri can change it per post afterwards).
@@ -95,16 +108,20 @@ def views_of(post: str) -> list[str]:
 
 @dataclass(frozen=True)
 class CustomPost:
-    """A post added on Staff posts (an office org position), working like a Prima post."""
+    """A post added on Staff posts, working like (on the access of) a Prima post: Fauzan's
+    (upstream, a prima.post_customs row) or, until it is moved there, one the office kept."""
 
     id: str
     title: str
     like: str  # the Prima post whose access it carries
     under: str  # the post it reports to
+    upstream: bool = False
+    company_id: str | None = None
+    unit: str = ""
 
     @property
     def key(self) -> str:
-        return f"{CUSTOM_PREFIX}{self.id}"
+        return self.id if self.upstream else f"{CUSTOM_PREFIX}{self.id}"
 
 
 def _tag(aliases: object, k: str) -> str:
@@ -114,25 +131,89 @@ def _tag(aliases: object, k: str) -> str:
     return ""
 
 
-async def custom_posts(db: AsyncSession, ws_id: str) -> list[CustomPost]:
-    rows = (await db.scalars(select(OrgPosition).where(OrgPosition.workspace_id == ws_id))).all()
+def moved_ids(aliases: object) -> list[str]:
+    """The Prima added posts an office added post was moved to (one per company)."""
     out = []
-    for p in rows:
-        like = _tag(p.aliases, "prima")
-        if like:
-            out.append(CustomPost(p.id, p.title, like, _tag(p.aliases, "under")))
+    for a in aliases if isinstance(aliases, list) else []:
+        if isinstance(a, str) and a.startswith(f"{MOVED_TAG}:"):
+            out.append(a[len(MOVED_TAG) + 1 :])
+    return out
+
+
+def name_key(title: str) -> str:
+    """A post name as Prima compares it (80 characters, spaces tidied, any case)."""
+    return " ".join((title or "").split())[:NAME_MAX].strip().lower()
+
+
+async def legacy_positions(db: AsyncSession, ws_id: str) -> list[OrgPosition]:
+    """The office's own added posts (P178), moved to Prima or not."""
+    rows = (await db.scalars(select(OrgPosition).where(OrgPosition.workspace_id == ws_id))).all()
+    return [p for p in rows if _tag(p.aliases, "prima")]
+
+
+async def legacy_posts(db: AsyncSession, ws_id: str) -> list[CustomPost]:
+    """The office's own added posts not moved to Prima yet: they still count."""
+    out = [
+        CustomPost(p.id, p.title, _tag(p.aliases, "prima"), _tag(p.aliases, "under"))
+        for p in await legacy_positions(db, ws_id)
+        if not moved_ids(p.aliases)
+    ]
     return sorted(out, key=lambda c: (c.title.lower(), c.id))
+
+
+def upstream_posts(customs: list[client.PostCustom] | None) -> list[CustomPost]:
+    """Prima's added posts in use (an ended one is kept by Prima but counts no more)."""
+    out = [
+        CustomPost(
+            c.id,
+            c.label,
+            c.based_on,
+            c.reports_to,
+            upstream=True,
+            company_id=c.company_id,
+            unit=c.unit,
+        )
+        for c in customs or []
+        if not c.ended and c.id.startswith(UPSTREAM_PREFIX)
+    ]
+    return sorted(out, key=lambda c: (c.title.lower(), c.company_id or "", c.id))
+
+
+async def read_upstream() -> list[client.PostCustom] | None:
+    """Prima's added posts, or None when Prima cannot say (not set up, older, not answering)."""
+    if not client.enabled():
+        return None
+    try:
+        return await client.post_customs()
+    except client.PrimaError:
+        log.warning("prima posts: could not read Prima's added posts")
+        return None
+
+
+async def custom_posts(
+    db: AsyncSession, ws_id: str, upstream: list[client.PostCustom] | None = None
+) -> list[CustomPost]:
+    """Every added post that counts: the office's not yet moved, then Prima's. A Prima added post
+    with the name and base of an office one not moved yet is that one's copy (the move is under
+    way): it waits, so the office one's role stays until the move is done."""
+    legacy = await legacy_posts(db, ws_id)
+    twins = {(c.like, name_key(c.title)) for c in legacy}
+    ups = [c for c in upstream_posts(upstream) if (c.like, name_key(c.title)) not in twins]
+    return legacy + ups
 
 
 def custom_post_of(
     customs: list[CustomPost], post: str | None, title: str | None
 ) -> CustomPost | None:
-    """The added post a Prima account is in: its Prima post is the one the added post works like
-    and its job title is the added post's name (PostsEditor puts people in that way)."""
+    """The office added post (not moved yet) a Prima account is in: its Prima post is the one the
+    added post works like and its job title is the added post's name (P178 put people in so)."""
     if not post or not title:
         return None
     t = title.strip().lower()
-    return next((c for c in customs if c.like == post and c.title.strip().lower() == t), None)
+    return next(
+        (c for c in customs if not c.upstream and c.like == post and c.title.strip().lower() == t),
+        None,
+    )
 
 
 def _label(post: str) -> str:
@@ -140,14 +221,18 @@ def _label(post: str) -> str:
     return str(p["label"]["en"]) if p else post
 
 
-async def ensure(db: AsyncSession, ws_id: str) -> dict[str, CustomRole]:
+async def ensure(
+    db: AsyncSession, ws_id: str, upstream: list[client.PostCustom] | None = None
+) -> dict[str, CustomRole]:
     """One custom role per Prima post (and per added post), made when missing, named as the post
     (a name already taken by another role gets " (post)"), renamed when the post is. What
-    someone edited is kept. An added post deleted on Staff posts: its role goes once nobody
-    follows it. Flushes; the caller commits. Returns post key -> role."""
+    someone edited is kept. An added post deleted or ended on Staff posts: its role goes once
+    nobody follows it (a Prima one only when Prima said which it has: `upstream` not None).
+    Flushes; the caller commits. Returns post key -> role."""
     want: dict[str, tuple[str, str]] = {k: (_label(k), base_for(k)) for k in posts()}
-    for c in await custom_posts(db, ws_id):
+    for c in await custom_posts(db, ws_id, upstream):
         want[c.key] = (c.title.strip() or c.key, base_for(c.like))
+    live_upstream = {c.id for c in upstream_posts(upstream)}
     roles = list(
         (await db.scalars(select(CustomRole).where(CustomRole.workspace_id == ws_id))).all()
     )
@@ -195,8 +280,17 @@ async def ensure(db: AsyncSession, ws_id: str) -> dict[str, CustomRole]:
             names.pop(r.name.lower(), None)
             r.name = name
             names[name.lower()] = r
-    # Added posts deleted on Staff posts: their roles go once nobody follows them.
-    gone = [r for k, r in by_post.items() if k not in want and k.startswith(CUSTOM_PREFIX)]
+    # Added posts deleted or ended on Staff posts: their roles go once nobody follows them. A
+    # Prima one waiting for its office twin to be moved (custom_posts) stays.
+    gone = [
+        r
+        for k, r in by_post.items()
+        if k not in want
+        and (
+            k.startswith(CUSTOM_PREFIX)
+            or (upstream is not None and k.startswith(UPSTREAM_PREFIX) and k not in live_upstream)
+        )
+    ]
     if gone:
         counts = dict(
             (
@@ -224,13 +318,18 @@ def role_for(
     customs: list[CustomPost],
     post: str | None,
     title: str | None,
+    custom_post: str | None = None,
 ) -> tuple[str, CustomRole] | None:
-    """(post key, role) for a Prima account's post and job title, or None (no post)."""
+    """(post key, role) for a Prima account's post, job title and Prima added post, or None (no
+    post). An office added post not moved yet comes first (nobody changes role during the move),
+    then the Prima added post they are in, then their post."""
     if not post:
         return None
     c = custom_post_of(customs, post, title)
     if c is not None and c.key in roles:
         return c.key, roles[c.key]
+    if custom_post and custom_post in roles:
+        return custom_post, roles[custom_post]
     r = roles.get(post)
     return (post, r) if r is not None else None
 

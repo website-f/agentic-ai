@@ -854,7 +854,6 @@
   "? They lose this post's access now and keep only their own record, clock, leave and claims.",
   "A money post may need a second person to confirm: it then waits on the Integrity screen.",
   "Approves or decides:",
-  "Choose the Prima post whose access it carries…",
   "Choose the post above…",
   "Edit this post",
   "For example: 2",
@@ -865,14 +864,12 @@
   "Open a post",
   "Open the post and press",
   "People in this post (",
-  "People put in this post get the access of the post it works like, with this name as their job title.",
   "People with no post",
   "Prima's post list could not be read.",
   "Put in the post",
   "Put people in",
   "Search a name, job title or post",
   "Setting posts is not switched on in this Prima yet (module staff-posts-v1). Ask IT.",
-  "Take",
   "The post itself and its access are Prima's. You can add your own duty lines and set how many people are planned.",
   "There is already a post with this name: open it instead.",
   "They get this post's access straight away.",
@@ -882,9 +879,7 @@
   "What this post does, one line each",
   "Wrong person?",
   "You can see the posts. The Chief of Staff, the Deputy Chief of Staff or the CEO puts people in them.",
-  "and choose",
-  "out of",
-  "with its own name, the Prima post whose access it carries, and the post it sits under."
+  "and choose"
  ],
  "apps/web/src/views/Purchasing.tsx": [
   "A purchase needs quotes from approved suppliers, so add them first.",
@@ -1113,7 +1108,6 @@
  "apps/web/src/views/office/OfficeAccess.tsx": [
   "As",
   "Make",
-  "Take",
   "off running the office?"
  ],
  "apps/web/src/views/office/Organization.tsx": [

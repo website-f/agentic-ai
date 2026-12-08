@@ -40,7 +40,11 @@ from .ms_p179 import MS_P179
 from .ms_p179p import MS_P179P
 from .ms_p180a import MS_P180A
 from .ms_p180m import MS_P180M
+<<<<<<< HEAD
 from .ms_p181m import MS_P181M
+=======
+from .ms_p181c import MS_P181C
+>>>>>>> p181c
 
 # P177a: merged here, not in ms.py (kept out of that big shared file on purpose).
 MS.update({k: v for k, v in MS_P177A.items() if k not in MS})
@@ -52,8 +56,13 @@ MS.update({k: v for k, v in MS_P179P.items() if k not in MS})
 MS.update({k: v for k, v in MS_P180M.items() if k not in MS})
 # P180a: the bug check.
 MS.update({k: v for k, v in MS_P180A.items() if k not in MS})
+<<<<<<< HEAD
 # P181m: shared past tasks, lesson drafts, the memory map.
 MS.update({k: v for k, v in MS_P181M.items() if k not in MS})
+=======
+# P181c: added posts are Fauzan's (Prima's custom-posts-v1).
+MS.update({k: v for k, v in MS_P181C.items() if k not in MS})
+>>>>>>> p181c
 
 LANGS: tuple[str, ...] = ("en", "ms")
 DEFAULT = "en"

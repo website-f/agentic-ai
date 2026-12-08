@@ -257,6 +257,8 @@ class PrimaNow:
     staff: list[client.StaffRecord]
     heads: dict[str, list[str]]
     people: list[client.StaffPerson]
+    # P181c: Prima's added posts (custom-posts-v1); None when Prima could not say.
+    customs: list[client.PostCustom] | None = None
 
 
 async def read_prima() -> PrimaNow:
@@ -268,7 +270,9 @@ async def read_prima() -> PrimaNow:
     staff = [r for r in await client.staff() if r.role in MIRRORED_ROLES]
     top = await client.top_record()
     heads = await _chart_heads(top.id) if top else {}
-    return PrimaNow(companies, staff, heads, await client.people())
+    return PrimaNow(
+        companies, staff, heads, await client.people(), await post_roles.read_upstream()
+    )
 
 
 async def run(
@@ -322,8 +326,8 @@ async def run(
             branches[have[0]].name = c.name[:120]
 
     # P179p: a role per Prima post (made when missing; edits kept).
-    post_role_map = await post_roles.ensure(db, ws_id)
-    customs = await post_roles.custom_posts(db, ws_id)
+    post_role_map = await post_roles.ensure(db, ws_id, prima.customs)
+    customs = await post_roles.custom_posts(db, ws_id, prima.customs)
     post_role_ids = {r.id for r in post_role_map.values()}
 
     # People.
@@ -365,7 +369,7 @@ async def run(
             m = by_oid.get(r.entra_oid)
         home = next((office_of[c][0] for c in r.company_ids if office_of.get(c)), None)
         want = derive(r, heads.get(r.id, []))
-        follows = post_roles.role_for(post_role_map, customs, r.post, r.title)
+        follows = post_roles.role_for(post_role_map, customs, r.post, r.title, r.custom_post)
         if m is None:
             if r.closed or r.top:
                 continue  # closed, or the top record (owners open Prima as it)

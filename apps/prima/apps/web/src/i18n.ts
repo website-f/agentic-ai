@@ -15406,6 +15406,26 @@ const ROWS: Row[] = [
     'Sudah ada senarai ini dalam Excel atau CSV? Muat naik: Prima menyemak dan memadankan setiap baris sebelum menyimpan.',
     null,
   ],
+  // P181c: added posts are Fauzan's (custom-posts-v1) on Staff posts and Change post
+  [': whoever does not hold it yet is put in it first.', ': sesiapa yang belum memegangnya diletakkan dalamnya dahulu.', null],
+  ['? They go back to', '? Mereka kembali ke', null],
+  ['and keep its access.', 'dan kekal dengan aksesnya.', null],
+  ['Added post', 'Jawatan tambahan', null],
+  ['Adding posts is not switched on in this Prima yet (module custom-posts-v1). Ask IT.', 'Penambahan jawatan belum dihidupkan dalam Prima ini (modul custom-posts-v1). Hubungi IT.', null],
+  ['Choose the existing post whose access it uses…', 'Pilih jawatan sedia ada yang aksesnya digunakan…', null],
+  [
+    'People in this post keep exactly the access of the post it uses, with this name as their post. It gives no new permission.',
+    'Orang dalam jawatan ini kekal dengan akses tepat jawatan yang digunakannya, dengan nama ini sebagai jawatan mereka. Ia tidak memberi kebenaran baharu.',
+    null,
+  ],
+  ['Take the people out of the post to change whose access it uses or its company.', 'Keluarkan orang daripada jawatan itu untuk menukar akses yang digunakannya atau syarikatnya.', null],
+  ['They need the post', 'Mereka perlukan jawatan', null],
+  ['Write 1 to 12 duties, each up to 200 characters.', 'Tulis 1 hingga 12 tugas, setiap satu hingga 200 aksara.', null],
+  [
+    'with its own name, the existing post whose access it uses, and the post it reports to.',
+    'dengan namanya sendiri, jawatan sedia ada yang aksesnya digunakan, dan jawatan yang dilaporkannya.',
+    null,
+  ],
   // P180p: Malay for the P179 office screens the BM check found English on (ethics gate, post picker, posts and roles)
   [
     ', before Prima opens, read and sign your ethics declaration (RBA Code of Conduct). Everyone in the office signs it once on entering service. It is your own consent: nobody can sign it for you.',
