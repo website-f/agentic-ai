@@ -20,6 +20,8 @@ from .test_agents import llm, temporal  # noqa: F401
 from .test_p97_team_work import _as, _team, told  # noqa: F401
 from .test_p109_people_tasks import _report
 
+JSON = {"content-type": "application/json"}
+
 
 async def test_a_branch_manager_does_not_see_others_private_assistants_work(
     client,
@@ -83,10 +85,10 @@ async def test_people_on_a_task_keep_to_their_part(client, told):  # noqa: F811
         # Nor cancel or delete the task Hana gave.
         r = await tom.post(f"/api/tasks/{t['id']}/cancel", json={}, headers=h)
         assert r.status_code == 200, "an assignee may still stop work given to them"
-        r = await tom.delete(f"/api/tasks/{t['id']}", headers=h)
-        assert r.status_code == 403 and r.json()["code"] == "giver_only", r.text
+        r = await tom.delete(f"/api/tasks/{t['id']}", headers={**h, **JSON})
+        assert r.status_code == 403 and r.json()["code"] == "cannot_assign", r.text
         # Hana (who gave it) accepts and deletes as before.
-        r = await hana.delete(f"/api/tasks/{t['id']}", headers=csrf(hana))
+        r = await hana.delete(f"/api/tasks/{t['id']}", headers={**csrf(hana), **JSON})
         assert r.status_code == 204, r.text
 
         # Sara gives herself a task with her manager Hana watching: she cannot then make Hana
