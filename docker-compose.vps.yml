@@ -248,6 +248,12 @@ services:
       DB_POOL_MAX: ${PRIMA_DB_POOL_MAX:-25}
       # libuv's thread pool (default 4) also serves zlib, file reads and DNS beside the PDF workers.
       UV_THREADPOOL_SIZE: ${PRIMA_UV_THREADPOOL_SIZE:-8}
+      # P181f: Prima counts the office's calls per person's address (the office forwards it), 600 a
+      # minute by default (security.ts). Everyone in one office shares that address (NAT), so ~25
+      # people opening Prima together (~25 calls each) were refused. Prima is reached only through
+      # the office, whose nginx already limits each address (200 a second, web.conf): 100 a second.
+      RATE_LIMIT_PER_MIN: ${PRIMA_RATE_LIMIT_PER_MIN:-6000}
+      RATE_LIMIT_PER_IP_PER_MIN: ${PRIMA_RATE_LIMIT_PER_IP_PER_MIN:-30000}
     # P181f: stays ONE Node process on purpose: an attendance upload arrives in chunks kept in that
     # process's memory (attendance-reports.controller.ts), key-in keeps its found rows in memory,
     # the rate limits count per process, and its timers (auto reports, Planner sync, Teams
