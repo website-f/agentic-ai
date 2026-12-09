@@ -57,6 +57,7 @@ export function ClockPhotoStep({
   onDone,
   onBack,
   test = false,
+  autoOpen = false,
 }: {
   kind: 'in' | 'out';
   reasonMin: number;
@@ -65,12 +66,16 @@ export function ClockPhotoStep({
   onBack?: () => void;
   /** The owner's TEST check-in: never matched with a registered face. */
   test?: boolean;
+  /** P184: open the camera as the step opens (the check-in moved here on its own), instead of waiting for a tap. */
+  autoOpen?: boolean;
 }) {
   const [perm, setPerm] = useState<PermState>('unknown');
   const [noCam, setNoCam] = useState(!!value?.noCamera);
   const [reason, setReason] = useState(value?.noCamera?.reason ?? '');
   const [shot, setShot] = useState<{ image: string; descriptor: number[]; live: boolean } | null>(value?.face ?? null);
   const [working, setWorking] = useState(false);
+  // P184: the phone's face check could not run, so the photo went on alone (the manager or HR checks it).
+  const [unchecked, setUnchecked] = useState(false);
   const engine = useFaceEngine();
   useEffect(() => {
     void queryPermission('camera').then(setPerm);
@@ -79,6 +84,7 @@ export function ClockPhotoStep({
     setWorking(true);
     try {
       setShot({ image: await compressPhoto(r.photo), descriptor: r.descriptor, live: r.live });
+      setUnchecked(r.checked === false);
       setNoCam(false);
     } finally {
       setWorking(false);
@@ -109,7 +115,7 @@ export function ClockPhotoStep({
           ) : (
             perm !== 'granted' && <p className="ss-note">Your browser will ask to use the camera. Choose Allow.</p>
           )}
-          <FaceCapture label={working ? 'Preparing the photo…' : 'Open the camera'} title={kind === 'in' ? 'Face photo for check-in' : 'Face photo for check-out'} busy={working} photoOnly={engine === 'server'} onCapture={(r) => void took(r)} />
+          <FaceCapture label={working ? 'Preparing the photo…' : 'Open the camera'} title={kind === 'in' ? 'Face photo for check-in' : 'Face photo for check-out'} busy={working} photoOnly={engine === 'server'} allowPhotoOnly autoOpen={autoOpen && perm !== 'denied' && !value} onCapture={(r) => void took(r)} />
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setNoCam(true)}>
             Camera not working?
           </button>
@@ -126,13 +132,16 @@ export function ClockPhotoStep({
             <div className="ss-chips">
               {engine === 'server' ? (
                 <Chip tone="info">Checked on the server</Chip>
+              ) : unchecked ? (
+                <Chip tone="info">Checked by your manager or HR</Chip>
               ) : (
                 <Chip tone={found ? 'ok' : 'warn'}>{found ? 'Face found' : 'No face found'}</Chip>
               )}
               {found && <Chip tone={shot.live ? 'ok' : 'warn'}>{shot.live ? 'Face moved: live' : 'Face did not move'}</Chip>}
             </div>
             {found && !shot.live && <p className="ss-note">A still face can be a photo held up. Your manager or HR will look at it; you can also retake it.</p>}
-            {!found && engine !== 'server' && <p className="ss-note">The face check found no face. Retake it in good light, or go on: your manager or HR will look at it.</p>}
+            {unchecked && <p className="ss-note">The face check could not run on this phone, so the photo goes with your {word} and your manager or HR checks it. You can go on.</p>}
+            {!found && !unchecked && engine !== 'server' && <p className="ss-note">The face check found no face. Retake it in good light, or go on: your manager or HR will look at it.</p>}
             <div className="row">
               <button type="button" className="btn btn-primary" onClick={() => onDone({ face: shot, noCamera: null })}>
                 Use this photo

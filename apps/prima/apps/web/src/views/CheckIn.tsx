@@ -23,6 +23,7 @@ import { Card, Steps, type StepState } from '../kit';
 import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad, type Tone } from '../ui';
 import { PermissionHelp } from './PermissionHelp';
 import { ClockPhotoStep, type ClockPhoto } from './ClockPhoto';
+import { warmFaceEngine } from './FaceCheck';
 import { MovementView } from './Movement';
 import {
   blockedBy,
@@ -289,6 +290,16 @@ function CheckinFlow({ me, onClose, onDone }: { me: MyCheckin; onClose: () => vo
   }, []);
   const dev: Device = api.mode === 'demo' && test === 'wifi' ? 'computer' : here.device;
 
+  // P184 (Fitri, 9 Dec 2026: "make the clock in process very smooth"): the phone's face check loads while the location
+  // is found, so the camera is ready when the face step opens.
+  useEffect(() => {
+    if (!needFace || api.mode === 'demo') return;
+    void api
+      .myFace()
+      .then((f) => (f.engine ?? 'phone') === 'phone' && warmFaceEngine())
+      .catch(() => undefined);
+  }, [needFace]);
+
   useEffect(() => {
     let live = true;
     void queryPermission('location').then((s) => live && setPerm(s));
@@ -510,6 +521,19 @@ function CheckinFlow({ me, onClose, onDone }: { me: MyCheckin; onClose: () => vo
   const at = steps.findIndex((s) => s.key === step);
   const stepState = (i: number): StepState => (step === 'done' || i < at ? 'done' : i === at ? 'now' : 'todo');
   const next = () => setStep(needFace && step === 'location' ? 'face' : 'confirm');
+  // P184: a location that is confirmed at a check-in place (no reason needed) moves on by itself, once; the face step
+  // then opens the camera at once. Coming back to the location step stays there.
+  const movedOn = useRef(false);
+  const autoNext = loc.phase === 'ready' && step === 'location' && preview?.outcome !== 'blocked' && !preview?.reasonNeeded;
+  useEffect(() => {
+    if (!autoNext || movedOn.current) return;
+    const t = window.setTimeout(() => {
+      movedOn.current = true;
+      next();
+    }, 900);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoNext]);
 
   return (
     <Drawer title={kind === 'in' ? 'Check in' : 'Check out'} sub={m.companyName} onClose={onClose}>
@@ -695,6 +719,7 @@ function CheckinFlow({ me, onClose, onDone }: { me: MyCheckin; onClose: () => vo
           value={photo}
           onDone={(p) => (setPhoto(p), setStep('confirm'))}
           onBack={() => setStep('location')}
+          autoOpen={movedOn.current}
         />
       )}
 

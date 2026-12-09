@@ -19,20 +19,100 @@ declare const __DEMO__: boolean;
 type FaceApi = typeof import('@vladmandic/face-api');
 let loading: Promise<FaceApi> | null = null;
 
-async function engine(): Promise<FaceApi> {
-  if (__DEMO__) throw new Error('The test version has no face engine.');
-  loading ??= (async () => {
-    const faceapi = await import('@vladmandic/face-api');
-    // Under the site's base path (the Agentic Office serves Prima at /prima/); the build copies the files (vite.config.ts).
-    const url = `${import.meta.env.BASE_URL}face-models`;
-    await Promise.all([
-      faceapi.nets.tinyFaceDetector.loadFromUri(url),
-      faceapi.nets.faceLandmark68TinyNet.loadFromUri(url),
-      faceapi.nets.faceRecognitionNet.loadFromUri(url),
-    ]);
-    return faceapi;
-  })();
+/**
+ * P184 (Fitri, 9 Dec 2026: "the face check is loading unlimitedly" on the phone at clock-in): the engine had no time
+ * limit, and tfjs picked its own backend. Where a phone's WebGL failed it moved on to WebAssembly, whose .wasm files
+ * Prima does not ship, and waited for them forever. Now: WebGL, else the plain CPU (never WebAssembly); a time limit on
+ * every step; a failed load is forgotten so the next try starts again; a warm-up in the background finds a broken WebGL
+ * before the camera opens.
+ */
+const ENGINE_LIMIT_MS = 40_000;
+/** A clock photo goes on without the engine after this long (the manager or HR checks the photo). */
+const PATIENCE_MS = 10_000;
+/** One look at the face (the photo's check); a phone that takes longer has a stuck engine. */
+const DETECT_LIMIT_MS = 15_000;
+
+function withLimit<T>(p: PromiseLike<T>, ms: number, why: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const t = window.setTimeout(() => reject(new Error(why)), ms);
+    Promise.resolve(p).then(
+      (v) => (window.clearTimeout(t), resolve(v)),
+      (e) => (window.clearTimeout(t), reject(e)),
+    );
+  });
+}
+
+/** tfjs inside face-api (its bundle has these; its type file does not list them). */
+type Tf = { getBackend(): string; setBackend(name: string): Promise<boolean>; ready(): Promise<void> };
+const tfOf = (f: FaceApi): Tf => f.tf as unknown as Tf;
+
+/** The plain CPU backend: slower, but it works on every phone. */
+async function toCpu(faceapi: FaceApi): Promise<void> {
+  if (tfOf(faceapi).getBackend() === 'cpu') return;
+  await tfOf(faceapi).setBackend('cpu');
+  await tfOf(faceapi).ready();
+}
+
+/** WebGL when the phone has it, else the CPU. Never WebAssembly (its files are not shipped, and a missing one hangs). */
+async function pickBackend(faceapi: FaceApi): Promise<void> {
+  try {
+    if (await withLimit(tfOf(faceapi).setBackend('webgl'), 8_000, 'webgl')) {
+      await withLimit(tfOf(faceapi).ready(), 8_000, 'webgl');
+      return;
+    }
+  } catch {
+    /* the CPU below */
+  }
+  await toCpu(faceapi);
+}
+
+/** A first look at a blank picture: WebGL builds its programs now, not while the person waits; a broken WebGL shows here. */
+async function warmUp(faceapi: FaceApi): Promise<void> {
+  const c = document.createElement('canvas');
+  c.width = 160;
+  c.height = 160;
+  const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
+  try {
+    await withLimit(faceapi.detectSingleFace(c, opts).run(), 12_000, 'warm-up');
+  } catch {
+    await toCpu(faceapi);
+    await withLimit(faceapi.detectSingleFace(c, opts).run(), 12_000, 'The face check does not run on this phone.');
+  }
+}
+
+function engine(): Promise<FaceApi> {
+  if (__DEMO__) return Promise.reject(new Error('The test version has no face engine.'));
+  if (!loading) {
+    const p = withLimit(
+      (async () => {
+        const faceapi = await import('@vladmandic/face-api');
+        await pickBackend(faceapi);
+        // Under the site's base path (the Agentic Office serves Prima at /prima/); the build copies the files (vite.config.ts).
+        const url = `${import.meta.env.BASE_URL}face-models`;
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(url),
+          faceapi.nets.faceLandmark68TinyNet.loadFromUri(url),
+          faceapi.nets.faceRecognitionNet.loadFromUri(url),
+        ]);
+        await warmUp(faceapi);
+        return faceapi;
+      })(),
+      ENGINE_LIMIT_MS,
+      'The face check took too long to load.',
+    );
+    loading = p;
+    // A failed or slow load is forgotten: the next camera (or Try again) loads it afresh.
+    p.catch(() => {
+      if (loading === p) loading = null;
+    });
+  }
   return loading;
+}
+
+/** P184: start loading the face engine early (the check-in's location step), so the camera is ready when it opens. */
+export function warmFaceEngine(): void {
+  if (__DEMO__) return;
+  void engine().catch(() => undefined);
 }
 
 export interface FaceResult {
@@ -40,6 +120,8 @@ export interface FaceResult {
   descriptor: number[];
   /** Basic movement check: the face moved a little between two frames, so it is less likely a still photo. */
   live: boolean;
+  /** P184: false when the phone's face check could not run and the photo went on alone (the manager or HR checks it). */
+  checked?: boolean;
 }
 
 /** The test version stands in for the engine: the same face every time. */
@@ -83,6 +165,8 @@ export function FaceCapture({
   onCapture,
   title,
   photoOnly = false,
+  allowPhotoOnly = false,
+  autoOpen = false,
 }: {
   label: string;
   busy?: boolean;
@@ -91,8 +175,15 @@ export function FaceCapture({
   title?: string;
   /** Prima's own engine reads the photo on the server (FACE_ENGINE=server): take the photo only, load no phone engine. */
   photoOnly?: boolean;
+  /**
+   * P184: a clock photo may go on without the phone's face check when the engine is slow or cannot run (the server keeps
+   * the face check open for the manager or HR). Never for a face registration, which needs the face's numbers.
+   */
+  allowPhotoOnly?: boolean;
+  /** P184: open the camera at once (the check-in's face step), instead of waiting for a tap. */
+  autoOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(autoOpen);
   // P90: the face engine loads while the button waits, so the camera screen is ready as soon as it opens.
   useEffect(() => (__DEMO__ || photoOnly ? undefined : whenIdle(() => void engine().catch(() => undefined), 2500)), [photoOnly]);
   return (
@@ -106,6 +197,7 @@ export function FaceCapture({
         <FaceCamera
           title={title ?? label}
           photoOnly={photoOnly}
+          allowPhotoOnly={allowPhotoOnly}
           onClose={() => setOpen(false)}
           onCapture={(r) => {
             setOpen(false);
@@ -158,15 +250,22 @@ function judge(
 
 function FaceCamera({
   title,
-  photoOnly,
+  photoOnly: serverOnly,
+  allowPhotoOnly,
   onClose,
   onCapture,
 }: {
   title: string;
   photoOnly: boolean;
+  allowPhotoOnly: boolean;
   onClose: () => void;
   onCapture: (r: FaceResult) => void;
 }) {
+  // P184: the engine is slow (past PATIENCE_MS) or could not run here; a clock photo then goes on without it.
+  const [slow, setSlow] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [engineTry, setEngineTry] = useState(0);
+  const misses = useRef(0);
   const video = useRef<HTMLVideoElement>(null);
   const oval = useRef<HTMLDivElement>(null);
   const shutter = useRef<HTMLButtonElement>(null);
@@ -180,7 +279,9 @@ function FaceCamera({
   const [blocked, setBlocked] = useState<string | null>(null);
   // P81: why the camera did not open (NotAllowedError, NotFoundError ...), to show the right help.
   const [problem, setProblem] = useState<CameraProblem | null>(null);
-  const [engineOk, setEngineOk] = useState(__DEMO__ || photoOnly);
+  const [engineOk, setEngineOk] = useState(__DEMO__ || serverOnly);
+  // The photo alone: the server's engine reads it, or (P184) a clock photo whose phone check is slow or cannot run.
+  const photoOnly = serverOnly || (allowPhotoOnly && !engineOk && (slow || failed));
   const [busy, setBusy] = useState(false);
   const [mirrored, setMirrored] = useState(true);
   // P150: a computer shows the webcam's whole wide frame; a phone fills the screen as before.
@@ -243,22 +344,37 @@ function FaceCamera({
     }
   }, []);
 
-  // Open the camera and load the engine once; stop the camera when the screen closes.
+  // Open the camera once; stop the camera when the screen closes.
   useEffect(() => {
-    let live = true;
     alive.current = true;
     void start(null);
-    if (!__DEMO__ && !photoOnly)
-      engine().then(
-        () => live && setEngineOk(true),
-        () => live && setBlocked('The face check did not load. Check the connection and try again.'),
-      );
     return () => {
-      live = false;
       alive.current = false;
       stop();
     };
   }, [start]);
+
+  // Load the engine (again after Try again). P184: never waits without end: a clock photo goes on without it after
+  // PATIENCE_MS or when it fails; anything else (a face registration) says it failed and offers Try again.
+  useEffect(() => {
+    if (__DEMO__ || serverOnly) return;
+    let live = true;
+    setFailed(false);
+    setSlow(false);
+    const patience = window.setTimeout(() => live && setSlow(true), PATIENCE_MS);
+    engine().then(
+      () => live && setEngineOk(true),
+      () => {
+        if (!live) return;
+        setFailed(true);
+        if (!allowPhotoOnly) setBlocked('The face check did not load on this phone. Check the connection and tap Try again.');
+      },
+    );
+    return () => {
+      live = false;
+      window.clearTimeout(patience);
+    };
+  }, [engineTry, serverOnly, allowPhotoOnly]);
 
   // A full-screen view: no page scroll behind it, Escape closes it, and focus starts on the shutter.
   useEffect(() => {
@@ -285,15 +401,22 @@ function FaceCamera({
   useEffect(() => {
     if (!ready) return;
     if (__DEMO__ || photoOnly) {
-      setStatus({ text: 'Centre your face', sub: 'Then tap the button', tone: 'idle' });
+      setStatus(
+        serverOnly || __DEMO__
+          ? { text: 'Centre your face', sub: 'Then tap the button', tone: 'idle' }
+          : { text: 'Centre your face, then tap the button', sub: 'The face check is slow on this phone, so your manager or HR checks the photo.', tone: 'idle' },
+      );
       return;
     }
     if (!engineOk) {
-      setStatus({ text: 'Getting ready', sub: 'Loading the face check', tone: 'idle' });
+      setStatus({ text: 'Getting ready', sub: 'Loading the face check (the first time on a phone takes a little longer)', tone: 'idle' });
       return;
     }
+    setStatus({ text: 'Show your face', sub: 'Look at the screen in good light', tone: 'adjust' });
     let off = false;
     let timer = 0;
+    // P184: looks that keep failing (a phone's WebGL breaking mid-way) move the engine to the CPU, then give up on it.
+    let errors = 0;
     const tick = async () => {
       if (off) return;
       const v = video.current;
@@ -302,17 +425,33 @@ function FaceCamera({
         try {
           const faceapi = await engine();
           // P150: a wide laptop frame is squeezed into the engine's square; a larger square keeps the face as large.
-          const d = await faceapi.detectSingleFace(
-            v,
-            new faceapi.TinyFaceDetectorOptions({ inputSize: fit === 'contain' && wide(v) ? 320 : 224, scoreThreshold: 0.5 }),
+          const d = await withLimit(
+            faceapi.detectSingleFace(
+              v,
+              new faceapi.TinyFaceDetectorOptions({ inputSize: fit === 'contain' && wide(v) ? 320 : 224, scoreThreshold: 0.5 }),
+              )
+              .run(),
+            DETECT_LIMIT_MS,
+            'slow',
           );
+          errors = 0;
           if (!off && !working.current) {
             const s = judge(d?.box ?? null, v, o.getBoundingClientRect(), mirrored, fit);
             steady.current = s.tone === 'idle' ? steady.current + 1 : 0;
             setStatus(steady.current >= 2 ? READY : s);
           }
         } catch {
-          // A missed frame is fine; the next one tries again.
+          // A missed frame is fine; the next one tries again. Many in a row: the CPU, then the photo alone.
+          errors += 1;
+          if (errors === 3) await engine().then(toCpu).catch(() => undefined);
+          if (errors >= 6 && !off) {
+            off = true;
+            if (allowPhotoOnly) {
+              setEngineOk(false);
+              setFailed(true);
+            } else setBlocked('The face check does not run on this phone. Tap Try again, or use another phone.');
+            return;
+          }
         }
       }
       timer = window.setTimeout(() => void tick(), 300);
@@ -322,7 +461,7 @@ function FaceCamera({
       off = true;
       window.clearTimeout(timer);
     };
-  }, [ready, engineOk, mirrored, fit]);
+  }, [ready, engineOk, photoOnly, serverOnly, allowPhotoOnly, mirrored, fit]);
 
   // The capture itself is unchanged: one face with its descriptor, a second look 0.7 s later for movement, the photo.
   const take = async () => {
@@ -331,27 +470,41 @@ function FaceCamera({
     setBusy(true);
     setStatus({ text: 'Hold still', sub: 'Checking your face', tone: 'idle' });
     setCount(null);
+    // P184: the photo alone, for the manager or HR to check (a clock photo whose phone check is slow or cannot run).
+    const alone = () => {
+      setFlash((n) => n + 1);
+      setReview({ photo: snapshot(v), descriptor: [], live: false, checked: false });
+    };
     try {
       if (__DEMO__ || photoOnly) {
         setFlash((n) => n + 1);
-        return setReview({ photo: snapshot(v), descriptor: __DEMO__ ? testDescriptor() : [], live: __DEMO__ });
+        return setReview({ photo: snapshot(v), descriptor: __DEMO__ ? testDescriptor() : [], live: __DEMO__, checked: __DEMO__ || serverOnly });
       }
       const faceapi = await engine();
       const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: fit === 'contain' && wide(v) ? 416 : 320, scoreThreshold: 0.5 });
-      const first = await faceapi.detectSingleFace(v, opts).withFaceLandmarks(true).withFaceDescriptor();
+      const first = await withLimit(
+        faceapi.detectSingleFace(v, opts).withFaceLandmarks(true).withFaceDescriptor().run(),
+        DETECT_LIMIT_MS,
+        'The face check took too long on this phone.',
+      );
       if (!first) throw new Error('No face found. Face the camera in good light and try again.');
       await new Promise((r) => setTimeout(r, 700));
-      const second = await faceapi.detectSingleFace(v, opts).withFaceLandmarks(true);
+      const second = await withLimit(faceapi.detectSingleFace(v, opts).withFaceLandmarks(true).run(), DETECT_LIMIT_MS, 'slow').catch(() => undefined);
       const a = first.landmarks.positions;
       const b = second?.landmarks.positions ?? [];
       // P150: measured at the photo's size, so a laptop's larger frame needs no more movement than a phone's.
       const per = fitSize(v.videoWidth || 640, v.videoHeight || 480, SNAP_LONG, SNAP_SHORT).scale;
       const moved = b.length === a.length ? (a.reduce((n, p, i) => n + Math.hypot(p.x - b[i].x, p.y - b[i].y), 0) / a.length) * per : 0;
+      misses.current = 0;
       setStatus({ text: 'Face found', sub: 'Photo taken', tone: 'ok' });
       setFlash((n) => n + 1);
-      setReview({ photo: snapshot(v), descriptor: Array.from(first.descriptor), live: moved > 0.8 && moved < 40 });
+      setReview({ photo: snapshot(v), descriptor: Array.from(first.descriptor), live: moved > 0.8 && moved < 40, checked: true });
     } catch (e) {
       steady.current = 0;
+      misses.current += 1;
+      const noFace = e instanceof Error && e.message.startsWith('No face found');
+      // P184: a clock photo is never held up: the engine failing, or a second miss, keeps the photo for a person to check.
+      if (allowPhotoOnly && (!noFace || misses.current >= 2)) return alone();
       setStatus({ text: 'Try again', sub: e instanceof Error ? e.message : String(e), tone: 'adjust' });
     } finally {
       working.current = false;
@@ -479,6 +632,8 @@ function FaceCamera({
               className="btn btn-primary"
               onClick={() => {
                 setBlocked(null);
+                // P184: a face check that did not load is loaded afresh (a failed load is forgotten).
+                if (failed) setEngineTry((n) => n + 1);
                 void start(deviceId);
               }}
             >
@@ -494,7 +649,7 @@ function FaceCamera({
             type="button"
             className="cam-shutter"
             data-ready={status === READY ? 'yes' : undefined}
-            disabled={busy || !ready || (!__DEMO__ && !engineOk)}
+            disabled={busy || !ready || (!__DEMO__ && !photoOnly && !engineOk)}
             onClick={() => void take()}
             aria-label={busy ? 'Checking your face' : 'Take the photo'}
           >
