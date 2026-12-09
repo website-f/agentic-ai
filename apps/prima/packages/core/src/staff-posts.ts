@@ -804,6 +804,9 @@ export function holdsTemplate(u: User, t: AccountTemplate): boolean {
 
 /** The post a person holds now, or null when their job fields match no post (shown as a gap). */
 export function postOf(u: User): string | null {
+  // P182 (Fitri, 9 Dec 2026): the office's global admins get the CEO's access on their own office account (director, CEO
+  // tier) as an exception; they do not hold the CEO post, which stays the CEO's alone.
+  if (u.id?.startsWith('u-off-') && u.role === 'director' && u.opsTier === 'ceo') return null;
   const s = specialPost(u);
   if (s) return s;
   return ACCOUNT_TEMPLATES.find((t) => holdsTemplate(u, t))?.key ?? null;
