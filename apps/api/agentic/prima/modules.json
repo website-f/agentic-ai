@@ -297,6 +297,17 @@
         "en": "Fill records from Library papers, check and save.",
         "ms": "Isi rekod daripada kertas Pustaka, semak dan simpan."
        }
+      },
+      {
+       "id": "libanalytics",
+       "title": {
+        "en": "Library analytics",
+        "ms": "Analitik Pustaka"
+       },
+       "blurb": {
+        "en": "Library uploads today, this week and this month, and by who.",
+        "ms": "Muat naik Pustaka hari ini, minggu ini dan bulan ini, dan oleh siapa."
+       }
       }
      ]
     }
@@ -3026,6 +3037,7 @@
    "POST ja/switch-settings",
    "POST ja/switch/:/:/:"
   ],
+  "libanalytics": [],
   "library": [],
   "loans": [
    "GET guard-pay",

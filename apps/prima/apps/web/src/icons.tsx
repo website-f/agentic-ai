@@ -121,6 +121,8 @@ const BY_VIEW: Record<string, PhosphorIcon> = {
   aireports: ChartLineIcon,
   // P170: Library files that look like records.
   fromlibrary: BooksIcon,
+  // P183l: Library analytics (who uploaded what, and when).
+  libanalytics: ChartBarIcon,
 };
 
 /** The icon of a screen (its view name); the screen's own line icon when there is none. */

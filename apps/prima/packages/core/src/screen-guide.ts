@@ -730,6 +730,15 @@ export const SCREEN_ROWS: readonly Row[] = Object.freeze([
     'Semua yang ada Pustaka; hanya penyimpan rekod itu boleh menyimpan.',
   ],
   [
+    'libanalytics',
+    'Library analytics',
+    '',
+    'Who uploaded what to the Library, and when: uploads today, this week and this month, the top uploaders, by place and file type, with a search and filters.',
+    'Siapa memuat naik apa ke Pustaka, dan bila: muat naik hari ini, minggu ini dan bulan ini, pemuat naik teratas, mengikut tempat dan jenis fail, dengan carian dan penapis.',
+    'Everyone with the Library; each person sees only the files they may open.',
+    'Semua yang ada Pustaka; setiap orang hanya melihat fail yang boleh dibukanya.',
+  ],
+  [
     'orgchart',
     'Org chart',
     'DPCAS',

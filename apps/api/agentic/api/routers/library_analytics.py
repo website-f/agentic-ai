@@ -464,7 +464,7 @@ async def library_analytics(
     # One page of the period's uploads.
     uname = (
         select(User.name)
-        .where(func.concat("user:", User.id) == f.c.created_by)
+        .where(User.id == func.substr(f.c.created_by, 6))  # by the users' primary key
         .scalar_subquery()
         .label("uploader_name")
     )

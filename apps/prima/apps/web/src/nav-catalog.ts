@@ -46,7 +46,7 @@ export const NAV_SECTIONS: NavSection[] = [
       // P121: every SOP and workflow, with links to where each step is done.
       { title: 'Guides', views: ['sop'] },
       // P153 (Fitri, 30 Nov 2026): the office's Library, Forms and AI reports, now Prima screens.
-      { title: 'Library and forms', views: ['library', 'forms', 'aireports', 'fromlibrary'] },
+      { title: 'Library and forms', views: ['library', 'forms', 'aireports', 'fromlibrary', 'libanalytics'] },
     ],
   },
   {
@@ -209,6 +209,8 @@ export const NAV_INFO: Record<ViewName, { blurb: string; words: string }> = {
   forms: { blurb: 'Forms to hand in by a deadline, and who has handed in.', words: 'forms borang claim tuntutan deadline tarikh akhir submit hantar' },
   // P170: Library files that look like records, filled into each record's own form for a person to check.
   fromlibrary: { blurb: 'Fill records from Library papers, check and save.', words: 'library pustaka records rekod fill isi licence lesen insurance insurans vehicle kenderaan road tax cukai jalan contract kontrak staff borang form detect kesan' },
+  // P183l: who uploaded what to the Library, and when.
+  libanalytics: { blurb: 'Library uploads today, this week and this month, and by who.', words: 'library pustaka analytics analitik uploads muat naik who siapa uploader today hari ini week minggu month bulan files fail report laporan statistics statistik' },
   aireports: { blurb: 'Reports your AI team wrote: summaries and tables to download.', words: 'ai reports laporan summary ringkasan table jadual csv' },
   archive: { blurb: 'Upload and find old files and scanned records for your unit.', words: 'old files fail lama archive arkib scan imbas upload muat naik record rekod' },
   'data-cleanup': { blurb: 'Find and fix duplicate or incomplete records.', words: 'data clean cleanup bersih duplicate pendua incomplete tidak lengkap' },
@@ -451,7 +453,7 @@ export function spaceLayout<T extends { view: ViewName }>(items: T[], id: SpaceI
 export const PRIMA_SIDEBAR: { id: string; title: string; views: ViewName[] }[] = [
   { id: 'me', title: 'My work', views: ['mine', 'clock', 'work', 'claims', 'memos', 'meetings', 'handovers', 'sop'] },
   // P153: the Library and its forms and reports, for everyone the office gives them.
-  { id: 'docs', title: 'Library and forms', views: ['library', 'forms', 'aireports', 'fromlibrary'] },
+  { id: 'docs', title: 'Library and forms', views: ['library', 'forms', 'aireports', 'fromlibrary', 'libanalytics'] },
   {
     id: 'ops',
     title: 'Operations',

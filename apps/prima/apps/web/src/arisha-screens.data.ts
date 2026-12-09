@@ -108,6 +108,33 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     "notes": "Nothing is saved until you check and save it."
   },
   {
+    "view": "libanalytics",
+    "title": "Library analytics",
+    "what": "Who uploaded what to the Library, and when: uploads today, this week and this month, the top uploaders, and uploads by place and file type.",
+    "who": "Everyone with the Library; each person sees only the files they may open there.",
+    "tabs": [],
+    "tasks": [
+      {
+        "task": "See who uploaded the most this month",
+        "steps": [
+          "Press This month.",
+          "Read the Top uploaders list; press a person to list only their uploads.",
+          "Press a file name to open it in the Library."
+        ]
+      },
+      {
+        "task": "Find who uploaded a file",
+        "steps": [
+          "Pick the period, or Custom with two dates.",
+          "Type the file or person's name in the search.",
+          "Read Uploaded by in the list."
+        ]
+      }
+    ],
+    "terms": [],
+    "notes": "Deleted files are gone for good and are not counted."
+  },
+  {
     "view": "home",
     "title": "Home",
     "what": "Your first screen: what needs you today, a row of key numbers, and the things you should keep an eye on. Every line opens the screen where the work is done.",
