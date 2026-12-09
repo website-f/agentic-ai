@@ -745,6 +745,11 @@ from .routers import library_entry as library_entry_router  # noqa: E402
 
 app.include_router(library_entry_router.router)
 
+# P183l: Library analytics (uploads today, this week, this month; who uploaded; by place, type).
+from .routers import library_analytics as library_analytics_router  # noqa: E402
+
+app.include_router(library_analytics_router.router)
+
 # P94: only the API process holds the PC sockets (devices/hub.py); the worker reaches them
 # through /internal/devices/*. Set here, not when a module is imported.
 from ..devices import bridge as _devices_bridge  # noqa: E402
