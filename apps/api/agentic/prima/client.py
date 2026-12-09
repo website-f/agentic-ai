@@ -268,9 +268,22 @@ def prima_role(office_role: str) -> str:
     return PRIMA_ROLES.get(office_role, "pwvsb_officer")
 
 
-def account_link(role: str) -> str:
-    """linked_by of an own account given this Prima role (P109)."""
-    return f"{ACCOUNT_LINK}:{role}"
+def account_link(role: str, full: bool = False) -> str:
+    """linked_by of an own account given this Prima role (P109); P182 ":full" when the office gave
+    it the CEO's access (full_access)."""
+    return f"{ACCOUNT_LINK}:{role}" + (":full" if full else "")
+
+
+def full_access(m: Membership) -> bool:
+    """P182 (Fitri, 9 Dec 2026: "all global admins have the same access as Fauzan as CEO ... me as
+    the developer should have the fullest access"): every owner, admin and the developer gets the
+    CEO's access on their OWN Prima account (Prima's office-accounts.ts fullAccess: director, CEO
+    tier), never by opening as Fauzan. A hidden account (the auditor) does not."""
+    from ..api.deps import is_developer  # late: the api builds on this module
+
+    if getattr(m.user, "hidden", False):
+        return False
+    return m.role in TOP_ROLES or is_developer(m.user, m.role)
 
 
 def own_account_id(user_id: str) -> str:
@@ -446,6 +459,7 @@ async def create_account(
     email: str = "",
     relink: bool = False,
     department: str | None = None,
+    full: bool = False,
 ) -> str:
     """Make (or bring up to date) this person's own Prima account; its Prima id. A system call
     to Prima's accounts service, signed like every other ("/accounts"). P81: with their sign-in
@@ -465,6 +479,8 @@ async def create_account(
         payload["email"] = email.strip().lower()
     if relink:  # P92: find their staff record again from the corrected details
         payload["relink"] = True
+    if full:  # P182: the CEO's access on their own account (full_access)
+        payload["fullAccess"] = True
     body = json.dumps(payload, separators=(",", ":")).encode()
     ans = await _send("POST", "/accounts", "", "system", body, "", base=settings.prima_accounts_url)
     data = ans.json() if ans.status in (200, 400) else None
@@ -511,6 +527,7 @@ async def _own_account(db: AsyncSession, m: Membership, name: str, email: str = 
         role=role,
         company_ids=[company],
         email=email,
+        full=full_access(m),
     )
     link = PrimaLink(
         workspace_id=m.workspace_id,
@@ -518,7 +535,7 @@ async def _own_account(db: AsyncSession, m: Membership, name: str, email: str = 
         prima_user_id=rid,
         prima_name=name[:200],
         how="auto",
-        linked_by=account_link(role),
+        linked_by=account_link(role, full_access(m)),
         department=None if refused else department,
         department_refused=refused,
     )
@@ -581,6 +598,7 @@ async def _refresh(db: AsyncSession, m: Membership, link: PrimaLink, *, relink: 
         company_ids=[company],
         email=me.email,
         relink=relink,
+        full=full_access(m),
     )
     before = {"prima_user_id": link.prima_user_id, "department": link.department}
     level_before = link.linked_by
@@ -590,7 +608,7 @@ async def _refresh(db: AsyncSession, m: Membership, link: PrimaLink, *, relink: 
         link.relink_needed = False
     link.department = None if refused else department
     link.department_refused = refused
-    link.linked_by = account_link(role)
+    link.linked_by = account_link(role, full_access(m))
     after = {
         "prima_user_id": rid,
         "role": role,
@@ -647,7 +665,9 @@ def _account_due(m: Membership, link: PrimaLink) -> bool:
     # P128: a department Prima refused counts as given (it is not asked again on every call)
     # until the office's choice changes.
     given = link.department or link.department_refused or None
-    return given != account_department(m, role) or link.linked_by != account_link(role)
+    return given != account_department(m, role) or link.linked_by != account_link(
+        role, full_access(m)
+    )
 
 
 async def _account_company(db: AsyncSession, m: Membership) -> str:
@@ -1054,7 +1074,11 @@ async def _made_by_own(kind: str, item: str, own: PrimaLink, top_id: str, client
 
 def top_of(records: list[StaffRecord]) -> StaffRecord | None:
     """Prima's top record: its CEO, else its COO, else none."""
-    tops = sorted((r for r in records if r.top), key=lambda r: 0 if r.top == "ceo" else 1)
+    # P182: an office account with the CEO's access (full_access) is never Prima's top record.
+    tops = sorted(
+        (r for r in records if r.top and not r.id.startswith(OFFICE_ACCOUNT_PREFIX)),
+        key=lambda r: 0 if r.top == "ceo" else 1,
+    )
     return tops[0] if tops else None
 
 

@@ -90,7 +90,7 @@ export const CENTRAL_ONLY_DEPARTMENTS: readonly NonNullable<User['department']>[
 
 const OFFICE_USER_ID = /^[a-z0-9][a-z0-9_-]{2,63}$/;
 const COMPANY_ID = /^[A-Za-z0-9_-]{1,60}$/;
-const FIELDS = new Set(['officeUserId', 'name', 'title', 'role', 'companyIds', 'department', 'email', 'relink']);
+const FIELDS = new Set(['officeUserId', 'name', 'title', 'role', 'companyIds', 'department', 'email', 'relink', 'fullAccess']);
 const EMAIL = /^[^\s@]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -106,6 +106,12 @@ export interface OfficeAccountInput {
   email?: string;
   /** P92: their details were corrected in the office: let go of the old staff record and Microsoft link, find again. */
   relink?: boolean;
+  /**
+   * P182 (Fitri, 9 Dec 2026: "all global admins have the same access as Fauzan as CEO"): the office's owners, admins and
+   * developer get the CEO's access (director, CEO tier) on their OWN account, so they see everything as themselves and
+   * never by opening the CEO's record. Only on a central staff office account; off again when the office stops asking.
+   */
+  fullAccess?: boolean;
 }
 
 export interface OfficeAccountResult {
@@ -164,6 +170,7 @@ export function checkAccountInput(raw: unknown): OfficeAccountInput {
     if (!EMAIL.test(email)) throw new AccountRefused('The email is not an email address.');
   }
   if (o.relink !== undefined && typeof o.relink !== 'boolean') throw new AccountRefused('relink must be true or false.');
+  if (o.fullAccess !== undefined && typeof o.fullAccess !== 'boolean') throw new AccountRefused('fullAccess must be true or false.');
   // P81: a central employer's staff are central staff. An admin_exec there would read every central staff record.
   const role = companyIds.some(isCentralEmployer) ? 'pwvsb_officer' : (o.role as UserRole);
   if (o.department && CENTRAL_ONLY_DEPARTMENTS.includes(o.department as never) && role !== 'pwvsb_officer')
@@ -177,6 +184,7 @@ export function checkAccountInput(raw: unknown): OfficeAccountInput {
     ...(o.department ? { department: o.department as User['department'] } : {}),
     ...(email ? { email } : {}),
     ...(o.relink === true ? { relink: true } : {}),
+    ...(o.fullAccess === true ? { fullAccess: true } : {}),
   };
 }
 
@@ -256,13 +264,23 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
       };
       await client.query(`INSERT INTO prima.users (id, data) VALUES ($1, $2)`, [id, user]);
     }
-    const what = `${user.role} for ${user.companyIds.join(', ')}${input.department ? `, ${input.department}` : ''}`;
+    // P182: the CEO's access on the office's global admins' own accounts (fullAccess); taken away when not asked.
+    const fullBefore = !!old && old.role === 'director' && old.opsTier === 'ceo';
+    if (input.fullAccess) {
+      user = { ...user, role: 'director', opsTier: 'ceo' };
+      await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
+    } else if (fullBefore) {
+      const { opsTier: _t, ...rest } = user;
+      user = { ...rest, role: user.role === 'director' ? access.role : user.role } as User;
+      await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
+    }
+    const what = `${user.role}${user.opsTier === 'ceo' ? ' with the CEO access' : ''} for ${user.companyIds.join(', ')}${input.department ? `, ${input.department}` : ''}`;
     const link = found ? `; linked to staff record ${found.personId} (same ${found.by})` : '';
     const why = access.role !== input.role ? ` (the office asked ${input.role}; ${access.why})` : '';
     const was = dropped
       ? `; relinked after the office corrected their details (let go of ${dropped.personId ? `staff record ${dropped.personId}` : 'no staff record'}${dropped.entraOid ? ' and a Microsoft account' : ''})`
       : '';
-    const changed = old && (old.role !== user.role || old.companyIds.join(',') !== user.companyIds.join(','));
+    const changed = old && (old.role !== user.role || old.opsTier !== user.opsTier || old.companyIds.join(',') !== user.companyIds.join(','));
     const summary = old
       ? `Office account ${input.name} updated: ${what}${changed ? ` (was ${old.role} for ${old.companyIds.join(', ')})` : ''}${why}${link}${was}`
       : `Office account ${input.name} created: ${what}${why}${link}`;
