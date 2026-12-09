@@ -272,6 +272,9 @@ STAFF_OK = {
     # P170: Library files that look like Prima records, and the ones already handled: only
     # files they may already see (documents.service.visible_files).
     "/api/library/topics/candidates", "/api/library/topics/marks",
+    # P183l: Library analytics: counts, names and places of the uploads they may already open
+    # (documents.service.visible_files, as the Library's Files tab); nothing of other files.
+    "/api/library/analytics",
     "/api/agents", "/api/agents/templates", "/api/agents/tools", "/api/ai/groups",
     "/api/approvals", "/api/assistants", "/api/auth/2fa", "/api/auth/2fa/policy", "/api/auth/me",
     "/api/auth/setup-status", "/api/auth/sso", "/api/blueprints", "/api/branches",

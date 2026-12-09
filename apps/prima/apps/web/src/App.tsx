@@ -115,6 +115,7 @@ const OfficeFormsView = lazyView(() => import('./views/office/Forms'), 'OfficeFo
 const OfficeReportsView = lazyView(() => import('./views/office/Reports'), 'OfficeReportsView');
 // P170: Library files that look like Prima records, filled into each record's own form for a person to check.
 const FromLibraryView = lazyView(() => import('./views/FromLibrary'), 'FromLibraryView');
+const LibraryAnalyticsView = lazyView(() => import('./views/office/library/Analytics'), 'LibraryAnalyticsView');
 const HrItIntake = lazyView(() => import('./views/HrItIntake'), 'HrItIntake');
 const StaffDirectory = lazyView(() => import('./views/StaffDirectory'), 'StaffDirectory');
 const AccountsAccess = lazyView(() => import('./views/AccountsAccess'), 'AccountsAccess');
@@ -425,7 +426,8 @@ export type ViewName =
   | 'library'
   | 'forms'
   | 'aireports'
-  | 'fromlibrary';
+  | 'fromlibrary'
+  | 'libanalytics';
 
 export interface Route {
   view: ViewName;
@@ -924,6 +926,9 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   { view: 'aireports', label: 'AI reports', icon: 'aireports', roles: [] },
   // P170 (Fitri, 2 Dec 2026: "why are Prima's pages still empty?"): Library files that look like records, for whoever has the Library.
   { view: 'fromlibrary', label: 'From the Library', icon: 'fromlibrary', roles: [] },
+  // P183l (Fitri, 9 Dec 2026: "analytics to see the uploaded files today, week and this month, and by who"): for whoever
+  // has the Library; the office counts only the files each person may open there.
+  { view: 'libanalytics', label: 'Library analytics', icon: 'libanalytics', roles: [] },
   // Data and file manager for old records (Fauzan, 23 Nov 2026): every office staff member, for their own unit.
   {
     view: 'archive',
@@ -1094,6 +1099,7 @@ const VIEW_TOKENS: ViewName[] = [
   'forms',
   'aireports',
   'fromlibrary',
+  'libanalytics',
   'posts',
   'training',
   'accounts',
@@ -1912,7 +1918,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       (n.view === 'library' && docs?.library) ||
       (n.view === 'forms' && docs?.forms) ||
       (n.view === 'aireports' && docs?.reports) ||
-      (n.view === 'fromlibrary' && docs?.library),
+      (n.view === 'fromlibrary' && docs?.library) ||
+      (n.view === 'libanalytics' && docs?.library),
   );
   const narrowed = docItems.length ? [...withMembers.filter((n) => !docItems.includes(n)), ...docItems] : withMembers;
   const nav = narrowed.length ? narrowed : [{ view: 'home' as ViewName, label: 'Home', icon: 'company', roles: [] as User['role'][] }];
@@ -2294,6 +2301,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         return <OfficeReportsView reportId={route.tab} />;
       case 'fromlibrary':
         return <FromLibraryView />;
+      case 'libanalytics':
+        return <LibraryAnalyticsView />;
       case 'posts':
         return <StaffPosts />;
       case 'training':

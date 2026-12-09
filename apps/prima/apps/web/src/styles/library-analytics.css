@@ -1,0 +1,453 @@
+/* P183l: Library analytics (views/office/library/Analytics.tsx): cards, period, filters, bars, leaderboard, table. */
+.lan {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.lan-fit {
+  align-self: flex-start;
+}
+.lan-scope {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.lan-hint {
+  margin: -8px 0 0;
+  font-size: 0.85rem;
+}
+.lan-none {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+/* Period and filters */
+.lan-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 14px;
+}
+.lan-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lan-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.lan-field .input {
+  min-height: 38px;
+}
+.lan-filters {
+  display: grid;
+  grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(150px, 1fr)) auto;
+  gap: 8px;
+  align-items: center;
+}
+.lan-search .k-search {
+  width: 100%;
+}
+.lan-pick {
+  min-width: 0;
+}
+.lan-clear {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.lan-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.lan-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-size: 0.85rem;
+}
+.lan-chip-x {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.lan-chip-x:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+
+/* Cards side by side */
+.lan-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+.lan-grid-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* Uploads per day */
+.lan-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lan-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 160px;
+  padding-top: 4px;
+  border-bottom: 1px solid var(--line);
+}
+.lan-bars[data-many] {
+  gap: 1px;
+}
+.lan-bar-col {
+  flex: 1 1 0;
+  min-width: 2px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+}
+.lan-bar-fill {
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+  opacity: 0.85;
+  transition: opacity 0.12s;
+}
+.lan-bar-fill[data-zero] {
+  background: var(--line);
+}
+.lan-bar-col:hover .lan-bar-fill {
+  opacity: 1;
+}
+.lan-ticks {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.lan-peak {
+  margin: 0;
+  font-size: 0.8rem;
+}
+
+/* Top uploaders */
+.lan-top {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lan-top-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1.6rem auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lan-top-row:hover {
+  background: var(--surface-2);
+}
+.lan-top-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.lan-rank {
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+.lan-top li:first-child .lan-rank {
+  color: var(--accent);
+}
+.lan-top-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lan-top-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lan-top-sub {
+  font-size: 0.78rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lan-top-n {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 0.8rem;
+}
+.lan-top-n strong {
+  font-size: 1rem;
+}
+
+/* By place, type, folder */
+.lan-break {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.lan-break-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'label n' 'track track';
+  gap: 4px 10px;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--r);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+.lan-break-row:hover {
+  background: var(--surface-2);
+}
+.lan-break-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+.lan-break-label {
+  grid-area: label;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lan-break-n {
+  grid-area: n;
+  white-space: nowrap;
+  font-size: 0.82rem;
+}
+.lan-track {
+  grid-area: track;
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--line) 70%, transparent);
+  overflow: hidden;
+}
+.lan-track-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+/* The uploads table */
+.lan-table th {
+  padding: 0;
+}
+.lan-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lan-table th.num .lan-sort {
+  justify-content: flex-end;
+}
+.lan-sort[data-on] {
+  color: var(--ink);
+}
+.lan-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 28rem;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.lan-file:hover .lan-file-name {
+  text-decoration: underline;
+}
+.lan-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lan-c-where {
+  max-width: 18rem;
+}
+.lan-where,
+.lan-folder {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lan-folder {
+  font-size: 0.8rem;
+}
+.lan-who {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.lan-who:hover {
+  text-decoration: underline;
+}
+.lan-c-when {
+  white-space: nowrap;
+}
+.lan-cl {
+  display: none;
+}
+
+/* Paging */
+.lan-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.lan-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.lan-pn[aria-current='page'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+  font-weight: 600;
+}
+.lan-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.lan-size .select {
+  width: auto;
+}
+
+@media (max-width: 1100px) {
+  .lan-grid,
+  .lan-grid-3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lan-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lan-search {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Phone: one column, the table as cards. */
+@media (max-width: 640px) {
+  .lan-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lan-periods {
+    width: 100%;
+  }
+  .lan-dates,
+  .lan-field {
+    flex: 1 1 0;
+  }
+  .lan-bars {
+    height: 120px;
+  }
+  .lan-table thead {
+    display: none;
+  }
+  .lan-table,
+  .lan-table tbody,
+  .lan-table tr,
+  .lan-table td {
+    display: block;
+    width: 100%;
+  }
+  .lan-table tr {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .lan-table td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3px 0;
+    border: 0;
+    min-width: 0;
+    text-align: right;
+  }
+  .lan-cl {
+    display: block;
+    flex: none;
+    color: var(--muted);
+    font-size: 0.8rem;
+    text-align: left;
+  }
+  .lan-cv {
+    min-width: 0;
+  }
+  .lan-table td.lan-c-file {
+    padding-bottom: 6px;
+    text-align: left;
+  }
+  .lan-c-where {
+    max-width: none;
+  }
+  .lan-file {
+    max-width: 100%;
+  }
+  .lan-pager {
+    justify-content: center;
+  }
+}

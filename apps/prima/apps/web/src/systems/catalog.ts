@@ -330,7 +330,7 @@ export const SYSTEMS: SystemDef[] = [
     ],
     icon: 'docs',
     groups: [
-      { title: W('Library', 'Pustaka'), views: ['library', 'forms', 'aireports', 'fromlibrary', 'archive'] },
+      { title: W('Library', 'Pustaka'), views: ['library', 'forms', 'aireports', 'fromlibrary', 'libanalytics', 'archive'] },
       { title: W('Guides', 'Panduan'), views: ['sop'] },
     ],
   },

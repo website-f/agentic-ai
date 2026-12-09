@@ -79,6 +79,8 @@ def test_the_table_is_prima_menu_rule_as_it_is_now():
             "aireports",
             # P171: From the Library is the office's too (docs, like the Library).
             "fromlibrary",
+            # P183l: Library analytics too (shown with the Library).
+            "libanalytics",
         )
     ]
     assert missing == [], f"screens no Prima account opens: {missing}"

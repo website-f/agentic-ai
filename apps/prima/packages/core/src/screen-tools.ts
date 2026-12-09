@@ -151,6 +151,8 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   aireports: s('other', { readOnly: 'Reports are written by your AI team; download each table as CSV on this screen.' }),
   // P170: each paper opens its record’s own form (only for that record's keepers).
   fromlibrary: s('other', { readOnly: 'Each paper opens its record’s own form, filled in from the paper; check it and save there.' }),
+  // P183l: Library analytics are counted from the Library's own uploads.
+  libanalytics: s('other', { readOnly: 'The numbers are counted from the files people upload in the Library; upload there.' }),
   posts: s('staff'),
   training: s('staff'),
   accounts: s('other', { sensitive: 'personal' }),

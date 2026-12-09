@@ -10,6 +10,7 @@ import { LibraryPacks } from './office/library/Packs';
 import { LibraryCompanyKit } from './office/library/CompanyKit';
 import { LibrarySops } from './office/library/Sops';
 import { LibraryHandoffs, useHandoffsAllowed } from './office/library/Handoffs';
+import { LibraryAnalytics } from './office/library/Analytics';
 import { FilePanel } from './office/library/file-panel';
 import { AskAiPanel, LibAiContext, useAiAllowed, type AiHere, type AskRequest, type LibAi } from './office/library/ask-ai';
 import { SmartSearch } from './office/library/explorer-smart-search';
@@ -32,7 +33,8 @@ import '../styles/office-explorer.css';
  *
  * Addresses: #library (Files), #library/<tab>, and links into one thing: #library/f:<file id>,
  * #library/folder:<path>, #library/unit:<hr|audit|finance>, #library/d:<document id>, #library/review,
- * #library/p:<pack id>, #library/sop:<SOP id>, #library/kit:<company id>, #library/handoffs, #library/search%3Fq%3D...
+ * #library/p:<pack id>, #library/sop:<SOP id>, #library/kit:<company id>, #library/handoffs, #library/search%3Fq%3D...,
+ * #library/analytics (P183l: who uploaded what, and when)
  */
 const TABS = [
   { id: 'browse', label: 'Files' },
@@ -43,6 +45,8 @@ const TABS = [
   { id: 'packs', label: 'Packs' },
   { id: 'kit', label: 'Company kit' },
   { id: 'sops', label: 'AI SOPs' },
+  // P183l (Fitri, 9 Dec 2026): who uploaded what, today, this week and this month (also its own menu screen, #libanalytics).
+  { id: 'analytics', label: 'Analytics' },
   // P154: the office's "For other companies" (handoffs), for the people the office shows it to (useHandoffsAllowed).
   { id: 'handoffs', label: 'For other companies' },
 ] as const;
@@ -230,6 +234,7 @@ export function OfficeLibraryView() {
                   {tab === 'kit' && <LibraryCompanyKit key={asked.kitBranch ?? ''} branchId={asked.kitBranch} />}
                   {tab === 'sops' && <LibrarySops key={asked.sopId ?? ''} sopId={asked.sopId} />}
                   {tab === 'handoffs' && <LibraryHandoffs />}
+                  {tab === 'analytics' && <LibraryAnalytics inLibrary />}
                 </div>
               </main>
             )}
