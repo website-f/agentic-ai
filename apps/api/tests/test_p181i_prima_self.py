@@ -244,6 +244,39 @@ async def test_relink_links_the_named_top_person(client, fake, monkeypatch):  # 
             await admin.relink_top_people(db, ws, apply=False, top_email="nobody@example.com")
 
 
+async def test_full_access_accounts_are_re_asked_with_the_org_sync(client, fake):  # noqa: F811
+    """P183g: the owners', admins' and developer's own accounts with the CEO's access are asked
+    again on the org sync's schedule, so Prima keeps their copies of the CEO's company grants in
+    step. Only those: staff, and people who have not opened Prima yet, are not asked."""
+    from agentic.prima import org_sync
+
+    o = await _two_branch_office(client)
+    owner_id, ws = await _ids("owner@example.com")
+    await member(client, "nabilah@example.com", "admin")  # not opened Prima yet: no account
+    st = await member(client, "staff.p183@example.com", "staff", branch_id=o["branch"]["id"])
+    st_id, _ = await _ids("staff.p183@example.com")
+    assert (await client.get("/api/prima/api/me")).status_code == 200
+    c = await signed_in("staff.p183@example.com", st["temp_password"])
+    try:
+        assert (await c.get("/api/prima/api/me")).json()["user"]["id"] == f"u-off-{st_id}"
+    finally:
+        await c.aclose()
+    mine = [a for a in fake.accounts() if a["officeUserId"] == owner_id][-1]
+    assert mine["fullAccess"] is True
+    assert "fullAccess" not in [a for a in fake.accounts() if a["officeUserId"] == st_id][-1]
+
+    n = len(fake.accounts())
+    async with SessionLocal() as db:
+        assert await prima.refresh_full_access(db, ws) == 1
+    again = fake.accounts()[n:]
+    assert again == [mine], "the same call as their last, only theirs"
+    await org_sync.refresh_full_access_now(ws)  # the schedule's own step, never raising
+    assert fake.accounts()[n + 1 :] == [mine]
+    async with SessionLocal() as db:  # nothing changed in the office
+        lk = await db.get(PrimaLink, (ws, owner_id))
+        assert lk.linked_by == prima.account_link("pwvsb_officer", True)
+
+
 # ---------------------------------------------------------------- other identity leaks
 
 

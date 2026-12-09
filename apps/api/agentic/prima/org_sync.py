@@ -203,8 +203,21 @@ async def tick() -> dict[str, int]:
             # P132: first the office follows Prima's companies and people, then the lines.
             await mirror.tick_one(ws)
             await run_now(ws)
+            await refresh_full_access_now(ws)
             done += 1
     return {"workspaces": done}
+
+
+async def refresh_full_access_now(workspace_id: str) -> None:
+    """P183g: the full-access accounts follow the CEO's company grants (client.refresh_full_access),
+    in a session of its own. Never raises."""
+    try:
+        async with SessionLocal() as db:
+            n = await client.refresh_full_access(db, workspace_id)
+        if n:
+            log.info("prima: %d full-access account(s) brought in step with the CEO's grants", n)
+    except Exception:
+        log.exception("prima: full-access refresh failed (the next run tries again)")
 
 
 async def pairs(

@@ -708,6 +708,60 @@ async def _account_company(db: AsyncSession, m: Membership) -> str:
     return company
 
 
+async def refresh_full_access(db: AsyncSession, workspace_id: str) -> int:
+    """P183g: re-ask Prima for the own accounts of the office's owners, admins and developer that
+    already have the CEO's access (full_access, linked_by ":full"), so their copies of the CEO's
+    company grants (office-accounts.ts mirrorCeoGrants) follow the CEO's grants when those change.
+    The same call as _refresh, with what Prima already accepted; Prima audits only a change. The
+    rest (first account, level or department changes, relinks) still happens on their next open.
+    Run with the org sync (every 30 minutes); how many accounts were asked."""
+    rows = (
+        await db.execute(
+            select(Membership, PrimaLink)
+            .join(
+                PrimaLink,
+                (PrimaLink.workspace_id == Membership.workspace_id)
+                & (PrimaLink.user_id == Membership.user_id),
+            )
+            .where(
+                Membership.workspace_id == workspace_id,
+                PrimaLink.prima_user_id.startswith(OFFICE_ACCOUNT_PREFIX),
+                PrimaLink.relink_needed.is_(False),
+            )
+        )
+    ).all()
+    asks: list[dict[str, object]] = []
+    for m, link in rows:
+        if not (m.user and m.user.is_active and full_access(m)) or _account_due(m, link):
+            continue
+        try:
+            company = await _account_company(db, m)
+        except PrimaError:
+            continue
+        role = prima_role(m.role)
+        asks.append(
+            {
+                "office_user_id": m.user_id,
+                "name": m.user.name,
+                "title": str(role_label(m.role)),
+                "role": role,
+                "company_ids": [company],
+                "email": m.user.email or "",
+                "department": link.department,
+                "full": True,
+            }
+        )
+    await db.commit()  # nothing stays open while Prima answers
+    done = 0
+    for ask in asks:
+        try:
+            await create_account(**ask)  # type: ignore[arg-type]
+            done += 1
+        except PrimaError:
+            log.warning("could not refresh a full-access Prima account (the next run tries again)")
+    return done
+
+
 async def link_for(db: AsyncSession, workspace_id: str, user_id: str) -> PrimaLink:
     """This person's Prima record. Made here, the first time they open Prima (or when they are
     added, P109 autolink), when the match is sure (people.suggestions): the record IT gave their

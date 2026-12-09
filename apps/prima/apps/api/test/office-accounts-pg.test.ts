@@ -8,13 +8,13 @@ import { after, before, describe, it } from 'node:test';
 import { Pool } from 'pg';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { CENTRAL_EMPLOYER_IDS, verifyChain, type AuditEntry, type Person, type User } from '@prima/core';
+import { CENTRAL_EMPLOYER_IDS, dateOf, fromMs, verifyChain, type AuditEntry, type AuthorityGrant, type Person, type User } from '@prima/core';
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
 import { OfficeController } from '../src/controllers';
 import { linkEntra } from '../src/entra-link';
 import { officePayload, officeSign, type OfficeCall } from '../src/office';
-import { AccountRefused, accountsHandler, upsertOfficeAccount } from '../src/office-accounts';
+import { AccountRefused, FULL_ACCESS_BASIS, accountsHandler, fullAccessGrantId, upsertOfficeAccount } from '../src/office-accounts';
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;
@@ -440,5 +440,83 @@ describe('office accounts in the database', () => {
     assert.equal(cleared.role, 'pwvsb_officer');
     assert.equal(cleared.department, undefined);
     assert.equal(cleared.title, 'Staff');
+  });
+
+  it('P183g: a full-access account mirrors the CEO company grants, follows their changes, and loses only those', async () => {
+    const today = dateOf(fromMs(Date.now()));
+    const grantsOf = async (userId: string) =>
+      (await pool.query(`SELECT id, company_id, data FROM prima.grants WHERE data->>'userId' = $1 ORDER BY id`, [userId])).rows as { id: string; company_id: string; data: AuthorityGrant }[];
+    const ceo = (await grantsOf('u-fauzan')).filter((g) => g.data.validFrom <= today && today <= g.data.validTo);
+    assert.ok(ceo.length > 2, 'the seeded CEO holds company grants');
+    const id = 'u-off-us_p183full';
+    // A grant the account got another way (Accounts and Access): never touched by the mirror.
+    const other: AuthorityGrant = { id: 'gr-acc-p183-1', userId: id, companyId: ceo[0].company_id, scope: 'monitor', basis: 'Accounts and Access synthetic', validFrom: today, validTo: today };
+    await pool.query(`INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)`, [other.id, other.companyId, other]);
+    const input = { officeUserId: 'us_p183full', name: 'Synthetic Global Admin', title: 'Owner', role: 'pwvsb_officer', companyIds: ['pwvsb'], fullAccess: true };
+    const mirrored = async () => (await grantsOf(id)).filter((g) => g.data.basis === FULL_ACCESS_BASIS);
+    const expectMirror = async (from: typeof ceo) => {
+      const got = await mirrored();
+      assert.deepEqual(
+        got.map((g) => [g.id, g.company_id, g.data]),
+        from
+          .map((c) => {
+            const gid = fullAccessGrantId(id, c.company_id);
+            return [gid, c.company_id, { id: gid, userId: id, companyId: c.company_id, scope: c.data.scope, basis: FULL_ACCESS_BASIS, validFrom: c.data.validFrom, validTo: c.data.validTo }];
+          })
+          .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+      );
+    };
+
+    const got = await upsert(input);
+    assert.deepEqual([got.role, got.created], ['director', true]);
+    const u = (await user(id))!;
+    assert.deepEqual([u.role, u.opsTier], ['director', 'ceo']);
+    await expectMirror(ceo);
+    assert.match((await audits(id))[0].summary, new RegExp(`created: director with the CEO access and the CEO's ${ceo.length} company grants \\(${ceo.length} added\\) for pwvsb`));
+    // The CEO's companies open to them now (can() found a grant), as themselves.
+    const co = ceo.find((g) => g.data.scope === 'act')!.company_id;
+    assert.ok(Array.isArray(await db.asUser(id, async (svc, me) => svc.sites(me, co))));
+    assert.ok((await db.asUser(id, async (svc, me) => svc.visibleCompanies(me))).some((c) => c.id === co));
+
+    // Idempotent: the office's periodic re-ask changes nothing and adds no audit row.
+    const n = (await audits(id)).length;
+    await upsert(input);
+    await expectMirror(ceo);
+    assert.deepEqual(await user(id), u);
+    assert.equal((await audits(id)).length, n);
+
+    // The CEO's grants change: one longer, one ended. The account follows on the next ask, audited.
+    const [longer, ended] = [ceo[1], ceo[2]];
+    await pool.query(`UPDATE prima.grants SET data = jsonb_set(data, '{validTo}', '"2099-12-31"') WHERE id = $1`, [longer.id]);
+    await pool.query(`UPDATE prima.grants SET data = jsonb_set(data, '{validTo}', to_jsonb($2::text)) WHERE id = $1`, [ended.id, '2000-01-01']);
+    try {
+      await upsert(input);
+      const now = (await grantsOf('u-fauzan')).filter((g) => g.data.validFrom <= today && today <= g.data.validTo);
+      await expectMirror(now);
+      assert.equal(now.length, ceo.length - 1);
+      const a = await audits(id);
+      assert.equal(a.length, n + 1);
+      assert.match(a[a.length - 1].summary, new RegExp(`the CEO's ${ceo.length - 1} company grants \\(1 changed, 1 removed\\)`));
+    } finally {
+      for (const g of [longer, ended]) await pool.query(`UPDATE prima.grants SET data = $2 WHERE id = $1`, [g.id, g.data]);
+    }
+    await upsert(input);
+    await expectMirror(ceo);
+
+    // Full access taken away: exactly the copied grants go; the other grant stays.
+    const off = await upsert({ ...input, fullAccess: false });
+    assert.equal(off.role, 'pwvsb_officer');
+    assert.equal((await user(id))!.opsTier, undefined);
+    assert.deepEqual(await mirrored(), []);
+    assert.deepEqual((await grantsOf(id)).map((g) => g.data), [other]);
+    const a = await audits(id);
+    assert.match(a[a.length - 1].summary, new RegExp(`updated: pwvsb_officer for pwvsb \\(was director for pwvsb\\); the CEO's ${ceo.length} company grants removed`));
+    assert.deepEqual((await grantsOf('u-fauzan')).filter((g) => g.data.validFrom <= today && today <= g.data.validTo), ceo, 'the CEO keeps theirs');
+
+    // An account without full access gets none.
+    await upsert({ officeUserId: 'us_p183plain', name: 'Synthetic Plain Admin', title: 'Staff', role: 'pwvsb_officer', companyIds: ['pwvsb'] });
+    assert.deepEqual(await grantsOf('u-off-us_p183plain'), []);
+    const chain = (await pool.query('SELECT data FROM prima.audit ORDER BY seq')).rows.map((r) => r.data as AuditEntry);
+    assert.equal(verifyChain(chain), null);
   });
 });
