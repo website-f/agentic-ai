@@ -908,7 +908,20 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
   );
 }
 
-export function LeaveTab({ d, personId, self, startAsking }: { d: GuardProfile; personId: string; self?: boolean; startAsking?: boolean }) {
+export function LeaveTab({
+  d,
+  personId,
+  self,
+  startAsking,
+  askInHead,
+}: {
+  d: GuardProfile;
+  personId: string;
+  self?: boolean;
+  startAsking?: boolean;
+  /** P185d: My details puts Apply for leave in its Leave heading, so the tab does not show a second button. */
+  askInHead?: boolean;
+}) {
   // P176: My details' "Apply for leave" opens the form straight away.
   const [asking, setAsking] = useState(!!startAsking && d.access.requestLeave);
   const [redo, setRedo] = useState<{
@@ -959,7 +972,7 @@ export function LeaveTab({ d, personId, self, startAsking }: { d: GuardProfile; 
             ? `Includes the opening balance before Prima (to ${b.opening.asAt}): annual ${b.opening.annual}, sick ${b.opening.sick}, hospital ${b.opening.hospital} days. `
             : ''}
         </Help>
-        {d.access.requestLeave && !asking && (
+        {d.access.requestLeave && !asking && !askInHead && (
           <button className="btn btn-sm btn-primary" onClick={() => setAsking(true)}>
             {self ? 'Ask for leave' : 'Ask for leave for this person'}
           </button>

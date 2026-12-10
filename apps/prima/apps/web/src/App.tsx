@@ -2225,10 +2225,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
             <AskMyDataPanel />
           </>
         ) : (
-          <>
-            <MyDuty />
-            <AskMyDataPanel />
-          </>
+          // P185d: office staff see the PDPA ask as My details' last part ("My data"), inside the page.
+          <MyDuty myData={<AskMyDataPanel />} />
         );
       case 'clock':
         return <MyClockView />;
