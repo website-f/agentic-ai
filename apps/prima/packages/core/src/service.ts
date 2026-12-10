@@ -9,7 +9,8 @@ import { leaverParts } from './leaver-case';
 import { claimLimitsFrom } from './hr-lists';
 import { boardAnswer, boardBy, isBoardMember, type BoardOnBehalf, type BoardRecord, type BoardWaiting, BOARD_WHO } from './board-answer';
 import type { PostHandover } from './team-training';
-import type { CaseStatus, PatrolCheckpoint } from './types';
+import type { CaseStatus, CheckpointTagKind, PatrolCheckpoint } from './types';
+import { tagKey, tagReadPlace, type CheckpointTagRead } from './checkpoint-tags';
 import { invoiceSuggestion } from './fill-in';
 import type { FinBillingLine } from './finance-billing';
 import { RecordRemoval } from './record-remove';
@@ -110,6 +111,7 @@ import { StaffPostsService } from './staff-posts';
 import { TeamTrainingService } from './team-training';
 import { AccountsAccessService } from './accounts-access';
 import { SharedLoginService } from './shared-logins';
+import { StaffPostingService, postingShift } from './staff-postings';
 import { SHARED_LOGIN_PLACE_LABEL, TENDER_LOGIN_KINDS, mayBeOnSharedLogin } from './shared-logins';
 import { HrListService, panelKey } from './hr-lists';
 import { PaperConsentService } from './paper-consent';
@@ -996,6 +998,7 @@ import type { IsoDate } from './types';
 import type { IsoDateTime } from './types';
 import type { InsuranceGuarantee } from './types';
 import type { PatrolScan } from './types';
+import type { GuardPing } from './types';
 import type { Quotation } from './types';
 import type { QuotationStatus } from './types';
 import type { Meeting } from './types';
@@ -2009,6 +2012,7 @@ export type HomeTone = 'ok' | 'warn' | 'crit' | 'neutral' | 'info';
 
 export type HomeView =
   | 'home'
+  | 'orgchart'
   | 'guardroster'
   | 'training'
   | 'accounts'
@@ -2071,6 +2075,7 @@ export type HomeView =
   | 'handovers'
   | 'marketing'
   | 'shared-logins'
+  | 'postings'
   | 'sitestock'
   | 'cleaning'
   | 'advances'
@@ -3069,7 +3074,7 @@ export class PrimaService {
     const posts = await this.store.list('posts', { siteId });
     const shifts = (await this.store.list('shifts', { siteId })).filter((s) => s.date >= addDays(today, -1) && s.date <= today);
     const views = await this.shiftViews(shifts);
-    const checkpoints = await this.store.list('checkpoints', { siteId });
+    const checkpoints = (await this.store.list('checkpoints', { siteId })).filter((c) => !c.retired);
     const scans = (await this.store.list('scans', { siteId }, { field: 'at', from: addDays(today, -1) })).filter(
       (s) => dateOf(s.at) === today,
     );
@@ -3082,12 +3087,20 @@ export class PrimaService {
         note: site.patrolIntervalNote ?? null,
         defaultMin: RULES.patrolGapMin.value,
         canSet: can(user, await this.grants(), today, 'site.patrol', site.companyId, siteId) && (await this.inUserRegions(user, site)),
+        canSetCheckpoints: await this.canSetCheckpoints(user, site.id),
+        // Patrol routes are for the operations line over the site, not the site phone or a guard (Fauzan, 9 Dec 2026).
+        routeDate: (await this.canSetCheckpoints(user, site.id)) ? today : null,
       },
       posts,
       shifts: views.filter((v) => v.date === today || v.state === 'on_duty' || v.state === 'late_on_duty'),
       checkpoints: checkpoints.map((cp) => {
         const mine = scans.filter((s) => s.checkpointId === cp.id).sort((a, b) => b.at.localeCompare(a.at));
-        return { checkpoint: cp, scansToday: mine.length, lastScan: mine[0]?.at ?? null };
+        return {
+          checkpoint: cp,
+          scansToday: mine.length,
+          lastScan: mine[0]?.at ?? null,
+          outsideToday: mine.filter((x) => x.outsideSite).length,
+        };
       }),
       cases: await this.caseViews((await this.store.list('cases', { siteId })).filter((c) => c.status !== 'closed')),
     };
@@ -4803,7 +4816,7 @@ export class PrimaService {
     // the guard tapped every checkpoint in it; a colleague on the same shift may have covered it instead.
     const recent = views.filter((v) => v.date >= addDays(today, -7) && toMs(v.start) <= nowMs && v.attendance);
     const siteIds = [...new Set(recent.map((v) => v.siteId))];
-    const checkpoints = siteIds.length ? await this.store.list('checkpoints', { siteId: siteIds }) : [];
+    const checkpoints = siteIds.length ? (await this.store.list('checkpoints', { siteId: siteIds })).filter((c) => !c.retired) : [];
     const scans = siteIds.length
       ? (await this.store.list('scans', { siteId: siteIds }, { field: 'at', from: addDays(today, -9) })).filter(
           (x) => x.companyId === person.companyId,
@@ -4976,7 +4989,7 @@ export class PrimaService {
       (l) => l.status !== 'rejected' && l.status !== 'cancelled' && l.from <= shift.date && shift.date <= l.to,
     );
     const socso = await this.store.list('socsoClaims', { companyId: shift.companyId });
-    const patrolSite = (await this.store.list('checkpoints', { siteId: site.id })).length > 0;
+    const patrolSite = (await this.store.list('checkpoints', { siteId: site.id })).some((c) => !c.retired);
     const out = people
       .filter((p) => !q || p.name.toLowerCase().includes(q) || p.staffNo.toLowerCase().includes(q))
       .map((person) => {
@@ -5880,11 +5893,19 @@ export class PrimaService {
    */
   async clockIn(
     user: User,
-    input: { staffNo: string; face: FaceCapture | null; lat: number | null; lng: number | null; recordedAt?: IsoDateTime },
+    input: {
+      staffNo: string;
+      face: FaceCapture | null;
+      lat: number | null;
+      lng: number | null;
+      recordedAt?: IsoDateTime;
+      tag?: CheckpointTagRead | null;
+    },
   ) {
     const site = await this.deviceSite(user);
     assertCan(user, await this.grants(), this.today(), 'attendance.clock', site.companyId, site.id);
     const person = await this.personByStaffNo(site, input.staffNo);
+    const inTag = await this.clockPointTag(site, input.tag ?? null);
     const at = input.recordedAt ?? this.now();
     const open = (await this.store.list('attendance', { personId: person.id })).find((a) => a.clockIn && !a.clockOut);
     if (open) throw new BadRequest(`${person.name} is already clocked in since ${open.clockIn!.slice(11, 16)}. Clock out first.`);
@@ -5922,6 +5943,7 @@ export class PrimaService {
       photo: input.face !== null,
       flags: res.flags,
       locked: false,
+      inTag,
     };
     return this.store.transaction(async (tx) => {
       await tx.insert('attendance', record);
@@ -5956,10 +5978,11 @@ export class PrimaService {
     });
   }
 
-  async clockOut(user: User, input: { staffNo: string; face: FaceCapture | null }) {
+  async clockOut(user: User, input: { staffNo: string; face: FaceCapture | null; tag?: CheckpointTagRead | null }) {
     const site = await this.deviceSite(user);
     assertCan(user, await this.grants(), this.today(), 'attendance.clock', site.companyId, site.id);
     const person = await this.personByStaffNo(site, input.staffNo);
+    const outTag = await this.clockPointTag(site, input.tag ?? null);
     const open = (await this.store.list('attendance', { personId: person.id, siteId: site.id })).find((a) => a.clockIn && !a.clockOut);
     if (!open) throw new BadRequest(`${person.name} is not clocked in at this site.`);
     const shift = open.shiftId ? ((await this.store.get('shifts', open.shiftId)) ?? null) : null;
@@ -5968,7 +5991,7 @@ export class PrimaService {
     const outFlags = [...evaluateClockOut(shift, at), ...faceFlags];
     const flags = [...new Set([...open.flags, ...outFlags])];
     return this.store.transaction(async (tx) => {
-      const updated = await tx.update('attendance', open.id, { clockOut: at, flags });
+      const updated = await tx.update('attendance', open.id, { clockOut: at, flags, outTag });
       await tx.audit({
         at,
         actor: user.name,
@@ -5983,12 +6006,15 @@ export class PrimaService {
     });
   }
 
-  async scanCheckpoint(user: User, input: { staffNo: string; pin: string; tagCode: string; tagSerial?: string | null }) {
+  /**
+   * A patrol checkpoint read on the site's shared phone: the guard's staff number and PIN, then the point's NFC tag or QR
+   * code (Fauzan, 9 Dec 2026). The phone's location is kept with the read and a read outside the site area is marked.
+   */
+  async scanCheckpoint(user: User, input: { staffNo: string; pin: string } & CheckpointTagRead) {
     const site = await this.deviceSite(user);
     assertCan(user, await this.grants(), this.today(), 'patrol.scan', site.companyId, site.id);
     const person = await this.personByPin(site, input.staffNo, input.pin);
-    const [cp] = await this.store.list('checkpoints', { siteId: site.id, tagCode: input.tagCode.trim().toUpperCase() });
-    if (!cp) throw new BadRequest('This tag does not belong to this site.');
+    const { cp, place } = await this.checkpointByTag(site, input);
     const at = this.now();
     const scan: PatrolScan = {
       id: `sc-${cp.id}-${toMs(at)}`,
@@ -5997,8 +6023,9 @@ export class PrimaService {
       checkpointId: cp.id,
       personId: person.id,
       at,
-      method: 'NFC',
+      method: input.method,
       tagSerial: input.tagSerial ?? null,
+      ...place,
     };
     return this.store.transaction(async (tx) => {
       await tx.insert('scans', scan);
@@ -6009,10 +6036,260 @@ export class PrimaService {
         action: 'patrol.scan',
         entity: 'checkpoint',
         entityId: cp.id,
-        summary: `${person.staffNo} tapped NFC tag at ${cp.name}`,
+        summary: `${person.staffNo} ${input.method === 'GPS' ? 'was at' : `read the ${input.method} tag at`} ${cp.name}${scan.distanceM != null ? ` (${scan.distanceM} m from the point)` : ''}`,
       });
       return { scan, checkpoint: cp };
     });
+  }
+
+  /**
+   * The site's checkpoint for a tag read; an NFC-only point refuses a QR read and the other way round, and a read
+   * outside the point's geotag area (or with no location) is refused (rule OPS-CHECKPOINT-TAG).
+   */
+  private async checkpointByTag(site: Site, read: CheckpointTagRead) {
+    const code = tagKey(read.tagCode) ?? '';
+    const [cp] = (await this.store.list('checkpoints', { siteId: site.id, tagCode: code })).filter((c) => !c.retired);
+    if (!code || !cp) throw new BadRequest('This tag does not belong to this site.');
+    const kind = cp.tagKind ?? 'NFC';
+    // A GPS-only point is read only by pressing it on the phone; a tag point never by location alone.
+    if (kind === 'GPS' ? read.method !== 'GPS' : read.method === 'GPS' || (kind !== 'BOTH' && kind !== read.method))
+      throw new BadRequest(
+        kind === 'GPS'
+          ? `${cp.name} has no tag. Press it on the list when you are there.`
+          : `${cp.name} is set for its ${kind === 'NFC' ? 'NFC tag' : kind === 'QR' ? 'QR code' : 'NFC tag or QR code'}. Read that one.`,
+      );
+    const { place, problem } = tagReadPlace(site, cp, read);
+    if (problem) throw new BadRequest(problem);
+    return { cp, place };
+  }
+
+  /** At a site with a clock point the shared phone must read its tag to clock in or out (rule OPS-CHECKPOINT-TAG). */
+  private async clockPointTag(site: Site, read: CheckpointTagRead | null): Promise<Attendance['inTag']> {
+    const points = (await this.store.list('checkpoints', { siteId: site.id })).filter((c) => c.clockPoint && !c.retired);
+    if (!points.length) return null;
+    if (!read?.tagCode) throw new BadRequest(`Read the clock-in tag at ${points.map((p) => p.name).join(' or ')} first.`);
+    const { cp } = await this.checkpointByTag(site, read);
+    if (!cp.clockPoint)
+      throw new BadRequest(`${cp.name} is a patrol point. Read the clock-in tag at ${points.map((p) => p.name).join(' or ')}.`);
+    return { checkpointId: cp.id, method: read.method };
+  }
+
+  /** Whether this person sets a site's checkpoints: covering OM, ROM, OGM, Operations Director (Fauzan, 9 Dec 2026). */
+  private async canSetCheckpoints(user: User, siteId: Id): Promise<boolean> {
+    return this.canSetSiteTasks(user, siteId);
+  }
+
+  /**
+   * Add, change or retire one checkpoint of a site and say which tag it has: NFC, QR or either, and whether it is the
+   * clock point (Fauzan, 9 Dec 2026). The company office still adds points through the record form.
+   */
+  async saveCheckpoint(
+    user: User,
+    siteId: Id,
+    input: {
+      id?: Id | null;
+      name?: string;
+      tagCode?: string;
+      tagKind?: string;
+      clockPoint?: boolean;
+      lat?: number | null;
+      lng?: number | null;
+      radiusM?: number | null;
+      retireReason?: string | null;
+    },
+  ) {
+    const site = await this.siteTaskWriter(user, siteId);
+    const all = await this.store.list('checkpoints', { siteId: site.id });
+    const cur = input.id ? all.find((c) => c.id === input.id) : undefined;
+    if (input.id && !cur) throw new BadRequest('Checkpoint not found at this site.');
+    if (cur?.retired) throw new BadRequest('This checkpoint is retired. Add a new one instead.');
+    const at = this.now();
+    if (cur && input.retireReason != null) {
+      const reason = input.retireReason.trim();
+      if (reason.length < 5) throw new BadRequest('Say why this checkpoint is taken out of use.');
+      return this.store.transaction(async (tx) => {
+        const updated = await tx.update('checkpoints', cur.id, { retired: { at, by: user.name, reason } });
+        await tx.audit({
+          at,
+          actor: user.name,
+          companyId: site.companyId,
+          action: 'checkpoint.retire',
+          entity: 'checkpoint',
+          entityId: cur.id,
+          summary: `${site.code} checkpoint ${cur.name} retired: ${reason}`,
+        });
+        return updated;
+      });
+    }
+    const name = (input.name ?? '').trim();
+    // A short code is used as typed; an existing printed QR's content (a link, any text) is turned into a fixed Q- code.
+    const tagKind = input.tagKind as CheckpointTagKind;
+    // A GPS-only point has no tag; it keeps a fixed code of its own so scans still name it (rule OPS-PATROL-IDLE).
+    const tagCode =
+      tagKind === 'GPS'
+        ? cur?.tagKind === 'GPS'
+          ? cur.tagCode
+          : `GPS-${toMs(at).toString(36).toUpperCase()}-${all.length + 1}`
+        : (tagKey(input.tagCode) ?? '');
+    if (!name || name.length > 80) throw new BadRequest('Give the checkpoint a name (up to 80 letters).');
+    if (!tagCode) throw new BadRequest('Tag code: type 3 to 40 letters, numbers or dashes, or scan the tag.');
+    if (!['NFC', 'QR', 'BOTH', 'GPS'].includes(tagKind)) throw new BadRequest('Choose NFC tag, QR code, either, or location only.');
+    if (tagKind === 'GPS' && (input.lat == null || input.lng == null))
+      throw new BadRequest('A point with no tag needs its geotag: set it on the map or at the point.');
+    if (tagKind === 'GPS' && input.clockPoint) throw new BadRequest('The clock point needs an NFC tag or a QR code.');
+    if (tagKind === 'GPS' && (input.radiusM ?? RULES.checkpointTags.value.pointRadiusM.default) < RULES.patrolIdle.value.gpsPointMinRadiusM)
+      throw new BadRequest(`A point with no tag needs an area of at least ${RULES.patrolIdle.value.gpsPointMinRadiusM} m.`);
+    const live = all.filter((c) => !c.retired && c.id !== cur?.id);
+    if (live.some((c) => c.tagCode === tagCode)) throw new BadRequest('Another checkpoint at this site has that tag code.');
+    if (!cur && live.length >= RULES.checkpointTags.value.maxPerSite)
+      throw new BadRequest(`A site has at most ${RULES.checkpointTags.value.maxPerSite} checkpoints.`);
+    // The point's own geotag, taken where the manager stands with the phone; none uses the site's area.
+    const geo = input.lat != null || input.lng != null;
+    const { min, max, default: dflt } = RULES.checkpointTags.value.pointRadiusM;
+    const radiusM = input.radiusM ?? dflt;
+    if (geo && !(typeof input.lat === 'number' && Math.abs(input.lat) <= 90 && typeof input.lng === 'number' && Math.abs(input.lng) <= 180))
+      throw new BadRequest('The geotag location is not valid. Take it again.');
+    if (geo && (!Number.isInteger(radiusM) || radiusM < min || radiusM > max))
+      throw new BadRequest(`The point's area must be ${min} to ${max} m.`);
+    if (
+      geo &&
+      site.lat != null &&
+      distanceM(input.lat as number, input.lng as number, site.lat, site.lng) > Math.max(site.geofenceM, 100) + 1000
+    )
+      throw new BadRequest('That geotag is more than 1 km outside the site. Take it at the point itself.');
+    const fields = {
+      name,
+      tagCode,
+      tagKind,
+      clockPoint: !!input.clockPoint,
+      lat: geo ? (input.lat as number) : null,
+      lng: geo ? (input.lng as number) : null,
+      radiusM: geo ? radiusM : null,
+    };
+    return this.store.transaction(async (tx) => {
+      const row: PatrolCheckpoint = cur
+        ? await tx.update('checkpoints', cur.id, fields)
+        : {
+            id: `cp-${site.id}-${toMs(at).toString(36)}-${all.length + 1}`,
+            companyId: site.companyId,
+            siteId: site.id,
+            retired: null,
+            ...fields,
+          };
+      if (!cur) await tx.insert('checkpoints', row);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: site.companyId,
+        action: cur ? 'checkpoint.change' : 'checkpoint.add',
+        entity: 'checkpoint',
+        entityId: row.id,
+        summary: `${site.code} checkpoint ${name}: ${tagKind === 'BOTH' ? 'NFC or QR tag' : tagKind === 'GPS' ? 'location only, no tag' : `${tagKind} tag`} ${tagCode}${fields.clockPoint ? ', clock point' : ''}${geo ? `, geotag ${radiusM} m` : ', site area'}`,
+      });
+      return row;
+    });
+  }
+
+  /**
+   * The shared phone's location while a guard patrols (Fauzan, 9 Dec 2026: "With location tracker of they patroling").
+   * Kept only while the guard is clocked in at this site and has the signed location consent, at most once a minute
+   * (rule OPS-GUARD-PHONE), and deleted with the other guard readings after the keep period.
+   */
+  async patrolPing(
+    user: User,
+    input: { staffNo: string; pin: string; lat: unknown; lng: unknown; accuracyM?: unknown; capturedAt?: unknown; end?: unknown },
+  ) {
+    const site = await this.deviceSite(user);
+    assertCan(user, await this.grants(), this.today(), 'patrol.scan', site.companyId, site.id);
+    const person = await this.personByPin(site, input.staffNo, input.pin);
+    const open = (await this.store.list('attendance', { personId: person.id, siteId: site.id })).find((a) => a.clockIn && !a.clockOut);
+    if (!open) throw new BadRequest(`${person.name} is not clocked in at this site, so no patrol location is kept.`);
+    if (!(await this.paperConsent.allowed(person.id, 'location'))) throw new BadRequest(PaperConsentService.message('location'));
+    const ok = (v: unknown, lim: number): v is number => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= lim;
+    const r = RULES.guardPhone.value;
+    const sessionId = `patrol-${open.id}`;
+    const at = this.now();
+    const end = input.end === true;
+    const latest = (
+      await this.store.list('guardPings', { sessionId }, { field: 'receivedAt', from: addDays(dateOf(at), -1) })
+    ).reduce<GuardPing | null>((m, x) => (!m || x.receivedAt > m.receivedAt ? x : m), null);
+    // Ending the round may come with no fresh fix: the last place sent is used, so the alert stops (rule OPS-PATROL-IDLE).
+    if (end && !(ok(input.lat, 90) && ok(input.lng, 180))) {
+      if (!latest || latest.roundEnd) return { kept: false, everySec: r.pingEverySec };
+      input = { ...input, lat: latest.lat, lng: latest.lng, accuracyM: latest.accuracyM };
+    }
+    if (!ok(input.lat, 90) || !ok(input.lng, 180)) throw new BadRequest('The phone gave no location.');
+    const last = latest?.receivedAt ?? '';
+    if (!end && last && toMs(at) - toMs(last) < r.pingEverySec * 1000 - 5_000) return { kept: false, everySec: r.pingEverySec };
+    const ping: GuardPing = {
+      id: `gpp-${sessionId}-${toMs(at)}`,
+      sessionId,
+      userId: user.id,
+      personId: person.id,
+      companyId: site.companyId,
+      siteId: site.id,
+      shiftId: open.shiftId,
+      capturedAt: typeof input.capturedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(input.capturedAt) ? input.capturedAt.slice(0, 40) : at,
+      receivedAt: at,
+      lat: input.lat,
+      lng: input.lng,
+      accuracyM: ok(input.accuracyM, 1e5) ? Math.round(input.accuracyM) : null,
+      distanceM: ok(site.lat, 90) && ok(site.lng, 180) ? Math.round(distanceM(input.lat, input.lng, site.lat, site.lng)) : null,
+      source: 'site_device',
+      ...(end ? { roundEnd: true } : {}),
+    };
+    await this.store.transaction((tx) => tx.insert('guardPings', ping));
+    return { kept: true, everySec: r.pingEverySec };
+  }
+
+  /**
+   * A site's patrol routes for one day: each guard's shared-phone locations and tag reads, for the operations line over
+   * the site (never the site phone itself or a guard).
+   */
+  async patrolRoute(user: User, siteId: Id, date: IsoDate) {
+    // Location is personal data: only the operations line covering the site sees it (the same people who set its points).
+    const site = await this.siteTaskWriter(user, siteId).catch(() => {
+      throw new AccessDenied('view', '(patrol routes: the OM, ROM, OGM or Operations Director covering the site)');
+    });
+    const from = `${addDays(date, -1)}T16:00:00.000Z`; // the Malaysian day, 00:00 to 24:00
+    const to = `${date}T16:00:00.000Z`;
+    const inDay = (t: string) => t >= from && t < to;
+    const pings = (
+      await this.store.list(
+        'guardPings',
+        { siteId, source: 'site_device' },
+        { field: 'capturedAt', from: addDays(date, -1), before: addDays(date, 1) },
+      )
+    ).filter((p) => inDay(p.capturedAt));
+    const scans = (await this.store.list('scans', { siteId }, { field: 'at', from: addDays(date, -1) })).filter((x) => inDay(x.at));
+    const cps = await this.store.list('checkpoints', { siteId });
+    const ids = [...new Set([...pings.map((p) => p.personId), ...scans.map((x) => x.personId)])];
+    const people = await Promise.all(ids.map((id) => this.store.get('people', id)));
+    return {
+      site: { id: site.id, code: site.code, lat: site.lat, lng: site.lng, geofenceM: site.geofenceM },
+      points: cps
+        .filter((c) => !c.retired)
+        .map((c) => ({ id: c.id, name: c.name, lat: c.lat ?? null, lng: c.lng ?? null, radiusM: c.radiusM ?? null })),
+      guards: ids.map((id, i) => ({
+        personId: id,
+        name: people[i]?.name ?? id,
+        staffNo: people[i]?.staffNo ?? null,
+        track: pings
+          .filter((p) => p.personId === id)
+          .sort((a, b) => a.capturedAt.localeCompare(b.capturedAt))
+          .map((p) => ({ at: p.capturedAt, lat: p.lat, lng: p.lng, distanceM: p.distanceM })),
+        reads: scans
+          .filter((x) => x.personId === id)
+          .sort((a, b) => a.at.localeCompare(b.at))
+          .map((x) => ({
+            at: x.at,
+            point: cps.find((c) => c.id === x.checkpointId)?.name ?? '?',
+            method: x.method,
+            lat: x.lat ?? null,
+            lng: x.lng ?? null,
+          })),
+      })),
+    };
   }
 
   // ---------- Cases ----------
@@ -7404,6 +7681,7 @@ export class PrimaService {
       ...(await this.armsPolicy.homeItems(user).catch(() => [])),
       ...(await this.rental.homeItems(user).catch(() => [])),
       ...(await this.officeAm.homeItems(user).catch(() => [])),
+      ...(await this.org.homeItems(user).catch(() => [])),
       ...(await this.kdn.homeItems(user).catch(() => [])),
       ...(await this.toolbox.homeItems(user).catch(() => [])),
       ...(await this.groupMonth.homeItems(user).catch(() => [])),
@@ -7418,6 +7696,7 @@ export class PrimaService {
       ...(await this.archive.homeItems(user).catch(() => [])),
       ...(await this.dataCleanup.homeItems(user).catch(() => [])),
       ...(await this.sharedLogins.homeItems(user).catch(() => [])),
+      ...(await this.staffPostings.homeItems(user).catch(() => [])),
       ...(await this.integrity.homeItems(user).catch(() => [])),
       // D3 (Fauzan, 23 Nov 2026): the Chief of Staff carries the PDPA officer's breaches and requests while the officer is away.
       ...(await this.pdpaOfficer.homeItems(user).catch(() => [])),
@@ -8218,6 +8497,10 @@ export class PrimaService {
     const noShows = todayViews.filter((v) => v.state === 'no_show');
     const gapsSoon = shifts.filter((s) => !s.personId && toMs(s.end) > nowMs && toMs(s.start) < nowMs + 24 * 3_600_000);
     const patrol = await this.patrolGaps(companyId, siteById, todayViews);
+    const idle = await this.patrolIdle(
+      companyId,
+      sites.map((s) => s.id),
+    );
     const cases = await this.caseViews(
       (await this.store.list('cases', { companyId, siteId: sites.map((s) => s.id) })).filter(
         (c) => c.status !== 'closed' && c.status !== 'resolved',
@@ -8259,6 +8542,15 @@ export class PrimaService {
         title: toMs(s.start) <= nowMs ? 'Post not covered now' : 'Shift has no guard yet',
         detail: `${siteById.get(s.siteId)?.name} · ${s.date} ${s.start.slice(11, 16)}`,
         go: { view: 'roster' as const, siteId: s.siteId, companyId },
+      })),
+      ...idle.map((i) => ({
+        tone: 'crit' as const,
+        tag: 'Patrol',
+        title: i.still
+          ? `${i.name} has not moved for ${i.minutes} minutes on patrol`
+          : `No patrol location from ${i.name} for ${i.minutes} minutes`,
+        detail: `${siteById.get(i.siteId)?.name} · call the site phone or the guard now`,
+        go: { view: 'sites' as const, siteId: i.siteId, companyId },
       })),
       ...[...patrol].map(([siteId, names]) => ({
         tone: 'warn' as const,
@@ -8678,6 +8970,20 @@ export class PrimaService {
         });
       }
 
+      for (const i of await this.patrolIdle(c.id, [...siteIds]))
+        attention.push({
+          kind: 'patrol',
+          tone: 'crit',
+          companyId: c.id,
+          companyName: c.name,
+          siteId: i.siteId,
+          siteName: siteById.get(i.siteId)?.name ?? '',
+          title: i.still
+            ? `Patrol: ${i.name} has not moved for ${i.minutes} minutes`
+            : `Patrol: no location from ${i.name} for ${i.minutes} minutes`,
+          detail: 'Call the site phone or the guard now.',
+          at: now,
+        });
       const cases = (await this.store.list('cases', { companyId: c.id })).filter(
         (x) => x.siteId && siteIds.has(x.siteId) && x.status !== 'closed' && x.status !== 'resolved',
       );
@@ -8806,7 +9112,7 @@ export class PrimaService {
     const onDutyBySite = new Map<Id, ShiftView>();
     for (const v of todayViews)
       if (siteById.has(v.siteId) && (v.state === 'on_duty' || v.state === 'late_on_duty')) onDutyBySite.set(v.siteId, v);
-    const checkpoints = (await this.store.list('checkpoints', { companyId })).filter((cp) => onDutyBySite.has(cp.siteId));
+    const checkpoints = (await this.store.list('checkpoints', { companyId })).filter((cp) => onDutyBySite.has(cp.siteId) && !cp.retired);
     const lastScan = new Map<Id, number>();
     // Only scans since yesterday matter: the gap is counted from the later of the last scan and the duty start.
     for (const sc of await this.store.list('scans', { companyId }, { field: 'at', from: addDays(this.today(), -1) })) {
@@ -8822,6 +9128,52 @@ export class PrimaService {
         missed.set(cp.siteId, [...(missed.get(cp.siteId) ?? []), cp.name]);
     }
     return missed;
+  }
+
+  /**
+   * Open patrol rounds on the shared phones of these sites that have gone quiet or still (rule OPS-PATROL-IDLE): no
+   * location for silentMin, or every reading of the last stillMin within stillM of each other. A round is open from its
+   * first reading until the guard ends it or clocks out.
+   */
+  private async patrolIdle(
+    companyId: Id,
+    siteIds: Id[],
+  ): Promise<{ siteId: Id; personId: Id; name: string; still: boolean; minutes: number }[]> {
+    if (!siteIds.length) return [];
+    const rule = RULES.patrolIdle.value;
+    const nowMs = toMs(this.now());
+    const pings = (
+      await this.store.list(
+        'guardPings',
+        { companyId, siteId: siteIds, source: 'site_device' },
+        { field: 'receivedAt', from: addDays(this.today(), -1) },
+      )
+    ).filter((p) => p.sessionId.startsWith('patrol-') && nowMs - toMs(p.receivedAt) < 12 * 3_600_000);
+    const bySession = new Map<Id, GuardPing[]>();
+    for (const p of pings) bySession.set(p.sessionId, [...(bySession.get(p.sessionId) ?? []), p]);
+    const out: { siteId: Id; personId: Id; name: string; still: boolean; minutes: number }[] = [];
+    for (const [sessionId, list] of bySession) {
+      list.sort((a, b) => a.receivedAt.localeCompare(b.receivedAt));
+      const lastPing = list[list.length - 1];
+      if (lastPing.roundEnd) continue;
+      const att = await this.store.get('attendance', sessionId.slice('patrol-'.length));
+      if (!att || att.clockOut) continue;
+      const quietMin = Math.floor((nowMs - toMs(lastPing.receivedAt)) / 60_000);
+      let still = false;
+      let minutes = quietMin;
+      if (quietMin < rule.silentMin) {
+        // Still: the round has run at least stillMin and nothing in that time moved more than stillM from the latest place.
+        const since = nowMs - rule.stillMin * 60_000;
+        const recent = list.filter((p) => toMs(p.receivedAt) >= since);
+        if (toMs(list[0].receivedAt) > since || recent.length < 2) continue;
+        if (recent.some((p) => distanceM(p.lat, p.lng, lastPing.lat, lastPing.lng) > rule.stillM)) continue;
+        still = true;
+        minutes = rule.stillMin;
+      }
+      const person = await this.store.get('people', lastPing.personId);
+      out.push({ siteId: lastPing.siteId!, personId: lastPing.personId, name: person?.name ?? lastPing.personId, still, minutes });
+    }
+    return out;
   }
 
   // ---------- Arms Control board (Fauzan, 25 Oct 2026) ----------
@@ -15580,7 +15932,7 @@ export class PrimaService {
   private async socsoDuty(person: Person, shift: Pick<Shift, 'date' | 'start' | 'end'>, site: Site): Promise<Finding[]> {
     const claims = await this.store.list('socsoClaims', { companyId: person.companyId, personId: person.id });
     if (!claims.length) return [];
-    const patrolSite = (await this.store.list('checkpoints', { siteId: site.id })).length > 0;
+    const patrolSite = (await this.store.list('checkpoints', { siteId: site.id })).some((c) => !c.retired);
     return socsoDutyFindings(claims, shift, site, patrolSite);
   }
 
@@ -16443,8 +16795,17 @@ export class PrimaService {
   }
 
   /** The day measured against working hours (rule HR-STAFF-HOURS): late in, early out, break over the hour. */
-  private staffDayHours(day: IsoDate, clocks: StaffClock[], now: IsoDateTime, slipMin = 0) {
-    const h = RULES.staffHours.value;
+  private staffDayHours(
+    day: IsoDate,
+    clocks: StaffClock[],
+    now: IsoDateTime,
+    slipMin = 0,
+    /** A posting on a shift (Fauzan, 9 Dec 2026: "Some office staff have shifts"): that day is measured against the shift. */
+    shift: { start: string; end: string } | null = null,
+  ) {
+    const h = shift ? { ...RULES.staffHours.value, start: shift.start, end: shift.end } : RULES.staffHours.value;
+    // A shift that ends at or before it starts (20:00 to 08:00) ends the next morning.
+    const endDay = shift && shift.end <= shift.start ? addDays(day, 1) : day;
     const sorted = [...clocks].sort((a, b) => a.in.receivedAt.localeCompare(b.in.receivedAt));
     if (!sorted.length) return null;
     const firstIn = sorted[0].in.receivedAt;
@@ -16458,7 +16819,7 @@ export class PrimaService {
       if (prevOut) breakMin += Math.max(0, minutesBetween(prevOut, c.in.receivedAt));
     });
     const late = toMs(firstIn) > toMs(myt(day, h.start));
-    const early = !!lastOut && toMs(lastOut) < toMs(myt(day, h.end));
+    const early = !!lastOut && toMs(lastOut) < toMs(myt(endDay, h.end));
     return {
       start: h.start,
       end: h.end,
@@ -16570,7 +16931,7 @@ export class PrimaService {
     if (already && (dateOf(already.in.receivedAt) === this.today() || clockCarriesOver(already, this.now()))) return already;
     input = await this.consentedShot(user, input);
     const { shot, flags } = this.staffShot(
-      user,
+      await this.staffPostings.clockUser(user),
       { ...input, face: await this.serverFace(user, input) },
       await this.staffFaceEnrolled(user),
     );
@@ -16612,7 +16973,7 @@ export class PrimaService {
     if (!open) throw new BadRequest('You are not clocked in.');
     input = await this.consentedShot(user, input);
     const { shot, flags } = this.staffShot(
-      user,
+      await this.staffPostings.clockUser(user),
       { ...input, face: await this.serverFace(user, input) },
       await this.staffFaceEnrolled(user),
     );
@@ -17155,24 +17516,28 @@ export class PrimaService {
       : [];
     const since = addDays(this.today(), -7);
     const home = allowed ? await this.homeArrangement(user.id, this.today()) : null;
+    // Posted to a site, the clock place is that site (staff postings step 2).
+    const placed = allowed ? await this.staffPostings.clockUser(user) : user;
+    const shift = postingShift(await this.staffPostings.readable(), user.id, this.today());
     const recent = clocks.filter((c) => dateOf(c.in.receivedAt) >= since).slice(0, 14);
     // P93: each record's distance and time outside the person's place, worked out the same way as the manager's view.
     const homeDays = new Set<IsoDate>();
     for (const d of new Set(recent.map((c) => dateOf(c.in.receivedAt)))) if (await this.homeArrangement(user.id, d)) homeDays.add(d);
     const moves = allowed
-      ? await this.clocksMovement(recent, new Map([[user.id, user]]), (c) => homeDays.has(dateOf(c.in.receivedAt)))
+      ? await this.clocksMovement(recent, new Map([[user.id, placed]]), (c) => homeDays.has(dateOf(c.in.receivedAt)))
       : new Map<Id, MovementSummary>();
     const latestToday = recent.find((c) => dateOf(c.in.receivedAt) === this.today()) ?? null;
     return {
       allowed,
       open,
       home: !!home,
-      state: open ? this.staffLocationState(user, open, pings.at(-1) ?? null, !!home) : ('off' as const),
+      shift,
+      state: open ? this.staffLocationState(placed, open, pings.at(-1) ?? null, !!home) : ('off' as const),
       pings,
       recent: recent.map((c) => ({ ...c, movement: this.movementBrief(moves.get(c.id)) })),
       /** P93: today's session in full (route, time inside and outside, review items), for the person's own screen. */
       today: latestToday ? { clockId: latestToday.id, movement: moves.get(latestToday.id) ?? null } : null,
-      base: user.base ?? null,
+      base: placed.base ?? null,
       faceEnrolled: await this.staffFaceEnrolled(user),
       pingEveryMin: RULES.staffPingMin.value,
       gapMin: RULES.staffTrackGapMin.value,
@@ -17201,6 +17566,7 @@ export class PrimaService {
         ? []
         : (await this.store.list('timeSlips', { status: 'approved' })).filter((x) => x.date === day);
     const slipMinOf = (userId: Id) => slips.filter((x) => x.userId === userId).reduce((n, x) => n + x.minutes, 0);
+    const postings = await this.staffPostings.readable();
     const doorOf = (userId: Id) => {
       const mine = doors.filter((e) => e.userId === userId);
       const last = mine.at(-1) ?? null;
@@ -17239,7 +17605,7 @@ export class PrimaService {
           clock: c ? { ...c, in: { ...c.in, image: '' }, out: c.out ? { ...c.out, image: '' } : null } : null,
           door: doorOf(u.id),
           status: !c ? ('not_in' as const) : c.out ? ('out' as const) : ('in' as const),
-          hours: this.staffDayHours(day, mine, this.now(), slipMinOf(u.id)),
+          hours: this.staffDayHours(day, mine, this.now(), slipMinOf(u.id), postingShift(postings, u.id, day)),
           home: homeUsers.has(u.id),
           // P93: followed, but the last reading is outside the place they are held to: away.
           location: loc === 'tracked' && m?.measure === 'measured' && m.periods.at(-1)?.state === 'outside' ? ('away' as const) : loc,
@@ -17294,6 +17660,7 @@ export class PrimaService {
     const staffIds = new Set(staff.map((u) => u.id));
     const personIds = new Set(staff.flatMap((u) => (u.personId ? [u.personId] : [])));
     const inMonth = (d: string) => d.slice(0, 7) === month;
+    const postings = await this.staffPostings.readable();
     const [clocks, companies, remote, leave, slips, holidayLists] = await Promise.all([
       this.store.list('staffClocks'),
       this.store.list('companies'),
@@ -17325,7 +17692,7 @@ export class PrimaService {
         const endOfDay = myt(date, '23:59');
         const until = toMs(endOfDay) < nowMs ? endOfDay : this.now();
         const slipMin = slips.filter((x) => x.userId === u.id && x.date === date).reduce((n, x) => n + x.minutes, 0);
-        const hours = dayClocks.length ? this.staffDayHours(date, dayClocks, until, slipMin) : null;
+        const hours = dayClocks.length ? this.staffDayHours(date, dayClocks, until, slipMin, postingShift(postings, u.id, date)) : null;
         const lv = u.personId ? (myLeave.find((q) => q.personId === u.personId && q.from <= date && q.to >= date) ?? null) : null;
         return staffMonthDay({
           date,
@@ -46033,7 +46400,7 @@ export class PrimaService {
     if (!validFaceDescriptor(input.descriptor))
       throw new BadRequest('No face was found in the photo. Face the camera in good light and try again.');
     const { shot, flags } = this.staffShot(
-      user,
+      await this.staffPostings.clockUser(user),
       { ...input, face: await this.serverFace(user, input) },
       await this.staffFaceEnrolled(user),
     );
@@ -57502,7 +57869,7 @@ export class PrimaService {
     return {
       shifts: (await this.store.list('shifts', by)) as Shift[],
       attendance: (await this.store.list('attendance', by)) as Attendance[],
-      checkpoints: (await this.store.list('checkpoints', by)) as PatrolCheckpoint[],
+      checkpoints: ((await this.store.list('checkpoints', by)) as PatrolCheckpoint[]).filter((c) => !c.retired),
       scans: (await this.store.list('scans', by)) as PatrolScan[],
       cases: (await this.store.list('cases', by)) as Case[],
     };
@@ -76992,6 +77359,10 @@ export class PrimaService {
   get sharedLogins(): SharedLoginService {
     return new SharedLoginService(this.store, () => this.now());
   }
+  /** Staff postings (Fauzan, 9 Dec 2026): HR posts office staff to a site, office, branch or department for dates. */
+  get staffPostings(): StaffPostingService {
+    return new StaffPostingService(this.store, () => this.now());
+  }
   /** PDPA officer department check (Fauzan, 23 Nov 2026): Do today, inbox, downloads, keep periods, client step. */
   get pdpaOfficer(): PdpaOfficerService {
     return new PdpaOfficerService(this.store, () => this.now(), this);
@@ -86223,7 +86594,7 @@ export class PrimaService {
       verdict.reasons.push('the approved registration photo has no readable face; HR should ask for a new one');
     const facing = input.steps.indexOf('centre');
     const { shot, flags } = this.staffShot(
-      user,
+      await this.staffPostings.clockUser(user),
       {
         image: input.frames[facing >= 0 ? facing : 0],
         capturedAt: input.capturedAt,

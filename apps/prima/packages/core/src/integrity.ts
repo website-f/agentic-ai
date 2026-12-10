@@ -921,9 +921,12 @@ export class IntegrityService {
     const id = s(i.id, 160);
     const r = (await this.store.get('integrityRecs', id)) as PostAskRec | undefined;
     if (!r || r.kind !== 'post_ask' || r.status !== 'waiting') throw new BadRequest('That post change is not waiting.');
-    const setter = !user.integration && (user.opsTier === 'ceo' || isHrDirector(user));
-    if (!setter) throw new AccessDenied('hr.monitor', '(the CoS, DCoS or CEO)');
     const withdraw = i.action === 'withdraw';
+    // The staff member who asked (HR Administrator, IT team or anyone the ACT Director switched on, Fauzan 9 Dec 2026)
+    // may withdraw their own ask; only the CoS, DCoS or CEO refuse or confirm one.
+    const asker = withdraw && r.createdById === user.id && user.role === 'pwvsb_officer';
+    const setter = !user.integration && (user.opsTier === 'ceo' || isHrDirector(user) || asker);
+    if (!setter) throw new AccessDenied('hr.monitor', '(the CoS, DCoS or CEO)');
     if (withdraw && r.createdById !== user.id) throw new BadRequest('Only the person who asked withdraws it.');
     if (!withdraw && r.createdById === user.id)
       throw new BadRequest('You asked for this change, so another of the CoS, DCoS or CEO decides it.');

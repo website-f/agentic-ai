@@ -141,11 +141,14 @@ export class FaceEngine {
     }
     const t = faceapi.tf.tensor3d(rgb, [raw.height, raw.width, 3], 'int32');
     try {
-      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
-      const all = await faceapi
-        .detectAllFaces(t as never, opts)
-        .withFaceLandmarks(true)
-        .withFaceDescriptors();
+      const find = (inputSize: number) =>
+        faceapi
+          .detectAllFaces(t as never, new faceapi.TinyFaceDetectorOptions({ inputSize, scoreThreshold: 0.5 }))
+          .withFaceLandmarks(true)
+          .withFaceDescriptors();
+      // A quick look first; only when it finds nothing, a closer look (a small or dim face), about 2.5 times the work.
+      let all = await find(320);
+      if (!all.length) all = await find(512);
       if (!all.length) return null;
       const best = all.reduce((a, b) => (b.detection.score > a.detection.score ? b : a));
       return { descriptor: Array.from(best.descriptor), turn: turnOf(best.landmarks.positions), faces: all.length };

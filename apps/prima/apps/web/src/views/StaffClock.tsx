@@ -170,6 +170,12 @@ export function MyClockView() {
               ? `Base: ${data.base.name}, within ${data.base.radiusM} m`
               : 'No fixed base: your route is recorded, not checked against a place'}
           </span>
+          {data.shift && (
+            <span className="ss-hero-sub">
+              Your posting is on a shift today: {hm(data.shift.start)} to {hm(data.shift.end)}
+              {data.shift.end <= data.shift.start ? ' (ends the next morning)' : ''}.
+            </span>
+          )}
         </div>
         <div className="ss-hero-side">
           <Chip tone={loc.tone}>{loc.label}</Chip>
@@ -1040,6 +1046,7 @@ function MyFacePanel({ faceEnrolled, pending }: { faceEnrolled: boolean; pending
             {f.engine === 'server' ? (
               <FaceChallengeCapture
                 label="Check my face"
+                auto
                 busy={act.busy}
                 start={() => api.faceChallenge()}
                 onFrames={(r) =>
@@ -1050,6 +1057,7 @@ function MyFacePanel({ faceEnrolled, pending }: { faceEnrolled: boolean; pending
               <FaceCapture
                 label="Check my face"
                 title="Check your face"
+                auto
                 busy={act.busy}
                 onCapture={(r) =>
                   void act.run(

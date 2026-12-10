@@ -6,6 +6,7 @@
   "types": "dist/index.d.ts",
   "sideEffects": [
     "./src/archive.ts",
+    "./src/staff-postings.ts",
     "./src/central-admin.ts",
     "./src/company-add.ts",
     "./src/company-office.ts",

@@ -7,6 +7,20 @@ import type { OrgLine, User } from '../src';
 const NOW = myt('2026-11-23', '10:00');
 const setup = () => {
   const ds = generateDataset({ today: '2026-11-23', now: NOW });
+  // These tests treat IT staff as ordinary heads: the IT team's switch to set posts and lines (post-setters.test.ts) is off.
+  ds.postSetters = [
+    {
+      id: 'post-setters',
+      hrAdmin: true,
+      itTeam: false,
+      userIds: [],
+      by: 'Synthetic',
+      byId: 'u-audit',
+      at: NOW,
+      reason: 'Synthetic',
+      history: [],
+    },
+  ];
   const svc = new PrimaService(new MemoryStore(ds), () => NOW);
   return { ds, svc };
 };
@@ -250,6 +264,7 @@ describe("org chart: Fauzan's answers (23 Nov 2026)", () => {
       entraOid: undefined,
       personId: undefined,
     });
+    ds.postSetters = setup().ds.postSetters;
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     expect(await managerOf(svc, 'u-patrol-perak')).toBe('u-ogm');
     const ogm = await svc.user('u-ogm');

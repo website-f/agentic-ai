@@ -513,6 +513,18 @@ export const RULES = {
     'Policy',
     "Fauzan, 25 Oct 2026: the Regional Operations Manager sets a site's patrol time to follow the client's request. Allowed range 15 minutes to 8 hours (proposed).",
   ),
+  checkpointTags: rule<{ maxPerSite: number; pointRadiusM: { default: number; min: number; max: number }; gpsSlackM: number }>(
+    'OPS-CHECKPOINT-TAG',
+    { maxPerSite: 60, pointRadiusM: { default: 30, min: 10, max: 300 }, gpsSlackM: 30 },
+    'Policy',
+    'Fauzan, 9 Dec 2026: "Shared guard phone, need to have nfc reader or qr reader to read the nfc or qr tag when clocking. With location tracker of they patroling."; "Make sure om or rom or ogm or od can set it in the system, the qr tag or nfc tag needed per point per sites"; "Make sure we can make sure the nfc or qr only can be scan when in geotag location area". The covering Operations Manager, the Regional Operations Manager, the OGM (government sites) or the Operations Director sets each site\'s points, whether each has an NFC tag, a QR code or either, and may geotag each point; a point marked as the clock point is read on the shared phone at clock in and clock out. A read is accepted only with the phone\'s location inside the point\'s geotag area (or the site\'s area where the point has none); outside it, or with no location, it is refused. This replaces the NFC-only rule of 24 Oct 2026. Proposed values: at most 60 points a site, point area 30 m (10 to 300 m), and up to 30 m of the phone\'s own GPS error allowed on top.',
+  ),
+  patrolIdle: rule<{ silentMin: number; stillMin: number; stillM: number; gpsPointMinRadiusM: number }>(
+    'OPS-PATROL-IDLE',
+    { silentMin: 10, stillMin: 15, stillM: 15, gpsPointMinRadiusM: 15 },
+    'Policy',
+    'Fauzan, 10 Dec 2026 (after the GuardsPro and TrackerHero comparison: "Then build everything needed, i follow what you recommend"): while a patrol round is open on the shared phone, the officer on the site and the OM covering it see an alert when the phone has sent no location for 10 minutes, or has stayed within 15 m for 15 minutes (a guard who may be hurt, asleep or not patrolling); the alert stops when the round ends or the guard clocks out. A point may have no tag (GPS only): it is read by pressing it on the phone inside its geotag area of at least 15 m, and cannot be the clock point. Values proposed; recheck after the pilot.',
+  ),
   vaultWatchCheckMin: rule(
     'ARMS-VAULT-WATCH',
     60,

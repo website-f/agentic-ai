@@ -757,6 +757,15 @@ export const SCREEN_ROWS: readonly Row[] = Object.freeze([
     'Semua log masuk pejabat; CoS, DCoS atau CEO menetapkan jawatan.',
   ],
   [
+    'postings',
+    'Staff postings',
+    'DPCA',
+    'Which office staff member is posted to which site, office, branch or department, for what dates and hours.',
+    'Staf pejabat mana ditempatkan di tapak, pejabat, cawangan atau jabatan mana, bagi tarikh dan waktu apa.',
+    'HR prepares and approves; the receiving head accepts; each person sees their own.',
+    'HR menyediakan dan meluluskan; ketua penerima menerima; setiap orang melihat penempatan sendiri.',
+  ],
+  [
     'training',
     'Train my team',
     'DPCA',
@@ -950,6 +959,7 @@ export const OFFICE_ALWAYS: readonly string[] = [
   'staff-directory',
   'orgchart',
   'posts',
+  'postings',
   'training',
   'accounts',
   'shared-logins',

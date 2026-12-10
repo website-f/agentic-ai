@@ -10,6 +10,9 @@ import { EvidenceCamera } from './Camera';
 import { LeaveForm } from './Leave';
 import { ProofPicker } from './Proof';
 import { ScanBox } from './ScanBox';
+import { TagStep, type TagPoint } from './TagRead';
+import { PatrolRound } from './PatrolRound';
+import type { CheckpointTagRead } from '@prima/core';
 import type { ItemDevicePending } from '../api/types';
 import { FLAG_LABEL, SHIFT_STATE } from './shared';
 import { Card, Empty } from '../kit';
@@ -25,63 +28,6 @@ import type { GateRefusalReason, GateVisitKind } from '@prima/core';
 
 type Mode = 'home' | 'in' | 'out' | 'scan' | 'report' | 'leave' | 'items';
 type FaceTest = 'match' | 'nomatch' | 'photo';
-
-// Web NFC is in Chrome on Android only; the type is not in TypeScript's DOM library yet.
-interface NdefReading {
-  serialNumber: string;
-  message: { records: { recordType: string; data?: DataView; encoding?: string }[] };
-}
-interface NdefReaderLike {
-  scan(opts?: { signal?: AbortSignal }): Promise<void>;
-  onreading: ((e: NdefReading) => void) | null;
-  onreadingerror: (() => void) | null;
-}
-
-function nfcSupported(): boolean {
-  return 'NDEFReader' in window;
-}
-
-/**
- * Reads the checkpoint code written on the tag as a text record. The test version returns
- * the tag picked on screen instead.
- */
-async function readNfcTag(testTag: string): Promise<{ tagCode: string; tagSerial: string | null }> {
-  if (api.mode === 'demo') return { tagCode: testTag, tagSerial: `TEST:${testTag}` };
-  if (!nfcSupported()) throw new Error('This phone cannot read NFC tags. Use the Android site phone with NFC turned on.');
-  const Reader = (window as unknown as { NDEFReader: new () => NdefReaderLike }).NDEFReader;
-  const reader = new Reader();
-  const stop = new AbortController();
-  try {
-    return await new Promise((resolve, reject) => {
-      const timer = setTimeout(
-        () => reject(new Error('No tag read in 20 seconds. Try again, holding the phone still on the tag.')),
-        20_000,
-      );
-      reader.onreading = (e) => {
-        clearTimeout(timer);
-        const text = e.message.records.find((r) => r.recordType === 'text' && r.data);
-        if (!text) return reject(new Error('This tag has no checkpoint code. Ask your supervisor to check the tag.'));
-        resolve({ tagCode: new TextDecoder(text.encoding ?? 'utf-8').decode(text.data), tagSerial: e.serialNumber || null });
-      };
-      reader.onreadingerror = () => {
-        clearTimeout(timer);
-        reject(new Error('The tag could not be read. Try again.'));
-      };
-      reader.scan({ signal: stop.signal }).catch((err: unknown) => {
-        clearTimeout(timer);
-        reject(
-          new Error(
-            err instanceof Error && err.name === 'NotAllowedError'
-              ? 'Allow NFC for this app, then try again.'
-              : 'NFC is off or not available. Turn on NFC in the phone settings.',
-          ),
-        );
-      });
-    });
-  } finally {
-    stop.abort();
-  }
-}
 
 /**
  * The face engine is not chosen yet (open item), so the test version simulates its answer.
@@ -131,8 +77,8 @@ function FaceScan({ value, onChange }: { value: FaceTest; onChange: (v: FaceTest
 
 /**
  * Shared phone or tablet kept at the guard post (W7). Guards and supervisors clock in and
- * out by face (Fauzan, 24 Oct 2026). Patrols are recorded by tapping the phone on the coded
- * NFC tag at each checkpoint, with the staff number and PIN.
+ * out by face (Fauzan, 24 Oct 2026), reading the clock point's tag where the site has one. Patrols are recorded by
+ * reading each checkpoint's NFC tag or QR code, with the staff number and PIN (Fauzan, 9 Dec 2026).
  */
 export function Device() {
   const { me } = useApp();
@@ -277,7 +223,7 @@ export function Device() {
                 <span className="dv-action-icon" aria-hidden="true">
                   <ScanIcon size={26} />
                 </span>
-                Patrol checkpoint
+                Patrol round
               </button>
               {/* Incidents are reported in the JA Group app while it owns them (rule SYS-JA-OWNS). */}
               {!jaOwns('incidents') && (
@@ -322,7 +268,10 @@ export function Device() {
         )}
         {!dispatchId && !duty && mode === 'leave' && <DeviceLeave onDone={() => setMode('home')} />}
         {!dispatchId && !duty && mode === 'items' && <DeviceItems onDone={() => setMode('home')} />}
-        {!dispatchId && !duty && mode !== 'home' && mode !== 'leave' && mode !== 'items' && (
+        {!dispatchId && !duty && mode === 'scan' && (
+          <PatrolRound site={s} points={site.data.checkpoints.map((c) => c.checkpoint)} onDone={() => setMode('home')} />
+        )}
+        {!dispatchId && !duty && mode !== 'home' && mode !== 'leave' && mode !== 'items' && mode !== 'scan' && (
           <Flow mode={mode} site={s} checkpoints={site.data.checkpoints.map((c) => c.checkpoint)} onDone={() => setMode('home')} />
         )}
       </div>
@@ -381,7 +330,7 @@ function Flow({
   checkpoints,
   onDone,
 }: {
-  mode: Exclude<Mode, 'home' | 'leave' | 'items'>;
+  mode: Exclude<Mode, 'home' | 'leave' | 'items' | 'scan'>;
   site: {
     id: string;
     code: string;
@@ -390,15 +339,14 @@ function Flow({
     lng: number;
     geofenceM: number;
   };
-  checkpoints: { id: string; name: string; tagCode: string }[];
+  checkpoints: TagPoint[];
   onDone: () => void;
 }) {
+  const clockPoints = checkpoints.filter((c) => c.clockPoint);
+  const [tagRead, setTagRead] = useState<CheckpointTagRead | null>(null);
   const [staffNo, setStaffNo] = useState('');
-  const [pin, setPin] = useState('');
   const [faceTest, setFaceTest] = useState<FaceTest>('match');
   const [where, setWhere] = useState<'site' | 'away' | 'gps'>(api.mode === 'demo' ? 'site' : 'gps');
-  const [tag, setTag] = useState(checkpoints[0]?.tagCode ?? '');
-  const [waitingTag, setWaitingTag] = useState(false);
   const [title, setTitle] = useState('');
   const [desc, setDesc] = useState('');
   const [proof, setProof] = useState<ProofInput[]>([]);
@@ -408,8 +356,6 @@ function Flow({
     text: string;
   } | null>(null);
   const act = useAction();
-
-  const press = (k: string) => setPin((p) => (k === '⌫' ? p.slice(0, -1) : p.length < 4 ? p + k : p));
 
   const locate = (): Promise<{ lat: number | null; lng: number | null }> => {
     if (where === 'site')
@@ -431,7 +377,7 @@ function Flow({
   const submit = async () => {
     if (mode === 'in') {
       const loc = await locate();
-      const r = await act.run(() => api.clockIn({ staffNo, face: captureFace(faceTest), ...loc }));
+      const r = await act.run(() => api.clockIn({ staffNo, face: captureFace(faceTest), ...loc, tag: tagRead }));
       if (r) {
         const flags = r.attendance.flags;
         setResult({
@@ -440,7 +386,7 @@ function Flow({
         });
       }
     } else if (mode === 'out') {
-      const r = await act.run(() => api.clockOut({ staffNo, face: captureFace(faceTest) }));
+      const r = await act.run(() => api.clockOut({ staffNo, face: captureFace(faceTest), tag: tagRead }));
       if (r) {
         const flags = r.outFlags;
         setResult({
@@ -448,21 +394,6 @@ function Flow({
           text: `${r.person.name} clocked out at ${hhmm(r.attendance.clockOut)}.${flags.length ? ` Noted: ${flags.map((f) => FLAG_LABEL[f]).join(', ')}.` : ''}${r.identityCaseRef ? ` Your supervisor will confirm it is you (${r.identityCaseRef}).` : ''}`,
         });
       }
-    } else if (mode === 'scan') {
-      setWaitingTag(true);
-      const r = await act.run(async () => {
-        try {
-          const read = await readNfcTag(tag);
-          return await api.scan({ staffNo, pin, ...read });
-        } finally {
-          setWaitingTag(false);
-        }
-      });
-      if (r)
-        setResult({
-          tone: 'ok',
-          text: `${r.checkpoint.name} recorded at ${hhmm(r.scan.at)}.`,
-        });
     } else {
       const r = await act.run(() =>
         api.raiseCase({
@@ -514,7 +445,6 @@ function Flow({
   const titleText = {
     in: 'Clock in',
     out: 'Clock out',
-    scan: 'Patrol checkpoint',
     report: 'Report incident',
   }[mode];
 
@@ -556,27 +486,6 @@ function Flow({
           />
         </div>
         {(mode === 'in' || mode === 'out' || mode === 'report') && <FaceScan value={faceTest} onChange={setFaceTest} />}
-        {mode === 'scan' && (
-          <div className="field">
-            <span className="label">PIN</span>
-            <div className="pin-dots" aria-label={`${pin.length} of 4 digits entered`}>
-              {[0, 1, 2, 3].map((i) => (
-                <span key={i} data-on={i < pin.length} />
-              ))}
-            </div>
-            <div className="keypad">
-              {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map((k, i) =>
-                k ? (
-                  <button key={i} onClick={() => press(k)} aria-label={k === '⌫' ? 'Delete' : k}>
-                    {k}
-                  </button>
-                ) : (
-                  <span key={i} />
-                ),
-              )}
-            </div>
-          </div>
-        )}
         {mode === 'in' && (
           <>
             <div className="field">
@@ -596,38 +505,18 @@ function Flow({
             </div>
           </>
         )}
-        {mode === 'scan' && (
-          <div className="field">
-            <span className="label">Checkpoint NFC tag</span>
-            {api.mode === 'demo' ? (
-              <>
-                <label className="muted small" htmlFor="dev-tag">
-                  Test only: which tag the phone touches
-                </label>
-                <Select id="dev-tag" className="select" value={tag} onChange={(e) => setTag(e.target.value)}>
-                  {checkpoints.map((c) => (
-                    <option key={c.id} value={c.tagCode}>
-                      {c.name} ({c.tagCode})
-                    </option>
-                  ))}
-                </Select>
-              </>
-            ) : !nfcSupported() ? (
-              <div className="notice" data-tone="crit">
-                This phone cannot read NFC tags. Patrols need an Android site phone with NFC turned on.
-              </div>
-            ) : null}
-            {waitingTag ? (
-              <div className="notice" data-tone="info" role="status">
-                Hold the back of the phone against the checkpoint tag…
-              </div>
-            ) : (
-              <span className="muted small">
-                Press the button, then hold the back of the phone against the tag. Only the coded tag at the checkpoint is accepted.
-              </span>
-            )}
-          </div>
-        )}
+        {(mode === 'in' || mode === 'out') &&
+          clockPoints.length > 0 &&
+          (tagRead ? (
+            <div className="notice" data-tone="ok">
+              Tag read ({tagRead.method}).{' '}
+              <button className="btn btn-sm btn-ghost" onClick={() => setTagRead(null)}>
+                Read again
+              </button>
+            </div>
+          ) : (
+            <TagStep points={clockPoints} purpose="clock" site={site} onRead={setTagRead} />
+          ))}
         {mode === 'report' && (
           <>
             <div className="field">
@@ -655,11 +544,14 @@ function Flow({
         <button
           className="btn btn-primary dv-submit"
           disabled={
-            act.busy || !staffNo || (mode === 'scan' && pin.length !== 4) || (mode === 'report' && (!title.trim() || !proof.length))
+            act.busy ||
+            !staffNo ||
+            ((mode === 'in' || mode === 'out') && clockPoints.length > 0 && !tagRead) ||
+            (mode === 'report' && (!title.trim() || !proof.length))
           }
           onClick={submit}
         >
-          {mode === 'in' || mode === 'out' ? `Scan face and ${titleText.toLowerCase()}` : mode === 'scan' ? 'Tap NFC tag' : titleText}
+          {mode === 'in' || mode === 'out' ? `Scan face and ${titleText.toLowerCase()}` : titleText}
         </button>
         {(mode === 'in' || mode === 'out') && (
           <span className="muted small">

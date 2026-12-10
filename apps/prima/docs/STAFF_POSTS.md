@@ -19,7 +19,7 @@ Screen **Staff posts** (People and HR menu, next to Org chart), for office staff
 2. **Duties** (per row): what the post must do, what it approves or decides, the owner decision it comes from, then
    HR's own job description lines. Under it, each holder with their manager and the staff directly under them.
 3. **My post**: the signed-in person's post, duties, who they report to and who is directly under them.
-4. **Set a staff member's post** (CoS, DCoS, CEO only): choose the person and the post, plus the details the post needs
+4. **Set a staff member's post** (CoS, DCoS, CEO, and the central staff the ACT Director switches on under "Who sets staff posts": the HR Administrator and the IT team at the start; a money post waits for the CoS, DCoS or CEO only while the ACT Director has the approval on, which starts off): choose the person and the post, plus the details the post needs
    (company for an office post, Finance team, ACT team, side, regions, states). It changes at once.
 5. **Job description lines** (CoS, DCoS, CEO): up to 20 lines per post, added to the built-in duties.
 6. **Staff with no post** and **Post changes** history (group leaders, the HR Director and central HR).

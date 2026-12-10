@@ -154,6 +154,7 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   // P183l: Library analytics are counted from the Library's own uploads.
   libanalytics: s('other', { readOnly: 'The numbers are counted from the files people upload in the Library; upload there.' }),
   posts: s('staff'),
+  postings: s('staff'),
   training: s('staff'),
   accounts: s('other', { sensitive: 'personal' }),
   archive: s('other'),

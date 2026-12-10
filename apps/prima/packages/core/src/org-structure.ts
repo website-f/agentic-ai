@@ -1,8 +1,10 @@
+import { delegatedSetter, postSetters } from './post-setters';
 import { isOgm, isOpsDirector } from './ops-access';
 import { AccessDenied } from './access';
 import { accessClosed } from './access';
 import { isGroupLeader } from './access';
 import { isHrDirector } from './access';
+import { sha256Hex } from './audit';
 import { BadRequest } from './service';
 import { NotFound } from './service';
 import type { Store } from './store';
@@ -83,6 +85,33 @@ export interface OrgUnit {
 export const ORG_UNITS_MISSING = 'Adding and renaming departments is not installed in this database yet (module org-units-v1).';
 export function isCustomUnitKey(k: unknown): k is string {
   return typeof k === 'string' && /^x_[a-z0-9_]{1,44}$/.test(k);
+}
+
+/**
+ * A head named by the HR Administrator waits for the HR Director (Fauzan, 9 Dec 2026: "So can hr admin do this and cos or
+ * hr director approve?"). The CoS, the DCoS or the CEO approves it with a comment, which names the head as they would
+ * themselves; never the one who asked, nor the person named. Module head-asks-v1.
+ */
+export interface HeadAsk {
+  /** 'hda-<16 hex>'. */
+  id: Id;
+  unit: string;
+  headId: Id | null;
+  deputyId: Id | null;
+  until: IsoDate | null;
+  reason: string;
+  status: 'waiting' | 'approved' | 'refused' | 'withdrawn';
+  decided: { by: string; byId: Id; at: IsoDateTime; note: string } | null;
+  by: string;
+  byId: Id;
+  at: IsoDateTime;
+}
+export const HEAD_ASKS_MISSING = 'Heads asked by HR are not switched on yet. Ask IT (module head-asks-v1).';
+
+/** The HR Administrator (PWVSB HR) asks for a head; the HR Director or the CEO decides. */
+export function asksHeads(u: User): boolean {
+  if (u.integration || u.accessClosedFrom || setsWholeChart(u)) return false;
+  return u.role === 'pwvsb_officer' && u.department === 'hr';
 }
 
 const UNIT_COMPANIES = CENTRAL_EMPLOYER_IDS;
@@ -409,10 +438,15 @@ export class OrgStructureService {
     return run;
   }
 
-  /** Whether the actor can move this person: their own line, or a unit they head; the CEO and HR Director anyone. */
-  private reaches(actor: User, target: User, users: User[]): boolean {
+  /**
+   * Whether the actor can move this person: their own line, or a unit they head; the CEO and HR Director anyone. Staff
+   * the ACT Director switched on to set posts (`wide`, post-setters.ts) move anyone but the CoS, DCoS or CEO (Fauzan,
+   * 9 Dec 2026: "Let them set org chart also").
+   */
+  private reaches(actor: User, target: User, users: User[], wide = false): boolean {
     if (actor.id === target.id || isTop(target)) return false;
     if (setsWholeChart(actor)) return true;
+    if (wide) return !setsWholeChart(target);
     if (ogmDelegatesPatrol(actor, target)) return true;
     if (chainOf(actor, users).some((x) => x.id === target.id)) return false;
     if (chainOf(target, users).some((x) => x.id === actor.id)) return true;
@@ -421,9 +455,9 @@ export class OrgStructureService {
   }
 
   /** Who the actor may put people under: themselves and the people already in their line (anyone, for the CEO/HR Director). */
-  private managerChoices(actor: User, users: User[]): User[] {
+  private managerChoices(actor: User, users: User[], wide = false): User[] {
     const office = users.filter((u) => u.role !== 'supervisor' || u.opsTier === 'patrol');
-    if (setsWholeChart(actor)) return office;
+    if (setsWholeChart(actor) || wide) return office;
     // The OGM delegates a patrolling officer to any OM or Regional OM (Fauzan, 23 Nov 2026: "Any om delegated by ogm").
     const side = headSide(actor);
     const oms = side ? office.filter((u) => (u.opsTier === 'om' || u.opsTier === 'regional') && onSide(u, side)) : [];
@@ -454,17 +488,19 @@ export class OrgStructureService {
     const users = await this.people();
     const me = users.find((u) => u.id === user.id) ?? user;
     const whole = seesWholeChart(me);
+    const wide = installed && delegatedSetter(me, await postSetters(this.store));
     const above = chainOf(me, users);
     const myHeads = chartHeadsOf(me);
-    const visible = whole
-      ? users
-      : users.filter(
-          (u) =>
-            u.id === me.id ||
-            above.some((a) => a.id === u.id) ||
-            chainOf(u, users).some((a) => a.id === me.id) ||
-            unitsOfMember(u).some((k) => myHeads.includes(k)),
-        );
+    const visible =
+      whole || wide
+        ? users
+        : users.filter(
+            (u) =>
+              u.id === me.id ||
+              above.some((a) => a.id === u.id) ||
+              chainOf(u, users).some((a) => a.id === me.id) ||
+              unitsOfMember(u).some((k) => myHeads.includes(k)),
+          );
     const lines = installed ? activeOrgLines(await this.store.list('orgLines', {}), this.today()) : [];
     const lineOf = new Map(lines.filter((l) => l.kind === 'line' && l.userId).map((l) => [l.userId!, l]));
     const people = visible.map((u) => {
@@ -482,7 +518,7 @@ export class OrgStructureService {
         setBy: line && line.managerId ? { by: line.by, at: line.at, reason: line.reason, until: line.until ?? null } : null,
         heads: chartHeadsOf(u),
         deputyOf: u.deputyOf ?? [],
-        canMove: installed && me.role !== 'supervisor' && this.reaches(me, u, users),
+        canMove: installed && me.role !== 'supervisor' && this.reaches(me, u, users, wide),
         above: above.some((a) => a.id === u.id),
       };
     });
@@ -544,7 +580,23 @@ export class OrgStructureService {
             `${u.name} (${u.title}): not tied to a side, so they work both government and private sites. Set Government (Goodwill Empire) or Private (Sasa Team) in Accounts and access.`,
           );
     }
-    const choices = installed ? this.managerChoices(me, users) : [];
+    const choices = installed ? this.managerChoices(me, users, wide) : [];
+    const asksOn = installed && (await this.asksInstalled());
+    const nameOf = (id: Id | null) => (id ? (users.find((u) => u.id === id)?.name ?? id) : null);
+    const headAsks =
+      asksOn && (setsWholeChart(me) || asksHeads(me))
+        ? (await this.store.list('headAsks', {}))
+            .filter((a) => a.status === 'waiting')
+            .sort((a, b) => a.at.localeCompare(b.at))
+            .map((a) => ({
+              ...a,
+              label: unitLabel(a.unit),
+              headName: nameOf(a.headId),
+              deputyName: nameOf(a.deputyId),
+              canDecide: setsWholeChart(me) && a.byId !== me.id && a.headId !== me.id && a.deputyId !== me.id,
+              canWithdraw: a.byId === me.id,
+            }))
+        : [];
     return {
       installed,
       whole,
@@ -552,6 +604,9 @@ export class OrgStructureService {
       // P141: add and rename departments (module org-units-v1).
       canEditUnits: installed && unitsReady && setsWholeChart(me),
       unitsInstalled: unitsReady,
+      // The HR Administrator's "Name head" sends the choice to the HR Director instead (Fauzan, 9 Dec 2026).
+      asksHeads: asksOn && asksHeads(me),
+      headAsks,
       meId: me.id,
       people,
       units,
@@ -561,7 +616,7 @@ export class OrgStructureService {
       canBring:
         installed && me.role !== 'supervisor'
           ? users
-              .filter((u) => this.reaches(me, u, users) && lineManagerOf(u, users).manager?.id !== me.id)
+              .filter((u) => this.reaches(me, u, users, wide) && lineManagerOf(u, users).manager?.id !== me.id)
               .map((u) => ({ id: u.id, name: u.name, title: u.title }))
           : [],
       officeUnits: whole ? null : myHeads,
@@ -590,12 +645,13 @@ export class OrgStructureService {
       if (manager && manager.id === target.id) throw new BadRequest('Nobody reports to themselves.');
       if (manager && manager.role === 'supervisor' && manager.opsTier !== 'patrol')
         throw new BadRequest('A site officer cannot have staff under them.');
-      if (!this.reaches(me, target, users))
+      const wide = delegatedSetter(me, await postSetters(tx));
+      if (!this.reaches(me, target, users, wide))
         throw new AccessDenied(
           'hr.monitor',
           '(you can move only people in your own line or your unit; ask the HR Director for a move between heads)',
         );
-      if (manager && !setsWholeChart(me) && headSide(me)) {
+      if (manager && !setsWholeChart(me) && !wide && headSide(me)) {
         const inMyLine = manager.id === me.id || chainOf(manager, users).some((x) => x.id === me.id);
         const omPick = manager.opsTier === 'om' || manager.opsTier === 'regional';
         // The OGM's delegation covers patrolling officers to OMs; anyone else follows the usual own-line rule.
@@ -610,7 +666,7 @@ export class OrgStructureService {
         if (!inMyLine && omPick && target.opsTier !== 'patrol')
           throw new AccessDenied('hr.monitor', '(you can put people only under yourself or under someone already in your line)');
       }
-      if (manager && !this.managerChoices(me, users).some((u) => u.id === manager.id))
+      if (manager && !this.managerChoices(me, users, wide).some((u) => u.id === manager.id))
         throw new AccessDenied('hr.monitor', '(you can put people only under yourself or under someone already in your line)');
       if (manager && chainOf(manager, users).some((x) => x.id === target.id))
         throw new BadRequest(`${manager.name} already reports to ${target.name}; that would make a loop.`);
@@ -649,7 +705,16 @@ export class OrgStructureService {
   /** Name the head and deputy of a central department or central company (CEO or HR Director). */
   async setHead(user: User, input: { unit?: unknown; headId?: unknown; deputyId?: unknown; reason?: unknown; until?: unknown }) {
     if (!(await this.installed())) throw new BadRequest(ORG_LINES_MISSING);
+    if (asksHeads(user)) return this.askHead(user, input);
     if (!setsWholeChart(user)) throw new AccessDenied('hr.monitor', '(the CEO or the HR Director names heads)');
+    return this.nameHead(user, input);
+  }
+
+  private async nameHead(
+    user: User,
+    input: { unit?: unknown; headId?: unknown; deputyId?: unknown; reason?: unknown; until?: unknown },
+    asked: HeadAsk | null = null,
+  ) {
     const unit = String(input.unit ?? '');
     const unitRows = await this.unitRows();
     if (!isUnitKey(unit) && !unitRows.some((r) => r.key === unit && r.custom && !r.removed && isCustomUnitKey(r.key)))
@@ -701,7 +766,131 @@ export class OrgStructureService {
         entityId: id,
         summary: `${unitName}: head ${head?.name ?? 'not named'}, deputy ${deputy?.name ?? 'none'}${until ? `, until ${until}` : ''}. Reason: ${reason}`,
       });
+      if (asked) {
+        const now = await tx.get('headAsks', asked.id);
+        if (!now || now.status !== 'waiting') throw new BadRequest('That head change is no longer waiting.');
+        await tx.update('headAsks', asked.id, { status: 'approved', decided: { by: user.name, byId: user.id, at, note: asked.reason } });
+      }
       return row;
+    });
+  }
+
+  private async asksInstalled(): Promise<boolean> {
+    return !this.store.hasTable || this.store.hasTable('headAsks');
+  }
+
+  /** People a head or deputy may be: central office staff on the chart, never the one asking. */
+  private async headPick(user: User, input: { unit?: unknown; headId?: unknown; deputyId?: unknown }) {
+    const unit = String(input.unit ?? '');
+    if (!isUnitKey(unit)) throw new BadRequest('Choose the department or central company.');
+    const users = await this.people();
+    const pick = (v: unknown, what: string) => {
+      if (v == null || v === '') return null;
+      const u = users.find((x) => x.id === String(v));
+      if (!u) throw new NotFound(what);
+      if (u.role !== 'pwvsb_officer') throw new BadRequest(`The ${what.toLowerCase()} must be central office staff.`);
+      return u;
+    };
+    const head = pick(input.headId, 'Head');
+    const deputy = pick(input.deputyId, 'Deputy');
+    if ((head && head.id === user.id) || (deputy && deputy.id === user.id))
+      throw new AccessDenied('hr.monitor', '(nobody names themselves)');
+    if (head && deputy && head.id === deputy.id) throw new BadRequest('The head and the deputy must be different people.');
+    return { unit, head, deputy };
+  }
+
+  /** The HR Administrator asks; it waits for the CoS, the DCoS or the CEO. One waiting ask per unit. */
+  private async askHead(user: User, input: { unit?: unknown; headId?: unknown; deputyId?: unknown; reason?: unknown; until?: unknown }) {
+    if (!(await this.asksInstalled())) throw new BadRequest(HEAD_ASKS_MISSING);
+    const { unit, head, deputy } = await this.headPick(user, input);
+    const reason = String(input.reason ?? '')
+      .trim()
+      .slice(0, 300);
+    if (reason.length < 3) throw new BadRequest('Give the reason (a few words is enough).');
+    const until = this.untilOf(input.until);
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('headAsks', unit);
+      const all = await tx.list('headAsks', {});
+      if (all.some((a) => a.unit === unit && a.status === 'waiting'))
+        throw new BadRequest(`A head change for ${unitLabel(unit)} is already waiting for the CoS, DCoS or CEO.`);
+      const ask: HeadAsk = {
+        id: `hda-${sha256Hex(`${unit}|${user.id}|${at}|${all.length}`).slice(0, 16)}`,
+        unit,
+        headId: head?.id ?? null,
+        deputyId: deputy?.id ?? null,
+        until: head || deputy ? until : null,
+        reason,
+        status: 'waiting',
+        decided: null,
+        by: user.name,
+        byId: user.id,
+        at,
+      };
+      await tx.insert('headAsks', ask);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'org.head_ask',
+        entity: 'hr.monitor',
+        entityId: ask.id,
+        summary: `${unitLabel(unit)}: head ${head?.name ?? 'not named'}, deputy ${deputy?.name ?? 'none'} asked; waits for the CoS, DCoS or CEO. Reason: ${reason}`,
+      });
+      return { ...ask, asked: true as const };
+    });
+  }
+
+  /** The CoS, the DCoS or the CEO approves or refuses an ask with a comment; the one who asked may withdraw it. */
+  async decideHeadAsk(user: User, input: { id?: unknown; action?: unknown; note?: unknown }) {
+    if (!(await this.installed())) throw new BadRequest(ORG_LINES_MISSING);
+    if (!(await this.asksInstalled())) throw new BadRequest(HEAD_ASKS_MISSING);
+    const ask = await this.store.get('headAsks', String(input.id ?? '').slice(0, 40));
+    if (!ask || ask.status !== 'waiting') throw new BadRequest('That head change is not waiting.');
+    const action = String(input.action ?? '');
+    const note = String(input.note ?? '')
+      .trim()
+      .slice(0, 300);
+    if (note.length < 3) throw new BadRequest('Give a comment (a few words is enough).');
+    if (action === 'withdraw') {
+      if (ask.byId !== user.id) throw new AccessDenied('hr.monitor', '(only the one who asked withdraws it)');
+    } else {
+      if (!setsWholeChart(user)) throw new AccessDenied('hr.monitor', '(the CoS, the DCoS or the CEO decides)');
+      if (ask.byId === user.id) throw new AccessDenied('hr.monitor', '(never the one who asked)');
+      if (action !== 'approve' && action !== 'refuse') throw new BadRequest('Approve or refuse.');
+    }
+    if (action === 'approve') {
+      // Named exactly as asked, by the approver; the ask and the approver's comment go in the reason.
+      const row = await this.nameHead(
+        user,
+        {
+          unit: ask.unit,
+          headId: ask.headId,
+          deputyId: ask.deputyId,
+          until: ask.until,
+          reason: `${ask.reason} (asked by ${ask.by}; approved: ${note})`.slice(0, 300),
+        },
+        { ...ask, reason: note },
+      );
+      return row;
+    }
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('headAsks', ask.unit);
+      const now = await tx.get('headAsks', ask.id);
+      if (!now || now.status !== 'waiting') throw new BadRequest('That head change is no longer waiting.');
+      const status = action === 'withdraw' ? ('withdrawn' as const) : ('refused' as const);
+      await tx.update('headAsks', ask.id, { status, decided: { by: user.name, byId: user.id, at, note } });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: `org.head_ask_${status}`,
+        entity: 'hr.monitor',
+        entityId: ask.id,
+        summary: `${unitLabel(ask.unit)}: head change asked by ${ask.by} ${status}. ${note}`,
+      });
+      return tx.get('headAsks', ask.id);
     });
   }
 
@@ -797,6 +986,27 @@ export class OrgStructureService {
       });
       return row;
     });
+  }
+
+  /** Home line for the CoS, the DCoS and the CEO: heads HR asked for. */
+  async homeItems(user: User) {
+    if (!setsWholeChart(user) || !(await this.installed()) || !(await this.asksInstalled())) return [];
+    const waiting = (await this.store.list('headAsks', {})).filter(
+      (a) => a.status === 'waiting' && a.byId !== user.id && a.headId !== user.id && a.deputyId !== user.id,
+    );
+    if (!waiting.length) return [];
+    return [
+      {
+        tone: 'warn' as const,
+        tag: 'HR',
+        title: `${waiting.length} head change(s) to approve`,
+        detail: waiting
+          .slice(0, 3)
+          .map((a) => `${unitLabel(a.unit)} (asked by ${a.by})`)
+          .join(' · '),
+        go: { view: 'orgchart' as const },
+      },
+    ];
   }
 }
 

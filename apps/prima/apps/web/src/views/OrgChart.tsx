@@ -149,7 +149,7 @@ function Screen({ c }: { c: Chart }) {
       {opened && <PersonPanel c={c} p={opened} onClose={() => setOpened(null)} />}
       {quick && <OfficeAccount userId={quick.userId} name={quick.name} onClose={() => setQuick(null)} />}
       {naming && (
-        <Drawer title="Name head" sub={naming.label} onClose={() => setNaming(null)}>
+        <Drawer title={c.asksHeads ? 'Ask for a head' : 'Name head'} sub={naming.label} onClose={() => setNaming(null)}>
           <HeadForm c={c} unit={naming} onDone={() => setNaming(null)} />
         </Drawer>
       )}
@@ -384,6 +384,13 @@ function Units({ c, onName }: { c: Chart; onName: (u: Unit) => void }) {
       }
       flush
     >
+      {c.headAsks.length > 0 && (
+        <div className="list" style={{ margin: '0 16px 12px' }}>
+          {c.headAsks.map((a) => (
+            <HeadAskRow key={a.id} a={a} />
+          ))}
+        </div>
+      )}
       <DataTable
         label="Departments and central companies"
         stateKey="org.units"
@@ -392,7 +399,9 @@ function Units({ c, onName }: { c: Chart; onName: (u: Unit) => void }) {
         columns={columns}
         filters={filters}
         rowTone={(u) => (!u.heads.length && u.members ? 'warn' : undefined)}
-        actions={c.canNameHeads ? (u) => [{ label: 'Name head', onClick: () => onName(u) }] : undefined}
+        actions={
+          c.canNameHeads || c.asksHeads ? (u) => [{ label: c.asksHeads ? 'Ask for a head' : 'Name head', onClick: () => onName(u) }] : undefined
+        }
         exportName="org-units"
         empty={<Empty title="No units to show." />}
       />
@@ -960,14 +969,69 @@ function HeadForm({ c, unit, onDone }: { c: Chart; unit: Unit; onDone: () => voi
             act
               .run(
                 () => api.orgSetHead({ unit: unit.key, headId: head || null, deputyId: deputy || null, reason, until: until || null }),
-                'Saved.',
+                c.asksHeads ? 'Sent to the CoS, DCoS or CEO to approve.' : 'Saved.',
               )
               .then((r) => r && onDone())
           }
         >
-          Save
+          {c.asksHeads ? 'Send to the CoS or DCoS' : 'Save'}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** A head the HR Administrator asked for, waiting for the CoS, the DCoS or the CEO (Fauzan, 9 Dec 2026). */
+function HeadAskRow({ a }: { a: Chart['headAsks'][number] }) {
+  const act = useAction();
+  const [note, setNote] = useState('');
+  const go = (action: 'approve' | 'refuse' | 'withdraw', done: string) => act.run(() => api.orgHeadAsk({ id: a.id, action, note }), done);
+  return (
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <ErrorNotice error={act.error} />
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Chip tone="warn">Waiting for the CoS, DCoS or CEO</Chip>
+        <strong>{a.label}</strong>
+        <span className="small">
+          Head {a.headName ?? 'not named'}, deputy {a.deputyName ?? 'none'}
+          {a.until ? `, until ${dateLabel(a.until)}` : ''}. Asked by {a.by}: “{a.reason}”
+        </span>
+      </div>
+      {(a.canDecide || a.canWithdraw) && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <input className="input" aria-label="Comment" placeholder="Comment" value={note} onChange={(e) => setNote(e.target.value)} />
+          {a.canDecide && (
+            <>
+              <button
+                className="btn btn-primary btn-sm"
+                data-step="final"
+                disabled={act.busy || note.trim().length < 3}
+                onClick={() => go('approve', 'Approved. The head is named.')}
+              >
+                Approve
+              </button>
+              <button
+                className="btn btn-sm"
+                data-step="final"
+                disabled={act.busy || note.trim().length < 3}
+                onClick={() => go('refuse', 'Refused.')}
+              >
+                Refuse
+              </button>
+            </>
+          )}
+          {a.canWithdraw && (
+            <button
+              className="btn btn-sm"
+              data-step="final"
+              disabled={act.busy || note.trim().length < 3}
+              onClick={() => go('withdraw', 'Withdrawn.')}
+            >
+              Withdraw
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

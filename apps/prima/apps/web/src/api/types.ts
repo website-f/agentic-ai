@@ -1,4 +1,4 @@
-import type { IsoPack, KkmAnswers, QmsStandardCode } from '@prima/core';
+import type { CheckpointTagRead, IsoPack, KkmAnswers, QmsStandardCode } from '@prima/core';
 import { type DraftHelpClient } from './draft-help';
 import { type KeyInClient } from './key-in';
 import { type ExtractionClient } from './it-extraction';
@@ -817,6 +817,18 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   dashboard(companyId: string): Promise<CompanyDashboard>;
   sites(companyId: string): Promise<SiteList>;
   site(siteId: string): Promise<SiteDetail>;
+  patrolRoute(siteId: string, date: IsoDate): Promise<R<'patrolRoute'>>;
+  mapTiles(): Promise<{ url: string; credit: string } | null>;
+  patrolPing(input: {
+    staffNo: string;
+    pin: string;
+    lat: number | null;
+    lng: number | null;
+    accuracyM: number | null;
+    capturedAt: string;
+    /** The guard ended the round: stops the not-moving alert (rule OPS-PATROL-IDLE). */
+    end?: boolean;
+  }): Promise<R<'patrolPing'>>;
   people(companyId: string, q?: string): Promise<PeopleList>;
   /** Audit fix 5: IT sees guard names and staff numbers only. */
   guardNames(companyId: string, q?: string): Promise<{ id: string; name: string; staffNo: string }[]>;
@@ -1365,7 +1377,7 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   /** Staff posts (Fauzan, 28 Nov 2026): the post map; the CoS, DCoS or CEO sets a post or job description lines. */
   orgPosts(): Promise<Awaited<ReturnType<PrimaService['posts']['map']>>>;
   orgPostsAct(
-    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end',
+    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters',
     input: Record<string, unknown>,
   ): Promise<unknown>;
   orgTraining(): Promise<Awaited<ReturnType<PrimaService['training']['board']>>>;
@@ -1380,10 +1392,14 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   }): Promise<unknown>;
   /** P141: add, rename or take away a department, or change who is in an added one. */
   orgSetUnit(input: OrgUnitInput): Promise<unknown>;
+  orgHeadAsk(input: { id: string; action: 'approve' | 'refuse' | 'withdraw'; note: string }): Promise<unknown>;
   accountsAct(action: 'submit' | 'decide', input: Record<string, unknown>): Promise<unknown>;
   sharedLogins(): Promise<Awaited<ReturnType<PrimaService['sharedLogins']['board']>>>;
   sharedLoginsLeaver(personId: string): Promise<Awaited<ReturnType<PrimaService['sharedLogins']['leaverList']>>>;
   sharedLoginsAct(action: 'save' | 'changed' | 'close' | 'kind', input: Record<string, unknown>): Promise<unknown>;
+  /** Staff postings (Fauzan, 9 Dec 2026): HR posts office staff to a place for dates. */
+  staffPostings(): Promise<Awaited<ReturnType<PrimaService['staffPostings']['board']>>>;
+  staffPostingsAct(action: 'propose' | 'decide' | 'cancel' | 'end', input: Record<string, unknown>): Promise<unknown>;
   /** PDPA officer department check (Fauzan, 23 Nov 2026). */
   pdpaOfficerToday(): Promise<Awaited<ReturnType<PrimaService['pdpaOfficer']['doToday']>>>;
   pdpaOfficerInbox(): Promise<Awaited<ReturnType<PrimaService['pdpaOfficer']['inbox']>>>;
@@ -2002,9 +2018,29 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   attendanceAlerts(companyId: string): Promise<AttendanceAlerts>;
   disciplineHistory(companyId: string, personId: string): Promise<DisciplineHistory>;
   followUpAttendance(input: FollowUpInput): Promise<{ replacement: { id: string } | null; warnings: { message: string }[] }>;
-  clockIn(input: { staffNo: string; face: FaceCapture | null; lat: number | null; lng: number | null }): Promise<ClockInResult>;
-  clockOut(input: { staffNo: string; face: FaceCapture | null }): Promise<ClockOutResult>;
-  scan(input: { staffNo: string; pin: string; tagCode: string; tagSerial?: string | null }): Promise<ScanResult>;
+  clockIn(input: {
+    staffNo: string;
+    face: FaceCapture | null;
+    lat: number | null;
+    lng: number | null;
+    tag?: CheckpointTagRead | null;
+  }): Promise<ClockInResult>;
+  clockOut(input: { staffNo: string; face: FaceCapture | null; tag?: CheckpointTagRead | null }): Promise<ClockOutResult>;
+  scan(input: { staffNo: string; pin: string } & CheckpointTagRead): Promise<ScanResult>;
+  saveCheckpoint(
+    siteId: string,
+    input: {
+      id?: string | null;
+      name?: string;
+      tagCode?: string;
+      tagKind?: string;
+      clockPoint?: boolean;
+      lat?: number | null;
+      lng?: number | null;
+      radiusM?: number | null;
+      retireReason?: string | null;
+    },
+  ): Promise<unknown>;
   cases(filter?: { companyId?: string; status?: 'active' | 'all'; waiting?: 'me' }): Promise<CaseList>;
   caseDetail(caseId: string): Promise<CaseDetail>;
   raiseCase(input: RaiseCaseInput): Promise<Case>;

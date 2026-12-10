@@ -19,6 +19,7 @@ export const HOME_AREA_LABEL: Record<HomeArea, { ms: string; en: string }> = {
 const AREA_OF: Record<HomeView, HomeArea> = {
   home: 'company',
   training: 'people',
+  orgchart: 'people',
   accounts: 'people',
   reports: 'meetings',
   archive: 'it',
@@ -82,6 +83,7 @@ const AREA_OF: Record<HomeView, HomeArea> = {
   handovers: 'people',
   marketing: 'company',
   'shared-logins': 'it',
+  postings: 'people',
   sitestock: 'ops',
   cleaning: 'ops',
 };

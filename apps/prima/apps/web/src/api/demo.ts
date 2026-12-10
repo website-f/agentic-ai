@@ -711,6 +711,8 @@ type Mutations =
   | 'escalateFirearm'
   | 'countVault'
   | 'setPatrolInterval'
+  | 'saveCheckpoint'
+  | 'patrolPing'
   | 'assignCmsShift'
   | 'updateCmsSettings'
   | 'approveCmsOvertime'
@@ -835,9 +837,11 @@ type Mutations =
   | 'decideDisciplineAppeal'
   | 'orgSetLine'
   | 'orgSetHead'
+  | 'orgHeadAsk'
   | 'orgPostsAct'
   | 'orgTrainingAct'
   | 'sharedLoginsAct'
+  | 'staffPostingsAct'
   | 'pdpaOfficerAct'
   | 'assistantAct'
   | 'exportLog'
@@ -1599,6 +1603,8 @@ export class DemoApi implements Api {
         return this.svc.problems.report(u, a[0]);
       case 'sharedLoginsAct':
         return this.svc.sharedLogins.act(u, a[0], a[1]);
+      case 'staffPostingsAct':
+        return this.svc.staffPostings.act(u, a[0], a[1]);
       case 'pdpaOfficerAct':
         return this.svc.pdpaOfficer.act(u, a[0], a[1]);
       case 'accountsAct':
@@ -1609,6 +1615,8 @@ export class DemoApi implements Api {
         return this.svc.org.setHead(u, a[0]);
       case 'orgSetUnit':
         return this.svc.org.setUnit(u, a[0]);
+      case 'orgHeadAsk':
+        return this.svc.org.decideHeadAsk(u, a[0]);
       case 'orgTrainingAct': {
         const [act, input] = a as unknown as [TrainingAction, Record<string, unknown>];
         if (act === 'step') return this.svc.training.signStep(u, input);
@@ -1621,6 +1629,7 @@ export class DemoApi implements Api {
         if (a[0] === 'custom') return this.svc.posts.setCustom(u, a[1]);
         if (a[0] === 'custom-hold') return this.svc.posts.holdCustom(u, a[1]);
         if (a[0] === 'custom-end') return this.svc.posts.endCustom(u, a[1]);
+        if (a[0] === 'setters') return this.svc.posts.tuneSetters(u, a[1]);
         return a[0] === 'set'
           ? this.svc.posts.setPost(u, a[1])
           : a[0] === 'clear'
@@ -2713,6 +2722,10 @@ export class DemoApi implements Api {
         return this.svc.amQueueRentReminders(u);
       case 'setPatrolInterval':
         return this.svc.setPatrolInterval(u, a[0], a[1]);
+      case 'saveCheckpoint':
+        return this.svc.saveCheckpoint(u, a[0], a[1]);
+      case 'patrolPing':
+        return this.svc.patrolPing(u, a[0]);
       case 'createClientShareLink':
         return this.svc.createClientShareLink(u, a[0], a[1]);
       case 'revokeClientShareLink':
@@ -2823,6 +2836,19 @@ export class DemoApi implements Api {
   }
   sites(companyId: string) {
     return this.read((s, u) => s.sites(u, companyId));
+  }
+  patrolRoute(siteId: string, date: string) {
+    return this.read((s, u) => s.patrolRoute(u, siteId, date));
+  }
+  mapTiles() {
+    // The test version calls nothing outside: plain drawing.
+    return Promise.resolve(null);
+  }
+  patrolPing(input: Parameters<Api['patrolPing']>[0]) {
+    return this.write<Awaited<ReturnType<Api['patrolPing']>>>('patrolPing', [input]);
+  }
+  saveCheckpoint(siteId: string, input: Parameters<Api['saveCheckpoint']>[1]) {
+    return this.write<unknown>('saveCheckpoint', [siteId, input]);
   }
   setPatrolInterval(siteId: string, input: Parameters<Api['setPatrolInterval']>[1]) {
     return this.write<Awaited<ReturnType<Api['setPatrolInterval']>>>('setPatrolInterval', [siteId, input]);
@@ -3876,6 +3902,12 @@ export class DemoApi implements Api {
   sharedLoginsAct(action: 'save' | 'changed' | 'close' | 'kind', input: Record<string, unknown>) {
     return this.write<unknown>('sharedLoginsAct', [action, input]);
   }
+  staffPostings() {
+    return this.read((s, u) => s.staffPostings.board(u));
+  }
+  staffPostingsAct(action: 'propose' | 'decide' | 'cancel' | 'end', input: Record<string, unknown>) {
+    return this.write<unknown>('staffPostingsAct', [action, input]);
+  }
   pdpaOfficerToday() {
     return this.read((s, u) => s.pdpaOfficer.doToday(u));
   }
@@ -3903,7 +3935,10 @@ export class DemoApi implements Api {
   orgPosts() {
     return this.read((s, u) => s.posts.map(u));
   }
-  orgPostsAct(action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end', input: Record<string, unknown>) {
+  orgPostsAct(
+    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters',
+    input: Record<string, unknown>,
+  ) {
     return this.write<unknown>('orgPostsAct', [action, input]);
   }
   orgTraining() {
@@ -3920,6 +3955,9 @@ export class DemoApi implements Api {
   }
   orgSetUnit(input: OrgUnitInput) {
     return this.write<unknown>('orgSetUnit', [input]);
+  }
+  orgHeadAsk(input: { id: string; action: 'approve' | 'refuse' | 'withdraw'; note: string }) {
+    return this.write<unknown>('orgHeadAsk', [input]);
   }
   accountsAct(action: 'submit' | 'decide', input: Record<string, unknown>) {
     return this.write<unknown>('accountsAct', [action, input]);

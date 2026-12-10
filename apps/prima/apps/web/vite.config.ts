@@ -44,6 +44,10 @@ function receiptReaderFiles(): Plugin {
   files.push(['pdf/pdf.worker.min.mjs', join(pkg('pdfjs-dist'), 'build/pdf.worker.min.mjs')]);
   for (const f of ['jbig2.wasm', 'jbig2_nowasm_fallback.js', 'openjpeg.wasm', 'openjpeg_nowasm_fallback.js', 'qcms_bg.wasm'])
     files.push([`pdf/wasm/${f}`, join(pkg('pdfjs-dist'), 'wasm', f)]);
+  // The face engine's WebAssembly runtime (TensorFlow.js, Apache-2.0), next to the face models (9 Dec 2026): on phones it
+  // gives the first face check without the seconds of graphics warm-up, and the same numbers as the server's engine.
+  for (const f of ['tfjs-backend-wasm.wasm', 'tfjs-backend-wasm-simd.wasm'])
+    files.push([`face-models/${f}`, join(pkg('@tensorflow/tfjs-backend-wasm'), 'dist', f)]);
   return {
     name: 'prima-receipt-reader-files',
     apply: 'build',

@@ -28,6 +28,12 @@ function fresh(now = NOW) {
   return { ds, store, svc: new PrimaService(store, () => now) };
 }
 
+/** A tag read standing at the checkpoint's site (rule OPS-CHECKPOINT-TAG: a read needs the phone's location). */
+function atPoint(ds: { sites: { id: string; lat: number; lng: number }[] }, cp: { siteId: string }) {
+  const s = ds.sites.find((x) => x.id === cp.siteId)!;
+  return { method: 'NFC' as const, lat: s.lat, lng: s.lng };
+}
+
 describe('PIN hashing', () => {
   it('keeps only a keyed salted hash, matches the right PIN and never a plain one', () => {
     const k = pinKeeper('k'.repeat(40));
@@ -67,9 +73,9 @@ describe('PIN hashing', () => {
     const dev = await svc.user('u-dev-sasa-001');
     const person = ds.people.find((p) => p.companyId === 'co-sasa' && p.status === 'active')!;
     const cp = ds.checkpoints.find((c) => c.siteId === dev.siteIds[0])!;
-    await expect(svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: cp.tagCode })).rejects.toThrow(
-      /switched off/,
-    );
+    await expect(
+      svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: cp.tagCode, ...atPoint(ds, cp) }),
+    ).rejects.toThrow(/switched off/);
   });
 
   it('lets HR or the company office set a PIN, never the person, a guard or another company', async () => {
@@ -92,10 +98,10 @@ describe('PIN hashing', () => {
     // The new PIN signs a patrol scan; the old test PIN no longer does.
     const dev = ds.users.find((u) => u.role === 'site_device' && u.companyIds.includes('co-sasa'))!;
     const cp = ds.checkpoints.find((c) => c.siteId === dev.siteIds[0])!;
-    await expect(svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: demoPin(p.staffNo), tagCode: cp.tagCode })).rejects.toThrow(
-      /PIN is wrong/,
-    );
-    expect((await svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: '4821', tagCode: cp.tagCode })).scan).toBeTruthy();
+    await expect(
+      svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: demoPin(p.staffNo), tagCode: cp.tagCode, ...atPoint(ds, cp) }),
+    ).rejects.toThrow(/PIN is wrong/);
+    expect((await svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: '4821', tagCode: cp.tagCode, ...atPoint(ds, cp) })).scan).toBeTruthy();
     expect(verifyChain(ds.audit)).toBeNull();
   });
 
@@ -105,9 +111,9 @@ describe('PIN hashing', () => {
     const p = ds.people.find((x) => x.companyId === 'co-sasa' && x.role === 'guard' && x.status === 'active')!;
     p.status = 'left';
     const cp = ds.checkpoints.find((c) => c.siteId === dev.siteIds[0])!;
-    await expect(svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: demoPin(p.staffNo), tagCode: cp.tagCode })).rejects.toThrow(
-      /Staff number or PIN is wrong/,
-    );
+    await expect(
+      svc.scanCheckpoint(dev, { staffNo: p.staffNo, pin: demoPin(p.staffNo), tagCode: cp.tagCode, ...atPoint(ds, cp) }),
+    ).rejects.toThrow(/Staff number or PIN is wrong/);
   });
 });
 
@@ -122,7 +128,7 @@ describe('PINs after offboarding (review of PR #34)', () => {
     const dev = ds.users.find((u) => u.role === 'site_device' && u.companyIds.includes('co-sasa'))!;
     const cp = ds.checkpoints.find((c) => c.siteId === dev.siteIds[0])!;
     const scan = (s: PrimaService = svc) =>
-      s.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: cp.tagCode });
+      s.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: cp.tagCode, ...atPoint(ds, cp) });
     return { svc, ds, user, person, scan };
   }
 
@@ -208,6 +214,8 @@ describe('department walls', () => {
       'speak_up_hr',
       'ss_recovery',
       'ss_requester',
+      'staff_posting_all',
+      'staff_posting_keep',
       'staff_history',
       'history_lookup',
       'history_local',

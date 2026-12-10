@@ -6444,6 +6444,43 @@ export const SCREEN_GUIDES: ScreenGuide[] = [
     "notes": "A new post changes the person's screens and approvals at once, and is kept in \"Post changes\". Nobody sets their own post, a leader's post or the CEO's. Moving into a company office post ends the person's other company access. \"Structure checks\" only flag; Prima never moves anyone. If the page says setting posts is not installed, the table shows each account's post and changes are refused."
   },
   {
+    "view": "postings",
+    "title": "Staff postings",
+    "what": "Post an office staff member to a company site, a company office, a branch or a central department for dates, on office hours or a shift. While posted, the person sees only that place, and their clock is checked against a posted site.",
+    "who": "Office staff. The HR Administrator or the HR Director prepares a posting; the head of the receiving place accepts it and HR approves, each with a comment. Nobody approves their own posting or one they prepared. The person posted sees \"Your posted place\".",
+    "tabs": [],
+    "tasks": [
+      {
+        "task": "How to post a staff member (HR)",
+        "steps": [
+          "In \"Post a staff member\" choose the \"Staff member\" and the \"Place\".",
+          "Fill \"First day\" and, if it ends, \"Last day\" (empty means until further notice).",
+          "Choose \"Office hours\" or \"A shift\" in \"Hours\"; for a shift fill \"Shift starts\" and \"Shift ends\".",
+          "Write the \"Reason\" and send it. The receiving head accepts, then HR approves. With no head named for the place, HR approves alone."
+        ]
+      },
+      {
+        "task": "How to accept, approve or end a posting",
+        "steps": [
+          "Open the posting in \"Postings\".",
+          "Write a \"Comment or reason\" and press accept, approve or refuse.",
+          "To end it early, HR or the receiving head fills \"Last day\" with a reason."
+        ]
+      }
+    ],
+    "terms": [
+      {
+        "term": "Posted now",
+        "means": "The posting is approved and today is between its first and last day."
+      },
+      {
+        "term": "Your posted place",
+        "means": "What the person posted sees of the receiving place: the site or branch only, never the rest of the company."
+      }
+    ],
+    "notes": "A posting opens no company access: only the posted site or branch. While posted to a site, clock in and out is checked against that site's fence; a shift posting is measured against its shift. Needs database modules staff-postings-v1 and staff-postings-place-v1."
+  },
+  {
     "view": "training",
     "title": "Train my team",
     "what": "Coach the people under you on each line of their post in three signed steps, hand over a post, and run a 90-day track for new managers. Prima only flags; it never rates, moves, pays or disciplines anyone.",

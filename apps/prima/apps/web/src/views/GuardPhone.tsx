@@ -517,6 +517,7 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
         ) : st.engine === 'server' ? (
           <FaceChallengeCapture
             label={L('Imbas muka dan log masuk', 'Check face and sign in')}
+            auto
             busy={busy || pin.length < 4}
             start={async () => {
               const c = await guardPhone.challenge();
@@ -528,6 +529,7 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
         ) : (
           <FaceCapture
             label={L('Imbas muka dan log masuk', 'Check face and sign in')}
+            auto
             busy={busy || pin.length < 4}
             onCapture={(r) => done(guardPhone.signIn({ pin, descriptor: r.descriptor, live: r.live, photo: r.photo }), onSignedIn)}
           />

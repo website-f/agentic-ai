@@ -685,6 +685,17 @@
        }
       },
       {
+       "id": "postings",
+       "title": {
+        "en": "Staff postings",
+        "ms": "Penempatan staf"
+       },
+       "blurb": {
+        "en": "Post office staff to a site, branch or office for dates.",
+        "ms": "Tempatkan kakitangan pejabat di tapak, cawangan atau pejabat untuk tarikh tertentu."
+       }
+      },
+      {
        "id": "training",
        "title": {
         "en": "Train my team",
@@ -2355,6 +2366,7 @@
    "POST device/gate/walkin",
    "POST device/panic/:/:",
    "POST device/parcel/:",
+   "POST device/patrol-ping",
    "POST device/post-log",
    "POST device/primahome/sync",
    "POST device/scan",
@@ -3361,6 +3373,7 @@
    "GET org/chart",
    "GET org/posts",
    "POST org/head",
+   "POST org/head-ask",
    "POST org/line",
    "POST org/posts/:",
    "POST org/unit"
@@ -3513,6 +3526,10 @@
    "POST socso/:/restrictions",
    "POST socso/:/restrictions/:/clear",
    "POST socso/:/status"
+  ],
+  "postings": [
+   "GET staff-postings",
+   "POST staff-postings/:"
   ],
   "posts": [
    "GET acting",
@@ -3680,6 +3697,7 @@
    "GET companies/:/gate-opening",
    "GET companies/:/sites",
    "GET device/duty",
+   "GET map-tiles",
    "GET primahome/sites/:",
    "GET sites/:",
    "GET sites/:/client-codes",
@@ -3692,6 +3710,7 @@
    "GET sites/:/home-figures",
    "GET sites/:/home-panics",
    "GET sites/:/home-thanks",
+   "GET sites/:/patrol-route",
    "GET sites/:/runbook",
    "GET sites/:/tasks",
    "GET sites/:/visits",
@@ -3720,6 +3739,7 @@
    "POST primahome/sites/:/:",
    "POST site-devices/:",
    "POST site-tasks/:/stop",
+   "POST sites/:/checkpoints",
    "POST sites/:/client-codes",
    "POST sites/:/gate-day-check",
    "POST sites/:/gate-drill",

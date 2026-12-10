@@ -77,16 +77,19 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   guardPayPreparers: 'Naming who prepares the guard pay run is not switched on yet. Ask IT (module guard-pay-preparers-v1).',
   problemReports: 'Report a problem is not switched on yet. Ask IT (module problem-reports-v1).',
   sharedLogins: 'The shared login list is not switched on yet. Ask IT (module shared-logins-v1).',
+  staffPostings: 'Staff postings are not switched on yet. Ask IT (module staff-postings-v1).',
   sharedLoginKinds: 'The kinds of portal are not switched on yet. Ask IT (module shared-logins-v1).',
   requestTypeSwitches: 'The payment request types switch is not switched on yet. Ask IT (module request-types-v1).',
   orgLines: 'The org chart settings are not switched on yet. Ask IT (module org-lines-v1).',
   orgUnits: 'Adding and renaming departments is not installed in this database yet (module org-units-v1).',
   receiptMarks: 'Receipt checks are not installed in this database yet (module receipt-marks-v1).',
+  headAsks: 'Heads asked by HR are not switched on yet. Ask IT (module head-asks-v1).',
   accountRequests: 'Accounts and Access is not switched on yet. Ask IT (module accounts-access-v1).',
   postChanges: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
   postNotes: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
   postSectors: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
   postPlans: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
+  postSetters: 'Choosing who sets staff posts is not switched on yet. Ask IT (module post-setters-v1, after staff-posts-hr-admin-v1).',
   postCustoms: 'Adding posts is not switched on yet. Ask IT (module custom-posts-v1, after staff-posts-v1).',
   coachSigns: 'Train my team is not switched on yet. Ask IT (module team-training-v1).',
   leadTracks: 'Train my team is not switched on yet. Ask IT (module team-training-v1).',
@@ -449,18 +452,21 @@ export const TABLE: Record<TableName, string> = {
   problemReports: 'prima.problem_reports',
   orgLines: 'prima.org_lines',
   orgUnits: 'prima.org_units',
+  headAsks: 'prima.head_asks',
   accountRequests: 'prima.account_requests',
   postChanges: 'prima.post_changes',
   postNotes: 'prima.post_notes',
   postSectors: 'prima.post_sectors',
   postPlans: 'prima.post_plans',
   postCustoms: 'prima.post_customs',
+  postSetters: 'prima.post_setters',
   coachSigns: 'prima.coach_signs',
   leadTracks: 'prima.lead_tracks',
   postHandovers: 'prima.post_handovers',
   archiveFiles: 'prima.archive_files',
   assistantMemory: 'prima.assistant_memory',
   sharedLogins: 'prima.shared_logins',
+  staffPostings: 'prima.staff_postings',
   sharedLoginKinds: 'prima.shared_login_kinds',
   requestTypeSwitches: 'prima.request_type_switches',
   hrLists: 'prima.hr_lists',
@@ -1415,6 +1421,12 @@ export class PgStore implements Store {
       await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['org-lines']);
       return;
     }
+    // Heads asked by HR: one ask per unit at a time, even before the first row exists.
+    if (table === 'headAsks') {
+      await this.needModule(table);
+      await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`head-asks:${id}`]);
+      return;
+    }
     // A survey made offline is sent with its own number: two resends at once go one after the other.
     if (table === 'siteSurveys') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`site-survey:${id}`]);
     await this.needModule(table);
@@ -1486,6 +1498,8 @@ export class PgStore implements Store {
     if (table === 'accountRequests') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`accounts:${id}`]);
     // One staff post change at a time, together with Accounts and Access approvals (prima.set_staff_post takes the same lock).
     // The app role only reads post_changes, so the advisory lock is all there is to take.
+    if (table === 'postSetters')
+      return void (await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['prima:post-setters']));
     if (table === 'postChanges') return void (await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['prima:accounts']));
     if (table === 'staffDirectoryBatches') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`staff-directory:${id}`]);
     if (table === 'itImportReviews') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`it-import-review:${id}`]);
@@ -1626,6 +1640,13 @@ export class PgStore implements Store {
     if (!(await this.accountCloseReady())) throw new BadRequest('Closing accounts needs database module office-accounts-close-v1.');
     const res = await this.client.query('SELECT prima.apply_account_close($1) AS r', [requestId]);
     return res.rows[0].r;
+  }
+
+  /** Staff postings: the person's own posted site or branch, from prima.posted_place (module staff-postings-place-v1). */
+  async postedPlace(): Promise<import('@prima/core').PostedPlace | null> {
+    const fn = await this.client.query("SELECT to_regprocedure('prima.posted_place()') IS NOT NULL AS ok");
+    if (!fn.rows[0]?.ok) return null;
+    return ((await this.client.query('SELECT prima.posted_place() AS r')).rows[0]?.r ?? null) as import('@prima/core').PostedPlace | null;
   }
 
   /** Site phone sign-in: the site's device account is made by prima.site_device_account, which checks every rule again. */

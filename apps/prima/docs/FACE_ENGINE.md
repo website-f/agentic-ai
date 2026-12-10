@@ -52,6 +52,44 @@ Costs are list prices checked on 5 Nov 2026 and converted at about RM4.3 to US$1
    - The engine and the challenge are already generic. Only the site-device screen is needed, and that waits for the guard move date.
 5. **Offline** (the site phone without a signal) is after the online pilot. The design: the phone keeps the pictures, and the server reads them when it is back online and marks the check "checked late". Until then the check needs a connection.
 
+## Faster and steadier face finding (9 Dec 2026)
+
+Fauzan asked: "Can we make our face recognition engine much better and faster detecting faces". Same free engine, nothing
+new leaves the phone or Prima, no database change.
+
+What was slow or weak, measured in a headless browser on this repository's engine (a real phone will differ):
+
+| | Before | After |
+|---|---|---|
+| First face check after opening the screen | About 9.5 s of graphics warm-up (finder 4 s, recogniser 3.6 s, landmarks 2 s) on top of the check | About 0.3 s: the engine runs on WebAssembly, and the finder warms up while the camera opens |
+| Next checks | About 0.7 s | About 0.1 s |
+| Engine files on each check | Fetched again from the network (about 7 MB) | Kept on the phone after the first time |
+| Challenge pictures (server engine) | Taken blind every 1.6 s, whether or not the turn was made | Taken as soon as the phone sees the step made (at most 5 s), so fewer checks fail |
+| Bad pictures (no face, two faces, too far, too dark) | Found only after sending, then try again | Said on screen live, in BM and English, before any picture is taken |
+| Face numbers (phone engine) | One picture | Mean of up to three clear pictures: steadier scores day to day |
+| Face check after sign-in | Press the button | Starts by itself once the face is clear (after the PIN on the guard phone); the button stays |
+| Server finding a small or dim face | One look at 320 | A second, closer look (512) only when the first finds nothing |
+
+- WebAssembly also gives the same numbers on every phone as the server's engine; graphics chips round differently.
+  Phones without WebAssembly fall back to graphics as before.
+- The guide lines are proposals in `packages/core/src/face.ts`: `FACE_MIN_WIDTH_SHARE` 0.22, `FACE_MIN_LIGHT` 55 and
+  `FACE_PHONE_TURN_MARGIN` 0.03. Tune them in the real-phone trial.
+- The phone's guide never decides a match or a liveness result: the server still does.
+
+### A newer engine (not built; for after the real-phone trial)
+
+The recogniser (2018-era, 99.38% on the LFW benchmark) is the weakest part left. Free options checked on 9 Dec 2026:
+
+- OpenCV SFace (Apache 2.0, about 99.4% on LFW): a modest gain; every face would be registered again.
+- AuraFace (open for commercial use, ResNet100): expected to do better on side faces and age gaps than the current model (not measured here), but a large
+  file for a phone, so it would run on the server only.
+- InsightFace ArcFace and EdgeFace: better still, but their model licences forbid commercial use. Not usable.
+- Google MediaPipe Face Landmarker (Apache 2.0): a faster finder with eye-blink scores, which would add a blink step
+  to the live check.
+
+Decide after a week of real phones: if false "not matched" flags stay high, move the server to AuraFace (staff
+register again once); if cheating is the problem, add the blink step or the paid liveness options above.
+
 ## Law (PDPA)
 
 - Under the Personal Data Protection (Amendment) Act 2024, biometric data is **sensitive personal data**, and processing it needs **explicit consent**.

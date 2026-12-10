@@ -17,6 +17,8 @@ import { SiteRunbookSection } from './SiteRunbook';
 import { GateOpeningSection } from './GateOpening';
 import { RecordButton, RecordDrawer, useRecordKinds } from './RecordForm';
 import { ImportButton } from './ImportDrawer';
+import { SiteCheckpoints } from './SiteCheckpoints';
+import { PatrolRouteSection } from './PatrolRoute';
 import { Chip, Drawer, ErrorNotice, Loading, Sev, hhmm, useAction, useLoad, statusWord } from '../ui';
 import { SHIFT_STATE } from './shared';
 import '../styles/ops.css';
@@ -326,38 +328,15 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
           </section>
 
           <PatrolTime siteId={siteId} patrol={data.patrol} />
-
-          <section className="op-sec">
-            <div className="op-sec-head">
-              <h3>Patrol checkpoints today</h3>
-              <span className="row" style={{ gap: 6 }}>
-                <ImportButton kind="checkpoint" companyId={data.site.companyId} />
-                <RecordButton kind="checkpoint" companyId={data.site.companyId} label="Add checkpoint" />
-              </span>
-            </div>
-            <div className="op-box">
-              {data.checkpoints.map((c) => (
-                <div key={c.checkpoint.id} className="op-item">
-                  <div className="op-line">
-                    <div className="op-main">
-                      <span className="op-title">{c.checkpoint.name}</span>
-                      <span className="op-meta mono">{c.checkpoint.tagCode}</span>
-                    </div>
-                    <div className="op-chips">
-                      {c.scansToday ? (
-                        <span className="small num">
-                          {c.scansToday} scans, last {hhmm(c.lastScan)}
-                        </span>
-                      ) : (
-                        <Chip tone="warn">Not scanned</Chip>
-                      )}
-                      <RecordButton kind="checkpoint" id={c.checkpoint.id} />
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+          {data.patrol.routeDate && <PatrolRouteSection siteId={siteId} today={data.patrol.routeDate} />}
+          <SiteCheckpoints
+            siteId={siteId}
+            siteCode={data.site.code}
+            site={data.site}
+            companyId={data.site.companyId}
+            rows={data.checkpoints}
+            canSet={data.patrol.canSetCheckpoints}
+          />
           {/* P121: Site visits are shown once, near the top (they were drawn twice, so the visit form appeared twice). */}
         </>
       )}

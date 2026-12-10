@@ -113,9 +113,9 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
           <Help className="muted small">
             Every post (jawatan) in the group, top down: who fills it, who it reports to, who is under each holder, and what the post must
             do. Reporting lines follow the org chart.{' '}
-            {m.canSet
+            {m.canSetPost
               ? "You can set a person's post with a reason; it takes effect at once and is kept in the history."
-              : 'The Chief of Staff, the Deputy Chief of Staff or the CEO sets posts.'}{' '}
+              : 'The Chief of Staff, the Deputy Chief of Staff, the CEO or staff the ACT Director switched on set posts.'}{' '}
             {m.whole ? 'You see the whole group.' : 'You see names in your own line only.'}
           </Help>
           {!m.installed && <p className="small">The table shows posts from each account. Changing them is not switched on yet. Ask IT.</p>}
@@ -129,7 +129,8 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
         </Kpis>
       </section>
       <Mine m={m} />
-      {m.canSet && <SetPost m={m} onDone={reload} />}
+      {m.canSetPost && <SetPost m={m} onDone={reload} />}
+      {(m.whole || m.setters.canTune) && <Setters m={m} onDone={reload} />}
       <section className="panel">
         <div className="panel-head">
           <h3>Post map</h3>
@@ -490,6 +491,12 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
           The post decides what screens and approvals the person gets. It changes at once; their org chart line and any unit they head stay.
           Moving into a company office post ends their other company access. Leaders' posts and your own are not set here.
         </Help>
+        {t && m.secondPosts.includes(t.key) && (
+          <p className="small" role="note">
+            This post handles money, pay, stock or controlled items. Saving sends it to the Chief of Staff, the Deputy Chief of Staff or the
+            CEO, and it changes when one of them confirms it.
+          </p>
+        )}
         <ErrorNotice error={act.error} />
         <Named label="Staff member">
           <select className="input" aria-label="Staff member" value={who} onChange={(e) => setWho(e.target.value)}>
@@ -1173,6 +1180,102 @@ function Raci({ m }: { m: Map }) {
           </table>
         </div>
       )}
+    </section>
+  );
+}
+
+/**
+ * Who sets staff posts besides the CoS, DCoS or CEO (Fauzan, 9 Dec 2026: "Let act director turn on and off for which
+ * person can do this"). Everyone on the whole chart sees the list; the ACT Director changes it with a reason.
+ */
+function Setters({ m, onDone }: { m: Map; onDone: () => void }) {
+  const s = m.setters;
+  const act = useAction();
+  const [hrAdmin, setHrAdmin] = useState(s.hrAdmin);
+  const [itTeam, setItTeam] = useState(s.itTeam);
+  const [second, setSecond] = useState(s.moneyNeedsSecond);
+  const [ids, setIds] = useState<string[]>(s.people.map((p) => p.id));
+  const [reason, setReason] = useState('');
+  const now = [s.hrAdmin && 'the HR Administrator', s.itTeam && 'the IT team', ...s.people.map((p) => p.name)].filter(Boolean).join(', ');
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Who sets staff posts</h3>
+      </div>
+      <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
+        <Help className="muted small">
+          Besides the Chief of Staff, the Deputy Chief of Staff and the CEO, these staff set posts and org chart reporting lines. The ACT
+          Director chooses them, and turns on the approval for posts that handle money once all staff are entered.
+        </Help>
+        {!s.installed && (
+          <p className="small">Choosing who sets posts is not switched on yet. Ask IT. Until then the HR Administrator sets posts.</p>
+        )}
+        <p className="small">{`Now: ${now || 'only the Chief of Staff, the Deputy Chief of Staff and the CEO'}.`}</p>
+        <p className="small">
+          {s.moneyNeedsSecond
+            ? 'Approval is on: a post that handles money waits for the Chief of Staff, the Deputy Chief of Staff or the CEO.'
+            : 'Approval is off for now: every post is set straight away, to enter all staff faster.'}
+        </p>
+        {s.canTune && (
+          <>
+            <ErrorNotice error={act.error} />
+            <label className="row" style={{ gap: 6 }}>
+              <input type="checkbox" checked={hrAdmin} onChange={(e) => setHrAdmin(e.target.checked)} /> The HR Administrator (PWVSB HR)
+            </label>
+            <label className="row" style={{ gap: 6 }}>
+              <input type="checkbox" checked={itTeam} onChange={(e) => setItTeam(e.target.checked)} /> The IT team
+            </label>
+            <label className="row" style={{ gap: 6 }}>
+              <input type="checkbox" checked={second} onChange={(e) => setSecond(e.target.checked)} /> Posts that handle money need approval
+            </label>
+            <label className="field">
+              <span>Other named staff</span>
+              <select className="input" multiple value={ids} onChange={(e) => setIds([...e.target.selectedOptions].map((o) => o.value))}>
+                {s.candidates.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {`${p.name} (${p.title})`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Named label="Reason">
+              <input
+                className="input"
+                aria-label="Reason"
+                placeholder="Reason for the change"
+                value={reason}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </Named>
+            <div className="row">
+              <button
+                className="btn btn-primary"
+                data-step="final"
+                disabled={act.busy || reason.trim().length < 3}
+                onClick={() =>
+                  act
+                    .run(
+                      () => api.orgPostsAct('setters', { hrAdmin, itTeam, moneyNeedsSecond: second, userIds: ids, reason }),
+                      'Saved who sets staff posts.',
+                    )
+                    .then((x) => x && (setReason(''), onDone()))
+                }
+              >
+                Save who sets posts
+              </button>
+            </div>
+          </>
+        )}
+        {s.history.length > 0 && (
+          <div className="list">
+            {s.history.map((h) => (
+              <div key={h.at} className="list-item small">
+                {`${dateLabel(h.at.slice(0, 10))}: ${h.by} set ${[h.hrAdmin && 'HR Administrator', h.itTeam && 'IT team', h.userIds.length && `${h.userIds.length} named`].filter(Boolean).join(', ') || 'nobody'}, approval ${h.moneyNeedsSecond ? 'on' : 'off'}. ${h.reason}`}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -839,7 +839,7 @@ export class SecurityPlanService {
     const posts = (await this.store.list('posts', { siteId })).map((p) => ({ id: p.id, name: p.name, guardsPerShift: p.guardsPerShift }));
     if (fromRoster && shifts.some((s) => s.postId === `roster-${siteId}`))
       posts.push({ id: `roster-${siteId}`, name: 'Site post', guardsPerShift: 1 });
-    const checkpoints = (await this.store.list('checkpoints', { siteId })).length;
+    const checkpoints = (await this.store.list('checkpoints', { siteId })).filter((c) => !c.retired).length;
     const all = await this.store.list('people', { companyId: site.companyId });
     const people = new Map(all.map((p) => [p.id, p.name]));
     const onRoster = new Set(shifts.map((s) => s.personId).filter(Boolean));

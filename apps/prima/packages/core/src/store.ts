@@ -153,6 +153,8 @@ export interface Store {
   applyAccountClose?(requestId: Id): Promise<{ at: IsoDateTime; users: Id[]; grants: Id[]; ended: Id[]; closed: Id[] }>;
   /** Site phone sign-in: the database store calls prima.site_device_account (module site-device-links-v1). */
   siteDeviceAccount?(linkId: Id): Promise<Id>;
+  /** Staff postings: the database store calls prima.posted_place (module staff-postings-place-v1): the signed-in person's posted site or branch only. */
+  postedPlace?(): Promise<import('./staff-postings').PostedPlace | null>;
   /** Staff posts: the database store calls prima.set_staff_post (module staff-posts-v1), which checks every rule again. */
   setStaffPost?(input: {
     id: Id;

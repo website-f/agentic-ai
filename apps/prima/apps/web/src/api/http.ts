@@ -655,6 +655,18 @@ export class HttpApi implements Api {
   sites(id: string) {
     return this.call<Awaited<ReturnType<Api['sites']>>>('GET', `/companies/${id}/sites`);
   }
+  patrolRoute(siteId: string, date: string) {
+    return this.call<Awaited<ReturnType<Api['patrolRoute']>>>('GET', `/sites/${encodeURIComponent(siteId)}/patrol-route?date=${date}`);
+  }
+  mapTiles() {
+    return this.call<{ url: string; credit: string } | null>('GET', '/map-tiles');
+  }
+  patrolPing(input: Parameters<Api['patrolPing']>[0]) {
+    return this.call<Awaited<ReturnType<Api['patrolPing']>>>('POST', '/device/patrol-ping', input);
+  }
+  saveCheckpoint(siteId: string, input: Parameters<Api['saveCheckpoint']>[1]) {
+    return this.call<unknown>('POST', `/sites/${encodeURIComponent(siteId)}/checkpoints`, input);
+  }
   setPatrolInterval(id: string, input: Parameters<Api['setPatrolInterval']>[1]) {
     return this.call<Awaited<ReturnType<Api['setPatrolInterval']>>>('POST', `/sites/${id}/patrol-interval`, input);
   }
@@ -1824,6 +1836,12 @@ export class HttpApi implements Api {
   sharedLoginsAct(action: 'save' | 'changed' | 'close' | 'kind', input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/shared-logins/${action}`, input);
   }
+  staffPostings() {
+    return this.call<Awaited<ReturnType<Api['staffPostings']>>>('GET', '/staff-postings');
+  }
+  staffPostingsAct(action: 'propose' | 'decide' | 'cancel' | 'end', input: Record<string, unknown>) {
+    return this.call<unknown>('POST', `/staff-postings/${action}`, input);
+  }
   pdpaOfficerToday() {
     return this.call<Awaited<ReturnType<Api['pdpaOfficerToday']>>>('GET', '/pdpa-officer/today');
   }
@@ -1854,7 +1872,10 @@ export class HttpApi implements Api {
   orgPosts() {
     return this.call<Awaited<ReturnType<Api['orgPosts']>>>('GET', '/org/posts');
   }
-  orgPostsAct(action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end', input: Record<string, unknown>) {
+  orgPostsAct(
+    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters',
+    input: Record<string, unknown>,
+  ) {
     return this.call<unknown>('POST', `/org/posts/${action}`, input);
   }
   orgTraining() {
@@ -1871,6 +1892,9 @@ export class HttpApi implements Api {
   }
   orgSetUnit(input: OrgUnitInput) {
     return this.call<unknown>('POST', '/org/unit', input);
+  }
+  orgHeadAsk(input: { id: string; action: 'approve' | 'refuse' | 'withdraw'; note: string }) {
+    return this.call<unknown>('POST', '/org/head-ask', input);
   }
   accountsAct(action: 'submit' | 'decide', input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/accounts/${action}`, input);

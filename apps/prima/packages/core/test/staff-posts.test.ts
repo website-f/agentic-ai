@@ -6,6 +6,21 @@ import { ACCOUNT_TEMPLATES, MemoryStore, POSTS, PrimaService, RACI, generateData
 const NOW = myt('2026-11-28', '10:00');
 const setup = () => {
   const ds = generateDataset({ today: '2026-11-28', now: NOW });
+  // The money-post second check as decided 28 Nov and 7 Dec 2026; the ACT Director's switch (post-setters.test.ts) starts it off.
+  ds.postSetters = [
+    {
+      id: 'post-setters',
+      hrAdmin: true,
+      itTeam: true,
+      userIds: [],
+      moneyNeedsSecond: true,
+      by: 'Synthetic',
+      byId: 'u-audit',
+      at: NOW,
+      reason: 'Synthetic',
+      history: [],
+    },
+  ];
   const store = new MemoryStore(ds);
   const svc = new PrimaService(store, () => NOW);
   return { ds, svc, store };
@@ -47,7 +62,10 @@ describe('staff posts: who sees what', () => {
     const ex = await svc.posts.map(await svc.user('u-it-ex1'));
     expect(ex.whole).toBe(false);
     expect(ex.canSet).toBe(false);
-    expect(ex.people).toEqual([]);
+    // The IT team sets posts at the start (post-setters.test.ts): it gets the staff list, never itself.
+    expect(ex.canSetPost).toBe(true);
+    expect(ex.people.some((p) => p.id === 'u-it-ex1')).toBe(false);
+    expect(ex.people.length).toBeGreaterThan(10);
     expect(ex.history).toEqual([]);
     expect(ex.me.post).toBe('IT Executive');
     expect(ex.me.manager?.name).toBeTruthy();
@@ -136,7 +154,9 @@ describe('staff posts: the CoS, DCoS or CEO sets a post directly', () => {
   it('refuses anyone else, their own post, leaders, the CEO and posts set by their own decision', async () => {
     const { svc } = setup();
     const cos = await svc.user('u-cos');
-    for (const id of ['u-it-mgr', 'u-pwvsb-hr', 'u-cm-sasa', 'u-coo', 'u-fd'])
+    // The HR Administrator (u-pwvsb-hr) also sets posts since 9 Dec 2026: test/staff-posts-hr-admin.test.ts.
+    // The IT team (u-it-mgr) too, while the ACT Director keeps it on: test/post-setters.test.ts.
+    for (const id of ['u-cm-sasa', 'u-coo'])
       await expect(svc.posts.setPost(await svc.user(id), { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic' })).rejects.toThrow(
         /Chief of Staff/,
       );

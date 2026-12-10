@@ -2,6 +2,15 @@ import { AccessDenied, CENTRAL_EMPLOYER_IDS, accessClosed } from './access';
 import { ACCOUNT_TEMPLATES, leaderAccount } from './accounts-access';
 import type { AccountTemplate } from './accounts-access';
 import { sha256Hex } from './audit';
+import {
+  SETTERS_BEFORE_MODULE,
+  SETTERS_START,
+  delegatedSetter,
+  postSetters,
+  tunesPostSetters,
+  type PostSetters,
+  type SetterRule,
+} from './post-setters';
 import { chainOf, onOrgChart, seesWholeChart, setsWholeChart, unitsOfMember, chartHeadsOf } from './org-structure';
 import { RACI } from './raci';
 import { REGIONS } from './regions';
@@ -977,6 +986,24 @@ export interface SecondPerson {
   closeAsk(tx: Store, user: User, r: { id: Id; input: Record<string, unknown> }, status: 'done', note: string): Promise<void>;
 }
 
+/**
+ * Who sets a staff member's post (Fauzan, 9 Dec 2026: "Let hr admin also do this"; later the same day "Let hr admin and
+ * it team also can do this. Let act director turn on and off for which person can do this"): the CoS, the DCoS or the
+ * CEO, and the central staff the ACT Director switches on (post-setters.ts; the HR Administrator and the IT team at the
+ * start). A post that handles money, pay, stock or controlled items (MONEY_POSTS) set by one of them waits for one of the
+ * CoS, DCoS or CEO to confirm it. Job description lines, planned numbers, sectors and added posts stay with the CoS, DCoS
+ * or CEO (setsWholeChart).
+ */
+export function setsStaffPosts(u: User, rule: SetterRule = SETTERS_BEFORE_MODULE): boolean {
+  if (u.integration || u.accessClosedFrom) return false;
+  return setsWholeChart(u) || hrAdminOnly(u, rule);
+}
+
+/** A delegated setter (HR Administrator, IT team or a named person the ACT Director switched on), not a leader. */
+export function hrAdminOnly(u: User, rule: SetterRule = SETTERS_BEFORE_MODULE): boolean {
+  return !setsWholeChart(u) && delegatedSetter(u, rule);
+}
+
 class NeedsSecond extends Error {
   constructor(
     readonly target: User,
@@ -1209,6 +1236,9 @@ export class StaffPostsService {
     const me = users.find((u) => u.id === user.id) ?? user;
     const whole = seesWholeChart(me);
     const canSet = installed && setsWholeChart(me) && !accessClosed(me, today);
+    // Setting a person's post: also the HR Administrator (Fauzan, 9 Dec 2026).
+    const rule = await postSetters(this.store);
+    const canSetPost = installed && setsStaffPosts(me, rule) && !accessClosed(me, today);
     const above = chainOf(me, users);
     const heads = chartHeadsOf(me);
     const seen = (u: User) =>
@@ -1245,7 +1275,7 @@ export class StaffPostsService {
           .filter(seen)
           .map((x) => ({ id: x.id, name: x.name, title: x.title, post: postLabelOf(x) })),
         underCount: under(u.id).length,
-        canSet: canSet && u.id !== me.id && postSettableReason(u, today) === null,
+        canSet: canSetPost && u.id !== me.id && postSettableReason(u, today) === null,
       };
     };
     // A person in an added post is listed under that post, not again under its base post.
@@ -1389,6 +1419,28 @@ export class StaffPostsService {
       installed,
       whole,
       canSet,
+      canSetPost,
+      /** Posts the HR Administrator asks for and one of the CoS, DCoS or CEO confirms. */
+      secondPosts: canSetPost && rule.moneyNeedsSecond ? MONEY_POSTS : [],
+      /** Who sets posts besides the CoS, DCoS or CEO; the ACT Director changes it (module post-setters-v1). */
+      setters: {
+        installed: rule.installed,
+        hrAdmin: rule.hrAdmin,
+        itTeam: rule.itTeam,
+        moneyNeedsSecond: rule.moneyNeedsSecond,
+        people: rule.userIds.map((id) => ({ id, name: all.find((u) => u.id === id)?.name ?? id })),
+        history: (rule.row?.history ?? []).slice(-10).reverse(),
+        canTune: rule.installed && tunesPostSetters(me) && !accessClosed(me, today),
+        /** Central office staff the ACT Director may name (not leaders, not themselves). */
+        candidates:
+          rule.installed && tunesPostSetters(me)
+            ? users
+                .filter(
+                  (u) => u.id !== me.id && u.role === 'pwvsb_officer' && !u.integration && !setsWholeChart(u) && !accessClosed(u, today),
+                )
+                .map((u) => ({ id: u.id, name: u.name, title: u.title, department: u.department ?? '' }))
+            : [],
+      },
       me: {
         id: me.id,
         name: me.name,
@@ -1403,8 +1455,10 @@ export class StaffPostsService {
       },
       rows,
       unmatched: whole ? users.filter((u) => !postOf(u)).map((u) => ({ id: u.id, name: u.name, title: u.title })) : [],
-      people: canSet
-        ? visible
+      // Everyone whose post can be set here, also for the IT team (who otherwise see names in their own line only):
+      // name, title and post, so the staff list can be entered fast (Fauzan, 9 Dec 2026).
+      people: canSetPost
+        ? users
             .filter((u) => u.id !== me.id && postSettableReason(u, today) === null)
             .map((u) => ({
               id: u.id,
@@ -1431,9 +1485,9 @@ export class StaffPostsService {
             ]
           : [],
       },
-      templates: canSet ? ACCOUNT_TEMPLATES.map(t) : [],
-      companies: canSet ? licensed.map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)) : [],
-      regions: canSet ? REGIONS.map((r) => ({ id: r.id, name: r.name })) : [],
+      templates: canSetPost ? ACCOUNT_TEMPLATES.map(t) : [],
+      companies: canSetPost ? licensed.map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)) : [],
+      regions: canSetPost ? REGIONS.map((r) => ({ id: r.id, name: r.name })) : [],
       runBy: (() => {
         // Fauzan, 7 Dec 2026: "Let cos or dcos also set this" (which office runs a company), here as on Company office.
         const may = canSetRunBy(me) && !accessClosed(me, today);
@@ -1476,7 +1530,7 @@ export class StaffPostsService {
           flags.push('The same person would prepare and decide; Prima refuses self-approval.');
         return { key: r.key, decision: r.decision, r: who(r.r), a: who(r.a), c: who(r.c), i: who(r.i), basis: r.basis, flags };
       }),
-      states: canSet ? STATES : [],
+      states: canSetPost ? STATES : [],
       history: whole
         ? changes
             .slice()
@@ -1536,7 +1590,12 @@ export class StaffPostsService {
   /** The CoS, DCoS or CEO puts a staff member into a post, straight away, with a reason. */
   async setPost(user: User, input: Record<string, unknown>) {
     if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
-    const gated = !!this.second && MONEY_POSTS.includes(String(input.post ?? '')) && (await this.second.installed());
+    // While the ACT Director keeps the money-post approval off (Fauzan, 9 Dec 2026), money posts are set at once too.
+    const gated =
+      !!this.second &&
+      MONEY_POSTS.includes(String(input.post ?? '')) &&
+      (await postSetters(this.store)).moneyNeedsSecond &&
+      (await this.second.installed());
     let ask: { id: Id; input: Record<string, unknown> } | null = null;
     if (gated && input.askId) {
       // The second person confirms what was asked, not a different post or detail.
@@ -1552,6 +1611,56 @@ export class StaffPostsService {
     }
   }
 
+  /**
+   * The ACT Director turns the HR Administrator group and the IT team on or off and names other central staff who set
+   * posts (Fauzan, 9 Dec 2026). Never themselves, never a leader; a reason each time; the last 50 changes are kept.
+   */
+  async tuneSetters(user: User, input: Record<string, unknown>) {
+    if (this.store.hasTable && !(await this.store.hasTable('postSetters')))
+      throw new BadRequest('Choosing who sets staff posts is not switched on yet. Ask IT (module post-setters-v1).');
+    const reason = tidy(input.reason);
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
+    const ids = Array.isArray(input.userIds) ? [...new Set((input.userIds as unknown[]).map((x) => String(x).slice(0, 160)))] : [];
+    if (ids.length > 50) throw new BadRequest('Name at most 50 people.');
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('postSetters', 'post-setters');
+      const today = this.today();
+      const me = await tx.get('users', user.id);
+      if (!me || !tunesPostSetters(me) || accessClosed(me, today))
+        throw new AccessDenied('hr.monitor', '(the ACT Director chooses who sets staff posts)');
+      for (const id of ids) {
+        const u = await tx.get('users', id);
+        if (!u) throw new NotFound('Staff member');
+        if (u.id === me.id) throw new BadRequest('You do not add yourself.');
+        if (u.role !== 'pwvsb_officer' || u.integration || accessClosed(u, today) || setsWholeChart(u))
+          throw new BadRequest(`${u.name} is not central office staff who can be added (leaders already set posts).`);
+      }
+      const now = {
+        hrAdmin: input.hrAdmin === true,
+        itTeam: input.itTeam === true,
+        userIds: ids,
+        moneyNeedsSecond: input.moneyNeedsSecond === true,
+      };
+      const old = await tx.get('postSetters', 'post-setters');
+      const before = old ?? { ...SETTERS_START, history: [] as PostSetters['history'] };
+      if (
+        before.hrAdmin === now.hrAdmin &&
+        before.itTeam === now.itTeam &&
+        (before.moneyNeedsSecond === true) === now.moneyNeedsSecond &&
+        JSON.stringify(before.userIds) === JSON.stringify(now.userIds)
+      )
+        throw new BadRequest('Nothing changed.');
+      const stamp = { by: me.name, byId: me.id, at: this.clock(), reason };
+      const row: PostSetters = { id: 'post-setters', ...now, ...stamp, history: [...before.history, { ...now, ...stamp }].slice(-50) };
+      if (old) {
+        const { id: _id, ...patch } = row;
+        await tx.update('postSetters', row.id, patch);
+      } else await tx.insert('postSetters', row);
+      return row;
+    });
+  }
+
   private async setPostNow(
     user: User,
     input: Record<string, unknown>,
@@ -1565,8 +1674,12 @@ export class StaffPostsService {
       await tx.lock?.('postChanges', 'posts');
       const today = this.today();
       const me = await tx.get('users', user.id);
-      if (!me || !setsWholeChart(me) || accessClosed(me, today))
-        throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets staff posts)');
+      const rule = await postSetters(tx);
+      if (!me || !setsStaffPosts(me, rule) || accessClosed(me, today))
+        throw new AccessDenied(
+          'hr.monitor',
+          '(the Chief of Staff, the Deputy Chief of Staff, the CEO or staff the ACT Director switched on set staff posts)',
+        );
       const target = await tx.get('users', String(input.userId ?? ''));
       if (!target) throw new NotFound('Staff member');
       if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post; another of the CoS, DCoS or CEO does)');
@@ -1585,6 +1698,14 @@ export class StaffPostsService {
         (f) => JSON.stringify(rec(after)[f] ?? null) === JSON.stringify(rec(target)[f] ?? null),
       );
       if (same) throw new BadRequest(`${target.name} already holds this post.`);
+      if (hrAdminOnly(me, rule) && rule.moneyNeedsSecond && MONEY_POSTS.includes(t.key)) {
+        // The HR Administrator asks; one of the CoS, DCoS or CEO confirms (never the HR Administrator).
+        if (ask || !gated)
+          throw new AccessDenied(
+            'hr.monitor',
+            `(${t.label} handles money, pay, stock or controlled items: the Chief of Staff, the Deputy Chief of Staff or the CEO ${ask ? 'confirms' : 'sets'} it)`,
+          );
+      }
       if (gated && !ask) throw new NeedsSecond(target, t.key, t.label);
       const at = this.clock();
       const id = `post-${sha256Hex(`${target.id}|${t.key}|${at}|${me.id}`).slice(0, 16)}`;

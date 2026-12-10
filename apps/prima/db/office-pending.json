@@ -227,6 +227,31 @@
       "file": "office-staff-posts-clear-v1.sql",
       "marker": "to_regprocedure('prima.clear_staff_post(text,text,text)') IS NOT NULL",
       "why": "P178 (Fitri, 7 Dec 2026: 'clear all staff posts, do from scratch, follow the original Prima'): take a staff member out of their post (prima.clear_staff_post); after staff-posts-v1."
+    },
+    {
+      "file": "staff-posts-hr-admin-v1.sql",
+      "marker": "to_regprocedure('prima.post_hr_admin(text)') IS NOT NULL",
+      "why": "P185 (Fitri, 11 Dec 2026: upstream 7491b9a3 merged, 'make sure all is there'): the HR Administrator sets staff posts too; money posts wait for the CoS, DCoS or CEO; after staff-posts-v1 and office-staff-posts-clear-v1."
+    },
+    {
+      "file": "post-setters-v1.sql",
+      "marker": "to_regclass('prima.post_setters') IS NOT NULL",
+      "why": "P185 (Fitri, 11 Dec 2026: upstream 7491b9a3 merged, 'make sure all is there'): the ACT Director chooses who sets posts and org chart lines; after staff-posts-hr-admin-v1 (replaces its post_hr_admin and post_money_keys)."
+    },
+    {
+      "file": "staff-postings-v1.sql",
+      "marker": "to_regclass('prima.staff_postings') IS NOT NULL",
+      "why": "P185 (Fitri, 11 Dec 2026: upstream 7491b9a3 merged, 'make sure all is there'): HR posts office staff to a site, office, branch or department for dates."
+    },
+    {
+      "file": "staff-postings-place-v1.sql",
+      "marker": "to_regprocedure('prima.posted_place()') IS NOT NULL",
+      "why": "P185 (Fitri, 11 Dec 2026: upstream 7491b9a3 merged, 'make sure all is there'): a posting opens only the posted site or branch; the clock is checked against it; after staff-postings-v1."
+    },
+    {
+      "file": "head-asks-v1.sql",
+      "marker": "to_regclass('prima.head_asks') IS NOT NULL",
+      "why": "P185 (Fitri, 11 Dec 2026: upstream 7491b9a3 merged, 'make sure all is there'): the HR Administrator asks for a unit head; the CoS, DCoS or CEO approves; after org-lines-v1."
     }
   ],
   "heldBack": [

@@ -87,9 +87,49 @@ export function turnOf(points: { x: number; y: number }[]): number {
   return Math.round(((points[30].x - a) / w - 0.5) * 1000) / 1000;
 }
 
-function stepMet(step: FaceStep, turn: number): boolean {
-  if (step === 'centre') return Math.abs(turn) <= FACE_TURN_CENTRE_MAX;
-  return step === 'left' ? turn >= FACE_TURN_MIN : turn <= -FACE_TURN_MIN;
+/**
+ * Whether a head turn follows a step. The phone passes a small margin so it only takes the picture once the turn is
+ * clearly made, and the server (no margin) then agrees with it.
+ */
+export function faceStepMet(step: FaceStep, turn: number, margin = 0): boolean {
+  if (step === 'centre') return Math.abs(turn) <= FACE_TURN_CENTRE_MAX - margin;
+  return step === 'left' ? turn >= FACE_TURN_MIN + margin : turn <= -(FACE_TURN_MIN + margin);
+}
+const stepMet = (step: FaceStep, turn: number) => faceStepMet(step, turn);
+
+// ---------- Live face guide on the phone (9 Dec 2026: "much better and faster detecting faces") ----------
+//
+// While the camera is open the phone looks for the face a few times a second and tells the person what to fix (no
+// face, two faces, too far, too dark). A picture is taken only once the face is clear, so fewer checks fail and
+// nobody has to press the button again. The guide never decides a match: the server (or, with the phone engine, the
+// server's comparison) still does.
+
+/** Margin the phone adds to the turn lines before it takes a challenge picture (proposal, to tune on real phones). */
+export const FACE_PHONE_TURN_MARGIN = 0.03;
+/** The face must be at least this share of the picture's width (proposal: about an arm's length from the phone). */
+export const FACE_MIN_WIDTH_SHARE = 0.22;
+/** Mean light on the face, 0 (black) to 255 (white), below which the person is asked for more light (proposal). */
+export const FACE_MIN_LIGHT = 55;
+
+/** What the live guide sees: 'ok' means the picture can be taken. */
+export type FaceGuideState = 'none' | 'many' | 'far' | 'dark' | 'ok';
+
+export function faceGuide(seen: { faces: number; widthShare: number; light: number }): FaceGuideState {
+  if (seen.faces < 1) return 'none';
+  if (seen.faces > 1) return 'many';
+  if (seen.widthShare < FACE_MIN_WIDTH_SHARE) return 'far';
+  if (seen.light < FACE_MIN_LIGHT) return 'dark';
+  return 'ok';
+}
+
+/**
+ * The mean of several descriptors of the same face (phone engine). A few clear pictures give steadier numbers than
+ * one, so the same person scores more evenly from one day to the next. Empty or mismatched input gives [].
+ */
+export function averageDescriptor(all: number[][]): number[] {
+  const ok = all.filter(validFaceDescriptor);
+  if (!ok.length) return [];
+  return Array.from({ length: FACE_DESCRIPTOR_LEN }, (_, i) => ok.reduce((n, d) => n + d[i], 0) / ok.length);
 }
 
 export interface FaceVerdict {

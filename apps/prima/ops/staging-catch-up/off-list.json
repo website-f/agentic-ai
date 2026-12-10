@@ -309,6 +309,26 @@
     {
       "file": "db/modules/custom-posts-v1.sql",
       "sha256": "7068c6897040b3f5fff9573ba8483d5e751e7ddc9b96d56af24a69986458f0a5"
+    },
+    {
+      "file": "db/modules/staff-posts-hr-admin-v1.sql",
+      "sha256": "5c19dabda981aafb5c3a7c4f8182f9a77d7b8cef869a047a4364233e849799a1"
+    },
+    {
+      "file": "db/modules/post-setters-v1.sql",
+      "sha256": "e9c87f1576f67a99302df1ee5cb29fd2bc9b8c2c8fa365518a1ba6701d12178b"
+    },
+    {
+      "file": "db/modules/staff-postings-v1.sql",
+      "sha256": "c65a9051da9edd2ad2e5493895a555fb0c8778e454c72b797c080203a846ecce"
+    },
+    {
+      "file": "db/modules/staff-postings-place-v1.sql",
+      "sha256": "9689143b55a810ee68d37211765568fa805d273af9966c0f355ef926eafdb8b8"
+    },
+    {
+      "file": "db/modules/head-asks-v1.sql",
+      "sha256": "64ba25ffbb948d6d551896cf3e7c3dc742ab31fc6c73d342750d7a949aae7937"
     }
   ],
   "heldBack": []

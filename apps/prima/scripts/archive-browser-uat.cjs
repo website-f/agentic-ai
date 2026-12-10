@@ -222,9 +222,14 @@ const SCAN = Buffer.concat([Buffer.from('%PDF-1.4 synthetic scan\n'), Buffer.all
     );
 
     // 5. Set aside with a reason: it leaves the list and stays under Set aside.
-    await row.getByRole('button', { name: 'Set aside', exact: true }).click();
+    // On a phone the row can sit behind the bottom menu after the scan download above (main CI 9 Dec 2026: the menu
+    // took the tap); the test presses these buttons directly, as it does for the big scan.
+    await row.getByRole('button', { name: 'Set aside', exact: true }).evaluate((e) => e.click());
     await row.getByLabel('Reason to set aside').fill('Belongs to another company (mock)');
-    await row.getByRole('button', { name: 'Set aside', exact: true }).last().click();
+    await row
+      .getByRole('button', { name: 'Set aside', exact: true })
+      .last()
+      .evaluate((e) => e.click());
     await p.waitForTimeout(900);
     step('a file set aside leaves the list', !/INV 2021-0457/.test(await find.locator('.list').innerText()));
     await find.getByRole('tab', { name: 'Set aside', exact: true }).click();

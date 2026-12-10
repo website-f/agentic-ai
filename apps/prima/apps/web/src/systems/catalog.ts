@@ -103,7 +103,7 @@ export const SYSTEMS: SystemDef[] = [
     groups: [
       { title: W('Staff and guards', 'Staf dan pengawal'), views: ['hr', 'members', 'people', 'staff-directory'] },
       { title: W('Time and attendance', 'Masa dan kehadiran'), views: ['attendance', 'staffclock'] },
-      { title: W('Organisation', 'Organisasi'), views: ['orgchart', 'posts', 'training'] },
+      { title: W('Organisation', 'Organisasi'), views: ['orgchart', 'posts', 'postings', 'training'] },
       { title: W('Welfare', 'Kebajikan'), views: ['socso'] },
     ],
     extras: [

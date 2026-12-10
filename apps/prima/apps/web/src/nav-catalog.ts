@@ -79,7 +79,7 @@ export const NAV_SECTIONS: NavSection[] = [
     title: 'HR',
     blurb: 'Staff, attendance, leave and claims.',
     groups: [
-      { title: 'Staff', views: ['members', 'hr', 'staff-directory', 'orgchart', 'posts', 'training', 'work-kpi', 'handovers'] },
+      { title: 'Staff', views: ['members', 'hr', 'staff-directory', 'orgchart', 'posts', 'postings', 'training', 'work-kpi', 'handovers'] },
       // P111 (Fitri, 17 Nov 2026: "the attendance should be in HR not operation"): the attendance screens sit under HR.
       // Only their place in the menu moved: the screen names (#attendance, #staffclock), who may open them and the data
       // are as before, so old links and bookmarks still open them.
@@ -201,6 +201,7 @@ export const NAV_INFO: Record<ViewName, { blurb: string; words: string }> = {
   orgchart: { blurb: 'Who reports to whom; heads put their staff under them.', words: 'org chart carta organisasi hierarchy hierarki line manager pengurus ketua head' },
   // P150 (upstream 28 Nov 2026): staff posts, train my team, integrity checks.
   posts: { blurb: 'Each staff post: its duties, who holds it and who is under it.', words: 'staff posts jawatan post map duties tugas holder pemegang sector sektor raci plan' },
+  postings: { blurb: 'Post office staff to a site, branch or office for dates.', words: 'staff postings posting penempatan tempatan site tapak branch cawangan office pejabat shift syif dates tarikh' },
   training: { blurb: 'Coach your team on each post, handovers and the new manager track.', words: 'train training latihan coaching bimbingan handover serahan tugas skill kemahiran new manager pengurus baharu' },
   integrity: { blurb: 'Checks that stop Prima being fooled: bank, first pay, samples.', words: 'integrity integriti checks semakan fraud penipuan bank first pay gaji pertama sample sampel office code kod pejabat exit' },
   marketing: { blurb: 'The central Marketing desk: tenders, papers and bids.', words: 'marketing pemasaran tender bid bida company papers kertas syarikat' },
@@ -463,7 +464,7 @@ export const PRIMA_SIDEBAR: { id: string; title: string; views: ViewName[] }[] =
   {
     id: 'people',
     title: 'People and HR',
-    views: ['members', 'hr', 'staffclock', 'socso', 'fwm', 'fwcost', 'fwstat', 'hostels', 'staff-directory', 'orgchart', 'posts', 'training', 'hr-it-intake', 'staffpay', 'contribfiles', 'guardpay', 'advances', 'arrivalcash', 'loans', 'statutory', 'payformulas'],
+    views: ['members', 'hr', 'staffclock', 'socso', 'fwm', 'fwcost', 'fwstat', 'hostels', 'staff-directory', 'orgchart', 'posts', 'postings', 'training', 'hr-it-intake', 'staffpay', 'contribfiles', 'guardpay', 'advances', 'arrivalcash', 'loans', 'statutory', 'payformulas'],
   },
   { id: 'money', title: 'Money and buying', views: ['finance', 'payreq', 'credit', 'purchasing', 'items', 'assets', 'equiprequests'] },
   {

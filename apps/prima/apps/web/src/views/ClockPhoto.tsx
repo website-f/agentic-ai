@@ -140,7 +140,7 @@ export function ClockPhotoStep({
               {found && <Chip tone={shot.live ? 'ok' : 'warn'}>{shot.live ? 'Face moved: live' : 'Face did not move'}</Chip>}
             </div>
             {found && !shot.live && <p className="ss-note">A still face can be a photo held up. Your manager or HR will look at it; you can also retake it.</p>}
-            {unchecked && <p className="ss-note">The face check could not run on this phone, so the photo goes with your {word} and your manager or HR checks it. You can go on.</p>}
+            {unchecked && <p className="ss-note">The face check could not run on this phone. Your manager or HR checks the photo instead. You can go on.</p>}
             {!found && !unchecked && engine !== 'server' && <p className="ss-note">The face check found no face. Retake it in good light, or go on: your manager or HR will look at it.</p>}
             <div className="row">
               <button type="button" className="btn btn-primary" onClick={() => onDone({ face: shot, noCamera: null })}>

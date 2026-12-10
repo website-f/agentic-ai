@@ -3380,6 +3380,13 @@
  },
  {
   "method": "POST",
+  "path": "api/device/patrol-ping",
+  "name": "patrolPing",
+  "doc": "The shared phone's location during a patrol round, kept only while the guard is clocked in here.",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
   "path": "api/device/post-log",
   "name": "addPostLog",
   "body": "Record<string, unknown>"
@@ -6025,6 +6032,12 @@
  },
  {
   "method": "GET",
+  "path": "api/map-tiles",
+  "name": "mapTiles",
+  "doc": "The approved street map tiles (OpenStreetMap, CMS_MAP_TILE_URL), or null: plain drawing."
+ },
+ {
+  "method": "GET",
   "path": "api/marketing-board",
   "name": "marketingBoard"
  },
@@ -6524,6 +6537,12 @@
   "method": "POST",
   "path": "api/org/head",
   "name": "orgSetHead",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/org/head-ask",
+  "name": "orgHeadAsk",
   "body": "Record<string, unknown>"
  },
  {
@@ -7902,6 +7921,16 @@
   ]
  },
  {
+  "method": "POST",
+  "path": "api/sites/:id/checkpoints",
+  "name": "saveCheckpoint",
+  "doc": "OM, ROM, OGM or Operations Director sets a site's checkpoints and their NFC or QR tags (Fauzan, 9 Dec 2026).",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
   "method": "GET",
   "path": "api/sites/:id/client-codes",
   "name": "clientCodeBoard",
@@ -7974,6 +8003,18 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:id/patrol-route",
+  "name": "patrolRoute",
+  "doc": "A site's patrol routes for a day: shared-phone locations and tag reads (Fauzan, 9 Dec 2026).",
+  "query": [
+   "date"
+  ],
+  "params": [
+   "id"
+  ]
  },
  {
   "method": "GET",
@@ -8636,6 +8677,20 @@
   "method": "POST",
   "path": "api/staff-pay/stat-tables/check",
   "name": "checkStatTable",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/staff-postings",
+  "name": "staffPostingsBoard"
+ },
+ {
+  "method": "POST",
+  "path": "api/staff-postings/:action",
+  "name": "staffPostingsAct",
+  "params": [
+   "action"
+  ],
   "body": "Record<string, unknown>"
  },
  {

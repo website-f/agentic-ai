@@ -49,3 +49,53 @@ after cleaning-ops-v1 (not on the release list; last on the staging catch-up lis
 CEO or the Chief of Staff (not the Deputy CoS) can switch it on or off on Arms control, with a reason that names an
 approved, complete dealer licence; every switch is audited. The CoS sees only the switch, not arms detail
 (`switchesArmsTrading` in `packages/core/src/access.ts`).
+
+## Checkpoint tags: NFC or QR, set per point, read only at the point (Fauzan, 9 Dec 2026)
+
+"Shared guard phone, need to have nfc reader or qr reader to read the nfc or qr tag when clocking. With location
+tracker of they patroling."; "Make sure om or rom or ogm or od can set it in the system, the qr tag or nfc tag needed
+per point per sites"; "Make sure we can make sure the nfc or qr only can be scan when in geotag location area". This
+replaces the NFC-only rule of 24 Oct 2026 (rule OPS-CHECKPOINT-TAG, Policy; numbers proposed).
+
+- The covering OM, the ROM, the OGM (government sites) or the Operations Director sets each site's points on Sites: name,
+  tag code, NFC tag, QR code or either, the clock point, and an optional geotag taken by standing at the point
+  (area 30 m, 10 to 300 m). A point is retired with a reason, never deleted. The company office still adds points by form.
+- The shared phone reads the NFC tag (Android Chrome) or the QR code with the camera (every phone, iPhone included).
+  A read is accepted only with the phone's location inside the point's geotag area, or the site's area where the point
+  has none, with at most 30 m of the phone's own GPS error allowed. Outside, or with no location, it is refused.
+- Where a site has a clock point, clock in and clock out on the shared phone need its tag read first.
+- The QR code holds only the tag code (no link). Print it from the point on Sites.
+- Web NFC does not work inside the Android guard app (WebView) or on iPhone; those use the QR code.
+- Patrol round on the shared phone: the guard starts it with staff number and PIN, reads each point, and while it is
+  open the phone sends its location once a minute (rule OPS-GUARD-PHONE). It is kept only while that guard is clocked in
+  at the site and has the signed location consent, stored with the other guard readings (`guard_pings`, no new table)
+  and deleted with them after the keep period. Only the OM, ROM, OGM or Operations Director covering the site sees the
+  day's route map on Sites. JA Group app also tracks patrols; Prima's runs alongside, as guard pay does.
+- Setting from the computer (Fauzan, 9 Dec 2026: "Can we use open source street map."; "So proper research and review in
+  internet or github"; "Use osm free public server first"): the geotag is set by tapping the spot on an OpenStreetMap
+  street map or by pasting GPS or a Google Maps or OpenStreetMap link; standing at the point with the phone still works.
+  The map uses the free public OpenStreetMap tile server first, under its usage policy (light use, credit shown, no
+  bulk download); if use grows, self-host tiles (Protomaps PMTiles in storage). The CMS all-day board keeps its own rule
+  (an approved or self-hosted tile service, never the public server).
+- Existing tags (Fauzan, 9 Dec 2026: "Can we just read any qr we already print to put it as point?"): a QR already
+  printed, or an NFC tag already on the wall, can be scanned on Sites to become a point. A short code is kept as it is;
+  any other QR content (a link, a sentence) is kept only as Q- and 16 characters of its SHA-256, so the content itself is
+  not stored. An NFC tag with no text is known by its chip serial (NFC- and the serial).
+- NFC writer (Fauzan, 9 Dec 2026: "Yes. Can we build nfc writer"): on Android Chrome the setter writes the point's code
+  onto a blank NFC tag from Sites (Web NFC). The native guard app and iPhone need a plugin later (open source option:
+  @capgo/capacitor-nfc, MPL-2.0); until then those write tags with any NFC writer app.
+
+## Guard tour gaps against GuardsPro and TrackerHero (Fauzan, 10 Dec 2026)
+
+"Now do research also what guard tour features are in guardtour pro, trackerhero", then "Then build everything needed, i
+follow what you recommend, then merge when all tested and ready." Rule OPS-PATROL-IDLE (Policy; numbers proposed).
+
+- Patrol alert: while a patrol round is open on the shared phone, the officer on the site and the OM, ROM, OGM or
+  Operations Director covering it see a red alert when the phone has sent no location for 10 minutes, or has stayed
+  within 15 m for 15 minutes (hurt, asleep or not patrolling). End patrol tells the server, so the alert stops; it also
+  stops at clock out. Both products sell this (GuardsPro idle alerts, THPatrol man-down alerts).
+- Location-only point: a point may have no tag (GuardsPro "virtual tags"). The guard presses it on the phone inside its
+  geotag area (at least 15 m). It needs a geotag, cannot be the clock point, and is easier to fake than a tag, so it is
+  for places a tag cannot stay (open fences, plantations).
+- Not built: offline patrol (owner decision: offline waits until after the online pilot), dispatch and messenger (cases
+  and Teams cover these), drones, number plate reading and AI video reports (separate decisions).

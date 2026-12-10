@@ -140,6 +140,12 @@ async function withJaOwns<T>(areas: JaArea[], fn: () => Promise<T>): Promise<T> 
   }
 }
 
+/** A tag read standing at the checkpoint's site (rule OPS-CHECKPOINT-TAG: a read needs the phone's location). */
+function atPoint(ds: { sites: { id: string; lat: number; lng: number }[] }, cp: { siteId: string }) {
+  const s = ds.sites.find((x) => x.id === cp.siteId)!;
+  return { method: 'NFC' as const, lat: s.lat, lng: s.lng };
+}
+
 describe('sha256 and audit chain', () => {
   it('matches known SHA-256 vectors', () => {
     expect(sha256Hex('')).toBe('e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855');
@@ -1280,13 +1286,16 @@ describe('service: workflows', () => {
       pin: demoPin(person.staffNo),
       tagCode: cp.tagCode,
       tagSerial: '04:A1:B2:C3',
+      ...atPoint(ds, cp),
     });
     expect(r.scan.method).toBe('NFC');
     expect(r.scan.tagSerial).toBe('04:A1:B2:C3');
     await expect(
-      svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: other.tagCode }),
+      svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: demoPin(person.staffNo), tagCode: other.tagCode, ...atPoint(ds, other) }),
     ).rejects.toThrow(/does not belong/);
-    await expect(svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: '0000', tagCode: cp.tagCode })).rejects.toBeInstanceOf(BadRequest);
+    await expect(
+      svc.scanCheckpoint(dev, { staffNo: person.staffNo, pin: '0000', tagCode: cp.tagCode, ...atPoint(ds, cp) }),
+    ).rejects.toBeInstanceOf(BadRequest);
   });
 
   it('climbs officer, patrolling officer, OM, Regional OM until fully resolved; only the company closes', async () => {

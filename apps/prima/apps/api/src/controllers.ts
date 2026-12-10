@@ -4,6 +4,7 @@ import { HealthDetailGuard } from './health-key';
 import { companyOfficeProblems, companyRunLinkProblems } from './company-office-readiness';
 import { primaHomeReportLink } from './primahome-link.controller';
 import { primaHomeConfig } from './primahome-link';
+import { cmsMapTiles } from './guard-phone.controller';
 import {
   BadRequestException,
   Body,
@@ -320,6 +321,28 @@ function bad(message: string): never {
 }
 function coord(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
+/** A checkpoint tag read by the shared phone: NFC tap or QR code (Fauzan, 9 Dec 2026), with where the phone was. */
+function tagRead(v: unknown): {
+  tagCode: string;
+  method: 'NFC' | 'QR' | 'GPS';
+  tagSerial: string | null;
+  lat: number | null;
+  lng: number | null;
+  accuracyM: number | null;
+} {
+  const b = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const method = b.method === undefined ? 'NFC' : b.method;
+  if (method !== 'NFC' && method !== 'QR' && method !== 'GPS') throw new BadRequestException('method must be NFC, QR or GPS');
+  return {
+    tagCode: str(b.tagCode, 'tagCode', 500),
+    method,
+    tagSerial: typeof b.tagSerial === 'string' ? b.tagSerial.slice(0, 64) : null,
+    lat: coord(b.lat),
+    lng: coord(b.lng),
+    accuracyM: coord(b.accuracyM),
+  };
 }
 
 /**
@@ -5829,6 +5852,13 @@ export class AppController {
     );
   }
 
+  // A head asked by the HR Administrator (Fauzan, 9 Dec 2026): the CoS, DCoS or CEO approves or refuses; the asker may withdraw.
+  @Post('org/head-ask')
+  orgHeadAsk(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send an object');
+    return this.db.asUser(uid, (svc, u) => svc.org.decideHeadAsk(u, { id: b.id, action: b.action, note: b.note }));
+  }
+
   // Staff posts (Fauzan, 28 Nov 2026): the post map table; the CoS, DCoS or CEO sets a post directly. Module staff-posts-v1.
   @Get('org/posts')
   orgPosts(@UserId() uid: string) {
@@ -5847,6 +5877,8 @@ export class AppController {
     if (action === 'custom') return this.db.asUser(uid, (svc, u) => svc.posts.setCustom(u, b));
     if (action === 'custom-hold') return this.db.asUser(uid, (svc, u) => svc.posts.holdCustom(u, b));
     if (action === 'custom-end') return this.db.asUser(uid, (svc, u) => svc.posts.endCustom(u, b));
+    // The ACT Director chooses who sets posts besides the CoS, DCoS or CEO (Fauzan, 9 Dec 2026). Module post-setters-v1.
+    if (action === 'setters') return this.db.asUser(uid, (svc, u) => svc.posts.tuneSetters(u, b));
     throw new BadRequestException('Unknown action');
   }
 
@@ -5928,6 +5960,19 @@ export class AppController {
   @Get('shared-logins/leaver/:personId')
   sharedLoginsLeaver(@UserId() uid: string, @Param('personId') personId: string) {
     return this.db.asUser(uid, (svc, u) => svc.sharedLogins.leaverList(u, personId.slice(0, 80)));
+  }
+
+  // Staff postings (Fauzan, 9 Dec 2026): HR posts office staff to a place for dates. Module staff-postings-v1.
+  @Get('staff-postings')
+  staffPostingsBoard(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.staffPostings.board(u));
+  }
+
+  @Post('staff-postings/:action')
+  staffPostingsAct(@UserId() uid: string, @Param('action') action: string, @Body() b: Record<string, unknown>) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send an object');
+    if (!['propose', 'decide', 'cancel', 'end'].includes(action)) throw new BadRequestException('Unknown action');
+    return this.db.asUser(uid, (svc, u) => svc.staffPostings.act(u, action, b));
   }
 
   @Post('shared-logins/:action')
@@ -9118,6 +9163,35 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.setPatrolInterval(u, id, { minutes, note }));
   }
 
+  /** OM, ROM, OGM or Operations Director sets a site's checkpoints and their NFC or QR tags (Fauzan, 9 Dec 2026). */
+  @Post('sites/:id/checkpoints')
+  saveCheckpoint(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const input = {
+      id: b.id == null ? null : str(b.id, 'id', 80),
+      name: b.name == null ? '' : str(b.name, 'name', 80),
+      tagCode: b.tagCode == null ? '' : str(b.tagCode, 'tagCode', 500),
+      tagKind: b.tagKind == null ? '' : str(b.tagKind, 'tagKind', 4),
+      clockPoint: b.clockPoint === true,
+      lat: coord(b.lat),
+      lng: coord(b.lng),
+      radiusM: coord(b.radiusM),
+      retireReason: b.retireReason == null ? null : str(b.retireReason, 'retireReason', 300),
+    };
+    return this.db.asUser(uid, (svc, u) => svc.saveCheckpoint(u, str(id, 'id', 80), input));
+  }
+
+  /** A site's patrol routes for a day: shared-phone locations and tag reads (Fauzan, 9 Dec 2026). */
+  @Get('sites/:id/patrol-route')
+  patrolRoute(@UserId() uid: string, @Param('id') id: string, @Query('date') d: string) {
+    return this.db.asUser(uid, (svc, u) => svc.patrolRoute(u, str(id, 'id', 80), date(d, 'date')));
+  }
+
+  /** The approved street map tiles (OpenStreetMap, CMS_MAP_TILE_URL), or null: plain drawing. */
+  @Get('map-tiles')
+  mapTiles() {
+    return cmsMapTiles();
+  }
+
   @Get('sites/:id/roster')
   roster(@UserId() uid: string, @Param('id') id: string, @Query('from') from: string, @Query('days') days = '7') {
     const n = Math.min(Math.max(Number(days) || 7, 1), 31);
@@ -9289,13 +9363,19 @@ export class AppController {
 
   @Post('device/clock-in')
   clockIn(@UserId() uid: string, @Body() b: Record<string, unknown>) {
-    const input = { staffNo: str(b.staffNo, 'staffNo', 20), face: face(b.face), lat: coord(b.lat), lng: coord(b.lng) };
+    const input = {
+      staffNo: str(b.staffNo, 'staffNo', 20),
+      face: face(b.face),
+      lat: coord(b.lat),
+      lng: coord(b.lng),
+      tag: b.tag == null ? null : tagRead(b.tag),
+    };
     return this.db.asUser(uid, (svc, u) => svc.clockIn(u, input));
   }
 
   @Post('device/clock-out')
   clockOut(@UserId() uid: string, @Body() b: Record<string, unknown>) {
-    const input = { staffNo: str(b.staffNo, 'staffNo', 20), face: face(b.face) };
+    const input = { staffNo: str(b.staffNo, 'staffNo', 20), face: face(b.face), tag: b.tag == null ? null : tagRead(b.tag) };
     return this.db.asUser(uid, (svc, u) => svc.clockOut(u, input));
   }
 
@@ -10209,13 +10289,25 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.cmsGateOpenings(u));
   }
 
+  /** The shared phone's location during a patrol round, kept only while the guard is clocked in here. */
+  @Post('device/patrol-ping')
+  patrolPing(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    const input = {
+      staffNo: str(b.staffNo, 'staffNo', 20),
+      pin: str(b.pin, 'pin', 10),
+      lat: coord(b.lat),
+      lng: coord(b.lng),
+      accuracyM: coord(b.accuracyM),
+      capturedAt: typeof b.capturedAt === 'string' ? b.capturedAt.slice(0, 40) : undefined,
+      end: b.end === true,
+    };
+    return this.db.asUser(uid, (svc, u) => svc.patrolPing(u, input));
+  }
+
   @Post('device/scan')
   scan(@UserId() uid: string, @Body() b: Record<string, unknown>) {
-    // Patrols are recorded by NFC tag only; QR codes can be photographed and scanned away from the post.
-    if (b.method !== undefined && b.method !== 'NFC')
-      throw new BadRequestException('Patrol checkpoints are recorded by tapping the NFC tag only.');
-    const tagSerial = typeof b.tagSerial === 'string' ? b.tagSerial.slice(0, 64) : null;
-    const input = { staffNo: str(b.staffNo, 'staffNo', 20), pin: str(b.pin, 'pin', 10), tagCode: str(b.tagCode, 'tagCode', 40), tagSerial };
+    // NFC tag or QR code, as the point is set (Fauzan, 9 Dec 2026); a QR read away from the site is marked by its location.
+    const input = { staffNo: str(b.staffNo, 'staffNo', 20), pin: str(b.pin, 'pin', 10), ...tagRead(b) };
     return this.db.asUser(uid, (svc, u) => svc.scanCheckpoint(u, input));
   }
 

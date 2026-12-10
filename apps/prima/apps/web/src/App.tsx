@@ -122,6 +122,7 @@ const AccountsAccess = lazyView(() => import('./views/AccountsAccess'), 'Account
 const ItExtractionWorkspace = lazyView(() => import('./views/ItExtractionWorkspace'), 'ItExtractionWorkspace');
 const OrgChart = lazyView(() => import('./views/OrgChart'), 'OrgChart');
 const SharedLogins = lazyView(() => import('./views/SharedLogins'), 'SharedLogins');
+const StaffPostings = lazyView(() => import('./views/StaffPostings'), 'StaffPostings');
 const ArchiveView = lazyView(() => import('./views/Archive'), 'ArchiveView');
 const DataCleanupView = lazyView(() => import('./views/DataCleanup'), 'DataCleanupView');
 const AssistantView = lazyView(() => import('./views/Assistant'), 'AssistantView');
@@ -216,6 +217,7 @@ const AskMyDataPanel = lazyView(() => import('./views/PdpaOfficer'), 'AskMyDataP
 const SCREEN_CODE: Partial<Record<ViewName, () => Promise<unknown>>> = {
   overview: () => import('./views/Overview'),
   posts: () => import('./views/StaffPosts'),
+  postings: () => import('./views/StaffPostings'),
   training: () => import('./views/TeamTraining'),
   integrity: () => import('./views/Integrity'),
   company: () => import('./views/Company'),
@@ -421,6 +423,7 @@ export type ViewName =
   | 'equiprequests'
   | 'members'
   | 'posts'
+  | 'postings'
   | 'training'
   | 'integrity'
   | 'library'
@@ -913,6 +916,8 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   },
   // Staff posts (Fauzan, 28 Nov 2026): the post map table; the CoS, DCoS or CEO sets a person's post.
   { view: 'posts', label: 'Staff posts', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  // Staff postings (Fauzan, 9 Dec 2026): HR posts office staff to a site, office, branch or department for dates.
+  { view: 'postings', label: 'Staff postings', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Train my team (Fauzan, 28 Nov 2026): coaching signs on each post's lines, handovers, the new manager track.
   { view: 'training', label: 'Train my team', icon: 'people', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   // Accounts and Access (Fauzan, 15 Nov 2026): IT or HR prepares sign-ins and company access; the HR Director or the CEO approves.
@@ -1101,6 +1106,7 @@ const VIEW_TOKENS: ViewName[] = [
   'fromlibrary',
   'libanalytics',
   'posts',
+  'postings',
   'training',
   'accounts',
   'shared-logins',
@@ -1721,6 +1727,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         n.view === 'staff-directory' ||
         n.view === 'orgchart' ||
         n.view === 'posts' ||
+        n.view === 'postings' ||
         n.view === 'training' ||
         n.view === 'accounts' ||
         n.view === 'shared-logins' ||
@@ -2317,6 +2324,8 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         return <IntegrityView />;
       case 'assistant':
         return <AssistantView />;
+      case 'postings':
+        return <StaffPostings />;
       case 'shared-logins':
         return <SharedLogins />;
       case 'hr-it-intake':

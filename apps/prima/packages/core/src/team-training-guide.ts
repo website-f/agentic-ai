@@ -15,8 +15,8 @@ const noAuto = t(
   'Prima hanya menanda; ia tidak menilai, memindah, membayar atau mendisiplinkan sesiapa dari sini.',
 );
 const off = t(
-  'Signing waits for database module team-training-v1; until then the skill lists show but nothing is kept.',
-  'Tandatangan menunggu modul pangkalan data team-training-v1; sehingga itu senarai kemahiran ditunjuk tetapi tiada disimpan.',
+  'Signing is kept by database module team-training-v1 (on staging); on a database without it the skill lists show but nothing is kept.',
+  'Tandatangan disimpan oleh modul pangkalan data team-training-v1 (di staging); pada pangkalan data tanpanya senarai kemahiran ditunjuk tetapi tiada disimpan.',
 );
 
 export const TEAM_TRAINING_GUIDE_CARDS: GuideCardSpec[] = [
@@ -255,8 +255,8 @@ export const TEAM_TRAINING_GUIDE_CARDS: GuideCardSpec[] = [
     },
     notVerified: [
       t(
-        'Needs database module staff-posts-v1 after accounts-access-v1.',
-        'Perlu modul pangkalan data staff-posts-v1 selepas accounts-access-v1.',
+        'Uses database module staff-posts-v1 (on staging, after accounts-access-v1).',
+        'Menggunakan modul pangkalan data staff-posts-v1 (di staging, selepas accounts-access-v1).',
       ),
     ],
   },

@@ -840,6 +840,9 @@ export interface Attendance {
   flags: AttendanceFlag[];
   /** Supervisor locks the day at D+1 before payroll inputs (W11). */
   locked: boolean;
+  /** The clock-point tag read at clock in and clock out, where the site has one (rule OPS-CHECKPOINT-TAG). */
+  inTag?: { checkpointId: Id; method: 'NFC' | 'QR' | 'GPS' } | null;
+  outTag?: { checkpointId: Id; method: 'NFC' | 'QR' | 'GPS' } | null;
 }
 
 /** Attendance problems the PIC is alerted to (Shahirah, comments on the attendance sheet, 25 Oct 2026). */
@@ -1142,12 +1145,28 @@ export interface CaseClientClaim {
   } | null;
 }
 
+/**
+ * How a checkpoint's tag is read (Fauzan, 9 Dec 2026): NFC tap, QR code by camera, or either. GPS: a point with no
+ * tag, read by pressing it on the shared phone inside its geotag area (night build, 10 Dec 2026).
+ */
+export type CheckpointTagKind = 'NFC' | 'QR' | 'BOTH' | 'GPS';
+
 export interface PatrolCheckpoint {
   id: Id;
   companyId: Id;
   siteId: Id;
   name: string;
   tagCode: string;
+  /** Which tag the point has; none means NFC, as every checkpoint before 9 Dec 2026 was. */
+  tagKind?: CheckpointTagKind;
+  /** The shared phone reads this tag at clock in and clock out (rule OPS-CHECKPOINT-TAG). */
+  clockPoint?: boolean;
+  /** The point's own geotag: a read is accepted only within radiusM of it. None: the site's area is used. */
+  lat?: number | null;
+  lng?: number | null;
+  radiusM?: number | null;
+  /** Taken out of use with a reason; kept so old scans still show where they were. */
+  retired?: { at: IsoDateTime; by: string; reason: string } | null;
 }
 
 export interface PatrolScan {
@@ -1157,10 +1176,16 @@ export interface PatrolScan {
   checkpointId: Id;
   personId: Id;
   at: IsoDateTime;
-  /** Patrols are recorded only by tapping a coded NFC tag (Fauzan, 24 Oct 2026). */
-  method: 'NFC' | 'FILE';
+  /** NFC tap or QR code read on the shared phone (Fauzan, 9 Dec 2026), or a line from an uploaded clocking file. */
+  method: 'NFC' | 'QR' | 'GPS' | 'FILE';
   /** Chip serial number read from the tag, kept so a copied tag can be spotted later. */
   tagSerial?: string | null;
+  /** Where the phone was when it read the tag; a read outside the site area is marked (a QR code can be copied). */
+  lat?: number | null;
+  lng?: number | null;
+  accuracyM?: number | null;
+  distanceM?: number | null;
+  outsideSite?: boolean;
 }
 
 // ---------- Arms control (V13, V14) ----------
@@ -4175,6 +4200,7 @@ export interface Dataset {
   /** Org chart lines and named unit heads (Fauzan, 23 Nov 2026; module org-lines-v1). */
   orgLines: import('./org-structure').OrgLine[];
   orgUnits: import('./org-structure').OrgUnit[];
+  headAsks: import('./org-structure').HeadAsk[];
   accountRequests: import('./accounts-access').AccountRequest[];
   /** P174 receipt genuineness checks (module receipt-marks-v1): one mark per receipt file, written once. */
   receiptMarks: import('./receipt-marks').ReceiptMark[];
@@ -4184,6 +4210,8 @@ export interface Dataset {
   postCustoms: import('./staff-posts').CustomPost[];
   postSectors: import('./sectors').PostSector[];
   postPlans: import('./staff-posts').PostPlan[];
+  /** Who sets staff posts besides the CoS, DCoS or CEO, tuned by the ACT Director (Fauzan, 9 Dec 2026; module post-setters-v1). */
+  postSetters: import('./post-setters').PostSetters[];
   /** Train my team (Fauzan, 28 Nov 2026; module team-training-v1): coaching signs, new manager tracks, handovers. */
   coachSigns: import('./team-training').CoachSign[];
   leadTracks: import('./team-training').LeadTrack[];
@@ -4192,6 +4220,8 @@ export interface Dataset {
   /** Prima agent (23 Nov 2026): team and personal skills, and each person's own style. Module assistant-v1. */
   assistantMemory: import('./assistant').AssistantMemoryRow[];
   sharedLogins: import('./shared-logins').SharedLogin[];
+  /** Staff postings to a site, office, branch or department (Fauzan, 9 Dec 2026; module staff-postings-v1). */
+  staffPostings: import('./staff-postings').StaffPosting[];
   sharedLoginKinds: import('./shared-logins').SharedLoginKindRow[];
   /** HR's payment request types on or off, set by the ACT Director (Fauzan, 28 Nov 2026). Module request-types-v1. */
   requestTypeSwitches: import('./finance-requests').RequestTypeSwitch[];
@@ -11139,6 +11169,10 @@ export interface GuardPing {
   accuracyM: number | null;
   /** Metres from the site's centre; null when the site has no location. */
   distanceM: number | null;
+  /** Sent by the site's shared phone during a patrol round (Fauzan, 9 Dec 2026); none: the guard's own phone. */
+  source?: 'site_device';
+  /** The guard ended the patrol round with this reading (shared phone); no alert for silence after it. */
+  roundEnd?: boolean;
 }
 
 // ---------- Foreign worker recruitment steps (Fauzan, 6 Nov 2026, IWAY answer 7) ----------
