@@ -1,20 +1,8 @@
 import { Help } from '../help';
 import { useApp, useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
-import {
-  CalendarBlankIcon,
-  CalendarPlusIcon,
-  ClockIcon,
-  FingerprintIcon,
-  FootprintsIcon,
-  IdentificationCardIcon,
-  PiggyBankIcon,
-  ReceiptIcon,
-  ShieldCheckIcon,
-  UserMinusIcon,
-  WalletIcon,
-} from '@phosphor-icons/react';
-import { useEffect, useState } from 'react';
+import { CalendarBlankIcon, ClockIcon, FootprintsIcon, ShieldCheckIcon, UserMinusIcon } from '@phosphor-icons/react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { WarrantyClaimsSection } from './Warranty';
 import { jaOwns } from '@prima/core';
 import { api, type MyDuty as Duty } from '../api';
@@ -28,9 +16,7 @@ import '../styles/selfservice.css';
 import { MyGuardPayslips } from './GuardPay';
 import { PoliciesPanel } from './HrDevelop';
 import { MyOfficeName } from './office/MyOfficeName';
-import { MyClockRecordsTab, MyContributionsTab, MyPayslipsTab, PayslipReady } from './my-hr/MyHr';
-import { MyOverview, MyRequestsTab } from './MyOverview';
-import { MyPlaceView } from './OrgMyPlace';
+import { MyDetailsHub } from './MyDetails';
 
 const PERSON_ROLE: Record<string, string> = {
   guard: 'Guard',
@@ -54,7 +40,8 @@ type MeTab =
   | 'org'
   | 'requests';
 // My HR (Fitri, 1 Dec 2026): office staff also see their payslips, contributions and clock-in records here. P181i: and
-// their place in the organisation and every request of theirs with where it stands.
+// their place in the organisation and every request of theirs with where it stands. P185d: office staff get these as
+// parts of one page (MyDetails.tsx); a link to any of these tabs (#mine/payslips, #mine/leave ...) opens its part there.
 const HR_TABS: MeTab[] = ['payslips', 'contributions', 'clockins', 'org', 'requests'];
 const ME_TABS: MeTab[] = ['work', 'training', 'hours', 'leave', 'socso', 'warnings', 'benefits', ...HR_TABS];
 
@@ -95,10 +82,16 @@ function DateBlock({ date, now }: { date: string; now?: boolean }) {
  * home"): My details sits under Home for everyone. An office sign-in not yet linked to its staff record is told why
  * and what to do, instead of the screen being missing.
  */
-export function MyDuty() {
+export function MyDuty({ myData }: { /** P185d: the PDPA ask (App.tsx), drawn as My details' last part. */ myData?: ReactNode } = {}) {
   const { me } = useApp();
-  if (!me.user.personId) return <NotLinked />;
-  return <MyDutyLinked />;
+  if (!me.user.personId)
+    return (
+      <>
+        <NotLinked />
+        {myData}
+      </>
+    );
+  return <MyDutyLinked myData={myData} />;
 }
 
 function NotLinked() {
@@ -127,92 +120,7 @@ function NotLinked() {
   );
 }
 
-/** P176: the things staff come for, one tap each, at the top of My details. */
-function QuickActions({ onLeave, onTab }: { onLeave: () => void; onTab: (t: MeTab) => void }) {
-  const { go, canOpen } = useApp();
-  const items: { key: string; label: string; sub: string; icon: JSX.Element; run: () => void; primary?: boolean }[] = [
-    {
-      key: 'leave',
-      label: 'Apply for leave',
-      sub: 'Annual, sick, emergency',
-      icon: <CalendarPlusIcon size={22} aria-hidden="true" />,
-      run: onLeave,
-      primary: true,
-    },
-    {
-      key: 'payslips',
-      label: 'My payslips',
-      sub: 'View and download',
-      icon: <ReceiptIcon size={22} aria-hidden="true" />,
-      run: () => onTab('payslips'),
-    },
-    {
-      key: 'clockins',
-      label: 'Clock-in records',
-      sub: 'In, out, late',
-      icon: <FingerprintIcon size={22} aria-hidden="true" />,
-      run: () => onTab('clockins'),
-    },
-    {
-      key: 'contributions',
-      label: 'EPF, SOCSO, EIS',
-      sub: 'My contributions',
-      icon: <PiggyBankIcon size={22} aria-hidden="true" />,
-      run: () => onTab('contributions'),
-    },
-    ...(canOpen?.('claims')
-      ? [
-          {
-            key: 'claims',
-            label: 'Claims',
-            sub: 'Make a claim',
-            icon: <WalletIcon size={22} aria-hidden="true" />,
-            run: () => go({ view: 'claims' }),
-          },
-        ]
-      : []),
-    ...(canOpen?.('clock')
-      ? [
-          {
-            key: 'clock',
-            label: 'Clock in or out',
-            sub: 'Today',
-            icon: <ClockIcon size={22} aria-hidden="true" />,
-            run: () => go({ view: 'clock' }),
-          },
-        ]
-      : []),
-    {
-      key: 'papers',
-      label: 'My papers',
-      sub: 'IC, permits, documents',
-      icon: <IdentificationCardIcon size={22} aria-hidden="true" />,
-      run: () => onTab('work'),
-    },
-  ];
-  return (
-    <nav className="my-quick" aria-label="Shortcuts">
-      {items.map((i) => (
-        <button key={i.key} type="button" className="my-quick-btn" data-primary={i.primary || undefined} onClick={i.run}>
-          <span className="my-quick-icon">{i.icon}</span>
-          <span className="my-quick-text">
-            <strong>{i.label}</strong>
-            <span className="muted small">{i.sub}</span>
-          </span>
-        </button>
-      ))}
-    </nav>
-  );
-}
-
-/** P176: after a shortcut, bring what it opened into view (the tabs sit below the shortcuts). */
-const toMyTabs = () =>
-  window.setTimeout(
-    () => document.querySelector('[aria-label="My details sections"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-    80,
-  );
-
-function MyDutyLinked() {
+function MyDutyLinked({ myData }: { myData?: ReactNode }) {
   const { data, error, reload } = useLoad(() => api.myDuty(), []);
   const [askLeave, setAskLeave] = useState(0);
   // Office and central staff have no roster or patrols here: they open straight on their details.
@@ -231,7 +139,6 @@ function MyDutyLinked() {
       setMeTab('leave');
       setAskLeave((n) => n + 1);
     }
-    if (route?.tab === 'apply-leave' || (route?.tab && HR_TABS.includes(route.tab as MeTab))) toMyTabs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route]);
   useEffect(() => {
@@ -239,9 +146,12 @@ function MyDutyLinked() {
   }, []);
   if (error)
     return (
-      <div className="page ss">
-        <ErrorNotice error={error} />
-      </div>
+      <>
+        <div className="page ss">
+          <ErrorNotice error={error} />
+        </div>
+        {myData}
+      </>
     );
   if (!data)
     return (
@@ -250,62 +160,64 @@ function MyDutyLinked() {
       </div>
     );
   const d = data;
-  const view: Tab = staff ? 'me' : tab;
+  // P185d: office staff get My details as one page with a part for each thing (MyDetails.tsx).
+  if (staff) return <MyDetailsHub d={d} reload={reload} myData={myData} />;
+  const view: Tab = tab;
   // Guards keep their screen as it was: their payslips are under it (MyGuardPayslips), not in My HR.
-  const meTab: MeTab = !staff && HR_TABS.includes(askedMeTab) ? 'work' : askedMeTab;
+  const meTab: MeTab = HR_TABS.includes(askedMeTab) ? 'work' : askedMeTab;
   const late = d.clockRecord.filter((c) => c.status === 'late').length;
   const absent = d.clockRecord.filter((c) => c.status === 'no_show').length;
   const shift = d.onNow ? d.roster.find((r) => r.id === d.onNow?.id) : d.next ? d.roster.find((r) => r.id === d.next?.id) : undefined;
   return (
-    <div className="page ss">
-      <PageHead
-        title={d.person.name}
-        sub={
-          <>
-            {d.person.staffNo} · {d.person.jobTitle ?? PERSON_ROLE[d.person.role] ?? 'Guard'} · {d.person.companyName}
-          </>
-        }
-        actions={<SopHelp id={staff ? 'hr-staff-leave' : 'ops-guard-leave'} label="How leave works" />}
-      />
+    <>
+      <div className="page ss">
+        <PageHead
+          title={d.person.name}
+          sub={
+            <>
+              {d.person.staffNo} · {d.person.jobTitle ?? PERSON_ROLE[d.person.role] ?? 'Guard'} · {d.person.companyName}
+            </>
+          }
+          actions={<SopHelp id="ops-guard-leave" label="How leave works" />}
+        />
 
-      {!staff && shift && (
-        <div className="ss-hero" data-on={d.onNow ? '' : undefined}>
-          <span className="ss-hero-icon" aria-hidden="true">
-            <ShieldCheckIcon size={26} />
-          </span>
-          <div className="ss-hero-main">
-            <span className="ss-hero-kicker">{d.onNow ? 'On duty now' : 'Next shift'}</span>
-            <span className="ss-hero-title">
-              {dateLabel(shift.date)} · {hhmm(shift.start)} to {hhmm(shift.end)}
+        {shift && (
+          <div className="ss-hero" data-on={d.onNow ? '' : undefined}>
+            <span className="ss-hero-icon" aria-hidden="true">
+              <ShieldCheckIcon size={26} />
             </span>
-            <span className="ss-hero-sub">
-              {shift.siteName} · {shift.postName}
-              {shift.address ? ` · ${shift.address}` : ''}
-            </span>
+            <div className="ss-hero-main">
+              <span className="ss-hero-kicker">{d.onNow ? 'On duty now' : 'Next shift'}</span>
+              <span className="ss-hero-title">
+                {dateLabel(shift.date)} · {hhmm(shift.start)} to {hhmm(shift.end)}
+              </span>
+              <span className="ss-hero-sub">
+                {shift.siteName} · {shift.postName}
+                {shift.address ? ` · ${shift.address}` : ''}
+              </span>
+            </div>
+            <div className="ss-hero-side">{d.onNow ? <Chip tone="info">Now</Chip> : <Chip tone="warn">Next</Chip>}</div>
           </div>
-          <div className="ss-hero-side">{d.onNow ? <Chip tone="info">Now</Chip> : <Chip tone="warn">Next</Chip>}</div>
-        </div>
-      )}
+        )}
 
-      {d.reminders.length > 0 && (
-        <Card title="Reminders" flush>
-          <ul className="ss-rows">
-            {d.reminders.map((r, i) => (
-              <li key={i} className="ss-row" data-tone={r.tone === 'crit' ? 'crit' : r.tone === 'warn' ? 'warn' : undefined}>
-                <span className="ss-row-main">{r.text}</span>
-                <Chip tone={r.tone}>{r.tone === 'crit' ? 'Now' : r.tone === 'warn' ? 'Soon' : 'Note'}</Chip>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+        {d.reminders.length > 0 && (
+          <Card title="Reminders" flush>
+            <ul className="ss-rows">
+              {d.reminders.map((r, i) => (
+                <li key={i} className="ss-row" data-tone={r.tone === 'crit' ? 'crit' : r.tone === 'warn' ? 'warn' : undefined}>
+                  <span className="ss-row-main">{r.text}</span>
+                  <Chip tone={r.tone}>{r.tone === 'crit' ? 'Now' : r.tone === 'warn' ? 'Soon' : 'Note'}</Chip>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
-      <MyItemsPanel />
-      <WarrantyClaimsSection source="stock" hideWhenEmpty />
-      {!staff && <PoliciesPanel mine />}
-      <PoliciesPanel briefing />
+        <MyItemsPanel />
+        <WarrantyClaimsSection source="stock" hideWhenEmpty />
+        <PoliciesPanel mine />
+        <PoliciesPanel briefing />
 
-      {!staff && (
         <Stats>
           <Stat
             label="Shifts in next 14 days"
@@ -337,9 +249,7 @@ function MyDutyLinked() {
             onClick={() => setTab('patrol')}
           />
         </Stats>
-      )}
 
-      {!staff && (
         <div className="tabbar ss-tabs" role="tablist" aria-label="My duty sections">
           {(
             [
@@ -354,197 +264,145 @@ function MyDutyLinked() {
             </button>
           ))}
         </div>
-      )}
 
-      {view === 'roster' && (
-        <Card title="My roster" sub="Published shifts, next 14 days" flush>
-          <ul className="ss-rows">
-            {d.roster.length === 0 && <li className="empty">No published shift in the next 14 days.</li>}
-            {d.roster.map((r) => (
-              <li key={r.id} className="ss-row ss-dated">
-                <DateBlock date={r.date} now={r.id === d.onNow?.id} />
-                <span className="ss-row-main">
-                  <span className="ss-row-title ss-times">
-                    {dateLabel(r.date)} · {hhmm(r.start)} to {hhmm(r.end)}
-                  </span>
-                  <span className="ss-meta">
-                    {r.siteName} · {r.postName}
-                  </span>
-                  {r.address && <span className="ss-meta">{r.address}</span>}
-                </span>
-                <span>
-                  {r.id === d.onNow?.id ? <Chip tone="info">Now</Chip> : r.id === d.next?.id ? <Chip tone="warn">Next</Chip> : null}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {view === 'clock' && (
-        <Card title="Clock in and out" sub="Last 30 days" flush>
-          <ul className="ss-rows">
-            {d.clockRecord.length === 0 && <li className="empty">No shift in the last 30 days.</li>}
-            {d.clockRecord.map((c) => (
-              <li
-                key={c.shiftId}
-                className="ss-row ss-dated"
-                data-tone={CLOCK[c.status].tone === 'crit' ? 'crit' : CLOCK[c.status].tone === 'warn' ? 'warn' : undefined}
-              >
-                <DateBlock date={c.date} />
-                <span className="ss-row-main">
-                  <span className="ss-row-title">
-                    {dateLabel(c.date)} · {c.siteName}
-                  </span>
-                  <span className="ss-meta mono">
-                    Shift {hhmm(c.start)}–{hhmm(c.end)} · in {c.clockIn ? hhmm(c.clockIn) : '--:--'} · out{' '}
-                    {c.clockOut ? hhmm(c.clockOut) : '--:--'}
-                  </span>
-                  {c.flags.filter((f) => f !== 'LATE').length > 0 && (
+        {view === 'roster' && (
+          <Card title="My roster" sub="Published shifts, next 14 days" flush>
+            <ul className="ss-rows">
+              {d.roster.length === 0 && <li className="empty">No published shift in the next 14 days.</li>}
+              {d.roster.map((r) => (
+                <li key={r.id} className="ss-row ss-dated">
+                  <DateBlock date={r.date} now={r.id === d.onNow?.id} />
+                  <span className="ss-row-main">
+                    <span className="ss-row-title ss-times">
+                      {dateLabel(r.date)} · {hhmm(r.start)} to {hhmm(r.end)}
+                    </span>
                     <span className="ss-meta">
-                      {c.flags
-                        .filter((f) => f !== 'LATE')
-                        .map((f) => FLAG_LABEL[f] ?? f)
-                        .join(', ')}
+                      {r.siteName} · {r.postName}
                     </span>
-                  )}
-                </span>
-                <Chip tone={CLOCK[c.status].tone}>{CLOCK[c.status].label}</Chip>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      {view === 'patrol' && (
-        <>
-          {d.patrols.length === 0 && <div className="empty">No patrol shift in the last 7 days.</div>}
-          {d.patrols.map((p) => (
-            <Card
-              key={p.shiftId}
-              title={
-                <>
-                  {dateLabel(p.date)} · {p.siteName}
-                </>
-              }
-              sub={`A round every ${p.intervalMin} minutes: tap every checkpoint`}
-              actions={
-                <Chip tone={p.missed ? 'warn' : 'ok'}>
-                  {p.done} done{p.missed ? `, ${p.missed} missed` : ''}
-                </Chip>
-              }
-              flush
-            >
-              <ul className="ss-rows">
-                {p.rounds.map((r) => (
-                  <li key={r.from} className="ss-row" data-tone={ROUND[r.status].tone === 'crit' ? 'crit' : undefined}>
-                    <span className="ss-row-main">
-                      <span className="mono small">
-                        {hhmm(r.from)}–{hhmm(r.to)} · {r.tapped} of {r.total} checkpoints
-                      </span>
-                    </span>
-                    <Chip tone={ROUND[r.status].tone}>{ROUND[r.status].label}</Chip>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ))}
-        </>
-      )}
-
-      {view === 'me' && (
-        <>
-          {officeAccount && <MyOfficeName />}
-          {staff && (
-            <MyOverview
-              d={d}
-              onApplyLeave={() => {
-                setAskLeave((n) => n + 1);
-                setMeTab('leave');
-                toMyTabs();
-              }}
-              onTab={(t) => {
-                setMeTab(t);
-                toMyTabs();
-              }}
-            />
-          )}
-          {staff && (
-            <QuickActions
-              onLeave={() => {
-                setAskLeave((n) => n + 1);
-                setMeTab('leave');
-                toMyTabs();
-              }}
-              onTab={(t) => {
-                setMeTab(t);
-                toMyTabs();
-              }}
-            />
-          )}
-          {staff && <PayslipReady onOpen={() => setMeTab('payslips')} />}
-          <div className="tabbar ss-tabs" role="tablist" aria-label="My details sections">
-            {(
-              [
-                ...(staff
-                  ? [
-                      ['payslips', 'Payslips'],
-                      ['contributions', 'Contributions'],
-                      ['clockins', 'Clock-in records'],
-                      ['leave', 'Leave'],
-                      ['requests', 'My requests'],
-                      ['org', 'My organisation'],
-                    ]
-                  : []),
-                ['work', 'Papers'],
-                ['training', 'Training'],
-                ['hours', jaOwns('payroll') ? 'Hours' : 'Hours and pay'],
-                ...(staff ? [] : [['leave', 'Leave']]),
-                ['socso', 'SOCSO'],
-                ['warnings', 'Warnings'],
-                ['benefits', 'Benefits'],
-              ] as [MeTab, string][]
-            ).map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={meTab === k} onClick={() => setMeTab(k)}>
-                {label}
-              </button>
-            ))}
-          </div>
-          <Card>
-            {meTab === 'work' && <WorkTab data={d.profile} />}
-            {meTab === 'training' && <TrainingTab d={d.profile} />}
-            {meTab === 'hours' && <HoursTab d={d.profile} self />}
-            {meTab === 'leave' && (
-              <LeaveTab key={`leave-${askLeave}`} d={d.profile} personId={d.person.id} self startAsking={askLeave > 0} />
-            )}
-            {meTab === 'socso' && <SocsoTab d={d.profile} personId={d.person.id} />}
-            {meTab === 'warnings' && <WarningsTab d={d.profile} self onChange={reload} />}
-            {meTab === 'benefits' && <BenefitsTab d={d.profile} self />}
-            {staff && meTab === 'payslips' && <MyPayslipsTab />}
-            {staff && meTab === 'contributions' && <MyContributionsTab />}
-            {staff && meTab === 'clockins' && <MyClockRecordsTab />}
-            {staff && meTab === 'org' && <MyPlaceView />}
-            {staff && meTab === 'requests' && (
-              <MyRequestsTab
-                d={d}
-                onApplyLeave={() => {
-                  setAskLeave((n) => n + 1);
-                  setMeTab('leave');
-                }}
-              />
-            )}
+                    {r.address && <span className="ss-meta">{r.address}</span>}
+                  </span>
+                  <span>
+                    {r.id === d.onNow?.id ? <Chip tone="info">Now</Chip> : r.id === d.next?.id ? <Chip tone="warn">Next</Chip> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </Card>
-        </>
-      )}
+        )}
 
-      {/* Guard pay run (Fauzan, 5 Nov 2026): a guard's or officer's own payslips, once Prima pays them. */}
-      {!staff && <MyGuardPayslips />}
+        {view === 'clock' && (
+          <Card title="Clock in and out" sub="Last 30 days" flush>
+            <ul className="ss-rows">
+              {d.clockRecord.length === 0 && <li className="empty">No shift in the last 30 days.</li>}
+              {d.clockRecord.map((c) => (
+                <li
+                  key={c.shiftId}
+                  className="ss-row ss-dated"
+                  data-tone={CLOCK[c.status].tone === 'crit' ? 'crit' : CLOCK[c.status].tone === 'warn' ? 'warn' : undefined}
+                >
+                  <DateBlock date={c.date} />
+                  <span className="ss-row-main">
+                    <span className="ss-row-title">
+                      {dateLabel(c.date)} · {c.siteName}
+                    </span>
+                    <span className="ss-meta mono">
+                      Shift {hhmm(c.start)}–{hhmm(c.end)} · in {c.clockIn ? hhmm(c.clockIn) : '--:--'} · out{' '}
+                      {c.clockOut ? hhmm(c.clockOut) : '--:--'}
+                    </span>
+                    {c.flags.filter((f) => f !== 'LATE').length > 0 && (
+                      <span className="ss-meta">
+                        {c.flags
+                          .filter((f) => f !== 'LATE')
+                          .map((f) => FLAG_LABEL[f] ?? f)
+                          .join(', ')}
+                      </span>
+                    )}
+                  </span>
+                  <Chip tone={CLOCK[c.status].tone}>{CLOCK[c.status].label}</Chip>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
 
-      <Help className="ss-note">
-        {staff
-          ? 'Your own record: payslips, contributions and clock-in records are here. To ask for leave, open the Leave tab above and press Ask for leave; you clock in and out on the Clock screen.'
-          : 'View only. To ask for leave or give a reason for an absence, use the site device or inform your Operations Manager (OM).'}
-      </Help>
-    </div>
+        {view === 'patrol' && (
+          <>
+            {d.patrols.length === 0 && <div className="empty">No patrol shift in the last 7 days.</div>}
+            {d.patrols.map((p) => (
+              <Card
+                key={p.shiftId}
+                title={
+                  <>
+                    {dateLabel(p.date)} · {p.siteName}
+                  </>
+                }
+                sub={`A round every ${p.intervalMin} minutes: tap every checkpoint`}
+                actions={
+                  <Chip tone={p.missed ? 'warn' : 'ok'}>
+                    {p.done} done{p.missed ? `, ${p.missed} missed` : ''}
+                  </Chip>
+                }
+                flush
+              >
+                <ul className="ss-rows">
+                  {p.rounds.map((r) => (
+                    <li key={r.from} className="ss-row" data-tone={ROUND[r.status].tone === 'crit' ? 'crit' : undefined}>
+                      <span className="ss-row-main">
+                        <span className="mono small">
+                          {hhmm(r.from)}–{hhmm(r.to)} · {r.tapped} of {r.total} checkpoints
+                        </span>
+                      </span>
+                      <Chip tone={ROUND[r.status].tone}>{ROUND[r.status].label}</Chip>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            ))}
+          </>
+        )}
+
+        {view === 'me' && (
+          <>
+            {officeAccount && <MyOfficeName />}
+            <div className="tabbar ss-tabs" role="tablist" aria-label="My details sections">
+              {(
+                [
+                  ['work', 'Papers'],
+                  ['training', 'Training'],
+                  ['hours', jaOwns('payroll') ? 'Hours' : 'Hours and pay'],
+                  ['leave', 'Leave'],
+                  ['socso', 'SOCSO'],
+                  ['warnings', 'Warnings'],
+                  ['benefits', 'Benefits'],
+                ] as [MeTab, string][]
+              ).map(([k, label]) => (
+                <button key={k} role="tab" aria-selected={meTab === k} onClick={() => setMeTab(k)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+            <Card>
+              {meTab === 'work' && <WorkTab data={d.profile} />}
+              {meTab === 'training' && <TrainingTab d={d.profile} />}
+              {meTab === 'hours' && <HoursTab d={d.profile} self />}
+              {meTab === 'leave' && (
+                <LeaveTab key={`leave-${askLeave}`} d={d.profile} personId={d.person.id} self startAsking={askLeave > 0} />
+              )}
+              {meTab === 'socso' && <SocsoTab d={d.profile} personId={d.person.id} />}
+              {meTab === 'warnings' && <WarningsTab d={d.profile} self onChange={reload} />}
+              {meTab === 'benefits' && <BenefitsTab d={d.profile} self />}
+            </Card>
+          </>
+        )}
+
+        {/* Guard pay run (Fauzan, 5 Nov 2026): a guard's or officer's own payslips, once Prima pays them. */}
+        <MyGuardPayslips />
+
+        <Help className="ss-note">
+          View only. To ask for leave or give a reason for an absence, use the site device or inform your Operations Manager (OM).
+        </Help>
+      </div>
+      {myData}
+    </>
   );
 }

@@ -28945,6 +28945,44 @@ const ROWS: Row[] = [
   ['Nothing is waiting for a decision.', 'Tiada apa-apa menunggu keputusan.', null],
   ['Nobody is set above you yet. Your head or HR sets your reporting line on the org chart.', 'Belum ada sesiapa ditetapkan di atas anda. Ketua anda atau HR menetapkan garis laporan anda pada carta organisasi.', null],
   ['My requests', 'Permohonan saya', null],
+  // P185d: My details as one page (views/MyDetails.tsx)
+  ['Papers and records', 'Dokumen dan rekod', null],
+  ['My data', 'Data saya', null],
+  ['Clock in or out', 'Masuk atau keluar kerja', 'Clock in atau out'],
+  ['Make a claim', 'Buat tuntutan', 'Buat claim'],
+  ['Quick actions', 'Tindakan pantas', null],
+  ['Hide my place', 'Sembunyikan kedudukan saya', null],
+  [
+    'Where you sit: your company, department, post and who you report to.',
+    'Kedudukan anda: syarikat, jabatan, jawatan dan kepada siapa anda melapor.',
+    null,
+  ],
+  [
+    'What you have left this year, and every leave request with where it stands.',
+    'Baki cuti anda tahun ini, dan setiap permohonan cuti bersama statusnya.',
+    null,
+  ],
+  [
+    'Your payslips, and the EPF, SOCSO, EIS and tax paid for you each month.',
+    'Slip gaji anda, serta KWSP, PERKESO, SIP dan cukai yang dibayar untuk anda setiap bulan.',
+    'Payslip anda, serta EPF, SOCSO, EIS dan cukai yang dibayar untuk anda setiap bulan.',
+  ],
+  [
+    'Your clock-in and clock-out records by day, with the hours worked.',
+    'Rekod masuk dan keluar kerja anda mengikut hari, bersama jam bekerja.',
+    'Rekod clock-in dan clock-out anda mengikut hari, bersama jam bekerja.',
+  ],
+  ['Everything you have asked for, and where each one stands.', 'Semua yang anda mohon, dan status setiap satunya.', null],
+  [
+    'Your papers, training, hours, SOCSO, warnings and benefits on your HR record.',
+    'Dokumen, latihan, jam kerja, PERKESO, amaran dan faedah pada rekod HR anda.',
+    'Dokumen, latihan, jam kerja, SOCSO, amaran dan faedah pada rekod HR anda.',
+  ],
+  [
+    'Your own record: payslips, contributions and clock-in records are here. To ask for leave, press Apply for leave; you clock in and out on the Clock screen.',
+    'Rekod anda sendiri: slip gaji, caruman dan rekod daftar masuk ada di sini. Untuk memohon cuti, tekan Mohon cuti; anda masuk dan keluar kerja di skrin Jam kerja.',
+    'Rekod anda sendiri: payslip, caruman dan rekod clock-in ada di sini. Untuk mohon cuti, tekan Mohon cuti; anda clock in dan out di skrin Clock.',
+  ],
 ];
 
 const DICT = new Map<string, [string, string]>();

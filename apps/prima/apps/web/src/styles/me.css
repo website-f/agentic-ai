@@ -1,5 +1,6 @@
-/* P181i: "Me" in Prima: the band shown while someone uses another person's record, and the My details overview cards.
-   Colours come only from the theme variables in styles.css. */
+/* P181i: "Me" in Prima: the band shown while someone uses another person's record. P185d: My details as one page
+   (views/MyDetails.tsx), and My requests. Colours come only from the theme variables (styles.css, apple.css), so dark
+   mode follows by itself. Everything for the page is scoped under .md. */
 
 /* ---------- Using someone else's record (the developer's choice only) ---------- */
 .me-borrowed {
@@ -31,94 +32,471 @@
   color: var(--crit);
 }
 
-/* ---------- My details: overview cards ---------- */
-.me-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
-  margin: 0 0 14px;
+/* ---------- P185d: My details, one page (views/MyDetails.tsx) ----------
+   Phone first: one column, 16 px page padding (the .page rule), cards with 18 px padding. From 861 px the cards get
+   24 px, the organisation facts sit side by side and the quick actions sit in one row. */
+.md {
+  --md-pad: 24px;
+  --md-radius: 18px;
+  --md-bleed: 28px;
+  gap: 24px;
 }
-.me-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 14px;
+.md .num,
+.md .pay-fig,
+.md .kpi-value {
+  font-variant-numeric: tabular-nums;
+}
+.md-stack {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.md-stack:empty,
+.md-data:empty {
+  display: none;
+}
+.md-stack > .k-card,
+.md-stack > .panel,
+.md-stack > section {
+  margin: 0;
+}
+.md-hint {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+/* Header: who I am and the things I come for. */
+.md-hero {
+  display: grid;
+  gap: 20px;
+  padding: 28px var(--md-pad);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--md-radius);
   background: var(--surface);
   min-width: 0;
 }
-.me-card h2 {
+.md-id {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 1rem;
-}
-.me-card h2 svg {
-  color: var(--accent);
-}
-.me-facts {
-  display: grid;
-  grid-template-columns: minmax(90px, auto) 1fr;
-  gap: 4px 12px;
-  margin: 0;
-  font-size: 0.92rem;
-}
-.me-facts dt {
-  color: var(--muted);
-}
-.me-facts dd {
-  margin: 0;
+  flex-wrap: wrap;
+  gap: 16px 20px;
   min-width: 0;
+}
+.md-id .k-avatar {
+  flex: none;
+}
+.md-id-text {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.md-kicker {
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.md-id h1 {
+  margin: 0;
+  font-size: clamp(1.55rem, 1.2rem + 1.1vw, 2.1rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
-.me-balances {
+.md-role {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.md-hero-help {
+  flex: none;
+  align-self: flex-start;
+}
+.md-hero-help:empty {
+  display: none;
+}
+.md-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.md-meta > div {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.md-meta dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.md-meta dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.md-quick {
   display: flex;
-  gap: 10px;
   flex-wrap: wrap;
+  gap: 10px;
 }
-.me-balance {
+.md-quick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    transform 0.1s;
+}
+.md-quick-btn svg {
+  flex: none;
+}
+.md-quick-btn:hover {
+  background: var(--fill-strong);
+}
+.md-quick-btn:active {
+  transform: translateY(1px);
+}
+.md-quick-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.md-quick-btn[data-primary] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.md-quick-btn[data-primary]:hover {
+  background: color-mix(in srgb, var(--primary) 88%, var(--ink));
+}
+
+/* Section bar: stays under the top bar (its height is set as --md-top) and marks the part in view. */
+.md-nav {
+  position: sticky;
+  top: var(--md-top, 0px);
+  z-index: 20;
+  margin: -8px calc(-1 * var(--md-bleed));
+  padding: 10px 0;
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid transparent;
+}
+/* The strip runs to the screen's edges, so a part cut off at the right shows there is more to slide to. */
+.md-nav-in {
   display: flex;
-  flex-direction: column;
-  min-width: 84px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--surface-2);
+  gap: 8px;
+  padding-inline: var(--md-bleed);
+  scroll-padding-inline: var(--md-bleed);
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
 }
-.me-balance b {
-  font-size: 1.35rem;
-  line-height: 1.1;
+.md-nav-in::-webkit-scrollbar {
+  display: none;
+}
+.md-nav button {
+  flex: none;
+  min-height: 38px;
+  padding: 7px 16px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.md-nav button:hover {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.md-nav button[aria-current='true'] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.md-nav button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* One card per part: icon, heading, one plain line, its main action on the right. */
+.md-sec,
+.md-data {
+  scroll-margin-top: calc(var(--md-top, 0px) + 76px);
+}
+.md-sec {
+  display: grid;
+  gap: 22px;
+  padding: var(--md-pad);
+  border: 1px solid var(--line);
+  border-radius: var(--md-radius);
+  background: var(--surface);
+  min-width: 0;
+}
+.md-sec-head {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 14px 16px;
+}
+.md-sec-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.md-sec-title {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+.md-sec-title h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.md-sec-title p {
+  margin: 0;
+  max-width: 65ch;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.md-sec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.md-sec-body {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.md-seg {
+  justify-self: start;
+}
+/* The tabs drawn inside a part keep their own look; only their outer spacing is set here. */
+.md-sec-body > :is(.pp-tab, .hr-tab) {
+  margin: 0;
+  min-width: 0;
+}
+
+/* My organisation: label over value, side by side on a computer; label beside value on a phone. */
+.md-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.md-facts > div {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  min-width: 0;
+  margin: 0 -1px -1px 0;
+  padding: 16px 18px;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.md-facts dt {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.md-facts dd {
+  margin: 0;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.md-inset {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+  overflow-x: auto;
+}
+
+/* My data: the PDPA panel drawn by App.tsx, made to look like the other parts. */
+.md-data > .panel {
+  margin: 0 !important;
+  padding: 10px 6px;
+  border-radius: var(--md-radius);
+  box-shadow: none;
+}
+.md-data .panel-head {
+  padding: 14px 18px;
+}
+.md-data .panel-head:last-child {
+  border-bottom: 0;
+}
+.md-data .panel-head h3 {
+  font-size: 1.25rem;
+  letter-spacing: -0.01em;
+}
+
+/* ---------- My requests ---------- */
+.me-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.me-req-sum {
+  margin: 0;
+  color: var(--muted);
 }
 .me-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  display: grid;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.92rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
 }
 .me-list li {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  padding: 14px 18px;
 }
-.me-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: auto;
+.me-list li + li {
+  border-top: 1px solid var(--line);
 }
-.me-empty {
-  margin: 0;
+.me-req-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.me-req-what {
+  font-weight: 600;
+}
+.me-req-when {
   color: var(--muted);
   font-size: 0.9rem;
 }
-@media (max-width: 520px) {
-  .me-grid {
+.me-empty {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 860px) {
+  .md {
+    --md-pad: 18px;
+    --md-radius: 16px;
+    --md-bleed: 16px;
+    gap: 20px;
+  }
+  .md-hero {
+    padding: 22px var(--md-pad);
+    gap: 18px;
+  }
+  .md-id {
+    align-items: flex-start;
+    gap: 14px 16px;
+  }
+  .md-id .k-avatar {
+    width: 52px !important;
+    height: 52px !important;
+    font-size: 20px !important;
+  }
+  .md-id-text {
+    flex: 1 1 0;
+  }
+  .md-hero-help {
+    flex-basis: 100%;
+  }
+  .md-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
+    padding-top: 18px;
+  }
+  .md-quick {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .md-quick-btn {
+    padding-inline: 12px;
+  }
+  .md-quick-btn[data-primary]:only-child,
+  .md-quick-btn[data-primary]:first-child:nth-last-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .md-sec {
+    gap: 18px;
+  }
+  .md-sec-head {
+    gap: 12px 14px;
+  }
+  .md-sec-icon {
+    width: 40px;
+    height: 40px;
+  }
+  .md-sec-title {
+    flex-basis: 0;
+    flex-grow: 1;
+  }
+  .md-sec-title h2 {
+    font-size: 1.15rem;
+  }
+  .md-sec-actions {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+  .md-sec-actions > .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 44px;
+  }
+  .md-seg {
+    justify-self: stretch;
+  }
+  .md-facts {
     grid-template-columns: 1fr;
+  }
+  .md-facts > div {
+    grid-template-columns: minmax(96px, 34%) minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px 16px;
+  }
+  .md-facts dd {
+    text-align: right;
+  }
+  .me-list li {
+    padding: 14px 16px;
   }
   .me-actions .btn {
     flex: 1 1 auto;
