@@ -12,6 +12,8 @@ import './styles/apple.css';
 import './styles/shell-full.css';
 // P177b: the polish layer (the ? help button, heads, spacing), last of all.
 import './styles/polish.css';
+// P185x: the whole-app spacing, type and alignment pass (one inner edge per card, sentence-case labels), last.
+import './styles/ux-p185.css';
 import { startMobile } from './mobile';
 
 declare const __DEMO__: boolean;
