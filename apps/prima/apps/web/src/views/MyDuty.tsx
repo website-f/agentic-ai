@@ -16,7 +16,7 @@ import '../styles/selfservice.css';
 import { MyGuardPayslips } from './GuardPay';
 import { PoliciesPanel } from './HrDevelop';
 import { MyOfficeName } from './office/MyOfficeName';
-import { MyDetailsHub } from './MyDetails';
+import { MyDetailsHub, MyDetailsNoRecord } from './MyDetails';
 
 const PERSON_ROLE: Record<string, string> = {
   guard: 'Guard',
@@ -84,41 +84,11 @@ function DateBlock({ date, now }: { date: string; now?: boolean }) {
  */
 export function MyDuty({ myData }: { /** P185d: the PDPA ask (App.tsx), drawn as My details' last part. */ myData?: ReactNode } = {}) {
   const { me } = useApp();
-  if (!me.user.personId)
-    return (
-      <>
-        <NotLinked />
-        {myData}
-      </>
-    );
+  // P186: a sign-in with no staff record (developer, admins, consultants) gets My details built from its account.
+  if (!me.user.personId) return <MyDetailsNoRecord myData={myData} />;
   return <MyDutyLinked myData={myData} />;
 }
 
-function NotLinked() {
-  const { go, canOpen } = useApp();
-  return (
-    <div className="page ss">
-      <PageHead title="My details" sub="Your leave, payslips, contributions and clock-in records." />
-      <Card title="Your sign-in is not linked to your staff record yet">
-        <p className="ss-note-text">
-          Prima keeps leave, payslips and clock-in records on your HR staff record. Your sign-in has not been matched to it yet: Prima links
-          them by the email on your HR record, or by your full name when exactly one staff record has it.
-        </p>
-        <ol className="howto-list">
-          <li>Check that your name in the office (Members) is your full name, as on your HR record (for example with bin or binti).</li>
-          <li>Or ask HR to add the email you sign in with to your staff record (Other emails).</li>
-          <li>Open Prima again: the link is made the next time you open it, and My details then shows Apply for leave and My payslips.</li>
-        </ol>
-        <p className="muted small">The CEO, Chairman and Vice Chairman have no staff record, so they have no My details.</p>
-        {canOpen?.('sop') && (
-          <button type="button" className="btn btn-sm" onClick={() => go({ view: 'sop', tab: 'hr-staff-leave' })}>
-            How leave works
-          </button>
-        )}
-      </Card>
-    </div>
-  );
-}
 
 function MyDutyLinked({ myData }: { myData?: ReactNode }) {
   const { data, error, reload } = useLoad(() => api.myDuty(), []);

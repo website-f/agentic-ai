@@ -1,5 +1,12 @@
 import {
+  BookOpenTextIcon,
+  BooksIcon,
+  BriefcaseIcon,
   CalendarCheckIcon,
+  FileTextIcon,
+  IdentificationBadgeIcon,
+  SquaresFourIcon,
+  UsersThreeIcon,
   CalendarPlusIcon,
   ClockIcon,
   FingerprintIcon,
@@ -55,7 +62,7 @@ export type HubTab =
   | 'org'
   | 'requests';
 
-type SectionId = 'org' | 'leave' | 'pay' | 'att' | 'req' | 'more' | 'data';
+type SectionId = 'org' | 'leave' | 'pay' | 'att' | 'req' | 'more' | 'data' | 'go' | 'rec';
 type PayPart = 'payslips' | 'contributions';
 type MorePart = 'work' | 'training' | 'hours' | 'socso' | 'warnings' | 'benefits';
 const MORE_PARTS: MorePart[] = ['work', 'training', 'hours', 'socso', 'warnings', 'benefits'];
@@ -509,5 +516,198 @@ function SectionBar({ sections }: { sections: { id: SectionId; label: string }[]
         ))}
       </div>
     </nav>
+  );
+}
+
+const ROLE_NAME: Record<string, string> = {
+  director: 'Group leadership',
+  pwvsb_officer: 'PWVSB',
+  company_manager: 'Company Manager',
+  admin_exec: 'Admin Executive',
+  supervisor: 'Supervisor',
+  site_device: 'Site device',
+  guard: 'Guard',
+};
+
+/** Screens a sign-in without a staff record most often opens from My details; each shows only where it may open. */
+const SHORTCUTS: { view: string; tab?: string; label: string; icon: ReactNode }[] = [
+  { view: 'work', label: 'My work', icon: <BriefcaseIcon size={20} aria-hidden="true" /> },
+  { view: 'requests', label: 'Requests', icon: <ListChecksIcon size={20} aria-hidden="true" /> },
+  { view: 'library', label: 'Library', icon: <BooksIcon size={20} aria-hidden="true" /> },
+  { view: 'forms', label: 'Forms', icon: <FileTextIcon size={20} aria-hidden="true" /> },
+  { view: 'orgchart', label: 'Org chart', icon: <TreeStructureIcon size={20} aria-hidden="true" /> },
+  { view: 'posts', label: 'Staff posts', icon: <IdentificationBadgeIcon size={20} aria-hidden="true" /> },
+  { view: 'hr', label: 'HR monitor', icon: <UsersThreeIcon size={20} aria-hidden="true" /> },
+  { view: 'claims', tab: 'mine', label: 'Claims', icon: <WalletIcon size={20} aria-hidden="true" /> },
+  { view: 'sop', label: 'How things work', icon: <BookOpenTextIcon size={20} aria-hidden="true" /> },
+];
+
+/**
+ * P186 (Fitri, 11 Dec 2026: "why my details like this? i am system dev"): My details for a sign-in with no HR staff
+ * record (the developer, admins, consultants, the board). Leave, payslips and clock-ins live on a staff record, so this
+ * page shows what the account itself is: who, which access, where it sits, and the screens it opens. A full-access
+ * account is told plainly it is not on the staff list (nothing to ask HR); anyone else gets the steps to be linked.
+ */
+export function MyDetailsNoRecord({ myData }: { myData?: ReactNode }) {
+  const { me, go, canOpen } = useApp();
+  const name = myName(me) || me.user.name;
+  const full = me.user.role === 'director' && me.user.opsTier === 'ceo';
+  const place = useLoad(() => (inOffice ? structure.me().catch(() => null) : Promise.resolve(null)), []);
+  const post = place.data?.position?.title ?? place.data?.me.position_title ?? place.data?.me.job_title ?? null;
+  const dept = place.data?.me.department_name ?? null;
+  const boss = place.data?.chain[0] ?? null;
+  const access = full ? 'Full access, the same as the CEO' : me.user.title || ROLE_NAME[me.user.role] || me.user.role;
+  const companies = me.user.companyIds.length;
+  const [showPlace, setShowPlace] = useState(false);
+  const dataRef = useRef<HTMLDivElement>(null);
+  const hasData = useFilled(dataRef);
+  const shortcuts = SHORTCUTS.filter((s) => canOpen?.(s.view as never));
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, []);
+
+  const sections: { id: SectionId; label: string }[] = [
+    { id: 'go', label: 'My screens' },
+    ...(inOffice ? [{ id: 'org' as SectionId, label: 'Organisation' }] : []),
+    { id: 'rec', label: 'Leave and pay' },
+    ...(hasData ? [{ id: 'data' as SectionId, label: 'My data' }] : []),
+  ];
+
+  return (
+    <div className="page ss md">
+      <header className="md-hero">
+        <div className="md-id">
+          <Avatar name={name} size={64} />
+          <div className="md-id-text">
+            <span className="md-kicker">My details</span>
+            <h1 data-no-translate>{name}</h1>
+            <p className="md-role">{[post, dept].filter(Boolean).join(' · ') || me.user.title || (full ? 'Group leadership' : access)}</p>
+          </div>
+        </div>
+        <dl className="md-meta">
+          <div>
+            <dt>Access</dt>
+            <dd>{access}</dd>
+          </div>
+          <div>
+            <dt>Companies</dt>
+            <dd className="num">{full ? 'Every company' : companies || '—'}</dd>
+          </div>
+          <div>
+            <dt>Staff record</dt>
+            <dd>{full ? 'Not on the staff list' : 'Not linked yet'}</dd>
+          </div>
+        </dl>
+      </header>
+
+      {sections.length > 1 && <SectionBar sections={sections} />}
+
+      <Section
+        id="go"
+        icon={<SquaresFourIcon size={22} aria-hidden="true" />}
+        title="My screens"
+        sub="The screens your access opens, one press away."
+      >
+        {shortcuts.length ? (
+          <div className="md-shortcuts">
+            {shortcuts.map((q) => (
+              <button key={q.view} type="button" className="md-quick-btn" onClick={() => go({ view: q.view as never, tab: q.tab })}>
+                {q.icon}
+                <span>{q.label}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="md-hint">Everything you can open is in the menu on the left.</p>
+        )}
+      </Section>
+
+      {inOffice && (
+        <Section
+          id="org"
+          icon={<TreeStructureIcon size={22} aria-hidden="true" />}
+          title="My organisation"
+          sub="Your post, department and who you report to."
+          actions={
+            <button type="button" className="btn btn-sm" aria-expanded={showPlace} onClick={() => setShowPlace((v) => !v)}>
+              {showPlace ? 'Hide my place' : 'See my place'}
+            </button>
+          }
+        >
+          <dl className="md-facts">
+            <div>
+              <dt>Post</dt>
+              <dd data-no-translate>{post || '—'}</dd>
+            </div>
+            <div>
+              <dt>Department</dt>
+              <dd data-no-translate>{dept || '—'}</dd>
+            </div>
+            <div>
+              <dt>Reports to</dt>
+              <dd data-no-translate>{boss ? boss.name : '—'}</dd>
+            </div>
+          </dl>
+          {!place.loading && !post && !boss && (
+            <p className="md-hint">You have no post on the org chart yet. Staff posts sets one, and the org chart draws it.</p>
+          )}
+          {showPlace && (
+            <div className="md-inset">
+              <MyPlaceView />
+            </div>
+          )}
+        </Section>
+      )}
+
+      <Section
+        id="rec"
+        icon={<CalendarCheckIcon size={22} aria-hidden="true" />}
+        title="Leave, payslips and clock-ins"
+        sub={full ? 'These belong to people on the HR staff list.' : 'These appear once your sign-in is linked to your staff record.'}
+      >
+        {full ? (
+          <>
+            <p className="md-text">
+              Your account has full access but is not on the HR staff list, as for the developer, admins, consultants and the board. Leave,
+              payslips, contributions and clock-in records are kept on a staff record, so there are none to show here. Nothing is missing
+              from your access.
+            </p>
+            <details className="md-more">
+              <summary>Should you be on the staff list?</summary>
+              <LinkSteps />
+            </details>
+          </>
+        ) : (
+          <LinkSteps />
+        )}
+        {canOpen?.('sop') && (
+          <div className="md-row">
+            <button type="button" className="btn btn-sm" onClick={() => go({ view: 'sop', tab: 'hr-staff-leave' })}>
+              How leave works
+            </button>
+          </div>
+        )}
+      </Section>
+
+      <div id="md-data" className="md-data" ref={dataRef}>
+        <Suspense fallback={null}>{myData}</Suspense>
+      </div>
+    </div>
+  );
+}
+
+function LinkSteps() {
+  return (
+    <>
+      <p className="md-text">
+        Prima links a sign-in to its staff record by the email on the HR record, or by the full name when exactly one staff record has it.
+      </p>
+      <ol className="md-steps">
+        <li>Check that your name in Members is your full name, as on your HR record (for example with bin or binti).</li>
+        <li>Or ask HR to add the email you sign in with to your staff record (Other emails).</li>
+        <li>Open Prima again. The link is made then, and this page shows Apply for leave and My payslips.</li>
+      </ol>
+    </>
   );
 }
