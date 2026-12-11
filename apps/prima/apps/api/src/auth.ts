@@ -42,7 +42,7 @@ import { leadershipOnboardingPermits } from './arisha-pilot';
 import { isOfficeCall, verifyOffice, type OfficeCall } from './office';
 import { GUARD_TOKEN_PREFIX, guardPhoneConfig, verifyGuardToken } from './guard-phone';
 import { SITE_DEVICE_TOKEN_PREFIX, siteDeviceConfig, verifySiteDeviceToken } from './site-device';
-import { applyViewAs, viewAsAsked } from './view-as';
+import { applyOfficeViewAs, applyViewAs, viewAsAsked } from './view-as';
 import { choosePost, manyPostsAllowed } from './posts';
 
 // Office staff sign in with Microsoft Entra ID (entra.ts). The HMAC tokens below are for development and the test
@@ -421,8 +421,10 @@ export class AuthGuard implements CanActivate {
       );
       // A system call (no person) only lists staff for linking (OfficeController), never a screen or a record.
       if (!call || call.via === 'system') throw new UnauthorizedException('Open Prima from the office again.');
-      req.userId = (await userForOffice(this.db, call.user)).id;
+      const officeUser = await userForOffice(this.db, call.user);
       req.office = call;
+      // P187: the office's system developer looking at Prima as someone else (read only, audited; view-as.ts).
+      req.userId = await applyOfficeViewAs(this.db, req, officeUser);
       return true;
     }
     const header = req.headers.authorization ?? '';

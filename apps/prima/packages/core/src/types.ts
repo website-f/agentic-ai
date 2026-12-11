@@ -3614,6 +3614,12 @@ export interface User {
   siteIds: Id[];
   /** For a guard's own sign-in, and for officers: their own person record, which they may read (Fauzan, 25 Oct 2026). */
   personId?: Id;
+  /**
+   * P187 (Fitri, 11 Dec 2026: "me as a system developer should not have boundaries"): the office's system developer's
+   * own account (office-accounts.ts, with fullAccess). It may prepare staff postings like HR and look at Prima as any
+   * person, read only (View as through the office). Set only by the office's accounts call; never on a staff record.
+   */
+  developer?: boolean;
   /** For PWVSB staff: the central department they work in (V7: central departments sit at PWVSB). */
   department?:
     | 'operations'

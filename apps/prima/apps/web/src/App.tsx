@@ -2565,7 +2565,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         <main className="main" id="main-content">
           {!me.user.integration && <CleanupReceiptRecovery key={`crr:${me.user.id}:${route.view}`} owner={me.user.id} />}
           {api.mode === 'demo' && demoAdminOn() && <DemoAdminBar me={me} onSwitch={onSwitch} />}
-          {api.mode === 'server' && !inOffice && <StaffViewAsBar me={me} />}
+          {api.mode === 'server' && <StaffViewAsBar me={me} />}
           {inOffice && <BorrowedRecordBanner me={me} />}
           {api.mode === 'demo' && (
             <div className="demo-band">

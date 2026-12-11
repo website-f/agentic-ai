@@ -109,6 +109,29 @@ export async function applyViewAs(db: Db, req: AuthedRequest, viewer: User, oid:
   if (!targetId) return viewer.id;
   const cfg = viewAsConfig();
   if (!cfg.on || !cfg.viewers.has(oid.toLowerCase())) throw new ForbiddenException('View as is not allowed for this account.');
+  return runViewAs(db, req, viewer, targetId, now);
+}
+
+/**
+ * P187 (Fitri, 11 Dec 2026: "me as a system developer should not have boundaries, i can see all, and in all roles"):
+ * the office's system developer (User.developer on their own u-off- account, set by the office's accounts call) may
+ * View as through the office, on this server too. The same rules as above: read only twice over, never a system feed
+ * or a closed account, every start audited. The office forwards the choice only for its developer and only on GET.
+ */
+export function officeViewer(u: User): boolean {
+  return u.developer === true && u.id.startsWith('u-off-') && u.role === 'director' && !u.integration;
+}
+
+/** For a verified office call: the user id the request runs as (the viewer, or the checked View as target). */
+export async function applyOfficeViewAs(db: Db, req: AuthedRequest, viewer: User, now = Date.now()): Promise<string> {
+  marks.delete(req);
+  const targetId = viewAsAsked(req);
+  if (!targetId) return viewer.id;
+  if (!officeViewer(viewer)) throw new ForbiddenException('View as is for the system developer only.');
+  return runViewAs(db, req, viewer, targetId, now);
+}
+
+async function runViewAs(db: Db, req: AuthedRequest, viewer: User, targetId: string, now: number): Promise<string> {
   const method = (req.method ?? 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'HEAD')
     throw new ForbiddenException('View as is read only. Choose yourself in the View as bar to make changes.');

@@ -8,11 +8,11 @@ import { createSign, generateKeyPairSync } from 'node:crypto';
 import type { ExecutionContext } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { Client } from 'pg';
-import { myt } from '@prima/core';
+import { keepsPostings, myt } from '@prima/core';
 import { AuthGuard, entraSetup, issueToken, resetEntraSetup, verifiedEntraAssertion, type AuthedRequest } from '../src/auth';
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
-import { readOnlyRequest, resetViewAsAudit, viewAsConfig, viewAsOf, viewAsScope } from '../src/view-as';
+import { applyOfficeViewAs, readOnlyRequest, resetViewAsAudit, viewAsConfig, viewAsOf, viewAsScope } from '../src/view-as';
 import { ViewAsController } from '../src/view-as.controller';
 import { createApp } from '../src/main';
 
@@ -151,7 +151,7 @@ describe('Staging View as (PostgreSQL)', () => {
         ),
         /read-only transaction/,
       );
-      const status = new ViewAsController(db).status(r);
+      const status = await new ViewAsController(db).status(r);
       assert.deepEqual(status, { allowed: true, viewerId: VIEWER, viewingId: TARGET, posts: [] });
       const people = await new ViewAsController(db).people(r);
       assert.ok(people.some((p) => p.id === TARGET));
@@ -244,7 +244,7 @@ describe('Staging View as (PostgreSQL)', () => {
       assert.equal(r.userId, VIEWER);
       assert.equal(readOnlyRequest(), false);
       assert.ok(verifiedEntraAssertion(r));
-      assert.deepEqual(new ViewAsController(db).status(r), { allowed: true, viewerId: VIEWER, viewingId: null, posts: [] });
+      assert.deepEqual(await new ViewAsController(db).status(r), { allowed: true, viewerId: VIEWER, viewingId: null, posts: [] });
     });
   });
 
@@ -254,7 +254,7 @@ describe('Staging View as (PostgreSQL)', () => {
       await assert.rejects(new AuthGuard(db).canActivate(ctx(req(jwt(OTHER_OID), TARGET))), /not allowed/);
       const plain = req(jwt(OTHER_OID), null);
       await new AuthGuard(db).canActivate(ctx(plain));
-      assert.equal(new ViewAsController(db).status(plain).allowed, false);
+      assert.equal((await new ViewAsController(db).status(plain)).allowed, false);
       await assert.rejects(new ViewAsController(db).people(plain), /not allowed/);
     });
     process.env.VIEW_AS = 'off';
@@ -326,7 +326,7 @@ describe('Staging View as (PostgreSQL)', () => {
         assert.equal(await new AuthGuard(db).canActivate(ctx(a)), true);
         assert.equal(a.userId, SECOND);
         assert.equal(verifiedEntraAssertion(a)?.userId, SECOND);
-        const st = new ViewAsController(db).status(a);
+        const st = await new ViewAsController(db).status(a);
         assert.equal(st.viewerId, SECOND);
         assert.deepEqual(
           st.posts.map((p) => p.id),
@@ -350,6 +350,59 @@ describe('Staging View as (PostgreSQL)', () => {
       await inScope(async () => assert.rejects(new AuthGuard(db).canActivate(ctx(post(null))), /more than one staff record/));
     } finally {
       await sql(`UPDATE prima.users SET data = data - 'entraOid' WHERE id = $1`, [SECOND]);
+    }
+  });
+  it('P187: the office system developer views as anyone through the office, read only and audited, on any stage', async () => {
+    const dev = {
+      id: 'u-off-p187dev',
+      name: 'Synthetic Developer',
+      title: 'Developer',
+      role: 'director',
+      opsTier: 'ceo',
+      companyIds: [],
+      siteIds: [],
+      developer: true,
+    };
+    const admin = { ...dev, id: 'u-off-p187admin', name: 'Synthetic Admin', developer: undefined };
+    await sql(`INSERT INTO prima.users (id, data) VALUES ($1, $2), ($3, $4)`, [dev.id, dev, admin.id, admin]);
+    // Production: the staging switch is off, and the developer's View as still works (it is not the Microsoft one).
+    Object.assign(process.env, { PRIMA_STAGE: 'production' });
+    delete process.env.VIEW_AS;
+    delete process.env.VIEW_AS_VIEWERS;
+    const office = (viewAs: string | null, method = 'GET') =>
+      ({
+        method,
+        headers: viewAs ? { 'x-prima-view-as': viewAs } : {},
+        office: { user: dev.id, via: 'person' },
+      }) as unknown as AuthedRequest;
+    try {
+      assert.equal(keepsPostings(dev as never), true, 'the developer prepares staff postings like HR');
+      assert.equal(keepsPostings(admin as never), false, 'a full-access admin does not');
+      await inScope(async () => {
+        const r = office(TARGET);
+        assert.equal(await applyOfficeViewAs(db, r, dev as never), TARGET);
+        assert.equal(readOnlyRequest(), true);
+        assert.deepEqual(viewAsOf(r), { viewerId: dev.id, targetId: TARGET });
+        r.userId = TARGET;
+        const st = await new ViewAsController(db).status(r);
+        assert.equal(st.allowed, true);
+        assert.equal(st.viewerId, dev.id);
+      });
+      await inScope(async () => {
+        await assert.rejects(applyOfficeViewAs(db, office(TARGET, 'POST'), dev as never), /read only/);
+      });
+      await inScope(async () => {
+        await assert.rejects(applyOfficeViewAs(db, office(TARGET), admin as never), /system developer only/);
+        const plain = office(null);
+        assert.equal(await applyOfficeViewAs(db, plain, dev as never), dev.id);
+        assert.equal(readOnlyRequest(), false);
+        plain.userId = admin.id;
+        assert.equal((await new ViewAsController(db).status(plain)).allowed, false);
+      });
+      const lines = (await viewAsAudits()).filter((a) => a.entityId === TARGET && String(a.summary).startsWith('Synthetic Developer'));
+      assert.equal(lines.length, 1);
+    } finally {
+      await sql(`DELETE FROM prima.users WHERE id IN ($1, $2)`, [dev.id, admin.id]);
     }
   });
 });

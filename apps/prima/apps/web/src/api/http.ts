@@ -15,6 +15,13 @@ import type {
   HomeFiguresInput,
 } from './types';
 import { isLocked, markLocked, resetUse, setSignInCheck, takeLockedFlag, webSessionHeaders } from './web-session';
+import { viewAsTarget } from './view-as';
+
+/** P187: the View as header inside the office (the developer looking at Prima as someone, read only). */
+function officeViewAs(): Record<string, string> {
+  const t = viewAsTarget();
+  return t ? { 'x-prima-view-as': t } : {};
+}
 import { invalidateDutyContext } from '../duty/context';
 import { setPostChoice, setViewAsTarget } from './view-as';
 import { type ExtractionStatus, type ExtractionRequest, type ExtractionPreview } from './it-extraction';
@@ -428,7 +435,8 @@ export class HttpApi implements Api {
         'content-type': 'application/json',
         ...(token ? { authorization: `Bearer ${token}`, ...webSessionHeaders() } : {}),
         // The office's session cookie goes with the call; its CSRF token must match (double submit).
-        ...(this.office ? { 'x-csrf-token': officeCsrf() } : {}),
+        // P187: and the developer's View as choice on reads (the office passes it on only for its developer).
+        ...(this.office ? { 'x-csrf-token': officeCsrf(), ...(method === 'GET' ? officeViewAs() : {}) } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

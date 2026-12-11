@@ -286,6 +286,19 @@ def full_access(m: Membership) -> bool:
     return m.role in TOP_ROLES or is_developer(m.user, m.role)
 
 
+# P187: a Prima user id in the View as header (Prima's view-as.ts USER_ID).
+VIEW_AS_ID = re.compile(r"[A-Za-z0-9_.:-]{1,100}")
+
+
+def developer_access(m: Membership) -> bool:
+    """P187 (Fitri, 11 Dec 2026: "me as a system developer should not have boundaries, i can see
+    all, and in all roles"): the developer's own Prima account is marked developer. Prima then lets
+    it prepare staff postings like HR and look at Prima as any person, read only (View as)."""
+    from ..api.deps import is_developer  # late: the api builds on this module
+
+    return full_access(m) and is_developer(m.user, m.role)
+
+
 def own_account_id(user_id: str) -> str:
     """The Prima id of an office person's own account (office-accounts.ts officeAccountId)."""
     return f"{OFFICE_ACCOUNT_PREFIX}{user_id}"
@@ -460,6 +473,7 @@ async def create_account(
     relink: bool = False,
     department: str | None = None,
     full: bool = False,
+    developer: bool = False,
 ) -> str:
     """Make (or bring up to date) this person's own Prima account; its Prima id. A system call
     to Prima's accounts service, signed like every other ("/accounts"). P81: with their sign-in
@@ -481,6 +495,8 @@ async def create_account(
         payload["relink"] = True
     if full:  # P182: the CEO's access on their own account (full_access)
         payload["fullAccess"] = True
+        if developer:  # P187: and the developer's no-boundaries extras (developer_access)
+            payload["developer"] = True
     body = json.dumps(payload, separators=(",", ":")).encode()
     ans = await _send("POST", "/accounts", "", "system", body, "", base=settings.prima_accounts_url)
     data = ans.json() if ans.status in (200, 400) else None
@@ -528,6 +544,7 @@ async def _own_account(db: AsyncSession, m: Membership, name: str, email: str = 
         company_ids=[company],
         email=email,
         full=full_access(m),
+        developer=developer_access(m),
     )
     link = PrimaLink(
         workspace_id=m.workspace_id,
@@ -599,6 +616,7 @@ async def _refresh(db: AsyncSession, m: Membership, link: PrimaLink, *, relink: 
         email=me.email,
         relink=relink,
         full=full_access(m),
+        developer=developer_access(m),
     )
     before = {"prima_user_id": link.prima_user_id, "department": link.department}
     level_before = link.linked_by
@@ -749,6 +767,7 @@ async def refresh_full_access(db: AsyncSession, workspace_id: str) -> int:
                 "email": m.user.email or "",
                 "department": link.department,
                 "full": True,
+                "developer": developer_access(m),
             }
         )
     await db.commit()  # nothing stays open while Prima answers
@@ -1319,7 +1338,14 @@ def sign(ts: str, method: str, url: str, user: str, via: str, body: bytes) -> st
 
 
 async def _send(
-    method: str, url: str, user: str, via: str, body: bytes, client_ip: str, base: str = ""
+    method: str,
+    url: str,
+    user: str,
+    via: str,
+    body: bytes,
+    client_ip: str,
+    base: str = "",
+    view_as: str = "",
 ) -> Answer:
     ts = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     headers = {
@@ -1334,6 +1360,9 @@ async def _send(
     if client_ip:
         # Prima limits calls per address (behind one trusted proxy): the person's, not ours.
         headers["x-forwarded-for"] = client_ip
+    if view_as:
+        # P187: the developer looking at Prima as this person; Prima serves it read only.
+        headers["x-prima-view-as"] = view_as
     started = time.perf_counter()
     try:
         r = await _client().request(
@@ -1368,6 +1397,7 @@ async def call(
     body: bytes = b"",
     via: str = "person",
     client_ip: str = "",
+    view_as: str = "",
 ) -> Answer:
     """Ask Prima as this person. Prima's own answer (any status) comes back as it is."""
     if not enabled(workspace_id):
@@ -1378,6 +1408,18 @@ async def call(
     if len(body) > MAX_BODY:
         raise PrimaError(413, Msg("That is too large for Prima (3 MB at most)."))
     url = clean_path(path, query)
+    if view_as:
+        # P187: View as, for the developer only, reading only (Prima checks both again).
+        vm = await db.get(Membership, (workspace_id, user_id))
+        if vm is None or not developer_access(vm):
+            raise PrimaError(403, Msg("View as is for the system developer only."))
+        if method != "GET":
+            raise PrimaError(
+                403,
+                Msg("View as is read only. Press Back to me in the View as bar to change things."),
+            )
+        if not VIEW_AS_ID.fullmatch(view_as):
+            raise PrimaError(403, Msg("Choose a person from the View as list."))
     await check_chosen(db, workspace_id, user_id, method, url)
     link = await link_for(db, workspace_id, user_id)
     if link.linked_by == TOP_LINK and url.startswith("/api/arisha"):
@@ -1388,7 +1430,7 @@ async def call(
         await _check_not_own_work(
             db, workspace_id, user_id, url, body, link.prima_user_id, client_ip
         )
-    ans = await _send(method, url, link.prima_user_id, via, body, client_ip)
+    ans = await _send(method, url, link.prima_user_id, via, body, client_ip, view_as=view_as)
     if link.linked_by == TOP_LINK and method == "POST":
         # P82: several people share the top record, and Prima's office.ts takes only "person"
         # or "agent:<name>" as `via`, so Prima's own log names the record. The office's log

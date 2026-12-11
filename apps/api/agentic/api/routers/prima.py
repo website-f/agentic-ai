@@ -539,6 +539,8 @@ async def _forward(
             query=request.url.query,
             body=body,
             client_ip=client_ip(request),
+            # P187: the developer's View as choice (client.call checks it is the developer).
+            view_as=(request.headers.get("x-prima-view-as") or "").strip()[:100],
         )
     except PrimaError as e:
         return _refused(e)

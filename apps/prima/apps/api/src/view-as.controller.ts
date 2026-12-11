@@ -2,7 +2,7 @@ import { Controller, ForbiddenException, Get, Header, Req, UseGuards } from '@ne
 import { accessClosed, dateOf, fromMs, type User } from '@prima/core';
 import { AuthGuard, verifiedEntraAssertion, type AuthedRequest } from './auth';
 import { Db } from './db';
-import { viewAsConfig, viewAsOf } from './view-as';
+import { officeViewer, viewAsConfig, viewAsOf } from './view-as';
 import { postsOf } from './posts';
 
 export interface ViewAsPerson {
@@ -22,9 +22,15 @@ export interface ViewAsPerson {
 export class ViewAsController {
   constructor(private readonly db: Db) {}
 
-  private viewer(req: AuthedRequest): string | null {
+  private async viewer(req: AuthedRequest): Promise<string | null> {
     const mark = viewAsOf(req);
     if (mark) return mark.viewerId;
+    // P187: the office's system developer, through the office (view-as.ts officeViewer).
+    if (req.office && req.userId) {
+      const res = await this.db.pool.query('SELECT data FROM prima.users WHERE id = $1', [req.userId]);
+      const u = res.rows[0]?.data as User | undefined;
+      return u && officeViewer(u) ? u.id : null;
+    }
     const a = verifiedEntraAssertion(req);
     const cfg = viewAsConfig();
     return a && cfg.on && cfg.viewers.has(a.oid.toLowerCase()) ? a.userId : null;
@@ -32,8 +38,8 @@ export class ViewAsController {
 
   @Get()
   @Header('Cache-Control', 'no-store')
-  status(@Req() req: AuthedRequest) {
-    const viewerId = this.viewer(req);
+  async status(@Req() req: AuthedRequest) {
+    const viewerId = await this.viewer(req);
     // posts: the accounts this Microsoft account holds when it holds more than one (staging post switch, posts.ts).
     return { allowed: !!viewerId, viewerId, viewingId: viewAsOf(req)?.targetId ?? null, posts: viewerId ? postsOf(req) : [] };
   }
@@ -41,7 +47,7 @@ export class ViewAsController {
   @Get('people')
   @Header('Cache-Control', 'no-store')
   async people(@Req() req: AuthedRequest): Promise<ViewAsPerson[]> {
-    if (!this.viewer(req)) throw new ForbiddenException('View as is not allowed for this account.');
+    if (!(await this.viewer(req))) throw new ForbiddenException('View as is not allowed for this account.');
     const res = await this.db.pool.query(`SELECT data FROM prima.users WHERE NOT (data ? 'integration') ORDER BY data->>'name', id`);
     const today = dateOf(fromMs(Date.now()));
     return res.rows

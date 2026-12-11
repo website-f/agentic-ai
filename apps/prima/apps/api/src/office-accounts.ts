@@ -91,7 +91,7 @@ export const CENTRAL_ONLY_DEPARTMENTS: readonly NonNullable<User['department']>[
 
 const OFFICE_USER_ID = /^[a-z0-9][a-z0-9_-]{2,63}$/;
 const COMPANY_ID = /^[A-Za-z0-9_-]{1,60}$/;
-const FIELDS = new Set(['officeUserId', 'name', 'title', 'role', 'companyIds', 'department', 'email', 'relink', 'fullAccess']);
+const FIELDS = new Set(['officeUserId', 'name', 'title', 'role', 'companyIds', 'department', 'email', 'relink', 'fullAccess', 'developer']);
 const EMAIL = /^[^\s@]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -113,6 +113,8 @@ export interface OfficeAccountInput {
    * never by opening the CEO's record. Only on a central staff office account; off again when the office stops asking.
    */
   fullAccess?: boolean;
+  /** P187: the office's system developer (with fullAccess only): User.developer on their own account. */
+  developer?: boolean;
 }
 
 export interface OfficeAccountResult {
@@ -172,6 +174,7 @@ export function checkAccountInput(raw: unknown): OfficeAccountInput {
   }
   if (o.relink !== undefined && typeof o.relink !== 'boolean') throw new AccountRefused('relink must be true or false.');
   if (o.fullAccess !== undefined && typeof o.fullAccess !== 'boolean') throw new AccountRefused('fullAccess must be true or false.');
+  if (o.developer !== undefined && typeof o.developer !== 'boolean') throw new AccountRefused('developer must be true or false.');
   // P81: a central employer's staff are central staff. An admin_exec there would read every central staff record.
   const role = companyIds.some(isCentralEmployer) ? 'pwvsb_officer' : (o.role as UserRole);
   if (o.department && CENTRAL_ONLY_DEPARTMENTS.includes(o.department as never) && role !== 'pwvsb_officer')
@@ -186,6 +189,7 @@ export function checkAccountInput(raw: unknown): OfficeAccountInput {
     ...(email ? { email } : {}),
     ...(o.relink === true ? { relink: true } : {}),
     ...(o.fullAccess === true ? { fullAccess: true } : {}),
+    ...(o.fullAccess === true && o.developer === true ? { developer: true } : {}),
   };
 }
 
@@ -267,11 +271,13 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
     }
     // P182: the CEO's access on the office's global admins' own accounts (fullAccess); taken away when not asked.
     const fullBefore = !!old && old.role === 'director' && old.opsTier === 'ceo';
+    // P187: the developer mark goes with full access, and comes off when the office stops asking.
+    const { developer: _dev, ...noDev } = user;
     if (input.fullAccess) {
-      user = { ...user, role: 'director', opsTier: 'ceo' };
+      user = { ...noDev, role: 'director', opsTier: 'ceo', ...(input.developer ? { developer: true } : {}) };
       await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
-    } else if (fullBefore) {
-      const { opsTier: _t, ...rest } = user;
+    } else if (fullBefore || user.developer) {
+      const { opsTier: _t, ...rest } = noDev;
       user = { ...rest, role: user.role === 'director' ? access.role : user.role } as User;
       await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
     }
