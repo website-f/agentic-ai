@@ -1776,8 +1776,14 @@ export class StaffPostsService {
       await tx.lock?.('postChanges', 'posts');
       const today = this.today();
       const me = await tx.get('users', user.id);
-      if (!me || !setsWholeChart(me) || accessClosed(me, today))
-        throw new AccessDenied('hr.monitor', '(the Chief of Staff, the Deputy Chief of Staff or the CEO sets staff posts)');
+      // P188: the staff who set posts (HR, IT, the ACT Director) also take people out, while no money post waits for a
+      // second person (module office-post-setters-act-v1 checks the same on PostgreSQL).
+      const rule = await postSetters(tx);
+      if (!me || !(setsWholeChart(me) || (hrAdminOnly(me, rule) && !rule.moneyNeedsSecond)) || accessClosed(me, today))
+        throw new AccessDenied(
+          'hr.monitor',
+          '(the Chief of Staff, the Deputy Chief of Staff, the CEO or staff the ACT Director switched on take people out of posts)',
+        );
       const target = await tx.get('users', String(input.userId ?? ''));
       if (!target) throw new NotFound('Staff member');
       if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post; another of the CoS, DCoS or CEO does)');

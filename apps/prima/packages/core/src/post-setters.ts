@@ -50,10 +50,14 @@ function leader(u: User): boolean {
   return (u.opsTier === 'ceo' && (u.role === 'director' || u.role === 'pwvsb_officer')) || isHrDirector(u);
 }
 
-/** A delegated setter: central office staff switched on by the ACT Director, who is not also the CoS, DCoS or CEO. */
+/**
+ * A delegated setter: central office staff switched on by the ACT Director, who is not also the CoS, DCoS or CEO.
+ * P188 (Fitri, 11 Dec 2026: "in staff posts the ceo, act director and IT should be able to add people in each posts"):
+ * the ACT Director is always one (module office-post-setters-act-v1 says the same on PostgreSQL).
+ */
 export function delegatedSetter(u: User, s: SetterRule = SETTERS_BEFORE_MODULE): boolean {
   if (u.integration || u.accessClosedFrom || u.role !== 'pwvsb_officer' || leader(u)) return false;
-  return (s.hrAdmin && u.department === 'hr') || (s.itTeam && u.department === 'it') || s.userIds.includes(u.id);
+  return isActHead(u) || (s.hrAdmin && u.department === 'hr') || (s.itTeam && u.department === 'it') || s.userIds.includes(u.id);
 }
 
 /** The ACT Director tunes the list. */
