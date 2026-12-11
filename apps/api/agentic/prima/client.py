@@ -474,6 +474,7 @@ async def create_account(
     department: str | None = None,
     full: bool = False,
     developer: bool = False,
+    job_title: str = "",
 ) -> str:
     """Make (or bring up to date) this person's own Prima account; its Prima id. A system call
     to Prima's accounts service, signed like every other ("/accounts"). P81: with their sign-in
@@ -497,6 +498,10 @@ async def create_account(
         payload["fullAccess"] = True
         if developer:  # P187: and the developer's no-boundaries extras (developer_access)
             payload["developer"] = True
+        # P189: their job title, so Prima puts them in the leader post it names (ACT Director...)
+        jt = " ".join((job_title or "").split())[:120]
+        if jt:
+            payload["jobTitle"] = jt
     body = json.dumps(payload, separators=(",", ":")).encode()
     ans = await _send("POST", "/accounts", "", "system", body, "", base=settings.prima_accounts_url)
     data = ans.json() if ans.status in (200, 400) else None
@@ -545,6 +550,7 @@ async def _own_account(db: AsyncSession, m: Membership, name: str, email: str = 
         email=email,
         full=full_access(m),
         developer=developer_access(m),
+        job_title=m.job_title or "",
     )
     link = PrimaLink(
         workspace_id=m.workspace_id,
@@ -617,6 +623,7 @@ async def _refresh(db: AsyncSession, m: Membership, link: PrimaLink, *, relink: 
         relink=relink,
         full=full_access(m),
         developer=developer_access(m),
+        job_title=m.job_title or "",
     )
     before = {"prima_user_id": link.prima_user_id, "department": link.department}
     level_before = link.linked_by
@@ -768,6 +775,7 @@ async def refresh_full_access(db: AsyncSession, workspace_id: str) -> int:
                 "department": link.department,
                 "full": True,
                 "developer": developer_access(m),
+                "job_title": m.job_title or "",
             }
         )
     await db.commit()  # nothing stays open while Prima answers

@@ -14,7 +14,7 @@ import { resetDb } from '../src/reset-db';
 import { OfficeController } from '../src/controllers';
 import { linkEntra } from '../src/entra-link';
 import { officePayload, officeSign, type OfficeCall } from '../src/office';
-import { AccountRefused, FULL_ACCESS_BASIS, accountsHandler, fullAccessGrantId, upsertOfficeAccount } from '../src/office-accounts';
+import { AccountRefused, FULL_ACCESS_BASIS, accountsHandler, checkAccountInput, fullAccessGrantId, upsertOfficeAccount } from '../src/office-accounts';
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;
@@ -518,5 +518,31 @@ describe('office accounts in the database', () => {
     assert.deepEqual(await grantsOf('u-off-us_p183plain'), []);
     const chain = (await pool.query('SELECT data FROM prima.audit ORDER BY seq')).rows.map((r) => r.data as AuditEntry);
     assert.equal(verifyChain(chain), null);
+  });
+
+  it('P189: a full-access account holds the post its job title names, until Staff posts sets it; none without full access', async () => {
+    const id = 'u-off-us_p189full';
+    const base = { officeUserId: 'us_p189full', name: 'Synthetic Act Admin', title: 'Admin', role: 'pwvsb_officer', companyIds: ['pwvsb'], fullAccess: true };
+    await upsert({ ...base, jobTitle: 'ACT Director' });
+    let u = await user(id);
+    assert.equal(u?.heldPost, 'act_director');
+    assert.equal(u?.opsTier, 'ceo');
+    assert.match((await audits(id)).at(-1)!.summary, /holding the act_director post/);
+    await upsert({ ...base, jobTitle: 'Director of Finance' });
+    assert.equal((await user(id))?.heldPost, 'finance_director');
+    await upsert({ ...base, jobTitle: 'Chief Executive Officer' });
+    assert.equal((await user(id))?.heldPost, undefined, 'never the CEO post');
+    await upsert({ ...base, jobTitle: 'Chief Operating Officer' });
+    assert.equal((await user(id))?.heldPost, 'coo');
+    assert.throws(() => checkAccountInput({ ...base, jobTitle: 'x'.repeat(121) }), AccountRefused);
+    // Staff posts set it (post_changes, from the P178 test's modules): the office's job title no longer changes it.
+    await pool.query(`INSERT INTO prima.post_changes (id, data) VALUES ('post-${'e'.repeat(16)}', $1)`, [{ userId: id, post: 'ogm' }]);
+    await pool.query(`UPDATE prima.users SET data = data || '{"heldPost":"ogm"}' WHERE id = $1`, [id]);
+    await upsert({ ...base, jobTitle: 'ACT Director' });
+    assert.equal((await user(id))?.heldPost, 'ogm');
+    await upsert({ ...base, fullAccess: false, jobTitle: 'ACT Director' });
+    u = await user(id);
+    assert.equal(u?.heldPost, undefined);
+    assert.notEqual(u?.opsTier, 'ceo');
   });
 });

@@ -894,7 +894,9 @@ export class IntegrityService {
       rec,
       user,
       'post_ask',
-      `${target.name}: post change to ${postLabel} asked by ${user.name}; it handles money, pay, stock or controlled items, so another of the CoS, DCoS or CEO confirms it. Reason: ${reason}`,
+      user.department === 'it'
+        ? `${target.name}: post change to ${postLabel} asked by ${user.name} (IT team); the ACT Director approves it. Reason: ${reason}`
+        : `${target.name}: post change to ${postLabel} asked by ${user.name}; it handles money, pay, stock or controlled items, so another of the CoS, DCoS or CEO confirms it. Reason: ${reason}`,
     );
     return rec;
   }
@@ -925,7 +927,7 @@ export class IntegrityService {
     // The staff member who asked (HR Administrator, IT team or anyone the ACT Director switched on, Fauzan 9 Dec 2026)
     // may withdraw their own ask; only the CoS, DCoS or CEO refuse or confirm one.
     const asker = withdraw && r.createdById === user.id && user.role === 'pwvsb_officer';
-    const setter = !user.integration && (user.opsTier === 'ceo' || isHrDirector(user) || asker);
+    const setter = !user.integration && (user.opsTier === 'ceo' || isHrDirector(user) || isActHead(user) || asker);
     if (!setter) throw new AccessDenied('hr.monitor', '(the CoS, DCoS or CEO)');
     if (withdraw && r.createdById !== user.id) throw new BadRequest('Only the person who asked withdraws it.');
     if (!withdraw && r.createdById === user.id)
@@ -1416,7 +1418,8 @@ export class IntegrityService {
       out.headcountsAll = mine<HeadcountRec>('headcount');
       out.companies = (await this.store.list('companies', {})).map((c) => ({ id: c.id, name: c.name }));
     }
-    if (this.ceo(user) || isHrDirector(user)) {
+    // P189: the ACT Director approves the IT team's post changes, so sees them too.
+    if (this.ceo(user) || isHrDirector(user) || isActHead(user)) {
       roles.push('posts');
       out.postAsks = recs
         .filter((r): r is PostAskRec => r.kind === 'post_ask')
@@ -1444,14 +1447,14 @@ export class IntegrityService {
           go,
         });
     }
-    if (this.ceo(user) || isHrDirector(user)) {
+    if (this.ceo(user) || isHrDirector(user) || isActHead(user)) {
       const n = recs.filter((r) => r.kind === 'post_ask' && r.status === 'waiting' && r.createdById !== user.id).length;
       if (n)
         out.push({
           tone: 'warn',
           tag: 'Posts',
           title: `${n} post change${n === 1 ? '' : 's'} wait for a second person`,
-          detail: 'Money posts need another of the CoS, DCoS or CEO.',
+          detail: "Money posts need another of the CoS, DCoS or CEO; the IT team's changes need the ACT Director.",
           go,
         });
     }

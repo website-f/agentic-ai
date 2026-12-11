@@ -257,6 +257,11 @@
       "file": "office-post-setters-act-v1.sql",
       "marker": "coalesce(obj_description(to_regprocedure('prima.post_hr_admin(text)'), 'pg_proc'), '') LIKE 'office-post-setters-act-v1%'",
       "why": "P188 (Fitri, 11 Dec 2026: 'in staff posts the ceo, act director and IT should be able to add people in each posts'): the ACT Director always sets posts, and the staff who set posts also take people out while no money post needs a second person; after post-setters-v1 and office-staff-posts-clear-v1."
+    },
+    {
+      "file": "office-leader-posts-v1.sql",
+      "marker": "to_regprocedure('prima.acc_leader_templates()') IS NOT NULL",
+      "why": "P189 (Fitri, 11 Dec 2026: 'make it the IT, HR, ACTs, CEO and system dev can do add people in each posts', leader posts too): leader posts filled on Staff posts; office full-access accounts hold a post by name (heldPost); after office-post-setters-act-v1."
     }
   ],
   "heldBack": [

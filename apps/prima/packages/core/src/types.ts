@@ -3620,6 +3620,12 @@ export interface User {
    * person, read only (View as through the office). Set only by the office's accounts call; never on a staff record.
    */
   developer?: boolean;
+  /**
+   * P189 (Fitri, 11 Dec 2026: "syahirah is act manager but the role is global admin but in staff posts the act is
+   * empty"): the post an office full-access account (director, CEO tier, u-off-) holds on Staff posts. Its access stays
+   * the full access; the post is shown and counted. Found from the office job title, or set on Staff posts.
+   */
+  heldPost?: string;
   /** For PWVSB staff: the central department they work in (V7: central departments sit at PWVSB). */
   department?:
     | 'operations'

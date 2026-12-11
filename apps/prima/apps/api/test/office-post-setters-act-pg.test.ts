@@ -45,7 +45,7 @@ describe('ACT Director and IT set and clear staff posts (PostgreSQL)', () => {
       )
     ).rows[0].ok;
 
-  it('installs repeat-safe; the ACT Director adds a person to a post and IT takes them out', async () => {
+  it('installs repeat-safe; the ACT Director adds a person to a post and HR takes them out (P189: IT does not)', async () => {
     assert.equal(await marker(), false);
     await admin(mod('office-post-setters-act-v1'));
     await admin(mod('office-post-setters-act-v1'));
@@ -54,7 +54,11 @@ describe('ACT Director and IT set and clear staff posts (PostgreSQL)', () => {
     assert.equal(m.canSetPost, true, 'the ACT Director sets posts');
     const r = await as('u-audit', (svc, u) => svc.posts.setPost(u, { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic' }));
     assert.equal(r.post, 'it_lead');
-    const c = await as('u-it-mgr', (svc, u) => svc.posts.clearPost(u, { userId: 'u-it-ex2', reason: 'Synthetic: wrong person' }));
+    await assert.rejects(
+      as('u-it-mgr', (svc, u) => svc.posts.clearPost(u, { userId: 'u-it-ex2', reason: 'Synthetic: wrong person' })),
+      /take people out of posts/,
+    );
+    const c = await as('u-pwvsb-hr', (svc, u) => svc.posts.clearPost(u, { userId: 'u-it-ex2', reason: 'Synthetic: wrong person' }));
     assert.ok(c);
     const after = (await admin(`SELECT data FROM prima.users WHERE id = 'u-it-ex2'`)).rows[0].data;
     assert.equal(after.title, 'Staff');

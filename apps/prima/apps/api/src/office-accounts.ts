@@ -34,7 +34,7 @@
 //   node dist/src/office-accounts.js        (PORT, default 3100; DATABASE_URL = the owner URL)
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
-import { CENTRAL_EMPLOYER_IDS, dateOf, fromMs, isCentralEmployer, type AuthorityGrant, type IsoDate, type User, type UserRole } from '@prima/core';
+import { CENTRAL_EMPLOYER_IDS, dateOf, fromMs, isCentralEmployer, postFromJobTitle, type AuthorityGrant, type IsoDate, type User, type UserRole } from '@prima/core';
 import { Pool, type PoolClient } from 'pg';
 import { officeSecret, verifyOffice } from './office';
 import { PgStore } from './pg-store';
@@ -91,7 +91,7 @@ export const CENTRAL_ONLY_DEPARTMENTS: readonly NonNullable<User['department']>[
 
 const OFFICE_USER_ID = /^[a-z0-9][a-z0-9_-]{2,63}$/;
 const COMPANY_ID = /^[A-Za-z0-9_-]{1,60}$/;
-const FIELDS = new Set(['officeUserId', 'name', 'title', 'role', 'companyIds', 'department', 'email', 'relink', 'fullAccess', 'developer']);
+const FIELDS = new Set(['officeUserId', 'name', 'title', 'role', 'companyIds', 'department', 'email', 'relink', 'fullAccess', 'developer', 'jobTitle']);
 const EMAIL = /^[^\s@]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -115,6 +115,12 @@ export interface OfficeAccountInput {
   fullAccess?: boolean;
   /** P187: the office's system developer (with fullAccess only): User.developer on their own account. */
   developer?: boolean;
+  /**
+   * P189 (Fitri, 11 Dec 2026: "syahirah is ACT manager but the role is global admin, in staff posts the ACT is empty"):
+   * a full-access account's office job title; the leader post it names (postFromJobTitle) is the post they hold
+   * (User.heldPost) until someone sets their post on Prima's Staff posts screen.
+   */
+  jobTitle?: string;
 }
 
 export interface OfficeAccountResult {
@@ -175,6 +181,7 @@ export function checkAccountInput(raw: unknown): OfficeAccountInput {
   if (o.relink !== undefined && typeof o.relink !== 'boolean') throw new AccountRefused('relink must be true or false.');
   if (o.fullAccess !== undefined && typeof o.fullAccess !== 'boolean') throw new AccountRefused('fullAccess must be true or false.');
   if (o.developer !== undefined && typeof o.developer !== 'boolean') throw new AccountRefused('developer must be true or false.');
+  const jobTitle = o.jobTitle === undefined || o.jobTitle === null ? '' : text(o.jobTitle, 'The job title', 0, 120);
   // P81: a central employer's staff are central staff. An admin_exec there would read every central staff record.
   const role = companyIds.some(isCentralEmployer) ? 'pwvsb_officer' : (o.role as UserRole);
   if (o.department && CENTRAL_ONLY_DEPARTMENTS.includes(o.department as never) && role !== 'pwvsb_officer')
@@ -190,6 +197,7 @@ export function checkAccountInput(raw: unknown): OfficeAccountInput {
     ...(o.relink === true ? { relink: true } : {}),
     ...(o.fullAccess === true ? { fullAccess: true } : {}),
     ...(o.fullAccess === true && o.developer === true ? { developer: true } : {}),
+    ...(o.fullAccess === true && jobTitle ? { jobTitle } : {}),
   };
 }
 
@@ -274,10 +282,13 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
     // P187: the developer mark goes with full access, and comes off when the office stops asking.
     const { developer: _dev, ...noDev } = user;
     if (input.fullAccess) {
-      user = { ...noDev, role: 'director', opsTier: 'ceo', ...(input.developer ? { developer: true } : {}) };
+      // P189: the post their job title names, until Prima's Staff posts screen sets it (then it is kept as set there).
+      const { heldPost: _held, ...noPost } = noDev;
+      const held = postHeld ? noDev.heldPost : (postFromJobTitle(input.jobTitle) ?? undefined);
+      user = { ...noPost, role: 'director', opsTier: 'ceo', ...(input.developer ? { developer: true } : {}), ...(held ? { heldPost: held } : {}) };
       await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
     } else if (fullBefore || user.developer) {
-      const { opsTier: _t, ...rest } = noDev;
+      const { opsTier: _t, heldPost: _h, ...rest } = noDev;
       user = { ...rest, role: user.role === 'director' ? access.role : user.role } as User;
       await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
     }
@@ -294,7 +305,7 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
         ? ` and the CEO's ${grants.count} company grant${grants.count === 1 ? '' : 's'}${grants.changes ? ` (${grantChanges(grants)})` : ''}`
         : ' (no CEO record to copy company grants from)'
       : '';
-    const what = `${user.role}${user.opsTier === 'ceo' ? ` with the CEO access${ceoGrants}` : ''} for ${user.companyIds.join(', ')}${input.department ? `, ${input.department}` : ''}`;
+    const what = `${user.role}${user.opsTier === 'ceo' ? ` with the CEO access${ceoGrants}${user.heldPost ? `, holding the ${user.heldPost} post` : ''}` : ''} for ${user.companyIds.join(', ')}${input.department ? `, ${input.department}` : ''}`;
     const grantsGone = !input.fullAccess && grants.removed ? `; the CEO's ${grants.removed} company grant${grants.removed === 1 ? '' : 's'} removed` : '';
     const link = found ? `; linked to staff record ${found.personId} (same ${found.by})` : '';
     const why = access.role !== input.role ? ` (the office asked ${input.role}; ${access.why})` : '';
