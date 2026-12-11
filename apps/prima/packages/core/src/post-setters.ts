@@ -62,7 +62,9 @@ export function delegatedSetter(u: User, s: SetterRule = SETTERS_BEFORE_MODULE):
 
 /** The ACT Director tunes the list. */
 export function tunesPostSetters(u: User): boolean {
-  return !u.integration && !u.accessClosedFrom && isActHead(u);
+  // P190: also a global admin's own account holding the ACT Director post (heldPost, P189).
+  const heldAct = !!u.id?.startsWith('u-off-') && u.role === 'director' && u.opsTier === 'ceo' && u.heldPost === 'act_director';
+  return !u.integration && !u.accessClosedFrom && (isActHead(u) || heldAct);
 }
 
 /** The rule in force: the saved row, or the start values once the module is in, or HR only before it. */

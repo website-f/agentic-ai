@@ -262,6 +262,11 @@
       "file": "office-leader-posts-v1.sql",
       "marker": "to_regprocedure('prima.acc_leader_templates()') IS NOT NULL",
       "why": "P189 (Fitri, 11 Dec 2026: 'make it the IT, HR, ACTs, CEO and system dev can do add people in each posts', leader posts too): leader posts filled on Staff posts; office full-access accounts hold a post by name (heldPost); after office-post-setters-act-v1."
+    },
+    {
+      "file": "office-act-tune-v1.sql",
+      "marker": "coalesce(obj_description(to_regprocedure('prima.post_act_head(text)'), 'pg_proc'), '') LIKE 'office-act-tune-v1%'",
+      "why": "P190 (Fitri, 11 Dec 2026: 'ACT Director can tick give access on or off'): a global admin holding the ACT Director post switches the post setters; after office-leader-posts-v1."
     }
   ],
   "heldBack": [

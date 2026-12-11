@@ -126,4 +126,22 @@ describe('leader posts, global admins and IT asks on Staff posts (PostgreSQL)', 
       /ACT Director approves|take people out/,
     );
   });
+  it('P190: a global admin holding the ACT Director post switches the post setters on and off', async () => {
+    await admin(`UPDATE prima.users SET data = data || '{"heldPost":"act_director"}' WHERE id = $1`, [FULL]);
+    await assert.rejects(
+      as(FULL, (svc, u) => svc.posts.tuneSetters(u, { hrAdmin: true, itTeam: false, moneyNeedsSecond: false, reason: 'Synthetic' })),
+    );
+    await admin(mod('office-act-tune-v1'));
+    await admin(mod('office-act-tune-v1'));
+    const m = await as(FULL, (svc, u) => svc.posts.map(u));
+    assert.equal(m.setters.canTune, true);
+    await as(FULL, (svc, u) =>
+      svc.posts.tuneSetters(u, { hrAdmin: true, itTeam: false, moneyNeedsSecond: false, reason: 'Synthetic: IT off' }),
+    );
+    assert.equal((await as('u-it-mgr', (svc, u) => svc.posts.map(u))).canSetPost, false);
+    await as(FULL, (svc, u) =>
+      svc.posts.tuneSetters(u, { hrAdmin: true, itTeam: true, moneyNeedsSecond: false, reason: 'Synthetic: IT on' }),
+    );
+    assert.equal((await as('u-it-mgr', (svc, u) => svc.posts.map(u))).canSetPost, true);
+  });
 });

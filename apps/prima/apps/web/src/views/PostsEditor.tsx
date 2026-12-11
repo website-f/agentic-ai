@@ -171,6 +171,8 @@ export function PostsEditor() {
     );
   if (!m) return <Loading what="the posts" />;
   const can = m.canSet;
+  // P190 (Fitri, 11 Dec 2026: "all IT manager, lead, exec can do staff posting"): everyone who sets posts puts people in.
+  const put = m.canSetPost;
   const canCustom = can && m.customs.canSet;
   const vacant = rows.filter((r) => r.status === 'vacant').length;
   const short = rows.filter((r) => r.status === 'short').length;
@@ -265,7 +267,7 @@ export function PostsEditor() {
             <strong>Wrong person?</strong> Open the post and press <em>Take out</em>, or put them in another post.
           </li>
         </ol>
-        {!can && <p className="muted small">You can see the posts. The Chief of Staff, the Deputy Chief of Staff or the CEO puts people in them.</p>}
+        {!put && <p className="muted small">You can see the posts. The Chief of Staff, the Deputy Chief of Staff or the CEO puts people in them.</p>}
         {!m.installed && <p className="small" style={{ color: 'var(--crit)' }}>Setting posts is not switched on in this Prima yet (module staff-posts-v1). Ask IT.</p>}
         {m.installed && can && !m.customs.installed && <p className="small muted">Adding posts is not switched on in this Prima yet (module custom-posts-v1). Ask IT.</p>}
         <Stats>
@@ -288,7 +290,7 @@ export function PostsEditor() {
         rowTone={(r) => (r.status === 'vacant' ? 'crit' : r.status === 'short' ? 'warn' : undefined)}
         onRowClick={(r) => setPeople(r.key)}
         actions={(r) => [
-          { label: r.tpl && can ? 'Put people in' : 'People in this post', onClick: () => setPeople(r.key) },
+          { label: r.tpl && put ? 'Put people in' : 'People in this post', onClick: () => setPeople(r.key) },
           ...(canCustom ? [{ label: 'Add a post under this one', onClick: () => setEditing({ post: null, under: r.key }) }] : []),
           ...(canCustom && r.custom ? [{ label: 'Edit post', onClick: () => setEditing({ post: r }) }] : []),
         ]}
@@ -308,12 +310,12 @@ export function PostsEditor() {
               { id: 'name', label: 'Name', value: (p) => p.name, phone: 'title' },
               { id: 'title', label: 'Job title now', value: (p) => p.title },
             ]}
-            actions={can ? (p) => [{ label: 'Put in a post', onClick: () => setPlacing(p) }] : undefined}
-            onRowClick={can ? (p) => setPlacing(p) : undefined}
+            actions={put ? (p) => [{ label: 'Put in a post', onClick: () => setPlacing(p) }] : undefined}
+            onRowClick={put ? (p) => setPlacing(p) : undefined}
           />
         </Card>
       )}
-      {open && <PeopleInPost m={m} r={open} rows={rows} can={can} onClose={() => setPeople(null)} onChanged={reload} />}
+      {open && <PeopleInPost m={m} r={open} rows={rows} can={put} amend={can} onClose={() => setPeople(null)} onChanged={reload} />}
       {editing && <CustomPostForm m={m} rows={rows} post={editing.post} under={editing.under} onClose={() => setEditing(null)} onSaved={reload} />}
       {placing && <PlaceOne m={m} who={placing} rows={rows} onClose={() => setPlacing(null)} onChanged={reload} />}
     </>
@@ -508,7 +510,7 @@ export function detailOkFor(m: Map, r: Row | undefined, t: Template | undefined,
   return detailOk(t, detailFor(r, d));
 }
 
-function PeopleInPost({ m, r, rows, can, onClose, onChanged }: { m: Map; r: Row; rows: Row[]; can: boolean; onClose: () => void; onChanged: () => void }) {
+function PeopleInPost({ m, r, rows, can, amend, onClose, onChanged }: { m: Map; r: Row; rows: Row[]; can: boolean; amend: boolean; onClose: () => void; onChanged: () => void }) {
   const act = useAction();
   const [q, setQ] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
@@ -657,7 +659,7 @@ function PeopleInPost({ m, r, rows, can, onClose, onChanged }: { m: Map; r: Row;
           {r.approves.length > 0 && <p className="small">Approves or decides: {r.approves.join('; ')}.</p>}
         </>
       )}
-      {can && !r.custom && <AmendPrimaPost r={r} onChanged={onChanged} />}
+      {amend && !r.custom && <AmendPrimaPost r={r} onChanged={onChanged} />}
       <ErrorNotice error={act.error} />
     </Drawer>
   );
