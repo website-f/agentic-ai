@@ -373,6 +373,9 @@ export async function mergeOfficeAccounts(client: PoolClient, raw: unknown, by: 
     const ub = byId.get(b);
     if (!ua || !ub) throw new AccountRefused('Each sign-in opens Prima once before the two are made one person.');
     if (ua.integration || ub.integration) throw new AccountRefused('A system feed is never an office account.');
+    // Row security: this transaction sees (post changes) and audits (both rows) the two accounts' companies.
+    const companies = [...new Set([...ua.companyIds, ...ub.companyIds])];
+    await client.query(`SELECT set_config('app.company_ids', $1, true)`, [companies.join(',')]);
     const today = dateOf(fromMs(now));
     const closed = (u: User) => !!u.accessClosedFrom && u.accessClosedFrom <= today;
     const posted = new Set<string>();

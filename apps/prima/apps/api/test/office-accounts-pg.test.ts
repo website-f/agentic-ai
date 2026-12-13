@@ -553,11 +553,20 @@ describe('office accounts in the database', () => {
     assert.notEqual(u?.opsTier, 'ceo');
   });
   it('P191b: Same person keeps the account with the post, closes the other and moves its staff record link', async () => {
+    // Under row security, as the accounts service runs on live as prima_owner (13 Dec: its audit row was refused):
+    // a role that may write every Prima table but does not bypass row security.
+    await pool.query(`DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'p191b_rls') THEN CREATE ROLE p191b_rls NOLOGIN NOBYPASSRLS; END IF;
+    END $$`);
+    await pool.query(`GRANT USAGE ON SCHEMA prima TO p191b_rls; GRANT ALL ON ALL TABLES IN SCHEMA prima TO p191b_rls;
+      GRANT USAGE ON ALL SEQUENCES IN SCHEMA prima TO p191b_rls; GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA prima TO p191b_rls`);
     const merge = async (input: unknown) => {
       const c = await pool.connect();
       try {
+        await c.query('SET ROLE p191b_rls');
         return await mergeOfficeAccounts(c, input, 'Agentic Office');
       } finally {
+        await c.query('RESET ROLE').catch(() => undefined);
         c.release();
       }
     };
