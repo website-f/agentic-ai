@@ -539,7 +539,12 @@ async def status(db: AsyncSession, workspace_id: str) -> dict:
     links = {
         lk.prima_user_id: lk.user_id
         for lk in (
-            await db.scalars(select(PrimaLink).where(PrimaLink.workspace_id == workspace_id))
+            await db.scalars(
+                # P191b: the main sign-in of a person with two
+                select(PrimaLink).where(
+                    PrimaLink.workspace_id == workspace_id, PrimaLink.how != "same"
+                )
+            )
         ).all()
     }
     want |= {links[r.prima_now] for r in rows if r.prima_now in links}

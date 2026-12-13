@@ -105,7 +105,9 @@ async def remind(
         raise api_error(409, "no_approver", "Nobody holds the Chief of Staff post to remind.")
     link = await db.scalar(
         select(PrimaLink).where(
-            PrimaLink.workspace_id == ws_id, PrimaLink.prima_user_id == str(first.get("id") or "")
+            PrimaLink.workspace_id == ws_id,
+            PrimaLink.prima_user_id == str(first.get("id") or ""),
+            PrimaLink.how != "same",
         )
     )
     to = await db.get(User, link.user_id) if link is not None else None

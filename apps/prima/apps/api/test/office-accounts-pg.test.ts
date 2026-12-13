@@ -14,7 +14,7 @@ import { resetDb } from '../src/reset-db';
 import { OfficeController } from '../src/controllers';
 import { linkEntra } from '../src/entra-link';
 import { officePayload, officeSign, type OfficeCall } from '../src/office';
-import { AccountRefused, FULL_ACCESS_BASIS, accountsHandler, checkAccountInput, fullAccessGrantId, upsertOfficeAccount } from '../src/office-accounts';
+import { AccountRefused, FULL_ACCESS_BASIS, accountsHandler, checkAccountInput, mergeOfficeAccounts, fullAccessGrantId, upsertOfficeAccount } from '../src/office-accounts';
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;
@@ -551,5 +551,34 @@ describe('office accounts in the database', () => {
     u = await user(id);
     assert.equal(u?.heldPost, undefined);
     assert.notEqual(u?.opsTier, 'ceo');
+  });
+  it('P191b: Same person keeps the account with the post, closes the other and moves its staff record link', async () => {
+    const merge = async (input: unknown) => {
+      const c = await pool.connect();
+      try {
+        return await mergeOfficeAccounts(c, input, 'Agentic Office');
+      } finally {
+        c.release();
+      }
+    };
+    await upsert({ officeUserId: 'us_p191s1', name: 'Synthetic Same', title: 'Staff', role: 'pwvsb_officer', companyIds: ['co-sasa'] });
+    await upsert({ officeUserId: 'us_p191s2', name: 'Synthetic Same', title: 'Staff', role: 'pwvsb_officer', companyIds: ['co-sasa'] });
+    await pool.query(`UPDATE prima.users SET data = data || '{"personId":"pr-p191same"}' WHERE id = 'u-off-us_p191s1'`);
+    await db.asUser('u-fauzan', (svc, u) => svc.posts.setPost(u, { userId: 'u-off-us_p191s2', post: 'hr', reason: 'Synthetic post' }));
+    // The post decides, whichever way round the office asks.
+    const r = await merge({ fromOfficeUserId: 'us_p191s2', intoOfficeUserId: 'us_p191s1' });
+    assert.deepEqual(r, { keptId: 'u-off-us_p191s2', closedId: 'u-off-us_p191s1', recordMoved: true });
+    const kept = (await user('u-off-us_p191s2'))!;
+    const gone = (await user('u-off-us_p191s1'))!;
+    assert.equal(kept.personId, 'pr-p191same');
+    assert.equal(kept.department, 'hr');
+    assert.equal(gone.personId, undefined);
+    assert.equal(gone.accessClosedFrom, dateOf(fromMs(Date.now())));
+    assert.match((await audits('u-off-us_p191s2')).at(-1)!.summary, /Same person/);
+    // Again: the closed one never wins back.
+    assert.equal((await merge({ fromOfficeUserId: 'us_p191s2', intoOfficeUserId: 'us_p191s1' })).keptId, 'u-off-us_p191s2');
+    await assert.rejects(merge({ fromOfficeUserId: 'us_p191s2', intoOfficeUserId: 'us_p191s2' }), AccountRefused);
+    await assert.rejects(merge({ fromOfficeUserId: 'us_p191s2', intoOfficeUserId: 'us_p191nobody' }), /opens Prima once/);
+    await assert.rejects(merge({ fromOfficeUserId: 'us_p191s2', intoOfficeUserId: 'us_p191s1', role: 'director' }), /cannot set role/);
   });
 });

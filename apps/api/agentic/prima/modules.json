@@ -3125,6 +3125,7 @@
   ],
   "members": [
    "GET org/posts",
+   "POST integrity/:",
    "POST org/posts/:"
   ],
   "memos": [
@@ -3372,6 +3373,7 @@
   "orgchart": [
    "GET org/chart",
    "GET org/posts",
+   "POST integrity/:",
    "POST org/head",
    "POST org/head-ask",
    "POST org/line",
@@ -3543,6 +3545,7 @@
    "POST acting/:/end",
    "POST companies/:/office/desks",
    "POST companies/:/office/run-by",
+   "POST integrity/:",
    "POST keys/:",
    "POST keys/item/:/:",
    "POST lost-found/:",

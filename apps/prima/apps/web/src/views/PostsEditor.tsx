@@ -280,6 +280,7 @@ export function PostsEditor() {
         </Stats>
       </Card>
       {m.asks.length > 0 && <WaitingAsks m={m} onChanged={reload} />}
+      {(api as { office?: boolean }).office === true && <SamePerson onChanged={reload} />}
       <DataTable
         label="Posts"
         stateKey="posts.prima"
@@ -1020,6 +1021,95 @@ function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void }) {
           </li>
         ))}
       </ul>
+      <ErrorNotice error={act.error} />
+    </Card>
+  );
+}
+
+interface SameSignIn {
+  user_id: string;
+  name: string;
+  email: string;
+  role: string;
+  active: boolean;
+  last_sign_in: string | null;
+  prima_id: string | null;
+  same: boolean;
+}
+interface SameGroup {
+  name: string;
+  done: boolean;
+  suggested_main: string;
+  sign_ins: SameSignIn[];
+}
+
+/**
+ * P191b (Fitri, 13 Dec 2026: "some of the staff posts assignment cause duplication and redundant data"): people with
+ * several office sign-ins (a company email and an outlook.com one) had a Prima account each, so they showed twice here.
+ * Owners and admins make them one person: every sign-in opens one Prima account (the one with the post is kept, the
+ * other closed). Each sign-in keeps its own office chats, tasks and files. The office refuses everyone else (hidden).
+ */
+function SamePerson({ onChanged }: { onChanged: () => void }) {
+  const act = useAction();
+  const [groups, setGroups] = useState<SameGroup[] | null>(null);
+  const [main, setMain] = useState<Record<string, string>>({});
+  const load = () =>
+    officeFetch<{ groups: SameGroup[] }>('GET', '/api/prima/same-person')
+      .then((r) => setGroups(r.groups))
+      .catch(() => setGroups([]));
+  useEffect(() => {
+    void load();
+  }, []);
+  const open = (groups ?? []).filter((g) => !g.done);
+  if (!open.length) return null;
+  const when = (s: SameSignIn) => (s.last_sign_in ? s.last_sign_in.slice(0, 10) : 'never');
+  return (
+    <Card
+      title="Same person, several sign-ins"
+      sub="These people sign in with more than one email, so Prima had an account for each. Make each one person: all their sign-ins then open one Prima account, with one post."
+      flush
+    >
+      <ul className="list" style={{ margin: 0 }}>
+        {open.map((g) => {
+          const pick = main[g.name] ?? g.suggested_main;
+          return (
+            <li key={g.name} style={{ padding: '10px 12px' }}>
+              <strong>{g.name}</strong>
+              <div className="small" style={{ margin: '6px 0' }}>
+                {g.sign_ins.map((s) => (
+                  <label key={s.user_id} className="row" style={{ gap: 8, alignItems: 'center' }}>
+                    <input type="radio" name={`main-${g.name}`} checked={pick === s.user_id} disabled={!s.active} onChange={() => setMain((x) => ({ ...x, [g.name]: s.user_id }))} />
+                    <span>
+                      {s.email} · {s.role} · last sign-in {when(s)}
+                      {!s.active ? ' · no longer used' : ''}
+                      {s.same ? ' · already one person' : ''}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={act.busy}
+                onClick={() =>
+                  void act.run(async () => {
+                    for (const s of g.sign_ins)
+                      if (s.user_id !== pick && !s.same)
+                        await officeFetch('POST', '/api/prima/same-person', { main_user_id: pick, other_user_id: s.user_id });
+                    await load();
+                    onChanged();
+                  }, 'Made one person.')
+                }
+              >
+                Make one person
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="small muted" style={{ padding: '0 12px' }}>
+        The chosen sign-in is the main one. Prima keeps the account that holds a post and closes the other. Each sign-in keeps its own office chats, tasks and files.
+      </p>
       <ErrorNotice error={act.error} />
     </Card>
   );

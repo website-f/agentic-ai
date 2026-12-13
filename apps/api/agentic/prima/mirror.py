@@ -334,7 +334,12 @@ async def run(
     staff, heads = prima.staff, prima.heads
     links = {
         lk.prima_user_id: lk
-        for lk in (await db.scalars(select(PrimaLink).where(PrimaLink.workspace_id == ws_id))).all()
+        for lk in (
+            await db.scalars(
+                # P191b: the main sign-in of a person with two
+                select(PrimaLink).where(PrimaLink.workspace_id == ws_id, PrimaLink.how != "same")
+            )
+        ).all()
     }
     members = {
         m.user_id: m

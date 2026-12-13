@@ -340,6 +340,99 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
   }
 }
 
+/** P191b: what a Same person merge kept and closed. */
+export interface MergeResult {
+  keptId: string;
+  closedId: string;
+  /** The staff record link (and Microsoft link) moved to the kept account. */
+  recordMoved: boolean;
+}
+
+/**
+ * P191b (Fitri, 13 Dec 2026: "some of the staff posts assignment cause duplication and redundant data, we only follow
+ * roles from Prima"): one person with two office sign-ins had two Prima accounts. The office now opens one of them from
+ * both sign-ins; this keeps that one and closes the other, in one transaction, audited. Kept: the account with the
+ * CEO's access (a global admin), else the one whose post was set on Staff posts, else the one with more than plain staff
+ * access, else the one linked to the staff record, else `into`. The closed account's staff record and Microsoft links
+ * move to the kept one when it has none. Nothing else changes; a closed account stays on record.
+ */
+export async function mergeOfficeAccounts(client: PoolClient, raw: unknown, by: string, now = Date.now()): Promise<MergeResult> {
+  if (!by.trim()) throw new AccountRefused('Say who is making the change.');
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new AccountRefused('Send the two accounts as a JSON object.');
+  const o = raw as Record<string, unknown>;
+  const extra = Object.keys(o).filter((k) => k !== 'fromOfficeUserId' && k !== 'intoOfficeUserId');
+  if (extra.length) throw new AccountRefused(`A merge cannot set ${extra.sort().join(', ')}.`);
+  const a = officeAccountId(o.fromOfficeUserId);
+  const b = officeAccountId(o.intoOfficeUserId);
+  if (a === b) throw new AccountRefused('Choose two different accounts.');
+  await client.query('BEGIN');
+  try {
+    const got = await client.query('SELECT id, data FROM prima.users WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE', [[a, b]]);
+    const byId = new Map(got.rows.map((r) => [r.id as string, r.data as User]));
+    const ua = byId.get(a);
+    const ub = byId.get(b);
+    if (!ua || !ub) throw new AccountRefused('Each sign-in opens Prima once before the two are made one person.');
+    if (ua.integration || ub.integration) throw new AccountRefused('A system feed is never an office account.');
+    const today = dateOf(fromMs(now));
+    const closed = (u: User) => !!u.accessClosedFrom && u.accessClosedFrom <= today;
+    const posted = new Set<string>();
+    if (await postsInstalled(client)) {
+      const last = await client.query(
+        `SELECT DISTINCT ON (data->>'userId') data->>'userId' AS u, data->>'post' AS p FROM prima.post_changes
+          WHERE data->>'userId' = ANY($1::text[]) ORDER BY data->>'userId', data->>'at' DESC`,
+        [[a, b]],
+      );
+      for (const r of last.rows) if (r.p !== 'none') posted.add(r.u as string);
+    }
+    const score = (u: User) =>
+      (closed(u) ? -100 : 0) +
+      (u.role === 'director' && u.opsTier === 'ceo' ? 16 : 0) +
+      (posted.has(u.id) ? 8 : 0) +
+      (u.role !== 'pwvsb_officer' || u.department ? 4 : 0) +
+      (u.personId ? 1 : 0);
+    const keep = score(ua) > score(ub) ? ua : ub;
+    const drop = keep === ua ? ub : ua;
+    let kept: User = { ...keep };
+    const dropped: User = { ...drop, accessClosedFrom: closed(drop) ? drop.accessClosedFrom! : today };
+    let recordMoved = false;
+    // The staff record and the Microsoft link go with the person: to the kept account when it has none.
+    for (const f of ['personId', 'entraOid'] as const) {
+      if (!kept[f] && drop[f]) {
+        kept = { ...kept, [f]: drop[f] };
+        delete dropped[f];
+        recordMoved = true;
+      }
+    }
+    await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [dropped.id, dropped]);
+    await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [kept.id, kept]);
+    const store = new PgStore(client);
+    const at = fromMs(now);
+    await store.audit({
+      at,
+      actor: by.trim(),
+      companyId: kept.companyIds[0] ?? null,
+      action: 'OFFICE_ACCOUNT',
+      entity: 'user',
+      entityId: kept.id,
+      summary: `Same person: ${kept.name} also signs in as ${drop.id}; this account is kept${recordMoved ? ' and takes its staff record link' : ''}`,
+    });
+    await store.audit({
+      at,
+      actor: by.trim(),
+      companyId: dropped.companyIds[0] ?? null,
+      action: 'OFFICE_ACCOUNT',
+      entity: 'user',
+      entityId: dropped.id,
+      summary: `Same person: closed from ${dropped.accessClosedFrom}; ${drop.name} now opens Prima as ${kept.id}`,
+    });
+    await client.query('COMMIT');
+    return { keptId: kept.id, closedId: dropped.id, recordMoved };
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw e;
+  }
+}
+
 /** P183g: the basis on the company grants a full-access office account copies from the CEO (P182). */
 export const FULL_ACCESS_BASIS = 'Office global admin: same access as the CEO (P182)';
 
@@ -574,7 +667,7 @@ export function accountsHandler(pool: Pick<Pool, 'connect'>, env: NodeJS.Process
     try {
       const url = req.url ?? '';
       if (req.method === 'GET' && url === '/health') return send(res, 200, { ok: true });
-      if (url !== '/accounts') return send(res, 404, { message: 'Not found.' });
+      if (url !== '/accounts' && url !== '/accounts/merge') return send(res, 404, { message: 'Not found.' });
       if (req.method !== 'POST') return send(res, 405, { message: 'Only POST.' });
       const declared = Number(req.headers['content-length'] ?? 0);
       if (declared > BODY_LIMIT) return send(res, 413, { message: 'Too large.' });
@@ -589,6 +682,7 @@ export function accountsHandler(pool: Pick<Pool, 'connect'>, env: NodeJS.Process
       }
       const client = await pool.connect();
       try {
+        if (url === '/accounts/merge') return send(res, 200, await mergeOfficeAccounts(client, input, 'Agentic Office', clock()));
         return send(res, 200, await upsertOfficeAccount(client, input, 'Agentic Office', clock()));
       } finally {
         client.release();

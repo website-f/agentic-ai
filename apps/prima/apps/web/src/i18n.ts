@@ -28961,6 +28961,11 @@ const ROWS: Row[] = [
   ['The face check took too long on this phone.', 'Semakan muka mengambil masa terlalu lama pada telefon ini.', null],
   // P191: Staff posts: waiting approvals, the IT team's view and a person's post now.
   ['IT team view.', 'Paparan pasukan IT.', null],
+  ['Same person, several sign-ins', 'Orang yang sama, beberapa log masuk', null],
+  ['Make one person', 'Jadikan satu orang', null],
+  ['Made one person.', 'Dijadikan satu orang.', null],
+  ['· last sign-in', '· log masuk terakhir', null],
+  ['The chosen sign-in is the main one. Prima keeps the account that holds a post and closes the other. Each sign-in keeps its own office chats, tasks and files.', 'Log masuk yang dipilih ialah yang utama. Prima mengekalkan akaun yang memegang jawatan dan menutup yang lain. Setiap log masuk mengekalkan sembang, tugasan dan fail pejabatnya sendiri.', null],
   ["Their screens and permissions are exactly this post's, as Prima sets them. A new post replaces them straight away.", 'Skrin dan kebenaran mereka adalah tepat seperti jawatan ini, sebagaimana ditetapkan oleh Prima. Jawatan baharu menggantikannya serta-merta.', null],
   ['You put people in posts, and each change waits for approval by', 'Anda meletakkan orang dalam jawatan, dan setiap perubahan menunggu kelulusan oleh', null],
   ['before it takes effect. You do not take people out of posts. You see the people you can place and your own line of the org chart; the Chief of Staff, the Deputy, the CEO and the ACT Director see every line.', 'sebelum ia berkuat kuasa. Anda tidak mengeluarkan orang daripada jawatan. Anda melihat orang yang boleh anda letakkan dan barisan carta organisasi anda sendiri; Ketua Staf, Timbalan, CEO dan Pengarah ACT melihat setiap barisan.', null],

@@ -128,6 +128,8 @@ PROMPT_NOTE = (
 MAX_BODY = 3 * 1024 * 1024  # Prima's own JSON limit (photos and proofs as data URLs)
 # P75: office accounts (office-accounts.ts) are always "u-off-<office user id>".
 OFFICE_ACCOUNT_PREFIX = "u-off-"
+# P191b: a second office sign-in of the same person opens the main sign-in's Prima account.
+SAME_PERSON = "same"
 # Workspace settings key: {office branch id: Prima company id}, set by the owner.
 COMPANIES_KEY = "prima_companies"
 # The Prima role of an office role (least privilege, Prima's packages/core/src/access.ts): a
@@ -517,6 +519,32 @@ async def create_account(
     raise PrimaError(503, Msg("Prima is not answering right now. Try again in a minute."))
 
 
+async def merge_accounts(from_owner_id: str, into_owner_id: str) -> tuple[str, str]:
+    """P191b: make two own Prima accounts of the same person one (office-accounts.ts
+    mergeOfficeAccounts): Prima keeps the one with the post (or the CEO's access) and closes
+    the other. (kept id, closed id). A system call, signed like create_account."""
+    body = json.dumps(
+        {"fromOfficeUserId": from_owner_id, "intoOfficeUserId": into_owner_id},
+        separators=(",", ":"),
+    ).encode()
+    ans = await _send(
+        "POST", "/accounts/merge", "", "system", body, "", base=settings.prima_accounts_url
+    )
+    data = ans.json() if ans.status in (200, 400) else None
+    if ans.status == 200 and isinstance(data, dict):
+        kept, closed = str(data.get("keptId") or ""), str(data.get("closedId") or "")
+        if kept.startswith(OFFICE_ACCOUNT_PREFIX) and closed.startswith(OFFICE_ACCOUNT_PREFIX):
+            return kept, closed
+    if ans.status == 400:
+        why = str(data.get("message") or "") if isinstance(data, dict) else ""
+        raise PrimaError(
+            409,
+            Msg("Prima did not make them one person: {why}", why=why[:200]),
+            code="merge_refused",
+        )
+    raise PrimaError(503, Msg("Prima is not answering right now. Try again in a minute."))
+
+
 async def _create_in_department(
     department: str | None, **account: object
 ) -> tuple[str, str | None]:
@@ -603,9 +631,9 @@ async def _refresh(db: AsyncSession, m: Membership, link: PrimaLink, *, relink: 
     me = next((p for p in await people.people(db, m.workspace_id) if p.user_id == m.user_id), None)
     if me is None:
         raise _not_linked()
-    if not link.prima_user_id.startswith(OFFICE_ACCOUNT_PREFIX):
+    if not link.prima_user_id.startswith(OFFICE_ACCOUNT_PREFIX) or link.how == SAME_PERSON:
         # Not theirs to remake: a staff record is kept as the owner set it (its department is
-        # set in Prima, on that record).
+        # set in Prima, on that record); P191b: a second sign-in opens the main sign-in's account.
         link.relink_needed = False
         await db.commit()
         return link
@@ -614,7 +642,7 @@ async def _refresh(db: AsyncSession, m: Membership, link: PrimaLink, *, relink: 
     department = account_department(m, role)
     rid, refused = await _create_in_department(
         department,
-        office_user_id=m.user_id,
+        office_user_id=account_owner_id(link),
         name=me.name,
         title=str(role_label(m.role)),
         role=role,
@@ -681,10 +709,18 @@ async def _refresh(db: AsyncSession, m: Membership, link: PrimaLink, *, relink: 
     return link
 
 
+def account_owner_id(link: PrimaLink) -> str:
+    """P191b: the office id a linked own Prima account is made under (u-off-<id>): their own,
+    or, after Same person, the other sign-in's whose account they kept."""
+    if link.prima_user_id.startswith(OFFICE_ACCOUNT_PREFIX):
+        return link.prima_user_id[len(OFFICE_ACCOUNT_PREFIX) :]
+    return link.user_id
+
+
 def _account_due(m: Membership, link: PrimaLink) -> bool:
     """Their own Prima account is not as the office sets it now: P106 its department, or P109
     its level (made before P109, or their office role changed since)."""
-    if not link.prima_user_id.startswith(OFFICE_ACCOUNT_PREFIX):
+    if not link.prima_user_id.startswith(OFFICE_ACCOUNT_PREFIX) or link.how == SAME_PERSON:
         return False
     role = prima_role(m.role)
     # P128: a department Prima refused counts as given (it is not asked again on every call)
@@ -752,6 +788,7 @@ async def refresh_full_access(db: AsyncSession, workspace_id: str) -> int:
                 Membership.workspace_id == workspace_id,
                 PrimaLink.prima_user_id.startswith(OFFICE_ACCOUNT_PREFIX),
                 PrimaLink.relink_needed.is_(False),
+                PrimaLink.how != SAME_PERSON,
             )
         )
     ).all()
@@ -766,7 +803,7 @@ async def refresh_full_access(db: AsyncSession, workspace_id: str) -> int:
         role = prima_role(m.role)
         asks.append(
             {
-                "office_user_id": m.user_id,
+                "office_user_id": account_owner_id(link),
                 "name": m.user.name,
                 "title": str(role_label(m.role)),
                 "role": role,

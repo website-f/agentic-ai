@@ -141,7 +141,8 @@ async def person_of(db: AsyncSession, prima_user: str) -> Person:
             and await client.borrows_top(db, m)
         ):
             return Person(ws, m)
-    q = select(PrimaLink).where(PrimaLink.prima_user_id == prima_user)
+    # P191b: the main sign-in of a person with two (a "same" link opens the same account).
+    q = select(PrimaLink).where(PrimaLink.prima_user_id == prima_user, PrimaLink.how != "same")
     if settings.prima_workspace:
         q = q.where(PrimaLink.workspace_id == settings.prima_workspace)
     links = list((await db.scalars(q.limit(2))).all())

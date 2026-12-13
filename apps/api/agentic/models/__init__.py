@@ -2607,12 +2607,21 @@ class PrimaLink(Timestamps, Base):
     gave their verified Microsoft account (how="microsoft") or the only record with exactly
     their name (how="name"); or by the owner on the Prima page (how="owner"); or (P75) their own
     Prima account, made the first time they open Prima (how="auto"). One record per
-    person and one person per record."""
+    person and one person per record; P191b: except a second office sign-in of the same person
+    (how="same"), which opens the main sign-in's Prima account (migration 0106)."""
 
     __tablename__ = "prima_links"
     __table_args__ = (
-        UniqueConstraint("workspace_id", "prima_user_id", name="uq_prima_links_record"),
-        CheckConstraint("how IN ('microsoft', 'name', 'owner', 'auto')", name="ck_prima_links_how"),
+        Index(
+            "uq_prima_links_record",
+            "workspace_id",
+            "prima_user_id",
+            unique=True,
+            postgresql_where=text("how <> 'same'"),
+        ),
+        CheckConstraint(
+            "how IN ('microsoft', 'name', 'owner', 'auto', 'same')", name="ck_prima_links_how"
+        ),
     )
 
     workspace_id: Mapped[str] = mapped_column(
