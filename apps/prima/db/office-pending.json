@@ -302,6 +302,11 @@
       "file": "sales-targets-v1.sql",
       "marker": "to_regclass('prima.sales_targets') IS NOT NULL",
       "why": "upstream #368 (P193): sales forecast targets beside the leads on Commercial."
+    },
+    {
+      "file": "office-act-one-holder-v1.sql",
+      "marker": "EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'act_director_one_holder')",
+      "why": "P195 (audit against upstream bd6b6618): filling the ACT Director post on Staff posts ends any other holder's ACT Director role, as set_act_director does; after office-leader-posts-v1."
     }
   ],
   "heldBack": [

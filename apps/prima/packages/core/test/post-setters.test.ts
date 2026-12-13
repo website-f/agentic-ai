@@ -22,13 +22,15 @@ describe('Who sets staff posts', () => {
     expect(m.canSetPost).toBe(true);
     expect(m.secondPosts).toEqual([]);
     expect(m.setters).toMatchObject({ installed: true, hrAdmin: true, itTeam: true, moneyNeedsSecond: false, canTune: false });
+    // P189 (Fitri, 11 Dec 2026: "for IT can add but need approval from ACT Director"): the IT team asks; the ACT Director approves.
     const r = await svc.posts.setPost(it, { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic: new IT Lead' });
-    expect(r).toMatchObject({ post: 'it_lead' });
+    expect(r).toMatchObject({ post: 'it_lead', pending: true });
+    expect((await store.get('users', 'u-it-ex2'))!.itRole).not.toBe('lead');
+    await svc.posts.setPost(await svc.user('u-audit'), { userId: 'u-it-ex2', post: 'it_lead', askId: r.askId, reason: 'Synthetic: approved' });
     expect((await store.get('users', 'u-it-ex2'))!.itRole).toBe('lead');
     const company = (await store.list('companies')).find((c) => !['pwvsb', 'merdeka', 'goodwill', 'sasateam', 'pgl'].includes(c.id))!;
     const set = await svc.posts.setPost(it, { userId: 'u-it-ex3', post: 'admin_exec', companyId: company.id, reason: 'Synthetic' });
-    expect(set).toMatchObject({ post: 'admin_exec' });
-    expect((await store.get('users', 'u-it-ex3'))!.companyIds).toEqual([company.id]);
+    expect(set).toMatchObject({ post: 'admin_exec', pending: true });
   });
 
   it('when the ACT Director turns the approval on, a money post waits and the asker may withdraw it', async () => {

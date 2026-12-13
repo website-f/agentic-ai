@@ -8015,6 +8015,10 @@ const ROWS: Row[] = [
   ],
   ['Guard and cleaning sites in your area on one board for today.', 'Tapak pengawal dan pembersihan di kawasan anda pada satu papan untuk hari ini.', null],
   // P194: the searchable multi-pick and the Staff posts approvals panel.
+  ['Who adds the records here', 'Siapa yang menambah rekod di sini', null],
+  ['No postings yet. Use the form above to post someone.', 'Belum ada penempatan. Guna borang di atas untuk menempatkan seseorang.', null],
+  ['No postings yet. HR prepares postings; ask HR to post someone to a site, office, branch or department.', 'Belum ada penempatan. HR menyediakan penempatan; minta HR menempatkan seseorang ke tapak, pejabat, cawangan atau jabatan.', null],
+  ['See each step and who does it', 'Lihat setiap langkah dan siapa yang melakukannya', null],
   ['Add…', 'Tambah…', null],
   ['Add all', 'Tambah semua', null],
   ['Search…', 'Cari…', null],

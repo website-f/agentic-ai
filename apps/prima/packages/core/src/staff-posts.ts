@@ -1995,10 +1995,21 @@ export class StaffPostsService {
       if (gated && !ask) throw new NeedsSecond(target, t.key, t.label);
       const at = this.clock();
       const id = `post-${sha256Hex(`${target.id}|${t.key}|${at}|${me.id}`).slice(0, 16)}`;
+      // P195 (audit against upstream bd6b6618): one ACT Director, as set_act_director keeps it. Filling the post here ends
+      // any other holder's ACT Director role (on PostgreSQL the trigger of module office-act-one-holder-v1 does it).
+      const endedAct =
+        t.key === 'act_director'
+          ? (await tx.list('users', {})).filter((u) => u.id !== target.id && (u.actRole === 'lead' || u.heldPost === 'act_director'))
+          : [];
       let change: PostChange;
       if (tx.setStaffPost) {
         change = await tx.setStaffPost({ id, userId: target.id, post: t.key, detail, title, reason });
       } else {
+        for (const u of endedAct)
+          await tx.update('users', u.id, {
+            ...(u.actRole === 'lead' ? { actRole: undefined } : {}),
+            ...(u.heldPost === 'act_director' ? { heldPost: undefined } : {}),
+          } as Partial<User>);
         const before = Object.fromEntries(
           [...POST_FIELDS, ...POST_DETAIL_FIELDS].filter((f) => rec(target)[f] !== undefined).map((f) => [f, rec(target)[f]]),
         );
@@ -2039,7 +2050,7 @@ export class StaffPostsService {
         entity: 'hr.monitor',
         entityId: id,
         summary:
-          `${target.name}: post ${postLabelOfFields(change.before.fields)} -> ${t.label} (${title})${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}${ask ? ' (second person confirmed the ask)' : ''}. Reason: ${reason}`.slice(
+          `${target.name}: post ${postLabelOfFields(change.before.fields)} -> ${t.label} (${title})${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}${ask ? ' (second person confirmed the ask)' : ''}${endedAct.length ? ` (ACT Director ended for ${endedAct.map((u) => u.name).join(', ')})` : ''}. Reason: ${reason}`.slice(
             0,
             900,
           ),

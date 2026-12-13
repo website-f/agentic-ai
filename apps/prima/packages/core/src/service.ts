@@ -17571,6 +17571,7 @@ export class PrimaService {
       pings: 0,
     };
     return this.store.transaction(async (tx) => {
+      if (already) await this.closeStaleStaffClock(tx, user, already, shot.receivedAt);
       await tx.insert('staffClocks', rec);
       await tx.audit({
         at: shot.receivedAt,
@@ -17670,6 +17671,30 @@ export class PrimaService {
     });
   }
 
+  /**
+   * A clock left open on an earlier day (no sign-out): closed at that day's last office door exit, or 23:59, flagged
+   * NO_SIGN_OUT for HR to confirm. Used by the sign-in clock and, since P195 (audit against upstream: the direct
+   * clock-in left the old clock open for good and started a second one), by the clock-in too.
+   */
+  private async closeStaleStaffClock(tx: Store, user: User, open: StaffClock, at: IsoDateTime) {
+    const day = dateOf(open.in.receivedAt);
+    const end = myt(day, '23:59');
+    const exit = await this.lastDoorExit(user.id, open.in.receivedAt, end);
+    const out = exit ? { ...this.loginShot(exit.at), source: 'door' as const } : this.loginShot(end);
+    await tx.update('staffClocks', open.id, { out, flags: [...new Set([...open.flags, 'NO_SIGN_OUT' as const])] });
+    await tx.audit({
+      at,
+      actor: 'Prima',
+      companyId: open.companyId,
+      action: 'staff.clock_no_sign_out',
+      entity: 'staff_clock',
+      entityId: open.id,
+      summary: exit
+        ? `${user.name} did not sign out on ${day}; closed at the office door exit ${exit.at} (${exit.door}) for HR to confirm`
+        : `${user.name} did not sign out on ${day} and the office door has no exit; closed at the end of that day for HR to confirm`,
+    });
+  }
+
   async staffSessionStart(user: User, opts?: { checkIn?: boolean }) {
     if (!this.staffClockAllowed(user)) return null;
     // P93: opening Prima (the automatic clock-in) and a check-in at the same moment go one after the other, so the
@@ -17702,24 +17727,7 @@ export class PrimaService {
     };
     return this.store
       .transaction(async (tx) => {
-        if (open) {
-          const day = dateOf(open.in.receivedAt);
-          const end = myt(day, '23:59');
-          const exit = await this.lastDoorExit(user.id, open.in.receivedAt, end);
-          const out = exit ? { ...this.loginShot(exit.at), source: 'door' as const } : this.loginShot(end);
-          await tx.update('staffClocks', open.id, { out, flags: [...new Set([...open.flags, 'NO_SIGN_OUT' as const])] });
-          await tx.audit({
-            at,
-            actor: 'Prima',
-            companyId: open.companyId,
-            action: 'staff.clock_no_sign_out',
-            entity: 'staff_clock',
-            entityId: open.id,
-            summary: exit
-              ? `${user.name} did not sign out on ${day}; closed at the office door exit ${exit.at} (${exit.door}) for HR to confirm`
-              : `${user.name} did not sign out on ${day} and the office door has no exit; closed at the end of that day for HR to confirm`,
-          });
-        }
+        if (open) await this.closeStaleStaffClock(tx, user, open, at);
         await tx.insert('staffClocks', rec);
         await tx.audit({
           at,

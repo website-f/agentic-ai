@@ -162,8 +162,8 @@ describe('staff posts: the CoS, DCoS or CEO sets a post directly', () => {
       );
     await expect(svc.posts.setPost(cos, { userId: 'u-cos', post: 'hr', reason: 'Synthetic' })).rejects.toThrow(/own post/);
     await expect(svc.posts.setPost(cos, { userId: 'u-fauzan', post: 'hr', reason: 'Synthetic' })).rejects.toThrow(/CEO/);
-    await expect(svc.posts.setPost(cos, { userId: 'u-chair', post: 'hr', reason: 'Synthetic' })).rejects.toThrow(/leader/);
-    await expect(svc.posts.setPost(cos, { userId: 'u-it-ex2', post: 'chairman', reason: 'Synthetic' })).rejects.toThrow(/Choose the post/);
+    // P189 (Fitri, 11 Dec 2026): leader posts are set here too, so the Chairman's account is no longer refused as a leader.
+    await expect(svc.posts.setPost(cos, { userId: 'u-it-ex2', post: 'no_such_post', reason: 'Synthetic' })).rejects.toThrow(/Choose the post/);
     await expect(svc.posts.setPost(cos, { userId: 'u-it-ex2', post: 'it_lead', reason: '' })).rejects.toThrow(/reason/);
   });
 

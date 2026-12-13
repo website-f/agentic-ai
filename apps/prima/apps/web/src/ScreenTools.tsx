@@ -24,6 +24,8 @@ import { arrivalTool, selfServiceNow } from './empty-start';
 const ScreenUpload = lazy(() => import('./views/ScreenUpload'));
 // P176: the workflows that pass through a screen (the 199 of the workflow catalogue), loaded when "How to use" opens.
 const ScreenWorkflows = lazy(() => import('./sop/WorkflowGuide').then((m) => ({ default: m.ScreenWorkflows })));
+// P195: who adds the records on a screen, when "+ Add a record" has nothing for this person.
+const WhoAdds = lazy(() => import('./sop/WhoAdds'));
 
 /**
  * Upload, Key in and Download on every screen and tab (Fauzan, 23 Nov 2026: "After we check upload button for all tab
@@ -648,13 +650,24 @@ function KeyInPanel({
         </div>
       )}
       {!mine.length && !ownUnique.length && (
-        <p className="small" role="status">
-          {tools.readOnly ??
-            tr({
-              ms: 'Tiada apa untuk anda isi pada tab ini. Kerja tab ini dibuat oleh orang lain, atau dari skrin lain.',
-              en: 'Nothing for you to key in on this tab. Its work is done by others, or from another screen.',
-            })}
-        </p>
+        <>
+          <p className="small" role="status">
+            {tools.readOnly ??
+              tr({
+                ms: 'Tiada apa untuk anda isi pada tab ini. Kerja tab ini dibuat oleh orang lain, atau dari skrin lain.',
+                en: 'Nothing for you to key in on this tab. Its work is done by others, or from another screen.',
+              })}
+          </p>
+          <Suspense fallback={null}>
+            <WhoAdds
+              screen={screen}
+              onGuide={() => {
+                onClose();
+                window.setTimeout(() => window.dispatchEvent(new CustomEvent('prima:screen-tool', { detail: 'guide' })), 50);
+              }}
+            />
+          </Suspense>
+        </>
       )}
     </div>
   );

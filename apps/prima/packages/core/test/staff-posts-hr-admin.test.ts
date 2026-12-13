@@ -73,7 +73,8 @@ describe('HR Administrator sets staff posts', () => {
     const { svc } = setup();
     const hr = await svc.user('u-pwvsb-hr');
     await expect(svc.posts.setPost(hr, { userId: 'u-pwvsb-hr', post: 'it_lead', reason: 'Synthetic' })).rejects.toThrow(/own post/);
-    await expect(svc.posts.setPost(hr, { userId: 'u-cos', post: 'it_lead', reason: 'Synthetic' })).rejects.toThrow();
+    // P189 (Fitri, 11 Dec 2026): leader posts are set by every post setter too; the CEO's own post never is.
+    await expect(svc.posts.setPost(hr, { userId: 'u-fauzan', post: 'it_lead', reason: 'Synthetic' })).rejects.toThrow();
     // A company manager is not central staff (the IT team is on at the start: post-setters.test.ts).
     await expect(
       svc.posts.setPost(await svc.user('u-cm-sasa'), { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic' }),
