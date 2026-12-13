@@ -70,10 +70,18 @@ const NL = String.fromCharCode(10);
 /** Why Prima does not set this post on this screen (a leader's account, or a post set by its own decision). */
 function notHere(r: PrimaRow): string | null {
   if (r.settable) return null;
+  // P192 (Fitri, 13 Dec 2026: "why I cant people in some posts?"): say why, and where it is set instead.
+  if (r.key === 'ceo') return "The CEO's own account. It is not changed from inside Prima.";
+  if (r.key === 'site_officer' || r.key === 'patrol_officer')
+    return 'Officers work in the JA app (Fauzan, 25 Oct 2026): their accounts come from there, and this list shows who holds the post.';
+  if (ADD_ON_POSTS.includes(r.key)) return null;
   if (r.group === 'leaders' || ['coo', 'ogm', 'ops_director', 'finance_director', 'cos', 'deputy_cos', 'act_director', 'asset_director'].includes(r.key))
     return "A leader's post. It is set on the leader's account in Accounts and access, not here.";
   return 'This post is set by its own decision in Prima (its own screen), not here.';
 }
+
+/** P192: posts that sit on top of a person's own post, each set with its own picker in the post's drawer. */
+const ADD_ON_POSTS = ['sector_head', 'finance_deputy_director', 'credit_officer', 'branch_manager'];
 
 /** P179p: Roles and access asks for the add-a-post form (a flag for this browser tab, read once). */
 const ADD_ASK = 'prima.posts.add';
@@ -598,6 +606,7 @@ function PeopleInPost({ m, r, rows, can, amend, onClose, onChanged }: { m: Map; 
         </p>
       )}
       {r.why && <p className="small">{r.why}</p>}
+      {ADD_ON_POSTS.includes(r.key) && <AddOnPlace m={m} r={r} onChanged={onChanged} />}
       {settable && (
         <>
           <h3 className="small" style={{ marginTop: 16 }}>
@@ -1112,5 +1121,245 @@ function SamePerson({ onChanged }: { onChanged: () => void }) {
       </p>
       <ErrorNotice error={act.error} />
     </Card>
+  );
+}
+
+/**
+ * P192 (Agentic Office, Fitri 13 Dec 2026: "why I cant people in some posts?", then "yes proceed"): the four posts that
+ * sit on top of a person's own post are set here, each its own way. Sector Head: a company head of the sector (company
+ * sectors). Deputy Finance Director: a Finance team leader named deputy of Finance (as on the org chart). Credit officer
+ * and Branch Manager: one field on the person's account (setAddOn). The CEO, the Chief of Staff or the Deputy sets them.
+ */
+function AddOnPlace({ m, r, onChanged }: { m: Map; r: Row; onChanged: () => void }) {
+  const a = m.addOns;
+  if (!a) return <p className="small muted">The CEO, the Chief of Staff or the Deputy Chief of Staff sets this post.</p>;
+  if (r.key === 'sector_head') return <SectorHeadPlace m={m} onChanged={onChanged} />;
+  if (r.key === 'finance_deputy_director') return <DeputyFdPlace a={a} onChanged={onChanged} />;
+  return <FieldPostPlace a={a} r={r} onChanged={onChanged} />;
+}
+
+type AddOns = NonNullable<Map['addOns']>;
+
+function ReasonAnd({ reason, setReason, children }: { reason: string; setReason: (v: string) => void; children: React.ReactNode }) {
+  return (
+    <>
+      <Named label="Reason">
+        <input className="input" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} />
+      </Named>
+      <div className="row" style={{ gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+        {children}
+      </div>
+    </>
+  );
+}
+
+/** Credit officer or Branch Manager: put a person in (a branch for a Branch Manager), or take a holder off. */
+function FieldPostPlace({ a, r, onChanged }: { a: AddOns; r: Row; onChanged: () => void }) {
+  const act = useAction();
+  const branchPost = r.key === 'branch_manager';
+  const [branch, setBranch] = useState('');
+  const [who, setWho] = useState('');
+  const [reason, setReason] = useState('');
+  const b = a.branches.find((x) => x.id === branch) ?? null;
+  const choices = a.people.filter((p) => !p.creditOfficer && !p.branchId && (!branchPost || (b ? p.companyIds.includes(b.companyId) : false)));
+  const holders = branchPost ? a.people.filter((p) => p.branchId) : a.people.filter((p) => p.creditOfficer);
+  const send = (userId: string, on: boolean, name: string) =>
+    act.run(async () => {
+      await api.orgPostsAct('addon', { post: r.key, userId, on, branchId: on && branchPost ? branch : null, reason: reason.trim() });
+      setWho('');
+      onChanged();
+    }, on ? `${name} is now ${r.label}.` : `${name} is no longer ${r.label}.`);
+  const ok = reason.trim().length >= 3 && !act.busy;
+  return (
+    <div className="panel" style={{ padding: 12, marginTop: 12 }}>
+      <h3 className="small">Put a person in</h3>
+      <p className="small muted">
+        {branchPost
+          ? 'A Branch Manager runs one branch of a company they work for, one manager to a branch. Their own post stays.'
+          : 'The credit officer watches PWVSB financing to the companies. Their own post stays.'}
+      </p>
+      <div className="form-grid">
+        {branchPost && (
+          <Named label="Branch">
+            <Select className="input" value={branch} onChange={(e) => (setBranch(e.target.value), setWho(''))} searchable>
+              <option value="">Choose the branch…</option>
+              {a.branches.map((x) => (
+                <option key={x.id} value={x.id} disabled={!!x.managerId}>
+                  {`${x.company} · ${x.name}${x.managerName ? ` (managed by ${x.managerName})` : ''}`}
+                </option>
+              ))}
+            </Select>
+          </Named>
+        )}
+        <Named label="Person">
+          <Select className="input" value={who} onChange={(e) => setWho(e.target.value)} searchable disabled={branchPost && !b}>
+            <option value="">{branchPost && !b ? 'Choose the branch first' : 'Choose the person…'}</option>
+            {choices.map((p) => (
+              <option key={p.id} value={p.id}>
+                {`${p.name} · ${p.title}`}
+              </option>
+            ))}
+          </Select>
+        </Named>
+      </div>
+      {branchPost && b && !choices.length && <p className="small muted">Nobody of {b.company} can take it: they are already the credit officer or manage a branch.</p>}
+      <ReasonAnd reason={reason} setReason={setReason}>
+        <button type="button" className="btn btn-primary" disabled={!who || !ok} onClick={() => send(who, true, choices.find((p) => p.id === who)?.name ?? '')}>
+          <UserPlusIcon size={16} aria-hidden="true" /> Put in this post
+        </button>
+      </ReasonAnd>
+      {holders.length > 0 && (
+        <>
+          <h3 className="small" style={{ marginTop: 12 }}>
+            Take off
+          </h3>
+          <ul className="list">
+            {holders.map((h) => (
+              <li key={h.id} className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
+                <span>
+                  <strong>{h.name}</strong>
+                  {branchPost && <span className="muted small"> · {a.branches.find((x) => x.id === h.branchId)?.name ?? h.branchId}</span>}
+                </span>
+                <button type="button" className="btn btn-sm" disabled={!ok} onClick={() => send(h.id, false, h.name)}>
+                  Take off
+                </button>
+              </li>
+            ))}
+          </ul>
+          {reason.trim().length < 3 && <p className="small muted">Write the reason above first.</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Deputy Finance Director: a Finance team leader named deputy of Finance; the head of Finance stays as named. */
+function DeputyFdPlace({ a, onChanged }: { a: AddOns; onChanged: () => void }) {
+  const act = useAction();
+  const [who, setWho] = useState('');
+  const [reason, setReason] = useState('');
+  const f = a.finance;
+  const set = (deputyId: string | null) =>
+    act.run(async () => {
+      await api.orgSetHead({ unit: 'd_finance', headId: f.headId, deputyId, reason: reason.trim() });
+      setWho('');
+      onChanged();
+    }, deputyId ? 'Deputy Finance Director named.' : 'Deputy Finance Director taken off.');
+  const ok = reason.trim().length >= 3 && !act.busy;
+  return (
+    <div className="panel" style={{ padding: 12, marginTop: 12 }}>
+      <h3 className="small">Name the Deputy Finance Director</h3>
+      <p className="small muted">
+        A Finance team leader, named deputy of Finance (the same as on the org chart). They still lead their own team. Head of Finance now:{' '}
+        {f.headName ?? 'not named'}. Deputy now: {f.deputyName ?? 'nobody'}.
+      </p>
+      <Named label="Finance team leader">
+        <Select className="input" value={who} onChange={(e) => setWho(e.target.value)} searchable>
+          <option value="">Choose the team leader…</option>
+          {f.leaders
+            .filter((p) => p.id !== f.deputyId)
+            .map((p) => (
+              <option key={p.id} value={p.id}>
+                {`${p.name}${p.team ? ` · team ${p.team}` : ''}`}
+              </option>
+            ))}
+        </Select>
+      </Named>
+      {!f.leaders.length && <p className="small muted">No Finance team leaders yet: put someone in Finance team leader first.</p>}
+      <ReasonAnd reason={reason} setReason={setReason}>
+        <button type="button" className="btn btn-primary" disabled={!who || !ok} onClick={() => set(who)}>
+          <UserPlusIcon size={16} aria-hidden="true" /> Name as deputy
+        </button>
+        {f.deputyId && (
+          <button type="button" className="btn" disabled={!ok} onClick={() => set(null)}>
+            Take off {f.deputyName}
+          </button>
+        )}
+      </ReasonAnd>
+    </div>
+  );
+}
+
+/** Sector Head: the head of one of the sector's companies (Fauzan, 28 Nov 2026); a new sector takes up to 5 companies. */
+function SectorHeadPlace({ m, onChanged }: { m: Map; onChanged: () => void }) {
+  const act = useAction();
+  const s = m.sectors;
+  const [sector, setSector] = useState(s.list[0]?.id ?? '');
+  const [who, setWho] = useState('');
+  const [reason, setReason] = useState('');
+  const [name, setName] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const isNew = sector === 'new';
+  const cur = s.list.find((x) => x.id === sector) ?? null;
+  const ids = isNew ? picked : (cur?.companies.map((c) => c.id) ?? []);
+  const heads = s.heads.filter((h) => h.companyId && ids.includes(h.companyId));
+  const ok = reason.trim().length >= 3 && !act.busy;
+  const save = (headId: string | null) =>
+    act.run(async () => {
+      await api.orgPostsAct('sector', isNew ? { name: name.trim(), companyIds: picked, headId, reason: reason.trim() } : { id: cur!.id, name: cur!.name, companyIds: ids, headId, reason: reason.trim() });
+      setWho('');
+      if (isNew) {
+        setName('');
+        setPicked([]);
+      }
+      onChanged();
+    }, headId ? 'Sector Head named.' : 'Sector Head taken off.');
+  return (
+    <div className="panel" style={{ padding: 12, marginTop: 12 }}>
+      <h3 className="small">Name a Sector Head</h3>
+      <p className="small muted">A Sector Head leads up to {s.max} companies and still heads their own company: choose the sector, then one of its company heads.</p>
+      <Named label="Sector">
+        <Select className="input" value={sector} onChange={(e) => (setSector(e.target.value), setWho(''))}>
+          {s.list.map((x) => (
+            <option key={x.id} value={x.id}>
+              {`${x.name} (${x.companies.length} companies)${x.head ? ` · head ${x.head.name}` : ' · no head'}`}
+            </option>
+          ))}
+          <option value="new">A new sector…</option>
+        </Select>
+      </Named>
+      {isNew && (
+        <>
+          <Named label="Sector name">
+            <input className="input" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} />
+          </Named>
+          <div className="posts-pick" role="group" aria-label="Companies">
+            {s.notInSector.map((c) => (
+              <label key={c.id} className="row small" style={{ gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={picked.includes(c.id)}
+                  disabled={!picked.includes(c.id) && picked.length >= s.max}
+                  onChange={(e) => setPicked(e.target.checked ? [...picked, c.id] : picked.filter((x) => x !== c.id))}
+                />
+                <span>{c.name}</span>
+              </label>
+            ))}
+            {!s.notInSector.length && <p className="muted small">Every company is in a sector already.</p>}
+          </div>
+        </>
+      )}
+      <Named label="Sector Head">
+        <Select className="input" value={who} onChange={(e) => setWho(e.target.value)} searchable disabled={!ids.length}>
+          <option value="">{ids.length ? 'Choose a company head…' : 'Choose the companies first'}</option>
+          {heads.map((h) => (
+            <option key={h.id} value={h.id}>
+              {`${h.name} · ${h.title}`}
+            </option>
+          ))}
+        </Select>
+      </Named>
+      {ids.length > 0 && !heads.length && <p className="small muted">These companies have no company head yet: put someone in Company manager first.</p>}
+      <ReasonAnd reason={reason} setReason={setReason}>
+        <button type="button" className="btn btn-primary" disabled={!who || !ok || (isNew && (name.trim().length < 2 || !picked.length))} onClick={() => save(who)}>
+          <UserPlusIcon size={16} aria-hidden="true" /> Name as Sector Head
+        </button>
+        {!isNew && cur?.head && (
+          <button type="button" className="btn" disabled={!ok} onClick={() => save(null)}>
+            Take off {cur.head.name}
+          </button>
+        )}
+      </ReasonAnd>
+    </div>
   );
 }

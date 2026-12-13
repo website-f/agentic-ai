@@ -272,6 +272,11 @@
       "file": "office-posts-only-v1.sql",
       "marker": "to_regprocedure('prima.office_posts_only()') IS NOT NULL",
       "why": "P191 (Fitri, 13 Dec 2026: 'all roles follow what is in Staff posts, no more roles from the Agentic side like Group HOD'): office level names cleared from the titles of office accounts with no post set; access unchanged."
+    },
+    {
+      "file": "office-addon-posts-v1.sql",
+      "marker": "to_regprocedure('prima.set_staff_addon(text,text,text,boolean,text,text,text)') IS NOT NULL",
+      "why": "P192 (Fitri, 13 Dec 2026: 'why I cant people in some posts?'): the credit officer and Branch Managers are put in and taken off on Staff posts through prima.set_staff_addon."
     }
   ],
   "heldBack": [

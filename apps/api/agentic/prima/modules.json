@@ -3126,6 +3126,7 @@
   "members": [
    "GET org/posts",
    "POST integrity/:",
+   "POST org/head",
    "POST org/posts/:"
   ],
   "memos": [
@@ -3551,6 +3552,7 @@
    "POST lost-found/:",
    "POST lost-found/item/:/close",
    "POST mandatory-leave",
+   "POST org/head",
    "POST org/posts/:"
   ],
   "purchasing": [

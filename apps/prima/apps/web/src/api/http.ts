@@ -1881,7 +1881,7 @@ export class HttpApi implements Api {
     return this.call<Awaited<ReturnType<Api['orgPosts']>>>('GET', '/org/posts');
   }
   orgPostsAct(
-    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters',
+    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters' | 'addon',
     input: Record<string, unknown>,
   ) {
     return this.call<unknown>('POST', `/org/posts/${action}`, input);

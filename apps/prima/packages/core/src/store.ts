@@ -164,6 +164,16 @@ export interface Store {
     title: string;
     reason: string;
   }): Promise<import('./staff-posts').PostChange>;
+  /** P192: the credit officer or a Branch Manager on or off; the database store calls prima.set_staff_addon (module office-addon-posts-v1). */
+  setStaffAddOn?(input: {
+    id: Id;
+    userId: Id;
+    post: 'credit_officer' | 'branch_manager';
+    on: boolean;
+    branchId: Id | null;
+    after: string;
+    reason: string;
+  }): Promise<import('./staff-posts').PostChange>;
   /** P178: taking someone out of their post; the database store calls prima.clear_staff_post (module office-staff-posts-clear-v1). */
   clearStaffPost?(input: { id: Id; userId: Id; reason: string }): Promise<import('./staff-posts').PostChange>;
   closeAccess?(userId: Id, from: IsoDate, closed: NonNullable<User['accessClosed']>): Promise<number>;

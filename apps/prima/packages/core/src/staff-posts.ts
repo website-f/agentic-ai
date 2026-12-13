@@ -12,6 +12,7 @@ import {
   type SetterRule,
 } from './post-setters';
 import { chainOf, onOrgChart, seesWholeChart, setsWholeChart, unitsOfMember, chartHeadsOf } from './org-structure';
+import type { OrgLine } from './org-structure';
 import { RACI } from './raci';
 import { REGIONS } from './regions';
 import { RULES } from './rules';
@@ -1032,6 +1033,14 @@ export function postFromJobTitle(title: string | null | undefined): string | nul
   return hit?.key ?? null;
 }
 
+/** P192: why the credit officer or Branch Manager post cannot go on this account (null when it can). */
+export function addOnRefusal(target: User, today: IsoDate): string | null {
+  if (target.integration || ['guard', 'site_device', 'supervisor'].includes(target.role)) return 'not an office staff account';
+  if (accessClosed(target, today)) return 'their access is closed';
+  if (officeFullAccess(target) || target.opsTier === 'ceo' || target.role === 'director') return 'a director or full-access account';
+  return null;
+}
+
 /** Whether this account's post may be set here at all (and why not). */
 export function postSettableReason(target: User, today: IsoDate): string | null {
   if (target.integration || target.role === 'guard' || target.role === 'site_device') return 'not a staff account';
@@ -1658,6 +1667,8 @@ export class StaffPostsService {
         };
       })(),
       sectors: this.sectorView(sectors, users, licensed, companyName, whole || canSet, me, today),
+      // P192: what the four add-on posts' pickers need (the CEO, the CoS or the Deputy only).
+      addOns: canSet ? await this.addOnView(users, companyName, today) : null,
       checks: whole ? await this.checks(users, managerOf) : [],
       raci: RACI.map((r) => {
         const who = (keys: string[]) =>
@@ -2104,6 +2115,56 @@ export class StaffPostsService {
     };
   }
 
+  /** P192: Finance's head and deputy (org chart), the Finance team leaders, and the branches with their managers. */
+  private async addOnView(users: User[], companyName: Map<Id, string>, today: IsoDate) {
+    const line = (await this.store.list('orgLines', {}).catch(() => [] as OrgLine[])).find(
+      (l) => l.id === 'head-d_finance' && (!l.until || l.until >= today),
+    );
+    const open = users.filter((u) => !accessClosed(u, today) && !u.integration);
+    const name = (id: Id | null | undefined) => (id ? (users.find((u) => u.id === id)?.name ?? null) : null);
+    const headId = line ? (line.headId ?? null) : (open.find((u) => u.headOf?.includes('d_finance'))?.id ?? null);
+    const deputyId = line ? (line.deputyId ?? null) : (open.find((u) => u.deputyOf?.includes('d_finance'))?.id ?? null);
+    const branches = await this.store.list('branches', {}).catch(() => []);
+    return {
+      finance: {
+        headId,
+        headName: name(headId),
+        deputyId,
+        deputyName: name(deputyId),
+        leaders: open
+          .filter((u) => u.role === 'pwvsb_officer' && u.financeRole === 'leader')
+          .map((u) => ({ id: u.id, name: u.name, team: u.financeTeam ?? null }))
+          .sort((a, b) => a.name.localeCompare(b.name)),
+      },
+      branches: branches
+        .filter((b) => b.status !== 'closed')
+        .map((b) => {
+          const m = open.find((u) => u.branchId === b.id);
+          return {
+            id: b.id,
+            name: b.name,
+            companyId: b.companyId,
+            company: companyName.get(b.companyId) ?? b.companyId,
+            managerId: m?.id ?? null,
+            managerName: m?.name ?? null,
+          };
+        })
+        .sort((a, b) => `${a.company} ${a.name}`.localeCompare(`${b.company} ${b.name}`)),
+      // Who may take either post: office staff with no director or full access (addOnRefusal).
+      people: open
+        .filter((u) => addOnRefusal(u, today) === null)
+        .map((u) => ({
+          id: u.id,
+          name: u.name,
+          title: u.title,
+          companyIds: u.companyIds,
+          creditOfficer: !!u.creditOfficer,
+          branchId: u.branchId ?? null,
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    };
+  }
+
   /** Structure checks Prima runs by itself (ORG-LAYERS, ORG-SECTOR, the Deputy FD). Shown to whole-chart viewers. */
   private async checks(users: User[], managerOf: Map<Id, { manager: User | null; assumed: boolean }>) {
     const out: { key: string; ok: boolean; text: string; people: string[] }[] = [];
@@ -2224,6 +2285,103 @@ export class StaffPostsService {
         summary: `Sector ${name}: ${companyIds.length} company(ies), head ${headId ?? 'not named'}. Reason: ${reason}`.slice(0, 900),
       });
       return row;
+    });
+  }
+
+  /**
+   * P192 (Agentic Office, Fitri 13 Dec 2026: "why I cant people in some posts?", then "yes proceed"): the credit officer
+   * and a Branch Manager are put in, and taken off, on Staff posts. Both sit on the person's own account as one field
+   * (creditOfficer, branchId) on top of their post, so this changes that field only, never the post's other job fields.
+   * The CEO, the Chief of Staff or the Deputy (and the office's full-access accounts) set them, with a reason. A Branch
+   * Manager runs one branch of a company they work for, one manager to a branch. On PostgreSQL the app role may not write
+   * accounts: prima.set_staff_addon (module office-addon-posts-v1) checks the same rules again and writes it.
+   */
+  async setAddOn(user: User, input: Record<string, unknown>) {
+    if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
+    const post = String(input.post ?? '');
+    if (post !== 'credit_officer' && post !== 'branch_manager') throw new BadRequest('Choose the credit officer or Branch Manager post.');
+    const on = input.on === true;
+    const reason = tidy(input.reason);
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('postChanges', 'posts');
+      const today = this.today();
+      const me = await tx.get('users', user.id);
+      if (!me || !setsWholeChart(me) || accessClosed(me, today))
+        throw new AccessDenied(
+          'hr.monitor',
+          '(the CEO, the Chief of Staff or the Deputy Chief of Staff sets the credit officer and Branch Managers)',
+        );
+      const target = await tx.get('users', String(input.userId ?? ''));
+      if (!target) throw new NotFound('Staff member');
+      if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post)');
+      const why = addOnRefusal(target, today);
+      if (why) throw new BadRequest(`${target.name} cannot be given this post: ${why}.`);
+      let branchId: Id | null = null;
+      if (post === 'credit_officer') {
+        if (on && target.creditOfficer) throw new BadRequest(`${target.name} is already the credit officer.`);
+        if (!on && !target.creditOfficer) throw new BadRequest(`${target.name} is not a credit officer.`);
+        if (on && target.branchId) throw new BadRequest(`${target.name} is a Branch Manager. Take them off their branch first.`);
+      } else if (on) {
+        branchId = tidy(input.branchId);
+        const branch = branchId ? await tx.get('branches', branchId) : null;
+        if (!branch || branch.status === 'closed') throw new BadRequest('Choose an open branch.');
+        if (target.branchId === branchId) throw new BadRequest(`${target.name} already manages this branch.`);
+        if (target.creditOfficer) throw new BadRequest(`${target.name} is the credit officer. Take them off that first.`);
+        if (!target.companyIds.includes(branch.companyId))
+          throw new BadRequest(`${target.name} does not work for the company of ${branch.name}. Choose a branch of their own company.`);
+        const other = (await tx.list('users', {})).find((u) => u.id !== target.id && u.branchId === branchId && !accessClosed(u, today));
+        if (other) throw new BadRequest(`${other.name} manages ${branch.name}. Take them off it first.`);
+      } else if (!target.branchId) throw new BadRequest(`${target.name} is not a Branch Manager.`);
+      const field = post === 'credit_officer' ? 'creditOfficer' : 'branchId';
+      const rec = (u: User) => u as unknown as Record<string, unknown>;
+      const before = Object.fromEntries(
+        [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'branchId']
+          .filter((f) => rec(target)[f] !== undefined && rec(target)[f] !== null)
+          .map((f) => [f, rec(target)[f]]),
+      );
+      const after = { ...target } as Record<string, unknown>;
+      if (on) after[field] = post === 'credit_officer' ? true : branchId;
+      else delete after[field];
+      const nowPost = postOf(after as unknown as User) ?? 'none';
+      const at = this.clock();
+      const id = `post-${sha256Hex(`${target.id}|${post}|${on}|${at}|${me.id}`).slice(0, 16)}`;
+      let change: PostChange;
+      if (tx.setStaffAddOn) {
+        change = await tx.setStaffAddOn({ id, userId: target.id, post, on, branchId, after: nowPost, reason });
+      } else {
+        await tx.update('users', target.id, { [field]: on ? after[field] : undefined } as Partial<User>);
+        change = {
+          id,
+          userId: target.id,
+          name: target.name,
+          before: { fields: before, title: target.title },
+          post: nowPost,
+          title: target.title,
+          detail: {},
+          reason,
+          by: me.name,
+          byId: me.id,
+          at,
+          endedGrants: [],
+        };
+        await tx.insert('postChanges', change);
+      }
+      const label = POSTS.find((p) => p.key === post)!.label;
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'org.post_addon',
+        entity: 'hr.monitor',
+        entityId: id,
+        summary: `${target.name}: ${on ? 'made' : 'no longer'} ${label}${branchId ? ` (${branchId})` : ''}. Reason: ${reason}`.slice(
+          0,
+          900,
+        ),
+      });
+      return { id: change.id, post: change.post, on };
     });
   }
 

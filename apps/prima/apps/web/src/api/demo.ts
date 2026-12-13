@@ -1630,6 +1630,7 @@ export class DemoApi implements Api {
         if (a[0] === 'custom-hold') return this.svc.posts.holdCustom(u, a[1]);
         if (a[0] === 'custom-end') return this.svc.posts.endCustom(u, a[1]);
         if (a[0] === 'setters') return this.svc.posts.tuneSetters(u, a[1]);
+        if (a[0] === 'addon') return this.svc.posts.setAddOn(u, a[1]);
         return a[0] === 'set'
           ? this.svc.posts.setPost(u, a[1])
           : a[0] === 'clear'
@@ -3936,7 +3937,7 @@ export class DemoApi implements Api {
     return this.read((s, u) => s.posts.map(u));
   }
   orgPostsAct(
-    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters',
+    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters' | 'addon',
     input: Record<string, unknown>,
   ) {
     return this.write<unknown>('orgPostsAct', [action, input]);

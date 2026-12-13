@@ -5872,6 +5872,8 @@ export class AppController {
     if (action === 'clear') return this.db.asUser(uid, (svc, u) => svc.posts.clearPost(u, b));
     if (action === 'note') return this.db.asUser(uid, (svc, u) => svc.posts.setNote(u, b));
     if (action === 'sector') return this.db.asUser(uid, (svc, u) => svc.posts.setSector(u, b));
+    // P192: the credit officer and Branch Managers on Staff posts. Module office-addon-posts-v1.
+    if (action === 'addon') return this.db.asUser(uid, (svc, u) => svc.posts.setAddOn(u, b));
     if (action === 'plan') return this.db.asUser(uid, (svc, u) => svc.posts.setPlan(u, b));
     // Added posts on an existing post's access (Fauzan, 7 Dec 2026). Module custom-posts-v1.
     if (action === 'custom') return this.db.asUser(uid, (svc, u) => svc.posts.setCustom(u, b));

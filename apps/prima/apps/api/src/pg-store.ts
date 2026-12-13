@@ -1675,6 +1675,35 @@ export class PgStore implements Store {
     return res.rows[0].r;
   }
 
+  /** P192: the credit officer or a Branch Manager on or off, through prima.set_staff_addon (module office-addon-posts-v1). */
+  async setStaffAddOn(input: {
+    id: Id;
+    userId: Id;
+    post: 'credit_officer' | 'branch_manager';
+    on: boolean;
+    branchId: Id | null;
+    after: string;
+    reason: string;
+  }): Promise<PostChange> {
+    if (
+      (await this.client.query(`SELECT to_regprocedure('prima.set_staff_addon(text,text,text,boolean,text,text,text)') IS NOT NULL AS ok`))
+        .rows[0].ok !== true
+    )
+      throw new BadRequest(
+        'Putting in the credit officer and Branch Managers is not switched on yet. Ask IT (module office-addon-posts-v1).',
+      );
+    const res = await this.client.query('SELECT prima.set_staff_addon($1, $2, $3, $4, $5, $6, $7) AS r', [
+      input.id,
+      input.userId,
+      input.post,
+      input.on,
+      input.branchId,
+      input.after,
+      input.reason,
+    ]);
+    return res.rows[0].r;
+  }
+
   /** P178: taking someone out of their post goes through prima.clear_staff_post (module office-staff-posts-clear-v1). */
   async clearStaffPost(input: { id: Id; userId: Id; reason: string }): Promise<PostChange> {
     if ((await this.client.query(`SELECT to_regprocedure('prima.clear_staff_post(text,text,text)') IS NOT NULL AS ok`)).rows[0].ok !== true)
