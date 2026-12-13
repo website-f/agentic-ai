@@ -1070,6 +1070,22 @@ export interface SecondPerson {
   askPost(user: User, target: User, post: string, postLabel: string, input: Record<string, unknown>, reason: string): Promise<{ id: Id }>;
   askFor(user: User, askId: Id, targetId: Id, post: string): Promise<{ id: Id; input: Record<string, unknown>; createdById?: Id }>;
   closeAsk(tx: Store, user: User, r: { id: Id; input: Record<string, unknown> }, status: 'done', note: string): Promise<void>;
+  /** P191: the post changes still waiting for approval. */
+  waitingPostAsks?(): Promise<
+    {
+      id: Id;
+      userId: Id;
+      userName: string;
+      post: string;
+      postLabel: string;
+      reason: string;
+      createdAt: IsoDateTime;
+      createdBy: string;
+      createdById: Id;
+    }[]
+  >;
+  /** P191: close a person's waiting asks once their post is set or cleared directly. */
+  supersedeAsks?(tx: Store, user: User, targetId: Id, note: string): Promise<number>;
 }
 
 /**
@@ -1509,11 +1525,48 @@ export class StaffPostsService {
       }
     const myPost = postOf(me);
     const t = (k: AccountTemplate) => ({ key: k.key, label: k.label, where: k.where, needs: k.needs ?? [] });
+    // P191 (Fitri, 13 Dec 2026): the post changes waiting for approval, on Staff posts itself; who approves them (the
+    // IT team's: the Chief of Staff, the Deputy or the ACT Director; a money post's: the CoS, DCoS or CEO).
+    const approvesAll = setsWholeChart(me) || tunesPostSetters(me);
+    const byId = new Map(all.map((u) => [u.id, u]));
+    const waiting =
+      canSetPost && this.second?.waitingPostAsks && (await this.second.installed())
+        ? await this.second.waitingPostAsks().catch(() => [])
+        : [];
+    const asks = waiting
+      .filter((a) => approvesAll || a.createdById === me.id)
+      .map((a) => {
+        const itAsk = byId.get(a.createdById)?.department === 'it';
+        const mine = a.createdById === me.id;
+        return {
+          id: a.id,
+          userId: a.userId,
+          userName: a.userName,
+          post: a.post,
+          postLabel: a.postLabel,
+          reason: a.reason,
+          createdBy: a.createdBy,
+          createdAt: a.createdAt,
+          mine,
+          itAsk,
+          canApprove: !mine && (setsWholeChart(me) || (itAsk && tunesPostSetters(me))),
+        };
+      });
+    const holds = (u: User, k: string) => u.leadership === k || u.heldPost === k;
+    const approvers = all
+      .filter((u) => !u.integration && !accessClosed(u, today) && (holds(u, 'cos') || holds(u, 'deputy_cos') || tunesPostSetters(u)))
+      .sort((a, b) => Number(holds(b, 'cos')) - Number(holds(a, 'cos')) || a.name.localeCompare(b.name))
+      .map((u) => ({ id: u.id, name: u.name, post: postLabelOf(u) }));
     return {
       installed,
       whole,
       canSet,
       canSetPost,
+      asks,
+      /** Who approves the IT team's post changes, the Chief of Staff first (the reminder email goes to them). */
+      approvers,
+      /** P191: the IT team's own view: their changes wait for approval and they see their own line of the chart. */
+      itView: canSetPost && itAsksForPosts(me, rule),
       /** Posts the HR Administrator asks for and one of the CoS, DCoS or CEO confirms. */
       secondPosts: canSetPost && rule.moneyNeedsSecond ? MONEY_POSTS : [],
       /** Who sets posts besides the CoS, DCoS or CEO; the ACT Director changes it (module post-setters-v1). */
@@ -1701,13 +1754,16 @@ export class StaffPostsService {
         String(input.post ?? ''),
       );
       const asker = asked.createdById ? await this.store.get('users', asked.createdById) : undefined;
-      if (asker && asker.department === 'it' && !(isActHead(user) || setsWholeChart(user)))
+      if (asker && asker.department === 'it' && !(isActHead(user) || tunesPostSetters(user) || setsWholeChart(user)))
         throw new AccessDenied('hr.monitor', "(the ACT Director approves the IT team's post changes)");
       ask = asked;
       input = { ...ask.input, askId: ask.id, reason: input.reason };
     }
     try {
-      return await this.setPostNow(user, input, gated, ask);
+      const done = await this.setPostNow(user, input, gated, ask);
+      // P191: a direct change closes the person's older asks still waiting (an approved ask is closed already).
+      if (!ask) await this.supersede(user, String(input.userId ?? ''), `Post set directly by ${user.name}.`);
+      return done;
     } catch (e) {
       if (!(e instanceof NeedsSecond)) throw e;
       const r = await this.second!.askPost(user, e.target, e.post, e.label, input, tidy(input.reason));
@@ -1804,7 +1860,12 @@ export class StaffPostsService {
         (f) => JSON.stringify(rec(after)[f] ?? null) === JSON.stringify(rec(target)[f] ?? null),
       );
       if (same) throw new BadRequest(`${target.name} already holds this post.`);
-      if (hrAdminOnly(me, rule) && rule.moneyNeedsSecond && MONEY_POSTS.includes(t.key) && !(ask && isActHead(me))) {
+      if (
+        hrAdminOnly(me, rule) &&
+        rule.moneyNeedsSecond &&
+        MONEY_POSTS.includes(t.key) &&
+        !(ask && (isActHead(me) || tunesPostSetters(me)))
+      ) {
         // The HR Administrator asks; one of the CoS, DCoS or CEO confirms (never the HR Administrator).
         if (ask || !gated)
           throw new AccessDenied(
@@ -1880,7 +1941,7 @@ export class StaffPostsService {
     const reason = tidy(input.reason);
     if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
       throw new BadRequest('Give the reason (3 to 300 characters).');
-    return this.store.transaction(async (tx) => {
+    const out = await this.store.transaction(async (tx) => {
       await tx.lock?.('postChanges', 'posts');
       const today = this.today();
       const me = await tx.get('users', user.id);
@@ -1982,6 +2043,18 @@ export class StaffPostsService {
       });
       return { id, post: 'none', was, endedGrants: change.endedGrants.length };
     });
+    // P191: nothing waits any more for someone just taken out of their post.
+    await this.supersede(user, String(input.userId ?? ''), `Taken out of their post by ${user.name}.`);
+    return out;
+  }
+
+  /** P191: close the person's waiting asks after a direct change; never fails the change itself (already made). */
+  private async supersede(user: User, targetId: Id, note: string): Promise<void> {
+    try {
+      if (this.second?.supersedeAsks && (await this.second.installed())) await this.second.supersedeAsks(this.store, user, targetId, note);
+    } catch {
+      /* the ask stays open; Integrity checks still lists it */
+    }
   }
 
   /** The sectors as the map shows them: companies, head, and the licensed companies in no sector. */

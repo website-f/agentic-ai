@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { PlusIcon, TreeStructureIcon, UserPlusIcon } from '@phosphor-icons/react';
 import { api } from '../api';
+import { officeFetch } from '../api/office';
 import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useApp } from '../App';
@@ -270,6 +271,7 @@ export function PostsEditor() {
         {!put && <p className="muted small">You can see the posts. The Chief of Staff, the Deputy Chief of Staff or the CEO puts people in them.</p>}
         {!m.installed && <p className="small" style={{ color: 'var(--crit)' }}>Setting posts is not switched on in this Prima yet (module staff-posts-v1). Ask IT.</p>}
         {m.installed && can && !m.customs.installed && <p className="small muted">Adding posts is not switched on in this Prima yet (module custom-posts-v1). Ask IT.</p>}
+        {m.itView && <ItViewNote m={m} />}
         <Stats>
           <Stat label="Posts" value={rows.length} />
           <Stat label="Vacant" value={vacant} tone={vacant ? 'crit' : 'ok'} />
@@ -277,6 +279,7 @@ export function PostsEditor() {
           <Stat label="People with no post" value={m.unmatched.length} tone={m.unmatched.length ? 'warn' : 'ok'} />
         </Stats>
       </Card>
+      {m.asks.length > 0 && <WaitingAsks m={m} onChanged={reload} />}
       <DataTable
         label="Posts"
         stateKey="posts.prima"
@@ -738,8 +741,12 @@ function PlaceOne({ m, who, rows, onClose, onChanged }: { m: Map; who: { id: str
   const r = rows.find((x) => x.key === pick);
   const t = m.templates.find((x) => x.key === r?.tpl);
   const settableHere = m.people.some((p) => p.id === who.id);
+  // P191 (Fitri, 13 Dec 2026): the person's post from Staff posts, never an office level such as "Group HOD".
+  const nowKey = m.people.find((p) => p.id === who.id)?.postKey ?? null;
+  const nowPost = nowKey ? (rows.find((x) => x.key === nowKey) ?? null) : null;
   return (
-    <Drawer title={`Put ${who.name} in a post`} sub={who.title} onClose={onClose}>
+    <Drawer title={`Put ${who.name} in a post`} sub={nowPost ? `Post now: ${nowPost.label}` : 'No post yet (staff)'} onClose={onClose}>
+      <PostNow row={nowPost} />
       {!settableHere ? (
         <p className="small">This account&apos;s post is not set here (a leader, an officer, a closed account or a system account).</p>
       ) : (
@@ -888,5 +895,132 @@ function CustomPostForm({ m, rows, post, under, onClose, onSaved }: { m: Map; ro
         </button>
       </div>
     </Drawer>
+  );
+}
+
+/**
+ * P191 (Fitri, 13 Dec 2026): what the person's post gives them, as Prima's own posts set it: its duties, what it approves
+ * or decides, and that its access (screens and rules) is exactly the post's.
+ */
+function PostNow({ row }: { row: Row | null }) {
+  if (!row)
+    return (
+      <p className="small muted">
+        No post yet: they have a staff member&apos;s own screens only (their details, clock, leave and claims). Their post gives them its
+        access.
+      </p>
+    );
+  return (
+    <div className="small" style={{ marginBottom: 12 }}>
+      <p>
+        <strong>{row.label}</strong>
+        {row.unit ? ` · ${row.unit}` : ''}
+        {row.boss && row.boss !== '(top)' ? ` · reports to ${row.boss}` : ''}
+      </p>
+      {row.duties.length > 0 && (
+        <ul>
+          {row.duties.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+      {row.approves.length > 0 && <p>Approves or decides: {row.approves.join('; ')}.</p>}
+      <p className="muted">
+        Their screens and permissions are exactly this post&apos;s, as Prima sets them. A new post replaces them straight away.
+      </p>
+    </div>
+  );
+}
+
+/** P191: the IT team sees Staff posts differently from the CoS, DCoS, CEO and ACT Director; said plainly. */
+function ItViewNote({ m }: { m: Map }) {
+  const first = m.approvers[0];
+  return (
+    <div className="notice small" role="note" style={{ margin: '8px 0' }}>
+      <strong>IT team view.</strong> You put people in posts, and each change waits for approval by{' '}
+      {first ? `${first.name} (${first.post ?? 'Chief of Staff'})` : 'the Chief of Staff'}
+      {m.approvers.length > 1 ? ' or the other approvers' : ''} before it takes effect. You do not take people out of posts. You see the
+      people you can place and your own line of the org chart; the Chief of Staff, the Deputy, the CEO and the ACT Director see every line.
+    </div>
+  );
+}
+
+/** P191: the post changes waiting for approval: approve, withdraw your own, or remind the approver by email. */
+function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void }) {
+  const act = useAction();
+  const inOffice = (api as { office?: boolean }).office === true;
+  const [sent, setSent] = useState<Record<string, string>>({});
+  const to = m.approvers[0];
+  return (
+    <Card title="Waiting for approval" sub="Post changes that take effect once approved." flush>
+      <ul className="list" style={{ margin: 0 }}>
+        {m.asks.map((a) => (
+          <li key={a.id} className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '8px 12px' }}>
+            <Chip tone="warn">waiting</Chip>
+            <span>
+              <strong>{a.userName}</strong> to {a.postLabel}
+              <span className="muted small">
+                {' '}
+                · asked by {a.createdBy}
+                {a.itAsk ? ' (IT team)' : ''}: {a.reason}
+              </span>
+            </span>
+            <span className="row" style={{ gap: 6, marginLeft: 'auto' }}>
+              {a.canApprove && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={act.busy}
+                  onClick={() =>
+                    void act.run(async () => {
+                      await api.orgPostsAct('set', {
+                        userId: a.userId,
+                        post: a.post,
+                        askId: a.id,
+                        reason: `Approved: ${a.reason}`.slice(0, 300),
+                      });
+                      onChanged();
+                    }, 'Approved and set.')
+                  }
+                >
+                  Approve
+                </button>
+              )}
+              {a.mine && a.itAsk && inOffice && to && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={act.busy || !!sent[a.id]}
+                  onClick={() =>
+                    void act.run(async () => {
+                      const r = await officeFetch<{ to_name: string }>('POST', '/api/prima/post-asks/remind', { ask_id: a.id });
+                      setSent((s) => ({ ...s, [a.id]: r.to_name }));
+                    })
+                  }
+                >
+                  {sent[a.id] ? `Reminder sent to ${sent[a.id]}` : `Remind ${to.name.split(' ')[0]} by email`}
+                </button>
+              )}
+              {a.mine && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() =>
+                    void act.run(async () => {
+                      await api.integrityAct('post_ask.step', { id: a.id, action: 'withdraw', note: 'Withdrawn on Staff posts.' });
+                      onChanged();
+                    }, 'Withdrawn.')
+                  }
+                >
+                  Withdraw
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <ErrorNotice error={act.error} />
+    </Card>
   );
 }

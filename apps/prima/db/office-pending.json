@@ -267,6 +267,11 @@
       "file": "office-act-tune-v1.sql",
       "marker": "coalesce(obj_description(to_regprocedure('prima.post_act_head(text)'), 'pg_proc'), '') LIKE 'office-act-tune-v1%'",
       "why": "P190 (Fitri, 11 Dec 2026: 'ACT Director can tick give access on or off'): a global admin holding the ACT Director post switches the post setters; after office-leader-posts-v1."
+    },
+    {
+      "file": "office-posts-only-v1.sql",
+      "marker": "to_regprocedure('prima.office_posts_only()') IS NOT NULL",
+      "why": "P191 (Fitri, 13 Dec 2026: 'all roles follow what is in Staff posts, no more roles from the Agentic side like Group HOD'): office level names cleared from the titles of office accounts with no post set; access unchanged."
     }
   ],
   "heldBack": [

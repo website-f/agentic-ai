@@ -17,6 +17,7 @@
 // punishment: a person in ACT decides.
 import { AccessDenied, accessClosed, isActHead, isHrDirector, seesStaffAccounts, actsAsCoo } from './access';
 import { sha256Hex } from './audit';
+import { tunesPostSetters } from './post-setters';
 import { RULES } from './rules';
 import { receiptPatterns } from './receipt-marks';
 import { BadRequest, NotFound, type HomeItem, type PrimaService, type ProofInput } from './service';
@@ -871,7 +872,9 @@ export class IntegrityService {
     const open = (await this.recs()).find(
       (r): r is PostAskRec => r.kind === 'post_ask' && r.status === 'waiting' && r.userId === target.id,
     );
-    if (open) throw new BadRequest(`A post change for ${target.name} is already waiting (asked by ${open.createdBy}).`);
+    // P191 (Fitri, 13 Dec 2026): asking again replaces your own waiting ask; someone else's still waits for its decision.
+    if (open && open.createdById === user.id) await this.closeAsk(this.store, user, open, 'withdrawn', 'Asked again with a new change.');
+    else if (open) throw new BadRequest(`A post change for ${target.name} is already waiting (asked by ${open.createdBy}).`);
     const { askId: _a, ...rest } = input;
     const rec: PostAskRec = {
       id: this.newId('ipa', target.id),
@@ -911,6 +914,24 @@ export class IntegrityService {
     return r;
   }
 
+  /** P191: the post changes waiting for approval, for the Staff posts screen. */
+  async waitingPostAsks(): Promise<PostAskRec[]> {
+    return (await this.recs()).filter((r): r is PostAskRec => r.kind === 'post_ask' && r.status === 'waiting');
+  }
+
+  /**
+   * P191 (Fitri, 13 Dec 2026: an old ask kept blocking a new change): once a person's post is set or cleared directly,
+   * the asks still waiting for them are closed (withdrawn, with who changed the post), so nothing stale stays open.
+   */
+  async supersedeAsks(tx: Store, user: User, targetId: Id, note: string): Promise<number> {
+    if (!(await this.installed())) return 0;
+    const open = (await this.recs()).filter(
+      (r): r is PostAskRec => r.kind === 'post_ask' && r.status === 'waiting' && r.userId === targetId,
+    );
+    for (const r of open) await this.closeAsk(tx, user, r, 'withdrawn', note);
+    return open.length;
+  }
+
   async closeAsk(tx: Store, user: User, r: PostAskRec, status: 'done' | 'refused' | 'withdrawn', note: string) {
     await tx.update('integrityRecs', r.id, {
       status,
@@ -927,7 +948,8 @@ export class IntegrityService {
     // The staff member who asked (HR Administrator, IT team or anyone the ACT Director switched on, Fauzan 9 Dec 2026)
     // may withdraw their own ask; only the CoS, DCoS or CEO refuse or confirm one.
     const asker = withdraw && r.createdById === user.id && user.role === 'pwvsb_officer';
-    const setter = !user.integration && (user.opsTier === 'ceo' || isHrDirector(user) || isActHead(user) || asker);
+    const setter =
+      !user.integration && (user.opsTier === 'ceo' || isHrDirector(user) || isActHead(user) || tunesPostSetters(user) || asker);
     if (!setter) throw new AccessDenied('hr.monitor', '(the CoS, DCoS or CEO)');
     if (withdraw && r.createdById !== user.id) throw new BadRequest('Only the person who asked withdraws it.');
     if (!withdraw && r.createdById === user.id)

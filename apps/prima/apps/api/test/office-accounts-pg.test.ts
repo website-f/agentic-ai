@@ -418,9 +418,16 @@ describe('office accounts in the database', () => {
     const mod = (name: string) => readFileSync(resolve(__dirname, `../../../../db/modules/${name}.sql`), 'utf8');
     for (const m of ['accounts-access-v1', 'staff-posts-v1', 'office-staff-posts-clear-v1']) await pool.query(mod(m));
     await upsert({ officeUserId: 'us_01jpost', name: 'Nur Post', title: 'Staff', role: 'pwvsb_officer', companyIds: ['co-sasa'] });
-    // Before any post change the office decides, as before.
+    // P191: with Staff posts switched on, the office's level never sets the role, even before any post change.
     await upsert({ officeUserId: 'us_01jpost', name: 'Nur Post', title: 'Branch manager', role: 'admin_exec', companyIds: ['co-arsh'] });
-    assert.equal((await user('u-off-us_01jpost'))!.role, 'admin_exec');
+    assert.equal((await user('u-off-us_01jpost'))!.role, 'pwvsb_officer');
+    assert.equal((await user('u-off-us_01jpost'))!.title, 'Staff');
+    // A new account starts as staff with no post, whatever level the office asks.
+    await upsert({ officeUserId: 'us_01jp191new', name: 'Synthetic New', title: 'Group HOD', role: 'admin_exec', companyIds: ['co-arsh'] });
+    const fresh = (await user('u-off-us_01jp191new'))!;
+    assert.equal(fresh.role, 'pwvsb_officer');
+    assert.equal(fresh.title, 'Staff');
+    assert.equal(fresh.department, undefined);
     await db.asUser('u-fauzan', (svc, u) => svc.posts.setPost(u, { userId: 'u-off-us_01jpost', post: 'hr', reason: 'Synthetic post from Staff posts' }));
     const set = (await user('u-off-us_01jpost'))!;
     assert.equal(set.role, 'pwvsb_officer');

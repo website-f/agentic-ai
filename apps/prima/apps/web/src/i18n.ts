@@ -28959,6 +28959,16 @@ const ROWS: Row[] = [
   ['The face check does not run on this phone. Tap Try again, or use another phone.', 'Semakan muka tidak berjalan pada telefon ini. Tekan Cuba lagi, atau guna telefon lain.', null],
   ['The face check took too long to load.', 'Semakan muka mengambil masa terlalu lama untuk dimuatkan.', null],
   ['The face check took too long on this phone.', 'Semakan muka mengambil masa terlalu lama pada telefon ini.', null],
+  // P191: Staff posts: waiting approvals, the IT team's view and a person's post now.
+  ['IT team view.', 'Paparan pasukan IT.', null],
+  ["Their screens and permissions are exactly this post's, as Prima sets them. A new post replaces them straight away.", 'Skrin dan kebenaran mereka adalah tepat seperti jawatan ini, sebagaimana ditetapkan oleh Prima. Jawatan baharu menggantikannya serta-merta.', null],
+  ['You put people in posts, and each change waits for approval by', 'Anda meletakkan orang dalam jawatan, dan setiap perubahan menunggu kelulusan oleh', null],
+  ['before it takes effect. You do not take people out of posts. You see the people you can place and your own line of the org chart; the Chief of Staff, the Deputy, the CEO and the ACT Director see every line.', 'sebelum ia berkuat kuasa. Anda tidak mengeluarkan orang daripada jawatan. Anda melihat orang yang boleh anda letakkan dan barisan carta organisasi anda sendiri; Ketua Staf, Timbalan, CEO dan Pengarah ACT melihat setiap barisan.', null],
+  ['Post changes that take effect once approved.', 'Perubahan jawatan yang berkuat kuasa sebaik diluluskan.', null],
+  ['Approved and set.', 'Diluluskan dan ditetapkan.', null],
+  ['Withdrawn.', 'Ditarik balik.', null],
+  ['No post yet (staff)', 'Belum ada jawatan (kakitangan)', null],
+  ["No post yet: they have a staff member's own screens only (their details, clock, leave and claims). Their post gives them its access.", 'Belum ada jawatan: mereka hanya mempunyai skrin kakitangan sendiri (butiran, rekod masuk kerja, cuti dan tuntutan). Jawatan mereka memberi akses jawatan itu.', null],
   // P186: My details for a sign-in with no staff record.
   ['Full access, the same as the CEO', 'Akses penuh, sama seperti CEO', null],
   ['Not on the staff list', 'Tiada dalam senarai kakitangan', null],

@@ -637,6 +637,11 @@ from .routers import erasure as erasure_router  # noqa: E402
 
 app.include_router(erasure_router.router)
 
+# P191: the Staff posts approval reminder (/api/prima/post-asks/...) before Prima's catch-all.
+from .routers import prima_post_asks as prima_post_asks_router  # noqa: E402
+
+app.include_router(prima_post_asks_router.router)
+
 # P66: Prima Secure through the office: its screens (/prima/) and the AI, signed per person.
 from .routers import prima as prima_router  # noqa: E402
 

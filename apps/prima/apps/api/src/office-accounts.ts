@@ -41,10 +41,14 @@ import { PgStore } from './pg-store';
 
 export const OFFICE_ACCOUNT_PREFIX = 'u-off-';
 
+/** P191: whether Prima's Staff posts are switched on (module staff-posts-v1): then posts alone decide every role. */
+async function postsInstalled(client: PoolClient): Promise<boolean> {
+  return (await client.query(`SELECT to_regclass('prima.post_changes') IS NOT NULL AS ok`)).rows[0]?.ok === true;
+}
+
 /** P178: whether Prima's Staff posts screen has set or cleared this account's post (the post then decides its access). */
 async function postSetInPrima(client: PoolClient, id: string): Promise<boolean> {
-  const there = (await client.query(`SELECT to_regclass('prima.post_changes') IS NOT NULL AS ok`)).rows[0]?.ok === true;
-  if (!there) return false;
+  if (!(await postsInstalled(client))) return false;
   return (await client.query(`SELECT 1 FROM prima.post_changes WHERE data->>'userId' = $1 LIMIT 1`, [id])).rows.length > 0;
 }
 
@@ -245,10 +249,15 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
     // immediately"): once the Chief of Staff, the Deputy or the CEO has set (or cleared) this person's post on Prima's
     // Staff posts screen (prima.post_changes), the post decides their role, companies, title and department. The office
     // still keeps their name and record link, but no longer asks its own level over the post.
-    const postHeld = old ? await postSetInPrima(client, id) : false;
+    // P191 (Fitri, 13 Dec 2026: "all roles follow what is in Staff posts, no more roles from the Agentic side like
+    // Group HOD"): with Staff posts switched on, the office's level never sets a Prima role, title or department again.
+    // An account keeps what it has until its post is set on Staff posts; a new one starts as staff with no post.
+    const postsOnly = await postsInstalled(client);
+    const postSetHere = old ? await postSetInPrima(client, id) : false;
+    const postHeld = !!old && (postsOnly || postSetHere);
     // P106: a licensed company's own office staff (their own staff record is there) are never in a central-only
     // department, whatever level the office asked.
-    if (!postHeld && input.department && CENTRAL_ONLY_DEPARTMENTS.includes(input.department) && (access.role !== 'pwvsb_officer' || (recordCo && !isCentralEmployer(recordCo))))
+    if (!postHeld && !postsOnly && input.department && CENTRAL_ONLY_DEPARTMENTS.includes(input.department) && (access.role !== 'pwvsb_officer' || (recordCo && !isCentralEmployer(recordCo))))
       throw new AccountRefused(`An office account in ${input.department} must be central staff (pwvsb_officer); their own staff record is in ${recordCo}, so they are its office staff.`);
     let user: User;
     if (old) {
@@ -268,11 +277,11 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
       user = {
         id,
         name: input.name,
-        title: input.title,
-        role: access.role,
+        title: postsOnly ? 'Staff' : input.title,
+        role: postsOnly ? 'pwvsb_officer' : access.role,
         companyIds: access.companyIds,
         siteIds: [],
-        ...(input.department ? { department: input.department } : {}),
+        ...(input.department && !postsOnly ? { department: input.department } : {}),
         ...(found ? { personId: found.personId } : {}),
       };
       await client.query(`INSERT INTO prima.users (id, data) VALUES ($1, $2)`, [id, user]);
@@ -284,12 +293,12 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
     if (input.fullAccess) {
       // P189: the post their job title names, until Prima's Staff posts screen sets it (then it is kept as set there).
       const { heldPost: _held, ...noPost } = noDev;
-      const held = postHeld ? noDev.heldPost : (postFromJobTitle(input.jobTitle) ?? undefined);
+      const held = postSetHere ? noDev.heldPost : (postFromJobTitle(input.jobTitle) ?? undefined);
       user = { ...noPost, role: 'director', opsTier: 'ceo', ...(input.developer ? { developer: true } : {}), ...(held ? { heldPost: held } : {}) };
       await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
     } else if (fullBefore || user.developer) {
       const { opsTier: _t, heldPost: _h, ...rest } = noDev;
-      user = { ...rest, role: user.role === 'director' ? access.role : user.role } as User;
+      user = { ...rest, role: user.role === 'director' ? (postsOnly ? 'pwvsb_officer' : access.role) : user.role } as User;
       await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
     }
     // P183g: and the CEO's company grants with it (a group role passes no company check without them).
@@ -305,10 +314,16 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
         ? ` and the CEO's ${grants.count} company grant${grants.count === 1 ? '' : 's'}${grants.changes ? ` (${grantChanges(grants)})` : ''}`
         : ' (no CEO record to copy company grants from)'
       : '';
-    const what = `${user.role}${user.opsTier === 'ceo' ? ` with the CEO access${ceoGrants}${user.heldPost ? `, holding the ${user.heldPost} post` : ''}` : ''} for ${user.companyIds.join(', ')}${input.department ? `, ${input.department}` : ''}`;
+    const what = `${user.role}${user.opsTier === 'ceo' ? ` with the CEO access${ceoGrants}${user.heldPost ? `, holding the ${user.heldPost} post` : ''}` : ''} for ${user.companyIds.join(', ')}${input.department && !postsOnly ? `, ${input.department}` : ''}`;
     const grantsGone = !input.fullAccess && grants.removed ? `; the CEO's ${grants.removed} company grant${grants.removed === 1 ? '' : 's'} removed` : '';
     const link = found ? `; linked to staff record ${found.personId} (same ${found.by})` : '';
-    const why = access.role !== input.role ? ` (the office asked ${input.role}; ${access.why})` : '';
+    const why = postsOnly
+      ? old
+        ? ''
+        : ' (as staff with no post: Staff posts set the post)'
+      : access.role !== input.role
+        ? ` (the office asked ${input.role}; ${access.why})`
+        : '';
     const was = dropped
       ? `; relinked after the office corrected their details (let go of ${dropped.personId ? `staff record ${dropped.personId}` : 'no staff record'}${dropped.entraOid ? ' and a Microsoft account' : ''})`
       : '';

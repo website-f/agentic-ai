@@ -144,4 +144,46 @@ describe('leader posts, global admins and IT asks on Staff posts (PostgreSQL)', 
     );
     assert.equal((await as('u-it-mgr', (svc, u) => svc.posts.map(u))).canSetPost, true);
   });
+  it('P191: waiting asks on Staff posts: the IT note, approvers, asking again replaces your own, a direct set closes the rest', async () => {
+    // (integrity-v1 and IT on from the tests above; FULL holds the ACT Director post from P190)
+    const it = await as('u-it-mgr', (svc, u) => svc.posts.map(u));
+    assert.equal(it.itView, true);
+    assert.ok(it.approvers.some((a: { id: string }) => a.id === FULL));
+    const a1 = await setPost('u-it-mgr', { userId: 'u-it-ex3', post: 'it_lead', reason: 'Synthetic first ask' });
+    assert.equal(a1.pending, true);
+    const a2 = await setPost('u-it-mgr', { userId: 'u-it-ex3', post: 'it_lead', reason: 'Synthetic asked again' });
+    assert.equal(a2.pending, true);
+    const mine = (await as('u-it-mgr', (svc, u) => svc.posts.map(u))).asks;
+    assert.deepEqual(
+      mine.map((a: { id: string; mine: boolean; itAsk: boolean; canApprove: boolean }) => [a.id, a.mine, a.itAsk, a.canApprove]),
+      [[a2.askId, true, true, false]],
+      'only the new ask waits; IT never approves their own',
+    );
+    const act = (await as(FULL, (svc, u) => svc.posts.map(u))).asks.find((a: { id: string }) => a.id === a2.askId);
+    assert.equal(act.canApprove, true, 'the ACT Director post holder approves an IT ask');
+    assert.equal((await as('u-pwvsb-hr', (svc, u) => svc.posts.map(u))).asks.length, 0, 'HR sees only their own asks');
+    // A direct change by the CoS closes the waiting ask.
+    await setPost('u-cos', { userId: 'u-it-ex3', post: 'it_lead', reason: 'Synthetic direct' });
+    assert.equal((await as(FULL, (svc, u) => svc.posts.map(u))).asks.length, 0);
+    const closed = (await admin(`SELECT data FROM prima.integrity_recs WHERE id = $1`, [a2.askId])).rows[0].data;
+    assert.equal(closed.status, 'withdrawn');
+  });
+
+  it('P191: office-posts-only-v1 clears office level names from titles of accounts with no post, access unchanged', async () => {
+    const mk = (id: string, role: string, title: string) =>
+      admin(`INSERT INTO prima.users (id, data) VALUES ($1, $2)`, [
+        id,
+        { id, name: id, title, role, companyIds: ['co-arsh'], siteIds: [] },
+      ]);
+    await mk('u-off-us_p191a', 'admin_exec', 'Branch manager');
+    await mk('u-off-us_p191b', 'pwvsb_officer', 'Group HOD');
+    await mk('u-off-us_p191c', 'pwvsb_officer', 'IT Executive');
+    await admin(mod('office-posts-only-v1'));
+    await admin(mod('office-posts-only-v1'));
+    const a = await userRow('u-off-us_p191a');
+    assert.equal(a.title, 'Admin executive (company office)');
+    assert.equal(a.role, 'admin_exec');
+    assert.equal((await userRow('u-off-us_p191b')).title, 'Staff');
+    assert.equal((await userRow('u-off-us_p191c')).title, 'IT Executive');
+  });
 });
