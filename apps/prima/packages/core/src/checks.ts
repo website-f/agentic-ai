@@ -72,6 +72,8 @@ export interface Finding {
 export function requiredCredentials(person: Person, armed: boolean): CredentialType[] {
   // Office staff are not posted at sites, so no guard papers are needed.
   if (person.role === 'office') return [];
+  // Cleaners (Fauzan, 12 Dec 2026) need no KDN card or CSG; a foreign cleaner still needs the work papers.
+  if (person.role === 'cleaner') return person.nationality !== 'MY' ? [...REQUIRED_FOREIGN] : [];
   const req = [...REQUIRED_ALL];
   if (person.nationality !== 'MY') req.push(...REQUIRED_FOREIGN);
   if (armed) req.push('FIREARM_PERMIT');
@@ -95,7 +97,8 @@ export function deployability(person: Person, credentials: Credential[], on: Iso
     findings.push({ level: 'block', code: 'NOT_ACTIVE', message: `${person.name} is ${person.status}.` });
   }
   const age = ageOn(person.dob, on);
-  if (age > RULES.maxGuardAge.value) {
+  // The guard age limit is a guard rule; cleaners are not guards (Fauzan, 12 Dec 2026).
+  if (age > RULES.maxGuardAge.value && person.role !== 'cleaner') {
     // Up to 65 by exception only (rule HR-AGE-EXCEPTION, Fauzan 23 Nov 2026): an exception in force and a valid yearly medical.
     const ex = RULES.ageException.value;
     const exc = person.ageException;

@@ -797,11 +797,24 @@ export class ArmsPolicyService {
   // B. People's arms licences (R7, R8)
   // ---------------------------------------------------------------------------------------------------------------
 
+  /**
+   * SO-8 (Fauzan, 12 Dec 2026): "Arms control and cms head monitor staff firearms licenses, company head need to do it as
+   * licenses is under company", then "Make sure arms control and cms head have the power to do it also, approve and make
+   * sure company run them." The company runs each licence; Arms Control and the CMS head may take the same steps, and
+   * one of them approves before it goes to the police. The company head still confirms the need and the support letter.
+   */
+  private licOversee(user: User) {
+    return this.ac(user) || (!user.integration && user.role === 'pwvsb_officer' && user.department === 'cms');
+  }
+  private async licActs(user: User, companyId: Id | null) {
+    return this.licOversee(user) || (await this.handles(user, companyId));
+  }
+
   private async licenceApp(user: User, i: Record<string, unknown>) {
     const personId = s(i.personId, 120);
     const p = await this.store.get('people', personId);
     if (!p) throw new NotFound('Person');
-    if (!(await this.handles(user, p.companyId))) throw new AccessDenied('arms.handle', p.companyId);
+    if (!(await this.licActs(user, p.companyId))) throw new AccessDenied('arms.handle', p.companyId);
     const cat = (['PELESEN_A', 'AMRA', 'CNU', 'BODYGUARD', 'OTHER'] as const).find((k) => k === i.category);
     if (!cat) throw new BadRequest('Choose the licence category.');
     const type = i.type === 'RENEWAL' ? 'RENEWAL' : 'NEW';
@@ -835,13 +848,17 @@ export class ArmsPolicyService {
     const today = this.today();
     const st = { byId: user.id, by: user.name, at: this.now(), reason: '' };
     const { docs } = await this.values();
-    if (step === 'hr') {
-      if (!this.hr(user)) throw new AccessDenied('view', '(HR confirms eligibility)');
-      return this.save(user, r, { d: { ...r.d, hr: { ...st, reason: this.reason(i.reason) } } }, 'hr', 'HR confirmed');
+    const oversee = this.licOversee(user);
+    // Eligibility was HR's step; HR sits outside the arms wall (R26), so the company head (or Arms Control or the CMS
+    // head) confirms it (12 Dec 2026). The old step name 'hr' still works and the record keeps the field name.
+    if (step === 'eligibility' || step === 'hr') {
+      if (!oversee && !(await this.head(user, r.companyId)))
+        throw new AccessDenied('arms.handle', '(the company head, Arms Control or the CMS head confirms eligibility)');
+      return this.save(user, r, { d: { ...r.d, hr: { ...st, reason: this.reason(i.reason) } } }, 'eligibility', 'eligibility confirmed');
     }
     if (step === 'records') {
-      // Criminal record and drug checks: restricted (HR, Arms Control, the company manager); PDPA (L6).
-      if (!this.hr(user) && !this.ac(user) && !(await this.head(user, r.companyId))) throw new AccessDenied('view', '(restricted check)');
+      // Criminal record and drug checks: restricted to the company head, Arms Control and the CMS head; PDPA (L6).
+      if (!oversee && !(await this.head(user, r.companyId))) throw new AccessDenied('view', '(restricted check)');
       const proof = this.proofs(user, i.docs);
       if (!proof.length && s(i.declaration, 200).length < 3) throw new BadRequest('Attach the document or record the declaration.');
       return this.save(
@@ -855,7 +872,19 @@ export class ArmsPolicyService {
         'record and drug check filed (restricted)',
       );
     }
-    if (!(await this.handles(user, r.companyId))) throw new AccessDenied('arms.handle', r.companyId ?? '(arms)');
+    if (!(await this.licActs(user, r.companyId))) throw new AccessDenied('arms.handle', r.companyId ?? '(arms)');
+    if (step === 'approve') {
+      if (!oversee) throw new AccessDenied('arms.handle', '(Arms Control or the CMS head approves)');
+      if (user.id === r.d.preparedById) throw new BadRequest('Arms Control or the CMS head approves; never the preparer.');
+      if (r.status !== 'preparing') throw new BadRequest('Only an application still being prepared.');
+      return this.save(
+        user,
+        r,
+        { d: { ...r.d, armsApproved: { ...st, reason: this.reason(i.reason) } } },
+        'approve',
+        'approved by Arms Control / CMS head',
+      );
+    }
     if (step === 'need') {
       if (!(await this.head(user, r.companyId))) throw new BadRequest('Company management confirms the operational need.');
       return this.save(user, r, { d: { ...r.d, need: { ...st, reason: this.reason(i.reason) } } }, 'need', 'need confirmed');
@@ -875,8 +904,8 @@ export class ArmsPolicyService {
     }
     if (step === 'check') {
       if (user.id === r.d.preparedById) throw new BadRequest('The Administration Manager checks; never the preparer.');
-      if (!(await this.head(user, r.companyId)) && !this.ac(user))
-        throw new BadRequest('The Administration Manager (company management) checks.');
+      if (!oversee && !(await this.head(user, r.companyId)))
+        throw new BadRequest('The Administration Manager (company management), Arms Control or the CMS head checks.');
       return this.save(user, r, { d: { ...r.d, checked: { ...st, reason: this.reason(i.reason) } } }, 'check', 'checked');
     }
     if (step === 'support') {
@@ -989,12 +1018,13 @@ export class ArmsPolicyService {
   licenceMissing(r: ArmsPolicyRec, list: readonly string[]): string[] {
     const out: string[] = [];
     if (!r.d.active) out.push('the person is not active staff');
-    if (!r.d.hr) out.push('HR eligibility');
+    if (!r.d.hr) out.push('eligibility (company head)');
     if (!r.d.records) out.push('record and drug check');
     if (!r.d.need) out.push('operational need');
     for (const k of list) if (!(r.d.docs as Record<string, string>)[k]) out.push(k);
     if (!r.d.checked) out.push('Administration Manager check');
     if (!r.d.support) out.push('company support letter approval');
+    if (!r.d.armsApproved) out.push('Arms Control or CMS head approval');
     return out;
   }
 
@@ -1025,7 +1055,8 @@ export class ArmsPolicyService {
     const r = await this.get(s(i.id, 120));
     if (!['licenceApp', 'vaultApp', 'buyPack', 'dealerApp'].includes(r.kind))
       throw new BadRequest('Follow-ups are for applications waiting on the police.');
-    if (!(await this.handles(user, r.companyId))) throw new AccessDenied('arms.handle', r.companyId ?? '(arms)');
+    if (!(r.kind === 'licenceApp' && this.licOversee(user)) && !(await this.handles(user, r.companyId)))
+      throw new AccessDenied('arms.handle', r.companyId ?? '(arms)');
     const outcome = this.reason(i.outcome, 'the outcome of the follow-up');
     return this.save(
       user,
@@ -2531,7 +2562,7 @@ export class ArmsPolicyService {
     const mine = <T extends { companyId: Id }>(xs: T[]) => xs.filter((x) => visible(x.companyId));
     const fs = mine(firearms as Firearm[]);
     const bare = (r: ArmsPolicyRec) => {
-      const restricted = r.kind === 'licenceApp' && !(ac || this.hr(user) || user.role === 'company_manager');
+      const restricted = r.kind === 'licenceApp' && !(this.licOversee(user) || this.hr(user) || user.role === 'company_manager');
       return {
         ...r,
         proof: (r.proof ?? []).map((f) => ({ ...f, data: '', link: undefined })),
@@ -2764,7 +2795,7 @@ export class ArmsPolicyService {
 
   async homeItems(user: User) {
     if (user.integration) return [];
-    if (!this.ac(user) && !(user.role === 'company_manager' || user.role === 'director' || user.role === 'supervisor')) return [];
+    if (!this.licOversee(user) && !(user.role === 'company_manager' || user.role === 'director' || user.role === 'supervisor')) return [];
     const b = await this.board(user).catch(() => null);
     if (!b || b.role === 'stores') return [];
     const items: { tone: 'warn' | 'crit' | 'info'; tag: string; title: string; detail: string; go: { view: 'arms' } }[] = [];
@@ -2808,6 +2839,21 @@ export class ArmsPolicyService {
         tag: 'Pembelian senjata',
         title: 'Susulan bulanan dengan IPD',
         detail: fu.map((x) => x.ref).join(', '),
+        go,
+      });
+    // SO-8 (12 Dec 2026): Arms Control and the CMS head approve each staff licence before the company sends it.
+    const toApprove = this.licOversee(user)
+      ? b.records.filter((r) => r.kind === 'licenceApp' && r.status === 'preparing' && !r.d.armsApproved && r.d.preparedById !== user.id)
+      : [];
+    if (toApprove.length)
+      items.push({
+        tone: 'warn',
+        tag: 'Lesen senjata',
+        title: `${toApprove.length} staff licence application(s) to approve`,
+        detail: toApprove
+          .slice(0, 3)
+          .map((r) => r.ref)
+          .join(', '),
         go,
       });
     const renew = t.licencesExpiring.filter((x) => !x.renewalOpen);

@@ -108,6 +108,15 @@ export const SCREEN_ROWS: readonly Row[] = Object.freeze([
     'OM dan pejabat syarikat.',
   ],
   [
+    'area',
+    'My area today',
+    'DPCA',
+    'Every guard and cleaning site you cover, in every company, on one board: no-shows, unfilled shifts, guard duties missed and cleaning plans, with the sites that need you first.',
+    'Setiap tapak pengawal dan pembersihan di bawah anda, dalam setiap syarikat, dalam satu papan: tidak hadir, syif kosong, tugas pengawal terlepas dan pelan pembersihan, dengan tapak yang memerlukan anda di atas.',
+    'OMs, the OGM and company offices.',
+    'OM, OGM dan pejabat syarikat.',
+  ],
+  [
     'cleaning',
     'Cleaning plans',
     'DPCA',
@@ -173,7 +182,7 @@ export const SCREEN_ROWS: readonly Row[] = Object.freeze([
   [
     'rba',
     'RBA readiness',
-    'DPCA',
+    'DPCAS',
     'Readiness for the Responsible Business Alliance code: committee, traces and ethics declarations.',
     'Kesediaan kod RBA: jawatankuasa, jejak dan akuan etika.',
     'Company offices and leaders.',
@@ -990,6 +999,7 @@ export const DEPT_LINE: Readonly<Record<string, readonly string[]>> = {
     'sites',
     'roster',
     'guardroster',
+    'area',
     'duty',
     'cleaning',
     'sitestock',

@@ -78,6 +78,7 @@ const send = (input: Record<string, unknown>) => {
     out.online = [1, 2].filter((n) => out[`o${n}`]).map((n) => ({ where: out[`o${n}`], price: out[`op${n}`] }));
     for (const n of [1, 2]) (delete out[`o${n}`], delete out[`op${n}`]);
   }
+  if (op === 'dispRequest' && typeof out.criteria === 'string') out.criteria = [out.criteria];
   if (op === 'invSubmit') {
     const line = Object.fromEntries(ITEM_KEYS.filter((k) => out[k] !== undefined && out[k] !== '').map((k) => [k, out[k]]));
     for (const k of ITEM_KEYS) delete out[k];
@@ -162,6 +163,36 @@ function RepairForm({ b }: { b: Board }) {
         { k: 'contact', l: 'No. telefon' },
         { k: 'earlierRef', l: 'Rujukan permohonan terdahulu' },
         PHOTOS,
+      ]}
+    />
+  );
+}
+
+/**
+ * AM-7 (Fauzan, 12 Dec 2026: "Yes offices need it"): the office asks Asset Management to dispose of one of its listed
+ * items. Asset Management inspects, the Asset Director approves; IT devices still go through IT.
+ */
+function DisposalAskForm({ b }: { b: Board }) {
+  const items = b.records.filter((r) => r.kind === 'invItem' && r.status === 'confirmed' && r.d.category !== 'it_device' && !r.d.itAssetId);
+  if (!items.length) return null;
+  return (
+    <F
+      title="Mohon pelupusan (ask to dispose of an item)"
+      op="dispRequest"
+      fields={[
+        {
+          k: 'itemId',
+          l: 'Barang (item on the office list)',
+          t: 'select',
+          o: items.map((r) => r.id),
+          ol: Object.fromEntries(items.map((r) => [r.id, `${r.ref} ${String(r.d.name ?? '')}`])),
+        },
+        { k: 'criteria', l: 'Sebab utama (main reason)', t: 'select', o: CRITERIA },
+        { k: 'method', l: 'Kaedah dicadangkan (proposed method)', t: 'select', o: METHODS },
+        REASON,
+        { k: 'valueNow', l: 'Nilai semasa RM (if known)', t: 'number' },
+        PHOTOS,
+        { k: 'trueTick', l: 'Maklumat ini benar (this is true)', t: 'check' },
       ]}
     />
   );
@@ -992,7 +1023,7 @@ export function OfficeRequestPanel() {
   const office = b.records.filter((r) => r.requesterId !== undefined && !b.mine.some((m) => m.id === r.id) && !waiting.includes(r));
   return (
     <section className="panel" style={{ marginBottom: 12 }}>
-      <h2>Pejabat: baiki dan beli baru (office repair, buy new, renovation)</h2>
+      <h2>Pejabat: baiki, beli baru dan lupus (office repair, buy new, renovation, disposal)</h2>
       <Help className="muted small">
         Repairs and new furniture, fittings, air-cond or renovation go to Asset Management. A new buy: Asset Management checks for a spare,
         gets 3 quotes and 2 online prices, the Asset Director recommends, the Operations Director (private) or OGM (government) approves,
@@ -1002,6 +1033,7 @@ export function OfficeRequestPanel() {
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
         <RepairForm b={b} />
         <BuyForm b={b} />
+        <DisposalAskForm b={b} />
         {b.canSend && (
           <F
             title="Kemaskini inventori pejabat"

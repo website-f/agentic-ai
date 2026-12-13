@@ -1,0 +1,26 @@
+# Secret scanning (gitleaks), run by the CI job "secret_scan" (review action 3, Fauzan 13 Dec 2026).
+# Starts from gitleaks' own rules. The allow-lists below cover only values known to be harmless:
+# synthetic test secrets, fixed file checksums and the public Entra application id.
+# Never add a real key here: remove it from the code and rotate it instead.
+title = "Prima secret scanning"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Synthetic secrets in tests, test fixtures and UAT scripts"
+paths = [
+  '''^apps/api/test/''',
+  '''^packages/core/test/fixtures/''',
+  '''^scripts/[A-Za-z0-9-]+-uat\.cjs$''',
+  '''^scripts/arisha-wording\.test\.mjs$''',
+  '''^ops/existing-admin/modules/working/''',
+]
+
+[[allowlists]]
+description = "Fixed checksums and public ids, not secrets"
+regexTarget = "line"
+regexes = [
+  '''JOB_ACCESS_FUNCTION_MD5 = ''',
+  '''ENTRA_API_CLIENT_ID=''',
+]

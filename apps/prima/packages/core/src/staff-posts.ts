@@ -1,5 +1,5 @@
 import { AccessDenied, CENTRAL_EMPLOYER_IDS, accessClosed, isActHead } from './access';
-import { ACCOUNT_TEMPLATES } from './accounts-access';
+import { ACCOUNT_TEMPLATES, leaderAccount } from './accounts-access';
 import type { AccountTemplate } from './accounts-access';
 import { sha256Hex } from './audit';
 import {
@@ -1041,6 +1041,28 @@ export function addOnRefusal(target: User, today: IsoDate): string | null {
   return null;
 }
 
+/** Who names the ACT Director: the CEO (Fauzan, 11 Dec 2026). */
+export function namesActDirector(u: User): boolean {
+  return !u.integration && !u.accessClosedFrom && u.opsTier === 'ceo' && (u.role === 'director' || u.role === 'pwvsb_officer');
+}
+
+/** Who may be named ACT Director: central office staff with access open, not a leader, a branch head or a sector head. */
+export function actDirectorCandidate(u: User, today: IsoDate): boolean {
+  return (
+    u.role === 'pwvsb_officer' &&
+    !u.integration &&
+    !accessClosed(u, today) &&
+    !leaderAccount(u) &&
+    !u.leadership &&
+    !['ceo', 'coo', 'ogm', 'ops_director', 'patrol'].includes(u.opsTier ?? '') &&
+    u.assetRole !== 'director' &&
+    !u.creditOfficer &&
+    !u.branchId &&
+    !u.corpSecretary &&
+    !u.sectorOf?.length
+  );
+}
+
 /** Whether this account's post may be set here at all (and why not). */
 export function postSettableReason(target: User, today: IsoDate): string | null {
   if (target.integration || target.role === 'guard' || target.role === 'site_device') return 'not a staff account';
@@ -1587,6 +1609,17 @@ export class StaffPostsService {
         people: rule.userIds.map((id) => ({ id, name: all.find((u) => u.id === id)?.name ?? id })),
         history: (rule.row?.history ?? []).slice(-10).reverse(),
         canTune: rule.installed && tunesPostSetters(me) && !accessClosed(me, today),
+        /** The ACT Director now, who tunes this list; the CEO names them (Fauzan, 11 Dec 2026). */
+        actDirector:
+          all
+            .filter((u) => u.actRole === 'lead' && u.role === 'pwvsb_officer' && !accessClosed(u, today))
+            .map((u) => ({ id: u.id, name: u.name }))[0] ?? null,
+        canNameAct: namesActDirector(me) && !accessClosed(me, today),
+        actCandidates: namesActDirector(me)
+          ? users
+              .filter((u) => u.id !== me.id && u.actRole !== 'lead' && actDirectorCandidate(u, today))
+              .map((u) => ({ id: u.id, name: u.name, title: u.title }))
+          : [],
         /** Central office staff the ACT Director may name (not leaders, not themselves). */
         candidates:
           rule.installed && tunesPostSetters(me)
@@ -1799,7 +1832,7 @@ export class StaffPostsService {
       const today = this.today();
       const me = await tx.get('users', user.id);
       if (!me || !tunesPostSetters(me) || accessClosed(me, today))
-        throw new AccessDenied('hr.monitor', '(the ACT Director chooses who sets staff posts)');
+        throw new AccessDenied('hr.monitor', '(the ACT Director or the CEO chooses who sets staff posts)');
       for (const id of ids) {
         const u = await tx.get('users', id);
         if (!u) throw new NotFound('Staff member');
@@ -1829,6 +1862,81 @@ export class StaffPostsService {
         await tx.update('postSetters', row.id, patch);
       } else await tx.insert('postSetters', row);
       return row;
+    });
+  }
+
+  /**
+   * The CEO names the ACT Director (Fauzan, 11 Dec 2026, after the ACT Director's own account could not see the switch for
+   * who sets posts: no screen gave a real account the ACT Director post). One holder: a new one ends the old holder's
+   * ACT Director role (they stay in the ACT department). Central office staff only, never the CEO's own account or another
+   * leader, always with a reason. In the database it goes through prima.set_act_director (module act-director-v1).
+   */
+  async setActDirector(user: User, input: Record<string, unknown>) {
+    if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
+    const reason = tidy(input.reason);
+    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
+      throw new BadRequest('Give the reason (3 to 300 characters).');
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('postChanges', 'posts');
+      const today = this.today();
+      const me = await tx.get('users', user.id);
+      if (!me || !namesActDirector(me) || accessClosed(me, today)) throw new AccessDenied('hr.monitor', '(the CEO names the ACT Director)');
+      const target = await tx.get('users', String(input.userId ?? ''));
+      if (!target) throw new NotFound('Staff member');
+      if (target.id === me.id) throw new BadRequest('You do not name yourself.');
+      if (!actDirectorCandidate(target, today))
+        throw new BadRequest(`${target.name} is not central office staff who can be named ACT Director.`);
+      if (target.actRole === 'lead') throw new BadRequest(`${target.name} is already the ACT Director.`);
+      const at = this.clock();
+      const id = `post-${sha256Hex(`${target.id}|act_director|${at}|${me.id}`).slice(0, 16)}`;
+      const rec = (u: User) => u as unknown as Record<string, unknown>;
+      let change: PostChange;
+      let ended: string[] = [];
+      if (tx.setActDirector) {
+        const r = await tx.setActDirector({ id, userId: target.id, reason });
+        change = r.change;
+        ended = r.ended;
+      } else {
+        for (const u of await tx.list('users', {}))
+          if (u.id !== target.id && u.actRole === 'lead') {
+            await tx.update('users', u.id, { actRole: undefined } as Partial<User>);
+            ended.push(u.name);
+          }
+        const before = Object.fromEntries(
+          [...POST_FIELDS, ...POST_DETAIL_FIELDS].filter((f) => rec(target)[f] !== undefined).map((f) => [f, rec(target)[f]]),
+        );
+        const patch = Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS].map((f) => [f, undefined])) as Record<string, unknown>;
+        Object.assign(patch, { role: 'pwvsb_officer', department: 'audit', actRole: 'lead', title: 'ACT Director' });
+        await tx.update('users', target.id, patch as Partial<User>);
+        change = {
+          id,
+          userId: target.id,
+          name: target.name,
+          before: { fields: before, title: target.title },
+          post: 'act_director',
+          title: 'ACT Director',
+          detail: {} as PostDetail,
+          reason,
+          by: me.name,
+          byId: me.id,
+          at,
+          endedGrants: [],
+        };
+        await tx.insert('postChanges', change);
+      }
+      await tx.audit({
+        at,
+        actor: me.name,
+        companyId: null,
+        action: 'org.post_set',
+        entity: 'hr.monitor',
+        entityId: id,
+        summary: `${target.name}: named ACT Director${ended.length ? ` (ended for ${ended.join(', ')})` : ''}. Reason: ${reason}`.slice(
+          0,
+          900,
+        ),
+      });
+      return { id, post: 'act_director', title: 'ACT Director', ended };
     });
   }
 

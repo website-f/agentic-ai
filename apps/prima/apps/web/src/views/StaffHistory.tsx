@@ -22,6 +22,7 @@ const ROLE: Record<string, string> = {
   supervisor: 'Officer',
   patrol_officer: 'Patrolling officer',
   office: 'Office staff',
+  cleaner: 'Cleaner',
 };
 const ENDED: Record<string, string> = {
   resigned: 'Resigned',

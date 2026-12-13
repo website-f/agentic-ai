@@ -37,4 +37,20 @@ describe('IT sees guard names and staff numbers only (audit fix 5)', () => {
     await expect(svc.guardNames(await svc.user('u-cm-sasa'), 'co-sasa')).rejects.toThrow(/Not allowed/);
     await expect(svc.guardNames(await svc.user('u-proc-store1'), companyId)).rejects.toThrow(/Not allowed/);
   });
+
+  it('with no company chosen IT searches every group company, names, staff numbers and company only (fix F4, 12 Dec 2026)', async () => {
+    const ds = generateDataset({ today: TODAY, now: NOW });
+    const svc = new PrimaService(new MemoryStore(ds), () => NOW);
+    const it = await svc.user('u-it-ex1');
+    const rows = await svc.guardNames(it, '*');
+    const guards = ds.people.filter((p) => p.role !== 'office' && p.status !== 'left');
+    expect(rows.length).toBe(Math.min(guards.length, 500));
+    expect(new Set(guards.map((g) => g.companyId)).size).toBeGreaterThan(1);
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['company', 'id', 'name', 'staffNo']);
+    const one = rows[0];
+    expect((await svc.guardNames(it, '', one.staffNo)).map((r) => r.id)).toContain(one.id);
+    // Still never a person's record, and only IT uses the list.
+    await expect(svc.personDetail(it, one.id)).rejects.toThrow(/Not allowed/);
+    await expect(svc.guardNames(await svc.user('u-cm-sasa'), '*')).rejects.toThrow(/Not allowed/);
+  });
 });

@@ -90,6 +90,8 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   postSectors: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
   postPlans: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
   postSetters: 'Choosing who sets staff posts is not switched on yet. Ask IT (module post-setters-v1, after staff-posts-hr-admin-v1).',
+  extraPosts: 'Extra posts are not switched on yet. Ask IT (module extra-posts-v1, after accounts-access-v1).',
+  extraPostRule: 'Extra posts are not switched on yet. Ask IT (module extra-posts-v1, after accounts-access-v1).',
   postCustoms: 'Adding posts is not switched on yet. Ask IT (module custom-posts-v1, after staff-posts-v1).',
   coachSigns: 'Train my team is not switched on yet. Ask IT (module team-training-v1).',
   leadTracks: 'Train my team is not switched on yet. Ask IT (module team-training-v1).',
@@ -158,6 +160,8 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   mandatoryLeave: 'Mandatory leave is not switched on yet. Ask IT (module five-gaps-v1).',
   warrantyClaims: 'Equipment warranty claims are not switched on yet. Ask IT (module warranty-claims-v1).',
   companyPapers: 'The company paper library is not switched on yet. Ask IT (module company-papers-v1).',
+  salesTargets: 'Sales targets are not switched on yet. Ask IT (module sales-targets-v1).',
+  recordNotes: 'Notes to colleagues on records are not switched on yet. Ask IT (module record-notes-v1).',
   autoReports: 'Monthly reports made by Prima are not switched on yet. Ask IT (module auto-reports-v1).',
   autoReportLayouts: 'Monthly reports made by Prima are not switched on yet. Ask IT (module auto-reports-v1).',
   fleetRecords: 'Accidents, summonses and driver licences are not switched on yet. Ask IT (module fleet-records-v1).',
@@ -460,6 +464,8 @@ export const TABLE: Record<TableName, string> = {
   postPlans: 'prima.post_plans',
   postCustoms: 'prima.post_customs',
   postSetters: 'prima.post_setters',
+  extraPosts: 'prima.extra_posts',
+  extraPostRule: 'prima.extra_post_rule',
   coachSigns: 'prima.coach_signs',
   leadTracks: 'prima.lead_tracks',
   postHandovers: 'prima.post_handovers',
@@ -538,6 +544,8 @@ export const TABLE: Record<TableName, string> = {
   mandatoryLeave: 'prima.mandatory_leave',
   warrantyClaims: 'prima.warranty_claims',
   companyPapers: 'prima.company_papers',
+  salesTargets: 'prima.sales_targets',
+  recordNotes: 'prima.record_notes',
   autoReports: 'prima.auto_reports',
   autoReportLayouts: 'prima.auto_report_layouts',
   fleetRecords: 'prima.fleet_records',
@@ -810,6 +818,8 @@ const HAS_COMPANY_COLUMN = new Set<TableName>([
   'mandatoryLeave',
   'warrantyClaims',
   'companyPapers',
+  'salesTargets',
+  'recordNotes',
   'autoReports',
   'fleetRecords',
   'siteCoverage',
@@ -949,6 +959,22 @@ export class PgStore implements Store {
       id: String(r.id),
       name: String(r.name),
     }));
+  }
+
+  private itGuardNamesFn: Promise<boolean> | null = null;
+  /** Guard names and staff numbers across the group for an IT account (db/modules/it-guard-names-v1.sql), or null before it is installed. */
+  async itGuardNames(q: string): Promise<{ id: string; name: string; staffNo: string; companyId: string }[] | null> {
+    const ok = await (this.itGuardNamesFn ??= (async () =>
+      (await this.client.query("SELECT to_regprocedure('prima.it_guard_names(text)') IS NOT NULL AS ok")).rows[0].ok === true)());
+    if (!ok) return null;
+    return (await this.client.query('SELECT id, name, staff_no, company_id FROM prima.it_guard_names($1)', [q.slice(0, 100)])).rows.map(
+      (r) => ({
+        id: String(r.id),
+        name: String(r.name ?? ''),
+        staffNo: String(r.staff_no ?? ''),
+        companyId: String(r.company_id),
+      }),
+    );
   }
 
   private actTimingsFn: Promise<boolean> | null = null;
@@ -1710,6 +1736,29 @@ export class PgStore implements Store {
       throw new BadRequest('Taking someone out of a post is not switched on yet. Ask IT (module office-staff-posts-clear-v1).');
     const res = await this.client.query('SELECT prima.clear_staff_post($1, $2, $3) AS r', [input.id, input.userId, input.reason]);
     return res.rows[0].r;
+  }
+
+  /** One person, more than one post: every write through prima.extra_post_* (module extra-posts-v1), which checks it all again. */
+  async extraPost(op: 'ask' | 'decide' | 'rule', i: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const q =
+      op === 'ask'
+        ? this.client.query('SELECT prima.extra_post_ask($1, $2, $3, $4) AS r', [i.id, i.userId, i.sameAsId, i.reason])
+        : op === 'decide'
+          ? this.client.query('SELECT prima.extra_post_decide($1, $2, $3) AS r', [i.id, i.ok, i.comment])
+          : this.client.query('SELECT prima.extra_post_set_rule($1, $2) AS r', [i.on, i.reason]);
+    return (await q).rows[0].r;
+  }
+
+  /** The CEO names the ACT Director through prima.set_act_director, which checks every rule again (module act-director-v1). */
+  async setActDirector(input: { id: Id; userId: Id; reason: string }): Promise<{ change: PostChange; ended: string[] }> {
+    try {
+      const res = await this.client.query('SELECT prima.set_act_director($1, $2, $3) AS r', [input.id, input.userId, input.reason]);
+      return res.rows[0].r;
+    } catch (e) {
+      if ((e as { code?: string }).code === '42883')
+        throw new BadRequest('Naming the ACT Director is not switched on yet. Ask IT (module act-director-v1).');
+      throw e;
+    }
   }
 
   /** Offboarding goes through prima.close_access: the API holds no other right to change accounts or grants. */

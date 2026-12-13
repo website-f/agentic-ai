@@ -1,0 +1,8 @@
+Restore drill 202612130428
+Source: psql-prima-staging-sea  Point in time: 2026-12-13T03:30:00Z  Temporary server: psql-prima-staging-sea-drill-202612130428  Zone: same as source  Size: Standard_D2s_v3
+State after restore: Ready (432s)
+Database appdb present.
+RESULT: RESTORED. Record who ran it and commit ops/restore-drills/202612130428.log.
+Temporary server psql-prima-staging-sea-drill-202612130428 deleted.
+Run by: Claude on Fauzan's Mac mini through Remote Control, with Fauzan's go (13 Dec 2026, "Yes, start all four"),
+main e917628, DRILL_SKU=Standard_D2s_v3 DRILL_TIER=GeneralPurpose. Afterwards only psql-prima-staging-sea (Ready) was left.

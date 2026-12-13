@@ -13,6 +13,7 @@ import { AuthGuard, entraSetup, issueToken, resetEntraSetup, verifiedEntraAssert
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
 import { applyOfficeViewAs, readOnlyRequest, resetViewAsAudit, viewAsConfig, viewAsOf, viewAsScope } from '../src/view-as';
+import { linkEntra } from '../src/entra-link';
 import { ViewAsController } from '../src/view-as.controller';
 import { createApp } from '../src/main';
 
@@ -67,6 +68,7 @@ describe('Staging View as (PostgreSQL)', () => {
     'VIEW_AS_VIEWERS',
     'PRIMA_STAGE',
     'PRIMA_ROLLOUTS',
+    'SHARED_SIGN_IN_OIDS',
   ];
   const saved = new Map<string, string | undefined>();
   const sql = async (q: string, p: unknown[] = []) => {
@@ -348,6 +350,32 @@ describe('Staging View as (PostgreSQL)', () => {
       delete process.env.VIEW_AS;
       process.env.VIEW_AS_VIEWERS = VIEWER_OID;
       await inScope(async () => assert.rejects(new AuthGuard(db).canActivate(ctx(post(null))), /more than one staff record/));
+      // Live too (Fauzan, 12 Dec 2026): the owner's SHARED_SIGN_IN_OIDS list lets the same person hold both posts on any
+      // stage, with no View as: the status shows only the posts and the one in use.
+      process.env.PRIMA_STAGE = 'production';
+      process.env.SHARED_SIGN_IN_OIDS = `not-a-guid, ${VIEWER_OID.toUpperCase()}`;
+      await inScope(async () => {
+        const c = post(SECOND, 'POST');
+        assert.equal(await new AuthGuard(db).canActivate(ctx(c)), true);
+        assert.equal(c.userId, SECOND);
+        assert.equal(readOnlyRequest(), false);
+        const st = (await new ViewAsController(db).status(c)) as { allowed: boolean; postId?: string; posts: { id: string }[] };
+        assert.equal(st.allowed, false);
+        assert.equal(st.postId, SECOND);
+        assert.deepEqual(
+          st.posts.map((p) => p.id),
+          [SECOND, VIEWER],
+        );
+      });
+      await inScope(async () => assert.rejects(new AuthGuard(db).canActivate(ctx(post(TARGET))), /Choose one of your own posts/));
+      // At most three posts: a fourth link is refused at sign-in.
+      await sql(`UPDATE prima.users SET data = jsonb_set(data, '{entraOid}', to_jsonb($1::text)) WHERE id IN ('u-it-ex2','u-it-ex3')`, [
+        VIEWER_OID,
+      ]);
+      await inScope(async () => assert.rejects(new AuthGuard(db).canActivate(ctx(post(null))), /Choose one of your own posts/));
+      await sql(`UPDATE prima.users SET data = data - 'entraOid' WHERE id IN ('u-it-ex2','u-it-ex3')`);
+      delete process.env.SHARED_SIGN_IN_OIDS;
+      await inScope(async () => assert.rejects(new AuthGuard(db).canActivate(ctx(post(null))), /more than one staff record/));
     } finally {
       await sql(`UPDATE prima.users SET data = data - 'entraOid' WHERE id = $1`, [SECOND]);
     }
@@ -403,6 +431,24 @@ describe('Staging View as (PostgreSQL)', () => {
       assert.equal(lines.length, 1);
     } finally {
       await sql(`DELETE FROM prima.users WHERE id IN ($1, $2)`, [dev.id, admin.id]);
+    }
+  });
+
+  it('the IT link tool adds a second post only for an account on the owner list, at most three', async () => {
+    const SHARED_OID = 'abababab-cdcd-efef-0101-232323232323';
+    const c = await db.pool.connect();
+    try {
+      await linkEntra(c, 'u-it-ex2', SHARED_OID, 'Synthetic IT');
+      await assert.rejects(linkEntra(c, 'u-it-ex3', SHARED_OID, 'Synthetic IT'), /already linked to u-it-ex2/);
+      process.env.SHARED_SIGN_IN_OIDS = SHARED_OID;
+      assert.match(await linkEntra(c, 'u-it-ex3', SHARED_OID, 'Synthetic IT'), /another post of the same person \(also u-it-ex2\)/);
+      await linkEntra(c, 'u-it-ex4', SHARED_OID, 'Synthetic IT');
+      await assert.rejects(linkEntra(c, 'u-it-ex1', SHARED_OID, 'Synthetic IT'), /already holds 3 posts/);
+    } finally {
+      delete process.env.SHARED_SIGN_IN_OIDS;
+      for (const id of ['u-it-ex2', 'u-it-ex3', 'u-it-ex4'])
+        await sql(`UPDATE prima.users SET data = data - 'entraOid' WHERE id = $1`, [id]);
+      c.release();
     }
   });
 });

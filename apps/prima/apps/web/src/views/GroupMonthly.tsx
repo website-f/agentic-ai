@@ -135,10 +135,12 @@ const TEMPLATE_BM: Record<string, string> = { company_manager: 'Pengurus syarika
 export function GroupMonthlyPanel({ people = [] }: { people?: PickPerson[] }) {
   const [tab, setTab] = useState<'board' | 'report' | 'audit' | 'duties' | 'registers'>('board');
   const [period, setPeriod] = useState(lastMonth());
-  const [scope, setScope] = useState('');
+  const me = useApp()?.me;
+  // A company office starts on its own company's report (workflow check, 12 Dec 2026).
+  const office = !!me && (me.user.role === 'company_manager' || me.user.role === 'admin_exec') && me.user.companyIds.length === 1;
+  const [scope, setScope] = useState(office && me ? `co:${me.user.companyIds[0]}` : '');
   // P105: the company or unit is picked by name from the board's list (it was typed as "co:co-sasa" / "dept:it").
   const board = useLoad(() => send('board')({ period }) as Promise<Board>, [period]);
-  const me = useApp()?.me;
   // Without the group board (a company or unit person), their own companies and unit are the choices.
   const own = [
     ...(me?.companies ?? []).map((c) => ({ scope: `co:${c.id}`, name: c.name })),

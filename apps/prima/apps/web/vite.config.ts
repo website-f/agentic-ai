@@ -146,16 +146,21 @@ export default defineConfig(
       // work done on loading, which made the bundler keep the whole server-side business code in the phone app although
       // the app never runs it (whole-app review: 9.6 MB down to 1.5 MB for the first download, 23 Nov 2026).
       esbuild: { supported: { 'class-static-field': true } },
+      // The server build has two start pages: index.html (the office app) and guard.html (only the guard screens, opened
+      // by the guard phone app; review action 5, 13 Dec 2026). The test version stays one file.
+      // P122 (speed): React and the translations are their own files, so after an update a returning person downloads
+      // only what changed.
       build: {
         outDir: mode === 'demo' ? 'dist-demo' : 'dist',
         chunkSizeWarningLimit: 2000,
-        // P122 (speed): the parts that rarely change (React and the translations) are their own files, so after an
-        // update a returning person downloads only what changed, not the whole app again. (Icons stay with the screens that use
-        // them: one icons file would carry every screen's icons.)
         rollupOptions:
           mode === 'demo'
             ? {}
             : {
+                input: {
+                  main: fileURLToPath(new URL('index.html', import.meta.url)),
+                  guard: fileURLToPath(new URL('guard.html', import.meta.url)),
+                },
                 output: {
                   manualChunks(id: string) {
                     const p = id.replace(/\\/g, '/');

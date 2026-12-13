@@ -240,11 +240,20 @@ export class GroupMonthService {
       !u.integration && (u.opsTier === 'ceo' || u.leadership === 'finance_director' || this.audit(u) || (!!co && this.director(u, co)))
     );
   }
-  /** Attendees see the roll-up (who has sent) though not every company's detail. */
+  /**
+   * Attendees see the roll-up (who has sent) though not every company's detail. The company admin executives prepare their
+   * company's report from it, so they see it too (workflow check, 12 Dec 2026: the tab refused them).
+   */
   private seesBoard(u: User) {
     return (
       !u.integration &&
-      (this.wide(u) || this.hr(u) || this.audit(u) || u.role === 'company_manager' || u.role === 'pwvsb_officer' || u.role === 'director')
+      (this.wide(u) ||
+        this.hr(u) ||
+        this.audit(u) ||
+        u.role === 'company_manager' ||
+        u.role === 'admin_exec' ||
+        u.role === 'pwvsb_officer' ||
+        u.role === 'director')
     );
   }
 

@@ -288,6 +288,17 @@ export function resetEntraSetup(): void {
   entra = undefined;
 }
 
+/** Whether IT or HR linked an extra post to this Microsoft account in the app (false before module extra-posts-v1). */
+async function linkedInApp(db: Db, oid: string): Promise<boolean> {
+  try {
+    const r = await db.pool.query(`SELECT prima.extra_post_shared($1) AS ok`, [oid]);
+    return r.rows[0]?.ok === true;
+  } catch (e) {
+    if ((e as { code?: string }).code === '42883') return false;
+    throw e;
+  }
+}
+
 /**
  * The Prima staff record a verified Microsoft account is linked to. Linking is by object ID only (User.entraOid,
  * recorded by IT); an unlinked account, a system feed or someone outside the pilot is refused.
@@ -296,7 +307,10 @@ export async function userForEntra(db: Db, who: EntraIdentity, req?: Request): P
   const res = await db.pool.query(`SELECT data FROM prima.users WHERE lower(data->>'entraOid') = $1`, [who.oid]);
   if (res.rowCount === 0)
     throw new ForbiddenException(`This Microsoft account is not linked to a Prima staff record yet. Ask IT to link account ID ${who.oid}.`);
-  // Staging post switch (posts.ts): only a View as account on staging may hold several posts; anyone else is refused.
+  // Post switch (posts.ts): a View as account on staging, or one the owner lists in SHARED_SIGN_IN_OIDS, may hold several
+  // posts (at most MAX_POSTS), and so may one IT or HR linked in Accounts and access (module extra-posts-v1); anyone
+  // else is refused.
+  const extra = res.rowCount! > 1 && (await linkedInApp(db, who.oid));
   const user =
     res.rowCount === 1
       ? (res.rows[0].data as User)
@@ -304,10 +318,11 @@ export async function userForEntra(db: Db, who: EntraIdentity, req?: Request): P
           req,
           res.rows.map((r) => r.data as User),
           who.oid,
+          extra,
         );
   if (!user)
     throw new ForbiddenException(
-      req && manyPostsAllowed(who.oid)
+      req && manyPostsAllowed(who.oid, extra)
         ? 'Choose one of your own posts.'
         : 'This Microsoft account is linked to more than one staff record. IT must fix the link before you can sign in.',
     );

@@ -5,6 +5,7 @@
 import { fromMs, type User } from '@prima/core';
 import { Pool, type PoolClient } from 'pg';
 import { PgStore } from './pg-store';
+import { MAX_POSTS, sharedSignIns } from './posts';
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -20,13 +21,20 @@ export async function linkEntra(client: PoolClient, userId: string, oid: string 
     if (user.integration) throw new Error('A system feed cannot be linked to a Microsoft account.');
     if (id) {
       const taken = await client.query(`SELECT id FROM prima.users WHERE lower(data->>'entraOid') = $1 AND id <> $2`, [id, userId]);
-      if (taken.rowCount) throw new Error(`That Microsoft account is already linked to ${taken.rows[0].id}. Unlink it there first.`);
+      // One person holding more than one post (Fauzan, 12 Dec 2026): allowed only for an account the owner lists in
+      // SHARED_SIGN_IN_OIDS, up to MAX_POSTS posts (posts.ts). Everyone else: one Microsoft account, one Prima record.
+      if (taken.rowCount && !sharedSignIns().has(id))
+        throw new Error(`That Microsoft account is already linked to ${taken.rows[0].id}. Unlink it there first.`);
+      if ((taken.rowCount ?? 0) >= MAX_POSTS) throw new Error(`That Microsoft account already holds ${MAX_POSTS} posts, the most allowed.`);
       await client.query(`UPDATE prima.users SET data = jsonb_set(data, '{entraOid}', to_jsonb($2::text)) WHERE id = $1`, [userId, id]);
     } else {
       await client.query(`UPDATE prima.users SET data = data - 'entraOid' WHERE id = $1`, [userId]);
     }
+    const others = id
+      ? (await client.query(`SELECT id FROM prima.users WHERE lower(data->>'entraOid') = $1 AND id <> $2`, [id, userId])).rows
+      : [];
     const summary = id
-      ? `${user.name} linked to Microsoft account ${id}${user.entraOid ? ` (was ${user.entraOid})` : ''}`
+      ? `${user.name} linked to Microsoft account ${id}${user.entraOid ? ` (was ${user.entraOid})` : ''}${others.length ? ` as another post of the same person (also ${others.map((r) => r.id).join(', ')})` : ''}`
       : `${user.name} unlinked from Microsoft account ${user.entraOid ?? '(none)'}`;
     await new PgStore(client).audit({
       at: fromMs(now),

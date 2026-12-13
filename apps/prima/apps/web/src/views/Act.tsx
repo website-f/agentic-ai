@@ -85,7 +85,7 @@ const STATUS: Record<FindingRow['finding']['status'], string> = {
   closed: 'Closed',
 };
 const SOURCE = { monitor: 'Compliance monitor', workflow_audit: 'Workflow audit', speak_up: 'Speak up', manual: 'Other' } as const;
-const ROLE = { lead: 'Director', manager: 'ACT Manager', auditor: 'Auditor', enforcement: 'Enforcement officer' } as const;
+const ROLE = { lead: 'Director', manager: 'Manager', auditor: 'Auditor', enforcement: 'Enforcement officer' } as const;
 const FOLLOW = { overdue: 'Past the due date', reopened: 'Fix failed the check', no_plan: 'No plan from the owner yet' } as const;
 const METHOD = { call: 'Phone call', message: 'Message', email: 'Email', visit: 'Visit', meeting: 'Meeting', memo: 'Memo' } as const;
 const toneOf = (t: string) => (t === 'crit' ? 'crit' : t === 'warn' ? 'warn' : undefined);

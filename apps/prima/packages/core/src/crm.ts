@@ -133,3 +133,37 @@ export function renewalDeclined(a: Pick<ClientAccount, 'contractEndsOn' | 'renew
 export function clientKey(name: string): string {
   return name.toLowerCase().replace(/\(mock\)|sdn\.? bhd\.?|berhad|bhd|[^a-z0-9]/g, '');
 }
+
+/** How likely the group is to lose a client, from the issues Prima already finds (rule CRM-RISK, proposed). */
+export interface ClientRisk {
+  score: number;
+  level: 'high' | 'watch' | 'none';
+  /** The contract ends within the window, or a renewal is open: the score was doubled. */
+  nearEnd: boolean;
+  /** The top issues behind the score, red first. */
+  reasons: string[];
+}
+
+/**
+ * Clients at risk (12 Dec 2026). Only clients still being served are scored; offboarding and ended clients are already
+ * lost. Unknown issues count nothing (they are shown on the client, never scored as fine or as bad).
+ */
+export function clientRisk(
+  input: {
+    stage: CrmStage;
+    contractEndsOn: IsoDate | null;
+    renewalOpen: boolean;
+    issues: { tone: 'crit' | 'warn' | 'unknown' | 'info' | 'ok'; what: string }[];
+  },
+  today: IsoDate,
+): ClientRisk {
+  const r = RULES.crmRisk.value;
+  if (input.stage === 'offboarding' || input.stage === 'ended') return { score: 0, level: 'none', nearEnd: false, reasons: [] };
+  const crit = input.issues.filter((i) => i.tone === 'crit');
+  const warn = input.issues.filter((i) => i.tone === 'warn');
+  const base = crit.length * r.critWeight + warn.length * r.warnWeight;
+  const nearEnd = input.renewalOpen || (!!input.contractEndsOn && daysBetween(today, input.contractEndsOn) <= r.nearEndDays);
+  const score = nearEnd ? base * 2 : base;
+  const level = score >= r.highScore ? 'high' : score >= r.watchScore ? 'watch' : 'none';
+  return { score, level, nearEnd, reasons: [...crit, ...warn].slice(0, 3).map((i) => i.what) };
+}

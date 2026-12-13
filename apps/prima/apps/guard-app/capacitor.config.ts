@@ -6,7 +6,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 const config: CapacitorConfig = {
   appId: 'com.primaplatinumtech.guard',
   appName: 'Prima Guard',
-  webDir: '../web/dist',
+  webDir: 'www',
   // Android serves the app from https://localhost and iOS from capacitor://localhost: both go in the API's
   // WEB_ORIGIN list, or the server refuses the app's calls.
   server: { androidScheme: 'https' },

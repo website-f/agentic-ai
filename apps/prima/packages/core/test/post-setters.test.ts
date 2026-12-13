@@ -102,4 +102,28 @@ describe('Who sets staff posts', () => {
       .map((k) => k.trim().replace(/'/g, ''));
     expect(keys).toEqual(MONEY_POSTS);
   });
+
+  it('the CEO also tunes it, and names the ACT Director with a reason; the old holder loses the role', async () => {
+    const { svc } = setup();
+    const ceo = await svc.user('u-fauzan');
+    expect(tunesPostSetters(ceo)).toBe(true);
+    const m = await svc.posts.map(ceo);
+    expect(m.setters.canTune).toBe(true);
+    expect(m.setters.canNameAct).toBe(true);
+    expect(m.setters.actDirector?.id).toBe('u-audit');
+    expect(m.setters.actCandidates.some((p) => p.id === 'u-pwvsb-hr')).toBe(true);
+    expect(m.setters.actCandidates.some((p) => ['u-cos', 'u-audit', 'u-fauzan'].includes(p.id))).toBe(false);
+    for (const id of ['u-audit', 'u-cos', 'u-pwvsb-hr'])
+      await expect(svc.posts.setActDirector(await svc.user(id), { userId: 'u-it-ex2', reason: 'Synthetic' })).rejects.toThrow(/CEO names/);
+    await expect(svc.posts.setActDirector(ceo, { userId: 'u-it-ex2' })).rejects.toThrow(/reason/);
+    await expect(svc.posts.setActDirector(ceo, { userId: 'u-cos', reason: 'Synthetic' })).rejects.toThrow(/not central office staff/);
+    await expect(svc.posts.setActDirector(ceo, { userId: 'u-audit', reason: 'Synthetic' })).rejects.toThrow(/already the ACT Director/);
+    const r = await svc.posts.setActDirector(ceo, { userId: 'u-it-ex2', reason: 'Synthetic: new ACT head' });
+    expect(r).toMatchObject({ post: 'act_director', ended: [expect.any(String)] });
+    const now = await svc.user('u-it-ex2');
+    expect(now).toMatchObject({ role: 'pwvsb_officer', department: 'audit', actRole: 'lead', title: 'ACT Director' });
+    expect(now.itRole).toBeUndefined();
+    expect(tunesPostSetters(now)).toBe(true);
+    expect((await svc.user('u-audit')).actRole).toBeUndefined();
+  });
 });

@@ -72,6 +72,7 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   roster: s('operations'),
   guardroster: s('operations'),
   duty: s('operations'),
+  area: s('operations', { readOnly: "My area today only shows the day. Key in on each site's guard plan or cleaning plan." }),
   cleaning: s('operations'),
   sitestock: s('operations', { imports: ['siteKitItem'] }),
   // P177b: guards' training records load here too (the company head keeps them), not only on HR.

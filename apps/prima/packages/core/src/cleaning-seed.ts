@@ -21,6 +21,12 @@ export function seedCleaning(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
   const selangor = new Set(ds.branches.filter((b) => b.companyId === 'co-arsh' && b.state === 'Selangor').map((b) => b.id));
   const sites = ds.sites.filter((s) => s.companyId === 'co-arsh' && s.sector === 'government' && selangor.has(s.branchId)).slice(0, 2);
   if (!om || !sites.length) return;
+  // These sites have guards and cleaners; one more is marked for cleaning with no set-up yet (Fauzan, 12 Dec 2026).
+  const more = ds.sites.filter((s) => s.companyId === 'co-arsh' && selangor.has(s.branchId) && !sites.includes(s)).slice(0, 1);
+  for (const s of [...sites, ...more]) {
+    s.services = ['security', 'cleaning'];
+    s.servicesNote = 'Demo: guarding and cleaning in one contract';
+  }
   const names = [
     ['Rohani binti Kassim', 'Siti Aminah binti Yusof', 'Kumari a/p Muniandy', 'Noraini binti Hassan', 'Lim Siew Peng', 'Fatimah binti Ali'],
     ['Zainab binti Omar', 'Mohd Rizal bin Ahmad', 'Saraswathy a/p Raju', 'Halimah binti Ismail'],
@@ -39,13 +45,33 @@ export function seedCleaning(ds: Dataset, today: IsoDate, now: IsoDateTime): voi
       pin: { x: 12 + ((i * 23) % 76), y: 14 + ((i * 37) % 70) },
     }));
     const crewNames = names[k];
-    const crew = crewNames.map((name, i) => ({
-      id: `w${i + 1}`,
-      name: `${name} (test)`,
-      role: (i === 0 ? 'supervisor' : 'cleaner') as 'supervisor' | 'cleaner',
-      session: (two && i >= Math.round(crewNames.length * 0.6) ? 2 : 1) as 1 | 2,
-      personId: null,
-    }));
+    // Cleaners are kept in the same records as guards (Fauzan, 12 Dec 2026): each crew member is a person with role cleaner.
+    const crew = crewNames.map((name, i) => {
+      const personId = `p-clean-${site.id}-${i + 1}`;
+      if (!ds.people.some((p) => p.id === personId))
+        ds.people.push({
+          id: personId,
+          companyId: site.companyId,
+          branchId: site.branchId,
+          staffNo: `CLN-${site.code}-${i + 1}`,
+          name: `${name} (test)`,
+          nationality: 'MY',
+          idMasked: '',
+          dob: '1985-03-01',
+          phone: '',
+          role: 'cleaner',
+          status: 'active',
+          hiredOn: '2025-01-02',
+          faceEnrolledOn: null,
+        });
+      return {
+        id: `w${i + 1}`,
+        name: `${name} (test)`,
+        role: (i === 0 ? 'supervisor' : 'cleaner') as 'supervisor' | 'cleaner',
+        session: (two && i >= Math.round(crewNames.length * 0.6) ? 2 : 1) as 1 | 2,
+        personId,
+      };
+    });
     const stock = kpmSchoolStock();
     const perDay: Record<string, number> = {
       'floor-cleaner': two ? 1.5 : 0.8,

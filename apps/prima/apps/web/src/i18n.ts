@@ -9,7 +9,9 @@ import { createContext, useContext } from 'react';
  * mixed form from the table below; anything not in the table (names, titles typed by people, record numbers) stays as
  * typed. Each entry is [English, Bahasa Melayu, mix]; a mix of null means the same as Bahasa Melayu, '=' keeps English.
  */
-export type Lang = 'en' | 'ms' | 'mix';
+import type { Lang } from './lang-saved';
+export type { Lang } from './lang-saved';
+export { savedLang } from './lang-saved';
 export const LANGS: { id: Lang; label: string; short: string }[] = [
   { id: 'ms', label: 'Bahasa Melayu', short: 'BM' },
   { id: 'mix', label: 'BM + English', short: 'BM+EN' },
@@ -18,19 +20,6 @@ export const LANGS: { id: Lang; label: string; short: string }[] = [
 export const LangCtx = createContext<{ lang: Lang; setLang: (l: Lang) => void }>({ lang: 'ms', setLang: () => {} });
 export const useLang = () => useContext(LangCtx);
 
-export function savedLang(): Lang {
-  try {
-    const v = localStorage.getItem('prima.lang');
-    if (v === 'en' || v === 'ms' || v === 'mix') return v;
-    // P97: opened from the Agentic Office (same site): the office's language until Prima's own is picked.
-    const office = localStorage.getItem('agentic.lang');
-    if (office === 'en' || office === 'ms') return office;
-  } catch {
-    /* private window: use the default */
-  }
-  // Default full Bahasa Melayu; each person may still choose BM + English or English (Fauzan, 5 Nov 2026).
-  return 'ms';
-}
 export function saveLang(l: Lang) {
   try {
     localStorage.setItem('prima.lang', l);
@@ -8024,6 +8013,7 @@ const ROWS: Row[] = [
     'Siapa hadir, siapa lewat dan siapa tidak hadir.',
     'Siapa datang, siapa lewat dan siapa absent.',
   ],
+  ['Guard and cleaning sites in your area on one board for today.', 'Tapak pengawal dan pembersihan di kawasan anda pada satu papan untuk hari ini.', null],
   [
     'Cleaning plans and checks for each site.',
     'Pelan dan semakan pembersihan untuk setiap tapak.',
@@ -9652,6 +9642,12 @@ const ROWS: Row[] = [
   ['Renewed', 'Diperbaharui', 'Renewed'],
   ['No past policies yet.', 'Belum ada polisi lepas.', null],
   ['Renewed and cancelled policies stay on the register', 'Polisi yang diperbaharui dan dibatalkan kekal dalam daftar', null],
+  // Upstream bd6b6618 (13 Dec 2026)
+  ['Find a screen or record', 'Cari skrin atau rekod', 'Find skrin atau rekod'],
+  ['No record matches.', 'Tiada rekod sepadan.', null],
+  ['Looking for records…', 'Mencari rekod…', null],
+  ['More found. Type more of the name.', 'Ada lagi. Taip lebih banyak nama.', null],
+  ['Sales leads', 'Prospek jualan', 'Sales leads'],
   [
     "Next year's policy is added as a new record. This year's stays on the register as history.",
     'Polisi tahun depan ditambah sebagai rekod baharu. Polisi tahun ini kekal dalam daftar sebagai sejarah.',
@@ -9761,6 +9757,12 @@ const ROWS: Row[] = [
     'Pejabat Pengarah menetapkannya; semua pengurus syarikat, semua ketua jabatan dan ketua pasukan Kewangan hadir, bersama Pejabat Pengarah, Pengerusi dan Naib Pengerusi',
     'Director Office set; semua company manager, semua ketua jabatan dan team leader Finance hadir, bersama Director Office, Chairman dan Vice Chairman',
   ],
+
+  // Upstream bd6b6618 (13 Dec 2026)
+  ['Name the ACT Director', 'Namakan Pengarah ACT', null],
+  ['Make ACT Director', 'Jadikan Pengarah ACT', null],
+  ['ACT Director named.', 'Pengarah ACT dinamakan.', null],
+  ['Reason for the ACT Director', 'Sebab bagi Pengarah ACT', null],
   [
     'The company manager sets it; admin executives and the COO attend',
     'Pengurus syarikat menetapkannya; eksekutif pentadbiran dan COO hadir',
@@ -9878,6 +9880,36 @@ const ROWS: Row[] = [
   ['Meetings', 'Mesyuarat', null],
   ['Memos', 'Memo', 'Memo'],
   ['New meeting', 'Mesyuarat baharu', 'Meeting baru'],
+  // Upstream bd6b6618 (13 Dec 2026)
+  [
+    'Each post is its own account: what you do is recorded under the post you chose.',
+    'Setiap jawatan ialah akaun tersendiri: apa yang anda buat direkod di bawah jawatan yang anda pilih.',
+    null,
+  ],
+  ['Extra post for the same person', 'Jawatan tambahan untuk orang yang sama', 'Jawatan tambahan untuk orang yang sama'],
+  ['CEO approves each link', 'CEO meluluskan setiap pautan', 'CEO approve setiap link'],
+  ['No CEO approval needed now', 'Kelulusan CEO tidak perlu sekarang', 'Tak perlu approval CEO sekarang'],
+  ['Turn on CEO approval', 'Hidupkan kelulusan CEO', 'On approval CEO'],
+  ['Turn off CEO approval', 'Matikan kelulusan CEO', 'Off approval CEO'],
+  ['Link now', 'Paut sekarang', 'Link sekarang'],
+  ['Same person as', 'Orang yang sama dengan', 'Orang sama dengan'],
+  ['Extra post account', 'Akaun jawatan tambahan', 'Akaun jawatan tambahan'],
+  ['Reason for the switch', 'Sebab suis ini', 'Sebab suis ini'],
+  ['Waiting for the CEO:', 'Menunggu CEO:', 'Tunggu CEO:'],
+  [
+    'When one person does two jobs for now, link the second account to their Microsoft sign-in. They sign in once and choose the post under My post. Each post keeps its own records, so do not give one person two posts that approve each other. At most 3 posts per person.',
+    'Jika seorang membuat dua kerja buat masa ini, pautkan akaun kedua kepada log masuk Microsoft mereka. Mereka log masuk sekali dan memilih jawatan di bawah Jawatan saya. Setiap jawatan menyimpan rekodnya sendiri, jadi jangan beri seorang dua jawatan yang meluluskan satu sama lain. Paling banyak 3 jawatan seorang.',
+    null,
+  ],
+  ['Send to the CEO', 'Hantar kepada CEO', 'Hantar ke CEO'],
+  ['No extra posts yet.', 'Belum ada jawatan tambahan.', 'Belum ada jawatan tambahan.'],
+  [
+    'Extra post (account with no Microsoft yet)',
+    'Jawatan tambahan (akaun tanpa Microsoft lagi)',
+    'Jawatan tambahan (akaun belum ada Microsoft)',
+  ],
+  ['Same person as (already signs in)', 'Orang yang sama dengan (sudah log masuk)', 'Orang sama dengan (dah sign in)'],
+  ['Reason for turning CEO approval on or off', 'Sebab menghidupkan atau mematikan kelulusan CEO', 'Sebab on atau off approval CEO'],
   [
     'Invitations, agenda, pre-briefing checklist, minutes and action items, and the dates that matter: meetings, actions, tender closing dates and reports due.',
     'Jemputan, agenda, senarai semak taklimat awal, minit dan tindakan, serta tarikh penting: mesyuarat, tindakan, tarikh tutup tender dan laporan yang perlu dihantar.',
@@ -12760,6 +12792,15 @@ const ROWS: Row[] = [
     null,
   ],
   ['Files kept', 'Fail disimpan', null],
+  // Upstream bd6b6618 (13 Dec 2026)
+  ['At risk', 'Berisiko', null],
+  ['No client is at risk now.', 'Tiada pelanggan berisiko sekarang.', null],
+  ['Clients at risk: see the At risk tab', 'Pelanggan berisiko: lihat tab Berisiko', null],
+  [
+    'Clients ranked by the issues already shown on each client: a red issue counts 3, an amber issue 1, and the score doubles when the contract ends within 180 days or a renewal is open. Unknown is not counted. Open the client to act.',
+    'Pelanggan disusun mengikut isu yang sudah ditunjukkan pada setiap pelanggan: isu merah dikira 3, isu kuning 1, dan skor digandakan apabila kontrak tamat dalam 180 hari atau pembaharuan sedang dibuka. Tidak diketahui tidak dikira. Buka pelanggan untuk bertindak.',
+    'Pelanggan disusun ikut isu yang sudah ada pada setiap pelanggan: isu merah dikira 3, isu amber 1, dan skor digandakan bila kontrak tamat dalam 180 hari atau renewal sedang dibuka. Unknown tidak dikira. Buka pelanggan untuk bertindak.',
+  ],
   [
     'Files not marked are saved too and wait for your check later.',
     'Fail yang tidak ditanda disimpan juga dan menunggu semakan anda kemudian.',
@@ -13005,6 +13046,129 @@ const ROWS: Row[] = [
   ['One line', 'Satu baris', null],
   ["Only admins and this company's manager can change it.", 'Hanya pentadbir dan pengurus syarikat ini boleh mengubahnya.', null],
   ['Only agents you attach it to, like a skill pack.', 'Hanya ejen yang anda lampirkan, seperti pek kemahiran.', null],
+  // Upstream bd6b6618 (13 Dec 2026)
+  ['Show this note to the client', 'Tunjukkan nota ini kepada pelanggan', 'Show nota ini kepada client'],
+  [
+    'Lets the client see these words on its report link. Unticked, it sees only Done or Not taken forward.',
+    'Pelanggan boleh lihat ayat ini di pautan laporannya. Jika tidak ditanda, ia hanya nampak Selesai atau Tidak diteruskan.',
+    null,
+  ],
+  ['Guard needs', 'Keperluan pengawal', 'Guard needs'],
+  ['Have', 'Ada', 'Have'],
+  ['Going', 'Akan keluar', 'Going'],
+  ['Maybe', 'Mungkin', 'Maybe'],
+  ['Relief factor', 'Faktor ganti', 'Relief factor'],
+  ['Won work', 'Kerja dimenangi', 'Won work'],
+  ['Contracts ending', 'Kontrak tamat', 'Kontrak ending'],
+  ['Permit ends, no renewal submitted', 'Permit tamat, tiada pembaharuan dihantar', null],
+  ['Over the age limit', 'Melebihi had umur', null],
+  ['Last day recorded', 'Hari terakhir direkodkan', null],
+  [
+    'These sites have no roster coverage and no contract shifts, so needed is a floor',
+    'Tapak ini tiada liputan jadual dan tiada syif kontrak, jadi keperluan ialah angka minimum',
+    null,
+  ],
+  [
+    'Posts per day times the relief factor, plus won work, less contracts ending. Going counts permits ending with no renewal submitted, guards over the age limit and recorded last days. Numbers only: hiring still goes through Vacancies and foreign worker recruitment.',
+    'Pos sehari darab faktor ganti, tambah kerja dimenangi, tolak kontrak tamat. Akan keluar mengira permit tamat tanpa pembaharuan dihantar, pengawal melebihi had umur dan hari terakhir yang direkodkan. Angka sahaja: pengambilan tetap melalui Kekosongan dan pengambilan pekerja asing.',
+    null,
+  ],
+  ['Shift brief', 'Taklimat syif', 'Taklimat syif'],
+  ['Changed', 'Berubah', 'Changed'],
+  ['Emergency', 'Kecemasan', 'Emergency'],
+  ['Post orders', 'Arahan tugas', 'Arahan tugas'],
+  [
+    'Post orders or the runbook changed. Read them, then sign.',
+    'Arahan tugas atau runbook telah berubah. Baca, kemudian tandatangan.',
+    null,
+  ],
+  ['No signed post orders yet.', 'Belum ada arahan tugas yang ditandatangani.', null],
+  ["A new version waits for the client's signature.", 'Versi baharu menunggu tandatangan pelanggan.', null],
+  ['What CMS does on an alarm', 'Tindakan CMS apabila penggera berbunyi', null],
+  ['Post log, last 24 hours', 'Buku laporan, 24 jam lepas', null],
+  ['No post log lines in the last 24 hours.', 'Tiada catatan buku laporan dalam 24 jam lepas.', null],
+  ['CMS messages not yet taken', 'Mesej CMS belum diambil', null],
+  ['Watch words', 'Kata pantau', 'Watch words'],
+  ['Watch word', 'Kata pantau', 'Watch word'],
+  ['Mute', 'Senyapkan', 'Mute'],
+  ['Unmute', 'Nyahsenyap', 'Unmute'],
+  ['No new text with a watch word.', 'Tiada teks baharu dengan kata pantau.', null],
+  [
+    'New reports, post log lines and client messages that hold a word on the list. CMS looks and calls; the company decides.',
+    'Laporan, catatan buku laporan dan mesej pelanggan baharu yang mengandungi perkataan dalam senarai. CMS melihat dan menelefon; syarikat yang memutuskan.',
+    null,
+  ],
+  ['Since your last sign-in', 'Sejak log masuk terakhir', 'Sejak log masuk terakhir'],
+  ['Sales forecast', 'Ramalan jualan', 'Sales forecast'],
+  ['Expected start month', 'Bulan jangka mula', null],
+  ['Month not known', 'Bulan belum diketahui', null],
+  ['Set target', 'Tetapkan sasaran', 'Set target'],
+  ['Slipped', 'Tergelincir', 'Slipped'],
+  ['Yearly target', 'Sasaran tahunan', null],
+  ['Yearly target (RM a month)', 'Sasaran tahunan (RM sebulan)', null],
+  ['without a monthly value', 'tanpa nilai bulanan', null],
+  [
+    'Expected new monthly contract value: each open lead and tender times the chance for its stage. Leads without an expected start month are under Month not known.',
+    'Jangkaan nilai kontrak bulanan baharu: setiap prospek dan tender terbuka didarab peluang bagi peringkatnya. Prospek tanpa bulan jangka mula diletak di bawah Bulan belum diketahui.',
+    null,
+  ],
+  ['Save view', 'Simpan paparan', null],
+  ['Saved views', 'Paparan disimpan', null],
+  ['Name of this view', 'Nama paparan ini', null],
+  ['Delete view', 'Padam paparan', null],
+  ['View:', 'Paparan:', null],
+  ['Ask a colleague', 'Tanya rakan', null],
+  [
+    'A note is never an approval, a reason or proof. Notes are kept as written.',
+    'Nota bukan kelulusan, sebab atau bukti. Nota disimpan seperti ditulis.',
+    null,
+  ],
+  ['Add a correction', 'Tambah pembetulan', null],
+  ['Colleagues to ask (who can already open this record)', 'Rakan untuk ditanya (yang sudah boleh buka rekod ini)', null],
+  ['Corrects an earlier note', 'Membetulkan nota terdahulu', null],
+  ['Notes to colleagues are not switched on yet.', 'Nota kepada rakan belum dihidupkan lagi.', null],
+  ['Type a name', 'Taip nama', null],
+  ['Your question or note', 'Soalan atau nota anda', null],
+  [
+    'colleagues. They see it in the bell, never as an urgent alert.',
+    'rakan. Mereka melihatnya di loceng, tidak sebagai amaran segera.',
+    null,
+  ],
+  ['Change to try', 'Perubahan untuk dicuba', null],
+  ['Checks with the change', 'Semakan dengan perubahan', null],
+  ['Days of the week', 'Hari dalam minggu', null],
+  ['Draft now', 'Draf sekarang', null],
+  ['Draw the month first, then try a change here.', 'Lukis bulan dahulu, kemudian cuba perubahan di sini.', null],
+  ['Duty hours', 'Jam tugas', null],
+  ['Hours a duty', 'Jam setiap tugas', null],
+  ['More people on a shift', 'Lebih ramai dalam satu syif', null],
+  ['No problems found by the checker with the change.', 'Tiada masalah ditemui oleh penyemak dengan perubahan ini.', null],
+  ['Pay worked with formula', 'Gaji dikira dengan formula', null],
+  [
+    'This site has no guard pay formula for the month, so pay is not shown.',
+    'Lokasi ini tiada formula gaji pengawal untuk bulan ini, jadi gaji tidak ditunjukkan.',
+    null,
+  ],
+  ['Try first', 'Cuba dulu', null],
+  ['Try it', 'Cuba', null],
+  [
+    'Try one change on a copy of this draft. Nothing is saved. To use it, make the change in the draft as today.',
+    'Cuba satu perubahan pada salinan draf ini. Tiada apa disimpan. Untuk menggunakannya, buat perubahan dalam draf seperti biasa.',
+    null,
+  ],
+  [
+    'as if every duty is worked as planned. It is an estimate, not a pay run.',
+    'seolah-olah setiap tugas dibuat seperti dirancang. Ini anggaran, bukan larian gaji.',
+    null,
+  ],
+  ['With the change', 'Dengan perubahan', null],
+  ['Law points (red)', 'Perkara undang-undang (merah)', null],
+  ['Client limits and warnings (amber)', 'Had pelanggan dan amaran (kuning)', null],
+  ['People on the roster', 'Orang dalam jadual', null],
+  ['Duty hours in the month', 'Jam tugas dalam bulan', null],
+  ['Overtime hours', 'Jam lebih masa', null],
+  ['Rest-day hours', 'Jam hari rehat', null],
+  ['Pay for the month', 'Gaji untuk bulan', null],
   [
     "Only the people of this unit, their managers and the office's leaders open it.",
     'Hanya orang dalam unit ini, pengurus mereka dan pemimpin pejabat boleh membukanya.',
@@ -15399,8 +15563,16 @@ const ROWS: Row[] = [
   // P183l: Library analytics (views/office/library/Analytics.tsx)
   ['Library analytics', 'Analitik Pustaka', null],
   ['Analytics', 'Analitik', null],
-  ['Library uploads today, this week and this month, and by who.', 'Muat naik Pustaka hari ini, minggu ini dan bulan ini, dan oleh siapa.', null],
-  ['Who uploaded what to the Library, and when: today, this week, this month or any period.', 'Siapa memuat naik apa ke Pustaka, dan bila: hari ini, minggu ini, bulan ini atau mana-mana tempoh.', null],
+  [
+    'Library uploads today, this week and this month, and by who.',
+    'Muat naik Pustaka hari ini, minggu ini dan bulan ini, dan oleh siapa.',
+    null,
+  ],
+  [
+    'Who uploaded what to the Library, and when: today, this week, this month or any period.',
+    'Siapa memuat naik apa ke Pustaka, dan bila: hari ini, minggu ini, bulan ini atau mana-mana tempoh.',
+    null,
+  ],
   ['Open the Library', 'Buka Pustaka', null],
   ['PDF', 'PDF', null],
   ['Word documents', 'Dokumen Word', null],
@@ -15419,10 +15591,18 @@ const ROWS: Row[] = [
   ['Whole group (no company)', 'Seluruh kumpulan (tiada syarikat)', null],
   ['This place', 'Tempat ini', null],
   ['You see uploads across the whole Library.', 'Anda melihat muat naik di seluruh Pustaka.', null],
-  ['You see uploads in the files you may open: your own, and the Library of your company and units.', 'Anda melihat muat naik dalam fail yang boleh anda buka: fail anda sendiri, dan Pustaka syarikat dan unit anda.', null],
+  [
+    'You see uploads in the files you may open: your own, and the Library of your company and units.',
+    'Anda melihat muat naik dalam fail yang boleh anda buka: fail anda sendiri, dan Pustaka syarikat dan unit anda.',
+    null,
+  ],
   ['Uploaded today', 'Dimuat naik hari ini', null],
   ['People who uploaded', 'Orang yang memuat naik', null],
-  ['Pick a start and an end date (the end on or after the start).', 'Pilih tarikh mula dan tarikh akhir (tarikh akhir pada atau selepas tarikh mula).', null],
+  [
+    'Pick a start and an end date (the end on or after the start).',
+    'Pilih tarikh mula dan tarikh akhir (tarikh akhir pada atau selepas tarikh mula).',
+    null,
+  ],
   ['Search a file or uploader name', 'Cari nama fail atau pemuat naik', null],
   ['Remove the folder filter', 'Buang penapis folder', null],
   ["Loading the Library's uploads…", 'Memuatkan muat naik Pustaka…', null],
@@ -15442,16 +15622,28 @@ const ROWS: Row[] = [
   ['No uploads in any folder in this period.', 'Tiada muat naik dalam mana-mana folder dalam tempoh ini.', null],
   ['Uploads', 'Muat naik', null],
   ['Nothing matches these filters', 'Tiada yang sepadan dengan penapis ini', null],
-  ['Clear the search or a filter, or pick a longer period, to see more uploads.', 'Kosongkan carian atau penapis, atau pilih tempoh yang lebih panjang, untuk melihat lebih banyak muat naik.', null],
+  [
+    'Clear the search or a filter, or pick a longer period, to see more uploads.',
+    'Kosongkan carian atau penapis, atau pilih tempoh yang lebih panjang, untuk melihat lebih banyak muat naik.',
+    null,
+  ],
   ['No uploads in this period', 'Tiada muat naik dalam tempoh ini', null],
   ['Upload in the Library', 'Muat naik dalam Pustaka', null],
-  ["Files people upload to the Library show here, with who uploaded them. Pick a longer period, or upload files in the Library's Files tab.", 'Fail yang dimuat naik ke Pustaka dipaparkan di sini, bersama siapa yang memuat naiknya. Pilih tempoh yang lebih panjang, atau muat naik fail dalam tab Fail Pustaka.', null],
+  [
+    "Files people upload to the Library show here, with who uploaded them. Pick a longer period, or upload files in the Library's Files tab.",
+    'Fail yang dimuat naik ke Pustaka dipaparkan di sini, bersama siapa yang memuat naiknya. Pilih tempoh yang lebih panjang, atau muat naik fail dalam tab Fail Pustaka.',
+    null,
+  ],
   ['No uploads in this period yet.', 'Belum ada muat naik dalam tempoh ini.', null],
   ['Busiest', 'Paling sibuk', null],
   ['Open the file in the Library', 'Buka fail dalam Pustaka', null],
   ["List only this person's uploads", 'Senaraikan muat naik orang ini sahaja', null],
   ['See who uploaded the most this month', 'Lihat siapa paling banyak memuat naik bulan ini', null],
-  ['The numbers are counted from the files people upload in the Library; upload there.', 'Angka dikira daripada fail yang dimuat naik dalam Pustaka; muat naik di sana.', null],
+  [
+    'The numbers are counted from the files people upload in the Library; upload there.',
+    'Angka dikira daripada fail yang dimuat naik dalam Pustaka; muat naik di sana.',
+    null,
+  ],
   // P177b: the ? card, empty record lists, the workflow guide's step places, Home's next steps, hostel residents import
   ['What is this?', 'Apa ini?', null],
   ['About this', 'Tentang ini', null],
@@ -15467,14 +15659,22 @@ const ROWS: Row[] = [
   ['? They go back to', '? Mereka kembali ke', null],
   ['and keep its access.', 'dan kekal dengan aksesnya.', null],
   ['Added post', 'Jawatan tambahan', null],
-  ['Adding posts is not switched on in this Prima yet (module custom-posts-v1). Ask IT.', 'Penambahan jawatan belum dihidupkan dalam Prima ini (modul custom-posts-v1). Hubungi IT.', null],
+  [
+    'Adding posts is not switched on in this Prima yet (module custom-posts-v1). Ask IT.',
+    'Penambahan jawatan belum dihidupkan dalam Prima ini (modul custom-posts-v1). Hubungi IT.',
+    null,
+  ],
   ['Choose the existing post whose access it uses…', 'Pilih jawatan sedia ada yang aksesnya digunakan…', null],
   [
     'People in this post keep exactly the access of the post it uses, with this name as their post. It gives no new permission.',
     'Orang dalam jawatan ini kekal dengan akses tepat jawatan yang digunakannya, dengan nama ini sebagai jawatan mereka. Ia tidak memberi kebenaran baharu.',
     null,
   ],
-  ['Take the people out of the post to change whose access it uses or its company.', 'Keluarkan orang daripada jawatan itu untuk menukar akses yang digunakannya atau syarikatnya.', null],
+  [
+    'Take the people out of the post to change whose access it uses or its company.',
+    'Keluarkan orang daripada jawatan itu untuk menukar akses yang digunakannya atau syarikatnya.',
+    null,
+  ],
   ['They need the post', 'Mereka perlukan jawatan', null],
   ['Write 1 to 12 duties, each up to 200 characters.', 'Tulis 1 hingga 12 tugas, setiap satu hingga 200 aksara.', null],
   [
@@ -15510,7 +15710,11 @@ const ROWS: Row[] = [
   ['Find a post, department or person', 'Cari jawatan, jabatan atau orang', null],
   ['Nobody is in this post yet.', 'Belum ada sesiapa dalam jawatan ini.', null],
   ['Office level', 'Tahap pejabat', null],
-  ['Only owners and global admins change what a post may do. You can see it here.', 'Hanya pemilik dan pentadbir global mengubah apa yang boleh dibuat oleh sesuatu jawatan. Anda boleh melihatnya di sini.', null],
+  [
+    'Only owners and global admins change what a post may do. You can see it here.',
+    'Hanya pemilik dan pentadbir global mengubah apa yang boleh dibuat oleh sesuatu jawatan. Anda boleh melihatnya di sini.',
+    null,
+  ],
   ['Posts (roles)', 'Jawatan (peranan)', null],
   [
     'Prima itself does not open these for this post, so a switch here would not open them: Prima checks the post again on every screen. Each shows the posts that do open it; put the person in one of those posts instead.',
@@ -15538,30 +15742,78 @@ const ROWS: Row[] = [
   // P180p: how an empty list gets its records and who adds them (empty-start.tsx EmptyHow, sop/empty-who.tsx)
   ['Who adds it', 'Siapa yang menambahnya', null],
   ['On this screen', 'Di skrin ini', null],
-  ['Home lists your work from every screen. Key in on the screen the work belongs to.', 'Laman Utama menyenaraikan kerja anda dari setiap skrin. Isi di skrin tempat kerja itu.', null],
+  [
+    'Home lists your work from every screen. Key in on the screen the work belongs to.',
+    'Laman Utama menyenaraikan kerja anda dari setiap skrin. Isi di skrin tempat kerja itu.',
+    null,
+  ],
   [
     'Attendance comes from the clock and the JA Group app feed. It is corrected through the screen’s own steps, never typed over.',
     'Kehadiran datang daripada perakam waktu dan suapan aplikasi JA Group. Ia dibetulkan melalui langkah skrin ini sendiri, tidak ditaip ganti.',
     null,
   ],
-  ['The audit trail is written by Prima itself and is never typed in or changed.', 'Jejak audit ditulis oleh Prima sendiri dan tidak pernah ditaip atau diubah.', null],
-  ['Reports are worked out from the records. Key in on the screen the record belongs to.', 'Laporan dikira daripada rekod. Isi di skrin tempat rekod itu.', null],
-  ['JA app data is read from the JA Group app. Change it in the JA Group app.', 'Data aplikasi JA dibaca daripada aplikasi JA Group. Ubah dalam aplikasi JA Group.', null],
+  [
+    'The audit trail is written by Prima itself and is never typed in or changed.',
+    'Jejak audit ditulis oleh Prima sendiri dan tidak pernah ditaip atau diubah.',
+    null,
+  ],
+  [
+    'Reports are worked out from the records. Key in on the screen the record belongs to.',
+    'Laporan dikira daripada rekod. Isi di skrin tempat rekod itu.',
+    null,
+  ],
+  [
+    'JA app data is read from the JA Group app. Change it in the JA Group app.',
+    'Data aplikasi JA dibaca daripada aplikasi JA Group. Ubah dalam aplikasi JA Group.',
+    null,
+  ],
   [
     'Upload the salary sheet in New file: Prima reads it and works out the contributions. Nothing is keyed in by hand here.',
     'Muat naik helaian gaji dalam Fail baharu: Prima membacanya dan mengira caruman. Tiada apa diisi dengan tangan di sini.',
     null,
   ],
-  ['Times and quality are measured by Prima from each job’s own steps.', 'Masa dan kualiti diukur oleh Prima daripada langkah setiap kerja.', null],
+  [
+    'Times and quality are measured by Prima from each job’s own steps.',
+    'Masa dan kualiti diukur oleh Prima daripada langkah setiap kerja.',
+    null,
+  ],
   ['KPIs are measured by Prima from each job’s own steps.', 'KPI diukur oleh Prima daripada langkah setiap kerja.', null],
-  ['Upload, download and search files with the Library’s own buttons on this screen.', 'Muat naik, muat turun dan cari fail dengan butang Perpustakaan sendiri di skrin ini.', null],
-  ['Download a blank and hand it in with the form’s own buttons on this screen.', 'Muat turun borang kosong dan hantar dengan butang borang itu sendiri di skrin ini.', null],
-  ['Reports are written by your AI team; download each table as CSV on this screen.', 'Laporan ditulis oleh pasukan AI anda; muat turun setiap jadual sebagai CSV di skrin ini.', null],
-  ['Each paper opens its record’s own form, filled in from the paper; check it and save there.', 'Setiap kertas membuka borang rekodnya sendiri, diisi daripada kertas itu; semak dan simpan di sana.', null],
-  ['The checker only finds records to fix. Fix each one on its own screen.', 'Penyemak hanya mencari rekod untuk dibetulkan. Betulkan setiap satu di skrinnya sendiri.', null],
-  ['The calculator works a month out from the records; nothing is saved from it.', 'Kalkulator mengira sebulan daripada rekod; tiada apa disimpan daripadanya.', null],
+  [
+    'Upload, download and search files with the Library’s own buttons on this screen.',
+    'Muat naik, muat turun dan cari fail dengan butang Perpustakaan sendiri di skrin ini.',
+    null,
+  ],
+  [
+    'Download a blank and hand it in with the form’s own buttons on this screen.',
+    'Muat turun borang kosong dan hantar dengan butang borang itu sendiri di skrin ini.',
+    null,
+  ],
+  [
+    'Reports are written by your AI team; download each table as CSV on this screen.',
+    'Laporan ditulis oleh pasukan AI anda; muat turun setiap jadual sebagai CSV di skrin ini.',
+    null,
+  ],
+  [
+    'Each paper opens its record’s own form, filled in from the paper; check it and save there.',
+    'Setiap kertas membuka borang rekodnya sendiri, diisi daripada kertas itu; semak dan simpan di sana.',
+    null,
+  ],
+  [
+    'The checker only finds records to fix. Fix each one on its own screen.',
+    'Penyemak hanya mencari rekod untuk dibetulkan. Betulkan setiap satu di skrinnya sendiri.',
+    null,
+  ],
+  [
+    'The calculator works a month out from the records; nothing is saved from it.',
+    'Kalkulator mengira sebulan daripada rekod; tiada apa disimpan daripadanya.',
+    null,
+  ],
   ['Your own Microsoft 365 links. Nothing is keyed in here.', 'Pautan Microsoft 365 anda sendiri. Tiada apa diisi di sini.', null],
-  ['The SOP and workflow guide is read-only text. Nothing is keyed in here.', 'Panduan SOP dan aliran kerja ialah teks baca sahaja. Tiada apa diisi di sini.', null],
+  [
+    'The SOP and workflow guide is read-only text. Nothing is keyed in here.',
+    'Panduan SOP dan aliran kerja ialah teks baca sahaja. Tiada apa diisi di sini.',
+    null,
+  ],
   ['No sites yet.', 'Belum ada tapak.', null],
   ['No vehicles yet.', 'Belum ada kenderaan.', null],
   ['No branches yet.', 'Belum ada cawangan.', null],
@@ -16204,6 +16456,27 @@ const ROWS: Row[] = [
   ['No shifts today.', 'Tiada syif hari ini.', null],
   ['No site matches “', 'Tiada tapak sepadan “', null],
   ['Not scanned', 'Belum diimbas', null],
+
+  // Upstream bd6b6618 (13 Dec 2026)
+  [
+    'From the published monthly roster. Crew off by the roster are left out of the plan.',
+    'Daripada jadual bulanan yang diterbitkan. Kru yang cuti mengikut jadual tidak dimasukkan dalam pelan.',
+    null,
+  ],
+  ['Off today', 'Cuti hari ini', null],
+  ['Not checked against the roster (no staff record):', 'Tidak disemak dengan jadual (tiada rekod kakitangan):', null],
+  [
+    'Prima could not read the published roster, so it cannot tell who is off today. Mark absences yourself and give the reason you are planning without it, or try again.',
+    'Prima tidak dapat membaca jadual yang diterbitkan, jadi ia tidak tahu siapa yang cuti hari ini. Tandakan sendiri siapa tidak hadir dan berikan sebab merancang tanpanya, atau cuba lagi.',
+    null,
+  ],
+  ['Reason for planning without the roster', 'Sebab merancang tanpa jadual', null],
+  [
+    "This site has cleaners on its cover, but this month's cleaner roster is not published. Prima cannot tell who is off today. Mark absences yourself and give the reason you are planning without it.",
+    'Tapak ini ada pencuci dalam liputannya, tetapi jadual pencuci bulan ini belum diterbitkan. Prima tidak tahu siapa yang cuti hari ini. Tandakan sendiri siapa tidak hadir dan berikan sebab merancang tanpanya.',
+    null,
+  ],
+  ['On the roster but not in the crew', 'Dalam jadual tetapi bukan dalam kru', null],
   ['On duty and today', 'Bertugas dan hari ini', null],
   ['Open roster', 'Buka jadual', null],
   ['Patrol checkpoints today', 'Titik rondaan hari ini', null],
@@ -18936,6 +19209,24 @@ const ROWS: Row[] = [
   ['· perlu', '· perlu', null],
   ['% of budget are flagged', '% daripada bajet ditanda', null],
   ['(OM says', '(OM kata', null],
+  // Upstream bd6b6618 (13 Dec 2026)
+  ['Cleaners', 'Pencuci', null],
+  ['Cleaning plan', 'Pelan pembersihan', null],
+  [
+    'Every guard and cleaning site you cover, in every company, on one board. Sites that need you come first.',
+    'Setiap tapak pengawal dan pembersihan di bawah anda, dalam setiap syarikat, dalam satu papan. Tapak yang memerlukan anda di atas.',
+    null,
+  ],
+  ['Guard plan', 'Pelan pengawal', null],
+  ['My area today', 'Kawasan saya hari ini', null],
+  ['Contract or client letter it follows', 'Kontrak atau surat pelanggan yang diikuti', null],
+  [
+    'Guard screens list sites with security; Cleaning plans uses sites with cleaning.',
+    'Skrin pengawal menyenaraikan tapak dengan keselamatan; Pelan pembersihan menggunakan tapak dengan pembersihan.',
+    null,
+  ],
+  ['What we provide here', 'Perkhidmatan kita di sini', null],
+  ['e.g. KPM cleaning contract 2026', 'cth. kontrak pembersihan KPM 2026', null],
   [
     ', which is not a shift time in the contract. They are not counted as cover. Change the roster or the terms.',
     ', yang bukan masa syif dalam kontrak. Mereka tidak dikira sebagai liputan. Ubah jadual atau terma.',
@@ -20505,6 +20796,20 @@ const ROWS: Row[] = [
   ['No award this month', 'Tiada anugerah bulan ini', null],
   ['No cost flags this month.', 'Tiada tanda kos bulan ini.', null],
   ['Operations Managers', 'Pengurus Operasi', null],
+  // Upstream bd6b6618 (13 Dec 2026)
+  ['Arms requests for the legal check (', 'Permohonan senjata untuk semakan undang-undang (', null],
+  ['Nothing is waiting for the legal check.', 'Tiada apa menunggu semakan undang-undang.', null],
+  [
+    'Transfers, disposals and trade stop here for PWVSB legal. Clear it so it goes on to the police step, or stop it. Give a reason either way.',
+    'Pindahan, pelupusan dan dagangan berhenti di sini untuk undang-undang PWVSB. Luluskan supaya ia terus ke langkah polis, atau hentikan. Beri sebab dalam apa jua keadaan.',
+    null,
+  ],
+  ['Why you clear or stop it', 'Sebab anda luluskan atau hentikan', null],
+  ['Company goods damage charges to review (', 'Caj kerosakan barang syarikat untuk disemak (', null],
+  ['HR review', 'Semakan HR', null],
+  ['Training sections', 'Bahagian latihan', null],
+  ['Pejabat: baiki, beli baru dan lupus (office repair, buy new, renovation, disposal)', 'Pejabat: baiki, beli baru dan lupus', null],
+  ['Mohon pelupusan (ask to dispose of an item)', 'Mohon pelupusan', null],
   [
     "Picked at random at the close. The award waits for ACT's check.",
     'Dipilih secara rawak semasa tutup bulan. Anugerah menunggu semakan ACT.',
@@ -28929,8 +29234,16 @@ const ROWS: Row[] = [
   ['All my requests', 'Semua permohonan saya', null],
   ['Annual leave left', 'Baki cuti tahunan', null],
   ['Apply for leave', 'Mohon cuti', null],
-  ['HR has not added your phone number yet. Ask HR to add it to your staff record.', 'HR belum menambah nombor telefon anda. Minta HR menambahnya pada rekod staf anda.', null],
-  ['HR has not set your leave entitlement yet. Ask HR to check your staff record.', 'HR belum menetapkan kelayakan cuti anda. Minta HR menyemak rekod staf anda.', null],
+  [
+    'HR has not added your phone number yet. Ask HR to add it to your staff record.',
+    'HR belum menambah nombor telefon anda. Minta HR menambahnya pada rekod staf anda.',
+    null,
+  ],
+  [
+    'HR has not set your leave entitlement yet. Ask HR to check your staff record.',
+    'HR belum menetapkan kelayakan cuti anda. Minta HR menyemak rekod staf anda.',
+    null,
+  ],
   ['Leave history', 'Sejarah cuti', null],
   ['My leave', 'Cuti saya', null],
   ['My organisation', 'Organisasi saya', null],
@@ -28939,30 +29252,62 @@ const ROWS: Row[] = [
   ['Sick leave left', 'Baki cuti sakit', null],
   ['Signed in as', 'Log masuk sebagai', null],
   ['You have not asked for leave yet.', 'Anda belum memohon cuti.', null],
-  ['You have not asked for leave yet. What you ask for shows here with where it stands.', 'Anda belum memohon cuti. Apa yang anda mohon dipaparkan di sini bersama statusnya.', null],
+  [
+    'You have not asked for leave yet. What you ask for shows here with where it stands.',
+    'Anda belum memohon cuti. Apa yang anda mohon dipaparkan di sini bersama statusnya.',
+    null,
+  ],
   ['Not approved', 'Tidak diluluskan', null],
   ['Staff no.', 'No. staf', null],
   ['Nothing is waiting for a decision.', 'Tiada apa-apa menunggu keputusan.', null],
-  ['Nobody is set above you yet. Your head or HR sets your reporting line on the org chart.', 'Belum ada sesiapa ditetapkan di atas anda. Ketua anda atau HR menetapkan garis laporan anda pada carta organisasi.', null],
+  [
+    'Nobody is set above you yet. Your head or HR sets your reporting line on the org chart.',
+    'Belum ada sesiapa ditetapkan di atas anda. Ketua anda atau HR menetapkan garis laporan anda pada carta organisasi.',
+    null,
+  ],
   ['My requests', 'Permohonan saya', null],
   // P184/P185: the face check at clock-in (time limits, photo-only fallback, live guide)
   ['Checked by your manager or HR', 'Disemak oleh pengurus anda atau HR', null],
-  ['The face check could not run on this phone. Your manager or HR checks the photo instead. You can go on.', 'Semakan muka tidak dapat dijalankan pada telefon ini. Pengurus anda atau HR akan menyemak foto. Anda boleh teruskan.', null],
+  [
+    'The face check could not run on this phone. Your manager or HR checks the photo instead. You can go on.',
+    'Semakan muka tidak dapat dijalankan pada telefon ini. Pengurus anda atau HR akan menyemak foto. Anda boleh teruskan.',
+    null,
+  ],
   ['Only one person in the picture', 'Seorang sahaja dalam gambar', null],
   ['Make sure nobody else is in view', 'Pastikan tiada orang lain dalam gambar', null],
   ['Too dark', 'Terlalu gelap', null],
   ['Find more light on your face', 'Cari tempat yang lebih terang', null],
   ['Centre your face, then tap the button', 'Letakkan muka di tengah, kemudian tekan butang', null],
-  ['The face check is slow on this phone, so your manager or HR checks the photo.', 'Semakan muka perlahan pada telefon ini, jadi pengurus anda atau HR akan menyemak foto.', null],
-  ['Loading the face check (the first time on a phone takes a little longer)', 'Memuatkan semakan muka (kali pertama pada telefon mengambil masa sedikit lebih lama)', null],
-  ['The face check did not load on this phone. Check the connection and tap Try again.', 'Semakan muka tidak dapat dimuatkan pada telefon ini. Semak sambungan dan tekan Cuba lagi.', null],
-  ['The face check does not run on this phone. Tap Try again, or use another phone.', 'Semakan muka tidak berjalan pada telefon ini. Tekan Cuba lagi, atau guna telefon lain.', null],
+  [
+    'The face check is slow on this phone, so your manager or HR checks the photo.',
+    'Semakan muka perlahan pada telefon ini, jadi pengurus anda atau HR akan menyemak foto.',
+    null,
+  ],
+  [
+    'Loading the face check (the first time on a phone takes a little longer)',
+    'Memuatkan semakan muka (kali pertama pada telefon mengambil masa sedikit lebih lama)',
+    null,
+  ],
+  [
+    'The face check did not load on this phone. Check the connection and tap Try again.',
+    'Semakan muka tidak dapat dimuatkan pada telefon ini. Semak sambungan dan tekan Cuba lagi.',
+    null,
+  ],
+  [
+    'The face check does not run on this phone. Tap Try again, or use another phone.',
+    'Semakan muka tidak berjalan pada telefon ini. Tekan Cuba lagi, atau guna telefon lain.',
+    null,
+  ],
   ['The face check took too long to load.', 'Semakan muka mengambil masa terlalu lama untuk dimuatkan.', null],
   ['The face check took too long on this phone.', 'Semakan muka mengambil masa terlalu lama pada telefon ini.', null],
   // P192: the credit officer, Branch Managers, the Deputy FD and Sector Heads set on Staff posts.
   ['. Deputy now:', '. Timbalan sekarang:', null],
   ['A Sector Head leads up to', 'Ketua Sektor memimpin sehingga', null],
-  ['companies and still heads their own company: choose the sector, then one of its company heads.', 'syarikat dan masih mengetuai syarikatnya sendiri: pilih sektor, kemudian salah seorang ketua syarikatnya.', null],
+  [
+    'companies and still heads their own company: choose the sector, then one of its company heads.',
+    'syarikat dan masih mengetuai syarikatnya sendiri: pilih sektor, kemudian salah seorang ketua syarikatnya.',
+    null,
+  ],
   ['A new sector…', 'Sektor baharu…', null],
   ['Choose the branch…', 'Pilih cawangan…', null],
   ['Choose the branch first', 'Pilih cawangan dahulu', null],
@@ -28974,53 +29319,133 @@ const ROWS: Row[] = [
   ['Name as Sector Head', 'Namakan sebagai Ketua Sektor', null],
   ['Name as deputy', 'Namakan sebagai timbalan', null],
   ['Name the Deputy Finance Director', 'Namakan Timbalan Pengarah Kewangan', null],
-  ['No Finance team leaders yet: put someone in Finance team leader first.', 'Belum ada ketua pasukan Kewangan: letakkan seseorang sebagai ketua pasukan Kewangan dahulu.', null],
+  [
+    'No Finance team leaders yet: put someone in Finance team leader first.',
+    'Belum ada ketua pasukan Kewangan: letakkan seseorang sebagai ketua pasukan Kewangan dahulu.',
+    null,
+  ],
   ['Nobody of', 'Tiada sesiapa dari', null],
-  ['can take it: they are already the credit officer or manage a branch.', 'boleh mengambilnya: mereka sudah menjadi pegawai kredit atau mengurus cawangan.', null],
+  [
+    'can take it: they are already the credit officer or manage a branch.',
+    'boleh mengambilnya: mereka sudah menjadi pegawai kredit atau mengurus cawangan.',
+    null,
+  ],
   ['Put a person in', 'Letakkan seorang', null],
-  ['The CEO, the Chief of Staff or the Deputy Chief of Staff sets this post.', 'CEO, Ketua Staf atau Timbalan Ketua Staf menetapkan jawatan ini.', null],
-  ['These companies have no company head yet: put someone in Company manager first.', 'Syarikat-syarikat ini belum mempunyai ketua syarikat: letakkan seseorang sebagai Pengurus syarikat dahulu.', null],
+  [
+    'The CEO, the Chief of Staff or the Deputy Chief of Staff sets this post.',
+    'CEO, Ketua Staf atau Timbalan Ketua Staf menetapkan jawatan ini.',
+    null,
+  ],
+  [
+    'These companies have no company head yet: put someone in Company manager first.',
+    'Syarikat-syarikat ini belum mempunyai ketua syarikat: letakkan seseorang sebagai Pengurus syarikat dahulu.',
+    null,
+  ],
   ['Write the reason above first.', 'Tulis sebab di atas dahulu.', null],
-  ['A Branch Manager runs one branch of a company they work for, one manager to a branch. Their own post stays.', 'Pengurus Cawangan mengurus satu cawangan syarikat tempat mereka bekerja, seorang pengurus bagi setiap cawangan. Jawatan mereka sendiri kekal.', null],
-  ['The credit officer watches PWVSB financing to the companies. Their own post stays.', 'Pegawai kredit memantau pembiayaan PWVSB kepada syarikat-syarikat. Jawatan mereka sendiri kekal.', null],
-  ['A Finance team leader, named deputy of Finance (the same as on the org chart). They still lead their own team. Head of Finance now:', 'Ketua pasukan Kewangan, dinamakan timbalan Kewangan (sama seperti dalam carta organisasi). Mereka masih memimpin pasukan sendiri. Ketua Kewangan sekarang:', null],
+  [
+    'A Branch Manager runs one branch of a company they work for, one manager to a branch. Their own post stays.',
+    'Pengurus Cawangan mengurus satu cawangan syarikat tempat mereka bekerja, seorang pengurus bagi setiap cawangan. Jawatan mereka sendiri kekal.',
+    null,
+  ],
+  [
+    'The credit officer watches PWVSB financing to the companies. Their own post stays.',
+    'Pegawai kredit memantau pembiayaan PWVSB kepada syarikat-syarikat. Jawatan mereka sendiri kekal.',
+    null,
+  ],
+  [
+    'A Finance team leader, named deputy of Finance (the same as on the org chart). They still lead their own team. Head of Finance now:',
+    'Ketua pasukan Kewangan, dinamakan timbalan Kewangan (sama seperti dalam carta organisasi). Mereka masih memimpin pasukan sendiri. Ketua Kewangan sekarang:',
+    null,
+  ],
   ['Sector Head', 'Ketua Sektor', null],
   ["The CEO's own account. It is not changed from inside Prima.", 'Akaun CEO sendiri. Ia tidak diubah dari dalam Prima.', null],
-  ['Officers work in the JA app (Fauzan, 25 Oct 2026): their accounts come from there, and this list shows who holds the post.', 'Pegawai bekerja dalam aplikasi JA (Fauzan, 25 Okt 2026): akaun mereka datang dari sana, dan senarai ini menunjukkan siapa yang memegang jawatan itu.', null],
+  [
+    'Officers work in the JA app (Fauzan, 25 Oct 2026): their accounts come from there, and this list shows who holds the post.',
+    'Pegawai bekerja dalam aplikasi JA (Fauzan, 25 Okt 2026): akaun mereka datang dari sana, dan senarai ini menunjukkan siapa yang memegang jawatan itu.',
+    null,
+  ],
   // P191: Staff posts: waiting approvals, the IT team's view and a person's post now.
   ['IT team view.', 'Paparan pasukan IT.', null],
   ['Same person, several sign-ins', 'Orang yang sama, beberapa log masuk', null],
   ['Make one person', 'Jadikan satu orang', null],
   ['Made one person.', 'Dijadikan satu orang.', null],
   ['· last sign-in', '· log masuk terakhir', null],
-  ['The chosen sign-in is the main one. Prima keeps the account that holds a post and closes the other. Each sign-in keeps its own office chats, tasks and files.', 'Log masuk yang dipilih ialah yang utama. Prima mengekalkan akaun yang memegang jawatan dan menutup yang lain. Setiap log masuk mengekalkan sembang, tugasan dan fail pejabatnya sendiri.', null],
-  ["Their screens and permissions are exactly this post's, as Prima sets them. A new post replaces them straight away.", 'Skrin dan kebenaran mereka adalah tepat seperti jawatan ini, sebagaimana ditetapkan oleh Prima. Jawatan baharu menggantikannya serta-merta.', null],
-  ['You put people in posts, and each change waits for approval by', 'Anda meletakkan orang dalam jawatan, dan setiap perubahan menunggu kelulusan oleh', null],
-  ['before it takes effect. You do not take people out of posts. You see the people you can place and your own line of the org chart; the Chief of Staff, the Deputy, the CEO and the ACT Director see every line.', 'sebelum ia berkuat kuasa. Anda tidak mengeluarkan orang daripada jawatan. Anda melihat orang yang boleh anda letakkan dan barisan carta organisasi anda sendiri; Ketua Staf, Timbalan, CEO dan Pengarah ACT melihat setiap barisan.', null],
+  [
+    'The chosen sign-in is the main one. Prima keeps the account that holds a post and closes the other. Each sign-in keeps its own office chats, tasks and files.',
+    'Log masuk yang dipilih ialah yang utama. Prima mengekalkan akaun yang memegang jawatan dan menutup yang lain. Setiap log masuk mengekalkan sembang, tugasan dan fail pejabatnya sendiri.',
+    null,
+  ],
+  [
+    "Their screens and permissions are exactly this post's, as Prima sets them. A new post replaces them straight away.",
+    'Skrin dan kebenaran mereka adalah tepat seperti jawatan ini, sebagaimana ditetapkan oleh Prima. Jawatan baharu menggantikannya serta-merta.',
+    null,
+  ],
+  [
+    'You put people in posts, and each change waits for approval by',
+    'Anda meletakkan orang dalam jawatan, dan setiap perubahan menunggu kelulusan oleh',
+    null,
+  ],
+  [
+    'before it takes effect. You do not take people out of posts. You see the people you can place and your own line of the org chart; the Chief of Staff, the Deputy, the CEO and the ACT Director see every line.',
+    'sebelum ia berkuat kuasa. Anda tidak mengeluarkan orang daripada jawatan. Anda melihat orang yang boleh anda letakkan dan barisan carta organisasi anda sendiri; Ketua Staf, Timbalan, CEO dan Pengarah ACT melihat setiap barisan.',
+    null,
+  ],
   ['Post changes that take effect once approved.', 'Perubahan jawatan yang berkuat kuasa sebaik diluluskan.', null],
   ['Approved and set.', 'Diluluskan dan ditetapkan.', null],
   ['Withdrawn.', 'Ditarik balik.', null],
   ['No post yet (staff)', 'Belum ada jawatan (kakitangan)', null],
-  ["No post yet: they have a staff member's own screens only (their details, clock, leave and claims). Their post gives them its access.", 'Belum ada jawatan: mereka hanya mempunyai skrin kakitangan sendiri (butiran, rekod masuk kerja, cuti dan tuntutan). Jawatan mereka memberi akses jawatan itu.', null],
+  [
+    "No post yet: they have a staff member's own screens only (their details, clock, leave and claims). Their post gives them its access.",
+    'Belum ada jawatan: mereka hanya mempunyai skrin kakitangan sendiri (butiran, rekod masuk kerja, cuti dan tuntutan). Jawatan mereka memberi akses jawatan itu.',
+    null,
+  ],
   // P186: My details for a sign-in with no staff record.
   ['Full access, the same as the CEO', 'Akses penuh, sama seperti CEO', null],
   ['Not on the staff list', 'Tiada dalam senarai kakitangan', null],
   ['Leave and pay', 'Cuti dan gaji', null],
   ['These belong to people on the HR staff list.', 'Ini untuk orang dalam senarai kakitangan HR.', null],
-  ['These appear once your sign-in is linked to your staff record.', 'Ini dipaparkan sebaik log masuk anda dipautkan kepada rekod kakitangan anda.', null],
+  [
+    'These appear once your sign-in is linked to your staff record.',
+    'Ini dipaparkan sebaik log masuk anda dipautkan kepada rekod kakitangan anda.',
+    null,
+  ],
   ['The screens your access opens, one press away.', 'Skrin yang dibuka oleh akses anda, dengan satu tekanan.', null],
   ['Your post, department and who you report to.', 'Jawatan, jabatan anda dan kepada siapa anda melapor.', null],
   ['How things work', 'Cara sesuatu berfungsi', null],
-  ['Check that your name in Members is your full name, as on your HR record (for example with bin or binti).', 'Pastikan nama anda dalam Ahli ialah nama penuh anda, seperti dalam rekod HR anda (contohnya dengan bin atau binti).', null],
+  [
+    'Check that your name in Members is your full name, as on your HR record (for example with bin or binti).',
+    'Pastikan nama anda dalam Ahli ialah nama penuh anda, seperti dalam rekod HR anda (contohnya dengan bin atau binti).',
+    null,
+  ],
   ['Everything you can open is in the menu on the left.', 'Semua yang boleh anda buka ada dalam menu di sebelah kiri.', null],
   ['Leave, payslips and clock-ins', 'Cuti, slip gaji dan rekod masuk kerja', null],
   ['My screens', 'Skrin saya', null],
-  ['Open Prima again. The link is made then, and this page shows Apply for leave and My payslips.', 'Buka Prima semula. Pautan dibuat ketika itu, dan halaman ini memaparkan Mohon cuti dan Slip gaji saya.', null],
-  ['Or ask HR to add the email you sign in with to your staff record (Other emails).', 'Atau minta HR menambah e-mel log masuk anda pada rekod kakitangan anda (E-mel lain).', null],
-  ['Prima links a sign-in to its staff record by the email on the HR record, or by the full name when exactly one staff record has it.', 'Prima memautkan log masuk kepada rekod kakitangannya melalui e-mel dalam rekod HR, atau melalui nama penuh apabila hanya satu rekod kakitangan mempunyainya.', null],
+  [
+    'Open Prima again. The link is made then, and this page shows Apply for leave and My payslips.',
+    'Buka Prima semula. Pautan dibuat ketika itu, dan halaman ini memaparkan Mohon cuti dan Slip gaji saya.',
+    null,
+  ],
+  [
+    'Or ask HR to add the email you sign in with to your staff record (Other emails).',
+    'Atau minta HR menambah e-mel log masuk anda pada rekod kakitangan anda (E-mel lain).',
+    null,
+  ],
+  [
+    'Prima links a sign-in to its staff record by the email on the HR record, or by the full name when exactly one staff record has it.',
+    'Prima memautkan log masuk kepada rekod kakitangannya melalui e-mel dalam rekod HR, atau melalui nama penuh apabila hanya satu rekod kakitangan mempunyainya.',
+    null,
+  ],
   ['Should you be on the staff list?', 'Patutkah anda berada dalam senarai kakitangan?', null],
-  ['You have no post on the org chart yet. Staff posts sets one, and the org chart draws it.', 'Anda belum mempunyai jawatan dalam carta organisasi. Jawatan kakitangan menetapkannya, dan carta organisasi melukisnya.', null],
-  ['Your account has full access but is not on the HR staff list, as for the developer, admins, consultants and the board. Leave, payslips, contributions and clock-in records are kept on a staff record, so there are none to show here. Nothing is missing from your access.', 'Akaun anda mempunyai akses penuh tetapi tiada dalam senarai kakitangan HR, seperti pembangun, pentadbir, perunding dan lembaga. Cuti, slip gaji, caruman dan rekod masuk kerja disimpan pada rekod kakitangan, jadi tiada apa untuk dipaparkan di sini. Tiada apa yang kurang daripada akses anda.', null],
+  [
+    'You have no post on the org chart yet. Staff posts sets one, and the org chart draws it.',
+    'Anda belum mempunyai jawatan dalam carta organisasi. Jawatan kakitangan menetapkannya, dan carta organisasi melukisnya.',
+    null,
+  ],
+  [
+    'Your account has full access but is not on the HR staff list, as for the developer, admins, consultants and the board. Leave, payslips, contributions and clock-in records are kept on a staff record, so there are none to show here. Nothing is missing from your access.',
+    'Akaun anda mempunyai akses penuh tetapi tiada dalam senarai kakitangan HR, seperti pembangun, pentadbir, perunding dan lembaga. Cuti, slip gaji, caruman dan rekod masuk kerja disimpan pada rekod kakitangan, jadi tiada apa untuk dipaparkan di sini. Tiada apa yang kurang daripada akses anda.',
+    null,
+  ],
   // P185 upstream 7491b9a3 (9-10 Dec 2026): staff postings, post setters, head asks, guard tour tags, face guide
   ['Send to the CoS or DCoS', 'Hantar kepada CoS atau DCoS', null],
   ['Sent to the CoS, DCoS or CEO to approve.', 'Dihantar kepada CoS, DCoS atau CEO untuk kelulusan.', null],
@@ -29034,8 +29459,8 @@ const ROWS: Row[] = [
   // Who sets staff posts (Fauzan, 9 Dec 2026)
   ['Who sets staff posts', 'Siapa menetapkan jawatan kakitangan', null],
   [
-    'Besides the Chief of Staff, the Deputy Chief of Staff and the CEO, these staff set posts and org chart reporting lines. The ACT Director chooses them, and turns on the approval for posts that handle money once all staff are entered.',
-    'Selain Ketua Staf, Timbalan Ketua Staf dan CEO, kakitangan ini menetapkan jawatan dan garis lapor carta organisasi. Pengarah ACT memilih mereka, dan menghidupkan kelulusan bagi jawatan yang mengendalikan wang setelah semua kakitangan dimasukkan.',
+    'Besides the Chief of Staff, the Deputy Chief of Staff and the CEO, these staff set posts and org chart reporting lines. The ACT Director or the CEO chooses them, and turns on the approval for posts that handle money once all staff are entered.',
+    'Selain Ketua Staf, Timbalan Ketua Staf dan CEO, kakitangan ini menetapkan jawatan dan garis lapor carta organisasi. Pengarah ACT atau CEO memilih mereka, dan menghidupkan kelulusan bagi jawatan yang mengendalikan wang setelah semua kakitangan dimasukkan.',
     null,
   ],
   [
@@ -29173,7 +29598,11 @@ const ROWS: Row[] = [
     'Telefon ini tidak boleh membaca tag NFC dan titik tapak ini tiada kod QR. Minta Pengurus Operasi anda tetapkan kod QR.',
     null,
   ],
-  ['Post office staff to a site, branch or office for dates.', 'Tempatkan kakitangan pejabat di tapak, cawangan atau pejabat untuk tarikh tertentu.', null],
+  [
+    'Post office staff to a site, branch or office for dates.',
+    'Tempatkan kakitangan pejabat di tapak, cawangan atau pejabat untuk tarikh tertentu.',
+    null,
+  ],
   // P185d: My details as one page (views/MyDetails.tsx)
   ['Papers and records', 'Dokumen dan rekod', null],
   ['My data', 'Data saya', null],

@@ -55,6 +55,27 @@ npm run entra:link -w @prima/api -- u-it-lead --unlink --by "IT Lead name"
 Each link and unlink goes on the audit chain. One Microsoft account links to one Prima record only. Someone signing
 in before they are linked sees their account ID so IT can link it.
 
+**One person, two posts** (Fauzan, 12 Dec 2026: "Yes proceed. Because some job are done by one person for now"). When
+one person does two jobs for now (for example ACT Director and HR Administrator), give them one Prima record per post
+and link both to the same Microsoft account. This works only for an account the owner lists on the API in
+`SHARED_SIGN_IN_OIDS` (object IDs, comma separated; at most 3 posts each):
+
+```
+az containerapp update -n <api-app> -g <resource-group> --set-env-vars SHARED_SIGN_IN_OIDS=<object id>[,<object id>]
+npm run entra:link -w @prima/api -- <second record id> <object id> --by "IT Lead name"
+```
+
+The person then sees **My post** at the top and picks which post the tab works as; everything they do is recorded under
+that post. Prima's "nobody approves their own work" checks see two posts as two people, so list only people whose
+posts do not approve each other, and take them off the list (and unlink the extra record) once the job is handed over.
+
+**In the app, no Azure step** (Fauzan, 12 Dec 2026: "Yes add. Make need ceo approval as a button that can turn on and off
+by ceo. For now, to make sure staff entered all, make no need approval from ceo"). With module `extra-posts-v1`, IT or HR
+opens **Accounts and access > Extra post for the same person**, picks the extra account (one with no Microsoft account
+yet) and the person it belongs to (one already linked), gives a reason and presses **Link now**. Sign-in then lets that
+Microsoft account choose between its posts. The CEO's switch **Turn on CEO approval** makes each new link wait for the
+CEO's Approve or Refuse with a comment (never on their own request); it starts off. At most 3 posts per person.
+
 ## 5. Staging sign-in test (UAT) before any production decision
 Automated tests use made-up keys; they do not prove the live tenant. On staging, with real pilot accounts, record:
 1. A linked pilot user signs in, passes MFA, accepts the confidentiality rule, lands on their home screen.

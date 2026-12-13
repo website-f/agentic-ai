@@ -3,7 +3,7 @@ import { Named } from '../named';
 import { useState } from 'react';
 import { CalendarXIcon, HourglassIcon, KeyIcon, PlusIcon, ScalesIcon, SealCheckIcon, WarningIcon } from '@phosphor-icons/react';
 import type { GovArea } from '@prima/core';
-import { api, type GovBoard, type GovMandateInput } from '../api';
+import { api, type ArmsLegalDesk, type GovBoard, type GovMandateInput } from '../api';
 import { useApp, useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { Card, Empty, PageHead, Stat, Stats, Steps, type StepState } from '../kit';
@@ -34,6 +34,7 @@ const STATE: Record<Row['state'], ['ok' | 'warn' | 'crit' | 'info', string]> = {
 const rm = (n: number) => `RM${n.toLocaleString('en-MY')}`;
 
 export function GovernanceView() {
+  const { me } = useApp();
   const { data, error } = useLoad(() => api.govBoard(), []);
   const [tab, setTab] = useRouteTab<Tab>('mandates', GOV_TABS);
   const [adding, setAdding] = useState(false);
@@ -56,6 +57,7 @@ export function GovernanceView() {
     setTab('mandates');
     setAdding(true);
   };
+  const legal = me.user.role === 'pwvsb_officer' && me.user.department === 'legal';
   return (
     <div className="page gv-page">
       <PageHead
@@ -76,6 +78,7 @@ export function GovernanceView() {
           Test data. The areas and wording are proposals for counsel to check against the signed agreements.
         </p>
       </PageHead>
+      {legal && <ArmsLegalDeskPanel />}
       <Stats>
         <Stat label="Mandates in force" value={k.active} tone="ok" icon={<SealCheckIcon size={16} />} />
         <Stat
@@ -670,6 +673,92 @@ function Matrix({ data }: { data: GovBoard }) {
           ))}
         </ul>
       </Card>
+    </div>
+  );
+}
+
+/**
+ * PWVSB legal's arms desk (workflow check round 1, 12 Dec 2026, SO-2). Legal clears or stops an arms request at its legal
+ * check. Legal stays outside the arms wall, so it sees only the requests waiting for it, never the vaults or firearms.
+ */
+function ArmsLegalDeskPanel() {
+  const { data, error } = useLoad(() => api.armsLegalDesk(), []);
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="arms requests for the legal check" />;
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Arms requests for the legal check ({data.length})</h3>
+        <span className="muted small">
+          Transfers, disposals and trade stop here for PWVSB legal. Clear it so it goes on to the police step, or stop it. Give a reason
+          either way.
+        </span>
+      </div>
+      {data.length === 0 ? (
+        <p className="muted">Nothing is waiting for the legal check.</p>
+      ) : (
+        <div className="list">
+          {data.map((r) => (
+            <LegalDeskLine key={r.id} r={r} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function LegalDeskLine({ r }: { r: ArmsLegalDesk[number] }) {
+  const act = useAction();
+  const [why, setWhy] = useState('');
+  const step = (action: 'legal_ok' | 'legal_stop', done: string) => act.run(() => api.armsRequestStep(r.id, action, why.trim()), done);
+  return (
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+      <div>
+        <div style={{ fontWeight: 600 }}>
+          {r.ref}: {r.title}
+        </div>
+        <div className="muted small">
+          {r.companyName}
+          {r.toCompanyName ? ` to ${r.toCompanyName}` : ''}
+          {r.fromState && r.toState && r.fromState !== r.toState ? ` · ${r.fromState} to ${r.toState}` : ''} · raised by {r.raisedBy} on{' '}
+          {dateLabel(r.openedAt.slice(0, 10))}
+          {r.dueBy ? ` · due ${dateLabel(r.dueBy)}` : ''}
+        </div>
+        {r.note && <div className="small">{r.note}</div>}
+        {r.steps.length > 0 && (
+          <ul className="muted small" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+            {r.steps.map((l, i) => (
+              <li key={i}>
+                {dateLabel(l.at.slice(0, 10))} {l.by}: {l.action}
+                {l.reason ? ` (${l.reason})` : ''}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <label className="small">
+        Reason
+        <input className="input" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="Why you clear or stop it" />
+      </label>
+      <div className="row" style={{ gap: 6 }}>
+        <button
+          className="btn btn-sm btn-primary"
+          disabled={act.busy || why.trim().length < 3}
+          title={why.trim().length < 3 ? 'Give the reason first' : undefined}
+          onClick={() => step('legal_ok', 'Cleared for the police step.')}
+        >
+          Legal: clear
+        </button>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy || why.trim().length < 3}
+          title={why.trim().length < 3 ? 'Give the reason first' : undefined}
+          onClick={() => step('legal_stop', 'Stopped.')}
+        >
+          Legal: stop
+        </button>
+      </div>
+      <ErrorNotice error={act.error} />
     </div>
   );
 }

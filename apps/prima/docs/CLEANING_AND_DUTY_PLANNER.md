@@ -44,6 +44,30 @@ all sites not just pilot". Rule OPS-DUTY-RUN (Policy; minute numbers confirmed b
   and `POST /api/guard-phone/me/duties/mark`, screens `apps/web/src/views/SitePlans.tsx` and `GuardPhone.tsx`.
   Tests: `packages/core/test/duty-run.test.ts`, `apps/api/test/duty-marks-pg.test.ts`.
 
+## Security, cleaning or both at each site (Fauzan, 12 Dec 2026)
+
+"Om usually monitor both in its area. Some is security sites, some is cleaner services sites." Each site carries what we
+provide there: security, cleaning or both (`Site.services`, read through `siteServices()` in
+`packages/core/src/site-services.ts`). A site with nothing set is security only, as every site was before.
+
+- The OM or Regional OM over the site (the people who set its patrol time) changes it on Sites, with the contract or
+  client letter as the reason; it is audited (`site.services`).
+- Guard screens (Roster, Monthly roster builder, Guard duty plans) list only sites with security. Cleaning plans offers
+  to start only on sites with cleaning, and the server refuses a new cleaning set-up on any other site.
+- A site cannot become cleaning only while guard shifts are still on its roster from today on, and a site with a
+  cleaning set-up cannot drop cleaning.
+- Stored inside the site record (JSON), so no database module is needed.
+
+## My area today (Fauzan, 12 Dec 2026)
+
+One board (menu: Operations, My area today; first screens for operations staff) with every site the person covers or
+monitors, in every company: for sites with guards, today's shifts (on duty, no-show, late, unfilled) and the guard duty
+plan (published or not; done, late, not done, missed); for sites with cleaning, the day's cleaning plan (set up or not,
+draft or published, done, missed, to redo, jobs not covered, stock flags, client slips waiting). Sites that need the OM
+come first; filters show Need you, All, Guards or Cleaning. Each row opens that site's guard plan or cleaning plan.
+Read only (`PrimaService.areaToday`, `GET /api/area/today`, `apps/web/src/views/AreaToday.tsx`). Access follows the
+cleaning and duty plan rule above; guards, site phones and supervisors are refused. No database module.
+
 ## Not needed today (Fauzan, 4 Nov 2026)
 
 A planned job may not be needed on the day, for example the drains are already clean. The OM marks that job **Not needed today** with the supervisor's reason and a time-stamp photo of the area. The rule allows this only on today's planned work, never on a job already done. The rest of the day is planned again at once from the current time: the freed time goes to other due work, and every done, checked and missed record is kept. The monthly report counts these jobs separately from missed work.

@@ -42,6 +42,7 @@ jobs:
         working-directory: apps/guard-app
         run: |
           npm ci
+          node copy-web.cjs
           npx cap sync android
       - name: Build the test APK
         working-directory: apps/guard-app/android

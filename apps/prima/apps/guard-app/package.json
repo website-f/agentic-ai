@@ -4,10 +4,11 @@
   "private": true,
   "description": "Guard phone app for Android and iPhone: the #guard-phone screen of apps/web wrapped with Capacitor, with a location watcher that keeps running with the screen locked. Not a workspace of the root package on purpose: CI and the web build do not install the phone tools.",
   "scripts": {
-    "web": "cd ../.. && npm run build -w @prima/core && npm run build -w @prima/web",
-    "sync": "cap sync",
-    "android:debug": "cap sync android && cd android && ./gradlew assembleDebug",
-    "ios:open": "cap sync ios && cap open ios"
+    "web": "cd ../.. && npm run build -w @prima/core && npm run build -w @prima/web && cd apps/guard-app && node copy-web.cjs",
+    "copy-web": "node copy-web.cjs",
+    "sync": "node copy-web.cjs && cap sync",
+    "android:debug": "node copy-web.cjs && cap sync android && cd android && ./gradlew assembleDebug",
+    "ios:open": "node copy-web.cjs && cap sync ios && cap open ios"
   },
   "dependencies": {
     "@capacitor-community/background-geolocation": "1.3.2",

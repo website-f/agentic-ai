@@ -55,7 +55,7 @@ export const NAV_SECTIONS: NavSection[] = [
     blurb: 'Sites, guards, rosters and duty plans.',
     groups: [
       { title: 'Sites and areas', views: ['ops', 'sites', 'branchwork', 'surveys', 'sitehours'] },
-      { title: 'Guards and duty', views: ['people', 'roster', 'guardroster', 'duty', 'cleaning'] },
+      { title: 'Guards and duty', views: ['people', 'roster', 'guardroster', 'duty', 'cleaning', 'area'] },
     ],
   },
   {
@@ -188,6 +188,7 @@ export const NAV_INFO: Record<ViewName, { blurb: string; words: string }> = {
   duty: { blurb: 'Duty plans for each guard post.', words: 'duty plan pelan tugas post pos patrol rondaan' },
   attendance: { blurb: 'Who came, who was late and who was absent.', words: 'attendance kehadiran clock in timesheet absent tidak hadir ponteng late lewat leave cuti' },
   cleaning: { blurb: 'Cleaning plans and checks for each site.', words: 'cleaning pembersihan cleaner pencuci' },
+  area: { blurb: 'Guard and cleaning sites in your area on one board for today.', words: 'area today kawasan hari ini om board papan' },
   cases: { blurb: 'Incidents and complaints, from report to close.', words: 'incident insiden kes case complaint aduan laporan kejadian' },
   arms: { blurb: 'Firearms, ammunition and their holders.', words: 'arms senjata firearm senjata api gun pistol shotgun peluru ammunition' },
   cms: { blurb: 'CCTV and alarm monitoring.', words: 'cms cctv monitoring pemantauan alarm penggera device peranti' },
@@ -458,7 +459,7 @@ export const PRIMA_SIDEBAR: { id: string; title: string; views: ViewName[] }[] =
   {
     id: 'ops',
     title: 'Operations',
-    views: ['home', 'overview', 'company', 'office', 'sites', 'roster', 'guardroster', 'duty', 'cleaning', 'sitestock', 'people', 'attendance', 'cases', 'ops', 'surveys', 'clients', 'contracts', 'requests', 'branches', 'branchwork', 'fleet', 'ja', 'jaswitch', 'sitehours', 'salarycalc', 'quality', 'device'],
+    views: ['home', 'overview', 'company', 'office', 'sites', 'roster', 'guardroster', 'duty', 'cleaning', 'area', 'sitestock', 'people', 'attendance', 'cases', 'ops', 'surveys', 'clients', 'contracts', 'requests', 'branches', 'branchwork', 'fleet', 'ja', 'jaswitch', 'sitehours', 'salarycalc', 'quality', 'device'],
   },
   { id: 'security', title: 'Arms and CMS', views: ['arms', 'cms', 'cmsready'] },
   {

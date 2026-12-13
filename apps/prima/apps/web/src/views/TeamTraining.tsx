@@ -74,15 +74,9 @@ function Screen({ b }: { b: Board }) {
           />
         </div>
       )}
-      <div className="tabs" role="tablist">
+      <div className="tabbar" role="tablist" aria-label="Training sections">
         {shown.map((t) => (
-          <button
-            key={t.key}
-            role="tab"
-            aria-selected={tab === t.key}
-            className={`btn btn-sm${tab === t.key ? ' btn-primary' : ''}`}
-            onClick={() => setTab(t.key)}
-          >
+          <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => setTab(t.key)}>
             {t.label}
           </button>
         ))}

@@ -52,6 +52,7 @@ jobs:
           node apps/web/test/item-labels-scan.cjs
           node apps/web/test/form-fill.cjs
           node apps/web/test/osm-tiles.cjs
+          node apps/web/test/saved-views.cjs
           node scripts/bm-coverage.cjs
           node apps/web/test/screen-failure.cjs
       - name: Final and money buttons are marked on purpose
@@ -429,6 +430,27 @@ jobs:
           node scripts/arrival-cash-browser.mjs
           node scripts/wage-cash-review-browser.mjs
 
+  # Secret scanning (review action 3, Fauzan 13 Dec 2026): gitleaks reads every commit in the repository's
+  # history and fails if a password, key or token was saved in the code. Harmless test values are allowed in
+  # .gitleaks.toml. Built from source at a pinned version through the Go module proxy (checksums verified).
+  secret_scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache: false
+      - name: Install gitleaks v8.30.1
+        run: GOBIN="$RUNNER_TEMP/bin" go install github.com/zricethezav/gitleaks/v8@v8.30.1
+      - name: Scan every commit for secrets
+        run: |
+          "$RUNNER_TEMP/bin/gitleaks" git --no-banner --redact --config .gitleaks.toml --exit-code 1 .
+
   # One check that says every job above passed (fix plan item 1, Fauzan, 6 Dec 2026: merge only after CI passes).
   # main's branch protection requires this one name, so a new job or matrix entry is covered once it is listed here.
   ci_passed:
@@ -444,6 +466,7 @@ jobs:
       - combined_script_regressions
       - integrated_department_browser
       - exceptional_guard_cash_workbook
+      - secret_scan
     runs-on: ubuntu-latest
     steps:
       - name: Every CI job passed

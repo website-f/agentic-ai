@@ -24,6 +24,7 @@ import { CosCoverPanel } from './HrCosCover';
 import { SignInChecksPanel } from './HrSignInChecks';
 import { HrGuide } from './HrGuide';
 import { AttendanceReportsSummary } from './AttendanceReports';
+import { HrDamageChargesPanel } from './Inventory';
 import { hrKeeps, isOwnerAdmin, p91MayImport } from '@prima/core';
 import { AddImportMenu, jumpTo } from './AddImportMenu';
 import '../styles/people.css';
@@ -195,6 +196,7 @@ export function HrView() {
       />
       {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
       <FromLibraryPanel topic="staff" title="Staff papers in the Library" />
+      <HrDamageChargesPanel />
       <Stats>
         <Stat label="Staff (companies with data)" value={sum('staff')} icon={<UsersThreeIcon />} tone="info" />
         <Stat

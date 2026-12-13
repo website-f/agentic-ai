@@ -361,11 +361,14 @@ function RequestDetail({ r, companies, canSendOffice }: { r: Row; companies: Exp
               onClick={() =>
                 act.run(
                   () => api.expenseToProcurement(r.id),
-                  (pr) => `Moved to Procurement as ${pr.ref}.`,
+                  (pr) =>
+                    pr.headCheck
+                      ? 'Sent to the company head to agree; Procurement buys it once they agree.'
+                      : `Moved to Procurement as ${pr.ref}.`,
                 )
               }
             >
-              Buy through Procurement
+              {canSendOffice ? 'Buy through Procurement' : 'Send to the company head to buy through Procurement'}
             </button>
           )}
         </div>
@@ -390,11 +393,17 @@ function RequestDetail({ r, companies, canSendOffice }: { r: Row; companies: Exp
               onClick={() =>
                 act.run(
                   () => api.decideExpense(r.id, 'approve', note),
-                  r.canHead ? 'Checked, sent to the Chief of Staff.' : r.canCos ? 'Approved, sent to the COO.' : 'Approved.',
+                  r.canHead && r.toProcurement
+                    ? 'Agreed, sent to Procurement.'
+                    : r.canHead
+                      ? 'Checked, sent to the Chief of Staff.'
+                      : r.canCos
+                        ? 'Approved, sent to the COO.'
+                        : 'Approved.',
                 )
               }
             >
-              {r.canHead ? 'Check and send' : 'Approve'}
+              {r.canHead && r.toProcurement ? 'Agree, buy through Procurement' : r.canHead ? 'Check and send' : 'Approve'}
             </button>
             <button
               className="btn btn-sm btn-decide-no"

@@ -214,6 +214,9 @@ export interface BranchAction {
 
 export type SiteRisk = 'low' | 'medium' | 'high';
 
+/** What the company provides at a site (Fauzan, 12 Dec 2026). */
+export type SiteService = 'security' | 'cleaning';
+
 export interface Site {
   id: Id;
   companyId: Id;
@@ -242,6 +245,12 @@ export interface Site {
   gateLog?: { on: boolean; by: string; at: IsoDateTime; reason: string } | null;
   /** Government sites escalate to the Operations General Manager, private sites to the Operations Director. Missing means private. */
   sector?: 'government' | 'private';
+  /**
+   * Security, cleaning or both (Fauzan, 12 Dec 2026). Missing means security only. The OM or Regional OM over the site
+   * sets it with the client's contract as the reason; read it through siteServices().
+   */
+  services?: SiteService[];
+  servicesNote?: string | null;
   /** Fix-or-exit plans after months below the margin target (profit controls, Fauzan 28 Nov 2026), newest last. */
   profitPlans?: import('./profit-controls').SitePlan[];
   /**
@@ -276,7 +285,7 @@ export interface Post {
 }
 
 /** 'office' is company staff other than guards and officers: managers, admin executives (Fauzan, 25 Oct 2026). */
-export type PersonRole = 'guard' | 'supervisor' | 'patrol_officer' | 'office';
+export type PersonRole = 'guard' | 'supervisor' | 'patrol_officer' | 'office' | 'cleaner';
 export type PersonStatus = 'active' | 'suspended' | 'left';
 
 /** Where wages go (Fauzan, 6 Nov 2026): a bank account or an e-wallet, never cash. */
@@ -498,6 +507,11 @@ export interface Person {
    * The in-app bell always shows everything.
    */
   alertPrefs?: { digest: boolean; muted: string[]; at: IsoDateTime } | null;
+  /**
+   * Since you were away (idea 7, Fauzan 12 Dec 2026): the alert items on this person's list at their last sign-in, so the
+   * next sign-in shows what is new and what was finished. Kept on their own record, beside alertPrefs, for every device.
+   */
+  alertSeen?: { at: IsoDateTime; items: { key: string; title: string; view: string }[] } | null;
   /** Every change of the zakat choice, newest last (kept 24). */
   zakatHistory?: { body: string | null; percent: number | null; by: string; byId: Id; at: IsoDateTime }[];
 }
@@ -2638,6 +2652,12 @@ export interface CmsSettings {
   alarmAckSec: number;
   /** Least rest, in hours, between one stretch of CMS work and the next. Set by Arms Control (Fauzan, 5 Nov 2026). */
   minRestHours?: number;
+  /** Watch words (idea 6, Fauzan 12 Dec 2026): kept by the Arms Control Manager; none saved reads rule CMS-WATCH-WORDS. */
+  watchWords?: { words: string[]; by: string; byId: Id; at: IsoDateTime } | null;
+  /** Words CMS muted for false hits; the Arms Control Manager sees them. */
+  watchMuted?: import('./watch-words').WatchMute[];
+  /** Items CMS marked seen (each flagged once), newest last, kept to the last 2,000. */
+  watchSeen?: import('./watch-words').WatchSeen[];
   updatedAt: IsoDateTime | null;
   updatedBy: string | null;
 }
@@ -3536,6 +3556,14 @@ export const LEAVING_CAUSE_LABEL: Record<LeavingCause, string> = {
   other: 'Other',
 };
 
+/** One company's yearly sales targets (new monthly contract value, RM), set by the COO (idea 9, D5, Fauzan 12 Dec 2026). */
+export interface SalesTarget {
+  /** st-<companyId> */
+  id: Id;
+  companyId: Id;
+  targets: { year: number; amount: number; by: string; byId: Id; at: IsoDateTime }[];
+}
+
 export interface SalesLead {
   id: Id;
   companyId: Id;
@@ -3567,6 +3595,8 @@ export interface SalesLead {
   nextAction: { on: IsoDate; what: string } | null;
   notes: { at: IsoDateTime; by: string; text: string }[];
   closed: { on: IsoDate; by: string; reason: string } | null;
+  /** Sales forecast (idea 9, Fauzan 12 Dec 2026): the month the work is expected to start (YYYY-MM), optional. */
+  expectedStart?: string | null;
   /** The client account opened from this won lead (Client CRM). */
   clientAccountId?: Id | null;
   /** Masterplan 147: the branch that originated the lead; contracting stays with the licensed company. */
@@ -4224,6 +4254,9 @@ export interface Dataset {
   postPlans: import('./staff-posts').PostPlan[];
   /** Who sets staff posts besides the CoS, DCoS or CEO, tuned by the ACT Director (Fauzan, 9 Dec 2026; module post-setters-v1). */
   postSetters: import('./post-setters').PostSetters[];
+  /** One person, more than one post (Fauzan, 12 Dec 2026; module extra-posts-v1). */
+  extraPosts: import('./extra-posts').ExtraPost[];
+  extraPostRule: import('./extra-posts').ExtraPostRule[];
   /** Train my team (Fauzan, 28 Nov 2026; module team-training-v1): coaching signs, new manager tracks, handovers. */
   coachSigns: import('./team-training').CoachSign[];
   leadTracks: import('./team-training').LeadTrack[];
@@ -4308,8 +4341,11 @@ export interface Dataset {
   lostItems: LostItem[];
   mandatoryLeave: MandatoryLeaveSetting[];
   warrantyClaims: import('./warranty-claims').WarrantyClaim[];
+  /** Sales targets set by the COO (idea 9, Fauzan 12 Dec 2026; module sales-targets-v1, not installed until Fauzan says). */
+  salesTargets: SalesTarget[];
   /** Company paper library for tenders (Marketing item AH7, 23 Nov 2026; module company-papers-v1, not installed until Fauzan says). */
   companyPapers: import('./company-papers').CompanyPaper[];
+  recordNotes: import('./record-notes').RecordNote[];
   /** Monthly reports Prima makes by itself (Fauzan, 23 Nov 2026; module auto-reports-v1, not installed until Fauzan says). */
   autoReports: import('./auto-reports').AutoReport[];
   autoReportLayouts: import('./auto-reports').AutoReportLayout[];
@@ -4771,6 +4807,11 @@ export interface ExpenseRequest {
   submittedAt: IsoDateTime | null;
   /** The company head's check of an executive's office request, with the comment. */
   headCheck?: HostelBillStep | null;
+  /**
+   * Office supplies an executive asked to buy through Procurement (lost-features fix F1, Fauzan, 12 Dec 2026): the
+   * company head agrees first, then Prima raises the purchase.
+   */
+  toProcurement?: boolean;
   cosApproval: HostelBillStep | null;
   cooDecision: HostelBillStep | null;
   returned: HostelBillStep | null;
@@ -4853,6 +4894,8 @@ export interface ClientAccount {
     from?: string;
     via?: ClientFeedbackVia;
     docId?: Id | null;
+    /** A score the client gave about one closed request, from its link page (idea 3, 12 Dec 2026). */
+    requestId?: Id | null;
   }[];
   /** Complaints from the client, open until Operations records what was done (Fauzan, 2 Nov 2026). */
   complaints?: ClientComplaint[];
@@ -4967,6 +5010,11 @@ export interface ClientRequest {
   variationRef: string | null;
   /** J4 through Prima Home (07, addition 23): where the answer goes back as guarding.answer. */
   home?: { requestId: string; estateId: string; siteId: Id } | null;
+  /**
+   * The closer ticked "Show this note to the client" (plan "Adding the 11 Slack and Salesforce ideas", idea 3, Fauzan
+   * 12 Dec 2026): the client's link page shows the outcome words. Unticked, the client sees only a standard line.
+   */
+  showClient?: boolean;
 }
 
 export type ClientRenewalDecision = 'renew' | 'renew_new_price' | 'rebid' | 'let_go';
@@ -6318,7 +6366,8 @@ export interface JaGuard {
   staffNo: string;
   name: string;
   nationality: string;
-  role: 'guard' | 'supervisor' | 'patrol_officer';
+  /** Cleaners come from the JA app too (Fauzan, 12 Dec 2026). */
+  role: 'guard' | 'supervisor' | 'patrol_officer' | 'cleaner';
   status: 'active' | 'suspended' | 'left';
   dob: IsoDate;
   hiredOn: IsoDate;

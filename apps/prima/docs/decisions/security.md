@@ -28,3 +28,12 @@ open site case keeps that site's guard readings, an open SOCSO claim or HR case 
 for as long as it is open; HR, OD/OGM, ACT, the PDPA officer, legal or a group leader keeps a person's dates with a
 reason (People > person > Keep location readings). Needs module `db/modules/location-holds-v1.sql` (not on the release
 list). `docs/LOCATION_HOLDS.md`.
+
+## Secret scanning in CI (13 Dec 2026)
+
+Fauzan, 13 Dec 2026, chose "Yes, start all four" on the whole-system review's actions (review action 3: "Add gitleaks
+secret scanning to CI and set the AI security review key"). CI job `secret_scan` runs gitleaks v8.30.1 over every commit
+and is part of `ci_passed`, so a pull request that saves a password, key or token cannot merge. `.gitleaks.toml` allows
+only synthetic test secrets, fixed checksums and the public Entra application id; a real key is removed and rotated,
+never allow-listed. The AI security review (`security-review.yml`) stays off until the repository secret
+`CLAUDE_API_KEY` is set (owner action).

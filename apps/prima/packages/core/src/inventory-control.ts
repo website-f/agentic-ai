@@ -1557,7 +1557,9 @@ export class InventoryControlService {
     const w2 = await this.witnessFrom(companies, given[1], [user.personId, w1.id]);
     const witness = `${w1.name} (${w1.staffNo}), ${w2.name} (${w2.staffNo})`;
     const postOf = (p: Person) =>
-      ({ guard: 'Pengawal', supervisor: 'Penyelia', patrol_officer: 'Pegawai Ronda', office: 'Staf pejabat' })[p.role] ?? p.role;
+      ({ guard: 'Pengawal', supervisor: 'Penyelia', patrol_officer: 'Pegawai Ronda', office: 'Staf pejabat', cleaner: 'Pencuci' })[
+        p.role
+      ] ?? p.role;
     return this.store.transaction(async (tx) => {
       const ids = await this.svc.ssSaveProof(tx, rec);
       const at = this.now();
@@ -2146,7 +2148,8 @@ export class InventoryControlService {
         tag: 'Inventori',
         title: `${hrDue.length} caj kerosakan barang syarikat menunggu semakan HR`,
         detail: 'Employment Act 1955 s.24',
-        go: { view: 'purchasing' as const, tab: 'store', companyId: GOV_OPS_COMPANY_ID },
+        // HR reviews these on HR monitor; Procurement is not on HR's menu (PUR-6; workflow check, 12 Dec 2026).
+        go: { view: 'hr' as const },
       });
     return out;
   }

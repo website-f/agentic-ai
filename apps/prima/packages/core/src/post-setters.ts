@@ -60,11 +60,15 @@ export function delegatedSetter(u: User, s: SetterRule = SETTERS_BEFORE_MODULE):
   return isActHead(u) || (s.hrAdmin && u.department === 'hr') || (s.itTeam && u.department === 'it') || s.userIds.includes(u.id);
 }
 
-/** The ACT Director tunes the list. */
+/** The ACT Director or the CEO tunes the list (Fauzan, 11 Dec 2026, card "ACT Director and CEO"). */
 export function tunesPostSetters(u: User): boolean {
   // P190: also a global admin's own account holding the ACT Director post (heldPost, P189).
   const heldAct = !!u.id?.startsWith('u-off-') && u.role === 'director' && u.opsTier === 'ceo' && u.heldPost === 'act_director';
-  return !u.integration && !u.accessClosedFrom && (isActHead(u) || heldAct);
+  return (
+    !u.integration &&
+    !u.accessClosedFrom &&
+    (isActHead(u) || heldAct || (u.opsTier === 'ceo' && (u.role === 'director' || u.role === 'pwvsb_officer')))
+  );
 }
 
 /** The rule in force: the saved row, or the start values once the module is in, or HR only before it. */

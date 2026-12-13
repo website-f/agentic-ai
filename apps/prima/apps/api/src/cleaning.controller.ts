@@ -51,6 +51,12 @@ function lines(v: unknown, max = 200): unknown[] {
 export class CleaningController {
   constructor(private db: Db) {}
 
+  /** My area today: guard and cleaning sites on one board (Fauzan, 12 Dec 2026). */
+  @Get('area/today')
+  areaToday(@UserId() uid: string, @Query('date') d?: string) {
+    return this.db.asUser(uid, (svc, u) => svc.areaToday(u, optDate(d)));
+  }
+
   @Get('cleaning/board')
   board(@UserId() uid: string, @Query('date') d?: string) {
     return this.db.asUser(uid, (svc, u) => svc.cleaning.board(u, optDate(d)));
@@ -92,7 +98,7 @@ export class CleaningController {
   @Post('cleaning/sites/:siteId/days/:date/plan')
   plan(@UserId() uid: string, @Param('siteId') siteId: string, @Param('date') d: string, @Body() b: Record<string, unknown>) {
     const absent = lines(b.absentIds, 200).map((x) => id(x, 'absentIds'));
-    return this.db.asUser(uid, (svc, u) => svc.cleaning.makePlan(u, id(siteId, 'siteId'), date(d), absent));
+    return this.db.asUser(uid, (svc, u) => svc.cleaning.makePlan(u, id(siteId, 'siteId'), date(d), absent, note(b.noRosterReason)));
   }
 
   @Post('cleaning/sites/:siteId/days/:date/publish')

@@ -86,6 +86,7 @@ function Screen({ b }: { b: Board }) {
       </Stats>
       <SampleCheck b={b} samples={samples} onClose={b.me.prepare && b.closeReady ? closeSamples : null} />
       {b.requests.length > 0 && <Requests b={b} company={company} />}
+      <ExtraPosts />
       {b.me.prepare && (
         <>
           {lines.length > 0 && <Draft lines={lines} setLines={setLines} reason={reason} setReason={setReason} />}
@@ -1007,5 +1008,160 @@ function Draft({
         </button>
       </div>
     </Card>
+  );
+}
+
+/**
+ * Extra post for the same person (Fauzan, 12 Dec 2026: "some job are done by one person for now"). IT or HR links a
+ * second account to the person's Microsoft sign-in; they then pick the post under My post. The CEO's switch makes a
+ * link wait for the CEO; it starts off so staff can be entered quickly.
+ */
+function ExtraPosts() {
+  const board = useLoad(() => api.extraPosts(), []);
+  const act = useAction();
+  const [userId, setUserId] = useState('');
+  const [sameAsId, setSameAsId] = useState('');
+  const [reason, setReason] = useState('');
+  const [ruleReason, setRuleReason] = useState('');
+  const [comment, setComment] = useState<Record<string, string>>({});
+  const x = board.data;
+  if (!x) return board.error ? <ErrorNotice error={board.error} /> : null;
+  if (!x.installed)
+    return (
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Extra post for the same person</h3>
+        </div>
+        <div className="panel-body muted small">Not switched on yet. Ask IT (database part extra-posts-v1).</div>
+      </section>
+    );
+  const waiting = x.rows.filter((r) => r.status === 'waiting');
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Extra post for the same person</h3>
+        <Chip tone={x.ceoApproves ? 'info' : 'neutral'}>{x.ceoApproves ? 'CEO approves each link' : 'No CEO approval needed now'}</Chip>
+      </div>
+      <div className="panel-body">
+        <p className="muted small">
+          When one person does two jobs for now, link the second account to their Microsoft sign-in. They sign in once and choose the post
+          under My post. Each post keeps its own records, so do not give one person two posts that approve each other. At most 3 posts per
+          person.
+        </p>
+        <ErrorNotice error={act.error} />
+        {x.canSwitch && (
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            <input
+              className="input"
+              aria-label="Reason for the switch"
+              placeholder="Reason for turning CEO approval on or off"
+              value={ruleReason}
+              onChange={(e) => setRuleReason(e.target.value)}
+            />
+            <button
+              className="btn"
+              disabled={act.busy || ruleReason.trim().length < 3}
+              onClick={() =>
+                void act
+                  .run(
+                    () => api.extraPostsAct('rule', { ceoApproves: !x.ceoApproves, reason: ruleReason }),
+                    x.ceoApproves ? 'CEO approval for extra posts is off.' : 'CEO approval for extra posts is on.',
+                  )
+                  .then((r) => r && setRuleReason(''))
+              }
+            >
+              {x.ceoApproves ? 'Turn off CEO approval' : 'Turn on CEO approval'}
+            </button>
+          </div>
+        )}
+        {x.canAsk && (
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+            <select className="input" aria-label="Extra post account" value={userId} onChange={(e) => setUserId(e.target.value)}>
+              <option value="">Extra post (account with no Microsoft yet)</option>
+              {x.accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {a.title}
+                </option>
+              ))}
+            </select>
+            <select className="input" aria-label="Same person as" value={sameAsId} onChange={(e) => setSameAsId(e.target.value)}>
+              <option value="">Same person as (already signs in)</option>
+              {x.people.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name} · {a.title}
+                </option>
+              ))}
+            </select>
+            <input className="input" aria-label="Reason" placeholder="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
+            <button
+              className="btn primary"
+              disabled={act.busy || !userId || !sameAsId || reason.trim().length < 3}
+              onClick={() =>
+                void act
+                  .run(
+                    () => api.extraPostsAct('ask', { userId, sameAsId, reason }),
+                    x.ceoApproves ? 'Sent to the CEO.' : 'Linked: they can choose it under My post.',
+                  )
+                  .then((r) => {
+                    if (!r) return;
+                    setUserId('');
+                    setSameAsId('');
+                    setReason('');
+                  })
+              }
+            >
+              {x.ceoApproves ? 'Send to the CEO' : 'Link now'}
+            </button>
+          </div>
+        )}
+        {x.rows.length === 0 ? (
+          <p className="muted small">No extra posts yet.</p>
+        ) : (
+          <div className="list">
+            {x.rows.map((r) => (
+              <div key={r.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <strong>{r.name}</strong>
+                  <span className="small">Same person as</span>
+                  <strong>{r.sameAs}</strong>
+                  <Chip tone={r.status === 'linked' ? 'ok' : r.status === 'waiting' ? 'info' : 'warn'}>{statusWord(r.status)}</Chip>
+                  <span className="small muted">
+                    {r.by}, {dateTimeLabel(r.at)}: {r.reason}
+                    {r.decidedBy ? ` · ${r.decidedBy}: ${r.comment}` : ''}
+                  </span>
+                </div>
+                {x.canDecide && r.status === 'waiting' && (
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    <input
+                      className="input"
+                      aria-label="Comment"
+                      placeholder="Comment"
+                      value={comment[r.id] ?? ''}
+                      onChange={(e) => setComment((c) => ({ ...c, [r.id]: e.target.value }))}
+                    />
+                    {[true, false].map((ok) => (
+                      <button
+                        key={String(ok)}
+                        className={ok ? 'btn primary' : 'btn'}
+                        disabled={act.busy || (comment[r.id] ?? '').trim().length < 3}
+                        onClick={() =>
+                          void act.run(
+                            () => api.extraPostsAct('decide', { id: r.id, approve: ok, comment: comment[r.id] ?? '' }),
+                            ok ? 'Approved: linked.' : 'Refused.',
+                          )
+                        }
+                      >
+                        {ok ? 'Approve' : 'Refuse'}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {waiting.length > 0 && !x.canDecide && <p className="muted small">Waiting for the CEO: {waiting.length}</p>}
+      </div>
+    </section>
   );
 }

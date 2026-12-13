@@ -510,9 +510,10 @@ export function TaskDoForm({ site, task, onDone }: { site: Site; task: DeviceTas
 }
 
 /** A line in the post log: what, optional stamped photo, signed with staff number and PIN. Kept on the device if offline. */
-export function PostLogForm({ site, onDone }: { site: Site; onDone: () => void }) {
-  const [kind, setKind] = useState<PostLogKind>('routine');
-  const [text, setText] = useState('');
+export function PostLogForm({ site, onDone, preset }: { site: Site; onDone: () => void; preset?: string }) {
+  // Shift brief "Dibaca" (idea 5) opens this form with the read line filled in, as an instruction line.
+  const [kind, setKind] = useState<PostLogKind>(preset ? 'instruction' : 'routine');
+  const [text, setText] = useState(preset ?? '');
   const [photo, setPhoto] = useState<PhotoInput | null>(null);
   const [camera, setCamera] = useState(false);
   const [staffNo, setStaffNo] = useState('');

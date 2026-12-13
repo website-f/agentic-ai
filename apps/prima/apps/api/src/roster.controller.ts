@@ -78,6 +78,13 @@ export class RosterController {
     return this.db.asUser(uid, (svc, u) => svc.rosterBoard(u, id(siteId, 'siteId'), month(m)));
   }
 
+  /** Roster what-if, "Cuba dulu" (idea 11): tries one change on a copy of the draft; nothing is saved. */
+  @Post('roster/sites/:siteId/months/:month/what-if')
+  whatIf(@UserId() uid: string, @Param('siteId') siteId: string, @Param('month') m: string, @Body() b: Record<string, unknown>) {
+    if (JSON.stringify(b ?? {}).length > 2_000) throw new BadRequestException('change is too long');
+    return this.db.asUser(uid, (svc, u) => svc.rosterWhatIf(u, id(siteId, 'siteId'), month(m), b));
+  }
+
   @Put('roster/sites/:siteId/coverage')
   coverage(@UserId() uid: string, @Param('siteId') siteId: string, @Body() b: Record<string, unknown>) {
     if (JSON.stringify(b ?? {}).length > 40_000) throw new BadRequestException('coverage is too long');

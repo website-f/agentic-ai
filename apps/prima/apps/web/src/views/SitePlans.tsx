@@ -11,6 +11,7 @@ import {
   KPM_GUARD_RULES,
   kpmGuardKit,
   kpmGuardTerms,
+  siteHasGuards,
   type SiteKitCategory,
   type SiteKitItem,
   type SiteKitOwner,
@@ -1232,15 +1233,16 @@ function TakeBackDrawer({
 
 // ---------- Guard and patrolling officer duty plans ----------
 
-export function DutyView() {
+export function DutyView({ openSiteId }: { openSiteId?: string } = {}) {
   const { me, companyId } = useApp();
   const today = dateOf(me.now);
   const [date, setDate] = useState(today);
   // P121: '#duty/posts' or '#duty/routes' opens that part (links from the SOP guide).
   const [mode, setMode] = useRouteTab<'posts' | 'routes' | 'proposal'>('posts', ['posts', 'routes', 'proposal']);
-  const [siteId, setSiteId] = useState('');
+  const [siteId, setSiteId] = useState(openSiteId ?? '');
   const [officerId, setOfficerId] = useState('');
-  const sites = useLoad(() => api.sites(companyId), [companyId]);
+  // Guard duty plans list only sites with security; cleaning-only sites are planned in Cleaning plans (12 Dec 2026).
+  const sites = useLoad(() => api.sites(companyId).then((l) => l.filter((r) => siteHasGuards(r.site))), [companyId]);
   const officers = useLoad(() => api.dutyOfficers(), []);
   useEffect(() => {
     if (!siteId && sites.data?.length) setSiteId(sites.data[0].site.id);

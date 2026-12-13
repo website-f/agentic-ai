@@ -1074,6 +1074,17 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.guardNames(u, id, String(q).slice(0, 100)));
   }
 
+  /** Find anything (idea 1, Fauzan 12 Dec 2026): records by name, code or reference, each in its own screen's scope. */
+  @Get('find')
+  findAnything(@UserId() uid: string, @Query('q') q = '') {
+    return this.db.asUser(uid, (svc, u) => svc.findAnything(u, String(q).slice(0, 60)));
+  }
+  /** Guard needs look-ahead (idea 4, Fauzan 12 Dec 2026): needed, have, going and gap by month. Read only. */
+  @Get('companies/:id/guard-needs')
+  guardNeeds(@UserId() uid: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.guardNeeds(u, id.slice(0, 120)));
+  }
+
   @Get('companies/:id/people')
   people(@UserId() uid: string, @Param('id') id: string, @Query('q') q = '') {
     return this.db.asUser(uid, (svc, u) => svc.people(u, id, String(q).slice(0, 100)));
@@ -2017,6 +2028,26 @@ export class AppController {
     if (!vehicle) throw new BadRequestException('vehicle must be CAR, MOTORCYCLE or COMPANY_CAR');
     if (typeof b.perKm !== 'number') throw new BadRequestException('perKm must be a number');
     return this.db.asUser(uid, (svc, u) => svc.setClaimRate(u, str(b.month, 'month', 7), vehicle, b.perKm as number));
+  }
+
+  /** Sales forecast (idea 9, Fauzan 12 Dec 2026): expected new monthly value by company, targets and slipped deals. */
+  @Get('sales-forecast')
+  salesForecast(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.salesForecast(u));
+  }
+
+  @Post('sales-forecast/targets/:companyId')
+  setSalesTarget(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: Record<string, unknown>) {
+    if (typeof b?.year !== 'number' || typeof b?.amount !== 'number') throw new BadRequestException('year and amount must be numbers');
+    return this.db.asUser(uid, (svc, u) =>
+      svc.setSalesTarget(u, companyId.slice(0, 40), { year: b.year as number, amount: b.amount as number }),
+    );
+  }
+
+  @Post('sales-forecast/leads/:id/start')
+  setLeadExpectedStart(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const month = b?.month == null || b.month === '' ? null : str(b.month, 'month', 7);
+    return this.db.asUser(uid, (svc, u) => svc.setLeadExpectedStart(u, id.slice(0, 80), month));
   }
 
   // ----- Sales leads before quoting (V3 CRM) -----
@@ -5881,6 +5912,8 @@ export class AppController {
     if (action === 'custom-end') return this.db.asUser(uid, (svc, u) => svc.posts.endCustom(u, b));
     // The ACT Director chooses who sets posts besides the CoS, DCoS or CEO (Fauzan, 9 Dec 2026). Module post-setters-v1.
     if (action === 'setters') return this.db.asUser(uid, (svc, u) => svc.posts.tuneSetters(u, b));
+    // The CEO names the ACT Director (Fauzan, 11 Dec 2026). Module act-director-v1.
+    if (action === 'act-director') return this.db.asUser(uid, (svc, u) => svc.posts.setActDirector(u, b));
     throw new BadRequestException('Unknown action');
   }
 
@@ -5906,6 +5939,20 @@ export class AppController {
   @Get('accounts')
   accountsBoard(@UserId() uid: string) {
     return this.db.asUser(uid, (svc, u) => svc.accounts.board(u));
+  }
+
+  // Extra post for the same person (Fauzan, 12 Dec 2026): IT or HR links; the CEO's switch (starts off) makes it wait for
+  // the CEO. Module extra-posts-v1.
+  @Get('accounts/extra-posts')
+  extraPostsBoard(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.extraPosts.board(u));
+  }
+
+  @Post('accounts/extra-posts/:action')
+  extraPostsAct(@UserId() uid: string, @Param('action') action: string, @Body() b: Record<string, unknown>) {
+    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send an object');
+    if (!['ask', 'decide', 'rule'].includes(action)) throw new BadRequestException('Unknown action');
+    return this.db.asUser(uid, (svc, u) => svc.extraPosts.act(u, action, b));
   }
 
   @Post('accounts/:action')
@@ -6609,6 +6656,7 @@ export class AppController {
         status,
         outcome: str(b.outcome, 'outcome', 500),
         variationRef: b.variationRef == null || b.variationRef === '' ? null : str(b.variationRef, 'variationRef', 60),
+        showClient: b.showClient === true,
       }),
     );
   }
@@ -8675,6 +8723,12 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.remoteReview(u, id.slice(0, 80), verdict, b.note == null ? '' : str(b.note, 'note', 1000)));
   }
 
+  /** Since you were away (idea 7, Fauzan 12 Dec 2026): new and finished items since the last sign-in, then kept. */
+  @Post('me/since-away')
+  sinceAway(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.sinceAway(u));
+  }
+
   // A13 (Fitri package): staff choose their email and Teams alerts.
   @Get('me/alert-prefs')
   myAlertPrefs(@UserId() uid: string) {
@@ -9165,6 +9219,14 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.setPatrolInterval(u, id, { minutes, note }));
   }
 
+  /** Security, cleaning or both at a site (Fauzan, 12 Dec 2026). */
+  @Post('sites/:id/services')
+  siteServices(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    const services = Array.isArray(b.services) ? b.services.slice(0, 2).map((x) => str(x, 'services', 20)) : [];
+    const note = b.note === undefined || b.note === null ? '' : str(b.note, 'note', 200);
+    return this.db.asUser(uid, (svc, u) => svc.setSiteServices(u, id, { services, note }));
+  }
+
   /** OM, ROM, OGM or Operations Director sets a site's checkpoints and their NFC or QR tags (Fauzan, 9 Dec 2026). */
   @Post('sites/:id/checkpoints')
   saveCheckpoint(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
@@ -9382,6 +9444,18 @@ export class AppController {
   }
 
   // ---------- CMS messages to site shared devices (Fauzan, 6 Nov 2026) ----------
+
+  /** Shift start brief (idea 5, Fauzan 12 Dec 2026): read only, the device's own site. */
+  @Get('device/shift-brief')
+  deviceShiftBrief(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.shiftBrief(u));
+  }
+
+  /** Shift start brief for Operations on a site in their scope. */
+  @Get('sites/:id/shift-brief')
+  siteShiftBrief(@UserId() uid: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.shiftBrief(u, id.slice(0, 120)));
+  }
 
   @Get('device/dispatches')
   deviceDispatches(@UserId() uid: string) {
@@ -10339,6 +10413,24 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.signOffCase(u, id, outcome, note, proof));
   }
 
+  // Ask a colleague on a record (Slack and Salesforce plan, idea 8): client, case, site and sales lead only.
+  @Get('notes/:kind/:id')
+  recordNotes(@UserId() uid: string, @Param('kind') kind: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.recordNotes(u, str(kind, 'kind', 20), str(id, 'id', 100)));
+  }
+
+  @Get('notes/:kind/:id/colleagues')
+  noteColleagues(@UserId() uid: string, @Param('kind') kind: string, @Param('id') id: string) {
+    return this.db.asUser(uid, (svc, u) => svc.noteColleagues(u, str(kind, 'kind', 20), str(id, 'id', 100)));
+  }
+
+  @Post('notes/:kind/:id')
+  addRecordNote(@UserId() uid: string, @Param('kind') kind: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) =>
+      svc.addRecordNote(u, str(kind, 'kind', 20), str(id, 'id', 100), { text: b.text, mentions: b.mentions, fixes: b.fixes }),
+    );
+  }
+
   @Get('cases/:id')
   caseDetail(@UserId() uid: string, @Param('id') id: string) {
     return this.db.asUser(uid, (svc, u) => svc.caseDetail(u, id));
@@ -10457,6 +10549,34 @@ export class AppController {
   approveCmsOvertime(@UserId() uid: string, @Body() b: Record<string, unknown>) {
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the approval as an object');
     return this.db.asUser(uid, (svc, u) => svc.approveCmsOvertime(u, b));
+  }
+
+  /** Watch words (idea 6, Fauzan 12 Dec 2026): new text with a listed word, for the CMS desk. */
+  @Get('cms/watch-words')
+  watchWords(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.watchWordsView(u));
+  }
+
+  @Post('cms/watch-words/seen')
+  watchWordSeen(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    return this.db.asUser(uid, (svc, u) => svc.watchWordSeen(u, str(b?.key, 'key', 200)));
+  }
+
+  @Post('cms/watch-words/mute')
+  muteWatchWord(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    if (typeof b?.mute !== 'boolean') throw new BadRequestException('mute must be true or false');
+    return this.db.asUser(uid, (svc, u) => svc.muteWatchWord(u, str(b.word, 'word', 40), b.mute as boolean));
+  }
+
+  @Post('cms/watch-words/list')
+  setWatchWords(@UserId() uid: string, @Body() b: Record<string, unknown>) {
+    if (!Array.isArray(b?.words) || b.words.length > 100) throw new BadRequestException('words must be a list');
+    return this.db.asUser(uid, (svc, u) =>
+      svc.setWatchWords(
+        u,
+        (b.words as unknown[]).map((w) => str(w, 'word', 40)),
+      ),
+    );
   }
 
   @Post('cms/settings')
@@ -11862,6 +11982,7 @@ export class ShareController {
           requestKind: s(b?.requestKind, 30),
           what: s(b?.what, 500),
           neededBy: s(b?.neededBy, 10) || null,
+          requestId: s(b?.requestId, 80) || null,
         }),
       );
       return res

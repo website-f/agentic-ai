@@ -1,12 +1,16 @@
 import { Select } from '../SearchSelect';
 import { useState } from 'react';
 import { BuildingsIcon, SirenIcon, UserCheckIcon, WarningIcon } from '@phosphor-icons/react';
+import { ShiftBrief } from './ShiftBrief';
+import { siteHasCleaning, siteServicesLabel, type SiteService } from '@prima/core';
 import { api } from '../api';
 import { useApp } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { Card, Empty, Facts, PageHead, Stat, Stats } from '../kit';
 import { EmptyStart } from '../empty-start';
 import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
+import { SavedViews } from '../SavedViews';
+import { RecordNotes } from './RecordNotes';
 import { SiteVisitsSection } from './Visits';
 import { SiteDutyLogView } from './DutyDevice';
 import { SiteTasksView } from './SiteTasks';
@@ -39,6 +43,7 @@ const SITE_COLUMNS: DtColumn<SiteRow>[] = [
           {r.site.name}
           <Chip tone={r.site.risk === 'high' ? 'crit' : r.site.risk === 'medium' ? 'warn' : 'neutral'}>{r.site.risk}</Chip>
           {r.site.armed && <Chip tone="crit">Armed</Chip>}
+          {siteHasCleaning(r.site) && <Chip tone="info">{siteServicesLabel(r.site)}</Chip>}
         </span>
       </span>
     ),
@@ -116,7 +121,18 @@ export function Sites({ openSiteId }: { openSiteId?: string }) {
       <PageHead
         title="Sites"
         sub={`${data.length} sites. Problems counts no-shows, late guards and unfilled shifts today.`}
-        actions={<SopHelp id="ops" />}
+        actions={
+          <>
+            {/* Upstream (12 Dec 2026): saved list views keep the search and the table's filters. */}
+            <SavedViews
+              screen="sites"
+              value={{ q: table.state.q, show: table.state.f.show ?? '', risk: table.state.f.risk ?? '', branch: table.state.f.branch ?? '' }}
+              defaults={{ q: '', show: '', risk: '', branch: '' }}
+              onApply={(v) => table.set({ q: v.q, f: { show: v.show, risk: v.risk, branch: v.branch } })}
+            />
+            <SopHelp id="ops" />
+          </>
+        }
       />
       <Stats>
         <Stat
@@ -217,6 +233,7 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
               ]}
             />
           </div>
+          <ShiftBrief siteId={siteId} />
 
           <SiteVisitsSection siteId={siteId} />
 
@@ -327,6 +344,7 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
             </div>
           </section>
 
+          <SiteServicesSection siteId={siteId} services={data.services} />
           <PatrolTime siteId={siteId} patrol={data.patrol} />
           {data.patrol.routeDate && <PatrolRouteSection siteId={siteId} today={data.patrol.routeDate} />}
           <SiteCheckpoints
@@ -338,6 +356,7 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
             canSet={data.patrol.canSetCheckpoints}
           />
           {/* P121: Site visits are shown once, near the top (they were drawn twice, so the visit form appeared twice). */}
+          <RecordNotes kind="site" id={siteId} />
         </>
       )}
     </Drawer>
@@ -477,5 +496,92 @@ function PrimaHomeParts({ siteId, companyId }: { siteId: string; companyId: stri
         </details>
       )}
     </>
+  );
+}
+
+const SERVICE_CHOICES: { value: string; label: string; list: SiteService[] }[] = [
+  { value: 'security', label: 'Security only', list: ['security'] },
+  { value: 'cleaning', label: 'Cleaning only', list: ['cleaning'] },
+  { value: 'both', label: 'Security and cleaning', list: ['security', 'cleaning'] },
+];
+
+/**
+ * Security, cleaning or both (Fauzan, 12 Dec 2026: "Some is security sites, some is cleaner services sites"). Guard
+ * screens list sites with security; Cleaning plans starts only on sites with cleaning.
+ */
+function SiteServicesSection({
+  siteId,
+  services,
+}: {
+  siteId: string;
+  services: { list: SiteService[]; note: string | null; canSet: boolean };
+}) {
+  const [saved, setSaved] = useState<{ list: SiteService[]; note: string | null }>(services);
+  const [editing, setEditing] = useState(false);
+  const pick = (l: SiteService[]) => (l.length === 2 ? 'both' : l[0]);
+  const [choice, setChoice] = useState(pick(saved.list));
+  const [note, setNote] = useState('');
+  const { run, busy, error } = useAction();
+  const save = async () => {
+    const list = SERVICE_CHOICES.find((c) => c.value === choice)?.list ?? ['security'];
+    const r = await run(
+      () => api.setSiteServices(siteId, { services: list, note }),
+      (x) => `Saved: ${siteServicesLabel({ services: x.services })}`,
+    );
+    if (r) {
+      setSaved({ list: r.services, note });
+      setEditing(false);
+    }
+  };
+  return (
+    <section>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>Service: {siteServicesLabel({ services: saved.list })}</div>
+          <div className="muted small">
+            {saved.note ?? 'Not marked yet, so treated as security only.'} Guard screens list sites with security; Cleaning plans uses sites
+            with cleaning.
+          </div>
+        </div>
+        {services.canSet && !editing && (
+          <button className="btn btn-sm" onClick={() => setEditing(true)}>
+            Change
+          </button>
+        )}
+      </div>
+      {editing && (
+        <div className="list" style={{ gap: 10, marginTop: 10 }}>
+          <ErrorNotice error={error} />
+          <div className="field">
+            <label htmlFor="sv-c">What we provide here</label>
+            <Select id="sv-c" className="select" value={choice} onChange={(e) => setChoice(e.target.value)}>
+              {SERVICE_CHOICES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="field">
+            <label htmlFor="sv-n">Contract or client letter it follows</label>
+            <input
+              id="sv-n"
+              className="input"
+              placeholder="e.g. KPM cleaning contract 2026"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </div>
+          <div className="row">
+            <button className="btn btn-primary" disabled={busy} onClick={save}>
+              Save
+            </button>
+            <button className="btn" onClick={() => setEditing(false)}>
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

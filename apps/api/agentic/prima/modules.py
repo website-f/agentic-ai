@@ -41,6 +41,8 @@ _SHELL_FILES = (
     "ScreenTools.tsx",
     "NavMenu.tsx",
     "Spaces.tsx",
+    # P193: upstream Find anything (menu search finds records; the server keeps each to its own screen rules).
+    "FindRecords.tsx",
 )
 # Labels the menu changes for office staff (App.tsx maps "Duty" to "My details").
 _LABELS = {"mine": "My details"}

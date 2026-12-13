@@ -17,6 +17,7 @@ import { ProofPicker } from './Proof';
 import { DiligenceSection } from './ClientQuality';
 import { NewContractForm, OPEN_CONTRACT_KEY } from './Contracts';
 import { useApp } from '../App';
+import { RecordNotes } from './RecordNotes';
 import { Kpis } from '../kpis';
 
 /**
@@ -25,7 +26,7 @@ import { Kpis } from '../kpis';
  * and lost clients. Each company sees only its own clients; group leadership also sees the group view.
  */
 
-export type CrmTab = 'pipeline' | 'renewals' | 'open' | 'lost' | 'group';
+export type CrmTab = 'pipeline' | 'renewals' | 'risk' | 'open' | 'lost' | 'group';
 type Row = CrmBoard['clients'][number];
 
 const STAGE: Record<Row['stage'], string> = {
@@ -53,6 +54,7 @@ export function CrmView({ tab }: { tab: CrmTab }) {
       {open && <ClientFile id={open} onClose={() => setOpen(null)} />}
       {tab === 'pipeline' && <Pipeline data={data} onOpen={setOpen} />}
       {tab === 'renewals' && <Renewals data={data} onOpen={setOpen} />}
+      {tab === 'risk' && <AtRisk data={data} onOpen={setOpen} />}
       {tab === 'open' && <OpenItems data={data} onOpen={setOpen} />}
       {tab === 'lost' && <Lost data={data} onOpen={setOpen} />}
       {tab === 'group' && data.group && <Group data={data} onOpen={setOpen} />}
@@ -296,6 +298,57 @@ function Renewals({ data, onOpen }: { data: CrmBoard; onOpen: (id: string) => vo
   );
 }
 
+const RISK_LABEL = { high: 'At risk', watch: 'Watch', none: 'In order' } as const;
+
+/**
+ * Clients at risk (12 Dec 2026, rule CRM-RISK, proposed). The issues each client already shows, ranked: red counts 3,
+ * amber 1, doubled near the contract end or while a renewal is open. Reading only: the work is done in the client file.
+ */
+function AtRisk({ data, onOpen }: { data: CrmBoard; onOpen: (id: string) => void }) {
+  const rows = data.clients
+    .filter((x) => x.risk.level !== 'none')
+    .sort((a, b) => b.risk.score - a.risk.score || a.name.localeCompare(b.name));
+  const high = rows.filter((x) => x.risk.level === 'high').length;
+  return (
+    <div className="page-section">
+      <Help className="muted small">
+        Clients ranked by the issues already shown on each client: a red issue counts 3, an amber issue 1, and the score doubles when the
+        contract ends within 180 days or a renewal is open. Unknown is not counted. Open the client to act.
+      </Help>
+      <Kpis>
+        <Kpi label="At risk" value={high} tone={high ? 'crit' : 'ok'} />
+        <Kpi label="Watch" value={rows.length - high} tone={rows.length - high ? 'warn' : 'ok'} />
+      </Kpis>
+      <section className="panel">
+        <div className="list">
+          {rows.length === 0 && <div className="empty">No client is at risk now.</div>}
+          {rows.map((x) => (
+            <button key={x.id} className="list-item crm-row" onClick={() => onOpen(x.id)}>
+              <div>
+                <div style={{ fontWeight: 600 }}>{x.name}</div>
+                <div className="muted small">
+                  {x.companyName}
+                  {x.contractEndsOn ? ` · contract ends ${dateLabel(x.contractEndsOn)}` : ''}
+                  {data.seesMoney ? ` · ${rm(x.monthly)} a month` : ''}
+                </div>
+                {x.risk.reasons.map((r) => (
+                  <div key={r} className="small">
+                    {r}
+                  </div>
+                ))}
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <Chip tone="neutral">{x.risk.score}</Chip>
+                <Chip tone={x.risk.level === 'high' ? 'crit' : 'warn'}>{RISK_LABEL[x.risk.level]}</Chip>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 function OpenItems({ data, onOpen }: { data: CrmBoard; onOpen: (id: string) => void }) {
   const late = data.open.filter((x) => x.late).length;
   return (
@@ -457,6 +510,7 @@ export function ClientFile({ id, onClose }: { id: string; onClose: () => void })
       {error && <ErrorNotice error={error} />}
       {!data && !error && <Loading what="client" />}
       {data && <ClientFileBody c={data} />}
+      {data && <RecordNotes kind="client" id={id} />}
     </Drawer>
   );
 }
@@ -915,6 +969,7 @@ function RequestsSection({ c }: { c: CrmClient }) {
     status: 'done' as 'done' | 'declined',
     outcome: '',
     variationRef: '',
+    showClient: false,
   });
   return (
     <section className="small">
@@ -974,6 +1029,16 @@ function RequestsSection({ c }: { c: CrmClient }) {
                   />
                 </Named>
               )}
+              {!x.home && (
+                <label
+                  className="row"
+                  style={{ gap: 6 }}
+                  title="Lets the client see these words on its report link. Unticked, it sees only Done or Not taken forward."
+                >
+                  <input type="checkbox" checked={out.showClient} onChange={(e) => setOut({ ...out, showClient: e.target.checked })} /> Show
+                  this note to the client
+                </label>
+              )}
               <button
                 className="btn btn-primary btn-sm"
                 disabled={act.busy}
@@ -994,6 +1059,7 @@ function RequestsSection({ c }: { c: CrmClient }) {
                           status: 'done',
                           outcome: '',
                           variationRef: '',
+                          showClient: false,
                         });
                       }
                     })
@@ -1159,6 +1225,7 @@ export const CRM_TABS: [CrmTab | 'board', string][] = [
   ['board', 'Client board'],
   ['pipeline', 'Pipeline'],
   ['renewals', 'Renewals'],
+  ['risk', 'At risk'],
   ['open', 'Requests and complaints'],
   ['lost', 'Lost clients'],
   ['group', 'Group'],

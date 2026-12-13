@@ -18,6 +18,7 @@ import { FLAG_LABEL, SHIFT_STATE } from './shared';
 import { Card, Empty } from '../kit';
 import '../styles/ops.css';
 import { DeviceDispatch, DeviceInbox } from './SiteDispatch';
+import { ShiftBrief } from './ShiftBrief';
 import { DutyHome, GateInForm, GateOutForm, PaperLogForm, PostLogForm, TaskDoForm } from './DutyDevice';
 import { HomeEmergencyForm, HomeGateStart, HomeInsideCheckForm, HomeRefuseForm, type HomeDraft } from './PrimaHomeGate';
 import { HomeParcelDesk, type ParcelMode } from './PrimaHomeParcels';
@@ -87,7 +88,8 @@ export function Device() {
   const [mode, setMode] = useState<Mode>('home');
   const [dispatchId, setDispatchId] = useState<string | null>(null);
   const [duty, setDuty] = useState<
-    | { view: 'gate' | 'log' | 'paper' }
+    | { view: 'gate' | 'paper' }
+    | { view: 'log'; preset?: string }
     | { view: 'out'; id: string; label: string; home?: { entry: HomeGateHeld['stillInside'][number]; held: HomeGateHeld } }
     | { view: 'task'; task: Parameters<typeof TaskDoForm>[0]['task'] }
     | { view: 'homeStart'; kind: GateVisitKind; held: HomeGateHeld; offline: boolean }
@@ -143,7 +145,7 @@ export function Device() {
         {!dispatchId && <DeviceInbox site={s} onOpen={(m) => setDispatchId(m.id)} />}
         {dispatchId && <DeviceDispatch id={dispatchId} site={s} onDone={() => setDispatchId(null)} />}
         {!dispatchId && duty?.view === 'gate' && <GateInForm site={s} onDone={() => setDuty(null)} />}
-        {!dispatchId && duty?.view === 'log' && <PostLogForm site={s} onDone={() => setDuty(null)} />}
+        {!dispatchId && duty?.view === 'log' && <PostLogForm site={s} preset={duty.preset} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'paper' && <PaperLogForm site={s} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'task' && <TaskDoForm site={s} task={duty.task} onDone={() => setDuty(null)} />}
         {!dispatchId && duty?.view === 'out' && (
@@ -186,6 +188,8 @@ export function Device() {
         {!dispatchId && duty?.view === 'homeDuress' && <DuressPinForm onDone={() => setDuty(null)} />}
         {!dispatchId && !duty && mode === 'home' && (
           <>
+            {/* Shift start brief (idea 5, 12 Dec 2026): read only; Dibaca only after a recent change. */}
+            <ShiftBrief onRead={(text) => setDuty({ view: 'log', preset: text })} />
             {/* One-stop guard duty device (Fauzan, 6 Nov 2026): gate and post log first. */}
             <DutyHome
               site={s}

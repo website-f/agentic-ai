@@ -76,6 +76,8 @@ import { useActivityBeat } from './activity-beat';
 // P177n: the proposed Systems design (/prima/?ui=new, the office's /prima-new): the same screens in another shell.
 import { NEW_UI, switchDesign } from './systems/boot';
 const SystemsShell = lazy(() => import('./systems/SystemsShell').then((m) => ({ default: m.SystemsShell })));
+import { FindRecords } from './FindRecords';
+import { setScreenTarget } from './screenTarget';
 
 /**
  * P103 (speed): each screen's code is its own file, fetched when the screen first opens, so Prima opens with only the
@@ -136,6 +138,7 @@ const RosterView = lazyView(() => import('./views/Roster'), 'RosterView');
 const GuardRosterView = lazyView(() => import('./views/GuardRoster'), 'GuardRosterView');
 const MyGuardRosterPanel = lazyView(() => import('./views/GuardRoster'), 'MyGuardRosterPanel');
 const CleaningView = lazyView(() => import('./views/Cleaning'), 'CleaningView');
+const AreaTodayView = lazyView(() => import('./views/AreaToday'), 'AreaTodayView');
 const DutyView = lazyView(() => import('./views/SitePlans'), 'DutyView');
 const SiteStockView = lazyView(() => import('./views/SitePlans'), 'SiteStockView');
 const People = lazyView(() => import('./views/People'), 'People');
@@ -225,6 +228,7 @@ const SCREEN_CODE: Partial<Record<ViewName, () => Promise<unknown>>> = {
   roster: () => import('./views/Roster'),
   guardroster: () => import('./views/GuardRoster'),
   cleaning: () => import('./views/Cleaning'),
+  area: () => import('./views/AreaToday'),
   duty: () => import('./views/SitePlans'),
   sitestock: () => import('./views/SitePlans'),
   people: () => import('./views/People'),
@@ -335,6 +339,7 @@ export type ViewName =
   | 'sites'
   | 'roster'
   | 'guardroster'
+  | 'area'
   | 'cleaning'
   | 'duty'
   | 'sitestock'
@@ -442,6 +447,8 @@ export interface Route {
   space?: SpaceId;
   /** P121: the part of the screen to open (`#purchasing/store`): a tab, or a guide's id on the SOP screen. */
   tab?: string;
+  /** Find anything (idea 1, 12 Dec 2026): the client whose file opens. */
+  clientId?: string;
 }
 
 interface AppCtx {
@@ -672,6 +679,8 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
   { view: 'roster', label: 'Roster', icon: 'roster', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'] },
   // Guard roster engine (Part O, 13-14 Nov 2026): month roster, approval chain, breaks, allowances, lump sum. Trial.
   { view: 'guardroster', label: 'Monthly roster builder', icon: 'roster', roles: ['director', 'pwvsb_officer', 'company_manager'] },
+  // My area today (Fauzan, 12 Dec 2026): guard and cleaning sites on one board for the OM.
+  { view: 'area', label: 'My area today', icon: 'sites', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'duty', label: 'Guard duty plans', icon: 'roster', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'cleaning', label: 'Cleaning plans', icon: 'sites', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'sitestock', label: 'Site stock and fittings', icon: 'cart', roles: ['director', 'pwvsb_officer'] },
@@ -692,7 +701,13 @@ const NAV: { view: ViewName; label: string; icon: string; roles: User['role'][];
     roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'],
   },
   // RBA readiness (Fauzan, 8 Nov 2026): every office sign-in signs the ethics declaration once on entering service here; the rest is by role.
-  { view: 'rba', label: 'RBA readiness', icon: 'compliance', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
+  // Officers sign their own ethics declaration here (workflow check, 12 Dec 2026: their Home line pointed to a screen they lacked).
+  {
+    view: 'rba',
+    label: 'RBA readiness',
+    icon: 'compliance',
+    roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec', 'supervisor'],
+  },
   { view: 'commercial', label: 'Tenders & quotes', icon: 'tender', roles: ['director', 'pwvsb_officer', 'company_manager', 'admin_exec'] },
   { view: 'ops', label: 'Regional ops', icon: 'sites', roles: ['director', 'pwvsb_officer'], depts: ['operations'] },
   { view: 'hr', label: 'HR monitor', icon: 'people', roles: ['director', 'pwvsb_officer'], depts: ['hr'] },
@@ -1004,7 +1019,7 @@ const ROLE_FIRST: Record<string, ViewName[]> = {
   admin_exec: ['home', 'compliance', 'commercial', 'people'],
   supervisor: ['home', 'roster', 'sites', 'cases'],
   leader: ['home', 'overview', 'ops', 'cases'],
-  'pwvsb_officer:operations': ['ops', 'cases', 'sites', 'roster'],
+  'pwvsb_officer:operations': ['ops', 'area', 'cases', 'sites', 'roster'],
   'pwvsb_officer:hr': ['hr', 'people', 'socso', 'staffclock'],
   'pwvsb_officer:arms_control': ['arms', 'cms', 'cases', 'audit'],
   'pwvsb_officer:cms': ['cms'],
@@ -1034,6 +1049,7 @@ const ROLE_LABEL: Record<User['role'], string> = {
 
 const VIEW_TOKENS: ViewName[] = [
   'guardroster',
+  'area',
   'cleaning',
   'duty',
   'sitestock',
@@ -1601,6 +1617,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       'sites',
       'roster',
       'guardroster',
+      'area',
       'duty',
       'cleaning',
       'sitestock',
@@ -1878,10 +1895,11 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         leader ||
         me.user.opsTier === 'ops_director' ||
         (me.user.deputyOf ?? []).includes('c_sasateam')) &&
+      // The OM does the weekly and monthly hostel checks and damage reports (FW-7; workflow check, 12 Dec 2026).
       (n.view !== 'hostels' ||
         dept !== 'operations' ||
         leader ||
-        ['ops_director', 'ogm'].includes(me.user.opsTier ?? '') ||
+        ['om', 'ops_director', 'ogm'].includes(me.user.opsTier ?? '') ||
         standsInForOpsHead(me.user)) &&
       // Everyone has their own details and clock, except the CEO, Chairman and Vice Chairman (Fauzan, 26 Oct 2026).
       // P176: an office account not yet linked to its staff record keeps My details too: the page says how to link it.
@@ -1981,9 +1999,11 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
   // its link (canOpen keeps the whole menu) and the server still checks every call; the open screen is never hidden.
   const pilots = me.companies.filter((c) => c.isPilot);
   const [companyId, setCompanyId] = useState<string>((pilots[0] ?? me.companies[0])?.id ?? '');
+  // IT searches guard names across the group with no company chosen (lost-features fix F4, 12 Dec 2026).
+  const itNames = me.user.role === 'pwvsb_officer' && me.user.department === 'it' && !me.user.integration;
   const quiet = useQuietScreens(
     me.user.id,
-    nav.map((n) => n.view),
+    nav.map((n) => n.view).filter((v) => !(itNames && v === 'people')),
     companyId,
   );
   const shownNav = quiet.size ? nav.filter((n) => !quiet.has(n.view) || n.view === route.view) : nav;
@@ -2060,6 +2080,20 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     return () => window.removeEventListener('popstate', onPop);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apps]);
+  // Find anything (idea 1, 12 Dec 2026): a record opens on its own screen, only one in this person's menu.
+  const findRecords = (q: string, close: () => void) => (
+    <FindRecords
+      q={q}
+      canOpen={(h) => nav.some((n) => n.view === h.go.view)}
+      onOpen={(h) => {
+        close();
+        setMoreOpen(false);
+        if (h.go.companyId) setCompanyId(h.go.companyId);
+        setScreenTarget(h.go.leadId ? { view: h.go.view, anchor: `lead-${h.go.leadId}` } : null);
+        go({ view: h.go.view as ViewName, siteId: h.go.siteId, personId: h.go.personId, caseId: h.go.caseId, clientId: h.go.clientId });
+      }}
+    />
+  );
 
   // A first screen that turns out to have nothing for this person (retest of 6 Dec 2026: Marketing staff landed on the
   // paused Marketing desk) gives way to their next menu screen; a screen opened by its link stays.
@@ -2184,10 +2218,12 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
         return <RosterView siteId={route.siteId} />;
       case 'guardroster':
         return <GuardRosterView />;
+      case 'area':
+        return <AreaTodayView />;
       case 'cleaning':
-        return <CleaningView />;
+        return <CleaningView openSiteId={route.siteId} />;
       case 'duty':
-        return <DutyView />;
+        return <DutyView openSiteId={route.siteId} />;
       case 'sitestock':
         return <SiteStockView openSiteId={route.siteId} />;
       case 'people':
@@ -2253,7 +2289,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
       case 'fleet':
         return <FleetView />;
       case 'clients':
-        return <ClientsView />;
+        return <ClientsView openClientId={route.clientId} />;
       case 'office':
         return <OfficeView />;
       case 'requests':
@@ -2512,6 +2548,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
                 userId={me.user.id}
                 onOpen={(v) => go({ view: v })}
                 onHotkeyHidden={openMoreSearch}
+                records={findRecords}
               />
             </nav>
             <div className="rail-foot">
@@ -2732,6 +2769,7 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
                   setMoreSearch(false);
                   go({ view: v });
                 }}
+                records={findRecords}
               />
               <button
                 className="sheet-item"

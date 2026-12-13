@@ -25,6 +25,20 @@
  },
  {
   "method": "GET",
+  "path": "api/accounts/extra-posts",
+  "name": "extraPostsBoard"
+ },
+ {
+  "method": "POST",
+  "path": "api/accounts/extra-posts/:action",
+  "name": "extraPostsAct",
+  "params": [
+   "action"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
   "path": "api/act",
   "name": "actBoard"
  },
@@ -625,6 +639,11 @@
    "id"
   ],
   "body": "{ status?: unknown; note?: unknown }"
+ },
+ {
+  "method": "GET",
+  "path": "api/arms/legal-desk",
+  "name": "armsLegalDesk"
  },
  {
   "method": "GET",
@@ -2003,6 +2022,30 @@
   "doc": "Today's patrol officer visits against the published routes (rule CMS-VISIT-WATCH)."
  },
  {
+  "method": "GET",
+  "path": "api/cms/watch-words",
+  "name": "watchWords",
+  "doc": "Watch words (idea 6, Fauzan 12 Dec 2026): new text with a listed word, for the CMS desk."
+ },
+ {
+  "method": "POST",
+  "path": "api/cms/watch-words/list",
+  "name": "setWatchWords",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/cms/watch-words/mute",
+  "name": "muteWatchWord",
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/cms/watch-words/seen",
+  "name": "watchWordSeen",
+  "body": "Record<string, unknown>"
+ },
+ {
   "method": "POST",
   "path": "api/companies",
   "name": "addCompany",
@@ -2157,6 +2200,15 @@
   "query": [
    "q"
   ],
+  "params": [
+   "id"
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "api/companies/:id/guard-needs",
+  "name": "guardNeeds",
+  "doc": "Guard needs look-ahead (idea 4, Fauzan 12 Dec 2026): needed, have, going and gap by month. Read only.",
   "params": [
    "id"
   ]
@@ -3404,6 +3456,12 @@
   "body": "Record<string, unknown>"
  },
  {
+  "method": "GET",
+  "path": "api/device/shift-brief",
+  "name": "deviceShiftBrief",
+  "doc": "Shift start brief (idea 5, Fauzan 12 Dec 2026): read only, the device's own site."
+ },
+ {
   "method": "POST",
   "path": "api/device/tasks/:id",
   "name": "doSiteTask",
@@ -3914,6 +3972,15 @@
   "path": "api/finance/unbilled/clear",
   "name": "finClearUnbilled",
   "body": "{ companyId: string; period: string; siteId: string; kind: FinSiteFlagKind; reason: string }"
+ },
+ {
+  "method": "GET",
+  "path": "api/find",
+  "name": "findAnything",
+  "doc": "Find anything (idea 1, Fauzan 12 Dec 2026): records by name, code or reference, each in its own screen's scope.",
+  "query": [
+   "q"
+  ]
  },
  {
   "method": "POST",
@@ -6273,6 +6340,12 @@
   "body": "{ done?: unknown; output?: unknown }"
  },
  {
+  "method": "POST",
+  "path": "api/me/since-away",
+  "name": "sinceAway",
+  "doc": "Since you were away (idea 7, Fauzan 12 Dec 2026): new and finished items since the last sign-in, then kept."
+ },
+ {
   "method": "GET",
   "path": "api/me/test-checkin",
   "name": "testMine"
@@ -6456,6 +6529,34 @@
   "path": "api/memos/reach",
   "name": "memoReach",
   "body": "{ audience?: unknown; states?: unknown }"
+ },
+ {
+  "method": "GET",
+  "path": "api/notes/:kind/:id",
+  "name": "recordNotes",
+  "params": [
+   "kind",
+   "id"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/notes/:kind/:id",
+  "name": "addRecordNote",
+  "params": [
+   "kind",
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/notes/:kind/:id/colleagues",
+  "name": "noteColleagues",
+  "params": [
+   "kind",
+   "id"
+  ]
  },
  {
   "method": "GET",
@@ -7699,6 +7800,30 @@
   "name": "salaryCalcData"
  },
  {
+  "method": "GET",
+  "path": "api/sales-forecast",
+  "name": "salesForecast",
+  "doc": "Sales forecast (idea 9, Fauzan 12 Dec 2026): expected new monthly value by company, targets and slipped deals."
+ },
+ {
+  "method": "POST",
+  "path": "api/sales-forecast/leads/:id/start",
+  "name": "setLeadExpectedStart",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/sales-forecast/targets/:companyId",
+  "name": "setSalesTarget",
+  "params": [
+   "companyId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
   "method": "POST",
   "path": "api/self-audits/:id/fix",
   "name": "fixSelfAuditLine",
@@ -8063,6 +8188,25 @@
    "id"
   ],
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:id/services",
+  "name": "siteServices",
+  "doc": "Security, cleaning or both at a site (Fauzan, 12 Dec 2026).",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:id/shift-brief",
+  "name": "siteShiftBrief",
+  "doc": "Shift start brief for Operations on a site in their scope.",
+  "params": [
+   "id"
+  ]
  },
  {
   "method": "GET",

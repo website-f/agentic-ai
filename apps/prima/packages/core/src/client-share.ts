@@ -60,7 +60,30 @@ export interface ClientShareReport {
   reportFiles?: string[];
   /** Whether the client may send feedback and requests from this page. */
   canSend?: boolean;
+  /**
+   * The client's requests (sent through a link or logged by staff for it): still open, or closed in the last SHARE_REQUEST_DAYS days (idea 3,
+   * Fauzan 12 Dec 2026). note is the closer's words only when they ticked "Show this note to the client".
+   */
+  requests?: {
+    id: Id;
+    on: IsoDate;
+    kind: string;
+    what: string;
+    status: 'Open' | 'Done' | 'Not taken forward';
+    closedOn: IsoDate | null;
+    note: string;
+    rated: boolean;
+  }[];
 }
+
+/** How long a closed request stays on the client's link page. */
+export const SHARE_REQUEST_DAYS = 90;
+
+/** What the client reads for a closed request when the closer did not tick "Show this note to the client". */
+export const SHARE_REQUEST_STANDARD = {
+  done: 'Done.',
+  declined: 'Not taken forward. Please contact your account manager.',
+} as const;
 
 /** A share link is usable on `today` when it is not revoked and not past its expiry date. */
 export function shareLinkLive(l: Pick<ClientShareLink, 'revokedAt' | 'expiresOn'>, today: IsoDate): boolean {

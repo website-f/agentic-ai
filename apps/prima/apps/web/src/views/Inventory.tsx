@@ -1071,3 +1071,43 @@ function Match() {
     </>
   );
 }
+
+/**
+ * HR's review of company goods damage charges (PUR-6; workflow check, 12 Dec 2026). HR keeps, reduces, spreads or cancels
+ * each charge before the pay run, but Procurement is not on HR's menu, so the same list and form sit on HR monitor.
+ * Shows nothing for anyone the server does not let review.
+ */
+export function HrDamageChargesPanel() {
+  const { data, error } = useLoad(() => api.inventoryAct('board', {}) as Promise<Board>, []);
+  if (error || !data || !data.can.hr) return null;
+  const open = data.charges.filter((c) => c.status === 'due' || c.status === 'waiting_price');
+  if (!open.length) return null;
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Company goods damage charges to review ({open.filter((c) => !c.hr).length})</h3>
+        <span className="muted small">{data.settings.legalFlag}</span>
+      </div>
+      {open.map((c) => (
+        <div key={c.id} className="item small">
+          {c.personName} ({c.staffNo}) · {c.itemName} · {c.cause} ·{' '}
+          {c.amount === null ? 'waiting for a price' : `RM${c.amount.toFixed(2)} on ${c.period} pay`}{' '}
+          <Chip tone={c.status === 'due' ? 'warn' : 'info'}>{statusWord(c.status)}</Chip>
+          {c.hr ? ` · HR: ${c.hr.decision}` : ''}
+          <OpForm
+            title="HR review"
+            op="chargeHr"
+            send={send('chargeHr')}
+            fixed={{ id: c.id }}
+            fields={[
+              { k: 'decision', l: 'Decision', t: 'select', o: ['keep', 'reduce', 'spread', 'cancel'] },
+              { k: 'amount', l: 'Reduced amount (RM)', t: 'number' },
+              { k: 'months', l: 'Months (instalments)', t: 'number' },
+              { k: 'note', l: 'Reason' },
+            ]}
+          />
+        </div>
+      ))}
+    </section>
+  );
+}

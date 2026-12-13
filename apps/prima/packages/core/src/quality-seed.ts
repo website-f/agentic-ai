@@ -532,6 +532,11 @@ const PROFILES: Record<PersonRole, CompItem[]> = {
     { id: 'o-prima', label: 'Prima use and personal data care (PDPA)', kind: 'training', refreshMonths: 24 },
     { id: 'o-job', label: 'Core skills of the job, checked by the manager', kind: 'skill', refreshMonths: 12 },
   ],
+  // Cleaners (Fauzan, 12 Dec 2026: kept the same as guard records): no KDN card or CSG.
+  cleaner: [
+    { id: 'c-chem', label: 'Safe use of cleaning chemicals and equipment', kind: 'training', refreshMonths: 24 },
+    { id: 'c-job', label: 'Cleaning methods of the site, checked by the supervisor', kind: 'skill', refreshMonths: 12 },
+  ],
 };
 
 const ROLE_NAME: Record<PersonRole, string> = {
@@ -539,6 +544,7 @@ const ROLE_NAME: Record<PersonRole, string> = {
   supervisor: 'Officer (stationed)',
   patrol_officer: 'Patrolling officer',
   office: 'Office staff',
+  cleaner: 'Cleaner',
 };
 
 // ISO 18788:2015, management system for private security operations. Added by Fauzan, 2 Dec 2026. Our own one-line

@@ -5,6 +5,8 @@ import { ViewIcon } from './icons';
 import { tr, useLang } from './i18n';
 import { layoutNav, matchSpan, saveSectionState, searchNav, sectionState, whereIs, type NavLayout } from './nav-catalog';
 import './styles/nav.css';
+import { EVERYDAY_WORDS } from './nav-words';
+import { WORKFLOW_WORDS } from './nav-workflow-words';
 
 export interface MenuItem {
   view: ViewName;
@@ -45,6 +47,40 @@ export function Marked({ text, query }: { text: string; query: string }) {
   );
 }
 
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+/**
+ * Other words people use for a screen (Fauzan, 12 Dec 2026: "Why the planner for cleaner are lost after we do guard
+ * planner?"). The cleaning planner was still on its screen, named "Cleaning plans", but typing "cleaner" or "planner"
+ * in the menu search found nothing, so it looked lost beside the guard planner. These words only help search find a
+ * screen; who sees which screen is unchanged.
+ */
+export const SEARCH_WORDS: Partial<Record<ViewName, string[]>> = {
+  cleaning: ['cleaner', 'cleaner planner', 'planner', 'tukang cuci', 'pencuci', 'perancang', 'jadual pembersihan'],
+  duty: ['guard planner', 'planner', 'perancang', 'tugas pengawal'],
+  guardroster: ['planner', 'perancang', 'roster'],
+};
+
+/** Whether a menu item matches the typed words, by its label in either language, its own words, or its screen name. */
+export function navMatches(n: { view: ViewName; label: string }, w: string, lang: Parameters<typeof tr>[1]): boolean {
+  return (
+    fold(n.label).includes(w) ||
+    fold(tr(n.label, lang)).includes(w) ||
+    n.view.includes(w) ||
+    (SEARCH_WORDS[n.view] ?? []).some((x) => fold(x).includes(w)) ||
+    // Lost-features fix F2 (Fauzan, 12 Dec 2026): everyday BM/English words and the names of the workflows run on the
+    // screen, matched from the start of a word so "kes" does not find "takes".
+    [...(EVERYDAY_WORDS[n.view] ?? []), ...(WORKFLOW_WORDS[n.view] ?? [])].some((x) => wordStart(fold(x), w))
+  );
+}
+
+/** Whether the typed words start a word in the text (letters and digits only; "e-invoice" matches "e invoice"). */
+function wordStart(text: string, w: string): boolean {
+  const flat = (s: string) => ' ' + s.replace(/[^a-z0-9]+/g, ' ').trim();
+  const t = flat(w).trim();
+  return t !== '' && flat(text).includes(' ' + t);
+}
+
 /**
  * P90: the side menu and the phone's More sheet. A search box on top (label in any language, section, or everyday
  * words such as "gaji" or "cuti"), then the sections, each opening and closing, remembered per person in this browser.
@@ -62,6 +98,7 @@ export function NavMenu({
   layout = 'sections',
   after,
   sections: given,
+  records,
 }: {
   items: MenuItem[];
   /** What the search looks through (the More sheet shows only the rest of the menu but searches all of it). */
@@ -80,6 +117,8 @@ export function NavMenu({
   after?: ReactNode;
   /** P129: the sections to draw (Prima's own sidebar sections); else the catalogue's. */
   sections?: NavLayout<MenuItem>[];
+  /** Find anything (idea 1, 12 Dec 2026): records matching the search, shown under the screens. close clears the box. */
+  records?: (q: string, close: () => void) => ReactNode;
 }) {
   const { lang } = useLang();
   const [query, setQuery] = useState('');
@@ -125,7 +164,14 @@ export function NavMenu({
     if (el && el.offsetParent !== null) el.scrollIntoView({ block: 'nearest' });
   }, [current, query, open]);
 
-  const hits = useMemo(() => (query.trim() ? searchNav(searchItems, query).map((h) => h.item) : []), [searchItems, query]);
+  // Upstream 12 Dec 2026 (lost features F2): also everyday words, workflow names and the screens' other words.
+  const hits = useMemo(() => {
+    if (!query.trim()) return [];
+    const found = searchNav(searchItems, query).map((h) => h.item);
+    const w = fold(query.trim());
+    const more = searchItems.filter((n) => !found.includes(n) && navMatches(n, w, lang));
+    return [...found, ...more];
+  }, [searchItems, query, lang]);
   useEffect(() => setActive(0), [query]);
 
   useEffect(() => {
@@ -203,8 +249,8 @@ export function NavMenu({
             autoComplete="off"
             spellCheck={false}
             className="input"
-            placeholder="Search the menu"
-            aria-label="Search the menu"
+            placeholder={records ? 'Search the menu or a record' : 'Search the menu'}
+            aria-label={records ? 'Search the menu or a record' : 'Search the menu'}
             role="combobox"
             aria-expanded={!!query.trim()}
             aria-controls={listId}
@@ -274,6 +320,8 @@ export function NavMenu({
               );
             })
           )}
+          {/* Find anything (upstream idea 1, 12 Dec 2026): records matching the search, under the screens. */}
+          {records?.(query, () => setQuery(''))}
         </div>
       ) : layout === 'groups' ? (
         <>

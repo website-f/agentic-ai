@@ -9,6 +9,8 @@
 # If Azure answers "SkuNotAvailable" (it did on 7 Dec 2026: new B1ms servers refused in southeastasia, every zone),
 # add DRILL_SKU=<size> DRILL_TIER=<tier>, e.g. DRILL_SKU=Standard_D2s_v3 DRILL_TIER=GeneralPurpose (billed only while the
 # drill runs), and if needed DRILL_ZONE=2.
+# First completed drill: 13 Dec 2026, Standard_D2s_v3 GeneralPurpose, Ready in 432s (ops/restore-drills/202612130428.log).
+# On a Mac, infra/staging-env.sh needs bash 4 or newer (brew install bash); macOS's own bash 3.2 stops before Azure.
 set -euo pipefail
 : "${RG:?}" "${PG:?}"
 [ "${CONFIRM:-}" = restore-drill ] || { echo "Refused: set CONFIRM=restore-drill. This creates a billed temporary server."; exit 2; }

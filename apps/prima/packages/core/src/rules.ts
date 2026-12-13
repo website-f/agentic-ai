@@ -22,6 +22,28 @@ export type JaArea = 'payroll' | 'fwm' | 'incidents' | 'hostels';
 
 export const RULES = {
   maxGuardAge: rule('HR-AGE-MAX', 60, 'Policy', 'Fauzan, 23 Oct 2026: no guards over 60'),
+  guardNeeds: rule(
+    'OPS-GUARD-NEEDS',
+    { relief: 1.2, months: 3 },
+    'Unverified',
+    'Proposed for Fauzan to confirm (plan "Adding the 11 Slack and Salesforce ideas", 12 Dec 2026, D3: "3 months ahead. Posts times 1.2 (rest days plus leave and MC), to be tuned after a real month"; Fauzan 12 Dec 2026: "proceed to do"). The Guard needs panel looks this many months ahead and multiplies each site\'s posts per day by the relief factor. It only shows numbers: hiring still goes through the vacancy approval and FW-2.',
+  ),
+  watchWords: rule(
+    'CMS-WATCH-WORDS',
+    { words: ['senjata', 'tembak', 'pistol', 'cedera', 'darah', 'polis', 'kebakaran', 'rompakan', 'ugut'], hours: 48, maxWords: 40 },
+    'Unverified',
+    'Proposed for Fauzan to confirm (plan "Adding the 11 Slack and Salesforce ideas", 12 Dec 2026, D4: "The Arms Control Manager. Start with senjata, tembak, pistol, cedera, darah, polis, kebakaran, rompakan, ugut"; Fauzan 12 Dec 2026: "proceed to do"). The Arms Control Manager keeps the list in CMS settings; CMS sees new text from the last 48 hours that holds a word, taps Seen with no reason, and may mute a word that brings false hits.',
+  ),
+  salesForecast: rule(
+    'SALES-FORECAST',
+    {
+      leadChance: { new: 0.1, researched: 0.2, surveyed: 0.4, proposal: 0.6 },
+      tenderChance: { open: 0.1, preparing: 0.2, submitted: 0.4 },
+      proposalNoAnswerDays: 30,
+    },
+    'Unverified',
+    'Proposed for Fauzan to confirm (plan "Adding the 11 Slack and Salesforce ideas", 12 Dec 2026, D5: "New 10%, researched 20%, surveyed 40%, proposal 60%. The COO sets targets, and the company manager sees their own"; Fauzan 12 Dec 2026: "proceed to do"). Expected new monthly value = each open lead\'s monthly value times its stage chance, plus open tenders the same way (open 10%, preparing 20%, submitted 40%, also proposed). A proposal with no answer after 30 days counts as slipped.',
+  ),
   ageException: rule(
     'HR-AGE-EXCEPTION',
     { upToAge: 65, maxMonths: 12 },
@@ -51,6 +73,12 @@ export const RULES = {
     { lockedWords: ['SOS', 'firearm', 'arms', 'vault', 'alarm', 'dispatch', 'police', 'P1'], maxMuted: 30 },
     'Policy',
     'Fitri package A13 (Fauzan 11 Nov 2026: staff choose their alerts). Each person may stop the daily summary and mute topics by email and Teams; the in-app bell still shows all. Topics with these words (safety and arms) cannot be muted. Proposed list.',
+  ),
+  recordNotes: rule(
+    'RECORD-NOTES',
+    { maxMentions: 3, maxChars: 600, bellDays: 14 },
+    'Unverified',
+    'Proposed for Fauzan to confirm (plan "Adding the 11 Slack and Salesforce ideas", idea 8, D6; Fauzan 12 Dec 2026: "proceed to do"). Ask a colleague on a client, case, site or sales lead: a note names at most 3 people who can already open that record; they see it in the bell and daily summary for 14 days, never as an urgent alert. A note is never an approval, a reason or proof.',
   ),
   personnelKeepYears: rule(
     'HR-RECORDS-KEEP',
@@ -1781,6 +1809,23 @@ export const RULES = {
     },
     'Policy',
     'Fauzan, 4 Nov 2026: "Yes build that. We want complete" (a complete client CRM). One client lifecycle: sales lead, quotation or tender, won, contract, onboarding, service (visits, reports, ratings, complaints, client requests, invoices), renewal, offboarding, with the reason the client was lost. Each company sees only its own clients; group leadership sees all (group data rule, 26 Oct 2026). Fauzan, 5 Nov 2026, confirmed: a renewal opens 90 days before the contract ends; the company manager decides (renew, renew at a new price, rebid, or let go) with a reason by 60 days before; the offer reaches the client by 45 days before. Fauzan, 5 Nov 2026 (D4): sales is the company admin executives, monitored by the company manager; they open a won lead as the client. Still proposed: a renewal is accepted only with the signed paper and the new end date; a client request is due in 14 days unless the client gives a date; more or fewer guards is done only with the signed contract variation. Billing stays in SQL Account.',
+  ),
+  crmRisk: rule(
+    'CRM-RISK',
+    {
+      /** Each red issue on the client counts this much toward the risk score (proposed). */
+      critWeight: 3,
+      /** Each amber issue counts this much (proposed). Unknown counts nothing: it is shown, never scored as fine. */
+      warnWeight: 1,
+      /** The score is doubled when the contract ends within this many days or a renewal is open (proposed). */
+      nearEndDays: 180,
+      /** At or above this score the client is At risk (proposed). */
+      highScore: 6,
+      /** At or above this score the client is on Watch (proposed). */
+      watchScore: 3,
+    },
+    'Unverified',
+    'Proposed for Fauzan to confirm (plan "Adding the 11 Slack and Salesforce ideas", 12 Dec 2026, D1; Fauzan 12 Dec 2026: "proceed to do"). Clients at risk ranks active clients by the issues Prima already finds for each client (rule OPS-CLIENT-CARE and CRM-LIFECYCLE): each red issue counts 3, each amber 1, and the score doubles within 180 days of the contract end or while a renewal is open. 6 or more is At risk, 3 to 5 is Watch. It adds no new check and decides nothing: it only sorts what is already shown, so the company manager and the COO see first which clients the group is most likely to lose. The COO sees one line in the existing list, not a new card.',
   ),
   leads: rule(
     'CRM-LEADS',

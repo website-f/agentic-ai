@@ -1,5 +1,6 @@
 import { Select } from '../SearchSelect';
 import { DraftHelp } from '../DraftHelp';
+import { GuardNeedsButton } from './GuardNeeds';
 import { Help } from '../help';
 import { Named } from '../named';
 import { RecordButton } from './RecordForm';
@@ -399,6 +400,7 @@ export function VacanciesPanel() {
       sub="The CEO approves a vacancy, then the company head signs the approval. Every step needs a comment."
       actions={
         <>
+          <GuardNeedsButton />
           <Chip tone="info">{d.rows.filter((r) => r.status === 'open').length} open</Chip>
           {d.canRaise && !raising && (
             <button className="btn btn-sm btn-primary" onClick={() => setRaising(true)}>

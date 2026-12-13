@@ -246,7 +246,9 @@ const TAG = 'UAT synthetic';
     const one = vac(GUARD);
     await one.getByRole('button', { name: 'Shortlist' }).click();
     await p.waitForTimeout(700);
-    await one.getByLabel('Interview time for Synthetic Applicant One').fill('2026-11-10T10:00');
+    await one
+      .getByLabel('Interview time for Synthetic Applicant One')
+      .fill(`${new Date(Date.now() + 7 * 86_400_000 + 8 * 3_600_000).toISOString().slice(0, 10)}T10:00`); // a week ahead in Malaysia: the form takes 30 days back to 6 months ahead
     await one.getByRole('button', { name: 'Set interview' }).click();
     await p.waitForTimeout(700);
     gt = await vac(GUARD).innerText();

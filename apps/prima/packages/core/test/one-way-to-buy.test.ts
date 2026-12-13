@@ -13,7 +13,7 @@ const doc = () => ({
 });
 
 describe('Office supplies go to Procurement (audit fix B1)', () => {
-  it('the preparer moves a draft of office supplies to Procurement as an office purchase; the request is taken out with the reason', async () => {
+  it('an executive sends office supplies to the company head, who agrees before Procurement buys it (fix F1, 12 Dec 2026)', async () => {
     const ds = generateDataset({ today: TODAY, now: NOW });
     const store = new MemoryStore(ds);
     const svc = new PrimaService(store, () => NOW);
@@ -35,7 +35,15 @@ describe('Office supplies go to Procurement (audit fix B1)', () => {
       [doc()],
     );
     await expect(svc.expenseToProcurement(cm, r.id)).rejects.toBeInstanceOf(AccessDenied);
-    const pr = await svc.expenseToProcurement(ae, r.id);
+    // The executive's press sends it to the company head; no purchase yet.
+    expect(await svc.expenseToProcurement(ae, r.id)).toMatchObject({ ref: null, headCheck: true });
+    expect((await store.get('expenseRequests', r.id))!).toMatchObject({ status: 'head_check', toProcurement: true });
+    expect((await store.list('purRequests', { companyId: ['co-arsh'] })).filter((p) => p.forOffice)).toHaveLength(0);
+    // The preparer cannot agree to their own request; the head must give a reason.
+    await expect(svc.decideExpense(ae, r.id, 'approve', 'ok')).rejects.toThrow();
+    await expect(svc.decideExpense(cm, r.id, 'approve', '')).rejects.toThrow(/reason/);
+    await svc.decideExpense(cm, r.id, 'approve', 'Needed for the office this month');
+    const pr = (await store.list('purRequests', { companyId: ['co-arsh'] })).find((p) => p.forOffice)!;
     expect(pr).toMatchObject({ companyId: 'co-arsh', forOffice: true, status: 'quoting', total: 430, raisedById: ae.id });
     expect(pr.lines.map((l) => [l.item, l.qty, l.unitPrice])).toEqual([
       ['A4 paper (10 reams)', 1, 120],
@@ -43,8 +51,33 @@ describe('Office supplies go to Procurement (audit fix B1)', () => {
     ]);
     const after = (await store.get('expenseRequests', r.id))!;
     expect(after.status).toBe('withdrawn');
-    expect(after.withdrawn?.reason).toBe(`Moved to Procurement as ${pr.ref}`);
+    expect(after.headCheck).toMatchObject({ userId: cm.id, note: 'Needed for the office this month' });
+    expect(after.withdrawn?.reason).toBe(`Moved to Procurement as ${pr.ref}, agreed by ${cm.name}`);
     await expect(svc.expenseToProcurement(ae, r.id)).rejects.toThrow(/before it is sent/);
+  });
+
+  it("the company head may send the executive's supplies back instead; a head who prepared it moves it straight away", async () => {
+    const ds = generateDataset({ today: TODAY, now: NOW });
+    const store = new MemoryStore(ds);
+    const svc = new PrimaService(store, () => NOW);
+    const ae = await svc.user('u-ae-arsh');
+    const cm = await svc.user('u-cm-arsh');
+    const input = {
+      kind: 'OFFICE' as const,
+      companyId: 'co-arsh',
+      period: '2026-11',
+      category: 'SUPPLIES' as const,
+      notAsset: true,
+      lines: [{ item: 'Pens', amount: 30 }],
+    };
+    const r = await svc.saveExpense(ae, input, [doc()]);
+    await svc.expenseToProcurement(ae, r.id);
+    await svc.decideExpense(cm, r.id, 'return', 'We still have pens');
+    expect((await store.get('expenseRequests', r.id))!).toMatchObject({ status: 'returned', toProcurement: false });
+    const own = await svc.saveExpense(cm, input, [doc()]);
+    const pr = await svc.expenseToProcurement(cm, own.id);
+    expect(pr).toMatchObject({ forOffice: true, raisedById: cm.id });
+    expect((await store.get('expenseRequests', own.id))!.withdrawn?.reason).toBe(`Moved to Procurement as ${pr.ref}`);
   });
 
   it('utilities and rent stay office requests; supplies can only be bought through Procurement', async () => {

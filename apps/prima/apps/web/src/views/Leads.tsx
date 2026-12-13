@@ -4,6 +4,7 @@ import { Named } from '../named';
 import { useState } from 'react';
 import { api, type SalesLeadInput, type SalesLeads } from '../api';
 import { PlusIcon } from '@phosphor-icons/react';
+import { RecordNotes } from './RecordNotes';
 import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
 
@@ -85,7 +86,9 @@ export function LeadsPanel({ companyId }: { companyId: string }) {
           </div>
         )}
         {rows.map((r) => (
-          <LeadLine key={r.lead.id} r={r} data={data} />
+          <div key={r.lead.id} data-anchor={`lead-${r.lead.id}`}>
+            <LeadLine r={r} data={data} />
+          </div>
         ))}
       </div>
     </section>
@@ -97,6 +100,7 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
   const l = r.lead;
   const can = data.can.prepare && r.open;
   const [mode, setMode] = useState<'' | 'research' | 'survey' | 'risk' | 'quotation' | 'note' | 'close'>('');
+  const [ask, setAsk] = useState(false);
   const [f, setF] = useState({
     ssmRegNo: l.research?.ssmRegNo ?? '',
     ssmActive: l.research?.ssmActive ?? true,
@@ -432,6 +436,10 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
           </button>
         </div>
       )}
+      <button className="btn btn-sm" aria-pressed={ask} onClick={() => setAsk(!ask)}>
+        Ask a colleague
+      </button>
+      {ask && <RecordNotes kind="lead" id={l.id} />}
       <ErrorNotice error={act.error} />
     </div>
   );

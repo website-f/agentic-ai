@@ -21,6 +21,7 @@ import {
 } from '@prima/core';
 import { api, type GuardProfile, type PersonDetail } from '../api';
 import { useApp } from '../App';
+import { SavedViews } from '../SavedViews';
 import {
   Chip,
   Drawer,
@@ -56,9 +57,9 @@ import { takeScreenTab } from '../screenTarget';
 
 /** Audit fix 5 (Fauzan, 1 Dec 2026): IT reads guard names and staff numbers only, nothing else. */
 function GuardNamesForIt() {
-  const { companyId } = useApp();
   const [q, setQ] = useState('');
-  const { data, error } = useLoad(() => api.guardNames(companyId, q), [companyId, q]);
+  // Every group company at once (lost-features fix F4, 12 Dec 2026): IT serves the whole group.
+  const { data, error } = useLoad(() => api.guardNames('*', q), [q]);
   return (
     <div className="page">
       <div className="page-head">
@@ -84,6 +85,7 @@ function GuardNamesForIt() {
                 <tr>
                   <th>Name</th>
                   <th>Staff number</th>
+                  <th>Company</th>
                 </tr>
               </thead>
               <tbody>
@@ -91,6 +93,7 @@ function GuardNamesForIt() {
                   <tr key={g.id}>
                     <td>{g.name}</td>
                     <td className="mono">{g.staffNo}</td>
+                    <td>{g.company ?? ''}</td>
                   </tr>
                 ))}
               </tbody>
@@ -192,6 +195,28 @@ function PeopleFull({ openPersonId }: { openPersonId?: string }) {
         }
         actions={
           <>
+            {/* Upstream (12 Dec 2026): saved list views keep the search, the table's filters and central staff. */}
+            <SavedViews
+              screen="people"
+              value={{
+                q: table.state.q,
+                work: table.state.f.work ?? '',
+                from: table.state.f.from ?? '',
+                role: table.state.f.role ?? '',
+                jobTitle: table.state.f.jobTitle ?? '',
+                department: table.state.f.department ?? '',
+                agreement: table.state.f.agreement ?? '',
+                central,
+              }}
+              defaults={{ q: '', work: '', from: '', role: '', jobTitle: '', department: '', agreement: '', central: false }}
+              onApply={(v) => {
+                table.set({
+                  q: v.q,
+                  f: { work: v.work, from: v.from, role: v.role, jobTitle: v.jobTitle, department: v.department, agreement: v.agreement },
+                });
+                setCentral(hr && v.central);
+              }}
+            />
             {companyId !== GROUP_EMPLOYER_ID && <GuardPhoneBulkCodes companyId={companyId} />}
             {me.user.department === 'hr' && <OpeningBalancesButton companyId={companyId} />}
             {me.user.role === 'pwvsb_officer' &&
@@ -541,6 +566,7 @@ const ROLE_LABEL: Record<string, string> = {
   supervisor: 'Officer',
   patrol_officer: 'Patrolling officer',
   office: 'Office staff',
+  cleaner: 'Cleaner',
 };
 
 // P81: a record loaded from the staff list has no nationality, IC, birth date, phone or joining date yet. It says so,

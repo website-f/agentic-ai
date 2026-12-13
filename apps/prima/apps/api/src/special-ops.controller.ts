@@ -296,6 +296,11 @@ export class SpecialOpsController {
     );
   }
 
+  @Get('arms/legal-desk')
+  armsLegalDesk(@UserId() uid: string) {
+    return this.db.asUser(uid, (svc, u) => svc.armsLegalDesk(u));
+  }
+
   @Get('arms/legal-flags')
   legalFlags(@UserId() uid: string) {
     return this.db.asUser(uid, (svc, u) => svc.specialOpsLegalFlags(u));

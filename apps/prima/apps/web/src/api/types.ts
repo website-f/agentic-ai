@@ -1,4 +1,5 @@
-import type { CheckpointTagRead, IsoPack, KkmAnswers, QmsStandardCode } from '@prima/core';
+import type { FindResult } from '@prima/core';
+import type { CheckpointTagRead, IsoPack, KkmAnswers, NoteKind, QmsStandardCode, SiteService, WhatIfChange } from '@prima/core';
 import { type DraftHelpClient } from './draft-help';
 import { type KeyInClient } from './key-in';
 import { type ExtractionClient } from './it-extraction';
@@ -122,6 +123,7 @@ export type ArmsRequestAction = Parameters<PrimaService['armsRequestStep']>[2];
 export type ArmsRequestStepExtra = NonNullable<Parameters<PrimaService['armsRequestStep']>[4]>;
 export type RaiseArmsRequestInput = Parameters<PrimaService['raiseArmsRequest']>[1];
 export type SpecialOpsLegalFlags = R<'specialOpsLegalFlags'>;
+export type ArmsLegalDesk = R<'armsLegalDesk'>;
 export type ArmsTradingState = R<'armsTrading'>;
 export type ApprovalLimitsView = R<'approvalLimits'>;
 export type CashStandInView = R<'cashStandInBoard'>;
@@ -797,6 +799,8 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
     viewerId: string | null;
     viewingId: string | null;
     posts?: { id: string; name: string; title: string }[];
+    /** The post this tab works as, for a person on the owner's shared sign-in list (not a View as viewer). */
+    postId?: string | null;
   }>;
   /** Server only, staging View as: everyone the viewer may choose. */
   viewAsPeople?(): Promise<Pick<User, 'id' | 'name' | 'title' | 'role' | 'department' | 'companyIds' | 'leadership' | 'opsTier'>[]>;
@@ -830,8 +834,12 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
     end?: boolean;
   }): Promise<R<'patrolPing'>>;
   people(companyId: string, q?: string): Promise<PeopleList>;
+  /** Find anything (idea 1): sites, people, cases, clients and leads the person may open. */
+  findAnything(q: string): Promise<FindResult>;
+  /** Guard needs look-ahead (idea 4): by month for the next months. */
+  guardNeeds(companyId: string): Promise<Awaited<ReturnType<PrimaService['guardNeeds']>>>;
   /** Audit fix 5: IT sees guard names and staff numbers only. */
-  guardNames(companyId: string, q?: string): Promise<{ id: string; name: string; staffNo: string }[]>;
+  guardNames(companyId: string, q?: string): Promise<{ id: string; name: string; staffNo: string; company?: string }[]>;
   person(personId: string): Promise<PersonDetail>;
   guardProfile(personId: string): Promise<GuardProfile>;
   myDuty(): Promise<MyDuty>;
@@ -1377,7 +1385,7 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   /** Staff posts (Fauzan, 28 Nov 2026): the post map; the CoS, DCoS or CEO sets a post or job description lines. */
   orgPosts(): Promise<Awaited<ReturnType<PrimaService['posts']['map']>>>;
   orgPostsAct(
-    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters' | 'addon',
+    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters' | 'addon' | 'act-director',
     input: Record<string, unknown>,
   ): Promise<unknown>;
   orgTraining(): Promise<Awaited<ReturnType<PrimaService['training']['board']>>>;
@@ -1394,6 +1402,8 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   orgSetUnit(input: OrgUnitInput): Promise<unknown>;
   orgHeadAsk(input: { id: string; action: 'approve' | 'refuse' | 'withdraw'; note: string }): Promise<unknown>;
   accountsAct(action: 'submit' | 'decide', input: Record<string, unknown>): Promise<unknown>;
+  extraPosts(): Promise<Awaited<ReturnType<PrimaService['extraPosts']['board']>>>;
+  extraPostsAct(action: 'ask' | 'decide' | 'rule', input: Record<string, unknown>): Promise<unknown>;
   sharedLogins(): Promise<Awaited<ReturnType<PrimaService['sharedLogins']['board']>>>;
   sharedLoginsLeaver(personId: string): Promise<Awaited<ReturnType<PrimaService['sharedLogins']['leaverList']>>>;
   sharedLoginsAct(action: 'save' | 'changed' | 'close' | 'kind', input: Record<string, unknown>): Promise<unknown>;
@@ -1417,6 +1427,10 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   amDecideLetter(unitId: string, followUpId: string, approve: boolean, note: string): Promise<unknown>;
   addSalesLead(companyId: string, input: SalesLeadInput): Promise<unknown>;
   salesLeadStep(id: string, action: SalesLeadAction, body: SalesLeadBody): Promise<unknown>;
+  /** Sales forecast (idea 9). */
+  salesForecast(): Promise<Awaited<ReturnType<PrimaService['salesForecast']>>>;
+  setSalesTarget(companyId: string, input: { year: number; amount: number }): Promise<unknown>;
+  setLeadExpectedStart(id: string, month: string | null): Promise<unknown>;
   corpAuditStep(
     id: string,
     action: 'planning' | 'pbc_received' | 'add_adjustment' | 'agree_adjustment' | 'signed',
@@ -1971,7 +1985,7 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   linkHiredApplicant(id: string, staffNo: string, startOn: string): Promise<unknown>;
   reopenClientComplaint(accountId: string, complaintId: string, via: string, reason: string): Promise<unknown>;
   withdrawExpense(id: string, reason: string): Promise<unknown>;
-  expenseToProcurement(id: string): Promise<{ ref: string }>;
+  expenseToProcurement(id: string): Promise<{ ref: string | null; headCheck?: boolean }>;
   callOffTrip(id: string, reason: string): Promise<unknown>;
   payReviewAct(
     companyId: string,
@@ -2007,6 +2021,7 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
     siteId: string,
     input: { minutes: number | null; note: string },
   ): Promise<{ siteId: string; intervalMin: number; clientSet: boolean }>;
+  setSiteServices(siteId: string, input: { services: SiteService[]; note: string }): Promise<{ siteId: string; services: SiteService[] }>;
   roster(siteId: string, from: IsoDate, days: number): Promise<Roster>;
   candidates(shiftId: string, q?: string): Promise<Candidates>;
   assign(shiftId: string, personId: string | null): Promise<{ warnings: { message: string }[] }>;
@@ -2230,6 +2245,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
     input: { decision: 'pass' | 'return'; note: string; fingerprint: string },
   ): Promise<CmsReadinessResult>;
   updateCmsSettings(patch: CmsSettingsPatch): Promise<unknown>;
+  /** Watch words (idea 6). */
+  watchWords(): Promise<Awaited<ReturnType<PrimaService['watchWordsView']>>>;
+  watchWordSeen(key: string): Promise<unknown>;
+  muteWatchWord(word: string, mute: boolean): Promise<unknown>;
+  setWatchWords(words: string[]): Promise<unknown>;
   cmsOvertime(period: string): Promise<Awaited<ReturnType<PrimaService['cmsOvertime']>>>;
   approveCmsOvertime(body: { period: string; staffId: string; reason: string }): Promise<unknown>;
   planCmsRoster(days: number): Promise<unknown>;
@@ -2258,6 +2278,9 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   /** Test version only: what the analytics feed would send. */
   simulateDetection?(input: DetectionInput): Promise<unknown>;
   deviceDispatches(): Promise<DeviceDispatches>;
+  /** Shift start brief (idea 5): the device's own site, or a site Operations may read. */
+  deviceShiftBrief(): Promise<Awaited<ReturnType<PrimaService['shiftBrief']>>>;
+  siteShiftBrief(siteId: string): Promise<Awaited<ReturnType<PrimaService['shiftBrief']>>>;
   dispatchSeen(id: string): Promise<unknown>;
   acknowledgeDispatch(id: string, input: { staffNo: string; pin: string }): Promise<unknown>;
   addDispatchPhoto(id: string, input: PhotoInput): Promise<unknown>;
@@ -2346,6 +2369,7 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   // Special Ops 4B-4H (draft): one step on an arms request, the trading switch, Transport, Asset Management checks.
   raiseArmsRequest(input: RaiseArmsRequestInput): Promise<unknown>;
   specialOpsLegalFlags(): Promise<SpecialOpsLegalFlags>;
+  armsLegalDesk(): Promise<ArmsLegalDesk>;
   armsRequestStep(id: string, action: ArmsRequestAction, reason: string, extra?: ArmsRequestStepExtra): Promise<unknown>;
   armsTrading(): Promise<ArmsTradingState>;
   /** Part R: one door for the arms policy actions (damage, inspection, licences, vaults, buying, jackets, dealer). */
@@ -2409,6 +2433,7 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   // Guard roster engine (Part O, 13-14 Nov 2026).
   guardRosterSites(companyId: string): Promise<{ id: string; code: string; name: string }[]>;
   guardRosterBoard(siteId: string, month: string): Promise<GuardRosterBoard>;
+  guardRosterWhatIf(siteId: string, month: string, change: WhatIfChange): Promise<R<'rosterWhatIf'>>;
   myGuardRoster(month: string): Promise<MyGuardRoster>;
   rosterAct(name: RosterActName, args: unknown[]): Promise<unknown>;
   proposeGuardRoster(
@@ -2423,11 +2448,12 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
     },
   ): Promise<GuardRosterProposal>;
   cleaningBoard(date?: IsoDate): Promise<CleaningBoard>;
+  areaToday(date?: IsoDate): Promise<R<'areaToday'>>;
   cleaningSite(siteId: string, date?: IsoDate): Promise<CleaningSiteView>;
   cleaningProof(siteId: string, docId: string): Promise<CleaningProofView>;
   cleaningSaveSetup(siteId: string, setup: CleaningSetupInput, expectedVersion: number | null): Promise<unknown>;
   cleaningSetMap(siteId: string, input: { name: string; data: string }, expectedVersion: number): Promise<unknown>;
-  cleaningPlan(siteId: string, date: IsoDate, absentIds: string[]): Promise<unknown>;
+  cleaningPlan(siteId: string, date: IsoDate, absentIds: string[], noRosterReason?: string): Promise<unknown>;
   cleaningPublish(siteId: string, date: IsoDate): Promise<unknown>;
   cleaningRecord(siteId: string, date: IsoDate, input: CleaningRecordInput): Promise<unknown>;
   cleaningDelivery(
@@ -2483,6 +2509,11 @@ export interface Api extends ConnectionsClient, ExtractionClient, DraftHelpClien
   /** The in-app alert bell: my own alerts (the same as Teams and email), red first. */
   myAlerts(): Promise<MyAlerts>;
   myAlertPrefs(): Promise<R<'myAlertPrefs'>>;
+  /** Since you were away (idea 7): asked once per sign-in. */
+  sinceAway(): Promise<Awaited<ReturnType<PrimaService['sinceAway']>>>;
+  recordNotes(kind: NoteKind, id: string): Promise<R<'recordNotes'>>;
+  noteColleagues(kind: NoteKind, id: string): Promise<R<'noteColleagues'>>;
+  addRecordNote(kind: NoteKind, id: string, input: { text: string; mentions: string[]; fixes?: string }): Promise<unknown>;
   setMyAlertPrefs(input: { digest: boolean; muted: string[] }): Promise<unknown>;
   registerBoard(): Promise<RegBoard>;
   registerAction(action: string, input: Record<string, unknown>): Promise<unknown>;

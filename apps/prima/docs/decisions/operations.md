@@ -99,3 +99,45 @@ follow what you recommend, then merge when all tested and ready." Rule OPS-PATRO
   for places a tag cannot stay (open fences, plantations).
 - Not built: offline patrol (owner decision: offline waits until after the online pilot), dispatch and messenger (cases
   and Teams cover these), drones, number plate reading and AI video reports (separate decisions).
+
+## Staff firearm licences and office disposal asks (Fauzan, 12 Dec 2026)
+
+- SO-8: "Arms control and cms head monitor staff firearms licenses, company head need to do it as licenses is under
+  company", then the same day: "Make sure arms control and cms head have the power to do it also, approve and make sure
+  company run them." The licensed company runs each staff licence application and renewal. The company head, Arms
+  Control or the CMS head confirms eligibility, files the restricted record and drug check and checks the file (never
+  the preparer). Arms Control or the CMS head may take any other step too, and one of them must approve (never the
+  preparer) before it is submitted; their Home shows the applications waiting. The company head still confirms the
+  operational need and approves the support letter. HR has no step (HR sits outside the arms wall).
+- AM-7: "Yes offices need it." The office's Requests screen has "Mohon pelupusan" for an item on its office list (not
+  IT devices): 3 photos, reason, proposed method, true tick. Asset Management inspects and the Asset Director approves as
+  before.
+
+## Security and cleaning sites, one OM (Fauzan, 12 Dec 2026)
+
+"Om usually monitor both in its area. Some is security sites, some is cleaner services sites." He chose "All four,
+cleaner roster too": mark each site security, cleaning or both; one area board for the OM; a monthly roster for
+cleaners; one view of today across both. His answers the same day: cleaners are kept "Same as guard record. Paid
+through prima and through JA"; "Usually fixed pattern of 7.30 to 4.30. With sunday off. But some sites have different
+hours. Some working 8, 9, 11, 12, 14, 16. Some have night shift also. But usually its day only"; the cleaner roster is
+published by the same people as the guard roster ("Yes"). Site type built first (`docs/CLEANING_AND_DUTY_PLANNER.md`).
+
+Cleaners as staff (12 Dec 2026, step 3a): staff type "Cleaner" in the same person records as guards, imported from the
+JA app like guards, paid in the guard pay run; no KDN card or CSG and not held to the guard age limit (a foreign
+cleaner still needs the work papers). The cleaning crew in Cleaning plans links to these records.
+
+Cleaner roster (12 Dec 2026, step 3b): the Monthly roster builder covers cleaning sites too, with the same steps and
+publisher. Each coverage shift is for Guards or Cleaners and may run only on some weekdays (cleaners usually Monday to
+Saturday, 7.30 to 4.30; any length and night shifts allowed). A guard on a cleaners' shift, or a cleaner on a guard
+shift, is refused (TEAM_MISMATCH); cleaners are never asked for a KDN card. Guard duty plans read only guards' days.
+
+Cleaning day plan from the roster (12 Dec 2026, step 3c): when a cleaning site has a published roster with cleaners for
+the month, the day's plan leaves out crew members who are off that day by the roster, on top of any the OM marks absent,
+and the site page shows who is on duty, who is off and any rostered cleaner not yet in the crew. Without a published
+roster the OM marks absences by hand as before. Crew members not linked to a person record are not affected.
+
+No silent fallback (Fauzan, 12 Dec 2026: "if Prima can't read the roster, the cleaning plan falls back to manual mode
+without warning. That could let the OM assign work to someone who's off"): when the roster cannot be read, or the site
+has cleaners on its cover but the month's roster is not published, the day page warns and the plan is refused until the
+OM gives a reason; the reason is written in the plan's log. Crew members with no staff record are named on the page and
+in the log as not checked against the roster. Sites that do not use a cleaner roster plan by hand as before.

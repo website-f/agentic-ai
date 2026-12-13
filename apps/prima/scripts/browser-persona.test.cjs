@@ -190,7 +190,7 @@ test('HR leave journey pins English before reload and uses its English account c
 });
 
 test('every literal HR leave role/label locator stays unchanged in English, including the Reason regression', () => {
-  const { tr } = sourceModule('apps/web/src/i18n.ts');
+  const { tr } = sourceModule('apps/web/src/i18n.ts', { './lang-saved': sourceModule('apps/web/src/lang-saved.ts') });
   assert.equal(tr('Reason', 'mix'), 'Sebab');
   assert.equal(tr('Reason', 'en'), 'Reason');
   const source = leaveScript();

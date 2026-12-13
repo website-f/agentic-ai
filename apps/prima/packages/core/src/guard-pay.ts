@@ -1120,4 +1120,5 @@ export function guardPayTotals(lines: GuardPayLine[]) {
 }
 
 /** Roles paid in the guard run: guards, stationed officers and patrolling officers (COO approves their salary). */
-export const GUARD_PAY_ROLES: PersonRole[] = ['guard', 'supervisor', 'patrol_officer'];
+// Cleaners are paid in the same run as guards (Fauzan, 12 Dec 2026: "Paid through prima and through JA").
+export const GUARD_PAY_ROLES: PersonRole[] = ['guard', 'supervisor', 'patrol_officer', 'cleaner'];

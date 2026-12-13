@@ -160,11 +160,11 @@ const STATUS_LABEL: Record<CleaningTask['status'], string> = {
   not_needed: 'Not needed today',
 };
 
-export function CleaningView() {
+export function CleaningView({ openSiteId }: { openSiteId?: string } = {}) {
   const { me } = useApp();
   const today = dateOf(me.now);
   const [date, setDate] = useState(today);
-  const [siteId, setSiteId] = useState<string | null>(null);
+  const [siteId, setSiteId] = useState<string | null>(openSiteId ?? null);
   const board = useLoad(() => api.cleaningBoard(date), [date]);
   if (siteId) return <CleaningSite siteId={siteId} date={date} setDate={setDate} onBack={() => setSiteId(null)} />;
   const b = board.data;
@@ -536,6 +536,7 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
   const plan = day ?? d.preview;
   const manage = d.access === 'manage';
   const [absent, setAbsent] = useState<string[]>(day?.absentIds ?? []);
+  const [noRosterReason, setNoRosterReason] = useState('');
   const [picked, setPicked] = useState<string[]>([]);
   const [proofOf, setProofOf] = useState<string | null>(null);
   const act = useAction();
@@ -601,6 +602,47 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
             <div className="small muted">
               Mark who is absent, then make the plan. On a published day the plan is made again from now, keeping what is already recorded.
             </div>
+            {d.roster?.state === 'ok' && (
+              <div className="small" style={{ display: 'grid', gap: 2 }}>
+                <div>From the published monthly roster. Crew off by the roster are left out of the plan.</div>
+                <div>
+                  <b>On duty</b>: {d.roster.onDuty.length}
+                </div>
+                {d.roster.off.length > 0 && (
+                  <div>
+                    <b>Off today</b>: <span data-no-translate>{d.roster.off.map((o) => o.name).join(', ')}</span>
+                  </div>
+                )}
+                {d.roster.notInCrew.length > 0 && (
+                  <div>
+                    <b>On the roster but not in the crew</b>: <span data-no-translate>{d.roster.notInCrew.join(', ')}</span>
+                  </div>
+                )}
+              </div>
+            )}
+            {d.roster?.state === 'unavailable' && (
+              <div className="notice" data-tone="warn">
+                Prima could not read the published roster, so it cannot tell who is off today. Mark absences yourself and give the reason
+                you are planning without it, or try again.
+              </div>
+            )}
+            {d.roster?.state === 'none' && d.roster.expected && (
+              <div className="notice" data-tone="warn">
+                This site has cleaners on its cover, but this month's cleaner roster is not published. Prima cannot tell who is off today.
+                Mark absences yourself and give the reason you are planning without it.
+              </div>
+            )}
+            {d.roster?.state === 'ok' && d.roster.unlinked.length > 0 && (
+              <div className="notice" data-tone="warn">
+                Not checked against the roster (no staff record): <span data-no-translate>{d.roster.unlinked.join(', ')}</span>
+              </div>
+            )}
+            {d.roster?.needsReason && (
+              <label className="small" style={{ display: 'grid', gap: 2 }}>
+                Reason for planning without the roster
+                <input value={noRosterReason} onChange={(e) => setNoRosterReason(e.target.value)} />
+              </label>
+            )}
             <div className="row" style={{ flexWrap: 'wrap' }}>
               {crew.map((c) => (
                 <label key={c.id} className="row small" style={{ gap: 4 }}>
@@ -616,8 +658,10 @@ function DayPlan({ d }: { d: CleaningSiteView }) {
             <div className="row">
               <button
                 className="btn"
-                disabled={act.busy}
-                onClick={() => act.run(() => api.cleaningPlan(d.site.id, d.date, absent), 'Plan made. Check it, then publish.')}
+                disabled={act.busy || (!!d.roster?.needsReason && !noRosterReason.trim())}
+                onClick={() =>
+                  act.run(() => api.cleaningPlan(d.site.id, d.date, absent, noRosterReason), 'Plan made. Check it, then publish.')
+                }
               >
                 {day ? 'Make the plan again' : 'Make the plan'}
               </button>

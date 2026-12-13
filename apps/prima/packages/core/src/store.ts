@@ -110,6 +110,12 @@ export interface Store {
    */
   companyNames?(): Promise<{ id: string; name: string }[] | null>;
   /**
+   * Guards' and officers' names and staff numbers across every group company, for an IT account (module
+   * it-guard-names-v1; lost-features fix F4, 12 Dec 2026). Null before the module is installed; absent in the in-memory
+   * store, which reads every person anyway.
+   */
+  itGuardNames?(q: string): Promise<{ id: string; name: string; staffNo: string; companyId: string }[] | null>;
+  /**
    * The Prima Home link's nonce book (module primahome-link-v1): records a key's nonce, false when the key used it in
    * the last 10 minutes. Absent in memory, where the service keeps its own book.
    */
@@ -176,6 +182,10 @@ export interface Store {
   }): Promise<import('./staff-posts').PostChange>;
   /** P178: taking someone out of their post; the database store calls prima.clear_staff_post (module office-staff-posts-clear-v1). */
   clearStaffPost?(input: { id: Id; userId: Id; reason: string }): Promise<import('./staff-posts').PostChange>;
+  /** One person, more than one post: the database store calls prima.extra_post_ask / _decide / _rule (module extra-posts-v1). */
+  extraPost?(op: 'ask' | 'decide' | 'rule', input: Record<string, unknown>): Promise<Record<string, unknown>>;
+  /** The CEO names the ACT Director: the database store calls prima.set_act_director (module act-director-v1). */
+  setActDirector?(input: { id: Id; userId: Id; reason: string }): Promise<{ change: import('./staff-posts').PostChange; ended: string[] }>;
   closeAccess?(userId: Id, from: IsoDate, closed: NonNullable<User['accessClosed']>): Promise<number>;
   /**
    * The Finance team (a number) recorded for a company, read past the company wall by the database's own function

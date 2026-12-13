@@ -88,9 +88,11 @@ try {
         localStorage.setItem('prima-demo-all-staff', '1');
       }, uid);
       await page.reload();
+      // The confidentiality gate can take a few seconds to show on a slow runner (it covered the menu on 13 Dec 2026,
+      // PR #377); give it the same 8 seconds as the CEO's reload below.
       await page
         .getByRole('button', { name: /Saya setuju|I agree/ })
-        .click({ timeout: 2500 })
+        .click({ timeout: 8000 })
         .catch(() => {});
       await page
         .getByRole('button', { name: 'EN', exact: true })

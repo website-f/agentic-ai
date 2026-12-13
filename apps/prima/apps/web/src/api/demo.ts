@@ -1,4 +1,4 @@
-import type { IsoPack, QmsStandardCode } from '@prima/core';
+import type { IsoPack, NoteKind, QmsStandardCode, WhatIfChange } from '@prima/core';
 import type { Dataset } from '@prima/core';
 import { demoPrimaHomeOn, feedDemoPrimaHome, seedDemoPrimaHome, type DemoPrimaHome } from './demo-primahome';
 import type { ClockAiResult, IsoPackQuery, HomeParcelOp, HomeParcelInput, HomeEstateOpName, HomeEstateInput } from './types';
@@ -360,6 +360,8 @@ type Mutations =
   | 'recordRiskBriefing'
   | 'guardPhoneCodes'
   | 'setMyAlertPrefs'
+  | 'sinceAway'
+  | 'addRecordNote'
   | 'hostelCheckOut'
   | 'requestHostelPayment'
   | 'checkHostelBill'
@@ -480,6 +482,8 @@ type Mutations =
   | 'amFollowUp'
   | 'amDecideLetter'
   | 'salesLeadStep'
+  | 'setSalesTarget'
+  | 'setLeadExpectedStart'
   | 'addLegalMatter'
   | 'legalMatterStep'
   | 'bcmRecord'
@@ -652,6 +656,7 @@ type Mutations =
   | 'reportProblem'
   | 'replyProblem'
   | 'accountsAct'
+  | 'extraPostsAct'
   | 'setOpeningBalance'
   | 'checkOpeningBalance'
   | 'loadOpeningBalances'
@@ -711,10 +716,14 @@ type Mutations =
   | 'escalateFirearm'
   | 'countVault'
   | 'setPatrolInterval'
+  | 'setSiteServices'
   | 'saveCheckpoint'
   | 'patrolPing'
   | 'assignCmsShift'
   | 'updateCmsSettings'
+  | 'watchWordSeen'
+  | 'muteWatchWord'
+  | 'setWatchWords'
   | 'approveCmsOvertime'
   | 'setCmsReadinessAnswer'
   | 'saveCmsReadinessDevice'
@@ -1536,8 +1545,12 @@ export class DemoApi implements Api {
         return this.svc.stopFwRecruitFile(u, a[0], a[1]);
       case 'addHostelBill':
         return this.svc.addHostelBill(u, a[0], a[1]);
+      case 'addRecordNote':
+        return this.svc.addRecordNote(u, a[0], a[1], a[2]);
       case 'setMyAlertPrefs':
         return this.svc.setMyAlertPrefs(u, a[0]);
+      case 'sinceAway':
+        return this.svc.sinceAway(u);
       case 'guardPhoneCodes':
         return this.svc.guardPhone.issueCodes(u, a[0], a[1]);
       case 'recordRiskBriefing':
@@ -1609,6 +1622,8 @@ export class DemoApi implements Api {
         return this.svc.pdpaOfficer.act(u, a[0], a[1]);
       case 'accountsAct':
         return this.svc.accounts.act(u, a[0], a[1]);
+      case 'extraPostsAct':
+        return this.svc.extraPosts.act(u, a[0], a[1]);
       case 'orgSetLine':
         return this.svc.org.setLine(u, a[0]);
       case 'orgSetHead':
@@ -1631,6 +1646,7 @@ export class DemoApi implements Api {
         if (a[0] === 'custom-end') return this.svc.posts.endCustom(u, a[1]);
         if (a[0] === 'setters') return this.svc.posts.tuneSetters(u, a[1]);
         if (a[0] === 'addon') return this.svc.posts.setAddOn(u, a[1]);
+        if (a[0] === 'act-director') return this.svc.posts.setActDirector(u, a[1]);
         return a[0] === 'set'
           ? this.svc.posts.setPost(u, a[1])
           : a[0] === 'clear'
@@ -1760,6 +1776,10 @@ export class DemoApi implements Api {
         return this.svc.addSalesLead(u, a[0], a[1]);
       case 'salesLeadStep':
         return this.svc.salesLeadStep(u, a[0], a[1], a[2]);
+      case 'setSalesTarget':
+        return this.svc.setSalesTarget(u, a[0], a[1]);
+      case 'setLeadExpectedStart':
+        return this.svc.setLeadExpectedStart(u, a[0], a[1]);
       case 'corpAuditStep':
         return this.svc.corpAuditStep(u, a[0], a[1], a[2]);
       case 'addLegalMatter':
@@ -2489,6 +2509,12 @@ export class DemoApi implements Api {
         return this.svc.approveCmsOvertime(u, a[0] as Record<string, unknown>);
       case 'updateCmsSettings':
         return this.svc.updateCmsSettings(u, a[0]);
+      case 'watchWordSeen':
+        return this.svc.watchWordSeen(u, a[0]);
+      case 'muteWatchWord':
+        return this.svc.muteWatchWord(u, a[0], a[1]);
+      case 'setWatchWords':
+        return this.svc.setWatchWords(u, a[0]);
       case 'setCmsReadinessAnswer':
         return this.svc.setCmsReadinessAnswer(u, a[0], a[1], a[2]);
       case 'saveCmsReadinessDevice':
@@ -2723,6 +2749,8 @@ export class DemoApi implements Api {
         return this.svc.amQueueRentReminders(u);
       case 'setPatrolInterval':
         return this.svc.setPatrolInterval(u, a[0], a[1]);
+      case 'setSiteServices':
+        return this.svc.setSiteServices(u, a[0], a[1]);
       case 'saveCheckpoint':
         return this.svc.saveCheckpoint(u, a[0], a[1]);
       case 'patrolPing':
@@ -2854,11 +2882,20 @@ export class DemoApi implements Api {
   setPatrolInterval(siteId: string, input: Parameters<Api['setPatrolInterval']>[1]) {
     return this.write<Awaited<ReturnType<Api['setPatrolInterval']>>>('setPatrolInterval', [siteId, input]);
   }
+  setSiteServices(siteId: string, input: Parameters<Api['setSiteServices']>[1]) {
+    return this.write<Awaited<ReturnType<Api['setSiteServices']>>>('setSiteServices', [siteId, input]);
+  }
   site(siteId: string) {
     return this.read((s, u) => s.siteDetail(u, siteId));
   }
   guardNames(companyId: string, q = '') {
     return this.read((s, u) => s.guardNames(u, companyId, q));
+  }
+  findAnything(q: string) {
+    return this.read((s, u) => s.findAnything(u, q));
+  }
+  guardNeeds(companyId: string) {
+    return this.read((s, u) => s.guardNeeds(u, companyId));
   }
   people(companyId: string, q = '') {
     return this.read((s, u) => s.people(u, companyId, q));
@@ -3491,7 +3528,7 @@ export class DemoApi implements Api {
     return this.write<unknown>('withdrawExpense', [id, reason]);
   }
   expenseToProcurement(id: string) {
-    return this.write<{ ref: string }>('expenseToProcurement', [id]);
+    return this.write<{ ref: string | null; headCheck?: boolean }>('expenseToProcurement', [id]);
   }
   callOffTrip(id: string, reason: string) {
     return this.write<unknown>('callOffTrip', [id, reason]);
@@ -3963,6 +4000,12 @@ export class DemoApi implements Api {
   accountsAct(action: 'submit' | 'decide', input: Record<string, unknown>) {
     return this.write<unknown>('accountsAct', [action, input]);
   }
+  extraPosts() {
+    return this.read((s, u) => s.extraPosts.board(u));
+  }
+  extraPostsAct(action: 'ask' | 'decide' | 'rule', input: Record<string, unknown>) {
+    return this.write<unknown>('extraPostsAct', [action, input]);
+  }
   reportProblem(input: { what: string; screen: string; photo?: string | null }) {
     return this.write<unknown>('reportProblem', [input]);
   }
@@ -4011,6 +4054,15 @@ export class DemoApi implements Api {
   }
   addSalesLead(companyId: string, input: Parameters<Api['addSalesLead']>[1]) {
     return this.write<unknown>('addSalesLead', [companyId, input]);
+  }
+  salesForecast() {
+    return this.read((s, u) => s.salesForecast(u));
+  }
+  setSalesTarget(companyId: string, input: { year: number; amount: number }) {
+    return this.write<unknown>('setSalesTarget', [companyId, input]);
+  }
+  setLeadExpectedStart(id: string, month: string | null) {
+    return this.write<unknown>('setLeadExpectedStart', [id, month]);
   }
   salesLeadStep(id: string, action: Parameters<Api['salesLeadStep']>[1], body: Parameters<Api['salesLeadStep']>[2]) {
     return this.write<unknown>('salesLeadStep', [id, action, body]);
@@ -5569,6 +5621,9 @@ export class DemoApi implements Api {
   guardRosterSites(companyId: string) {
     return this.read((s, u) => s.rosterSites(u, companyId));
   }
+  guardRosterWhatIf(siteId: string, month: string, change: WhatIfChange) {
+    return this.read((s, u) => s.rosterWhatIf(u, siteId, month, change));
+  }
   guardRosterBoard(siteId: string, month: string) {
     return this.read((s, u) => s.rosterBoard(u, siteId, month));
   }
@@ -5592,6 +5647,9 @@ export class DemoApi implements Api {
     return this.write<unknown>('rosterOp', [name, ...args]);
   }
   // Cleaning planner, site fittings, Inventory and duty plans.
+  areaToday(date?: string) {
+    return this.read((s, u) => s.areaToday(u, date));
+  }
   cleaningBoard(date?: string) {
     return this.read((s, u) => s.cleaning.board(u, date));
   }
@@ -5607,8 +5665,8 @@ export class DemoApi implements Api {
   cleaningSetMap(siteId: string, input: { name: string; data: string }, expectedVersion: number) {
     return this.write<unknown>('cleaningOp', ['setMap', siteId, input, expectedVersion]);
   }
-  cleaningPlan(siteId: string, date: string, absentIds: string[]) {
-    return this.write<unknown>('cleaningOp', ['makePlan', siteId, date, absentIds]);
+  cleaningPlan(siteId: string, date: string, absentIds: string[], noRosterReason?: string) {
+    return this.write<unknown>('cleaningOp', ['makePlan', siteId, date, absentIds, noRosterReason]);
   }
   cleaningPublish(siteId: string, date: string) {
     return this.write<unknown>('cleaningOp', ['publish', siteId, date]);
@@ -5723,8 +5781,20 @@ export class DemoApi implements Api {
     // The test link has no Teams or email: the bell is the only place alerts show here.
     return this.read(async (s, u) => ({ items: await s.myAlerts(u), email: false, teamsChannel: false }));
   }
+  recordNotes(kind: NoteKind, id: string) {
+    return this.read((s, u) => s.recordNotes(u, kind, id));
+  }
+  noteColleagues(kind: NoteKind, id: string) {
+    return this.read((s, u) => s.noteColleagues(u, kind, id));
+  }
+  addRecordNote(kind: NoteKind, id: string, input: { text: string; mentions: string[]; fixes?: string }) {
+    return this.write<unknown>('addRecordNote', [kind, id, input]);
+  }
   myAlertPrefs() {
     return this.read((s, u) => s.myAlertPrefs(u));
+  }
+  sinceAway() {
+    return this.write<Awaited<ReturnType<Api['sinceAway']>>>('sinceAway', []);
   }
   setMyAlertPrefs(input: { digest: boolean; muted: string[] }) {
     return this.write<unknown>('setMyAlertPrefs', [input]);
@@ -5832,6 +5902,18 @@ export class DemoApi implements Api {
   approveCmsOvertime(body: { period: string; staffId: string; reason: string }) {
     return this.write<unknown>('approveCmsOvertime', [body]);
   }
+  watchWords() {
+    return this.read((s, u) => s.watchWordsView(u));
+  }
+  watchWordSeen(key: string) {
+    return this.write<unknown>('watchWordSeen', [key]);
+  }
+  muteWatchWord(word: string, mute: boolean) {
+    return this.write<unknown>('muteWatchWord', [word, mute]);
+  }
+  setWatchWords(words: string[]) {
+    return this.write<unknown>('setWatchWords', [words]);
+  }
   updateCmsSettings(patch: CmsSettingsPatch) {
     return this.write<unknown>('updateCmsSettings', [patch]);
   }
@@ -5936,6 +6018,12 @@ export class DemoApi implements Api {
   }
   simulateDetection(input: DetectionInput) {
     return this.write<unknown>('simulateDetection', [input]);
+  }
+  deviceShiftBrief() {
+    return this.read((s, u) => s.shiftBrief(u));
+  }
+  siteShiftBrief(siteId: string) {
+    return this.read((s, u) => s.shiftBrief(u, siteId));
   }
   deviceDispatches() {
     return this.read((s, u) => s.deviceDispatches(u));
@@ -6181,6 +6269,9 @@ export class DemoApi implements Api {
   }
   specialOpsLegalFlags() {
     return this.read((s, u) => s.specialOpsLegalFlags(u));
+  }
+  armsLegalDesk() {
+    return this.read((s, u) => s.armsLegalDesk(u));
   }
   raiseArmsRequest(input: RaiseArmsRequestInput) {
     return this.write<unknown>('raiseArmsRequest', [input]);

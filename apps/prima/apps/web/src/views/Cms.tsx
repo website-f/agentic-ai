@@ -9,6 +9,7 @@ import {
   VideoCameraIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
+import { WatchWordsPanel } from './WatchWords';
 import { api, type Cms, type CmsSettingsPatch, type CmsVisits } from '../api';
 import { useApp, useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
@@ -134,6 +135,8 @@ export function CmsView() {
           </>
         }
       />
+      {/* Watch words (idea 6, 12 Dec 2026): new text with a listed word, until CMS marks it seen. */}
+      <WatchWordsPanel />
       <Stats>
         <Stat
           label="Emergencies not acknowledged"
@@ -190,7 +193,8 @@ export function CmsView() {
         />
       </Stats>
       <div className="tabbar" role="tablist" aria-label="CMS sections">
-        {TABS.map((x) => (
+        {/* Leaders who watch CMS do not run the desk: Commissioning is a desk tool (workflow check, 12 Dec 2026). */}
+        {TABS.filter((x) => x.id !== 'commissioning' || data.canDesk).map((x) => (
           <button key={x.id} role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}>
             {x.label}
             {x.id === 'now' && data.alerts.length > 0 && <span className="tab-count">{data.alerts.length}</span>}
@@ -213,7 +217,7 @@ export function CmsView() {
       {tab === 'visits' && (
         <>
           <OfficerVisits />
-          <PrimaHomeGateOpenings />
+          {data.canDesk && <PrimaHomeGateOpenings />}
         </>
       )}
       {tab === 'roster' && <RosterTab data={data} />}

@@ -1,4 +1,4 @@
-import type { IsoPack, QmsStandardCode } from '@prima/core';
+import type { IsoPack, NoteKind, QmsStandardCode, WhatIfChange } from '@prima/core';
 import type {
   ClockAiResult,
   IsoPackQuery,
@@ -108,6 +108,7 @@ import {
   type ArmsRequestStepExtra,
   type RaiseArmsRequestInput,
   type SpecialOpsLegalFlags,
+  type ArmsLegalDesk,
   type ArmsTradingState,
   type TransportBoard,
   type AmRentCheck,
@@ -678,11 +679,20 @@ export class HttpApi implements Api {
   setPatrolInterval(id: string, input: Parameters<Api['setPatrolInterval']>[1]) {
     return this.call<Awaited<ReturnType<Api['setPatrolInterval']>>>('POST', `/sites/${id}/patrol-interval`, input);
   }
+  setSiteServices(id: string, input: Parameters<Api['setSiteServices']>[1]) {
+    return this.call<Awaited<ReturnType<Api['setSiteServices']>>>('POST', `/sites/${id}/services`, input);
+  }
   site(id: string) {
     return this.call<Awaited<ReturnType<Api['site']>>>('GET', `/sites/${id}`);
   }
   guardNames(id: string, q = '') {
     return this.call<Awaited<ReturnType<Api['guardNames']>>>('GET', `/companies/${id}/guard-names${this.q({ q })}`);
+  }
+  findAnything(q: string) {
+    return this.call<Awaited<ReturnType<Api['findAnything']>>>('GET', `/find${this.q({ q })}`);
+  }
+  guardNeeds(id: string) {
+    return this.call<Awaited<ReturnType<Api['guardNeeds']>>>('GET', `/companies/${id}/guard-needs`);
   }
   people(id: string, q = '') {
     return this.call<Awaited<ReturnType<Api['people']>>>('GET', `/companies/${id}/people${this.q({ q })}`);
@@ -1351,7 +1361,7 @@ export class HttpApi implements Api {
     return this.call<unknown>('POST', `/requests/${id}/withdraw`, { reason });
   }
   expenseToProcurement(id: string) {
-    return this.call<{ ref: string }>('POST', `/requests/${id}/to-procurement`);
+    return this.call<{ ref: string | null; headCheck?: boolean }>('POST', `/requests/${id}/to-procurement`);
   }
   callOffTrip(id: string, reason: string) {
     return this.call<unknown>('POST', `/claims/trips/${id}/call-off`, { reason });
@@ -1881,7 +1891,7 @@ export class HttpApi implements Api {
     return this.call<Awaited<ReturnType<Api['orgPosts']>>>('GET', '/org/posts');
   }
   orgPostsAct(
-    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters' | 'addon',
+    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters' | 'addon' | 'act-director',
     input: Record<string, unknown>,
   ) {
     return this.call<unknown>('POST', `/org/posts/${action}`, input);
@@ -1906,6 +1916,12 @@ export class HttpApi implements Api {
   }
   accountsAct(action: 'submit' | 'decide', input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/accounts/${action}`, input);
+  }
+  extraPosts() {
+    return this.call<Awaited<ReturnType<Api['extraPosts']>>>('GET', '/accounts/extra-posts');
+  }
+  extraPostsAct(action: 'ask' | 'decide' | 'rule', input: Record<string, unknown>) {
+    return this.call<unknown>('POST', `/accounts/extra-posts/${action}`, input);
   }
   problems() {
     return this.call<Awaited<ReturnType<Api['problems']>>>('GET', '/problems');
@@ -2080,6 +2096,15 @@ export class HttpApi implements Api {
   }
   addSalesLead(companyId: string, input: Parameters<Api['addSalesLead']>[1]) {
     return this.call<unknown>('POST', `/companies/${encodeURIComponent(companyId)}/leads`, input);
+  }
+  salesForecast() {
+    return this.call<Awaited<ReturnType<Api['salesForecast']>>>('GET', '/sales-forecast');
+  }
+  setSalesTarget(companyId: string, input: { year: number; amount: number }) {
+    return this.call<unknown>('POST', `/sales-forecast/targets/${encodeURIComponent(companyId)}`, input);
+  }
+  setLeadExpectedStart(id: string, month: string | null) {
+    return this.call<unknown>('POST', `/sales-forecast/leads/${encodeURIComponent(id)}/start`, { month });
   }
   salesLeadStep(id: string, action: Parameters<Api['salesLeadStep']>[1], body: Parameters<Api['salesLeadStep']>[2]) {
     return this.call<unknown>('POST', `/leads/${encodeURIComponent(id)}/${action}`, body);
@@ -3666,6 +3691,13 @@ export class HttpApi implements Api {
   guardRosterSites(companyId: string) {
     return this.call<{ id: string; code: string; name: string }[]>('GET', `/roster/site-list${this.q({ companyId })}`);
   }
+  guardRosterWhatIf(siteId: string, month: string, change: WhatIfChange) {
+    return this.call<Awaited<ReturnType<Api['guardRosterWhatIf']>>>(
+      'POST',
+      `/roster/sites/${encodeURIComponent(siteId)}/months/${encodeURIComponent(month)}/what-if`,
+      change,
+    );
+  }
   guardRosterBoard(siteId: string, month: string) {
     return this.call<Awaited<ReturnType<Api['guardRosterBoard']>>>(
       'GET',
@@ -3731,6 +3763,9 @@ export class HttpApi implements Api {
         return this.call<unknown>('POST', `/roster/evidence/${e(a[0])}/check`, { result: a[1], note: a[2] });
     }
   }
+  areaToday(date?: string) {
+    return this.call<Awaited<ReturnType<Api['areaToday']>>>('GET', `/area/today${this.q({ date })}`);
+  }
   cleaningBoard(date?: string) {
     return this.call<Awaited<ReturnType<Api['cleaningBoard']>>>('GET', `/cleaning/board${this.q({ date })}`);
   }
@@ -3746,8 +3781,8 @@ export class HttpApi implements Api {
   cleaningSetMap(siteId: string, input: { name: string; data: string }, expectedVersion: number) {
     return this.call<unknown>('POST', `/cleaning/sites/${siteId}/map`, { ...input, expectedVersion });
   }
-  cleaningPlan(siteId: string, date: string, absentIds: string[]) {
-    return this.call<unknown>('POST', `/cleaning/sites/${siteId}/days/${date}/plan`, { absentIds });
+  cleaningPlan(siteId: string, date: string, absentIds: string[], noRosterReason?: string) {
+    return this.call<unknown>('POST', `/cleaning/sites/${siteId}/days/${date}/plan`, { absentIds, noRosterReason });
   }
   cleaningPublish(siteId: string, date: string) {
     return this.call<unknown>('POST', `/cleaning/sites/${siteId}/days/${date}/publish`, {});
@@ -3918,8 +3953,20 @@ export class HttpApi implements Api {
   myAlerts() {
     return this.call<Awaited<ReturnType<Api['myAlerts']>>>('GET', '/alerts/mine');
   }
+  recordNotes(kind: NoteKind, id: string) {
+    return this.call<Awaited<ReturnType<Api['recordNotes']>>>('GET', `/notes/${kind}/${encodeURIComponent(id)}`);
+  }
+  noteColleagues(kind: NoteKind, id: string) {
+    return this.call<Awaited<ReturnType<Api['noteColleagues']>>>('GET', `/notes/${kind}/${encodeURIComponent(id)}/colleagues`);
+  }
+  addRecordNote(kind: NoteKind, id: string, input: { text: string; mentions: string[]; fixes?: string }) {
+    return this.call<unknown>('POST', `/notes/${kind}/${encodeURIComponent(id)}`, input);
+  }
   myAlertPrefs() {
     return this.call<Awaited<ReturnType<Api['myAlertPrefs']>>>('GET', '/me/alert-prefs');
+  }
+  sinceAway() {
+    return this.call<Awaited<ReturnType<Api['sinceAway']>>>('POST', '/me/since-away', {});
   }
   setMyAlertPrefs(input: { digest: boolean; muted: string[] }) {
     return this.call<unknown>('POST', '/me/alert-prefs', input);
@@ -4051,6 +4098,18 @@ export class HttpApi implements Api {
   approveCmsOvertime(body: { period: string; staffId: string; reason: string }) {
     return this.call<unknown>('POST', '/cms/overtime/approve', body);
   }
+  watchWords() {
+    return this.call<Awaited<ReturnType<Api['watchWords']>>>('GET', '/cms/watch-words');
+  }
+  watchWordSeen(key: string) {
+    return this.call<unknown>('POST', '/cms/watch-words/seen', { key });
+  }
+  muteWatchWord(word: string, mute: boolean) {
+    return this.call<unknown>('POST', '/cms/watch-words/mute', { word, mute });
+  }
+  setWatchWords(words: string[]) {
+    return this.call<unknown>('POST', '/cms/watch-words/list', { words });
+  }
   updateCmsSettings(patch: CmsSettingsPatch) {
     return this.call<unknown>('POST', '/cms/settings', patch);
   }
@@ -4123,6 +4182,12 @@ export class HttpApi implements Api {
   }
   cancelDispatch(id: string, note: string) {
     return this.call<unknown>('POST', `/cms/dispatches/${encodeURIComponent(id)}/cancel`, { note });
+  }
+  deviceShiftBrief() {
+    return this.call<Awaited<ReturnType<Api['deviceShiftBrief']>>>('GET', '/device/shift-brief');
+  }
+  siteShiftBrief(siteId: string) {
+    return this.call<Awaited<ReturnType<Api['siteShiftBrief']>>>('GET', `/sites/${encodeURIComponent(siteId)}/shift-brief`);
   }
   deviceDispatches() {
     return this.call<DeviceDispatches>('GET', '/device/dispatches');
@@ -4363,6 +4428,9 @@ export class HttpApi implements Api {
   }
   specialOpsLegalFlags() {
     return this.call<SpecialOpsLegalFlags>('GET', '/arms/legal-flags');
+  }
+  armsLegalDesk() {
+    return this.call<ArmsLegalDesk>('GET', '/arms/legal-desk');
   }
   raiseArmsRequest(input: RaiseArmsRequestInput) {
     return this.call<unknown>('POST', '/arms/requests', input);

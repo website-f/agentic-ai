@@ -8,12 +8,13 @@ import { Named } from '../named';
 // the CEO switches it on there. The database part is installed only on the CEO's go-ahead; until then this screen says
 // so. Every permission is checked by the server.
 import { useEffect, useMemo, useState } from 'react';
-import { monthDates, type RosterStatus } from '@prima/core';
+import { monthDates, type RosterStatus, type RosterTeam } from '@prima/core';
 import { api, type GuardRosterBoard, type MyGuardRoster, type RosterActName } from '../api';
 import { useApp, useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { Card, Empty, PageHead, Stat, Stats } from '../kit';
 import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad, type Tone } from '../ui';
+import { RosterWhatIf } from './RosterWhatIf';
 
 type Day = GuardRosterBoard['days'][number];
 type Line = {
@@ -200,8 +201,14 @@ function Board({ b }: { b: GuardRosterBoard }) {
   const act = useAction();
   const [reason, setReason] = useState('');
   const [open, setOpen] = useState<Day | null>(null);
-  // P121: a link may open one part (#guardroster/coverage, /pay, /evidence).
-  const [panel, setPanel] = useRouteTab<'grid' | 'coverage' | 'pay' | 'evidence'>('grid', ['grid', 'coverage', 'pay', 'evidence']);
+  // P121: a link may open one part (#guardroster/coverage, /pay, /evidence, /whatif).
+  const [panel, setPanel] = useRouteTab<'grid' | 'coverage' | 'pay' | 'evidence' | 'whatif'>('grid', [
+    'grid',
+    'coverage',
+    'pay',
+    'evidence',
+    'whatif',
+  ]);
   const run = (name: RosterActName, args: unknown[], done: string) => act.run(() => api.rosterAct(name, args), done);
   const v = b.current;
   const editable = b.can.prepare && (!v || v.status === 'draft' || v.status === 'published');
@@ -235,11 +242,21 @@ function Board({ b }: { b: GuardRosterBoard }) {
         </Stats>
       )}
       <div className="seg hx-tabs" role="group" aria-label="Roster part">
-        {(['grid', 'coverage', 'pay', 'evidence'] as const).map((p) => (
-          <button key={p} aria-pressed={panel === p} onClick={() => setPanel(p)}>
-            {{ grid: 'Month', coverage: 'Coverage and breaks', pay: 'Allowances and lump sum', evidence: 'Permits and evidence' }[p]}
-          </button>
-        ))}
+        {(['grid', 'coverage', 'pay', 'evidence', 'whatif'] as const)
+          .filter((p) => p !== 'whatif' || b.role !== 'view')
+          .map((p) => (
+            <button key={p} aria-pressed={panel === p} onClick={() => setPanel(p)}>
+              {
+                {
+                  grid: 'Month',
+                  coverage: 'Coverage and breaks',
+                  pay: 'Allowances and lump sum',
+                  evidence: 'Permits and evidence',
+                  whatif: 'Try first',
+                }[p]
+              }
+            </button>
+          ))}
       </div>
       <ErrorNotice error={act.error} />
       {panel === 'grid' && (
@@ -322,6 +339,8 @@ function Board({ b }: { b: GuardRosterBoard }) {
           <Evidence b={b} />
         </Card>
       )}
+      {/* Try first (upstream, 12 Dec 2026): the what-if panel carries its own heading. */}
+      {panel === 'whatif' && <RosterWhatIf b={b} />}
       {/* P105: the drawer follows the reloaded board, so a recorded day shows its next step at once. */}
       {open && <DayDrawer b={b} day={b.days.find((x) => x.id === open.id) ?? open} onClose={() => setOpen(null)} />}
     </>
@@ -642,10 +661,10 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
       {editable && (!published || changing) && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 8 }}>
           <label className="field">
-            <span className="label">Add a guard</span>
+            <span className="label">{b.site.services.includes('cleaning') ? 'Add a guard or cleaner' : 'Add a guard'}</span>
             <Select
               className="select"
-              aria-label="Add a guard"
+              aria-label={b.site.services.includes('cleaning') ? 'Add a guard or cleaner' : 'Add a guard'}
               value=""
               onChange={(e) => e.target.value && setExtra((x) => [...x, e.target.value])}
             >
@@ -655,6 +674,7 @@ function Grid({ b, editable, onOpen }: { b: GuardRosterBoard; editable: boolean;
                 .map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.staffNo} {p.name}
+                    {p.team === 'cleaners' ? ' (cleaner)' : ''}
                   </option>
                 ))}
             </Select>
@@ -908,18 +928,36 @@ function DayDrawer({ b, day, onClose }: { b: GuardRosterBoard; day: Day; onClose
   );
 }
 
+const DAYS = [
+  { key: 'all', label: 'Every covered day', days: [] as number[] },
+  { key: 'mon-sat', label: 'Monday to Saturday', days: [1, 2, 3, 4, 5, 6] },
+  { key: 'mon-fri', label: 'Monday to Friday', days: [1, 2, 3, 4, 5] },
+];
+
 function Coverage({ b }: { b: GuardRosterBoard }) {
   const act = useAction();
   const c = b.coverage;
   // Any number of shifts a day (gap list fix 3, 3 Dec 2026): day, night, 3 x 8 h, split shifts.
-  const [shifts, setShifts] = useState<{ code: string; start: string; end: string; posts: number | string }[]>(
+  // Guards or cleaners per shift, and its weekdays (Fauzan, 12 Dec 2026: cleaners usually 7.30 to 4.30, Sunday off).
+  const guards = b.site.services.includes('security');
+  const cleans = b.site.services.includes('cleaning');
+  type Row = { code: string; start: string; end: string; posts: number | string; team?: RosterTeam; weekdays?: number[] };
+  const [shifts, setShifts] = useState<Row[]>(
     c?.shifts.length
       ? c.shifts.map((s) => ({ ...s }))
       : [
-          { code: 'D', start: '08:00', end: '20:00', posts: 1 },
-          { code: 'N', start: '20:00', end: '08:00', posts: 0 },
+          ...(guards
+            ? [
+                { code: 'D', start: '08:00', end: '20:00', posts: 1 },
+                { code: 'N', start: '20:00', end: '08:00', posts: 0 },
+              ]
+            : []),
+          ...(cleans
+            ? [{ code: 'C', start: '07:30', end: '16:30', posts: 1, team: 'cleaners' as const, weekdays: [1, 2, 3, 4, 5, 6] }]
+            : []),
         ],
   );
+  const setRow = (k: number, patch: Partial<Row>) => setShifts((x) => x.map((s, j) => (j === k ? { ...s, ...patch } : s)));
   const setShift = (k: number, key: 'code' | 'start' | 'end' | 'posts', value: string) =>
     setShifts((x) => x.map((s, j) => (j === k ? { ...s, [key]: key === 'code' ? value.toUpperCase() : value } : s)));
   const [f, setF] = useState({
@@ -948,7 +986,14 @@ function Coverage({ b }: { b: GuardRosterBoard }) {
             calendar: { kind: 'every_day' },
             shifts: shifts
               .filter((s) => Number(s.posts) > 0)
-              .map((s) => ({ code: s.code.trim(), start: s.start, end: s.end, posts: Number(s.posts) })),
+              .map((s) => ({
+                code: s.code.trim(),
+                start: s.start,
+                end: s.end,
+                posts: Number(s.posts),
+                team: guards ? (s.team ?? 'guards') : 'cleaners',
+                weekdays: s.weekdays ?? [],
+              })),
             minActive: Number(f.minActive),
             armed: b.site.armed,
             clientLimits: { maxDutyHours: f.maxDutyHours, maxHours7d: f.maxHours7d, maxDaysInRow: f.maxDaysInRow },
@@ -1032,6 +1077,29 @@ function Coverage({ b }: { b: GuardRosterBoard }) {
                   onChange={(e) => setShift(k, 'posts', e.target.value)}
                 />
                 <span className="muted small">posts</span>
+                {guards && cleans && (
+                  <Select
+                    className="select"
+                    aria-label={`Shift ${k + 1} team`}
+                    value={s.team ?? 'guards'}
+                    onChange={(e) => setRow(k, { team: e.target.value as RosterTeam })}
+                  >
+                    <option value="guards">Guards</option>
+                    <option value="cleaners">Cleaners</option>
+                  </Select>
+                )}
+                <Select
+                  className="select"
+                  aria-label={`Shift ${k + 1} days`}
+                  value={DAYS.find((d) => d.days.join() === (s.weekdays ?? []).join())?.key ?? 'all'}
+                  onChange={(e) => setRow(k, { weekdays: DAYS.find((d) => d.key === e.target.value)?.days ?? [] })}
+                >
+                  {DAYS.map((d) => (
+                    <option key={d.key} value={d.key}>
+                      {d.label}
+                    </option>
+                  ))}
+                </Select>
                 {shifts.length > 1 && (
                   <button type="button" className="btn btn-xs" onClick={() => setShifts((x) => x.filter((_, j) => j !== k))}>
                     Remove
@@ -1044,7 +1112,12 @@ function Coverage({ b }: { b: GuardRosterBoard }) {
                 type="button"
                 className="btn btn-xs"
                 style={{ alignSelf: 'flex-start' }}
-                onClick={() => setShifts((x) => [...x, { code: '', start: '07:00', end: '15:00', posts: 1 }])}
+                onClick={() =>
+                  setShifts((x) => [
+                    ...x,
+                    { code: '', start: '07:00', end: '15:00', posts: 1, ...(guards ? {} : { team: 'cleaners' as const }) },
+                  ])
+                }
               >
                 Add a shift
               </button>

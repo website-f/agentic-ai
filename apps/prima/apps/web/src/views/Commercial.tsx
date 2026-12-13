@@ -1,5 +1,6 @@
 import { Select } from '../SearchSelect';
 import { Help } from '../help';
+import { SalesForecastPanel } from './SalesForecast';
 import { JointTenders } from './JointTenders';
 import { TenderCounterPanel } from './TenderCounter';
 import { TenderOpportunitiesPanel } from './TenderOpportunities';
@@ -329,6 +330,8 @@ export function CommercialView({ openTenderId }: { openTenderId?: string } = {})
 
       <div id="cm-leads">
         <LeadsPanel companyId={companyId} />
+        {/* Sales forecast (idea 9, 12 Dec 2026): beside the leads. */}
+        <SalesForecastPanel />
       </div>
 
       <div id="cm-protocol">

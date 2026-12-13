@@ -11,7 +11,8 @@ type Person = Awaited<ReturnType<NonNullable<typeof api.viewAsPeople>>>[number];
 const inOffice = (api as { office?: boolean }).office === true;
 
 /**
- * Staging View as bar (Fauzan, 30 Nov 2026; apps/api/src/view-as.ts). Shown only to a Microsoft account the staging
+ * Staging View as bar (Fauzan, 30 Nov 2026; apps/api/src/view-as.ts). On any stage, a person the owner lets hold two
+ * posts sees only the My post switch (Fauzan, 12 Dec 2026; apps/api/src/posts.ts). Shown only to a Microsoft account the staging
  * server lists as a viewer. Choosing a person opens Prima as that person sees it, read only: saving, approving and
  * sending are refused by the server until "Back to me".
  */
@@ -20,6 +21,7 @@ export function StaffViewAsBar({ me }: { me: Me }) {
     allowed: boolean;
     viewerId: string | null;
     posts?: { id: string; name: string; title: string }[];
+    postId?: string | null;
   } | null>(null);
   const [people, setPeople] = useState<Person[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,6 +47,29 @@ export function StaffViewAsBar({ me }: { me: Me }) {
     }
     return [...m.entries()].sort((a, b) => (a[0] === 'Group leadership' ? -1 : b[0] === 'Group leadership' ? 1 : a[0].localeCompare(b[0])));
   }, [people]);
+  // One person holding two posts for now (Fauzan, 12 Dec 2026): only the My post switch, on any stage the owner allows.
+  if (!status?.allowed && (status?.posts?.length ?? 0) > 1)
+    return (
+      <div className="demo-admin-bar" role="region" aria-label="My post">
+        <label className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <strong>My post</strong>
+          <select
+            id="staff-my-post"
+            aria-label="My post"
+            className="select"
+            value={status!.postId ?? me.user.id}
+            onChange={(e) => setPostChoice(e.target.value)}
+          >
+            {status!.posts!.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <span className="small hide-sm">Each post is its own account: what you do is recorded under the post you chose.</span>
+      </div>
+    );
   if (!status?.allowed) return null;
   const viewing = !!target && target !== status.viewerId;
   return (

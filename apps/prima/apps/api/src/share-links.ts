@@ -96,10 +96,16 @@ const REQUEST_LABEL: Record<string, string> = {
 };
 
 /** The two forms a client uses (client portal A7). Plain HTML posts, no script. token is the link's own token. */
-function sendForms(token: string): string {
+function sendForms(token: string, r: ClientShareReport): string {
   const t = encodeURIComponent(token);
+  const toRate = (r.requests ?? []).filter((q) => q.status !== 'Open' && !q.rated);
+  const about = toRate.length
+    ? `<p><label>About (optional)<br><select name="requestId"><option value="">Our service in general</option>${toRate
+        .map((q) => `<option value="${esc(q.id)}">Request of ${esc(q.on)}: ${esc(q.what.slice(0, 60))}</option>`)
+        .join('')}</select></label></p>`
+    : '';
   return `<h2>Tell us how we are doing</h2>
-<form method="post" action="${t}/feedback"><p><label>Your name and position<br><input name="from" maxlength="120" required></label></p>
+<form method="post" action="${t}/feedback"><p><label>Your name and position<br><input name="from" maxlength="120" required></label></p>${about}
 <p><label>Score (1 very unhappy, 5 very happy)<br><select name="score" required><option value="">Choose</option>${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${n}</option>`).join('')}</select></label></p>
 <p><label>Comment<br><textarea name="comment" maxlength="500" rows="3"></textarea></label></p><p><button type="submit">Send feedback</button></p></form>
 <h2>Make a request</h2>
@@ -120,6 +126,18 @@ export function shareSentPage(ok: boolean, message: string): string {
       ? `<h1>Thank you</h1><p>${esc(message)}</p><p class="muted">You can go back to your report.</p>`
       : `<h1>Not sent</h1><p>${esc(message)}</p><p class="muted">Please go back and try again, or contact your account manager.</p>`,
   );
+}
+
+/** Idea 3 (Fauzan 12 Dec 2026): where each request the client sent stands. */
+function requestList(r: ClientShareReport): string {
+  const q = r.requests ?? [];
+  if (!q.length) return '';
+  return `<h2>Your requests</h2><div class="wrap"><table><thead><tr><th>Sent</th><th>Request</th><th>Status</th><th>Note</th></tr></thead><tbody>${q
+    .map(
+      (x) =>
+        `<tr><td>${esc(x.on)}</td><td>${esc(x.kind)}: ${esc(x.what)}</td><td>${esc(x.status)}${x.closedOn ? ` (${esc(x.closedOn)})` : ''}</td><td>${esc(x.note)}</td></tr>`,
+    )
+    .join('')}</tbody></table></div>`;
 }
 
 export function shareReportPage(r: ClientShareReport, token: string | null = null): string {
@@ -152,6 +170,6 @@ export function shareReportPage(r: ClientShareReport, token: string | null = nul
     `<h1>Service report for ${esc(r.clientName)}</h1>
 <p class="muted">From ${esc(r.companyName)}. Period ${esc(r.from)} to ${esc(r.to)}. Prepared ${esc(r.generatedAt.slice(0, 16).replace('T', ' '))}. This link works until ${esc(r.expiresOn)}.</p>
 <h2>Your sites</h2>${sites}<h2>Incidents at your sites</h2>${incidents}<h2>Invoices</h2>${invoices}<h2>Monthly reports</h2>${reports}
-${token && r.canSend ? sendForms(token) : ''}<p class="note">Summary from your security company's records. For questions or corrections, contact your account manager.</p>`,
+${requestList(r)}${token && r.canSend ? sendForms(token, r) : ''}<p class="note">Summary from your security company's records. For questions or corrections, contact your account manager.</p>`,
   );
 }

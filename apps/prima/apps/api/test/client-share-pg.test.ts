@@ -52,6 +52,40 @@ describe('client report link signing', () => {
     assert.ok(!html.includes('<form'));
     assert.ok(!shareCsp().includes('script-src'));
   });
+
+  it('lists the client requests escaped, and offers a closed unscored one in the feedback form (idea 3)', () => {
+    const base = { clientName: 'C', companyName: 'Co', from: '2026-10-01', to: '2026-10-26', expiresOn: '2026-10-30' };
+    const html = shareReportPage(
+      {
+        ...base,
+        generatedAt: '2026-10-26T10:00:00+08:00',
+        sites: [],
+        incidents: [],
+        invoices: [],
+        reports: [],
+        canSend: true,
+        requests: [
+          {
+            id: 'cq-1',
+            on: '2026-10-20',
+            kind: 'Other request',
+            what: '<b>x</b>',
+            status: 'Done',
+            closedOn: '2026-10-22',
+            note: 'Ok',
+            rated: false,
+          },
+          { id: 'cq-2', on: '2026-10-21', kind: 'Other request', what: 'y', status: 'Open', closedOn: null, note: '', rated: false },
+        ],
+      },
+      'tok.sig',
+    );
+    assert.match(html, /Your requests/);
+    assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;') && !html.includes('<b>x'));
+    assert.match(html, /name="requestId"/);
+    assert.match(html, /value="cq-1"/);
+    assert.ok(!html.includes('value="cq-2"'));
+  });
 });
 
 describe('client report links on PostgreSQL', () => {

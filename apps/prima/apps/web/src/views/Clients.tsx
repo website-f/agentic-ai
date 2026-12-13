@@ -13,6 +13,8 @@ import '../styles/biz.css';
 import { CRM_TABS, ClientFile, CrmView, type CrmTab } from './Crm';
 import { useApp, useRouteTab } from '../App';
 import { FromLibraryPanel } from './office/library/FromLibraryPanel';
+import { takeScreenTab } from '../screenTarget';
+import { SavedViews } from '../SavedViews';
 
 /**
  * Client board (Fauzan, 26 Oct 2026). Operations Managers, the Operations Director and officers act on clients:
@@ -55,16 +57,31 @@ type Filter = (typeof FILTERS)[number][0];
 const money = (n: number) => `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const latestRating = (a: Account) => [...a.ratings].sort((x, y) => x.at.localeCompare(y.at)).at(-1);
 
-export function ClientsView() {
+export function ClientsView({ openClientId }: { openClientId?: string } = {}) {
   const { data, error } = useLoad(() => api.clientBoard(), []);
   const [filter, setFilter] = useState<Filter>('attention');
   const [company, setCompany] = useState('');
   const [q, setQ] = useState('');
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [routeTab, setTab] = useRouteTab<CrmTab | 'board'>('board', ['board', 'pipeline', 'renewals', 'open', 'lost', 'group']);
+  // Tabs other screens may open here (Do today links): 'risk' is At risk. A #clients/tab link still wins.
+  const [screenTab] = useState(() => {
+    const t = takeScreenTab<CrmTab>('clients');
+    return t && CRM_TABS.some(([k]) => k === t) ? t : null;
+  });
+  const [routeTab, setTab] = useRouteTab<CrmTab | 'board'>(screenTab ?? 'board', [
+    'board',
+    'pipeline',
+    'renewals',
+    'risk',
+    'open',
+    'lost',
+    'group',
+  ]);
   // P121: the client file (due diligence, owner, renewals) opened from the board.
-  const [fileId, setFileId] = useState<string | null>(null);
+  // Find anything (idea 1, 12 Dec 2026) opens the client's file over the board.
+  const [fileId, setFileId] = useState<string | null>(openClientId ?? null);
+  const fileDrawer = fileId ? <ClientFile id={fileId} onClose={() => setFileId(null)} /> : null;
   if (error)
     return (
       <div className="page">
@@ -94,6 +111,7 @@ export function ClientsView() {
         <PageHead title="Clients" actions={<SopHelp id="sales" />} />
         {tabs}
         <CrmView tab={tab} />
+        {fileDrawer}
       </div>
     );
   const act = data.role === 'act';
@@ -117,6 +135,7 @@ export function ClientsView() {
   const companyName = company ? data.byCompany.find((c) => c.companyId === company)?.companyName : null;
   return (
     <div className="page">
+      {fileDrawer}
       {adding && <NewClientForm options={data.canAdd} onDone={() => setAdding(false)} />}
       <PageHead
         title="Clients"
@@ -229,6 +248,15 @@ export function ClientsView() {
             {companyName} · show every company
           </button>
         )}
+        <SavedViews
+          screen="clients"
+          value={{ filter, company }}
+          defaults={{ filter: 'attention', company: '' }}
+          onApply={(v) => {
+            setFilter((['attention', 'onboarding', 'offboarding', 'all'] as const).find((k) => k === v.filter) ?? 'attention');
+            setCompany(data.byCompany.some((c) => c.companyId === v.company) ? v.company : '');
+          }}
+        />
       </Toolbar>
 
       <Card title={FILTERS.find(([k]) => k === filter)?.[1]} sub={`${rows.length} client${rows.length === 1 ? '' : 's'}`} flush>
@@ -271,7 +299,6 @@ export function ClientsView() {
           }}
         />
       )}
-      {fileId && <ClientFile id={fileId} onClose={() => setFileId(null)} />}
     </div>
   );
 }
@@ -290,6 +317,11 @@ function ClientLine({ a, act, onOpen }: { a: Account; act: boolean; onOpen: () =
       </span>
       <span className="bz-row-side">
         <span className="bz-chips">
+          {a.risk.level === 'high' && (
+            <Chip tone="crit" title="Clients at risk: see the At risk tab">
+              At risk
+            </Chip>
+          )}
           <Chip tone={STAGE_TONE[a.stage]}>{STAGE_LABEL[a.stage]}</Chip>
           <Chip tone={a.tone}>{TONE_LABEL[a.tone]}</Chip>
         </span>

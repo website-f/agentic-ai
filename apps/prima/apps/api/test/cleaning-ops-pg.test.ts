@@ -28,6 +28,14 @@ describe('cleaning and duty plans in the database', () => {
   });
 
   it('refuses to save before the module is applied, then works under row-level security', async () => {
+    // Cleaning starts only on a site marked for cleaning (Fauzan, 12 Dec 2026): the OM marks one of his sites first.
+    await db.asUser('u-om-klang', async (svc, u) => {
+      for (const s of await svc['store'].list('sites', {})) {
+        if ((await svc.cleaning.access(u, s)) !== 'manage') continue;
+        await svc.setSiteServices(u, s.id, { services: ['security', 'cleaning'], note: 'Synthetic cleaning contract' });
+        return;
+      }
+    });
     const board0 = await db.asUser('u-om-klang', (svc, u) => svc.cleaning.board(u));
     assert.deepEqual(board0.rows, []);
     const site = board0.startable[0];

@@ -136,7 +136,17 @@ export interface ShiftDefinition {
   end: string;
   /** Posts required on this shift on every covered date. */
   posts: number;
+  /**
+   * Who works this shift (Fauzan, 12 Dec 2026: guards and cleaners on one roster, same publisher). Missing = guards.
+   * A guard on a cleaners' shift, or a cleaner on a guards' shift, is refused.
+   */
+  team?: RosterTeam;
+  /** Weekdays this shift runs (0 = Sunday); missing or empty = every covered date. Cleaners usually Monday to Saturday. */
+  weekdays?: number[];
 }
+
+export type RosterTeam = 'guards' | 'cleaners';
+export const ROSTER_TEAM_LABEL: Record<RosterTeam, string> = { guards: 'Guards', cleaners: 'Cleaners' };
 
 export interface ClientLimits {
   /** Longest single duty in working hours (IKEA 12). */
@@ -194,7 +204,8 @@ export function requiredCoverage(
   for (const d of monthDates(month)) {
     const c = coverageFor(versions, siteId, d);
     const need: Record<string, number> & { D: number; N: number } = { D: 0, N: 0 };
-    if (c && coverageCoversDate(c, d)) for (const s of c.shifts) need[s.code] = (need[s.code] ?? 0) + s.posts;
+    if (c && coverageCoversDate(c, d))
+      for (const s of c.shifts) if (!s.weekdays?.length || s.weekdays.includes(weekday(d))) need[s.code] = (need[s.code] ?? 0) + s.posts;
     byDate[d] = need;
     for (const n of Object.values(need)) total += n;
   }
@@ -210,6 +221,9 @@ export function coverageProblem(c: SiteCoverage): string | null {
   if (new Set(c.shifts.map((s) => s.code)).size !== c.shifts.length) return 'Each shift code is used once.';
   if (c.shifts.some((s) => !Number.isInteger(s.posts) || s.posts < 1 || !/^\d\d:\d\d$/.test(s.start) || !/^\d\d:\d\d$/.test(s.end)))
     return 'Shift posts must be whole numbers and times HH:MM.';
+  if (c.shifts.some((s) => s.team !== undefined && s.team !== 'guards' && s.team !== 'cleaners'))
+    return 'A shift is for guards or cleaners.';
+  if (c.shifts.some((s) => s.weekdays?.some((n) => !Number.isInteger(n) || n < 0 || n > 6))) return 'Shift weekdays are 0 (Sunday) to 6.';
   if (!Number.isInteger(c.minActive) || c.minActive < 0) return 'Minimum active guards must be a whole number.';
   if (c.calendar.kind === 'weekdays' && !c.calendar.weekdays.length) return 'Choose the covered weekdays.';
   return null;
@@ -263,6 +277,8 @@ export interface RosterPerson {
   licenceUntil: IsoDate | null;
   /** Home post (O5) or relief for a named cluster of sites. */
   home: { siteId: Id; from: IsoDate } | { relief: true; clusterSiteIds: Id[] } | null;
+  /** Guards (missing) or cleaners (Fauzan, 12 Dec 2026). */
+  team?: RosterTeam;
 }
 
 export type CheckLevel = 'block' | 'red' | 'amber' | 'info';
@@ -357,9 +373,19 @@ export function checkRoster(i: RosterCheckInput): { findings: RosterFinding[]; c
         add('block', 'NO_TIMES', pid, d.date, 'A duty needs its start and end time.');
       if (p && d.date < p.joinedOn) add('block', 'BEFORE_JOIN', pid, d.date, 'Duty before the joining date.');
       if (p?.leftOn && d.date > p.leftOn) add('block', 'AFTER_END', pid, d.date, 'Duty after employment ended.');
-      if (!p?.licenceUntil || p.licenceUntil < d.date)
+      const def = cov(d.date)?.shifts.find((s) => s.code === dayShiftCode(d));
+      const team = p?.team ?? 'guards';
+      if (def && (def.team ?? 'guards') !== team)
+        add(
+          'block',
+          'TEAM_MISMATCH',
+          pid,
+          d.date,
+          team === 'cleaners' ? 'A cleaner cannot fill a guard shift.' : "A guard cannot fill a cleaners' shift.",
+        );
+      if (team === 'guards' && (!p?.licenceUntil || p.licenceUntil < d.date))
         add('block', 'LICENCE', pid, d.date, 'Guard licence, KDN or site induction not valid on this date.');
-      if (cov(d.date)?.armed && (!p?.armedUntil || p.armedUntil < d.date))
+      if (team === 'guards' && cov(d.date)?.armed && (!p?.armedUntil || p.armedUntil < d.date))
         add('block', 'ARMED_POST', pid, d.date, 'Armed post: the guard has no arms authorisation in force.');
       if (p?.home && 'siteId' in p.home && p.home.siteId !== i.siteId && d.planned.startsWith('WORK'))
         add('amber', 'PIECEMEAL_MOVE', pid, d.date, 'Resident guard at another site: needs the OD/OGM reason, or a transfer.', 'OD_OGM');

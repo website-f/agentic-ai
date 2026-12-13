@@ -329,6 +329,26 @@
     {
       "file": "db/modules/head-asks-v1.sql",
       "sha256": "64ba25ffbb948d6d551896cf3e7c3dc742ab31fc6c73d342750d7a949aae7937"
+    },
+    {
+      "file": "db/modules/act-director-v1.sql",
+      "sha256": "2877dfd6d7d19f4b61f2cf39b900249c6dba2f5ba1d004f433911338e613edbb"
+    },
+    {
+      "file": "db/modules/extra-posts-v1.sql",
+      "sha256": "65698786ee916f6c52cd682e80be4fea2e680bb8a9cbdfddc872e3ad3be08d28"
+    },
+    {
+      "file": "db/modules/it-guard-names-v1.sql",
+      "sha256": "579aca5a241b8e04923d6d22a7f5ad80c1dffb1df4678aefeb24cafc15ca02b5"
+    },
+    {
+      "file": "db/modules/sales-targets-v1.sql",
+      "sha256": "7220e2a849fc11ef308c37a4612490aa611f9d09331a8fe63da2a7d0450ef7ab"
+    },
+    {
+      "file": "db/modules/record-notes-v1.sql",
+      "sha256": "399bc369bd9695d6d896acbada8c5dd0443461f40dcabe1f3544c9b4d57a8467"
     }
   ],
   "heldBack": []

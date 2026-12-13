@@ -46,3 +46,16 @@ data import from ja app." The guard phone app is no longer limited to the synthe
 (every guard and site supervisor, with `GUARD_PHONE=on`) is set on staging by `infra/staging-all-on.sh` and in
 production's first setup (`ops/production/README.md`). JA keeps running beside it and its data keeps being imported.
 No module. `docs/GUARD_PHONE.md`.
+
+One person, more than one post, on the live system too (Fauzan, 12 Dec 2026: "Yes proceed. Because some job are done by
+one person for now"). The staging-only post switch of 30 Nov 2026 now also works on any stage for a Microsoft account
+the owner lists in `SHARED_SIGN_IN_OIDS` on the API (at most 3 posts each). Each post stays its own Prima record with
+its own access and audit name; the person picks it under **My post**. `entra:link` refuses a second link for anyone not
+on the list. No module. `docs/MICROSOFT_SIGN_IN.md` section 4.
+
+Extra posts are linked in the app (Fauzan, 12 Dec 2026, after "How to do the it links": "Yes add. Make need ceo approval as
+a button that can turn on and off by ceo. For now, to make sure staff entered all, make no need approval from ceo"). IT,
+HR, the HR Director or the CEO links an extra account to the same person in Accounts and access with a reason; sign-in
+accepts a Microsoft account that holds such a link with no API setting. The CEO's on/off switch "CEO approves extra
+posts" starts OFF (links go in at once); when on, a link waits for the CEO, who decides with a comment and never on their
+own request. At most 3 posts per person. Module `db/modules/extra-posts-v1.sql` after accounts-access-v1 (staging list).

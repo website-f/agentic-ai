@@ -425,9 +425,17 @@ export function assetRole(user: User): 'team' | 'oversee' | null {
 }
 
 /** ACT (Audit, Compliance and Transformation) and group leadership; owners of a finding see only their own. */
+/**
+ * P193 (Fitri, 14 Dec 2026: the ACT page on live had no Team work tab): an office full-access account that holds the ACT
+ * Director post (heldPost, P189) works ACT as its Director, as the ACT Director's own account does on staging.
+ */
+export function heldActDirector(user: User): boolean {
+  return !user.integration && !!user.id?.startsWith('u-off-') && user.heldPost === 'act_director';
+}
+
 export function actRole(user: User): 'act' | 'leader' | null {
   if (user.integration) return null;
-  if (user.department === 'audit') return 'act';
+  if (user.department === 'audit' || heldActDirector(user)) return 'act';
   if (isGroupLeader(user)) return 'leader';
   return null;
 }
@@ -734,7 +742,7 @@ export const CENTRAL_EMPLOYER_IDS: readonly Id[] = [
 /** The ACT job of a department member (Director, Auditor or Enforcement), from server identity only. */
 export function actJobOf(user: User): 'director' | 'manager' | 'auditor' | 'enforcement' | null {
   if (actRole(user) !== 'act') return null;
-  if (user.actRole === 'lead') return 'director';
+  if (user.actRole === 'lead' || heldActDirector(user)) return 'director';
   if (user.actRole === 'manager') return 'manager';
   if (user.actRole === 'auditor') return 'auditor';
   if (user.actRole === 'enforcement') return 'enforcement';

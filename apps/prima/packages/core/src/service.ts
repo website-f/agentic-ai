@@ -1,3 +1,5 @@
+import { siteHasCleaning, siteHasGuards, siteServices, siteServicesLabel, type AreaSiteRow } from './site-services';
+import { dutyRunState, type DutyMark, type DutyPlan } from './security-plan';
 import {
   carryDeployment,
   deploymentProposal,
@@ -9,7 +11,7 @@ import { leaverParts } from './leaver-case';
 import { claimLimitsFrom } from './hr-lists';
 import { boardAnswer, boardBy, isBoardMember, type BoardOnBehalf, type BoardRecord, type BoardWaiting, BOARD_WHO } from './board-answer';
 import type { PostHandover } from './team-training';
-import type { CaseStatus, CheckpointTagKind, PatrolCheckpoint } from './types';
+import type { CaseStatus, CheckpointTagKind, PatrolCheckpoint, SiteService } from './types';
 import { tagKey, tagReadPlace, type CheckpointTagRead } from './checkpoint-tags';
 import { invoiceSuggestion } from './fill-in';
 import type { FinBillingLine } from './finance-billing';
@@ -110,6 +112,7 @@ import { withOrgChart } from './org-structure';
 import { StaffPostsService } from './staff-posts';
 import { TeamTrainingService } from './team-training';
 import { AccountsAccessService } from './accounts-access';
+import { ExtraPostsService } from './extra-posts';
 import { SharedLoginService } from './shared-logins';
 import { StaffPostingService, postingShift } from './staff-postings';
 import { SHARED_LOGIN_PLACE_LABEL, TENDER_LOGIN_KINDS, mayBeOnSharedLogin } from './shared-logins';
@@ -286,6 +289,10 @@ import { evaluateFace } from './checks';
 import { FACE_FLAGS } from './checks';
 import { isBlocked } from './checks';
 import { latestCredentials } from './checks';
+import { coverageFor } from './roster-engine';
+import { guardNeeds, type GuardNeeds, type GuardNeedsInput } from './guard-needs';
+import { cleanWatchWord, watchExcerpt, watchHits } from './watch-words';
+import { salesForecast as forecastOf } from './sales-forecast';
 import { licenceStatus } from './checks';
 import { matchShift } from './checks';
 import { requiredCredentials } from './checks';
@@ -440,6 +447,7 @@ import type { PublicHolidayList } from './public-holidays';
 import { CLIENT_OFFBOARD_STEPS } from './clients';
 import { CLIENT_ONBOARD_STEPS } from './clients';
 import { PDPA_COVER_NOTE, PdpaOfficerService, pdpaActs } from './pdpa-officer';
+import { cleanMentions, cleanNoteText, noteExcerpt, noteKindOf, type NoteKind, type RecordNote } from './record-notes';
 import { CLIENT_VIA } from './clients';
 import { CLIENT_LOST_REASON } from './crm';
 import { CLIENT_PERSON_ROLE } from './crm';
@@ -447,6 +455,7 @@ import { CLIENT_RENEWAL_ANSWER } from './crm';
 import { CLIENT_RENEWAL_DECISION } from './crm';
 import { CLIENT_REQUEST_KIND } from './crm';
 import { clientKey } from './crm';
+import { clientRisk } from './crm';
 import { crmStage } from './crm';
 import { renewalDeclined } from './crm';
 import { renewalState } from './crm';
@@ -744,6 +753,7 @@ import {
   type GuardPayImportPerson,
 } from './guard-pay-import';
 import { hybridSettingsFrom } from './guard-pay';
+import { applyWhatIf, cleanWhatIf, whatIfSide } from './roster-what-if';
 import {
   checkRoster,
   coverageProblem,
@@ -1312,6 +1322,7 @@ import { shareLinkLive } from './client-share';
 import { hrMayReadSpeakUp } from './speak-up';
 import { WARRANTY_RESULT_LABEL, warrantyCheck, type WarrantyClaim, type WarrantyResult, type WarrantySource } from './warranty-claims';
 import { SHARE_CLIENT_ACTOR, SHARE_MAX_POSTS_PER_DAY, SHARE_REQUEST_KINDS } from './client-share';
+import { SHARE_REQUEST_DAYS, SHARE_REQUEST_STANDARD } from './client-share';
 import type { ClientShareLink } from './client-share';
 import type { ClientShareReport } from './client-share';
 import { BRANCH_COST_KINDS } from './branch-ledger';
@@ -2096,7 +2107,28 @@ export interface HomeLink {
   /** The part of the screen (its `data-anchor`) the item scrolls to, for long screens without tabs. */
   anchor?: string;
   section?: FinCheckSection;
+  /** The client whose file opens (Find anything, 12 Dec 2026). */
+  clientId?: Id;
+  /** The sales lead the screen points to (Find anything, 12 Dec 2026). */
+  leadId?: Id;
 }
+
+/** Find anything (idea 1, Fauzan 12 Dec 2026). */
+export type FindKind = 'site' | 'person' | 'case' | 'client' | 'lead';
+export interface FindHit {
+  kind: FindKind;
+  id: Id;
+  title: string;
+  detail: string;
+  go: HomeLink;
+}
+export interface FindResult {
+  q: string;
+  hits: FindHit[];
+  /** How many more of a kind matched beyond FIND_MAX: type more words to narrow. */
+  more: Partial<Record<FindKind, number>>;
+}
+export const FIND_MAX = 20;
 export interface HomeTile {
   label: string;
   /** UNKNOWN when there is no data yet: never shown as zero or fine. */
@@ -3067,6 +3099,133 @@ export class PrimaService {
     });
   }
 
+  /**
+   * My area today (Fauzan, 12 Dec 2026: "Om usually monitor both in its area. Some is security sites, some is cleaner
+   * services sites."): every site the person covers or monitors, in every company, on one board. Security sites show
+   * today's shifts (on duty, no-show, late, unfilled) and the guard duty plan (published, done, late, not done, missed);
+   * cleaning sites show the cleaning plan from Cleaning plans. Read only; each row opens its own screen.
+   */
+  async areaToday(user: User, date?: IsoDate) {
+    if (user.role === 'guard' || user.role === 'site_device' || user.role === 'supervisor' || user.integration)
+      throw new AccessDenied('view', '(area board)');
+    this.inLineOf(user, ['operations']);
+    this.notArmsOnly(user);
+    const today = this.today();
+    const on = date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : today;
+    const ids = visibleCompanyIds(user, await this.grants(), today);
+    const clean = new Map((await this.cleaning.board(user, on)).rows.map((r) => [r.siteId, r]));
+    const companies = new Map((ids.length ? await this.store.list('companies', { id: ids }) : []).map((c) => [c.id, c.name]));
+    const nowMs = toMs(this.clock());
+    const rows: AreaSiteRow[] = [];
+    for (const companyId of ids) {
+      const sites = await this.store.list('sites', { companyId });
+      if (!sites.length) continue;
+      const views = await this.shiftViews(await this.store.list('shifts', { companyId, date: on }));
+      const plans = new Map(
+        (await this.store.list('dutyPlans', { companyId, date: on }).catch(() => [] as DutyPlan[]))
+          .filter((p) => p.kind === 'post' && p.siteId)
+          .map((p) => [p.siteId!, p]),
+      );
+      for (const site of sites) {
+        const access = await this.cleaning.access(user, site);
+        if (!access) continue;
+        let security: AreaSiteRow['security'] = null;
+        if (siteHasGuards(site)) {
+          const mine = views.filter((v) => v.siteId === site.id);
+          const plan = plans.get(site.id) ?? null;
+          let duty: NonNullable<AreaSiteRow['security']>['duty'] = null;
+          if (plan) {
+            const marks = new Map(
+              (await this.store.list('dutyMarks', { siteId: site.id }).catch(() => [] as DutyMark[]))
+                .filter((m) => m.planId === plan.id)
+                .map((m) => [m.taskId, m]),
+            );
+            const st = plan.tasks.map((t) => dutyRunState(t, marks.get(t.id) ?? null, nowMs));
+            const n = (x: string) => st.filter((y) => y === x).length;
+            duty = { done: n('done'), late: n('late'), notDone: n('not_done'), missed: n('missed'), total: st.length };
+          }
+          security = {
+            shifts: mine.length,
+            onDuty: mine.filter((v) => v.state === 'on_duty' || v.state === 'late_on_duty').length,
+            noShow: mine.filter((v) => v.state === 'no_show').length,
+            late: mine.filter((v) => v.state === 'late_on_duty').length,
+            unfilled: mine.filter((v) => v.state === 'unfilled').length,
+            duty,
+          };
+        }
+        const c = clean.get(site.id) ?? null;
+        const cleaning: AreaSiteRow['cleaning'] = c
+          ? {
+              setUp: true,
+              working: c.working,
+              status: c.day?.status ?? null,
+              done: c.tasks.done,
+              total: c.tasks.total,
+              missed: c.tasks.missed,
+              redo: c.tasks.redo,
+              uncovered: c.day?.uncovered ?? 0,
+              stockFlags: c.stockFlags,
+              slipsOutstanding: c.slipsOutstanding,
+            }
+          : siteHasCleaning(site)
+            ? {
+                setUp: false,
+                working: false,
+                status: null,
+                done: 0,
+                total: 0,
+                missed: 0,
+                redo: 0,
+                uncovered: 0,
+                stockFlags: 0,
+                slipsOutstanding: 0,
+              }
+            : null;
+        const attention =
+          (security
+            ? security.noShow + security.unfilled + (security.duty ? security.duty.missed + security.duty.notDone : security.shifts ? 1 : 0)
+            : 0) +
+          (cleaning
+            ? (!cleaning.setUp ? 1 : cleaning.working && !cleaning.status ? 1 : 0) +
+              cleaning.missed +
+              cleaning.redo +
+              (cleaning.uncovered ? 1 : 0)
+            : 0);
+        rows.push({
+          siteId: site.id,
+          code: site.code,
+          siteName: site.name,
+          companyId,
+          companyName: companies.get(companyId) ?? companyId,
+          services: siteServices(site),
+          access,
+          security,
+          cleaning,
+          attention,
+        });
+      }
+    }
+    rows.sort((a, b) => b.attention - a.attention || a.companyName.localeCompare(b.companyName) || a.siteName.localeCompare(b.siteName));
+    const sum = (f: (r: AreaSiteRow) => number) => rows.reduce((t, r) => t + f(r), 0);
+    return {
+      date: on,
+      today,
+      rows,
+      totals: {
+        sites: rows.length,
+        security: rows.filter((r) => r.security).length,
+        cleaning: rows.filter((r) => r.cleaning).length,
+        needAttention: rows.filter((r) => r.attention > 0).length,
+        noShow: sum((r) => r.security?.noShow ?? 0),
+        unfilled: sum((r) => r.security?.unfilled ?? 0),
+        dutyMissed: sum((r) => (r.security?.duty?.missed ?? 0) + (r.security?.duty?.notDone ?? 0)),
+        noDutyPlan: rows.filter((r) => r.security && r.security.shifts > 0 && !r.security.duty).length,
+        cleaningNoPlan: rows.filter((r) => r.cleaning && (!r.cleaning.setUp || (r.cleaning.working && !r.cleaning.status))).length,
+        cleaningMissed: sum((r) => (r.cleaning?.missed ?? 0) + (r.cleaning?.redo ?? 0)),
+      },
+    };
+  }
+
   async siteDetail(user: User, siteId: Id) {
     this.inLineOf(user, ['operations']);
     const site = await this.siteFor(user, siteId);
@@ -3090,6 +3249,11 @@ export class PrimaService {
         canSetCheckpoints: await this.canSetCheckpoints(user, site.id),
         // Patrol routes are for the operations line over the site, not the site phone or a guard (Fauzan, 9 Dec 2026).
         routeDate: (await this.canSetCheckpoints(user, site.id)) ? today : null,
+      },
+      services: {
+        list: siteServices(site),
+        note: site.servicesNote ?? null,
+        canSet: can(user, await this.grants(), today, 'site.patrol', site.companyId, siteId) && (await this.inUserRegions(user, site)),
       },
       posts,
       shifts: views.filter((v) => v.date === today || v.state === 'on_duty' || v.state === 'late_on_duty'),
@@ -3142,7 +3306,145 @@ export class PrimaService {
     });
   }
 
+  /**
+   * Mark what the company provides at a site: security, cleaning or both (Fauzan, 12 Dec 2026). The same people who set
+   * the patrol time set it, with the client's contract as the reason. Guard screens then list only sites with security,
+   * and the cleaning planner starts only on sites with cleaning. Taking a service off is refused while it still has
+   * work: guard shifts from today on, or the site's cleaning set-up.
+   */
+  async setSiteServices(user: User, siteId: Id, input: { services: unknown; note: string }) {
+    const site = await this.siteFor(user, siteId);
+    assertCan(user, await this.grants(), this.today(), 'site.patrol', site.companyId, siteId);
+    if (!(await this.inUserRegions(user, site))) throw new AccessDenied('site.patrol', site.companyId);
+    const list = Array.isArray(input.services) ? input.services : [];
+    if (!list.length || list.some((x) => x !== 'security' && x !== 'cleaning')) throw new BadRequest('Choose security, cleaning or both.');
+    const next = siteServices({ services: list as SiteService[] });
+    const note = input.note.trim().slice(0, 200);
+    if (!note) throw new BadRequest('Say which contract or client letter this follows.');
+    const before = siteServices(site);
+    if (before.includes('security') && !next.includes('security')) {
+      const today = this.today();
+      const ahead = (await this.store.list('shifts', { siteId })).filter((x) => x.date >= today);
+      if (ahead.length)
+        throw new BadRequest(
+          `This site still has ${ahead.length} guard shift(s) from today on. Take them off the roster first, then mark it cleaning only.`,
+        );
+    }
+    if (
+      before.includes('cleaning') &&
+      !next.includes('cleaning') &&
+      (await this.store.get('cleaningSites', `clean-${siteId}`).catch(() => undefined))
+    )
+      throw new BadRequest('This site has a cleaning set-up in Cleaning plans. It stays a cleaning site.');
+    return this.store.transaction(async (tx) => {
+      await tx.update('sites', site.id, { services: next, servicesNote: note });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: site.companyId,
+        action: 'site.services',
+        entity: 'site',
+        entityId: site.id,
+        summary: `${site.code} services ${siteServicesLabel({ services: before })} to ${siteServicesLabel({ services: next })}: ${note}`,
+      });
+      return { siteId: site.id, services: next };
+    });
+  }
+
   // ---------- People ----------
+
+  /**
+   * Guard needs look-ahead (idea 4, Fauzan 12 Dec 2026): needed, have, going and gap for one company, month by month
+   * (rule OPS-GUARD-NEEDS). Numbers only, for the company manager and admin executives of the company, the Operations
+   * Director or OGM, HR and FWM for recruitment planning, and group leaders. Read only.
+   */
+  async guardNeeds(user: User, companyId: Id): Promise<GuardNeeds & { companyName: string }> {
+    const co = await this.company(user, companyId);
+    const ok =
+      isGroupLeader(user) ||
+      ((user.role === 'company_manager' || user.role === 'admin_exec') && user.companyIds.includes(companyId)) ||
+      user.opsTier === 'ops_director' ||
+      user.opsTier === 'ogm' ||
+      user.opsTier === 'coo' ||
+      (user.role === 'pwvsb_officer' && (user.department === 'hr' || user.department === 'fwm'));
+    if (!ok || user.integration) throw new AccessDenied('view', '(guard needs: company head, Operations Director or OGM, HR, FWM)');
+    const today = this.today();
+    const optional = async <T>(read: Promise<T[]>): Promise<T[]> => {
+      try {
+        return await read;
+      } catch (e) {
+        if (e instanceof BadRequest && /not switched on yet/.test(e.message)) return [];
+        throw e;
+      }
+    };
+    const [sites, cover, terms, leads, tenders, accounts, people, creds, renewals] = await Promise.all([
+      this.store.list('sites', { companyId }),
+      optional(this.store.list('siteCoverage', { companyId })),
+      optional(this.store.list('guardTerms', { companyId })),
+      this.store.list('salesLeads', { companyId: [companyId] }),
+      this.store.list('tenders', { companyId }),
+      this.store.list('clientAccounts', { companyId: [companyId] }),
+      this.store.list('people', { companyId }),
+      this.store.list('credentials', { companyId }),
+      optional(this.store.list('fwRenewals', { companyId })),
+    ]);
+    const input: GuardNeedsInput = {
+      today,
+      sites: sites.map((st) => {
+        const cov = coverageFor(
+          cover.filter((c) => c.siteId === st.id),
+          st.id,
+          today,
+        );
+        if (cov) return { id: st.id, name: st.name, posts: cov.shifts.reduce((t, x) => t + x.posts, 0), from: 'coverage' as const };
+        const t = terms.find((x) => x.siteId === st.id);
+        if (t && t.shifts.length)
+          return { id: st.id, name: st.name, posts: t.shifts.reduce((n, x) => n + x.guards, 0), from: 'contract' as const };
+        return { id: st.id, name: st.name, posts: 0, from: 'none' as const };
+      }),
+      newWork: [
+        ...leads
+          .filter((l) => l.companyId === companyId && l.stage === 'won' && !l.clientAccountId && !l.closed)
+          .map((l) => ({ kind: 'lead' as const, id: l.id, name: l.prospect, guards: l.survey?.guardsNeeded ?? l.guardsEst })),
+        // A won tender carries no start date: one won in the last 90 days is counted as not yet staffed.
+        ...tenders
+          .filter((t) => t.status === 'won' && t.kind !== 'ARMS_SUPPLY' && t.closesOn >= addDays(today, -90))
+          .map((t) => ({ kind: 'tender' as const, id: t.id, name: t.title, guards: t.guards })),
+      ],
+      maybe: leads
+        .filter((l) => l.companyId === companyId && l.stage === 'proposal' && !l.closed)
+        .map((l) => ({ id: l.id, name: l.prospect, guards: l.survey?.guardsNeeded ?? l.guardsEst })),
+      ending: accounts
+        .filter(
+          (a) =>
+            a.contractEndsOn &&
+            a.contractEndsOn >= today &&
+            a.renewal &&
+            !a.renewal.closedAt &&
+            (a.renewal.decision?.choice === 'let_go' || a.renewal.answer?.choice === 'declined'),
+        )
+        .map((a) => ({ clientId: a.id, name: a.name, endsOn: a.contractEndsOn!, siteIds: a.siteIds })),
+      people: people
+        .filter((p) => (p.role === 'guard' || p.role === 'supervisor') && p.status === 'active')
+        .map((p) => {
+          const permit = latestCredentials(creds.filter((c) => c.personId === p.id)).get('PLKS_PERMIT');
+          const exp = permit?.expiresOn ?? null;
+          const ex = p.ageException && !p.ageException.endedAt ? p.ageException.until : null;
+          return {
+            id: p.id,
+            name: p.name,
+            staffNo: p.staffNo,
+            foreign: p.nationality !== 'MY',
+            dob: p.dob,
+            ageExceptionUntil: ex,
+            permitExpiresOn: exp,
+            permitRenewalSubmitted: !!exp && renewals.some((r) => r.personId === p.id && r.paper === 'PLKS_PERMIT' && r.expiresOn === exp),
+            lastDayOn: p.leaving?.lastDayOn ?? null,
+          };
+        }),
+    };
+    return { companyName: co.name, ...guardNeeds(input) };
+  }
 
   async people(user: User, companyId: Id, query = '') {
     this.inLineOf(user, ['operations', 'hr', 'fwm']);
@@ -3170,12 +3472,125 @@ export class PrimaService {
   }
 
   /**
+   * Find anything (plan "Adding the 11 Slack and Salesforce ideas", idea 1, Fauzan 12 Dec 2026): one box finds sites,
+   * people, cases, clients and sales leads by name, code or reference. Read only: every kind goes through the same scope
+   * as its own screen (line of work, company, area, branch, commercial grant), and a kind the person cannot open is left
+   * out, never an error. At most FIND_MAX hits per kind; a word shorter than 3 letters finds nothing.
+   */
+  async findAnything(user: User, text: string): Promise<FindResult> {
+    const q = String(text ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .slice(0, 60);
+    const out: FindResult = { q, hits: [], more: {} };
+    if (q.length < 3 || user.integration || user.role === 'site_device' || user.role === 'guard') return out;
+    const has = (...v: (string | null | undefined)[]) => v.some((x) => !!x && x.toLowerCase().includes(q));
+    const add = (kind: FindKind, rows: FindHit[]) => {
+      out.hits.push(...rows.slice(0, FIND_MAX));
+      if (rows.length > FIND_MAX) out.more[kind] = rows.length - FIND_MAX;
+    };
+    const allowed = (f: () => void) => {
+      try {
+        f();
+        return true;
+      } catch {
+        return false;
+      }
+    };
+    const companies = await this.visibleCompanies(user);
+    const cname = new Map(companies.map((c) => [c.id, c.name]));
+    const today = this.today();
+    const ops = allowed(() => this.inLineOf(user, ['operations'])) && allowed(() => this.notArmsOnly(user));
+    const ppl = allowed(() => this.inLineOf(user, ['operations', 'hr', 'fwm'])) && allowed(() => this.notArmsOnly(user));
+    const sites: FindHit[] = [];
+    const people: FindHit[] = [];
+    if (ops || ppl)
+      for (const c of companies) {
+        if (ops) {
+          const scope = await this.opsSiteScope(user, c.id);
+          for (const st of await this.store.list('sites', { companyId: c.id }))
+            if ((user.role !== 'supervisor' || user.siteIds.includes(st.id)) && scope(st) && has(st.name, st.code))
+              sites.push({
+                kind: 'site',
+                id: st.id,
+                title: st.name,
+                detail: `${st.code} · ${c.name}`,
+                go: { view: 'sites', siteId: st.id, companyId: c.id },
+              });
+        }
+        if (ppl && user.role !== 'supervisor')
+          for (const pr of await this.store.list('people', { companyId: c.id }))
+            if (inLine(user, pr) && has(pr.name, pr.staffNo))
+              people.push({
+                kind: 'person',
+                id: pr.id,
+                title: pr.name,
+                detail: `${pr.staffNo} · ${c.name}${pr.status === 'left' ? ' · left' : ''}`,
+                go: { view: 'people', personId: pr.id, companyId: c.id },
+              });
+      }
+    add('site', sites);
+    add('person', people);
+    let cases: CaseView[] = [];
+    if (allowed(() => this.inLineOf(user, ['operations', 'arms_control'])))
+      cases = await this.cases(user, { status: 'all' }).catch(() => []);
+    add(
+      'case',
+      cases
+        .filter((v) => has(v.ref, v.title))
+        .map((v) => ({
+          kind: 'case' as const,
+          id: v.id,
+          title: `${v.ref} ${v.title}`,
+          detail: `${v.status} · ${cname.get(v.companyId) ?? ''}`,
+          go: { view: 'cases' as const, caseId: v.id, companyId: v.companyId },
+        })),
+    );
+    if (this.clientRoleOf(user) && !isArmsOnly(user))
+      add(
+        'client',
+        (await this.clientScope(user))
+          .filter((a) => has(a.name))
+          .map((a) => ({
+            kind: 'client' as const,
+            id: a.id,
+            title: a.name,
+            detail: cname.get(a.companyId) ?? '',
+            go: { view: 'clients' as const, clientId: a.id, companyId: a.companyId },
+          })),
+      );
+    if (!isArmsOnly(user) && user.department !== 'cms') {
+      const g = await this.grants();
+      const open = new Set(companies.filter((c) => can(user, g, today, 'commercial.view', c.id)).map((c) => c.id));
+      if (open.size)
+        add(
+          'lead',
+          (await this.store.list('salesLeads', { companyId: [...open] }))
+            .filter((l) => open.has(l.companyId) && (!user.branchId || l.branchId === user.branchId) && has(l.prospect, l.ref))
+            .map((l) => ({
+              kind: 'lead' as const,
+              id: l.id,
+              title: l.prospect,
+              detail: `${l.ref} · ${l.stage} · ${cname.get(l.companyId) ?? ''}`,
+              go: { view: 'commercial' as const, leadId: l.id, companyId: l.companyId },
+            })),
+        );
+    }
+    return out;
+  }
+
+  /**
    * Audit fix 5 (Fauzan, 1 Dec 2026: "Read only names and staff number"): IT sees the guards of the companies it covers
    * by name and staff number only, read only. No IC, pay, vetting, papers or contact details, and no person record.
    */
-  async guardNames(user: User, companyId: Id, query = '') {
+  async guardNames(user: User, companyId: Id, query = ''): Promise<{ id: string; name: string; staffNo: string; company?: string }[]> {
     if (!(user.role === 'pwvsb_officer' && user.department === 'it' && !user.integration))
       throw new AccessDenied('view', '(guard names for IT)');
+    // Lost-features fix F4 (Fauzan, 12 Dec 2026): IT serves every group company but holds no company lines, so with no
+    // company chosen IT searches the whole group, still names and staff numbers only (module it-guard-names-v1 on the
+    // database; before it, the companies IT already covers).
+    if (!companyId || companyId === '*') return this.itGuardNamesAll(user, query);
     if (!visibleCompanyIds(user, await this.grants(), this.today()).includes(companyId)) throw new AccessDenied('view', companyId);
     const q = String(query ?? '')
       .trim()
@@ -3188,6 +3603,29 @@ export class PrimaService {
       )
       .map((p) => ({ id: p.id, name: p.name, staffNo: p.staffNo }))
       .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  private async itGuardNamesAll(user: User, query: string) {
+    const q = String(query ?? '')
+      .trim()
+      .toLowerCase()
+      .slice(0, 100);
+    const named = (this.store.companyNames ? await this.store.companyNames() : null) ?? (await this.store.list('companies', {}));
+    const companies = new Map(named.map((c) => [c.id, c.name]));
+    const fromDb = this.store.itGuardNames ? await this.store.itGuardNames(q) : null;
+    const covered = visibleCompanyIds(user, await this.grants(), this.today());
+    const rows =
+      fromDb ??
+      (await this.store.list('people', this.store.itGuardNames ? { companyId: covered } : {}))
+        .filter(
+          (p) =>
+            p.role !== 'office' && p.status !== 'left' && (!q || p.name.toLowerCase().includes(q) || p.staffNo.toLowerCase().includes(q)),
+        )
+        .map((p) => ({ id: p.id, name: p.name, staffNo: p.staffNo, companyId: p.companyId }));
+    return rows
+      .map((r) => ({ id: r.id, name: r.name, staffNo: r.staffNo, company: companies.get(r.companyId) ?? r.companyId }))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, 500);
   }
 
   async personDetail(user: User, personId: Id) {
@@ -7761,6 +8199,16 @@ export class PrimaService {
           detail: 'Reports not sent, unhappy clients, overdue billing or ended contracts',
           go: { view: 'clients' as const },
         });
+      // Clients at risk (12 Dec 2026, rule CRM-RISK): one line in the COO's existing list, no new card.
+      const atRisk = board.accounts.filter((c) => c.risk.level === 'high').length;
+      if (atRisk)
+        todo.push({
+          tone: 'warn' as const,
+          tag: 'Clients',
+          title: `Clients at risk: ${atRisk}`,
+          detail: 'Ranked by their open issues, higher near the contract end',
+          go: { view: 'clients' as const, tab: 'risk' },
+        });
       const ex = (await this.store.list('expenseRequests', {})).filter(
         (e) => (e.kind === 'OPS_CLAIM' && e.status === 'submitted') || (e.kind === 'OFFICE' && e.status === 'cos_approved'),
       );
@@ -10883,6 +11331,175 @@ export class PrimaService {
       });
       const replanned = shape ? await this.replanCms(tx, user, next) : null;
       return { settings: next, changes, replanned };
+    });
+  }
+
+  /**
+   * Watch words (idea 6, Fauzan 12 Dec 2026, rule CMS-WATCH-WORDS): new text from the last hours (case reports, post log
+   * lines, client complaints, and requests and comments sent through the client link) that holds a listed word, for the
+   * companies this person watches on the CMS desk. Each item shows until CMS marks it seen; muted words are left out.
+   * Read only: CMS looks and calls; the company still decides.
+   */
+  async watchWordsView(user: User) {
+    const desk = canUseCms(user);
+    if (!desk && !seesArmsDetail(user)) throw new AccessDenied('cms.desk', '(CMS)');
+    const set = await this.cmsSettingsRow();
+    const g = await this.grants();
+    const today = this.today();
+    const now = this.now();
+    const rule = RULES.watchWords.value;
+    const words = set.watchWords?.words ?? rule.words;
+    const muted = set.watchMuted ?? [];
+    const live = words.filter((w) => !muted.some((m) => m.word === w));
+    const seen = new Set((set.watchSeen ?? []).map((x) => x.key));
+    const companies = (await this.visibleCompanies(user)).filter((c) => !desk || can(user, g, today, 'cms.desk', c.id));
+    const ids = companies.map((c) => c.id);
+    const cname = new Map(companies.map((c) => [c.id, c.name]));
+    const since = toMs(now) - rule.hours * 3_600_000;
+    const fresh = (at: string) => toMs(at) >= since;
+    const [cases, logs, accounts, sites] = await Promise.all([
+      this.store.list('cases', { companyId: ids }),
+      this.store.list('postLogs', { companyId: ids }),
+      this.store.list('clientAccounts', { companyId: ids }),
+      this.store.list('sites', { companyId: ids }),
+    ]);
+    const sname = new Map(sites.map((x) => [x.id, x.name]));
+    type Hit = {
+      key: string;
+      kind: string;
+      companyName: string;
+      siteName: string;
+      ref: string;
+      at: IsoDateTime;
+      words: string[];
+      excerpt: string;
+    };
+    const hits: Hit[] = [];
+    const check = (key: string, kind: string, companyId: Id, siteId: Id | null, ref: string, at: IsoDateTime, text: string) => {
+      if (seen.has(key) || !fresh(at)) return;
+      const w = watchHits(text, live);
+      if (w.length)
+        hits.push({
+          key,
+          kind,
+          companyName: cname.get(companyId) ?? '',
+          siteName: siteId ? (sname.get(siteId) ?? '') : '',
+          ref,
+          at,
+          words: w,
+          excerpt: watchExcerpt(text, w[0]),
+        });
+    };
+    for (const c of cases) check(`case:${c.id}`, 'Case report', c.companyId, c.siteId, c.ref, c.openedAt, `${c.title} ${c.description}`);
+    for (const l of logs) check(`postlog:${l.id}`, 'Post log', l.companyId, l.siteId, l.staffNo, l.at, l.text);
+    for (const a of accounts) {
+      for (const x of a.complaints ?? [])
+        check(`complaint:${a.id}:${x.id}`, 'Client complaint', a.companyId, x.siteId, a.name, x.at, x.what);
+      for (const q of a.requests ?? [])
+        if (q.by === SHARE_CLIENT_ACTOR) check(`request:${a.id}:${q.id}`, 'Client request (link)', a.companyId, null, a.name, q.at, q.what);
+      for (const r of a.ratings)
+        if (r.via === 'link' && r.comment)
+          check(`rating:${a.id}:${r.at}`, 'Client comment (link)', a.companyId, null, a.name, r.at, r.comment);
+    }
+    hits.sort((x, y) => y.at.localeCompare(x.at));
+    const decides = canRunCms(user) && (await this.armsManagerDecides(user));
+    return {
+      words,
+      fromRule: !set.watchWords,
+      muted,
+      hits: hits.slice(0, 100),
+      more: Math.max(0, hits.length - 100),
+      hours: rule.hours,
+      canSeen: desk,
+      canMute: desk,
+      canEdit: decides,
+    };
+  }
+
+  /** CMS marks a watch-word item seen: one tap, no reason, kept in the audit trail. */
+  async watchWordSeen(user: User, key: string) {
+    if (!canUseCms(user)) throw new AccessDenied('cms.desk', '(CMS)');
+    const k = String(key ?? '').slice(0, 200);
+    if (!/^(case|postlog|complaint|request|rating):/.test(k)) throw new BadRequest('Unknown item.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('cmsSettings', 'cms');
+      const row = await tx.get('cmsSettings', 'cms');
+      const list = row?.watchSeen ?? [];
+      if (list.some((x) => x.key === k)) return { ok: true };
+      const next = [...list, { key: k, by: user.name, byId: user.id, at }].slice(-2000);
+      if (row) await tx.update('cmsSettings', 'cms', { watchSeen: next });
+      else await tx.insert('cmsSettings', { ...CMS_DEFAULTS, watchSeen: next } as CmsSettings);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'cms.watch_seen',
+        entity: 'cms_settings',
+        entityId: 'cms',
+        summary: `Watch word item seen: ${k}`,
+      });
+      return { ok: true };
+    });
+  }
+
+  /** CMS mutes (or unmutes) a word that keeps bringing false hits; the Arms Control Manager sees who muted it. */
+  async muteWatchWord(user: User, word: string, mute: boolean) {
+    if (!canUseCms(user)) throw new AccessDenied('cms.desk', '(CMS)');
+    const w = cleanWatchWord(word);
+    const words = (await this.cmsSettingsRow()).watchWords?.words ?? RULES.watchWords.value.words;
+    if (!words.includes(w)) throw new BadRequest('That word is not on the list.');
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('cmsSettings', 'cms');
+      const row = await tx.get('cmsSettings', 'cms');
+      const cur = row?.watchMuted ?? [];
+      const next = mute
+        ? cur.some((m) => m.word === w)
+          ? cur
+          : [...cur, { word: w, by: user.name, byId: user.id, at }]
+        : cur.filter((m) => m.word !== w);
+      if (row) await tx.update('cmsSettings', 'cms', { watchMuted: next });
+      else await tx.insert('cmsSettings', { ...CMS_DEFAULTS, watchMuted: next } as CmsSettings);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'cms.watch_mute',
+        entity: 'cms_settings',
+        entityId: 'cms',
+        summary: `Watch word "${w}" ${mute ? 'muted' : 'unmuted'}`,
+      });
+      return { muted: next };
+    });
+  }
+
+  /** The Arms Control Manager sets the watch-word list (rule CMS-WATCH-WORDS). Words taken off the list drop their mutes. */
+  async setWatchWords(user: User, words: string[]) {
+    if (!canRunCms(user)) throw new AccessDenied('arms.view', '(watch words)');
+    await this.armsManagerOnly(user);
+    if (!Array.isArray(words)) throw new BadRequest('Give the list of words.');
+    const list = [...new Set(words.map(cleanWatchWord).filter((w) => w.length >= 3))];
+    if (!list.length) throw new BadRequest('Keep at least one word of 3 letters or more.');
+    if (list.length > RULES.watchWords.value.maxWords) throw new BadRequest(`Keep the list to ${RULES.watchWords.value.maxWords} words.`);
+    const at = this.now();
+    return this.store.transaction(async (tx) => {
+      await tx.lock?.('cmsSettings', 'cms');
+      const row = await tx.get('cmsSettings', 'cms');
+      const watchWords = { words: list, by: user.name, byId: user.id, at };
+      const watchMuted = (row?.watchMuted ?? []).filter((m) => list.includes(m.word));
+      if (row) await tx.update('cmsSettings', 'cms', { watchWords, watchMuted });
+      else await tx.insert('cmsSettings', { ...CMS_DEFAULTS, watchWords, watchMuted } as CmsSettings);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: null,
+        action: 'arms.watch_words',
+        entity: 'cms_settings',
+        entityId: 'cms',
+        summary: `Watch words set: ${list.join(', ')}`,
+      });
+      return { words: list };
     });
   }
 
@@ -21558,6 +22175,15 @@ export class PrimaService {
     });
   }
 
+  /** Clients at risk (rule CRM-RISK): ranks the issues clientIssues already found; adds no check of its own. */
+  private clientRiskOf(a: ClientAccount, issues: { tone: 'crit' | 'warn' | 'unknown'; what: string }[]) {
+    const today = this.today();
+    return clientRisk(
+      { stage: crmStage(a, today), contractEndsOn: a.contractEndsOn, renewalOpen: !!(a.renewal && !a.renewal.closedAt), issues },
+      today,
+    );
+  }
+
   async clientBoard(user: User) {
     const role = this.clientRoleOf(user);
     if (!role) throw new AccessDenied('view', '(clients)');
@@ -21586,7 +22212,10 @@ export class PrimaService {
         canBill && !(a.invoices ?? []).some((x) => x.period === lastMonth)
           ? invoiceSuggestion(a, contracts, lastMonth, billingOf.get(a.companyId) ?? [])
           : null;
-      return { ...a, companyName: name(a.companyId), canAct, canBill, invoiceSuggest, ...this.clientIssues(a, visits) };
+      const ci = this.clientIssues(a, visits);
+      // Clients at risk (rule CRM-RISK, 12 Dec 2026): the same issues, ranked; shown as a chip on the row.
+      const risk = this.clientRiskOf(a, ci.issues);
+      return { ...a, companyName: name(a.companyId), canAct, canBill, invoiceSuggest, ...ci, risk };
     });
     const rank = { crit: 0, warn: 1, unknown: 2, ok: 3 };
     rows.sort((x, y) => rank[x.tone] - rank[y.tone] || x.name.localeCompare(y.name));
@@ -22384,20 +23013,54 @@ export class PrimaService {
       throw new BadRequest('Only office supplies are bought through Procurement; utilities and rent stay office requests.');
     if (e.status !== 'draft' && e.status !== 'returned')
       throw new BadRequest('Move it before it is sent for approval (or once it is sent back).');
-    // Take the request out first, under a lock, so a second click or tab cannot raise a second purchase.
     const at = this.now();
+    // Lost-features fix F1 (Fauzan, 12 Dec 2026): an executive's office request goes to the company head first (company
+    // admin D1, 23 Nov 2026), and buying through Procurement keeps that check. The head agrees with a comment, then Prima
+    // raises the purchase; the head may also send it back. A company head who prepared it moves it straight away.
+    if (!(await this.expenseRoleOf(user)).cm) {
+      return this.store.transaction(async (tx) => {
+        await tx.lock?.('expenseRequests', rid);
+        const cur = await tx.get('expenseRequests', rid);
+        if (!cur || (cur.status !== 'draft' && cur.status !== 'returned')) throw new BadRequest('This request was already sent or moved.');
+        await tx.update('expenseRequests', rid, { status: 'head_check', headCheck: null, toProcurement: true });
+        await tx.audit({
+          at,
+          actor: user.name,
+          companyId: e.companyId,
+          action: 'expense.prepare',
+          entity: 'expense',
+          entityId: rid,
+          summary: `Office supplies ${e.period} RM${e.total.toFixed(2)} prepared for the company head to agree before Procurement buys it.`,
+        });
+        return { ref: null, headCheck: true as const };
+      });
+    }
+    return this.moveExpenseToProcurement(user, e, user, at);
+  }
+
+  /** Raises the office purchase for an office supplies request and takes the request out (preparer raises it). */
+  private async moveExpenseToProcurement(
+    preparer: User,
+    e: ExpenseRequest,
+    actor: User,
+    at: IsoDateTime,
+    headStep?: NonNullable<ExpenseRequest['headCheck']>,
+  ) {
+    const rid = e.id;
+    // Take the request out first, under a lock, so a second click or tab cannot raise a second purchase.
     await this.store.transaction(async (tx) => {
       await tx.lock?.('expenseRequests', rid);
       const cur = await tx.get('expenseRequests', rid);
-      if (!cur || (cur.status !== 'draft' && cur.status !== 'returned')) throw new BadRequest('This request was already sent or moved.');
+      if (!cur || cur.status !== e.status) throw new BadRequest('This request was already sent or moved.');
       await tx.update('expenseRequests', rid, {
         status: 'withdrawn',
-        withdrawn: { by: user.name, byId: user.id, at, reason: 'Moving to Procurement' },
+        withdrawn: { by: actor.name, byId: actor.id, at, reason: 'Moving to Procurement' },
+        ...(headStep ? { headCheck: headStep } : {}),
       });
     });
     let pr: Awaited<ReturnType<PrimaService['raisePurRequest']>>;
     try {
-      pr = await this.raisePurRequest(user, e.companyId, {
+      pr = await this.raisePurRequest(preparer, e.companyId, {
         title: `Office supplies ${e.period}`,
         category: 'OTHER',
         forOffice: true,
@@ -22406,23 +23069,28 @@ export class PrimaService {
     } catch (err) {
       // The purchase could not be raised: the request goes back as it was.
       await this.store.transaction((tx) =>
-        tx.update('expenseRequests', rid, { status: e.status, withdrawn: e.withdrawn ?? null } as never),
+        tx.update('expenseRequests', rid, { status: e.status, withdrawn: e.withdrawn ?? null, headCheck: e.headCheck ?? null } as never),
       );
       throw err;
     }
     await this.store.transaction(async (tx) => {
       await tx.update('expenseRequests', rid, {
         status: 'withdrawn',
-        withdrawn: { by: user.name, byId: user.id, at, reason: `Moved to Procurement as ${pr.ref}` },
+        withdrawn: {
+          by: actor.name,
+          byId: actor.id,
+          at,
+          reason: `Moved to Procurement as ${pr.ref}${headStep ? `, agreed by ${actor.name}` : ''}`,
+        },
       });
       await tx.audit({
         at,
-        actor: user.name,
+        actor: actor.name,
         companyId: e.companyId,
         action: 'expense.to_procurement',
         entity: 'expense',
         entityId: rid,
-        summary: `Office supplies ${e.period} RM${e.total.toFixed(2)} moved to Procurement as ${pr.ref}.`,
+        summary: `Office supplies ${e.period} RM${e.total.toFixed(2)} moved to Procurement as ${pr.ref}${headStep ? ` after the company head agreed (${headStep.note})` : ''}.`,
       });
     });
     return pr;
@@ -22446,9 +23114,16 @@ export class PrimaService {
     if (decision === 'approve' && !text) throw new BadRequest('Give a reason for approving, even a short one.');
     const at = this.now();
     const step = { userId: user.id, by: user.name, at, note: text };
+    // Lost-features fix F1 (12 Dec 2026): office supplies the head agrees to go to Procurement, raised in the preparer's name.
+    if (asHead && decision === 'approve' && e.toProcurement) {
+      const preparer = await this.store.get('users', e.userId);
+      if (!preparer) throw new BadRequest('The person who prepared it no longer has an account; send it back instead.');
+      await this.moveExpenseToProcurement(preparer, e, user, at, step);
+      return (await this.store.get('expenseRequests', e.id))!;
+    }
     const patch: Partial<ExpenseRequest> = asHead
       ? decision === 'return'
-        ? { status: 'returned', returned: step, headCheck: null }
+        ? { status: 'returned', returned: step, headCheck: null, toProcurement: false }
         : { status: 'submitted', submittedAt: at, headCheck: step }
       : decision === 'return'
         ? { status: 'returned', returned: step, cosApproval: null }
@@ -31707,6 +32382,118 @@ export class PrimaService {
         closed90: closed90.length,
       },
     };
+  }
+
+  /**
+   * Sales forecast (idea 9, Fauzan 12 Dec 2026, rule SALES-FORECAST): for each company the person may see in Commercial
+   * (company manager and admin executives their own, group leaders all), expected new monthly value from open leads and
+   * tenders, against the COO's yearly target, and slipped deals. A branch manager sees their own branch's leads only.
+   */
+  /** A table from an optional database module reads as empty until the module is installed. */
+  private async optionalList<T>(read: Promise<T[]>): Promise<T[]> {
+    try {
+      return await read;
+    } catch (e) {
+      if (e instanceof BadRequest && /not switched on yet/.test(e.message)) return [];
+      throw e;
+    }
+  }
+
+  async salesForecast(user: User) {
+    this.notArmsOnly(user);
+    const g = await this.grants();
+    const today = this.today();
+    const year = Number(today.slice(0, 4));
+    const companies = (await this.visibleCompanies(user)).filter((c) => can(user, g, today, 'commercial.view', c.id));
+    const ids = companies.map((c) => c.id);
+    if (!ids.length) throw new AccessDenied('commercial.view', '(sales forecast)');
+    const [leads, tenders, quotes, targets] = await Promise.all([
+      this.store.list('salesLeads', { companyId: ids }),
+      this.store.list('tenders', { companyId: ids }),
+      this.store.list('quotations', { companyId: ids }),
+      this.optionalList(this.store.list('salesTargets', { companyId: ids })),
+    ]);
+    const qd = new Map(quotes.map((q) => [q.id, dateOf(q.approvedAt ?? q.preparedAt)]));
+    const targetOf = (cid: Id) =>
+      targets
+        .find((t) => t.companyId === cid)
+        ?.targets.filter((t) => t.year === year)
+        .at(-1)?.amount ?? null;
+    return {
+      rule: RULES.salesForecast,
+      canSetTarget: this.setsSalesTargets(user),
+      year,
+      companies: companies.map((c) => ({
+        companyId: c.id,
+        companyName: c.name,
+        ...forecastOf(
+          leads.filter((l) => l.companyId === c.id && (!user.branchId || l.branchId === user.branchId)),
+          user.branchId ? [] : tenders.filter((t) => t.companyId === c.id),
+          qd,
+          today,
+          targetOf(c.id),
+        ),
+      })),
+    };
+  }
+
+  /** D5 (Fauzan 12 Dec 2026): the COO sets each company's yearly sales target; the CEO may too. */
+  private setsSalesTargets(user: User): boolean {
+    return !user.integration && (user.opsTier === 'coo' || user.opsTier === 'ceo' || !!user.actingCoo);
+  }
+
+  async setSalesTarget(user: User, companyId: Id, input: { year: number; amount: number }) {
+    if (!this.setsSalesTargets(user)) throw new AccessDenied('commercial.approve', '(the COO sets sales targets)');
+    const c = await this.company(user, companyId);
+    const year = Math.round(Number(input.year));
+    const amount = Math.round(Number(input.amount));
+    const now = Number(this.today().slice(0, 4));
+    if (!(year >= now && year <= now + 1)) throw new BadRequest('Set the target for this year or next year.');
+    if (!(amount >= 0 && amount <= 100_000_000)) throw new BadRequest('Give the target as new monthly contract value in RM.');
+    const at = this.now();
+    const id = `st-${c.id}`;
+    return this.store.transaction(async (tx) => {
+      const cur = await tx.get('salesTargets', id);
+      const entry = { year, amount, by: user.name, byId: user.id, at };
+      if (cur) await tx.update('salesTargets', id, { targets: [...cur.targets, entry].slice(-20) });
+      else await tx.insert('salesTargets', { id, companyId: c.id, targets: [entry] });
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: c.id,
+        action: 'sales.target',
+        entity: 'company',
+        entityId: c.id,
+        summary: `${c.name}: ${year} sales target RM${amount} new monthly value`,
+      });
+      return { year, amount };
+    });
+  }
+
+  /** A lead's expected start month (YYYY-MM) for the forecast, or none; the same people who prepare the lead. */
+  async setLeadExpectedStart(user: User, id: Id, month: string | null) {
+    const l = await this.store.get('salesLeads', id);
+    if (!l) throw new NotFound('Lead');
+    if (user.branchId && l.branchId !== user.branchId) throw new NotFound('Lead');
+    await this.company(user, l.companyId);
+    assertCan(user, await this.grants(), this.today(), 'commercial.prepare', l.companyId);
+    if (l.closed) throw new BadRequest('This lead is closed.');
+    const m = month ? String(month).slice(0, 7) : null;
+    if (m && (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m) || m < this.today().slice(0, 7)))
+      throw new BadRequest('Choose this month or a later one.');
+    return this.store.transaction(async (tx) => {
+      const out = await tx.update('salesLeads', l.id, { expectedStart: m });
+      await tx.audit({
+        at: this.now(),
+        actor: user.name,
+        companyId: l.companyId,
+        action: 'sales.lead_start',
+        entity: 'salesLead',
+        entityId: l.id,
+        summary: `${l.ref}: expected start ${m ?? 'not known'}`,
+      });
+      return out;
+    });
   }
 
   async addSalesLead(
@@ -47323,6 +48110,7 @@ export class PrimaService {
     const cover = await this.store.list('siteCoverage', { companyId });
     const out: { id: Id; code: string; name: string }[] = [];
     for (const site of sites) {
+      // Guard and cleaning sites both have a monthly roster (Fauzan, 12 Dec 2026: same publisher for cleaners).
       const cov = cover.filter((c) => c.siteId === site.id).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0] ?? null;
       if (await this.rosterRoleOf(user, site, cov)) out.push({ id: site.id, code: site.code, name: site.name });
     }
@@ -47368,8 +48156,10 @@ export class PrimaService {
         joinedOn: p.hiredOn,
         leftOn: p.leaving?.lastDayOn ?? null,
         armedUntil: until(p.id, ['FIREARM_PERMIT']),
-        licenceUntil: until(p.id, ['KDN_GUARD_CARD', 'KDN_VETTING']),
+        // A cleaner needs no KDN card (Fauzan, 12 Dec 2026): never blocked for the guard licence.
+        licenceUntil: p.role === 'cleaner' ? '9999-12-31' : until(p.id, ['KDN_GUARD_CARD', 'KDN_VETTING']),
         home: null,
+        team: p.role === 'cleaner' ? ('cleaners' as const) : ('guards' as const),
       }));
   }
 
@@ -47403,6 +48193,82 @@ export class PrimaService {
     return { ...result, days };
   }
 
+  /**
+   * Roster what-if, "Cuba dulu" (Slack and Salesforce plan, idea 11; Fauzan 12 Dec 2026: "We can create idea 11"). The
+   * people who work the roster try one change on a copy of the working draft: the same checker and the site's pay
+   * formula read the copy, side by side with the draft. Nothing is saved, published or approved here.
+   */
+  async rosterWhatIf(user: User, siteId: Id, month: string, changeIn: unknown) {
+    if (!/^\d{4}-\d{2}$/.test(month ?? '')) throw new BadRequest('Give the month as YYYY-MM.');
+    const change = cleanWhatIf(changeIn);
+    if ('error' in change) throw new BadRequest(change.error);
+    const { site, coverage, role } = await this.rosterSite(user, siteId);
+    if (role === 'view') throw new AccessDenied('view', '(only the people who work the roster try changes)');
+    const versions = (await this.store.list('rosterVersions', { siteId })).filter((v) => v.month === month);
+    const current = currentVersion(versions, siteId, month);
+    if (!current) throw new BadRequest('There is no roster for this month yet. Draw the draft first, then try a change.');
+    const all = await this.store.list('rosterDays', { companyId: site.companyId });
+    const published = new Set(
+      (await this.store.list('rosterVersions', { companyId: site.companyId })).filter((v) => v.status === 'published').map((v) => v.id),
+    );
+    const days = all.filter((d) => d.rosterVersionId === current.id && !d.removed);
+    const ids = [...new Set(days.map((d) => d.personId))];
+    const otherDays = all.filter(
+      (d) =>
+        d.rosterVersionId !== current.id &&
+        !d.removed &&
+        published.has(d.rosterVersionId) &&
+        ids.includes(d.personId) &&
+        !(d.siteId === site.id && d.date.slice(0, 7) === month),
+    );
+    const people = await this.rosterPeople(site.companyId, ids);
+    const base = {
+      siteId: site.id,
+      month,
+      days,
+      otherDays,
+      coverage,
+      people,
+      normalHoursPerDay: 8,
+      evidence: await this.store.list('rosterEvidence', { siteId: site.id }),
+      breakPlan: coverage[0]?.breakPlan ?? null,
+    };
+    const tried = applyWhatIf(base, change);
+    // Pay: the site's guard pay formula for the month, worked exactly as planned (an estimate, never a pay run).
+    let settings = null;
+    let formula: { code: string; name: string } | null = null;
+    if (await this.payFormulasOn()) {
+      const [uses, formulas, branch, company] = await Promise.all([
+        this.store.list('payFormulaUses', { kind: 'guard_shift' }),
+        this.store.list('payFormulas', {}),
+        this.store.get('branches', site.branchId),
+        this.store.get('companies', site.companyId),
+      ]);
+      const place: PayPlace = {
+        siteId: site.id,
+        companyId: site.companyId,
+        regionId: regionOfState(branch?.state ?? company?.state ?? '')?.id ?? null,
+      };
+      const use = resolvePayFormulaUse(uses, 'guard_shift', place, month);
+      const f = use?.formulaCode ? payFormulaVersionFor(formulas, use.formulaCode, month) : null;
+      if (f) {
+        settings = hybridSettingsFrom(f.amounts);
+        formula = { code: f.code, name: f.name };
+      }
+    }
+    const joined = Object.fromEntries(people.map((p) => [p.personId, p.joinedOn]));
+    return {
+      month,
+      version: current.version,
+      change,
+      notes: tried.notes,
+      formula,
+      before: whatIfSide(base, settings, joined),
+      after: whatIfSide({ ...base, days: tried.days, people: [...people, ...tried.extra] }, settings, joined),
+      saved: false as const,
+    };
+  }
+
   /** A site's roster board for a month: coverage, versions, the working version's days and checks, the dashboard. */
   async rosterBoard(user: User, siteId: Id, month: string) {
     if (!/^\d{4}-\d{2}$/.test(month ?? '')) throw new BadRequest('Give the month as YYYY-MM.');
@@ -47423,8 +48289,10 @@ export class PrimaService {
       this.store.list('guardAllowances', { companyId: site.companyId }),
       this.store.list('lumpSumAgreements', { siteId }),
     ]);
+    // Guards at a site with security, cleaners at a site with cleaning (Fauzan, 12 Dec 2026).
     const people = (await this.store.list('people', { companyId: site.companyId })).filter(
-      (p) => GUARD_PAY_ROLES.includes(p.role) && p.status === 'active',
+      (p) =>
+        GUARD_PAY_ROLES.includes(p.role) && p.status === 'active' && (p.role === 'cleaner' ? siteHasCleaning(site) : siteHasGuards(site)),
     );
     const today = this.today();
     const exceptions = check ? rosterExceptions(siteId, today, check.findings) : [];
@@ -47432,7 +48300,14 @@ export class PrimaService {
     const publisher = this.rosterPublisher(site);
     const cov = coverage[0] ?? null;
     return {
-      site: { id: site.id, name: site.name, companyId: site.companyId, sector: site.sector ?? 'private', armed: site.armed },
+      site: {
+        id: site.id,
+        name: site.name,
+        companyId: site.companyId,
+        sector: site.sector ?? 'private',
+        armed: site.armed,
+        services: siteServices(site),
+      },
       month,
       role,
       publisher,
@@ -47453,7 +48328,12 @@ export class PrimaService {
       breaks: breaks.filter((b) => b.date.slice(0, 7) === month),
       allowances: seesPay ? allowances.filter((a) => people.some((p) => p.id === a.personId)) : [],
       lumpSums: seesPay ? lumpSums : [],
-      people: people.map((p) => ({ id: p.id, staffNo: p.staffNo, name: p.name })),
+      people: people.map((p) => ({
+        id: p.id,
+        staffNo: p.staffNo,
+        name: p.name,
+        team: p.role === 'cleaner' ? ('cleaners' as const) : ('guards' as const),
+      })),
       statuses: ROSTER_STATUS_LABEL,
       can: {
         coverage: role === publisher,
@@ -47496,8 +48376,17 @@ export class PrimaService {
           start: String(s.start ?? ''),
           end: String(s.end ?? ''),
           posts: Math.floor(Number(s.posts)),
+          // Guards or cleaners on this shift, and the weekdays it runs (Fauzan, 12 Dec 2026).
+          ...(s.team === 'cleaners' ? { team: 'cleaners' as const } : {}),
+          ...(Array.isArray(s.weekdays) && s.weekdays.length
+            ? { weekdays: [...new Set(s.weekdays.map(Number).filter((n: number) => Number.isInteger(n) && n >= 0 && n <= 6))].sort() }
+            : {}),
         }))
       : [];
+    if (shifts.some((s) => s.team === 'cleaners') && !siteHasCleaning(site))
+      throw new BadRequest('This site is not marked for cleaning. Set its service on Sites first.');
+    if (shifts.some((s) => s.team !== 'cleaners') && !siteHasGuards(site))
+      throw new BadRequest('This site is marked cleaning only: every shift here is for cleaners.');
     const calendar =
       input.calendar?.kind === 'weekdays'
         ? { kind: 'weekdays' as const, weekdays: [...new Set((input.calendar.weekdays ?? []).map(Number).filter((n) => n >= 0 && n <= 6))] }
@@ -50826,8 +51715,9 @@ export class PrimaService {
                 tone: 'warn',
                 tag: 'Arms',
                 title: `Legal check on ${n(reqs.length, 'arms request')}`,
-                detail: 'Pass or send back with a reason.',
-                go: { view: 'arms' },
+                detail: 'Clear or stop each one with a reason.',
+                // Legal is outside the arms wall, so its desk sits on Mandates (workflow check, 12 Dec 2026).
+                go: { view: 'governance' },
               },
             ]
           : [];
@@ -54266,6 +55156,82 @@ export class PrimaService {
   }
 
   /** Messages for this site device: open ones first, and those closed in the last 12 hours. */
+  /**
+   * Shift start brief, "Taklimat syif" (plan "Adding the 11 Slack and Salesforce ideas", idea 5, Fauzan 12 Dec 2026). One
+   * read-only card from what already exists: the client-signed assignment instructions (post orders), the approved CMS
+   * runbook, the last post log lines, open cases (no descriptions), CMS messages not yet taken and today's site tasks.
+   * A version waiting for the client's signature or the company manager's approval never shows. The site device reads its
+   * own site only; Operations read a site in their scope. "Dibaca" is an ordinary signed post log line (addPostLog).
+   */
+  async shiftBrief(user: User, siteId?: Id | null) {
+    let site: Site;
+    if (user.role === 'site_device') {
+      site = await this.deviceSite(user);
+      if (siteId && siteId !== site.id) throw new AccessDenied('view', '(this device reads its own site only)');
+    } else {
+      this.inLineOf(user, ['operations']);
+      this.notArmsOnly(user);
+      if (!siteId) throw new BadRequest('Choose a site.');
+      site = await this.siteFor(user, siteId);
+      if (user.role === 'supervisor' && !user.siteIds.includes(site.id)) throw new AccessDenied('view', site.id);
+      if (!(await this.opsSiteScope(user, site.companyId))(site)) throw new AccessDenied('view', '(not a site in your area)');
+    }
+    const device = user.role === 'site_device';
+    const now = this.now();
+    const ins = site.instructions?.clientSigned ? site.instructions : null;
+    const rb = (await this.runbooksInstalled()) ? ((await this.store.get('siteRunbooks', `rbk-${site.id}`)) ?? null) : null;
+    const runbook = rb?.approved ?? null;
+    const since = toMs(now) - SHIFT_BRIEF_LOG_HOURS * 3_600_000;
+    const logs = (await this.store.list('postLogs', { companyId: site.companyId, siteId: site.id }))
+      .filter((l) => toMs(l.at) >= since)
+      .sort((a, b) => b.at.localeCompare(a.at))
+      .slice(0, 5)
+      .map((l) => ({ at: l.at, kind: POST_LOG_LABEL[l.kind], name: l.name, staffNo: l.staffNo, text: l.text }));
+    const cases = (await this.store.list('cases', { companyId: site.companyId }))
+      .filter((c) => c.siteId === site.id && c.status !== 'closed' && c.status !== 'resolved')
+      .sort((a, b) => b.openedAt.localeCompare(a.openedAt))
+      .slice(0, 10)
+      .map((c) => ({ ref: c.ref, type: c.type, status: c.status, ...(device ? {} : { title: c.title }) }));
+    const dispatches = (await this.store.list('siteDispatches', { companyId: site.companyId, siteId: site.id }))
+      .filter((d) => d.status !== 'closed' && d.status !== 'cancelled' && !d.ack)
+      .map((d) => ({ ref: d.ref, level: d.level, title: d.title, sentAt: d.sentAt }));
+    const tasks = (await this.deviceTasksToday(site))
+      .filter((t) => t.state !== 'not_due')
+      .map((t) => ({ ref: t.ref, title: t.title, byTime: t.byTime, state: t.state }));
+    const changed = [
+      ins ? { what: 'instructions' as const, version: ins.version, at: ins.clientSigned!.at } : null,
+      runbook ? { what: 'runbook' as const, version: runbook.version, at: runbook.approvedAt } : null,
+    ].filter((x): x is NonNullable<typeof x> => !!x && toMs(now) - toMs(x.at) < SHIFT_BRIEF_CHANGED_DAYS * 86_400_000);
+    return {
+      siteId: site.id,
+      siteName: site.name,
+      instructions: ins
+        ? {
+            version: ins.version,
+            signedOn: ins.clientSigned!.on,
+            general: ins.general,
+            posts: ins.posts.map((x) => ({ postName: x.postName, duties: x.duties })),
+            emergency: ins.emergency,
+            reporting: ins.reporting,
+          }
+        : null,
+      /** A newer version is waiting for the client's signature: the guard keeps the last one they were briefed on. */
+      instructionsWaiting: !!site.instructions && !site.instructions.clientSigned,
+      runbook: runbook
+        ? { version: runbook.version, entries: runbook.entries.map((e) => ({ event: RUNBOOK_EVENT_LABEL[e.event], steps: e.steps })) }
+        : null,
+      postLog: logs,
+      cases,
+      dispatches,
+      tasks,
+      /** Changed in the last SHIFT_BRIEF_CHANGED_DAYS days: the device offers "Dibaca", a signed post log line. */
+      changed,
+      readLine: changed.length
+        ? `Dibaca taklimat: ${changed.map((c) => (c.what === 'instructions' ? `arahan tugas v${c.version}` : `runbook v${c.version}`)).join(', ')}`
+        : null,
+    };
+  }
+
   async deviceDispatches(user: User) {
     if (user.role !== 'site_device' || user.siteIds.length !== 1) throw new AccessDenied('view', '(CMS messages open on the site device)');
     const site = await this.siteFor(user, user.siteIds[0]);
@@ -61535,6 +62501,8 @@ export class PrimaService {
           winBackOn: a.winBackOn ?? null,
           offboardReason: a.offboardReason,
           canAct: role === 'act' && covers(a.companyId, a.siteIds),
+          contractEndsOn: a.contractEndsOn,
+          risk: this.clientRiskOf(a, issues.issues),
         };
       }),
     );
@@ -62090,7 +63058,7 @@ export class PrimaService {
     user: User,
     accountId: Id,
     requestId: Id,
-    input: { status: 'done' | 'declined'; outcome: string; variationRef?: string | null },
+    input: { status: 'done' | 'declined'; outcome: string; variationRef?: string | null; showClient?: boolean },
   ) {
     const a = await this.crmFor(user, accountId, 'closeRequest');
     if (input.status !== 'done' && input.status !== 'declined') throw new BadRequest('Choose done or declined.');
@@ -62123,6 +63091,7 @@ export class PrimaService {
                     closedBy: user.name,
                     outcome,
                     variationRef: input.status === 'done' ? ref : null,
+                    showClient: input.showClient === true,
                   }
                 : x,
             ),
@@ -69228,6 +70197,35 @@ export class PrimaService {
    * flag names its source, the affected records, the responsible director (marked when assumed), its status and the
    * audit history. An open flag stays "open"; nothing here is ever shown as compliant.
    */
+  /**
+   * The legal desk (workflow check round 1, 12 Dec 2026, SO-2): PWVSB legal clears or stops an arms request at its legal
+   * check but stays outside the arms wall (R26), so it reads only the requests waiting for it, with what it needs to decide.
+   * The decision itself is armsRequestStep (legal_ok / legal_stop), which already lets the legal desk act at this step.
+   */
+  async armsLegalDesk(user: User) {
+    if (user.integration || user.role !== 'pwvsb_officer' || user.department !== 'legal')
+      throw new AccessDenied('view', '(PWVSB legal checks arms requests)');
+    const reqs = (await this.store.list('armsRequests', {})).filter((r) => r.state === 'legal_check');
+    const names = new Map((await this.store.list('companies', {})).map((c) => [c.id, c.name]));
+    return reqs
+      .sort((a, b) => a.openedAt.localeCompare(b.openedAt))
+      .map((r) => ({
+        id: r.id,
+        ref: r.ref,
+        kind: r.kind,
+        title: r.title,
+        companyName: names.get(r.companyId) ?? r.companyId,
+        toCompanyName: r.toCompanyId ? (names.get(r.toCompanyId) ?? r.toCompanyId) : null,
+        fromState: r.fromState ?? null,
+        toState: r.toState ?? null,
+        raisedBy: r.raisedBy,
+        openedAt: r.openedAt,
+        dueBy: r.dueBy,
+        note: r.note,
+        steps: (r.log ?? []).map((l) => ({ at: l.at, by: l.by, action: l.action, reason: l.reason })),
+      }));
+  }
+
   async specialOpsLegalFlags(user: User) {
     if (user.integration || !isGroupLeader(user)) throw new AccessDenied('view', '(legal flags: the directors only)');
     const g = await this.grants();
@@ -77245,6 +78243,10 @@ export class PrimaService {
   get accounts(): AccountsAccessService {
     return new AccountsAccessService(this.store, () => this.now());
   }
+  /** One person, more than one post (Fauzan, 12 Dec 2026; module extra-posts-v1). */
+  get extraPosts(): ExtraPostsService {
+    return new ExtraPostsService(this.store, () => this.now());
+  }
   get posts(): StaffPostsService {
     return new StaffPostsService(this.store, () => this.now(), this.integrity);
   }
@@ -80533,6 +81535,8 @@ export class PrimaService {
       requestKind?: string;
       what?: string;
       neededBy?: string | null;
+      /** A score about one closed request the client sent (idea 3). */
+      requestId?: string | null;
     },
   ) {
     const { a, l, gone } = await this.shareLinkAccount(companyId, clientId, linkId);
@@ -80552,8 +81556,17 @@ export class PrimaService {
         .trim()
         .slice(0, 500);
       if (n <= RULES.clientCare.value.lowScore && comment.length < 3) throw new BadRequest('Please tell us what we should improve.');
-      patch = { ratings: [...a.ratings, { at, by: SHARE_CLIENT_ACTOR, score: n, comment, from, via: 'link', docId: null }] };
-      summary = `${a.name}: satisfaction ${n} of 5 from ${from}, through report link ${l.id}.`;
+      const rid = input.requestId ? String(input.requestId).slice(0, 80) : null;
+      const about = rid ? (a.requests ?? []).find((q) => q.id === rid && !q.home && q.status !== 'open') : null;
+      if (rid && !about) throw new BadRequest('That request is not closed yet, so it cannot be scored.');
+      if (about && a.ratings.some((r) => r.requestId === about.id)) throw new BadRequest('You have already scored that request.');
+      patch = {
+        ratings: [
+          ...a.ratings,
+          { at, by: SHARE_CLIENT_ACTOR, score: n, comment, from, via: 'link', docId: null, ...(about ? { requestId: about.id } : {}) },
+        ],
+      };
+      summary = `${a.name}: satisfaction ${n} of 5 from ${from}, through report link ${l.id}${about ? `, about request "${about.what.slice(0, 60)}"` : ''}.`;
     } else if (input.kind === 'request') {
       const kind = SHARE_REQUEST_KINDS.find((k) => k === input.requestKind);
       if (!kind) throw new BadRequest('Please choose what you are asking for.');
@@ -80590,6 +81603,8 @@ export class PrimaService {
       const n = now.posts?.on === today ? now.posts.n : 0;
       if (n >= SHARE_MAX_POSTS_PER_DAY) throw new BadRequest("This link has reached today's limit. Please contact your account manager.");
       const links = (cur.shareLinks ?? []).map((x) => (x.id === l.id ? { ...x, posts: { on: today, n: n + 1 } } : x));
+      const rq = patch.ratings?.at(-1)?.requestId;
+      if (rq && cur.ratings.some((r) => r.requestId === rq)) throw new BadRequest('You have already scored that request.');
       const merged: Partial<ClientAccount> = patch.ratings
         ? { ratings: [...cur.ratings, patch.ratings.at(-1)!] }
         : { requests: [...(cur.requests ?? []), patch.requests!.at(-1)!] };
@@ -80696,6 +81711,30 @@ export class PrimaService {
    * database session limited to that one company. Refuses a revoked, expired or unknown link with one message, so the
    * page never tells a stranger which links exist. Counts the view and writes it to the audit chain.
    */
+  /**
+   * Idea 3 (Fauzan 12 Dec 2026, D2: "All of that client's requests"): the client's requests, newest first, whether sent
+   * through a link or logged by staff for it, so it sees where each one stands without calling. Prima Home estate requests
+   * are answered through Prima Home and stay off. Only status, dates and the closer's words they chose to show.
+   */
+  private shareRequests(a: ClientAccount, today: IsoDate): NonNullable<ClientShareReport['requests']> {
+    const since = addDays(today, -SHARE_REQUEST_DAYS);
+    const rated = new Set(a.ratings.map((r) => r.requestId).filter(Boolean));
+    return (a.requests ?? [])
+      .filter((q) => !q.home && (q.status === 'open' || (q.closedAt && dateOf(q.closedAt) >= since)))
+      .sort((x, y) => y.at.localeCompare(x.at))
+      .slice(0, 20)
+      .map((q) => ({
+        id: q.id,
+        on: dateOf(q.at),
+        kind: CLIENT_REQUEST_KIND[q.kind],
+        what: q.what,
+        status: q.status === 'open' ? ('Open' as const) : q.status === 'done' ? ('Done' as const) : ('Not taken forward' as const),
+        closedOn: q.closedAt ? dateOf(q.closedAt) : null,
+        note: q.status === 'open' ? '' : q.showClient && q.outcome ? q.outcome : SHARE_REQUEST_STANDARD[q.status],
+        rated: rated.has(q.id),
+      }));
+  }
+
   async clientShareReport(companyId: Id | null, clientId: Id, linkId: Id, preview: User | null = null): Promise<ClientShareReport> {
     const gone = () => new NotFound('Report link');
     const today = this.today();
@@ -80759,6 +81798,7 @@ export class PrimaService {
       reports: a.reports.filter((x) => monthInsidePeriod(x.period, l.from, l.to)).map((x) => x.period),
       reportFiles: a.reports.filter((x) => x.docId && monthInsidePeriod(x.period, l.from, l.to)).map((x) => x.period),
       canSend: !preview,
+      requests: this.shareRequests(a, today),
     };
     if (!preview) {
       const at = this.now();
@@ -86442,6 +87482,7 @@ export class PrimaService {
     if (user.department === 'it') await add(() => this.itJobAlertItems(user));
     // My HR (1 Dec 2026): whoever was paid in a staff pay run is told their payslip is ready.
     await add(() => this.myPayslipAlerts(user));
+    await add(() => this.recordNoteAlertItems(user));
     return items;
   }
 
@@ -86510,6 +87551,181 @@ export class PrimaService {
     if (!prefs) return items;
     if (mode === 'digest' && !prefs.digest) return items.filter((i) => this.alertTopicLocked(i.tag) && i.tone === 'crit');
     return items.filter((i) => this.alertTopicLocked(i.tag) || !prefs.muted.includes(i.tag));
+  }
+
+  /**
+   * Since you were away (idea 7, Fauzan 12 Dec 2026): at sign-in, what is new on this person's alert list and what was
+   * finished since the last sign-in, from the same items the bell and the digest use and following their own alert
+   * choices. Then the list is kept as the new starting point. Only the person's own record; nothing else changes.
+   */
+  async sinceAway(
+    user: User,
+  ): Promise<{ since: IsoDateTime | null; added: AlertItem[]; finished: { title: string; view: string }[] } | null> {
+    const person = user.personId ? await this.store.get('people', user.personId).catch(() => undefined) : undefined;
+    if (!person || !isOwnRecord(user, person) || user.integration) return null;
+    const now = inAppAlerts((await this.alertItemsToSend(user, 'urgent')).map(alertItem));
+    const before = person.alertSeen ?? null;
+    const was = new Set((before?.items ?? []).map((x) => x.key));
+    const nowKeys = new Set(now.map((x) => x.key));
+    const added = before ? now.filter((x) => !was.has(x.key)) : [];
+    const finished = (before?.items ?? []).filter((x) => !nowKeys.has(x.key)).map((x) => ({ title: x.title, view: x.view }));
+    const at = this.now();
+    const items = now.slice(0, SINCE_AWAY_KEEP).map((x) => ({ key: x.key.slice(0, 400), title: x.title.slice(0, 160), view: x.view }));
+    await this.store.transaction(async (tx) => {
+      await tx.update('people', person.id, { alertSeen: { at, items } });
+    });
+    return { since: before?.at ?? null, added: added.slice(0, 30), finished: finished.slice(0, 30) };
+  }
+  // ---------- Ask a colleague on a record (Slack and Salesforce plan, idea 8; Fauzan 12 Dec 2026, D6) ----------
+
+  /**
+   * The record a note sits on, checked with that record's own read check for this person: the same checks as the
+   * case, site, client and lead screens. Throws when the person may not open it.
+   */
+  private async noteTarget(u: User, kind: NoteKind, id: Id): Promise<{ companyId: Id; label: string; go: HomeLink }> {
+    if (u.integration || u.role === 'guard' || u.role === 'site_device' || accessClosed(u, this.today()))
+      throw new AccessDenied('view', '(notes are for staff)');
+    if (kind === 'case') {
+      this.inLineOf(u, ['operations', 'arms_control']);
+      const c = await this.store.get('cases', id);
+      if (!c) throw new NotFound('Case');
+      if (isArmsOnly(u) && c.type !== 'ARMS') throw new AccessDenied('view', c.companyId);
+      assertCan(u, await this.grants(), this.today(), 'view', c.companyId, c.siteId);
+      return { companyId: c.companyId, label: `Case ${c.ref}`, go: { view: 'cases', caseId: c.id } };
+    }
+    if (kind === 'site') {
+      this.inLineOf(u, ['operations']);
+      const site = await this.siteFor(u, id);
+      return { companyId: site.companyId, label: `Site ${site.name}`, go: { view: 'sites', siteId: site.id } };
+    }
+    if (kind === 'client') {
+      if (!this.clientRoleOf(u)) throw new AccessDenied('view', '(clients)');
+      const a = (await this.clientScope(u)).find((x) => x.id === id);
+      if (!a) throw new NotFound('Client');
+      return { companyId: a.companyId, label: `Client ${a.name}`, go: { view: 'clients' } };
+    }
+    this.notArmsOnly(u);
+    const l = await this.store.get('salesLeads', id);
+    if (!l || (u.branchId && l.branchId !== u.branchId)) throw new NotFound('Lead');
+    await this.company(u, l.companyId);
+    assertCan(u, await this.grants(), this.today(), 'commercial.view', l.companyId);
+    return { companyId: l.companyId, label: `Lead ${l.ref}`, go: { view: 'commercial', companyId: l.companyId } };
+  }
+
+  private async canOpenNoteRecord(u: User, kind: NoteKind, id: Id): Promise<boolean> {
+    try {
+      await this.noteTarget(u, kind, id);
+      return true;
+    } catch (e) {
+      if (e instanceof AccessDenied || e instanceof NotFound || e instanceof BadRequest) return false;
+      throw e;
+    }
+  }
+
+  /** The notes on one record, oldest first. Opening them marks this person's mentions as seen. */
+  async recordNotes(user: User, kindIn: string, id: Id) {
+    const kind = noteKindOf(kindIn);
+    if (!kind) throw new BadRequest('Notes are only on clients, cases, sites and sales leads.');
+    await this.noteTarget(user, kind, id);
+    const installed = !this.store.hasTable || (await this.store.hasTable('recordNotes'));
+    const notes = (await this.listIfInstalled('recordNotes', { recordId: id }))
+      .filter((n) => n.kind === kind)
+      .sort((a, b) => (a.at < b.at ? -1 : 1));
+    const unseen = notes.filter((n) => n.mentions.some((m) => m.id === user.id) && !n.seenBy.includes(user.id));
+    if (unseen.length)
+      await this.store.transaction(async (tx) => {
+        for (const n of unseen) await tx.update('recordNotes', n.id, { seenBy: [...n.seenBy, user.id] });
+      });
+    return { installed, notes, rule: RULES.recordNotes };
+  }
+
+  /** Colleagues who can already open this record (the only people a note may name). */
+  async noteColleagues(user: User, kindIn: string, id: Id): Promise<{ id: Id; name: string; title: string }[]> {
+    const kind = noteKindOf(kindIn);
+    if (!kind) throw new BadRequest('Notes are only on clients, cases, sites and sales leads.');
+    const { companyId } = await this.noteTarget(user, kind, id);
+    const users = (await this.store.list('users')).filter(
+      (u) => u.id !== user.id && (u.companyIds.includes(companyId) || u.role === 'pwvsb_officer' || isGroupLeader(u)),
+    );
+    const out: { id: Id; name: string; title: string }[] = [];
+    for (const u of users) if (await this.canOpenNoteRecord(u, kind, id)) out.push({ id: u.id, name: u.name, title: u.title });
+    return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
+  }
+
+  /** Adds a note. Each colleague named is checked against the record's own read check before it is saved. */
+  async addRecordNote(user: User, kindIn: string, id: Id, input: { text?: unknown; mentions?: unknown; fixes?: unknown }) {
+    const kind = noteKindOf(kindIn);
+    if (!kind) throw new BadRequest('Notes are only on clients, cases, sites and sales leads.');
+    const target = await this.noteTarget(user, kind, id);
+    if (this.store.hasTable && !(await this.store.hasTable('recordNotes')))
+      throw new BadRequest('Notes to colleagues on records are not switched on yet. Ask IT (module record-notes-v1).');
+    const t = cleanNoteText(input.text);
+    if ('error' in t) throw new BadRequest(t.error);
+    const m = cleanMentions(input.mentions, user.id);
+    if ('error' in m) throw new BadRequest(m.error);
+    const mentions: RecordNote['mentions'] = [];
+    for (const mid of m.ids) {
+      const u = await this.store.get('users', mid);
+      if (!u || !(await this.canOpenNoteRecord(u, kind, id)))
+        throw new BadRequest(`${u?.name ?? 'That person'} cannot open this record, so cannot be asked here.`);
+      mentions.push({ id: u.id, name: u.name });
+    }
+    let fixes: Id | null = null;
+    if (input.fixes != null) {
+      const before = typeof input.fixes === 'string' ? await this.store.get('recordNotes', input.fixes) : undefined;
+      if (!before || before.recordId !== id || before.kind !== kind) throw new BadRequest('The note to correct is not on this record.');
+      fixes = before.id;
+    }
+    const at = this.now();
+    const note: RecordNote = {
+      id: `rn-${globalThis.crypto.randomUUID()}`,
+      companyId: target.companyId,
+      kind,
+      recordId: id,
+      label: target.label,
+      text: t.text,
+      byId: user.id,
+      byName: user.name,
+      at,
+      mentions,
+      seenBy: [],
+      fixes,
+    };
+    return this.store.transaction(async (tx) => {
+      await tx.insert('recordNotes', note);
+      await tx.audit({
+        at,
+        actor: user.name,
+        companyId: target.companyId,
+        action: 'record.note',
+        entity: kind,
+        entityId: id,
+        summary: `${user.name} added a note on ${target.label}${mentions.length ? `, asking ${mentions.map((x) => x.name).join(', ')}` : ''}`,
+      });
+      return note;
+    });
+  }
+
+  /** Bell and daily summary: notes that ask this person, not yet opened, for the rule's days. Never red. */
+  private async recordNoteAlertItems(user: User): Promise<HomeItem[]> {
+    if (this.store.hasTable && !(await this.store.hasTable('recordNotes'))) return [];
+    const from = addDays(this.today(), -RULES.recordNotes.value.bellDays);
+    const notes = (await this.store.list('recordNotes', {})).filter(
+      (n) => dateOf(n.at) >= from && n.mentions.some((x) => x.id === user.id) && !n.seenBy.includes(user.id),
+    );
+    const out: HomeItem[] = [];
+    for (const n of notes) {
+      const target = await this.noteTarget(user, n.kind, n.recordId).catch(() => null);
+      if (!target) continue;
+      out.push({
+        tone: 'info',
+        tag: 'Colleague asked you',
+        title: `${n.byName} asked about ${n.label}`,
+        detail: noteExcerpt(n.text),
+        go: target.go,
+      });
+    }
+    return out;
   }
 
   async myAlerts(user: User): Promise<AlertItem[]> {
@@ -94007,6 +95223,11 @@ function canUseCms(user: User): boolean {
   return canRunCms(user) || (user.role === 'pwvsb_officer' && user.department === 'cms');
 }
 
+/** Shift brief (idea 5): post log lines from this many hours back, and a change this recent offers "Dibaca". */
+export const SHIFT_BRIEF_LOG_HOURS = 24;
+export const SHIFT_BRIEF_CHANGED_DAYS = 7;
+/** Since you were away (idea 7): at most this many items are kept as the starting point. */
+export const SINCE_AWAY_KEEP = 300;
 export const POST_LOG_KINDS: PostLogKind[] = ['routine', 'handover', 'observation', 'incident_note', 'instruction', 'other'];
 export const POST_LOG_LABEL: Record<PostLogKind, string> = {
   routine: 'Routine',
@@ -94446,8 +95667,8 @@ export function jaGuardParse(it: Record<string, unknown>): { guard: JaGuard; idF
     if (typeof v !== 'string' || !JA_DATE.test(v)) throw new BadRequest(`${name} must be a date like 2026-10-26.`);
     return v;
   };
-  const roles: JaGuard['role'][] = ['guard', 'supervisor', 'patrol_officer'];
-  if (!roles.includes(it.role as JaGuard['role'])) throw new BadRequest('role must be guard, supervisor or patrol_officer.');
+  const roles: JaGuard['role'][] = ['guard', 'supervisor', 'patrol_officer', 'cleaner'];
+  if (!roles.includes(it.role as JaGuard['role'])) throw new BadRequest('role must be guard, supervisor, patrol_officer or cleaner.');
   const statuses: JaGuard['status'][] = ['active', 'suspended', 'left'];
   if (!statuses.includes(it.status as JaGuard['status'])) throw new BadRequest('status must be active, suspended or left.');
   const idFull = opt(it.idFull, 30);

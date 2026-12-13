@@ -13,6 +13,7 @@ import { api } from '../api';
 import { forMe, myName } from '../office-access';
 import { useApp, viewLabel, type ViewName } from '../App';
 import { openScreenToolOnArrival } from '../empty-start';
+import { SinceAwayLine } from '../SinceAway';
 import { Chip, ErrorNotice, Loading, n, useLoad, type Tone } from '../ui';
 import { Card, Empty, PageHead, Stat, Stats } from '../kit';
 import { FoldSection, useFoldMap } from '../fold';
@@ -295,6 +296,8 @@ export function HomeView() {
       ) : (
         <PageHead title={data.title} sub={forMe(me, data.intro)} />
       )}
+      {/* Since you were away (idea 7, 12 Dec 2026): one line, hidden when nothing changed since the last sign-in. */}
+      <SinceAwayLine userId={me.user.id} onOpen={(v) => go({ view: v as ViewName })} />
       {/* Phone review fix (Fauzan, 28 Nov 2026): the few red items that need this person today come first, one tap to the job. */}
       {urgent.length > 0 && (
         <section className="today-strip" aria-label="Needs you today">

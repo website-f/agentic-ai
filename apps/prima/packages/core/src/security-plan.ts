@@ -778,7 +778,7 @@ export function dutyMarkWindow(
  */
 export async function publishedRosterShifts(
   store: Store,
-  filter: { companyId: Id; siteId?: Id; personId?: Id; dates: IsoDate[] },
+  filter: { companyId: Id; siteId?: Id; personId?: Id; dates: IsoDate[]; team?: 'guards' | 'cleaners' },
 ): Promise<Shift[]> {
   const versions = (await optionalRows(store.list('rosterVersions', { companyId: filter.companyId }))).filter(
     (v) => v.status === 'published' && (!filter.siteId || v.siteId === filter.siteId),
@@ -793,8 +793,13 @@ export async function publishedRosterShifts(
       (!filter.siteId || d.siteId === filter.siteId) &&
       (!filter.personId || d.personId === filter.personId),
   );
+  // Guards' duties by default; cleaners on the same roster are left to the cleaning plan (Fauzan, 12 Dec 2026).
+  const cleaners = new Set(
+    (await optionalRows(store.list('people', { companyId: filter.companyId }))).filter((p) => p.role === 'cleaner').map((p) => p.id),
+  );
+  const want = filter.team ?? 'guards';
   return days
-    .filter((d) => isDuty(d.planned) && d.plannedStart && d.plannedEnd)
+    .filter((d) => isDuty(d.planned) && d.plannedStart && d.plannedEnd && cleaners.has(d.personId) === (want === 'cleaners'))
     .map((d) => ({
       id: d.id,
       companyId: d.companyId,

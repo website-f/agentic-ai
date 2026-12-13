@@ -1,5 +1,5 @@
 import '../guard-phone.css';
-import { savedLang } from '../i18n';
+import { savedLang } from '../lang-saved';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { demoPin } from '@prima/core';
 import { ApiError, guardPhone } from '../api';
@@ -362,6 +362,8 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
   const [pin, setPin] = useState('');
   // First time: confirm the name, then PIN, then face. Every day after: PIN, then face.
   const [stage, setStage] = useState<'confirm' | 'pin' | 'face'>('pin');
+  // Before the first face photo the guard reads what it is for and agrees (whole-system review action 4, 13 Dec 2026).
+  const [faceNoticeOk, setFaceNoticeOk] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => {
@@ -498,6 +500,8 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
       </div>
     );
 
+  if (firstTime && !faceNoticeOk) return <FaceNotice onAgree={() => setFaceNoticeOk(true)} onBack={() => setStage('pin')} />;
+
   return (
     <div className="gp-body">
       {firstTime ? <Steps at={4} /> : null}
@@ -544,6 +548,68 @@ function SignIn({ onSignedIn, onForget }: { onSignedIn: () => void; onForget: ()
       <button className="gp-link" onClick={() => setStage('pin')}>
         {L('Tukar PIN yang ditaip', 'Change the PIN I typed')}
       </button>
+      <SosButton compact />
+    </div>
+  );
+}
+
+/**
+ * What the face photo is for, shown once before the first face photo (whole-system review action 4, Fauzan 13 Dec 2026;
+ * Apple and Google treat a face photo as sensitive data). The legal consent stays the paper one the PDPA officer
+ * collects (paper-consent.ts); this screen only tells the guard, in plain words, before the camera opens.
+ */
+function FaceNotice({ onAgree, onBack }: { onAgree: () => void; onBack: () => void }) {
+  return (
+    <div className="gp-body">
+      <Steps at={4} />
+      <Hero
+        icon="user"
+        title={L('Sebelum gambar muka anda', 'Before your face photo')}
+        sub={L('Baca dahulu, kemudian tekan Setuju.', 'Read this first, then press I agree.')}
+      />
+      <div className="gp-card gp-rows" id="gp-face-notice">
+        <div>
+          <span>{L('Untuk apa', 'What it is for')}</span>
+          <strong>
+            {L('Hanya untuk memastikan anda yang log masuk untuk bertugas.', 'Only to check that it is you who signs in for duty.')}
+          </strong>
+        </div>
+        <div>
+          <span>{L('Siapa melihatnya', 'Who sees it')}</span>
+          <strong>
+            {L(
+              'HR syarikat menyemak gambar ini sekali. Ia tidak dikongsi di luar syarikat.',
+              'Company HR checks this photo once. It is not shared outside the company.',
+            )}
+          </strong>
+        </div>
+        <div>
+          <span>{L('Berapa lama disimpan', 'How long it is kept')}</span>
+          <strong>
+            {L(
+              'Mengikut notis privasi yang anda tandatangani dengan pegawai PDPA.',
+              'As set out in the privacy notice you signed with the PDPA officer.',
+            )}
+          </strong>
+        </div>
+        <div>
+          <span>{L('Ada soalan?', 'Questions?')}</span>
+          <strong>
+            {L(
+              'Tanya pegawai PDPA atau pejabat syarikat. SOS tetap berfungsi walaupun anda belum setuju.',
+              'Ask the PDPA officer or the company office. SOS still works even before you agree.',
+            )}
+          </strong>
+        </div>
+      </div>
+      <div className="gp-actions">
+        <button className="gp-btn gp-primary" onClick={onAgree}>
+          {L('Saya setuju, ambil gambar muka', 'I agree, take my face photo')}
+        </button>
+        <button className="gp-link" onClick={onBack}>
+          {L('Belum lagi', 'Not now')}
+        </button>
+      </div>
       <SosButton compact />
     </div>
   );

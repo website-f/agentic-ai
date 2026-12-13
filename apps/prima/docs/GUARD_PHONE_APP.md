@@ -36,7 +36,7 @@ Permissions asked: camera (face photo), location while in use and always (iPhone
 **On a Mac (when GitHub Actions does not run):** install Node 22, then for Android, Android Studio (it brings the Android tools and Java), and for iPhone, Xcode from the App Store. From the repository root:
 
 1. `npm ci`, then `npm run build -w @prima/core`, then `VITE_API_URL=<staging-api-url> npm run build -w @prima/web`.
-2. `cd apps/guard-app && npm ci`.
+2. `cd apps/guard-app && npm ci && node copy-web.cjs` (copies the web build into `www/` with `guard.html` as the start page, so the app loads only the guard screens: 1.3 MB instead of the office app's 3.0 MB, 13 Dec 2026).
 3. Android: `npx cap sync android && npx cap open android`, then in Android Studio Build > Build APK(s). The file is in `android/app/build/outputs/apk/debug/`. Or plug in a phone with USB debugging on and press Run.
 4. iPhone: `npx cap sync ios && npx cap open ios`, choose your Apple ID under Signing & Capabilities, plug in the iPhone and press Run.
 
@@ -55,6 +55,25 @@ Permissions asked: camera (face photo), location while in use and always (iPhone
    - Battery use over the shift is acceptable. Some Android makers stop background apps; guards may need to set Prima to "not optimised" for battery.
    - The guard opens the app at the start of the shift: the locked-screen watcher starts on the first heartbeat that says the shift has begun, which needs the app open (or the screen on) at that moment.
 3. To publish later (not now): confirm the app id `com.primaplatinumtech.guard` and the name "Prima Guard", make the app icons, a Google Play account (USD 25 once) and an Apple Developer account (USD 99 a year), a signing key kept in Key Vault, and store privacy answers that match the PDPA consent.
+
+## Privacy for the stores (13 Dec 2026)
+
+Whole-system review action 4 (Fauzan, 13 Dec 2026: "Yes, start all four"). Publishing stays private: Apple Custom App
+through Apple Business Manager and a Managed Google Play private app, never a public listing for now.
+
+- **iPhone privacy manifest:** `apps/guard-app/ios/App/App/PrivacyInfo.xcprivacy`, in the app target's resources. It
+  declares the three kinds of data the app collects: the face photo (Photos or Videos), precise location and the staff
+  number (User ID). All are linked to the guard, used for app functionality only and never for tracking. It also lists
+  UserDefaults (reason CA92.1). The App Store "App Privacy" answers must say the same.
+- **Google Play forms** (in the Play Console, not files): Data safety lists photos, precise location and user IDs,
+  collected, not shared, encrypted in transit, needed for the app to work. The foreground service declaration names
+  location ("send the duty heartbeat and location to CMS while the guard is on duty") with a short video of a shift
+  start and end.
+- **Face notice on the phone:** before the first face photo, the guard sees "Before your face photo": what it is for
+  (only to check it is them signing in for duty), who sees it (company HR checks it once, not shared outside the
+  company), how long it is kept (as in the privacy notice signed with the PDPA officer) and that SOS works without it.
+  The guard presses "I agree, take my face photo" or "Not now". The legal consent stays the paper one
+  (`packages/core/src/paper-consent.ts`); this screen only tells the guard before the camera opens.
 
 ## Open
 

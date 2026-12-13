@@ -130,7 +130,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
       </section>
       <Mine m={m} />
       {m.canSetPost && <SetPost m={m} onDone={reload} />}
-      {(m.whole || m.setters.canTune) && <Setters m={m} onDone={reload} />}
+      {(m.whole || m.setters.canTune || m.setters.canNameAct) && <Setters m={m} onDone={reload} />}
       <section className="panel">
         <div className="panel-head">
           <h3>Post map</h3>
@@ -1186,7 +1186,8 @@ function Raci({ m }: { m: Map }) {
 
 /**
  * Who sets staff posts besides the CoS, DCoS or CEO (Fauzan, 9 Dec 2026: "Let act director turn on and off for which
- * person can do this"). Everyone on the whole chart sees the list; the ACT Director changes it with a reason.
+ * person can do this"). Everyone on the whole chart sees the list; the ACT Director or the CEO changes it with a reason, and
+ * the CEO names the ACT Director (Fauzan, 11 Dec 2026).
  */
 function Setters({ m, onDone }: { m: Map; onDone: () => void }) {
   const s = m.setters;
@@ -1196,6 +1197,8 @@ function Setters({ m, onDone }: { m: Map; onDone: () => void }) {
   const [second, setSecond] = useState(s.moneyNeedsSecond);
   const [ids, setIds] = useState<string[]>(s.people.map((p) => p.id));
   const [reason, setReason] = useState('');
+  const [actId, setActId] = useState('');
+  const [actWhy, setActWhy] = useState('');
   const now = [s.hrAdmin && 'the HR Administrator', s.itTeam && 'the IT team', ...s.people.map((p) => p.name)].filter(Boolean).join(', ');
   return (
     <section className="panel">
@@ -1205,10 +1208,46 @@ function Setters({ m, onDone }: { m: Map; onDone: () => void }) {
       <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
         <Help className="muted small">
           Besides the Chief of Staff, the Deputy Chief of Staff and the CEO, these staff set posts and org chart reporting lines. The ACT
-          Director chooses them, and turns on the approval for posts that handle money once all staff are entered.
+          Director or the CEO chooses them, and turns on the approval for posts that handle money once all staff are entered.
         </Help>
         {!s.installed && (
           <p className="small">Choosing who sets posts is not switched on yet. Ask IT. Until then the HR Administrator sets posts.</p>
+        )}
+        <p className="small">{`ACT Director: ${s.actDirector?.name ?? 'nobody named yet'}.`}</p>
+        {s.canNameAct && (
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <Named label="Name the ACT Director">
+              <select className="input" aria-label="Name the ACT Director" value={actId} onChange={(e) => setActId(e.target.value)}>
+                <option value="">Choose the staff member…</option>
+                {s.actCandidates.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {`${p.name} (${p.title})`}
+                  </option>
+                ))}
+              </select>
+            </Named>
+            <Named label="Reason">
+              <input
+                className="input"
+                aria-label="Reason for the ACT Director"
+                placeholder="Reason"
+                value={actWhy}
+                onChange={(e) => setActWhy(e.target.value)}
+              />
+            </Named>
+            <button
+              className="btn"
+              data-step="final"
+              disabled={act.busy || !actId || actWhy.trim().length < 3}
+              onClick={() =>
+                act
+                  .run(() => api.orgPostsAct('act-director', { userId: actId, reason: actWhy }), 'ACT Director named.')
+                  .then((x) => x && (setActId(''), setActWhy(''), onDone()))
+              }
+            >
+              Make ACT Director
+            </button>
+          </div>
         )}
         <p className="small">{`Now: ${now || 'only the Chief of Staff, the Deputy Chief of Staff and the CEO'}.`}</p>
         <p className="small">

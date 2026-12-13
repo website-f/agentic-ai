@@ -9,7 +9,7 @@ import {
   ProhibitIcon,
   UserCircleDashedIcon,
 } from '@phosphor-icons/react';
-import { addDays, dateOf, isBlocked } from '@prima/core';
+import { addDays, dateOf, isBlocked, siteHasGuards } from '@prima/core';
 import { api, type Roster } from '../api';
 import { useApp } from '../App';
 import { SopHelp } from '../sop/SopHelp';
@@ -32,7 +32,11 @@ export function RosterView({ siteId: initialSite }: { siteId?: string }) {
   // P90 (Roster "loading nonstop"): the site list is tagged with its company, so a company switch never keeps showing
   // the last company's site and roster, and a company with no sites shows its empty state instead of a spinner that
   // never stops. The site shown is the one picked, else the first; there is no effect that sets state after render.
-  const sites = useLoad(() => api.sites(companyId).then((list) => ({ companyId, list })), [companyId]);
+  // Guard rosters only list sites with security; cleaning-only sites are planned in Cleaning plans (12 Dec 2026).
+  const sites = useLoad(
+    () => api.sites(companyId).then((l) => ({ companyId, list: l.filter((r) => siteHasGuards(r.site)) })),
+    [companyId],
+  );
   const siteList = sites.data?.companyId === companyId ? sites.data.list : null;
   const site = siteList ? (siteList.find((s) => s.site.id === siteId) ?? siteList[0]) : undefined;
   const activeSite = site?.site.id;

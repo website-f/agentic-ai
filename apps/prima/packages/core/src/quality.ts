@@ -236,6 +236,7 @@ export const COMP_ROLE_LABEL: Record<PersonRole, string> = {
   supervisor: 'Officer (stationed)',
   patrol_officer: 'Patrolling officer',
   office: 'Office staff',
+  cleaner: 'Cleaner',
 };
 
 export type QmsState = 'awaiting_text' | 'not_applicable' | 'gap' | 'unknown' | 'not_checked' | 'review_due' | 'checked';
@@ -1126,7 +1127,7 @@ export class QualityService {
     const today = this.today();
     const afterTraining = m.assessments.filter((a) => a.afterTraining);
     const recent = [...m.assessments].sort((a, b) => b.at.localeCompare(a.at)).slice(0, 15);
-    const byRole = (['guard', 'supervisor', 'patrol_officer', 'office'] as PersonRole[]).map((r) => {
+    const byRole = (['guard', 'supervisor', 'patrol_officer', 'cleaner', 'office'] as PersonRole[]).map((r) => {
       const ppl = visible.filter((p) => p.person.role === r);
       return { role: r, people: ppl.length, withGaps: ppl.filter((p) => p.gaps).length, dueSoon: ppl.filter((p) => p.dueSoon).length };
     });

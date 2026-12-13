@@ -26,3 +26,13 @@ refuses to start otherwise); switched on with `infra/view-as-staging-on.sh`. `do
 Post switch (Fauzan, 30 Nov 2026: "make her both"; decision card "Switch posts, staging only"): a View as account may
 be linked to up to two accounts (she is the ACT Director and the HR Admin) and picks My post in the bar
 (`apps/api/src/posts.ts`, header `x-prima-post`); anyone else with two links is refused at sign-in; never production.
+
+## Monitoring and alerts on staging (13 Dec 2026)
+
+Fauzan, 13 Dec 2026, chose "Yes, start all four" on the whole-system review's actions (review action 2: "Switch on
+Application Insights for the staging API and website, with alerts for errors and slow screens"). `infra/monitoring-staging-on.sh`
+(dry run unless `--apply`) creates Log Analytics with a daily cap that keeps logs inside Azure's free amount, sends the
+Container Apps logs there, adds Application Insights with an outside check of `/api/health` every 5 minutes, and six
+alert rules (API 5xx, restarts, down, slow; database CPU and storage above 80%) emailed to `ALERT_EMAIL` or the person
+who runs it. No application code and no staff data are sent: Azure reads only its own platform figures, the API's log
+lines and the health check. It runs only after the pull request merges, by the CEO or on his Mac with his go.

@@ -23,6 +23,7 @@ const PERSON_ROLE: Record<string, string> = {
   supervisor: 'Officer',
   patrol_officer: 'Patrolling officer',
   office: 'Office staff',
+  cleaner: 'Cleaner',
 };
 
 type Tab = 'roster' | 'clock' | 'patrol' | 'me';
@@ -88,7 +89,6 @@ export function MyDuty({ myData }: { /** P185d: the PDPA ask (App.tsx), drawn as
   if (!me.user.personId) return <MyDetailsNoRecord myData={myData} />;
   return <MyDutyLinked myData={myData} />;
 }
-
 
 function MyDutyLinked({ myData }: { myData?: ReactNode }) {
   const { data, error, reload } = useLoad(() => api.myDuty(), []);

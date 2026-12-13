@@ -478,7 +478,13 @@ const KIND_LABEL = {
   other: 'Other policy',
 } as const;
 const AUDIENCE_LABEL = { office: 'Office staff', guards: 'Guards and officers', all: 'Everyone' } as const;
-const ROLE_LABEL = { guard: 'Guards', supervisor: 'Officers', patrol_officer: 'Patrol officers', office: 'Office staff' } as const;
+const ROLE_LABEL = {
+  guard: 'Guards',
+  supervisor: 'Officers',
+  patrol_officer: 'Patrol officers',
+  office: 'Office staff',
+  cleaner: 'Cleaners',
+} as const;
 const BRIEF_MAX = 80;
 type Lang = StaffLangId;
 

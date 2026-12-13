@@ -7,6 +7,8 @@ import { useApp } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { Empty, Facts, PageHead, Stat, Stats } from '../kit';
 import { DataTable, useTableState, type DtColumn } from '../DataTable';
+import { SavedViews } from '../SavedViews';
+import { RecordNotes } from './RecordNotes';
 import { Chip, Drawer, ErrorNotice, Loading, Sev, dateLabel, dateTimeLabel, hhmm, useAction, useLoad, statusWord } from '../ui';
 import { EvidenceCamera, PhotoCard } from './Camera';
 import { VideoCard } from './SiteDispatch';
@@ -102,6 +104,16 @@ export function Cases({ openCaseId }: { openCaseId?: string }) {
         sub="Incidents, complaints and alerts in one place. Each has a response clock by severity. Only the company closes a case."
         actions={
           <>
+            <SavedViews
+              screen="cases"
+              value={{ status, waiting, scope }}
+              defaults={{ status: 'active', waiting: false, scope: isGroup ? 'all' : 'company' }}
+              onApply={(v) => {
+                setStatus(v.status === 'all' ? 'all' : 'active');
+                setWaiting(v.waiting);
+                setScope(isGroup && v.scope === 'company' ? 'company' : isGroup ? 'all' : 'company');
+              }}
+            />
             <SopHelp id="security-case" />
             <button className="btn btn-primary" onClick={() => setCreating(true)}>
               <PlusIcon size={16} weight="bold" aria-hidden="true" />
@@ -432,6 +444,7 @@ function CaseDrawer({ caseId, onClose }: { caseId: string; onClose: () => void }
             </ol>
           </section>
           <ClientClaimSection caseId={caseId} has={!!c.clientClaim} />
+          <RecordNotes kind="case" id={caseId} />
         </>
       )}
     </Drawer>

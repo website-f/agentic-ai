@@ -136,20 +136,37 @@ describe('Part R arms policies: licences and vaults (R7-R11)', () => {
   it('a licence application cannot be submitted with a missing document, and the preparer cannot check it', async () => {
     const { ds, act } = fresh();
     const p = ds.people.find((x) => x.companyId === 'co-sasa' && x.status === 'active')!;
-    const app = (await act('u-pwvsb-arms', 'licenceApp', { personId: p.id, category: 'AMRA' })) as ArmsPolicyRec;
+    // SO-8 (12 Dec 2026): the company runs it; Arms Control and the CMS head may act too and approve before it is sent.
+    const app = (await act('u-cm-sasa', 'licenceApp', { personId: p.id, category: 'AMRA' })) as ArmsPolicyRec;
     await expect(
-      act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'submit', on: TODAY, ipdRef: 'IPD/1', docs: PDF('rcpt') }),
+      act('u-cm-sasa', 'licStep', { id: app.id, step: 'submit', on: TODAY, ipdRef: 'IPD/1', docs: PDF('rcpt') }),
     ).rejects.toThrow(/Not complete/);
-    await expect(act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'check', reason: 'All in order' })).rejects.toThrow(
-      /never the preparer/,
+    await expect(act('u-cm-sasa', 'licStep', { id: app.id, step: 'check', reason: 'All in order' })).rejects.toThrow(/never the preparer/);
+    await expect(act('u-cm-sasa', 'licStep', { id: app.id, step: 'approve', reason: 'ok' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(act('u-pwvsb-hr', 'licStep', { id: app.id, step: 'eligibility', reason: 'eligible' })).rejects.toBeInstanceOf(
+      AccessDenied,
     );
-    await expect(act('u-cm-sasa', 'licStep', { id: app.id, step: 'hr', reason: 'eligible' })).rejects.toBeInstanceOf(AccessDenied);
-    await act('u-pwvsb-hr', 'licStep', { id: app.id, step: 'hr', reason: 'Eligible on the HR file' });
-    const err = await act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'submit', on: TODAY, ipdRef: 'IPD/1', docs: PDF('rcpt') }).catch(
+    await act('u-cm-sasa', 'licStep', { id: app.id, step: 'eligibility', reason: 'Eligible on the staff file' });
+    await act('u-pwvsb-arms', 'licStep', { id: app.id, step: 'check', reason: 'Checked by Arms Control' });
+    let err = await act('u-cm-sasa', 'licStep', { id: app.id, step: 'submit', on: TODAY, ipdRef: 'IPD/1', docs: PDF('rcpt') }).catch(
       (e: Error) => e.message,
     );
-    expect(err).not.toMatch(/HR eligibility/);
+    expect(err).not.toMatch(/eligibility/);
     expect(err).toMatch(/record and drug check/);
+    expect(err).toMatch(/Arms Control or CMS head approval/);
+    await act('u-cms-head', 'licStep', { id: app.id, step: 'approve', reason: 'Approved, company to submit' });
+    err = await act('u-cm-sasa', 'licStep', { id: app.id, step: 'submit', on: TODAY, ipdRef: 'IPD/1', docs: PDF('rcpt') }).catch(
+      (e: Error) => e.message,
+    );
+    expect(err).not.toMatch(/CMS head approval/);
+    // Arms Control and the CMS head can open one for a company too, and both see every application.
+    const p2 = ds.people.filter((x) => x.companyId === 'co-sasa' && x.status === 'active')[1]!;
+    const app2 = (await act('u-cms-head', 'licenceApp', { personId: p2.id, category: 'AMRA' })) as ArmsPolicyRec;
+    await expect(act('u-cms-head', 'licStep', { id: app2.id, step: 'approve', reason: 'own' })).rejects.toThrow(/never the preparer/);
+    for (const who of ['u-pwvsb-arms', 'u-cms-head']) {
+      const board = (await act(who, 'board', {})) as { tiles: { licenceApps: { id: string }[] } };
+      expect(board.tiles.licenceApps.some((x) => x.id === app.id)).toBe(true);
+    }
   });
 
   it('a vault being applied for cannot receive or issue firearms; an Amra without a valid AMRA licence blocks the vault', async () => {

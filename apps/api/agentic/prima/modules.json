@@ -17,6 +17,7 @@
   "GET arisha/finance-papers",
   "GET auth/users",
   "GET draft-help",
+  "GET find",
   "GET me",
   "GET me/alert-prefs",
   "GET me/confidentiality",
@@ -446,6 +447,17 @@
        "blurb": {
         "en": "Cleaning plans and checks for each site.",
         "ms": "Pelan dan semakan pembersihan untuk setiap tapak."
+       }
+      },
+      {
+       "id": "area",
+       "title": {
+        "en": "My area today",
+        "ms": "Kawasan saya hari ini"
+       },
+       "blurb": {
+        "en": "Guard and cleaning sites in your area on one board for today.",
+        "ms": "Tapak pengawal dan pembersihan di kawasan anda pada satu papan untuk hari ini."
        }
       }
      ]
@@ -1579,7 +1591,9 @@
  "calls": {
   "accounts": [
    "GET accounts",
-   "POST accounts/:"
+   "GET accounts/extra-posts",
+   "POST accounts/:",
+   "POST accounts/extra-posts/:"
   ],
   "act": [
    "GET act",
@@ -1641,6 +1655,9 @@
    "POST archive/files/:/parts/:",
    "POST archive/files/:/take-out",
    "POST archive/keep"
+  ],
+  "area": [
+   "GET area/today"
   ],
   "arms": [
    "GET arms",
@@ -1844,6 +1861,8 @@
    "GET companies/:/sites",
    "GET device/dispatches",
    "GET device/duty",
+   "GET notes/:/:",
+   "GET notes/:/:/colleagues",
    "GET sites/:/duty-log",
    "POST arms/police-help",
    "POST arms/police-help/:/answer",
@@ -1876,7 +1895,8 @@
    "POST device/parcel/:",
    "POST device/post-log",
    "POST device/primahome/sync",
-   "POST device/tasks/:"
+   "POST device/tasks/:",
+   "POST notes/:/:"
   ],
   "claims": [
    "GET claims",
@@ -1919,6 +1939,8 @@
    "GET crm",
    "GET crm/clients/:",
    "GET crm/clients/:/diligence",
+   "GET notes/:/:",
+   "GET notes/:/:/colleagues",
    "GET sites/:/instructions",
    "POST clients",
    "POST clients/:/billing",
@@ -1959,6 +1981,7 @@
    "POST crm/clients/:/renewal/offer",
    "POST crm/clients/:/requests",
    "POST crm/clients/:/requests/:",
+   "POST notes/:/:",
    "POST quality/risk-briefing",
    "POST sites/:/instructions/:"
   ],
@@ -2062,6 +2085,7 @@
    "GET cms/guard-phones",
    "GET cms/overtime",
    "GET cms/visits",
+   "GET cms/watch-words",
    "GET companies/:/guard-phones",
    "GET companies/:/people/:/discipline",
    "GET device/dispatches",
@@ -2096,6 +2120,9 @@
    "POST cms/shifts/:/handover-out",
    "POST cms/shifts/:/release",
    "POST cms/shifts/:/replace",
+   "POST cms/watch-words/list",
+   "POST cms/watch-words/mute",
+   "POST cms/watch-words/seen",
    "POST companies/:/guard-phones/codes",
    "POST contracts/:/cms-service/accept/:",
    "POST contracts/:/cms-service/contacts/:/verify",
@@ -2139,6 +2166,9 @@
    "GET companies/:/commercial",
    "GET companies/:/leads",
    "GET companies/:/papers",
+   "GET notes/:/:",
+   "GET notes/:/:/colleagues",
+   "GET sales-forecast",
    "GET tender-counter",
    "GET tender-groups",
    "GET tender-opportunities",
@@ -2149,8 +2179,11 @@
    "POST companies/:/quotations",
    "POST companies/:/tenders",
    "POST leads/:/:",
+   "POST notes/:/:",
    "POST quotations/:/:",
    "POST quotations/:/correct",
+   "POST sales-forecast/leads/:/start",
+   "POST sales-forecast/targets/:",
    "POST tender-groups",
    "POST tender-opportunities",
    "POST tender-opportunities/:/brief/facts",
@@ -2197,6 +2230,7 @@
   ],
   "company": [
    "GET companies/:/dashboard",
+   "GET companies/:/guard-needs",
    "GET finance/site-profit",
    "GET finance/summary",
    "GET finance/unbilled",
@@ -2340,10 +2374,12 @@
    "GET cms/dispatches",
    "GET device/dispatches",
    "GET device/duty",
+   "GET device/shift-brief",
    "GET leave",
    "GET leave/mc-panel-names",
    "GET sites/:",
    "GET sites/:/duty-log",
+   "GET sites/:/shift-brief",
    "POST cases",
    "POST cases/:/photos",
    "POST cms/dispatches",
@@ -2391,6 +2427,9 @@
    "GET finance/dailycash/mine",
    "GET finance/exceptionalcash/:",
    "GET finance/exceptionalcash/:/evidence/:",
+   "GET notes/:/:",
+   "GET notes/:/:/colleagues",
+   "GET sales-forecast",
    "GET tender-board",
    "GET tender-counter",
    "GET tender-groups",
@@ -2404,8 +2443,11 @@
    "POST companies/:/tenders",
    "POST finance/:/controls/:/:",
    "POST leads/:/:",
+   "POST notes/:/:",
    "POST quotations/:/:",
    "POST quotations/:/correct",
+   "POST sales-forecast/leads/:/start",
+   "POST sales-forecast/targets/:",
    "POST tender-groups",
    "POST tender-opportunities",
    "POST tender-opportunities/:/brief/facts",
@@ -2628,6 +2670,7 @@
   ],
   "fwm": [
    "GET cms/guard-phones",
+   "GET companies/:/guard-needs",
    "GET companies/:/guard-phones",
    "GET fwm",
    "GET fwm/docs/:",
@@ -2679,7 +2722,9 @@
    "POST fwm/epf-socso/:"
   ],
   "governance": [
+   "GET arms/legal-desk",
    "GET governance",
+   "POST arms/requests/:/step",
    "POST governance/:/mandates",
    "POST governance/mandates/:/:"
   ],
@@ -2745,6 +2790,7 @@
    "POST roster/sites/:/lump-sum-switch",
    "POST roster/sites/:/lump-sums",
    "POST roster/sites/:/months/:/proposal",
+   "POST roster/sites/:/months/:/what-if",
    "POST roster/versions/:/step",
    "PUT roster/sites/:/coverage",
    "PUT roster/sites/:/months/:"
@@ -2772,6 +2818,7 @@
    "POST lost-found/:",
    "POST lost-found/item/:/close",
    "POST mandatory-leave",
+   "POST me/since-away",
    "POST staff-leave-vc"
   ],
   "hostels": [
@@ -2798,8 +2845,11 @@
    "GET cms/guard-phones",
    "GET cms/hours",
    "GET companies/:/guard-names",
+   "GET companies/:/guard-needs",
    "GET companies/:/guard-phones",
    "GET companies/:/people",
+   "GET companies/:/sites",
+   "GET companies/names",
    "GET discipline/appeals",
    "GET dosh/register/:",
    "GET flex",
@@ -2828,9 +2878,11 @@
    "GET hr/register",
    "GET hr/screening",
    "GET hr/training",
+   "GET key-in",
    "GET leave",
    "GET leave/mc-panel-names",
    "GET location-holds/:",
+   "GET org/chart",
    "GET pay-changes",
    "GET people/:",
    "GET people/:/docs",
@@ -2911,6 +2963,9 @@
    "POST hr/screening/:",
    "POST hr/screening/:/repeat",
    "POST hr/training",
+   "POST inventory/:",
+   "POST it/act/:",
+   "POST key-in/:",
    "POST leave",
    "POST leave/:/change",
    "POST leave/:/decide",
@@ -3280,6 +3335,7 @@
    "POST roster/sites/:/lump-sum-switch",
    "POST roster/sites/:/lump-sums",
    "POST roster/sites/:/months/:/proposal",
+   "POST roster/sites/:/months/:/what-if",
    "POST roster/versions/:/step",
    "POST socso/:/appointments",
    "POST socso/:/checkins",
@@ -3328,6 +3384,7 @@
    "POST mandatory-leave"
   ],
   "ops": [
+   "GET companies/:/guard-needs",
    "GET finance/management-fee-bills",
    "GET finance/management-fees",
    "GET hr/ea",
@@ -3702,7 +3759,10 @@
    "GET companies/:/gate-opening",
    "GET companies/:/sites",
    "GET device/duty",
+   "GET device/shift-brief",
    "GET map-tiles",
+   "GET notes/:/:",
+   "GET notes/:/:/colleagues",
    "GET primahome/sites/:",
    "GET sites/:",
    "GET sites/:/client-codes",
@@ -3717,6 +3777,7 @@
    "GET sites/:/home-thanks",
    "GET sites/:/patrol-route",
    "GET sites/:/runbook",
+   "GET sites/:/shift-brief",
    "GET sites/:/tasks",
    "GET sites/:/visits",
    "POST client-codes/:/checks",
@@ -3741,6 +3802,7 @@
    "POST gate-refusals/:/seen",
    "POST home-panics/:/check",
    "POST home-reports/:/send",
+   "POST notes/:/:",
    "POST primahome/sites/:/:",
    "POST site-devices/:",
    "POST site-tasks/:/stop",
@@ -3756,6 +3818,7 @@
    "POST sites/:/needs-reviews",
    "POST sites/:/patrol-interval",
    "POST sites/:/runbook",
+   "POST sites/:/services",
    "POST sites/:/tasks",
    "POST sites/:/visits",
    "POST visits/:/close",

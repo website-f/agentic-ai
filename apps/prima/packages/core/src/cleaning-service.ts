@@ -1,3 +1,5 @@
+import { isDuty } from './roster-engine';
+import { siteHasCleaning } from './site-services';
 import { AccessDenied, actsAsCoo, GOV_OPS_COMPANY_ID } from './access';
 import { can } from './access';
 import { isActHead } from './access';
@@ -361,6 +363,58 @@ export class CleaningService {
     return site;
   }
 
+  /**
+   * Who works on a date by the published monthly roster (Fauzan, 12 Dec 2026: cleaners rostered like guards). A failed
+   * read is never taken as "no roster" (Fauzan, 12 Dec 2026: falling back without warning could put someone who is off
+   * on the plan): it comes back as 'unavailable', and the plan then needs the OM's reason.
+   */
+  private async rosterRead(site: Site, date: IsoDate): Promise<RosterRead> {
+    const month = date.slice(0, 7);
+    try {
+      if (this.store.hasTable && !(await this.store.hasTable('rosterVersions'))) return { kind: 'off' };
+      const versions = (await this.store.list('rosterVersions', { companyId: site.companyId })).filter(
+        (v) => v.status === 'published' && v.siteId === site.id && v.month === month,
+      );
+      const cleaners = new Set(
+        (await this.store.list('people', { companyId: site.companyId })).filter((p) => p.role === 'cleaner').map((p) => p.id),
+      );
+      const ids = new Set(versions.map((v) => v.id));
+      const days = versions.length
+        ? (await this.store.list('rosterDays', { companyId: site.companyId, siteId: site.id })).filter(
+            (d) => ids.has(d.rosterVersionId) && !d.removed && cleaners.has(d.personId),
+          )
+        : [];
+      if (!days.length) {
+        // The site's cover asks for cleaners, so a cleaner roster is expected for the month.
+        const cover = (await this.store.list('siteCoverage', { siteId: site.id }))
+          .filter((c) => c.effectiveFrom <= date)
+          .sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom))[0];
+        return { kind: 'none', expected: !!cover?.shifts.some((x) => x.team === 'cleaners') };
+      }
+      return { kind: 'ok', on: new Set(days.filter((d) => d.date === date && isDuty(d.planned)).map((d) => d.personId)) };
+    } catch {
+      return { kind: 'unavailable' };
+    }
+  }
+
+  /** The crew against the roster for a date, with what the OM must know before planning. */
+  private async rosterToday(site: Site, setup: CleaningSite, date: IsoDate) {
+    const r = await this.rosterRead(site, date);
+    const unlinked = setup.crew.filter((c) => !c.personId).map((c) => c.name);
+    if (r.kind !== 'ok') return { state: r.kind, expected: r.kind === 'none' && r.expected, needsReason: rosterNeedsReason(r), unlinked };
+    const linked = new Set(setup.crew.map((c) => c.personId).filter((x): x is Id => !!x));
+    const people = new Map((await this.store.list('people', { companyId: site.companyId })).map((p) => [p.id, p]));
+    return {
+      state: 'ok' as const,
+      expected: true,
+      needsReason: false,
+      unlinked,
+      onDuty: setup.crew.filter((c) => c.personId && r.on.has(c.personId)).map((c) => c.name),
+      off: setup.crew.filter((c) => c.personId && !r.on.has(c.personId)).map((c) => ({ id: c.id, name: c.name })),
+      notInCrew: [...r.on].filter((pid) => !linked.has(pid)).map((pid) => people.get(pid)?.name ?? pid),
+    };
+  }
+
   private async setupFor(siteId: Id): Promise<CleaningSite> {
     const s = await this.store.get('cleaningSites', setupId(siteId));
     if (!s) throw new NotFound('Cleaning set-up');
@@ -417,7 +471,7 @@ export class CleaningService {
     const startable: { siteId: Id; siteName: string; companyName: string }[] = [];
     const have = new Set(setups.map((s) => s.siteId));
     for (const site of sites.values()) {
-      if (have.has(site.id)) continue;
+      if (have.has(site.id) || !siteHasCleaning(site)) continue;
       if ((await this.access(user, site)) === 'manage')
         startable.push({ siteId: site.id, siteName: site.name, companyName: companies.get(site.companyId) ?? site.companyId });
     }
@@ -471,6 +525,7 @@ export class CleaningService {
       access,
       date: on,
       today: this.today(),
+      roster: setup ? await this.rosterToday(site, setup, on) : null,
       setup: setup ?? null,
       mapData: map?.data ?? null,
       problems: setup ? setupProblems(setup) : [],
@@ -512,6 +567,9 @@ export class CleaningService {
       if (cur && cur.version !== expectedVersion)
         throw new ReviewConflict('Someone changed this set-up. Load it again and redo your change.');
       if (!cur && expectedVersion !== null) throw new ReviewConflict('This set-up was removed or never saved. Load it again.');
+      // Cleaning starts only on a site marked for cleaning (Fauzan, 12 Dec 2026); set-ups made before then stay.
+      if (!cur && !siteHasCleaning(site))
+        throw new BadRequest('This site is not marked for cleaning. On Sites, open the site and set its service to cleaning first.');
       const row: CleaningSite = {
         ...clean,
         id: setupId(siteId),
@@ -598,7 +656,7 @@ export class CleaningService {
    * Make (or re-make) the day's plan. Before the day is published it is simply rebuilt. A published day of today is
    * re-planned from now: done and checked work stays, the rest is placed again on the people present.
    */
-  async makePlan(user: User, siteId: Id, date: IsoDate, absentIds: Id[]) {
+  async makePlan(user: User, siteId: Id, date: IsoDate, absentIds: Id[], noRosterReason?: string) {
     const site = await this.manage(user, siteId);
     if (!DATE.test(date)) throw new BadRequest('Choose a date.');
     const today = this.today();
@@ -610,8 +668,21 @@ export class CleaningService {
       const setup = await tx.get('cleaningSites', setupId(siteId));
       if (!setup) throw new BadRequest('Set up cleaning on this site first.');
       const crewIds = new Set(setup.crew.map((c) => c.id));
-      const absent = [...new Set(absentIds)].filter((id) => crewIds.has(id));
-      if (absent.length !== new Set(absentIds).size) throw new BadRequest('Someone marked absent is not on this crew.');
+      const given = [...new Set(absentIds)].filter((id) => crewIds.has(id));
+      if (given.length !== new Set(absentIds).size) throw new BadRequest('Someone marked absent is not on this crew.');
+      // With a published monthly roster, crew members who are off that day are left out by themselves (12 Dec 2026).
+      const roster = await this.rosterRead(site, date);
+      const reason = (noRosterReason ?? '').trim();
+      if (rosterNeedsReason(roster) && !reason)
+        throw new BadRequest(
+          roster.kind === 'unavailable'
+            ? 'Prima could not read the published roster, so it cannot tell who is off today. Try again, or give the reason you are planning without it.'
+            : `The cleaner roster for ${date.slice(0, 7)} is not published, so Prima cannot tell who is off today. Give the reason you are planning without it.`,
+        );
+      const rostered = roster.kind === 'ok' ? roster.on : null;
+      const offByRoster = rostered ? setup.crew.filter((c) => c.personId && !rostered.has(c.personId)).map((c) => c.id) : [];
+      const unchecked = rostered ? setup.crew.filter((c) => !c.personId && !given.includes(c.id)).map((c) => c.name) : [];
+      const absent = [...new Set([...given, ...offByRoster])];
       const cur = await tx.get('cleaningDays', dayId(siteId, date));
       const replan = !!cur && cur.status === 'published' && date === today;
       const keep = cur ? cur.tasks.filter((t) => t.status !== 'planned') : [];
@@ -620,7 +691,13 @@ export class CleaningService {
       if (!out.hours) throw new BadRequest(`${date} is not a working day at this site.`);
       // Done, checked and missed work keeps its record; work sent back for redo is placed again as new work.
       const tasks = out.tasks;
-      const what = replan ? `Re-planned from ${fromTime} (${absent.length} absent)` : cur ? 'Plan made again' : 'Plan made';
+      const what =
+        (replan ? `Re-planned from ${fromTime} (${absent.length} absent)` : cur ? 'Plan made again' : 'Plan made') +
+        (rostered ? ` from the published roster (${offByRoster.length} off)` : '') +
+        (unchecked.length ? `; not checked against the roster (no staff record): ${unchecked.join(', ')}` : '') +
+        (rosterNeedsReason(roster)
+          ? `; WITHOUT the roster (${roster.kind === 'unavailable' ? 'could not be read' : 'not published'}): ${reason}`
+          : '');
       const row: CleaningDay = {
         id: dayId(siteId, date),
         companyId: site.companyId,
@@ -2144,4 +2221,11 @@ function isStorekeeper(user: User): boolean {
 /** The COO writes off what was not recovered at contract end. */
 function isCoo(user: User): boolean {
   return user.role === 'pwvsb_officer' && actsAsCoo(user);
+}
+
+type RosterRead = { kind: 'ok'; on: Set<Id> } | { kind: 'none'; expected: boolean } | { kind: 'off' } | { kind: 'unavailable' };
+
+/** Planning without the roster needs the OM's reason when it could not be read, or when the site expects one. */
+function rosterNeedsReason(r: RosterRead): boolean {
+  return r.kind === 'unavailable' || (r.kind === 'none' && r.expected);
 }

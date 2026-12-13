@@ -40,8 +40,15 @@ export class ViewAsController {
   @Header('Cache-Control', 'no-store')
   async status(@Req() req: AuthedRequest) {
     const viewerId = await this.viewer(req);
-    // posts: the accounts this Microsoft account holds when it holds more than one (staging post switch, posts.ts).
-    return { allowed: !!viewerId, viewerId, viewingId: viewAsOf(req)?.targetId ?? null, posts: viewerId ? postsOf(req) : [] };
+    // posts: the accounts this Microsoft account holds when it holds more than one (post switch, posts.ts). An account
+    // on the owner's shared list, not a View as viewer, gets only its posts and the one this tab works as (postId).
+    if (!viewerId) {
+      const posts = postsOf(req);
+      return posts.length > 1
+        ? { allowed: false, viewerId: null, viewingId: null, posts, postId: verifiedEntraAssertion(req)?.userId ?? null }
+        : { allowed: false, viewerId: null, viewingId: null, posts: [] };
+    }
+    return { allowed: true, viewerId, viewingId: viewAsOf(req)?.targetId ?? null, posts: postsOf(req) };
   }
 
   @Get('people')

@@ -1,5 +1,6 @@
 import { Select } from '../SearchSelect';
 import { Help } from '../help';
+import { GuardNeedsButton } from './GuardNeeds';
 import { Named } from '../named';
 import { useState, useMemo } from 'react';
 import {
@@ -215,6 +216,7 @@ export function FwmView() {
         actions={
           <>
             <SopHelp id="fw" />
+            {data.role !== 'om' && <GuardNeedsButton />}
             {data.canWork ? (
               <FwAddMenu branches={data.branches} onPapers={() => setTab('workers')} />
             ) : (

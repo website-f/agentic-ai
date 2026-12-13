@@ -329,3 +329,12 @@ describe('Part Y Y8b: a payment is approved in Prima or in its SharePoint form, 
     await expect(svc.finance.paymentStep(lead, C, q.id, 'link', sp({ requestRef: 'SP-10' }))).rejects.toThrow(/one place only/);
   });
 });
+
+describe('Monthly group meeting board for the company office (workflow check, 12 Dec 2026)', () => {
+  it('an admin executive, who prepares the company report, sees who has sent; a guard does not', async () => {
+    const { act } = fresh();
+    const b = (await act('u-ae-sasa', 'board', {})) as { rows: { scope: string }[] };
+    expect(b.rows.some((r) => r.scope === SC)).toBe(true);
+    await expect(act('u-guard-sasa-1', 'board', {})).rejects.toBeInstanceOf(AccessDenied);
+  });
+});

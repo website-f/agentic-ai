@@ -58,3 +58,17 @@ Batch 4 (no module): only unpaid staff leave goes to the VC (rule LEAVE-VC-SCOPE
 the CEO can send all leave again in the app), guard leave stops at the company head (rule LEAVE-ESCALATE-TOP, Policy;
 "yes stop at company head"), and ACT checks only the parts of a department report a person wrote. Batch 5: nothing new (library papers in bids came with the tender bot; item register and meetings
 already there). Repair/disposal flows and tenancies kept separate on purpose.
+
+## Lost-features check (12 Dec 2026)
+
+Fauzan, 12 Dec 2026: "Check back all features we created from before... Find anything lost or bundled together
+wrongfully like happen with cleaner." Nothing was deleted; four things were fixed after his card "F1, F2, F3 and F4":
+- F1: "Buy through Procurement" on an office request let an executive skip the company head (Finance study D1, 23 Nov)
+  and the CoS. An executive's request now goes to the company head to agree (with a reason) before Procurement raises the
+  purchase; the head's own request moves straight away. Procurement's own approvals are unchanged.
+- F2: the menu search also finds a screen by everyday BM/English words and by the workflows run on it
+  (`apps/web/src/nav-words.ts`, `scripts/nav-search-words.cjs`). Who sees which screen is unchanged.
+- F3: workflow OPS-6 is the cleaning plan only; the guard contract terms are OPS-16 (Guard duty plans).
+- F4: IT looks up guards across the whole group by name or staff number (module it-guard-names-v1, off the release list).
+- Kept as built (Fauzan, 12 Dec 2026 "Q1. Its ok Q2. Its ok"): wage cash is given by the CEO only, and guard leave
+  escalation stops at the Operations Director or OGM.

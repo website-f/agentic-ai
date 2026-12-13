@@ -13,6 +13,7 @@ import { Chip, ErrorNotice, ExpiryChip, Loading, Sev, dateLabel, hhmm, useAction
 import { Card, Empty, PageHead, Person, Stat, Stats } from '../kit';
 import { useState } from 'react';
 import { VacanciesPanel } from './HrJoinLeave';
+import { GuardNeedsButton } from './GuardNeeds';
 import { StaffMovementPanel } from './HrMovement';
 import { RecordButton, useRecordKinds } from './RecordForm';
 import { ImportButton } from './ImportDrawer';
@@ -68,7 +69,12 @@ export function CompanyView() {
       <PageHead
         title={data.company.name}
         sub={<>Head of company: {data.company.headOfCompany || 'not recorded yet'}</>}
-        actions={<LicenceAdd companyId={data.company.id} />}
+        actions={
+          <>
+            <GuardNeedsButton />
+            <LicenceAdd companyId={data.company.id} />
+          </>
+        }
       >
         {branches.length > 0 && (
           <div className="ld-branches" aria-label="Branches">

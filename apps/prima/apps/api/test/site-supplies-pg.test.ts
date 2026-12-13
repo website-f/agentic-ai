@@ -36,6 +36,14 @@ describe('site supplies requests on PostgreSQL', () => {
     };
     await owner.query(`INSERT INTO prima.stock_items (id, company_id, data) VALUES ($1, 'goodwill', $2)`, [ITEM, it]);
     // A government cleaning site the OM covers, with a synthetic KPM set-up (cleaning-ops-v1 module).
+    // Cleaning starts only on a site marked for cleaning (Fauzan, 12 Dec 2026): the OM marks one of his sites first.
+    await db.asUser('u-om-klang', async (svc, u) => {
+      for (const s of await svc['store'].list('sites', {})) {
+        if ((await svc.cleaning.access(u, s)) !== 'manage') continue;
+        await svc.setSiteServices(u, s.id, { services: ['security', 'cleaning'], note: 'Synthetic cleaning contract' });
+        return;
+      }
+    });
     const board0 = await db.asUser('u-om-klang', (svc, u) => svc.cleaning.board(u));
     SITE = board0.startable[0].siteId;
     await owner.query(`UPDATE prima.sites SET data = jsonb_set(data, '{sector}', '"government"') WHERE id = $1`, [SITE]);

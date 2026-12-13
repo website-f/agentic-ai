@@ -110,7 +110,7 @@ export function rehireSuggestion(input: {
 }
 
 export const OLD_RECORD_ENDINGS = ['resigned', 'terminated', 'contract_end', 'retired', 'absconded', 'unknown'] as const;
-export const GROUP_ROLES: PersonRole[] = ['guard', 'supervisor', 'patrol_officer', 'office'];
+export const GROUP_ROLES: PersonRole[] = ['guard', 'supervisor', 'patrol_officer', 'office', 'cleaner'];
 
 /** How many checks before hiring one person may run a day (each is audited); stops trying numbers one after another. */
 /** DECIDED (Fauzan, 4 Nov 2026 07:15Z): lookups per person per day outside HR. */

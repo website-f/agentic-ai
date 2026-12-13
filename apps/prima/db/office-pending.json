@@ -277,6 +277,31 @@
       "file": "office-addon-posts-v1.sql",
       "marker": "to_regprocedure('prima.set_staff_addon(text,text,text,boolean,text,text,text)') IS NOT NULL",
       "why": "P192 (Fitri, 13 Dec 2026: 'why I cant people in some posts?'): the credit officer and Branch Managers are put in and taken off on Staff posts through prima.set_staff_addon."
+    },
+    {
+      "file": "act-director-v1.sql",
+      "marker": "to_regprocedure('prima.set_act_director(text,text,text)') IS NOT NULL",
+      "why": "upstream #351 (P193 sync bd6b6618): the CEO names the ACT Director and may also choose who sets posts."
+    },
+    {
+      "file": "extra-posts-v1.sql",
+      "marker": "to_regclass('prima.extra_posts') IS NOT NULL",
+      "why": "upstream #352 (P193): one person may hold up to 3 posts (extra post accounts), CEO approval switch."
+    },
+    {
+      "file": "it-guard-names-v1.sql",
+      "marker": "to_regprocedure('prima.it_guard_names(text)') IS NOT NULL",
+      "why": "upstream #355 (P193): IT looks up guard names across the group."
+    },
+    {
+      "file": "record-notes-v1.sql",
+      "marker": "to_regclass('prima.record_notes') IS NOT NULL",
+      "why": "upstream #370 (P193): Ask a colleague notes on cases, clients, sites and leads."
+    },
+    {
+      "file": "sales-targets-v1.sql",
+      "marker": "to_regclass('prima.sales_targets') IS NOT NULL",
+      "why": "upstream #368 (P193): sales forecast targets beside the leads on Commercial."
     }
   ],
   "heldBack": [

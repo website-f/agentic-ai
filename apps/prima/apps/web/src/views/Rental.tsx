@@ -141,7 +141,7 @@ export function RentalPanel() {
   return (
     <div className="panel">
       <h3>Rumah sewa</h3>
-      <div className="tabs" role="tablist" aria-label="Rental home sections" style={{ flexWrap: 'wrap' }}>
+      <div className="tabbar" role="tablist" aria-label="Rental home sections">
         {tabs.map(([t, l]) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
             {l}
