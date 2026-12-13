@@ -287,8 +287,6 @@ export function PostsEditor() {
           <Stat label="People with no post" value={m.unmatched.length} tone={m.unmatched.length ? 'warn' : 'ok'} />
         </Stats>
       </Card>
-      {m.asks.length > 0 && <WaitingAsks m={m} onChanged={reload} />}
-      {(api as { office?: boolean }).office === true && <SamePerson onChanged={reload} />}
       <DataTable
         label="Posts"
         stateKey="posts.prima"
@@ -956,7 +954,7 @@ function ItViewNote({ m }: { m: Map }) {
 }
 
 /** P191: the post changes waiting for approval: approve, withdraw your own, or remind the approver by email. */
-function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void }) {
+export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void }) {
   const act = useAction();
   const inOffice = (api as { office?: boolean }).office === true;
   const [sent, setSent] = useState<Record<string, string>>({});
@@ -1058,7 +1056,7 @@ interface SameGroup {
  * Owners and admins make them one person: every sign-in opens one Prima account (the one with the post is kept, the
  * other closed). Each sign-in keeps its own office chats, tasks and files. The office refuses everyone else (hidden).
  */
-function SamePerson({ onChanged }: { onChanged: () => void }) {
+export function SamePerson({ onChanged }: { onChanged: () => void }) {
   const act = useAction();
   const [groups, setGroups] = useState<SameGroup[] | null>(null);
   const [main, setMain] = useState<Record<string, string>>({});

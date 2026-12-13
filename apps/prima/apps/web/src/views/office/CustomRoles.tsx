@@ -23,7 +23,8 @@ import {
 import { Card, Empty, Search } from '../../kit';
 import { SearchSelect } from '../../SearchSelect';
 import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad } from '../../ui';
-import { AREAS, SECTIONS, type Area } from './RolesAccess';
+import { AREAS, type Area } from './RolesAccess';
+import { MultiPick, type PickOption } from '../../MultiPick';
 import { ConfirmDialog, Field, ROLES, ROLE_INFO, roleLabel, useChange, usePowers } from './shared';
 import '../../styles/member-page.css';
 import '../../styles/custom-roles.css';
@@ -172,16 +173,22 @@ function RoleEditor({ data, role, onClose }: { data: CustomRoles; role: CustomRo
   const baseHas = new Set(data.bases?.[base] ?? []);
   const givable = new Set(data.givable ?? data.grantable);
   const now = new Set([...baseHas, ...grant].filter((x) => !revoke.includes(x)));
-  const toggle = (a: Area, on: boolean) => {
+  // P194 (Fitri, 14 Dec 2026: "instead of check boxes old, use searchable select like select2"): several areas at once.
+  const setAreas = (next: string[]) => {
+    const want = new Set(next);
     const g = new Set(grant);
     const r = new Set(revoke);
-    for (const x of a.perms) {
-      if (on) {
-        r.delete(x);
-        if (!baseHas.has(x)) g.add(x);
-      } else {
-        g.delete(x);
-        if (baseHas.has(x)) r.add(x);
+    for (const a of AREAS) {
+      const on = want.has(a.key);
+      if (on === isOn(now, a)) continue;
+      for (const x of a.perms) {
+        if (on) {
+          r.delete(x);
+          if (!baseHas.has(x)) g.add(x);
+        } else {
+          g.delete(x);
+          if (baseHas.has(x)) r.add(x);
+        }
       }
     }
     setGrant([...g].sort());
@@ -279,34 +286,29 @@ function RoleEditor({ data, role, onClose }: { data: CustomRoles; role: CustomRo
           </h3>
           <p className="small muted">What its base role gives, with permissions added or taken away for everyone in this role.</p>
           {!data.bases && <p className="notice small">This office does not say what each role gives yet; the switches show the changes only.</p>}
-          <div className="mp-perm-sections">
-            {SECTIONS.map((sec) => (
-              <div key={sec} className="mp-perm-section">
-                <span className="mp-perm-title">{sec}</span>
-                <ul>
-                  {AREAS.filter((a) => a.section === sec).map((a) => {
-                    const on = isOn(now, a);
-                    const fromBase = isOn(baseHas, a);
-                    const changed = on !== fromBase;
-                    const blocked = !on && !fromBase && !a.perms.every((x) => givable.has(x));
-                    return (
-                      <li key={a.key} className="mp-perm-row" data-changed={changed || undefined}>
-                        <label className="mp-perm-toggle" title={a.hint}>
-                          <input type="checkbox" checked={on} disabled={blocked || act.busy} onChange={(ev) => toggle(a, ev.target.checked)} />
-                          <span className="mp-perm-text">
-                            <span>{a.label}</span>
-                            <small className="muted">{a.hint}</small>
-                            {changed && <small className={on ? 'mp-added' : 'mp-need'}>{on ? 'Added by this role' : 'Taken away by this role'}</small>}
-                            {blocked && <small className="muted">Only someone who has it can give it.</small>}
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <MultiPick
+            label="Agentic permissions"
+            value={AREAS.filter((a) => isOn(now, a)).map((a) => a.key)}
+            onChange={setAreas}
+            disabled={act.busy}
+            groupTags
+            placeholder="Search a permission to add…"
+            empty="No office permissions."
+            options={AREAS.map((a): PickOption => {
+              const on = isOn(now, a);
+              const fromBase = isOn(baseHas, a);
+              const blocked = !on && !fromBase && !a.perms.every((x) => givable.has(x));
+              return {
+                value: a.key,
+                label: a.label,
+                group: a.section,
+                hint: [a.hint, on !== fromBase ? (on ? 'Added by this role' : 'Taken away by this role') : '', blocked ? 'Only someone who has it can give it.' : '']
+                  .filter(Boolean)
+                  .join(' · '),
+                disabled: blocked,
+              };
+            })}
+          />
         </section>
 
         <section className="cr-part" aria-labelledby="cr-prima">

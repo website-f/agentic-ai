@@ -26,6 +26,7 @@ import '../styles/gov.css';
 import { useRouteTab } from '../App';
 import { SopHelp } from '../sop/SopHelp';
 import { takeScreenTab } from '../screenTarget';
+import { MultiPick } from '../MultiPick';
 
 /** Read-only guide card for the task in front of this person (BM with English); names only people on the record. */
 function GuideCard({ kind, ctx }: { kind: ActGuideKind | null; ctx: ActGuideCtx }) {
@@ -1518,22 +1519,16 @@ function NewImprovement({ data, onDone }: { data: ActBoard; onDone: () => void }
           />
         </label>
         {open.length > 0 && (
-          <label className="field gv-span">
+          <div className="field gv-span">
             <span className="label">From findings</span>
-            <select
-              className="select"
-              aria-label="From findings"
-              multiple
+            <MultiPick
+              label="From findings"
               value={f.findingIds}
-              onChange={(e) => setF({ ...f, findingIds: [...e.target.selectedOptions].map((o) => o.value) })}
-            >
-              {open.map((r) => (
-                <option key={r.finding.id} value={r.finding.id}>
-                  {r.finding.ref} {r.finding.title}
-                </option>
-              ))}
-            </select>
-          </label>
+              onChange={(findingIds) => setF({ ...f, findingIds })}
+              placeholder="Search a finding to add…"
+              options={open.map((r) => ({ value: r.finding.id, label: `${r.finding.ref} ${r.finding.title}` }))}
+            />
+          </div>
         )}
       </div>
       <ErrorNotice error={act.error} />

@@ -37,7 +37,6 @@ import {
   EnvelopeSimpleIcon,
   FileArrowUpIcon,
   IdentificationCardIcon,
-  MinusCircleIcon,
   PlusIcon,
   ShieldCheckIcon,
   TreeStructureIcon,
@@ -65,6 +64,7 @@ import { structure, type OrgUnitRow, type PositionRow, type Structure } from '..
 import { Card, Facts, Stat, Stats } from '../../kit';
 import { SearchSelect, type SelectOption } from '../../SearchSelect';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../../ui';
+import { MultiPick, type PickOption } from '../../MultiPick';
 import { DocsAccessCard } from './DocsAccess';
 import { LibraryEntry } from './LibraryEntry';
 import { OrgPanel, lineOf } from './MemberOrg';
@@ -72,11 +72,10 @@ import { PayPanel } from './MemberPay';
 import { customRoleChanges, customRoleScreens } from './CustomRoles';
 import { MemberPost, isSystemRole } from './PostPicker';
 import { EmailSignin, PlaceFields, RemoveMember, ResetMicrosoft, STATUS_TONE, placeOf, placeProblem, samePlace, type Place } from './Members';
-import { AREAS as ALL_AREAS, SECTIONS as ALL_SECTIONS, type Area } from './RolesAccess';
+import { AREAS as ALL_AREAS, type Area } from './RolesAccess';
 
 /** P154: the Forms permissions are set on the Library, forms and reports card (DocsAccess.tsx). */
 const AREAS = ALL_AREAS.filter((a) => !a.perms.some((x) => x.startsWith('forms.')));
-const SECTIONS = ALL_SECTIONS.filter((sec) => AREAS.some((a) => a.section === sec));
 const DOCS_IDS = new Set(['library', 'forms', 'aireports']);
 import {
   Field,
@@ -1072,16 +1071,22 @@ function AgenticPermissions({ member, isMe, pendingRole }: { member: OfficeMembe
   const dirty = !!d && !!draft && (!sameSet(draft.grant, d.grant) || !sameSet(draft.revoke, d.revoke));
   const editable = !!d?.can_edit && !isMe;
 
-  const toggle = (a: Area, on: boolean) => {
+  // P194 (Fitri, 14 Dec 2026: "use searchable select like select2"): several areas at once from the multi-pick.
+  const setAreas = (next: string[]) => {
+    const want = new Set(next);
     const g = new Set(grant);
     const r = new Set(revoke);
-    for (const x of a.perms) {
-      if (on) {
-        r.delete(x);
-        if (!fromRole.has(x)) g.add(x);
-      } else {
-        g.delete(x);
-        if (fromRole.has(x)) r.add(x);
+    for (const a of AREAS) {
+      const on = want.has(a.key);
+      if (on === hasNow(a)) continue;
+      for (const x of a.perms) {
+        if (on) {
+          r.delete(x);
+          if (!fromRole.has(x)) g.add(x);
+        } else {
+          g.delete(x);
+          if (fromRole.has(x)) r.add(x);
+        }
       }
     }
     setDraft({ grant: [...g].sort(), revoke: [...r].sort() });
@@ -1124,44 +1129,29 @@ function AgenticPermissions({ member, isMe, pendingRole }: { member: OfficeMembe
           />
           {pendingRole && <p className="notice small">These are for their saved office role. Save the new role first, then add or take away permissions.</p>}
           {!editable && d.locked_reason && <p className="small muted">{d.locked_reason}</p>}
-          <div className="mp-perm-sections">
-            {SECTIONS.map((sec) => (
-              <div key={sec} className="mp-perm-section">
-                <span className="mp-perm-title">{sec}</span>
-                <ul>
-                  {AREAS.filter((a) => a.section === sec).map((a) => {
-                    const on = hasNow(a);
-                    const added = isAdded(a);
-                    const removed = isRemoved(a);
-                    // Giving needs the giver to have it themselves; taking away never does.
-                    const blocked = !on && !roleHas(a) && !a.perms.every((x) => givable.has(x));
-                    return (
-                      <li key={a.key} className="mp-perm-row" data-changed={added || removed || undefined}>
-                        <label className="mp-perm-toggle" title={a.hint}>
-                          <input
-                            type="checkbox"
-                            checked={on}
-                            disabled={!editable || pendingRole || blocked || act.busy}
-                            onChange={(ev) => toggle(a, ev.target.checked)}
-                          />
-                          <span className="mp-perm-text">
-                            <span className={on ? 'mp-on' : 'mp-off'}>
-                              {on ? <CheckCircleIcon size={14} weight="fill" aria-hidden="true" /> : <MinusCircleIcon size={14} aria-hidden="true" />}{' '}
-                              <span>{a.label}</span>
-                            </span>
-                            <small className="muted">{a.hint}</small>
-                            {added && <small className="mp-added">Added for them</small>}
-                            {removed && <small className="mp-need">Taken away for them</small>}
-                            {blocked && editable && <small className="muted">Only someone who has it can give it.</small>}
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <MultiPick
+            label={`Agentic permissions for ${member.name ?? 'this person'}`}
+            value={AREAS.filter(hasNow).map((a) => a.key)}
+            onChange={setAreas}
+            disabled={!editable || pendingRole || act.busy}
+            groupTags
+            placeholder="Search a permission to add…"
+            empty="No office permissions."
+            options={AREAS.map((a): PickOption => {
+              const on = hasNow(a);
+              // Giving needs the giver to have it themselves; taking away never does.
+              const blocked = !on && !roleHas(a) && !a.perms.every((x) => givable.has(x));
+              return {
+                value: a.key,
+                label: a.label,
+                group: a.section,
+                hint: [a.hint, isAdded(a) ? 'Added for them' : '', isRemoved(a) ? 'Taken away for them' : '', blocked ? 'Only someone who has it can give it.' : '']
+                  .filter(Boolean)
+                  .join(' · '),
+                disabled: blocked,
+              };
+            })}
+          />
           {editable && (
             <>
               <ErrorNotice error={act.error} />
@@ -1323,9 +1313,7 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
   const [add, setAdd] = useState<string[]>(hadAdd);
   const [hide, setHide] = useState<string[]>(hadHide);
   const [autoDept, setAutoDept] = useState<PrimaDepartment | null>(null);
-  const [find, setFind] = useState('');
   const [findAdd, setFindAdd] = useState('');
-  const [findHide, setFindHide] = useState('');
   const choose = modules !== null;
   const formKey = JSON.stringify({ modules, department, add: choose ? [] : add, hide: choose ? [] : hide });
   const previewKey = useSettled(formKey);
@@ -1371,8 +1359,6 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
     await act.run(() => office.setPrimaAccess(member.user_id, body), saved('Prima access saved. Their Prima follows it now, or when they next open it.'));
   };
 
-  const toggle = (id: string, on: boolean) => setModules((cur) => (on ? [...new Set([...(cur ?? []), id])] : (cur ?? []).filter((x) => x !== id)));
-  const q = find.trim().toLowerCase();
   const deptOptions: SelectOption[] = [
     { value: '', label: 'No department' },
     ...PRIMA_DEPARTMENTS.map((d) => ({ value: d, label: DEPARTMENT_LABELS[d] })),
@@ -1425,9 +1411,8 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
   const roleScreens = [...(e ? e.screens : custom && !custom.known ? everyScreen : []), ...(custom?.hidden ?? [])].filter(
     (s, i, all) => all.findIndex((y) => y.id === s.id) === i,
   );
-  const qh = findHide.trim().toLowerCase();
   // P154: the Library, Forms and AI reports are switched on the Library, forms and reports card.
-  const hideable = roleScreens.filter((s) => !alwaysIds.has(s.id) && !add.includes(s.id) && !DOCS_IDS.has(s.id)).filter((s) => !qh || `${s.title} ${placeOf.get(s.id) ?? ''}`.toLowerCase().includes(qh));
+  const hideAll = roleScreens.filter((s) => !alwaysIds.has(s.id) && !add.includes(s.id) && !DOCS_IDS.has(s.id));
   const addedStatus = new Map((custom?.added ?? []).map((x) => [x.id, x]));
 
   return (
@@ -1561,58 +1546,21 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
             <div className="mp-sub">
               <h3 className="oa-h3">Hide screens</h3>
               <p className="small muted">Take a screen their role gives away from this person: it leaves their Prima menu and Prima refuses it.</p>
-              <details className="mp-app" open={hide.length > 0 || undefined}>
-                <summary>
-                  <b>Screens their role gives</b>
-                  <span className="mp-count">
-                    {hide.length} <span>hidden</span>
-                  </span>
-                </summary>
-                <div className="oa-stack" style={{ marginTop: 8 }}>
-                  <input
-                    className="input"
-                    type="search"
-                    aria-label="Find a screen to hide"
-                    placeholder="Find a screen to hide"
-                    value={findHide}
-                    onChange={(ev) => setFindHide(ev.target.value)}
-                  />
-                  {!preview.data && !preview.error ? (
-                    <Loading what="their screens" />
-                  ) : hideable.length === 0 ? (
-                    <p className="small muted">{qh ? 'No screen matches.' : 'Nothing to hide: they have only the screens everyone keeps.'}</p>
-                  ) : (
-                    <ul className="mp-mods">
-                      {hideable.map((s) => {
-                        const hidden = hide.includes(s.id);
-                        return (
-                          <li key={s.id}>
-                            <label className="mp-mod">
-                              <input
-                                type="checkbox"
-                                checked={!hidden}
-                                onChange={(ev) => setHide((h) => (ev.target.checked ? h.filter((x) => x !== s.id) : [...new Set([...h, s.id])]))}
-                              />
-                              <span className="mp-mod-text">
-                                <span className="mp-mod-title" data-no-translate>
-                                  {s.title}
-                                </span>
-                                <small className="muted" data-no-translate>
-                                  {placeOf.get(s.id) ?? ''}
-                                </small>
-                                {hidden && <small className="mp-need">Hidden for them</small>}
-                              </span>
-                            </label>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  )}
-                  <p className="small muted">
-                    <span>Always kept:</span> <span data-no-translate>{always.map((x) => x.title).join(', ')}</span>
-                  </p>
-                </div>
-              </details>
+              {!preview.data && !preview.error ? (
+                <Loading what="their screens" />
+              ) : (
+                <MultiPick
+                  label="Screens hidden for them"
+                  value={hide}
+                  onChange={(next) => setHide([...new Set(next)])}
+                  placeholder="Search a screen to hide…"
+                  empty="Nothing hidden. They see every screen their role gives."
+                  options={hideAll.map((s): PickOption => ({ value: s.id, label: s.title, group: placeOf.get(s.id) || undefined }))}
+                />
+              )}
+              <p className="small muted">
+                <span>Always kept:</span> <span data-no-translate>{always.map((x) => x.title).join(', ')}</span>
+              </p>
             </div>
           </div>
         )}
@@ -1625,66 +1573,33 @@ function PrimaAccessForm({ member, mayEdit, isMe }: { member: OfficeMember; mayE
             </p>
             <p className="small muted">A screen not ticked is hidden in Prima, and Prima refuses it with a plain message.</p>
             {cat.mine !== null && <p className="small muted">You can give only the Prima screens you have yourself.</p>}
-            <input className="input" type="search" aria-label="Find a screen" placeholder="Find a screen" value={find} onChange={(ev) => setFind(ev.target.value)} />
-            <div className="mp-apps">
-              {cat.apps.map((a) => {
-                const mods = a.groups.flatMap((g) => g.modules.filter((x) => !x.always && !DOCS_IDS.has(x.id)).map((x) => ({ ...x, group: g.title })));
-                const shown = q ? mods.filter((x) => `${x.title} ${x.blurb} ${x.group} ${a.title}`.toLowerCase().includes(q)) : mods;
-                if (!shown.length) return null;
-                const ticked = mods.filter((x) => modules?.includes(x.id)).length;
-                const givable = mods.filter((x) => may(x.id)).map((x) => x.id);
-                return (
-                  <details key={a.id} className="mp-app" open={!!q || ticked > 0}>
-                    <summary>
-                      <b data-no-translate>{a.title}</b>
-                      <span className="mp-count">
-                        {ticked}/{mods.length}
-                      </span>
-                    </summary>
-                    <div className="mp-app-tools">
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setModules((cur) => [...new Set([...(cur ?? []), ...givable])])}>
-                        Tick all
-                      </button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setModules((cur) => (cur ?? []).filter((x) => !mods.some((y) => y.id === x)))}>
-                        Clear
-                      </button>
-                    </div>
-                    <ul className="mp-mods">
-                      {shown.map((x) => {
-                        const on = !!modules?.includes(x.id);
-                        const need = on ? needs.get(x.id) : undefined;
-                        const open = on && opens.has(x.id);
-                        return (
-                          <li key={x.id}>
-                            <label className="mp-mod">
-                              <input type="checkbox" checked={on} disabled={!may(x.id) && !on} onChange={(ev) => toggle(x.id, ev.target.checked)} />
-                              <span className="mp-mod-text">
-                                <span data-no-translate className="mp-mod-title">
-                                  {x.title}
-                                </span>
-                                <small className="muted" data-no-translate>
-                                  {[x.group !== a.title ? x.group : '', x.blurb].filter(Boolean).join(' · ')}
-                                </small>
-                                {open && (
-                                  <small className="mp-on">
-                                    <CheckCircleIcon size={13} weight="fill" aria-hidden="true" /> Opens in Prima
-                                  </small>
-                                )}
-                                {need && (
-                                  <small className="mp-need">
-                                    <WarningIcon size={13} aria-hidden="true" /> <NeedLine n={need} />
-                                  </small>
-                                )}
-                              </span>
-                            </label>
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </details>
-                );
-              })}
-            </div>
+            <MultiPick
+              label="Prima screens for them"
+              value={modules ?? []}
+              onChange={(next) => setModules(next)}
+              groupTags
+              placeholder="Search a screen to add…"
+              empty="No screens chosen. Search to add one."
+              options={cat.apps.flatMap((a) =>
+                a.groups.flatMap((g) =>
+                  g.modules
+                    .filter((x) => !x.always && !DOCS_IDS.has(x.id))
+                    .map((x): PickOption => {
+                      const on = !!modules?.includes(x.id);
+                      const need = on ? needs.get(x.id) : undefined;
+                      return {
+                        value: x.id,
+                        label: x.title,
+                        group: a.title,
+                        hint: [g.title !== a.title ? g.title : '', on && opens.has(x.id) ? 'Opens in Prima' : '', need ? 'Needs more to open (see below)' : '']
+                          .filter(Boolean)
+                          .join(' · '),
+                        disabled: !may(x.id) && !on,
+                      };
+                    }),
+                ),
+              )}
+            />
           </div>
         )}
       </fieldset>

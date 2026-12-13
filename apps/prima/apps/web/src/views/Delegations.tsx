@@ -6,6 +6,7 @@ import { Card, Empty, Steps, type StepState } from '../kit';
 import { Chip, Drawer, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import '../styles/gov.css';
+import { MultiPick } from '../MultiPick';
 
 /**
  * Emergency delegation and succession register (masterplan §243, Fauzan 3 Nov 2026; Arisha main round 5, 3 Nov 2026).
@@ -733,22 +734,18 @@ export function DelegationsPanel() {
                           )}
                           {row.canTransfer && work.length > 0 && (
                             <div className="gv-form">
-                              <Named label={`Open work of ${d.holderName}`}>
-                                <select
-                                  multiple
-                                  aria-label={`Open work of ${d.holderName}`}
+                              <div className="named">
+                                <span className="named-label" data-no-export>{`Open work of ${d.holderName}`}</span>
+                                <MultiPick
+                                  label={`Open work of ${d.holderName}`}
                                   value={chosen}
-                                  onChange={(x) => setPick({ ...pick, [d.id]: Array.from(x.target.selectedOptions).map((o) => o.value) })}
-                                >
-                                  {work
+                                  onChange={(ids) => setPick({ ...pick, [d.id]: ids })}
+                                  placeholder="Search work to hand over…"
+                                  options={work
                                     .filter((t) => !(d.transfers ?? []).some((x) => x.taskId === t.id && !x.returned))
-                                    .map((t) => (
-                                      <option key={t.id} value={t.id}>
-                                        {t.title}
-                                      </option>
-                                    ))}
-                                </select>
-                              </Named>
+                                    .map((t) => ({ value: t.id, label: t.title }))}
+                                />
+                              </div>
                               <button
                                 className="btn btn-sm"
                                 disabled={act.busy || !n(d.id) || !chosen.length}

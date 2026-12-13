@@ -9,6 +9,7 @@ import { Chip, Drawer, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad }
 import { Scanner } from './Scanner';
 import { ReadsBox } from '../ScanBox';
 import { FilterChips, TabIntro, act, rolesOf } from './shared';
+import { MultiPick } from '../../MultiPick';
 
 export function Counts({ data }: { data: ItemBoard }) {
   const a = useAction();
@@ -62,18 +63,17 @@ export function Counts({ data }: { data: ItemBoard }) {
               ))}
             </Select>
           </label>
-          <label className="isc-field">
+          <div className="isc-field">
             Item types (none chosen: all)
-            <select className="input it-multi" multiple value={skus} onChange={(e) => setSkus([...e.target.selectedOptions].map((o) => o.value))}>
-              {data.skus
-                .filter((s) => s.tracking !== 'BULK')
-                .map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.code}
-                  </option>
-                ))}
-            </select>
-          </label>
+            <MultiPick
+              label="Item types"
+              value={skus}
+              onChange={setSkus}
+              placeholder="Search an item type…"
+              empty="None chosen: all item types."
+              options={data.skus.filter((s) => s.tracking !== 'BULK').map((s) => ({ value: s.id, label: s.code }))}
+            />
+          </div>
           <label className="isc-field">
             Cut-off (empty: now)
             <input className="input" type="datetime-local" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />

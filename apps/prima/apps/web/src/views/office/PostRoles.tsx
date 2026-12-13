@@ -15,16 +15,17 @@
  * Change post on their page); the office follows within seconds (prima/post_roles.py, mirror.py).
  */
 import { useMemo, useState } from 'react';
-import { ArrowSquareOutIcon, LockSimpleIcon, PlusIcon, UsersThreeIcon } from '@phosphor-icons/react';
+import { ArrowSquareOutIcon, PlusIcon, UsersThreeIcon } from '@phosphor-icons/react';
 import { useApp, type ViewName } from '../../App';
 import { office, type DocsScreen, type OfficeRole, type PostGroup, type PostRole, type PostRoles, type PrimaCatalog } from '../../api/office';
 import { Card, Empty, Search } from '../../kit';
 import { NAV_SECTIONS, whereIs } from '../../nav-catalog';
 import { SearchSelect } from '../../SearchSelect';
+import { MultiPick, type PickOption } from '../../MultiPick';
 import { Chip, Drawer, ErrorNotice, Loading, useLoad } from '../../ui';
 import { askAddPost } from '../PostsEditor';
 import { customRoleChanges } from './CustomRoles';
-import { AREAS, SECTIONS, type Area } from './RolesAccess';
+import { AREAS, type Area } from './RolesAccess';
 import { ConfirmDialog, ROLE_INFO, roleLabel, useChange } from './shared';
 import '../../styles/member-page.css';
 import '../../styles/custom-roles.css';
@@ -257,16 +258,22 @@ function PostDrawer({
   const baseHas = new Set(data.bases?.[base] ?? []);
   const givable = new Set(data.givable ?? data.grantable);
   const now = new Set([...baseHas, ...grant].filter((x) => !revoke.includes(x)));
-  const toggle = (a: Area, on: boolean) => {
+  // P194: several areas at once from the multi-pick (one grant/revoke update).
+  const setAreas = (next: string[]) => {
+    const want = new Set(next);
     const g = new Set(grant);
     const r = new Set(revoke);
-    for (const x of a.perms) {
-      if (on) {
-        r.delete(x);
-        if (!baseHas.has(x)) g.add(x);
-      } else {
-        g.delete(x);
-        if (baseHas.has(x)) r.add(x);
+    for (const a of AREAS) {
+      const on = want.has(a.key);
+      if (on === isOn(now, a)) continue;
+      for (const x of a.perms) {
+        if (on) {
+          r.delete(x);
+          if (!baseHas.has(x)) g.add(x);
+        } else {
+          g.delete(x);
+          if (baseHas.has(x)) r.add(x);
+        }
       }
     }
     setGrant([...g].sort());
@@ -321,7 +328,48 @@ function PostDrawer({
         : `Saved. Whoever is put in ${post.label.en} gets it.`,
     );
 
-  const onCount = (a: AppRows) => a.rows.filter((r) => screenOn(r.id)).length;
+  // P194: the post's screens as one searchable multi-pick, grouped by Prima app (locked: everyone keeps them).
+  const screenOptions: PickOption[] = [
+    ...openApps.flatMap((a) =>
+      a.rows.map((r) => {
+        const extra = role.prima_add.includes(r.id) && !post.views.includes(r.id);
+        return {
+          value: r.id,
+          label: r.title,
+          group: a.title,
+          hint: [r.group, always.has(r.id) ? 'everyone keeps it' : '', extra ? 'added to this post' : ''].filter(Boolean).join(' · '),
+          locked: always.has(r.id),
+        };
+      }),
+    ),
+    ...data.docs.map((d) => ({ value: d, label: DOCS_TEXT[d]?.label ?? d, group: 'Library and forms', hint: DOCS_TEXT[d]?.hint })),
+  ];
+  const isDoc = (id: string) => docs.has(id);
+  const screenValue = screenOptions.filter((o) => !o.locked && (isDoc(o.value) ? docsOn(o.value) : screenOn(o.value))).map((o) => o.value);
+  const setScreens = (next: string[]) => {
+    const want = new Set(next);
+    for (const o of screenOptions) {
+      if (o.locked) continue;
+      const on = want.has(o.value);
+      const was = isDoc(o.value) ? docsOn(o.value) : screenOn(o.value);
+      if (on !== was) (isDoc(o.value) ? setDocs : setScreen)(o.value, on);
+    }
+  };
+  const areaOptions: PickOption[] = AREAS.map((a) => {
+    const on = isOn(now, a);
+    const fromBase = isOn(baseHas, a);
+    const blocked = !on && !fromBase && !a.perms.every((x) => givable.has(x));
+    return {
+      value: a.key,
+      label: a.label,
+      group: a.section,
+      hint: [a.hint, on !== fromBase ? (on ? 'Added for this post' : 'Taken away for this post') : '', blocked ? 'Only someone who has it can give it.' : '']
+        .filter(Boolean)
+        .join(' · '),
+      disabled: blocked,
+    };
+  });
+  const areaValue = AREAS.filter((a) => isOn(now, a)).map((a) => a.key);
   const like = post.works_like ? data.posts.find((p) => p.key === post.works_like) : null;
 
   return (
@@ -343,77 +391,26 @@ function PostDrawer({
               ? `Only the screens ticked (${only.length}). Everyone keeps their home, clock and own work.`
               : `${opened.filter((v) => screenOn(v)).length} of ${opened.length} screens on, by Prima's own rule for this post. Switch one off to hide it from everyone in the post.`}
           </p>
-          <Search value={find} onChange={setFind} placeholder="Search Prima screens" />
           {catalogError ? (
             <ErrorNotice error={catalogError} />
           ) : !catalog ? (
             <Loading what="Prima screens" />
-          ) : !openApps.length ? (
-            <p className="small muted">Prima opens no screens of its own for this post.</p>
           ) : (
-            <div className="mp-apps">
-              {openApps.map((a) => {
-                const rows = a.rows.filter((r) => match(r, a));
-                if (!rows.length) return null;
-                return (
-                  <details key={a.id} className="mp-app" open={!!needle || undefined}>
-                    <summary>
-                      <b>{a.title}</b>
-                      <span className="mp-count">{`${onCount(a)} of ${a.rows.length} on`}</span>
-                    </summary>
-                    <ul className="cr-screens">
-                      {rows.map((r) => {
-                        const locked = always.has(r.id);
-                        const extra = role.prima_add.includes(r.id) && !post.views.includes(r.id);
-                        return (
-                          <li key={r.id} className="cr-screen">
-                            <span className="oa-list-main">
-                              <b>{r.title}</b>
-                              <small className="muted">
-                                {r.group}
-                                {locked && ' · everyone keeps it'}
-                                {extra && ' · added to this post'}
-                              </small>
-                            </span>
-                            {locked ? (
-                              <span className="pr-locked" title="Everyone keeps it">
-                                <LockSimpleIcon size={13} aria-hidden="true" />
-                                <input type="checkbox" role="switch" className="oa-switch" checked disabled aria-label={`${r.title}: always on`} />
-                              </span>
-                            ) : (
-                              <input
-                                type="checkbox"
-                                role="switch"
-                                className="oa-switch"
-                                checked={screenOn(r.id)}
-                                disabled={!can}
-                                aria-label={`${r.title} for ${post.label.en}`}
-                                onChange={(e) => setScreen(r.id, e.target.checked)}
-                              />
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </details>
-                );
-              })}
-            </div>
+            <MultiPick
+              label={`Prima screens for ${post.label.en}`}
+              value={screenValue}
+              onChange={setScreens}
+              options={screenOptions}
+              disabled={!can}
+              groupTags
+              placeholder="Search a screen to add…"
+              empty="No screens on. Search to add one."
+            />
           )}
-          <div className="cr-docs">
-            {data.docs.map((d) => (
-              <label key={d} className="cr-doc">
-                <input type="checkbox" role="switch" className="oa-switch" checked={docsOn(d)} disabled={!can} onChange={(e) => setDocs(d, e.target.checked)} />
-                <span className="oa-list-main">
-                  <b>{DOCS_TEXT[d]?.label ?? d}</b>
-                  <small className="muted">{DOCS_TEXT[d]?.hint}</small>
-                </span>
-              </label>
-            ))}
-          </div>
           {catalog && notOpened.length > 0 && (
             <details className="oa-more pr-closed">
               <summary>{`Not opened by this post (${notOpened.length})`}</summary>
+              <Search value={find} onChange={setFind} placeholder="Search these screens" />
               <p className="small muted">
                 Prima itself does not open these for this post, so a switch here would not open them: Prima checks the post again on every screen.
                 Each shows the posts that do open it; put the person in one of those posts instead.
@@ -465,33 +462,19 @@ function PostDrawer({
             />
             <span className="small muted">{ROLE_INFO[base]?.blurb}</span>
           </label>
-          <div className="mp-perm-sections">
-            {SECTIONS.map((sec) => (
-              <div key={sec} className="mp-perm-section">
-                <span className="mp-perm-title">{sec}</span>
-                <ul>
-                  {AREAS.filter((a) => a.section === sec).map((a) => {
-                    const on = isOn(now, a);
-                    const fromBase = isOn(baseHas, a);
-                    const changed = on !== fromBase;
-                    const blocked = !on && !fromBase && !a.perms.every((x) => givable.has(x));
-                    return (
-                      <li key={a.key} className="mp-perm-row" data-changed={changed || undefined}>
-                        <label className="mp-perm-toggle" title={a.hint}>
-                          <input type="checkbox" checked={on} disabled={!can || blocked} onChange={(ev) => toggle(a, ev.target.checked)} />
-                          <span className="mp-perm-text">
-                            <span>{a.label}</span>
-                            <small className="muted">{a.hint}</small>
-                            {changed && <small className={on ? 'mp-added' : 'mp-need'}>{on ? 'Added for this post' : 'Taken away for this post'}</small>}
-                            {blocked && can && <small className="muted">Only someone who has it can give it.</small>}
-                          </span>
-                        </label>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ))}
+          <div className="field">
+            <span className="label">Office permissions</span>
+            <MultiPick
+              label={`Office permissions for ${post.label.en}`}
+              value={areaValue}
+              onChange={setAreas}
+              options={areaOptions}
+              disabled={!can}
+              groupTags
+              placeholder="Search a permission to add…"
+              empty="No office permissions."
+            />
+            <span className="small muted">The office level gives its own set; add or remove here for this post only.</span>
           </div>
         </section>
 

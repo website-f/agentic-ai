@@ -27,6 +27,7 @@ import { SopHelp } from '../sop/SopHelp';
 import { IsoPackPanel, Procedures } from './IsoPack';
 import { Kpis } from '../kpis';
 import { takeScreenTab } from '../screenTarget';
+import { MultiPick } from '../MultiPick';
 
 /**
  * Quality and compliance (Fauzan, 5 Nov 2026). One requirements and evidence register for ISO 9001:2015 and the
@@ -1251,22 +1252,18 @@ function FoundationForm({
           <Named label="Main risk">
             <input className="input" aria-label="Main risk" value={risks} onChange={(e) => setRisks(e.target.value)} />
           </Named>
-          <Named label="Requirements">
-            <select
-              className="select"
-              multiple
-              aria-label="Requirements"
+          <div className="named">
+            <span className="named-label" data-no-export>
+              Requirements
+            </span>
+            <MultiPick
+              label="Requirements"
               value={reqIds}
-              onChange={(e) => setReqIds(Array.from(e.target.selectedOptions).map((o) => o.value))}
-              style={{ minHeight: 120 }}
-            >
-              {data.requirements.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </Named>
+              onChange={setReqIds}
+              placeholder="Search a requirement to add…"
+              options={data.requirements.map((r) => ({ value: r.id, label: r.label }))}
+            />
+          </div>
         </>
       )}
       {item && (

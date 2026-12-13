@@ -2,13 +2,15 @@ import { Help } from '../help';
 import { Named } from '../named';
 import { Fragment, useMemo, useState } from 'react';
 import { api } from '../api';
-import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
 import { chartPeopleByPost, useChartHolders } from './StaffPostsChart';
 import { useRouteTab } from '../App';
-import { PageHead } from '../kit';
-import { PostsEditor } from './PostsEditor';
+import { Empty, PageHead } from '../kit';
+import { PostsEditor, SamePerson, WaitingAsks } from './PostsEditor';
+import { SealCheckIcon } from '@phosphor-icons/react';
 import { RunByForm } from './Office';
+import { MultiPick } from '../MultiPick';
 
 /**
  * Staff posts (Fauzan, 28 Nov 2026: "Staff mapping so we can set what staff for what post. What it need to do. What
@@ -45,12 +47,35 @@ type StaffPostTab = (typeof STAFF_POST_TABS)[number];
  */
 export function StaffPosts() {
   const [tab, setTab] = useRouteTab<StaffPostTab>('posts', STAFF_POST_TABS);
+  // P194 (Fitri, 14 Dec 2026: "all approval things ... instead do a modal or offcanvas"): approvals open in a side panel.
+  const [approvals, setApprovals] = useState(false);
+  const [tick, setTick] = useState(0);
+  const posts = useLoad(() => api.orgPosts(), [tick]);
+  const waiting = posts.data?.asks.length ?? 0;
   return (
     <div className="page">
       <PageHead
         title="Staff posts"
         sub="The organisation: every post, who holds it and who it reports to. The org chart is drawn from here."
+        actions={
+          <button type="button" className="btn sp-appr-btn" onClick={() => setApprovals(true)} aria-haspopup="dialog">
+            <SealCheckIcon size={17} aria-hidden="true" />
+            Approvals
+            {waiting > 0 && (
+              <span className="sp-appr-count" aria-label={`${waiting} waiting`}>
+                {waiting}
+              </span>
+            )}
+          </button>
+        }
       />
+      {waiting > 0 && (
+        <button type="button" className="sp-appr-strip" onClick={() => setApprovals(true)}>
+          <SealCheckIcon size={18} aria-hidden="true" />
+          <span>{waiting === 1 ? '1 post change is waiting for approval.' : `${waiting} post changes are waiting for approval.`}</span>
+          <span className="sp-appr-open">Open</span>
+        </button>
+      )}
       <div className="tabbar" role="tablist" aria-label="Staff posts">
         <button role="tab" aria-selected={tab === 'posts'} onClick={() => setTab('posts')}>
           Posts and people
@@ -59,8 +84,44 @@ export function StaffPosts() {
           Job duties and access
         </button>
       </div>
-      {tab === 'posts' ? <PostsEditor /> : <JobDuties />}
+      {tab === 'posts' ? <PostsEditor key={tick} /> : <JobDuties key={tick} />}
+      {approvals && posts.data && (
+        <PostApprovals m={posts.data} onClose={() => setApprovals(false)} onChanged={() => setTick((n) => n + 1)} />
+      )}
     </div>
+  );
+}
+
+/** P194: every approval on Staff posts in one side panel: waiting changes, same-person sign-ins, who sets posts. */
+function PostApprovals({ m, onClose, onChanged }: { m: Map; onClose: () => void; onChanged: () => void }) {
+  const office = (api as { office?: boolean }).office === true;
+  const rules = m.whole || m.setters.canTune || m.setters.canNameAct;
+  const tabs = [
+    { id: 'waiting' as const, label: m.asks.length ? `Waiting (${m.asks.length})` : 'Waiting' },
+    ...(office ? [{ id: 'same' as const, label: 'Same person' }] : []),
+    ...(rules ? [{ id: 'rules' as const, label: 'Who sets posts' }] : []),
+  ];
+  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('waiting');
+  return (
+    <Drawer title="Approvals" sub="Post changes waiting for approval, and who may set and approve posts." onClose={onClose}>
+      <div className="sp-appr">
+        <div className="seg sp-appr-tabs" role="tablist" aria-label="Approvals">
+          {tabs.map((x) => (
+            <button key={x.id} role="tab" aria-selected={tab === x.id} aria-pressed={tab === x.id} onClick={() => setTab(x.id)}>
+              {x.label}
+            </button>
+          ))}
+        </div>
+        {tab === 'waiting' &&
+          (m.asks.length ? (
+            <WaitingAsks m={m} onChanged={onChanged} />
+          ) : (
+            <Empty title="Nothing is waiting.">Post changes that need an approval show here until they are approved or withdrawn.</Empty>
+          ))}
+        {tab === 'same' && <SamePerson onChanged={onChanged} />}
+        {tab === 'rules' && <Setters m={m} onDone={onChanged} />}
+      </div>
+    </Drawer>
   );
 }
 
@@ -130,7 +191,6 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
       </section>
       <Mine m={m} />
       {m.canSetPost && <SetPost m={m} onDone={reload} />}
-      {(m.whole || m.setters.canTune || m.setters.canNameAct) && <Setters m={m} onDone={reload} />}
       <section className="panel">
         <div className="panel-head">
           <h3>Post map</h3>
@@ -479,7 +539,6 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
   const [areaStates, setAreaStates] = useState<string[]>([]);
   const [reason, setReason] = useState('');
   const t = m.templates.find((x) => x.key === post);
-  const pickMany = (e: React.ChangeEvent<HTMLSelectElement>) => [...e.target.selectedOptions].map((o) => o.value);
   const person = m.people.find((p) => p.id === who);
   return (
     <section className="panel">
@@ -568,28 +627,28 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
           </Named>
         )}
         {t?.needs.includes('regionIds') && (
-          <label className="field">
+          <div className="field">
             <span>Regions covered</span>
-            <select className="input" multiple value={regionIds} onChange={(e) => setRegionIds(pickMany(e))}>
-              {m.regions.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </label>
+            <MultiPick
+              label="Regions covered"
+              value={regionIds}
+              onChange={setRegionIds}
+              placeholder="Search a region to add…"
+              options={m.regions.map((r) => ({ value: r.id, label: r.name }))}
+            />
+          </div>
         )}
         {t?.needs.includes('areaStates') && (
-          <label className="field">
+          <div className="field">
             <span>States the OM covers</span>
-            <select className="input" multiple value={areaStates} onChange={(e) => setAreaStates(pickMany(e))}>
-              {m.states.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
+            <MultiPick
+              label="States the OM covers"
+              value={areaStates}
+              onChange={setAreaStates}
+              placeholder="Search a state to add…"
+              options={m.states.map((s) => ({ value: s, label: s }))}
+            />
+          </div>
         )}
         <Named label="Reason">
           <input
@@ -1267,16 +1326,16 @@ function Setters({ m, onDone }: { m: Map; onDone: () => void }) {
             <label className="row" style={{ gap: 6 }}>
               <input type="checkbox" checked={second} onChange={(e) => setSecond(e.target.checked)} /> Posts that handle money need approval
             </label>
-            <label className="field">
+            <div className="field">
               <span>Other named staff</span>
-              <select className="input" multiple value={ids} onChange={(e) => setIds([...e.target.selectedOptions].map((o) => o.value))}>
-                {s.candidates.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {`${p.name} (${p.title})`}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <MultiPick
+                label="Other named staff"
+                value={ids}
+                onChange={setIds}
+                placeholder="Search a person to add…"
+                options={s.candidates.map((p) => ({ value: p.id, label: p.name, hint: p.title || undefined }))}
+              />
+            </div>
             <Named label="Reason">
               <input
                 className="input"

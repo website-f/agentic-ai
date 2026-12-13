@@ -7,6 +7,7 @@ import { DisciplineAppealBox } from './People';
 import { Card, Empty } from '../kit';
 import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import '../styles/hrx.css';
+import { MultiPick } from '../MultiPick';
 
 /**
  * HR Phase 3, slice 3E (Fauzan, 2 Nov 2026): each staff member's HR file. Misconduct with the right to be heard,
@@ -307,24 +308,18 @@ export function HrCasesPanel() {
                         </label>
                         {st.kind === 'inquiry_set' && (
                           <>
-                            <label className="field">
+                            <div className="field">
                               <span className="label">Inquiry panel</span>
-                              <select
-                                className="select"
-                                multiple
-                                aria-label="Inquiry panel"
+                              <MultiPick
+                                label="Inquiry panel"
                                 value={st.panelIds ? st.panelIds.split(',') : []}
-                                onChange={(e) => setSt({ ...st, panelIds: Array.from(e.target.selectedOptions, (o) => o.value).join(',') })}
-                              >
-                                {people
+                                onChange={(ids) => setSt({ ...st, panelIds: ids.join(',') })}
+                                placeholder="Search a person to add…"
+                                options={people
                                   .filter((p) => p.personId !== c.personId && p.personId !== c.complainantId)
-                                  .map((p) => (
-                                    <option key={p.personId} value={p.personId}>
-                                      {p.name}
-                                    </option>
-                                  ))}
-                              </select>
-                            </label>
+                                  .map((p) => ({ value: p.personId, label: p.name }))}
+                              />
+                            </div>
                             <label className="field">
                               <span className="label">Hearing day</span>
                               <input

@@ -14,6 +14,8 @@ import './styles/shell-full.css';
 import './styles/polish.css';
 // P185x: the whole-app spacing, type and alignment pass (one inner edge per card, sentence-case labels), last.
 import './styles/ux-p185.css';
+// P194: the phone sweep of every screen (approvals panel, full-screen side panels on a phone, roomy taps), last.
+import './styles/ux-p194.css';
 import { startMobile } from './mobile';
 
 declare const __DEMO__: boolean;

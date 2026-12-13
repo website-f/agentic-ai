@@ -13,6 +13,7 @@ import { RecordButton } from './RecordForm';
 import { ArrowsClockwiseIcon, BuildingsIcon, CalendarCheckIcon, CheckSquareIcon, GlobeIcon, SealCheckIcon, WarningIcon } from '@phosphor-icons/react';
 import { printPage } from '../native';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { MultiPick } from '../MultiPick';
 
 
 /**
@@ -1297,22 +1298,16 @@ function DomainForm({ data, domain, onDone }: { data: B; domain?: B['domains'][n
     <div className="ws-form">
       <ErrorNotice error={act.error} />
       <Text label="Domain name (like company.com.my)" value={f.name} onChange={set('name')} />
-      <label className="field">
+      <div className="field">
         <span>Companies (usually one)</span>
-        <select
-          className="select"
-          multiple
-          size={5}
+        <MultiPick
+          label="Companies"
           value={companyIds}
-          onChange={(e) => setCompanyIds(Array.from(e.target.selectedOptions).map((o) => o.value))}
-        >
-          {data.companies.map((c) => (
-            <option key={c.company.id} value={c.company.id}>
-              {c.company.name}
-            </option>
-          ))}
-        </select>
-      </label>
+          onChange={setCompanyIds}
+          placeholder="Search a company to add…"
+          options={data.companies.map((c) => ({ value: c.company.id, label: c.company.name }))}
+        />
+      </div>
       <label className="field">
         <span>Primary or secondary</span>
         <select className="select" value={f.primary} onChange={(e) => set('primary')(e.target.value)}>
