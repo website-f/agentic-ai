@@ -1574,6 +1574,8 @@ export class StaffPostsService {
       .filter((a) => approvesAll || a.createdById === me.id)
       .map((a) => {
         const target = byId.get(a.userId);
+        // P199c: an ask for an account closed since (e.g. merged into the person's other account on 13 Dec) cannot be set.
+        const closed = !target || accessClosed(target, today);
         const itAsk = byId.get(a.createdById)?.department === 'it';
         const mine = a.createdById === me.id;
         return {
@@ -1588,9 +1590,10 @@ export class StaffPostsService {
           createdAt: a.createdAt,
           mine,
           itAsk,
-          canApprove: !mine && (setsWholeChart(me) || (itAsk && tunesPostSetters(me))),
+          canApprove: !closed && !mine && (setsWholeChart(me) || (itAsk && tunesPostSetters(me))),
+          closed,
           /** P199: your own ask that no longer needs approval: set it now. */
-          canSetNow: mine && !(MONEY_POSTS.includes(a.post) && rule.moneyNeedsSecond) && !itAsksForPosts(me, rule),
+          canSetNow: !closed && mine && !(MONEY_POSTS.includes(a.post) && rule.moneyNeedsSecond) && !itAsksForPosts(me, rule),
           /** P199: someone changed this person's post after the ask; check before setting it. */
           changedSince: changes.some((c) => c.userId === a.userId && Date.parse(c.at) > Date.parse(a.createdAt)),
           /** P198: the change is already in place (approving it just closes it). */

@@ -15702,6 +15702,8 @@ const ROWS: Row[] = [
   // P198: Staff posts approvals (already in place, refuse, approve all)
   ['already in place', 'sudah berkuat kuasa', null],
   ['post changed since asked', 'jawatan berubah sejak diminta', null],
+  ['account closed', 'akaun ditutup', null],
+  ['This account is closed (merged into their other account), so it cannot be set. Withdraw it and set the person directly.', 'Akaun ini ditutup (digabungkan ke akaun lain orang itu), jadi ia tidak boleh ditetapkan. Tarik balik dan tetapkan orang itu terus.', null],
   ['Set now', 'Tetapkan sekarang', null],
   ['Set.', 'Ditetapkan.', null],
   ["Someone changed this person's post after you asked; check it is still right.", 'Seseorang menukar jawatan orang ini selepas anda meminta; semak ia masih betul.', null],

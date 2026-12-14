@@ -1074,7 +1074,8 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
         {m.asks.map((a) => (
           <li key={a.id} className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '8px 12px' }}>
             {a.already ? <Chip tone="ok">already in place</Chip> : <Chip tone="warn">waiting</Chip>}
-            {a.changedSince && !a.already && <Chip tone="info">post changed since asked</Chip>}
+            {a.changedSince && !a.already && !a.closed && <Chip tone="info">post changed since asked</Chip>}
+            {a.closed && <Chip tone="crit">account closed</Chip>}
             <span>
               <strong>{a.userName}</strong> to {a.postLabel}
               <span className="muted small">
@@ -1147,6 +1148,11 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
                 </button>
               )}
             </span>
+            {a.closed && (
+              <div className="sp-row-err muted small">
+                This account is closed (merged into their other account), so it cannot be set. Withdraw it and set the person directly.
+              </div>
+            )}
             {act.error && pressed === a.id && (
               <div className="sp-row-err">
                 <ErrorNotice error={act.error} />
