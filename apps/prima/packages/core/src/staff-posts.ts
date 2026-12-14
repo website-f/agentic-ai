@@ -1113,6 +1113,7 @@ export interface SecondPerson {
       createdAt: IsoDateTime;
       createdBy: string;
       createdById: Id;
+      input?: Record<string, unknown>;
     }[]
   >;
   /** P191: close a person's waiting asks once their post is set or cleared directly. */
@@ -1564,9 +1565,13 @@ export class StaffPostsService {
       canSetPost && this.second?.waitingPostAsks && (await this.second.installed())
         ? await this.second.waitingPostAsks().catch(() => [])
         : [];
+    const askCompanies = waiting.length
+      ? new Set((await companyList(this.store)).filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id)).map((c) => c.id))
+      : new Set<Id>();
     const asks = waiting
       .filter((a) => approvesAll || a.createdById === me.id)
       .map((a) => {
+        const target = byId.get(a.userId);
         const itAsk = byId.get(a.createdById)?.department === 'it';
         const mine = a.createdById === me.id;
         return {
@@ -1581,6 +1586,8 @@ export class StaffPostsService {
           mine,
           itAsk,
           canApprove: !mine && (setsWholeChart(me) || (itAsk && tunesPostSetters(me))),
+          /** P198: the change is already in place (approving it just closes it). */
+          already: !!target && this.holdsAlready(target, a.input ?? {}, askCompanies),
         };
       });
     const holds = (u: User, k: string) => u.leadership === k || u.heldPost === k;
@@ -1742,6 +1749,23 @@ export class StaffPostsService {
     };
   }
 
+  /** P198: does the person already hold what this ask sets (same post fields, title and companies)? */
+  private holdsAlready(target: User, input: Record<string, unknown>, companyIds: Set<Id>): boolean {
+    const t = SETTABLE_TEMPLATES.find((x) => x.key === input.post);
+    if (!t) return false;
+    try {
+      const detail = this.detailOf(t, input, companyIds);
+      const title = tidy(input.title) || t.label;
+      const after = officeFullAccess(target) ? ({ ...target, heldPost: t.key, title } as User) : withPost(target, t, detail, title);
+      const rec = (u: User) => u as unknown as Record<string, unknown>;
+      return [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds', 'heldPost'].every(
+        (f) => JSON.stringify(rec(after)[f] ?? null) === JSON.stringify(rec(target)[f] ?? null),
+      );
+    } catch {
+      return false;
+    }
+  }
+
   private detailOf(t: AccountTemplate, input: Record<string, unknown>, companyIds: Set<Id>): PostDetail {
     const d: PostDetail = {};
     const errors: string[] = [];
@@ -1809,6 +1833,21 @@ export class StaffPostsService {
       if (!ask) await this.supersede(user, String(input.userId ?? ''), `Post set directly by ${user.name}.`);
       return done;
     } catch (e) {
+      // P198 (Fitri, 14 Dec 2026: "when i click approve nothing happens"): an old ask whose change is already in place
+      // (the person already holds that post) is closed as done on approval instead of refusing it.
+      if (ask && (e as { alreadyHolds?: boolean }).alreadyHolds) {
+        const done = ask;
+        await this.store.transaction((tx) => this.second!.closeAsk(tx, user, done, 'done', 'Already in this post when approved.'));
+        return {
+          id: done.id,
+          post: String(input.post ?? ''),
+          already: true as const,
+          askId: done.id,
+          title: '',
+          endedGrants: 0,
+          headOf: [] as string[],
+        };
+      }
       if (!(e instanceof NeedsSecond)) throw e;
       const r = await this.second!.askPost(user, e.target, e.post, e.label, input, tidy(input.reason));
       return { id: r.id, post: e.post, pending: true as const, askId: r.id, title: e.label, endedGrants: 0, headOf: [] as string[] };
@@ -1978,7 +2017,10 @@ export class StaffPostsService {
       const same = [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds', 'heldPost'].every(
         (f) => JSON.stringify(rec(after)[f] ?? null) === JSON.stringify(rec(target)[f] ?? null),
       );
-      if (same) throw new BadRequest(`${target.name} already holds this post.`);
+      if (same) {
+        // P198: marked, so an approval of an ask already in place just closes it (see setPost).
+        throw Object.assign(new BadRequest(`${target.name} already holds this post.`), { alreadyHolds: true });
+      }
       if (
         hrAdminOnly(me, rule) &&
         rule.moneyNeedsSecond &&

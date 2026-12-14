@@ -6,7 +6,7 @@ import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useApp } from '../App';
 import { Card, Empty, Stat, Stats } from '../kit';
-import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad } from '../ui';
+import { Chip, Drawer, ErrorNotice, Loading, useAction, useLoad, useToast } from '../ui';
 import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 
 /**
@@ -953,18 +953,99 @@ function ItViewNote({ m }: { m: Map }) {
   );
 }
 
-/** P191: the post changes waiting for approval: approve, withdraw your own, or remind the approver by email. */
+/**
+ * P191: the post changes waiting for approval: approve, withdraw your own, or remind the approver by email.
+ * P198 (Fitri, 14 Dec 2026: "when i click approve nothing happens"): the refusal showed under 68 rows, out of sight. Now
+ * the message shows on the row pressed; a change already in place says so and Close just closes it; an approver can
+ * refuse one, close every change already in place at once, or approve all of them in one go (asked first).
+ */
 export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void }) {
   const act = useAction();
+  const toast = useToast();
   const inOffice = (api as { office?: boolean }).office === true;
   const [sent, setSent] = useState<Record<string, string>>({});
+  const [pressed, setPressed] = useState<string | null>(null);
+  const [bulk, setBulk] = useState<'already' | 'all' | null>(null);
+  const [run, setRun] = useState<{ done: number; of: number; failed: { name: string; why: string }[]; busy: boolean } | null>(null);
   const to = m.approvers[0];
+  const approvable = m.asks.filter((a) => a.canApprove);
+  const already = approvable.filter((a) => a.already);
+  const busy = act.busy || !!run?.busy;
+  const approve = (a: (typeof m.asks)[number]) =>
+    api.orgPostsAct('set', { userId: a.userId, post: a.post, askId: a.id, reason: `Approved: ${a.reason}`.slice(0, 300) });
+  const one = (a: (typeof m.asks)[number], fn: () => Promise<unknown>, ok: string) => {
+    setPressed(a.id);
+    void act.run(async () => {
+      await fn();
+      onChanged();
+    }, ok);
+  };
+  const runBulk = async (list: typeof m.asks) => {
+    setBulk(null);
+    const failed: { name: string; why: string }[] = [];
+    setRun({ done: 0, of: list.length, failed, busy: true });
+    for (let i = 0; i < list.length; i++) {
+      try {
+        await approve(list[i]);
+      } catch (e) {
+        failed.push({ name: list[i].userName, why: e instanceof Error ? e.message : String(e) });
+      }
+      setRun({ done: i + 1, of: list.length, failed: [...failed], busy: true });
+    }
+    setRun({ done: list.length, of: list.length, failed, busy: false });
+    toast(failed.length ? `${list.length - failed.length} done, ${failed.length} not done.` : `${list.length} done.`);
+    onChanged();
+  };
   return (
     <Card title="Waiting for approval" sub="Post changes that take effect once approved." flush>
+      {approvable.length > 1 && (
+        <div className="sp-bulk">
+          {bulk ? (
+            <>
+              <span>
+                {bulk === 'already'
+                  ? `Close the ${already.length} changes already in place?`
+                  : `Approve all ${approvable.length} changes? Each person's post is set as asked.`}
+              </span>
+              <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void runBulk(bulk === 'already' ? already : approvable)}>
+                Yes
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => setBulk(null)}>
+                No
+              </button>
+            </>
+          ) : (
+            <>
+              {already.length > 0 && (
+                <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setBulk('already')}>
+                  {`Close ${already.length} already in place`}
+                </button>
+              )}
+              <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => setBulk('all')}>
+                {`Approve all ${approvable.length}`}
+              </button>
+            </>
+          )}
+        </div>
+      )}
+      {run && (
+        <div className={`notice small sp-bulk-run${run.failed.length ? ' is-warn' : ''}`} role="status" aria-live="polite">
+          {run.busy ? `Working: ${run.done} of ${run.of}…` : `Finished: ${run.of - run.failed.length} of ${run.of} done.`}
+          {run.failed.length > 0 && (
+            <ul>
+              {run.failed.slice(0, 20).map((f, i) => (
+                <li key={i}>
+                  <strong>{f.name}</strong>: {f.why}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <ul className="list" style={{ margin: 0 }}>
         {m.asks.map((a) => (
           <li key={a.id} className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '8px 12px' }}>
-            <Chip tone="warn">waiting</Chip>
+            {a.already ? <Chip tone="ok">already in place</Chip> : <Chip tone="warn">waiting</Chip>}
             <span>
               <strong>{a.userName}</strong> to {a.postLabel}
               <span className="muted small">
@@ -978,29 +1059,33 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
                 <button
                   type="button"
                   className="btn btn-sm btn-primary"
-                  disabled={act.busy}
+                  disabled={busy}
+                  title={a.already ? 'This person already holds this post; closing marks the change done.' : undefined}
+                  onClick={() => one(a, () => approve(a), a.already ? 'Closed: already in this post.' : 'Approved and set.')}
+                >
+                  {a.already ? 'Close' : 'Approve'}
+                </button>
+              )}
+              {a.canApprove && !a.already && (
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  disabled={busy}
                   onClick={() =>
-                    void act.run(async () => {
-                      await api.orgPostsAct('set', {
-                        userId: a.userId,
-                        post: a.post,
-                        askId: a.id,
-                        reason: `Approved: ${a.reason}`.slice(0, 300),
-                      });
-                      onChanged();
-                    }, 'Approved and set.')
+                    one(a, () => api.integrityAct('post_ask.step', { id: a.id, action: 'refuse', note: 'Refused on Staff posts.' }), 'Refused.')
                   }
                 >
-                  Approve
+                  Refuse
                 </button>
               )}
               {a.mine && a.itAsk && inOffice && to && (
                 <button
                   type="button"
                   className="btn btn-sm"
-                  disabled={act.busy || !!sent[a.id]}
+                  disabled={busy || !!sent[a.id]}
                   onClick={() =>
                     void act.run(async () => {
+                      setPressed(a.id);
                       const r = await officeFetch<{ to_name: string }>('POST', '/api/prima/post-asks/remind', { ask_id: a.id });
                       setSent((s) => ({ ...s, [a.id]: r.to_name }));
                     })
@@ -1013,22 +1098,24 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
                 <button
                   type="button"
                   className="btn btn-sm"
-                  disabled={act.busy}
+                  disabled={busy}
                   onClick={() =>
-                    void act.run(async () => {
-                      await api.integrityAct('post_ask.step', { id: a.id, action: 'withdraw', note: 'Withdrawn on Staff posts.' });
-                      onChanged();
-                    }, 'Withdrawn.')
+                    one(a, () => api.integrityAct('post_ask.step', { id: a.id, action: 'withdraw', note: 'Withdrawn on Staff posts.' }), 'Withdrawn.')
                   }
                 >
                   Withdraw
                 </button>
               )}
             </span>
+            {act.error && pressed === a.id && (
+              <div className="sp-row-err">
+                <ErrorNotice error={act.error} />
+              </div>
+            )}
           </li>
         ))}
       </ul>
-      <ErrorNotice error={act.error} />
+      {act.error && !m.asks.some((a) => a.id === pressed) && <ErrorNotice error={act.error} />}
     </Card>
   );
 }

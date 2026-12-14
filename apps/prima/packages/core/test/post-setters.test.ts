@@ -33,6 +33,24 @@ describe('Who sets staff posts', () => {
     expect(set).toMatchObject({ post: 'admin_exec', pending: true });
   });
 
+  it('P198: approving an ask whose change is already in place closes it as done instead of refusing', async () => {
+    const { svc, store } = setup();
+    const it = await svc.user('u-it-mgr');
+    const act = await svc.user('u-audit');
+    const r = await svc.posts.setPost(it, { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic: new IT Lead' });
+    expect((await svc.posts.map(act)).asks.find((a) => a.id === r.askId)).toMatchObject({ canApprove: true, already: false });
+    await svc.posts.setPost(act, { userId: 'u-it-ex2', post: 'it_lead', askId: r.askId, reason: 'Synthetic: approved' });
+    // The same change asked again after it was made some other way: still waiting, already in place.
+    await store.update('integrityRecs', r.askId, { status: 'waiting', decided: null } as never);
+    expect((await svc.posts.map(act)).asks.find((a) => a.id === r.askId)).toMatchObject({ already: true });
+    const done = await svc.posts.setPost(act, { userId: 'u-it-ex2', post: 'it_lead', askId: r.askId, reason: 'Synthetic: approved' });
+    expect(done).toMatchObject({ already: true, askId: r.askId });
+    expect(await store.get('integrityRecs', r.askId)).toMatchObject({ status: 'done' });
+    expect((await svc.posts.map(act)).asks.some((a) => a.id === r.askId)).toBe(false);
+    // A direct set (no ask) of a post already held is still refused.
+    await expect(svc.posts.setPost(act, { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic: again' })).rejects.toThrow(/already holds/);
+  });
+
   it('when the ACT Director turns the approval on, a money post waits and the asker may withdraw it', async () => {
     const { svc, store } = setup();
     await svc.posts.tuneSetters(await svc.user('u-audit'), {

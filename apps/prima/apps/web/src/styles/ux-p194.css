@@ -200,3 +200,35 @@
   align-items: center;
   gap: 6px;
 }
+
+/* P198: Staff posts approvals: bulk bar, progress, the refusal on the row pressed. */
+.sp-bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.08));
+}
+.sp-bulk > span {
+  flex: 1 1 220px;
+  font-weight: 500;
+}
+.sp-bulk-run {
+  margin: 8px 12px;
+}
+.sp-bulk-run ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  max-height: 180px;
+  overflow: auto;
+}
+.sp-row-err {
+  flex-basis: 100%;
+}
+@media (max-width: 700px) {
+  .sp-bulk .btn {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+}
