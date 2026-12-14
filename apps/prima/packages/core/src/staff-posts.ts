@@ -1577,11 +1577,12 @@ export class StaffPostsService {
         return {
           id: a.id,
           userId: a.userId,
-          userName: a.userName,
+          // P198: today's names (the ask keeps the name as it was when asked; names were tidied on 14 Dec 2026).
+          userName: target?.name ?? a.userName,
           post: a.post,
           postLabel: a.postLabel,
           reason: a.reason,
-          createdBy: a.createdBy,
+          createdBy: byId.get(a.createdById)?.name ?? a.createdBy,
           createdAt: a.createdAt,
           mine,
           itAsk,
