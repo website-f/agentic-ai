@@ -51,6 +51,31 @@ describe('Who sets staff posts', () => {
     await expect(svc.posts.setPost(act, { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic: again' })).rejects.toThrow(/already holds/);
   });
 
+  it('P199: the CoS needs no approval (upstream); her ask from when the approval was on is set by her now', async () => {
+    const { svc, store } = setup();
+    const act = await svc.user('u-audit');
+    const cos = await svc.user('u-cos');
+    await svc.posts.tuneSetters(act, { hrAdmin: true, itTeam: true, moneyNeedsSecond: true, reason: 'Synthetic: on' });
+    const company = (await store.list('companies')).find((c) => !['pwvsb', 'merdeka', 'goodwill', 'sasateam', 'pgl'].includes(c.id))!;
+    const ask = await svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', companyId: company.id, reason: 'Synthetic' });
+    expect(ask).toMatchObject({ pending: true });
+    const askId = (ask as { askId: string }).askId;
+    // While the approval is on, her own ask is not hers to set.
+    expect((await svc.posts.map(cos)).asks.find((a) => a.id === askId)).toMatchObject({ mine: true, canSetNow: false, canApprove: false });
+    await expect(svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', askId, reason: 'Synthetic: now' })).rejects.toThrow(
+      /still needs approval/,
+    );
+    await svc.posts.tuneSetters(act, { hrAdmin: true, itTeam: true, moneyNeedsSecond: false, reason: 'Synthetic: off' });
+    expect((await svc.posts.map(cos)).asks.find((a) => a.id === askId)).toMatchObject({ canSetNow: true, changedSince: false });
+    const done = await svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', askId, reason: 'Synthetic: set now' });
+    expect(done).toMatchObject({ post: 'admin_exec' });
+    expect((await store.get('users', 'u-it-ex3'))!.companyIds ?? (await store.get('users', 'u-it-ex3'))!.companyId).toBeTruthy();
+    expect(await store.get('integrityRecs', askId)).toMatchObject({ status: 'done' });
+    // A direct set by the CoS goes straight through (no ask).
+    const direct = await svc.posts.setPost(cos, { userId: 'u-it-ex2', post: 'admin_exec', companyId: company.id, reason: 'Synthetic' });
+    expect(direct).not.toHaveProperty('pending');
+  });
+
   it('when the ACT Director turns the approval on, a money post waits and the asker may withdraw it', async () => {
     const { svc, store } = setup();
     await svc.posts.tuneSetters(await svc.user('u-audit'), {

@@ -914,6 +914,13 @@ export class IntegrityService {
     return r;
   }
 
+  /** P199: the person's own ask still waiting (they set it themselves once no approval is needed). */
+  async ownAsk(user: User, askId: Id): Promise<PostAskRec | null> {
+    if (!(await this.installed())) return null;
+    const r = (await this.store.get('integrityRecs', askId)) as PostAskRec | undefined;
+    return r && r.kind === 'post_ask' && r.status === 'waiting' && r.createdById === user.id ? r : null;
+  }
+
   /** P191: the post changes waiting for approval, for the Staff posts screen. */
   async waitingPostAsks(): Promise<PostAskRec[]> {
     return (await this.recs()).filter((r): r is PostAskRec => r.kind === 'post_ask' && r.status === 'waiting');

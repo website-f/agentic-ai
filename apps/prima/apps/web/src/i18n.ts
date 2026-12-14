@@ -15701,6 +15701,11 @@ const ROWS: Row[] = [
   ['Nobody by that name uploaded in this period.', 'Tiada sesiapa dengan nama itu memuat naik dalam tempoh ini.', null],
   // P198: Staff posts approvals (already in place, refuse, approve all)
   ['already in place', 'sudah berkuat kuasa', null],
+  ['post changed since asked', 'jawatan berubah sejak diminta', null],
+  ['Set now', 'Tetapkan sekarang', null],
+  ['Set.', 'Ditetapkan.', null],
+  ["Someone changed this person's post after you asked; check it is still right.", 'Seseorang menukar jawatan orang ini selepas anda meminta; semak ia masih betul.', null],
+  ['You do not need approval for these: your post changes take effect at once. They were asked before 9 Dec, when money posts needed a second person. Set them now, or withdraw any that are no longer right.', 'Anda tidak perlu kelulusan untuk ini: perubahan jawatan anda berkuat kuasa serta-merta. Ia diminta sebelum 9 Dis, ketika jawatan berkaitan wang memerlukan orang kedua. Tetapkan sekarang, atau tarik balik mana-mana yang tidak lagi betul.', null],
   ['Closed: already in this post.', 'Ditutup: sudah memegang jawatan ini.', null],
   ['This person already holds this post; closing marks the change done.', 'Orang ini sudah memegang jawatan ini; menutupnya menandakan perubahan selesai.', null],
   // P177b: the ? card, empty record lists, the workflow guide's step places, Home's next steps, hostel residents import
@@ -29779,6 +29784,8 @@ const PATTERNS: Pat[] = [
   [/^([\d,]+) pages$/, (m) => `${m[1]} halaman`],
   [/^Close (\d+) already in place$/, (m) => `Tutup ${m[1]} yang sudah berkuat kuasa`],
   [/^Approve all (\d+)$/, (m) => `Luluskan semua ${m[1]}`],
+  [/^Set all (\d+) now$/, (m) => `Tetapkan semua ${m[1]} sekarang`],
+  [/^Set your (\d+) changes now\? Each person's post is set as you asked\.$/, (m) => `Tetapkan ${m[1]} perubahan anda sekarang? Jawatan setiap orang ditetapkan seperti yang anda minta.`],
   [/^Close the (\d+) changes already in place\?$/, (m) => `Tutup ${m[1]} perubahan yang sudah berkuat kuasa?`],
   [/^Approve all (\d+) changes\? Each person's post is set as asked\.$/, (m) => `Luluskan semua ${m[1]} perubahan? Jawatan setiap orang ditetapkan seperti yang diminta.`],
   [/^Working: (\d+) of (\d+)…$/, (m) => `Sedang dibuat: ${m[1]} daripada ${m[2]}…`],

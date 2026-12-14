@@ -1101,6 +1101,8 @@ export interface SecondPerson {
   askPost(user: User, target: User, post: string, postLabel: string, input: Record<string, unknown>, reason: string): Promise<{ id: Id }>;
   askFor(user: User, askId: Id, targetId: Id, post: string): Promise<{ id: Id; input: Record<string, unknown>; createdById?: Id }>;
   closeAsk(tx: Store, user: User, r: { id: Id; input: Record<string, unknown> }, status: 'done', note: string): Promise<void>;
+  /** P199: the person's own ask still waiting (to set it now once no approval is needed). */
+  ownAsk?(user: User, askId: Id): Promise<{ id: Id; userId: Id; post: string; reason: string; input: Record<string, unknown> } | null>;
   /** P191: the post changes still waiting for approval. */
   waitingPostAsks?(): Promise<
     {
@@ -1587,6 +1589,10 @@ export class StaffPostsService {
           mine,
           itAsk,
           canApprove: !mine && (setsWholeChart(me) || (itAsk && tunesPostSetters(me))),
+          /** P199: your own ask that no longer needs approval: set it now. */
+          canSetNow: mine && !(MONEY_POSTS.includes(a.post) && rule.moneyNeedsSecond) && !itAsksForPosts(me, rule),
+          /** P199: someone changed this person's post after the ask; check before setting it. */
+          changedSince: changes.some((c) => c.userId === a.userId && Date.parse(c.at) > Date.parse(a.createdAt)),
           /** P198: the change is already in place (approving it just closes it). */
           already: !!target && this.holdsAlready(target, a.input ?? {}, askCompanies),
         };
@@ -1809,6 +1815,28 @@ export class StaffPostsService {
     // While the ACT Director keeps the money-post approval off (Fauzan, 9 Dec 2026), money posts are set at once too.
     // P189: the IT team's every post change waits for the ACT Director; an approval (askId) always goes through the ask.
     const rule0 = await postSetters(this.store);
+    // P199 (Fitri, 14 Dec 2026: "chief of staff pn zuhana dont need any approval, straight away can add ... refer the
+    // original prima logic"): upstream sets a post at once unless the ACT Director's money-post approval is on (off since
+    // 9 Dec). Asks made before that switch still wait; the person who asked sets their own ask now, as a direct change.
+    const needsNow = (post: string) => (MONEY_POSTS.includes(post) && rule0.moneyNeedsSecond) || itAsksForPosts(user, rule0);
+    if (input.askId && this.second?.ownAsk && (await this.second.installed())) {
+      const own = await this.second.ownAsk(user, String(input.askId).slice(0, 160));
+      if (own) {
+        if (needsNow(own.post)) throw new BadRequest('This change still needs approval by another person.');
+        const direct = { ...own.input, userId: own.userId, post: own.post, reason: tidy(input.reason) || own.reason };
+        const close = (note: string) => this.store.transaction((tx) => this.second!.closeAsk(tx, user, own, 'done', note));
+        try {
+          const done = await this.setPostNow(user, direct, false, null);
+          await close('Set by the person who asked; no approval is needed now.');
+          await this.supersede(user, own.userId, `Post set directly by ${user.name}.`);
+          return done;
+        } catch (e) {
+          if (!(e as { alreadyHolds?: boolean }).alreadyHolds) throw e;
+          await close('Already in this post.');
+          return { id: own.id, post: own.post, already: true as const, askId: own.id, title: '', endedGrants: 0, headOf: [] as string[] };
+        }
+      }
+    }
     const gated =
       !!this.second &&
       ((MONEY_POSTS.includes(String(input.post ?? '')) && rule0.moneyNeedsSecond) || itAsksForPosts(user, rule0) || !!input.askId) &&

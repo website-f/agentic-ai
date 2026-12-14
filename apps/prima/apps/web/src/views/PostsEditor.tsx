@@ -965,11 +965,15 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
   const inOffice = (api as { office?: boolean }).office === true;
   const [sent, setSent] = useState<Record<string, string>>({});
   const [pressed, setPressed] = useState<string | null>(null);
-  const [bulk, setBulk] = useState<'already' | 'all' | null>(null);
+  const [bulk, setBulk] = useState<'already' | 'all' | 'mine' | null>(null);
   const [run, setRun] = useState<{ done: number; of: number; failed: { name: string; why: string }[]; busy: boolean } | null>(null);
   const to = m.approvers[0];
   const approvable = m.asks.filter((a) => a.canApprove);
   const already = approvable.filter((a) => a.already);
+  // P199 (Fitri, 14 Dec 2026): the CoS needs no approval (upstream); her own asks from before 9 Dec are set by her now,
+  // except those where someone changed the person's post after she asked (she checks those one by one).
+  const ownNow = m.asks.filter((a) => a.canSetNow);
+  const mineNow = ownNow.filter((a) => !a.changedSince);
   const busy = act.busy || !!run?.busy;
   const approve = (a: (typeof m.asks)[number]) =>
     api.orgPostsAct('set', { userId: a.userId, post: a.post, askId: a.id, reason: `Approved: ${a.reason}`.slice(0, 300) });
@@ -980,13 +984,15 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
       onChanged();
     }, ok);
   };
-  const runBulk = async (list: typeof m.asks) => {
+  const setNow = (a: (typeof m.asks)[number]) =>
+    api.orgPostsAct('set', { userId: a.userId, post: a.post, askId: a.id, reason: a.reason.slice(0, 300) });
+  const runBulk = async (list: typeof m.asks, fn: (a: (typeof m.asks)[number]) => Promise<unknown> = approve) => {
     setBulk(null);
     const failed: { name: string; why: string }[] = [];
     setRun({ done: 0, of: list.length, failed, busy: true });
     for (let i = 0; i < list.length; i++) {
       try {
-        await approve(list[i]);
+        await fn(list[i]);
       } catch (e) {
         failed.push({ name: list[i].userName, why: e instanceof Error ? e.message : String(e) });
       }
@@ -998,16 +1004,31 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
   };
   return (
     <Card title="Waiting for approval" sub="Post changes that take effect once approved." flush>
-      {approvable.length > 1 && (
+      {ownNow.length > 0 && (
+        <div className="notice small sp-bulk-run" role="note">
+          You do not need approval for these: your post changes take effect at once. They were asked before 9 Dec, when money
+          posts needed a second person. Set them now, or withdraw any that are no longer right.
+        </div>
+      )}
+      {(approvable.length > 1 || mineNow.length > 1) && (
         <div className="sp-bulk">
           {bulk ? (
             <>
               <span>
                 {bulk === 'already'
                   ? `Close the ${already.length} changes already in place?`
-                  : `Approve all ${approvable.length} changes? Each person's post is set as asked.`}
+                  : bulk === 'mine'
+                    ? `Set your ${mineNow.length} changes now? Each person's post is set as you asked.`
+                    : `Approve all ${approvable.length} changes? Each person's post is set as asked.`}
               </span>
-              <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void runBulk(bulk === 'already' ? already : approvable)}>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                disabled={busy}
+                onClick={() =>
+                  void (bulk === 'mine' ? runBulk(mineNow, setNow) : runBulk(bulk === 'already' ? already : approvable))
+                }
+              >
                 Yes
               </button>
               <button type="button" className="btn btn-sm" onClick={() => setBulk(null)}>
@@ -1016,14 +1037,21 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
             </>
           ) : (
             <>
+              {mineNow.length > 1 && (
+                <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => setBulk('mine')}>
+                  {`Set all ${mineNow.length} now`}
+                </button>
+              )}
               {already.length > 0 && (
                 <button type="button" className="btn btn-sm" disabled={busy} onClick={() => setBulk('already')}>
                   {`Close ${already.length} already in place`}
                 </button>
               )}
-              <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => setBulk('all')}>
-                {`Approve all ${approvable.length}`}
-              </button>
+              {approvable.length > 1 && (
+                <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => setBulk('all')}>
+                  {`Approve all ${approvable.length}`}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -1046,6 +1074,7 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
         {m.asks.map((a) => (
           <li key={a.id} className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center', padding: '8px 12px' }}>
             {a.already ? <Chip tone="ok">already in place</Chip> : <Chip tone="warn">waiting</Chip>}
+            {a.changedSince && !a.already && <Chip tone="info">post changed since asked</Chip>}
             <span>
               <strong>{a.userName}</strong> to {a.postLabel}
               <span className="muted small">
@@ -1092,6 +1121,17 @@ export function WaitingAsks({ m, onChanged }: { m: Map; onChanged: () => void })
                   }
                 >
                   {sent[a.id] ? `Reminder sent to ${sent[a.id]}` : `Remind ${to.name.split(' ')[0]} by email`}
+                </button>
+              )}
+              {a.canSetNow && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  disabled={busy}
+                  title={a.changedSince ? "Someone changed this person's post after you asked; check it is still right." : undefined}
+                  onClick={() => one(a, () => setNow(a), a.already ? 'Closed: already in this post.' : 'Set.')}
+                >
+                  {a.already ? 'Close' : 'Set now'}
                 </button>
               )}
               {a.mine && (
