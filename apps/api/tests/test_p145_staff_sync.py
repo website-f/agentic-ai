@@ -260,7 +260,7 @@ async def test_plan_then_apply_then_nothing_more(client):
         am = await db.get(Membership, (ws, aina.id))
         assert am.role == "staff" and am.branch_id == ids["acme"]
         assert aina.must_change_password  # pending
-        assert aina.name == "Nur Aina Binti Ali" and am.work_email == f"admin@{COMPANY}"
+        assert aina.name == "Nur Aina binti Ali" and am.work_email == f"admin@{COMPANY}"
         owner = await db.get(Membership, (ws, ids["owner"]))
         assert owner.role == "owner" and owner.user.email == OWNER_EMAIL
         assert owner.branch_id is None

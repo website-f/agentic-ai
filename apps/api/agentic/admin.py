@@ -11,6 +11,7 @@
     docker compose exec api python -m agentic.admin rotate-master-key --from-dev
     docker compose exec api python -m agentic.admin memory-backfill [--days 90]
     docker compose exec api python -m agentic.admin pages-backfill [--apply]
+    docker compose exec api python -m agentic.admin names-format [--apply]
     docker compose exec api python -m agentic.admin custom-posts-to-prima [--apply] [--actor ID]
 
 custom-posts-to-prima (P181c) moves the posts added on Staff posts that the office kept itself
@@ -27,6 +28,9 @@ account. Only the top record's own person is linked to it: found by its Microsof
 or named with --top. Without --apply it changes nothing and prints what it would do, one line per
 person. Each change is audited ("prima.relink"); a hidden auditor is never linked (it opens Prima
 as its own account), and a developer who chose to open Prima as the top record keeps that choice.
+
+names-format (P197) puts every person's name in one format (Mohd Fitri bin Mansor: core/names.py),
+the names saved before the format was kept on every save. Dry run by default.
 
 pages-backfill (P196) counts the pages of the Word files read before Word page counts were kept
 (documents/pagecount.py), for the Library analytics' page counts. Dry run by default.
@@ -363,6 +367,24 @@ async def memory_backfill(days: int) -> None:
     print(f"{made} task episode(s) written, {pages} entity page(s) written or updated.")
 
 
+async def names_format(apply: bool) -> None:
+    """P197: every person's name in one format (core/names.py); saving runs User's validator."""
+    from .core.names import person_name
+
+    async with SessionLocal() as db:
+        users = (await db.scalars(select(User).order_by(User.created_at))).all()
+        changed = [(u, u.name, person_name(u.name)) for u in users]
+        changed = [(u, old, new) for u, old, new in changed if new and new != old]
+        for _u, old, new in changed[:40]:
+            print(f"- {old!r} -> {new!r}")
+        if apply:
+            for u, _old, new in changed:
+                u.name = new
+            await db.commit()
+    print(f"{len(changed)} of {len(users)} name(s) {'formatted' if apply else 'to format'}.")
+    print("Done." if apply else "Dry run: nothing was changed. Run again with --apply.")
+
+
 async def pages_backfill(apply: bool) -> None:
     """P196: the pages of Word files read before the reader kept them (files.pages = 0)."""
     from .documents import storage
@@ -621,6 +643,8 @@ def main() -> None:
     st.add_argument("--fail", action="store_true", help="mark them failed so they can be retried")
     mb = sub.add_parser("memory-backfill")
     mb.add_argument("--days", type=int, default=90, help="tasks finished in the last N days")
+    nf = sub.add_parser("names-format")
+    nf.add_argument("--apply", action="store_true", help="save the names (default: dry run)")
     pb = sub.add_parser("pages-backfill")
     pb.add_argument("--apply", action="store_true", help="save the counts (default: dry run)")
     cp = sub.add_parser("custom-posts-to-prima")
@@ -653,6 +677,8 @@ def main() -> None:
                 await prima_relink(a.workspace, a.apply, a.top)
             elif a.cmd == "memory-backfill":
                 await memory_backfill(a.days)
+            elif a.cmd == "names-format":
+                await names_format(a.apply)
             elif a.cmd == "pages-backfill":
                 await pages_backfill(a.apply)
             elif a.cmd == "custom-posts-to-prima":

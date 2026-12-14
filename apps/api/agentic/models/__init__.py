@@ -26,7 +26,7 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, TSVECTOR
-from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship
+from sqlalchemy.orm import Mapped, deferred, mapped_column, relationship, validates
 
 from ..core.db import Base, Timestamps
 from ..core.ids import new_id
@@ -47,6 +47,14 @@ class Workspace(Timestamps, Base):
 
 class User(Timestamps, Base):
     __tablename__ = "users"
+
+    @validates("name")
+    def _name_format(self, _key: str, value: str) -> str:
+        """P197: a person's name in one format (Mohd Fitri bin Mansor), however it arrives:
+        sign-up, Microsoft sign-in, the Prima mirror, an import or an edit (core/names.py)."""
+        from ..core.names import person_name
+
+        return person_name(value) or value
 
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("us"))
     email: Mapped[str] = mapped_column(String(254), unique=True)  # stored lowercased
