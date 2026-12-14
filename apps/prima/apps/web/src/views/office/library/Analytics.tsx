@@ -15,9 +15,24 @@
  * counted. Days are the company's own (Malaysia time), weeks start on Monday.
  *
  * Two places: the Library's "Analytics" tab (#library/analytics) and its own screen in the menu (#libanalytics).
+ *
+ * P196 (Fitri, 14 Dec 2026: "not just the file uploaded but the page that file uploaded, the page count ... and make sure
+ * we can know that person's analytics, library uploads as well"): every count shows its pages too (a PDF's pages, a Word
+ * file's saved page count, a PowerPoint's slides, an Excel file's sheets, one for a picture); a "By person" list holds
+ * everyone who uploaded in the period (sortable by files, pages or size), and choosing a person opens their own panel:
+ * the period's and all-time files, pages and size, first and last upload, and the days they uploaded.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { ArrowDownIcon, ArrowUpIcon, ChartBarIcon, FolderIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChartBarIcon,
+  FileTextIcon,
+  FolderIcon,
+  UploadSimpleIcon,
+  UsersIcon,
+  XIcon,
+} from '@phosphor-icons/react';
 import { useApp } from '../../../App';
 import { Avatar, Card, Empty, PageHead, Search, Stat, Stats } from '../../../kit';
 import { SearchSelect, type SelectOption } from '../../../SearchSelect';
@@ -31,7 +46,9 @@ import {
   type AnalyticsSort,
   type FileTypeKey,
   type LibraryAnalytics as Data,
+  type PersonSummary,
   type PlaceStat,
+  type UploaderStat,
   type UploadRow,
 } from '../../../api/office-library-analytics';
 import { FileGlyph } from './browse-common';
@@ -66,6 +83,7 @@ const COLUMNS: { id: AnalyticsSort; label: string; num?: boolean }[] = [
   { id: 'folder', label: 'Where' },
   { id: 'uploader', label: 'Uploaded by' },
   { id: 'size', label: 'Size', num: true },
+  { id: 'pages', label: 'Pages', num: true },
   { id: 'type', label: 'Type' },
   { id: 'uploaded_at', label: 'Uploaded' },
 ];
@@ -74,10 +92,32 @@ const REMOVED = 'Removed person';
 const WHOLE_GROUP = 'Whole group';
 
 /** A local day (YYYY-MM-DD, already the company's own day) as "9 Dec 2026". */
-const fmtDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const fmtDay = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 const fmtWhen = (iso: string, tz: string) =>
-  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz });
+  new Date(iso).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: tz,
+  });
 const nf = (n: number) => n.toLocaleString('en-MY');
+/** "1 page", "1,204 pages" (P196). */
+const pagesLine = (n: number) => (n === 1 ? '1 page' : `${nf(n)} pages`);
+
+/** Pages and size under a count: "12 pages · 3.4 MB" (each part its own text, so each is translated). */
+function PagesSize({ pages, size }: { pages: number; size: number }) {
+  return (
+    <span className="lan-ps">
+      <span>{pagesLine(pages)}</span>
+      <span aria-hidden="true"> · </span>
+      <span>{fileSize(size)}</span>
+    </span>
+  );
+}
 
 /** Where a file sits: its company and unit (or the whole group). */
 function placeName(p: Pick<PlaceStat, 'branch_name' | 'department_name' | 'branch_id'>): string {
@@ -197,7 +237,11 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
   const placeOptions: SelectOption[] = useMemo(() => {
     const out: SelectOption[] = [{ value: '', label: 'Every place' }];
     for (const p of places.data ?? [])
-      out.push({ value: p.kind === 'unit' ? `${p.branch_id}|${p.department_id ?? ''}` : `${p.branch_id}|`, label: p.label, group: p.kind === 'unit' ? 'Library units' : 'Companies' });
+      out.push({
+        value: p.kind === 'unit' ? `${p.branch_id}|${p.department_id ?? ''}` : `${p.branch_id}|`,
+        label: p.label,
+        group: p.kind === 'unit' ? 'Library units' : 'Companies',
+      });
     out.push({ value: 'none|', label: 'Whole group (no company)', group: 'Companies' });
     // A place picked from the "By place" card that the list above does not hold (a company with no unit, say).
     if (place && !out.some((o) => o.value === place)) {
@@ -234,15 +278,41 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
       {head}
       {d && (
         <p className="lan-scope muted">
-          {d.whole ? 'You see uploads across the whole Library.' : 'You see uploads in the files you may open: your own, and the Library of your company and units.'}
+          {d.whole
+            ? 'You see uploads across the whole Library.'
+            : 'You see uploads in the files you may open: your own, and the Library of your company and units.'}
         </p>
       )}
 
       <Stats>
-        <Stat label="Uploaded today" value={cards ? nf(cards.today.files) : '…'} note={cards ? fileSize(cards.today.size) : undefined} icon={<UploadSimpleIcon />} onClick={() => pickPeriod('today')} />
-        <Stat label="This week" value={cards ? nf(cards.week.files) : '…'} note={cards ? fileSize(cards.week.size) : undefined} icon={<UploadSimpleIcon />} onClick={() => pickPeriod('week')} />
-        <Stat label="This month" value={cards ? nf(cards.month.files) : '…'} note={cards ? fileSize(cards.month.size) : undefined} icon={<UploadSimpleIcon />} onClick={() => pickPeriod('month')} />
-        <Stat label="People who uploaded" value={cards ? nf(cards.period.people) : '…'} note={<PeriodLabel d={d} />} icon={<ChartBarIcon />} />
+        <Stat
+          label="Uploaded today"
+          value={cards ? nf(cards.today.files) : '…'}
+          note={cards ? <PagesSize {...cards.today} /> : undefined}
+          icon={<UploadSimpleIcon />}
+          onClick={() => pickPeriod('today')}
+        />
+        <Stat
+          label="This week"
+          value={cards ? nf(cards.week.files) : '…'}
+          note={cards ? <PagesSize {...cards.week} /> : undefined}
+          icon={<UploadSimpleIcon />}
+          onClick={() => pickPeriod('week')}
+        />
+        <Stat
+          label="This month"
+          value={cards ? nf(cards.month.files) : '…'}
+          note={cards ? <PagesSize {...cards.month} /> : undefined}
+          icon={<UploadSimpleIcon />}
+          onClick={() => pickPeriod('month')}
+        />
+        <Stat label="Pages uploaded" value={cards ? nf(cards.period.pages) : '…'} note={<PeriodLabel d={d} />} icon={<FileTextIcon />} />
+        <Stat
+          label="People who uploaded"
+          value={cards ? nf(cards.period.people) : '…'}
+          note={<PeriodLabel d={d} />}
+          icon={<ChartBarIcon />}
+        />
       </Stats>
 
       <div className="lan-bar">
@@ -266,15 +336,40 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
           </div>
         )}
       </div>
-      {period === 'custom' && !customReady && <p className="lan-hint muted">Pick a start and an end date (the end on or after the start).</p>}
+      {period === 'custom' && !customReady && (
+        <p className="lan-hint muted">Pick a start and an end date (the end on or after the start).</p>
+      )}
 
       <div className="lan-filters">
         <div className="lan-search">
           <Search value={text} onChange={setText} placeholder="Search a file or uploader name" />
         </div>
-        <SearchSelect className="lan-pick" value={uploader} onChange={setUploader} options={peopleOptions} aria-label="Uploaded by" searchable placeholder="Everyone" />
-        <SearchSelect className="lan-pick" value={place} onChange={setPlace} options={placeOptions} aria-label="Place" searchable placeholder="Every place" />
-        <SearchSelect className="lan-pick" value={type} onChange={(v) => setType(v as FileTypeKey | '')} options={typeOptions} aria-label="File type" placeholder="All types" />
+        <SearchSelect
+          className="lan-pick"
+          value={uploader}
+          onChange={setUploader}
+          options={peopleOptions}
+          aria-label="Uploaded by"
+          searchable
+          placeholder="Everyone"
+        />
+        <SearchSelect
+          className="lan-pick"
+          value={place}
+          onChange={setPlace}
+          options={placeOptions}
+          aria-label="Place"
+          searchable
+          placeholder="Every place"
+        />
+        <SearchSelect
+          className="lan-pick"
+          value={type}
+          onChange={(v) => setType(v as FileTypeKey | '')}
+          options={typeOptions}
+          aria-label="File type"
+          placeholder="All types"
+        />
         {filtered && (
           <button type="button" className="btn btn-ghost lan-clear" onClick={clear}>
             <XIcon size={14} aria-hidden="true" /> Clear filters
@@ -293,9 +388,12 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
       )}
 
       {!d ? (
-        customReady ? <Loading what="the Library's uploads" /> : null
+        customReady ? (
+          <Loading what="the Library's uploads" />
+        ) : null
       ) : (
         <>
+          {d.person && <PersonPanel p={d.person} tz={tz} d={d} onClose={() => setUploader('')} />}
           <div className="lan-grid">
             <Card title="Uploads per day" sub={d.period.days > 62 ? 'By week, for a long period.' : undefined}>
               <DayBars d={d} />
@@ -320,7 +418,9 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
                           </span>
                           <span className="lan-top-n">
                             <strong className="num">{nf(t.files)}</strong>
-                            <span className="muted">{fileSize(t.size)}</span>
+                            <span className="muted">
+                              <PagesSize pages={t.pages} size={t.size} />
+                            </span>
                           </span>
                         </button>
                       </li>
@@ -336,7 +436,13 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
           <div className="lan-grid lan-grid-3">
             <Card title="By place" sub="Companies and Library units.">
               <Breakdown
-                rows={d.places.map((p) => ({ key: placeValue(p.branch_id, p.department_id), label: placeName(p), files: p.files, size: p.size }))}
+                rows={d.places.map((p) => ({
+                  key: placeValue(p.branch_id, p.department_id),
+                  label: placeName(p),
+                  files: p.files,
+                  size: p.size,
+                  pages: p.pages,
+                }))}
                 picked={place}
                 onPick={(k) => setPlace(place === k ? '' : k)}
                 none="No uploads in any place in this period."
@@ -345,7 +451,13 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
             </Card>
             <Card title="By file type">
               <Breakdown
-                rows={d.types.map((t) => ({ key: t.type, label: TYPE_LABEL[t.type] ?? t.type, files: t.files, size: t.size }))}
+                rows={d.types.map((t) => ({
+                  key: t.type,
+                  label: TYPE_LABEL[t.type] ?? t.type,
+                  files: t.files,
+                  size: t.size,
+                  pages: t.pages,
+                }))}
                 picked={type}
                 onPick={(k) => setType(type === k ? '' : (k as FileTypeKey))}
                 none="No uploads of any type in this period."
@@ -353,7 +465,14 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
             </Card>
             <Card title="Top folders">
               <Breakdown
-                rows={d.folders.map((f) => ({ key: f.folder, label: f.folder || 'Not in a folder', files: f.files, size: f.size, plain: !f.folder }))}
+                rows={d.folders.map((f) => ({
+                  key: f.folder,
+                  label: f.folder || 'Not in a folder',
+                  files: f.files,
+                  size: f.size,
+                  pages: f.pages,
+                  plain: !f.folder,
+                }))}
                 picked={folder}
                 onPick={(k) => k && setFolder(folder === k ? '' : k)}
                 none="No uploads in any folder in this period."
@@ -361,6 +480,8 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
               />
             </Card>
           </div>
+
+          <ByPerson rows={d.persons} picked={uploader} tz={tz} onPick={(id) => setUploader(uploader === id ? '' : id)} />
 
           <Card
             title="Uploads"
@@ -388,10 +509,20 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
                   <thead>
                     <tr>
                       {COLUMNS.map((c) => (
-                        <th key={c.id} scope="col" className={c.num ? 'num' : undefined} aria-sort={sort === c.id ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                        <th
+                          key={c.id}
+                          scope="col"
+                          className={c.num ? 'num' : undefined}
+                          aria-sort={sort === c.id ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                        >
                           <button type="button" className="lan-sort" data-on={sort === c.id || undefined} onClick={() => sortBy(c.id)}>
                             {c.label}
-                            {sort === c.id && (dir === 'asc' ? <ArrowUpIcon size={12} aria-hidden="true" /> : <ArrowDownIcon size={12} aria-hidden="true" />)}
+                            {sort === c.id &&
+                              (dir === 'asc' ? (
+                                <ArrowUpIcon size={12} aria-hidden="true" />
+                              ) : (
+                                <ArrowDownIcon size={12} aria-hidden="true" />
+                              ))}
                           </button>
                         </th>
                       ))}
@@ -424,7 +555,8 @@ export function LibraryAnalytics({ inLibrary = false }: { inLibrary?: boolean })
                   </button>
                 }
               >
-                Files people upload to the Library show here, with who uploaded them. Pick a longer period, or upload files in the Library&apos;s Files tab.
+                Files people upload to the Library show here, with who uploaded them. Pick a longer period, or upload files in the
+                Library&apos;s Files tab.
               </Empty>
             )}
           </Card>
@@ -470,7 +602,11 @@ function DayBars({ d }: { d: Data }) {
       <div className="lan-bars" role="img" aria-label="Uploads per day" data-many={bars.length > 31 || undefined}>
         {bars.map((b) => (
           <span key={b.key} className="lan-bar-col" title={`${b.label}: ${nf(b.files)} · ${fileSize(b.size)}`}>
-            <span className="lan-bar-fill" data-zero={b.files === 0 || undefined} style={{ height: `${Math.max(b.files ? 4 : 1, (b.files / peak) * 100)}%` }} />
+            <span
+              className="lan-bar-fill"
+              data-zero={b.files === 0 || undefined}
+              style={{ height: `${Math.max(b.files ? 4 : 1, (b.files / peak) * 100)}%` }}
+            />
           </span>
         ))}
       </div>
@@ -494,7 +630,7 @@ function Breakdown({
   none,
   names,
 }: {
-  rows: { key: string; label: string; files: number; size: number; plain?: boolean }[];
+  rows: { key: string; label: string; files: number; size: number; pages: number; plain?: boolean }[];
   picked: string;
   onPick: (key: string) => void;
   none: string;
@@ -512,7 +648,10 @@ function Breakdown({
               {r.label}
             </span>
             <span className="lan-break-n">
-              <strong className="num">{nf(r.files)}</strong> <span className="muted">{fileSize(r.size)}</span>
+              <strong className="num">{nf(r.files)}</strong>{' '}
+              <span className="muted">
+                <PagesSize pages={r.pages} size={r.size} />
+              </span>
             </span>
             <span className="lan-track" aria-hidden="true">
               <span className="lan-track-fill" style={{ width: `${(r.files / peak) * 100}%` }} />
@@ -565,6 +704,9 @@ function UploadLine({ r, tz, onUploader }: { r: UploadRow; tz: string; onUploade
       <Cell label="Size" className="num">
         {fileSize(r.size)}
       </Cell>
+      <Cell label="Pages" className="num">
+        {r.pages ? nf(r.pages) : '–'}
+      </Cell>
       <Cell label="Type">{TYPE_LABEL[r.type] ?? r.type}</Cell>
       <Cell label="Uploaded" className="lan-c-when">
         {fmtWhen(r.uploaded_at, tz)}
@@ -573,7 +715,21 @@ function UploadLine({ r, tz, onUploader }: { r: UploadRow; tz: string; onUploade
   );
 }
 
-function Pager({ page, pages, line, size, onPage, onSize }: { page: number; pages: number; line: string; size: number; onPage: (n: number) => void; onSize: (n: number) => void }): ReactNode {
+function Pager({
+  page,
+  pages,
+  line,
+  size,
+  onPage,
+  onSize,
+}: {
+  page: number;
+  pages: number;
+  line: string;
+  size: number;
+  onPage: (n: number) => void;
+  onSize: (n: number) => void;
+}): ReactNode {
   return (
     <div className="lan-pager">
       <span className="muted num">{line}</span>
@@ -587,7 +743,13 @@ function Pager({ page, pages, line, size, onPage, onSize }: { page: number; page
               …
             </span>
           ) : (
-            <button key={n} type="button" className="btn btn-sm lan-pn" aria-current={n === page ? 'page' : undefined} onClick={() => onPage(n)}>
+            <button
+              key={n}
+              type="button"
+              className="btn btn-sm lan-pn"
+              aria-current={n === page ? 'page' : undefined}
+              onClick={() => onPage(n)}
+            >
               {n}
             </button>
           ),
@@ -607,5 +769,175 @@ function Pager({ page, pages, line, size, onPage, onSize }: { page: number; page
         </select>
       </label>
     </div>
+  );
+}
+
+/** P196: one person's own Library analytics (the uploader picked in the filter, a top uploader or a row). */
+function PersonPanel({ p, tz, d, onClose }: { p: PersonSummary; tz: string; d: Data; onClose: () => void }) {
+  return (
+    <section className="lan-person" aria-label="This person's uploads">
+      <div className="lan-person-head">
+        <Avatar name={p.name ?? '?'} size={44} />
+        <div className="lan-person-title">
+          <h3 data-no-translate={p.name ? true : undefined}>{p.name ?? REMOVED}</h3>
+          <p className="muted">
+            <span>Their Library uploads.</span> <span>{d.whole ? 'Across the whole Library.' : 'In the files you may open.'}</span>
+          </p>
+        </div>
+        <button type="button" className="btn btn-ghost lan-person-x" onClick={onClose}>
+          <XIcon size={14} aria-hidden="true" /> Show everyone
+        </button>
+      </div>
+      <dl className="lan-person-grid">
+        <div>
+          <dt>
+            <span>Files</span> · <PeriodLabel d={d} />
+          </dt>
+          <dd className="num">{nf(p.period.files)}</dd>
+          <dd className="muted">
+            <PagesSize pages={p.period.pages} size={p.period.size} />
+          </dd>
+        </div>
+        <div>
+          <dt>Pages in this period</dt>
+          <dd className="num">{nf(p.period.pages)}</dd>
+          <dd className="muted">
+            <span>Days with uploads</span>: <span className="num">{nf(p.days_active)}</span>
+          </dd>
+        </div>
+        <div>
+          <dt>All time</dt>
+          <dd className="num">{nf(p.all_time.files)}</dd>
+          <dd className="muted">
+            <PagesSize pages={p.all_time.pages} size={p.all_time.size} />
+          </dd>
+        </div>
+        <div>
+          <dt>First and last upload</dt>
+          <dd className="lan-person-when">{p.first_at ? fmtWhen(p.first_at, tz) : '–'}</dd>
+          <dd className="muted">{p.last_at ? fmtWhen(p.last_at, tz) : '–'}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
+type PersonSort = 'name' | 'files' | 'pages' | 'size' | 'last_at';
+const PERSON_COLS: { id: PersonSort; label: string; num?: boolean }[] = [
+  { id: 'name', label: 'Person' },
+  { id: 'files', label: 'Files', num: true },
+  { id: 'pages', label: 'Pages', num: true },
+  { id: 'size', label: 'Size', num: true },
+  { id: 'last_at', label: 'Last upload' },
+];
+const PERSON_STEP = 10;
+
+/** P196: everyone who uploaded in the period, with files, pages and size; a press opens that person's analytics. */
+function ByPerson({ rows, picked, tz, onPick }: { rows: UploaderStat[]; picked: string; tz: string; onPick: (id: string) => void }) {
+  const [q, setQ] = useState('');
+  const [sort, setSort] = useState<PersonSort>('files');
+  const [dir, setDir] = useState<'asc' | 'desc'>('desc');
+  const [shown, setShown] = useState(PERSON_STEP);
+  const list = useMemo(() => {
+    const words = q.trim().toLowerCase();
+    const hit = words ? rows.filter((r) => (r.name ?? REMOVED).toLowerCase().includes(words)) : rows;
+    const key = (r: UploaderStat): string | number =>
+      sort === 'name' ? (r.name ?? '~').toLowerCase() : sort === 'last_at' ? r.last_at : r[sort];
+    return [...hit].sort((a, b) => {
+      const x = key(a);
+      const y = key(b);
+      const c = x < y ? -1 : x > y ? 1 : 0;
+      return dir === 'asc' ? c : -c;
+    });
+  }, [rows, q, sort, dir]);
+  const by = (id: PersonSort) => {
+    if (sort === id) setDir(dir === 'asc' ? 'desc' : 'asc');
+    else {
+      setSort(id);
+      setDir(id === 'name' ? 'asc' : 'desc');
+    }
+  };
+  return (
+    <Card title="By person" sub="Everyone who uploaded in this period. Press a person to see their own analytics." flush>
+      {rows.length ? (
+        <>
+          <div className="lan-person-search">
+            <Search
+              value={q}
+              onChange={(v) => {
+                setQ(v);
+                setShown(PERSON_STEP);
+              }}
+              placeholder="Search a person"
+            />
+            <span className="muted num">
+              <UsersIcon size={14} aria-hidden="true" /> {nf(list.length)}
+            </span>
+          </div>
+          <div className="table-wrap lan-table-wrap">
+            <table className="lan-table lan-people">
+              <thead>
+                <tr>
+                  {PERSON_COLS.map((c) => (
+                    <th
+                      key={c.id}
+                      scope="col"
+                      className={c.num ? 'num' : undefined}
+                      aria-sort={sort === c.id ? (dir === 'asc' ? 'ascending' : 'descending') : undefined}
+                    >
+                      <button type="button" className="lan-sort" data-on={sort === c.id || undefined} onClick={() => by(c.id)}>
+                        {c.label}
+                        {sort === c.id &&
+                          (dir === 'asc' ? <ArrowUpIcon size={12} aria-hidden="true" /> : <ArrowDownIcon size={12} aria-hidden="true" />)}
+                      </button>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {list.slice(0, shown).map((r) => (
+                  <tr key={r.user_id} data-on={picked === r.user_id || undefined}>
+                    <td className="lan-c-file">
+                      <button
+                        type="button"
+                        className="lan-who lan-person-pick"
+                        aria-pressed={picked === r.user_id}
+                        onClick={() => onPick(r.user_id)}
+                        title="See this person's analytics"
+                      >
+                        <Avatar name={r.name ?? '?'} size={28} />
+                        {r.name ? <span data-no-translate>{r.name}</span> : <span>{REMOVED}</span>}
+                      </button>
+                    </td>
+                    <Cell label="Files" className="num">
+                      {nf(r.files)}
+                    </Cell>
+                    <Cell label="Pages" className="num">
+                      {nf(r.pages)}
+                    </Cell>
+                    <Cell label="Size" className="num">
+                      {fileSize(r.size)}
+                    </Cell>
+                    <Cell label="Last upload" className="lan-c-when">
+                      {fmtWhen(r.last_at, tz)}
+                    </Cell>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {list.length > shown && (
+            <div className="lan-more">
+              <button type="button" className="btn" onClick={() => setShown(shown + PERSON_STEP * 5)}>
+                Show more people
+              </button>
+            </div>
+          )}
+          {!list.length && <p className="muted lan-none">Nobody by that name uploaded in this period.</p>}
+        </>
+      ) : (
+        <p className="muted lan-none">Nobody uploaded in this period.</p>
+      )}
+    </Card>
   );
 }

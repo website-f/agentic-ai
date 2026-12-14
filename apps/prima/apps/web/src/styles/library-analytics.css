@@ -451,3 +451,117 @@
     justify-content: center;
   }
 }
+
+/* P196: pages under counts, one person's panel and the By person list */
+.lan-ps {
+  white-space: nowrap;
+}
+.lan-person {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line));
+  border-radius: var(--r-lg, 14px);
+  background: color-mix(in srgb, var(--accent-soft) 55%, var(--surface));
+}
+.lan-person-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.lan-person-title {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.lan-person-title h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  letter-spacing: -0.01em;
+}
+.lan-person-title p {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
+.lan-person-x {
+  min-height: 44px;
+}
+.lan-person-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.lan-person-grid > div {
+  padding: 12px 14px;
+  border-radius: var(--r);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.lan-person-grid dt {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+.lan-person-grid dd {
+  margin: 0;
+  font-size: 0.82rem;
+}
+.lan-person-grid dd.num {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.lan-person-grid dd.lan-person-when {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+.lan-person-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.lan-person-search > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.lan-person-search > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.lan-person-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  font-weight: 600;
+}
+.lan-person-pick[aria-pressed='true'] {
+  color: var(--accent);
+}
+.lan-people tr[data-on] td {
+  background: var(--accent-soft);
+}
+.lan-more {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+}
+@media (max-width: 640px) {
+  .lan-person {
+    padding: 16px;
+  }
+  .lan-person-x {
+    width: 100%;
+    justify-content: center;
+  }
+  .lan-person-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}

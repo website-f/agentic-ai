@@ -118,7 +118,8 @@ async def test_periods_are_local_days_and_weeks_start_monday(client, llm, tempor
     assert d["period"]["timezone"] == "Asia/Kuala_Lumpur"
     assert d["period"]["week_start"] == week0.isoformat()
     assert date.fromisoformat(d["period"]["week_start"]).weekday() == 0  # Monday
-    assert d["cards"]["today"] == {"files": 1, "size": 100}
+    n_today = count(local(today, 0))  # on a Monday or the 1st, more than "early today"
+    assert d["cards"]["today"] == {"files": n_today, "size": 100 * n_today, "pages": 0}
     assert d["cards"]["week"]["files"] == count(local(week0, 0))
     assert d["cards"]["month"]["files"] == count(local(month0, 0))
     assert d["cards"]["period"]["files"] == d["cards"]["month"]["files"]  # default: this month
@@ -126,7 +127,8 @@ async def test_periods_are_local_days_and_weeks_start_monday(client, llm, tempor
 
     # Today: one file, and one day on the chart.
     d = (await client.get(URL, params={"period": "today"})).json()
-    assert [x["name"] for x in d["uploads"]["rows"]] == ["early today.pdf"]
+    today_names = {n for n, at in rows.items() if at >= local(today, 0)}
+    assert {x["name"] for x in d["uploads"]["rows"]} == today_names
     assert [x["day"] for x in d["daily"]] == [today.isoformat()]
 
     # A custom period: every day listed, empty ones too, counted on the local day.
@@ -184,7 +186,7 @@ async def test_filters_search_sort_and_paging(client, llm, temporal):  # noqa: F
     d = (await client.get(URL)).json()
     names = {x["name"] for x in d["uploads"]["rows"]}
     assert names == {"Budget 2027.xlsx", "Policy.pdf", "Photo.JPG", "notes"}
-    assert d["cards"]["today"] == {"files": 4, "size": 5510}
+    assert d["cards"]["today"] == {"files": 4, "size": 5510, "pages": 0}
     types = {t["type"]: t["files"] for t in d["types"]}
     assert types == {"sheet": 1, "pdf": 1, "image": 1, "other": 1}
     assert type_of_name("Photo.JPG") == "image" and type_of_name("notes") == "other"

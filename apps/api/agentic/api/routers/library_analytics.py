@@ -26,6 +26,13 @@ starts on Monday. Every count is one SQL aggregate (the (workspace_id, created_a
 ix_files_ws_created, narrows the dates).
 
 Under /api/library so a Prima-only member given the Library reaches it (core/access.py).
+
+P196 (Fitri, 14 Dec 2026: "not just the file uploaded but the page that file uploaded, the page
+count ... and make sure we can know that person's analytics, library uploads as well"): every count
+also carries the pages (files.pages: a PDF's pages, a Word file's saved page count, a PowerPoint's
+slides, an Excel file's sheets, one for a picture; 0 when not known), the period's uploaders come
+as one full list (`persons`, files, pages and size each) and, with an uploader chosen, `person`
+holds that person's own totals: the period's and all time, first and last upload.
 """
 
 from dataclasses import dataclass
@@ -48,7 +55,7 @@ from .files import clean_folder, visible_files
 router = APIRouter(tags=["library"])
 
 Period = Literal["today", "week", "month", "last_month", "30d", "custom"]
-Sort = Literal["uploaded_at", "name", "size", "uploader", "type", "folder"]
+Sort = Literal["uploaded_at", "name", "size", "pages", "uploader", "type", "folder"]
 MAX_DAYS = 366
 TOP_FOLDERS = 10
 TOP_PLACES = 20
@@ -148,6 +155,7 @@ def at(zone: ZoneInfo, d: date) -> datetime:
 class Totals(BaseModel):
     files: int = 0
     size: int = 0
+    pages: int = 0
 
 
 class PeriodTotals(Totals):
@@ -176,6 +184,7 @@ class DayOut(BaseModel):
     day: date
     files: int
     size: int
+    pages: int = 0
 
 
 class UploaderOut(BaseModel):
@@ -183,6 +192,7 @@ class UploaderOut(BaseModel):
     name: str | None  # None: the person was removed
     files: int
     size: int
+    pages: int = 0
     last_at: datetime
 
 
@@ -193,24 +203,28 @@ class PlaceOut(BaseModel):
     department_name: str | None
     files: int
     size: int
+    pages: int = 0
 
 
 class TypeOut(BaseModel):
     type: str
     files: int
     size: int
+    pages: int = 0
 
 
 class FolderOut(BaseModel):
     folder: str  # the top folder; "" for files at the top
     files: int
     size: int
+    pages: int = 0
 
 
 class PersonOut(BaseModel):
     user_id: str
     name: str | None
     files: int  # all time (the files this person sees)
+    pages: int = 0
 
 
 class UploadRow(BaseModel):
@@ -224,6 +238,7 @@ class UploadRow(BaseModel):
     uploader_id: str
     uploader_name: str | None
     size: int
+    pages: int
     type: str
     mime: str
     library: bool
@@ -239,6 +254,18 @@ class UploadsPage(BaseModel):
     dir: str
 
 
+class PersonSummary(BaseModel):
+    """One uploader's own totals (the files this person sees): the period's and all time."""
+
+    user_id: str
+    name: str | None
+    period: Totals
+    all_time: Totals
+    first_at: datetime | None
+    last_at: datetime | None
+    days_active: int  # days of the period with an upload
+
+
 class AnalyticsOut(BaseModel):
     # True: owners, admins and the other workspace roles (the whole Library); False: only the
     # files this person may open.
@@ -247,6 +274,8 @@ class AnalyticsOut(BaseModel):
     cards: Cards
     daily: list[DayOut]
     top: list[UploaderOut]
+    persons: list[UploaderOut]  # everyone who uploaded in the period (most files first)
+    person: PersonSummary | None  # the chosen uploader's own totals
     places: list[PlaceOut]
     types: list[TypeOut]
     folders: list[FolderOut]
@@ -349,6 +378,7 @@ async def library_analytics(
             DocFile.id,
             DocFile.name,
             DocFile.size,
+            DocFile.pages,
             DocFile.mime,
             DocFile.folder,
             DocFile.library,
@@ -369,8 +399,12 @@ async def library_analytics(
     )
     in_period = and_(f.c.created_at >= w.since, f.c.created_at < w.until)
 
-    def count_sum(cond: ColumnElement[bool]) -> tuple[Any, Any]:
-        return func.count().filter(cond), func.coalesce(func.sum(f.c.size).filter(cond), 0)
+    def count_sum(cond: ColumnElement[bool]) -> tuple[Any, Any, Any]:
+        return (
+            func.count().filter(cond),
+            func.coalesce(func.sum(f.c.size).filter(cond), 0),
+            func.coalesce(func.sum(f.c.pages).filter(cond), 0),
+        )
 
     row = (
         await db.execute(
@@ -385,46 +419,76 @@ async def library_analytics(
     ).one()
     n = [int(x or 0) for x in row]
     cards = Cards(
-        today=Totals(files=n[0], size=n[1]),
-        week=Totals(files=n[2], size=n[3]),
-        month=Totals(files=n[4], size=n[5]),
-        period=PeriodTotals(files=n[6], size=n[7], people=n[8]),
+        today=Totals(files=n[0], size=n[1], pages=n[2]),
+        week=Totals(files=n[3], size=n[4], pages=n[5]),
+        month=Totals(files=n[6], size=n[7], pages=n[8]),
+        period=PeriodTotals(files=n[9], size=n[10], pages=n[11], people=n[12]),
     )
 
     # Uploads per local day over the period (every day, empty ones too).
     day = func.date(func.timezone(w.tz, f.c.created_at)).label("day")
     per_day = {
-        d: (int(c), int(s or 0))
-        for d, c, s in (
+        d: (int(c), int(s or 0), int(pg or 0))
+        for d, c, s, pg in (
             await db.execute(
-                select(day, func.count(), func.coalesce(func.sum(f.c.size), 0))
+                select(
+                    day,
+                    func.count(),
+                    func.coalesce(func.sum(f.c.size), 0),
+                    func.coalesce(func.sum(f.c.pages), 0),
+                )
                 .where(in_period)
                 .group_by(text("1"))
             )
         ).all()
     }
+    zero = (0, 0, 0)
     daily = [
-        DayOut(day=d, files=per_day.get(d, (0, 0))[0], size=per_day.get(d, (0, 0))[1])
+        DayOut(
+            day=d,
+            files=per_day.get(d, zero)[0],
+            size=per_day.get(d, zero)[1],
+            pages=per_day.get(d, zero)[2],
+        )
         for d in (w.start + timedelta(days=i) for i in range((w.end - w.start).days + 1))
     ]
 
-    # The top uploaders of the period.
+    # Everyone who uploaded in the period, most files first (the top uploaders are the first).
     files_n = func.count().label("n")
     bytes_n = func.coalesce(func.sum(f.c.size), 0).label("bytes")
-    top_rows = (
+    pages_n = func.coalesce(func.sum(f.c.pages), 0).label("pages")
+    person_rows = (
         await db.execute(
-            select(f.c.created_by, files_n, bytes_n, func.max(f.c.created_at))
+            select(f.c.created_by, files_n, bytes_n, pages_n, func.max(f.c.created_at))
             .where(in_period)
             .group_by(f.c.created_by)
             .order_by(files_n.desc(), bytes_n.desc(), f.c.created_by)
-            .limit(top)
+            .limit(MAX_PEOPLE)
         )
     ).all()
+    top_rows = person_rows[:top]
+
+    # The chosen uploader's own totals: all time (only the files this person sees).
+    person_all = None
+    if uploader:
+        person_all = (
+            await db.execute(
+                uploads_query(
+                    principal,
+                    func.count(),
+                    func.coalesce(func.sum(DocFile.size), 0),
+                    func.coalesce(func.sum(DocFile.pages), 0),
+                    func.min(DocFile.created_at),
+                    func.max(DocFile.created_at),
+                    uploader=uploader,
+                )
+            )
+        ).one()
 
     # By place (company and unit), by type and by top folder.
     place_rows = (
         await db.execute(
-            select(f.c.branch_id, f.c.department_id, files_n, bytes_n)
+            select(f.c.branch_id, f.c.department_id, files_n, bytes_n, pages_n)
             .where(in_period)
             .group_by(f.c.branch_id, f.c.department_id)
             .order_by(files_n.desc(), bytes_n.desc())
@@ -433,7 +497,7 @@ async def library_analytics(
     ).all()
     type_rows = (
         await db.execute(
-            select(f.c.type, files_n, bytes_n)
+            select(f.c.type, files_n, bytes_n, pages_n)
             .where(in_period)
             .group_by(f.c.type)
             .order_by(files_n.desc(), bytes_n.desc())
@@ -442,7 +506,7 @@ async def library_analytics(
     top_folder = func.split_part(f.c.folder, "/", 1).label("top")
     folder_rows = (
         await db.execute(
-            select(top_folder, files_n, bytes_n)
+            select(top_folder, files_n, bytes_n, pages_n)
             .where(in_period)
             .group_by(text("1"))
             .order_by(files_n.desc(), bytes_n.desc())
@@ -454,7 +518,12 @@ async def library_analytics(
     # left out), for the uploader picker.
     people_rows = (
         await db.execute(
-            uploads_query(principal, DocFile.created_by, func.count())
+            uploads_query(
+                principal,
+                DocFile.created_by,
+                func.count(),
+                func.coalesce(func.sum(DocFile.pages), 0),
+            )
             .group_by(DocFile.created_by)
             .order_by(func.count().desc(), DocFile.created_by)
             .limit(MAX_PEOPLE)
@@ -472,6 +541,7 @@ async def library_analytics(
         "uploaded_at": f.c.created_at,
         "name": func.lower(f.c.name),
         "size": f.c.size,
+        "pages": f.c.pages,
         "uploader": func.lower(func.coalesce(uname, "")),
         "type": f.c.type,
         "folder": func.lower(f.c.folder),
@@ -491,9 +561,11 @@ async def library_analytics(
     ).all()
 
     # Names, in three small lookups.
-    user_ids = {
-        r[0][5:] for r in [*top_rows, *people_rows] if r[0] and r[0].startswith("user:")
-    } | {r.created_by[5:] for r in page_rows}
+    user_ids = (
+        {r[0][5:] for r in [*person_rows, *people_rows] if r[0] and r[0].startswith("user:")}
+        | ({uploader} if uploader else set())
+        | {r.created_by[5:] for r in page_rows}
+    )
     names: dict[str, str] = {}
     if user_ids:
         names = {
@@ -539,9 +611,46 @@ async def library_analytics(
         return actor[5:] if actor.startswith("user:") else actor
 
     people = sorted(
-        (PersonOut(user_id=uid(a), name=names.get(uid(a)), files=int(c)) for a, c in people_rows),
+        (
+            PersonOut(user_id=uid(a), name=names.get(uid(a)), files=int(c), pages=int(pg))
+            for a, c, pg in people_rows
+        ),
         key=lambda p: ((p.name or "~").casefold(), p.user_id),
     )[:MAX_PEOPLE]
+
+    def uploader_out(r: Any) -> UploaderOut:
+        a, c, s, pg, last = r
+        return UploaderOut(
+            user_id=uid(a),
+            name=names.get(uid(a)),
+            files=int(c),
+            size=int(s),
+            pages=int(pg),
+            last_at=last,
+        )
+
+    person = None
+    if uploader and person_all is not None:
+        mine = next((r for r in person_rows if uid(r[0]) == uploader), None)
+        active = (
+            await db.scalar(
+                select(
+                    func.count(func.distinct(func.date(func.timezone(w.tz, f.c.created_at))))
+                ).where(in_period, f.c.created_by == f"user:{uploader}")
+            )
+            if mine
+            else 0
+        )
+        c, s, pg, first, last = person_all
+        person = PersonSummary(
+            user_id=uploader,
+            name=names.get(uploader),
+            period=Totals(**cards.period.model_dump(exclude={"people"})),
+            all_time=Totals(files=int(c or 0), size=int(s or 0), pages=int(pg or 0)),
+            first_at=first,
+            last_at=last,
+            days_active=int(active or 0),
+        )
 
     return AnalyticsOut(
         whole=principal.scope.everything,
@@ -557,12 +666,9 @@ async def library_analytics(
         ),
         cards=cards,
         daily=daily,
-        top=[
-            UploaderOut(
-                user_id=uid(a), name=names.get(uid(a)), files=int(c), size=int(s), last_at=last
-            )
-            for a, c, s, last in top_rows
-        ],
+        top=[uploader_out(r) for r in top_rows],
+        persons=[uploader_out(r) for r in person_rows],
+        person=person,
         places=[
             PlaceOut(
                 branch_id=b,
@@ -571,11 +677,17 @@ async def library_analytics(
                 department_name=depts.get(d) if d else None,
                 files=int(c),
                 size=int(s),
+                pages=int(pg),
             )
-            for b, d, c, s in place_rows
+            for b, d, c, s, pg in place_rows
         ],
-        types=[TypeOut(type=t, files=int(c), size=int(s)) for t, c, s in type_rows],
-        folders=[FolderOut(folder=fo or "", files=int(c), size=int(s)) for fo, c, s in folder_rows],
+        types=[
+            TypeOut(type=t, files=int(c), size=int(s), pages=int(pg)) for t, c, s, pg in type_rows
+        ],
+        folders=[
+            FolderOut(folder=fo or "", files=int(c), size=int(s), pages=int(pg))
+            for fo, c, s, pg in folder_rows
+        ],
         people=people,
         uploads=UploadsPage(
             rows=[
@@ -590,6 +702,7 @@ async def library_analytics(
                     uploader_id=uid(r.created_by),
                     uploader_name=names.get(uid(r.created_by)),
                     size=int(r.size or 0),
+                    pages=int(r.pages or 0),
                     type=r.type,
                     mime=r.mime,
                     library=bool(r.library),

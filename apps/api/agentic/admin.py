@@ -10,6 +10,7 @@
     docker compose exec -e AGENTIC_OLD_MASTER_KEY=... api python -m agentic.admin rotate-master-key
     docker compose exec api python -m agentic.admin rotate-master-key --from-dev
     docker compose exec api python -m agentic.admin memory-backfill [--days 90]
+    docker compose exec api python -m agentic.admin pages-backfill [--apply]
     docker compose exec api python -m agentic.admin custom-posts-to-prima [--apply] [--actor ID]
 
 custom-posts-to-prima (P181c) moves the posts added on Staff posts that the office kept itself
@@ -26,6 +27,9 @@ account. Only the top record's own person is linked to it: found by its Microsof
 or named with --top. Without --apply it changes nothing and prints what it would do, one line per
 person. Each change is audited ("prima.relink"); a hidden auditor is never linked (it opens Prima
 as its own account), and a developer who chose to open Prima as the top record keeps that choice.
+
+pages-backfill (P196) counts the pages of the Word files read before Word page counts were kept
+(documents/pagecount.py), for the Library analytics' page counts. Dry run by default.
 
 memory-backfill (P180m) writes task episodes for tasks finished in the last N days and builds
 entity pages from the facts, so the memory core is useful from day one. No model calls.
@@ -49,7 +53,7 @@ import asyncio
 import os
 import sys
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 
 from .core import crypto
 from .core.config import DEV_SECRET
@@ -61,6 +65,7 @@ from .models import (
     Channel,
     Credential,
     CredentialState,
+    DocFile,
     GoogleAccount,
     InstanceSecret,
     Integration,
@@ -358,6 +363,53 @@ async def memory_backfill(days: int) -> None:
     print(f"{made} task episode(s) written, {pages} entity page(s) written or updated.")
 
 
+async def pages_backfill(apply: bool) -> None:
+    """P196: the pages of Word files read before the reader kept them (files.pages = 0)."""
+    from .documents import storage
+    from .documents.pagecount import page_count
+
+    word = ("doc", "docx", "docm", "dot", "dotx", "dotm")
+    async with SessionLocal() as db:
+        ext = func.lower(func.substring(DocFile.name, r"\.([A-Za-z0-9]{1,8})$"))
+        ids = (
+            await db.scalars(
+                select(DocFile.id)
+                .where(DocFile.pages == 0, ext.in_(word))
+                .order_by(DocFile.created_at)
+            )
+        ).all()
+        found = unknown = failed = pages = 0
+        for i, fid in enumerate(ids, 1):
+            f = await db.get(DocFile, fid)
+            if f is None:
+                continue
+            try:
+                data = await storage.read(db, f)
+            except Exception:  # noqa: BLE001 - a file the store lost is reported, not fatal
+                failed += 1
+                continue
+            n = await asyncio.to_thread(page_count, data, f.name)
+            if n:
+                found, pages = found + 1, pages + n
+                if apply:
+                    f.pages = n
+            else:
+                unknown += 1
+            if i % 100 == 0:
+                if apply:
+                    await db.commit()
+                print(f"{i}/{len(ids)} read")
+        if apply:
+            await db.commit()
+        else:
+            await db.rollback()
+    print(
+        f"{len(ids)} Word file(s) without pages: {found} counted ({pages} pages), "
+        f"{unknown} with no page count saved, {failed} could not be read."
+    )
+    print("Done." if apply else "Dry run: nothing was changed. Run again with --apply.")
+
+
 async def custom_posts_to_prima(apply: bool, actor: str | None, workspace: str | None) -> None:
     """P181c: the office's own added posts become Prima's (prima/custom_posts_move.py)."""
     from .core.config import settings
@@ -569,6 +621,8 @@ def main() -> None:
     st.add_argument("--fail", action="store_true", help="mark them failed so they can be retried")
     mb = sub.add_parser("memory-backfill")
     mb.add_argument("--days", type=int, default=90, help="tasks finished in the last N days")
+    pb = sub.add_parser("pages-backfill")
+    pb.add_argument("--apply", action="store_true", help="save the counts (default: dry run)")
     cp = sub.add_parser("custom-posts-to-prima")
     cp.add_argument("--apply", action="store_true", help="do it (default: a dry run)")
     cp.add_argument("--actor", default=None, help="the Prima account to act as (default: CEO)")
@@ -599,6 +653,8 @@ def main() -> None:
                 await prima_relink(a.workspace, a.apply, a.top)
             elif a.cmd == "memory-backfill":
                 await memory_backfill(a.days)
+            elif a.cmd == "pages-backfill":
+                await pages_backfill(a.apply)
             elif a.cmd == "custom-posts-to-prima":
                 await custom_posts_to_prima(a.apply, a.actor, a.workspace)
             elif a.cmd == "rotate-master-key":

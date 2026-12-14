@@ -733,6 +733,10 @@ async def process_file(
         await db.commit()
         return f.status
     f.text, f.pages, f.ocr = out.text, out.pages, out.ocr
+    if not f.pages:  # P196: a Word file's pages (the count Word saved with it)
+        from .pagecount import page_count
+
+        f.pages = await asyncio.to_thread(page_count, data, f.name)
     f.error = out.note or None
     model_text = out.text
     # P24: secrets never reach the model, agents or the library (a site's download is as
