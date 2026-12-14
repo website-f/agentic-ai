@@ -4,14 +4,18 @@
 --
 -- prima.person_name_format(text): each word gets a capital first letter and small letters after it (a letter after
 -- "-", "." or "/" is a word start too: Al-Amin, Md.Ramli); the Malay and Indian name links stay small (bin,
--- binti, b., bt, bt., bte, binte, a/l, a/p, s/o, d/o); spaces are tidied. A name with a bracket is an account's label, not
--- a person's name (practice and demo accounts: "Group HOD (practice · ...)"), and an app link's account
--- (data.integration) is not a person either: both are left as they are. The office's own copy is
+-- binti, b., bt, bt., bte, binte, a/l, a/p, s/o, d/o); spaces are tidied. A name with a bracket is formatted before the
+-- bracket when it holds one of those links (a person with their company: "Siti binti Ali (Promaster)"); otherwise it is
+-- an account's label (practice and demo accounts: "Group HOD (practice · ...)") and is left as it is, like an app
+-- link's account (data.integration). The office's own copy is
 -- apps/api/agentic/core/names.py (the same rule, the same tests).
 --
--- A BEFORE trigger on prima.users, prima.people and prima.staff_directory formats data->>'name' on every insert and
--- update, whichever screen, import or database function writes it. The records already there are formatted once
--- below (only rows whose name changes). Optional office module. Repeat-safe.
+-- A BEFORE trigger on prima.users and prima.people formats data->>'name' on every insert and update, whichever screen,
+-- import or database function writes it. Not on prima.staff_directory: it belongs to a release module, and Prima's
+-- release check refuses any trigger it did not create on such a table (prima-api would not start: 14 Dec 2026); its
+-- names are formatted once below instead. The setup runs as prima_owner, which row security hides prima.people rows
+-- from: run the two UPDATE prima.people / staff_directory lines below once more as the database superuser after setup.
+-- Optional office module. Repeat-safe.
 BEGIN;
 CREATE OR REPLACE FUNCTION prima.person_name_format(n text) RETURNS text
 LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE SET search_path = pg_catalog AS $$
@@ -29,8 +33,15 @@ BEGIN
     RETURN NULL;
   END IF;
   n := btrim(regexp_replace(n, '\s+', ' ', 'g'));
-  IF n = '' OR position('(' in n) > 0 THEN
+  IF n = '' THEN
     RETURN n;
+  END IF;
+  IF position('(' in n) > 0 THEN
+    IF NOT (string_to_array(lower(split_part(n, '(', 1)), ' ')
+            && ARRAY['bin', 'binti', 'b.', 'bt', 'bt.', 'bte', 'binte', 'a/l', 'a/p', 's/o', 'd/o']) THEN
+      RETURN n;
+    END IF;
+    RETURN prima.person_name_format(btrim(split_part(n, '(', 1))) || ' (' || substr(n, position('(' in n) + 1);
   END IF;
   FOREACH w IN ARRAY string_to_array(n, ' ') LOOP
     lw := lower(w);
@@ -80,15 +91,14 @@ CREATE TRIGGER person_name_format BEFORE INSERT OR UPDATE OF data ON prima.users
 DROP TRIGGER IF EXISTS person_name_format ON prima.people;
 CREATE TRIGGER person_name_format BEFORE INSERT OR UPDATE OF data ON prima.people
   FOR EACH ROW EXECUTE FUNCTION prima.person_name_trigger();
+-- No trigger on prima.staff_directory (a release module's table: see above); an earlier copy is removed.
 DROP TRIGGER IF EXISTS person_name_format ON prima.staff_directory;
-CREATE TRIGGER person_name_format BEFORE INSERT OR UPDATE OF data ON prima.staff_directory
-  FOR EACH ROW EXECUTE FUNCTION prima.person_name_trigger();
 
 -- The names already there (the trigger formats them; only rows whose name changes are touched).
 UPDATE prima.users SET data = data
  WHERE NOT data ? 'integration' AND data->>'name' IS DISTINCT FROM prima.person_name_format(data->>'name');
 UPDATE prima.people SET data = data
  WHERE data->>'name' IS DISTINCT FROM prima.person_name_format(data->>'name');
-UPDATE prima.staff_directory SET data = data
+UPDATE prima.staff_directory SET data = jsonb_set(data, '{name}', to_jsonb(prima.person_name_format(data->>'name')))
  WHERE data->>'name' IS DISTINCT FROM prima.person_name_format(data->>'name');
 COMMIT;

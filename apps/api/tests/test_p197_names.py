@@ -20,6 +20,8 @@ CASES = [
     ("  nur   al-amin  ", "Nur Al-Amin"),
     ("TAN AH KOW", "Tan Ah Kow"),
     ("Group HOD (practice · ARENA SDN BHD)", "Group HOD (practice · ARENA SDN BHD)"),
+    ("Siti Zulaikha Binti Mohd Hashim (Promaster)", "Siti Zulaikha binti Mohd Hashim (Promaster)"),
+    ("NUR HASZANI BINTI RAMLEE (Dway)", "Nur Haszani binti Ramlee (Dway)"),
     ("", ""),
 ]
 
