@@ -63,7 +63,7 @@ describe('Who sets staff posts', () => {
     // While the approval is on, her own ask is not hers to set.
     expect((await svc.posts.map(cos)).asks.find((a) => a.id === askId)).toMatchObject({ mine: true, canSetNow: false, canApprove: false });
     await expect(svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', askId, reason: 'Synthetic: now' })).rejects.toThrow(
-      /still needs approval/,
+      /another of the CoS, DCoS or CEO confirms it/,
     );
     await svc.posts.tuneSetters(act, { hrAdmin: true, itTeam: true, moneyNeedsSecond: false, reason: 'Synthetic: off' });
     expect((await svc.posts.map(cos)).asks.find((a) => a.id === askId)).toMatchObject({ canSetNow: true, changedSince: false });

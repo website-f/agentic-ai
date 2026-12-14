@@ -1821,8 +1821,8 @@ export class StaffPostsService {
     const needsNow = (post: string) => (MONEY_POSTS.includes(post) && rule0.moneyNeedsSecond) || itAsksForPosts(user, rule0);
     if (input.askId && this.second?.ownAsk && (await this.second.installed())) {
       const own = await this.second.ownAsk(user, String(input.askId).slice(0, 160));
-      if (own) {
-        if (needsNow(own.post)) throw new BadRequest('This change still needs approval by another person.');
+      // While it still needs approval, the usual refusal follows (askFor: another person confirms it).
+      if (own && !needsNow(own.post)) {
         const direct = { ...own.input, userId: own.userId, post: own.post, reason: tidy(input.reason) || own.reason };
         const close = (note: string) => this.store.transaction((tx) => this.second!.closeAsk(tx, user, own, 'done', note));
         try {
