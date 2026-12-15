@@ -39,7 +39,8 @@ export function SinceAwayLine({ userId, onOpen }: { userId: string; onOpen: (vie
       live = false;
     };
   }, [key, res]);
-  if (!res || (!res.added.length && !res.finished.length)) return null;
+  // Agentic Office (P200): an account with no staff record gets no answer (an empty body reads as {}); show nothing.
+  if (!res || !Array.isArray(res.added) || !Array.isArray(res.finished) || (!res.added.length && !res.finished.length)) return null;
   return (
     <section className="today-strip" aria-label="Since your last sign-in">
       <button className="today-item" aria-expanded={open} onClick={() => setOpen(!open)}>
