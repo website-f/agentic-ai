@@ -49,7 +49,7 @@ const NONE = "none";
 // Roles that are not tied to a branch or department (the English keeps its plural).
 const WHOLE_WORKSPACE: Partial<Record<Role, string>> = {
   owner: msg("Owners see the whole workspace."),
-  admin: msg("Global admins see the whole workspace."),
+  admin: msg("Office admins see the whole workspace."),
   it_support: msg("IT support see the whole workspace. Their changes wait for approval."),
   operator: msg("Operators see the whole workspace."),
   approver: msg("Approvers see the whole workspace."),

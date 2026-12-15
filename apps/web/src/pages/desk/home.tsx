@@ -36,7 +36,6 @@ import {
   KanbanIcon,
   MagnifyingGlassIcon,
   MicrosoftOutlookLogoIcon,
-  NotepadIcon,
   PencilSimpleIcon,
   PlayIcon,
   PlusIcon,
@@ -107,7 +106,6 @@ import {
   type PinKind,
 } from "@/lib/desk";
 import { fileUrl } from "@/lib/documents";
-import { formsQuery, needsMe, urgency } from "@/lib/forms";
 import { meQuery } from "@/lib/queries";
 import { usePalette } from "@/lib/stores";
 import { cn, timeAgo } from "@/lib/utils";
@@ -115,7 +113,6 @@ import { toolText } from "@/lib/work";
 import type { Workflow } from "@/lib/workflows";
 import { ALL_NAV, navItemFor, pathAllowed } from "@/nav";
 import { LazyStartRunDialog as StartRunDialog } from "@/pages/workflows/start-run-lazy";
-import { whenText } from "@/pages/forms/words";
 
 import { ClockCard } from "@/components/clock-card";
 import { MyHierarchy, MyHierarchyLink } from "@/components/my-hierarchy";
@@ -366,8 +363,6 @@ interface NeedRow { key: string; icon: Icon; tone: string; title: string; hint: 
 function Today({ desk, onTab }: { desk: Desk; onTab: (tab: DeskTab) => void }) {
   const t = useT();
   const w = desk.waiting;
-  const { data: forms = [] } = useQuery(formsQuery());
-  const due = forms.filter(needsMe).sort((a, b) => urgency(a) - urgency(b)).slice(0, 4);
   const go = (label: string, el: ReactNode) => <span aria-label={label} className="text-[12.5px] font-medium text-accent">{el}</span>;
   const needs: NeedRow[] = [
     ...w.approvals.map((a) => ({
@@ -394,14 +389,7 @@ function Today({ desk, onTab }: { desk: Desk; onTab: (tab: DeskTab) => void }) {
       hint: t("Finished, waiting for you to accept"),
       to: <Link to="/tasks" search={{ task: r.id }} className="hit">{go(t("Review"), t("Review"))}</Link>,
     })),
-    ...due.map((f) => ({
-      key: f.id,
-      icon: NotepadIcon,
-      tone: f.state === "late" || f.state === "returned" ? "text-danger" : "text-warn",
-      title: f.name,
-      hint: whenText(t, f),
-      to: <Link to="/forms" search={{ tab: "todo", form: f.id }} className="hit">{go(t("Fill in"), t("Fill in"))}</Link>,
-    })),
+    // P201: company forms are no longer filled in the office (P200), so no "Fill in" rows here.
   ];
   // P97: tasks people gave this person (team's MyAssignedTasks) sit first under Today when there
   // are any; "On my plate" keeps the work they gave and what their AI does.

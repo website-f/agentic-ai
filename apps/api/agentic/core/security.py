@@ -72,7 +72,7 @@ def temp_password(length: int = 14) -> str:
 
 ROLES = (
     "owner",
-    # P125: shown as "Global admin" (one day "admin" may also mean an administrator per branch;
+    # P125: shown as "Office admin" (one day "admin" may also mean an administrator per branch;
     # the id stays "admin").
     "admin",
     # P125 (the owner, 23 Nov 2026: "another high-privilege role under admin: IT support"): an

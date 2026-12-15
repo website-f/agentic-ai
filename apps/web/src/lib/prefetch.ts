@@ -14,7 +14,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import { recentChatsQuery } from "./chat-recent";
 import { myAllowanceQuery } from "./allowance";
 import { deskQuery, layoutOf, meetingsQuery, pinsQuery } from "./desk";
-import { formsQuery } from "./forms";
 import { m365SummaryQuery, mailAccountsQuery, mailListQuery } from "./m365";
 import { microsoftAccountQuery, microsoftConfigQuery, myMailboxesQuery } from "./microsoft";
 import { assignedTasksQuery, teamPeopleQuery } from "./people";
@@ -52,7 +51,7 @@ export function warmHome(qc: QueryClient, preload: boolean): void {
 export function warmDesk(qc: QueryClient, preload: boolean, tab: string | undefined): void {
   warm(qc, preload, deskQuery, pinsQuery);
   if (tab) return;
-  warm(qc, preload, formsQuery(), assignedTasksQuery);
+  warm(qc, preload, assignedTasksQuery); // P201: forms are no longer shown in the office
   void qc
     .ensureQueryData(deskQuery)
     .then((desk) => {

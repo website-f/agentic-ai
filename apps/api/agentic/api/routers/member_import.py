@@ -69,7 +69,7 @@ ROLE_WORDS: dict[str, str] = {
     "pemilik": "owner",
     "tuan punya": "owner",
     "administrator": "admin",
-    "admin": "admin",  # P125: shown as "Global admin" now
+    "admin": "admin",  # P125: shown as "Office admin" now
     "sokongan teknikal": "it_support",
     "pentadbir": "admin",
     "manager": "branch_manager",

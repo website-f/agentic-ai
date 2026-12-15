@@ -29,7 +29,7 @@ import type { MembersPage } from "@/lib/members";
 import type { Member } from "@/lib/types";
 
 const OFFICE_ROLES = ["owner", "admin", "it_support"] as const;
-const ROLE_LABEL: Record<string, string> = { owner: "Owner", admin: "Global admin", it_support: "IT support" };
+const ROLE_LABEL: Record<string, string> = { owner: "Owner", admin: "Office admin", it_support: "IT support" };
 
 function useMemberSearch(q: string, role?: string) {
   const params = new URLSearchParams({ page: "1", page_size: role ? "100" : "8" });
@@ -98,7 +98,7 @@ function OfficeAdmins({ isOwner }: { isOwner: boolean }) {
         {isOwner ? (
           <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_12rem]">
             <SearchBox value={q} onChange={setQ} placeholder={t("Find someone to add (name or email)")} />
-            <Select value={give} onValueChange={setGive} label={t("As")} options={[{ value: "admin", label: t("Global admin") }, { value: "it_support", label: t("IT support") }, { value: "owner", label: t("Owner") }]} />
+            <Select value={give} onValueChange={setGive} label={t("As")} options={[{ value: "admin", label: t("Office admin") }, { value: "it_support", label: t("IT support") }, { value: "owner", label: t("Owner") }]} />
             {(found.data?.items ?? []).filter((m) => !OFFICE_ROLES.includes(m.role as (typeof OFFICE_ROLES)[number])).map((m) => (
               <div key={m.user_id} className="flex items-center gap-3 rounded-[var(--radius-sm)] border border-border px-3 py-2 sm:col-span-2">
                 <span className="min-w-0 flex-1 truncate text-[13.5px]">

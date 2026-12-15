@@ -2,7 +2,7 @@
 
 MS_HELD: dict[str, str] = {
     # roles (i18n/labels.py)
-    "Global admin": "Admin global",
+    "Office admin": "Admin pejabat",
     "IT support": "Sokongan IT",
     # holding a change (api/held_guard.py)
     "Changes held for approval can be up to {mb} MB.": (

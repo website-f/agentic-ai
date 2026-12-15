@@ -1,4 +1,4 @@
-import { BuildingsIcon, HardDrivesIcon, LockSimpleIcon, ShieldCheckIcon, SignInIcon, UserFocusIcon, UsersThreeIcon, type Icon } from "@phosphor-icons/react";
+import { CaretDownIcon, SignInIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient, useSuspenseQuery, type QueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
@@ -6,16 +6,15 @@ import { toast } from "sonner";
 
 import { LanguageSwitch } from "@/components/language-switch";
 import { EmailSignInForm, ResetPasswordForm } from "@/components/sign-in-emails";
-import { Wordmark } from "@/components/logo";
-import { IconTile } from "@/components/page";
 import { CodeInput, RecoveryInput, TwoFactorSetup } from "@/components/two-factor";
 import { Button } from "@/components/ui/button";
 import { Field, FormError } from "@/components/ui/field";
-import { msg, useT } from "@/i18n";
+import { useT } from "@/i18n";
 import { api, ApiError } from "@/lib/api";
 import { isNativeApp } from "@/lib/native";
 import { keys, meQuery } from "@/lib/queries";
 import { safeNext } from "@/lib/search";
+import { startsInPrima } from "@/lib/start-in-prima";
 import { ssoKey, type SsoOptions } from "@/lib/signin-emails";
 import { lastLoginPath, rememberLoginPath, staffQuery, type LoginPath } from "@/lib/staff";
 import { staffOnly } from "@/lib/twin";
@@ -24,69 +23,40 @@ import type { Me } from "@/lib/types";
 import { useSignOut } from "@/lib/use-sign-out";
 import { cn } from "@/lib/utils";
 
-const POINTS: { icon: Icon; title: string; body: string }[] = [
-  { icon: ShieldCheckIcon, title: msg("Tamper-evident"), body: msg("Every change is recorded in a hash-chained log.") },
-  { icon: UsersThreeIcon, title: msg("Roles that fit"), body: msg("Roles decide who can create work and who approves it.") },
-  { icon: HardDrivesIcon, title: msg("Yours to run"), body: msg("Runs on your own machine. Nothing to buy.") },
-];
-
-function AuthLayout({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
-  const t = useT();
+/** P201 (Fitri, 16 Dec 2026: "when it loads it should be Prima first, not Agentic first"): the sign-in pages wear
+ * Prima's own sign-in look (as on Prima's staging site): the Prima mark, the language, "Sign in", Microsoft first. */
+function PrimaMark() {
   return (
-    <div className="grid min-h-dvh bg-bg pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)]">
-      <aside className="relative hidden overflow-hidden border-r border-border bg-surface lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 opacity-60 [background-image:linear-gradient(var(--border)_1px,transparent_1px),linear-gradient(90deg,var(--border)_1px,transparent_1px)] [background-size:44px_44px] [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_70%)]"
-        />
-        <div aria-hidden className="pointer-events-none absolute -top-40 -left-40 size-[34rem] rounded-full bg-[radial-gradient(circle,var(--accent-soft),transparent_65%)]" />
-        <Wordmark className="relative" />
-        <div className="relative max-w-lg">
-          <h2 className="text-[34px] leading-[1.1] font-semibold tracking-tight text-balance">
-            {t("Run your AI agents like an office.")}
-          </h2>
-          <p className="mt-4 max-w-md text-[15px] text-muted">
-            {t("Branches for every company, departments with their own SOPs, and agents that ask before they act.")}
-          </p>
-          <ul className="mt-10 grid gap-3">
-            {POINTS.map((pt) => (
-              <li key={pt.title} className="flex items-start gap-3.5 rounded-[var(--radius-md)] border border-border bg-bg/60 p-3.5 backdrop-blur-sm">
-                <IconTile icon={pt.icon} size="sm" />
-                <span className="min-w-0">
-                  <span className="block text-[13.5px] font-medium">{t(pt.title)}</span>
-                  <span className="block text-[13px] text-muted">{t(pt.body)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="relative flex items-center gap-2 text-[12px] text-muted">
-          <LockSimpleIcon size={14} /> {t("Self-hosted. Your data stays in your Postgres.")}
-        </p>
-      </aside>
-      <main
-        className="relative flex flex-col items-center justify-center overflow-hidden px-4 py-10 sm:px-6"
-        style={{ paddingTop: "max(2.5rem, env(safe-area-inset-top))", paddingBottom: "max(2.5rem, env(safe-area-inset-bottom))" }}
-      >
-        <div className="absolute top-3 right-3 z-10" style={{ marginTop: "env(safe-area-inset-top)" }}>
-          <LanguageSwitch signedIn={false} />
-        </div>
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,var(--accent-soft),transparent_70%)] lg:hidden" />
-        <div className="relative w-full max-w-[25rem]">
-          <Wordmark className="mb-8 justify-center lg:hidden" />
-          <div className="rounded-[var(--radius-lg)] border border-border bg-surface p-6 shadow-[var(--shadow-soft)] sm:p-8">
-            <h1 className="text-[22px] leading-tight font-semibold tracking-tight">{title}</h1>
-            <p className="mt-1.5 mb-6 text-[13.5px] text-muted">{subtitle}</p>
-            {children}
-          </div>
-          <p className="mt-6 flex items-center justify-center gap-1.5 text-center text-[12px] text-muted lg:hidden">
-            <LockSimpleIcon size={13} /> {t("Self-hosted. Your data stays in your Postgres.")}
-          </p>
-        </div>
-      </main>
+    <div className="flex items-center gap-3">
+      <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-[12px] bg-white text-[19px] font-bold text-[#0b1220] shadow-[0_6px_18px_rgba(0,0,0,.35)]">P</span>
+      <span className="min-w-0 leading-tight">
+        <span className="block text-[18px] font-semibold tracking-tight text-white">Prima Secure App</span>
+        <span className="block text-[12.5px] text-white/60">PWVSB Security Group</span>
+      </span>
     </div>
   );
 }
+
+function AuthLayout({ title, subtitle, children }: { title: string; subtitle: ReactNode; children: ReactNode }) {
+  return (
+    <div
+      className="prima-auth dark relative grid min-h-dvh place-items-center bg-[#000] px-5 text-white sm:px-8"
+      style={{ paddingTop: "max(3rem, env(safe-area-inset-top))", paddingBottom: "max(3rem, env(safe-area-inset-bottom))" }}
+    >
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-80 bg-[radial-gradient(ellipse_at_top,rgba(10,132,255,.16),transparent_70%)]" />
+      <div className="relative w-full max-w-[34rem]">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <PrimaMark />
+          <LanguageSwitch signedIn={false} />
+        </div>
+        <h1 className="mt-10 text-[34px] leading-[1.1] font-bold tracking-tight text-balance">{title}</h1>
+        <p className="mt-3 mb-7 max-w-[60ch] text-[15px] leading-relaxed text-white/65">{subtitle}</p>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 
 function useAuthSubmit<T>(
   path: string,
@@ -166,6 +136,8 @@ async function landing(qc: QueryClient, me: Me, path: LoginPath, next?: string):
   const wanted = safeNext(next, "") || undefined;
   // P99: a Prima-only person goes straight to Prima (the page sends them on to /prima/).
   if (me.access === "prima_only") return "/prima-only";
+  // P201: Prima first: everyone who has Prima opens on it after signing in, unless they were on their way somewhere.
+  if (startsInPrima(me)) return wanted && wanted !== "/" ? wanted : "/prima";
   if (path === "staff" && staffOnly(me.permissions)) {
     try {
       const s = await qc.fetchQuery(staffQuery);
@@ -177,21 +149,15 @@ async function landing(qc: QueryClient, me: Me, path: LoginPath, next?: string):
   return wanted ?? "/workspace";
 }
 
-const PATHS: { value: LoginPath; icon: Icon; title: string; hint: string }[] = [
-  { value: "staff", icon: UserFocusIcon, title: msg("I'm staff"), hint: msg("My AI worker") },
-  { value: "manager", icon: BuildingsIcon, title: msg("Owner / manager"), hint: msg("Run the office") },
-];
-
 export function LoginPage() {
   const t = useT();
   const navigate = useNavigate();
   const qc = useQueryClient();
   const search = useSearch({ strict: false }) as { next?: string; sso?: "done" | "code"; sso_error?: string };
-  const [path, setPath] = useState<LoginPath>(lastLoginPath);
+  const [path] = useState<LoginPath>(lastLoginPath);
   const [challenge, setChallenge] = useState<{ token: string; email: string } | null>(() => ssoChallenge(search.sso));
   const [email, setEmail] = useState("");
-  const staff = path === "staff";
-  const signedIn = async (me: Me) => {
+    const signedIn = async (me: Me) => {
     rememberLoginPath(path);
     if (me.user.must_change_password) navigate({ to: "/change-password" });
     else if (me.user.two_factor_setup_required) navigate({ to: "/two-step-setup" });
@@ -214,7 +180,7 @@ export function LoginPage() {
   }
   if (finishing) {
     return (
-      <AuthLayout title={t("Signing you in")} subtitle={t("Microsoft confirmed it is you. Opening the office…")}>
+      <AuthLayout title={t("Signing you in")} subtitle={t("Microsoft confirmed it is you. Opening Prima…")}>
         <div className="grid place-items-center py-6"><span className="size-6 animate-spin rounded-full border-2 border-accent border-t-transparent" /></div>
       </AuthLayout>
     );
@@ -236,67 +202,51 @@ export function LoginPage() {
   }
   return (
     <AuthLayout
-      title={staff ? t("Sign in to your AI worker") : t("Sign in")}
-      subtitle={staff ? t("Staff sign in here. Your AI worker is waiting for you.") : t("Run the office: agents, work, approvals and settings.")}
+      title={t("Sign in")}
+      subtitle={t("Use your company Microsoft 365 account. Microsoft may ask for a second sign-in step (MFA).")}
     >
-      <div role="radiogroup" aria-label={t("I am signing in as")} className="mb-5 grid grid-cols-2 gap-2">
-        {PATHS.map((p) => {
-          const on = path === p.value;
-          return (
-            <button
-              key={p.value}
-              type="button"
-              role="radio"
-              aria-checked={on}
-              onClick={() => setPath(p.value)}
-              className={cn(
-                "grid min-h-[4.5rem] min-w-0 content-center justify-items-start gap-1 rounded-[var(--radius-md)] border px-3 py-2.5 text-left transition-[border-color,background-color,box-shadow]",
-                on ? "border-accent/60 bg-accent-soft/60 shadow-[var(--shadow-soft)]" : "border-border bg-surface hover:border-accent/30",
-              )}
-            >
-              <p.icon size={20} weight={on ? "fill" : "duotone"} className={on ? "text-accent" : "text-muted"} />
-              <span className="w-full truncate text-[13.5px] font-semibold">{t(p.title)}</span>
-              <span className="w-full truncate text-[12px] text-muted">{t(p.hint)}</span>
-            </button>
-          );
-        })}
-      </div>
-      <MicrosoftSignIn staff={staff} next={search.next} error={search.sso_error} form={loginForm} />
-      <form
-        ref={loginForm}
-        className={cn("grid gap-4", staff && "[&_input]:h-12 [&_input]:text-[16px]")}
-        onSubmit={(e) => {
-          const v = formValues(e);
-          setEmail(v.email ?? "");
-          submit(v);
-        }}
-        noValidate
-      >
-        <Field label={t("Email")} name="email" type="email" required autoComplete="username" inputMode="email" error={fields.email} defaultValue={email} key={email} />
-        <Field label={t("Password")} name="password" type="password" required autoComplete="current-password" error={fields.password} />
-        <FormError message={error} />
-        {emailOn && errorCode === "bad_credentials" ? (
-          <p role="status" className="rounded-sm border border-accent/25 bg-accent-soft/50 px-3 py-2 text-[13px]">
-            {t("First time here? If your account is new, we have emailed a temporary password to you. Check your inbox (and Junk).")}
-          </p>
-        ) : null}
-        <Button type="submit" size="lg" loading={busy} className={cn("mt-1", staff && "h-12 text-[16px]")}>
-          {!busy ? <SignInIcon size={17} weight="bold" /> : null} {staff ? t("Sign in") : t("Sign in to the office")}
-        </Button>
-        {emailOn ? (
-          <div className="grid justify-items-center gap-0.5 text-center">
-            <button type="button" onClick={() => startEmailing("reset")} className="min-h-10 px-2 text-[13.5px] font-medium text-accent hover:underline">
-              {t("Forgot your password? Reset it with a code")}
-            </button>
-            <span className="text-[12.5px] text-muted">{t("First time here?")}</span>
-            <button type="button" onClick={() => startEmailing("password")} className="min-h-10 px-2 text-[13.5px] font-medium text-accent hover:underline">
-              {t("Email me a sign-in password")}
-            </button>
-          </div>
-        ) : (
-          <p className="text-center text-[12.5px] text-muted">{t("Forgot your password? Ask an admin or your manager to reset it.")}</p>
-        )}
-      </form>
+      <MicrosoftSignIn staff next={search.next} error={search.sso_error} form={loginForm} />
+      {/* P201: the office's own password and emailed codes stay, folded under Microsoft (as Prima keeps Microsoft first). */}
+      <details className="group mt-2 rounded-[14px] border border-white/10 bg-white/[.04] open:bg-white/[.06]" open={!!fields.email || !!fields.password || !!error}>
+        <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 px-4 text-[14.5px] font-medium text-white/80 hover:text-white [&::-webkit-details-marker]:hidden">
+          {t("Sign in with email and password")}
+          <CaretDownIcon size={16} weight="bold" className="shrink-0 transition-transform group-open:rotate-180" />
+        </summary>
+        <form
+          ref={loginForm}
+          className="grid gap-4 px-4 pt-1 pb-5 [&_input]:h-12 [&_input]:text-[16px]"
+          onSubmit={(e) => {
+            const v = formValues(e);
+            setEmail(v.email ?? "");
+            submit(v);
+          }}
+          noValidate
+        >
+          <Field label={t("Email")} name="email" type="email" required autoComplete="username" inputMode="email" error={fields.email} defaultValue={email} key={email} />
+          <Field label={t("Password")} name="password" type="password" required autoComplete="current-password" error={fields.password} />
+          <FormError message={error} />
+          {emailOn && errorCode === "bad_credentials" ? (
+            <p role="status" className="rounded-[10px] border border-[#0a84ff]/30 bg-[#0a84ff]/10 px-3 py-2 text-[13px]">
+              {t("First time here? If your account is new, we have emailed a temporary password to you. Check your inbox (and Junk).")}
+            </p>
+          ) : null}
+          <Button type="submit" size="lg" loading={busy} className="mt-1 h-12 rounded-[12px] bg-[#0a84ff] text-[16px] text-white hover:bg-[#0a84ff]/90">
+            {!busy ? <SignInIcon size={17} weight="bold" /> : null} {t("Sign in")}
+          </Button>
+          {emailOn ? (
+            <div className="grid justify-items-center gap-0.5 text-center">
+              <button type="button" onClick={() => startEmailing("reset")} className="min-h-10 px-2 text-[13.5px] font-medium text-[#4da3ff] hover:underline">
+                {t("Forgot your password? Reset it with a code")}
+              </button>
+              <button type="button" onClick={() => startEmailing("password")} className="min-h-10 px-2 text-[13.5px] font-medium text-[#4da3ff] hover:underline">
+                {t("First time here? Email me a sign-in password")}
+              </button>
+            </div>
+          ) : (
+            <p className="text-center text-[12.5px] text-white/55">{t("Forgot your password? Ask an admin or your manager to reset it.")}</p>
+          )}
+        </form>
+      </details>
     </AuthLayout>
   );
 }
@@ -374,13 +324,10 @@ function MicrosoftSignIn({ staff, next, error, form }: {
   };
   return (
     <div className="mb-5 grid gap-4">
-      <Button type="button" variant="outline" size="lg" loading={busy} onClick={() => void go()} className={cn("gap-2.5", staff && "h-12 text-[16px]")}>
+      <Button type="button" size="lg" loading={busy} onClick={() => void go()} className={cn("h-13 gap-2.5 rounded-[12px] bg-[#0064d2] text-[16px] font-semibold text-white shadow-[0_8px_24px_rgba(0,100,210,.35)] hover:bg-[#0a72e6]", staff && "min-h-12")}>
         {!busy ? <MicrosoftLogo /> : null} {t("Sign in with Microsoft")}
       </Button>
       <FormError message={problem} />
-      <div className="flex items-center gap-3 text-[12px] text-muted">
-        <span className="h-px flex-1 bg-border" /> {t("or with your password")} <span className="h-px flex-1 bg-border" />
-      </div>
     </div>
   );
 }

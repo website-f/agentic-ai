@@ -3,7 +3,7 @@
 The owner (23 Nov 2026): "Add another high-privilege role under admin: IT support. ... IT
 support can do most of what admins do ... But whatever IT support does, an owner, the developer
 or a global admin must approve it first; it shows on the Approvals page with what they want
-approved, and only once approved does it take effect. Rename 'Admin' to 'Global admin'. Check
+approved, and only once approved does it take effect. Rename 'Admin' to 'Office admin'. Check
 for any loophole."
 
 - IT support's state-changing calls to the admin areas answer 202 {"held": true, ...} and do
@@ -120,7 +120,7 @@ def test_it_support_is_an_admin_below_admin_that_never_gives_the_high_roles():
     use_settings(None)
     assert ROLES.index("it_support") == ROLES.index("admin") + 1
     assert PERMISSIONS["it_support"] == PERMISSIONS["admin"]
-    assert str(role_label("admin")) == "Global admin"
+    assert str(role_label("admin")) == "Office admin"
     assert str(role_label("it_support")) == "IT support"
 
     def p(role: str) -> Principal:

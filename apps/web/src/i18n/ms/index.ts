@@ -93,6 +93,7 @@ import { HIERARCHY_P111 } from "./hierarchy-p111";
 import { HIERARCHY_P113 } from "./hierarchy-p113";
 import { AI_USAGE_PEOPLE } from "./ai-usage-people";
 import { NOTIFY_P114 } from "./notify-p114";
+import { SIGNIN_P201 } from "./signin-p201";
 
 export const MS: Record<string, string> = {
   ...PICKERS_P111, // P111: Teams people picker, company picker
@@ -199,4 +200,5 @@ export const MS: Record<string, string> = {
   ...COPILOT_P179, // P179c: Microsoft 365 Copilot on the person's work account, and why not
   ...MEMORY_P180M, // P180m: the memory core's switches, scorecards and dream changes
   ...MEMORY_P181M, // P181m: shared past tasks, lesson drafts, the memory map
+  ...SIGNIN_P201, // P201: Prima-look sign-in
 };

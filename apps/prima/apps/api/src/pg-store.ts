@@ -31,6 +31,8 @@ import {
   BadRequest,
 } from '@prima/core';
 import type { PoolClient } from 'pg';
+// Agentic Office (P201, speed): reference tables read once per request, table checks remembered (office-read-memo.ts).
+import { OFFICE_MEMO_TABLES, OfficeReadMemo, watchedClient } from './office-read-memo';
 
 /**
  * Tables from a proposed module (db/modules) that a database may not have yet. Reading one that is missing says so in
@@ -808,7 +810,12 @@ const missingMessage = (table: TableName) =>
     : PAY_FORMULAS_MISSING;
 
 export class PgStore implements Store {
-  constructor(private client: PoolClient) {}
+  /** Agentic Office (P201, speed): switched on by Db.asUser once the request's reading rights are set. */
+  readonly officeMemo = new OfficeReadMemo();
+  constructor(private client: PoolClient) {
+    // Agentic Office (P201, speed): every statement that is not a plain store read forgets the memo first.
+    this.client = watchedClient(client, this.officeMemo);
+  }
 
   private amExtrasPresence: Promise<boolean> | null = null;
   /** Whether the optional Asset Management extras module (db/modules/am-extras-v1.sql) is applied. */
@@ -1093,7 +1100,9 @@ export class PgStore implements Store {
   }
 
   async hasTable(table: TableName): Promise<boolean> {
+    if (this.officeMemo.tablesSeen.has(TABLE[table])) return true; // Agentic Office (P201, speed)
     const r = await this.client.query(`SELECT to_regclass($1) IS NOT NULL AS ok`, [TABLE[table]]);
+    if (r.rows[0]?.ok === true) this.officeMemo.tablesSeen.add(TABLE[table]); // Agentic Office (P201, speed)
     return r.rows[0]?.ok === true;
   }
 
@@ -1200,6 +1209,9 @@ export class PgStore implements Store {
     if (REMOVABLE_TABLES.has(table)) where.push(`coalesce(data->'entryRemoved', 'null'::jsonb) = 'null'::jsonb`);
     const order = table === 'audit' ? ' ORDER BY seq' : '';
     const sql = `SELECT data FROM ${TABLE[table]}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}${order}`;
+    // Agentic Office (P201, speed): a reference table is read once per request while nothing is written.
+    if (OFFICE_MEMO_TABLES.has(table))
+      return this.officeMemo.read(sql, params, async () => (await this.client.query(sql, params)).rows.map((r) => r.data as Row<T>));
     const res = await this.client.query(sql, params);
     return res.rows.map((r) => r.data as Row<T>);
   }

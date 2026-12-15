@@ -163,8 +163,8 @@ export interface SystemStatus {
 /** English keys (msg): render with t(ROLE_INFO[r].label). */
 export const ROLE_INFO: Record<Role, { label: string; blurb: string }> = {
   owner: { label: msg("Owner"), blurb: msg("Everything, including owner access and workspace-level budgets.") },
-  // P125: "Admin" is shown as "Global admin" (the id stays "admin").
-  admin: { label: msg("Global admin"), blurb: msg("Members, organization, AI keys and policies.") },
+  // P125: "Admin" is shown as "Office admin" (the id stays "admin").
+  admin: { label: msg("Office admin"), blurb: msg("Members, organization, AI keys and policies.") },
   // P125: an admin's access, but every change to members, the organization, access and settings
   // waits for an owner or a global admin to approve it.
   it_support: { label: msg("IT support"), blurb: msg("Like a global admin, but every change they make to members, the organization, access and settings waits for an owner or a global admin to approve it.") },

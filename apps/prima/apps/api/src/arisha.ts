@@ -55,6 +55,22 @@ export class IdentityToken {
     if (this.cached && this.cached.until > this.now()) return this.cached.token;
     const endpoint = this.env.IDENTITY_ENDPOINT;
     const header = this.env.IDENTITY_HEADER;
+    // Agentic Office (P201): on the office's Azure VM there is no Container Apps identity endpoint; with
+    // AZURE_VM_IDENTITY=on the VM's own managed identity (the instance metadata service) gives the token instead,
+    // the same identity the office's Azure AI Foundry 2 already signs in with (P179).
+    if ((!endpoint || !header) && this.env.AZURE_VM_IDENTITY?.trim() === 'on') {
+      const imds = new URL('http://169.254.169.254/metadata/identity/oauth2/token');
+      imds.searchParams.set('resource', 'https://cognitiveservices.azure.com');
+      imds.searchParams.set('api-version', '2018-02-01');
+      const r = await this.http(imds.toString(), { redirect: 'error', signal, headers: { Metadata: 'true' } });
+      if (!r.ok) throw new Error(`Managed identity refused a token (${r.status}).`);
+      const b = (await arishaJson(r, 64_000, signal)) as { access_token?: string; expires_on?: string | number };
+      checkArishaBudget(signal);
+      if (!b || typeof b.access_token !== 'string' || !b.access_token || /[\r\n]/.test(b.access_token)) throw new Error('Managed identity gave no token.');
+      const until = Number(b.expires_on) * 1000 || this.now() + 30 * 60_000;
+      this.cached = { token: b.access_token, until: until - 5 * 60_000 };
+      return b.access_token;
+    }
     if (!endpoint || !header) throw new Error('This server has no managed identity, so Arisha cannot reach Azure OpenAI.');
     // Without client_id, Container Apps selects the system-assigned identity.
     // Staging has only a user-assigned identity, so select it explicitly.

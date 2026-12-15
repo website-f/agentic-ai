@@ -2,6 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import './styles.css';
+// Agentic Office (P201): whole-app spacing and layout layer over styles.css.
+import './agentic-ux.css';
 
 declare const __DEMO__: boolean;
 

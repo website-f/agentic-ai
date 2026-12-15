@@ -53,7 +53,7 @@ BRANCH_ROLES = frozenset({"branch_manager", "group_hod", "hod", "supervisor", "s
 DEPT_ROLES = frozenset({"hod", "supervisor", "staff"})
 
 LABELS = {
-    "admin": "Global admin",
+    "admin": "Office admin",
     "it_support": "IT support",
     "branch_manager": "Branch manager",
     "hod": "Head of department",

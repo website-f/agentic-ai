@@ -191,6 +191,9 @@ export class Db implements OnModuleDestroy {
       await client.query(`SELECT set_config('app.user_role', $1, true)`, [user.role]);
       await client.query(`SELECT set_config('app.group_user', $1, true)`, [isGroupRole(user) ? 'on' : 'off']);
       await client.query(`SELECT set_config('app.walls', $1, true)`, [dataWalls(user).join(',')]);
+      // Agentic Office (P201, speed): the reading rights are set; from here reference tables are read once while nothing
+      // is written (office-read-memo.ts). OFFICE_READ_MEMO=off switches it off without a new build.
+      pgStore.officeMemo.on = process.env.OFFICE_READ_MEMO !== 'off';
       // Hand-overs between departments ride the audit log in this same transaction, when switched on.
       const fileStore = this.files ? this.files.wrap(pgStore) : pgStore;
       const linked = this.orgLinks ? withOrgLinks(fileStore) : fileStore;

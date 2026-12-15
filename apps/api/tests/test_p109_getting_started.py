@@ -40,25 +40,17 @@ async def test_owner_steps_follow_real_data(client):
     p = await progress(client)
     assert p["group"] == "owner" and p["role"] == "owner" and p["is_developer"] is False
     ks = keys(p)
-    for k in ("system_mail", "workspace_settings", "ai_engine", "companies", "library_sources"):
+    for k in ("system_mail", "workspace_settings", "ai_engine"):
         assert k in ks, k
-    for k in ("members", "workspace", "own_ai", "first_task", "welcome"):
+    for k in ("workspace", "own_ai", "first_task", "welcome"):
         assert k in ks, k
-    assert "team" not in ks  # a branch manager's and a HOD's step
+    # P201: companies, people, roles, teams and the Library are Prima's now (no office steps).
+    for k in ("team", "companies", "library_sources", "members", "roles", "library", "prima_map"):
+        assert k not in ks, k
     assert step(p, "account")["done"] is True  # signed in with their own password
-    assert not step(p, "companies")["done"] and not step(p, "ai_engine")["done"]
+    assert not step(p, "ai_engine")["done"]
     assert p["complete"] is False and p["done"] < p["total"]
     assert p["welcome"] is None and p["resume"] is None
-
-    r = await client.post("/api/branches", json={"name": "Maju Sdn Bhd"}, headers=csrf(client))
-    assert r.status_code in (200, 201), r.text
-    assert step(await progress(client), "companies") == {
-        "key": "companies",
-        "done": True,
-        "by": "data",
-        "optional": False,
-        "manual": False,
-    }
 
     # A pin on their desk sets up their workspace.
     r = await client.post(
@@ -79,11 +71,11 @@ async def test_tours_welcome_and_resume_are_saved(client):
     assert p["welcome"] == "started" and p["resume"] == {"tour": "welcome-owner", "step": 3}
     assert not step(p, "welcome")["done"]
 
-    # Taking a page's tour ticks the steps it covers (the Library look-around).
-    p = (await save(client, {"tour_seen": "library"})).json()
-    assert p["tours_seen"] == ["library"] and step(p, "library")["by"] == "tour"
-    p = (await save(client, {"tour_seen": "library"})).json()
-    assert p["tours_seen"] == ["library"]  # once
+    # Taking a page's tour ticks the steps it covers (the Settings look-around).
+    p = (await save(client, {"tour_seen": "settings"})).json()
+    assert p["tours_seen"] == ["settings"] and step(p, "workspace_settings")["by"] == "tour"
+    p = (await save(client, {"tour_seen": "settings"})).json()
+    assert p["tours_seen"] == ["settings"]  # once
 
     # Finishing it: done, nothing to resume; an empty save changes nothing.
     p = (await save(client, {"welcome": "done", "resume": None})).json()
@@ -91,11 +83,9 @@ async def test_tours_welcome_and_resume_are_saved(client):
     assert (await save(client, {})).json() == p
 
     # By hand: only the steps nothing in the data can tell.
-    p = (await save(client, {"mark": {"library_sources": True}})).json()
-    assert step(p, "library_sources")["by"] == "hand"
-    p = (await save(client, {"mark": {"library_sources": False}})).json()
-    assert not step(p, "library_sources")["done"]
-    r = await save(client, {"mark": {"companies": True}})
+    p = (await save(client, {"mark": {"welcome": True}})).json()
+    assert step(p, "welcome")["done"]
+    r = await save(client, {"mark": {"account": True}})
     assert r.status_code == 422 and r.json()["code"] == "bad_step"
     r = await save(client, {"mark": {"no_such_step": True}})
     assert r.status_code == 422
@@ -108,7 +98,9 @@ async def test_tours_welcome_and_resume_are_saved(client):
 
 async def test_staff_have_their_own_steps_and_progress(client, temporal):  # noqa: F811
     o = await office(client)
-    r = await save(client, {"tour_seen": "tasks", "welcome": "skipped", "mark": {"roles": True}})
+    r = await save(
+        client, {"tour_seen": "tasks", "welcome": "skipped", "mark": {"workspace_settings": True}}
+    )
     assert r.status_code == 200, r.text
     staff = await as_role(
         client,
@@ -129,10 +121,11 @@ async def test_staff_have_their_own_steps_and_progress(client, temporal):  # noq
             "companies",
             "members",
             "roles",
+            "library",
         ):
             assert k not in ks, k
         # Email, their workspace, then their own AI, customised.
-        for k in ("email", "workspace", "own_ai", "ai_custom", "library", "first_task"):
+        for k in ("email", "workspace", "own_ai", "ai_custom", "first_task"):
             assert k in ks, k
         assert (
             ks.index("email") < ks.index("workspace") < ks.index("own_ai") < ks.index("ai_custom")
@@ -141,14 +134,14 @@ async def test_staff_have_their_own_steps_and_progress(client, temporal):  # noq
         assert p["tours_seen"] == [] and p["welcome"] is None
         assert not step(p, "own_ai")["done"]
         # A step only owners have cannot be ticked by a staff member.
-        assert (await save(staff, {"mark": {"roles": True}})).status_code == 422
+        assert (await save(staff, {"mark": {"workspace_settings": True}})).status_code == 422
 
         p = (await save(staff, {"welcome": "started", "tour_seen": "my-ai"})).json()
         assert p["welcome"] == "started" and p["tours_seen"] == ["my-ai"]
         # ...and the owner's own progress did not move.
         mine = await progress(client)
         assert mine["welcome"] == "skipped" and mine["tours_seen"] == ["tasks"]
-        assert step(mine, "roles")["by"] in ("hand", "tour", "data")
+        assert step(mine, "workspace_settings")["by"] in ("hand", "tour", "data")
     finally:
         await staff.aclose()
 
@@ -165,15 +158,12 @@ async def test_managers_get_their_team_step(client, temporal):  # noqa: F811
     admin = await as_role(client, "admin@example.com", "admin")
     try:
         p = await progress(hod)
-        assert p["group"] == "hod" and "team" in keys(p) and "system_mail" not in keys(p)
-        assert not step(p, "team")["done"]
-        p = (await save(hod, {"tour_seen": "members"})).json()
-        assert step(p, "team")["by"] == "tour"
+        assert p["group"] == "hod" and "team" not in keys(p) and "system_mail" not in keys(p)
 
         p = await progress(admin)
         assert p["group"] == "admin" and "team" not in keys(p)
         assert "system_mail" not in keys(p)  # the owner's own setting
-        assert "members" in keys(p)
+        assert "members" not in keys(p)  # P201: people are set in Prima
     finally:
         await hod.aclose()
         await admin.aclose()

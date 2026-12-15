@@ -238,7 +238,7 @@ M365_TEXT = {
 }
 ROLE_TEXT = {
     "owner": "Owner",
-    "admin": "Global admin",
+    "admin": "Office admin",
     "it_support": "IT support",
     "management": "Management",
     "hr": "HR",

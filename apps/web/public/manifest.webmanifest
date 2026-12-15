@@ -1,7 +1,7 @@
 {
-  "name": "Agentic Office",
-  "short_name": "Agentic",
-  "description": "Run your AI agents like an office: hand out tasks, approve decisions and chat with your AI team, on your phone or desktop.",
+  "name": "Prima Secure App",
+  "short_name": "Prima",
+  "description": "Prima Secure App, PWVSB Security Group: your work, people, operations and approvals, with the Agentic Office and your AI inside.",
   "lang": "en",
   "dir": "ltr",
   "id": "/",
@@ -9,8 +9,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#0d1210",
-  "theme_color": "#0d1210",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "categories": ["business", "productivity"],
   "launch_handler": { "client_mode": "navigate-existing" },
   "icons": [

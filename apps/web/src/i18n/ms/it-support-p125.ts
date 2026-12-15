@@ -1,13 +1,13 @@
 /** P125: the IT support role, whose changes wait for an owner or a global admin (Members,
  * Organization and Approvals pages, lib/api.ts notice). Terms as work-mail-p124.ts: approval =
- * kelulusan, request = permohonan; "Global admin" = Admin global, "IT support" = Sokongan IT. */
+ * kelulusan, request = permohonan; "Office admin" = Admin global, "IT support" = Sokongan IT. */
 export const IT_SUPPORT_P125: Record<string, string> = {
   // Roles (lib/types ROLE_INFO, pages/members.tsx)
-  "Global admin": "Admin global",
+  "Office admin": "Admin pejabat",
   "IT support": "Sokongan IT",
   "Like a global admin, but every change they make to members, the organization, access and settings waits for an owner or a global admin to approve it.":
     "Seperti admin global, tetapi setiap perubahan yang dibuat pada ahli, organisasi, akses dan tetapan menunggu kelulusan pemilik atau admin global.",
-  "Global admins see the whole workspace.": "Admin global melihat seluruh ruang kerja.",
+  "Office admins see the whole workspace.": "Admin pejabat melihat seluruh ruang kerja.",
   "IT support see the whole workspace. Their changes wait for approval.":
     "Sokongan IT melihat seluruh ruang kerja. Perubahan mereka menunggu kelulusan.",
   // The notice when a change is held (lib/api.ts)

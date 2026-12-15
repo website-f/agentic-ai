@@ -294,4 +294,20 @@ describe('Arisha bounded Azure transport, injected mocks only', () => {
     );
     assert.equal(ran, false);
   });
+  // Agentic Office (P201): on the office's Azure VM the token comes from the VM's own identity (instance metadata).
+  it('uses the VM identity (instance metadata) only when AZURE_VM_IDENTITY=on and no Container Apps identity', async () => {
+    let seen: { url: string; init?: RequestInit } | null = null;
+    const tok = new IdentityToken({ AZURE_VM_IDENTITY: 'on' }, async (url, init) => {
+      seen = { url: String(url), init };
+      return json({ access_token: 'synthetic-token', expires_on: String(Math.floor(Date.now() / 1000) + 3600) });
+    });
+    assert.equal(await tok.get(), 'synthetic-token');
+    const s = seen as unknown as { url: string; init?: RequestInit };
+    assert.match(s.url, /^http:\/\/169\.254\.169\.254\/metadata\/identity\/oauth2\/token\?/);
+    assert.match(s.url, /resource=https%3A%2F%2Fcognitiveservices\.azure\.com/);
+    assert.equal((s.init!.headers as Record<string, string>).Metadata, 'true');
+    assert.equal(s.init!.redirect, 'error');
+    await assert.rejects(new IdentityToken({}, async () => json({ access_token: 'x' })).get(), /no managed identity/);
+    await assert.rejects(new IdentityToken({ AZURE_VM_IDENTITY: 'on' }, async () => json({}, 403)).get(), /refused a token \(403\)/);
+  });
 });

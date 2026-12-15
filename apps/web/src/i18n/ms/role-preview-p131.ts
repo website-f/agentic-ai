@@ -7,7 +7,7 @@ export const ROLE_PREVIEW_P131: Record<string, string> = {
   "Signing in…": "Sedang log masuk…",
   "Trying the role:": "Mencuba peranan:",
   "Back to my account": "Kembali ke akaun saya",
-  "Global admin": "Pentadbir global",
+  "Office admin": "Pentadbir pejabat",
   "IT support": "Sokongan IT",
   "Branch manager": "Pengurus cawangan",
   "Head of department": "Ketua jabatan",

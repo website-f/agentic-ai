@@ -259,6 +259,21 @@ services:
       SITE_DEVICE_SIGNIN: ${PRIMA_SITE_DEVICE_SIGNIN:-on}
       SITE_DEVICE_SECRET: ${PRIMA_SITE_DEVICE_SECRET:?set PRIMA_SITE_DEVICE_SECRET in .env}
       WEB_SESSION_REQUIRED: ${PRIMA_WEB_SESSION_REQUIRED:-true}
+      # P201 (Fitri, 16 Dec 2026: "turn it on"): Prima's AI as staging has it on (Arisha, drafting help, the tender
+      # AI check, work rebalance), on the Azure OpenAI resource the VM's own identity may use (Foundry 2, P179;
+      # deployment arisha-gpt41-mini). No key: the token comes from the VM's managed identity (AZURE_VM_IDENTITY, arisha.ts).
+      ARISHA_ENABLED: ${PRIMA_ARISHA_ENABLED:-true}
+      AZURE_OPENAI_ENDPOINT: ${PRIMA_AZURE_OPENAI_ENDPOINT:-https://aoai-prima-staging-sea-f4377.openai.azure.com/}
+      AZURE_OPENAI_DEPLOYMENT: ${PRIMA_AZURE_OPENAI_DEPLOYMENT:-arisha-gpt41-mini}
+      AZURE_OPENAI_API_VERSION: ${PRIMA_AZURE_OPENAI_API_VERSION:-2024-10-21}
+      AZURE_VM_IDENTITY: ${PRIMA_AZURE_VM_IDENTITY:-on}
+      DRAFT_HELP_ENABLED: ${PRIMA_DRAFT_HELP_ENABLED:-true}
+      DRAFT_HELP_DEPLOYMENT: ${PRIMA_AZURE_OPENAI_DEPLOYMENT:-arisha-gpt41-mini}
+      TENDER_AI_CHECK_ENABLED: ${PRIMA_TENDER_AI_CHECK_ENABLED:-true}
+      WORK_REBALANCE_AI_ENABLED: ${PRIMA_WORK_REBALANCE_AI_ENABLED:-true}
+      AI_PRICE_USD_PER_MTOK_IN: "0.40"
+      AI_PRICE_USD_PER_MTOK_OUT: "1.60"
+      AI_PRICE_USD_PER_MTOK_CACHED: "0.10"
     # P181f: stays ONE Node process on purpose: an attendance upload arrives in chunks kept in that
     # process's memory (attendance-reports.controller.ts), key-in keeps its found rows in memory,
     # the rate limits count per process, and its timers (auto reports, Planner sync, Teams

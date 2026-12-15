@@ -1,0 +1,848 @@
+/* ======================================================================================================
+   Agentic Office (P201) - whole-app spacing and layout pass (Fitri, 16 Dec 2026: "do the full codebase UI fixing
+   where i saw there no generous spacing, not formatted well ... fix the whole prima page").
+   One layer over styles.css, loaded after it (main.tsx). Upstream code stays verbatim: this file only refines the
+   shared classes and the screen frame. It keeps Prima's own tokens, colours and Apple-style look; it changes no text,
+   data or behaviour. When upstream changes, re-apply this file as it is.
+   ====================================================================================================== */
+
+:root {
+  --ux-x: 28px; /* page side margin (top bar, screen tools and screen content line up on it) */
+  --ux-gap: 24px; /* space between the blocks of a screen */
+  --ux-pad-x: 20px; /* inside a card */
+  --ux-pad-y: 16px;
+  --ux-max: 1320px; /* widest a screen's content runs on a big monitor */
+}
+@media (max-width: 860px) {
+  :root {
+    --ux-x: 16px;
+    --ux-gap: 16px;
+    --ux-pad-x: 16px;
+    --ux-pad-y: 14px;
+  }
+}
+
+/* ---------- Screen frame ----------
+   About half the screens return their cards straight (no .page wrapper): they sat flush against the menu with no side
+   margin and the cards touched each other. The screen area now gives every screen the same margins and gap. */
+[data-screen-content] {
+  width: 100%;
+  max-width: calc(var(--ux-max) + 2 * var(--ux-x));
+  padding-top: 8px;
+  padding-bottom: 64px;
+  padding-left: max(var(--ux-x), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--ux-x), env(safe-area-inset-right, 0px));
+}
+/* A screen wrapped in one plain box (Integrity checks and others): the box spaces its cards the same way. */
+[data-screen-content] > :is(div:not([class]), div.stack, section:not([class])):not([style]) {
+  padding: 0;
+}
+/* One block per line with the screen's gap between them. A wrapping row (not a column) so a title and the ? after it
+   stay on one line. */
+:is([data-screen-content], [data-screen-content] > :is(div:not([class]), div.stack, section:not([class])):not([style])) {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: flex-start;
+  align-content: flex-start;
+  row-gap: var(--ux-gap);
+  column-gap: 10px;
+  min-width: 0;
+}
+:is([data-screen-content], [data-screen-content] > :is(div:not([class]), div.stack, section:not([class])):not([style])) > * {
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+:is([data-screen-content], [data-screen-content] > :is(div:not([class]), div.stack, section:not([class])):not([style]))
+  > :is(:is(h1, h2, h3):has(+ .help-wrap), :is(h1, h2, h3) + .help-wrap, .kpis-more, .btn, button, [style*='align-self']) {
+  flex: 0 1 auto;
+}
+:is([data-screen-content], [data-screen-content] > :is(div:not([class]), div.stack, section:not([class])):not([style]))
+  > :is(h1, h2, h3) + .help-wrap {
+  align-self: center;
+  margin: 0;
+}
+:is([data-screen-content], [data-screen-content] > :is(div:not([class]), div.stack, section:not([class])):not([style]))
+  > :is(h1, h2, h3) + .help-wrap:has([aria-expanded='true']) {
+  flex-basis: 100%;
+  margin-top: -14px;
+}
+/* Screens that already have their own .page frame keep its gap, without a second margin. */
+[data-screen-content] > .page {
+  padding: 0;
+  max-width: none;
+  gap: var(--ux-gap);
+}
+[data-screen-content] > .empty:only-child {
+  padding-block: 48px;
+}
+@media (max-width: 860px) {
+  [data-screen-content] {
+    padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px)); /* clear of the bottom tab bar */
+  }
+  [data-screen-content] > .page {
+    padding-bottom: 0;
+  }
+}
+
+/* Top bar and the ? / ... tools line up with the screen's side margin. */
+.topbar {
+  padding-left: max(var(--ux-x), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--ux-x), env(safe-area-inset-right, 0px));
+  min-height: 56px;
+}
+.screen-tools {
+  padding-top: 12px;
+  padding-left: max(var(--ux-x), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--ux-x), env(safe-area-inset-right, 0px));
+  max-width: calc(var(--ux-max) + 2 * var(--ux-x));
+}
+@media (max-width: 860px) {
+  .topbar {
+    min-height: 52px;
+  }
+  .screen-tools {
+    padding-top: 8px;
+  }
+}
+
+/* ---------- Page title ---------- */
+.page-head {
+  gap: 12px 20px;
+  align-items: flex-start;
+}
+.page-head > :is(.btn, .row, .seg, .chip) {
+  align-self: center;
+}
+.page-head > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.page-head h1 + p,
+.page-head h2 + p {
+  margin-top: 0;
+}
+.page-head p {
+  line-height: 1.55;
+  max-width: 72ch;
+}
+
+/* ---------- Cards ---------- */
+.panel-head {
+  padding: var(--ux-pad-y) var(--ux-pad-x) calc(var(--ux-pad-y) - 4px);
+  gap: 8px 12px;
+  min-height: 52px;
+}
+.panel-head :is(h2, h3) {
+  font-size: 1.08rem;
+  line-height: 1.3;
+}
+.panel-head p,
+.panel-head .muted {
+  line-height: 1.45;
+}
+.panel-body {
+  padding: var(--ux-pad-y) var(--ux-pad-x) calc(var(--ux-pad-y) + 4px);
+  line-height: 1.55;
+}
+/* Words and blocks inside a card get room between them (they sat line on line). Inline margins still win. */
+.panel-body:not([style*='display']) > :is(p, div, ul, ol, dl, table, .table-wrap, h4, h5, details, form, section, label.field, .named, .notice, .list) + :is(p, div, ul, ol, dl, table, .table-wrap, h4, h5, details, form, section, label.field, .named, .notice, .list),
+.drawer-body > p + p {
+  margin-top: 12px;
+}
+.panel-body > :is(ul, ol),
+.panel > :is(ul, ol) {
+  padding-left: 22px;
+}
+.panel-body :is(ul, ol) > li + li,
+.notice :is(ul, ol) > li + li {
+  margin-top: 4px;
+}
+.panel-body h4,
+.panel-body h5 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 600;
+}
+
+/* A card whose words sit straight in it (no head or body part; about 130 cards): give it the card's inner margin. */
+.panel:not(:has(> .panel-head, > .panel-body, > .crm-row, > .home-fold-head)) {
+  padding: var(--ux-pad-y) var(--ux-pad-x) calc(var(--ux-pad-y) + 4px);
+}
+/* Block flow (not flex), so a heading and its ? stay on one line; blocks get 12 px between them. */
+.panel:not(:has(> .panel-head, > .panel-body, > .crm-row, > .home-fold-head)) > * + *:not(:is(h2, h3, h4) + .help-wrap) {
+  margin-top: 12px;
+}
+.panel:not(:has(> .panel-head, > .panel-body, > .crm-row, > .home-fold-head)) > :is(h2, h3, h4):first-child {
+  margin-bottom: 2px;
+}
+.panel:not(:has(> .panel-head, > .panel-body, > .crm-row, > .home-fold-head)) > :is(.row, form) {
+  padding: 0;
+}
+.panel:not(:has(> .panel-head, > .panel-body, > .crm-row, > .home-fold-head)) > :is(.list, .table-wrap, table) {
+  margin-inline: calc(-1 * var(--ux-pad-x));
+  width: auto;
+}
+.panel:not(:has(> .panel-head, > .panel-body, > .crm-row, > .home-fold-head)) > :is(.list, .table-wrap, table):first-child {
+  margin-top: calc(-1 * var(--ux-pad-y));
+}
+.panel:not(:has(> .panel-head, > .panel-body, > .crm-row, > .home-fold-head)) > :is(.list, .table-wrap, table):last-child {
+  margin-bottom: calc(-1 * var(--ux-pad-y) - 4px);
+}
+/* A card with a head and loose words after it: the words get the card's side margin too. */
+.panel:has(> .panel-head)
+  > :is(p, h2, h3, h4, h5, .help-wrap, .notice, .named, .field, div.muted, div.small, ul, ol, dl, details, label) {
+  /* !important: many of these carry an inline margin like '12px 0 4px', whose 0 put them on the card's edge. */
+  margin-left: var(--ux-pad-x) !important;
+  margin-right: var(--ux-pad-x) !important;
+}
+.panel:has(> .panel-head) > :is(p, h2, h3, h4, h5, .help-wrap, .notice, .named, .field, ul, ol, dl, details, label):not(.panel-head) {
+  margin-top: 12px;
+}
+.panel:has(> .panel-head) > :is(p, h2, h3, h4, h5, .help-wrap, .notice, .named, .field, ul, ol, dl, details, label, div.muted, div.small):is(:last-child, :has(+ .list:empty:last-child)) {
+  margin-bottom: var(--ux-pad-y);
+}
+.panel > .empty {
+  margin-inline: 0;
+}
+.panel > .help-wrap:first-child {
+  margin-top: 0;
+}
+/* The ? that opens a card's explanation sits inside the card's margin, not on its left edge. */
+.panel > .panel-head + .help-wrap {
+  margin-top: 12px;
+}
+
+/* Tiles (Kpis) placed in a card: inside its margin, and a shade lighter than the card so each tile reads as one. */
+.panel > .kpis {
+  padding: 4px var(--ux-pad-x) var(--ux-pad-y);
+}
+.panel > .kpis:first-child {
+  padding-top: var(--ux-pad-y);
+}
+.panel:not(:has(> .panel-head, > .panel-body, > .crm-row, > .home-fold-head)) > .kpis {
+  padding: 0;
+}
+.panel .kpi,
+.drawer .kpi,
+.home-fold .kpi {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.panel .kpi-link,
+.drawer .kpi-link {
+  background: none;
+}
+.panel .kpi-link:hover > .kpi,
+.panel .kpi-link:focus-visible > .kpi {
+  background: color-mix(in srgb, var(--surface-2) 80%, var(--ink) 6%);
+  box-shadow: none;
+}
+.panel > .kpis-more,
+.panel > .kpis-clear {
+  margin-left: var(--ux-pad-x);
+  margin-right: var(--ux-pad-x);
+  width: auto;
+}
+.panel > .kpis-more {
+  margin-top: -8px;
+}
+
+/* Tables in a card start and end on the card's margin. */
+:is(.panel > table, .panel > .table-wrap > table) > :is(thead, tbody, tfoot) > tr > :is(th, td):first-child {
+  padding-left: var(--ux-pad-x);
+}
+:is(.panel > table, .panel > .table-wrap > table) > :is(thead, tbody, tfoot) > tr > :is(th, td):last-child {
+  padding-right: var(--ux-pad-x);
+}
+.panel > .tabbar {
+  margin: 12px var(--ux-pad-x) 0;
+}
+
+/* ---------- Tiles ---------- */
+.kpis {
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 14px;
+}
+.kpi {
+  padding: 16px 18px;
+  gap: 6px;
+  min-height: 92px;
+}
+.kpi .label {
+  line-height: 1.3;
+}
+.kpi-note {
+  line-height: 1.35;
+}
+@media (max-width: 860px) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .kpi {
+    padding: 14px;
+    min-height: 84px;
+  }
+}
+
+/* ---------- Lists ---------- */
+.list-item {
+  padding: 14px var(--ux-pad-x);
+  gap: 8px 16px;
+  line-height: 1.45;
+}
+.list-item > div:not([style*='display']):not([class]) > * + * {
+  margin-top: 3px;
+}
+button.list-item {
+  transition: background 0.15s;
+}
+.empty {
+  padding: 32px 20px;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+/* ---------- Notices ---------- */
+.notice {
+  padding: 14px 18px;
+  line-height: 1.5;
+}
+.notice > * + * {
+  margin-top: 6px;
+}
+details.notice > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 24px;
+}
+details.notice[open] > summary {
+  margin-bottom: 10px;
+}
+details > summary {
+  cursor: pointer;
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  min-height: 36px;
+  padding: 8px 16px;
+  line-height: 1.25;
+  transition:
+    filter 0.15s,
+    background 0.15s,
+    transform 0.1s;
+}
+.btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.btn-sm {
+  min-height: 30px;
+  padding: 5px 12px;
+}
+.btn-ghost:hover {
+  background: var(--fill);
+}
+.row {
+  gap: 10px 12px;
+}
+
+/* ---------- Form boxes ----------
+   Boxes a screen left without the .input class looked like raw browser boxes (Monthly roster builder and others):
+   they get the same look as every other box. */
+:is([data-screen-content], .drawer, .sheet, .act-sheet)
+  :is(
+    input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color'], [type='hidden'], [type='submit'], [type='button']),
+    select,
+    textarea
+  ):not(.input, .select, .textarea, [class*='gp-']) {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  border-radius: var(--r);
+  padding: 8px 12px;
+  min-height: 38px;
+  min-width: 0;
+  max-width: 100%;
+}
+:root:not([data-theme='dark']) :is([data-screen-content], .drawer) :is(input, select, textarea):not(.input, .select, .textarea, [type='checkbox'], [type='radio'], [type='file'], [class*='gp-']) {
+  border-color: #d1d1d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is([data-screen-content], .drawer) :is(input, select, textarea):not(.input, .select, .textarea, [type='checkbox'], [type='radio'], [type='file'], [class*='gp-']) {
+    border-color: var(--line);
+  }
+}
+:is([data-screen-content], .drawer) :is(input, select, textarea):not(.input, .select, .textarea, [type='checkbox'], [type='radio'], [type='file']):focus {
+  outline: none;
+  border-color: var(--focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 25%, transparent);
+}
+.input,
+.select {
+  min-height: 38px;
+}
+.textarea,
+textarea {
+  line-height: 1.5;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--primary);
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex: none;
+  vertical-align: -3px;
+}
+label:has(> input[type='checkbox']),
+label:has(> input[type='radio']) {
+  gap: 10px;
+  line-height: 1.4;
+}
+label:not([class]):has(> input[type='checkbox'], > input[type='radio']) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+}
+.named {
+  gap: 6px;
+}
+.named-label {
+  font-size: 0.82rem;
+}
+.field {
+  gap: 6px;
+}
+label.field > span:first-child,
+.field > .label {
+  font-weight: 500;
+}
+
+/* ---------- Tables ---------- */
+th,
+td {
+  padding: 12px 14px;
+  line-height: 1.45;
+}
+th {
+  color: var(--muted);
+  font-weight: 600;
+  vertical-align: bottom;
+  border-bottom: 1px solid var(--line);
+}
+tbody tr {
+  transition: background 0.12s;
+}
+.table-wrap {
+  -webkit-overflow-scrolling: touch;
+}
+/* Phone cards (data-cards tables): roomier, the column name in plain case. */
+@media (max-width: 640px) {
+  .main table[data-cards='1'] > tbody > tr {
+    border-radius: 12px;
+    margin: 0 0 12px;
+    padding: 8px 0;
+    border-color: var(--line);
+  }
+  .main table[data-cards='1'] > tbody > tr > td {
+    padding: 7px 14px;
+    line-height: 1.4;
+  }
+  .main table[data-cards='1'] > tbody > tr > td[data-label]::before {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 0.8rem;
+    font-weight: 500;
+  }
+  .panel > .table-wrap > table[data-cards='1'],
+  .panel > table[data-cards='1'] {
+    padding: 12px var(--ux-pad-x) 4px;
+  }
+}
+
+/* ---------- Chips ---------- */
+.chip {
+  padding: 3px 10px;
+  line-height: 1.35;
+  vertical-align: middle;
+}
+
+/* ---------- Tabs on a page ---------- */
+.tabbar button {
+  min-height: 32px;
+  padding: 6px 14px;
+}
+@media (max-width: 860px) {
+  .tabbar:not(.tabbar-many) button {
+    min-height: 40px;
+  }
+}
+
+/* ---------- Drawers and sheets ---------- */
+.drawer-head {
+  padding: 18px 22px 14px;
+  align-items: center;
+}
+.drawer-body {
+  padding: 18px 22px 32px;
+  gap: 18px;
+  line-height: 1.5;
+}
+@media (max-width: 860px) {
+  .drawer-head {
+    padding: 14px 16px 12px;
+  }
+  .drawer-body {
+    padding: 16px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+}
+dl.facts {
+  gap: 8px 16px;
+}
+
+/* ---------- Side menu ---------- */
+.rail {
+  gap: 16px;
+}
+.nav-section {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.82rem;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  margin-top: 2px;
+}
+.nav-section:hover {
+  background: var(--fill);
+  color: var(--ink);
+}
+.nav-heading {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.8rem;
+}
+.nav button {
+  min-height: 36px;
+  line-height: 1.3;
+}
+.nav-section-items {
+  padding-bottom: 6px;
+}
+.rail-foot {
+  gap: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.rail-foot .btn {
+  width: auto;
+}
+
+/* ---------- Home ---------- */
+.home-fold-head {
+  padding: 16px var(--ux-pad-x);
+}
+.today-strip {
+  padding: 16px var(--ux-pad-x);
+  gap: 8px;
+}
+
+/* ---------- Inline spacing ----------
+   Most screens set their spacing inline, and nearly all of it was 4-6 px (1,900 rows of buttons, fields and lines at
+   6 px). Within screens and drawers the small steps open up one notch; bigger ones are left as written. */
+:is([data-screen-content], .drawer, .sheet) [style*='gap: 4px'] {
+  gap: 6px !important;
+}
+:is([data-screen-content], .drawer, .sheet) [style*='gap: 6px'] {
+  gap: 10px !important;
+}
+:is([data-screen-content], .drawer, .sheet) [style*='gap: 8px'] {
+  gap: 12px !important;
+}
+:is([data-screen-content], .drawer, .sheet) [style*='margin-top: 4px'] {
+  margin-top: 6px !important;
+}
+:is([data-screen-content], .drawer, .sheet) [style*='margin-top: 6px'] {
+  margin-top: 10px !important;
+}
+:is([data-screen-content], .drawer, .sheet) [style*='margin-top: 8px'] {
+  margin-top: 12px !important;
+}
+:is([data-screen-content], .drawer, .sheet) [style*='padding: 8px;'] {
+  padding: 12px !important;
+}
+:is([data-screen-content], .drawer, .sheet) [style*='padding: 12px;'] {
+  padding: 16px !important;
+}
+
+/* ---------- Classes the screens use that had no style ---------- */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+/* .list-button wraps a tile (a tappable Kpi) or a whole row; it keeps the look of what it wraps. */
+button.list-button {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+button.list-button:has(> .kpi) {
+  display: flex;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: var(--r-card);
+}
+button.list-button:has(> .kpi) > .kpi {
+  flex: 1;
+}
+button.list-button:has(> .kpi):hover > .kpi {
+  filter: brightness(1.06);
+}
+.error {
+  color: var(--crit);
+}
+.btn-xs {
+  min-height: 26px;
+  padding: 3px 9px;
+  font-size: 0.8rem;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+}
+.form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 12px;
+  align-items: flex-end;
+}
+.kpi-label {
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 860px) {
+  .page-head h1 {
+    font-size: 1.6rem;
+  }
+  .panel-head :is(h2, h3) {
+    font-size: 1.04rem;
+  }
+  .btn {
+    min-height: 44px;
+  }
+  /* A card's row of buttons wraps neatly with even gaps. */
+  .panel-body > .row,
+  .panel > .row {
+    row-gap: 10px;
+  }
+}
+
+/* ---------- Forms on a wide screen ----------
+   A one-column form ran the whole width of a 1,100 px card (Set a staff member's post and others): its boxes stop at a
+   readable width, and its button is button-sized instead of a long bar. Phones keep full-width boxes and buttons. */
+@media (min-width: 861px) {
+  :is(.panel-body, .drawer-body, .panel)[style*='display: grid']:not([style*='grid-template']) > :is(.named, .field, .input, .select, .textarea, select, input, textarea),
+  :is(.panel-body, .panel, div)[style*='flex-direction: column'] > :is(.named, .field, .input, .select, select, input:not([type='checkbox'], [type='radio'])) {
+    max-width: 720px;
+    width: 100%;
+  }
+  :is(.panel-body, .drawer-body, .panel)[style*='display: grid']:not([style*='grid-template']) > .btn {
+    justify-self: start;
+    min-width: 160px;
+  }
+  :is(.panel-body, .panel, div)[style*='flex-direction: column'][style*='align-items: stretch'] > .btn {
+    align-self: flex-start;
+    min-width: 160px;
+  }
+}
+:is([data-screen-content], .drawer) select:not([multiple]) {
+  min-width: 10ch;
+}
+
+/* ---------- Nothing wider than the screen ----------
+   A one-column grid stack sized itself to its widest line (a long name in a drop-down), so on a phone its boxes and
+   words ran past the right edge (Who sets staff posts and others). The column is held to the card's width. */
+:is([data-screen-content], .drawer, .sheet) [style*='display: grid']:not([style*='grid-template']):not([style*='grid-auto-flow']) {
+  grid-template-columns: minmax(0, 1fr);
+}
+:is([data-screen-content], .drawer, .sheet) :is(select, .select, .input, textarea) {
+  max-width: 100%;
+}
+:is([data-screen-content], .drawer) .row > :is(select, .select, input.input) {
+  min-width: 0;
+}
+
+/* ---------- Small fixes seen screen by screen ---------- */
+/* A ? after the page title sits next to the title; the title's side note keeps to the right (Finance). */
+.page-head > .help-wrap,
+.page-head > h1 + .help-wrap {
+  margin: 4px 0 0;
+  align-self: flex-start;
+}
+/* The last ? of the title keeps the rest of the head (a note, buttons) to the right. */
+.page-head > .help-wrap.help-wrap:not(:has(~ .help-wrap)) {
+  margin-right: auto;
+}
+.page-head > h1 + .help-wrap:has([aria-expanded='true']) {
+  flex-basis: 100%;
+  order: 5;
+}
+.page-head > h1:has(+ .help-wrap) {
+  margin-right: -8px;
+}
+/* A single tile does not stretch across the whole screen. */
+.kpis > :only-child {
+  max-width: 380px;
+}
+/* Many tabs wrap onto a second line on a wide screen instead of running off the right edge. */
+@media (min-width: 861px) {
+  .tabbar {
+    flex-wrap: wrap;
+    overflow: visible;
+  }
+}
+/* Status pills side by side keep a small gap. */
+.chip + .chip {
+  margin-left: 4px;
+}
+.list-item strong + .chip,
+.list-item b + .chip {
+  margin-left: 6px;
+}
+
+/* Phone cards: every line of a card keeps the same inner margin (after the card-edge rules above). */
+@media (max-width: 640px) {
+  .main .panel table[data-cards='1'] > tbody > tr > td:is(:first-child, :last-child),
+  .main table[data-cards='1'] > tbody > tr > td:is(:first-child, :last-child) {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+}
+/* Phone cards: the column name on the left, the cell's own lines stacked on the right. Before, a cell with a name and a
+   note (or a status pill) laid them side by side and squeezed them (Group today: "Unkno"). */
+@media (max-width: 640px) {
+  .main table[data-cards='1'] > tbody > tr > td[data-label]:not([data-label='']) {
+    display: grid;
+    grid-template-columns: minmax(96px, 38%) minmax(0, 1fr);
+    column-gap: 14px;
+    row-gap: 2px;
+    align-items: start;
+  }
+  .main table[data-cards='1'] > tbody > tr > td[data-label]:not([data-label=''])::before {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    padding-top: 2px;
+  }
+  .main table[data-cards='1'] > tbody > tr > td[data-label]:not([data-label='']) > * {
+    grid-column: 2;
+    justify-self: end;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .main table[data-cards='1'] > tbody > tr > td > .chip {
+    flex-shrink: 0;
+  }
+}
+
+/* A list inside a card body runs edge to edge, its lines on the card's margin (it was indented twice). */
+.panel-body:not([style*='padding']) > .list {
+  margin-inline: calc(-1 * var(--ux-pad-x));
+}
+/* A plain note inside a list ("Nothing recorded yet.") gets a list line's margin. */
+.list > :is(div, p):not([class*='list-'], .row):is(.muted, .small, :not([class])) {
+  padding: 12px var(--ux-pad-x);
+}
+@media (max-width: 640px) {
+  .main .panel table[data-cards='1']:not(.panel-body table, .drawer-body table, td table) {
+    padding: 12px var(--ux-pad-x) 4px;
+  }
+}
+
+/* .item rows (about 60 lists: Delegations, Company file, Director desk...) had no style at all: they get a list line's
+   look. */
+.list > .item {
+  display: flex;
+  gap: 8px 16px;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 14px var(--ux-pad-x);
+  border-bottom: 1px solid var(--line);
+  line-height: 1.45;
+  min-width: 0;
+}
+.list > .item:last-child {
+  border-bottom: 0;
+}
+.list > .item > * {
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .list > .item {
+    flex-wrap: wrap;
+  }
+}
+
+/* A card with a head and then a plain box of fields or lines (Speak up, Salary calculator, Pay formulas...): the box
+   gets the card's inner margin, like a card body. A box that holds a list or table stays edge to edge. */
+.panel:has(> .panel-head) > :is(div, form, fieldset):not([class]):not(:has(> .list, > table, > .table-wrap)) {
+  padding: 12px var(--ux-pad-x) 0;
+  min-width: 0;
+}
+.panel:has(> .panel-head) > :is(div, form, fieldset):not([class]):not(:has(> .list, > table, > .table-wrap)):last-child {
+  padding-bottom: calc(var(--ux-pad-y) + 4px);
+}
+.panel > fieldset:not([class]) {
+  border: 0;
+  margin: 0;
+}
+
+/* Forms and button rows placed straight in a card line up with the card's other words. */
+.panel:has(> .panel-head, > .panel-body) > :is(.row, form):not(:first-child) {
+  padding-left: var(--ux-pad-x);
+  padding-right: var(--ux-pad-x);
+}
+
+/* A button placed straight in a card (Show earlier choices, Add a contribution) sits on the card's margin. */
+.panel:has(> .panel-head) > .btn {
+  margin: 8px var(--ux-pad-x) 12px;
+}
+.panel:has(> .panel-head) > .btn-ghost {
+  margin-left: calc(var(--ux-pad-x) - 12px);
+}
+/* A title's one-line explanation sits under the title, not floating at the far right (Websites). */
+.page-head > :is(h1, h2) + p:not(.notice),
+.page-head > .help-wrap + p:not(.notice) {
+  flex-basis: 100%;
+  margin-top: -4px;
+}
+.panel:has(> .panel-head) > label:not([class]):not(:has(> input[type='checkbox'], > input[type='radio'])) {
+  display: block;
+}

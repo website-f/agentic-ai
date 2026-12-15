@@ -18899,7 +18899,9 @@ export class PrimaService {
 
   /** One person's row on a manager's list: what needs the manager today. */
   private async workPersonRow(target: User, users: User[], help: HelpRequest[]) {
-    await this.ensurePlaybookTasks(target);
+    // Agentic Office (P201): a report in a company outside the manager's access lines (the database wall refuses the
+    // playbook task write, inside its own savepoint) no longer fails the whole Team work page; the row still shows.
+    await this.ensurePlaybookTasks(target).catch(() => undefined);
     const now = this.now();
     const today = this.today();
     const tasks = await this.store.list('workTasks', { userId: target.id });

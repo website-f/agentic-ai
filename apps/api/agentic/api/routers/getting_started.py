@@ -112,45 +112,13 @@ STEPS: tuple[Step, ...] = (
         manual=True,
     ),
     Step("ai_engine", frozenset({"owner"}), signals=("ai_engine",), perm=("engine.manage",)),
-    Step("companies", frozenset({"owner", "admin"}), signals=("company",), perm=("org.manage",)),
-    Step(
-        "prima_map",
-        frozenset({"owner"}),
-        signals=("prima_map",),
-        perm=("org.manage",),
-        optional=True,
-    ),
-    Step(
-        "library_sources",
-        frozenset({"owner"}),
-        signals=("library_sources",),
-        perm=("storage.manage", "org.manage"),
-        manual=True,
-    ),
-    Step(
-        "members",
-        frozenset({"owner", "admin", "branch"}),
-        signals=("people",),
-        perm=("members.manage", "team.manage"),
-    ),
-    Step(
-        "roles",
-        frozenset({"owner"}),
-        signals=("roles_set",),
-        tours=("members",),
-        roles=("owner",),  # only an owner changes what each role may do (auth.py)
-        optional=True,
-        manual=True,
-    ),
-    # Managers check their people.
-    Step(
-        "team", frozenset({"branch", "hod"}), signals=("has_team",), tours=("members",), manual=True
-    ),
+    # P201 (Fitri, 16 Dec 2026: "follow what staging Prima has"): companies, people, posts,
+    # roles and teams are set in Prima now (Accounts and access, Staff posts), and the office
+    # Library is gone (P200): those steps are no more.
     # Everyone's own desk and AI.
     Step("workspace", ALL, signals=("desk",), tours=("workspace",)),
     Step("own_ai", ALL, signals=("own_ai",), perm=OWN_AI),
     Step("ai_custom", ALL, signals=("ai_custom",), perm=OWN_AI),
-    Step("library", ALL, signals=("library_upload",), tours=("library",), manual=True),
     Step("first_task", ALL, signals=("task_created",), perm=("work.write",)),
     Step(
         "approvals",
