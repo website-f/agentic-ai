@@ -34,6 +34,18 @@ describe('Arisha leadership drafting policy (not commit authority)', () => {
     expect(arishaPilotAllowed({ id: 'u-fd', opsTier: 'coo' })).toBe(false);
   });
 
+  // Agentic Office (P201): office accounts (u-off-...) holding the same four posts; nobody else.
+  it('lets office accounts holding the four pilot posts in, by their job fields', () => {
+    expect(arishaLeader({ id: 'u-off-a', opsTier: 'ceo', role: 'director' })).toBe('ceo');
+    expect(arishaLeader({ id: 'u-off-b', leadership: 'finance_director' })).toBe('finance');
+    expect(arishaLeader({ id: 'u-off-c', opsTier: 'coo' })).toBe('coo');
+    expect(arishaLeader({ id: 'u-off-d', actRole: 'lead' })).toBe('act');
+    expect(arishaLeader({ id: 'u-off-e', opsTier: 'ceo', role: 'pwvsb_officer' })).toBe(null);
+    expect(arishaLeader({ id: 'u-off-f', actRole: 'auditor' })).toBe(null);
+    expect(arishaLeader({ id: 'u-off-g', opsTier: 'coo', integration: 'feed' })).toBe(null);
+    expect(arishaLeader({ id: 'u-staff', opsTier: 'coo' })).toBe(null);
+  });
+
   it('separates operations/IT drafts from the Finance paper preparation adapter', () => {
     for (const user of [leaders[0], leaders[2], leaders[3]]) {
       expect(arishaRecordKindsFor(user)).toEqual(['site', 'post', 'checkpoint', 'itDomain']);

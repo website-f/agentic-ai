@@ -7,6 +7,7 @@ export interface ArishaPilotUser {
   leadership?: string | null;
   actRole?: string | null;
   integration?: string | null;
+  role?: string | null; // Agentic Office (P201)
 }
 
 export type ArishaLeader = 'ceo' | 'finance' | 'coo' | 'act';
@@ -26,6 +27,15 @@ export function arishaLeader(user: ArishaPilotUser): ArishaLeader | null {
   if (user.id === 'u-fd' && user.leadership === 'finance_director') return 'finance';
   if (user.id === 'u-coo' && user.opsTier === 'coo') return 'coo';
   if (user.id === 'u-audit' && user.actRole === 'lead') return 'act';
+  // Agentic Office (P201, Fitri 16 Dec 2026: "turn it on, i am system developer"): on the office, the real leaders sign
+  // in with office accounts (ids u-off-...), not the seed ids above. The same four posts, by their job fields: the
+  // CEO-tier director accounts (the System Developer), the Finance Director, the COO and the ACT Director.
+  if (user.id.startsWith('u-off-')) {
+    if (user.opsTier === 'ceo' && user.role === 'director') return 'ceo';
+    if (user.leadership === 'finance_director') return 'finance';
+    if (user.opsTier === 'coo') return 'coo';
+    if (user.actRole === 'lead') return 'act';
+  }
   return null;
 }
 
