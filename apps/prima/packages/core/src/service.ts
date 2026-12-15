@@ -3580,12 +3580,14 @@ export class PrimaService {
   /** Leave entitlement this calendar year under the Employment Act (rule EA-LEAVE), prorated in the first year. */
   private leaveEntitlement(p: Person, today: IsoDate) {
     const r = RULES.leaveEntitlement.value;
-    const months = Math.floor(daysBetween(p.hiredOn, today) / 30.44);
-    const years = months / 12;
-    const lawDays = r.annual.find((x) => years < x.underYears)!.days;
+    // Agentic Office (P200): real staff records may have no hiring date yet (247 on 16 Dec 2026); skip, never crash.
+    const hired = isRealDate(p.hiredOn);
+    const months = hired ? Math.max(0, Math.floor(daysBetween(p.hiredOn, today) / 30.44)) : 12;
+    const years = hired ? months / 12 : 0;
+    const lawDays = (r.annual.find((x) => years < x.underYears) ?? r.annual[r.annual.length - 1]).days;
     // Nepali guards: at most 12 days, as in their contract (rule FWM-AL-CAP, Fauzan 26 Oct 2026).
     const annualFull = p.nationality !== 'MY' ? Math.min(lawDays, RULES.foreignAnnualLeaveCap.value) : lawDays;
-    const sick = medicalSickDays(p.hiredOn, today);
+    const sick = hired ? medicalSickDays(p.hiredOn, today) : medicalSickDays(today, today);
     // Under 12 months of service: annual leave in proportion to completed months (s.60E(1A)), rounded to the day.
     const annualLaw = months < 12 ? Math.round((annualFull * months) / 12) : annualFull;
     // HR may give office staff more than the Act, never less (Fauzan, 2 Nov 2026).
@@ -16548,7 +16550,8 @@ export class PrimaService {
             today,
           }),
         );
-        const year = fwServicePlan(p.hiredOn, today).year;
+        // Agentic Office (P200): no hiring date yet counts as the first year.
+        const year = isRealDate(p.hiredOn) ? fwServicePlan(p.hiredOn, today).year : 1;
         for (const v of papers) {
           if (v.stage === null && v.paper === 'KDN_LETTER' && !kdnDue(year)) continue;
           // Paper numbers are for the FWM team only; leaders and company managers see dates and status.
@@ -16600,6 +16603,7 @@ export class PrimaService {
     for (const it of items) Object.assign(it, { owner: owners.get(it.person.companyId) ?? null });
     const year10 = seeBoard
       ? foreign
+          .filter((p) => isRealDate(p.hiredOn)) // Agentic Office (P200): no hiring date, no 10-year plan.
           .map((p) => ({ person: who(p), plan: fwServicePlan(p.hiredOn, today) }))
           .filter((x) => x.plan.daysToLeave <= 365)
           .sort((a, b) => a.plan.daysToLeave - b.plan.daysToLeave)
@@ -40174,7 +40178,7 @@ export class PrimaService {
       const guards = (await this.store.list('people', { companyId: [c.id] })).filter((p) => p.role !== 'office' && p.status !== 'left');
       const missing = guards
         .filter((p) => !hasSignedAgreement(p))
-        .map((p) => ({ personId: p.id, staffNo: p.staffNo, name: p.name, hiredOn: p.hiredOn, overdue: addDays(p.hiredOn, grace) <= today }))
+        .map((p) => ({ personId: p.id, staffNo: p.staffNo, name: p.name, hiredOn: p.hiredOn, overdue: isRealDate(p.hiredOn) && addDays(p.hiredOn, grace) <= today })) // Agentic Office (P200): no hiring date, not overdue
         .sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.hiredOn.localeCompare(b.hiredOn));
       const stamped = guards.filter((p) => (p.hiringDocs ?? []).some((d) => d.kind === 'AGREEMENT_STAMPED' && d.docIds.length)).length;
       rows.push({
