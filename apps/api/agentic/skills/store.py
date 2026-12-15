@@ -38,7 +38,6 @@ from . import (
     dashboard_report,
     eperolehan,
     guard_attendance_files,
-    payroll_contributions,
     report_pack,
 )
 from . import format as fmt
@@ -298,14 +297,6 @@ for a vehicle, machine, property or working capital and asks which is cheaper.
 BUILTIN += OFFICE_SKILLS
 # P92: the ePerolehan tender procedure, which tender tasks follow and lessons improve.
 BUILTIN += [(eperolehan.NAME, eperolehan.DESCRIPTION, eperolehan.BODY)]
-# P150e: EPF, SOCSO, EIS and PCB from a salary file, worked by Prima.
-BUILTIN += [
-    (
-        payroll_contributions.NAME,
-        payroll_contributions.DESCRIPTION,
-        payroll_contributions.BODY,
-    )
-]
 # P155: guard attendance summaries from Prima, counted by Prima (prima_attendance_summary).
 BUILTIN += [(attendance_report.NAME, attendance_report.DESCRIPTION, attendance_report.BODY)]
 # P159: reports, drafts, data summaries and minutes that small models do as well as large ones

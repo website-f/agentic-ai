@@ -176,7 +176,7 @@ def _clean(principal: Principal, body: CustomRoleIn) -> dict[str, Any]:
             "grant_and_revoke",
             "A permission cannot be both given and taken away.",
         )
-    known = set(modules.ids())
+    known = set(modules.kept_ids())
     screens = [*(body.prima_modules or []), *body.prima_add, *body.prima_hide]
     if any(v not in known for v in screens):
         raise api_error(

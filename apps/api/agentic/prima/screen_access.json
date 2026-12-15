@@ -1,5 +1,5 @@
 {
- "source": "8c358b8610f902e1103f0f912c61475c630b62ff7da2e73e8e63818e426797f5",
+ "source": "217de0ae4cf86adac2ebdd1b0f50286b0507dafcde8ed963d68ac82788c2bc86",
  "profiles": {
   "pwvsb_officer||record": {
    "views": [
@@ -22,9 +22,7 @@
     "postings",
     "posts",
     "rba",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -48,14 +46,11 @@
     "it-metrics",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "postings",
     "posts",
     "rba",
-    "requests",
     "shared-logins",
-    "sop",
     "training",
     "work"
    ],
@@ -86,9 +81,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -112,16 +105,13 @@
     "it-metrics",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "payreq",
     "postings",
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "training",
     "work"
    ],
@@ -137,7 +127,6 @@
     "claims",
     "clock",
     "connections",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -155,10 +144,8 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitestock",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -174,7 +161,6 @@
     "assistant",
     "clock",
     "connections",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -184,7 +170,6 @@
     "items",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "postings",
     "posts",
@@ -192,10 +177,8 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitestock",
-    "sop",
     "training",
     "work"
    ],
@@ -210,11 +193,9 @@
     "advances",
     "archive",
     "assistant",
-    "attendance",
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "data-cleanup",
     "fleet",
     "grc",
@@ -225,7 +206,6 @@
     "integrity",
     "it",
     "it-metrics",
-    "items",
     "ja",
     "jaswitch",
     "loans",
@@ -239,11 +219,9 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitehours",
     "socso",
-    "sop",
     "staff-directory",
     "staffclock",
     "staffpay",
@@ -282,11 +260,9 @@
     "advances",
     "archive",
     "assistant",
-    "attendance",
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "data-cleanup",
     "fleet",
     "grc",
@@ -297,13 +273,11 @@
     "integrity",
     "it",
     "it-metrics",
-    "items",
     "ja",
     "jaswitch",
     "loans",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "people",
     "postings",
@@ -311,11 +285,9 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitehours",
     "socso",
-    "sop",
     "staff-directory",
     "staffclock",
     "staffpay",
@@ -373,9 +345,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "websites",
@@ -407,16 +377,13 @@
     "items",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "postings",
     "posts",
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "training",
     "websites",
     "work"
@@ -455,7 +422,6 @@
     "reports",
     "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -484,7 +450,6 @@
     "it-metrics",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "postings",
     "posts",
@@ -492,7 +457,6 @@
     "reports",
     "requests",
     "shared-logins",
-    "sop",
     "training",
     "work"
    ],
@@ -528,9 +492,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staff-directory",
     "staffpay",
     "training",
@@ -564,16 +526,13 @@
     "items",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "people",
     "postings",
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staff-directory",
     "training",
     "websites",
@@ -614,9 +573,7 @@
     "rba",
     "registers",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -647,16 +604,13 @@
     "it-metrics",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "postings",
     "posts",
     "rba",
     "registers",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "training",
     "work"
    ],
@@ -700,12 +654,10 @@
     "registers",
     "renewals",
     "reports",
-    "requests",
     "salarycalc",
     "selfaudit",
     "shared-logins",
     "sitehours",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -744,7 +696,6 @@
     "it-procurement",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "payformulas",
     "postings",
@@ -754,12 +705,10 @@
     "registers",
     "renewals",
     "reports",
-    "requests",
     "salarycalc",
     "selfaudit",
     "shared-logins",
     "sitehours",
-    "sop",
     "statutory",
     "training",
     "websites",
@@ -780,6 +729,7 @@
    "views": [
     "act",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "cases",
@@ -809,7 +759,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -823,6 +772,7 @@
    "views": [
     "act",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "cases",
@@ -838,7 +788,6 @@
     "it-metrics",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "people",
     "postings",
@@ -851,7 +800,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "work"
@@ -883,9 +831,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -913,15 +859,12 @@
     "it-metrics",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "postings",
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "training",
     "work"
    ],
@@ -955,9 +898,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -984,16 +925,13 @@
     "it-metrics",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "pdpa",
     "postings",
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "training",
     "work",
     "work-kpi"
@@ -1033,9 +971,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -1067,16 +1003,13 @@
     "jaswitch",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "people",
     "postings",
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "training",
     "work"
    ],
@@ -1112,9 +1045,7 @@
     "postings",
     "posts",
     "rba",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -1145,14 +1076,11 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "orgchart",
     "postings",
     "posts",
     "rba",
-    "requests",
     "shared-logins",
-    "sop",
     "training",
     "work"
    ],
@@ -1165,6 +1093,7 @@
   "admin_exec||record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1182,7 +1111,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1215,7 +1143,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -1231,6 +1158,7 @@
   "admin_exec||none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1247,7 +1175,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1262,7 +1189,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -1280,7 +1206,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -1294,6 +1219,7 @@
   "admin_exec|transport|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1311,7 +1237,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1344,7 +1269,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -1360,6 +1284,7 @@
   "admin_exec|transport|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1376,7 +1301,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1391,7 +1315,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -1409,7 +1332,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -1423,6 +1345,7 @@
   "admin_exec|procurement|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1440,7 +1363,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1473,7 +1395,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -1489,6 +1410,7 @@
   "admin_exec|procurement|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1505,7 +1427,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1520,7 +1441,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -1538,7 +1458,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -1552,6 +1471,7 @@
   "admin_exec|hr|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1569,7 +1489,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1602,7 +1521,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -1619,6 +1537,7 @@
   "admin_exec|hr|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1636,7 +1555,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1651,7 +1569,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -1669,7 +1586,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -1685,6 +1601,7 @@
   "admin_exec|finance|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1702,7 +1619,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -1734,7 +1650,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -1752,6 +1667,7 @@
   "admin_exec|finance|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1768,7 +1684,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -1782,7 +1697,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -1800,7 +1714,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -1816,6 +1729,7 @@
   "admin_exec|chief_of_staff|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1833,7 +1747,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1866,7 +1779,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -1882,6 +1794,7 @@
   "admin_exec|chief_of_staff|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1899,7 +1812,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1914,7 +1826,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -1932,7 +1843,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -1946,6 +1856,7 @@
   "admin_exec|it|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -1963,7 +1874,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -1996,7 +1906,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -2014,6 +1923,7 @@
   "admin_exec|it|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2030,7 +1940,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2045,7 +1954,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -2063,7 +1971,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -2079,6 +1986,7 @@
   "admin_exec|legal|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2096,7 +2004,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2129,7 +2036,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -2146,6 +2052,7 @@
   "admin_exec|legal|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2162,7 +2069,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2177,7 +2083,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -2195,7 +2100,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -2210,6 +2114,7 @@
   "admin_exec|audit|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2227,7 +2132,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2260,7 +2164,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -2279,6 +2182,7 @@
   "admin_exec|audit|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2295,7 +2199,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2310,7 +2213,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -2328,7 +2230,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -2345,6 +2246,7 @@
   "admin_exec|operations|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2359,7 +2261,6 @@
     "connections",
     "corporate",
     "data-cleanup",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2388,7 +2289,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -2404,6 +2304,7 @@
   "admin_exec|operations|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2417,7 +2318,6 @@
     "connections",
     "corporate",
     "data-cleanup",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2430,7 +2330,6 @@
     "items",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -2446,7 +2345,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -2460,6 +2358,7 @@
   "admin_exec|asset|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2477,7 +2376,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2510,7 +2408,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -2526,6 +2423,7 @@
   "admin_exec|asset|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2542,7 +2440,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2557,7 +2454,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -2575,7 +2471,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -2589,6 +2484,7 @@
   "admin_exec|pdpa|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2606,7 +2502,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2639,7 +2534,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -2656,6 +2550,7 @@
   "admin_exec|pdpa|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2672,7 +2567,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2687,7 +2581,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -2705,7 +2598,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -2720,6 +2612,7 @@
   "admin_exec|fwm|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2737,7 +2630,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2770,7 +2662,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -2787,6 +2678,7 @@
   "admin_exec|fwm|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2803,7 +2695,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2818,7 +2709,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -2836,7 +2726,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -2851,6 +2740,7 @@
   "admin_exec|cms|record": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2868,7 +2758,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2901,7 +2790,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -2917,6 +2805,7 @@
   "admin_exec|cms|none": {
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -2933,7 +2822,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -2948,7 +2836,6 @@
     "ja",
     "meetings",
     "memos",
-    "mine",
     "office",
     "orgchart",
     "people",
@@ -2966,7 +2853,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "training",
     "websites",
@@ -2982,11 +2868,12 @@
   "company_manager": {
    "label": {
     "en": "Company manager or GM (company office)",
-    "ms": "Pengurus syarikat atau GM (pejabat syarikat)"
+    "ms": "Company manager or GM (company office)"
    },
    "views": [
     "act",
     "archive",
+    "area",
     "arms",
     "assistant",
     "attendance",
@@ -3008,7 +2895,6 @@
     "credit",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwcost",
     "fwm",
@@ -3049,7 +2935,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffclock",
     "staffpay",
     "surveys",
@@ -3062,10 +2947,11 @@
   "admin_exec": {
    "label": {
     "en": "Admin executive (company office)",
-    "ms": "Eksekutif pentadbiran (pejabat syarikat)"
+    "ms": "Admin executive (company office)"
    },
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -3083,7 +2969,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -3116,7 +3001,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -3127,12 +3011,13 @@
   "ops_om": {
    "label": {
     "en": "Operations Manager (OM)",
-    "ms": "Pengurus Operasi (OM)"
+    "ms": "Operations Manager (OM)"
    },
    "views": [
     "act",
     "advances",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branchwork",
@@ -3145,12 +3030,12 @@
     "connections",
     "contracts",
     "duty",
-    "equiprequests",
     "fleet",
     "fwm",
     "grc",
     "guardroster",
     "handovers",
+    "hostels",
     "integrity",
     "it",
     "it-metrics",
@@ -3176,7 +3061,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -3186,12 +3070,13 @@
   "ops_regional": {
    "label": {
     "en": "Regional Operations Manager",
-    "ms": "Pengurus Operasi Wilayah"
+    "ms": "Regional Operations Manager"
    },
    "views": [
     "act",
     "advances",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branchwork",
@@ -3204,7 +3089,6 @@
     "connections",
     "contracts",
     "duty",
-    "equiprequests",
     "fleet",
     "fwm",
     "grc",
@@ -3234,7 +3118,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -3245,11 +3128,12 @@
   "ops_staff": {
    "label": {
     "en": "Operations staff (head office)",
-    "ms": "Staf operasi (ibu pejabat)"
+    "ms": "Operations staff (head office)"
    },
    "views": [
     "act",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "cases",
@@ -3279,7 +3163,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -3289,7 +3172,7 @@
   "hr": {
    "label": {
     "en": "HR staff",
-    "ms": "Staf HR"
+    "ms": "HR staff"
    },
    "views": [
     "accounts",
@@ -3297,11 +3180,9 @@
     "advances",
     "archive",
     "assistant",
-    "attendance",
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "data-cleanup",
     "fleet",
     "grc",
@@ -3312,7 +3193,6 @@
     "integrity",
     "it",
     "it-metrics",
-    "items",
     "ja",
     "jaswitch",
     "loans",
@@ -3326,11 +3206,9 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitehours",
     "socso",
-    "sop",
     "staff-directory",
     "staffclock",
     "staffpay",
@@ -3372,9 +3250,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staff-directory",
     "staffclock",
     "staffpay",
@@ -3415,9 +3291,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staff-directory",
     "staffpay",
     "training",
@@ -3457,9 +3331,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staff-directory",
     "staffpay",
     "training",
@@ -3470,7 +3342,7 @@
   "finance_staff": {
    "label": {
     "en": "Finance staff (no team)",
-    "ms": "Staf Kewangan (tiada pasukan)"
+    "ms": "Finance staff (no team)"
    },
    "views": [
     "act",
@@ -3497,9 +3369,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "websites",
@@ -3509,7 +3379,7 @@
   "finance_leader": {
    "label": {
     "en": "Finance team leader",
-    "ms": "Ketua pasukan Kewangan"
+    "ms": "Finance team leader"
    },
    "views": [
     "act",
@@ -3521,7 +3391,6 @@
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "finance",
     "fleet",
     "fwcost",
@@ -3545,9 +3414,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -3559,7 +3426,7 @@
   "finance_deputy": {
    "label": {
     "en": "Finance team deputy",
-    "ms": "Timbalan pasukan Kewangan"
+    "ms": "Finance team deputy"
    },
    "views": [
     "act",
@@ -3571,7 +3438,6 @@
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "finance",
     "fleet",
     "fwcost",
@@ -3595,9 +3461,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -3608,7 +3472,7 @@
   "finance_data_entry": {
    "label": {
     "en": "Finance data entry",
-    "ms": "Kemasukan data Kewangan"
+    "ms": "Finance data entry"
    },
    "views": [
     "act",
@@ -3620,7 +3484,6 @@
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "finance",
     "fleet",
     "fwcost",
@@ -3643,9 +3506,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -3666,7 +3527,6 @@
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "fleet",
     "grc",
     "handovers",
@@ -3684,9 +3544,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "websites",
@@ -3696,7 +3554,7 @@
   "fwm_manager": {
    "label": {
     "en": "FWM Manager",
-    "ms": "Pengurus FWM"
+    "ms": "FWM Manager"
    },
    "views": [
     "act",
@@ -3728,9 +3586,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -3740,7 +3596,7 @@
   "fwm_deputy": {
    "label": {
     "en": "FWM Deputy Manager",
-    "ms": "Timbalan Pengurus FWM"
+    "ms": "FWM Deputy Manager"
    },
    "views": [
     "act",
@@ -3770,9 +3626,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -3782,7 +3636,7 @@
   "fwm_executive": {
    "label": {
     "en": "FWM Executive",
-    "ms": "Eksekutif FWM"
+    "ms": "FWM Executive"
    },
    "views": [
     "act",
@@ -3812,9 +3666,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -3823,7 +3675,7 @@
   "fwm_despatch": {
    "label": {
     "en": "FWM driver cum despatch",
-    "ms": "Pemandu merangkap despatch FWM"
+    "ms": "FWM driver cum despatch"
    },
    "views": [
     "clock",
@@ -3833,7 +3685,7 @@
   "proc_manager": {
    "label": {
     "en": "Inventory Manager",
-    "ms": "Pengurus Inventori"
+    "ms": "Inventory Manager"
    },
    "views": [
     "act",
@@ -3842,7 +3694,6 @@
     "claims",
     "clock",
     "connections",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -3860,10 +3711,8 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitestock",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -3873,7 +3722,7 @@
   "proc_executive": {
    "label": {
     "en": "Procurement executive",
-    "ms": "Eksekutif perolehan"
+    "ms": "Procurement executive"
    },
    "views": [
     "act",
@@ -3882,7 +3731,6 @@
     "claims",
     "clock",
     "connections",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -3900,10 +3748,8 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitestock",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -3912,7 +3758,7 @@
   "proc_storekeeper": {
    "label": {
     "en": "Storekeeper",
-    "ms": "Penjaga stor"
+    "ms": "Storekeeper"
    },
    "views": [
     "act",
@@ -3921,7 +3767,6 @@
     "claims",
     "clock",
     "connections",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -3938,10 +3783,8 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitestock",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -3950,7 +3793,7 @@
   "act_manager": {
    "label": {
     "en": "ACT Manager",
-    "ms": "Pengurus ACT"
+    "ms": "ACT Manager"
    },
    "views": [
     "act",
@@ -3984,12 +3827,10 @@
     "registers",
     "renewals",
     "reports",
-    "requests",
     "salarycalc",
     "selfaudit",
     "shared-logins",
     "sitehours",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -4000,7 +3841,7 @@
   "act_auditor": {
    "label": {
     "en": "ACT Auditor",
-    "ms": "Juruaudit ACT"
+    "ms": "ACT Auditor"
    },
    "views": [
     "act",
@@ -4034,12 +3875,10 @@
     "registers",
     "renewals",
     "reports",
-    "requests",
     "salarycalc",
     "selfaudit",
     "shared-logins",
     "sitehours",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -4050,7 +3889,7 @@
   "act_enforcement": {
    "label": {
     "en": "ACT Enforcement officer",
-    "ms": "Pegawai Penguatkuasa ACT"
+    "ms": "ACT Enforcement officer"
    },
    "views": [
     "act",
@@ -4084,12 +3923,10 @@
     "registers",
     "renewals",
     "reports",
-    "requests",
     "salarycalc",
     "selfaudit",
     "shared-logins",
     "sitehours",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -4128,9 +3965,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4166,9 +4001,7 @@
     "postings",
     "posts",
     "rba",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4201,9 +4034,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4212,7 +4043,7 @@
   "pdpa": {
    "label": {
     "en": "PDPA office",
-    "ms": "Pejabat PDPA"
+    "ms": "PDPA office"
    },
    "views": [
     "act",
@@ -4236,9 +4067,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -4275,9 +4104,7 @@
     "rba",
     "registers",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4286,7 +4113,7 @@
   "director_office": {
    "label": {
     "en": "Director Office (DOA)",
-    "ms": "Pejabat Pengarah (DOA)"
+    "ms": "Director Office (DOA)"
    },
    "views": [
     "act",
@@ -4312,9 +4139,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4323,7 +4148,7 @@
   "asset_staff": {
    "label": {
     "en": "Asset Management staff",
-    "ms": "Staf Pengurusan Aset"
+    "ms": "Asset Management staff"
    },
    "views": [
     "act",
@@ -4347,9 +4172,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4383,9 +4206,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4419,9 +4240,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4455,9 +4274,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4466,7 +4283,7 @@
   "cos_office": {
    "label": {
     "en": "Chief of Staff office staff",
-    "ms": "Staf pejabat Ketua Staf"
+    "ms": "Chief of Staff office staff"
    },
    "views": [
     "act",
@@ -4493,7 +4310,6 @@
     "reports",
     "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -4505,6 +4321,7 @@
   "act",
   "advances",
   "archive",
+  "area",
   "arms",
   "arrivalcash",
   "assets",
@@ -4516,7 +4333,6 @@
   "cases",
   "cleaning",
   "clients",
-  "clock",
   "cms",
   "cmsready",
   "commercial",
@@ -4525,13 +4341,11 @@
   "connections",
   "continuity",
   "contracts",
-  "contribfiles",
   "corporate",
   "credit",
   "data-cleanup",
   "doa",
   "duty",
-  "equiprequests",
   "finance",
   "fleet",
   "fwcost",
@@ -4582,7 +4396,6 @@
   "sites",
   "sitestock",
   "socso",
-  "sop",
   "staff-directory",
   "staffclock",
   "staffpay",
@@ -4606,6 +4419,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "arms",
     "assets",
     "assistant",
@@ -4630,7 +4444,6 @@
     "data-cleanup",
     "doa",
     "duty",
-    "equiprequests",
     "finance",
     "fleet",
     "fwcost",
@@ -4681,7 +4494,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffclock",
     "staffpay",
     "statutory",
@@ -4703,6 +4515,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "arms",
     "assets",
     "assistant",
@@ -4727,7 +4540,6 @@
     "data-cleanup",
     "doa",
     "duty",
-    "equiprequests",
     "finance",
     "fleet",
     "fwcost",
@@ -4778,7 +4590,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffclock",
     "staffpay",
     "statutory",
@@ -4801,6 +4612,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "arms",
     "arrivalcash",
     "assets",
@@ -4813,7 +4625,6 @@
     "claims",
     "cleaning",
     "clients",
-    "clock",
     "cms",
     "cmsready",
     "commercial",
@@ -4822,13 +4633,11 @@
     "connections",
     "continuity",
     "contracts",
-    "contribfiles",
     "corporate",
     "credit",
     "data-cleanup",
     "doa",
     "duty",
-    "equiprequests",
     "finance",
     "fleet",
     "fwcost",
@@ -4880,7 +4689,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staff-directory",
     "staffclock",
     "staffpay",
@@ -4904,6 +4712,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "arms",
     "assets",
     "assistant",
@@ -4924,13 +4733,11 @@
     "connections",
     "continuity",
     "contracts",
-    "contribfiles",
     "corporate",
     "credit",
     "data-cleanup",
     "doa",
     "duty",
-    "equiprequests",
     "finance",
     "fleet",
     "fwcost",
@@ -4982,7 +4789,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffclock",
     "staffpay",
     "statutory",
@@ -5005,6 +4811,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "assets",
     "assistant",
     "attendance",
@@ -5023,13 +4830,11 @@
     "connections",
     "continuity",
     "contracts",
-    "contribfiles",
     "corporate",
     "credit",
     "data-cleanup",
     "doa",
     "duty",
-    "equiprequests",
     "finance",
     "fleet",
     "fwcost",
@@ -5080,7 +4885,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffclock",
     "staffpay",
     "statutory",
@@ -5104,6 +4908,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "arms",
     "assets",
     "assistant",
@@ -5123,13 +4928,11 @@
     "connections",
     "continuity",
     "contracts",
-    "contribfiles",
     "corporate",
     "credit",
     "data-cleanup",
     "doa",
     "duty",
-    "equiprequests",
     "fleet",
     "fwcost",
     "fwm",
@@ -5179,7 +4982,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staff-directory",
     "staffclock",
     "staffpay",
@@ -5204,6 +5006,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "assets",
     "assistant",
     "attendance",
@@ -5222,13 +5025,11 @@
     "connections",
     "continuity",
     "contracts",
-    "contribfiles",
     "corporate",
     "credit",
     "data-cleanup",
     "doa",
     "duty",
-    "equiprequests",
     "fleet",
     "fwcost",
     "fwm",
@@ -5278,7 +5079,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staff-directory",
     "staffclock",
     "staffpay",
@@ -5302,6 +5102,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "arms",
     "assets",
     "assistant",
@@ -5327,7 +5128,6 @@
     "data-cleanup",
     "doa",
     "duty",
-    "equiprequests",
     "finance",
     "fleet",
     "fwcost",
@@ -5378,7 +5178,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffclock",
     "staffpay",
     "statutory",
@@ -5400,6 +5199,7 @@
    "views": [
     "act",
     "archive",
+    "area",
     "arms",
     "assistant",
     "attendance",
@@ -5421,7 +5221,6 @@
     "credit",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwcost",
     "fwm",
@@ -5462,7 +5261,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffclock",
     "staffpay",
     "surveys",
@@ -5484,6 +5282,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branchwork",
@@ -5496,7 +5295,6 @@
     "connections",
     "contracts",
     "duty",
-    "equiprequests",
     "fleet",
     "grc",
     "guardroster",
@@ -5529,7 +5327,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -5549,6 +5346,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branchwork",
@@ -5561,7 +5359,6 @@
     "connections",
     "contracts",
     "duty",
-    "equiprequests",
     "fleet",
     "grc",
     "guardroster",
@@ -5595,7 +5392,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -5606,7 +5402,7 @@
   "ops_regional": {
    "label": {
     "en": "Regional Operations Manager",
-    "ms": "Pengurus Operasi Wilayah"
+    "ms": "Regional Operations Manager"
    },
    "group": "operations",
    "unit": "Operations",
@@ -5615,6 +5411,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branchwork",
@@ -5627,7 +5424,6 @@
     "connections",
     "contracts",
     "duty",
-    "equiprequests",
     "fleet",
     "fwm",
     "grc",
@@ -5657,7 +5453,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -5668,7 +5463,7 @@
   "ops_om": {
    "label": {
     "en": "Operations Manager (OM)",
-    "ms": "Pengurus Operasi (OM)"
+    "ms": "Operations Manager (OM)"
    },
    "group": "operations",
    "unit": "Operations",
@@ -5677,6 +5472,7 @@
     "act",
     "advances",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branchwork",
@@ -5689,12 +5485,12 @@
     "connections",
     "contracts",
     "duty",
-    "equiprequests",
     "fleet",
     "fwm",
     "grc",
     "guardroster",
     "handovers",
+    "hostels",
     "integrity",
     "it",
     "it-metrics",
@@ -5720,7 +5516,6 @@
     "sites",
     "sitestock",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -5746,17 +5541,17 @@
     "cmsready",
     "grc",
     "home",
+    "it-metrics",
     "items",
     "ja",
     "memos",
     "mine",
-    "orgchart",
     "people",
     "quality",
+    "rba",
     "roster",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "work"
    ]
@@ -5780,16 +5575,16 @@
     "cmsready",
     "grc",
     "home",
+    "it-metrics",
     "items",
     "memos",
     "mine",
-    "orgchart",
     "people",
     "quality",
+    "rba",
     "roster",
     "sites",
     "socso",
-    "sop",
     "surveys",
     "work"
    ]
@@ -5797,7 +5592,7 @@
   "ops_staff": {
    "label": {
     "en": "Operations staff (head office)",
-    "ms": "Staf operasi (ibu pejabat)"
+    "ms": "Operations staff (head office)"
    },
    "group": "operations",
    "unit": "Operations",
@@ -5805,6 +5600,7 @@
    "views": [
     "act",
     "archive",
+    "area",
     "assistant",
     "attendance",
     "cases",
@@ -5834,7 +5630,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -5876,9 +5671,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staff-directory",
     "staffclock",
     "staffpay",
@@ -5922,9 +5715,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staff-directory",
     "staffpay",
     "training",
@@ -5967,9 +5758,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staff-directory",
     "staffpay",
     "training",
@@ -5995,7 +5784,6 @@
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "finance",
     "fleet",
     "fwcost",
@@ -6019,9 +5807,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -6033,7 +5819,7 @@
   "finance_leader": {
    "label": {
     "en": "Finance team leader",
-    "ms": "Ketua pasukan Kewangan"
+    "ms": "Finance team leader"
    },
    "group": "central",
    "unit": "Finance",
@@ -6048,7 +5834,6 @@
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "finance",
     "fleet",
     "fwcost",
@@ -6072,9 +5857,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -6086,7 +5869,7 @@
   "finance_deputy": {
    "label": {
     "en": "Finance team deputy",
-    "ms": "Timbalan pasukan Kewangan"
+    "ms": "Finance team deputy"
    },
    "group": "central",
    "unit": "Finance",
@@ -6101,7 +5884,6 @@
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "finance",
     "fleet",
     "fwcost",
@@ -6125,9 +5907,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -6138,7 +5918,7 @@
   "finance_data_entry": {
    "label": {
     "en": "Finance data entry",
-    "ms": "Kemasukan data Kewangan"
+    "ms": "Finance data entry"
    },
    "group": "central",
    "unit": "Finance",
@@ -6153,7 +5933,6 @@
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "finance",
     "fleet",
     "fwcost",
@@ -6176,9 +5955,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -6202,7 +5979,6 @@
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "fleet",
     "grc",
     "handovers",
@@ -6220,9 +5996,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "websites",
@@ -6232,7 +6006,7 @@
   "finance_staff": {
    "label": {
     "en": "Finance staff (no team)",
-    "ms": "Staf Kewangan (tiada pasukan)"
+    "ms": "Finance staff (no team)"
    },
    "group": "central",
    "unit": "Finance",
@@ -6262,9 +6036,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "websites",
@@ -6305,9 +6077,7 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "websites",
@@ -6328,11 +6098,9 @@
     "advances",
     "archive",
     "assistant",
-    "attendance",
     "claims",
     "clock",
     "connections",
-    "contribfiles",
     "data-cleanup",
     "fleet",
     "grc",
@@ -6343,7 +6111,6 @@
     "integrity",
     "it",
     "it-metrics",
-    "items",
     "ja",
     "jaswitch",
     "loans",
@@ -6357,11 +6124,9 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitehours",
     "socso",
-    "sop",
     "staff-directory",
     "staffclock",
     "staffpay",
@@ -6374,7 +6139,7 @@
   "cos_office": {
    "label": {
     "en": "Chief of Staff office staff",
-    "ms": "Staf pejabat Ketua Staf"
+    "ms": "Chief of Staff office staff"
    },
    "group": "central",
    "unit": "Chief of Staff office",
@@ -6404,7 +6169,6 @@
     "reports",
     "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -6413,7 +6177,7 @@
   "fwm_manager": {
    "label": {
     "en": "FWM Manager",
-    "ms": "Pengurus FWM"
+    "ms": "FWM Manager"
    },
    "group": "central",
    "unit": "Foreign Worker Management",
@@ -6448,9 +6212,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -6460,7 +6222,7 @@
   "fwm_deputy": {
    "label": {
     "en": "FWM Deputy Manager",
-    "ms": "Timbalan Pengurus FWM"
+    "ms": "FWM Deputy Manager"
    },
    "group": "central",
    "unit": "Foreign Worker Management",
@@ -6493,9 +6255,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -6505,7 +6265,7 @@
   "fwm_executive": {
    "label": {
     "en": "FWM Executive",
-    "ms": "Eksekutif FWM"
+    "ms": "FWM Executive"
    },
    "group": "central",
    "unit": "Foreign Worker Management",
@@ -6538,9 +6298,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -6549,7 +6307,7 @@
   "fwm_despatch": {
    "label": {
     "en": "FWM driver cum despatch",
-    "ms": "Pemandu merangkap despatch FWM"
+    "ms": "FWM driver cum despatch"
    },
    "group": "central",
    "unit": "Foreign Worker Management",
@@ -6562,7 +6320,7 @@
   "proc_manager": {
    "label": {
     "en": "Inventory Manager",
-    "ms": "Pengurus Inventori"
+    "ms": "Inventory Manager"
    },
    "group": "central",
    "unit": "Procurement and Inventory",
@@ -6574,7 +6332,6 @@
     "claims",
     "clock",
     "connections",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -6592,10 +6349,8 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitestock",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -6605,7 +6360,7 @@
   "proc_executive": {
    "label": {
     "en": "Procurement executive",
-    "ms": "Eksekutif perolehan"
+    "ms": "Procurement executive"
    },
    "group": "central",
    "unit": "Procurement and Inventory",
@@ -6617,7 +6372,6 @@
     "claims",
     "clock",
     "connections",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -6635,10 +6389,8 @@
     "quality",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitestock",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -6647,7 +6399,7 @@
   "proc_storekeeper": {
    "label": {
     "en": "Storekeeper",
-    "ms": "Penjaga stor"
+    "ms": "Storekeeper"
    },
    "group": "central",
    "unit": "Procurement and Inventory",
@@ -6659,7 +6411,6 @@
     "claims",
     "clock",
     "connections",
-    "equiprequests",
     "fleet",
     "grc",
     "handovers",
@@ -6676,10 +6427,8 @@
     "purchasing",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
     "sitestock",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -6688,7 +6437,7 @@
   "act_manager": {
    "label": {
     "en": "ACT Manager",
-    "ms": "Pengurus ACT"
+    "ms": "ACT Manager"
    },
    "group": "central",
    "unit": "ACT (Audit, Compliance and Transformation)",
@@ -6725,12 +6474,10 @@
     "registers",
     "renewals",
     "reports",
-    "requests",
     "salarycalc",
     "selfaudit",
     "shared-logins",
     "sitehours",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -6741,7 +6488,7 @@
   "act_auditor": {
    "label": {
     "en": "ACT Auditor",
-    "ms": "Juruaudit ACT"
+    "ms": "ACT Auditor"
    },
    "group": "central",
    "unit": "ACT (Audit, Compliance and Transformation)",
@@ -6778,12 +6525,10 @@
     "registers",
     "renewals",
     "reports",
-    "requests",
     "salarycalc",
     "selfaudit",
     "shared-logins",
     "sitehours",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -6794,7 +6539,7 @@
   "act_enforcement": {
    "label": {
     "en": "ACT Enforcement officer",
-    "ms": "Pegawai Penguatkuasa ACT"
+    "ms": "ACT Enforcement officer"
    },
    "group": "central",
    "unit": "ACT (Audit, Compliance and Transformation)",
@@ -6831,12 +6576,10 @@
     "registers",
     "renewals",
     "reports",
-    "requests",
     "salarycalc",
     "selfaudit",
     "shared-logins",
     "sitehours",
-    "sop",
     "staffpay",
     "statutory",
     "training",
@@ -6878,9 +6621,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -6919,9 +6660,7 @@
     "postings",
     "posts",
     "rba",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -6957,9 +6696,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -6968,7 +6705,7 @@
   "pdpa": {
    "label": {
     "en": "PDPA office",
-    "ms": "Pejabat PDPA"
+    "ms": "PDPA office"
    },
    "group": "central",
    "unit": "PDPA",
@@ -6995,9 +6732,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -7037,9 +6772,7 @@
     "rba",
     "registers",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -7048,7 +6781,7 @@
   "director_office": {
    "label": {
     "en": "Director Office (DOA)",
-    "ms": "Pejabat Pengarah (DOA)"
+    "ms": "Director Office (DOA)"
    },
    "group": "central",
    "unit": "Director Office",
@@ -7077,9 +6810,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -7116,9 +6847,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -7155,9 +6884,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -7194,9 +6921,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -7232,9 +6957,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work",
@@ -7244,7 +6967,7 @@
   "asset_staff": {
    "label": {
     "en": "Asset Management staff",
-    "ms": "Staf Pengurusan Aset"
+    "ms": "Asset Management staff"
    },
    "group": "central",
    "unit": "Asset Management",
@@ -7271,9 +6994,7 @@
     "posts",
     "rba",
     "reports",
-    "requests",
     "shared-logins",
-    "sop",
     "staffpay",
     "training",
     "work"
@@ -7290,6 +7011,7 @@
    "views": [
     "act",
     "archive",
+    "area",
     "arms",
     "assistant",
     "attendance",
@@ -7311,7 +7033,6 @@
     "credit",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwcost",
     "fwm",
@@ -7352,7 +7073,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffclock",
     "staffpay",
     "surveys",
@@ -7365,13 +7085,14 @@
   "admin_exec": {
    "label": {
     "en": "Admin executive (company office)",
-    "ms": "Eksekutif pentadbiran (pejabat syarikat)"
+    "ms": "Admin executive (company office)"
    },
    "group": "company",
    "unit": "Company office",
    "role": "admin_exec",
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -7389,7 +7110,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -7422,7 +7142,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",
@@ -7440,6 +7159,7 @@
    "role": "admin_exec",
    "views": [
     "archive",
+    "area",
     "assistant",
     "attendance",
     "branches",
@@ -7458,7 +7178,6 @@
     "corporate",
     "data-cleanup",
     "duty",
-    "equiprequests",
     "fleet",
     "fwstat",
     "grc",
@@ -7490,7 +7209,6 @@
     "sitehours",
     "sites",
     "socso",
-    "sop",
     "staffpay",
     "surveys",
     "training",

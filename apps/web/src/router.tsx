@@ -13,7 +13,6 @@ import {
 } from "@tanstack/react-router";
 import { lazy, Suspense } from "react";
 import { safeFrom } from "@/components/chat/links";
-import { inPrimaEmbed } from "@/lib/live";
 import { STORE_VIEWS, type StoreView } from "@/lib/file-store";
 
 import { Button } from "@/components/ui/button";
@@ -21,7 +20,6 @@ import { useT } from "@/i18n";
 import { ApiError, errorMessage, readCookie } from "@/lib/api";
 import { meQuery, setupStatusQuery } from "@/lib/queries";
 import { inOffice, setInOffice, startsInPrima } from "@/lib/start-in-prima";
-import { primaDocsHash } from "@/lib/prima-library";
 import { assistantsFallback, canAssist, TWIN_TABS, type TwinTab } from "@/lib/my-ai";
 import { staffOnly, twinQuery } from "@/lib/twin";
 import type { AppPath } from "@/nav";
@@ -48,11 +46,8 @@ const page = {
   erased: lazyRouteComponent(() => import("@/pages/erased"), "ErasedPage"),
   home: lazyRouteComponent(() => import("@/pages/command-center"), "CommandCenterPage"),
   assistants: lazyRouteComponent(() => import("@/pages/assistants"), "AssistantsPage"),
-  organization: lazyRouteComponent(() => import("@/pages/organization"), "OrganizationPage"),
   settings: lazyRouteComponent(() => import("@/pages/settings"), "SettingsPage"),
   rolesAccess: lazyRouteComponent(() => import("@/pages/roles-access"), "RolesAccessPage"),
-  members: lazyRouteComponent(() => import("@/pages/members"), "MembersPage"),
-  member: lazyRouteComponent(() => import("@/pages/members"), "MemberPage"),
   aiUse: lazyRouteComponent(() => import("@/pages/ai-use"), "AiUsePage"),
   officeAccess: lazyRouteComponent(() => import("@/pages/office-access"), "OfficeAccessPage"),
   notifications: lazyRouteComponent(() => import("@/pages/notifications"), "NotificationsPage"),
@@ -98,7 +93,6 @@ const page = {
   approvedServices: lazyRouteComponent(() => import("@/pages/approved-services"), "ApprovedServicesPage"),
   webConnections: lazyRouteComponent(() => import("@/pages/web-connections"), "WebConnectionsPage"),
   prima: lazyRouteComponent(() => import("@/pages/prima"), "PrimaPage"),
-  primaNew: lazyRouteComponent(() => import("@/pages/prima-new"), "PrimaNewPage"),
   mail: lazyRouteComponent(() => import("@/pages/mail"), "MailPage"),
   feedbacks: lazyRouteComponent(() => import("@/pages/feedbacks"), "FeedbacksPage"),
   primaOnly: lazyRouteComponent(() => import("@/pages/prima-only"), "PrimaOnlyPage"),
@@ -280,10 +274,10 @@ const appRoute = createRoute({
 });
 
 // P61b: the whole Library (Browse, Documents, SOPs, Guidelines, Templates, Packs, Company kit,
-// Search, For other companies) had one full-screen frame here. P154 (Fitri, 1 Dec 2026: "when i
-// said move the library means in agentic remove it"): the Library is only in Prima now (its
-// full-screen Library screen). These addresses stay so every link the office and its AI made
-// (/files?f=..., /documents?d=..., bookmarks) opens the same thing in Prima.
+// Search, For other companies) had one full-screen frame here; P154 moved it into Prima. P200:
+// Prima is upstream's own again and has no Library, so these addresses (links the office and its
+// AI made, bookmarks) go to the office's home. A link to one file (/files?f=<id>) opens that file
+// in the browser instead.
 const libraryFrameRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "library",
@@ -291,8 +285,11 @@ const libraryFrameRoute = createRoute({
     const me = await loadMe(context.queryClient, location);
     if (me.user.must_change_password) throw redirect({ to: "/change-password" });
     if (me.user.two_factor_setup_required) throw redirect({ to: "/two-step-setup" });
-    const hash = primaDocsHash(location.pathname, location.search as Record<string, unknown>) ?? "library";
-    throw redirect({ to: "/prima", hash, replace: true });
+    const f = (location.search as { f?: unknown }).f;
+    const path = location.pathname.replace(/\/+$/, "");
+    if ((path === "/files" || path === "/explorer") && typeof f === "string" && /^fl_[0-9a-z]{10,40}$/i.test(f))
+      throw redirect({ href: `${window.location.origin}/api/files/${encodeURIComponent(f)}/download?inline=1`, reloadDocument: true, replace: true });
+    throw redirect({ to: "/", replace: true });
   },
 });
 
@@ -324,11 +321,10 @@ const organizationRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/organization",
   validateSearch: (s: Record<string, unknown>): { new?: number } => ({ new: s.new ? Number(s.new) : undefined }),
-  // P135: shown inside Prima's Members & organization; opened in the office, it goes there.
+  // P200: people and access are Prima's own "Accounts and access" (Staff posts is #posts).
   beforeLoad: () => {
-    if (!inPrimaEmbed()) throw redirect({ to: "/prima", hash: "members" } as never);
+    throw redirect({ to: "/prima", hash: "accounts", replace: true });
   },
-  component: page.organization,
 });
 // P133: what the office keeps of its own (who runs it, sign-in help, trying a role).
 const officeAccessRoute = createRoute({ getParentRoute: () => appRoute, path: "/settings/office-access", component: page.officeAccess });
@@ -340,18 +336,16 @@ const membersRoute = createRoute({
   path: "/settings/members",
   validateSearch: (s: Record<string, unknown>): { add?: number } => ({ add: s.add ? Number(s.add) : undefined }),
   beforeLoad: () => {
-    if (!inPrimaEmbed()) throw redirect({ to: "/prima", hash: "members" } as never); // P135
+    throw redirect({ to: "/prima", hash: "accounts", replace: true }); // P200
   },
-  component: page.members,
 });
 // P120: one member on a page of their own (a row of Members opens it).
 const memberRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/settings/members/$userId",
   beforeLoad: () => {
-    if (!inPrimaEmbed()) throw redirect({ to: "/prima", hash: "members" } as never); // P135
+    throw redirect({ to: "/prima", hash: "accounts", replace: true }); // P200
   },
-  component: page.member,
 });
 
 // P36: each person's daily AI allowance and what staff may use their AI for.
@@ -571,10 +565,9 @@ const reportsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/reports",
   validateSearch: (s: Record<string, unknown>): { r?: string } => ({ r: str(s.r) }),
-  // P153/P154: AI reports are only in Prima now.
-  beforeLoad: ({ location }) => {
-    const toPrima = primaDocsHash(location.pathname, location.search as Record<string, unknown>);
-    if (toPrima) throw redirect({ to: "/prima", hash: toPrima, replace: true });
+  // P153/P154 moved AI reports into Prima; P200: upstream Prima has none, so home.
+  beforeLoad: () => {
+    throw redirect({ to: "/", replace: true });
   },
 });
 const loginsRoute = createRoute({ getParentRoute: () => appRoute, path: "/logins", component: page.logins });
@@ -705,10 +698,9 @@ const formsRoute = createRoute({
     tab: FORM_TABS.find((t) => t === s.tab),
     form: typeof s.form === "string" ? s.form : undefined,
   }),
-  // P153/P154: Forms is only in Prima now.
-  beforeLoad: ({ location }) => {
-    const toPrima = primaDocsHash(location.pathname, location.search as Record<string, unknown>);
-    if (toPrima) throw redirect({ to: "/prima", hash: toPrima, replace: true });
+  // P153/P154 moved Forms into Prima; P200: upstream Prima has none, so home.
+  beforeLoad: () => {
+    throw redirect({ to: "/", replace: true });
   },
 });
 
@@ -832,12 +824,6 @@ const primaRoute = createRoute({
   component: page.prima,
   // P67: ?people=1 opens the owner's "People in Prima" instead of Prima itself.
   validateSearch: (s: Record<string, unknown>): { people?: number } => ({ people: s.people ? 1 : undefined }),
-});
-// P177n: the proposed Systems design of the same Prima (components/prima-new-host.tsx); /prima stays the default.
-const primaNewRoute = createRoute({
-  getParentRoute: () => appRoute,
-  path: "/prima-new",
-  component: page.primaNew,
 });
 const webConnectionsRoute = createRoute({
   getParentRoute: () => appRoute,
@@ -1044,7 +1030,6 @@ const routeTree = rootRoute.addChildren([
     approvedServicesRoute,
     webConnectionsRoute,
     primaRoute,
-    primaNewRoute,
     remoteRoute,
     mailRoute,
     feedbacksRoute,

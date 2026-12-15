@@ -54,8 +54,9 @@ export interface PrimaSops {
 
 export const pick = (t: Text2, lang: "en" | "ms") => (lang === "ms" ? t.ms : t.en);
 
-/** The address inside the office's Prima: /prima#<view> or /prima#<view>/<tab>. */
-export const primaHash = (p: { view: string; tab?: string }) => (p.tab ? `${p.view}/${p.tab}` : p.view);
+/** The address inside the office's Prima: /prima#<view>. P200: upstream Prima opens only a screen
+ * name, so a step's tab is not part of it (the step's words still name the tab). */
+export const primaHash = (p: { view: string; tab?: string }) => p.view;
 
 export const primaSopsQuery = queryOptions({
   queryKey: ["guide", "prima-sops"],

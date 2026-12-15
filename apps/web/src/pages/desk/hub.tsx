@@ -91,8 +91,6 @@ export function DeskShortcuts({ desk, onTab }: { desk: Desk; onTab: (tab: DeskTa
     page("/my-worker", "ok", t("Your AI twin: chat, teach and follow it")),
     page("/chat", "neutral", t("Talk to any agent")),
     page("/mail", "info", t("Mail and what the AI did with it")),
-    // P154: the Library is in Prima now (its full-screen Library screen).
-    { to: "/prima", hash: "library", label: t("Library"), hint: t("The company's documents, in folders, in Prima"), icon: FolderOpenIcon, tone: "accent" },
     page("/computers", "neutral", t("Your own PC, from anywhere")),
   ];
   const items = all.filter((x): x is Shortcut => !!x);

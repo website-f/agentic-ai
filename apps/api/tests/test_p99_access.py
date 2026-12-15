@@ -78,7 +78,8 @@ def test_chosen_screens_allow_their_calls_and_nothing_else():
     assert modules.allows("GET", "api/anything", None)  # nothing chosen: all of Prima
     # Every chosen screen is a screen of Prima's menu, and the ones everyone keeps are too.
     assert set(modules.ALWAYS) <= set(modules.ids())
-    assert modules.clean(["claims", "mine", "nope", "items"]) == ["items", "claims"]
+    # In the menu's order (P200: upstream's sections, My work before Money and buying).
+    assert modules.clean(["items", "mine", "nope", "claims"]) == ["claims", "items"]
     assert modules.clean(None) is None
 
 
@@ -214,13 +215,14 @@ async def test_the_screens_to_choose_from_follow_prima_s_menu(client):
     d = (await client.get("/api/members/prima-modules")).json()
     assert d["mine"] is None and d["always"] == list(modules.ALWAYS)
     apps = {a["id"]: a for a in d["apps"]}
-    assert {"home", "equip", "hr", "pay", "finance"} <= set(apps)
-    equip = [x["id"] for g in apps["equip"]["groups"] for x in g["modules"]]
-    assert "items" in equip
-    home = [x for g in apps["home"]["groups"] for x in g["modules"]]
-    assert all(x["always"] for x in home if x["id"] in modules.ALWAYS)
+    # P200: upstream's menu sections (NavMenu.tsx), one app each.
+    assert {"me", "ops", "people", "money", "company", "tools"} <= set(apps)
+    money = [x["id"] for g in apps["money"]["groups"] for x in g["modules"]]
+    assert "items" in money
+    mine = [x for g in apps["me"]["groups"] for x in g["modules"]]
+    assert all(x["always"] for x in mine if x["id"] in modules.ALWAYS)
     ms = (await client.get("/api/members/prima-modules", headers={"x-lang": "ms"})).json()
-    assert next(a for a in ms["apps"] if a["id"] == "pay")["title"] == "Gaji"
+    assert next(a for a in ms["apps"] if a["id"] == "money")["title"] == "Wang dan pembelian"
 
 
 # ---------------------------------------------------------------- who may set it
@@ -271,7 +273,7 @@ async def test_who_may_set_access_and_never_beyond_their_own(client):
         r = await _set(hr, staff2_id, prima_modules=None)  # all of Prima: more than HR has
         assert r.status_code == 403 and r.json()["code"] == "more_access"
         r = await _set(hr, staff2_id, prima_modules=["items", "claims"])
-        assert r.status_code == 200 and r.json()["prima_modules"] == ["items", "claims"]
+        assert r.status_code == 200 and r.json()["prima_modules"] == ["claims", "items"]
         r = await _set(hr, staff2_id, prima_modules=["bogus"])
         assert r.status_code == 422
         # Bulk: everyone ticked; anyone the rules stop is skipped and says why.

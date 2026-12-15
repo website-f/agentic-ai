@@ -297,14 +297,15 @@ async def test_prima_screens_follow_the_custom_role(client, fake):
         assert r.json()["docs_screens"] == ["forms", "aireports"]
         # The role hides Fleet: off their Prima menu and refused, from the very next call.
         me = (await c.get("/api/prima/api/me")).json()
-        assert me["office"]["hidden"] == ["library", "fleet"] and me["office"]["modules"] is None
+        # P200: the Library is kept after Prima's own screens (modules.kept_ids).
+        assert me["office"]["hidden"] == ["fleet", "library"] and me["office"]["modules"] is None
         assert me["office"]["docs"]["library"] is False
         r = await c.get("/api/prima/api/fleet")
         assert r.status_code == 403 and r.json()["code"] == "module_not_chosen"
         assert (await c.get("/api/prima/api/claims")).status_code == 200
         d = (await client.get(f"/api/members/{uid}/prima")).json()
         assert d["custom_role"]["name"] == "Asset Executive"
-        assert [h["id"] for h in d["custom_role"]["hidden"]] == ["library", "fleet"]
+        assert [h["id"] for h in d["custom_role"]["hidden"]] == ["fleet", "library"]
 
         # Their own added screen still wins over the role's hidden one.
         r = await client.put(

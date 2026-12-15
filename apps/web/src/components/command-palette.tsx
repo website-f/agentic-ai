@@ -1,5 +1,5 @@
 import {
-  ArrowElbowDownLeftIcon, ArrowsDownUpIcon, ClipboardTextIcon, HandPointingIcon, FileMagnifyingGlassIcon, FileTextIcon, KanbanIcon, MagnifyingGlassIcon, MonitorIcon, MoonIcon, PlusIcon,
+  ArrowElbowDownLeftIcon, ArrowsDownUpIcon, ClipboardTextIcon, HandPointingIcon, FileTextIcon, KanbanIcon, MagnifyingGlassIcon, MonitorIcon, MoonIcon, PlusIcon,
   PushPinIcon, SignOutIcon, SparkleIcon, SunIcon, TextAlignLeftIcon, UserFocusIcon, UserGearIcon, UserIcon, UserPlusIcon, type Icon,
 } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -133,9 +133,6 @@ export function CommandPalette() {
               </Command.Empty>
               {q.trim().length >= 2 ? (
                 <Command.Group heading={t("Search documents")} className={GROUP}>
-                  <Item value={`search-documents ${q}`} keywords={[q]} icon={<FileMagnifyingGlassIcon />} onSelect={() => run(() => navigate({ to: "/search", search: { q: q.trim() } }))}>
-                    {t("Search all documents for “{q}”", { q: q.trim() })}
-                  </Item>
                   {titles.map((s) => (
                     <Item key={`${s.kind}:${s.id}:${s.page ?? ""}`} value={`doc ${s.kind} ${s.id} ${s.page ?? ""} ${s.text}`} keywords={[q]}
                       icon={s.kind === "heading" ? <TextAlignLeftIcon /> : <FileTextIcon />}

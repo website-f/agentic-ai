@@ -90,10 +90,8 @@ async def _source(
     if f.kind in PRIVATE_KINDS:
         what = "Prima's results workbook" if f.kind == RESULT_KIND else "a salary sheet"
         return (
-            f"Error: {f.name} is {what} (pay data). It is locked after processing: it can only be "
-            "viewed, downloaded and submitted, and no edited copy is made. To correct it, the "
-            "Finance Director, the Chief of Staff or the CEO withdraws the file in Prima "
-            "Contribution files with a reason, then the salary sheet is uploaded again."
+            f"Error: {f.name} is {what} (pay data): the AI makes no edited copy of it. People "
+            "open and change the file themselves."
         )
     ext = _ext(f.name)
     if ext not in exts:

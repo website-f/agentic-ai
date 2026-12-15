@@ -33,11 +33,9 @@ import { RolePreviewBar } from "@/components/role-preview";
 import { AiFab } from "@/components/ai-fab";
 import { GettingStartedChip } from "@/components/getting-started-chip";
 import { PrimaHost, PrimaWarm } from "@/components/prima-host";
-import { PrimaNewHost } from "@/components/prima-new-host";
 import { MyAiSheet } from "@/components/my-ai-sheet";
 import { PrimaNav } from "@/components/prima-nav";
 import { usePrima } from "@/lib/prima-embed";
-import { usePrimaNew } from "@/lib/prima-new";
 import { useActivityBeat } from "@/lib/activity-beat";
 import { setInOffice, startsInPrima } from "@/lib/start-in-prima";
 import { useBackClose } from "@/lib/back-close";
@@ -55,7 +53,6 @@ import { ALL_NAV, HELP_SECTION, hubOf, NAV, sidebarItems, type NavItem, type Nav
 import { moreItems, TAB_TARGET, tabBarFor } from "@/nav"; // P92: the staff phone bar
 
 import { openTaskComposer } from "./task-composer/store";
-import { HeaderSearch } from "./search-box";
 import { LogoMark, Wordmark } from "./logo";
 import { useHelpAsk } from "./help-ask-store";
 import { LazyCommandPalette, LazyHelpAskSheet, LazyTaskComposerHost, LazyTourHost } from "./lazy-hosts";
@@ -704,8 +701,8 @@ function Header() {
       <div className="min-w-0 flex-1">
         <BranchSwitcher />
       </div>
-      {/* P25: search inside every document; the command palette stays on Ctrl K. */}
-      <HeaderSearch />
+      {/* P25's search inside every document opened the Library's results; P200: no Library page
+          any more, so the command palette (Ctrl K) is the search. */}
       {/* One obvious place to hand out work, on every page. */}
       {canWrite ? (
         <Button size="sm" className="max-sm:size-9 max-sm:rounded-full max-sm:px-0" aria-label={t("New task")} title={t("New task")} onClick={() => openTaskComposer()}>
@@ -967,8 +964,6 @@ export function AppShell() {
     <>
       {/* P119: Prima, kept loaded once opened. P123: first, so it never reloads. */}
       <PrimaHost />
-      {/* P177n: the proposed Systems design, at /prima-new only. */}
-      <PrimaNewHost />
       {/* P131: trying a role: the way back, over every screen and Prima. */}
       <RolePreviewBar />
       <div className="flex min-h-dvh md:pr-[env(safe-area-inset-right)] md:pl-[env(safe-area-inset-left)]" inert={primaFull || undefined}>
@@ -1036,6 +1031,5 @@ function usePrimaFull(): boolean {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const people = useRouterState({ select: (s) => !!(s.location.search as { people?: unknown }).people });
   const mounted = usePrima((s) => s.mounted);
-  const newMounted = usePrimaNew((s) => s.mounted); // P177n
-  return (pathname === "/prima" && !people && mounted) || (pathname === "/prima-new" && newMounted);
+  return pathname === "/prima" && !people && mounted;
 }

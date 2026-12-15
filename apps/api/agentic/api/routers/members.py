@@ -2090,7 +2090,7 @@ def check_prima_access(
     if access is not None and access not in ACCESS:
         raise api_error(status.HTTP_422_UNPROCESSABLE_CONTENT, "bad_access", "Pick an access.")
     if set_chosen and chosen is not None:
-        known = set(modules.ids())
+        known = set(modules.kept_ids())
         if any(c not in known for c in chosen):
             raise api_error(
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
@@ -2112,7 +2112,7 @@ def check_prima_access(
     # the other person already had); all of Prima only from someone who has all of it.
     mine = None if principal.role == "owner" else principal.prima_modules
     if mine is not None and new_chosen != old_chosen:
-        had = set(modules.ids()) if old_chosen is None else set(old_chosen)
+        had = set(modules.kept_ids()) if old_chosen is None else set(old_chosen)
         if new_chosen is None or not set(new_chosen) <= set(mine) | had:
             raise api_error(
                 status.HTTP_403_FORBIDDEN,
@@ -2137,7 +2137,7 @@ async def check_prima_screens(
     if chosen is not None:
         return None
     old_add, old_hide = modules.screens_of(m.prima_screens)
-    known = set(modules.ids())
+    known = set(modules.kept_ids())
     for v in [*(add or []), *(hide or [])]:
         if v not in known:
             raise api_error(
@@ -2418,7 +2418,7 @@ def _preview(
             chosen = None
         else:
             want = [x for x in modules_q.split(",") if x]
-            if any(x not in set(modules.ids()) for x in want):
+            if any(x not in set(modules.kept_ids()) for x in want):
                 raise api_error(
                     status.HTTP_422_UNPROCESSABLE_CONTENT,
                     "bad_module",
@@ -2445,7 +2445,7 @@ def _preview_screens(
 ) -> tuple[list[str], list[str]]:
     """P150: the screens added and hidden to explain: the saved ones, or the form's."""
     add, hide = modules.screens_of(m.prima_screens)
-    known = set(modules.ids())
+    known = set(modules.kept_ids())
     for q, which in ((add_q, "add"), (hide_q, "hide")):
         if q is None:
             continue

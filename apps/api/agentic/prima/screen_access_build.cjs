@@ -42,7 +42,7 @@ function cut(start, end) {
   if (j < 0) throw new Error(`App.tsx: "${start}" has no end "${JSON.stringify(end)}"`);
   return app.slice(i, j + end.length);
 }
-const blocks = [cut('const NAV: ', '\n];'), cut('const LINE: ', '\n  };'), cut('const roleNav = NAV.filter(', '\n  )\n')];
+const blocks = [cut('const NAV: ', '\n];'), cut('const LINE: ', '\n  };'), cut('const nav = NAV.filter(', '\n  )\n')];
 const source = crypto.createHash('sha256').update(blocks.join('\n\u0000\n')).digest('hex');
 
 const js = (code) => ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None } }).outputText;
@@ -53,7 +53,7 @@ const helpers = [...app.matchAll(/^function ([a-z][\w$]*)\([^\n]*\n(?:.*\n)*?\}\
   .filter((m) => blocks[2].includes(`${m[1]}(`))
   .map((m) => m[0])
   .join('\n');
-// The menu as App.tsx's Shell makes it for `me`, before the office narrows it (office-access.ts).
+// The menu as App.tsx's Shell makes it for `me` (P200: upstream's own `nav`; the office no longer narrows it).
 const body = `${js(helpers)}
 ${js(blocks[0])}
 const role = me.user.role;
@@ -62,7 +62,7 @@ const dept = me.user.department;
 const leader = isGroupLeader(me.user);
 ${js(blocks[1])}
 ${js(blocks[2].replace(/\n\s*\)\n$/, '\n  );'))}
-return roleNav.map((n) => n.view);`;
+return nav.map((n) => n.view);`;
 // eslint-disable-next-line no-new-func
 const menu = new Function('me', ...names, body);
 const NOW = '2026-11-24T09:00:00+08:00';

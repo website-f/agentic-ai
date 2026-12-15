@@ -1,7 +1,8 @@
-"""P189 (Fitri, 11 Dec 2026: "syahirah is act manager but the role is global admin but in staff
-posts the act is empty"): a global admin's office job title goes with their full-access Prima
-account (jobTitle), so Prima puts them in the leader post it names. Plain staff never send it.
-A fake Prima stands in (test_p106_prima_opens_as.FakePrima)."""
+"""P189 sent a global admin's office job title with their full-access Prima account (jobTitle), so
+Prima put them in the leader post it named. P200: Prima is upstream's own again and its accounts
+service refuses unknown fields, so neither the job title nor the CEO's access is sent, for admins
+or staff. Leader posts are set in Prima's own Staff posts. A fake Prima stands in
+(test_p106_prima_opens_as.FakePrima)."""
 
 from sqlalchemy import select
 
@@ -20,7 +21,7 @@ async def _job_title(user_id: str, title: str) -> None:
         await db.commit()
 
 
-async def test_a_global_admin_sends_their_job_title(client, fake):  # noqa: F811
+async def test_a_global_admin_sends_no_job_title(client, fake):  # noqa: F811
     await _two_branch_office(client)
     adm = await member(client, "act.p189@example.com", "admin")
     admin_id, _ = await _ids("act.p189@example.com")
@@ -31,7 +32,8 @@ async def test_a_global_admin_sends_their_job_title(client, fake):  # noqa: F811
     finally:
         await c.aclose()
     acc = [a for a in fake.accounts() if a["officeUserId"] == admin_id][-1]
-    assert acc["fullAccess"] is True and acc["jobTitle"] == "ACT Director"
+    assert acc["officeUserId"] == admin_id
+    assert not {"fullAccess", "developer", "jobTitle"} & set(acc)
 
 
 async def test_plain_staff_send_no_job_title(client, fake):  # noqa: F811

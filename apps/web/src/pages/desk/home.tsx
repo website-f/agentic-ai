@@ -865,9 +865,7 @@ const PRIMA_SCREENS: { hash: string; label: string }[] = [
   { hash: "clock", label: msg("Prima: Clock in") },
   { hash: "mine", label: msg("Prima: My work") },
   { hash: "home", label: msg("Prima: Home") },
-  { hash: "@hr", label: msg("Prima: HR") },
-  { hash: "@pay", label: msg("Prima: Pay") },
-  { hash: "@ops", label: msg("Prima: Operations") },
+  // P200: upstream Prima has no spaces (#@hr, #@pay, #@ops), only screens.
   { hash: "reports", label: msg("Prima: Reports") },
 ];
 

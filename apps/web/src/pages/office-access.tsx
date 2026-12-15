@@ -221,7 +221,7 @@ function NotRegistered() {
           </li>
         ))}
       </ul>
-      <Link to="/prima" hash="people" className="text-[13px] font-semibold text-accent hover:underline">
+      <Link to="/prima" search={{ people: 1 }} className="text-[13px] font-semibold text-accent hover:underline">
         {t("Open People in Prima")}
       </Link>
     </div>

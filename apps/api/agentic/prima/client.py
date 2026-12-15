@@ -35,6 +35,11 @@ record (set_opens_as "top", remembered in the workspace's BORROW_KEY): an explic
 choice, shown in Prima as a banner with a one-click way back. `python -m agentic.admin
 prima-relink` moved the people who opened as it before.
 
+P200: Prima is upstream's own again (prima-secure-app b6f1ae07) with a small office glue. Its
+accounts service takes only the plain account (no CEO's access, developer extras or job title:
+P182/P187/P189 are gone), has no merge (P191b Same person is gone), and Prima refuses View as
+through the office, so none of those are sent.
+
 Tests swap in a fake Prima: `client.transport = httpx.MockTransport(handler)`.
 """
 
@@ -108,8 +113,6 @@ TOOL_NAMES = frozenset(
         "prima_find",
         "prima_read",
         "prima_record",
-        "prima_contributions_check",
-        "prima_contributions",
         "prima_attendance_summary",  # P155
     }
 )
@@ -120,15 +123,15 @@ PROMPT_NOTE = (
     "job, prima_read reads, prima_record records (they approve each one first). Follow the "
     "matching Prima procedure from the library. If Prima refuses, say why; never try another "
     "way round its rules. Prepare and record what the person asks; decisions on pay, "
-    "deductions, discipline and contracts stay with the people Prima names. EPF, SOCSO, EIS or "
-    "PCB from a salary file: prima_contributions (Prima counts; never work them out yourself). "
-    "An attendance summary or report for a site, zone or period: prima_attendance_summary (one "
+    "deductions, discipline and contracts stay with the people Prima names. An attendance "
+    "summary or report for a site, zone or period: prima_attendance_summary (one "
     "call; never read the attendance sheet day by day)."
 )
 MAX_BODY = 3 * 1024 * 1024  # Prima's own JSON limit (photos and proofs as data URLs)
 # P75: office accounts (office-accounts.ts) are always "u-off-<office user id>".
 OFFICE_ACCOUNT_PREFIX = "u-off-"
 # P191b: a second office sign-in of the same person opens the main sign-in's Prima account.
+# P200: Same person is gone (no /accounts/merge upstream); links it made stay as they are.
 SAME_PERSON = "same"
 # Workspace settings key: {office branch id: Prima company id}, set by the owner.
 COMPANIES_KEY = "prima_companies"
@@ -240,7 +243,7 @@ class StaffRecord:
     # as one of them), else None.
     top: str | None = None
     # P112: the Prima person (staff record) this account belongs to, when Prima says (an
-    # older Prima sends none): which office member is a Prima person (prima/person_member).
+    # older Prima sends none): which office member is a Prima person.
     person_id: str | None = None
     # P132: what the office mirrors (prima/mirror.py), from a newer Prima; empty from an older one.
     email: str | None = None
@@ -277,28 +280,15 @@ def account_link(role: str, full: bool = False) -> str:
 
 
 def full_access(m: Membership) -> bool:
-    """P182 (Fitri, 9 Dec 2026: "all global admins have the same access as Fauzan as CEO ... me as
-    the developer should have the fullest access"): every owner, admin and the developer gets the
-    CEO's access on their OWN Prima account (Prima's office-accounts.ts fullAccess: director, CEO
-    tier), never by opening as Fauzan. A hidden account (the auditor) does not."""
+    """P182: owners, admins and the developer were given the CEO's access on their own Prima
+    account. P200: Prima's accounts service no longer takes it, so this only marks their link
+    (linked_by ":full", account_link) as before; nothing is sent for it. A hidden account (the
+    auditor) is not marked."""
     from ..api.deps import is_developer  # late: the api builds on this module
 
     if getattr(m.user, "hidden", False):
         return False
     return m.role in TOP_ROLES or is_developer(m.user, m.role)
-
-
-# P187: a Prima user id in the View as header (Prima's view-as.ts USER_ID).
-VIEW_AS_ID = re.compile(r"[A-Za-z0-9_.:-]{1,100}")
-
-
-def developer_access(m: Membership) -> bool:
-    """P187 (Fitri, 11 Dec 2026: "me as a system developer should not have boundaries, i can see
-    all, and in all roles"): the developer's own Prima account is marked developer. Prima then lets
-    it prepare staff postings like HR and look at Prima as any person, read only (View as)."""
-    from ..api.deps import is_developer  # late: the api builds on this module
-
-    return full_access(m) and is_developer(m.user, m.role)
 
 
 def own_account_id(user_id: str) -> str:
@@ -474,15 +464,13 @@ async def create_account(
     email: str = "",
     relink: bool = False,
     department: str | None = None,
-    full: bool = False,
-    developer: bool = False,
-    job_title: str = "",
 ) -> str:
     """Make (or bring up to date) this person's own Prima account; its Prima id. A system call
     to Prima's accounts service, signed like every other ("/accounts"). P81: with their sign-in
     email, Prima links the account to their own staff record (the real staff list), so My
     details, the staff clock and payroll are theirs. P106: with their Prima department (none
-    leaves the account in no department)."""
+    leaves the account in no department). P200: nothing more (no fullAccess, developer or
+    jobTitle: upstream's accounts service does not take them)."""
     payload: dict[str, object] = {
         "officeUserId": office_user_id,
         "name": name[:120],
@@ -496,14 +484,6 @@ async def create_account(
         payload["email"] = email.strip().lower()
     if relink:  # P92: find their staff record again from the corrected details
         payload["relink"] = True
-    if full:  # P182: the CEO's access on their own account (full_access)
-        payload["fullAccess"] = True
-        if developer:  # P187: and the developer's no-boundaries extras (developer_access)
-            payload["developer"] = True
-        # P189: their job title, so Prima puts them in the leader post it names (ACT Director...)
-        jt = " ".join((job_title or "").split())[:120]
-        if jt:
-            payload["jobTitle"] = jt
     body = json.dumps(payload, separators=(",", ":")).encode()
     ans = await _send("POST", "/accounts", "", "system", body, "", base=settings.prima_accounts_url)
     data = ans.json() if ans.status in (200, 400) else None
@@ -515,32 +495,6 @@ async def create_account(
             403,
             Msg("Prima could not make your account. Ask the office owner to check it."),
             code="account_refused",
-        )
-    raise PrimaError(503, Msg("Prima is not answering right now. Try again in a minute."))
-
-
-async def merge_accounts(from_owner_id: str, into_owner_id: str) -> tuple[str, str]:
-    """P191b: make two own Prima accounts of the same person one (office-accounts.ts
-    mergeOfficeAccounts): Prima keeps the one with the post (or the CEO's access) and closes
-    the other. (kept id, closed id). A system call, signed like create_account."""
-    body = json.dumps(
-        {"fromOfficeUserId": from_owner_id, "intoOfficeUserId": into_owner_id},
-        separators=(",", ":"),
-    ).encode()
-    ans = await _send(
-        "POST", "/accounts/merge", "", "system", body, "", base=settings.prima_accounts_url
-    )
-    data = ans.json() if ans.status in (200, 400) else None
-    if ans.status == 200 and isinstance(data, dict):
-        kept, closed = str(data.get("keptId") or ""), str(data.get("closedId") or "")
-        if kept.startswith(OFFICE_ACCOUNT_PREFIX) and closed.startswith(OFFICE_ACCOUNT_PREFIX):
-            return kept, closed
-    if ans.status == 400:
-        why = str(data.get("message") or "") if isinstance(data, dict) else ""
-        raise PrimaError(
-            409,
-            Msg("Prima did not make them one person: {why}", why=why[:200]),
-            code="merge_refused",
         )
     raise PrimaError(503, Msg("Prima is not answering right now. Try again in a minute."))
 
@@ -576,9 +530,6 @@ async def _own_account(db: AsyncSession, m: Membership, name: str, email: str = 
         role=role,
         company_ids=[company],
         email=email,
-        full=full_access(m),
-        developer=developer_access(m),
-        job_title=m.job_title or "",
     )
     link = PrimaLink(
         workspace_id=m.workspace_id,
@@ -649,9 +600,6 @@ async def _refresh(db: AsyncSession, m: Membership, link: PrimaLink, *, relink: 
         company_ids=[company],
         email=me.email,
         relink=relink,
-        full=full_access(m),
-        developer=developer_access(m),
-        job_title=m.job_title or "",
     )
     before = {"prima_user_id": link.prima_user_id, "department": link.department}
     level_before = link.linked_by
@@ -767,63 +715,6 @@ async def _account_company(db: AsyncSession, m: Membership) -> str:
             code="company_needed",
         )
     return company
-
-
-async def refresh_full_access(db: AsyncSession, workspace_id: str) -> int:
-    """P183g: re-ask Prima for the own accounts of the office's owners, admins and developer that
-    already have the CEO's access (full_access, linked_by ":full"), so their copies of the CEO's
-    company grants (office-accounts.ts mirrorCeoGrants) follow the CEO's grants when those change.
-    The same call as _refresh, with what Prima already accepted; Prima audits only a change. The
-    rest (first account, level or department changes, relinks) still happens on their next open.
-    Run with the org sync (every 30 minutes); how many accounts were asked."""
-    rows = (
-        await db.execute(
-            select(Membership, PrimaLink)
-            .join(
-                PrimaLink,
-                (PrimaLink.workspace_id == Membership.workspace_id)
-                & (PrimaLink.user_id == Membership.user_id),
-            )
-            .where(
-                Membership.workspace_id == workspace_id,
-                PrimaLink.prima_user_id.startswith(OFFICE_ACCOUNT_PREFIX),
-                PrimaLink.relink_needed.is_(False),
-                PrimaLink.how != SAME_PERSON,
-            )
-        )
-    ).all()
-    asks: list[dict[str, object]] = []
-    for m, link in rows:
-        if not (m.user and m.user.is_active and full_access(m)) or _account_due(m, link):
-            continue
-        try:
-            company = await _account_company(db, m)
-        except PrimaError:
-            continue
-        role = prima_role(m.role)
-        asks.append(
-            {
-                "office_user_id": account_owner_id(link),
-                "name": m.user.name,
-                "title": str(role_label(m.role)),
-                "role": role,
-                "company_ids": [company],
-                "email": m.user.email or "",
-                "department": link.department,
-                "full": True,
-                "developer": developer_access(m),
-                "job_title": m.job_title or "",
-            }
-        )
-    await db.commit()  # nothing stays open while Prima answers
-    done = 0
-    for ask in asks:
-        try:
-            await create_account(**ask)  # type: ignore[arg-type]
-            done += 1
-        except PrimaError:
-            log.warning("could not refresh a full-access Prima account (the next run tries again)")
-    return done
 
 
 async def link_for(db: AsyncSession, workspace_id: str, user_id: str) -> PrimaLink:
@@ -1390,7 +1281,6 @@ async def _send(
     body: bytes,
     client_ip: str,
     base: str = "",
-    view_as: str = "",
 ) -> Answer:
     ts = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     headers = {
@@ -1405,9 +1295,6 @@ async def _send(
     if client_ip:
         # Prima limits calls per address (behind one trusted proxy): the person's, not ours.
         headers["x-forwarded-for"] = client_ip
-    if view_as:
-        # P187: the developer looking at Prima as this person; Prima serves it read only.
-        headers["x-prima-view-as"] = view_as
     started = time.perf_counter()
     try:
         r = await _client().request(
@@ -1442,7 +1329,6 @@ async def call(
     body: bytes = b"",
     via: str = "person",
     client_ip: str = "",
-    view_as: str = "",
 ) -> Answer:
     """Ask Prima as this person. Prima's own answer (any status) comes back as it is."""
     if not enabled(workspace_id):
@@ -1453,18 +1339,6 @@ async def call(
     if len(body) > MAX_BODY:
         raise PrimaError(413, Msg("That is too large for Prima (3 MB at most)."))
     url = clean_path(path, query)
-    if view_as:
-        # P187: View as, for the developer only, reading only (Prima checks both again).
-        vm = await db.get(Membership, (workspace_id, user_id))
-        if vm is None or not developer_access(vm):
-            raise PrimaError(403, Msg("View as is for the system developer only."))
-        if method != "GET":
-            raise PrimaError(
-                403,
-                Msg("View as is read only. Press Back to me in the View as bar to change things."),
-            )
-        if not VIEW_AS_ID.fullmatch(view_as):
-            raise PrimaError(403, Msg("Choose a person from the View as list."))
     await check_chosen(db, workspace_id, user_id, method, url)
     link = await link_for(db, workspace_id, user_id)
     if link.linked_by == TOP_LINK and url.startswith("/api/arisha"):
@@ -1475,7 +1349,7 @@ async def call(
         await _check_not_own_work(
             db, workspace_id, user_id, url, body, link.prima_user_id, client_ip
         )
-    ans = await _send(method, url, link.prima_user_id, via, body, client_ip, view_as=view_as)
+    ans = await _send(method, url, link.prima_user_id, via, body, client_ip)
     if link.linked_by == TOP_LINK and method == "POST":
         # P82: several people share the top record, and Prima's office.ts takes only "person"
         # or "agent:<name>" as `via`, so Prima's own log names the record. The office's log

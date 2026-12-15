@@ -6,9 +6,11 @@ decide everything inside. The office enforces it on every call it signs for the 
 (client.call: their screens and their AI), and Prima's web hides the screens not chosen.
 
 The catalog (modules.json next to this file) is built from Prima's web source, the way routes.json
-is built from its API: the menu (App.tsx NAV, nav-catalog.ts sections and groups, i18n.ts for
-Malay) and, for each screen, every API call its code makes (api/http.ts paths, followed through the
-screen's own imports). tests/test_p66_prima.py fails when the two drift apart.
+is built from its API: the menu (App.tsx NAV, NavMenu.tsx sections, i18n.ts for Malay; P200:
+upstream has no nav-catalog.ts, the office's sections and groups of P90, so each NavMenu section
+is one app with one group) and, for each screen, every API call its code makes (api/http.ts
+paths, followed through the screen's own imports). tests/test_p66_prima.py fails when the two
+drift apart.
 
     python -m agentic.prima.modules ../prima/apps/web/src > agentic/prima/modules.json
 
@@ -22,13 +24,14 @@ import json
 import re
 import sys
 from collections import defaultdict
+from collections.abc import Callable
 from functools import cache
 from pathlib import Path
 
 # Everyone keeps the home screen and their own things: their details, clock, work, meetings
-# and memos (a person must clock in and read notices whatever else they are given). P121: and the
-# SOP and workflow guide (read only; its links open only the screens the person was given).
-ALWAYS = ("home", "mine", "clock", "work", "meetings", "memos", "sop")
+# and memos (a person must clock in and read notices whatever else they are given). P200: the SOP
+# and workflow guide (P121) is gone with the office's Prima screens.
+ALWAYS = ("home", "mine", "clock", "work", "meetings", "memos")
 # Prima's frame (menu, alerts, Arisha, the drafts tray, the guide): on every screen.
 _SHELL_FILES = (
     "AlertBell.tsx",
@@ -36,12 +39,11 @@ _SHELL_FILES = (
     "ArishaReviewQueue.tsx",
     "Confidential.tsx",
     "DraftHelp.tsx",
-    "Launcher.tsx",
     # P126: the Upload / Key in / Download bar above every screen (Fauzan #155).
     "ScreenTools.tsx",
     "NavMenu.tsx",
-    "Spaces.tsx",
-    # P193: upstream Find anything (menu search finds records; the server keeps each to its own screen rules).
+    # P193: upstream Find anything (menu search finds records; the server keeps each to its own
+    # screen rules).
     "FindRecords.tsx",
 )
 # Labels the menu changes for office staff (App.tsx maps "Duty" to "My details").
@@ -60,9 +62,6 @@ _FIRST_PARTS = {
     "websites-powerbi": ["websites"],
     "offline": ["surveys"],
 }
-# P150e: Prima actions only the office's AI calls, placed with the screen whose work they do
-# (the Contribution files screen reads a salary sheet on the device; the AI asks Prima to).
-_OFFICE_CALLS = {"contribfiles": ["POST staff-pay/contribution-files/read"]}
 
 # ---------------------------------------------------------------- building (from Prima's source)
 
@@ -199,7 +198,9 @@ def build(src: Path) -> dict[str, object]:
         for name in m.group(1).split(","):
             component[name.strip().split(" as ")[-1]] = m.group(2)
     # P103: screens load on first open (const X = lazyView(() => import('./views/Y'), 'X')).
-    for m in re.finditer(r"const (\w+) = lazyView\(\(\) => import\('\./(views/[^']+)'\)", app):
+    # P200: upstream's own helper is screen(() => import('./views/Y'), 'X').
+    lazy = r"const (\w+) = (?:lazyView|screen)\(\(\) => import\('\./(views/[^']+)'\)"
+    for m in re.finditer(lazy, app):
         component[m.group(1)] = m.group(2)
     switch = app[app.index("const view = (() => {") :]
     switch = switch[: switch.index("})();")]
@@ -224,17 +225,22 @@ def build(src: Path) -> dict[str, object]:
     labels = dict(re.findall(r"\{\s*view: '([\w-]+)',\s*label: '([^']+)'", app))
     labels.update(re.findall(r"\{\s*\n\s*view: '([\w-]+)',\s*\n\s*label: '([^']+)'", app))
     labels.update(_LABELS)
-    cat = files[(src / "nav-catalog.ts").resolve()]
+
+    def words(en: str) -> dict[str, str]:
+        en = en.replace("\\'", "'")
+        return {"en": en, "ms": ms.get(en, en)}
+
+    catalog_ts = (src / "nav-catalog.ts").resolve()
+    if catalog_ts not in files:  # P200: upstream's menu (NavMenu.tsx SECTIONS)
+        apps = _sections(files[(src / "NavMenu.tsx").resolve()], screens, labels, words)
+        return _catalog(common, apps, screens)
+    cat = files[catalog_ts]
     blurbs = {
         k: v1 or v2
         for k, v1, v2 in re.findall(
             r"^  '?([\w-]+)'?: \{ blurb: (?:'((?:[^'\\]|\\.)*)'|\"([^\"]*)\")", cat, re.M
         )
     }
-
-    def words(en: str) -> dict[str, str]:
-        en = en.replace("\\'", "'")
-        return {"en": en, "ms": ms.get(en, en)}
 
     sections = cat[cat.index("export const NAV_SECTIONS") : cat.index("const WHERE")]
     apps = []
@@ -255,9 +261,12 @@ def build(src: Path) -> dict[str, object]:
             ]
             groups.append({"title": words(gt), "modules": mods})
         apps.append({"id": sid, "title": words(title), "blurb": words(blurb), "groups": groups})
-    for v, extra in _OFFICE_CALLS.items():
-        if v in screens:
-            screens[v] = sorted({*screens[v], *extra})
+    return _catalog(common, apps, screens)
+
+
+def _catalog(
+    common: set[str], apps: list[dict[str, object]], screens: dict[str, list[str]]
+) -> dict[str, object]:
     return {
         "always": list(ALWAYS),
         "common": sorted(common),
@@ -265,6 +274,46 @@ def build(src: Path) -> dict[str, object]:
         "apps": apps,
         "calls": {v: [c for c in cs if c not in common] for v, cs in sorted(screens.items())},
     }
+
+
+def _sections(
+    nav_menu: str,
+    screens: dict[str, list[str]],
+    labels: dict[str, str],
+    words: Callable[[str], dict[str, str]],
+) -> list[dict[str, object]]:
+    """P200: upstream's menu sections (NavMenu.tsx SECTIONS), each one app with one group of its
+    screens in the section's order. A menu screen in no section is under IT and tools, as
+    NavMenu's sectionOf puts it. Upstream has no blurbs."""
+    block = nav_menu[nav_menu.index("const SECTIONS") :]
+    block = block[: block.index("\n];")]
+    menu = [v for v in labels if v in screens]
+    found: list[tuple[str, str, list[str]]] = []
+    for m in re.finditer(r"\{\s*id: '(\w+)',\s*label: '([^']+)',\s*views: \[([^\]]*)\]", block):
+        views = [v for v in re.findall(r"'([\w-]+)'", m.group(3)) if v in menu]
+        found.append((m.group(1), m.group(2), views))
+    placed = {v for _, _, views in found for v in views}
+    for sid, _label, views in found:
+        if sid == "tools":
+            views.extend(v for v in menu if v not in placed)
+    blank = {"en": "", "ms": ""}
+    return [
+        {
+            "id": sid,
+            "title": words(label),
+            "blurb": blank,
+            "groups": [
+                {
+                    "title": words(label),
+                    "modules": [
+                        {"id": v, "title": words(labels.get(v, v)), "blurb": blank} for v in views
+                    ],
+                }
+            ],
+        }
+        for sid, label, views in found
+        if views
+    ]
 
 
 # ---------------------------------------------------------------- using it
@@ -286,9 +335,18 @@ def ids() -> tuple[str, ...]:
     )
 
 
+# P200: the names of the office's own screens kept on a member's Prima access (kept_ids), which
+# left Prima's catalog with upstream's own Prima (the words its catalog had for them).
+_KEPT_TITLES = {
+    "library": {"en": "Library", "ms": "Pustaka"},
+    "forms": {"en": "Forms", "ms": "Borang"},
+    "aireports": {"en": "AI reports", "ms": "Laporan AI"},
+}
+
+
 @cache
 def titles() -> dict[str, dict[str, str]]:
-    return {
+    return _KEPT_TITLES | {
         m["id"]: m["title"]
         for a in catalog()["apps"]  # type: ignore[union-attr]
         for g in a["groups"]
@@ -352,13 +410,23 @@ def allows(method: str, path: str, chosen: list[str] | tuple[str, ...] | None) -
     return "*" in views or bool(views & (set(chosen) | set(ALWAYS)))
 
 
+@cache
+def kept_ids() -> tuple[str, ...]:
+    """The screens a member's Prima access may hold: Prima's (ids), then P200 the Library, Forms
+    and AI reports (core/access.DOCS). Those left Prima's catalog with upstream's own Prima, but
+    the office still keeps them on the member's Prima access for its own Library (docs_given)."""
+    from ..core.access import DOCS  # late, as core/access imports this module
+
+    return (*ids(), *(d for d in DOCS if d not in ids()))
+
+
 def clean(chosen: list[str] | None) -> list[str] | None:
     """A chosen list as saved: known screens only, in the menu's order, the ones everyone
     keeps left out (they always come). None stays None (all)."""
     if chosen is None:
         return None
     want = set(chosen)
-    return [i for i in ids() if i in want and i not in ALWAYS]
+    return [i for i in kept_ids() if i in want and i not in ALWAYS]
 
 
 # ---------------------------------------------------------------- P150: added and hidden screens
@@ -385,8 +453,8 @@ def screens_of(raw: object) -> tuple[list[str], list[str]]:
     add, hide = ids_in(raw.get("add")), ids_in(raw.get("hide"))
     keep = set(ALWAYS)
     return (
-        [i for i in ids() if i in add and i not in hide and i not in keep],
-        [i for i in ids() if i in hide and i not in add and i not in keep],
+        [i for i in kept_ids() if i in add and i not in hide and i not in keep],
+        [i for i in kept_ids() if i in hide and i not in add and i not in keep],
     )
 
 
@@ -452,7 +520,7 @@ def merged(
     add, hide = screens_of(own_screens)
     if r_chosen is not None:
         want = (set(r_chosen) | set(add)) - set(hide)
-        return [i for i in ids() if i in want and i not in ALWAYS], None
+        return [i for i in kept_ids() if i in want and i not in ALWAYS], None
     a, h = screens_of(
         {
             "add": sorted((set(r_add) - set(hide)) | set(add)),

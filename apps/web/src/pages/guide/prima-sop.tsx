@@ -45,7 +45,7 @@ function StatusPill({ s }: { s: PrimaSopStatus }) {
   return <Pill tone={STATUS[s].tone} className="text-[11.5px]">{t(STATUS[s].label)}</Pill>;
 }
 
-/** A button that opens a Prima screen (and tab) inside the office. */
+/** A button that opens a Prima screen inside the office (P200: the screen only, no tab). */
 function OpenInPrima({ place, primary, className }: { place: PrimaPlace; primary?: boolean; className?: string }) {
   const lang = useLang((s) => s.lang);
   return (
@@ -210,12 +210,8 @@ function FlowDetail({ sop, data }: { sop: PrimaSop; data: PrimaSops }) {
         </h2>
         <p className="text-[15.5px] leading-relaxed">{pick(sop.starter, lang)}</p>
         <div className="flex flex-wrap gap-2">
+          {/* P200: upstream Prima has no SOP screen, so no "Open this flow in Prima". */}
           {sop.start ? <OpenInPrima place={sop.start} primary /> : null}
-          <Button asChild variant="outline" className="h-11 gap-2">
-            <Link to="/prima" hash={`sop/${sop.id}`}>
-              <FlowArrowIcon size={16} /> {t("Open this flow in Prima")}
-            </Link>
-          </Button>
         </div>
       </section>
 
@@ -339,11 +335,6 @@ export function PrimaSopChapter({ flow }: { flow?: string }) {
                 </span>
               ))}
             </div>
-            <Button asChild variant="outline" className="h-11 w-fit gap-2">
-              <Link to="/prima" hash="sop">
-                <ArrowSquareOutIcon size={16} /> {t("Open SOP and workflows in Prima")}
-              </Link>
-            </Button>
           </header>
           <FlowList data={data} />
         </>

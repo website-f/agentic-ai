@@ -61,34 +61,16 @@ def test_the_table_is_prima_menu_rule_as_it_is_now():
         seen |= set(j["views"])
     # A site device's own screen, the AI data preview (one named CEO record only) and, P129, HR / IT
     # coordination: upstream #169 took it off every menu (accounts approved in Accounts and access
-    # open the IT checklist instead).
+    # open the IT checklist instead). P200: the office's own Prima screens are gone.
     missing = [
-        # P139: Members and organization opens from the office's people right, not a Prima job.
         v
         for v in modules.ids()
-        # P153/P154: the Library, Forms and AI reports come from the office (docs_given).
-        if v not in seen
-        and v
-        not in (
-            "device",
-            "it-extraction",
-            "hr-it-intake",
-            "members",
-            "library",
-            "forms",
-            "aireports",
-            # P171: From the Library is the office's too (docs, like the Library).
-            "fromlibrary",
-            # P183l: Library analytics too (shown with the Library).
-            "libanalytics",
-        )
+        if v not in seen and v not in ("device", "it-extraction", "hr-it-intake")
     ]
     assert missing == [], f"screens no Prima account opens: {missing}"
-    # Malay names of Prima's jobs come from Prima's own translations.
-    assert t["jobs"]["finance_leader"]["label"] == {
-        "en": "Finance team leader",
-        "ms": "Ketua pasukan Kewangan",
-    }
+    # Malay names of Prima's jobs come from Prima's own translations (P200: upstream has none for
+    # its Finance team jobs yet, so those stay in English).
+    assert t["jobs"]["it_manager"]["label"] == {"en": "IT Manager", "ms": "Pengurus IT"}
 
 
 def test_riduans_finance_modules_explained():
@@ -96,11 +78,12 @@ def test_riduans_finance_modules_explained():
     them only their own things, and each ticked module says what it needs."""
     e = screen_access.explain("pwvsb_officer", None, RIDUAN)
     assert e.department is None and e.how == "none"
-    # P179p (screen_access.json made again from App.tsx): Prima now gives every central staff
-    # member Requests.
-    assert set(e.screens) <= set(modules.ALWAYS) | {"requests"}
+    # P200 (screen_access.json made again from upstream's App.tsx): Requests is the Chief of
+    # Staff office's again, not every central staff member's (P179p).
+    assert set(e.screens) <= set(modules.ALWAYS)
     needs = {n.screen: n for n in e.needs}
-    assert set(needs) == set(RIDUAN) - {"requests"}
+    assert set(needs) == set(RIDUAN)
+    assert needs["requests"].departments == ["chief_of_staff"]
     # Finance is a Finance team job, given only in Prima (it opens the salary accounts wall).
     assert needs["finance"].kind == "job"
     assert any(j["en"].startswith("Finance team") for j in needs["finance"].jobs)
@@ -110,9 +93,11 @@ def test_riduans_finance_modules_explained():
     assert needs["branches"].kind == "branch_manager"
     # The department that opens most of them is offered, never given (a tie: the one with the
     # fewest powers of its own, first in screen_access.ORDER).
+    # P200: the Chief of Staff office opens two of them (Requests and Insurance); it opens staff
+    # data, so it is marked sensitive.
     tip = e.suggestion
-    assert tip is not None and tip.department == "transport" and not tip.sensitive
-    assert tip.adds == ["payreq"]
+    assert tip is not None and tip.department == "chief_of_staff" and tip.sensitive
+    assert tip.adds == ["requests", "insurance"]
 
     # With that department chosen by name, those screens open (and the rest still say why).
     e = screen_access.explain("pwvsb_officer", "chief_of_staff", RIDUAN)
@@ -172,9 +157,9 @@ async def test_members_access_shows_what_they_really_get_and_previews_the_form(c
     e = d["effective"]
     assert e["role"] == "pwvsb_officer" and e["department"] is None and e["how"] == "none"
     assert {n["id"]: n["kind"] for n in e["needs"]}["finance"] == "job"
-    # P179p: Prima now gives central staff Requests; the tie goes to Transport (Payment requests).
-    assert e["suggestion"]["department"] == "transport" and not e["suggestion"]["sensitive"]
-    assert [s["id"] for s in e["suggestion"]["adds"]] == ["payreq"]
+    # P200: upstream gives Requests to the Chief of Staff office only, which opens two of them.
+    assert e["suggestion"]["department"] == "chief_of_staff" and e["suggestion"]["sensitive"]
+    assert [s["id"] for s in e["suggestion"]["adds"]] == ["requests", "insurance"]
     # The form before Save: another department, other modules; nothing is saved.
     e = (await _explain(client, uid, modules="credit,purchasing", department="legal"))["effective"]
     assert e["department"] == "legal" and "credit" in [s["id"] for s in e["screens"]]
@@ -183,7 +168,7 @@ async def test_members_access_shows_what_they_really_get_and_previews_the_form(c
     assert e["needs"] == [] and "claims" in [s["id"] for s in e["screens"]]
     async with SessionLocal() as db:
         m = await db.get(Membership, (ws, uid))
-        assert m.prima_department is None and m.prima_modules == RIDUAN
+        assert m.prima_department is None and m.prima_modules == modules.clean(RIDUAN)
     r = await client.get(f"/api/members/{uid}/prima", params={"modules": "nope"})
     assert r.status_code == 422
     r = await client.get(f"/api/members/{uid}/prima", params={"department": "director_office"})
@@ -191,7 +176,8 @@ async def test_members_access_shows_what_they_really_get_and_previews_the_form(c
     # In Malay too.
     r = await client.get(f"/api/members/{uid}/prima", headers={"x-lang": "ms"})
     jobs = next(n for n in r.json()["effective"]["needs"] if n["id"] == "finance")["jobs"]
-    assert "Ketua pasukan Kewangan" in jobs
+    # P200: upstream has no Malay for its Finance team jobs yet: Prima's own words either way.
+    assert jobs == [j["ms"] for j in screen_access._jobs_for("finance")]
 
 
 async def test_a_department_given_by_name_reaches_their_prima_at_once(client, fake, monkeypatch):
@@ -217,7 +203,7 @@ async def test_a_department_given_by_name_reaches_their_prima_at_once(client, fa
         # calls of a picked screen go through, the others are refused by the office.
         me = (await c.get("/api/prima/api/me")).json()
         assert me["user"]["department"] == "chief_of_staff"
-        assert me["office"]["modules"] == RIDUAN
+        assert me["office"]["modules"] == modules.clean(RIDUAN)
         assert len(fake.accounts()) == n + 1  # nothing asked again
         call = next(x for x in modules.catalog()["calls"]["requests"] if x.startswith("GET "))
         path = "api/" + call.split(" ", 1)[1].replace(":", "x")

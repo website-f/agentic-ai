@@ -69,14 +69,12 @@ def item_key(item: dict) -> str:
 
 
 def screen_path(item: dict) -> str:
-    """The office address that opens Prima on the item's screen (and tab)."""
+    """The office address that opens Prima on the item's screen. P200: upstream Prima opens only
+    '#<view>' (no '/tab' part), so the tab is left out."""
     go = item.get("go") or {}
     view = str(go.get("view") or "home")
-    tab = go.get("tab")
     if not all(c.isalnum() or c in "-_" for c in view):
         view = "home"
-    if isinstance(tab, str) and tab and all(c.isalnum() or c in "-_" for c in tab):
-        return f"/prima#{view}/{tab}"
     return f"/prima#{view}"
 
 

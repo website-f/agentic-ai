@@ -59,18 +59,17 @@ def test_prima_only_calls_follow_the_screens_given():
     assert not docs_allows("GET", "/api/filesystem", lib)
 
 
-def test_they_are_prima_screens_in_the_catalog():
+def test_they_are_no_longer_prima_screens():
+    """P200: Prima is upstream's own again: the Library, Forms and AI reports left its catalog."""
     ids = modules.ids()
     for d in DOCS:
-        assert d in ids
-    # They make no Prima calls (they call the office), so Prima's own checks never see them.
-    for d in DOCS:
-        assert modules.catalog()["calls"][d] == []  # type: ignore[index]
+        assert d not in ids
+        assert d not in modules.catalog()["calls"]  # type: ignore[operator]
 
 
 def test_a_chosen_list_with_them_needs_nothing_from_prima():
     e = screen_access.explain("pwvsb_officer", None, ["library", "forms"])
-    assert "library" in e.screens and "forms" in e.screens
+    assert "library" not in e.screens and "forms" not in e.screens
     assert not [n for n in e.needs if n.screen in DOCS]
 
 

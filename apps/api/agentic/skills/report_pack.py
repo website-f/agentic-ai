@@ -141,7 +141,7 @@ breakdown, a comparison or a summary report.
 - Never invent a figure: if run_python is not available and the rows are too many for calc,
   say so and summarise what you could compute.
 - Watch the base: "% of total" vs "% change"; units and currency on every number.
-- Pay data (salaries, EPF) stays out of the AI: use the payroll-contributions skill.
+- Pay data (salaries, EPF) stays out of the AI: say so and let the person work on it.
 """,
 )
 

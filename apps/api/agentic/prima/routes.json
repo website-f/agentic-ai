@@ -423,14 +423,14 @@
   "method": "GET",
   "path": "api/arisha",
   "name": "arishaStatus",
-  "doc": "Whether Arisha is switched on here, for this person (P80: everyone who opens Prima from the office)."
+  "doc": "Whether Arisha is switched on here (the CEO approves it; off by default)."
  },
  {
   "method": "POST",
   "path": "api/arisha",
   "name": "arisha",
-  "doc": "Arisha's chat (P80: everyone may consult her); preparation is independently scoped and never saves records.",
-  "body": "{ brief?: unknown; history?: unknown; quick?: unknown }"
+  "doc": "Leadership pilot AI chat; preparation is independently scoped and never saves records.",
+  "body": "{ brief?: unknown; history?: unknown }"
  },
  {
   "method": "GET",
@@ -1054,129 +1054,6 @@
   "body": "Record<string, unknown>"
  },
  {
-  "method": "GET",
-  "path": "api/attendance-reports",
-  "name": "overview",
-  "doc": "Past attendance from the monthly reports: tiles, monthly trend, company and department breakdowns, who is often late.",
-  "query": [
-   "month",
-   "companyId",
-   "department",
-   "q",
-   "from",
-   "to"
-  ]
- },
- {
-  "method": "POST",
-  "path": "api/attendance-reports/match",
-  "name": "match",
-  "doc": "Remember which staff record an employee on the reports is, for this and later imports.",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
-  "path": "api/attendance-reports/person",
-  "name": "person",
-  "doc": "One person's month from a report, day by day, with their other months.",
-  "query": [
-   "importId",
-   "key"
-  ]
- },
- {
-  "method": "GET",
-  "path": "api/attendance-reports/person-period",
-  "name": "personPeriod",
-  "doc": "P112: one person's attendance over a period of days (from, to: YYYY-MM-DD, two years at most): figures, month by month, and each day. The same people see it as see that person's month (the service checks the import's company).",
-  "query": [
-   "importId",
-   "key",
-   "from",
-   "to"
-  ]
- },
- {
-  "method": "GET",
-  "path": "api/attendance-reports/staff",
-  "name": "staff",
-  "doc": "Staff of one company to match a report employee to (name or staff number).",
-  "query": [
-   "companyId",
-   "q"
-  ]
- },
- {
-  "method": "GET",
-  "path": "api/attendance-reports/unmatched",
-  "name": "unmatched",
-  "doc": "Employees on the reports that no staff record is matched to yet."
- },
- {
-  "method": "POST",
-  "path": "api/attendance-reports/uploads",
-  "name": "start",
-  "doc": "Start sending an attendance report PDF: refused at once for a file already imported or a person who does not import.",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
-  "path": "api/attendance-reports/uploads/:id",
-  "name": "status",
-  "doc": "How far sending and reading have got.",
-  "params": [
-   "id"
-  ]
- },
- {
-  "method": "POST",
-  "path": "api/attendance-reports/uploads/:id/cancel",
-  "name": "cancel",
-  "doc": "Forget an upload that will not be saved.",
-  "params": [
-   "id"
-  ]
- },
- {
-  "method": "POST",
-  "path": "api/attendance-reports/uploads/:id/chunk",
-  "name": "chunk",
-  "doc": "One piece of the file (base64, 1 MB before encoding).",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/attendance-reports/uploads/:id/finish",
-  "name": "finish",
-  "doc": "Every piece is in: check the file and start reading it.",
-  "params": [
-   "id"
-  ]
- },
- {
-  "method": "POST",
-  "path": "api/attendance-reports/uploads/:id/preview",
-  "name": "preview",
-  "doc": "What the report holds and where it would go: month, companies, employees, matches, unreadable pages.",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/attendance-reports/uploads/:id/save",
-  "name": "save",
-  "doc": "Save the report. An earlier import of the same month and company is replaced only with replace: true.",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
   "method": "POST",
   "path": "api/attendance/follow-up",
   "name": "followUp",
@@ -1379,68 +1256,6 @@
   "path": "api/ceo/instructions",
   "name": "ceoInstruct",
   "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
-  "path": "api/checkin/day",
-  "name": "day",
-  "query": [
-   "date"
-  ]
- },
- {
-  "method": "POST",
-  "path": "api/checkin/places",
-  "name": "savePlace",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/checkin/places/:id/active",
-  "name": "placeActive",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/checkin/policy",
-  "name": "policy",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
-  "path": "api/checkin/reviews",
-  "name": "reviews"
- },
- {
-  "method": "POST",
-  "path": "api/checkin/reviews/:id",
-  "name": "decide",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/checkin/rules",
-  "name": "rules",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
-  "path": "api/checkin/setup",
-  "name": "setup"
- },
- {
-  "method": "GET",
-  "path": "api/checkin/sites",
-  "name": "sites",
-  "query": [
-   "companyId"
-  ]
  },
  {
   "method": "POST",
@@ -2347,15 +2162,6 @@
   ]
  },
  {
-  "method": "POST",
-  "path": "api/companies/:id/tenders",
-  "name": "addTender",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
   "method": "GET",
   "path": "api/companies/:id/worker-files",
   "name": "workerFiles",
@@ -2640,12 +2446,6 @@
  },
  {
   "method": "POST",
-  "path": "api/continuity/systems",
-  "name": "addBcmSystem",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
   "path": "api/continuity/systems/:id/copies/:copy/:kind",
   "name": "bcmRecord",
   "params": [
@@ -2831,15 +2631,6 @@
  },
  {
   "method": "POST",
-  "path": "api/corporate/:companyId/audits",
-  "name": "addCorpAudit",
-  "params": [
-   "companyId"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
   "path": "api/corporate/:companyId/changes",
   "name": "raiseCorpChange",
   "params": [
@@ -2860,24 +2651,6 @@
   "method": "POST",
   "path": "api/corporate/:companyId/file/check",
   "name": "checkCompanyFile",
-  "params": [
-   "companyId"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/corporate/:companyId/file/start",
-  "name": "startCompanyFile",
-  "params": [
-   "companyId"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/corporate/:companyId/filings",
-  "name": "addCorpFiling",
   "params": [
    "companyId"
   ],
@@ -3584,24 +3357,6 @@
  },
  {
   "method": "POST",
-  "path": "api/finance/:companyId/banks",
-  "name": "finAddBankAccount",
-  "params": [
-   "companyId"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/finance/:companyId/books",
-  "name": "finStartBooks",
-  "params": [
-   "companyId"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
   "path": "api/finance/:companyId/close/:action",
   "name": "finCloseStep",
   "params": [
@@ -3642,16 +3397,6 @@
   "params": [
    "companyId"
   ]
- },
- {
-  "method": "POST",
-  "path": "api/finance/:companyId/papers/:pack",
-  "name": "finAddPaper",
-  "params": [
-   "companyId",
-   "pack"
-  ],
-  "body": "{ label?: unknown; dueOn?: unknown }"
  },
  {
   "method": "POST",
@@ -4443,34 +4188,10 @@
  },
  {
   "method": "POST",
-  "path": "api/fwm/workers",
-  "name": "fwAddWorker",
-  "doc": "P90: FWM adds a foreign worker by hand (no JA record needed); the service checks FWM staff and the worker.",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
   "path": "api/gate-refusals/:id/seen",
   "name": "gateRefusalSeen",
   "params": [
    "id"
-  ]
- },
- {
-  "method": "GET",
-  "path": "api/geo/reverse",
-  "name": "reverse",
-  "query": [
-   "lat",
-   "lng"
-  ]
- },
- {
-  "method": "GET",
-  "path": "api/geo/search",
-  "name": "search",
-  "query": [
-   "q"
   ]
  },
  {
@@ -4501,15 +4222,6 @@
   "method": "GET",
   "path": "api/grc",
   "name": "grcBoard"
- },
- {
-  "method": "POST",
-  "path": "api/grc/companies/:companyId/obligations",
-  "name": "addGrcObligation",
-  "params": [
-   "companyId"
-  ],
-  "body": "Record<string, unknown>"
  },
  {
   "method": "POST",
@@ -4678,15 +4390,6 @@
    "kind"
   ],
   "body": "Record<string, unknown> = {}"
- },
- {
-  "method": "POST",
-  "path": "api/guard-pay/:id/import",
-  "name": "importGuardPayLines",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
  },
  {
   "method": "POST",
@@ -5374,16 +5077,6 @@
  },
  {
   "method": "POST",
-  "path": "api/hr/people/:personId/job-title",
-  "name": "changeStaffJobTitle",
-  "doc": "P111: HR changes one office staff member's job title (designation) with a reason; the staff list's bulk action calls it once per person.",
-  "params": [
-   "personId"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
   "path": "api/hr/people/:personId/leave-days",
   "name": "setLeaveOverride",
   "params": [
@@ -5685,45 +5378,11 @@
   "body": "{ requestId?: unknown; action?: unknown }"
  },
  {
-  "method": "GET",
-  "path": "api/items/counts/:id",
-  "name": "itemCount",
-  "params": [
-   "id"
-  ]
- },
- {
   "method": "POST",
   "path": "api/items/device/pending",
   "name": "itemDevicePending",
   "doc": "Shared post device: what is waiting for this guard, shown only after the face check passes.",
   "body": "{ staffNo?: unknown; face?: unknown }"
- },
- {
-  "method": "GET",
-  "path": "api/items/finance",
-  "name": "itemFinance",
-  "doc": "The export-only SQL outbox, export files, SQL book and reconciliation of one company (Finance, managers, leaders).",
-  "query": [
-   "partyId"
-  ]
- },
- {
-  "method": "GET",
-  "path": "api/items/finance/batches/:id/files/:name",
-  "name": "itemExportFile",
-  "doc": "One stored export file, exactly as generated (with its SHA-256). That company's Finance only; audited.",
-  "params": [
-   "id",
-   "name"
-  ]
- },
- {
-  "method": "POST",
-  "path": "api/items/import/read",
-  "name": "itemImportRead",
-  "doc": "P98: an item list or stock report saved as PDF, read into rows and columns here (pdfjs-dist gives each piece of text with its place) for the person to check on the Items screen. Only people who may add item types may send one; nothing is saved, and the import afterwards goes through the Items screen's own actions.",
-  "body": "{ data?: unknown }"
  },
  {
   "method": "GET",
@@ -5735,63 +5394,11 @@
  },
  {
   "method": "GET",
-  "path": "api/items/labels/:batchId",
-  "name": "itemLabels",
-  "doc": "The labels of one print run, to print on the chosen sheet. IDs, item type and size only.",
-  "params": [
-   "batchId"
-  ]
- },
- {
-  "method": "GET",
   "path": "api/items/paper/:id",
   "name": "itemPaper",
   "doc": "A scanned sale paper (invoice, payment slip, signed letter), for the seller and the buyer only.",
   "params": [
    "id"
-  ]
- },
- {
-  "method": "GET",
-  "path": "api/items/passport/:itemId",
-  "name": "itemPassport",
-  "params": [
-   "itemId"
-  ]
- },
- {
-  "method": "GET",
-  "path": "api/items/reports/:kind",
-  "name": "itemReport",
-  "doc": "Reports with \"data as of\" and scope; the CSV form is written to the audit trail.",
-  "query": [
-   "partyId",
-   "format"
-  ],
-  "params": [
-   "kind"
-  ]
- },
- {
-  "method": "POST",
-  "path": "api/items/resolve",
-  "name": "itemResolve",
-  "doc": "P85: find an item by its scanned code. The code goes in the body, so it stays out of the URL and access logs.",
-  "body": "{ code?: unknown }"
- },
- {
-  "method": "POST",
-  "path": "api/items/scan-check",
-  "name": "itemScanCheck",
-  "doc": "P85: judge one scan before anything is saved (read only, apart from the unknown-label limiter). An item the user may not see answers \"not found\", the same as an unknown label.",
-  "body": "{ purpose?: unknown; contextId?: unknown; entry?: unknown }"
- },
- {
-  "method": "GET",
-  "path": "api/items/site/:siteId",
-  "name": "itemSiteBoard",
-  "params": [
-   "siteId"
   ]
  },
  {
@@ -6138,40 +5745,8 @@
  },
  {
   "method": "GET",
-  "path": "api/me/checkin",
-  "name": "mine"
- },
- {
-  "method": "POST",
-  "path": "api/me/checkin/in",
-  "name": "checkIn",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/me/checkin/out",
-  "name": "checkOut",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/me/checkin/preview",
-  "name": "preview",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
   "path": "api/me/clock",
   "name": "myClock"
- },
- {
-  "method": "GET",
-  "path": "api/me/clock-records",
-  "name": "myClockRecords",
-  "doc": "My HR: the person's own clock-ins and clock-outs for one month (YYYY-MM).",
-  "query": [
-   "month"
-  ]
  },
  {
   "method": "POST",
@@ -6199,12 +5774,6 @@
  },
  {
   "method": "POST",
-  "path": "api/me/clock/pings",
-  "name": "staffPings",
-  "body": "{ readings?: unknown; notes?: unknown }"
- },
- {
-  "method": "POST",
   "path": "api/me/clock/session-end",
   "name": "staffSessionEnd"
  },
@@ -6222,15 +5791,6 @@
   "method": "POST",
   "path": "api/me/confidentiality",
   "name": "acceptConfidentiality"
- },
- {
-  "method": "GET",
-  "path": "api/me/contributions",
-  "name": "myContributions",
-  "doc": "My HR: the person's own EPF, SOCSO, EIS, PCB and zakat by month and year to date, and what HR recorded as submitted.",
-  "query": [
-   "year"
-  ]
  },
  {
   "method": "GET",
@@ -6297,12 +5857,6 @@
  },
  {
   "method": "GET",
-  "path": "api/me/payslips",
-  "name": "myPayslips",
-  "doc": "My HR (Fitri, 1 Dec 2026): the person's own paid payslips, from every group employer they were paid by."
- },
- {
-  "method": "GET",
   "path": "api/me/remote",
   "name": "myRemote"
  },
@@ -6344,29 +5898,6 @@
   "path": "api/me/since-away",
   "name": "sinceAway",
   "doc": "Since you were away (idea 7, Fauzan 12 Dec 2026): new and finished items since the last sign-in, then kept."
- },
- {
-  "method": "GET",
-  "path": "api/me/test-checkin",
-  "name": "testMine"
- },
- {
-  "method": "POST",
-  "path": "api/me/test-checkin/in",
-  "name": "testIn",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/me/test-checkin/out",
-  "name": "testOut",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/me/test-checkin/ping",
-  "name": "testPing",
-  "body": "Record<string, unknown>"
  },
  {
   "method": "GET",
@@ -6414,15 +5945,6 @@
   "path": "api/meetings",
   "name": "scheduleMeeting",
   "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/meetings/:id/actions",
-  "name": "addMeetingAction",
-  "params": [
-   "id"
-  ],
-  "body": "{ text?: unknown; owner?: unknown; due?: unknown }"
  },
  {
   "method": "POST",
@@ -6648,12 +6170,6 @@
  },
  {
   "method": "GET",
-  "path": "api/org/import-ai",
-  "name": "importAiState",
-  "doc": "P90: is the optional AI helper switched on here (the screen shows its button only then)."
- },
- {
-  "method": "GET",
   "path": "api/org/import-loads",
   "name": "loads"
  },
@@ -6663,16 +6179,6 @@
   "name": "okLoad",
   "params": [
    "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/org/import/:kind/ai-columns",
-  "name": "importAiColumns",
-  "doc": "P90: suggestions for the columns the matcher left, from names and value shapes only. Advice; the person decides.",
-  "params": [
-   "kind"
   ],
   "body": "Record<string, unknown>"
  },
@@ -6772,12 +6278,6 @@
   "params": [
    "action"
   ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/org/unit",
-  "name": "orgSetUnit",
   "body": "Record<string, unknown>"
  },
  {
@@ -7343,14 +6843,6 @@
   "body": "{ title?: unknown; category?: unknown; lines?: unknown; forOffice?: unknown }"
  },
  {
-  "method": "GET",
-  "path": "api/purchasing/:companyId/store-items",
-  "name": "purStoreItems",
-  "params": [
-   "companyId"
-  ]
- },
- {
   "method": "POST",
   "path": "api/purchasing/:companyId/suppliers",
   "name": "addPurSupplier",
@@ -7555,17 +7047,6 @@
    "id"
   ],
   "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
-  "path": "api/quote-sheet",
-  "name": "status"
- },
- {
-  "method": "POST",
-  "path": "api/quote-sheet/ai",
-  "name": "fill",
-  "body": "unknown"
  },
  {
   "method": "GET",
@@ -8163,15 +7644,6 @@
   "body": "{ from?: unknown; to?: unknown }"
  },
  {
-  "method": "POST",
-  "path": "api/sites/:id/roster/shifts",
-  "name": "addShifts",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
   "method": "GET",
   "path": "api/sites/:id/runbook",
   "name": "siteRunbook",
@@ -8589,20 +8061,6 @@
  },
  {
   "method": "GET",
-  "path": "api/staff-clock-photos",
-  "name": "photoReviews"
- },
- {
-  "method": "POST",
-  "path": "api/staff-clock-photos/:id",
-  "name": "decidePhoto",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
   "path": "api/staff-clock/:id",
   "name": "staffClockDetail",
   "params": [
@@ -8688,16 +8146,6 @@
  },
  {
   "method": "POST",
-  "path": "api/staff-pay/:id/filed",
-  "name": "staffPayFiled",
-  "doc": "My HR (1 Dec 2026): HR records a submission to KWSP, PERKESO, LHDN or the zakat body. Before 'staff-pay/:id/:action'.",
-  "params": [
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
   "path": "api/staff-pay/:id/files/:kind",
   "name": "staffPayExport",
   "params": [
@@ -8724,63 +8172,6 @@
   "method": "POST",
   "path": "api/staff-pay/board-pay",
   "name": "setBoardPay",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
-  "path": "api/staff-pay/contribution-files",
-  "name": "contributionFiles"
- },
- {
-  "method": "POST",
-  "path": "api/staff-pay/contribution-files",
-  "name": "saveContributionFile",
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "GET",
-  "path": "api/staff-pay/contribution-files/:companyId/:id",
-  "name": "contributionFile",
-  "params": [
-   "companyId",
-   "id"
-  ]
- },
- {
-  "method": "POST",
-  "path": "api/staff-pay/contribution-files/:companyId/:id/downloaded",
-  "name": "contributionFileDownloaded",
-  "params": [
-   "companyId",
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/staff-pay/contribution-files/:companyId/:id/submitted",
-  "name": "contributionFileSubmitted",
-  "params": [
-   "companyId",
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/staff-pay/contribution-files/:companyId/:id/withdraw",
-  "name": "withdrawContributionFile",
-  "params": [
-   "companyId",
-   "id"
-  ],
-  "body": "Record<string, unknown>"
- },
- {
-  "method": "POST",
-  "path": "api/staff-pay/contribution-files/read",
-  "name": "contributionFileRead",
-  "doc": "Office P150e: a salary sheet sent by the Agentic Office's AI for the person it works for (as them, signed), read here the way the screen reads it on the device: column meanings, wage month, employer, each share and the PCB estimate. Nothing is kept; the draft is kept with POST staff-pay/contribution-files, which counts every share again.",
   "body": "Record<string, unknown>"
  },
  {

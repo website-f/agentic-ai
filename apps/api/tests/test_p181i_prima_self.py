@@ -116,7 +116,6 @@ async def test_the_developer_may_choose_the_ceo_record_with_the_way_back(client,
     assert r.status_code == 200, r.text
     me = (await client.get("/api/prima/api/me")).json()
     assert me["user"]["id"] == "u-hr" and me["office"]["asTop"] is False
-    assert (await client.get("/api/prima/chart-self")).json() == {"shared": False, "prima_id": None}
 
     # By choice, the CEO record: shown as such, and her own link kept.
     r = await _put(client, opens_as="top", department=None)
@@ -127,7 +126,6 @@ async def test_the_developer_may_choose_the_ceo_record_with_the_way_back(client,
     async with SessionLocal() as db:
         assert (await db.get(PrimaLink, (ws, owner_id))).prima_user_id == "u-hr"
         assert owner_id in prima.borrowers(await db.get(Workspace, ws))
-    assert (await client.get("/api/prima/chart-self")).json()["shared"] is True
     d = (await client.get("/api/prima/people")).json()
     assert next(p for p in d["people"] if p["user_id"] == owner_id)["opens_as"] == "ceo"
 
@@ -244,35 +242,22 @@ async def test_relink_links_the_named_top_person(client, fake, monkeypatch):  # 
             await admin.relink_top_people(db, ws, apply=False, top_email="nobody@example.com")
 
 
-async def test_full_access_accounts_are_re_asked_with_the_org_sync(client, fake):  # noqa: F811
-    """P183g: the owners', admins' and developer's own accounts with the CEO's access are asked
-    again on the org sync's schedule, so Prima keeps their copies of the CEO's company grants in
-    step. Only those: staff, and people who have not opened Prima yet, are not asked."""
+async def test_own_accounts_are_plain_and_not_re_asked(client, fake):  # noqa: F811
+    """P200: upstream Prima's accounts service takes the plain account only. An owner's (and the
+    developer's) own account is made without fullAccess, developer or jobTitle (P182/P187/P189
+    are gone), and the org sync no longer asks for them again (P183g). The office still marks
+    their link as before (linked_by ":full")."""
     from agentic.prima import org_sync
 
-    o = await _two_branch_office(client)
+    await _two_branch_office(client)
     owner_id, ws = await _ids("owner@example.com")
-    await member(client, "nabilah@example.com", "admin")  # not opened Prima yet: no account
-    st = await member(client, "staff.p183@example.com", "staff", branch_id=o["branch"]["id"])
-    st_id, _ = await _ids("staff.p183@example.com")
+    await _make_developer("owner@example.com")
     assert (await client.get("/api/prima/api/me")).status_code == 200
-    c = await signed_in("staff.p183@example.com", st["temp_password"])
-    try:
-        assert (await c.get("/api/prima/api/me")).json()["user"]["id"] == f"u-off-{st_id}"
-    finally:
-        await c.aclose()
     mine = [a for a in fake.accounts() if a["officeUserId"] == owner_id][-1]
-    assert mine["fullAccess"] is True
-    assert "fullAccess" not in [a for a in fake.accounts() if a["officeUserId"] == st_id][-1]
-
-    n = len(fake.accounts())
+    assert not {"fullAccess", "developer", "jobTitle"} & set(mine)
+    assert not hasattr(prima, "refresh_full_access")
+    assert not hasattr(org_sync, "refresh_full_access_now")
     async with SessionLocal() as db:
-        assert await prima.refresh_full_access(db, ws) == 1
-    again = fake.accounts()[n:]
-    assert again == [mine], "the same call as their last, only theirs"
-    await org_sync.refresh_full_access_now(ws)  # the schedule's own step, never raising
-    assert fake.accounts()[n + 1 :] == [mine]
-    async with SessionLocal() as db:  # nothing changed in the office
         lk = await db.get(PrimaLink, (ws, owner_id))
         assert lk.linked_by == prima.account_link("pwvsb_officer", True)
 

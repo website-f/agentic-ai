@@ -641,9 +641,6 @@ app.include_router(erasure_router.router)
 from .routers import prima_post_asks as prima_post_asks_router  # noqa: E402
 
 app.include_router(prima_post_asks_router.router)
-from .routers import prima_same_person as prima_same_person_router  # noqa: E402
-
-app.include_router(prima_same_person_router.router)
 
 # P66: Prima Secure through the office: its screens (/prima/) and the AI, signed per person.
 from .routers import prima as prima_router  # noqa: E402
@@ -702,11 +699,6 @@ from .routers import member_pay as member_pay_router  # noqa: E402
 RAW_UPLOAD_PATHS.add(member_pay_router.UPLOAD_PATH)  # the file is the body
 
 app.include_router(member_pay_router.router)
-
-# P112: a Prima person and the office's members (who they are here, or add them).
-from .routers import prima_members as prima_members_router  # noqa: E402
-
-app.include_router(prima_members_router.router)
 
 # P113: AI usage per user, the developer's report in the AI Engine.
 from .routers import ai_people_usage as ai_people_usage_router  # noqa: E402

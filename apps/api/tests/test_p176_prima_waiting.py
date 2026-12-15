@@ -156,7 +156,8 @@ async def test_the_switch_turns_it_off(client, fake_home):
 
 
 def test_screen_path_is_safe():
-    assert waiting.screen_path({"go": {"view": "hr", "tab": "leave"}}) == "/prima#hr/leave"
+    # P200: upstream Prima opens '#<view>' only, so no tab part.
+    assert waiting.screen_path({"go": {"view": "hr", "tab": "leave"}}) == "/prima#hr"
     assert waiting.screen_path({"go": {"view": "x/../y"}}) == "/prima#home"
     assert waiting.screen_path({}) == "/prima#home"
     assert json.dumps(waiting.waiting_items({"items": [None, {"tone": "warn"}]})) == "[]"

@@ -5,12 +5,15 @@
   "clock",
   "work",
   "meetings",
-  "memos",
-  "sop"
+  "memos"
  ],
  "common": [
   "GET alerts/mine",
   "GET archive",
+  "GET archive/about",
+  "GET archive/files/:/content",
+  "GET archive/files/:/proposals",
+  "GET archive/keep",
   "GET arisha",
   "GET arisha/draft-form",
   "GET arisha/drafts",
@@ -18,11 +21,14 @@
   "GET auth/users",
   "GET draft-help",
   "GET find",
+  "GET ja/history/:/:",
+  "GET ja/switch",
+  "GET ja/switch/:/:",
+  "GET ja/uploads",
   "GET me",
   "GET me/alert-prefs",
   "GET me/confidentiality",
   "GET org/guide",
-  "GET org/import-ai",
   "GET org/import-loads",
   "GET org/import/:/template",
   "GET org/inbox",
@@ -32,7 +38,16 @@
   "GET records/kinds",
   "GET records/remove-panel",
   "GET site-surveys/setup",
+  "POST archive/files",
+  "POST archive/files/:/about",
+  "POST archive/files/:/content/:",
+  "POST archive/files/:/details",
+  "POST archive/files/:/finish",
+  "POST archive/files/:/keep-longer",
+  "POST archive/files/:/parts/:",
   "POST archive/files/:/set-aside",
+  "POST archive/files/:/take-out",
+  "POST archive/keep",
   "POST arisha",
   "POST arisha/drafts",
   "POST arisha/drafts/:/commit",
@@ -43,15 +58,21 @@
   "POST arisha/prepare-finance",
   "POST arisha/summary",
   "POST auth/dev-login",
+  "POST clock-files-ai",
+  "POST clock-files/:",
   "POST draft-help/:",
-  "POST ethics",
   "POST exports/log",
+  "POST ja/imports",
+  "POST ja/imports/:/decide",
+  "POST ja/switch-settings",
+  "POST ja/switch/:/:/:",
+  "POST ja/uploads/pay",
+  "POST ja/uploads/roster",
   "POST me/alert-prefs",
   "POST me/clock/session-end",
   "POST me/clock/session-start",
   "POST me/confidentiality",
   "POST org/import-loads/:/ok",
-  "POST org/import/:/ai-columns",
   "POST org/import/:/commit",
   "POST org/import/:/preview",
   "POST org/inbox/:/close",
@@ -83,68 +104,16 @@
  },
  "apps": [
   {
-   "id": "home",
+   "id": "me",
    "title": {
-    "en": "Home",
-    "ms": "Utama"
+    "en": "My work",
+    "ms": "Kerja saya"
    },
    "blurb": {
-    "en": "Your day, your dashboards and your own work.",
-    "ms": "Hari anda, papan pemuka anda dan kerja anda sendiri."
+    "en": "",
+    "ms": ""
    },
    "groups": [
-    {
-     "title": {
-      "en": "Dashboards",
-      "ms": "Papan pemuka"
-     },
-     "modules": [
-      {
-       "id": "home",
-       "title": {
-        "en": "Home",
-        "ms": "Utama"
-       },
-       "blurb": {
-        "en": "What needs you today and the key numbers.",
-        "ms": "Perkara yang perlu anda uruskan hari ini dan angka utama."
-       }
-      },
-      {
-       "id": "overview",
-       "title": {
-        "en": "Group",
-        "ms": "Kumpulan"
-       },
-       "blurb": {
-        "en": "Every company in the group at a glance.",
-        "ms": "Semua syarikat dalam kumpulan sepintas lalu."
-       }
-      },
-      {
-       "id": "company",
-       "title": {
-        "en": "Company today",
-        "ms": "Syarikat hari ini"
-       },
-       "blurb": {
-        "en": "Your company's day: sites, guards and open matters.",
-        "ms": "Hari syarikat anda: tapak, pengawal dan perkara terbuka."
-       }
-      },
-      {
-       "id": "reports",
-       "title": {
-        "en": "Reports",
-        "ms": "Laporan"
-       },
-       "blurb": {
-        "en": "Monthly and summary reports to read or print.",
-        "ms": "Laporan bulanan dan ringkasan untuk dibaca atau dicetak."
-       }
-      }
-     ]
-    },
     {
      "title": {
       "en": "My work",
@@ -158,8 +127,8 @@
         "ms": "Butiran saya"
        },
        "blurb": {
-        "en": "Your own details, duty, leave and payslips.",
-        "ms": "Butiran, tugas, cuti dan slip gaji anda sendiri."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -169,8 +138,8 @@
         "ms": "Jam kerja"
        },
        "blurb": {
-        "en": "Clock in and out for your working day.",
-        "ms": "Daftar masuk dan keluar untuk hari kerja anda."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -180,19 +149,19 @@
         "ms": "Kerja"
        },
        "blurb": {
-        "en": "Your tasks and what \"done\" means for each.",
-        "ms": "Tugasan anda dan maksud \"selesai\" bagi setiap satu."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "meetings",
+       "id": "claims",
        "title": {
-        "en": "Meetings",
-        "ms": "Mesyuarat"
+        "en": "Claims",
+        "ms": "Tuntutan"
        },
        "blurb": {
-        "en": "Meetings, minutes and the actions you own.",
-        "ms": "Mesyuarat, minit dan tindakan yang anda pegang."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -202,112 +171,30 @@
         "ms": "Memo"
        },
        "blurb": {
-        "en": "Memos and notices sent to you.",
-        "ms": "Memo dan notis yang dihantar kepada anda."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "assistant",
+       "id": "meetings",
        "title": {
-        "en": "Helper",
-        "ms": "Pembantu"
+        "en": "Meetings",
+        "ms": "Mesyuarat"
        },
        "blurb": {
-        "en": "Helper fills the forms of your jobs; you check and send.",
-        "ms": "Pembantu mengisi borang tugas anda; anda semak dan hantar."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "archive",
+       "id": "handovers",
        "title": {
-        "en": "Old files and data",
-        "ms": "Fail dan data lama"
+        "en": "Hand-overs",
+        "ms": "Serahan tugas"
        },
        "blurb": {
-        "en": "Upload and find old files and scanned records for your unit.",
-        "ms": "Muat naik dan cari fail lama serta rekod imbasan unit anda."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Guides",
-      "ms": "Panduan"
-     },
-     "modules": [
-      {
-       "id": "sop",
-       "title": {
-        "en": "SOP and workflows",
-        "ms": "SOP dan aliran kerja"
-       },
-       "blurb": {
-        "en": "How work is done: every flow step by step, with links.",
-        "ms": "Cara kerja dibuat: setiap aliran langkah demi langkah, dengan pautan."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Library and forms",
-      "ms": "Pustaka dan borang"
-     },
-     "modules": [
-      {
-       "id": "library",
-       "title": {
-        "en": "Library",
-        "ms": "Pustaka"
-       },
-       "blurb": {
-        "en": "Every company file: folders, upload, search, templates.",
-        "ms": "Setiap fail syarikat: folder, muat naik, cari, templat."
-       }
-      },
-      {
-       "id": "forms",
-       "title": {
-        "en": "Forms",
-        "ms": "Borang"
-       },
-       "blurb": {
-        "en": "Forms to hand in by a deadline, and who has handed in.",
-        "ms": "Borang untuk dihantar sebelum tarikh akhir, dan siapa sudah hantar."
-       }
-      },
-      {
-       "id": "aireports",
-       "title": {
-        "en": "AI reports",
-        "ms": "Laporan AI"
-       },
-       "blurb": {
-        "en": "Reports your AI team wrote: summaries and tables to download.",
-        "ms": "Laporan oleh pasukan AI anda: ringkasan dan jadual untuk dimuat turun."
-       }
-      },
-      {
-       "id": "fromlibrary",
-       "title": {
-        "en": "From the Library",
-        "ms": "Dari Pustaka"
-       },
-       "blurb": {
-        "en": "Fill records from Library papers, check and save.",
-        "ms": "Isi rekod daripada kertas Pustaka, semak dan simpan."
-       }
-      },
-      {
-       "id": "libanalytics",
-       "title": {
-        "en": "Library analytics",
-        "ms": "Analitik Pustaka"
-       },
-       "blurb": {
-        "en": "Library uploads today, this week and this month, and by who.",
-        "ms": "Muat naik Pustaka hari ini, minggu ini dan bulan ini, dan oleh siapa."
+        "en": "",
+        "ms": ""
        }
       }
      ]
@@ -321,25 +208,58 @@
     "ms": "Operasi"
    },
    "blurb": {
-    "en": "Sites, guards, rosters and duty plans.",
-    "ms": "Tapak, pengawal, jadual tugas dan pelan tugas."
+    "en": "",
+    "ms": ""
    },
    "groups": [
     {
      "title": {
-      "en": "Sites and areas",
-      "ms": "Tapak dan kawasan"
+      "en": "Operations",
+      "ms": "Operasi"
      },
      "modules": [
       {
-       "id": "ops",
+       "id": "home",
        "title": {
-        "en": "Regional ops",
-        "ms": "Operasi wilayah"
+        "en": "Home",
+        "ms": "Utama"
        },
        "blurb": {
-        "en": "Operations across regions and areas.",
-        "ms": "Operasi di semua wilayah dan kawasan."
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "overview",
+       "title": {
+        "en": "Group",
+        "ms": "Kumpulan"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "company",
+       "title": {
+        "en": "Company today",
+        "ms": "Syarikat hari ini"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "office",
+       "title": {
+        "en": "Company office",
+        "ms": "Pejabat syarikat"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -349,60 +269,8 @@
         "ms": "Tapak"
        },
        "blurb": {
-        "en": "Every site with its posts, guards and client.",
-        "ms": "Setiap tapak dengan pos, pengawal dan pelanggannya."
-       }
-      },
-      {
-       "id": "branchwork",
-       "title": {
-        "en": "Far branches",
-        "ms": "Cawangan jauh"
-       },
-       "blurb": {
-        "en": "Checklists for branches far from the office.",
-        "ms": "Senarai semak untuk cawangan yang jauh dari pejabat."
-       }
-      },
-      {
-       "id": "surveys",
-       "title": {
-        "en": "Site survey",
-        "ms": "Tinjauan tapak"
-       },
-       "blurb": {
-        "en": "Survey a new site, even with no signal.",
-        "ms": "Tinjau tapak baharu, walaupun tiada isyarat."
-       }
-      },
-      {
-       "id": "sitehours",
-       "title": {
-        "en": "Site man-hours",
-        "ms": "Jam tenaga kerja tapak"
-       },
-       "blurb": {
-        "en": "Allowed guard hours per site each month.",
-        "ms": "Jam pengawal yang dibenarkan bagi setiap tapak setiap bulan."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Guards and duty",
-      "ms": "Pengawal dan tugas"
-     },
-     "modules": [
-      {
-       "id": "people",
-       "title": {
-        "en": "Guards",
-        "ms": "Pengawal"
-       },
-       "blurb": {
-        "en": "Guards and officers: details, papers and history.",
-        "ms": "Pengawal dan pegawai: butiran, dokumen dan sejarah."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -412,8 +280,8 @@
         "ms": "Jadual tugas"
        },
        "blurb": {
-        "en": "Who works which shift at which site.",
-        "ms": "Siapa bertugas syif mana di tapak mana."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -423,30 +291,8 @@
         "ms": "Penyusun jadual tugas bulanan"
        },
        "blurb": {
-        "en": "Month roster with breaks, approvals and pay (trial).",
-        "ms": "Jadual tugas bulanan dengan rehat, kelulusan dan gaji (percubaan)."
-       }
-      },
-      {
-       "id": "duty",
-       "title": {
-        "en": "Guard duty plans",
-        "ms": "Pelan tugas pengawal"
-       },
-       "blurb": {
-        "en": "Duty plans for each guard post.",
-        "ms": "Pelan tugas untuk setiap pos pengawal."
-       }
-      },
-      {
-       "id": "cleaning",
-       "title": {
-        "en": "Cleaning plans",
-        "ms": "Pelan pembersihan"
-       },
-       "blurb": {
-        "en": "Cleaning plans and checks for each site.",
-        "ms": "Pelan dan semakan pembersihan untuk setiap tapak."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -456,135 +302,30 @@
         "ms": "Kawasan saya hari ini"
        },
        "blurb": {
-        "en": "Guard and cleaning sites in your area on one board for today.",
-        "ms": "Tapak pengawal dan pembersihan di kawasan anda pada satu papan untuk hari ini."
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "security",
-   "title": {
-    "en": "Security",
-    "ms": "Keselamatan"
-   },
-   "blurb": {
-    "en": "Incidents, firearms, CCTV and alarms.",
-    "ms": "Insiden, senjata api, CCTV dan penggera."
-   },
-   "groups": [
-    {
-     "title": {
-      "en": "Incidents and security",
-      "ms": "Insiden dan keselamatan"
-     },
-     "modules": [
-      {
-       "id": "cases",
-       "title": {
-        "en": "Cases",
-        "ms": "Kes"
-       },
-       "blurb": {
-        "en": "Incidents and complaints, from report to close.",
-        "ms": "Insiden dan aduan, dari laporan hingga ditutup."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "arms",
+       "id": "duty",
        "title": {
-        "en": "Arms control",
-        "ms": "Kawalan senjata"
+        "en": "Guard duty plans",
+        "ms": "Pelan tugas pengawal"
        },
        "blurb": {
-        "en": "Firearms, ammunition and their holders.",
-        "ms": "Senjata api, peluru dan pemegangnya."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "cms",
+       "id": "cleaning",
        "title": {
-        "en": "CMS",
-        "ms": "CMS"
+        "en": "Cleaning plans",
+        "ms": "Pelan pembersihan"
        },
        "blurb": {
-        "en": "CCTV and alarm monitoring.",
-        "ms": "Pemantauan CCTV dan penggera."
-       }
-      },
-      {
-       "id": "cmsready",
-       "title": {
-        "en": "CMS site readiness",
-        "ms": "Kesediaan tapak CMS"
-       },
-       "blurb": {
-        "en": "Each site's devices and readiness for CMS.",
-        "ms": "Peranti setiap tapak dan kesediaannya untuk CMS."
-       }
-      },
-      {
-       "id": "device",
-       "title": {
-        "en": "Site device",
-        "ms": "Peranti tapak"
-       },
-       "blurb": {
-        "en": "The site's shared device for face clock-in.",
-        "ms": "Peranti kongsi tapak untuk daftar masuk dengan muka."
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "equip",
-   "title": {
-    "en": "Equipment",
-    "ms": "Peralatan"
-   },
-   "blurb": {
-    "en": "Items, uniforms, site stock, vehicles and assets.",
-    "ms": "Barang, pakaian seragam, stok tapak, kenderaan dan aset."
-   },
-   "groups": [
-    {
-     "title": {
-      "en": "Ask and order",
-      "ms": "Mohon dan pesan"
-     },
-     "modules": [
-      {
-       "id": "equiprequests",
-       "title": {
-        "en": "Ask for equipment",
-        "ms": "Mohon peralatan"
-       },
-       "blurb": {
-        "en": "Ask for uniforms and site supplies; the store answers here.",
-        "ms": "Mohon uniform dan bekalan tapak; stor menjawab di sini."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Equipment and vehicles",
-      "ms": "Peralatan dan kenderaan"
-     },
-     "modules": [
-      {
-       "id": "items",
-       "title": {
-        "en": "Items and equipment",
-        "ms": "Barang dan peralatan"
-       },
-       "blurb": {
-        "en": "Equipment and uniforms: issue, return, scan and count.",
-        "ms": "Peralatan dan pakaian seragam: keluarkan, pulangkan, imbas dan kira."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -594,160 +335,21 @@
         "ms": "Stok dan kelengkapan tapak"
        },
        "blurb": {
-        "en": "Stock and fittings kept at each site.",
-        "ms": "Stok dan kelengkapan yang disimpan di setiap tapak."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "fleet",
+       "id": "people",
        "title": {
-        "en": "Vehicles",
-        "ms": "Kenderaan"
+        "en": "Guards",
+        "ms": "Pengawal"
        },
        "blurb": {
-        "en": "Company vehicles, bookings and drivers.",
-        "ms": "Kenderaan syarikat, tempahan dan pemandu."
+        "en": "",
+        "ms": ""
        }
       },
-      {
-       "id": "assets",
-       "title": {
-        "en": "Asset Management",
-        "ms": "Pengurusan Aset"
-       },
-       "blurb": {
-        "en": "Company assets and their upkeep.",
-        "ms": "Aset syarikat dan penyelenggaraannya."
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "hr",
-   "title": {
-    "en": "HR",
-    "ms": "Sumber manusia"
-   },
-   "blurb": {
-    "en": "Staff, attendance, leave and claims.",
-    "ms": "Kakitangan, kehadiran, cuti dan tuntutan."
-   },
-   "groups": [
-    {
-     "title": {
-      "en": "Staff",
-      "ms": "Staf"
-     },
-     "modules": [
-      {
-       "id": "members",
-       "title": {
-        "en": "Members and organization",
-        "ms": "Ahli dan organisasi"
-       },
-       "blurb": {
-        "en": "Who signs in, their role, company and department.",
-        "ms": "Siapa log masuk, peranan, syarikat dan jabatan mereka."
-       }
-      },
-      {
-       "id": "hr",
-       "title": {
-        "en": "HR monitor",
-        "ms": "Pemantauan HR"
-       },
-       "blurb": {
-        "en": "HR across the group: staff, leave and cases.",
-        "ms": "HR seluruh kumpulan: kakitangan, cuti dan kes."
-       }
-      },
-      {
-       "id": "staff-directory",
-       "title": {
-        "en": "Staff directory",
-        "ms": "Direktori staf"
-       },
-       "blurb": {
-        "en": "Office staff names, posts and contacts.",
-        "ms": "Nama, jawatan dan hubungan staf pejabat."
-       }
-      },
-      {
-       "id": "orgchart",
-       "title": {
-        "en": "Org chart",
-        "ms": "Carta organisasi"
-       },
-       "blurb": {
-        "en": "Who reports to whom; heads put their staff under them.",
-        "ms": "Siapa melapor kepada siapa; ketua meletakkan staf di bawah mereka."
-       }
-      },
-      {
-       "id": "posts",
-       "title": {
-        "en": "Staff posts",
-        "ms": "Jawatan kakitangan"
-       },
-       "blurb": {
-        "en": "Each staff post: its duties, who holds it and who is under it.",
-        "ms": "Setiap jawatan staf: tugasnya, siapa memegangnya dan siapa di bawahnya."
-       }
-      },
-      {
-       "id": "postings",
-       "title": {
-        "en": "Staff postings",
-        "ms": "Penempatan staf"
-       },
-       "blurb": {
-        "en": "Post office staff to a site, branch or office for dates.",
-        "ms": "Tempatkan kakitangan pejabat di tapak, cawangan atau pejabat untuk tarikh tertentu."
-       }
-      },
-      {
-       "id": "training",
-       "title": {
-        "en": "Train my team",
-        "ms": "Latih pasukan saya"
-       },
-       "blurb": {
-        "en": "Coach your team on each post, handovers and the new manager track.",
-        "ms": "Bimbing pasukan anda bagi setiap jawatan, serahan tugas dan laluan pengurus baharu."
-       }
-      },
-      {
-       "id": "work-kpi",
-       "title": {
-        "en": "Work KPIs",
-        "ms": "KPI kerja"
-       },
-       "blurb": {
-        "en": "How fast and how well work moves between teams.",
-        "ms": "Seberapa cepat dan baik kerja bergerak antara pasukan."
-       }
-      },
-      {
-       "id": "handovers",
-       "title": {
-        "en": "Hand-overs",
-        "ms": "Serah tugas"
-       },
-       "blurb": {
-        "en": "Hand over your work before leave or a move.",
-        "ms": "Serahkan kerja anda sebelum bercuti atau bertukar."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Attendance",
-      "ms": "Kehadiran"
-     },
-     "modules": [
       {
        "id": "attendance",
        "title": {
@@ -755,293 +357,41 @@
         "ms": "Kehadiran"
        },
        "blurb": {
-        "en": "Who came, who was late and who was absent.",
-        "ms": "Siapa hadir, siapa lewat dan siapa tidak hadir."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "staffclock",
+       "id": "cases",
        "title": {
-        "en": "Staff clock",
-        "ms": "Jam kerja staf"
+        "en": "Cases",
+        "ms": "Kes"
        },
        "blurb": {
-        "en": "Office staff clock-in times.",
-        "ms": "Waktu daftar masuk staf pejabat."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Claims and welfare",
-      "ms": "Tuntutan dan kebajikan"
-     },
-     "modules": [
-      {
-       "id": "claims",
-       "title": {
-        "en": "Claims",
-        "ms": "Tuntutan"
-       },
-       "blurb": {
-        "en": "Claim back work expenses and travel.",
-        "ms": "Tuntut semula perbelanjaan kerja dan perjalanan."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "socso",
+       "id": "ops",
        "title": {
-        "en": "SOCSO claims",
-        "ms": "Tuntutan PERKESO"
+        "en": "Regional ops",
+        "ms": "Operasi wilayah"
        },
        "blurb": {
-        "en": "SOCSO claims for injured guards and staff.",
-        "ms": "Tuntutan PERKESO untuk pengawal dan staf yang cedera."
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "pay",
-   "title": {
-    "en": "Payroll",
-    "ms": "Gaji"
-   },
-   "blurb": {
-    "en": "Pay runs, pay rules, advances and loans.",
-    "ms": "Proses gaji, peraturan gaji, pendahuluan dan pinjaman."
-   },
-   "groups": [
-    {
-     "title": {
-      "en": "Pay runs",
-      "ms": "Proses gaji"
-     },
-     "modules": [
-      {
-       "id": "staffpay",
-       "title": {
-        "en": "Staff payroll",
-        "ms": "Gaji staf"
-       },
-       "blurb": {
-        "en": "Office staff payroll and payslips.",
-        "ms": "Gaji dan slip gaji staf pejabat."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "guardpay",
+       "id": "surveys",
        "title": {
-        "en": "Guard pay",
-        "ms": "Gaji pengawal"
+        "en": "Site survey",
+        "ms": "Tinjauan tapak"
        },
        "blurb": {
-        "en": "The guards' monthly pay run.",
-        "ms": "Proses gaji bulanan pengawal."
-       }
-      },
-      {
-       "id": "contribfiles",
-       "title": {
-        "en": "Contribution files",
-        "ms": "Fail caruman"
-       },
-       "blurb": {
-        "en": "Salary sheet in, SOCSO, EIS and EPF files out, ready to submit.",
-        "ms": "Senarai gaji masuk, fail PERKESO, SIP dan KWSP keluar, sedia dihantar."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Rules and rates",
-      "ms": "Peraturan dan kadar"
-     },
-     "modules": [
-      {
-       "id": "payformulas",
-       "title": {
-        "en": "Pay formulas",
-        "ms": "Formula gaji"
-       },
-       "blurb": {
-        "en": "How guard salary and overtime are counted.",
-        "ms": "Cara gaji dan kerja lebih masa pengawal dikira."
-       }
-      },
-      {
-       "id": "salarycalc",
-       "title": {
-        "en": "Salary calculator",
-        "ms": "Kalkulator gaji"
-       },
-       "blurb": {
-        "en": "See how a guard's month of pay is counted.",
-        "ms": "Lihat cara gaji sebulan seorang pengawal dikira."
-       }
-      },
-      {
-       "id": "statutory",
-       "title": {
-        "en": "Statutory rates",
-        "ms": "Kadar caruman berkanun"
-       },
-       "blurb": {
-        "en": "EPF, SOCSO, EIS and tax rates by month.",
-        "ms": "Kadar KWSP, PERKESO, SIP dan cukai mengikut bulan."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Advances and loans",
-      "ms": "Pendahuluan dan pinjaman"
-     },
-     "modules": [
-      {
-       "id": "advances",
-       "title": {
-        "en": "Wage advances",
-        "ms": "Pendahuluan gaji"
-       },
-       "blurb": {
-        "en": "Wage advances asked for, approved and paid.",
-        "ms": "Pendahuluan gaji yang dipohon, diluluskan dan dibayar."
-       }
-      },
-      {
-       "id": "loans",
-       "title": {
-        "en": "Advances and loans",
-        "ms": "Pendahuluan dan pinjaman"
-       },
-       "blurb": {
-        "en": "Staff advances and loans, and repayments.",
-        "ms": "Pendahuluan dan pinjaman staf, serta bayaran balik."
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "fw",
-   "title": {
-    "en": "Foreign workers",
-    "ms": "Pekerja asing"
-   },
-   "blurb": {
-    "en": "Permits, passports, hostels and costs.",
-    "ms": "Permit, pasport, asrama dan kos."
-   },
-   "groups": [
-    {
-     "title": {
-      "en": "Foreign workers",
-      "ms": "Pekerja asing"
-     },
-     "modules": [
-      {
-       "id": "fwm",
-       "title": {
-        "en": "Foreign workers",
-        "ms": "Pekerja asing"
-       },
-       "blurb": {
-        "en": "Foreign workers: permits, passports and moves.",
-        "ms": "Pekerja asing: permit, pasport dan pergerakan."
-       }
-      },
-      {
-       "id": "fwcost",
-       "title": {
-        "en": "Recruitment cost",
-        "ms": "Kos pengambilan"
-       },
-       "blurb": {
-        "en": "What hiring foreign workers costs each company.",
-        "ms": "Kos mengambil pekerja asing bagi setiap syarikat."
-       }
-      },
-      {
-       "id": "fwstat",
-       "title": {
-        "en": "Nepali EPF/SOCSO",
-        "ms": "KWSP/PERKESO Nepal"
-       },
-       "blurb": {
-        "en": "EPF and SOCSO for Nepali workers, and repayments.",
-        "ms": "KWSP dan PERKESO pekerja Nepal, serta bayaran balik."
-       }
-      },
-      {
-       "id": "hostels",
-       "title": {
-        "en": "Hostels",
-        "ms": "Asrama"
-       },
-       "blurb": {
-        "en": "Hostels, rooms and utility bills.",
-        "ms": "Asrama, bilik dan bil utiliti."
-       }
-      },
-      {
-       "id": "arrivalcash",
-       "title": {
-        "en": "Arrival cash",
-        "ms": "Wang tunai ketibaan"
-       },
-       "blurb": {
-        "en": "Cash given to new foreign workers on arrival.",
-        "ms": "Wang tunai yang diberi kepada pekerja asing baharu semasa tiba."
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "sales",
-   "title": {
-    "en": "Clients and sales",
-    "ms": "Pelanggan dan jualan"
-   },
-   "blurb": {
-    "en": "Tenders, quotations, clients and contracts.",
-    "ms": "Tender, sebut harga, pelanggan dan kontrak."
-   },
-   "groups": [
-    {
-     "title": {
-      "en": "Clients and sales",
-      "ms": "Pelanggan dan jualan"
-     },
-     "modules": [
-      {
-       "id": "commercial",
-       "title": {
-        "en": "Tenders & quotes",
-        "ms": "Tender & sebut harga"
-       },
-       "blurb": {
-        "en": "Tenders and quotations from first look to award.",
-        "ms": "Tender dan sebut harga dari semakan awal hingga dianugerahkan."
-       }
-      },
-      {
-       "id": "marketing",
-       "title": {
-        "en": "Marketing",
-        "ms": "Pemasaran"
-       },
-       "blurb": {
-        "en": "The central Marketing desk: tenders, papers and bids.",
-        "ms": "Meja Pemasaran pusat: tender, kertas dan bidaan."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -1051,8 +401,8 @@
         "ms": "Pelanggan"
        },
        "blurb": {
-        "en": "Clients and their contact people.",
-        "ms": "Pelanggan dan orang hubungan mereka."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -1062,81 +412,8 @@
         "ms": "Kontrak"
        },
        "blurb": {
-        "en": "Contracts and getting new sites started.",
-        "ms": "Kontrak dan permulaan tapak baharu."
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "finance",
-   "title": {
-    "en": "Finance",
-    "ms": "Kewangan"
-   },
-   "blurb": {
-    "en": "Accounts, payments, buying and insurance.",
-    "ms": "Akaun, bayaran, pembelian dan insurans."
-   },
-   "groups": [
-    {
-     "title": {
-      "en": "Money",
-      "ms": "Wang"
-     },
-     "modules": [
-      {
-       "id": "finance",
-       "title": {
-        "en": "Finance",
-        "ms": "Kewangan"
-       },
-       "blurb": {
-        "en": "Accounts, payments and cash for each company.",
-        "ms": "Akaun, bayaran dan tunai bagi setiap syarikat."
-       }
-      },
-      {
-       "id": "payreq",
-       "title": {
-        "en": "Payment requests",
-        "ms": "Permohonan bayaran"
-       },
-       "blurb": {
-        "en": "Ask for a payment and follow its approvals.",
-        "ms": "Mohon bayaran dan ikuti kelulusannya."
-       }
-      },
-      {
-       "id": "credit",
-       "title": {
-        "en": "PWVSB credit",
-        "ms": "Kredit PWVSB"
-       },
-       "blurb": {
-        "en": "Credit given by PWVSB to group companies.",
-        "ms": "Kredit yang diberi oleh PWVSB kepada syarikat kumpulan."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Buying",
-      "ms": "Pembelian"
-     },
-     "modules": [
-      {
-       "id": "purchasing",
-       "title": {
-        "en": "Procurement",
-        "ms": "Perolehan"
-       },
-       "blurb": {
-        "en": "Buying, suppliers and the uniform store.",
-        "ms": "Pembelian, pembekal dan stor pakaian seragam."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -1146,18 +423,10 @@
         "ms": "Permohonan"
        },
        "blurb": {
-        "en": "Operation claims and office needs.",
-        "ms": "Tuntutan operasi dan keperluan pejabat."
+        "en": "",
+        "ms": ""
        }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Companies",
-      "ms": "Syarikat"
-     },
-     "modules": [
+      },
       {
        "id": "branches",
        "title": {
@@ -1165,125 +434,74 @@
         "ms": "Cawangan"
        },
        "blurb": {
-        "en": "Branches, their settlements and actions.",
-        "ms": "Cawangan, penyelesaian dan tindakannya."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "insurance",
+       "id": "branchwork",
        "title": {
-        "en": "Insurance",
-        "ms": "Insurans"
+        "en": "Far branches",
+        "ms": "Cawangan jauh"
        },
        "blurb": {
-        "en": "Insurance policies and claims.",
-        "ms": "Polisi dan tuntutan insurans."
-       }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "gov",
-   "title": {
-    "en": "Compliance",
-    "ms": "Pematuhan"
-   },
-   "blurb": {
-    "en": "Licences, renewals, audits and quality.",
-    "ms": "Lesen, pembaharuan, audit dan kualiti."
-   },
-   "groups": [
-    {
-     "title": {
-      "en": "Licences and readiness",
-      "ms": "Lesen dan kesediaan"
-     },
-     "modules": [
-      {
-       "id": "compliance",
-       "title": {
-        "en": "Licences",
-        "ms": "Lesen"
-       },
-       "blurb": {
-        "en": "Licences and permits, and when they expire.",
-        "ms": "Lesen dan permit, serta tarikh tamat tempohnya."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "renewals",
+       "id": "fleet",
        "title": {
-        "en": "Renewals",
-        "ms": "Pembaharuan kontrak"
+        "en": "Vehicles",
+        "ms": "Kenderaan"
        },
        "blurb": {
-        "en": "Renewals coming due for each company.",
-        "ms": "Pembaharuan yang akan tiba bagi setiap syarikat."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "rba",
+       "id": "ja",
        "title": {
-        "en": "RBA readiness",
-        "ms": "Kesediaan RBA"
+        "en": "JA app data",
+        "ms": "Data aplikasi JA"
        },
        "blurb": {
-        "en": "RBA ethics declarations and readiness.",
-        "ms": "Akuan etika dan kesediaan RBA."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "selfaudit",
+       "id": "jaswitch",
        "title": {
-        "en": "Yearly self-audit",
-        "ms": "Audit kendiri tahunan"
+        "en": "Switch from JA",
+        "ms": "Pindah dari JA"
        },
        "blurb": {
-        "en": "The company's yearly self-audit.",
-        "ms": "Audit kendiri tahunan syarikat."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Audit and quality",
-      "ms": "Audit dan kualiti"
-     },
-     "modules": [
-      {
-       "id": "act",
-       "title": {
-        "en": "ACT",
-        "ms": "ACT"
-       },
-       "blurb": {
-        "en": "Audit findings to fix, and how they are fixed.",
-        "ms": "Penemuan audit yang perlu dibetulkan, dan cara ia dibetulkan."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "integrity",
+       "id": "sitehours",
        "title": {
-        "en": "Integrity checks",
-        "ms": "Semakan integriti"
+        "en": "Site man-hours",
+        "ms": "Jam tenaga kerja tapak"
        },
        "blurb": {
-        "en": "Checks that stop Prima being fooled: bank, first pay, samples.",
-        "ms": "Semakan supaya Prima tidak ditipu: bank, gaji pertama, sampel."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "audit",
+       "id": "salarycalc",
        "title": {
-        "en": "Audit trail",
-        "ms": "Jejak audit"
+        "en": "Salary calculator",
+        "ms": "Kalkulator gaji"
        },
        "blurb": {
-        "en": "Who changed what, and when.",
-        "ms": "Siapa mengubah apa, dan bila."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -1293,19 +511,52 @@
         "ms": "Kualiti dan pematuhan"
        },
        "blurb": {
-        "en": "Quality checks, guard skills and supplier ratings.",
-        "ms": "Semakan kualiti, kemahiran pengawal dan penarafan pembekal."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "grc",
+       "id": "device",
        "title": {
-        "en": "Speak up and assurance",
-        "ms": "Lapor isu dan jaminan"
+        "en": "Site device",
+        "ms": "Peranti tapak"
        },
        "blurb": {
-        "en": "Speak up about a concern, or declare a gift.",
-        "ms": "Suarakan kebimbangan, atau isytiharkan hadiah."
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "arms",
+       "title": {
+        "en": "Arms control",
+        "ms": "Kawalan senjata"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "cms",
+       "title": {
+        "en": "CMS",
+        "ms": "CMS"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "cmsready",
+       "title": {
+        "en": "CMS site readiness",
+        "ms": "Kesediaan tapak CMS"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
        }
       }
      ]
@@ -1313,126 +564,152 @@
    ]
   },
   {
-   "id": "board",
+   "id": "people",
    "title": {
-    "en": "Management",
-    "ms": "Pengurusan"
+    "en": "People and HR",
+    "ms": "Pekerja dan HR"
    },
    "blurb": {
-    "en": "Director office, mandates, registers and PDPA.",
-    "ms": "Pejabat pengarah, mandat, daftar dan PDPA."
+    "en": "",
+    "ms": ""
    },
    "groups": [
     {
      "title": {
-      "en": "Offices",
-      "ms": "Pejabat"
+      "en": "People and HR",
+      "ms": "Pekerja dan HR"
      },
      "modules": [
       {
-       "id": "office",
+       "id": "hr",
        "title": {
-        "en": "Company office",
-        "ms": "Pejabat syarikat"
+        "en": "HR monitor",
+        "ms": "Pemantauan HR"
        },
        "blurb": {
-        "en": "Share company office work out to the executives.",
-        "ms": "Agihkan kerja pejabat syarikat kepada eksekutif."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "doa",
+       "id": "staffclock",
        "title": {
-        "en": "Director Office",
-        "ms": "Pejabat Pengarah"
+        "en": "Staff clock",
+        "ms": "Jam kerja staf"
        },
        "blurb": {
-        "en": "The Director Office's letters, approvals and follow-ups.",
-        "ms": "Surat, kelulusan dan susulan Pejabat Pengarah."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Company governance",
-      "ms": "Tadbir urus syarikat"
-     },
-     "modules": [
-      {
-       "id": "governance",
-       "title": {
-        "en": "Mandates",
-        "ms": "Mandat"
-       },
-       "blurb": {
-        "en": "Mandates: who may decide what.",
-        "ms": "Mandat: siapa boleh memutuskan apa."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "registers",
+       "id": "socso",
        "title": {
-        "en": "Governance registers",
-        "ms": "Daftar tadbir urus"
+        "en": "SOCSO claims",
+        "ms": "Tuntutan PERKESO"
        },
        "blurb": {
-        "en": "Governance registers kept by law.",
-        "ms": "Daftar tadbir urus yang disimpan mengikut undang-undang."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "corporate",
+       "id": "fwm",
        "title": {
-        "en": "Company secretary",
-        "ms": "Setiausaha syarikat"
+        "en": "Foreign workers",
+        "ms": "Pekerja asing"
        },
        "blurb": {
-        "en": "Company secretary filings and the board.",
-        "ms": "Pemfailan setiausaha syarikat dan lembaga pengarah."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "pdpa",
+       "id": "fwcost",
        "title": {
-        "en": "PDPA",
-        "ms": "PDPA"
+        "en": "Recruitment cost",
+        "ms": "Kos pengambilan"
        },
        "blurb": {
-        "en": "Personal data protection: consent and requests.",
-        "ms": "Perlindungan data peribadi: persetujuan dan permintaan."
+        "en": "",
+        "ms": ""
        }
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "id": "it",
-   "title": {
-    "en": "IT and systems",
-    "ms": "IT dan sistem"
-   },
-   "blurb": {
-    "en": "IT help, equipment, websites and the JA app.",
-    "ms": "Bantuan IT, peralatan, laman web dan aplikasi JA."
-   },
-   "groups": [
-    {
-     "title": {
-      "en": "IT help",
-      "ms": "Bantuan IT"
-     },
-     "modules": [
+      },
       {
-       "id": "it",
+       "id": "fwstat",
        "title": {
-        "en": "IT",
-        "ms": "IT"
+        "en": "Nepali EPF/SOCSO",
+        "ms": "KWSP/PERKESO Nepal"
        },
        "blurb": {
-        "en": "Ask IT for help, and IT equipment.",
-        "ms": "Minta bantuan IT, dan peralatan IT."
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "hostels",
+       "title": {
+        "en": "Hostels",
+        "ms": "Asrama"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "staff-directory",
+       "title": {
+        "en": "Staff directory",
+        "ms": "Direktori staf"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "orgchart",
+       "title": {
+        "en": "Org chart",
+        "ms": "Carta organisasi"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "posts",
+       "title": {
+        "en": "Staff posts",
+        "ms": "Jawatan kakitangan"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "postings",
+       "title": {
+        "en": "Staff postings",
+        "ms": "Penempatan staf"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "training",
+       "title": {
+        "en": "Train my team",
+        "ms": "Latih pasukan saya"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -1442,8 +719,445 @@
         "ms": "Penyelarasan HR / IT"
        },
        "blurb": {
-        "en": "Accounts for staff joining, moving or leaving.",
-        "ms": "Akaun untuk staf yang menyertai, bertukar atau berhenti."
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "staffpay",
+       "title": {
+        "en": "Staff payroll",
+        "ms": "Gaji staf"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "guardpay",
+       "title": {
+        "en": "Guard pay",
+        "ms": "Gaji pengawal"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "advances",
+       "title": {
+        "en": "Wage advances",
+        "ms": "Pendahuluan gaji"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "arrivalcash",
+       "title": {
+        "en": "Arrival cash",
+        "ms": "Wang tunai ketibaan"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "loans",
+       "title": {
+        "en": "Advances and loans",
+        "ms": "Pendahuluan dan pinjaman"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "statutory",
+       "title": {
+        "en": "Statutory rates",
+        "ms": "Kadar caruman berkanun"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "payformulas",
+       "title": {
+        "en": "Pay formulas",
+        "ms": "Formula gaji"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "money",
+   "title": {
+    "en": "Money and buying",
+    "ms": "Wang dan pembelian"
+   },
+   "blurb": {
+    "en": "",
+    "ms": ""
+   },
+   "groups": [
+    {
+     "title": {
+      "en": "Money and buying",
+      "ms": "Wang dan pembelian"
+     },
+     "modules": [
+      {
+       "id": "finance",
+       "title": {
+        "en": "Finance",
+        "ms": "Kewangan"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "payreq",
+       "title": {
+        "en": "Payment requests",
+        "ms": "Permohonan bayaran"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "credit",
+       "title": {
+        "en": "PWVSB credit",
+        "ms": "Kredit PWVSB"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "purchasing",
+       "title": {
+        "en": "Procurement",
+        "ms": "Perolehan"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "items",
+       "title": {
+        "en": "Items and equipment",
+        "ms": "Barang dan peralatan"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "assets",
+       "title": {
+        "en": "Asset Management",
+        "ms": "Pengurusan Aset"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "company",
+   "title": {
+    "en": "Company and governance",
+    "ms": "Syarikat dan tadbir urus"
+   },
+   "blurb": {
+    "en": "",
+    "ms": ""
+   },
+   "groups": [
+    {
+     "title": {
+      "en": "Company and governance",
+      "ms": "Syarikat dan tadbir urus"
+     },
+     "modules": [
+      {
+       "id": "compliance",
+       "title": {
+        "en": "Licences",
+        "ms": "Lesen"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "selfaudit",
+       "title": {
+        "en": "Yearly self-audit",
+        "ms": "Audit kendiri tahunan"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "rba",
+       "title": {
+        "en": "RBA readiness",
+        "ms": "Kesediaan RBA"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "commercial",
+       "title": {
+        "en": "Tenders & quotes",
+        "ms": "Tender & sebut harga"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "marketing",
+       "title": {
+        "en": "Marketing",
+        "ms": "Pemasaran"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "doa",
+       "title": {
+        "en": "Director Office",
+        "ms": "Pejabat Pengarah"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "corporate",
+       "title": {
+        "en": "Company secretary",
+        "ms": "Setiausaha syarikat"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "renewals",
+       "title": {
+        "en": "Renewals",
+        "ms": "Pembaharuan kontrak"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "governance",
+       "title": {
+        "en": "Mandates",
+        "ms": "Mandat"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "registers",
+       "title": {
+        "en": "Governance registers",
+        "ms": "Daftar tadbir urus"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "insurance",
+       "title": {
+        "en": "Insurance",
+        "ms": "Insurans"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "pdpa",
+       "title": {
+        "en": "PDPA",
+        "ms": "PDPA"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "grc",
+       "title": {
+        "en": "Speak up and assurance",
+        "ms": "Aduan dan jaminan"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "act",
+       "title": {
+        "en": "ACT",
+        "ms": "ACT"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "integrity",
+       "title": {
+        "en": "Integrity checks",
+        "ms": "Semakan integriti"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "audit",
+       "title": {
+        "en": "Audit trail",
+        "ms": "Jejak audit"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "reports",
+       "title": {
+        "en": "Reports",
+        "ms": "Laporan"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tools",
+   "title": {
+    "en": "IT and tools",
+    "ms": "IT dan alatan"
+   },
+   "blurb": {
+    "en": "",
+    "ms": ""
+   },
+   "groups": [
+    {
+     "title": {
+      "en": "IT and tools",
+      "ms": "IT dan alatan"
+     },
+     "modules": [
+      {
+       "id": "it",
+       "title": {
+        "en": "IT",
+        "ms": "IT"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "it-metrics",
+       "title": {
+        "en": "Workflow time & quality",
+        "ms": "Masa & kualiti kerja"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "work-kpi",
+       "title": {
+        "en": "Work KPIs",
+        "ms": "KPI kerja"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "it-procurement",
+       "title": {
+        "en": "IT purchase fulfilment",
+        "ms": "Pembelian IT"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -1453,8 +1167,8 @@
         "ms": "Akaun dan akses"
        },
        "blurb": {
-        "en": "Staff sign-ins and company access, approved.",
-        "ms": "Log masuk staf dan akses syarikat, diluluskan."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -1464,29 +1178,10 @@
         "ms": "Login kongsi"
        },
        "blurb": {
-        "en": "Which shared logins exist and who keeps them (no passwords).",
-        "ms": "Login kongsi yang ada dan siapa menjaganya (tiada kata laluan)."
+        "en": "",
+        "ms": ""
        }
       },
-      {
-       "id": "it-procurement",
-       "title": {
-        "en": "IT purchase fulfilment",
-        "ms": "Pemenuhan pembelian IT"
-       },
-       "blurb": {
-        "en": "Buying IT equipment through to delivery.",
-        "ms": "Pembelian peralatan IT hingga penghantaran."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "Systems and data",
-      "ms": "Sistem dan data"
-     },
-     "modules": [
       {
        "id": "connections",
        "title": {
@@ -1494,19 +1189,8 @@
         "ms": "Sambungan"
        },
        "blurb": {
-        "en": "Check your Outlook, Teams and SharePoint access.",
-        "ms": "Semak akses Outlook, Teams dan SharePoint anda."
-       }
-      },
-      {
-       "id": "websites",
-       "title": {
-        "en": "Websites",
-        "ms": "Laman web"
-       },
-       "blurb": {
-        "en": "The group's websites and who looks after them.",
-        "ms": "Laman web kumpulan dan siapa yang menjaganya."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -1516,30 +1200,30 @@
         "ms": "Kesinambungan"
        },
        "blurb": {
-        "en": "Backups and restore tests for every system.",
-        "ms": "Sandaran dan ujian pemulihan untuk setiap sistem."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "it-metrics",
+       "id": "websites",
        "title": {
-        "en": "Workflow time & quality",
-        "ms": "Masa & kualiti aliran kerja"
+        "en": "Websites",
+        "ms": "Laman web"
        },
        "blurb": {
-        "en": "How long work takes and how well it is done.",
-        "ms": "Berapa lama kerja mengambil masa dan sebaik mana ia dibuat."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "it-extraction",
+       "id": "archive",
        "title": {
-        "en": "AI data preview",
-        "ms": "Pratonton data AI"
+        "en": "Old files and data",
+        "ms": "Fail dan data lama"
        },
        "blurb": {
-        "en": "Preview of data read by AI from files.",
-        "ms": "Pratonton data yang dibaca oleh AI daripada fail."
+        "en": "",
+        "ms": ""
        }
       },
       {
@@ -1549,38 +1233,30 @@
         "ms": "Pembersihan data"
        },
        "blurb": {
-        "en": "Find and fix duplicate or incomplete records.",
-        "ms": "Cari dan betulkan rekod pendua atau tidak lengkap."
-       }
-      }
-     ]
-    },
-    {
-     "title": {
-      "en": "JA Group app",
-      "ms": "Aplikasi JA Group"
-     },
-     "modules": [
-      {
-       "id": "ja",
-       "title": {
-        "en": "JA app data",
-        "ms": "Data aplikasi JA"
-       },
-       "blurb": {
-        "en": "Data read from the JA Group app.",
-        "ms": "Data yang dibaca daripada aplikasi JA Group."
+        "en": "",
+        "ms": ""
        }
       },
       {
-       "id": "jaswitch",
+       "id": "assistant",
        "title": {
-        "en": "Switch from JA",
-        "ms": "Beralih daripada JA"
+        "en": "Helper",
+        "ms": "Pembantu"
        },
        "blurb": {
-        "en": "Moving work over from the JA Group app.",
-        "ms": "Memindahkan kerja daripada aplikasi JA Group."
+        "en": "",
+        "ms": ""
+       }
+      },
+      {
+       "id": "it-extraction",
+       "title": {
+        "en": "AI data preview",
+        "ms": "Pratonton data AI"
+       },
+       "blurb": {
+        "en": "",
+        "ms": ""
        }
       }
      ]
@@ -1625,7 +1301,6 @@
    "POST guard-pay/:/:",
    "POST guard-pay/:/cash/:/:",
    "POST guard-pay/:/files/:",
-   "POST guard-pay/:/import",
    "POST guard-pay/:/later",
    "POST guard-pay/:/lines/:",
    "POST guard-pay/advances",
@@ -1640,22 +1315,7 @@
    "POST guard-pay/shared-officers/recharge",
    "POST statutory"
   ],
-  "aireports": [],
-  "archive": [
-   "GET archive/about",
-   "GET archive/files/:/content",
-   "GET archive/files/:/proposals",
-   "GET archive/keep",
-   "POST archive/files",
-   "POST archive/files/:/about",
-   "POST archive/files/:/content/:",
-   "POST archive/files/:/details",
-   "POST archive/files/:/finish",
-   "POST archive/files/:/keep-longer",
-   "POST archive/files/:/parts/:",
-   "POST archive/files/:/take-out",
-   "POST archive/keep"
-  ],
+  "archive": [],
   "area": [
    "GET area/today"
   ],
@@ -1711,7 +1371,6 @@
    "GET fw-hostel/ja-differences",
    "GET key-in",
    "GET org/chart",
-   "GET quote-sheet",
    "GET short-stays",
    "POST am-rental/:",
    "POST am/office/:",
@@ -1735,7 +1394,6 @@
    "POST fw-hostel/:",
    "POST it/act/:",
    "POST key-in/:",
-   "POST quote-sheet/ai",
    "POST short-stays/:"
   ],
   "assistant": [
@@ -1746,46 +1404,15 @@
    "POST assistant/understand"
   ],
   "attendance": [
-   "GET archive/about",
-   "GET archive/files/:/content",
-   "GET archive/files/:/proposals",
-   "GET archive/keep",
-   "GET attendance-reports",
-   "GET attendance-reports/person",
-   "GET attendance-reports/person-period",
-   "GET attendance-reports/staff",
-   "GET attendance-reports/unmatched",
-   "GET attendance-reports/uploads/:",
    "GET companies/:/attendance",
    "GET companies/:/attendance/alerts",
    "GET companies/:/people/:/discipline",
    "GET companies/:/sites",
-   "GET hr/movements",
    "GET leave",
    "GET leave/mc-panel-names",
    "GET shifts/:/candidates",
-   "POST archive/files",
-   "POST archive/files/:/about",
-   "POST archive/files/:/content/:",
-   "POST archive/files/:/details",
-   "POST archive/files/:/finish",
-   "POST archive/files/:/keep-longer",
-   "POST archive/files/:/parts/:",
-   "POST archive/files/:/take-out",
-   "POST archive/keep",
-   "POST attendance-reports/match",
-   "POST attendance-reports/uploads",
-   "POST attendance-reports/uploads/:/cancel",
-   "POST attendance-reports/uploads/:/chunk",
-   "POST attendance-reports/uploads/:/finish",
-   "POST attendance-reports/uploads/:/preview",
-   "POST attendance-reports/uploads/:/save",
    "POST attendance/follow-up",
-   "POST clock-files-ai",
-   "POST clock-files/:",
    "POST companies/:/attendance/lock",
-   "POST hr/movements",
-   "POST hr/people/:/job-title",
    "POST leave",
    "POST leave/:/change",
    "POST leave/:/decide",
@@ -1807,13 +1434,9 @@
    "POST companies/:/branches"
   ],
   "branchwork": [
-   "GET acting",
    "GET branch-work",
    "GET finance/cash/advances-overdue",
    "GET finance/cash/mine",
-   "GET keys/:",
-   "GET lost-found/:",
-   "GET mandatory-leave",
    "GET me/remote",
    "GET me/work",
    "GET remote",
@@ -1821,17 +1444,10 @@
    "GET work/rebalance",
    "GET work/summary",
    "GET work/team",
-   "POST acting",
-   "POST acting/:/end",
    "POST branch-work/:/check",
    "POST branch-work/:/visit",
    "POST coo-notices/:/:/seen",
    "POST finance/:/controls/:/:",
-   "POST keys/:",
-   "POST keys/item/:/:",
-   "POST lost-found/:",
-   "POST lost-found/item/:/close",
-   "POST mandatory-leave",
    "POST me/remote/apply",
    "POST me/remote/check-in",
    "POST me/remote/plan",
@@ -1846,6 +1462,7 @@
    "POST work/one-on-ones",
    "POST work/people/:/playbook-signoff",
    "POST work/planner/sync",
+   "POST work/rebalance/ask-ai",
    "POST work/tasks",
    "POST work/tasks/:/adjust",
    "POST work/tasks/:/done",
@@ -1986,13 +1603,7 @@
    "POST sites/:/instructions/:"
   ],
   "clock": [
-   "GET checkin/day",
-   "GET checkin/reviews",
-   "GET checkin/setup",
-   "GET checkin/sites",
    "GET flex",
-   "GET geo/reverse",
-   "GET geo/search",
    "GET hr/appraisals",
    "GET hr/faces",
    "GET hr/guard-training",
@@ -2003,24 +1614,16 @@
    "GET hr/overtime",
    "GET hr/policies",
    "GET hr/training",
-   "GET me/checkin",
    "GET me/clock",
    "GET me/face",
    "GET me/overtime",
    "GET me/remote",
-   "GET me/test-checkin",
    "GET me/time-slips",
    "GET remote",
    "GET staff-attendance",
    "GET staff-clock",
-   "GET staff-clock-photos",
    "GET staff-clock/:",
    "GET time-slips",
-   "POST checkin/places",
-   "POST checkin/places/:/active",
-   "POST checkin/policy",
-   "POST checkin/reviews/:",
-   "POST checkin/rules",
    "POST flex",
    "POST flex/:/decide",
    "POST flex/:/withdraw",
@@ -2049,11 +1652,8 @@
    "POST hr/policies/:/briefing",
    "POST hr/policies/:/copies",
    "POST hr/training",
-   "POST me/checkin/:",
-   "POST me/checkin/preview",
    "POST me/clock/face",
    "POST me/clock/ping",
-   "POST me/clock/pings",
    "POST me/face",
    "POST me/face/challenge",
    "POST me/overtime",
@@ -2063,14 +1663,12 @@
    "POST me/remote/plan",
    "POST me/remote/report",
    "POST me/remote/tasks/:",
-   "POST me/test-checkin/:",
    "POST me/time-slips",
    "POST me/time-slips/:/cancel",
    "POST overtime/:/decide",
    "POST remote-days/:/review",
    "POST remote/:/decide",
    "POST remote/:/end",
-   "POST staff-clock-photos/:",
    "POST staff-clock/place-code",
    "POST time-slips/:/decide",
    "POST time-slips/:/seen",
@@ -2090,10 +1688,6 @@
    "GET companies/:/people/:/discipline",
    "GET device/dispatches",
    "GET device/duty",
-   "GET ja/history/:/:",
-   "GET ja/switch",
-   "GET ja/switch/:/:",
-   "GET ja/uploads",
    "GET shifts/:/candidates",
    "GET sites/:/duty-log",
    "POST arms/police-help",
@@ -2146,12 +1740,6 @@
    "POST device/primahome/sync",
    "POST device/tasks/:",
    "POST guard-phones/:/revoke",
-   "POST ja/imports",
-   "POST ja/imports/:/decide",
-   "POST ja/switch-settings",
-   "POST ja/switch/:/:/:",
-   "POST ja/uploads/pay",
-   "POST ja/uploads/roster",
    "POST people/:/guard-phone/code"
   ],
   "cmsready": [
@@ -2177,7 +1765,6 @@
    "POST companies/:/leads",
    "POST companies/:/papers",
    "POST companies/:/quotations",
-   "POST companies/:/tenders",
    "POST leads/:/:",
    "POST notes/:/:",
    "POST quotations/:/:",
@@ -2284,7 +1871,6 @@
   "continuity": [
    "GET continuity",
    "POST continuity/playbooks/:/drills",
-   "POST continuity/systems",
    "POST continuity/systems/:/copies/:/:"
   ],
   "contracts": [
@@ -2309,15 +1895,6 @@
    "POST crm/clients/:/diligence/:",
    "POST sites/:/instructions/:"
   ],
-  "contribfiles": [
-   "GET staff-pay/contribution-files",
-   "GET staff-pay/contribution-files/:/:",
-   "POST staff-pay/contribution-files",
-   "POST staff-pay/contribution-files/:/:/downloaded",
-   "POST staff-pay/contribution-files/:/:/submitted",
-   "POST staff-pay/contribution-files/:/:/withdraw",
-   "POST staff-pay/contribution-files/read"
-  ],
   "corporate": [
    "GET corporate",
    "GET corporate/audit-legal",
@@ -2326,12 +1903,9 @@
    "GET corporate/panel",
    "GET delegations",
    "GET legal-holds",
-   "POST corporate/:/audits",
    "POST corporate/:/changes",
    "POST corporate/:/file",
    "POST corporate/:/file/check",
-   "POST corporate/:/file/start",
-   "POST corporate/:/filings",
    "POST corporate/:/legal-matters",
    "POST corporate/audits/:/:",
    "POST corporate/changes/:/board",
@@ -2440,7 +2014,6 @@
    "POST companies/:/leads",
    "POST companies/:/papers",
    "POST companies/:/quotations",
-   "POST companies/:/tenders",
    "POST finance/:/controls/:/:",
    "POST leads/:/:",
    "POST notes/:/:",
@@ -2490,8 +2063,7 @@
    "POST tenders/:/submit",
    "POST tenders/:/tick",
    "POST tenders/:/to-it",
-   "POST tenders/:/verify",
-   "POST work/tasks/:/review"
+   "POST tenders/:/verify"
   ],
   "duty": [
    "GET cleaning/board",
@@ -2526,44 +2098,6 @@
    "PUT duty/sites/:/terms",
    "PUT sites/:/kit"
   ],
-  "equiprequests": [
-   "GET companies/:/people",
-   "GET companies/:/sites",
-   "GET companies/names",
-   "GET key-in",
-   "GET me/items",
-   "GET org/chart",
-   "GET purchasing",
-   "GET purchasing/:/store-items",
-   "GET purchasing/issues/:/proof",
-   "GET purchasing/requests/:/po",
-   "GET purchasing/uniform-requests",
-   "GET warranty-claims",
-   "POST inventory/:",
-   "POST it/act/:",
-   "POST key-in/:",
-   "POST me/it-devices/report",
-   "POST me/items/:/:",
-   "POST purchasing/:/issues",
-   "POST purchasing/:/requests",
-   "POST purchasing/:/suppliers",
-   "POST purchasing/goodwill-prices/:",
-   "POST purchasing/goodwill-prices/:/decide",
-   "POST purchasing/issues/:/confirm-loss",
-   "POST purchasing/issues/:/handover/:",
-   "POST purchasing/issues/:/return",
-   "POST purchasing/requests/:/:",
-   "POST purchasing/stock/:/count",
-   "POST purchasing/stock/:/item-sku",
-   "POST purchasing/suppliers/:/:",
-   "POST purchasing/uniform-requests",
-   "POST purchasing/uniform-requests/:/:",
-   "POST supplies/:",
-   "POST warranty-claims",
-   "POST warranty-claims/:/check",
-   "POST warranty-claims/:/close",
-   "POST warranty-claims/:/send"
-  ],
   "finance": [
    "GET finance",
    "GET finance/:/controls",
@@ -2591,11 +2125,8 @@
    "GET profit-controls",
    "GET site-pnl",
    "POST finance/:/:/:",
-   "POST finance/:/banks",
-   "POST finance/:/books",
    "POST finance/:/close/:",
    "POST finance/:/controls/:/:",
-   "POST finance/:/papers/:",
    "POST finance/:/payments",
    "POST finance/:/payments/:/:",
    "POST finance/account-manager",
@@ -2648,14 +2179,6 @@
    "POST key-in/:",
    "POST people/:/monitoring-consent"
   ],
-  "forms": [],
-  "fromlibrary": [
-   "GET companies/:/people",
-   "GET companies/names",
-   "GET fleet",
-   "GET insurance",
-   "GET renewals"
-  ],
   "fwcost": [
    "GET fwm/cost",
    "GET fwm/cost/docs/:",
@@ -2665,24 +2188,17 @@
    "POST fwm/cost/months/:/decide",
    "POST fwm/cost/months/:/draft",
    "POST fwm/cost/rates",
-   "POST fwm/workers",
    "POST people/:/fw-placements"
   ],
   "fwm": [
-   "GET cms/guard-phones",
    "GET companies/:/guard-needs",
-   "GET companies/:/guard-phones",
    "GET fwm",
    "GET fwm/docs/:",
    "GET fwm/recruitment",
    "GET fwm/welfare",
    "GET hr/history/board",
    "GET hr/history/person/:",
-   "GET ja/history/:/:",
-   "GET ja/switch",
-   "GET ja/switch/:/:",
    "GET key-in",
-   "POST companies/:/guard-phones/codes",
    "POST coo-notices/:/:/seen",
    "POST fw-checks/:/close",
    "POST fw-gaps/:",
@@ -2696,8 +2212,6 @@
    "POST fwm/recruitment/:/steps/:",
    "POST fwm/recruitment/:/stop",
    "POST fwm/recruitment/:/travel",
-   "POST fwm/workers",
-   "POST guard-phones/:/revoke",
    "POST hr/history/carry-paper",
    "POST hr/history/link",
    "POST hr/history/link-existing",
@@ -2706,16 +2220,11 @@
    "POST hr/history/old-employment",
    "POST hr/history/rehire",
    "POST hr/history/separate",
-   "POST ja/imports",
-   "POST ja/imports/:/decide",
-   "POST ja/switch-settings",
-   "POST ja/switch/:/:/:",
    "POST key-in/:",
    "POST people/:/fw-checks",
    "POST people/:/fw-papers",
    "POST people/:/fw-renewals",
-   "POST people/:/fwm-tasks",
-   "POST people/:/guard-phone/code"
+   "POST people/:/fwm-tasks"
   ],
   "fwstat": [
    "GET fwm/epf-socso",
@@ -2731,7 +2240,6 @@
   "grc": [
    "GET grc",
    "GET grc/speak-up/:",
-   "POST grc/companies/:/obligations",
    "POST grc/gifts",
    "POST grc/gifts/:/decide",
    "POST grc/obligations/:/check",
@@ -2756,7 +2264,6 @@
    "POST guard-pay/:/:",
    "POST guard-pay/:/cash/:/:",
    "POST guard-pay/:/files/:",
-   "POST guard-pay/:/import",
    "POST guard-pay/:/later",
    "POST guard-pay/:/lines/:",
    "POST guard-pay/advances",
@@ -2826,7 +2333,6 @@
    "GET fw-hostel/ja-differences",
    "GET hostels",
    "POST fw-hostel/:",
-   "POST fwm/workers",
    "POST hostel-bills",
    "POST hostel-bills/:/:",
    "POST hostel-stays/:/check-out",
@@ -2836,12 +2342,6 @@
    "POST utility-charges/:/decide"
   ],
   "hr": [
-   "GET attendance-reports",
-   "GET attendance-reports/person",
-   "GET attendance-reports/person-period",
-   "GET attendance-reports/staff",
-   "GET attendance-reports/unmatched",
-   "GET attendance-reports/uploads/:",
    "GET cms/guard-phones",
    "GET cms/hours",
    "GET companies/:/guard-names",
@@ -2896,13 +2396,6 @@
    "POST accounts/:/close",
    "POST applicants/:/:",
    "POST applicants/:/link",
-   "POST attendance-reports/match",
-   "POST attendance-reports/uploads",
-   "POST attendance-reports/uploads/:/cancel",
-   "POST attendance-reports/uploads/:/chunk",
-   "POST attendance-reports/uploads/:/finish",
-   "POST attendance-reports/uploads/:/preview",
-   "POST attendance-reports/uploads/:/save",
    "POST companies/:/guard-phones/codes",
    "POST companies/:/job-pages",
    "POST discipline/:/appeal",
@@ -2949,7 +2442,6 @@
    "POST hr/overtime",
    "POST hr/overtime/preview",
    "POST hr/people/:/final-pay",
-   "POST hr/people/:/job-title",
    "POST hr/people/:/leave-days",
    "POST hr/people/:/mother-tongue",
    "POST hr/people/:/opening-balance",
@@ -2974,7 +2466,6 @@
    "POST leave/:/vc-record",
    "POST location-holds/:",
    "POST location-holds/item/:/release",
-   "POST me/face",
    "POST pay-changes/:/:",
    "POST pay-changes/:/vc-record",
    "POST people/:/age-exception",
@@ -3071,41 +2562,15 @@
    "POST it/act/:"
   ],
   "items": [
-   "GET companies/:/people",
-   "GET companies/:/sites",
-   "GET companies/names",
    "GET items",
-   "GET items/counts/:",
-   "GET items/finance",
-   "GET items/finance/batches/:/files/:",
+   "GET items/label/:",
    "GET items/paper/:",
-   "GET items/passport/:",
-   "GET items/reports/:",
-   "GET items/site/:",
-   "GET key-in",
-   "GET org/chart",
-   "POST inventory/:",
-   "POST it/act/:",
-   "POST items/act",
-   "POST items/import/read",
-   "POST items/resolve",
-   "POST items/scan-check",
-   "POST key-in/:"
+   "POST items/act"
   ],
   "ja": [
    "GET ja"
   ],
-  "jaswitch": [
-   "GET ja/history/:/:",
-   "GET ja/switch",
-   "GET ja/switch/:/:",
-   "POST ja/imports",
-   "POST ja/imports/:/decide",
-   "POST ja/switch-settings",
-   "POST ja/switch/:/:/:"
-  ],
-  "libanalytics": [],
-  "library": [],
+  "jaswitch": [],
   "loans": [
    "GET guard-pay",
    "GET guard-pay/:",
@@ -3119,7 +2584,6 @@
    "POST guard-pay/:/:",
    "POST guard-pay/:/cash/:/:",
    "POST guard-pay/:/files/:",
-   "POST guard-pay/:/import",
    "POST guard-pay/:/later",
    "POST guard-pay/:/lines/:",
    "POST guard-pay/advances",
@@ -3166,7 +2630,6 @@
    "POST it/act/:",
    "POST key-in/:",
    "POST meetings",
-   "POST meetings/:/actions",
    "POST meetings/:/actions/:",
    "POST meetings/:/answer",
    "POST meetings/:/cancel",
@@ -3175,14 +2638,7 @@
    "POST meetings/:/prep",
    "POST meetings/:/summary-check",
    "POST registers/:",
-   "POST toolbox/:",
-   "POST work/tasks/:/review"
-  ],
-  "members": [
-   "GET org/posts",
-   "POST integrity/:",
-   "POST org/head",
-   "POST org/posts/:"
+   "POST toolbox/:"
   ],
   "memos": [
    "GET memos",
@@ -3213,7 +2669,6 @@
    "GET hr/history/person/:",
    "GET hr/legal",
    "GET hr/lists",
-   "GET hr/movements",
    "GET hr/opening-balances",
    "GET hr/overtime",
    "GET hr/policies",
@@ -3222,11 +2677,8 @@
    "GET leave",
    "GET leave/mc-panel-names",
    "GET location-holds/:",
-   "GET me/clock-records",
-   "GET me/contributions",
    "GET me/duty",
    "GET me/items",
-   "GET me/payslips",
    "GET me/roster",
    "GET org/chart",
    "GET pdpa-officer/client-steps",
@@ -3254,7 +2706,6 @@
    "POST guard-pay/:/:",
    "POST guard-pay/:/cash/:/:",
    "POST guard-pay/:/files/:",
-   "POST guard-pay/:/import",
    "POST guard-pay/:/later",
    "POST guard-pay/:/lines/:",
    "POST guard-pay/advances",
@@ -3283,11 +2734,9 @@
    "POST hr/history/separate",
    "POST hr/legal/:",
    "POST hr/lists/:",
-   "POST hr/movements",
    "POST hr/opening-balances/load",
    "POST hr/overtime",
    "POST hr/overtime/preview",
-   "POST hr/people/:/job-title",
    "POST hr/people/:/mother-tongue",
    "POST hr/people/:/opening-balance",
    "POST hr/people/:/opening-balance/check",
@@ -3307,7 +2756,6 @@
    "POST leave/:/vc-record",
    "POST location-holds/:",
    "POST location-holds/item/:/release",
-   "POST me/face",
    "POST me/it-devices/report",
    "POST me/items/:/:",
    "POST me/lump-sums/:",
@@ -3430,13 +2878,9 @@
   ],
   "orgchart": [
    "GET org/chart",
-   "GET org/posts",
-   "POST integrity/:",
    "POST org/head",
    "POST org/head-ask",
-   "POST org/line",
-   "POST org/posts/:",
-   "POST org/unit"
+   "POST org/line"
   ],
   "overview": [
    "GET company-status",
@@ -3504,7 +2948,6 @@
    "GET hr/history/person/:",
    "GET hr/legal",
    "GET hr/lists",
-   "GET hr/movements",
    "GET hr/opening-balances",
    "GET hr/overtime",
    "GET hr/policies",
@@ -3538,11 +2981,9 @@
    "POST hr/history/separate",
    "POST hr/legal/:",
    "POST hr/lists/:",
-   "POST hr/movements",
    "POST hr/opening-balances/load",
    "POST hr/overtime",
    "POST hr/overtime/preview",
-   "POST hr/people/:/job-title",
    "POST hr/people/:/mother-tongue",
    "POST hr/people/:/opening-balance",
    "POST hr/people/:/opening-balance/check",
@@ -3559,7 +3000,6 @@
    "POST leave/:/vc-record",
    "POST location-holds/:",
    "POST location-holds/item/:/release",
-   "POST me/face",
    "POST people/:/age-exception",
    "POST people/:/guard-phone/code",
    "POST people/:/hiring-docs",
@@ -3603,13 +3043,11 @@
    "POST acting/:/end",
    "POST companies/:/office/desks",
    "POST companies/:/office/run-by",
-   "POST integrity/:",
    "POST keys/:",
    "POST keys/item/:/:",
    "POST lost-found/:",
    "POST lost-found/item/:/close",
    "POST mandatory-leave",
-   "POST org/head",
    "POST org/posts/:"
   ],
   "purchasing": [
@@ -3620,7 +3058,6 @@
    "GET me/items",
    "GET org/chart",
    "GET purchasing",
-   "GET purchasing/:/store-items",
    "GET purchasing/issues/:/proof",
    "GET purchasing/requests/:/po",
    "GET purchasing/uniform-requests",
@@ -3664,6 +3101,7 @@
    "GET ethics",
    "GET rba",
    "POST companies/:/rba-traces",
+   "POST ethics",
    "POST ethics/:/review",
    "POST rba-traces/:/settle",
    "POST rba/committee"
@@ -3676,7 +3114,6 @@
    "GET companies/:/people",
    "GET companies/:/sites",
    "GET companies/names",
-   "GET compliance",
    "GET key-in",
    "GET org/chart",
    "GET renewals",
@@ -3713,21 +3150,10 @@
   ],
   "roster": [
    "GET companies/:/sites",
-   "GET ja/history/:/:",
-   "GET ja/switch",
-   "GET ja/switch/:/:",
-   "GET ja/uploads",
    "GET shifts/:/candidates",
    "GET sites/:/roster",
-   "POST ja/imports",
-   "POST ja/imports/:/decide",
-   "POST ja/switch-settings",
-   "POST ja/switch/:/:/:",
-   "POST ja/uploads/pay",
-   "POST ja/uploads/roster",
    "POST shifts/:/assign",
-   "POST sites/:/roster/publish",
-   "POST sites/:/roster/shifts"
+   "POST sites/:/roster/publish"
   ],
   "salarycalc": [
    "GET salary-calc"
@@ -3858,7 +3284,6 @@
    "PUT sites/:/kit"
   ],
   "socso": [
-   "GET companies/:/people",
    "GET dosh/register/:",
    "GET socso",
    "GET socso/:",
@@ -3885,20 +3310,13 @@
    "POST socso/:/restrictions/:/clear",
    "POST socso/:/status"
   ],
-  "sop": [],
   "staff-directory": [
    "GET staff-directory",
    "GET staff-directory/status",
    "POST staff-directory/:"
   ],
   "staffclock": [
-   "GET checkin/day",
-   "GET checkin/reviews",
-   "GET checkin/setup",
-   "GET checkin/sites",
    "GET flex",
-   "GET geo/reverse",
-   "GET geo/search",
    "GET hr/appraisals",
    "GET hr/faces",
    "GET hr/guard-training",
@@ -3909,24 +3327,16 @@
    "GET hr/overtime",
    "GET hr/policies",
    "GET hr/training",
-   "GET me/checkin",
    "GET me/clock",
    "GET me/face",
    "GET me/overtime",
    "GET me/remote",
-   "GET me/test-checkin",
    "GET me/time-slips",
    "GET remote",
    "GET staff-attendance",
    "GET staff-clock",
-   "GET staff-clock-photos",
    "GET staff-clock/:",
    "GET time-slips",
-   "POST checkin/places",
-   "POST checkin/places/:/active",
-   "POST checkin/policy",
-   "POST checkin/reviews/:",
-   "POST checkin/rules",
    "POST flex",
    "POST flex/:/decide",
    "POST flex/:/withdraw",
@@ -3955,11 +3365,8 @@
    "POST hr/policies/:/briefing",
    "POST hr/policies/:/copies",
    "POST hr/training",
-   "POST me/checkin/:",
-   "POST me/checkin/preview",
    "POST me/clock/face",
    "POST me/clock/ping",
-   "POST me/clock/pings",
    "POST me/face",
    "POST me/face/challenge",
    "POST me/overtime",
@@ -3969,14 +3376,12 @@
    "POST me/remote/plan",
    "POST me/remote/report",
    "POST me/remote/tasks/:",
-   "POST me/test-checkin/:",
    "POST me/time-slips",
    "POST me/time-slips/:/cancel",
    "POST overtime/:/decide",
    "POST remote-days/:/review",
    "POST remote/:/decide",
    "POST remote/:/end",
-   "POST staff-clock-photos/:",
    "POST staff-clock/place-code",
    "POST time-slips/:/decide",
    "POST time-slips/:/seen",
@@ -4000,7 +3405,6 @@
    "POST staff-pay",
    "POST staff-pay/:/:",
    "POST staff-pay/:/after-pay/:",
-   "POST staff-pay/:/filed",
    "POST staff-pay/:/files/:",
    "POST staff-pay/:/lines/:",
    "POST staff-pay/board-pay",
@@ -4022,7 +3426,6 @@
    "POST guard-pay/:/:",
    "POST guard-pay/:/cash/:/:",
    "POST guard-pay/:/files/:",
-   "POST guard-pay/:/import",
    "POST guard-pay/:/later",
    "POST guard-pay/:/lines/:",
    "POST guard-pay/advances",
@@ -4054,13 +3457,9 @@
    "POST websites/:"
   ],
   "work": [
-   "GET acting",
    "GET branch-work",
    "GET finance/cash/advances-overdue",
    "GET finance/cash/mine",
-   "GET keys/:",
-   "GET lost-found/:",
-   "GET mandatory-leave",
    "GET me/remote",
    "GET me/work",
    "GET remote",
@@ -4068,17 +3467,10 @@
    "GET work/rebalance",
    "GET work/summary",
    "GET work/team",
-   "POST acting",
-   "POST acting/:/end",
    "POST branch-work/:/check",
    "POST branch-work/:/visit",
    "POST coo-notices/:/:/seen",
    "POST finance/:/controls/:/:",
-   "POST keys/:",
-   "POST keys/item/:/:",
-   "POST lost-found/:",
-   "POST lost-found/item/:/close",
-   "POST mandatory-leave",
    "POST me/remote/apply",
    "POST me/remote/check-in",
    "POST me/remote/plan",
@@ -4093,6 +3485,7 @@
    "POST work/one-on-ones",
    "POST work/people/:/playbook-signoff",
    "POST work/planner/sync",
+   "POST work/rebalance/ask-ai",
    "POST work/tasks",
    "POST work/tasks/:/adjust",
    "POST work/tasks/:/done",

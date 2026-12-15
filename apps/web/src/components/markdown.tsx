@@ -37,7 +37,8 @@ const FILE_ID = /(?:^|[^a-z0-9_])(fl_[0-9a-z]{10,40})(?![0-9a-z])/i;
  * P162 (Fitri, 2 Dec 2026: the link to a finished file said "This agent is not here"): an agent often
  * links a saved file by its bare id (`fl_...`), a `sandbox:` path or the raw download. A bare id is
  * relative to /chat/<agent>, so it opened the chat for an agent called fl_.... Every link naming a
- * Library file opens its preview in Prima's Library instead; any other relative link is dropped.
+ * Library file opens the file itself in the browser (P200: Prima's Library, where it opened before,
+ * is gone); any other relative link is dropped.
  */
 export function chatHref(raw: string | undefined): string | undefined {
   const href = (raw ?? "").trim().replace(/^sandbox:/i, "");
@@ -51,7 +52,7 @@ export function chatHref(raw: string | undefined): string | undefined {
   }
   const id = FILE_ID.exec(href)?.[1];
   if (id && (/^[\w-]+$/.test(href) || /\/?api\/files\//.test(href) || /(^|\/)files?\//.test(href) || href.startsWith("[")))
-    return `/prima#library/f:${id.toLowerCase()}`;
+    return `/api/files/${id.toLowerCase()}/download?inline=1`;
   if (/^(https?:|mailto:|tel:)/i.test(href)) return href;
   if (href.startsWith("/") && !href.startsWith("//")) return href;
   if (href.startsWith("#")) return href;

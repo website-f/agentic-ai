@@ -44,6 +44,8 @@ describe("Prima SOPs in the guide", () => {
       }
     }
     expect(primaScreen("#purchasing/store")).toBe("#purchasing/store");
+    // P200: upstream Prima opens a screen name only, so the guide's links leave the tab out.
+    expect(primaHash({ view: "purchasing", tab: "store" })).toBe("purchasing");
     expect(primaScreen("#clock")).toBe("#clock");
     expect(primaScreen("#a/b/c")).toBe("");
     expect(primaScreen("#x\"><")).toBe("");
