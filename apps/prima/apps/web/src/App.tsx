@@ -768,12 +768,10 @@ function SignIn({ onSignedIn, notice }: { onSignedIn: (me: Me) => void; notice?:
           // Agentic Office: Prima opens with the office's sign-in (no second one).
           <div className="list" style={{ gap: 8 }}>
             <h1>Sign in</h1>
-            <p className="muted">Prima opens with your Agentic Office sign-in. Sign in to the office, then open Prima again.</p>
+            {/* Agentic Office (P201): Prima first: the same sign-in, worded for Prima. */}
+            <p className="muted">Use your company Microsoft 365 account. Microsoft may ask for your second sign-in step (MFA).</p>
             <a className="btn btn-primary" href="/login?next=%2Fprima" target="_top">
-              Sign in to the office
-            </a>
-            <a className="btn btn-ghost" href="/" target="_top">
-              Back to the office
+              Sign in
             </a>
           </div>
         )}
