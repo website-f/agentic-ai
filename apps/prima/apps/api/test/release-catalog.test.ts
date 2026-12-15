@@ -13,7 +13,6 @@ import * as items from '../src/item-register-readiness';
 import { releaseCatalogState, moduleCatalogProblems, RELEASE_MODULE_IDS } from '../src/release-catalog';
 import { FINGERPRINT_QUERY, MODULE_FINGERPRINTS, MODULE_OVERLAYS } from '../src/release-module-fingerprints';
 import { fingerprintProblems } from '../src/release-catalog';
-import { OFFICE_PENDING_ALLOWANCES } from '../src/office-module-allowances';
 const allFingerprints = () => Object.values(MODULE_FINGERPRINTS).flatMap((f) => Object.entries(f).map(([k, v]) => ({ k, v })));
 const hash = 'a'.repeat(64);
 afterEach(() => mock.restoreAll());
@@ -58,8 +57,6 @@ function fixture(
     mock.method(mod as any, name, async () => []);
   mock.method(mail, 'jobEmailCatalogReadiness', async () => ({ ready: true }));
   mock.method(items, 'itemRegisterProblems', async () => []);
-  // Agentic Office: the QR item register part two (item_register_v2) has its own hand-written check too.
-  mock.method(items, 'itemRegisterV2Problems', async () => []);
   for (const name of [
     'centralAdminWallsProblems',
     'centralAdminPanelProblems',
@@ -213,7 +210,10 @@ it('optional Central Admin walls drift fails explicit walls and dependent panel 
   assert.deepEqual(await moduleCatalogProblems(f.client as never, 'central_admin_panel'), ['RELEASE_CENTRAL_ADMIN_PANEL_NOT_READY']);
   const r = await releaseCatalogState(f.pool, { baseSha256: hash });
   assert.equal(r.ready, false);
-  assert.equal(Object.keys(r.modules).length, 33); // 32 upstream + item_register_v2 (Agentic Office)assert.equal(r.modules.central_admin_walls.ready,false);assert.equal(r.modules.item_register.ready,true);assert(!JSON.stringify(r).includes('corp_profiles'));
+  assert.equal(Object.keys(r.modules).length, 32);
+  assert.equal(r.modules.central_admin_walls.ready, false);
+  assert.equal(r.modules.item_register.ready, true);
+  assert(!JSON.stringify(r).includes('corp_profiles'));
 });
 it('optional panel drift does not affect walls', async () => {
   const f = fixture();
@@ -309,24 +309,3 @@ for (const file of Object.keys(MODULE_OVERLAYS))
         .some((p) => p.includes('allow_all')),
     );
   });
-
-// Agentic Office (P151): the go-ahead modules change release entries (arms-keeper-v1 restates arms_wall, cos-cover-v1 adds
-// run-link cover policies). Exactly the generated values pass; any other value on the same entry is still drift.
-it('P151: the go-ahead modules’ exact catalogue changes pass the fingerprint check; any other value does not', async () => {
-  const keys = Object.keys(OFFICE_PENDING_ALLOWANCES);
-  assert(keys.length > 0);
-  const owner = (k: string) =>
-    Object.entries(MODULE_FINGERPRINTS).find(([, f]) => k in f)?.[0] ??
-    Object.entries(MODULE_FINGERPRINTS).find(([, f]) => `table:${/^(?:policy|trigger):([^.]+)\./.exec(k)?.[1]}` in f)?.[0];
-  const rows = new Map(Object.values(MODULE_FINGERPRINTS).flatMap((f) => Object.entries(f)));
-  for (const [k, v] of Object.entries(OFFICE_PENDING_ALLOWANCES)) rows.set(k, v);
-  const client = (m: Map<string, string>) => ({ query: async () => ({ rows: [...m].map(([k, v]) => ({ k, v })) }) }) as never;
-  const ids = [...new Set(keys.map(owner))].filter((x): x is string => !!x);
-  assert(ids.length > 0);
-  for (const id of ids) assert.deepEqual(await fingerprintProblems(client(rows), id), [], id);
-  // P176: the first entry may be a constraint (pay-formula-scopes-v1), which has no using= part to break.
-  const k = keys.find((x) => /using=[0-9a-f]+/.test(OFFICE_PENDING_ALLOWANCES[x]))!;
-  const bad = new Map(rows);
-  bad.set(k, OFFICE_PENDING_ALLOWANCES[k].replace(/using=[0-9a-f]+/, 'using=00000000000000000000000000000000'));
-  assert.notDeepEqual(await fingerprintProblems(client(bad), owner(k)!), []);
-});

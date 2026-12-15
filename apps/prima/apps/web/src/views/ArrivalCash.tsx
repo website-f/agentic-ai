@@ -1,10 +1,7 @@
-import { Select } from '../SearchSelect';
 import { useState } from 'react';
 import { useApp } from '../App';
 import { api } from '../api';
 import { ErrorNotice, useLoad, useAction } from '../ui';
-import { Empty, PageHead } from '../kit';
-import { SopHelp } from '../sop/SopHelp';
 import { readAsDataUrl } from './Proof';
 type View = Awaited<ReturnType<typeof api.finArrivalCash>>;
 type Row = View['rows'][number];
@@ -14,20 +11,16 @@ export function ArrivalCashView() {
   return (
     <div className="page arrival-cash">
       <style>{`.arrival-cash .stack{display:flex;flex-direction:column;gap:12px}.arrival-cash label{display:flex;flex-direction:column;gap:4px}.arrival-cash input:not([type=checkbox]),.arrival-cash select{box-sizing:border-box;max-width:100%;width:100%;min-width:0}.arrival-cash input[type=checkbox]{align-self:flex-start}.arrival-cash .panel{min-width:0;overflow-wrap:anywhere}.arrival-cash button{max-width:100%;white-space:normal}`}</style>
-      <PageHead
-        title="Arrival cash advances"
-        sub="Cash for a newly arrived foreign worker who has no wages yet. FWM asks, the CEO decides each request, FWM records the handover with the worker's signed receipt."
-        actions={<SopHelp id="fw-arrival-cash" />}
-      />
+      <h2>Arrival cash advances</h2>
       <label>
         Company
-        <Select className="select" aria-label="Arrival company" value={company} onChange={(e) => setCompany(e.target.value)}>
+        <select className="select" aria-label="Arrival company" value={company} onChange={(e) => setCompany(e.target.value)}>
           {me.companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       <ArrivalCompany key={company} companyId={company} />
     </div>
@@ -35,15 +28,9 @@ export function ArrivalCashView() {
 }
 function ArrivalCompany({ companyId }: { companyId: string }) {
   const { data, error, reload } = useLoad(() => api.finArrivalCash(companyId), [companyId]);
-  // P90: a company whose Finance books are not started yet is a plain state, not a red error.
-  // Upstream (walkthrough, 1 Dec 2026): a Finance team keeps only its own companies' books, so the same answer can mean another team keeps them.
+  // A Finance team keeps only its own companies' books (walkthrough, 1 Dec 2026): say so plainly instead of "not found".
   if (error && /Company books not found/.test(error))
-    return (
-      <Empty title="This company's Finance books are not open here">
-        Arrival cash is kept in each company's Finance books. Either another Finance team keeps this company's books, or the Finance
-        Director has not started them yet (Finance, Settings). Pick one of your team's companies above, or ask Finance.
-      </Empty>
-    );
+    return <p className="muted">Another Finance team keeps this company's books. Pick one of your team's companies.</p>;
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <p>Loading arrival records…</p>;
   return (
@@ -109,7 +96,7 @@ function RequestForm({ view, row, reload }: { view: View; row?: Row; reload: () 
       <h3>{row ? 'Request another handout' : 'New arrival request'}</h3>
       <label>
         Worker
-        <Select
+        <select
           className="select"
           aria-label="Worker"
           value={values.personId}
@@ -122,11 +109,11 @@ function RequestForm({ view, row, reload }: { view: View; row?: Row; reload: () 
               {p.staffNo} · {p.name}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       <label>
         Site
-        <Select
+        <select
           className="select"
           aria-label="Site"
           value={values.siteId}
@@ -139,7 +126,7 @@ function RequestForm({ view, row, reload }: { view: View; row?: Row; reload: () 
               {p.name}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       {field('arrivedOn', 'Actual arrival date', 'date')}
       {field('months', 'FWM recovery months', 'number')}

@@ -1,17 +1,12 @@
-import { Select } from '../SearchSelect';
 import { DraftHelp } from '../DraftHelp';
 import { GuardNeedsButton } from './GuardNeeds';
 import { Help } from '../help';
 import { Named } from '../named';
 import { RecordButton } from './RecordForm';
 import { useState } from 'react';
-import { isOwnerAdmin } from '@prima/core';
 import { api, type Vacancies } from '../api';
 import { useApp } from '../App';
-import { useLang } from '../i18n';
-import { Card, Empty } from '../kit';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
-import '../styles/hrx.css';
 
 /**
  * HR Phase 3, slice 3B (Fauzan, 2 Nov 2026): joining and leaving. Prima works out what must be filed and the latest day
@@ -33,9 +28,7 @@ function keepsHr(u: { role: string; department?: string | null; leadership?: str
 
 export function JoinLeavePanel() {
   const { me } = useApp();
-  // P78: the owner records filings and drafts the EA forms like HR; confirming probation stays with HR.
-  const keeper = keepsHr(me.user);
-  const hr = keeper || isOwnerAdmin(me.user);
+  const hr = keepsHr(me.user);
   const b = useLoad(() => (hr ? api.hrJoinLeave() : Promise.resolve(null)), [hr]);
   const act = useAction();
   const [ref, setRef] = useState<Record<string, string>>({});
@@ -49,213 +42,168 @@ export function JoinLeavePanel() {
   const today = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
   const open = d.filings.filter((f) => !f.filed);
   return (
-    <Card
-      flush
-      title="Joining and leaving"
-      sub="Filings show the latest day to file. Prima drafts and reminds; HR files with LHDN, KWSP and PERKESO and records the reference."
-      actions={<Chip tone={open.some((f) => f.overdue) ? 'crit' : open.length ? 'warn' : 'ok'}>{open.length} to file</Chip>}
-    >
-      {d.maternityGuard.length > 0 && (
-        <div className="hp-section">
-          {d.maternityGuard.map((p) => (
-            <div key={p.personId} className="notice small" data-tone="crit">
-              {p.name} ({p.staffNo}): termination recorded around maternity leave. Employment Act s.41A allows it only for misconduct,
-              wilful breach or closure.
-            </div>
-          ))}
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h2>Joining and leaving</h2>
+          <Help className="muted small">
+            Filings show the latest day to file. Prima drafts and reminds; HR files with LHDN, KWSP and PERKESO and records the reference.
+          </Help>
         </div>
-      )}
-
-      <div className="hp-subhead">
-        <h3>Filings</h3>
-        <span className="hx-count">{d.filings.length}</span>
+        <Chip tone={open.some((f) => f.overdue) ? 'crit' : open.length ? 'warn' : 'ok'}>{open.length} to file</Chip>
       </div>
-      {d.filings.length === 0 && <Empty title="Nothing due." />}
-      {d.filings.length > 0 && (
-        <ul className="hx-rows">
-          {d.filings.map((f) => (
-            <li key={f.id} className="hx-row" data-tone={!f.filed ? (f.overdue ? 'crit' : 'warn') : undefined}>
-              <div className="hx-row-main">
-                <span className="hx-row-title">
-                  {f.label} · {f.name ?? f.companyName}
-                </span>
-                <span className="hx-row-meta">
-                  {f.filed
-                    ? `Filed ${dateLabel(f.filed.filedOn)}, reference ${f.filed.ref}, by ${f.filed.by}`
-                    : `Latest by ${dateLabel(f.latestBy)}`}{' '}
-                  · {f.companyName}
-                  {f.kind === 'EA' || f.kind === 'BORANG_E' ? ` · year ${f.period}` : ''}
-                </span>
+      {d.maternityGuard.map((p) => (
+        <div key={p.personId} className="notice small" data-tone="crit">
+          {p.name} ({p.staffNo}): termination recorded around maternity leave. Employment Act s.41A allows it only for misconduct, wilful
+          breach or closure.
+        </div>
+      ))}
+      <h3>Filings</h3>
+      <div className="list">
+        {d.filings.length === 0 && <div className="empty">Nothing due.</div>}
+        {d.filings.map((f) => (
+          <div key={f.id} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <div>
+              <div style={{ fontWeight: 600 }}>
+                {f.label} · {f.name ?? f.companyName}
               </div>
-              <div className="hx-row-side">
-                {!f.filed && <Chip tone={f.overdue ? 'crit' : 'warn'}>{f.overdue ? 'late' : 'due'}</Chip>}
-                {f.kind === 'EA' && (
+              <div className="muted small">
+                {f.filed
+                  ? `Filed ${dateLabel(f.filed.filedOn)}, reference ${f.filed.ref}, by ${f.filed.by}`
+                  : `Latest by ${dateLabel(f.latestBy)}`}{' '}
+                · {f.companyName}
+                {f.kind === 'EA' || f.kind === 'BORANG_E' ? ` · year ${f.period}` : ''}
+              </div>
+            </div>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {f.kind === 'EA' && (
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() => void act.run(() => api.eaDraft(f.companyId, f.period)).then((r) => r && save(r))}
+                >
+                  EA figures
+                </button>
+              )}
+              {!f.filed && (
+                <>
+                  <Chip tone={f.overdue ? 'crit' : 'warn'}>{f.overdue ? 'late' : 'due'}</Chip>
+                  <Named label={`Reference for ${f.label}`}>
+                    <input
+                      className="input"
+                      style={{ width: 160 }}
+                      placeholder="Reference"
+                      aria-label={`Reference for ${f.label}`}
+                      value={ref[f.id] ?? ''}
+                      onChange={(e) => setRef((x) => ({ ...x, [f.id]: e.target.value }))}
+                    />
+                  </Named>
                   <button
                     className="btn btn-sm"
-                    disabled={act.busy}
-                    onClick={() => void act.run(() => api.eaDraft(f.companyId, f.period)).then((r) => r && save(r))}
-                  >
-                    EA figures
-                  </button>
-                )}
-                {/* P121: a leaver's notice, termination benefit, resignation procedure and final pay, next to their CP22A (before,
-                    the guide opened only for staff near retirement age). */}
-                {f.kind === 'CP22A' && f.personId && (
-                  <button
-                    className="btn btn-sm"
-                    disabled={act.busy}
+                    disabled={act.busy || (ref[f.id] ?? '').trim().length < 3}
                     onClick={() =>
                       void act
-                        .run(() => api.leavingGuide(f.personId!))
-                        .then((g) => {
-                          if (!g) return;
-                          setGuide(g);
-                          window.setTimeout(
-                            () => document.getElementById('hr-leaving-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-                            50,
-                          );
-                        })
+                        .run(
+                          () =>
+                            api.recordHrFiling({
+                              kind: f.kind,
+                              companyId: f.companyId,
+                              personId: f.personId,
+                              period: f.period,
+                              ref: ref[f.id] ?? '',
+                              filedOn: today,
+                            }),
+                          'Recorded.',
+                        )
+                        .then(() => b.reload())
                     }
                   >
-                    Leaving guide
+                    Filed today
                   </button>
-                )}
-              </div>
-              {!f.filed && (
-                <div className="hx-row-body">
-                  <div className="hp-inline">
-                    <Named label={`Reference for ${f.label}`}>
-                      <input
-                        className="input"
-                        placeholder="Reference"
-                        aria-label={`Reference for ${f.label}`}
-                        value={ref[f.id] ?? ''}
-                        onChange={(e) => setRef((x) => ({ ...x, [f.id]: e.target.value }))}
-                      />
-                    </Named>
-                    <button
-                      className="btn btn-sm"
-                      disabled={act.busy || (ref[f.id] ?? '').trim().length < 3}
-                      onClick={() =>
-                        void act
-                          .run(
-                            () =>
-                              api.recordHrFiling({
-                                kind: f.kind,
-                                companyId: f.companyId,
-                                personId: f.personId,
-                                period: f.period,
-                                ref: ref[f.id] ?? '',
-                                filedOn: today,
-                              }),
-                            'Recorded.',
-                          )
-                          .then(() => b.reload())
-                      }
-                    >
-                      Filed today
-                    </button>
-                  </div>
-                </div>
+                </>
               )}
-            </li>
-          ))}
-        </ul>
-      )}
-
+            </div>
+          </div>
+        ))}
+      </div>
       {d.probations.length > 0 && (
         <>
-          <div className="hp-subhead">
-            <h3>Probation to confirm or extend</h3>
-            <span className="hx-count">{d.probations.length}</span>
-          </div>
-          <ul className="hx-rows">
+          <h3>Probation to confirm or extend</h3>
+          <div className="list">
             {d.probations.map((p) => (
-              <li key={p.personId} className="hx-row" data-tone={p.overdue ? 'crit' : undefined}>
-                <div className="hx-row-main">
-                  <span className="hx-row-title">
-                    {p.name} ({p.staffNo})
-                  </span>
-                  <span className="hx-row-meta">
-                    {p.companyName} · ends {dateLabel(p.endsOn)}
-                  </span>
+              <div
+                key={p.personId}
+                className="list-item"
+                style={{
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: 6,
+                }}
+              >
+                <div>
+                  <span style={{ fontWeight: 600 }}>{p.name}</span> ({p.staffNo}) · {p.companyName} · ends {dateLabel(p.endsOn)}{' '}
+                  {p.overdue && <Chip tone="crit">passed</Chip>}
                 </div>
-                <div className="hx-row-side">{p.overdue && <Chip tone="crit">passed</Chip>}</div>
-                {keeper && (
-                  <div className="hx-row-body">
-                    <div className="hp-probation">
-                      <label className="field">
-                        <span className="label">Comment</span>
-                        <input
-                          className="input"
-                          placeholder="Comment (needed)"
-                          aria-label={`Comment for ${p.name}`}
-                          value={note[p.personId] ?? ''}
-                          onChange={(e) => setNote((x) => ({ ...x, [p.personId]: e.target.value }))}
-                        />
-                      </label>
-                      <button
-                        className="btn btn-sm btn-primary"
-                        disabled={act.busy || !(note[p.personId] ?? '').trim()}
-                        onClick={() =>
-                          void act
-                            .run(() => api.decideProbation(p.personId, 'confirm', null, note[p.personId] ?? ''), 'Confirmed.')
-                            .then(() => b.reload())
-                        }
-                      >
-                        Confirm
-                      </button>
-                      <label className="field">
-                        <span className="label">New last day</span>
-                        <input
-                          className="input"
-                          type="date"
-                          aria-label="New last day of probation"
-                          value={ext[p.personId] ?? ''}
-                          onChange={(e) => setExt((x) => ({ ...x, [p.personId]: e.target.value }))}
-                        />
-                      </label>
-                      <button
-                        className="btn btn-sm"
-                        disabled={act.busy || !(note[p.personId] ?? '').trim() || !ext[p.personId]}
-                        onClick={() =>
-                          void act
-                            .run(
-                              () => api.decideProbation(p.personId, 'extend', ext[p.personId], note[p.personId] ?? ''),
-                              'Probation extended.',
-                            )
-                            .then(() => b.reload())
-                        }
-                      >
-                        Extend
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </li>
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <Named label={`Comment for ${p.name}`}>
+                    <input
+                      className="input"
+                      placeholder="Comment (needed)"
+                      aria-label={`Comment for ${p.name}`}
+                      value={note[p.personId] ?? ''}
+                      onChange={(e) => setNote((x) => ({ ...x, [p.personId]: e.target.value }))}
+                    />
+                  </Named>
+                  <button
+                    className="btn btn-sm btn-primary"
+                    disabled={act.busy || !(note[p.personId] ?? '').trim()}
+                    onClick={() =>
+                      void act
+                        .run(() => api.decideProbation(p.personId, 'confirm', null, note[p.personId] ?? ''), 'Confirmed.')
+                        .then(() => b.reload())
+                    }
+                  >
+                    Confirm
+                  </button>
+                  <Named label="New last day of probation">
+                    <input
+                      className="input"
+                      type="date"
+                      aria-label="New last day of probation"
+                      value={ext[p.personId] ?? ''}
+                      onChange={(e) => setExt((x) => ({ ...x, [p.personId]: e.target.value }))}
+                    />
+                  </Named>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || !(note[p.personId] ?? '').trim() || !ext[p.personId]}
+                    onClick={() =>
+                      void act
+                        .run(
+                          () => api.decideProbation(p.personId, 'extend', ext[p.personId], note[p.personId] ?? ''),
+                          'Probation extended.',
+                        )
+                        .then(() => b.reload())
+                    }
+                  >
+                    Extend
+                  </button>
+                </div>
+              </div>
             ))}
-          </ul>
+          </div>
         </>
       )}
-
       {d.retirements.length > 0 && (
         <>
-          <div className="hp-subhead">
-            <h3>At or near retirement age ({d.rule.value.retireAge})</h3>
-            <span className="hx-count">{d.retirements.length}</span>
-          </div>
-          <ul className="hx-rows">
+          <h3>At or near retirement age ({d.rule.value.retireAge})</h3>
+          <div className="list">
             {d.retirements.map((p) => (
-              <li key={p.personId} className="hx-row">
-                <div className="hx-row-main">
-                  <span className="hx-row-title">
-                    {p.name} ({p.staffNo})
-                  </span>
-                  <span className="hx-row-meta">
-                    {p.companyName} · age {p.age}
-                  </span>
+              <div key={p.personId} className="list-item">
+                <div>
+                  {p.name} ({p.staffNo}) · {p.companyName} · age {p.age}
                 </div>
-                <div className="hx-row-side">
+                <div className="row" style={{ gap: 6 }}>
                   <Chip tone={p.over ? 'crit' : 'warn'}>{p.over ? 'over 60' : 'soon'}</Chip>
                   <button
                     className="btn btn-sm"
@@ -264,56 +212,58 @@ export function JoinLeavePanel() {
                     Leaving guide
                   </button>
                 </div>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         </>
       )}
-
       {guide && (
-        <div className="hp-section">
-          <div className="hp-guide" id="hr-leaving-guide" role="region" aria-label="Leaving guide">
-            <div className="hp-guide-head">
-              <h3>
-                Leaving guide: {guide.name}, {guide.years} years of service
-              </h3>
-              <button className="btn btn-sm btn-ghost" onClick={() => setGuide(null)}>
-                Close
-              </button>
-            </div>
-            <p className="hx-row-text">
-              Notice under the Act: {guide.noticeWeeks} weeks. Termination benefit:{' '}
-              {guide.benefit.eligible
-                ? `${guide.benefit.daysPerYear} days a year, about RM${guide.benefit.amount.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`
-                : 'not due (under 12 months)'}
-              .
-            </p>
-            <div className="hx-row-text">
-              Resignation notice: {guide.resignation.basis} ({guide.resignation.days} days).
-              {guide.resignation.short &&
-                ` Notice given is ${guide.resignation.givenDays} days, shorter than this: agree pay in place of notice in writing, or correct the last day.`}
-            </div>
-            <div className="hx-row-text">Personnel records are kept until {guide.recordsKeptUntil} (7 years after the last day).</div>
-            <FinalPayBlock guide={guide} />
-            <ResignationProcedure procedure={guide.resignation.procedure} />
-            <ol className="hp-guide-steps">
-              {guide.steps.map((s) => (
+        <div className="notice small" data-tone="info" style={{ marginTop: 8 }}>
+          <div style={{ fontWeight: 600 }}>
+            Leaving guide: {guide.name}, {guide.years} years of service
+          </div>
+          <div>
+            Notice under the Act: {guide.noticeWeeks} weeks. Termination benefit:{' '}
+            {guide.benefit.eligible
+              ? `${guide.benefit.daysPerYear} days a year, about RM${guide.benefit.amount.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`
+              : 'not due (under 12 months)'}
+            .
+          </div>
+          <div>
+            Resignation notice: {guide.resignation.basis} ({guide.resignation.days} days).
+            {guide.resignation.short &&
+              ` Notice given is ${guide.resignation.givenDays} days, shorter than this: agree pay in place of notice in writing, or correct the last day.`}
+          </div>
+          <div>Personnel records are kept until {guide.recordsKeptUntil} (7 years after the last day).</div>
+          <FinalPayBlock guide={guide} />
+          <details style={{ marginTop: 4 }}>
+            <summary>Resignation procedure (handbook, English and Malay)</summary>
+            <ol style={{ margin: '6px 0 0 18px' }}>
+              {guide.resignation.procedure.en.map((s) => (
                 <li key={s}>{s}</li>
               ))}
             </ol>
-          </div>
+            <ol style={{ margin: '6px 0 0 18px' }} lang="ms">
+              {guide.resignation.procedure.ms.map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+            </ol>
+          </details>
+          <ol style={{ margin: '6px 0 0 18px' }}>
+            {guide.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+          <button className="btn btn-sm" onClick={() => setGuide(null)}>
+            Close
+          </button>
         </div>
       )}
-
-      <div className="hp-subhead">
-        <h3>Register of employees</h3>
-      </div>
-      <div className="hp-section hp-section-first">
-        <p className="hx-source">Kept {d.rule.value.keepYears} years after a staff member leaves. Take it per employer.</p>
-        <RegisterButtons />
-        <ErrorNotice error={act.error} />
-      </div>
-    </Card>
+      <h3>Register of employees</h3>
+      <p className="muted small">Kept {d.rule.value.keepYears} years after a staff member leaves. Take it per employer.</p>
+      <RegisterButtons />
+      <ErrorNotice error={act.error} />
+    </section>
   );
 }
 
@@ -323,39 +273,28 @@ function RegisterButtons() {
   const [cid, setCid] = useState('pwvsb');
   const companies = me.companies ?? [];
   return (
-    <>
-      <div className="hp-inline">
-        <Named label="Employer">
-          <Select className="select" value={cid} onChange={(e) => setCid(e.target.value)} aria-label="Employer">
-            <option value="pwvsb">PWVSB (central)</option>
-            {companies.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </Select>
-        </Named>
-        <button
-          className="btn btn-sm"
-          disabled={act.busy}
-          onClick={() => void act.run(() => api.employeeRegister(cid)).then((r) => r && save(r))}
-        >
-          Download register
-        </button>
-      </div>
+    <div className="row" style={{ gap: 6 }}>
+      <Named label="Employer">
+        <select className="select" value={cid} onChange={(e) => setCid(e.target.value)} aria-label="Employer">
+          <option value="pwvsb">PWVSB (central)</option>
+          {companies.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </Named>
+      <button
+        className="btn btn-sm"
+        disabled={act.busy}
+        onClick={() => void act.run(() => api.employeeRegister(cid)).then((r) => r && save(r))}
+      >
+        Download register
+      </button>
       <ErrorNotice error={act.error} />
-    </>
+    </div>
   );
 }
-
-const VACANCY_STATUS = {
-  waiting_ceo: 'waiting for the CEO',
-  waiting_head: 'waiting for the company head',
-  open: 'open',
-  refused: 'refused',
-  filled: 'filled',
-  cancelled: 'cancelled',
-} as const;
 
 /** Vacancies: HR or the company manager raises; the CEO approves; the company head signs (Fauzan, 2 Nov 2026). */
 export function VacanciesPanel() {
@@ -384,7 +323,6 @@ export function VacanciesPanel() {
   const d = list.data;
   const step = (id: string, action: 'ceo_approve' | 'ceo_refuse' | 'sign' | 'close', done: string) =>
     void act.run(() => api.vacancyStep(id, action, note[id] ?? ''), done).then(() => list.reload());
-  /** PERKESO vacancy notices (Fauzan): the MYFutureJobs reference when the vacancy is told and when the post is filled. */
   const perkeso = (id: string, action: 'perkeso_vacancy' | 'perkeso_filled') =>
     void act
       .run(() => api.vacancyStep(id, action, perkesoRef[id] ?? ''), 'PERKESO notice recorded.')
@@ -394,345 +332,336 @@ export function VacanciesPanel() {
       });
   const companies = me.companies ?? [];
   return (
-    <Card
-      flush
-      title="Vacancies"
-      sub="The CEO approves a vacancy, then the company head signs the approval. Every step needs a comment."
-      actions={
-        <>
+    <section className="panel" data-anchor="job-posts">
+      <div className="panel-head">
+        <div>
+          <h2>Vacancies</h2>
+          <Help className="muted small">
+            The CEO approves a vacancy, then the company head signs the approval. Every step needs a comment.
+          </Help>
+        </div>
+        <div className="row" style={{ gap: 6 }}>
           <GuardNeedsButton />
           <Chip tone="info">{d.rows.filter((r) => r.status === 'open').length} open</Chip>
-          {d.canRaise && !raising && (
-            <button className="btn btn-sm btn-primary" onClick={() => setRaising(true)}>
-              Raise a vacancy
-            </button>
-          )}
-        </>
-      }
-    >
-      {/* Upstream (1 Dec 2026): Home to-do lines about job posts scroll here. */}
-      <span data-anchor="job-posts" aria-hidden="true" />
-      {raising && (
-        <div className="hp-section">
-          <div className="hx-form">
-            <h3 className="hx-form-title">Raise a vacancy</h3>
-            <div className="hx-form-grid">
-              <label className="field">
-                <span className="label">Employer</span>
-                <Select
-                  className="select"
-                  value={f.companyId}
-                  onChange={(e) => setF({ ...f, companyId: e.target.value })}
-                  aria-label="Employer"
-                >
-                  {(keepsHr(u) || isOwnerAdmin(u)) && <option value="pwvsb">PWVSB (central)</option>}
-                  {companies
-                    .filter((c) => keepsHr(u) || isOwnerAdmin(u) || u.companyIds.includes(c.id))
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                </Select>
-              </label>
-              <label className="field">
-                <span className="label">Job title</span>
-                <input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} aria-label="Job title" />
-              </label>
-              <label className="field">
-                <span className="label">Department</span>
-                <input
-                  className="input"
-                  value={f.department}
-                  onChange={(e) => setF({ ...f, department: e.target.value })}
-                  aria-label="Department"
-                />
-              </label>
-              <label className="field">
-                <span className="label">Kind of post</span>
-                <select
-                  className="select"
-                  value={f.category}
-                  onChange={(e) => setF({ ...f, category: e.target.value as typeof f.category })}
-                  aria-label="Kind of post"
-                >
-                  <option value="staff">Office staff</option>
-                  <option value="guard">Guard</option>
-                  <option value="officer">Patrolling officer</option>
-                </select>
-              </label>
-              {f.category !== 'staff' && (
-                <label className="field">
-                  <span className="label">State (its OM approves the job post)</span>
-                  <Select className="select" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} aria-label="State">
-                    <option value="">Choose…</option>
-                    {MY_STATES.map((x) => (
-                      <option key={x} value={x}>
-                        {x}
-                      </option>
-                    ))}
-                  </Select>
-                </label>
-              )}
-              <label className="field">
-                <span className="label">How many</span>
-                <input
-                  className="input"
-                  inputMode="numeric"
-                  value={f.headcount}
-                  onChange={(e) => setF({ ...f, headcount: e.target.value })}
-                  aria-label="How many"
-                />
-              </label>
-              <label className="field">
-                <span className="label">Pay from (RM a month)</span>
-                <input
-                  className="input"
-                  inputMode="decimal"
-                  value={f.payFrom}
-                  onChange={(e) => setF({ ...f, payFrom: e.target.value })}
-                  aria-label="Pay from"
-                />
-              </label>
-              <label className="field">
-                <span className="label">Pay to (RM a month)</span>
-                <input
-                  className="input"
-                  inputMode="decimal"
-                  value={f.payTo}
-                  onChange={(e) => setF({ ...f, payTo: e.target.value })}
-                  aria-label="Pay to"
-                />
-              </label>
-              <label className="field hx-form-wide">
-                <span className="label">Why the post is needed</span>
-                <input
-                  className="input"
-                  placeholder="Why the post is needed"
-                  aria-label="Why the post is needed"
-                  value={f.reason}
-                  onChange={(e) => setF({ ...f, reason: e.target.value })}
-                />
-              </label>
-            </div>
-            <div className="hx-form-actions">
-              <button
-                className="btn btn-primary btn-sm"
-                disabled={
-                  act.busy ||
-                  f.title.trim().length < 3 ||
-                  f.reason.trim().length < 5 ||
-                  (f.category !== 'staff' && !f.state) ||
-                  !/^\d+$/.test(f.headcount)
-                }
-                onClick={async () => {
-                  const r = await act.run(
-                    () =>
-                      api.raiseVacancy({
-                        companyId: f.companyId,
-                        title: f.title,
-                        department: f.department,
-                        headcount: Number(f.headcount),
-                        reason: f.reason,
-                        payFrom: f.payFrom ? Number(f.payFrom) : null,
-                        payTo: f.payTo ? Number(f.payTo) : null,
-                        category: f.category,
-                        state: f.category === 'staff' ? null : f.state,
-                      }),
-                    'Sent to the CEO.',
-                  );
-                  if (r) {
-                    setRaising(false);
-                    list.reload();
-                  }
-                }}
-              >
-                Send to the CEO
-              </button>
-              <button className="btn btn-sm btn-ghost" onClick={() => setRaising(false)}>
-                Close
-              </button>
-            </div>
-          </div>
         </div>
-      )}
-      {d.rows.length === 0 && <Empty title="No vacancies." />}
-      {d.rows.length > 0 && (
-        <ul className="hx-rows">
-          {d.rows.slice(0, 30).map((r) => (
-            <li key={r.id} className="hx-row">
-              <div className="hx-row-main">
-                <span className="hx-row-title">
+      </div>
+      <div className="list">
+        {d.rows.length === 0 && <div className="empty">No vacancies.</div>}
+        {d.rows.slice(0, 30).map((r) => (
+          <div key={r.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 600 }}>
                   {r.headcount} x {r.title} · {r.companyName}
                   {r.category && r.category !== 'staff'
                     ? ` · ${r.category === 'guard' ? 'guard' : 'patrolling officer'}, ${r.state ?? ''}`
                     : ''}
-                </span>
-                <span className="hx-row-meta">
+                </div>
+                <div className="muted small">
                   {r.reason}
                   {r.payFrom ? ` · RM${r.payFrom}${r.payTo ? ` to RM${r.payTo}` : ''}` : ''} · raised by {r.raisedBy}
                   {r.ceo ? ` · CEO ${r.ceo.approve ? 'approved' : 'refused'}: ${r.ceo.note}` : ''}
                   {r.head ? ` · signed by ${r.head.by}: ${r.head.note}` : ''}
-                </span>
+                </div>
               </div>
-              <div className="hx-row-side">
-                <Chip
-                  tone={
-                    r.status === 'open' || r.status === 'filled'
-                      ? 'ok'
-                      : r.status === 'refused' || r.status === 'cancelled'
-                        ? 'neutral'
-                        : 'warn'
-                  }
-                >
-                  {VACANCY_STATUS[r.status]}
-                </Chip>
-                {(r.hiredNotJoined ?? 0) > 0 && <Chip tone="warn">{r.hiredNotJoined} hired, not yet on the staff records</Chip>}
+              <Chip
+                tone={
+                  r.status === 'open' || r.status === 'filled'
+                    ? 'ok'
+                    : r.status === 'refused' || r.status === 'cancelled'
+                      ? 'neutral'
+                      : 'warn'
+                }
+              >
+                {
+                  {
+                    waiting_ceo: 'waiting for the CEO',
+                    waiting_head: 'waiting for the company head',
+                    open: 'open',
+                    refused: 'refused',
+                    filled: 'filled',
+                    cancelled: 'cancelled',
+                  }[r.status]
+                }
+              </Chip>
+            </div>
+            {(r.canCeo || r.canSign || r.canClose) && (
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <Named label={`Comment on ${r.title}`}>
+                  <input
+                    className="input"
+                    placeholder="Comment (needed)"
+                    aria-label={`Comment on ${r.title}`}
+                    value={note[r.id] ?? ''}
+                    onChange={(e) => setNote((x) => ({ ...x, [r.id]: e.target.value }))}
+                  />
+                </Named>
+                {r.canCeo && (
+                  <>
+                    <button
+                      className="btn btn-sm btn-primary btn-decide-yes"
+                      disabled={act.busy || !(note[r.id] ?? '').trim()}
+                      onClick={() => step(r.id, 'ceo_approve', 'Approved.')}
+                    >
+                      Approve
+                    </button>
+                    <button
+                      className="btn btn-sm btn-decide-no"
+                      disabled={act.busy || !(note[r.id] ?? '').trim()}
+                      onClick={() => step(r.id, 'ceo_refuse', 'Refused.')}
+                    >
+                      Reject
+                    </button>
+                  </>
+                )}
+                {r.canSign && (
+                  <button
+                    className="btn btn-sm btn-primary"
+                    disabled={act.busy || !(note[r.id] ?? '').trim()}
+                    onClick={() => step(r.id, 'sign', 'Signed.')}
+                  >
+                    Sign the approval
+                  </button>
+                )}
+                {r.canClose && (
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || !(note[r.id] ?? '').trim()}
+                    onClick={() => step(r.id, 'close', r.status === 'open' ? 'Marked filled.' : 'Cancelled.')}
+                  >
+                    {r.status === 'open' ? 'Mark filled' : 'Cancel'}
+                  </button>
+                )}
               </div>
-              {(r.canCeo || r.canSign || r.canClose) && (
-                <div className="hx-row-body">
-                  <div className="hp-inline">
-                    <Named label={`Comment on ${r.title}`}>
-                      <input
-                        className="input"
-                        placeholder="Comment (needed)"
-                        aria-label={`Comment on ${r.title}`}
-                        value={note[r.id] ?? ''}
-                        onChange={(e) => setNote((x) => ({ ...x, [r.id]: e.target.value }))}
-                      />
-                    </Named>
-                    {r.canCeo && (
-                      <>
-                        <button
-                          className="btn btn-sm btn-primary btn-decide-yes"
-                          disabled={act.busy || !(note[r.id] ?? '').trim()}
-                          onClick={() => step(r.id, 'ceo_approve', 'Approved.')}
-                        >
-                          Approve
-                        </button>
-                        <button
-                          className="btn btn-sm btn-decide-no"
-                          disabled={act.busy || !(note[r.id] ?? '').trim()}
-                          onClick={() => step(r.id, 'ceo_refuse', 'Refused.')}
-                        >
-                          Reject
-                        </button>
-                      </>
-                    )}
-                    {r.canSign && (
-                      <button
-                        className="btn btn-sm btn-primary"
-                        disabled={act.busy || !(note[r.id] ?? '').trim()}
-                        onClick={() => step(r.id, 'sign', 'Signed.')}
-                      >
-                        Sign the approval
-                      </button>
-                    )}
-                    {r.canClose && (
-                      <button
-                        className="btn btn-sm"
-                        disabled={act.busy || !(note[r.id] ?? '').trim()}
-                        onClick={() => step(r.id, 'close', r.status === 'open' ? 'Marked filled.' : 'Cancelled.')}
-                      >
-                        {r.status === 'open' ? 'Mark filled' : 'Cancel'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-              {/* PERKESO vacancy notices (Fauzan: EIS Act s.45F from 2 Jan 2027). */}
-              {(r.perkeso?.vacancy || r.perkeso?.filled || r.perkesoVacancyNeeded || r.perkesoFilledDue) && (
-                <div className="hx-row-body">
-                  <div className="hp-inline">
-                    {r.perkeso?.vacancy ? (
-                      <Chip tone="ok">
-                        PERKESO told of the vacancy on {r.perkeso.vacancy.on} (ref {r.perkeso.vacancy.ref})
-                      </Chip>
-                    ) : r.perkesoVacancyNeeded ? (
-                      <Chip tone="warn">Tell PERKESO of this vacancy before any offer or hire (EIS Act s.45F)</Chip>
-                    ) : null}
-                    {r.perkeso?.filled ? (
-                      <Chip tone="ok">
-                        PERKESO told the post is filled on {r.perkeso.filled.on} (ref {r.perkeso.filled.ref})
-                      </Chip>
-                    ) : r.perkesoFilledDue ? (
-                      <Chip tone={r.perkesoFilledLate ? 'crit' : 'warn'}>
-                        Tell PERKESO the post is filled by {r.perkesoFilledDue}
-                        {r.perkesoFilledLate ? ' (late)' : ''}
-                      </Chip>
-                    ) : null}
-                  </div>
-                </div>
-              )}
-              {(r.canPerkesoVacancy || r.canPerkesoFilled) && (r.perkesoInForce || r.perkesoFilledDue) && (
-                <div className="hx-row-body">
-                  <div className="hp-inline">
-                    <Named label={`PERKESO reference for ${r.title}`}>
-                      <input
-                        className="input"
-                        placeholder="PERKESO reference (MYFutureJobs)"
-                        aria-label={`PERKESO reference for ${r.title}`}
-                        value={perkesoRef[r.id] ?? ''}
-                        onChange={(e) => setPerkesoRef((x) => ({ ...x, [r.id]: e.target.value }))}
-                      />
-                    </Named>
-                    {r.canPerkesoVacancy && (
-                      <button
-                        className="btn btn-sm"
-                        disabled={act.busy || (perkesoRef[r.id] ?? '').trim().length < 3}
-                        onClick={() => perkeso(r.id, 'perkeso_vacancy')}
-                      >
-                        Record vacancy notice
-                      </button>
-                    )}
-                    {r.canPerkesoFilled && (
-                      <button
-                        className="btn btn-sm"
-                        disabled={act.busy || (perkesoRef[r.id] ?? '').trim().length < 3}
-                        onClick={() => perkeso(r.id, 'perkeso_filled')}
-                      >
-                        Record filled notice
-                      </button>
-                    )}
-                  </div>
-                </div>
-              )}
-              {r.applicantCount !== null && (r.status === 'open' || (r.applicantCount ?? 0) > 0) && (
-                <div className="hx-row-body">
-                  <ApplicantList
-                    vacancyId={r.id}
-                    count={r.applicantCount ?? 0}
-                    hired={r.hiredCount ?? 0}
-                    headcount={r.headcount}
-                    post={{ title: r.title, department: r.department }}
+            )}
+            {(r.perkeso?.vacancy || r.perkeso?.filled || r.perkesoVacancyNeeded || r.perkesoFilledDue) && (
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {r.perkeso?.vacancy ? (
+                  <Chip tone="ok">
+                    PERKESO told of the vacancy on {r.perkeso.vacancy.on} (ref {r.perkeso.vacancy.ref})
+                  </Chip>
+                ) : r.perkesoVacancyNeeded ? (
+                  <Chip tone="warn">Tell PERKESO of this vacancy before any offer or hire (EIS Act s.45F)</Chip>
+                ) : null}
+                {r.perkeso?.filled ? (
+                  <Chip tone="ok">
+                    PERKESO told the post is filled on {r.perkeso.filled.on} (ref {r.perkeso.filled.ref})
+                  </Chip>
+                ) : r.perkesoFilledDue ? (
+                  <Chip tone={r.perkesoFilledLate ? 'crit' : 'warn'}>
+                    Tell PERKESO the post is filled by {r.perkesoFilledDue}
+                    {r.perkesoFilledLate ? ' (late)' : ''}
+                  </Chip>
+                ) : null}
+              </div>
+            )}
+            {(r.canPerkesoVacancy || r.canPerkesoFilled) && (r.perkesoInForce || r.perkesoFilledDue) && (
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <Named label={`PERKESO reference for ${r.title}`}>
+                  <input
+                    className="input"
+                    placeholder="PERKESO reference (MYFutureJobs)"
+                    aria-label={`PERKESO reference for ${r.title}`}
+                    value={perkesoRef[r.id] ?? ''}
+                    onChange={(e) => setPerkesoRef((x) => ({ ...x, [r.id]: e.target.value }))}
                   />
-                </div>
-              )}
-              {(r.status === 'open' || r.advert) && (
-                <div className="hx-row-body">
-                  <JobPost
-                    key={`${r.id}:${r.advert?.version ?? 0}:${r.advert?.status ?? ''}`}
-                    row={r}
-                    channels={d.channels}
-                    onDone={() => list.reload()}
-                  />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                </Named>
+                {r.canPerkesoVacancy && (
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || (perkesoRef[r.id] ?? '').trim().length < 3}
+                    onClick={() => perkeso(r.id, 'perkeso_vacancy')}
+                  >
+                    Record vacancy notice
+                  </button>
+                )}
+                {r.canPerkesoFilled && (
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || (perkesoRef[r.id] ?? '').trim().length < 3}
+                    onClick={() => perkeso(r.id, 'perkeso_filled')}
+                  >
+                    Record filled notice
+                  </button>
+                )}
+              </div>
+            )}
+            {r.applicantCount !== null && (r.status === 'open' || (r.applicantCount ?? 0) > 0) && (
+              <ApplicantList
+                vacancyId={r.id}
+                count={r.applicantCount ?? 0}
+                hired={r.hiredCount ?? 0}
+                headcount={r.headcount}
+                post={{ title: r.title, department: r.department }}
+              />
+            )}
+            {(r.hiredNotJoined ?? 0) > 0 && <Chip tone="warn">{r.hiredNotJoined} hired, not yet on the staff records</Chip>}
+            {(r.status === 'open' || r.advert) && (
+              <JobPost
+                key={`${r.id}:${r.advert?.version ?? 0}:${r.advert?.status ?? ''}`}
+                row={r}
+                channels={d.channels}
+                onDone={() => list.reload()}
+              />
+            )}
+          </div>
+        ))}
+      </div>
+      {d.jobPages.length > 0 && <CompanyJobPagesCard pages={d.jobPages} installed={d.jobPagesInstalled} onDone={() => list.reload()} />}
+      {d.canRaise && !raising && (
+        <button className="btn btn-sm" style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => setRaising(true)}>
+          Raise a vacancy
+        </button>
       )}
-      {d.jobPages.length > 0 && (
-        <div className="hp-section">
-          <CompanyJobPagesCard pages={d.jobPages} installed={d.jobPagesInstalled} onDone={() => list.reload()} />
+      {raising && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            marginTop: 8,
+          }}
+        >
+          <div className="grid-2">
+            <label className="field">
+              <span className="label">Employer</span>
+              <select
+                className="select"
+                value={f.companyId}
+                onChange={(e) => setF({ ...f, companyId: e.target.value })}
+                aria-label="Employer"
+              >
+                {keepsHr(u) && <option value="pwvsb">PWVSB (central)</option>}
+                {companies
+                  .filter((c) => keepsHr(u) || u.companyIds.includes(c.id))
+                  .map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="label">Job title</span>
+              <input className="input" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} aria-label="Job title" />
+            </label>
+            <label className="field">
+              <span className="label">Department</span>
+              <input
+                className="input"
+                value={f.department}
+                onChange={(e) => setF({ ...f, department: e.target.value })}
+                aria-label="Department"
+              />
+            </label>
+            <label className="field">
+              <span className="label">Kind of post</span>
+              <select
+                className="select"
+                value={f.category}
+                onChange={(e) => setF({ ...f, category: e.target.value as typeof f.category })}
+                aria-label="Kind of post"
+              >
+                <option value="staff">Office staff</option>
+                <option value="guard">Guard</option>
+                <option value="officer">Patrolling officer</option>
+              </select>
+            </label>
+            {f.category !== 'staff' && (
+              <label className="field">
+                <span className="label">State (its OM approves the job post)</span>
+                <select className="select" value={f.state} onChange={(e) => setF({ ...f, state: e.target.value })} aria-label="State">
+                  <option value="">Choose…</option>
+                  {MY_STATES.map((x) => (
+                    <option key={x} value={x}>
+                      {x}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="field">
+              <span className="label">How many</span>
+              <input
+                className="input"
+                inputMode="numeric"
+                value={f.headcount}
+                onChange={(e) => setF({ ...f, headcount: e.target.value })}
+                aria-label="How many"
+              />
+            </label>
+            <label className="field">
+              <span className="label">Pay from (RM a month)</span>
+              <input
+                className="input"
+                inputMode="decimal"
+                value={f.payFrom}
+                onChange={(e) => setF({ ...f, payFrom: e.target.value })}
+                aria-label="Pay from"
+              />
+            </label>
+            <label className="field">
+              <span className="label">Pay to (RM a month)</span>
+              <input
+                className="input"
+                inputMode="decimal"
+                value={f.payTo}
+                onChange={(e) => setF({ ...f, payTo: e.target.value })}
+                aria-label="Pay to"
+              />
+            </label>
+          </div>
+          <Named label="Why the post is needed">
+            <input
+              className="input"
+
+              aria-label="Why the post is needed"
+              value={f.reason}
+              onChange={(e) => setF({ ...f, reason: e.target.value })}
+            />
+          </Named>
+          <div className="row" style={{ gap: 6 }}>
+            <button
+              className="btn btn-primary"
+              disabled={
+                act.busy ||
+                f.title.trim().length < 3 ||
+                f.reason.trim().length < 5 ||
+                (f.category !== 'staff' && !f.state) ||
+                !/^\d+$/.test(f.headcount)
+              }
+              onClick={async () => {
+                const r = await act.run(
+                  () =>
+                    api.raiseVacancy({
+                      companyId: f.companyId,
+                      title: f.title,
+                      department: f.department,
+                      headcount: Number(f.headcount),
+                      reason: f.reason,
+                      payFrom: f.payFrom ? Number(f.payFrom) : null,
+                      payTo: f.payTo ? Number(f.payTo) : null,
+                      category: f.category,
+                      state: f.category === 'staff' ? null : f.state,
+                    }),
+                  'Sent to the CEO.',
+                );
+                if (r) {
+                  setRaising(false);
+                  list.reload();
+                }
+              }}
+            >
+              Send to the CEO
+            </button>
+            <button className="btn" onClick={() => setRaising(false)}>
+              Close
+            </button>
+          </div>
         </div>
       )}
-      {act.error && (
-        <div className="hp-section">
-          <ErrorNotice error={act.error} />
-        </div>
-      )}
-    </Card>
+      <ErrorNotice error={act.error} />
+    </section>
   );
 }
 
@@ -1088,7 +1017,7 @@ function JobPost({ row, channels, onDone }: { row: VacancyRow; channels: Channel
             Copy the wording
           </button>
           <Named label="Posted on">
-            <Select
+            <select
               className="select"
               aria-label="Posted on"
               value={postChannel}
@@ -1103,7 +1032,7 @@ function JobPost({ row, channels, onDone }: { row: VacancyRow; channels: Channel
               <option value="whatsapp">WhatsApp group (no link)</option>
               <option value="notice_board">Notice board (no link)</option>
               <option value="other_place">Other place (no link)</option>
-            </Select>
+            </select>
           </Named>
           {noLink ? (
             <Named label="Where it was posted">
@@ -1472,7 +1401,7 @@ function ApplicantList({
             />
           </Named>
           <Named label="Where they saw the post">
-            <Select
+            <select
               className="select"
               aria-label="Where they saw the post"
               value={f.source}
@@ -1483,7 +1412,7 @@ function ApplicantList({
                   {s.replace('_', ' ')}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Applied on">
             <input
@@ -1517,41 +1446,6 @@ function ApplicantList({
   );
 }
 
-/**
- * Part E: the handbook's resignation procedure. P105: shown in the screen language (Malay for BM and BM+EN), with the
- * other language one tap away, instead of both lists one under the other.
- */
-function ResignationProcedure({ procedure }: { procedure: { en: string[]; ms: string[] } }) {
-  const { lang } = useLang();
-  const first = lang === 'en' ? procedure.en : procedure.ms;
-  const other = lang === 'en' ? procedure.ms : procedure.en;
-  return (
-    <details style={{ marginTop: 4 }}>
-      <summary>Resignation procedure (handbook)</summary>
-      <ol className="hp-guide-steps" lang={lang === 'en' ? 'en' : 'ms'} data-no-translate>
-        {first.map((s) => (
-          <li key={s}>{s}</li>
-        ))}
-      </ol>
-      <details style={{ marginTop: 4 }}>
-        <summary className="small">{lang === 'en' ? 'In Malay' : 'In English'}</summary>
-        <ol className="hp-guide-steps" lang={lang === 'en' ? 'ms' : 'en'} data-no-translate>
-          {other.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ol>
-      </details>
-    </details>
-  );
-}
-
-const FINAL_PAY_FIELDS: [k: 'lastMonth' | 'unusedLeave' | 'noticeInLieu' | 'terminationBenefit', label: string][] = [
-  ['lastMonth', "Last month's pay (RM)"],
-  ['unusedLeave', 'Unused annual leave (RM)'],
-  ['noticeInLieu', 'Pay in place of notice (RM)'],
-  ['terminationBenefit', 'Termination benefit (RM)'],
-];
-
 /** Part N14: Prima's working of the final pay, for HR to check and save with a reason on any change. */
 function FinalPayBlock({ guide }: { guide: Awaited<ReturnType<typeof api.leavingGuide>> }) {
   const act = useAction();
@@ -1559,8 +1453,8 @@ function FinalPayBlock({ guide }: { guide: Awaited<ReturnType<typeof api.leaving
   const [v, setV] = useState<Record<string, string>>({});
   const rm = (n: number) => `RM${n.toLocaleString('en-MY', { minimumFractionDigits: 2 })}`;
   return (
-    <div className="hx-form" style={{ marginTop: 6 }}>
-      <h3 className="hx-form-title">Final pay (Prima's working, HR checks)</h3>
+    <div style={{ marginTop: 6 }}>
+      <div style={{ fontWeight: 600 }}>Final pay (Prima's working, HR checks)</div>
       <div>
         Last month {f.lastMonth.from} to {f.lastMonth.to}: {rm(f.lastMonth.basic + f.lastMonth.allowances)}. {f.lastMonth.note}
       </div>
@@ -1582,38 +1476,31 @@ function FinalPayBlock({ guide }: { guide: Awaited<ReturnType<typeof api.leaving
         </div>
       )}
       <ErrorNotice error={act.error} />
-      <p className="small muted">
-        Leave a figure empty to keep Prima&apos;s working. A different figure needs a reason of 10 characters or more.
-      </p>
-      <div className="hx-form-grid">
-        {FINAL_PAY_FIELDS.map(([k, label]) => (
-          <label key={k} className="field">
-            <span className="label">{label}</span>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+        {(['lastMonth', 'unusedLeave', 'noticeInLieu', 'terminationBenefit'] as const).map((k) => (
+          <Named key={k} label={k}>
             <input
               className="input"
-              inputMode="decimal"
-              aria-label={label}
-              placeholder="Prima's figure"
+              style={{ width: 130 }}
+              aria-label={k}
+              placeholder={k}
               value={v[k] ?? ''}
               onChange={(e) => setV((x) => ({ ...x, [k]: e.target.value }))}
             />
-          </label>
+          </Named>
         ))}
-        <label className="field hx-form-wide">
-          <span className="label">Reason (needed)</span>
+        <Named label="Reason">
           <input
             className="input"
             aria-label="Reason"
-            placeholder="For example: checked against the leave card"
+            placeholder="Reason (needed)"
             value={v.reason ?? ''}
             onChange={(e) => setV((x) => ({ ...x, reason: e.target.value }))}
           />
-        </label>
-      </div>
-      <div className="hx-form-actions">
+        </Named>
         <button
-          className="btn btn-sm btn-primary"
-          disabled={act.busy || !(v.reason ?? '').trim()}
+          className="btn btn-sm"
+          disabled={act.busy}
           onClick={() => void act.run(() => api.setFinalPay(guide.personId, v), 'Final pay saved.')}
         >
           Save final pay

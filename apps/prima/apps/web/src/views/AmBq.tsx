@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useEffect, useState } from 'react';
@@ -476,7 +475,7 @@ function Editor({ data, workOrderId, reload }: { data: AmBqView; workOrderId: st
                   {bil[i]}
                 </span>
                 <Named label={`Line ${i + 1} section`}>
-                  <Select
+                  <select
                     className="input"
                     aria-label={`Line ${i + 1} section`}
                     value={l.section || sections[0]?.code || ''}
@@ -488,7 +487,7 @@ function Editor({ data, workOrderId, reload }: { data: AmBqView; workOrderId: st
                         {x.code}
                       </option>
                     ))}
-                  </Select>
+                  </select>
                 </Named>
               </>
             )}
@@ -767,14 +766,14 @@ function Quotes({ data, workOrderId, reload }: { data: AmBqView; workOrderId: st
       {data.can.askAward && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
           <Named label="Quote to award">
-            <Select className="input" aria-label="Quote to award" value={pick} onChange={(e) => setPick(e.target.value)}>
+            <select className="input" aria-label="Quote to award" value={pick} onChange={(e) => setPick(e.target.value)}>
               <option value="">Choose the quote</option>
               {bq.quotes.map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.contractor}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Reason">
             <input
@@ -948,14 +947,14 @@ function Brief({ data, workOrderId, reload }: { data: AmBqView; workOrderId: str
     const set = (x: string) => setAnswers({ ...answers, [f.key]: x });
     if (f.kind === 'yesno' || f.kind === 'choice')
       return (
-        <Select className="input" value={v} onChange={(e) => set(e.target.value)}>
+        <select className="input" value={v} onChange={(e) => set(e.target.value)}>
           <option value="">Choose</option>
           {(f.kind === 'yesno' ? ['yes', 'no'] : f.options!).map((o) => (
             <option key={o} value={o}>
               {o === 'yes' ? 'Yes' : o === 'no' ? 'No' : o}
             </option>
           ))}
-        </Select>
+        </select>
       );
     if (f.kind === 'date') return <input className="input" type="date" value={v} onChange={(e) => set(e.target.value)} />;
     return <input className="input" value={v} onChange={(e) => set(e.target.value)} />;
@@ -979,13 +978,13 @@ function Brief({ data, workOrderId, reload }: { data: AmBqView; workOrderId: str
           </Help>
           <label className="small" style={{ display: 'grid', gap: 2 }}>
             Kind of job *
-            <Select className="input" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
+            <select className="input" value={kind} onChange={(e) => setKind(e.target.value as Kind)}>
               {data.templates.map((t) => (
                 <option key={t.kind} value={t.kind}>
                   {t.label}
                 </option>
               ))}
-            </Select>
+            </select>
           </label>
           <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', marginTop: 8 }}>
             {template.brief.map((f) => (
@@ -1226,14 +1225,14 @@ function Variations({ data, workOrderId, reload }: { data: AmBqView; workOrderId
           {lines.map((l, i) => (
             <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
               <Named label={`VO line ${i + 1}`}>
-                <Select className="input" aria-label={`VO line ${i + 1}`} value={l.lineId} onChange={(e) => pickLine(i, e.target.value)}>
+                <select className="input" aria-label={`VO line ${i + 1}`} value={l.lineId} onChange={(e) => pickLine(i, e.target.value)}>
                   <option value="">New work</option>
                   {bq.lines.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.id}. {b.item} ({b.unit})
                     </option>
                   ))}
-                </Select>
+                </select>
               </Named>
               {!l.lineId && (
                 <>

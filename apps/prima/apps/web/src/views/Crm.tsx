@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
@@ -88,7 +87,6 @@ function ClientRowButton({ r, onOpen, extra, money }: { r: Row; money: boolean; 
 }
 
 function Pipeline({ data, onOpen }: { data: CrmBoard; onOpen: (id: string) => void }) {
-  const { go, canOpen } = useApp();
   const [stage, setStage] = useState<string>('');
   const [converting, setConverting] = useState<CrmBoard['leads'][number] | null>(null);
   const won = data.leads.filter((l) => l.stage === 'won' && !l.clientAccountId);
@@ -100,14 +98,6 @@ function Pipeline({ data, onOpen }: { data: CrmBoard; onOpen: (id: string) => vo
       <p className="muted small">
         From the first lead to the last invoice. Tap a stage to see its clients. Values are a month; unknown is never counted as zero.
       </p>
-      {/* P177b (COM-1): leads are researched, risk-accepted and marked won on Tenders and quotations. */}
-      {canOpen?.('commercial') && (
-        <div>
-          <button type="button" className="btn btn-sm" onClick={() => go({ view: 'commercial', tab: 'leads' })}>
-            Work on leads (research, risk, won)
-          </button>
-        </div>
-      )}
       <div className="crm-stages">
         {data.pipeline.map((p) => (
           <button
@@ -462,7 +452,6 @@ function Group({ data, onOpen }: { data: CrmBoard; onOpen: (id: string) => void 
         <div className="panel-head">
           <h3>Biggest clients</h3>
         </div>
-        {g.top.length === 0 && <p className="panel-empty">No client has a contract value recorded yet, so none rank here.</p>}
         <div className="list">
           {g.top.map((t) => (
             <button key={t.id} className="list-item crm-row" onClick={() => onOpen(t.id)}>
@@ -498,7 +487,6 @@ function Group({ data, onOpen }: { data: CrmBoard; onOpen: (id: string) => void 
 
 // ---------- The client file: everything about one client ----------
 
-/** P121: also opened from the client board (Clients > Client board > a client > Open the client file). */
 export function ClientFile({ id, onClose }: { id: string; onClose: () => void }) {
   const { data, error } = useLoad(() => api.crmClient(id), [id]);
   return (
@@ -601,14 +589,14 @@ function OwnerSection({ c }: { c: CrmClient }) {
       {c.can.owner && c.owners.length > 0 && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Person in charge">
-            <Select className="select" aria-label="Person in charge" value={who} onChange={(e) => setWho(e.target.value)}>
+            <select className="select" aria-label="Person in charge" value={who} onChange={(e) => setWho(e.target.value)}>
               <option value="">Choose</option>
               {c.owners.map((o) => (
                 <option key={o.id} value={o.id}>
                   {o.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <button
             className="btn btn-sm"
@@ -698,7 +686,7 @@ function PeopleSection({ c }: { c: CrmClient }) {
             />
           </Named>
           <Named label="What they do for us">
-            <Select
+            <select
               className="select"
               aria-label="What they do for us"
               value={p.role}
@@ -709,7 +697,7 @@ function PeopleSection({ c }: { c: CrmClient }) {
                   {CLIENT_PERSON_ROLE[k]}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Work phone">
             <input
@@ -833,7 +821,7 @@ function RenewalSection({ c }: { c: CrmClient }) {
         <div className="form">
           <div style={{ fontWeight: 600 }}>{rn?.decision ? 'Change the decision' : 'Decide the renewal'}</div>
           <Named label="Decision">
-            <Select
+            <select
               className="select"
               aria-label="Decision"
               value={choice}
@@ -844,7 +832,7 @@ function RenewalSection({ c }: { c: CrmClient }) {
                   {CLIENT_RENEWAL_DECISION[k]}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           {choice === 'renew_new_price' && (
             <label>
@@ -898,13 +886,13 @@ function RenewalSection({ c }: { c: CrmClient }) {
       {c.can.answer && (rn?.proposal || rn?.decision?.choice === 'rebid') && (
         <div className="form">
           <div style={{ fontWeight: 600 }}>Client's answer</div>
-          <Select className="select" aria-label="Answer" value={answer} onChange={(e) => setAnswer(e.target.value as ClientRenewalAnswer)}>
+          <select className="select" aria-label="Answer" value={answer} onChange={(e) => setAnswer(e.target.value as ClientRenewalAnswer)}>
             {(Object.keys(CLIENT_RENEWAL_ANSWER) as ClientRenewalAnswer[]).map((k) => (
               <option key={k} value={k}>
                 {CLIENT_RENEWAL_ANSWER[k]}
               </option>
             ))}
-          </Select>
+          </select>
           {answer === 'accepted' && (
             <>
               <label>
@@ -1079,7 +1067,7 @@ function RequestsSection({ c }: { c: CrmClient }) {
       {adding && (
         <div className="form">
           <Named label="Request">
-            <Select
+            <select
               className="select"
               aria-label="Request"
               value={q.kind}
@@ -1090,7 +1078,7 @@ function RequestsSection({ c }: { c: CrmClient }) {
                   {CLIENT_REQUEST_KIND[k]}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="What the client asked for">
             <input
@@ -1170,7 +1158,7 @@ function OffboardSection({ c }: { c: CrmClient }) {
       ) : (
         <div className="form">
           <Named label="Why the client is leaving">
-            <Select
+            <select
               className="select"
               aria-label="Why the client is leaving"
               value={reason}
@@ -1181,7 +1169,7 @@ function OffboardSection({ c }: { c: CrmClient }) {
                   {CLIENT_LOST_REASON[k]}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="What happened">
             <input

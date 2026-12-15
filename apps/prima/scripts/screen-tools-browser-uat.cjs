@@ -117,7 +117,8 @@ const step = (name, ok, detail = '') => {
     // 2. Upload explains the file manager (in the demo the file store is on in memory).
     await tool('upload').click();
     await p.waitForTimeout(1200);
-    // P177b: the ? explanations open as a card over the page, one at a time; the panel's own title says what it is.
+    for (const q of await drawer.locator('.help-q').all())
+      if ((await q.getAttribute('aria-expanded')) === 'false') await q.click().catch(() => {});
     step('Upload opens the file panel', /Old files and data/.test(await drawer.innerText()));
     // Any kind of file is taken (zip, video, drawings, no extension); only programs are refused.
     await drawer.getByLabel('Files to add').setInputFiles([

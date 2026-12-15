@@ -28,8 +28,6 @@ const url = (role) => {
 const manifest = JSON.parse(readFileSync(resolve(ROOT, 'db/release-manifest.json'), 'utf8'));
 const OUT = resolve(ROOT, 'apps/api/src/release-module-fingerprints.ts');
 // The modules with their own reviewed readiness checks keep them; every other module gets a fingerprint.
-// Agentic Office: item_register_v2 (the office's QR item register part two, P85) has its own readiness check too; it
-// changes item_register entries (both hand-checked, so no fingerprint is split).
 const DEDICATED = new Set([
   'procurement',
   'rental_corrections',
@@ -37,7 +35,6 @@ const DEDICATED = new Set([
   'metrics',
   'job_email',
   'item_register',
-  'item_register_v2',
   'central_admin_walls',
   'central_admin_panel',
   'central_admin_delegations',
@@ -97,7 +94,7 @@ const snap = async (c) => new Map((await c.query(Q)).rows.map((r) => [r.k, r.v])
       const after = await snap(c);
       for (const [k, v] of after) {
         if (!before.has(k)) owners.set(k, m.id);
-        else if (before.get(k) !== v && owners.has(k) && owners.get(k) !== m.id && !(DEDICATED.has(m.id) && DEDICATED.has(owners.get(k))))
+        else if (before.get(k) !== v && owners.has(k) && owners.get(k) !== m.id)
           throw Error(`${m.id} changes ${k} owned by ${owners.get(k)}; split the fingerprint by hand`);
       }
       for (const k of before.keys()) if (!after.has(k) && owners.has(k)) throw Error(`${m.id} removes ${k} owned by ${owners.get(k)}`);

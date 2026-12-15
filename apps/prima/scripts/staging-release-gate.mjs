@@ -9,7 +9,6 @@ export function requireReleaseMatch(mode, expected, report) {
     'metrics',
     'job_email',
     'item_register',
-    'item_register_v2',
     'central_admin_walls',
     'central_admin_panel',
     'central_admin_delegations',

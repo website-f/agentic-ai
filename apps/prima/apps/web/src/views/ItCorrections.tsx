@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
 import { api } from '../api';
 import { useApp } from '../App';
-import { Drawer, ErrorNotice, Loading, useLoad } from '../ui';
-import { DataTable } from '../DataTable';
+import { ErrorNotice, Loading, useLoad } from '../ui';
 import {
   correctionFields,
   correctionFingerprint,
@@ -24,14 +23,13 @@ export function ItCorrections({ mode }: { mode: 'intake' | 'systems' | 'assets' 
   const { me } = useApp(),
     owner = me.user.id;
   const [selected, setSelected] = useState<string | null>(null);
-  const [openRow, setOpenRow] = useState<string | null>(null);
   const { data, error, reload } = useLoad(
     async () => decodeCorrectionBoard(await api.itManualAct(owner, 'correctionBoard', {}), owner),
     [owner],
   );
   if (error)
     return (
-      <section className="panel ix-sub-panel">
+      <section className="panel">
         <ErrorNotice error={error} />
         <button className="btn" onClick={reload}>
           Retry descriptive correction options
@@ -47,7 +45,7 @@ export function ItCorrections({ mode }: { mode: 'intake' | 'systems' | 'assets' 
     reload();
   };
   return (
-    <section className="panel ix-sub-panel" aria-label="Descriptive record corrections">
+    <section className="panel" aria-label="Descriptive record corrections">
       <h3>Correct recorded details</h3>
       <p>
         Only the descriptive fields shown here can change, with an audit reason. Identity, company ownership, assignments, permissions,
@@ -57,70 +55,21 @@ export function ItCorrections({ mode }: { mode: 'intake' | 'systems' | 'assets' 
       <CorrectionRecovery owner={owner} refreshToken={data} reload={reload} />
       {data.configuration !== 'ready' && <p role="status">Protected storage needs setup. Corrections are unavailable.</p>}
       {rows.length === 0 && <p>No records are available for correction in your current scope.</p>}
-      {/* P107: the records as a data table; a row opens its preview and the correction button. */}
-      <DataTable
-        label="Records available for correction"
-        stateKey="it.corrections"
-        empty={<></>}
-        rows={rows}
-        rowKey={(r) => r.id}
-        columns={[
-          {
-            id: 'label',
-            label: 'Record',
-            value: (r) => r.label || r.id,
-            render: (r) => <strong>{r.label || r.id}</strong>,
-            phone: 'title',
-          },
-          { id: 'id', label: 'Record ID', value: (r) => r.id, phone: 'sub' },
-          { id: 'version', label: 'Correction version', value: (r) => r.version, sort: 'number' },
-          { id: 'edit', label: 'Correction', value: (r) => (r.canEdit ? 'Available' : 'Blocked'), translate: true },
-        ]}
-        filters={[{ id: 'edit', label: 'Correction', value: (r) => (r.canEdit ? 'Available' : 'Blocked') }]}
-        searchPlaceholder="Record or ID"
-        onView={(r) => setOpenRow(r.id)}
-        rowEnd={(r) =>
-          !selected && r.canEdit ? (
-            <button
-              className="btn btn-sm"
-              onClick={() => {
-                setOpenRow(null);
-                setSelected(r.id);
-              }}
-            >
+      {rows.map((r) => (
+        <article className="card" key={r.id}>
+          <strong>{r.label || r.id}</strong>
+          <p>
+            Record {r.id} · correction version {r.version}
+          </p>
+          {!r.canEdit && <p>{reasons[r.blockedReason ?? ''] ?? 'Correction is blocked by current server authority or record state.'}</p>}
+          <CleanupPreview row={r} />
+          {!selected && r.canEdit && (
+            <button className="btn" onClick={() => setSelected(r.id)}>
               Review descriptive correction
             </button>
-          ) : null
-        }
-      />
-      {(() => {
-        const r = rows.find((x) => x.id === openRow);
-        return r ? (
-          <Drawer title={r.label || r.id} onClose={() => setOpenRow(null)}>
-            <article className="ix-item" key={r.id}>
-              <strong>{r.label || r.id}</strong>
-              <p>
-                Record {r.id} · correction version {r.version}
-              </p>
-              {!r.canEdit && (
-                <p>{reasons[r.blockedReason ?? ''] ?? 'Correction is blocked by current server authority or record state.'}</p>
-              )}
-              <CleanupPreview row={r} />
-              {!selected && r.canEdit && (
-                <button
-                  className="btn"
-                  onClick={() => {
-                    setOpenRow(null);
-                    setSelected(r.id);
-                  }}
-                >
-                  Review descriptive correction
-                </button>
-              )}
-            </article>
-          </Drawer>
-        ) : null;
-      })()}
+          )}
+        </article>
+      ))}
       {selected && row?.canEdit && data.configuration === 'ready' ? (
         <CorrectionEditor key={`${owner}:${kind}:${row.id}`} board={data} row={row} onClose={close} />
       ) : (
@@ -156,7 +105,7 @@ export function CorrectionRecovery({ owner, refreshToken, reload }: { owner: str
   const s = session.snapshot();
   if (s.phase === 'editing' && !s.message) return null;
   return (
-    <section className="ix-callout" aria-label="Pending record recovery">
+    <section className="card" aria-label="Pending record recovery">
       <p role="status">{s.message}</p>
       {s.pending && <p>Pending request {s.pending.requestId}. No descriptive payload is stored in this recovery marker.</p>}
       {s.phase === 'uncertain' && (
@@ -246,7 +195,7 @@ export function CorrectionEditor({
     }
   }
   return (
-    <section className="ix-callout" aria-label="Audited descriptive correction">
+    <section className="card" aria-label="Audited descriptive correction">
       <h4>Correct {row.label || row.id}</h4>
       <p>
         Exact record {row.id} · version {row.version}. This does not alter identity, company, access, payments or prove external work.
@@ -280,7 +229,7 @@ export function CorrectionEditor({
         </>
       ) : (
         <form onSubmit={submit}>
-          <fieldset disabled={blocked} className="ix-form">
+          <fieldset disabled={blocked} style={{ border: 0, padding: 0 }}>
             {correctionFields[row.kind].map((key) =>
               row.editableFields.includes(key) ? (
                 <label className="field" key={key}>
@@ -315,7 +264,7 @@ export function CorrectionEditor({
                 }}
               />
             </label>
-            <label className="ix-check">
+            <label className="field">
               <input type="checkbox" required checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />I reviewed these exact
               descriptive changes, including any values intentionally cleared as unknown.
             </label>
@@ -346,7 +295,7 @@ const cleanupReasonLabels: Record<string, string> = {
 };
 export function CleanupPreview({ row }: { row: CorrectionRow }) {
   return (
-    <details className="ix-item ix-details">
+    <details className="card">
       <summary>Data cleanup preview, read-only</summary>
       <p>
         Provenance: UNKNOWN.{' '}

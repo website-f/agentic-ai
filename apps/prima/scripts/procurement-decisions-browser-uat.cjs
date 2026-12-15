@@ -140,16 +140,9 @@ const PNG = Buffer.from(
         .click()
         .catch(() => {});
       await p.waitForTimeout(600);
-      // P177b: a ? opens one explanation card at a time (it closes when another opens), so read each in turn.
-      let helpText = await p.locator('body').innerText();
       for (const q of await p.locator('.help-q').all())
-        if (await q.isVisible()) {
-          await q.click().catch(() => {});
-          await p.waitForTimeout(150);
-          helpText += await p.locator('body').innerText();
-          await p.keyboard.press('Escape');
-        }
-      step('suppliers say one group list', helpText.includes('New suppliers go on one group list'));
+        if ((await q.getAttribute('aria-expanded')) === 'false') await q.click().catch(() => {});
+      step('suppliers say one group list', (await p.locator('body').innerText()).includes('New suppliers go on one group list'));
       // D4: the Inventory Manager links a store item to a serial item type.
       await first('u-proc-manager');
       await nav(['Procurement']);

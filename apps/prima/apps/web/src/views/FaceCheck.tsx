@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
-import { CameraIcon, CameraRotateIcon, XIcon } from '@phosphor-icons/react';
-import { averageDescriptor, FACE_DESCRIPTOR_LEN, faceGuide } from '@prima/core';
-import { PermissionHelp } from './PermissionHelp';
-import { useBackClose } from '../back-close';
-import { CAMERA_PROBLEM_TEXT, cameraProblem, type CameraProblem } from './checkin-permissions';
-import { cameraDevice, fitSize, listCameras, openCamera, previewFit, stopStream, toScreen, whenIdle, type Fit } from './camera-stream';
-import '../styles/camera.css';
-import '../styles/checkin.css';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import {
+  averageDescriptor,
+  FACE_DESCRIPTOR_LEN,
+  FACE_PHONE_TURN_MARGIN,
+  FACE_TURN_CENTRE_MAX,
+  faceGuide,
+  faceStepMet,
+  turnOf,
+} from '@prima/core';
+import type { FaceGuideState, FaceStep } from '@prima/core';
 
 declare const __DEMO__: boolean;
 
@@ -15,137 +17,73 @@ declare const __DEMO__: boolean;
  * Face recognition on the phone (Fauzan, 2 Nov 2026: the free engine on the phone). The phone finds the face, makes
  * its descriptor (128 numbers) and sends it with the photo; the server compares it with the face HR approved. The
  * engine files are served by Prima itself (/face-models), never from another site.
+ *
+ * Faster and steadier (9 Dec 2026, "much better and faster detecting faces"):
+ * - The engine runs on WebAssembly, not the phone's graphics chip: no seconds of warm-up on the first check, and the
+ *   same numbers on every phone as on the server's engine. It falls back to graphics where WebAssembly is missing.
+ * - The small face finder (about 270 KB) loads and warms up as soon as the camera opens; the 6 MB recogniser only
+ *   when the phone engine needs it.
+ * - A live guide looks for the face a few times a second and says what to fix; pictures are taken only once the face
+ *   is clear (and, in a challenge, once the turn is made), so fewer checks fail and nobody presses twice.
  */
 type FaceApi = typeof import('@vladmandic/face-api');
-/** Under the site's base path (the Agentic Office serves Prima at /prima/); the build copies the files (vite.config.ts). */
 const MODELS = `${import.meta.env.BASE_URL}face-models`;
+let finder: Promise<FaceApi> | null = null;
+let recogniser: Promise<FaceApi> | null = null;
 
-/**
- * The engine, in two parts (upstream 9 Dec 2026, "much better and faster detecting faces"): the small face finder
- * (about 270 KB) loads and warms up first, so the live guide starts at once; the 6 MB recogniser follows for the face's
- * numbers. It runs on WebAssembly (no seconds of graphics warm-up, the same numbers as the server's engine), else WebGL,
- * else the plain CPU.
- *
- * P184 (Fitri, 9 Dec 2026: "the face check is loading unlimitedly" at clock-in) is kept: a time limit on every step, a
- * failed load is forgotten so the next try starts afresh, and a warm-up that finds a broken backend moves to the next.
- */
-const FINDER_LIMIT_MS = 30_000;
-const ENGINE_LIMIT_MS = 45_000;
-/** A clock photo goes on without the engine after this long (the manager or HR checks the photo). */
-const PATIENCE_MS = 10_000;
-/** One look at the face (the photo's check); a phone that takes longer has a stuck engine. */
-const DETECT_LIMIT_MS = 15_000;
-let finding: Promise<FaceApi> | null = null;
-let recognising: Promise<FaceApi> | null = null;
-
-function withLimit<T>(p: PromiseLike<T>, ms: number, why: string): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const t = window.setTimeout(() => reject(new Error(why)), ms);
-    Promise.resolve(p).then(
-      (v) => (window.clearTimeout(t), resolve(v)),
-      (e) => (window.clearTimeout(t), reject(e)),
-    );
-  });
-}
-
-/** tfjs inside face-api (its bundle has these; its type file does not list them). */
-type Tf = { getBackend(): string; setBackend(name: string): Promise<boolean>; ready(): Promise<void>; setWasmPaths?(p: string): void };
-const tfOf = (f: FaceApi): Tf => f.tf as unknown as Tf;
-
-/** The plain CPU backend: slower, but it works on every phone. */
-async function toCpu(faceapi: FaceApi): Promise<void> {
-  if (tfOf(faceapi).getBackend() === 'cpu') return;
-  await tfOf(faceapi).setBackend('cpu');
-  await tfOf(faceapi).ready();
-}
-
-/** WebAssembly (its files sit next to the face models), else WebGL, else the CPU; each try has a time limit. */
-async function pickBackend(faceapi: FaceApi): Promise<void> {
-  const tf = tfOf(faceapi);
-  for (const name of ['wasm', 'webgl']) {
+/** The face finder and its 68 points, warmed up once. */
+async function findEngine(): Promise<FaceApi> {
+  if (__DEMO__) throw new Error('The test version has no face engine.');
+  finder ??= (async () => {
+    const faceapi = await import('@vladmandic/face-api');
+    const tf = faceapi.tf as unknown as { setWasmPaths?(p: string): void; setBackend(b: string): Promise<boolean>; ready(): Promise<void> };
     try {
-      if (name === 'wasm') tf.setWasmPaths?.(`${MODELS}/`);
-      if (await withLimit(tf.setBackend(name), 10_000, name)) {
-        await withLimit(tf.ready(), 10_000, name);
-        return;
-      }
+      tf.setWasmPaths?.(`${MODELS}/`);
+      if (!(await tf.setBackend('wasm'))) await tf.setBackend('webgl');
     } catch {
-      /* the next one */
+      await tf.setBackend('webgl').catch(() => false);
     }
-  }
-  await toCpu(faceapi);
+    await tf.ready();
+    await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS), faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS)]);
+    const warm = document.createElement('canvas');
+    warm.width = warm.height = 96;
+    await faceapi.detectAllFaces(warm, new faceapi.TinyFaceDetectorOptions({ inputSize: 224 })).withFaceLandmarks(true);
+    return faceapi;
+  })();
+  finder.catch(() => (finder = null));
+  return finder;
 }
 
-/** A first look at a blank picture: the backend gets ready now, not while the person waits; a broken one shows here. */
-async function warmUp(faceapi: FaceApi): Promise<void> {
-  const c = document.createElement('canvas');
-  c.width = 160;
-  c.height = 160;
-  const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 160, scoreThreshold: 0.5 });
-  try {
-    await withLimit(faceapi.detectSingleFace(c, opts).withFaceLandmarks(true).run(), 12_000, 'warm-up');
-  } catch {
-    await toCpu(faceapi);
-    await withLimit(faceapi.detectSingleFace(c, opts).withFaceLandmarks(true).run(), 12_000, 'The face check does not run on this phone.');
-  }
-}
-
-/** Once at a time, with a limit; a failed or slow load is forgotten so the next camera (or Try again) loads it afresh. */
-function once(get: () => Promise<FaceApi> | null, set: (p: Promise<FaceApi> | null) => void, load: () => Promise<FaceApi>, ms: number, why: string) {
-  const had = get();
-  if (had) return had;
-  const p = withLimit(load(), ms, why);
-  set(p);
-  p.catch(() => {
-    if (get() === p) set(null);
+/** The finder plus the recogniser (128 numbers), for the phone engine only. */
+async function engine(): Promise<FaceApi> {
+  recogniser ??= findEngine().then(async (faceapi) => {
+    await faceapi.nets.faceRecognitionNet.loadFromUri(MODELS);
+    const warm = document.createElement('canvas');
+    warm.width = warm.height = 150;
+    await faceapi.computeFaceDescriptor(warm);
+    return faceapi;
   });
-  return p;
+  recogniser.catch(() => (recogniser = null));
+  return recogniser;
 }
 
-/** The face finder and its 68 points, warmed up: enough for the live guide. */
-function findEngine(): Promise<FaceApi> {
-  if (__DEMO__) return Promise.reject(new Error('The test version has no face engine.'));
-  return once(
-    () => finding,
-    (p) => (finding = p),
-    async () => {
-      const faceapi = await import('@vladmandic/face-api');
-      await pickBackend(faceapi);
-      await Promise.all([faceapi.nets.tinyFaceDetector.loadFromUri(MODELS), faceapi.nets.faceLandmark68TinyNet.loadFromUri(MODELS)]);
-      await warmUp(faceapi);
-      return faceapi;
-    },
-    FINDER_LIMIT_MS,
-    'The face check took too long to load.',
-  );
+/** What the live guide saw last. */
+interface Seen {
+  state: FaceGuideState;
+  turn: number;
+  points: { x: number; y: number }[];
 }
 
-/** The finder plus the recogniser (the face's 128 numbers). */
-function engine(): Promise<FaceApi> {
-  if (__DEMO__) return Promise.reject(new Error('The test version has no face engine.'));
-  return once(
-    () => recognising,
-    (p) => (recognising = p),
-    async () => {
-      const faceapi = await findEngine();
-      await faceapi.nets.faceRecognitionNet.loadFromUri(MODELS);
-      const warm = document.createElement('canvas');
-      warm.width = warm.height = 150;
-      await faceapi.computeFaceDescriptor(warm);
-      return faceapi;
-    },
-    ENGINE_LIMIT_MS,
-    'The face check took too long to load.',
-  );
-}
+const GUIDE_TEXT: Record<FaceGuideState | 'loading', { bm: string; en: string }> = {
+  loading: { bm: 'Menyediakan kamera…', en: 'Getting the camera ready…' },
+  none: { bm: 'Muka tidak kelihatan. Pandang kamera.', en: 'No face seen. Look at the camera.' },
+  many: { bm: 'Seorang sahaja dalam gambar.', en: 'Only one person in the picture.' },
+  far: { bm: 'Dekatkan telefon ke muka.', en: 'Bring the phone closer.' },
+  dark: { bm: 'Terlalu gelap. Cari tempat lebih terang.', en: 'Too dark. Find more light.' },
+  ok: { bm: 'Muka jelas ✓', en: 'Face clear ✓' },
+};
 
-/** P184: start loading the face engine early (the check-in's location step), so the camera is ready when it opens. */
-export function warmFaceEngine(): void {
-  if (__DEMO__) return;
-  void engine().catch(() => undefined);
-}
-
-/** Mean light (0 to 255) inside the face box, read from a small copy of the frame (upstream 9 Dec 2026). */
+/** Mean light (0 to 255) inside the face box, read from a small copy of the frame. */
 function lightIn(v: HTMLVideoElement, box: { x: number; y: number; width: number; height: number }, probe: HTMLCanvasElement): number {
   const w = (probe.width = 80);
   const h = (probe.height = 60);
@@ -164,13 +102,93 @@ function lightIn(v: HTMLVideoElement, box: { x: number; y: number; width: number
   return n / (d.length / 4);
 }
 
+/**
+ * The live guide: looks for the face about five times a second while the camera is open and the engine loaded.
+ * `wait` resolves with the first sighting that passes a test (or null after the time limit).
+ */
+function useFaceGuide(video: RefObject<HTMLVideoElement>, on: boolean) {
+  const [state, setState] = useState<FaceGuideState | 'loading' | null>(on && !__DEMO__ ? 'loading' : null);
+  const seen = useRef<Seen | null>(null);
+  const paused = useRef(false);
+
+  useEffect(() => {
+    if (!on || __DEMO__) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const probe = document.createElement('canvas');
+    findEngine()
+      .then((faceapi) => {
+        const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
+        const tick = async () => {
+          if (stop) return;
+          const v = video.current;
+          if (v && v.videoWidth && !paused.current) {
+            const all = await faceapi.detectAllFaces(v, opts).withFaceLandmarks(true);
+            const one = all.length === 1 ? all[0] : null;
+            const box = one?.detection.box;
+            const next: Seen = {
+              state: faceGuide({
+                faces: all.length,
+                widthShare: box ? box.width / v.videoWidth : 0,
+                light: box ? lightIn(v, box, probe) : 255,
+              }),
+              turn: one ? turnOf(one.landmarks.positions) : 0,
+              points: one ? one.landmarks.positions.map((p) => ({ x: p.x, y: p.y })) : [],
+            };
+            seen.current = next;
+            if (!stop) setState(next.state);
+          }
+          timer = setTimeout(() => void tick().catch(() => undefined), 180);
+        };
+        void tick();
+      })
+      .catch(() => !stop && setState(null));
+    return () => {
+      stop = true;
+      clearTimeout(timer);
+    };
+  }, [on]);
+
+  const wait = useCallback(
+    (test: (s: Seen) => boolean, ms: number, times = 1): Promise<Seen | null> =>
+      new Promise((done) => {
+        const until = Date.now() + ms;
+        let last: Seen | null = null;
+        let run = 0;
+        const look = () => {
+          const s = seen.current;
+          if (s && s !== last) {
+            last = s;
+            run = test(s) ? run + 1 : 0;
+            if (run >= times) return done(s);
+          }
+          if (Date.now() > until) return done(null);
+          setTimeout(look, 60);
+        };
+        look();
+      }),
+    [],
+  );
+
+  /** null when the guide is off or could not load: the screen then works as before. */
+  return { state, wait, paused, live: state !== null && state !== 'loading' };
+}
+
+function GuideLine({ state }: { state: FaceGuideState | 'loading' | null }) {
+  if (!state) return null;
+  const t = GUIDE_TEXT[state];
+  return (
+    <div className="small" data-tone={state === 'ok' ? 'ok' : 'warn'} aria-live="polite" data-face-guide={state}>
+      <strong>{t.bm}</strong> · {t.en}
+    </div>
+  );
+}
+
 export interface FaceResult {
   photo: string;
   descriptor: number[];
   /** Basic movement check: the face moved a little between two frames, so it is less likely a still photo. */
   live: boolean;
-  /** P184: false when the phone's face check could not run and the photo went on alone (the manager or HR checks it). */
-  checked?: boolean;
 }
 
 /** The test version stands in for the engine: the same face every time. */
@@ -178,14 +196,9 @@ function testDescriptor(): number[] {
   return Array.from({ length: FACE_DESCRIPTOR_LEN }, (_, i) => Math.round(Math.sin(i + 1) * 1000) / 10000);
 }
 
-/**
- * The photo: the whole camera frame, as the camera took it (not mirrored). P150: a laptop's wide frame is kept wide
- * (854x480 at most), so the face is as large in the photo as before and nothing is cut off; a phone's 480x640 is as before.
- */
-const SNAP_LONG = 854;
-const SNAP_SHORT = 480;
 function snapshot(v: HTMLVideoElement): string {
-  const { w, h } = v.videoWidth && v.videoHeight ? fitSize(v.videoWidth, v.videoHeight, SNAP_LONG, SNAP_SHORT) : { w: 640, h: 480 };
+  const w = Math.min(640, v.videoWidth || 640);
+  const h = v.videoWidth ? Math.round((v.videoHeight * w) / v.videoWidth) : 480;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -203,552 +216,153 @@ function snapshot(v: HTMLVideoElement): string {
   return c.toDataURL('image/jpeg', 0.8);
 }
 
+/** Opens the front camera into the video element; returns an error to show, if any. */
+function useFrontCamera(video: RefObject<HTMLVideoElement>, quietInDemo: boolean): [string | null, (e: string | null) => void] {
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let s: MediaStream | null = null;
+    let live = true;
+    if (!navigator.mediaDevices?.getUserMedia) {
+      if (!(quietInDemo && __DEMO__)) setErr('This browser cannot open the camera.');
+      return;
+    }
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 } }, audio: false })
+      .then((m) => {
+        if (!live) return m.getTracks().forEach((t) => t.stop());
+        s = m;
+        if (video.current) {
+          video.current.srcObject = m;
+          void video.current.play().catch(() => undefined);
+        }
+      })
+      .catch(() => !(quietInDemo && __DEMO__) && setErr('The camera is blocked. Allow the camera for this app in the phone settings.'));
+    return () => {
+      live = false;
+      s?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
+  return [err, setErr];
+}
+
+const GUIDE_WAIT_MS = 10000;
+const notClear = (s: FaceGuideState | 'loading' | null) =>
+  s && s !== 'ok' && s !== 'loading'
+    ? `${GUIDE_TEXT[s].en} Then try again.`
+    : 'No clear face. Face the camera in good light and try again.';
+
 /**
- * The button that opens the camera. The camera itself is a full-screen view (P78): the front camera fills the screen,
- * an oval shows where the face goes, and live words say what to do. The photo and the face descriptor it makes are the
- * same as before; only the way it looks changed.
+ * Front camera, one button: takes the photo and, with the phone engine, makes the face descriptor on the phone.
+ * With `auto`, the check starts by itself the first time the face is clear (a face check, never a registration).
  */
 export function FaceCapture({
   label,
   busy,
   onCapture,
-  title,
   photoOnly = false,
-  allowPhotoOnly = false,
-  autoOpen = false,
   auto = false,
 }: {
   label: string;
   busy?: boolean;
   onCapture: (r: FaceResult) => void;
-  /** The heading on the camera screen; the button's label when not given. */
-  title?: string;
-  /** Prima's own engine reads the photo on the server (FACE_ENGINE=server): take the photo only, load no phone engine. */
+  /** Prima's own engine reads the photo on the server (FACE_ENGINE=server): take the photo only, load no recogniser. */
   photoOnly?: boolean;
-  /**
-   * P184: a clock photo may go on without the phone's face check when the engine is slow or cannot run (the server keeps
-   * the face check open for the manager or HR). Never for a face registration, which needs the face's numbers.
-   */
-  allowPhotoOnly?: boolean;
-  /** P184: open the camera at once (the check-in's face step), instead of waiting for a tap. */
-  autoOpen?: boolean;
-  /** Upstream (9 Dec 2026): a face check starts by itself. Here the camera opens at once and takes the photo once the face is in place. */
   auto?: boolean;
 }) {
-  const [open, setOpen] = useState(autoOpen || auto);
-  // P90: the face engine loads while the button waits, so the camera screen is ready as soon as it opens.
-  useEffect(() => (__DEMO__ || photoOnly ? undefined : whenIdle(() => void engine().catch(() => undefined), 2500)), [photoOnly]);
-  return (
-    <div className="cam-launch-wrap">
-      <button type="button" className="btn btn-primary cam-launch" disabled={busy} onClick={() => setOpen(true)}>
-        <CameraIcon size={18} aria-hidden="true" />
-        {busy ? 'Sending…' : label}
-      </button>
-      {__DEMO__ && <div className="muted small">Test version: the face check always matches.</div>}
-      {open && (
-        <FaceCamera
-          title={title ?? label}
-          photoOnly={photoOnly}
-          allowPhotoOnly={allowPhotoOnly}
-          onClose={() => setOpen(false)}
-          onCapture={(r) => {
-            setOpen(false);
-            onCapture(r);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-/** A landscape frame (a laptop webcam). */
-const wide = (v: HTMLVideoElement) => v.videoWidth > v.videoHeight * 1.2;
-
-type Tone = 'idle' | 'adjust' | 'ok';
-interface Status {
-  text: string;
-  sub?: string;
-  tone: Tone;
-}
-
-const READY: Status = { text: 'Face found', sub: 'Tap the button to take the photo', tone: 'ok' };
-const MANY: Status = { text: 'Only one person in the picture', sub: 'Make sure nobody else is in view', tone: 'adjust' };
-const DARK: Status = { text: 'Too dark', sub: 'Find more light on your face', tone: 'adjust' };
-
-/**
- * Where the face sits against the oval. On a phone the video fills the screen (object-fit: cover); on a computer the
- * whole frame is shown (contain, P150). The engine's box is scaled the same way and, for the front camera, mirrored
- * before it is compared with the oval on screen.
- */
-function judge(
-  box: { x: number; y: number; width: number; height: number } | null,
-  v: HTMLVideoElement,
-  oval: DOMRect,
-  mirrored: boolean,
-  fit: Fit,
-): Status {
-  if (!box) return { text: 'Show your face', sub: 'Look at the screen in good light', tone: 'adjust' };
-  const s = toScreen(box, v.getBoundingClientRect(), v.videoWidth, v.videoHeight, fit, mirrored);
-  const w = s.width;
-  const cx = s.x + w / 2;
-  const cy = s.y + s.height / 2;
-  const ox = oval.left + oval.width / 2;
-  const oy = oval.top + oval.height / 2;
-  const size = w / oval.width;
-  if (size < 0.45) return { text: 'Move closer', sub: 'Fill the oval with your face', tone: 'adjust' };
-  if (size > 1.05) return { text: 'Move back a little', sub: 'Keep your whole face inside the oval', tone: 'adjust' };
-  if (Math.abs(cx - ox) > oval.width * 0.2 || Math.abs(cy - oy) > oval.height * 0.2)
-    return { text: 'Centre your face', sub: 'Line your face up with the oval', tone: 'adjust' };
-  return { text: 'Hold still', sub: 'Checking the light and position', tone: 'idle' };
-}
-
-function FaceCamera({
-  title,
-  photoOnly: serverOnly,
-  allowPhotoOnly,
-  onClose,
-  onCapture,
-}: {
-  title: string;
-  photoOnly: boolean;
-  allowPhotoOnly: boolean;
-  onClose: () => void;
-  onCapture: (r: FaceResult) => void;
-}) {
-  // P184: the engine is slow (past PATIENCE_MS) or could not run here; a clock photo then goes on without it.
-  const [slow, setSlow] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const [engineTry, setEngineTry] = useState(0);
-  const misses = useRef(0);
   const video = useRef<HTMLVideoElement>(null);
-  const oval = useRef<HTMLDivElement>(null);
-  const shutter = useRef<HTMLButtonElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
-  const stream = useRef<MediaStream | null>(null);
-  const alive = useRef(true);
-  const working = useRef(false);
-  const reviewing = useRef(false);
-  const steady = useRef(0);
-  const [ready, setReady] = useState(false);
-  const [blocked, setBlocked] = useState<string | null>(null);
-  // P81: why the camera did not open (NotAllowedError, NotFoundError ...), to show the right help.
-  const [problem, setProblem] = useState<CameraProblem | null>(null);
-  const [engineOk, setEngineOk] = useState(__DEMO__ || serverOnly);
-  // The small face finder is ready: the live guide runs while the recogniser is still loading.
-  const [finderOk, setFinderOk] = useState(__DEMO__ || serverOnly);
-  // The photo alone: the server's engine reads it, or (P184) a clock photo whose phone check is slow or cannot run.
-  const photoOnly = serverOnly || (allowPhotoOnly && !engineOk && (failed || (slow && !finderOk)));
-  const [busy, setBusy] = useState(false);
-  const [mirrored, setMirrored] = useState(true);
-  // P150: a computer shows the webcam's whole wide frame; a phone fills the screen as before.
-  const fit = useMemo(() => previewFit(cameraDevice()), []);
-  const [cameras, setCameras] = useState<MediaDeviceInfo[]>([]);
-  const [deviceId, setDeviceId] = useState<string | null>(null);
-  const [status, setStatus] = useState<Status>({ text: 'Opening the camera', tone: 'idle' });
-  // P90: a countdown once the face is in place, a flash when the photo is taken, and the photo shown to keep or retake.
-  const [count, setCount] = useState<number | null>(null);
-  const [flash, setFlash] = useState(0);
-  const [review, setReview] = useState<FaceResult | null>(null);
-  const close = useRef(onClose);
-  close.current = onClose;
-  // P96: the phone's Back closes the camera.
-  useBackClose(true, () => close.current());
+  const [err, setErr] = useFrontCamera(video, true);
+  const [working, setWorking] = useState(false);
+  const guide = useFaceGuide(video, !__DEMO__);
+  const autoDone = useRef(false);
 
-  const stop = () => {
-    stopStream(stream.current);
-    stream.current = null;
-  };
-
-  /** Front camera first (facingMode 'user'); a chosen camera after the switch button. */
-  const start = useCallback(async (id: string | null) => {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      if (__DEMO__) setReady(true);
-      else {
-        // No camera API at all: an insecure address (http) or an old browser.
-        const p: CameraProblem = window.isSecureContext === false ? 'insecure' : 'unsupported';
-        setProblem(p);
-        setBlocked(CAMERA_PROBLEM_TEXT[p]);
-      }
-      return;
-    }
-    stop();
-    setReady(false);
-    try {
-      const m = await openCamera('user', id);
-      // Closed while the camera was opening: let it go at once.
-      if (!alive.current) return m.getTracks().forEach((t) => t.stop());
-      stream.current = m;
-      const settings = m.getVideoTracks()[0]?.getSettings() ?? {};
-      // Mirror the front camera, as a phone does; a desktop webcam says nothing and is a front camera too.
-      setMirrored(settings.facingMode !== 'environment');
-      setDeviceId(settings.deviceId ?? id);
-      if (video.current) {
-        video.current.srcObject = m;
-        await video.current.play().catch(() => undefined);
-      }
-      setReady(true);
-      setBlocked(null);
-      setProblem(null);
-      setCameras(await listCameras());
-    } catch (e) {
-      if (__DEMO__) setReady(true);
-      else {
-        const p = cameraProblem(e);
-        setProblem(p);
-        setBlocked(CAMERA_PROBLEM_TEXT[p]);
-      }
-    }
+  useEffect(() => {
+    if (!__DEMO__ && !photoOnly) void engine().catch(() => setErr('The face engine did not load. Check the connection and try again.'));
   }, []);
 
-  // Open the camera once; stop the camera when the screen closes.
-  useEffect(() => {
-    alive.current = true;
-    void start(null);
-    return () => {
-      alive.current = false;
-      stop();
-    };
-  }, [start]);
-
-  // Load the engine (again after Try again). P184: never waits without end: a clock photo goes on without it after
-  // PATIENCE_MS or when it fails; anything else (a face registration) says it failed and offers Try again.
-  useEffect(() => {
-    if (__DEMO__ || serverOnly) return;
-    let live = true;
-    setFailed(false);
-    setSlow(false);
-    const patience = window.setTimeout(() => live && setSlow(true), PATIENCE_MS);
-    findEngine().then(
-      () => live && setFinderOk(true),
-      () => undefined,
-    );
-    engine().then(
-      () => live && setEngineOk(true),
-      () => {
-        if (!live) return;
-        setFailed(true);
-        if (!allowPhotoOnly) setBlocked('The face check did not load on this phone. Check the connection and tap Try again.');
-      },
-    );
-    return () => {
-      live = false;
-      window.clearTimeout(patience);
-    };
-  }, [engineTry, serverOnly, allowPhotoOnly]);
-
-  // A full-screen view: no page scroll behind it, Escape closes it, and focus starts on the shutter.
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const focusFrom = document.activeElement as HTMLElement | null;
-    dialog.current?.focus();
-    // Escape closes the camera only, not a drawer it was opened from (the drawer skips a handled Escape).
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      close.current();
-    };
-    window.addEventListener('keydown', key, true);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', key, true);
-      focusFrom?.focus?.();
-    };
-  }, []);
-
-  // Live guidance: a light face search a few times a second, paused while the photo is being checked.
-  useEffect(() => {
-    if (!ready) return;
-    if (__DEMO__ || photoOnly) {
-      setStatus(
-        serverOnly || __DEMO__
-          ? { text: 'Centre your face', sub: 'Then tap the button', tone: 'idle' }
-          : { text: 'Centre your face, then tap the button', sub: 'The face check is slow on this phone, so your manager or HR checks the photo.', tone: 'idle' },
-      );
-      return;
-    }
-    if (!finderOk) {
-      setStatus({ text: 'Getting ready', sub: 'Loading the face check (the first time on a phone takes a little longer)', tone: 'idle' });
-      return;
-    }
-    setStatus({ text: 'Show your face', sub: 'Look at the screen in good light', tone: 'adjust' });
-    let off = false;
-    let timer = 0;
-    // P184: looks that keep failing (a phone's WebGL breaking mid-way) move the engine to the CPU, then give up on it.
-    let errors = 0;
-    const probe = document.createElement('canvas');
-    const tick = async () => {
-      if (off) return;
-      const v = video.current;
-      const o = oval.current;
-      if (v && o && v.readyState >= 2 && !working.current && !reviewing.current) {
-        try {
-          const faceapi = await findEngine();
-          // P150: a wide laptop frame is squeezed into the engine's square; a larger square keeps the face as large.
-          const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: fit === 'contain' && wide(v) ? 320 : 224, scoreThreshold: 0.5 });
-          const all = await withLimit(faceapi.detectAllFaces(v, opts).run(), DETECT_LIMIT_MS, 'slow');
-          errors = 0;
-          if (!off && !working.current) {
-            // Upstream's guide (9 Dec 2026): one person only, and enough light on the face; then the oval's own checks.
-            const one = all.length === 1 ? all[0] : null;
-            const look = faceGuide({
-              faces: all.length,
-              widthShare: one ? one.box.width / (v.videoWidth || 1) : 0,
-              light: one ? lightIn(v, one.box, probe) : 255,
-            });
-            const s =
-              look === 'many'
-                ? MANY
-                : look === 'dark'
-                  ? DARK
-                  : judge(one?.box ?? (all[0]?.box ?? null), v, o.getBoundingClientRect(), mirrored, fit);
-            steady.current = s.tone === 'idle' ? steady.current + 1 : 0;
-            setStatus(steady.current >= 2 ? READY : s);
-          }
-        } catch {
-          // A missed frame is fine; the next one tries again. Many in a row: the CPU, then the photo alone.
-          errors += 1;
-          if (errors === 3) await findEngine().then(toCpu).catch(() => undefined);
-          if (errors >= 6 && !off) {
-            off = true;
-            if (allowPhotoOnly) {
-              setEngineOk(false);
-              setFinderOk(false);
-              setFailed(true);
-            } else setBlocked('The face check does not run on this phone. Tap Try again, or use another phone.');
-            return;
-          }
-        }
-      }
-      timer = window.setTimeout(() => void tick(), 300);
-    };
-    void tick();
-    return () => {
-      off = true;
-      window.clearTimeout(timer);
-    };
-  }, [ready, finderOk, photoOnly, serverOnly, allowPhotoOnly, mirrored, fit]);
-
-  // The capture: the photo, then up to three looks for the face's numbers (averaged) and the movement check.
   const take = async () => {
     const v = video.current!;
-    working.current = true;
-    setBusy(true);
-    setStatus({ text: 'Hold still', sub: 'Checking your face', tone: 'idle' });
-    setCount(null);
-    // P184: the photo alone, for the manager or HR to check (a clock photo whose phone check is slow or cannot run).
-    const alone = () => {
-      setFlash((n) => n + 1);
-      setReview({ photo: snapshot(v), descriptor: [], live: false, checked: false });
-    };
+    setErr(null);
+    setWorking(true);
     try {
-      if (__DEMO__ || photoOnly) {
-        setFlash((n) => n + 1);
-        return setReview({ photo: snapshot(v), descriptor: __DEMO__ ? testDescriptor() : [], live: __DEMO__, checked: __DEMO__ || serverOnly });
-      }
+      if (__DEMO__) return onCapture({ photo: snapshot(v), descriptor: testDescriptor(), live: true });
+      // A registration photo faces the camera; a check only needs a clear face.
+      const clear = await (guide.live
+        ? guide.wait(
+            (s) => s.state === 'ok' && (!photoOnly || Math.abs(s.turn) <= FACE_TURN_CENTRE_MAX - FACE_PHONE_TURN_MARGIN),
+            GUIDE_WAIT_MS,
+            2,
+          )
+        : Promise.resolve(null));
+      if (guide.live && !clear) throw new Error(notClear(guide.state));
+      if (photoOnly) return onCapture({ photo: snapshot(v), descriptor: [], live: false });
       const faceapi = await engine();
-      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: fit === 'contain' && wide(v) ? 416 : 320, scoreThreshold: 0.5 });
+      const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+      guide.paused.current = true;
       const photo = snapshot(v);
-      // Upstream (9 Dec 2026): up to three clear pictures about a quarter of a second apart; their numbers are averaged
-      // (steadier matching) and the first and last give the movement check.
       const found: { descriptor: number[]; points: { x: number; y: number }[] }[] = [];
+      // Up to three clear pictures about a quarter of a second apart: steadier numbers, and the movement check.
       for (let i = 0; i < 3; i++) {
         if (i) await new Promise((r) => setTimeout(r, 250));
-        const one = await withLimit(
-          faceapi.detectSingleFace(v, opts).withFaceLandmarks(true).withFaceDescriptor().run(),
-          DETECT_LIMIT_MS,
-          'The face check took too long on this phone.',
-        );
-        if (one) found.push({ descriptor: Array.from(one.descriptor), points: one.landmarks.positions.map((p) => ({ x: p.x, y: p.y })) });
+        const f = await faceapi.detectSingleFace(v, opts).withFaceLandmarks(true).withFaceDescriptor();
+        if (f) found.push({ descriptor: Array.from(f.descriptor), points: f.landmarks.positions.map((p) => ({ x: p.x, y: p.y })) });
       }
       if (!found.length) throw new Error('No face found. Face the camera in good light and try again.');
       const a = found[0].points;
       const b = found.length > 1 ? found[found.length - 1].points : [];
-      // P150: measured at the photo's size, so a laptop's larger frame needs no more movement than a phone's.
-      const per = fitSize(v.videoWidth || 640, v.videoHeight || 480, SNAP_LONG, SNAP_SHORT).scale;
-      const moved = b.length === a.length ? (a.reduce((n, p, i) => n + Math.hypot(p.x - b[i].x, p.y - b[i].y), 0) / a.length) * per : 0;
-      misses.current = 0;
-      setStatus({ text: 'Face found', sub: 'Photo taken', tone: 'ok' });
-      setFlash((n) => n + 1);
-      setReview({ photo, descriptor: averageDescriptor(found.map((x) => x.descriptor)), live: moved > 0.8 && moved < 40, checked: true });
+      const moved = b.length === a.length ? a.reduce((n, p, i) => n + Math.hypot(p.x - b[i].x, p.y - b[i].y), 0) / a.length : 0;
+      onCapture({ photo, descriptor: averageDescriptor(found.map((f) => f.descriptor)), live: moved > 0.8 && moved < 40 });
     } catch (e) {
-      steady.current = 0;
-      misses.current += 1;
-      const noFace = e instanceof Error && e.message.startsWith('No face found');
-      // P184: a clock photo is never held up: the engine failing, or a second miss, keeps the photo for a person to check.
-      if (allowPhotoOnly && (!noFace || misses.current >= 2)) return alone();
-      setStatus({ text: 'Try again', sub: e instanceof Error ? e.message : String(e), tone: 'adjust' });
+      setErr(e instanceof Error ? e.message : String(e));
     } finally {
-      working.current = false;
-      setBusy(false);
+      guide.paused.current = false;
+      setWorking(false);
     }
   };
 
-  const flip = () => {
-    if (cameras.length < 2) return;
-    const at = cameras.findIndex((c) => c.deviceId === deviceId);
-    const next = cameras[(at + 1) % cameras.length];
-    steady.current = 0;
-    void start(next.deviceId || null);
-  };
-
-  // P90: while the photo is shown for review, the face search rests.
   useEffect(() => {
-    reviewing.current = !!review;
-  }, [review]);
-  // Face in place and steady: count 3, 2, 1 and take the photo (the button still takes it at once).
-  const auto = status === READY && !review && !busy && !blocked;
-  useEffect(() => {
-    if (!auto) return setCount(null);
-    let n = 3;
-    setCount(n);
-    const t = window.setInterval(() => {
-      n -= 1;
-      if (n > 0) return setCount(n);
-      window.clearInterval(t);
-      setCount(null);
+    if (auto && !autoDone.current && !busy && !working && guide.state === 'ok') {
+      autoDone.current = true;
       void take();
-    }, 700);
-    return () => window.clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auto]);
-  const retake = () => {
-    steady.current = 0;
-    setReview(null);
-    setStatus({
-      text: 'Centre your face',
-      sub: __DEMO__ || photoOnly ? 'Then tap the button' : 'Look at the screen in good light',
-      tone: 'idle',
-    });
-  };
-  const waiting = !blocked && !review && (!ready || (!__DEMO__ && !photoOnly && !finderOk));
+    }
+  }, [auto, busy, working, guide.state]);
 
-  return createPortal(
-    <div
-      ref={dialog}
-      className="cam"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      data-tone={review ? 'ok' : status.tone}
-      tabIndex={-1}
-    >
-      <video ref={video} className="cam-video" data-mirror={mirrored ? 'yes' : undefined} data-fit={fit} playsInline muted autoPlay />
-      {review && <img className="cam-review" data-fit={fit} src={review.photo} alt="The photo you took" />}
-      <div className="cam-frame" aria-hidden="true">
-        <div ref={oval} className="cam-oval">
-          {waiting && <span className="cam-spinner" />}
-          {count !== null && (
-            <span key={count} className="cam-count">
-              {count}
-            </span>
-          )}
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+      <video
+        ref={video}
+        playsInline
+        muted
+        style={{ width: '100%', maxWidth: 320, borderRadius: 8, background: '#222', transform: 'scaleX(-1)' }}
+      />
+      {__DEMO__ && <div className="muted small">Test version: the face check always matches.</div>}
+      <GuideLine state={guide.state} />
+      {err && (
+        <div className="notice small" data-tone="warn">
+          {err}
         </div>
-      </div>
-      {flash > 0 && <div key={flash} className="cam-flash" aria-hidden="true" />}
-
-      <div className="cam-top">
-        <button type="button" className="cam-icon" onClick={onClose} aria-label="Close the camera">
-          <XIcon size={24} weight="bold" />
-        </button>
-        <span className="cam-title">{title}</span>
-        {cameras.length > 1 ? (
-          <button type="button" className="cam-icon" onClick={flip} disabled={busy} aria-label="Switch camera">
-            <CameraRotateIcon size={24} weight="bold" />
-          </button>
-        ) : (
-          <span className="cam-icon-gap" aria-hidden="true" />
-        )}
-      </div>
-
-      <div className="cam-status" role="status" aria-live="polite">
-        {blocked ? (
-          <>
-            <p className="cam-status-text">Camera not available</p>
-            <p className="cam-status-sub">{blocked}</p>
-          </>
-        ) : review ? (
-          <>
-            <p className="cam-status-text">Keep this photo?</p>
-            <p className="cam-status-sub">Use it, or take it again.</p>
-          </>
-        ) : (
-          <>
-            <p className="cam-status-text">{count !== null ? 'Hold still' : status.text}</p>
-            {(count !== null || status.sub) && (
-              <p className="cam-status-sub">{count !== null ? 'The photo is taken on its own' : status.sub}</p>
-            )}
-          </>
-        )}
-      </div>
-
-      <div className="cam-bottom">
-        {review ? (
-          <div className="cam-review-actions">
-            <button type="button" className="btn" onClick={retake}>
-              Retake
-            </button>
-            <button type="button" className="btn btn-primary" onClick={() => onCapture(review)}>
-              Use photo
-            </button>
-          </div>
-        ) : blocked ? (
-          <div className="cam-sheet">
-            {problem === 'denied' && (
-              <div className="cam-help">
-                <PermissionHelp kind="camera" compact />
-              </div>
-            )}
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => {
-                setBlocked(null);
-                // P184: a face check that did not load is loaded afresh (a failed load is forgotten).
-                if (failed) setEngineTry((n) => n + 1);
-                void start(deviceId);
-              }}
-            >
-              Try again
-            </button>
-            <button type="button" className="btn" onClick={onClose}>
-              Close
-            </button>
-          </div>
-        ) : (
-          <button
-            ref={shutter}
-            type="button"
-            className="cam-shutter"
-            data-ready={status === READY ? 'yes' : undefined}
-            disabled={busy || !ready || (!__DEMO__ && !photoOnly && !finderOk)}
-            onClick={() => void take()}
-            aria-label={busy ? 'Checking your face' : 'Take the photo'}
-          >
-            <span className="cam-shutter-dot" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-    </div>,
-    document.body,
+      )}
+      <button className="btn btn-primary" style={{ alignSelf: 'flex-start' }} disabled={busy || working} onClick={() => void take()}>
+        {working ? 'Checking your face…' : label}
+      </button>
+    </div>
   );
 }
 
-type Step = 'centre' | 'left' | 'right';
-const STEP_TEXT: Record<Step, { bm: string; en: string }> = {
+const STEP_TEXT: Record<FaceStep, { bm: string; en: string }> = {
   centre: { bm: 'Pandang terus ke kamera', en: 'Look straight at the camera' },
   left: { bm: 'Pusing kepala ke KIRI anda', en: 'Turn your head to YOUR LEFT' },
   right: { bm: 'Pusing kepala ke KANAN anda', en: 'Turn your head to YOUR RIGHT' },
 };
-/** Time to follow each step before the picture is taken. */
+/** Without the live guide (engine missing): time to follow each step before the picture is taken. */
 const STEP_MS = 1600;
+/** With the live guide: the picture is taken as soon as the step is made, or after this long (the server judges it). */
+const STEP_MAX_MS = 5000;
 
 /**
  * Face check with Prima's own engine (FACE_ENGINE=server, 5 Nov 2026). The server sends a random set of steps (look,
  * turn, look, turn); the phone shows each one, takes a picture and sends the pictures only. The server finds the faces,
- * checks the steps were followed and compares the face. The phone makes no face numbers and no score. The camera is the
- * same full-screen view as FaceCapture.
+ * checks the steps were followed and compares the face. The phone makes no face numbers and no score; its small face
+ * finder only decides when to take each picture (9 Dec 2026).
  */
 export function FaceChallengeCapture({
   label,
@@ -759,226 +373,81 @@ export function FaceChallengeCapture({
 }: {
   label: string;
   busy?: boolean;
-  start: () => Promise<{ token: string; steps: Step[] }>;
+  start: () => Promise<{ token: string; steps: FaceStep[] }>;
   onFrames: (r: { token: string; frames: string[] }) => void;
-  /** Upstream (9 Dec 2026): start by itself; here the camera opens at once and the steps begin once it shows the face. */
+  /** Start by itself the first time the face is clear. */
   auto?: boolean;
-}) {
-  const [open, setOpen] = useState(auto);
-  return (
-    <div className="cam-launch-wrap">
-      <button type="button" className="btn btn-primary cam-launch" disabled={busy} onClick={() => setOpen(true)}>
-        <CameraIcon size={18} aria-hidden="true" />
-        {busy ? 'Sending…' : label}
-      </button>
-      {open && (
-        <ChallengeCamera
-          title={label}
-          start={start}
-          auto={auto}
-          onClose={() => setOpen(false)}
-          onFrames={(r) => {
-            setOpen(false);
-            onFrames(r);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function ChallengeCamera({
-  title,
-  start,
-  auto = false,
-  onClose,
-  onFrames,
-}: {
-  title: string;
-  start: () => Promise<{ token: string; steps: Step[] }>;
-  auto?: boolean;
-  onClose: () => void;
-  onFrames: (r: { token: string; frames: string[] }) => void;
 }) {
   const video = useRef<HTMLVideoElement>(null);
-  const dialog = useRef<HTMLDivElement>(null);
-  const alive = useRef(true);
-  const [ready, setReady] = useState(false);
-  const [blocked, setBlocked] = useState<string | null>(null);
-  const [problem, setProblem] = useState<CameraProblem | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [step, setStep] = useState<{ n: number; of: number; kind: Step } | null>(null);
-  const [shots, setShots] = useState(0);
-  const fit = useMemo(() => previewFit(cameraDevice()), []);
-  const close = useRef(onClose);
-  close.current = onClose;
-  useBackClose(true, () => close.current());
-
-  // The front camera, opened once and stopped when the screen closes.
-  useEffect(() => {
-    let s: MediaStream | null = null;
-    alive.current = true;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      const p: CameraProblem = window.isSecureContext === false ? 'insecure' : 'unsupported';
-      setProblem(p);
-      setBlocked(CAMERA_PROBLEM_TEXT[p]);
-      return;
-    }
-    openCamera('user')
-      .then(async (m) => {
-        if (!alive.current) return m.getTracks().forEach((t) => t.stop());
-        s = m;
-        if (video.current) {
-          video.current.srcObject = m;
-          await video.current.play().catch(() => undefined);
-        }
-        setReady(true);
-      })
-      .catch((e) => {
-        const p = cameraProblem(e);
-        setProblem(p);
-        setBlocked(CAMERA_PROBLEM_TEXT[p]);
-      });
-    return () => {
-      alive.current = false;
-      s?.getTracks().forEach((t) => t.stop());
-    };
-  }, []);
-
-  // A full-screen view: no page scroll behind it, and Escape closes it.
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const focusFrom = document.activeElement as HTMLElement | null;
-    dialog.current?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      e.stopPropagation();
-      close.current();
-    };
-    window.addEventListener('keydown', key, true);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', key, true);
-      focusFrom?.focus?.();
-    };
-  }, []);
+  const [err, setErr] = useFrontCamera(video, false);
+  const [step, setStep] = useState<{ n: number; of: number; kind: FaceStep } | null>(null);
+  const guide = useFaceGuide(video, true);
+  const autoDone = useRef(false);
+  const running = useRef(false);
 
   const run = async () => {
+    if (running.current) return;
+    running.current = true;
     setErr(null);
     try {
+      if (guide.live && !(await guide.wait((s) => s.state === 'ok', GUIDE_WAIT_MS))) throw new Error(notClear(guide.state));
       const c = await start();
       const frames: string[] = [];
       for (let i = 0; i < c.steps.length; i++) {
-        if (!alive.current) return;
-        setStep({ n: i + 1, of: c.steps.length, kind: c.steps[i] });
-        await new Promise((r) => setTimeout(r, STEP_MS));
+        const kind = c.steps[i];
+        setStep({ n: i + 1, of: c.steps.length, kind });
+        if (guide.live) await guide.wait((s) => s.state === 'ok' && faceStepMet(kind, s.turn, FACE_PHONE_TURN_MARGIN), STEP_MAX_MS, 2);
+        else await new Promise((r) => setTimeout(r, STEP_MS));
         // The picture as the camera took it (the preview is mirrored, the picture is not).
         frames.push(snapshot(video.current!));
-        setShots((n) => n + 1);
       }
       setStep(null);
-      if (alive.current) onFrames({ token: c.token, frames });
+      onFrames({ token: c.token, frames });
     } catch (e) {
       setStep(null);
       setErr(e instanceof Error ? e.message : String(e));
+    } finally {
+      running.current = false;
     }
   };
 
-  // Upstream's auto start (9 Dec 2026): once the camera is showing, the steps begin by themselves, once.
-  const autoDone = useRef(false);
   useEffect(() => {
-    if (!auto || !ready || autoDone.current) return;
-    const t = window.setTimeout(() => {
+    if (auto && !autoDone.current && !busy && !step && guide.state === 'ok') {
       autoDone.current = true;
       void run();
-    }, 600);
-    return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auto, ready]);
+    }
+  }, [auto, busy, step, guide.state]);
 
-  return createPortal(
-    <div
-      ref={dialog}
-      className="cam"
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      data-tone={step ? 'ok' : err ? 'adjust' : 'idle'}
-      tabIndex={-1}
-    >
-      <video ref={video} className="cam-video" data-mirror="yes" data-fit={fit} playsInline muted autoPlay />
-      <div className="cam-frame" aria-hidden="true">
-        <div className="cam-oval">{!ready && !blocked && <span className="cam-spinner" />}</div>
-      </div>
-      {shots > 0 && <div key={shots} className="cam-flash" aria-hidden="true" />}
-
-      <div className="cam-top">
-        <button type="button" className="cam-icon" onClick={onClose} aria-label="Close the camera">
-          <XIcon size={24} weight="bold" />
-        </button>
-        <span className="cam-title">{title}</span>
-        <span className="cam-icon-gap" aria-hidden="true" />
-      </div>
-
-      <div className="cam-status" role="status" aria-live="assertive">
-        {blocked ? (
-          <>
-            <p className="cam-status-text">Camera not available</p>
-            <p className="cam-status-sub">{blocked}</p>
-          </>
-        ) : step ? (
-          <>
-            <p className="cam-status-text">{STEP_TEXT[step.kind].bm}</p>
-            <p className="cam-status-sub">
-              {STEP_TEXT[step.kind].en} · {step.n}/{step.of}
-            </p>
-            <div className="cam-steps" aria-hidden="true">
-              {Array.from({ length: step.of }, (_, i) => (
-                <span key={i} data-done={i < step.n - 1 ? 'yes' : undefined} />
-              ))}
-            </div>
-          </>
-        ) : err ? (
-          <>
-            <p className="cam-status-text">Try again</p>
-            <p className="cam-status-sub">{err}</p>
-          </>
-        ) : (
-          <>
-            <p className="cam-status-text">{ready ? 'Centre your face' : 'Opening the camera'}</p>
-            <p className="cam-status-sub">Tap the button, then follow each step on the screen</p>
-          </>
-        )}
-      </div>
-
-      <div className="cam-bottom">
-        {blocked ? (
-          <div className="cam-sheet">
-            {problem === 'denied' && (
-              <div className="cam-help">
-                <PermissionHelp kind="camera" compact />
-              </div>
-            )}
-            <button type="button" className="btn" onClick={onClose}>
-              Close
-            </button>
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+      <video
+        ref={video}
+        playsInline
+        muted
+        style={{ width: '100%', maxWidth: 320, borderRadius: 8, background: '#222', transform: 'scaleX(-1)' }}
+      />
+      {step && (
+        <div className="notice" data-tone="info" aria-live="assertive">
+          <div style={{ fontSize: 20, fontWeight: 700 }}>{STEP_TEXT[step.kind].bm}</div>
+          <div className="small">
+            {STEP_TEXT[step.kind].en} · {step.n}/{step.of}
           </div>
-        ) : (
-          <button
-            type="button"
-            className="cam-shutter"
-            data-ready={ready && !step ? 'yes' : undefined}
-            disabled={!ready || !!step}
-            onClick={() => void run()}
-            aria-label={step ? 'Follow the steps' : 'Start the face check'}
-          >
-            <span className="cam-shutter-dot" aria-hidden="true" />
-          </button>
-        )}
-      </div>
-    </div>,
-    document.body,
+        </div>
+      )}
+      {!step && <GuideLine state={guide.state} />}
+      {err && (
+        <div className="notice small" data-tone="warn">
+          {err}
+        </div>
+      )}
+      <button
+        className="btn btn-primary"
+        style={{ alignSelf: 'flex-start', minHeight: 44 }}
+        disabled={busy || !!step}
+        onClick={() => void run()}
+      >
+        {step ? 'Follow the steps…' : label}
+      </button>
+    </div>
   );
 }

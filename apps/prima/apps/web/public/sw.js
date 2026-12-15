@@ -1,7 +1,6 @@
 // Offline shell for the installable app. API calls always go to the network; offline
 // clock-ins are queued by the app itself (planned, ADR 0003), never served from cache.
-// The app may live at the site root or under a path beside another app (Agentic Office:
-// /prima/), so every path here is relative to this worker's scope.
+// The app may live at the site root or under a path beside another app (Agentic Office: /prima/).
 const CACHE = 'prima-shell-v3';
 // The face engine's files (about 7 MB) never change under the same name: kept on the phone after the first download,
 // so a face check does not fetch them again over mobile data (9 Dec 2026). Change the name when the files change.
@@ -29,8 +28,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  // Only this app's own files: never the API, Microsoft sign-in, another app on the same site
-  // or anything from another address.
+  // Only this website's own files: never the API, Microsoft sign-in or anything from another address.
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (!url.pathname.startsWith(BASE) || url.pathname.startsWith('/api/') || url.pathname.startsWith(`${BASE}api/`)) return;
   if (url.pathname.startsWith(`${BASE}face-models/`)) {

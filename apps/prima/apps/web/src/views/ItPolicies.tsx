@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useState } from 'react';
 import { IT_TICKET_PRIORITIES, type ItTicket, type ProofInput } from '@prima/core';
@@ -77,7 +76,7 @@ export function TicketPolicyTools({ ticket: t, lead }: { ticket: ItTicket; lead:
             {lead && (
               <>
                 <Named label="Priority">
-                  <Select
+                  <select
                     className="select"
                     aria-label="Priority"
                     value={priority}
@@ -86,7 +85,7 @@ export function TicketPolicyTools({ ticket: t, lead }: { ticket: ItTicket; lead:
                     {IT_TICKET_PRIORITIES.map((p) => (
                       <option key={p}>{p}</option>
                     ))}
-                  </Select>
+                  </select>
                 </Named>
                 <button
                   className="btn btn-sm"

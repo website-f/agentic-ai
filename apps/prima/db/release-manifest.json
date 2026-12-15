@@ -2,7 +2,7 @@
   "version": 1,
   "base": {
     "path": "db/migrations/001_init.sql",
-    "sha256": "c5d8867df97f9535a3f447bdb6e1823e2cd783ad80ea4969edd71f5dc9fedd81"
+    "sha256": "970b976babec96f85f2a7952fff027a9978eee76f86e19ac07b08cd3947771da"
   },
   "modules": [
     {
@@ -43,14 +43,6 @@
       "path": "db/modules/item-register-v1.sql",
       "sha256": "ad1df742e95a6ae122173629cbecf4b74b550c7a873462eae2d963c65259d33a",
       "requires": []
-    },
-    {
-      "id": "item_register_v2",
-      "path": "db/modules/item-register-v2.sql",
-      "sha256": "8ea3eaba553e68eb46c1316e0926f7ea59a432e490faf099c144a1c4fe98580a",
-      "requires": [
-        "item_register"
-      ]
     },
     {
       "id": "central_admin_walls",

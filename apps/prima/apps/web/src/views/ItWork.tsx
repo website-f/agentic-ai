@@ -1,37 +1,21 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useMemo, useState } from 'react';
-import {
-  ClockCountdownIcon,
-  HeadsetIcon,
-  KeyIcon,
-  ListChecksIcon,
-  PlusIcon,
-  SealCheckIcon,
-  TrayIcon,
-  UsersThreeIcon,
-  WarningIcon,
-} from '@phosphor-icons/react';
 import type { ProofInput } from '@prima/core';
 import { api, type ItBoard } from '../api';
 import { openProofItem } from '../save';
-import { Chip, notify, Drawer, ErrorNotice, dateLabel, dateTimeLabel, useAction } from '../ui';
-import { Avatar, Card, Empty, Facts, Person, Stat, Stats } from '../kit';
+import { Chip, notify, Drawer, ErrorNotice, Kpi, dateLabel, dateTimeLabel, useAction } from '../ui';
 import { ProofPicker } from './Proof';
 import { useApp } from '../App';
 import { JobEmails } from '../connections/mail/job-emails';
 import { jobEmailClient } from '../connections/mail/job-emails-client';
 import { TenderStepsMine } from './ItPilot';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { Kpis } from '../kpis';
 
 /**
  * The IT pilot (Fauzan, 28 Oct 2026): "how to edit what to do, how to make sure they do the job given", with the COO
  * monitoring and the CEO overseeing. The IT Manager supervises and is not technical: gives jobs, chases them and
  * accepts the proof. The IT Lead is technical: he checks technical jobs. The CEO owns every system and decides access.
- *
- * Laid out as a service desk: jobs are a queue (priority, job, owner, due, status) that opens into a side panel; my work
- * is my own queue first; the team is the IT Manager's view of each person's load; systems and access are a register.
  */
 
 type JobRow = NonNullable<ItBoard['jobs']>[number];
@@ -73,197 +57,92 @@ function lateChip(r: JobRow) {
   return <Chip tone={r.level === 'manager' ? 'warn' : 'crit'}>{`${r.lateDays} day${r.lateDays === 1 ? '' : 's'} late · ${who}`}</Chip>;
 }
 
-/** One job in a queue: priority, the job, its owner, due date and where it is. */
 export function JobLine({ r, onOpen }: { r: JobRow; onOpen: () => void }) {
   const j = r.job;
   return (
-    <button type="button" className="iw-job" data-late={r.lateDays > 0 ? 'yes' : undefined} onClick={onOpen}>
-      <span className="iw-pri" data-pri={j.priority}>
-        {j.priority}
-      </span>
-      <span className="iw-job-main">
-        <span className="iw-job-title">
-          <span className="iw-ref">{j.ref}</span> {j.title}
-        </span>
-        <span className="iw-job-meta">
-          {JOB_KIND[j.kind]}
+    <button className="list-item" style={{ width: '100%', textAlign: 'left', flexWrap: 'wrap', gap: 6 }} onClick={onOpen}>
+      <div style={{ minWidth: 0 }}>
+        <div style={{ fontWeight: 600 }}>
+          {j.ref} · {j.title}
+        </div>
+        <div className="muted small">
+          {JOB_KIND[j.kind]} · {j.priority} · {j.assignee} · due {dateLabel(j.dueOn)} · {waitingText(r)}
           {j.technical ? ' · technical' : ''}
-          {j.returns ? ` · sent back ${j.returns}×` : ''} · {waitingText(r)}
-        </span>
-      </span>
-      <span className="iw-job-owner">
-        <Avatar name={j.assignee} size={26} />
-        {/* P80: cut to fit on a phone; the full name on hover. */}
-        <span title={j.assignee}>{j.assignee}</span>
-      </span>
-      <span className="iw-job-due">
-        <span className="iw-job-due-label">Due</span> {dateLabel(j.dueOn)}
-      </span>
-      <span className="iw-job-state">
+          {j.returns ? ` · sent back ${j.returns}×` : ''}
+        </div>
+      </div>
+      <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
         {lateChip(r)}
         <Chip tone={JOB_STATUS[j.status][0]}>{JOB_STATUS[j.status][1]}</Chip>
-      </span>
+      </div>
     </button>
   );
 }
 
-/** A queue of jobs with column names over it on a computer. */
-function JobQueue({ rows, onOpen }: { rows: JobRow[]; onOpen: (id: string) => void }) {
-  return (
-    <div className="iw-queue">
-      <div className="iw-queue-head" aria-hidden="true">
-        <span>Priority</span>
-        <span>Job</span>
-        <span>Owner</span>
-        <span>Due</span>
-        <span>Status</span>
-      </div>
-      <ul className="iw-queue-rows">
-        {rows.map((r) => (
-          <li key={r.job.id}>
-            <JobLine r={r} onOpen={() => onOpen(r.job.id)} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-type JobFilter = 'open' | 'late' | 'check' | 'done' | 'all';
-const FILTERS: [JobFilter, string][] = [
-  ['open', 'Open'],
-  ['late', 'Late'],
-  ['check', 'Waiting for a check'],
-  ['done', 'Accepted'],
-  ['all', 'All'],
-];
-const inFilter = (r: JobRow, f: JobFilter) =>
-  f === 'all' ||
-  (f === 'open' && r.open) ||
-  (f === 'late' && r.lateDays > 0) ||
-  (f === 'check' && (r.job.status === 'submitted' || r.job.status === 'checked')) ||
-  (f === 'done' && r.job.status === 'accepted');
-
-/** P107: the IT jobs queue's columns (DataTable): priority, the job, its owner, due date and where it is. */
-const JOB_COLUMNS: DtColumn<JobRow>[] = [
-  {
-    id: 'priority',
-    label: 'Priority',
-    value: (r) => r.job.priority,
-    render: (r) => (
-      <span className="iw-pri" data-pri={r.job.priority}>
-        {r.job.priority}
-      </span>
-    ),
-    width: '6rem',
-  },
-  {
-    id: 'job',
-    label: 'Job',
-    value: (r) => `${r.job.ref} ${r.job.title}`,
-    render: (r) => (
-      <span className="iw-job-title">
-        <span className="iw-ref">{r.job.ref}</span> {r.job.title}
-      </span>
-    ),
-    phone: 'title',
-  },
-  {
-    id: 'kind',
-    label: 'Kind',
-    value: (r) => JOB_KIND[r.job.kind],
-    translate: true,
-    render: (r) =>
-      `${JOB_KIND[r.job.kind]}${r.job.technical ? ' · technical' : ''}${r.job.returns ? ` · sent back ${r.job.returns}×` : ''}`,
-    hideBelow: 1200,
-    phone: 'sub',
-  },
-  {
-    id: 'owner',
-    label: 'Owner',
-    value: (r) => r.job.assignee,
-    render: (r) => (
-      <span className="iw-job-owner">
-        <Avatar name={r.job.assignee} size={26} />
-        <span title={r.job.assignee}>{r.job.assignee}</span>
-      </span>
-    ),
-  },
-  { id: 'due', label: 'Due', value: (r) => r.job.dueOn, sort: 'date' },
-  { id: 'late', label: 'Days late', value: (r) => r.lateDays || null, sort: 'number', render: (r) => lateChip(r) ?? '–', hideBelow: 1100 },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (r) => JOB_STATUS[r.job.status][1],
-    translate: true,
-    render: (r) => (
-      <span title={waitingText(r)}>
-        <Chip tone={JOB_STATUS[r.job.status][0]}>{JOB_STATUS[r.job.status][1]}</Chip>
-      </span>
-    ),
-  },
-];
-
 /** Jobs: give a job, follow every job, filter by what needs attention. */
 export function Jobs({ data }: { data: ItBoard }) {
+  const [filter, setFilter] = useState<'open' | 'late' | 'check' | 'done' | 'all'>('open');
+  const [who, setWho] = useState('');
   const [form, setForm] = useState(false);
   const [open, setOpen] = useState<string | null>(null);
-  const all = data.jobs ?? [];
-  const row = all.find((r) => r.job.id === open) ?? null;
-  const people = new Map((data.team ?? []).map((t) => [t.id, t.name]));
-  // P107: the Show buttons, the person pick-list and the queue are one data table ("Open" first, as before).
-  const filters: DtFilter<JobRow>[] = [
-    {
-      id: 'show',
-      label: 'Show',
-      value: (r) => FILTERS.filter(([f]) => f !== 'all' && inFilter(r, f)).map(([f]) => f),
-      options: FILTERS.filter(([f]) => f !== 'all').map(([f, label]) => ({ value: f, label })),
-      allLabel: 'All',
-    },
-    { id: 'person', label: 'Person', value: (r) => r.job.assigneeId, optionLabel: (id) => people.get(id) ?? id, allLabel: 'Everyone' },
-    { id: 'kind', label: 'Kind', value: (r) => r.job.kind, optionLabel: (k) => JOB_KIND[k as Job['kind']] ?? k },
-    { id: 'priority', label: 'Priority', value: (r) => r.job.priority },
-    { id: 'status', label: 'Status', value: (r) => r.job.status, optionLabel: (s) => JOB_STATUS[s as Job['status']]?.[1] ?? s },
-  ];
+  const rows = (data.jobs ?? []).filter(
+    (r) =>
+      (!who || r.job.assigneeId === who) &&
+      (filter === 'all' ||
+        (filter === 'open' && r.open) ||
+        (filter === 'late' && r.lateDays > 0) ||
+        (filter === 'check' && (r.job.status === 'submitted' || r.job.status === 'checked')) ||
+        (filter === 'done' && r.job.status === 'accepted')),
+  );
+  const row = (data.jobs ?? []).find((r) => r.job.id === open) ?? null;
   return (
     <>
-      <Card
-        title="IT jobs"
-        actions={
-          (data.assigner || data.canGiveJob) && (
-            <button className="btn btn-sm btn-primary" aria-expanded={form} onClick={() => setForm(!form)}>
-              <PlusIcon size={16} weight="bold" aria-hidden="true" />
+      <section className="panel">
+        <div className="panel-head">
+          <h3>IT jobs</h3>
+          {data.assigner && (
+            <button className="btn btn-sm btn-primary" onClick={() => setForm(!form)}>
               Give a job
             </button>
-          )
-        }
-      >
-        {form && (
-          <div className="iw-inset">
-            <GiveJob data={data} onDone={() => setForm(false)} />
-          </div>
-        )}
-        <DataTable
-          label="IT jobs"
-          stateKey="it.jobs"
-          defaults={{ f: { show: 'open' } }}
-          rows={all}
-          rowKey={(r) => r.job.id}
-          columns={JOB_COLUMNS}
-          filters={filters}
-          searchPlaceholder="Reference, job or person"
-          searchText={(r) => waitingText(r)}
-          onView={(r) => setOpen(r.job.id)}
-          rowTone={(r) => (r.lateDays > 0 ? (r.level === 'manager' ? 'warn' : 'crit') : undefined)}
-          empty={<Empty title="Nothing here." />}
-        />
-        <Help className="iw-rule">
+          )}
+        </div>
+        <Help className="muted small">
           Every job has one named person and a due date. It is finished only when it is submitted with proof and accepted by the IT Manager;
           a technical job is checked by the IT Lead first, and the IT Manager checks the proof of the IT Lead’s own technical jobs. Nobody
           checks or accepts their own work. The COO may accept or return any job, and whoever was in charge of checking it is told. A job{' '}
           {data.jobRule.cooAfterDays} days late goes to the COO, and {data.jobRule.ceoAfterDays} days late to the CEO.
         </Help>
-      </Card>
+        {form && <GiveJob data={data} onDone={() => setForm(false)} />}
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+          <Named label="Show">
+            <select className="select" aria-label="Show" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
+              <option value="open">Open</option>
+              <option value="late">Late</option>
+              <option value="check">Waiting for a check</option>
+              <option value="done">Accepted</option>
+              <option value="all">All</option>
+            </select>
+          </Named>
+          <Named label="Person">
+            <select className="select" aria-label="Person" value={who} onChange={(e) => setWho(e.target.value)}>
+              <option value="">Everyone</option>
+              {(data.team ?? [])
+                .filter((t) => t.itRole !== 'manager')
+                .map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+            </select>
+          </Named>
+        </div>
+        <div className="list">
+          {!rows.length && <div className="empty">Nothing here.</div>}
+          {rows.map((r) => (
+            <JobLine key={r.job.id} r={r} onOpen={() => setOpen(r.job.id)} />
+          ))}
+        </div>
+      </section>
       {row && <JobDrawer data={data} r={row} onClose={() => setOpen(null)} />}
     </>
   );
@@ -286,9 +165,8 @@ export function GiveJob({ data, onDone, preset }: { data: ItBoard; onDone: () =>
   const [priority, setPriority] = useState<'P1' | 'P2' | 'P3'>('P3');
   const [technical, setTechnical] = useState(preset?.technical ?? false);
   return (
-    <div className="iw-form">
-      <label className="field iw-span">
-        <span className="label">Job</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+      <Named label="Job">
         <input
           className="input"
           aria-label="Job"
@@ -296,9 +174,8 @@ export function GiveJob({ data, onDone, preset }: { data: ItBoard; onDone: () =>
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-      </label>
-      <label className="field iw-span">
-        <span className="label">Details</span>
+      </Named>
+      <Named label="Details">
         <textarea
           className="input"
           aria-label="Details"
@@ -306,86 +183,70 @@ export function GiveJob({ data, onDone, preset }: { data: ItBoard; onDone: () =>
           value={detail}
           onChange={(e) => setDetail(e.target.value)}
         />
-      </label>
-      <label className="field">
-        <span className="label">Kind</span>
-        <Select className="select" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as Job['kind'])}>
-          {(Object.keys(JOB_KIND) as Job['kind'][]).map((k) => (
-            <option key={k} value={k}>
-              {JOB_KIND[k]}
-            </option>
-          ))}
-        </Select>
-      </label>
-      <label className="field">
-        <span className="label">Give to</span>
-        <Select className="select" aria-label="Give to" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-          <option value="">Give to…</option>
-          {doers(data).map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </Select>
-      </label>
-      <label className="field">
-        <span className="label">Urgency</span>
-        <select
-          className="select"
-          aria-label="Urgency"
-          value={priority}
-          onChange={(e) => setPriority(e.target.value as 'P1' | 'P2' | 'P3')}
-        >
-          <option value="P1">P1 urgent</option>
-          <option value="P2">P2 soon</option>
-          <option value="P3">P3 normal</option>
-        </select>
-      </label>
-      <label className="field">
-        <span className="label">Due</span>
-        <input className="input" type="date" aria-label="Due" value={dueOn} min={today()} onChange={(e) => setDueOn(e.target.value)} />
-      </label>
-      <label className="row small iw-span iw-check">
+      </Named>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <Named label="Kind">
+          <select className="select" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as Job['kind'])}>
+            {(Object.keys(JOB_KIND) as Job['kind'][]).map((k) => (
+              <option key={k} value={k}>
+                {JOB_KIND[k]}
+              </option>
+            ))}
+          </select>
+        </Named>
+        <Named label="Give to">
+          <select className="select" aria-label="Give to" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
+            <option value="">Give to…</option>
+            {doers(data).map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </Named>
+        <Named label="Urgency">
+          <select
+            className="select"
+            aria-label="Urgency"
+            value={priority}
+            onChange={(e) => setPriority(e.target.value as 'P1' | 'P2' | 'P3')}
+          >
+            <option value="P1">P1 urgent</option>
+            <option value="P2">P2 soon</option>
+            <option value="P3">P3 normal</option>
+          </select>
+        </Named>
+        <label className="row small" style={{ gap: 4 }}>
+          Due
+          <input className="input" type="date" aria-label="Due" value={dueOn} min={today()} onChange={(e) => setDueOn(e.target.value)} />
+        </label>
+      </div>
+      <label className="row small" style={{ gap: 6 }}>
         <input type="checkbox" checked={technical} onChange={(e) => setTechnical(e.target.checked)} />
         <span>Technical: the IT Lead checks it before the IT Manager accepts it</span>
       </label>
-      <div className="iw-span iw-form-foot">
-        <ErrorNotice error={act.error} />
-        <button
-          className="btn btn-primary"
-          disabled={act.busy || !title.trim() || !assigneeId}
-          onClick={() =>
-            act
-              .run(
-                () => api.itAct('giveJob', { kind, title, detail, assigneeId, dueOn, priority, technical, planKey: preset?.planKey }),
-                'Job given.',
-              )
-              .then((r) => r && onDone())
-          }
-        >
-          Give the job
-        </button>
-      </div>
+      <button
+        className="btn btn-primary btn-sm"
+        disabled={act.busy || !title.trim() || !assigneeId}
+        onClick={() =>
+          act
+            .run(
+              () => api.itAct('giveJob', { kind, title, detail, assigneeId, dueOn, priority, technical, planKey: preset?.planKey }),
+              'Job given.',
+            )
+            .then((r) => r && onDone())
+        }
+      >
+        Give the job
+      </button>
+      <ErrorNotice error={act.error} />
     </div>
   );
 }
 
-const LOG_WHAT: Record<string, string> = {
-  start: 'Started',
-  note: 'Note',
-  submit: 'Submitted',
-  check: 'IT Lead check passed',
-  accept: 'Accepted',
-  return: 'Sent back',
-  edit: 'Changed',
-  cancel: 'Cancelled',
-};
-
 export function JobDrawer({ data, r, onClose }: { data: ItBoard; r: JobRow; onClose: () => void }) {
   const { me } = useApp();
   const emailClient = useMemo(() => jobEmailClient((...args) => api.m365Call(me.user.id, ...args)), [me.user.id]);
-  // P78: inside the Agentic Office the browser holds no Microsoft token, so filing emails to a job uses the office's mail.
-  const inOffice = (api as { office?: boolean }).office === true;
   // The COO may decide anyone's IT job, always with a reason; whoever was in charge is told (Fauzan, 31 Oct 2026).
   const coo = data.role === 'coo' || data.role === 'view'; // The CEO's IT role is 'view'; he has full authority (Fauzan, 31 Oct 2026).
   const act = useAction();
@@ -417,161 +278,190 @@ export function JobDrawer({ data, r, onClose }: { data: ItBoard; r: JobRow; onCl
       onClose={onClose}
     >
       <ErrorNotice error={act.error} />
-      <div className="iw-chips">
-        {lateChip(r)}
-        <Chip tone={JOB_STATUS[j.status][0]}>{JOB_STATUS[j.status][1]}</Chip>
-      </div>
-      <div className="iw-facts">
-        <Facts
-          items={[
-            ['Doer', <Person key="d" name={j.assignee} size={28} />],
-            ['Given by', `${j.givenBy}, ${dateTimeLabel(j.at)}`],
-            ['Due', dateLabel(j.dueOn)],
-            ['Next', waitingText(r)],
-          ]}
-        />
-        {j.detail && <p className="iw-detail">{j.detail}</p>}
-      </div>
-      {inOffice ? (
-        <p className="notice" data-tone="info">
-          Job emails use your office Microsoft 365 connection. Open Mail in the office to find the email and file it to {j.ref}.
-        </p>
-      ) : (
-        <JobEmails key={`${me.user.id}:${j.id}`} client={emailClient} userId={me.user.id} jobId={j.id} />
-      )}
-      <section className="iw-sec">
-        <h3>Proof</h3>
-        {!j.proof.length && <p className="muted small">No proof yet. A job cannot be submitted without it.</p>}
-        {j.proof.length > 0 && (
-          <ul className="iw-files">
-            {j.proof.map((p) => (
-              <li key={p.sha256}>
-                <button className="link-button iw-file-name" onClick={() => void download(p.sha256, p.name)}>
-                  {p.name}
-                </button>
-                <span className="muted small">
-                  {p.mime === 'text/uri-list' ? 'SharePoint link · ' : ''}
-                  {p.by}, {dateTimeLabel(p.at)}
-                  {p.mime === 'text/uri-list' ? '' : ` · SHA-256 ${p.sha256.slice(0, 12)}…`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
+      <JobEmails key={`${me.user.id}:${j.id}`} client={emailClient} userId={me.user.id} jobId={j.id} />
+      <section className="panel">
+        <div className="list">
+          <div className="list-item">
+            <span>Status</span>
+            <span className="row" style={{ gap: 4 }}>
+              {lateChip(r)}
+              <Chip tone={JOB_STATUS[j.status][0]}>{JOB_STATUS[j.status][1]}</Chip>
+            </span>
+          </div>
+          <div className="list-item">
+            <span>Doer</span>
+            <span>{j.assignee}</span>
+          </div>
+          <div className="list-item">
+            <span>Given by</span>
+            <span>
+              {j.givenBy}, {dateTimeLabel(j.at)}
+            </span>
+          </div>
+          <div className="list-item">
+            <span>Due</span>
+            <span>{dateLabel(j.dueOn)}</span>
+          </div>
+          <div className="list-item">
+            <span>Next</span>
+            <span>{waitingText(r)}</span>
+          </div>
+        </div>
+        {j.detail && <p className="small">{j.detail}</p>}
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Proof</h3>
+        </div>
+        <div className="list">
+          {!j.proof.length && <div className="empty">No proof yet. A job cannot be submitted without it.</div>}
+          {j.proof.map((p) => (
+            <div key={p.sha256} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+              <button
+                className="link-button"
+                style={{ fontWeight: 600, textAlign: 'left' }}
+                onClick={() => void download(p.sha256, p.name)}
+              >
+                {p.name}
+              </button>
+              <div className="muted small">
+                {p.mime === 'text/uri-list' ? 'SharePoint link · ' : ''}
+                {p.by}, {dateTimeLabel(p.at)}
+                {p.mime === 'text/uri-list' ? '' : ` · SHA-256 ${p.sha256.slice(0, 12)}…`}
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
       {(c.start || c.submit || c.check || c.accept || c.back || c.cancel || c.note) && (
-        <section className="iw-sec iw-act">
-          <h3>Act</h3>
-          <label className="field">
-            <span className="label">Note</span>
-            <textarea
-              className="input"
-              aria-label="Note"
-              placeholder={
-                c.submit
-                  ? 'What was done (needed to submit)'
-                  : coo && (c.accept || c.back)
-                    ? 'Why you decide in place of the person in charge (needed)'
-                    : c.check
-                      ? 'What you checked (needed to pass the check), or what is missing (to send back)'
-                      : c.accept
-                        ? 'Why you accept it (needed), or what is missing (to send back)'
-                        : c.back
-                          ? 'What is missing (needed to send back)'
-                          : 'Note or update'
-              }
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
-          {c.submit && <ProofPicker site={null} refText={j.ref} items={proof} onChange={setProof} documentsOnly required />}
-          <div className="iw-actions">
-            {c.start && (
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => void step('start', 'Started.')}>
-                Start
-              </button>
-            )}
-            {c.submit && (
-              <button
-                className="btn btn-sm btn-primary"
-                disabled={act.busy || !note.trim() || !proof.length}
-                onClick={() => void step('submit', 'Submitted with proof.')}
-              >
-                Submit as done
-              </button>
-            )}
-            {c.check && (
-              <button
-                className="btn btn-sm btn-primary"
-                disabled={act.busy || !note.trim()}
-                onClick={() => void step('check', 'Technical check passed.')}
-              >
-                Technical check passed
-              </button>
-            )}
-            {c.accept && (
-              <button
-                className="btn btn-sm btn-primary btn-decide-yes"
-                disabled={act.busy || !note.trim()}
-                onClick={() => void step('accept', 'Accepted.')}
-              >
-                Accept
-              </button>
-            )}
-            {c.back && (
-              <button
-                className="btn btn-sm btn-decide-no"
-                disabled={act.busy || note.trim().length < 5}
-                onClick={() => void step('return', 'Sent back.')}
-              >
-                Send back
-              </button>
-            )}
-            {c.note && (
-              <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => void step('note', 'Note added.')}>
-                Add note
-              </button>
-            )}
-            {c.cancel && (
-              <button
-                data-step="final"
-                className="btn btn-sm"
-                disabled={act.busy || note.trim().length < 5}
-                onClick={() => void step('cancel', 'Cancelled.')}
-              >
-                Cancel job
-              </button>
-            )}
-            {c.edit && (
-              <button className="btn btn-sm btn-ghost" aria-expanded={edit} onClick={() => setEdit(!edit)}>
-                Change the job
-              </button>
-            )}
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Act</h3>
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <Named label="Note">
+              <textarea
+                className="input"
+                aria-label="Note"
+                placeholder={
+                  c.submit
+                    ? 'What was done (needed to submit)'
+                    : coo && (c.accept || c.back)
+                      ? 'Why you decide in place of the person in charge (needed)'
+                      : c.check
+                        ? 'What you checked (needed to pass the check), or what is missing (to send back)'
+                        : c.accept
+                          ? 'Why you accept it (needed), or what is missing (to send back)'
+                          : c.back
+                            ? 'What is missing (needed to send back)'
+                            : 'Note or update'
+                }
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+            </Named>
+            {c.submit && <ProofPicker site={null} refText={j.ref} items={proof} onChange={setProof} documentsOnly required />}
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              {c.start && (
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => void step('start', 'Started.')}>
+                  Start
+                </button>
+              )}
+              {c.submit && (
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={act.busy || !note.trim() || !proof.length}
+                  onClick={() => void step('submit', 'Submitted with proof.')}
+                >
+                  Submit as done
+                </button>
+              )}
+              {c.check && (
+                <button
+                  className="btn btn-sm btn-primary"
+                  disabled={act.busy || !note.trim()}
+                  onClick={() => void step('check', 'Technical check passed.')}
+                >
+                  Technical check passed
+                </button>
+              )}
+              {c.accept && (
+                <button
+                  className="btn btn-sm btn-primary btn-decide-yes"
+                  disabled={act.busy || !note.trim()}
+                  onClick={() => void step('accept', 'Accepted.')}
+                >
+                  Accept
+                </button>
+              )}
+              {c.back && (
+                <button
+                  className="btn btn-sm btn-decide-no"
+                  disabled={act.busy || note.trim().length < 5}
+                  onClick={() => void step('return', 'Sent back.')}
+                >
+                  Send back
+                </button>
+              )}
+              {c.note && (
+                <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => void step('note', 'Note added.')}>
+                  Add note
+                </button>
+              )}
+              {c.cancel && (
+                <button
+                  data-step="final"
+                  className="btn btn-sm"
+                  disabled={act.busy || note.trim().length < 5}
+                  onClick={() => void step('cancel', 'Cancelled.')}
+                >
+                  Cancel job
+                </button>
+              )}
+              {c.edit && (
+                <button className="btn btn-sm" onClick={() => setEdit(!edit)}>
+                  Change the job
+                </button>
+              )}
+            </div>
           </div>
         </section>
       )}
       {edit && <EditJob data={data} j={j} onDone={() => setEdit(false)} />}
-      <section className="iw-sec">
-        <h3>History</h3>
-        <ol className="iw-history">
-          <li>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>History</h3>
+        </div>
+        <div className="list">
+          <div className="list-item">
             <span>Given to {j.assignee}</span>
             <span className="muted small">
               {dateTimeLabel(j.at)} · {j.givenBy}
             </span>
-          </li>
+          </div>
           {j.log.map((l, i) => (
-            <li key={i}>
+            <div key={i} className="list-item">
               <span>
-                {LOG_WHAT[l.what]}
+                {
+                  {
+                    start: 'Started',
+                    note: 'Note',
+                    submit: 'Submitted',
+                    check: 'IT Lead check passed',
+                    accept: 'Accepted',
+                    return: 'Sent back',
+                    edit: 'Changed',
+                    cancel: 'Cancelled',
+                  }[l.what]
+                }
                 {l.note ? `: ${l.note}` : ''}
               </span>
               <span className="muted small">
                 {dateTimeLabel(l.at)} · {l.by}
               </span>
-            </li>
+            </div>
           ))}
-        </ol>
+        </div>
       </section>
     </Drawer>
   );
@@ -587,50 +477,48 @@ function EditJob({ data, j, onDone }: { data: ItBoard; j: Job; onDone: () => voi
   const [technical, setTechnical] = useState(j.technical);
   const [reason, setReason] = useState('');
   return (
-    <section className="iw-sec iw-act">
-      <h3>Change the job</h3>
-      <div className="iw-form">
-        <label className="field iw-span">
-          <span className="label">Job</span>
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Change the job</h3>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        <Named label="Job">
           <input className="input" aria-label="Job" value={title} onChange={(e) => setTitle(e.target.value)} />
-        </label>
-        <label className="field iw-span">
-          <span className="label">Details</span>
+        </Named>
+        <Named label="Details">
           <textarea className="input" aria-label="Details" value={detail} onChange={(e) => setDetail(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">Doer</span>
-          <Select className="select" aria-label="Doer" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-            {doers(data).map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="field">
-          <span className="label">Urgency</span>
-          <select
-            className="select"
-            aria-label="Urgency"
-            value={priority}
-            onChange={(e) => setPriority(e.target.value as 'P1' | 'P2' | 'P3')}
-          >
-            <option value="P1">P1 urgent</option>
-            <option value="P2">P2 soon</option>
-            <option value="P3">P3 normal</option>
-          </select>
-        </label>
-        <label className="field">
-          <span className="label">Due</span>
-          <input className="input" type="date" aria-label="Due" value={dueOn} min={today()} onChange={(e) => setDueOn(e.target.value)} />
-        </label>
-        <label className="row small iw-check">
+        </Named>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Doer">
+            <select className="select" aria-label="Doer" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
+              {doers(data).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </Named>
+          <Named label="Urgency">
+            <select
+              className="select"
+              aria-label="Urgency"
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as 'P1' | 'P2' | 'P3')}
+            >
+              <option value="P1">P1 urgent</option>
+              <option value="P2">P2 soon</option>
+              <option value="P3">P3 normal</option>
+            </select>
+          </Named>
+          <Named label="Due">
+            <input className="input" type="date" aria-label="Due" value={dueOn} min={today()} onChange={(e) => setDueOn(e.target.value)} />
+          </Named>
+        </div>
+        <label className="row small" style={{ gap: 6 }}>
           <input type="checkbox" checked={technical} onChange={(e) => setTechnical(e.target.checked)} />
           <span>Technical (IT Lead checks)</span>
         </label>
-        <label className="field iw-span">
-          <span className="label">Why</span>
+        <Named label="Why">
           <input
             className="input"
             aria-label="Why"
@@ -638,36 +526,34 @@ function EditJob({ data, j, onDone }: { data: ItBoard; j: Job; onDone: () => voi
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
-        </label>
-        <div className="iw-span iw-form-foot">
-          <ErrorNotice error={act.error} />
-          <button
-            className="btn btn-sm btn-primary"
-            disabled={act.busy || reason.trim().length < 3}
-            onClick={() =>
-              act
-                .run(
-                  () =>
-                    api.itAct('editJob', {
-                      id: j.id,
-                      reason,
-                      patch: {
-                        title,
-                        detail,
-                        dueOn: dueOn !== j.dueOn ? dueOn : undefined,
-                        assigneeId: assigneeId !== j.assigneeId ? assigneeId : undefined,
-                        priority,
-                        technical,
-                      },
-                    }),
-                  'Job changed.',
-                )
-                .then((x) => x && onDone())
-            }
-          >
-            Save the change
-          </button>
-        </div>
+        </Named>
+        <button
+          className="btn btn-sm btn-primary"
+          disabled={act.busy || reason.trim().length < 3}
+          onClick={() =>
+            act
+              .run(
+                () =>
+                  api.itAct('editJob', {
+                    id: j.id,
+                    reason,
+                    patch: {
+                      title,
+                      detail,
+                      dueOn: dueOn !== j.dueOn ? dueOn : undefined,
+                      assigneeId: assigneeId !== j.assigneeId ? assigneeId : undefined,
+                      priority,
+                      technical,
+                    },
+                  }),
+                'Job changed.',
+              )
+              .then((x) => x && onDone())
+          }
+        >
+          Save the change
+        </button>
+        <ErrorNotice error={act.error} />
       </div>
     </section>
   );
@@ -687,8 +573,8 @@ export function AssignPick({
 }) {
   return (
     <Named label="Give to">
-      <Select
-        className="select iw-assign"
+      <select
+        className="select"
         aria-label="Give to"
         value={current ?? ''}
         disabled={busy}
@@ -700,7 +586,7 @@ export function AssignPick({
             {t.name}
           </option>
         ))}
-      </Select>
+      </select>
     </Named>
   );
 }
@@ -724,12 +610,9 @@ export function MyWork({ data, openTab }: { data: ItBoard; openTab: (t: 'jobs' |
     !late.length &&
     !(w.tenderSteps ?? []).length &&
     !(w.cooNotices ?? []).length;
-  const myLate = w.jobs.filter((r) => r.lateDays > 0).length;
-  const ticketsLate = w.tickets.filter((t) => t.breached).length;
-  const given = w.onboarding.length + w.tenders.length;
   return (
     <>
-      <Help className="iw-lead">
+      <Help className="muted small">
         {manager
           ? 'You make sure the team does the job: give work, check the proof and accept or return it (the IT Lead’s jobs too), and chase what is late.'
           : data.lead
@@ -737,180 +620,147 @@ export function MyWork({ data, openTab }: { data: ItBoard; openTab: (t: 'jobs' |
             : 'Everything given to you. Submit each job with proof; the IT Manager accepts it.'}
       </Help>
       <ErrorNotice error={act.error} />
-      <Stats>
-        {!manager && (
-          <Stat
-            label="My jobs"
-            value={w.jobs.length}
-            note={myLate ? `${myLate} late` : 'None late'}
-            tone={myLate ? 'crit' : undefined}
-            icon={<ListChecksIcon size={16} />}
-          />
-        )}
-        {(manager || data.lead) && (
-          <Stat
-            label={manager ? 'Done, for you to accept' : 'For your technical check'}
-            value={w.toCheck.length}
-            tone={w.toCheck.length ? 'warn' : undefined}
-            icon={<SealCheckIcon size={16} />}
-          />
-        )}
-        {manager && (
-          <Stat
-            label="Late jobs to chase"
-            value={late.length}
-            tone={late.length ? 'crit' : undefined}
-            icon={<ClockCountdownIcon size={16} />}
-          />
-        )}
-        <Stat
-          label="My help requests"
-          value={w.tickets.length}
-          note={w.unassigned.length ? `${w.unassigned.length} nobody has` : ticketsLate ? `${ticketsLate} past time limit` : undefined}
-          tone={ticketsLate || w.unassigned.length ? 'warn' : undefined}
-          icon={<HeadsetIcon size={16} />}
-          onClick={() => openTab('tickets')}
-        />
-        <Stat label="Joiners, leavers and tenders" value={given} icon={<TrayIcon size={16} />} />
-      </Stats>
-      {nothing && (
-        <Card>
-          <Empty title="Nothing is waiting for you." />
-        </Card>
-      )}
+      {nothing && <div className="empty">Nothing is waiting for you.</div>}
+      <TenderStepsMine data={data} openTab={() => openTab('tenders')} />
       {(w.cooNotices ?? []).length > 0 && (
-        <Card title="The COO or CEO decided these" flush>
-          <ul className="iw-rows">
+        <section className="panel">
+          <div className="panel-head">
+            <h3>The COO or CEO decided these</h3>
+          </div>
+          <div className="list">
             {(w.cooNotices ?? []).map((n) => (
-              <li key={n.noticeId} className="iw-row">
-                <div className="iw-row-main">
-                  <span className="iw-row-title">
-                    <span className="iw-ref">{n.ref}</span> {n.title}
-                  </span>
-                  <span className="iw-row-meta">
+              <div key={n.noticeId} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>
+                    {n.ref} · {n.title}
+                  </div>
+                  <div className="muted small">
                     {n.by} {n.what === 'accept' ? 'accepted it' : 'sent it back'} · {dateTimeLabel(n.at)}
                     {n.note ? ` · ${n.note}` : ''}
-                  </span>
+                  </div>
                 </div>
-                <div className="iw-row-side">
-                  <button
-                    className="btn btn-sm"
-                    disabled={act.busy}
-                    onClick={() => void act.run(() => api.itAct('seenNotice', { id: n.jobId, noticeId: n.noticeId }), 'Noted.')}
-                  >
-                    Seen
-                  </button>
-                </div>
-              </li>
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy}
+                  onClick={() => void act.run(() => api.itAct('seenNotice', { id: n.jobId, noticeId: n.noticeId }), 'Noted.')}
+                >
+                  Seen
+                </button>
+              </div>
             ))}
-          </ul>
-        </Card>
+          </div>
+        </section>
       )}
-      <TenderStepsMine data={data} openTab={() => openTab('tenders')} />
       {w.toCheck.length > 0 && (
-        <Card title={manager ? 'Done, for you to accept' : 'For your technical check'} sub={`${w.toCheck.length} waiting`} flush>
-          <JobQueue rows={w.toCheck} onOpen={setOpen} />
-        </Card>
-      )}
-      {w.jobs.length > 0 && (
-        <Card title="My jobs" sub={`${w.jobs.length} given to you`} flush>
-          <JobQueue rows={w.jobs} onOpen={setOpen} />
-        </Card>
+        <section className="panel">
+          <div className="panel-head">
+            <h3>{manager ? 'Done, for you to accept' : 'For your technical check'}</h3>
+          </div>
+          <div className="list">
+            {w.toCheck.map((r) => (
+              <JobLine key={r.job.id} r={r} onOpen={() => setOpen(r.job.id)} />
+            ))}
+          </div>
+        </section>
       )}
       {late.length > 0 && (
-        <Card title="Late jobs to chase" sub={`${late.length} late`} flush>
-          <JobQueue rows={late} onOpen={setOpen} />
-        </Card>
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Late jobs to chase</h3>
+          </div>
+          <div className="list">
+            {late.map((r) => (
+              <JobLine key={r.job.id} r={r} onOpen={() => setOpen(r.job.id)} />
+            ))}
+          </div>
+        </section>
       )}
       {w.unassigned.length > 0 && (
-        <Card title="Help requests nobody has" sub="Give each one to a person" flush>
-          <ul className="iw-rows">
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Help requests nobody has</h3>
+          </div>
+          <div className="list">
             {w.unassigned.map((t) => (
-              <li key={t.ticket.id} className="iw-row">
-                <span className="iw-pri" data-pri={t.ticket.priority}>
-                  {t.ticket.priority}
-                </span>
-                <div className="iw-row-main">
-                  <span className="iw-row-title">
-                    <span className="iw-ref">{t.ticket.ref}</span> {t.ticket.title}
-                  </span>
-                  <span className="iw-row-meta">
+              <div key={t.ticket.id} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>
+                    {t.ticket.ref} · {t.ticket.title}
+                  </div>
+                  <div className="muted small">
                     {t.ticket.priority} · {t.ticket.raisedBy} · due {dateTimeLabel(t.due)}
-                  </span>
+                  </div>
                 </div>
-                <div className="iw-row-side">
-                  <AssignPick
-                    data={data}
-                    current={null}
-                    busy={act.busy}
-                    onPick={(id) => void act.run(() => api.itAct('assignTicket', { id: t.ticket.id, toId: id }), 'Given.')}
-                  />
-                </div>
-              </li>
+                <AssignPick
+                  data={data}
+                  current={null}
+                  busy={act.busy}
+                  onPick={(id) => void act.run(() => api.itAct('assignTicket', { id: t.ticket.id, toId: id }), 'Given.')}
+                />
+              </div>
             ))}
-          </ul>
-        </Card>
+          </div>
+        </section>
+      )}
+      {w.jobs.length > 0 && (
+        <section className="panel">
+          <div className="panel-head">
+            <h3>My jobs</h3>
+          </div>
+          <div className="list">
+            {w.jobs.map((r) => (
+              <JobLine key={r.job.id} r={r} onOpen={() => setOpen(r.job.id)} />
+            ))}
+          </div>
+        </section>
       )}
       {w.tickets.length > 0 && (
-        <Card
-          title="My help requests"
-          flush
-          actions={
+        <section className="panel">
+          <div className="panel-head">
+            <h3>My help requests</h3>
             <button className="btn btn-sm" onClick={() => openTab('tickets')}>
-              Open help requests
+              Open
             </button>
-          }
-        >
-          <ul className="iw-rows">
+          </div>
+          <div className="list">
             {w.tickets.map((t: TicketRow) => (
-              <li key={t.ticket.id} className="iw-row">
-                <span className="iw-pri" data-pri={t.ticket.priority}>
-                  {t.ticket.priority}
+              <div key={t.ticket.id} className="list-item">
+                <span>
+                  {t.ticket.ref} · {t.ticket.title}
                 </span>
-                <div className="iw-row-main">
-                  <span className="iw-row-title">
-                    <span className="iw-ref">{t.ticket.ref}</span> {t.ticket.title}
-                  </span>
-                </div>
-                <div className="iw-row-side">
-                  <Chip tone={t.breached ? 'crit' : 'info'}>{t.breached ? 'Past time limit' : `due ${dateTimeLabel(t.due)}`}</Chip>
-                </div>
-              </li>
+                <Chip tone={t.breached ? 'crit' : 'info'}>{t.breached ? 'Past time limit' : `due ${dateTimeLabel(t.due)}`}</Chip>
+              </div>
             ))}
-          </ul>
-        </Card>
+          </div>
+        </section>
       )}
       {(w.onboarding.length > 0 || w.tenders.length > 0) && (
-        <Card title="Joiners, leavers and tenders given to me" flush>
-          <ul className="iw-rows">
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Joiners, leavers and tenders given to me</h3>
+          </div>
+          <div className="list">
             {w.onboarding.map((o) => (
-              <li key={o.item.id}>
-                <button className="iw-row iw-row-btn" onClick={() => openTab('onboarding')}>
-                  <span className="iw-row-main">
-                    <span className="iw-row-title">
-                      {o.item.personName} · {o.item.kind === 'join' ? 'joins' : 'leaves'} {dateLabel(o.item.on)}
-                    </span>
-                  </span>
-                  <span className="iw-row-side">
-                    <Chip tone={o.late ? 'crit' : 'warn'}>{o.open} to do</Chip>
-                  </span>
-                </button>
-              </li>
+              <button
+                key={o.item.id}
+                className="list-item"
+                style={{ width: '100%', textAlign: 'left' }}
+                onClick={() => openTab('onboarding')}
+              >
+                <span>
+                  {o.item.personName} · {o.item.kind === 'join' ? 'joins' : 'leaves'} {dateLabel(o.item.on)}
+                </span>
+                <Chip tone={o.late ? 'crit' : 'warn'}>{o.open} to do</Chip>
+              </button>
             ))}
             {w.tenders.map((t) => (
-              <li key={t.task.id}>
-                <button className="iw-row iw-row-btn" onClick={() => openTab('tenders')}>
-                  <span className="iw-row-main">
-                    <span className="iw-row-title">{t.task.title}</span>
-                  </span>
-                  <span className="iw-row-side">
-                    <Chip tone={t.daysLeft <= 3 ? 'crit' : 'warn'}>{`${t.open} to fill · ${t.daysLeft} days`}</Chip>
-                  </span>
-                </button>
-              </li>
+              <button key={t.task.id} className="list-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => openTab('tenders')}>
+                <span>{t.task.title}</span>
+                <Chip tone={t.daysLeft <= 3 ? 'crit' : 'warn'}>{`${t.open} to fill · ${t.daysLeft} days`}</Chip>
+              </button>
             ))}
-          </ul>
-        </Card>
+          </div>
+        </section>
       )}
       {row && <JobDrawer data={data} r={row} onClose={() => setOpen(null)} />}
     </>
@@ -923,37 +773,32 @@ export function Team({ data }: { data: ItBoard }) {
   const rows = data.teamRows ?? [];
   return (
     <>
-      <Stats>
-        <Stat label="Jobs open" value={k.jobsOpen} note={`${k.jobsWaitingCheck} waiting for a check`} icon={<ListChecksIcon size={16} />} />
-        <Stat
-          label="Jobs late"
-          value={k.jobsLate}
-          tone={k.jobsLate ? 'crit' : 'ok'}
-          note={`${k.jobsToCoo} gone to the COO or CEO`}
-          icon={<ClockCountdownIcon size={16} />}
-        />
-        <Stat
+      <Kpis>
+        <Kpi label="Jobs open" value={k.jobsOpen} note={`${k.jobsWaitingCheck} waiting for a check`} />
+        <Kpi label="Jobs late" value={k.jobsLate} tone={k.jobsLate ? 'crit' : 'ok'} note={`${k.jobsToCoo} gone to the COO or CEO`} />
+        <Kpi
           label="Help requests late"
           value={k.ticketsLate}
           tone={k.ticketsLate ? 'crit' : 'ok'}
           note={`${k.ticketsUnassigned} not given to anyone`}
-          icon={<WarningIcon size={16} />}
         />
-        <Stat
+        <Kpi
           label="Access for the CEO"
           value={k.accessWaiting}
           tone={k.accessWaiting ? 'warn' : 'ok'}
           note={`${k.accessReviewDue} systems due for review`}
-          icon={<KeyIcon size={16} />}
         />
-      </Stats>
-      <Card title="Who is doing what (last 30 days)" sub={`${rows.length} people`} flush>
-        <Help className="iw-rule iw-rule-top">
+      </Kpis>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Who is doing what (last 30 days)</h3>
+        </div>
+        <Help className="muted small">
           On time means accepted jobs submitted by the due date and help requests fixed within their time limit. Sent back counts work the
           IT Manager or IT Lead returned. Reopened counts fixes the person who asked said did not work. Tender steps counts eP tender steps
           finished, and how many took longer than their minutes.
         </Help>
-        <div className="table-wrap iw-table" tabIndex={0}>
+        <div className="table-wrap" tabIndex={0} style={{ overflowX: 'auto' }}>
           <table className="table">
             <thead>
               <tr>
@@ -974,8 +819,9 @@ export function Team({ data }: { data: ItBoard }) {
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
-                  <td className="iw-person-cell">
-                    <Person name={r.name} sub={ROLE[r.itRole ?? ''] ?? ''} size={32} />
+                  <td>
+                    <div style={{ fontWeight: 600 }}>{r.name}</div>
+                    <div className="muted small">{ROLE[r.itRole ?? ''] ?? ''}</div>
                   </td>
                   {r.itRole === 'manager' ? (
                     <td colSpan={10} className="muted small">
@@ -983,15 +829,15 @@ export function Team({ data }: { data: ItBoard }) {
                     </td>
                   ) : (
                     <>
-                      <td className="iw-num">{r.jobsOpen}</td>
-                      <td className="iw-num">{r.jobsLate ? <Chip tone="crit">{r.jobsLate}</Chip> : 0}</td>
-                      <td className="iw-num">{r.waitingCheck}</td>
-                      <td className="iw-num">{r.jobsDone}</td>
-                      <td className="iw-num">{r.sentBack}</td>
-                      <td className="iw-num">{r.ticketsOpen}</td>
-                      <td className="iw-num">{r.ticketsLate ? <Chip tone="crit">{r.ticketsLate}</Chip> : 0}</td>
-                      <td className="iw-num">{r.ticketsDone}</td>
-                      <td className="iw-num">{r.reopened}</td>
+                      <td>{r.jobsOpen}</td>
+                      <td>{r.jobsLate ? <Chip tone="crit">{r.jobsLate}</Chip> : 0}</td>
+                      <td>{r.waitingCheck}</td>
+                      <td>{r.jobsDone}</td>
+                      <td>{r.sentBack}</td>
+                      <td>{r.ticketsOpen}</td>
+                      <td>{r.ticketsLate ? <Chip tone="crit">{r.ticketsLate}</Chip> : 0}</td>
+                      <td>{r.ticketsDone}</td>
+                      <td>{r.reopened}</td>
                       <td>
                         {r.onTimePct == null ? (
                           <Chip tone="unknown">No work yet</Chip>
@@ -1001,7 +847,7 @@ export function Team({ data }: { data: ItBoard }) {
                       </td>
                     </>
                   )}
-                  <td className="iw-num">
+                  <td>
                     {r.tenderSteps}
                     {r.tenderStepsLate ? (
                       <>
@@ -1015,119 +861,10 @@ export function Team({ data }: { data: ItBoard }) {
             </tbody>
           </table>
         </div>
-      </Card>
+      </section>
     </>
   );
 }
-
-type AccessRow = NonNullable<ItBoard['accessRequests']>[number];
-type AccountRow = NonNullable<ItBoard['accounts']>[number];
-const accessAsk = (r: AccessRow) =>
-  r.request.action === 'grant' ? `Give ${r.request.name} ${r.request.level} access` : `Remove ${r.request.name}`;
-function accessState(r: AccessRow): [Parameters<typeof Chip>[0]['tone'], string] {
-  return r.request.status === 'waiting'
-    ? ['warn', 'With the CEO']
-    : r.request.status === 'approved'
-      ? ['ok', 'Approved']
-      : r.request.status === 'withdrawn'
-        ? ['info', 'Withdrawn']
-        : ['crit', 'Rejected'];
-}
-const mfaText = (a: AccountRow) => (a.account.mfa == null ? 'unknown' : a.account.mfa ? 'on' : 'OFF');
-/** P107: access requests and the systems register as data tables; a row opens its decision or review in a drawer. */
-const ACCESS_COLUMNS: DtColumn<AccessRow>[] = [
-  {
-    id: 'ref',
-    label: 'Reference',
-    value: (r) => r.request.ref,
-    render: (r) => <span className="iw-ref">{r.request.ref}</span>,
-    width: '8rem',
-  },
-  { id: 'ask', label: 'Request', value: (r) => accessAsk(r), phone: 'title' },
-  { id: 'system', label: 'System', value: (r) => r.system, phone: 'sub' },
-  { id: 'by', label: 'Asked by', value: (r) => r.request.askedBy, hideBelow: 1100 },
-  { id: 'at', label: 'Asked on', value: (r) => r.request.at, sort: 'date', hideBelow: 1200 },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (r) => accessState(r)[1],
-    translate: true,
-    render: (r) => <Chip tone={accessState(r)[0]}>{accessState(r)[1]}</Chip>,
-  },
-];
-const ACCESS_FILTERS: DtFilter<AccessRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => accessState(r)[1] },
-  { id: 'system', label: 'System', value: (r) => r.system },
-  {
-    id: 'action',
-    label: 'Request',
-    value: (r) => r.request.action,
-    options: [
-      { value: 'grant', label: 'Give access' },
-      { value: 'remove', label: 'Remove access' },
-    ],
-  },
-];
-const ACCOUNT_COLUMNS: DtColumn<AccountRow>[] = [
-  {
-    id: 'name',
-    label: 'System',
-    value: (a) => a.account.name,
-    render: (a) => <span className="iw-row-title">{a.account.name}</span>,
-    phone: 'title',
-  },
-  { id: 'owner', label: 'Owner', value: (a) => a.account.owner, phone: 'sub' },
-  {
-    id: 'mfa',
-    label: 'Two-step sign-in',
-    value: (a) => mfaText(a),
-    render: (a) => (a.account.mfa === false ? <Chip tone="crit">Two-step sign-in off</Chip> : mfaText(a)),
-  },
-  { id: 'access', label: 'Recorded access', value: (a) => a.account.access.length, sort: 'number' },
-  { id: 'reviewed', label: 'Reviewed', value: (a) => a.account.reviewedOn ?? '', sort: 'date', hideBelow: 1100 },
-  {
-    id: 'state',
-    label: 'Status',
-    value: (a) => (a.reviewDue ? 'Review due' : 'Reviewed'),
-    translate: true,
-    render: (a) => (
-      <span className="iw-sys-state">
-        {a.notOwnedByCeo && <Chip tone="crit">Not owned by the CEO</Chip>}
-        <Chip tone={a.reviewDue ? 'warn' : 'ok'}>{a.reviewDue ? 'Review due' : `Reviewed ${dateLabel(a.account.reviewedOn!)}`}</Chip>
-      </span>
-    ),
-  },
-];
-const ACCOUNT_FILTERS: DtFilter<AccountRow>[] = [
-  {
-    id: 'mfa',
-    label: 'Two-step sign-in',
-    value: (a) => (a.account.mfa == null ? 'unknown' : a.account.mfa ? 'on' : 'off'),
-    options: [
-      { value: 'on', label: 'On' },
-      { value: 'off', label: 'Off' },
-      { value: 'unknown', label: 'Unknown' },
-    ],
-  },
-  {
-    id: 'review',
-    label: 'Review',
-    value: (a) => (a.reviewDue ? 'due' : 'done'),
-    options: [
-      { value: 'due', label: 'Review due' },
-      { value: 'done', label: 'Reviewed' },
-    ],
-  },
-  {
-    id: 'owner',
-    label: 'Owner',
-    value: (a) => (a.notOwnedByCeo ? 'other' : 'ceo'),
-    options: [
-      { value: 'ceo', label: 'Owned by the CEO' },
-      { value: 'other', label: 'Not owned by the CEO' },
-    ],
-  },
-];
 
 /** Every system the group runs: the CEO owns it and decides who may sign in; IT only operates (Fauzan, 28 Oct 2026). */
 export function Systems({ data }: { data: ItBoard }) {
@@ -1136,121 +873,60 @@ export function Systems({ data }: { data: ItBoard }) {
   const [ask, setAsk] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [reviewNote, setReviewNote] = useState<Record<string, string>>({});
-  const [openReq, setOpenReq] = useState<string | null>(null);
-  const [openSys, setOpenSys] = useState<string | null>(null);
-  const requests = data.accessRequests ?? [];
-  const accounts = data.accounts ?? [];
-  const waiting = requests.filter((r) => r.request.status === 'waiting').length;
-  const reviewDue = accounts.filter((a) => a.reviewDue).length;
-  const mfaOff = accounts.filter((a) => a.account.mfa === false).length;
-  const notCeo = accounts.filter((a) => a.notOwnedByCeo).length;
-  const r = requests.find((x) => x.request.id === openReq) ?? null;
-  const a = accounts.find((x) => x.account.id === openSys) ?? null;
   return (
     <>
-      <Stats>
-        <Stat label="Systems" value={accounts.length} icon={<UsersThreeIcon size={16} />} />
-        <Stat
-          label="With the CEO"
-          value={waiting}
-          note="Access requests waiting"
-          tone={waiting ? 'warn' : undefined}
-          icon={<KeyIcon size={16} />}
-        />
-        <Stat label="Review due" value={reviewDue} tone={reviewDue ? 'warn' : undefined} icon={<ClockCountdownIcon size={16} />} />
-        <Stat
-          label="Two-step sign-in off"
-          value={mfaOff}
-          note={notCeo ? `${notCeo} not owned by the CEO` : undefined}
-          tone={mfaOff || notCeo ? 'crit' : undefined}
-          icon={<WarningIcon size={16} />}
-        />
-      </Stats>
-      <Card
-        title="Recorded access requests for the CEO"
-        sub={waiting ? `${waiting} waiting for a decision` : `${requests.length} recorded`}
-      >
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Recorded access requests for the CEO</h3>
+        </div>
         <ErrorNotice error={act.error} />
-        <DataTable
-          label="Recorded access requests for the CEO"
-          stateKey="it.accessRequests"
-          rows={requests}
-          rowKey={(x) => x.request.id}
-          columns={ACCESS_COLUMNS}
-          filters={ACCESS_FILTERS}
-          searchPlaceholder="Reference, person or system"
-          searchText={(x) => `${x.request.reason} ${x.request.decidedBy ?? ''} ${x.request.decisionNote ?? ''}`}
-          onView={(x) => setOpenReq(x.request.id)}
-          rowTone={(x) => (x.canDecide ? 'warn' : undefined)}
-          empty={<Empty title="None." />}
-        />
-      </Card>
-      {r && (
-        <Drawer title={`${r.request.ref} ${accessAsk(r)}`} sub={r.system} onClose={() => setOpenReq(null)}>
-          <div className="iw-row iw-row-stack">
-            <div className="iw-row-main">
-              <span className="iw-row-title">
-                <span className="iw-ref">{r.request.ref}</span> {accessAsk(r)} · {r.system}
-              </span>
-              <span className="iw-row-meta">
-                Asked by {r.request.askedBy}, {dateTimeLabel(r.request.at)} · {r.request.reason}
-                {r.request.decidedBy ? ` · ${r.request.decidedBy}${r.request.decisionNote ? `: ${r.request.decisionNote}` : ''}` : ''}
-              </span>
-            </div>
-            <div className="iw-row-side">
-              <Chip tone={accessState(r)[0]}>{accessState(r)[1]}</Chip>
-            </div>
-            {r.canDecide && (
-              <div className="iw-row-extra iw-decide">
-                <Named label="Note">
-                  <input
-                    className="input"
-                    aria-label="Note"
-                    placeholder="Comment (needed to approve or reject)"
-                    value={notes[r.request.id] ?? ''}
-                    onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })}
-                  />
-                </Named>
-                <div className="iw-actions">
-                  <button
-                    className="btn btn-sm btn-primary btn-decide-yes"
-                    disabled={act.busy || !(notes[r.request.id] ?? '').trim()}
-                    onClick={() =>
-                      void act.run(
-                        () => api.itAct('decideAccess', { id: r.request.id, approve: true, note: notes[r.request.id] ?? '' }),
-                        'Approval recorded. Apply and verify external access separately.',
-                      )
-                    }
-                  >
-                    Approve
-                  </button>
-                  <button
-                    className="btn btn-sm btn-decide-no"
-                    disabled={act.busy || !(notes[r.request.id] ?? '').trim()}
-                    onClick={() =>
-                      void act.run(
-                        () => api.itAct('decideAccess', { id: r.request.id, approve: false, note: notes[r.request.id] ?? '' }),
-                        'Rejected.',
-                      )
-                    }
-                  >
-                    Reject
-                  </button>
+        <div className="list">
+          {!(data.accessRequests ?? []).length && <div className="empty">None.</div>}
+          {(data.accessRequests ?? []).map((r) => (
+            <div key={r.request.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>
+                    {r.request.ref} ·{' '}
+                    {r.request.action === 'grant' ? `Give ${r.request.name} ${r.request.level} access` : `Remove ${r.request.name}`} ·{' '}
+                    {r.system}
+                  </div>
+                  <div className="muted small">
+                    Asked by {r.request.askedBy}, {dateTimeLabel(r.request.at)} · {r.request.reason}
+                    {r.request.decidedBy ? ` · ${r.request.decidedBy}${r.request.decisionNote ? `: ${r.request.decisionNote}` : ''}` : ''}
+                  </div>
                 </div>
+                <Chip
+                  tone={
+                    r.request.status === 'waiting'
+                      ? 'warn'
+                      : r.request.status === 'approved'
+                        ? 'ok'
+                        : r.request.status === 'withdrawn'
+                          ? 'info'
+                          : 'crit'
+                  }
+                >
+                  {r.request.status === 'waiting'
+                    ? 'With the CEO'
+                    : r.request.status === 'approved'
+                      ? 'Approved'
+                      : r.request.status === 'withdrawn'
+                        ? 'Withdrawn'
+                        : 'Rejected'}
+                </Chip>
               </div>
-            )}
-            {r.canWithdraw && !r.canDecide && (
-              <div className="iw-row-extra iw-decide">
-                <Named label="Reason to withdraw">
-                  <input
-                    className="input"
-                    aria-label="Reason to withdraw"
-                    placeholder="Why it is no longer needed"
-                    value={notes[r.request.id] ?? ''}
-                    onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })}
-                  />
-                </Named>
-                <div className="iw-actions">
+              {r.canWithdraw && !r.canDecide && (
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <Named label="Reason to withdraw">
+                    <input
+                      className="input"
+                      aria-label="Reason to withdraw"
+                      placeholder="Why it is no longer needed"
+                      value={notes[r.request.id] ?? ''}
+                      onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })}
+                    />
+                  </Named>
                   <button
                     data-step="final"
                     className="btn btn-sm"
@@ -1262,64 +938,86 @@ export function Systems({ data }: { data: ItBoard }) {
                     Withdraw
                   </button>
                 </div>
-              </div>
-            )}
-            <ErrorNotice error={act.error} />
-          </div>
-        </Drawer>
-      )}
-      <Card
-        title="Systems and recorded access"
-        sub={`${accounts.length} systems · the CEO confirms each list every ${data.jobRule.accessReviewDays} days`}
-      >
-        <p className="iw-rule iw-rule-top">
+              )}
+              {r.canDecide && (
+                <>
+                  <Named label="Note">
+                    <input
+                      className="input"
+                      aria-label="Note"
+                      placeholder="Comment (needed to approve or reject)"
+                      value={notes[r.request.id] ?? ''}
+                      onChange={(e) => setNotes({ ...notes, [r.request.id]: e.target.value })}
+                    />
+                  </Named>
+                  <div className="row" style={{ gap: 6 }}>
+                    <button
+                      className="btn btn-sm btn-primary btn-decide-yes"
+                      disabled={act.busy || !(notes[r.request.id] ?? '').trim()}
+                      onClick={() =>
+                        void act.run(
+                          () => api.itAct('decideAccess', { id: r.request.id, approve: true, note: notes[r.request.id] ?? '' }),
+                          'Approval recorded. Apply and verify external access separately.',
+                        )
+                      }
+                    >
+                      Approve
+                    </button>
+                    <button
+                      className="btn btn-sm btn-decide-no"
+                      disabled={act.busy || !(notes[r.request.id] ?? '').trim()}
+                      onClick={() =>
+                        void act.run(
+                          () => api.itAct('decideAccess', { id: r.request.id, approve: false, note: notes[r.request.id] ?? '' }),
+                          'Rejected.',
+                        )
+                      }
+                    >
+                      Reject
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Systems and recorded access</h3>
+        </div>
+        <p className="muted small">
           The CEO is the owner and master administrator of every system, domain and account. IT staff only operate them with approved
           access. This register records decisions; it does not grant or revoke access in Microsoft or other systems. Passwords are never
           kept here; only where the CEO’s master sign-in and recovery codes are kept. The CEO confirms each list every{' '}
           {data.jobRule.accessReviewDays} days.
         </p>
-        <DataTable
-          label="Systems and recorded access"
-          stateKey="it.systems"
-          rows={accounts}
-          rowKey={(x) => x.account.id}
-          columns={ACCOUNT_COLUMNS}
-          filters={ACCOUNT_FILTERS}
-          searchPlaceholder="System, owner or person with access"
-          searchText={(x) => `${x.account.masterKeptAt} ${x.account.note ?? ''} ${x.account.access.map((y) => y.name).join(' ')}`}
-          onView={(x) => setOpenSys(x.account.id)}
-          rowTone={(x) => (x.notOwnedByCeo || x.account.mfa === false ? 'crit' : x.reviewDue ? 'warn' : undefined)}
-        />
-      </Card>
-      {a && (
-        <Drawer title={a.account.name} sub={`Owner ${a.account.owner}`} onClose={() => setOpenSys(null)}>
-          <div className="iw-sys">
-            <div className="iw-sys-main">
-              <span className="iw-row-title">{a.account.name}</span>
-              <span className="iw-row-meta">
-                Owner {a.account.owner} · master sign-in kept: {a.account.masterKeptAt} · two-step sign-in {mfaText(a)}
-                {a.account.note ? ` · ${a.account.note}` : ''}
-              </span>
-            </div>
-            <div className="iw-sys-access">
-              <span className="iw-mini-label">Recorded access</span>
-              {a.account.access.length ? (
-                <span className="iw-tags">
-                  {a.account.access.map((x) => (
-                    <span key={x.name + x.level} className="iw-tag">{`${x.name} (${x.level})`}</span>
-                  ))}
-                </span>
-              ) : (
-                <span className="muted small">No IT access recorded; external permissions are not verified</span>
-              )}
-            </div>
-            <div className="iw-sys-state">
-              {a.notOwnedByCeo && <Chip tone="crit">Not owned by the CEO</Chip>}
-              {a.account.mfa === false && <Chip tone="crit">Two-step sign-in off</Chip>}
-              <Chip tone={a.reviewDue ? 'warn' : 'ok'}>{a.reviewDue ? 'Review due' : `Reviewed ${dateLabel(a.account.reviewedOn!)}`}</Chip>
-            </div>
-            {(data.ceo || staff) && (
-              <div className="iw-sys-actions">
+        <div className="list">
+          {(data.accounts ?? []).map((a) => (
+            <div key={a.account.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{a.account.name}</div>
+                  <div className="muted small">
+                    Owner {a.account.owner} · master sign-in kept: {a.account.masterKeptAt} · two-step sign-in{' '}
+                    {a.account.mfa == null ? 'unknown' : a.account.mfa ? 'on' : 'OFF'}
+                    {a.account.note ? ` · ${a.account.note}` : ''}
+                  </div>
+                  <div className="muted small">
+                    {a.account.access.length
+                      ? a.account.access.map((x) => `${x.name} (${x.level})`).join(', ')
+                      : 'No IT access recorded; external permissions are not verified'}
+                  </div>
+                </div>
+                <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                  {a.notOwnedByCeo && <Chip tone="crit">Not owned by the CEO</Chip>}
+                  {a.account.mfa === false && <Chip tone="crit">Two-step sign-in off</Chip>}
+                  <Chip tone={a.reviewDue ? 'warn' : 'ok'}>
+                    {a.reviewDue ? 'Review due' : `Reviewed ${dateLabel(a.account.reviewedOn!)}`}
+                  </Chip>
+                </div>
+              </div>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {data.ceo && (
                   <Named label={`Review comment for ${a.account.name}`}>
                     <input
@@ -1346,25 +1044,16 @@ export function Systems({ data }: { data: ItBoard }) {
                   </button>
                 )}
                 {staff && (
-                  <button
-                    className="btn btn-sm"
-                    aria-expanded={ask === a.account.id}
-                    onClick={() => setAsk(ask === a.account.id ? null : a.account.id)}
-                  >
+                  <button className="btn btn-sm" onClick={() => setAsk(ask === a.account.id ? null : a.account.id)}>
                     Ask the CEO to change access
                   </button>
                 )}
               </div>
-            )}
-            {ask === a.account.id && (
-              <div className="iw-sys-ask">
-                <AskAccess data={data} accountId={a.account.id} onDone={() => setAsk(null)} />
-              </div>
-            )}
-            <ErrorNotice error={act.error} />
-          </div>
-        </Drawer>
-      )}
+              {ask === a.account.id && <AskAccess data={data} accountId={a.account.id} onDone={() => setAsk(null)} />}
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }
@@ -1376,52 +1065,46 @@ function AskAccess({ data, accountId, onDone }: { data: ItBoard; accountId: stri
   const [level, setLevel] = useState<'operator' | 'admin'>('operator');
   const [reason, setReason] = useState('');
   return (
-    <div className="iw-form">
-      <label className="field">
-        <span className="label">Change</span>
-        <select className="select" aria-label="Change" value={action} onChange={(e) => setAction(e.target.value as 'grant' | 'remove')}>
-          <option value="grant">Give access</option>
-          <option value="remove">Remove access</option>
-        </select>
-      </label>
-      <label className="field">
-        <span className="label">Person</span>
-        <Select className="select" aria-label="Person" value={userId} onChange={(e) => setUserId(e.target.value)}>
-          <option value="">Person…</option>
-          {(data.people ?? []).map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
-          ))}
-        </Select>
-      </label>
-      {action === 'grant' && (
-        <label className="field">
-          <span className="label">Level</span>
-          <select className="select" aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value as 'operator' | 'admin')}>
-            <option value="operator">Operator</option>
-            <option value="admin">Administrator</option>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <Named label="Change">
+          <select className="select" aria-label="Change" value={action} onChange={(e) => setAction(e.target.value as 'grant' | 'remove')}>
+            <option value="grant">Give access</option>
+            <option value="remove">Remove access</option>
           </select>
-        </label>
-      )}
-      <label className="field iw-span">
-        <span className="label">Why</span>
-        <input className="input" aria-label="Why" placeholder="Why" value={reason} onChange={(e) => setReason(e.target.value)} />
-      </label>
-      <div className="iw-span iw-form-foot">
-        <ErrorNotice error={act.error} />
-        <button
-          className="btn btn-sm btn-primary"
-          disabled={act.busy || !userId || reason.trim().length < 5}
-          onClick={() =>
-            act
-              .run(() => api.itAct('askAccess', { accountId, action, userId, level, reason }), 'Sent to the CEO.')
-              .then((x) => x && onDone())
-          }
-        >
-          Send to the CEO
-        </button>
+        </Named>
+        <Named label="Person">
+          <select className="select" aria-label="Person" value={userId} onChange={(e) => setUserId(e.target.value)}>
+            <option value="">Person…</option>
+            {(data.people ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </Named>
+        {action === 'grant' && (
+          <Named label="Level">
+            <select className="select" aria-label="Level" value={level} onChange={(e) => setLevel(e.target.value as 'operator' | 'admin')}>
+              <option value="operator">Operator</option>
+              <option value="admin">Administrator</option>
+            </select>
+          </Named>
+        )}
       </div>
+      <Named label="Why">
+        <input className="input" aria-label="Why" value={reason} onChange={(e) => setReason(e.target.value)} />
+      </Named>
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy || !userId || reason.trim().length < 5}
+        onClick={() =>
+          act.run(() => api.itAct('askAccess', { accountId, action, userId, level, reason }), 'Sent to the CEO.').then((x) => x && onDone())
+        }
+      >
+        Send to the CEO
+      </button>
+      <ErrorNotice error={act.error} />
     </div>
   );
 }

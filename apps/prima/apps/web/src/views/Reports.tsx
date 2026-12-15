@@ -1,16 +1,12 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
+import { Named } from '../named';
 import { useState } from 'react';
-import { FileTextIcon, WarningIcon } from '@phosphor-icons/react';
-import type { ProofInput } from '@prima/core';
+import { type ProofInput } from '@prima/core';
 import { api, type Reports } from '../api';
-import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
-import { Card, Empty, PageHead, Stat, Stats } from '../kit';
-import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
+import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { ProofPicker } from './Proof';
-import '../styles/leadership.css';
-import { SopHelp } from '../sop/SopHelp';
 import { AutoReportsPanel } from './AutoReports';
+import { Kpis } from '../kpis';
 
 const STATUS: Record<string, { label: string; tone: Tone }> = {
   on_time: { label: 'Sent on time', tone: 'ok' },
@@ -58,46 +54,45 @@ export function ReportsView() {
     );
   const due = data.mine.flatMap((m) => m.periods).filter((p) => p.status === 'missing').length;
   return (
-    <div className="page ld">
-      <PageHead
-        title="Reports to the Director Office"
-        sub="Weekly and monthly reports each company and central department sends. The Director Office Administrator sets the list and follows who has sent."
-        actions={
-          <>
-            <SopHelp id="board-monthly-report" />
-            {data.canEdit && data.editList && (
-              <button className="btn btn-primary" onClick={() => setEditing(true)}>
-                Change the report list
-              </button>
-            )}
-          </>
-        }
-      />
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Reports to the Director Office</h1>
+          <p>
+            Weekly and monthly reports each company and central department sends. The Director Office Administrator sets the list and
+            follows who has sent.
+          </p>
+        </div>
+        {data.canEdit && data.editList && (
+          <button className="btn btn-primary" onClick={() => setEditing(true)}>
+            Change the report list
+          </button>
+        )}
+      </div>
       {editing && data.editList && (
         <ReportListEditor list={data.editList} departments={data.departments} onDone={() => setEditing(false)} />
       )}
       <AutoReportsPanel />
       {data.mine.length > 0 && (
         <>
-          <Stats>
-            <Stat label="Reports you send" value={data.mine.length} icon={<FileTextIcon />} tone="info" />
-            <Stat label="Overdue" value={due} tone={due ? 'crit' : 'ok'} icon={<WarningIcon />} />
-          </Stats>
-          <Card title="To send" sub="Choose a period to send its report" flush>
-            <ul className="ld-rows">
+          <Kpis>
+            <Kpi label="Reports you send" value={data.mine.length} />
+            <Kpi label="Overdue" value={due} tone={due ? 'crit' : 'ok'} />
+          </Kpis>
+          <section className="panel">
+            <div className="panel-head">
+              <h3>To send</h3>
+            </div>
+            <div className="list">
               {data.mine.map((m) => (
                 <MineRow key={`${m.def.id}:${m.companyId}`} m={m} />
               ))}
-            </ul>
-          </Card>
+            </div>
+          </section>
         </>
       )}
       {data.board && <Board board={data.board} />}
-      {data.mine.length === 0 && !data.board && (
-        <Card>
-          <Empty title="No report is due from you." />
-        </Card>
-      )}
+      {data.mine.length === 0 && !data.board && <div className="empty">No report is due from you.</div>}
       <Help className="muted small">
         The starting list is a proposal; the Director Office Administrator changes it with Change the report list.
       </Help>
@@ -114,54 +109,50 @@ function MineRow({ m }: { m: Reports['mine'][number] }) {
   const p = m.periods.find((x) => x.period === sending);
   const sections = m.def.sections ?? [];
   return (
-    <li className="ld-report">
-      <div className="ld-report-head">
-        <span className="ld-row-title">{m.def.name}</span>
-        <span className="ld-row-meta">
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+      <div>
+        <div style={{ fontWeight: 600 }}>{m.def.name}</div>
+        <div className="muted small">
           {m.companyName ? `${m.companyName} · ` : ''}
           {when(m.def)} · {m.def.detail}
-        </span>
+        </div>
       </div>
-      <div className="ld-periods" role="group" aria-label={`Periods of ${m.def.name}`}>
+      <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
         {m.periods.map((x) => (
           <button
             key={x.period}
-            type="button"
-            className="ld-period"
-            data-status={x.status}
+            className="btn btn-sm"
             aria-pressed={sending === x.period}
             disabled={!!x.sent}
             title={x.sent ? `Sent by ${x.sent.by}, ${dateTimeLabel(x.sent.at)}` : `Due ${dateLabel(x.due)}`}
             onClick={() => setSending(sending === x.period ? null : x.period)}
           >
-            <span className="ld-period-name">{x.period}</span>
-            <Chip tone={STATUS[x.status].tone}>{STATUS[x.status].label}</Chip>
+            {x.period} <Chip tone={STATUS[x.status].tone}>{STATUS[x.status].label}</Chip>
           </button>
         ))}
       </div>
       {p && (
-        <div className="ld-subpanel">
-          <h3>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div className="small">
             Send {m.def.name} for {p.label} (due {dateLabel(p.due)})
-          </h3>
+          </div>
           <ProofPicker site={null} refText="Report" items={proof} onChange={setProof} documentsOnly required />
           {sections.length > 0 && (
-            <fieldset className="ld-checks">
-              <legend className="label">Standard form (set by ACT): tick each section your report covers</legend>
+            <fieldset style={{ display: 'grid', gap: 4, border: 0, padding: 0, margin: 0 }}>
+              <legend className="small">Standard form (set by ACT): tick each section your report covers</legend>
               {sections.map((x) => (
-                <label key={x} className="ld-check">
+                <label key={x} className="small" style={{ display: 'flex', gap: 6, alignItems: 'flex-start' }}>
                   <input
                     type="checkbox"
                     checked={covered.includes(x)}
                     onChange={(e) => setCovered(e.target.checked ? [...covered, x] : covered.filter((y) => y !== x))}
                   />
-                  <span>{x}</span>
+                  {x}
                 </label>
               ))}
             </fieldset>
           )}
-          <label className="field">
-            <span className="label">Note (optional)</span>
+          <Named label="Report note">
             <input
               className="input"
               aria-label="Report note"
@@ -169,12 +160,9 @@ function MineRow({ m }: { m: Reports['mine'][number] }) {
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
-          </label>
+          </Named>
           <ErrorNotice error={act.error} />
-          <div className="ld-actions">
-            <button className="btn btn-sm" onClick={() => setSending(null)}>
-              Cancel
-            </button>
+          <div>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || !proof.length}
@@ -204,148 +192,72 @@ function MineRow({ m }: { m: Reports['mine'][number] }) {
           </div>
         </div>
       )}
-    </li>
+    </div>
   );
 }
-
-type BoardRow = NonNullable<Reports['board']>[number];
-const boardFrom = (b: BoardRow) => (b.def.from === 'company' ? 'Every company' : (b.rows[0]?.name ?? ''));
-
-/** P107: the board as a data table; a row opens who has sent under it, as the old folded rows did. */
-const BOARD_COLUMNS: DtColumn<BoardRow>[] = [
-  {
-    id: 'name',
-    label: 'Report',
-    value: (b) => b.def.name,
-    phone: 'title',
-    render: (b) => <span className="ld-row-title">{b.def.name}</span>,
-  },
-  { id: 'period', label: 'Period', value: (b) => b.period.label, sort: false, phone: 'sub' },
-  { id: 'due', label: 'Due', value: (b) => b.period.due, sort: 'date' },
-  { id: 'from', label: 'From', value: boardFrom, translate: true, hideBelow: 1100 },
-  {
-    id: 'status',
-    label: 'Status',
-    // Sorted by how many have not sent.
-    value: (b) => b.totals.missing,
-    sort: 'number',
-    search: false,
-    align: 'left',
-    render: (b) => (
-      <span className="ld-chips">
-        {b.totals.onTime > 0 && <Chip tone="ok">{b.totals.onTime} on time</Chip>}
-        {b.totals.late > 0 && <Chip tone="warn">{b.totals.late} late</Chip>}
-        {b.totals.missing > 0 && <Chip tone="crit">{b.totals.missing} not sent</Chip>}
-        {b.totals.notDue > 0 && <Chip tone="neutral">{b.totals.notDue} not due</Chip>}
-        {b.totals.unknown > 0 && <Chip tone="unknown">{b.totals.unknown} unknown</Chip>}
-      </span>
-    ),
-  },
-];
-const BOARD_FILTERS: DtFilter<BoardRow>[] = [
-  {
-    id: 'show',
-    label: 'Show',
-    value: (b) => [...(b.totals.missing > 0 ? ['missing'] : []), ...(b.totals.late > 0 ? ['late'] : [])],
-    options: [
-      { value: 'missing', label: 'Not sent' },
-      { value: 'late', label: 'Late' },
-    ],
-  },
-  {
-    id: 'from',
-    label: 'From',
-    value: (b) => (b.def.from === 'company' ? 'company' : 'department'),
-    options: [
-      { value: 'company', label: 'From companies' },
-      { value: 'department', label: 'From departments' },
-    ],
-  },
-];
 
 function Board({ board }: { board: NonNullable<Reports['board']> }) {
   const [open, setOpen] = useState<string | null>(null);
-  // The tiles pick a filter in the table, as they picked the old "Show" buttons.
-  const table = useTableState('reports.board');
-  const missing = board.reduce((s, b) => s + b.totals.missing, 0);
-  const late = board.reduce((s, b) => s + b.totals.late, 0);
-  const onTime = board.reduce((s, b) => s + b.totals.onTime, 0);
   return (
-    <section className="ld-section" aria-labelledby="ld-board">
-      <div className="ld-section-head">
-        <h2 id="ld-board">Who has sent</h2>
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Who has sent</h3>
         <span className="muted small">Latest period due for each report</span>
       </div>
-      <Stats>
-        <Stat
-          label="Reports on the list"
-          value={board.length}
-          icon={<FileTextIcon />}
-          tone="info"
-          onClick={() => table.set({ f: { show: '', from: '' } })}
-        />
-        <Stat label="Sent on time" value={onTime} tone="ok" />
-        <Stat label="Sent late" value={late} tone={late ? 'warn' : 'ok'} onClick={() => table.set({ f: { show: 'late' } })} />
-        <Stat label="Not sent" value={missing} tone={missing ? 'crit' : 'ok'} onClick={() => table.set({ f: { show: 'missing' } })} />
-      </Stats>
-      <DataTable
-        label="Who has sent"
-        control={table}
-        rows={board}
-        rowKey={(b) => b.def.id}
-        columns={BOARD_COLUMNS}
-        filters={BOARD_FILTERS}
-        searchPlaceholder="Search reports"
-        searchText={(b) => b.rows[0]?.name ?? ''}
-        onRowClick={(b) => setOpen(open === b.def.id ? null : b.def.id)}
-        rowDetail={(b) => (open === b.def.id ? <BoardDetail b={b} /> : undefined)}
-        empty={<Empty title="No report matches." />}
-      />
-    </section>
-  );
-}
-
-/** Who has sent one report: the nested table stays as it was. */
-function BoardDetail({ b }: { b: BoardRow }) {
-  return (
-    <div className="ld-cat-body">
-      <div className="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>From</th>
-              <th>Sent</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {b.rows
-              .filter((r) => r.status !== 'unknown')
-              .map((r) => (
-                <tr key={r.key}>
-                  <td>{r.name}</td>
-                  <td className="muted">
-                    {r.sent ? (
-                      <>
-                        {r.sent.by}, {dateTimeLabel(r.sent.at)}
-                        {r.sent.note ? ` · ${r.sent.note}` : ''}
-                      </>
-                    ) : (
-                      '–'
-                    )}
-                  </td>
-                  <td>
-                    <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Chip>
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
+      <div className="list">
+        {board.map((b) => (
+          <div key={b.def.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <button
+              className="list-button"
+              style={{
+                textAlign: 'left',
+                background: 'none',
+                border: 0,
+                padding: 0,
+              }}
+              onClick={() => setOpen(open === b.def.id ? null : b.def.id)}
+            >
+              <div style={{ fontWeight: 600 }}>{b.def.name}</div>
+              <div className="muted small">
+                {b.period.label}, due {dateLabel(b.period.due)} · from {b.def.from === 'company' ? 'every company' : b.rows[0]?.name}
+              </div>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                {b.totals.onTime > 0 && <Chip tone="ok">{b.totals.onTime} on time</Chip>}
+                {b.totals.late > 0 && <Chip tone="warn">{b.totals.late} late</Chip>}
+                {b.totals.missing > 0 && <Chip tone="crit">{b.totals.missing} not sent</Chip>}
+                {b.totals.notDue > 0 && <Chip tone="neutral">{b.totals.notDue} not due</Chip>}
+                {b.totals.unknown > 0 && <Chip tone="unknown">{b.totals.unknown} unknown</Chip>}
+              </div>
+            </button>
+            {open === b.def.id && (
+              <div className="list">
+                {b.rows
+                  .filter((r) => r.status !== 'unknown')
+                  .map((r) => (
+                    <div key={r.key} className="list-item">
+                      <div>
+                        <div>{r.name}</div>
+                        {r.sent && (
+                          <div className="muted small">
+                            {r.sent.by}, {dateTimeLabel(r.sent.at)}
+                            {r.sent.note ? ` · ${r.sent.note}` : ''}
+                          </div>
+                        )}
+                      </div>
+                      <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].label}</Chip>
+                    </div>
+                  ))}
+                {b.totals.unknown > 0 && (
+                  <div className="muted small" style={{ padding: 8 }}>
+                    {b.totals.unknown} companies are not on the app yet, so their reports are Unknown.
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
       </div>
-      {b.totals.unknown > 0 && (
-        <p className="muted small ld-pad">{b.totals.unknown} companies are not on the app yet, so their reports are Unknown.</p>
-      )}
-    </div>
+    </section>
   );
 }
 
@@ -363,33 +275,32 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
       sub="Who sends what, how often and when it is due. A report taken off the list keeps its history."
       onClose={onDone}
     >
-      <div className="ld-editor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {defs.map((d, i) => (
-          <fieldset key={d.id || `new-${i}`} className="ld-def">
-            <legend className="ld-def-legend">{d.name || 'New report'}</legend>
-            <label className="field">
-              <span className="label">Report name</span>
-              <input
-                className="input"
-                aria-label="Report name"
-                placeholder="Report name"
-                value={d.name}
-                onChange={(e) => set(i, { name: e.target.value })}
-              />
-            </label>
-            <label className="field">
-              <span className="label">What it covers</span>
+          <div
+            key={d.id || `new-${i}`}
+            className="panel"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              padding: 10,
+            }}
+          >
+            <Named label="Report name">
+              <input className="input" aria-label="Report name" value={d.name} onChange={(e) => set(i, { name: e.target.value })} />
+            </Named>
+            <Named label="What it covers">
               <input
                 className="input"
                 aria-label="What it covers"
-                placeholder="What it covers"
+
                 value={d.detail}
                 onChange={(e) => set(i, { detail: e.target.value })}
               />
-            </label>
-            <div className="ld-form">
-              <label className="field">
-                <span className="label">Sent by</span>
+            </Named>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <Named label="Sent by">
                 <select
                   className="select"
                   aria-label="Sent by"
@@ -399,11 +310,10 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
                   <option value="company">Every company</option>
                   <option value="department">A central department</option>
                 </select>
-              </label>
+              </Named>
               {d.from === 'department' && (
-                <label className="field">
-                  <span className="label">Department</span>
-                  <Select
+                <Named label="Department">
+                  <select
                     className="select"
                     aria-label="Department"
                     value={d.department ?? ''}
@@ -419,11 +329,10 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
                         {x.label}
                       </option>
                     ))}
-                  </Select>
-                </label>
+                  </select>
+                </Named>
               )}
-              <label className="field">
-                <span className="label">How often</span>
+              <Named label="How often">
                 <select
                   className="select"
                   aria-label="How often"
@@ -442,10 +351,9 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
                   <option value="yearly">Yearly</option>
                   <option value="once">One time</option>
                 </select>
-              </label>
+              </Named>
               {d.frequency === 'yearly' || d.frequency === 'once' ? (
-                <label className="field">
-                  <span className="label">Due date</span>
+                <Named label="Due date">
                   <input
                     className="input"
                     type="date"
@@ -453,11 +361,10 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
                     value={d.dueOn ?? ''}
                     onChange={(e) => set(i, { dueOn: e.target.value })}
                   />
-                </label>
+                </Named>
               ) : (
-                <label className="field">
-                  <span className="label">Due</span>
-                  <Select className="select" aria-label="Due" value={d.dueDay} onChange={(e) => set(i, { dueDay: Number(e.target.value) })}>
+                <Named label="Due">
+                  <select className="select" aria-label="Due" value={d.dueDay} onChange={(e) => set(i, { dueDay: Number(e.target.value) })}>
                     {d.frequency === 'weekly' || d.frequency === 'fortnightly'
                       ? DAY.slice(1).map((x, k) => (
                           <option key={x} value={k + 1}>
@@ -469,19 +376,17 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
                             Due day {k + 1} of the {d.frequency === 'quarterly' ? 'month after the quarter' : 'next month'}
                           </option>
                         ))}
-                  </Select>
-                </label>
+                  </select>
+                </Named>
               )}
-            </div>
-            <div className="ld-actions">
-              <button className="btn btn-sm btn-ghost" onClick={() => setDefs(defs.filter((_, j) => j !== i))}>
+              <button className="btn btn-sm" onClick={() => setDefs(defs.filter((_, j) => j !== i))}>
                 Take off the list
               </button>
             </div>
-          </fieldset>
+          </div>
         ))}
         <button
-          className="btn btn-sm ld-add"
+          className="btn btn-sm"
           disabled={defs.length >= 40}
           onClick={() =>
             setDefs([
@@ -500,31 +405,26 @@ function ReportListEditor({ list, departments, onDone }: { list: Def[]; departme
         >
           Add a report
         </button>
-        <div className="ld-sticky">
-          <label className="field">
-            <span className="label">What changed and why</span>
-            <input
-              className="input"
-              aria-label="What changed"
-              placeholder="What changed and why"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-            />
-          </label>
-          <ErrorNotice error={act.error} />
-          <div className="ld-actions">
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={act.busy || note.trim().length < 3}
-              onClick={async () => {
-                const ok = await act.run(() => api.setReportDefs(defs, note), 'Report list saved.');
-                if (ok) onDone();
-              }}
-            >
-              Save the list
-            </button>
-          </div>
-        </div>
+        <Named label="What changed">
+          <input
+            className="input"
+            aria-label="What changed"
+            placeholder="What changed and why"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Named>
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={act.busy || note.trim().length < 3}
+          onClick={async () => {
+            const ok = await act.run(() => api.setReportDefs(defs, note), 'Report list saved.');
+            if (ok) onDone();
+          }}
+        >
+          Save the list
+        </button>
+        <ErrorNotice error={act.error} />
       </div>
     </Drawer>
   );

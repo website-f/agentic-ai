@@ -7,7 +7,7 @@ import { rentalCorrectionProblems } from './rental-correction-readiness';
 import { cleanupSchemaProblems } from './it-cleanup-readiness';
 import { workflowMetricProblems } from './it-workflow-metrics-readiness';
 import { jobEmailCatalogReadiness } from './connections-mail/pg-job-email-store';
-import { itemRegisterProblems, itemRegisterV2Problems } from './item-register-readiness';
+import { itemRegisterProblems } from './item-register-readiness';
 import {
   centralAdminDelegationsProblems,
   centralAdminLegalHoldsProblems,
@@ -56,8 +56,6 @@ export async function fingerprintProblems(client: CatalogClient, id: string): Pr
     const mine = Object.entries(overlay).filter(([k]) => onModule(k));
     if (mine.length && mine.every(([k, v]) => (have.get(k) ?? null) === v)) for (const [k, v] of mine) want[k] = v;
   }
-  // Agentic Office (P153): the office's own allowances (office-module-allowances.ts, P105/P151) are exactly the values
-  // of upstream's whole overlays for business-walls, bulk-load-ok, arms-keeper and cos-cover, so the overlays decide.
   const out = Object.entries(want)
     .filter(([k, v]) => (have.get(k) ?? null) !== v)
     .map(([k]) => `Catalogue entry ${k} is missing or changed.`);
@@ -80,10 +78,6 @@ export async function moduleCatalogProblems(client: CatalogClient, id: ReleaseMo
     if (id === 'job_email') return (await jobEmailCatalogReadiness(client)).ready ? [] : [moduleCode(id)];
     // The item register does not depend on the IT manual/operations tables.
     if (id === 'item_register') return (await itemRegisterProblems(client)).length ? [moduleCode(id)] : [];
-    // Agentic Office (P85): the QR register's second part (label print log, SQL books, export files, counters) needs the
-    // first in place. It is the office's own module, checked by its own hand-written readiness (no fingerprint).
-    if (id === 'item_register_v2')
-      return (await itemRegisterProblems(client)).length || (await itemRegisterV2Problems(client)).length ? [moduleCode(id)] : [];
     // Central Admin modules do not depend on the IT manual/operations tables; the panel needs the walls in place.
     if (id === 'central_admin_walls') return (await centralAdminWallsProblems(client)).length ? [moduleCode(id)] : [];
     if (id === 'central_admin_delegations') return (await centralAdminDelegationsProblems(client)).length ? [moduleCode(id)] : [];

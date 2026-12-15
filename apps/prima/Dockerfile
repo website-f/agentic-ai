@@ -5,7 +5,6 @@ COPY package.json package-lock.json tsconfig.base.json ./
 COPY packages/core/package.json packages/core/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-COPY apps/cms/package.json apps/cms/
 RUN npm ci -w @prima/core -w @prima/api
 COPY packages/core packages/core
 COPY apps/api apps/api
@@ -18,7 +17,6 @@ COPY package.json package-lock.json ./
 COPY packages/core/package.json packages/core/
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
-COPY apps/cms/package.json apps/cms/
 RUN npm ci --omit=dev -w @prima/core -w @prima/api && npm cache clean --force
 COPY --from=build /app/packages/core/dist packages/core/dist
 COPY --from=build /app/apps/api/dist apps/api/dist
@@ -27,9 +25,6 @@ COPY db/migrations db/migrations
 COPY apps/web/public/face-models apps/web/public/face-models
 COPY db/modules db/modules
 COPY db/release-manifest.json db/release-manifest.json
-# Agentic Office (P105): the 24 approved modules off the release list, run by the office prima-setup.
-COPY db/office-non-release.json db/office-non-release.json
-COPY db/office-pending.json db/office-pending.json
 COPY apps/api/src/connections-mail/job-email-v2.sql apps/api/src/connections-mail/job-email-v2.sql
 COPY ops/base-transition ops/base-transition
 COPY ops/existing-admin ops/existing-admin

@@ -74,8 +74,6 @@ export interface Store {
   guardPayReady?(): Promise<boolean>;
   itCleanupDependencies?(kind: CleanupKind, id: string): Promise<{ complete: boolean; reasons: string[] }>;
   itCleanupArchived?(kind: CleanupKind, id: string): Promise<boolean>;
-  /** P123: itCleanupArchived for many rows in one read (same answer for each id, in the same order). */
-  itCleanupArchivedMany?(kind: CleanupKind, ids: string[]): Promise<boolean[]>;
   itManualProblems?(): Promise<string[]>;
   itOperationsProblems?(): Promise<string[]>;
   procurementProblems?(): Promise<string[]>;
@@ -87,8 +85,6 @@ export interface Store {
   list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>): Promise<Row<T>[]>;
   get<T extends TableName>(table: T, id: Id): Promise<Row<T> | undefined>;
   insert<T extends TableName>(table: T, row: Row<T>): Promise<void>;
-  /** P81: many rows in a few statements (a month of attendance is thousands of rows); callers fall back to insert. */
-  insertMany?<T extends TableName>(table: T, rows: Row<T>[]): Promise<void>;
   update<T extends TableName>(table: T, id: Id, patch: Partial<Row<T>>): Promise<Row<T>>;
   audit(body: AuditBody): Promise<AuditEntry>;
   /**
@@ -153,10 +149,6 @@ export interface Store {
   /** IT gaps B3 (23 Nov 2026): a company manager's own rented IT devices and bills; the database store calls prima.it_company_rentals. */
   companyItRentals?(companyId: Id): Promise<import('./it-gaps').CompanyItRentals>;
   applyAccountRequest?(requestId: Id): Promise<{ at: IsoDateTime; users: Id[]; grants: Id[]; ended: Id[] }>;
-  /** P174: whether module office-accounts-close-v1 is installed (the in-memory store always can). */
-  accountCloseReady?(): Promise<boolean>;
-  /** P174: applies an approved close-only Accounts and Access request (module office-accounts-close-v1). */
-  applyAccountClose?(requestId: Id): Promise<{ at: IsoDateTime; users: Id[]; grants: Id[]; ended: Id[]; closed: Id[] }>;
   /** Site phone sign-in: the database store calls prima.site_device_account (module site-device-links-v1). */
   siteDeviceAccount?(linkId: Id): Promise<Id>;
   /** Staff postings: the database store calls prima.posted_place (module staff-postings-place-v1): the signed-in person's posted site or branch only. */
@@ -170,20 +162,8 @@ export interface Store {
     title: string;
     reason: string;
   }): Promise<import('./staff-posts').PostChange>;
-  /** P192: the credit officer or a Branch Manager on or off; the database store calls prima.set_staff_addon (module office-addon-posts-v1). */
-  setStaffAddOn?(input: {
-    id: Id;
-    userId: Id;
-    post: 'credit_officer' | 'branch_manager';
-    on: boolean;
-    branchId: Id | null;
-    after: string;
-    reason: string;
-  }): Promise<import('./staff-posts').PostChange>;
-  /** P178: taking someone out of their post; the database store calls prima.clear_staff_post (module office-staff-posts-clear-v1). */
-  clearStaffPost?(input: { id: Id; userId: Id; reason: string }): Promise<import('./staff-posts').PostChange>;
   /** One person, more than one post: the database store calls prima.extra_post_ask / _decide / _rule (module extra-posts-v1). */
-  extraPost?(op: 'ask' | 'decide' | 'rule', input: Record<string, unknown>): Promise<Record<string, unknown>>;
+  extraPost?(op: 'ask' | 'decide' | 'rule' | 'unlink', input: Record<string, unknown>): Promise<Record<string, unknown>>;
   /** The CEO names the ACT Director: the database store calls prima.set_act_director (module act-director-v1). */
   setActDirector?(input: { id: Id; userId: Id; reason: string }): Promise<{ change: import('./staff-posts').PostChange; ended: string[] }>;
   closeAccess?(userId: Id, from: IsoDate, closed: NonNullable<User['accessClosed']>): Promise<number>;
@@ -342,9 +322,6 @@ export class MemoryStore implements Store {
   }
   async itCleanupArchived(kind: CleanupKind, id: string) {
     return (this.data.itCleanupArchives ?? []).some((a) => a.kind === kind && a.recordId === id && a.archived);
-  }
-  async itCleanupArchivedMany(kind: CleanupKind, ids: string[]) {
-    return Promise.all(ids.map((id) => this.itCleanupArchived(kind, id)));
   }
   async procurementProblems(): Promise<string[]> {
     return [];

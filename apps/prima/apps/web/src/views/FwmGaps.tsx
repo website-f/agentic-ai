@@ -1064,7 +1064,6 @@ export function FwMedicalPanel() {
     <section className="panel" data-fw-medical>
       <div className="panel-head">
         <h2>Medical ledger, RM{data.limit} a year</h2>
-        <Help className="muted small">{data.rule.source}</Help>
         <Named label="Year">
           <input
             className="input"
@@ -1076,6 +1075,9 @@ export function FwMedicalPanel() {
           />
         </Named>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        {data.rule.source}
+      </Help>
       {!data.installed && (
         <div className="panel" style={{ padding: 12 }}>
           <Chip tone="unknown">Not installed yet</Chip> <span className="muted">The medical ledger is not switched on yet. Ask IT.</span>

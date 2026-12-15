@@ -14,24 +14,10 @@
 
 const CLIP_OVER = 25;
 const SHOW = 20;
-// P152 (Fitri, 30 Nov 2026: "super mobile friendly"): a phone shows each row as a card, so a long table opens with its
-// first 6 (over 8 rows) instead of 20: twenty cards of a dozen figures were a whole screen each (Site profit and loss).
-const PHONE_CLIP_OVER = 8;
-const PHONE_SHOW = 6;
-const isPhone = () => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 640px)').matches;
-// P152: long lists drawn as rows (HR and people queues): the same first rows and Show all as a table.
-const LISTS = 'ul.hx-rows, ul.list';
-const over = () => (isPhone() ? PHONE_CLIP_OVER : CLIP_OVER);
-const shown = () => (isPhone() ? PHONE_SHOW : SHOW);
 
 function rows(t: HTMLTableElement): HTMLTableRowElement[] {
   const b = t.tBodies[0];
   return b ? (Array.from(b.rows) as HTMLTableRowElement[]) : [];
-}
-
-/** P152: the rows of a long list (ul.hx-rows, ul.list) count like a table's. */
-function items(t: HTMLElement): Element[] {
-  return t instanceof HTMLTableElement ? rows(t) : Array.from(t.children).filter((c) => c.tagName === 'LI');
 }
 
 function headers(t: HTMLTableElement): string[] {
@@ -40,7 +26,7 @@ function headers(t: HTMLTableElement): string[] {
   return Array.from(head.cells).map((c) => (c.textContent ?? '').trim());
 }
 
-function moreButton(t: HTMLElement): HTMLButtonElement | null {
+function moreButton(t: HTMLTableElement): HTMLButtonElement | null {
   const n = t.nextElementSibling;
   return n instanceof HTMLButtonElement && n.dataset.longMore === '1' ? n : null;
 }
@@ -93,12 +79,10 @@ function tappable(t: HTMLTableElement) {
   }
 }
 
-function clip(t: HTMLElement, lang: () => string) {
-  const n = items(t).length;
+function clip(t: HTMLTableElement, lang: () => string) {
+  const n = rows(t).length;
   let btn = moreButton(t);
-  const show = String(shown());
-  if (t.dataset.show !== show) t.dataset.show = show;
-  if (n <= over()) {
+  if (n <= CLIP_OVER) {
     if (t.dataset.clip) delete t.dataset.clip;
     btn?.remove();
     return;
@@ -118,17 +102,17 @@ function clip(t: HTMLElement, lang: () => string) {
   paint(t, btn, lang());
 }
 
-function paint(t: HTMLElement, btn: HTMLButtonElement, lang: string) {
-  const n = items(t).length;
+function paint(t: HTMLTableElement, btn: HTMLButtonElement, lang: string) {
+  const n = rows(t).length;
   const ms = lang !== 'en';
   const text =
     t.dataset.clip === 'on'
       ? ms
-        ? `Tunjuk semua ${n} baris (${n - shown()} lagi)`
-        : `Show all ${n} rows (${n - shown()} more)`
+        ? `Tunjuk semua ${n} baris (${n - SHOW} lagi)`
+        : `Show all ${n} rows (${n - SHOW} more)`
       : ms
-        ? `Tunjuk ${shown()} baris pertama sahaja`
-        : `Show the first ${shown()} only`;
+        ? `Tunjuk ${SHOW} baris pertama sahaja`
+        : `Show the first ${SHOW} only`;
   if (btn.textContent !== text) btn.textContent = text;
 }
 
@@ -138,17 +122,12 @@ export function startLongTables(root: HTMLElement, lang: () => string): () => vo
   const pass = () => {
     queued = 0;
     for (const b of Array.from(root.querySelectorAll<HTMLButtonElement>('button[data-long-more="1"]'))) {
-      const prev = b.previousElementSibling;
-      if (!(prev instanceof HTMLTableElement || prev?.matches(LISTS))) b.remove();
+      if (!(b.previousElementSibling instanceof HTMLTableElement)) b.remove();
     }
     for (const t of Array.from(root.querySelectorAll<HTMLTableElement>('.main table'))) {
       if (t.dataset.keep === 'all' || t.classList.contains('price-table') || t.closest('.print-sheet, [data-keep="all"]')) continue;
       clip(t, lang);
       label(t);
-    }
-    for (const l of Array.from(root.querySelectorAll<HTMLElement>(`.main :is(${LISTS})`))) {
-      if (l.dataset.keep === 'all' || l.closest('.print-sheet, [data-keep="all"], .drawer, [role=dialog]')) continue;
-      clip(l, lang);
     }
   };
   const obs = new MutationObserver((list) => {

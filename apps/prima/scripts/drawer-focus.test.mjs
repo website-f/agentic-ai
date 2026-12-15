@@ -132,15 +132,13 @@ test('actual Drawer SSR has a unique accessible title binding and focusable dial
         ? React
         : n === './drawer-focus'
           ? { activateDrawer }
-          : n === './back-close'
-            ? { useBackClose: () => undefined }
-            : n === './api'
-              ? { ApiError: Error, api: {} }
-              : n === './refusal'
-                ? { plainRefusal: (m) => m }
-                : (() => {
-                    throw Error(n);
-                  })(),
+          : n === './api'
+            ? { ApiError: Error, api: {} }
+            : n === './refusal'
+              ? { plainRefusal: (m) => m }
+              : (() => {
+                  throw Error(n);
+                })(),
     module,
     module.exports,
     React,

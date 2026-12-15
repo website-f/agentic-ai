@@ -1,11 +1,9 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api, type SalesLeadInput, type SalesLeads } from '../api';
-import { PlusIcon } from '@phosphor-icons/react';
 import { RecordNotes } from './RecordNotes';
-import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
 
 /**
@@ -50,15 +48,9 @@ export function LeadsPanel({ companyId }: { companyId: string }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Leads and client research</h3>
-        <Help className="muted small">
-          Before pricing, search SSM that the prospect is live, check how it pays, note the current provider and risks, then survey the
-          site. A slow or unknown payer needs the company manager to accept the risk. A lead with no next step for {data.rule.staleDays}{' '}
-          days is stale.
-        </Help>
         <div className="row" style={{ gap: 6 }}>
           {data.can.prepare && (
-            <button className="btn btn-sm btn-primary" onClick={() => setForm(true)}>
-              <PlusIcon size={16} weight="bold" aria-hidden="true" />
+            <button className="btn btn-sm" onClick={() => setForm(!form)}>
               New lead
             </button>
           )}
@@ -67,24 +59,20 @@ export function LeadsPanel({ companyId }: { companyId: string }) {
           </button>
         </div>
       </div>
+      <Help className="muted small">
+        Before pricing, search SSM that the prospect is live, check how it pays, note the current provider and risks, then survey the site.
+        A slow or unknown payer needs the company manager to accept the risk. A lead with no next step for {data.rule.staleDays} days is
+        stale.
+      </Help>
       <Kpis>
         <Kpi label="Open leads" value={k.open} note={`${rm(k.pipeline)} a month`} />
         <Kpi label="Stale or overdue" value={k.stale} tone={k.stale ? 'warn' : 'ok'} />
         <Kpi label="Also chased by a group company" value={k.conflicts} tone={k.conflicts ? 'warn' : 'ok'} />
         <Kpi label="Won in 90 days" value={k.won90} note={`of ${k.closed90} closed`} />
       </Kpis>
-      {form && (
-        <Drawer title="New lead" sub="Research the prospect and survey the site before pricing it." onClose={() => setForm(false)}>
-          <NewLead companyId={companyId} onDone={() => setForm(false)} />
-        </Drawer>
-      )}
+      {form && <NewLead companyId={companyId} onDone={() => setForm(false)} />}
       <div className="list">
-        {!rows.length && (
-          <div className="empty">
-            {all ? 'No leads yet.' : 'No open leads.'}{' '}
-            {data.can.prepare ? 'Use New lead to record a prospect.' : 'The company admin team records leads here.'}
-          </div>
-        )}
+        {!rows.length && <div className="empty">No open leads.</div>}
         {rows.map((r) => (
           <div key={r.lead.id} data-anchor={`lead-${r.lead.id}`}>
             <LeadLine r={r} data={data} />
@@ -229,7 +217,7 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
             <input type="checkbox" checked={f.ssmActive} onChange={(e) => setF({ ...f, ssmActive: e.target.checked })} /> SSM shows the
             company is live
           </label>
-          <Select
+          <select
             className="input"
             aria-label="Payment record"
             value={f.payment}
@@ -240,7 +228,7 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
                 {t}
               </option>
             ))}
-          </Select>
+          </select>
           <Named label="Current provider">
             <input
               className="input"
@@ -367,7 +355,7 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {data.quotations.length ? (
             <Named label="Quotation">
-              <Select
+              <select
                 className="input"
                 aria-label="Quotation"
                 value={f.quotationId}
@@ -378,7 +366,7 @@ function LeadLine({ r, data }: { r: Row; data: SalesLeads }) {
                     {q.ref} {q.client} ({q.status.replace('_', ' ')})
                   </option>
                 ))}
-              </Select>
+              </select>
             </Named>
           ) : (
             <span className="muted small">Make the quotation first with New quotation.</span>
@@ -468,124 +456,112 @@ function NewLead({ companyId, onDone }: { companyId: string; onDone: () => void 
         .catch(() => []),
     [companyId],
   );
-  const [tried, setTried] = useState(false);
-  const guardsOk = /^\d+$/.test(f.guardsEst.trim()) && Number(f.guardsEst) >= 1 && Number(f.guardsEst) <= 1000;
-  const errors = {
-    prospect: f.prospect.trim() ? '' : 'Name the prospect.',
-    guardsEst: guardsOk ? '' : 'Estimate the guards needed, 1 to 1,000.',
-    estMonthly: !f.estMonthly.trim() || Number(f.estMonthly) > 0 ? '' : 'An amount in RM, or leave it empty.',
-  };
-  const err = (k: keyof typeof errors) => (tried && errors[k] ? <span className="bz-field-err">{errors[k]}</span> : null);
-  const save = () => {
-    setTried(true);
-    if (Object.values(errors).some(Boolean)) return;
-    act
-      .run(
-        () =>
-          api.addSalesLead(companyId, {
-            ...f,
-            guardsEst: Number(f.guardsEst),
-            estMonthly: f.estMonthly.trim() ? Number(f.estMonthly) : null,
-            nextOn: f.nextOn || null,
-            branchId: f.branchId || null,
-          }),
-        'Lead opened. Research the prospect next.',
-      )
-      .then((x) => {
-        if (x) onDone();
-      });
-  };
   return (
-    <>
-      <div className="bz-form">
-        <label className="field bz-span">
-          <span className="label">Prospect</span>
-          <input
+    <div style={{ display: 'grid', gap: 6, marginBottom: 8 }}>
+      <Named label="Prospect">
+        <input
+          className="input"
+          aria-label="Prospect"
+          placeholder="Prospect (company or body)"
+          value={f.prospect}
+          onChange={(e) => setF({ ...f, prospect: e.target.value })}
+        />
+      </Named>
+      <Named label="Sector">
+        <select
+          className="input"
+          aria-label="Sector"
+          value={f.sector}
+          onChange={(e) => setF({ ...f, sector: e.target.value as SalesLeadInput['sector'] })}
+        >
+          {Object.entries(SECTOR).map(([v, t]) => (
+            <option key={v} value={v}>
+              {t}
+            </option>
+          ))}
+        </select>
+      </Named>
+      <Named label="Source">
+        <input
+          className="input"
+          aria-label="Source"
+          placeholder="Where it came from (referral, branch)"
+          value={f.source}
+          onChange={(e) => setF({ ...f, source: e.target.value })}
+        />
+      </Named>
+      {(branches.data ?? []).length > 0 && (
+        <Named label="Branch that found it">
+          <select
             className="input"
-            placeholder="Company or body"
-            value={f.prospect}
-            aria-invalid={tried && !!errors.prospect ? true : undefined}
-            onChange={(e) => setF({ ...f, prospect: e.target.value })}
-          />
-          {err('prospect')}
-        </label>
-        <label className="field">
-          <span className="label">Sector</span>
-          <Select className="select" value={f.sector} onChange={(e) => setF({ ...f, sector: e.target.value as SalesLeadInput['sector'] })}>
-            {Object.entries(SECTOR).map(([v, t]) => (
-              <option key={v} value={v}>
-                {t}
+            aria-label="Branch that found it"
+            value={f.branchId}
+            onChange={(e) => setF({ ...f, branchId: e.target.value })}
+          >
+            <option value="">Head office (no branch)</option>
+            {(branches.data ?? []).map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
               </option>
             ))}
-          </Select>
-        </label>
-        <label className="field">
-          <span className="label">Where it came from (optional)</span>
-          <input
-            className="input"
-            placeholder="Referral, branch, walk-in"
-            value={f.source}
-            onChange={(e) => setF({ ...f, source: e.target.value })}
-          />
-        </label>
-        {(branches.data ?? []).length > 0 && (
-          <label className="field bz-span">
-            <span className="label">Branch that found it</span>
-            <Select className="select" value={f.branchId} onChange={(e) => setF({ ...f, branchId: e.target.value })}>
-              <option value="">Head office (no branch)</option>
-              {(branches.data ?? []).map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-        )}
-        <label className="field">
-          <span className="label">Guards needed (estimate)</span>
-          <input
-            className="input num"
-            inputMode="numeric"
-            value={f.guardsEst}
-            aria-invalid={tried && !!errors.guardsEst ? true : undefined}
-            onChange={(e) => setF({ ...f, guardsEst: e.target.value })}
-          />
-          {err('guardsEst')}
-        </label>
-        <label className="field">
-          <span className="label">Value a month, RM (optional)</span>
-          <input
-            className="input num"
-            inputMode="decimal"
-            value={f.estMonthly}
-            aria-invalid={tried && !!errors.estMonthly ? true : undefined}
-            onChange={(e) => setF({ ...f, estMonthly: e.target.value })}
-          />
-          {err('estMonthly')}
-        </label>
-        <label className="field">
-          <span className="label">Next step date (optional)</span>
-          <input className="input" type="date" value={f.nextOn} onChange={(e) => setF({ ...f, nextOn: e.target.value })} />
-        </label>
-        <label className="field">
-          <span className="label">Next step (optional)</span>
-          <input
-            className="input"
-            placeholder="Research the prospect"
-            value={f.nextWhat}
-            onChange={(e) => setF({ ...f, nextWhat: e.target.value })}
-          />
-        </label>
-      </div>
+          </select>
+        </Named>
+      )}
+      <Named label="Guards">
+        <input
+          className="input"
+          aria-label="Guards"
+          placeholder="Guards needed (estimate)"
+          inputMode="numeric"
+          value={f.guardsEst}
+          onChange={(e) => setF({ ...f, guardsEst: e.target.value })}
+        />
+      </Named>
+      <Named label="Monthly value">
+        <input
+          className="input"
+          aria-label="Monthly value"
+          placeholder="Value a month (RM, if known)"
+          inputMode="decimal"
+          value={f.estMonthly}
+          onChange={(e) => setF({ ...f, estMonthly: e.target.value })}
+        />
+      </Named>
+      <label className="small">
+        Next step date
+        <input className="input" type="date" value={f.nextOn} onChange={(e) => setF({ ...f, nextOn: e.target.value })} />
+      </label>
+      <input
+        className="input"
+        aria-label="Next step"
+        placeholder="Next step"
+        value={f.nextWhat}
+        onChange={(e) => setF({ ...f, nextWhat: e.target.value })}
+      />
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy}
+        onClick={() =>
+          act
+            .run(
+              () =>
+                api.addSalesLead(companyId, {
+                  ...f,
+                  guardsEst: Number(f.guardsEst),
+                  estMonthly: f.estMonthly.trim() ? Number(f.estMonthly) : null,
+                  nextOn: f.nextOn || null,
+                  branchId: f.branchId || null,
+                }),
+              'Lead opened.',
+            )
+            .then((x) => {
+              if (x) onDone();
+            })
+        }
+      >
+        Open lead
+      </button>
       <ErrorNotice error={act.error} />
-      <div className="bz-form-foot">
-        <button className="btn btn-primary" disabled={act.busy} onClick={save}>
-          {act.busy ? 'Saving…' : 'Open lead'}
-        </button>
-        <button className="btn" onClick={onDone}>
-          Cancel
-        </button>
-      </div>
-    </>
+    </div>
   );
 }

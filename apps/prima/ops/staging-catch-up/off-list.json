@@ -339,6 +339,10 @@
       "sha256": "65698786ee916f6c52cd682e80be4fea2e680bb8a9cbdfddc872e3ad3be08d28"
     },
     {
+      "file": "db/modules/extra-post-unlink-v1.sql",
+      "sha256": "bc5a01fd10f7fcf51004eef716175bb1df8015f721345fa40bf4916cd645d689"
+    },
+    {
       "file": "db/modules/it-guard-names-v1.sql",
       "sha256": "579aca5a241b8e04923d6d22a7f5ad80c1dffb1df4678aefeb24cafc15ca02b5"
     },

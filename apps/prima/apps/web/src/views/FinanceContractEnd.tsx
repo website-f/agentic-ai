@@ -1,9 +1,7 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction } from '../ui';
-import { DataTable } from '../DataTable';
 import { rm } from '../money';
 
 /**
@@ -25,74 +23,28 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export function ContractEnds({ v }: { v: FinControls }) {
   const ce = v.contractEnd;
-  const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
-  const toggle = (id: string) =>
-    setOpened((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  // A contract with steps still to do shows them at once, as the old list did; a finished one opens on "Open".
-  const shown = (e: (typeof ce.ends)[number]) => opened.has(e.contract.id) !== e.open > 0;
   if (!ce.ends.length) return null;
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Contracts that ended</h3>
-        <Help className="muted small fin-intro">
-          Billing stops on the day a contract ends or is terminated. Prima lists what follows; each line ticks itself when it is done
-          elsewhere (invoice recorded, money seen on the bank statement, guarantee closed).
-        </Help>
       </div>
-      {/* P107: the ended contracts as a table; "Open" shows the follow-up steps under the row. */}
-      <DataTable
-        label="Contracts that ended"
-        stateKey="fin.contract-ends"
-        rows={ce.ends}
-        rowKey={(e) => e.contract.id}
-        searchText={(e) => e.steps.map((s) => s.text).join(' ')}
-        columns={[
-          {
-            id: 'client',
-            label: 'Client',
-            value: (e) => e.contract.client,
-            phone: 'title',
-            render: (e) => <span className="fin-strong">{e.contract.client}</span>,
-          },
-          { id: 'contract', label: 'Contract', value: (e) => e.contract.ref, phone: 'sub' },
-          {
-            id: 'ended',
-            label: 'Ended',
-            value: (e) => e.contract.endOn,
-            sort: 'date',
-            render: (e) => (
-              <>
-                {e.contract.terminated ? 'terminated' : 'ended'} {dateLabel(e.contract.endOn)}
-              </>
-            ),
-          },
-          {
-            id: 'status',
-            label: 'Status',
-            value: (e) => endState(e),
-            translate: true,
-            render: (e) => (
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Billing stops on the day a contract ends or is terminated. Prima lists what follows; each line ticks itself when it is done
+        elsewhere (invoice recorded, money seen on the bank statement, guarantee closed).
+      </Help>
+      <div className="list">
+        {ce.ends.map((e) => (
+          <div key={e.contract.id} className="list-item" style={{ display: 'block' }}>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <span style={{ fontWeight: 600 }}>
+                {e.contract.client} · {e.contract.ref} · {e.contract.terminated ? 'terminated' : 'ended'} {dateLabel(e.contract.endOn)}
+              </span>
               <Chip tone={e.late ? 'crit' : e.open ? 'warn' : 'ok'}>
                 {e.open ? `${e.open} to do${e.late ? `, ${e.late} late` : ''}` : 'All done'}
               </Chip>
-            ),
-          },
-        ]}
-        filters={[{ id: 'status', label: 'Status', value: (e) => endState(e), options: END_STATES.map((s) => ({ value: s, label: s })) }]}
-        rowEnd={(e) => (
-          <button className="btn btn-sm" onClick={() => toggle(e.contract.id)}>
-            {shown(e) ? 'Close' : 'Open'}
-          </button>
-        )}
-        rowDetail={(e) =>
-          shown(e) ? (
-            <ul className="small fin-ul">
+            </div>
+            <ul className="small" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
               {e.steps.map((s, i) => (
                 <li key={i}>
                   {s.done ? '✓ ' : ''}
@@ -102,15 +54,12 @@ export function ContractEnds({ v }: { v: FinControls }) {
               ))}
               {!e.steps.length && <li className="muted">Nothing held by the client and no guarantee linked to this contract.</li>}
             </ul>
-          ) : null
-        }
-      />
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
-
-const END_STATES = ['Late', 'To do', 'All done'] as const;
-const endState = (e: FinControls['contractEnd']['ends'][number]) => (e.late ? 'Late' : e.open ? 'To do' : 'All done');
 
 const STATUS: Record<Dep['status'], [Parameters<typeof Chip>[0]['tone'], string]> = {
   pending: ['warn', 'To check'],
@@ -128,22 +77,21 @@ export function ClientDeposits({ v }: { v: FinControls }) {
   const go = (action: string, input: Record<string, unknown>, msg: string) =>
     act.run(() => api.finControlAction(v.companyId, 'deposits', action, input), msg);
   const ce = v.contractEnd;
-  const [openIds, setOpenIds] = useState<Record<string, boolean>>({});
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Deposits and retention held by clients</h3>
-        <Help className="muted small fin-intro">
-          Money a client keeps until the contract ends. A second person checks each one. Claim it back when the contract ends; Prima finds
-          the payment on the bank statement.
-        </Help>
         <button className="btn btn-sm" onClick={() => setAdding(!adding)}>
           {adding ? 'Close' : 'Add'}
         </button>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Money a client keeps until the contract ends. A second person checks each one. Claim it back when the contract ends; Prima finds the
+        payment on the bank statement.
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
-        <div className="fin-pad">
+        <div style={{ padding: 12 }}>
           <Field label="Type">
             <select className="select" value={f.kind} onChange={set('kind')}>
               <option value="deposit">Deposit</option>
@@ -151,14 +99,14 @@ export function ClientDeposits({ v }: { v: FinControls }) {
             </select>
           </Field>
           <Field label="Contract (fills the client)">
-            <Select className="select" value={f.contractId ?? ''} onChange={set('contractId')}>
+            <select className="select" value={f.contractId ?? ''} onChange={set('contractId')}>
               <option value="">Not linked: type the client</option>
               {ce.contracts.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.client} · {c.ref}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           {!f.contractId && (
             <Field label="Client">
@@ -197,53 +145,16 @@ export function ClientDeposits({ v }: { v: FinControls }) {
           </button>
         </div>
       )}
-      {/* P107: the deposits as a table; "Act" opens the same steps under the row. */}
-      <DataTable
-        label="Deposits and retention held by clients"
-        stateKey="fin.client-deposits"
-        rows={ce.deposits}
-        rowKey={(d) => d.id}
-        columns={[
-          { id: 'client', label: 'Client', value: (d) => d.client, phone: 'title' },
-          { id: 'kind', label: 'Type', value: depKind, translate: true, phone: 'sub' },
-          { id: 'contract', label: 'Contract', value: (d) => d.contractRef ?? '' },
-          { id: 'amount', label: 'Amount', value: (d) => d.amount, sort: 'money', render: (d) => rm(d.amount) },
-          {
-            id: 'dueBack',
-            label: 'Due back',
-            value: (d) => (d.status !== 'refunded' && d.status !== 'written_off' ? d.dueBack : null),
-            sort: 'date',
-          },
-          { id: 'paidBack', label: 'Paid back', value: (d) => d.refund?.date ?? null, sort: 'date', hideBelow: 1100 },
-          {
-            id: 'status',
-            label: 'Status',
-            value: (d) => STATUS[d.status][1],
-            translate: true,
-            render: (d) => <Chip tone={STATUS[d.status][0]}>{STATUS[d.status][1]}</Chip>,
-          },
-        ]}
-        filters={[
-          { id: 'kind', label: 'Type', value: depKind },
-          { id: 'status', label: 'Status', value: (d) => STATUS[d.status][1] },
-        ]}
-        rowEnd={(d) =>
-          ['pending', 'held', 'claimed'].includes(d.status) ? (
-            <button className="btn btn-sm" onClick={() => setOpenIds((x) => ({ ...x, [d.id]: !x[d.id] }))}>
-              {openIds[d.id] ? 'Close' : 'Act'}
-            </button>
-          ) : null
-        }
-        rowDetail={(d) => (openIds[d.id] ? <DepositLine d={d} go={go} busy={act.busy} /> : null)}
-        empty={<div className="list-item muted">None recorded.</div>}
-      />
+      <div className="list">
+        {ce.deposits.map((d) => (
+          <DepositLine key={d.id} d={d} go={go} busy={act.busy} />
+        ))}
+        {!ce.deposits.length && <div className="list-item muted">None recorded.</div>}
+      </div>
     </section>
   );
 }
 
-const depKind = (d: Dep) => (d.kind === 'deposit' ? 'Deposit' : 'Retention');
-
-/** The steps for one deposit (check, claim back, write off), under its row once "Act" is pressed. */
 function DepositLine({
   d,
   go,
@@ -253,12 +164,32 @@ function DepositLine({
   go: (action: string, input: Record<string, unknown>, msg: string) => Promise<unknown>;
   busy: boolean;
 }) {
+  const [open, setOpen] = useState(false);
   const [f, setF] = useState<Record<string, string>>({});
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const [tone, label] = STATUS[d.status];
   return (
-    <div className="fin-block">
-      {
-        <div className="fin-pt">
+    <div className="list-item" style={{ display: 'block' }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+        <span>
+          {d.kind === 'deposit' ? 'Deposit' : 'Retention'} {rm(d.amount)} · {d.client}
+          {d.contractRef && ` · ${d.contractRef}`}
+          {d.dueBack && d.status !== 'refunded' && d.status !== 'written_off' && (
+            <span className="muted"> · due back {dateLabel(d.dueBack)}</span>
+          )}
+          {d.refund && <span className="muted"> · paid back {dateLabel(d.refund.date)}</span>}
+        </span>
+        <span className="row" style={{ gap: 6 }}>
+          <Chip tone={tone}>{label}</Chip>
+          {['pending', 'held', 'claimed'].includes(d.status) && (
+            <button className="btn btn-sm" onClick={() => setOpen(!open)}>
+              {open ? 'Close' : 'Act'}
+            </button>
+          )}
+        </span>
+      </div>
+      {open && (
+        <div style={{ paddingTop: 8 }}>
           {d.status === 'pending' && (
             <>
               <Field label="What you checked it against">
@@ -296,7 +227,7 @@ function DepositLine({
             </>
           )}
           {(d.status === 'held' || d.status === 'claimed') && (
-            <div className="fin-mt">
+            <div style={{ marginTop: 8 }}>
               <Field label="Write off (Finance Director or CEO): reason">
                 <input className="input" value={f.why ?? ''} onChange={set('why')} />
               </Field>
@@ -311,7 +242,7 @@ function DepositLine({
             </div>
           )}
         </div>
-      }
+      )}
     </div>
   );
 }

@@ -55,13 +55,7 @@ export function StaffPostings() {
           <h3>Postings</h3>
         </div>
         <div className="panel-body" style={{ display: 'grid', gap: 8 }}>
-          {!d.postings.length && (
-            <p className="muted small">
-              {d.canPrepare
-                ? 'No postings yet. Use the form above to post someone.'
-                : 'No postings yet. HR prepares postings; ask HR to post someone to a site, office, branch or department.'}
-            </p>
-          )}
+          {!d.postings.length && <p className="muted small">No postings yet.</p>}
           {d.postings.map((p) => (
             <Posting key={p.id} p={p} onDone={b.reload} />
           ))}

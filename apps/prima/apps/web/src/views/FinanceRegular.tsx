@@ -1,10 +1,7 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction, type Tone } from '../ui';
-import { Empty } from '../kit';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { rmOr } from '../money';
 import { DraftHelp } from '../DraftHelp';
 
@@ -57,105 +54,6 @@ function useGo(companyId: string) {
   return { act, go };
 }
 
-/** P107: which table rows are opened (their detail shown under the row). */
-function useOpenRows() {
-  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
-  const toggle = (id: string) =>
-    setOpen((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  return { isOpen: (id: string) => open.has(id), toggle };
-}
-
-const block = { display: 'block' } as const;
-const kindShort = (k: string) => KIND[k]?.split(' (')[0] ?? k;
-const regStatus = (r: Reg) => (r.status === 'pending' ? 'To check' : r.status);
-const regMethod = (r: Reg) => (r.method === 'direct_debit' ? 'direct debit' : 'transfer');
-const regApprover = (r: Reg) => (r.subject === 'finance' ? 'FD or CEO' : 'COO or CEO');
-
-/** P107: the regular payments as a table; "Open" shows the next periods under the row as before. */
-const REG_COLUMNS: DtColumn<Reg>[] = [
-  {
-    id: 'name',
-    label: 'Name',
-    value: (r) => r.name,
-    phone: 'title',
-    render: (r) => (
-      <>
-        <b>{r.name}</b>
-        {(r.remaining != null || r.expiresOn) && (
-          <span className="muted small" style={block}>
-            {r.remaining != null && `${r.remaining} instalment(s) left`}
-            {r.remaining != null && r.expiresOn && ' · '}
-            {r.expiresOn && `policy ends ${dateLabel(r.expiresOn)}`}
-          </span>
-        )}
-      </>
-    ),
-  },
-  { id: 'payee', label: 'Payee', value: (r) => r.payee, phone: 'sub' },
-  {
-    id: 'kind',
-    label: 'Type',
-    value: (r) => kindShort(r.kind),
-    translate: true,
-    render: (r) => (
-      <>
-        {kindShort(r.kind)}
-        {r.body ? ` · ${r.body}` : ''}
-      </>
-    ),
-  },
-  {
-    id: 'every',
-    label: 'How often',
-    value: (r) => r.every,
-    translate: true,
-    render: (r) => (
-      <>
-        {r.every}, day {r.dueDay}
-      </>
-    ),
-  },
-  {
-    id: 'amount',
-    label: 'Amount',
-    value: (r) => r.amount,
-    sort: 'money',
-    render: (r) => (r.amount == null ? 'amount from each bill' : rm(r.amount)),
-  },
-  {
-    id: 'method',
-    label: 'Paid by',
-    value: regMethod,
-    translate: true,
-    hideBelow: 1100,
-    render: (r) => (
-      <>
-        {regMethod(r)}
-        <span className="muted small" style={block}>
-          approved by {regApprover(r)}
-        </span>
-      </>
-    ),
-  },
-  {
-    id: 'status',
-    label: 'Status',
-    value: regStatus,
-    translate: true,
-    render: (r) => <Chip tone={r.status === 'active' ? 'ok' : r.status === 'pending' ? 'warn' : 'info'}>{regStatus(r)}</Chip>,
-  },
-];
-const REG_FILTERS: DtFilter<Reg>[] = [
-  { id: 'kind', label: 'Type', value: (r) => r.kind, optionLabel: kindShort },
-  { id: 'status', label: 'Status', value: regStatus },
-  { id: 'method', label: 'Paid by', value: regMethod },
-];
-
 export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
   const { act, go } = useGo(v.companyId);
   const [adding, setAdding] = useState(false);
@@ -163,17 +61,11 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const fin = f.kind === 'hire_purchase' || f.kind === 'loan';
   const [prep, setPrep] = useState<{ prepared: unknown[]; skipped: { name: string; reason: string }[] } | null>(null);
-  const rows = useOpenRows();
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Regular payments</h3>
-        <Help className="muted small fin-intro">
-          Hire purchase, loans, bills, rent, insurance, EPF, PERKESO, HRD, PCB, CP204 and zakat. A second person checks each entry against
-          the agreement or letter. Transfers are paid from here for exactly the amount due; direct debits are found on the bank statement by
-          Prima. Statutory, zakat, tax and levy are approved by the Finance Director or the CEO.
-        </Help>
-        <div className="row">
+        <div className="row" style={{ gap: 6 }}>
           {co.canAct && (
             <button
               className="btn btn-sm btn-primary"
@@ -201,6 +93,11 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
           )}
         </div>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Hire purchase, loans, bills, rent, insurance, EPF, PERKESO, HRD, PCB, CP204 and zakat. A second person checks each entry against the
+        agreement or letter. Transfers are paid from here for exactly the amount due; direct debits are found on the bank statement by
+        Prima. Statutory, zakat, tax and levy are approved by the Finance Director or the CEO.
+      </Help>
       <ErrorNotice error={act.error} />
       {prep && (
         <div className="notice" data-tone={prep.skipped.length ? 'warn' : 'ok'}>
@@ -210,24 +107,24 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
       )}
       <BatchApprove co={co} companyId={v.companyId} />
       {adding && (
-        <div className="fin-pad">
+        <div style={{ padding: 12 }}>
           <Field label="Type">
-            <Select className="select" value={f.kind} onChange={set('kind')}>
+            <select className="select" value={f.kind} onChange={set('kind')}>
               {v.kinds.map((k) => (
                 <option key={k} value={k}>
                   {KIND[k] ?? k}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           {(f.kind === 'statutory' || f.kind === 'zakat') && (
             <Field label={f.kind === 'zakat' ? 'Zakat body' : 'Paid to'}>
-              <Select className="select" value={f.body ?? ''} onChange={set('body')}>
+              <select className="select" value={f.body ?? ''} onChange={set('body')}>
                 <option value="">Choose</option>
                 {(f.kind === 'zakat' ? v.zakatBodies : v.statutoryBodies).map((b) => (
                   <option key={b}>{b}</option>
                 ))}
-              </Select>
+              </select>
             </Field>
           )}
           {f.kind === 'statutory' && ['EPF', 'PERKESO', 'HRD Corp', 'LHDN PCB'].includes(f.body ?? '') && (
@@ -251,14 +148,14 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
             <input className="input" value={f.name ?? ''} onChange={set('name')} />
           </Field>
           <Field label="Payee (from the payee list)">
-            <Select className="select" value={f.payeeId ?? ''} onChange={set('payeeId')}>
+            <select className="select" value={f.payeeId ?? ''} onChange={set('payeeId')}>
               <option value="">Choose</option>
               {v.payees.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} ({p.status})
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           <Field label="Agreement, account, policy or employer number">
             <input className="input" value={f.reference ?? ''} onChange={set('reference')} />
@@ -270,14 +167,14 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
             </select>
           </Field>
           <Field label="Bank account">
-            <Select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
+            <select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
               <option value="">Choose</option>
               {v.statements.map((s) => (
                 <option key={s.bank.id} value={s.bank.id}>
                   {s.bank.bank} {s.bank.accountMasked}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           <Field label="How often">
             <select className="select" value={f.every} onChange={set('every')}>
@@ -318,11 +215,11 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
           )}
           {!['statutory', 'zakat', 'tax', 'levy'].includes(f.kind) && (
             <Field label="Who approves (subject)">
-              <Select className="select" value={f.subject ?? 'finance'} onChange={set('subject')}>
+              <select className="select" value={f.subject ?? 'finance'} onChange={set('subject')}>
                 {['finance', 'operations', 'it', 'fwm', 'inventory', 'transport', 'goodwill'].map((s) => (
                   <option key={s}>{s}</option>
                 ))}
-              </Select>
+              </select>
             </Field>
           )}
           <button
@@ -346,48 +243,57 @@ export function RegularPayments({ v, co }: { v: FinControls; co: Co }) {
           </button>
         </div>
       )}
-      <DataTable
-        label="Regular payments"
-        stateKey="fin.regular"
-        rows={v.regular}
-        rowKey={(r) => r.id}
-        columns={REG_COLUMNS}
-        filters={REG_FILTERS}
-        phoneFacts={5}
-        searchText={(r) => `${r.body ?? ''} ${r.reference ?? ''} ${regApprover(r)}`}
-        rowEnd={(r) => (
-          <button className="btn btn-sm" onClick={() => rows.toggle(r.id)}>
-            {rows.isOpen(r.id) ? 'Close' : 'Open'}
-          </button>
-        )}
-        rowDetail={(r) => (rows.isOpen(r.id) ? <RegularDetail v={v} co={co} r={r} /> : null)}
-        empty={<Empty title="Nothing on the list yet." />}
-      />
+      <div className="list">
+        {v.regular.length === 0 && <div className="list-item muted">Nothing on the list yet.</div>}
+        {v.regular.map((r) => (
+          <RegularRow key={r.id} v={v} co={co} r={r} />
+        ))}
+      </div>
     </section>
   );
 }
 
-/** The next periods of one regular payment (shown under its row when opened). */
-function RegularDetail({ v, co, r }: { v: FinControls; co: Co; r: Reg }) {
+function RegularRow({ v, co, r }: { v: FinControls; co: Co; r: Reg }) {
   const { act, go } = useGo(v.companyId);
+  const [open, setOpen] = useState(false);
   const [f, setF] = useState<Record<string, string>>({});
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const pay = useAction();
   return (
-    <div className="fin-block">
-      {
-        <div className="fin-pt">
+    <div className="list-item" style={{ display: 'block' }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <b>{r.name}</b> · {r.payee} · {KIND[r.kind]?.split(' (')[0] ?? r.kind}
+          {r.body ? ` · ${r.body}` : ''}
+          <div className="muted small">
+            {r.every}, day {r.dueDay} · {r.amount == null ? 'amount from each bill' : rm(r.amount)} ·{' '}
+            {r.method === 'direct_debit' ? 'direct debit' : 'transfer'} · approved by {r.subject === 'finance' ? 'FD or CEO' : 'COO or CEO'}
+            {r.remaining != null && ` · ${r.remaining} instalment(s) left`}
+            {r.expiresOn && ` · policy ends ${dateLabel(r.expiresOn)}`}
+          </div>
+        </div>
+        <div className="row" style={{ gap: 6 }}>
+          <Chip tone={r.status === 'active' ? 'ok' : r.status === 'pending' ? 'warn' : 'info'}>
+            {r.status === 'pending' ? 'To check' : r.status}
+          </Chip>
+          <button className="btn btn-sm" onClick={() => setOpen((x) => !x)}>
+            {open ? 'Close' : 'Open'}
+          </button>
+        </div>
+      </div>
+      {open && (
+        <div style={{ paddingTop: 8 }}>
           <ErrorNotice error={act.error ?? pay.error} />
           <div className="list">
             {r.next.map((d) => {
               const st = d.state ? STATE[d.state] : null;
               return (
-                <div key={d.period} className="list-item">
+                <div key={d.period} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
                   <span>
                     {dateLabel(d.dueOn)} · {rm(d.expected)}
                     {d.bill?.unusual && <span className="muted small"> · unusual: {d.bill.unusual}</span>}
                   </span>
-                  <span className="row">
+                  <span className="row" style={{ gap: 6 }}>
                     {st && <Chip tone={st[1]}>{st[0]}</Chip>}
                     {co.canAct &&
                       r.status === 'active' &&
@@ -428,7 +334,7 @@ function RegularDetail({ v, co, r }: { v: FinControls; co: Co; r: Reg }) {
                     />
                   )}
                   {co.canAct && r.status === 'active' && r.amount == null && !d.paymentId && !d.debited && (
-                    <span className="row">
+                    <span className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                       <input
                         className="input"
                         placeholder="Billed amount"
@@ -518,7 +424,7 @@ function RegularDetail({ v, co, r }: { v: FinControls; co: Co; r: Reg }) {
             })}
           </div>
           {co.canAct && (
-            <div className="row fin-pt">
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap', paddingTop: 8 }}>
               <input className="input" placeholder="Comment" value={f.comment ?? ''} onChange={set('comment')} />
               {r.status === 'pending' && (
                 <button className="btn btn-sm" onClick={() => go('regular', 'check', { regularId: r.id, comment: f.comment }, 'Checked.')}>
@@ -537,7 +443,7 @@ function RegularDetail({ v, co, r }: { v: FinControls; co: Co; r: Reg }) {
             </div>
           )}
         </div>
-      }
+      )}
     </div>
   );
 }
@@ -553,19 +459,19 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>IG and BG: guarantees and cash collateral ({rm(v.collateralHeld)} held)</h3>
-        <Help className="muted small fin-intro">
-          When the client releases a guarantee or it expires, claim the cash collateral back from the insurer or bank. Prima finds the
-          refund on the bank statement.
-        </Help>
         {co.canAct && (
           <button className="btn btn-sm" onClick={() => setAdding((x) => !x)}>
             {adding ? 'Close' : 'Add'}
           </button>
         )}
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        When the client releases a guarantee or it expires, claim the cash collateral back from the insurer or bank. Prima finds the refund
+        on the bank statement.
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
-        <div className="fin-pad">
+        <div style={{ padding: 12 }}>
           <Field label="Type">
             <select className="select" value={f.kind} onChange={set('kind')}>
               <option value="IG">IG (insurance guarantee)</option>
@@ -573,7 +479,7 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
             </select>
           </Field>
           <Field label="Contract it secures (fills the client; its release opens when the contract ends)">
-            <Select
+            <select
               className="select"
               value={f.contractId ?? ''}
               onChange={(e) => {
@@ -591,7 +497,7 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
                   {c.client} · {c.ref}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           {(
             [
@@ -609,14 +515,14 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
             </Field>
           ))}
           <Field label="Collateral paid back into">
-            <Select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
+            <select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
               <option value="">Choose</option>
               {v.statements.map((s) => (
                 <option key={s.bank.id} value={s.bank.id}>
                   {s.bank.bank} {s.bank.accountMasked}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           <Field label="Issued">
             <input className="input" type="date" value={f.issuedOn ?? ''} onChange={set('issuedOn')} />
@@ -642,240 +548,140 @@ export function Guarantees({ v, co }: { v: FinControls; co: Co }) {
           </button>
         </div>
       )}
-      {/* P107: the guarantees as a table; the comment box and its buttons stay under each open guarantee. */}
-      <DataTable
-        label="IG and BG guarantees"
-        stateKey="fin.guarantees"
-        rows={v.guarantees}
-        rowKey={(g) => g.id}
-        searchText={(g) => `${g.purpose} ${g.issuer}`}
-        columns={[
-          {
-            id: 'number',
-            label: 'Guarantee',
-            value: (g) => `${g.kind} ${g.number}`,
-            phone: 'title',
-            render: (g) => (
-              <b>
-                {g.kind} {g.number}
-              </b>
-            ),
-          },
-          {
-            id: 'client',
-            label: 'Client',
-            value: (g) => g.beneficiary,
-            phone: 'sub',
-            render: (g) => (
-              <>
-                {g.beneficiary}
-                <span className="muted small" style={block}>
-                  {g.purpose}
-                </span>
-              </>
-            ),
-          },
-          { id: 'issuer', label: 'Issuer', value: (g) => g.issuer, hideBelow: 1200 },
-          { id: 'amount', label: 'Amount', value: (g) => g.amount, sort: 'money', render: (g) => rm(g.amount) },
-          { id: 'collateral', label: 'Collateral', value: (g) => g.collateral, sort: 'money', render: (g) => rm(g.collateral) },
-          {
-            id: 'expires',
-            label: 'Expires',
-            value: (g) => g.expiresOn,
-            sort: 'date',
-            render: (g) => (
-              <>
-                {dateLabel(g.expiresOn)}
-                {g.daysToExpiry >= 0 && g.daysToExpiry <= 60 && ` (${g.daysToExpiry} days)`}
-                {g.refund && (
-                  <span className="muted small" style={block}>
-                    refund seen {dateLabel(g.refund.date)}
-                  </span>
-                )}
-              </>
-            ),
-          },
-          {
-            id: 'status',
-            label: 'Status',
-            value: (g) => (g.status === 'pending' ? 'To check' : g.status),
-            translate: true,
-            render: (g) => (
-              <span className="row">
+      <div className="list">
+        {v.guarantees.length === 0 && <div className="list-item muted">No guarantees on the list.</div>}
+        {v.guarantees.map((g) => (
+          <div key={g.id} className="list-item" style={{ display: 'block' }}>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <div>
+                <b>
+                  {g.kind} {g.number}
+                </b>{' '}
+                · {g.beneficiary} · {g.purpose}
+                <div className="muted small">
+                  {g.issuer} · {rm(g.amount)} · collateral {rm(g.collateral)} · expires {dateLabel(g.expiresOn)}
+                  {g.daysToExpiry >= 0 && g.daysToExpiry <= 60 && ` (${g.daysToExpiry} days)`}
+                  {g.refund && ` · refund seen ${dateLabel(g.refund.date)}`}
+                </div>
+              </div>
+              <span className="row" style={{ gap: 6 }}>
                 {g.claimNow && <Chip tone="crit">Claim collateral</Chip>}
                 <Chip tone={tone(g.status)}>{g.status === 'pending' ? 'To check' : g.status}</Chip>
               </span>
-            ),
-          },
-        ]}
-        filters={[
-          { id: 'kind', label: 'Type', value: (g) => g.kind },
-          { id: 'status', label: 'Status', value: (g) => (g.status === 'pending' ? 'To check' : g.status) },
-          {
-            id: 'expiry',
-            label: 'Expires',
-            value: (g) => [g.claimNow ? 'claim' : '', g.daysToExpiry >= 0 && g.daysToExpiry <= 60 ? 'soon' : ''].filter(Boolean),
-            options: [
-              { value: 'claim', label: 'Claim collateral' },
-              { value: 'soon', label: 'Within 60 days' },
-            ],
-          },
-        ]}
-        rowDetail={(g) =>
-          co.canAct && !['ended', 'refunded', 'called'].includes(g.status) ? (
-            <div className="row">
-              <input
-                className="input"
-                placeholder="Comment, document or claim reference"
-                value={f[`x-${g.id}`] ?? ''}
-                onChange={set(`x-${g.id}`)}
-              />
-              {g.status === 'pending' && (
-                <button
-                  className="btn btn-sm"
-                  onClick={() => go('guarantees', 'check', { guaranteeId: g.id, comment: f[`x-${g.id}`] }, 'Checked.')}
-                >
-                  Check
-                </button>
-              )}
-              {g.status === 'active' && (
-                <button
-                  className="btn btn-sm"
-                  onClick={() => go('guarantees', 'release', { guaranteeId: g.id, doc: f[`x-${g.id}`] }, "Client's release recorded.")}
-                >
-                  Client released it (letter)
-                </button>
-              )}
-              {g.claimNow && (
-                <button
-                  className="btn btn-sm"
-                  onClick={() =>
-                    go(
-                      'guarantees',
-                      'claim',
-                      { guaranteeId: g.id, ref: f[`x-${g.id}`], docs: [g.release?.doc ?? 'Expiry', f[`x-${g.id}`]] },
-                      'Claim recorded. Prima looks for the refund.',
-                    )
-                  }
-                >
-                  Claim sent
-                </button>
-              )}
             </div>
-          ) : null
-        }
-        empty={<Empty title="No guarantees on the list." />}
-      />
+            {co.canAct && !['ended', 'refunded', 'called'].includes(g.status) && (
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap', paddingTop: 6 }}>
+                <input
+                  className="input"
+                  placeholder="Comment, document or claim reference"
+                  value={f[`x-${g.id}`] ?? ''}
+                  onChange={set(`x-${g.id}`)}
+                />
+                {g.status === 'pending' && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => go('guarantees', 'check', { guaranteeId: g.id, comment: f[`x-${g.id}`] }, 'Checked.')}
+                  >
+                    Check
+                  </button>
+                )}
+                {g.status === 'active' && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() => go('guarantees', 'release', { guaranteeId: g.id, doc: f[`x-${g.id}`] }, "Client's release recorded.")}
+                  >
+                    Client released it (letter)
+                  </button>
+                )}
+                {g.claimNow && (
+                  <button
+                    className="btn btn-sm"
+                    onClick={() =>
+                      go(
+                        'guarantees',
+                        'claim',
+                        { guaranteeId: g.id, ref: f[`x-${g.id}`], docs: [g.release?.doc ?? 'Expiry', f[`x-${g.id}`]] },
+                        'Claim recorded. Prima looks for the refund.',
+                      )
+                    }
+                  >
+                    Claim sent
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
 
 export function HostelWatch({ v }: { v: FinControls }) {
-  const rows = useOpenRows();
   if (!v.hostel.length) return null;
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Hostel bills</h3>
-        <Help className="muted small fin-intro">
-          Once FWM and the COO approve, record the payment here: the account, the day and the bank reference. FWM and the company see it as
-          paid straight away, with the record, and Prima looks for it on the bank statement. No slip is needed.
-        </Help>
       </div>
-      {/* P107: hostel bills as a table; "Record payment" opens the same small form under the row. */}
-      <DataTable
-        label="Hostel bills"
-        stateKey="fin.hostel"
-        rows={v.hostel}
-        rowKey={(b) => b.id}
-        columns={[
-          { id: 'hostel', label: 'Hostel', value: (b) => b.hostel, phone: 'title' },
-          {
-            id: 'bill',
-            label: 'Bill',
-            value: (b) => `${b.kind.toLowerCase()} ${b.period}`,
-            phone: 'sub',
-            render: (b) => (
-              <>
-                {b.kind.toLowerCase()} {b.period}
-              </>
-            ),
-          },
-          { id: 'amount', label: 'Amount', value: (b) => b.amount, sort: 'money', render: (b) => rm(b.amount) },
-          { id: 'due', label: 'Due', value: (b) => b.dueOn, sort: 'date' },
-          {
-            id: 'paid',
-            label: 'Paid on',
-            value: (b) => b.paidOn,
-            sort: 'date',
-            render: (b) => (
-              <>
-                {b.paidOn ? dateLabel(b.paidOn) : '–'}
-                {b.paidBy && <span className="muted"> · {b.paidBy}</span>}
-              </>
-            ),
-          },
-          {
-            id: 'status',
-            label: 'Status',
-            value: hostelStatus,
-            translate: true,
-            render: (b) => (
-              <Chip tone={b.unseen || b.overdue ? 'crit' : b.onStatement ? 'ok' : b.mayRecord ? 'warn' : 'info'}>{hostelStatus(b)}</Chip>
-            ),
-          },
-        ]}
-        filters={[
-          { id: 'hostel', label: 'Hostel', value: (b) => b.hostel },
-          { id: 'status', label: 'Status', value: hostelStatus },
-          { id: 'period', label: 'Month', value: (b) => b.period },
-        ]}
-        searchText={(b) => b.paidBy ?? ''}
-        rowEnd={(b) =>
-          b.mayRecord ? (
-            <button className="btn btn-sm" onClick={() => rows.toggle(b.id)}>
-              {rows.isOpen(b.id) ? 'Close' : 'Record payment'}
-            </button>
-          ) : null
-        }
-        rowDetail={(b) => (rows.isOpen(b.id) && b.mayRecord ? <HostelPay b={b} v={v} /> : null)}
-      />
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Once FWM and the COO approve, record the payment here: the account, the day and the bank reference. FWM and the company see it as
+        paid straight away, with the record, and Prima looks for it on the bank statement. No slip is needed.
+      </Help>
+      <div className="list">
+        {v.hostel.map((b) => (
+          <HostelLine key={b.id} b={b} v={v} />
+        ))}
+      </div>
     </section>
   );
 }
 
-type Hostel = FinControls['hostel'][number];
-const hostelStatus = (b: Hostel) =>
-  b.unseen
-    ? 'Not on bank statement'
-    : b.onStatement
-      ? 'Seen in bank'
-      : b.mayRecord
-        ? 'Approved, to pay'
-        : b.overdue
-          ? 'Overdue'
-          : b.status.replace('_', ' ');
-
-/** Record a hostel bill's payment (under its row when "Record payment" is pressed). */
-function HostelPay({ b, v }: { b: Hostel; v: FinControls }) {
+function HostelLine({ b, v }: { b: FinControls['hostel'][number]; v: FinControls }) {
   const act = useAction();
+  const [open, setOpen] = useState(false);
   const banks = v.statements.map((s) => s.bank);
   const [bankId, setBankId] = useState(banks.length === 1 ? banks[0].id : '');
   const [on, setOn] = useState(new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10));
   const [ref, setRef] = useState('');
   return (
-    <div className="fin-stack">
-      {
-        <div className="row fin-end">
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+        <span>
+          {b.hostel}: {b.kind.toLowerCase()} {b.period} · {rm(b.amount)} · due {dateLabel(b.dueOn)}
+          {b.paidOn && ` · paid ${dateLabel(b.paidOn)}`}
+          {b.paidBy && <span className="muted"> · {b.paidBy}</span>}
+        </span>
+        <span className="row" style={{ gap: 6 }}>
+          <Chip tone={b.unseen || b.overdue ? 'crit' : b.onStatement ? 'ok' : b.mayRecord ? 'warn' : 'info'}>
+            {b.unseen
+              ? 'Not on bank statement'
+              : b.onStatement
+                ? 'Seen in bank'
+                : b.mayRecord
+                  ? 'Approved, to pay'
+                  : b.overdue
+                    ? 'Overdue'
+                    : b.status.replace('_', ' ')}
+          </Chip>
+          {b.mayRecord && (
+            <button className="btn btn-sm" onClick={() => setOpen(!open)}>
+              {open ? 'Close' : 'Record payment'}
+            </button>
+          )}
+        </span>
+      </div>
+      {open && b.mayRecord && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <Field label="Paid from">
-            <Select className="select" value={bankId} onChange={(e) => setBankId(e.target.value)}>
+            <select className="select" value={bankId} onChange={(e) => setBankId(e.target.value)}>
               <option value="">Choose</option>
               {banks.map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.bank} {k.accountMasked}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           <Field label="Day paid">
             <input className="input" type="date" value={on} onChange={(e) => setOn(e.target.value)} />
@@ -897,7 +703,7 @@ function HostelPay({ b, v }: { b: Hostel; v: FinControls }) {
             Save, {rm(b.amount)}
           </button>
         </div>
-      }
+      )}
       <ErrorNotice error={act.error} />
     </div>
   );
@@ -914,8 +720,8 @@ function BatchApprove({ co, companyId }: { co: Co; companyId: string }) {
   const ready = co.payments.filter((p) => p.regularId && p.status === 'reviewed' && p.may.includes('approve'));
   if (!ready.length && !result) return null;
   return (
-    <div className="fin-padb">
-      <div className="fin-strong">Approve reviewed regular payments together</div>
+    <div style={{ padding: '0 12px 12px' }}>
+      <div style={{ fontWeight: 600 }}>Approve reviewed regular payments together</div>
       <div className="muted small">
         {ready.map((p) => `${p.payee} ${rm(p.amount)} (${p.regularPeriod})`).join(' · ')} · total{' '}
         {rm(ready.reduce((n, p) => n + p.amount, 0))}

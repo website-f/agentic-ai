@@ -38,7 +38,6 @@ import {
   QUALITY_OPS_ACTIONS,
   demoFwRecruitFiles,
   type TenderAttendanceKind,
-  type OrgImportReceipt,
   type TenderPaperKind,
 } from '@prima/core';
 import {
@@ -51,7 +50,6 @@ import {
   type VehicleWorkInput,
   ApiError,
   type Api,
-  type GateOpeningInput,
   type CmsSettingsPatch,
   type FollowUpInput,
   type LeaveInput,
@@ -59,6 +57,8 @@ import {
   type PhotoInput,
   type TenderProtocolInput,
   type DispatchInput,
+  type SiteRunbookInput,
+  type GateOpeningInput,
   type DetectionInput,
   type VideoInput,
   type PostLogInput,
@@ -90,18 +90,17 @@ import {
   type ClientWorkAckInput,
   type GuardTermsInput,
   type OpportunityInput,
+  type OpportunityChecklistReview,
   type SourceCheckInput,
   type WatchFindAnswer,
   type FwAddFromJaInput,
   type FwPaperInput,
   type AmBqActionInput,
   type PaperReadingResult,
-  type SiteRunbookInput,
-  type OpportunityChecklistReview,
 } from './types';
+
 import type {
   TrainingAction,
-  OrgUnitInput,
   VcRecordBody,
   DisciplineAppealDecision,
   PolicyCopyInput,
@@ -237,6 +236,9 @@ type Mutations =
   | 'updateCase'
   | 'signOffCase'
   | 'createQuotation'
+  | 'sitePostsFromContract'
+  | 'sortTakeBack'
+  | 'recordSharedOfficerRecharge'
   | 'quotationAction'
   | 'correctQuotation'
   | 'updateTender'
@@ -287,6 +289,8 @@ type Mutations =
   | 'raiseVacancy'
   | 'vacancyStep'
   | 'advertStep'
+  | 'setCompanyJobPages'
+  | 'addLawyerAgreement'
   | 'addApplicant'
   | 'applicantStep'
   | 'prepareStaffMovement'
@@ -305,6 +309,7 @@ type Mutations =
   | 'setApprovalLimits'
   | 'setStaffLeaveVc'
   | 'recordVcConsent'
+  | 'recordBoardAnswer'
   | 'setCosCover'
   | 'setCashStandIn'
   | 'staffSessionEnd'
@@ -336,12 +341,18 @@ type Mutations =
   | 'createTenderGroup'
   | 'recordTenderOpportunity'
   | 'enterTenderOpportunity'
+  | 'addOpportunityPapers'
+  | 'reviewOpportunityChecklist'
+  | 'setOpportunityFacts'
+  | 'shareOpportunityBrief'
+  | 'passTenderOpportunity'
   | 'addTenderSource'
   | 'loadTenderSourceStarter'
   | 'updateTenderSource'
   | 'recordTenderSourceCheck'
   | 'setTenderSourceWatch'
   | 'answerTenderWatchFind'
+  | 'recordTenderWatch'
   | 'uploadHiringDoc'
   | 'updateHospitalClaim'
   | 'createFwmTask'
@@ -398,6 +409,7 @@ type Mutations =
   | 'clearSiteCostFlags'
   | 'recordActCostCheck'
   | 'model4bHoldAct'
+  | 'model4bMonthApprove'
   | 'recordSpotCheck'
   | 'finSqlPostingAct'
   | 'finCloseStep'
@@ -430,6 +442,8 @@ type Mutations =
   | 'addCriticalRole'
   | 'placeLegalHold'
   | 'releaseLegalHold'
+  | 'placeLocationHold'
+  | 'releaseLocationHold'
   | 'criticalRoleStep'
   | 'creditCheckLenderLicence'
   | 'ceoInstruct'
@@ -471,6 +485,7 @@ type Mutations =
   | 'saveRecord'
   | 'decidePayChange'
   | 'savePayFormula'
+  | 'jaPayLearnUse'
   | 'decidePayFormula'
   | 'withdrawPayFormula'
   | 'setPayFormulaUse'
@@ -525,6 +540,7 @@ type Mutations =
   | 'groupMonthAct'
   | 'autoReportAct'
   | 'registerAct'
+  | 'clockFilesAct'
   | 'siteSuppliesAct'
   | 'inventoryAct'
   | 'amRentalAct'
@@ -544,7 +560,6 @@ type Mutations =
   | 'addClientAccount'
   | 'setStaffPayLine'
   | 'staffPayStep'
-  | 'staffPayFiled'
   | 'staffPayExport'
   | 'prepareGuardPay'
   | 'prepareGuardPayLater'
@@ -588,6 +603,7 @@ type Mutations =
   | 'setOfficeDesks'
   | 'setCompanyRunBy'
   | 'clientInvoice'
+  | 'waiveClientSlip'
   | 'clientWorkAck'
   | 'setInvoicePortal'
   | 'createClientShareLink'
@@ -738,6 +754,8 @@ type Mutations =
   | 'logCallback'
   | 'acknowledgeAlarm'
   | 'sendDispatch'
+  | 'siteRunbookAct'
+  | 'gateOpeningAct'
   | 'closeDispatch'
   | 'cancelDispatch'
   | 'simulateDetection'
@@ -753,6 +771,26 @@ type Mutations =
   | 'setSiteTask'
   | 'stopSiteTask'
   | 'setGateLog'
+  | 'primaHomeSiteAct'
+  | 'gateKeepSet'
+  | 'gateRefusalSeen'
+  | 'primaHomeGateSync'
+  | 'gateWalkinAsk'
+  | 'gateCallRequest'
+  | 'gateRefuse'
+  | 'homeParcelAct'
+  | 'homeEstateAct'
+  | 'homePanicStep'
+  | 'setDuressPin'
+  | 'homePanicCheck'
+  | 'homeReportReply'
+  | 'homeFiguresSend'
+  | 'homeReportSend'
+  | 'gateDrillRecord'
+  | 'gateInsideCheck'
+  | 'gateSettingsSet'
+  | 'gateDayCheck'
+  | 'gateSpotCheck'
   | 'doSiteTask'
   | 'saveClientCode'
   | 'stopClientCode'
@@ -769,6 +807,7 @@ type Mutations =
   | 'followUpAttendance'
   | 'requestLeave'
   | 'decideLeave'
+  | 'recordMcClinicCheck'
   | 'setMandatoryLeave'
   | 'closeLostItem'
   | 'logLostItem'
@@ -778,6 +817,7 @@ type Mutations =
   | 'nameActing'
   | 'endWebSession'
   | 'endMyOtherWebSessions'
+  | 'setSignInCheck'
   | 'linkHiredApplicant'
   | 'reopenClientComplaint'
   | 'withdrawExpense'
@@ -861,6 +901,7 @@ type Mutations =
   | 'decideGoodwillSale'
   | 'fwGapsAct'
   | 'integrityAct'
+  | 'siteDeviceAct'
   | 'staffEnterPlaceCode'
   | 'replaceCmsSeat'
   | 'uploadCmsRoster'
@@ -868,85 +909,14 @@ type Mutations =
   | 'finSetRequestSubmitter'
   | 'removeRecord'
   | 'restoreRecord'
-  | 'saveContributionFile'
-  | 'contributionFileDownloaded'
-  | 'contributionFileSubmitted'
-  | 'withdrawContributionFile'
-  | 'importGuardPayLines'
-  | 'orgSetUnit'
-  | 'changeStaffJobTitle'
-  | 'addFwWorker'
-  | 'staffPings'
-  | 'addShifts'
-  | 'addTender'
-  | 'finAddBankAccount'
-  | 'finStartBooks'
-  | 'finAddPaper'
-  | 'startCompanyFile'
-  | 'addCorpAudit'
-  | 'addBcmSystem'
-  | 'addGrcObligation'
-  | 'addCorpFiling'
-  | 'checkIn'
-  | 'saveCheckinPlace'
-  | 'ownerTestCheckin'
-  | 'setCheckinPlaceActive'
-  | 'setCheckinPolicy'
-  | 'setCheckinRules'
-  | 'decideCheckin'
-  | 'decideClockPhoto'
-  | 'addMeetingAction'
   | 'setBoardPay'
-  | 'sitePostsFromContract'
-  | 'sortTakeBack'
-  | 'recordSharedOfficerRecharge'
-  | 'setCompanyJobPages'
-  | 'addLawyerAgreement'
-  | 'recordBoardAnswer'
-  | 'addOpportunityPapers'
-  | 'reviewOpportunityChecklist'
-  | 'setOpportunityFacts'
-  | 'shareOpportunityBrief'
-  | 'passTenderOpportunity'
-  | 'recordTenderWatch'
-  | 'model4bMonthApprove'
-  | 'placeLocationHold'
-  | 'releaseLocationHold'
-  | 'jaPayLearnUse'
-  | 'clockFilesAct'
-  | 'waiveClientSlip'
-  | 'siteRunbookAct'
-  | 'recordMcClinicCheck'
-  | 'setSignInCheck'
-  | 'siteDeviceAct'
   | 'doTenderSteps'
   | 'tenderBotRead'
   | 'addTenderKkmChecklist'
   | 'setTenderKkm'
   | 'tenderBotFile'
   | 'tenderBidPack'
-  | 'expenseToProcurement'
-  | 'gateOpeningAct'
-  | 'primaHomeSiteAct'
-  | 'gateKeepSet'
-  | 'gateRefusalSeen'
-  | 'primaHomeGateSync'
-  | 'gateWalkinAsk'
-  | 'gateCallRequest'
-  | 'gateRefuse'
-  | 'homeParcelAct'
-  | 'homeEstateAct'
-  | 'homePanicStep'
-  | 'setDuressPin'
-  | 'homePanicCheck'
-  | 'homeReportReply'
-  | 'homeFiguresSend'
-  | 'homeReportSend'
-  | 'gateDrillRecord'
-  | 'gateInsideCheck'
-  | 'gateSettingsSet'
-  | 'gateDayCheck'
-  | 'gateSpotCheck';
+  | 'expenseToProcurement';
 
 export class DemoApi implements Api {
   async m365Call(): Promise<unknown> {
@@ -963,12 +933,6 @@ export class DemoApi implements Api {
   // Suggested drafts are off on the test link: it never calls a model or invents a suggestion.
   keyInStatus(): ReturnType<Api['keyInStatus']> {
     return Promise.resolve({ allowed: true, online: false, consentVersion: 'key-in-v1' });
-  }
-  quoteSheetStatus(): ReturnType<Api['quoteSheetStatus']> {
-    return Promise.resolve({ allowed: true, ai: false, left: 0 });
-  }
-  quoteSheetAi(): ReturnType<Api['quoteSheetAi']> {
-    return Promise.reject(new Error('The AI is not part of the test link.'));
   }
   /** The demo runs the same fixed rules in the browser; the online reader is never part of the demo. */
   keyInRead(
@@ -1025,12 +989,9 @@ export class DemoApi implements Api {
         .then((m) => ({ ...m, rollouts: registeredRollouts() }))
         .catch(orgError),
     importTemplate: (kind) => this.read(async (s) => s.orgImport.template(kind)).catch(orgError),
-    importPreview: (kind, companyId, csv, opts) => this.read((s, u) => s.orgImport.preview(u, kind, companyId, csv, opts)).catch(orgError),
-    importCommit: (kind, companyId, csv, fingerprint, opts) =>
-      this.write<OrgImportReceipt>('orgImport', [kind, companyId, csv, fingerprint, opts]).catch(orgError),
-    // P90: no AI in the demo build; the in-browser matcher does the work.
-    importAiState: async () => ({ on: false }),
-    importAiColumns: async () => ({ matches: [], source: 'none' }),
+    importPreview: (kind, companyId, csv) => this.read((s, u) => s.orgImport.preview(u, kind, companyId, csv)).catch(orgError),
+    importCommit: (kind, companyId, csv, fingerprint, backup) =>
+      this.write<unknown>('orgImport', [kind, companyId, csv, fingerprint, backup ?? '']).catch(orgError),
     importLoads: () => this.read((s, u) => s.orgImport.loads(u)).catch(orgError),
     importOk: (id, comment) => this.write<unknown>('orgImportOk', [id, comment]).catch(orgError),
   };
@@ -1188,8 +1149,6 @@ export class DemoApi implements Api {
         return this.svc.assignShift(u, a[0], a[1]);
       case 'publish':
         return this.svc.publishRoster(u, a[0], a[1], a[2]);
-      case 'addShifts':
-        return this.svc.addShifts(u, a[0], a[1]);
       case 'lockAttendance':
         return this.svc.lockAttendance(u, a[0], a[1]);
       case 'clockIn':
@@ -1220,8 +1179,6 @@ export class DemoApi implements Api {
         return this.svc.updateCase(u, a[0], a[1], a[2], a[3]);
       case 'createQuotation':
         return this.svc.createQuotation(u, a[0], a[1]);
-      case 'addTender':
-        return this.svc.addTender(u, a[0], a[1]);
       case 'sitePostsFromContract':
         return this.svc.sitePostsFromContract(u, a[0], a[1]);
       case 'recordSharedOfficerRecharge':
@@ -1402,8 +1359,6 @@ export class DemoApi implements Api {
         return this.svc.staffMovementStep(u, a[0], a[1], a[2]);
       case 'cancelStaffMovement':
         return this.svc.cancelStaffMovement(u, a[0], a[1]);
-      case 'changeStaffJobTitle':
-        return this.svc.changeStaffJobTitle(u, a[0], { jobTitle: a[1], reason: a[2] });
       case 'authoriseMovementLogin':
         return this.svc.authoriseMovementLogin(u, a[0], a[1], a[2]);
       case 'confirmMovementLogin':
@@ -1504,8 +1459,6 @@ export class DemoApi implements Api {
         return this.svc.ackFwPaper(u, a[0], a[1]);
       case 'addFwWorkerFromJa':
         return this.svc.addFwWorkerFromJa(u, a[0], a[1]);
-      case 'addFwWorker':
-        return this.svc.addFwWorker(u, a[0]);
       case 'createFwmTask':
         return this.svc.createFwmTask(u, a[0], a[1]);
       case 'doneFwmTask':
@@ -1611,7 +1564,7 @@ export class DemoApi implements Api {
       case 'orgRead':
         return this.svc.orgLinks.markRead(u, a[0]);
       case 'orgImport':
-        return this.svc.orgImport.commit(u, a[0], a[1], a[2], a[3], a[4]);
+        return this.svc.orgImport.commit(u, a[0], a[1], a[2], a[3], { backup: a[4] });
       case 'reportProblem':
         return this.svc.problems.report(u, a[0]);
       case 'sharedLoginsAct':
@@ -1628,8 +1581,6 @@ export class DemoApi implements Api {
         return this.svc.org.setLine(u, a[0]);
       case 'orgSetHead':
         return this.svc.org.setHead(u, a[0]);
-      case 'orgSetUnit':
-        return this.svc.org.setUnit(u, a[0]);
       case 'orgHeadAsk':
         return this.svc.org.decideHeadAsk(u, a[0]);
       case 'orgTrainingAct': {
@@ -1645,17 +1596,14 @@ export class DemoApi implements Api {
         if (a[0] === 'custom-hold') return this.svc.posts.holdCustom(u, a[1]);
         if (a[0] === 'custom-end') return this.svc.posts.endCustom(u, a[1]);
         if (a[0] === 'setters') return this.svc.posts.tuneSetters(u, a[1]);
-        if (a[0] === 'addon') return this.svc.posts.setAddOn(u, a[1]);
         if (a[0] === 'act-director') return this.svc.posts.setActDirector(u, a[1]);
         return a[0] === 'set'
           ? this.svc.posts.setPost(u, a[1])
-          : a[0] === 'clear'
-            ? this.svc.posts.clearPost(u, a[1])
-            : a[0] === 'sector'
-              ? this.svc.posts.setSector(u, a[1])
-              : a[0] === 'plan'
-                ? this.svc.posts.setPlan(u, a[1])
-                : this.svc.posts.setNote(u, a[1]);
+          : a[0] === 'sector'
+            ? this.svc.posts.setSector(u, a[1])
+            : a[0] === 'plan'
+              ? this.svc.posts.setPlan(u, a[1])
+              : this.svc.posts.setNote(u, a[1]);
       case 'replyProblem':
         return this.svc.problems.reply(u, a[0], a[1]);
       case 'setFinalPay':
@@ -1784,12 +1732,6 @@ export class DemoApi implements Api {
         return this.svc.corpAuditStep(u, a[0], a[1], a[2]);
       case 'addLegalMatter':
         return this.svc.addLegalMatter(u, a[0], a[1]);
-      case 'addCorpAudit':
-        return this.svc.addCorpAudit(u, a[0], a[1]);
-      case 'addBcmSystem':
-        return this.svc.addBcmSystem(u, a[0]);
-      case 'addGrcObligation':
-        return this.svc.addGrcObligation(u, a[0], a[1]);
       case 'legalMatterStep':
         return this.svc.legalMatterStep(u, a[0], a[1], a[2]);
       case 'bcmRecord':
@@ -1892,16 +1834,12 @@ export class DemoApi implements Api {
         return this.svc.creditCheckLenderLicence(u, a[0], a[1]);
       case 'saveCompanyFile':
         return this.svc.saveCompanyFile(u, a[0], a[1]);
-      case 'startCompanyFile':
-        return this.svc.startCompanyFile(u, a[0], a[1]);
       case 'checkCompanyFile':
         return this.svc.checkCompanyFile(u, a[0], a[1]);
       case 'renewalStep':
         return this.svc.renewalStep(u, a[0], a[1], a[2]);
       case 'raiseCorpChange':
         return this.svc.raiseCorpChange(u, a[0], a[1]);
-      case 'addCorpFiling':
-        return this.svc.addCorpFiling(u, a[0], a[1]);
       case 'decideCorpChange':
         return this.svc.decideCorpChange(u, a[0], a[1], a[2], a[3]);
       case 'recordCorpBoard':
@@ -2008,12 +1946,6 @@ export class DemoApi implements Api {
         return this.svc.finance.paymentStep(u, a[0], a[1], a[2], a[3]);
       case 'finCloseStep':
         return this.svc.finance.closeStep(u, a[0], a[1], a[2]);
-      case 'finAddBankAccount':
-        return this.svc.finance.addBankAccount(u, a[0], a[1]);
-      case 'finStartBooks':
-        return this.svc.finance.startBooks(u, a[0], a[1]);
-      case 'finAddPaper':
-        return this.svc.addFinPaper(u, a[0], a[1], a[2]);
       case 'finClearUnbilled':
         return this.svc.clearUnbilledFlag(u, a[0]);
       case 'finSetSiteTarget':
@@ -2127,14 +2059,6 @@ export class DemoApi implements Api {
         return this.svc.checkStatTable(u, a[0]);
       case 'setEmployerNos':
         return this.svc.setEmployerNos(u, a[0], a[1]);
-      case 'saveContributionFile':
-        return this.svc.saveContributionFile(u, a[0]);
-      case 'contributionFileDownloaded':
-        return this.svc.contributionFileDownloaded(u, a[0], a[1], a[2]);
-      case 'contributionFileSubmitted':
-        return this.svc.contributionFileSubmitted(u, a[0], a[1], a[2]);
-      case 'withdrawContributionFile':
-        return this.svc.withdrawContributionFile(u, a[0], a[1], a[2]);
       case 'prepareStaffPay':
         return this.svc.prepareStaffPay(u, a[0], a[1]);
       case 'setStaffPayLine':
@@ -2143,8 +2067,6 @@ export class DemoApi implements Api {
         return this.svc.staffPayStep(u, a[0], a[1], a[2]);
       case 'staffPayExport':
         return this.svc.staffPayExport(u, a[0], a[1]);
-      case 'staffPayFiled':
-        return this.svc.staffPayFiled(u, a[0], a[1]);
       case 'prepareGuardPay':
         return this.svc.prepareGuardPay(u, a[0], a[1], a[2] ?? undefined);
       case 'prepareGuardPayLater':
@@ -2153,8 +2075,6 @@ export class DemoApi implements Api {
         return this.svc.setGuardPayPreparers(u, a[0], { userIds: a[1], reason: a[2] });
       case 'setGuardPayLine':
         return this.svc.setGuardPayLine(u, a[0], a[1], a[2]);
-      case 'importGuardPayLines':
-        return this.svc.importGuardPayLines(u, a[0], a[1]);
       case 'guardPayStep':
         return this.svc.guardPayStep(u, a[0], a[1], a[2]);
       case 'guardPayExport':
@@ -2341,28 +2261,6 @@ export class DemoApi implements Api {
         return this.svc.staffClockOut(u, a[0]);
       case 'staffPing':
         return this.svc.staffPing(u, a[0]);
-      case 'staffPings':
-        return this.svc.staffPings(u, a[0], a[1]);
-      case 'checkIn':
-        return this.svc.checkIn(u, a[0], a[1]);
-      case 'ownerTestCheckin':
-        return a[0] === 'in'
-          ? this.svc.ownerTestCheckins.start(u, a[1], a[1])
-          : a[0] === 'ping'
-            ? this.svc.ownerTestCheckins.ping(u, a[1])
-            : this.svc.ownerTestCheckins.end(u, a[1], a[1]);
-      case 'saveCheckinPlace':
-        return this.svc.saveCheckinPlace(u, a[0]);
-      case 'setCheckinPlaceActive':
-        return this.svc.setCheckinPlaceActive(u, a[0], a[1]);
-      case 'setCheckinPolicy':
-        return this.svc.setCheckinPolicy(u, a[0], a[1]);
-      case 'setCheckinRules':
-        return this.svc.setCheckinRules(u, a[0], a[1]);
-      case 'decideCheckin':
-        return this.svc.decideCheckin(u, a[0], a[1], a[2]);
-      case 'decideClockPhoto':
-        return this.svc.decideClockSnap(u, a[0], a[1], a[2]);
       case 'remoteApply':
         return this.svc.remoteApply(u, a[0]);
       case 'remotePlan':
@@ -2487,8 +2385,6 @@ export class DemoApi implements Api {
         return this.svc.checkMeetingSummary(u, a[0], a[1]);
       case 'setMeetingAction':
         return this.svc.setMeetingAction(u, a[0], a[1], a[2], a[3]);
-      case 'addMeetingAction':
-        return this.svc.addMeetingAction(u, a[0], a[1]);
       case 'setMeetingPrep':
         return this.svc.setMeetingPrep(u, a[0], a[1]);
       case 'issueFirearm':
@@ -2906,15 +2802,6 @@ export class DemoApi implements Api {
   myDuty() {
     return this.read((s, u) => s.myDuty(u));
   }
-  myPayslips() {
-    return this.read((s, u) => s.myPayslips(u));
-  }
-  myContributions(year?: string) {
-    return this.read((s, u) => s.myContributions(u, year));
-  }
-  myClockRecords(month?: string) {
-    return this.read((s, u) => s.myClockRecords(u, month));
-  }
   myStaffClock() {
     return this.read((s, u) => s.myStaffClock(u));
   }
@@ -3208,9 +3095,6 @@ export class DemoApi implements Api {
   cancelStaffMovement(id: string, note: string) {
     return this.write('cancelStaffMovement', [id, note]);
   }
-  changeStaffJobTitle(personId: string, jobTitle: string, reason: string) {
-    return this.write('changeStaffJobTitle', [personId, jobTitle, reason]);
-  }
   authoriseMovementLogin(id: string, approve: boolean, note: string) {
     return this.write('authoriseMovementLogin', [id, approve, note]);
   }
@@ -3264,65 +3148,6 @@ export class DemoApi implements Api {
   }
   staffPing(input: Parameters<Api['staffPing']>[0]) {
     return this.write('staffPing', [input]);
-  }
-  staffPings(readings: Parameters<Api['staffPings']>[0], notes?: Parameters<Api['staffPings']>[1]) {
-    return this.write<{ accepted: number; skipped: number; notes?: number }>('staffPings', [readings, notes ?? []]);
-  }
-  clockPhotoReviews() {
-    return this.read((s, u) => s.clockSnapReviews(u));
-  }
-  decideClockPhoto(id: string, decision: 'cleared' | 'upheld', note: string) {
-    return this.write('decideClockPhoto', [id, decision, note]);
-  }
-  // P90: the owner's test check-in.
-  myTestCheckins() {
-    return this.read((s, u) => s.ownerTestCheckins.mine(u));
-  }
-  testCheckin(step: 'in' | 'ping' | 'out', fix: Parameters<Api['testCheckin']>[1]) {
-    return this.write<unknown>('ownerTestCheckin', [step, fix]);
-  }
-  // P81: staff check-in by place. The test version has no address lookup (shown as "not looked up").
-  myCheckin() {
-    return this.read((s, u) => s.myCheckin(u));
-  }
-  checkinPreview(fix: Parameters<Api['checkinPreview']>[0]) {
-    return this.read((s, u) => s.checkinPreview(u, fix));
-  }
-  checkIn(kind: 'in' | 'out', input: Parameters<Api['checkIn']>[1]) {
-    return this.write<Awaited<ReturnType<Api['checkIn']>>>('checkIn', [kind, input]);
-  }
-  checkinSetup() {
-    return this.read((s, u) => s.checkinSetup(u));
-  }
-  saveCheckinPlace(input: Parameters<Api['saveCheckinPlace']>[0]) {
-    return this.write('saveCheckinPlace', [input]);
-  }
-  setCheckinPlaceActive(id: string, active: boolean) {
-    return this.write('setCheckinPlaceActive', [id, active]);
-  }
-  setCheckinPolicy(companyId: string, outOfArea: Parameters<Api['setCheckinPolicy']>[1]) {
-    return this.write('setCheckinPolicy', [companyId, outOfArea]);
-  }
-  setCheckinRules(userIds: string[], rule: Parameters<Api['setCheckinRules']>[1]) {
-    return this.write<{ updated: number }>('setCheckinRules', [userIds, rule]);
-  }
-  checkinSites(companyId: string) {
-    return this.read((s, u) => s.checkinSites(u, companyId));
-  }
-  checkinDay(date?: string) {
-    return this.read((s, u) => s.checkinDay(u, date));
-  }
-  checkinReviews() {
-    return this.read((s, u) => s.checkinReviews(u));
-  }
-  decideCheckin(id: string, decision: 'cleared' | 'upheld', note: string) {
-    return this.write('decideCheckin', [id, decision, note]);
-  }
-  async geoSearch(_q: string): Promise<{ results: import('./checkin').GeoResult[] }> {
-    throw new ApiError('The test version has no address search. Drop the pin on the map instead.', 503);
-  }
-  async geoReverse(_lat: number, _lng: number) {
-    return { address: null, status: 'off' as const };
   }
   staffAttendanceMonth(month?: string) {
     return this.read((s, u) => s.staffAttendanceMonth(u, month));
@@ -3974,7 +3799,7 @@ export class DemoApi implements Api {
     return this.read((s, u) => s.posts.map(u));
   }
   orgPostsAct(
-    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters' | 'addon',
+    action: 'set' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters',
     input: Record<string, unknown>,
   ) {
     return this.write<unknown>('orgPostsAct', [action, input]);
@@ -3991,9 +3816,6 @@ export class DemoApi implements Api {
   orgSetHead(input: { unit: string; headId: string | null; deputyId: string | null; reason: string; until?: string | null }) {
     return this.write<unknown>('orgSetHead', [input]);
   }
-  orgSetUnit(input: OrgUnitInput) {
-    return this.write<unknown>('orgSetUnit', [input]);
-  }
   orgHeadAsk(input: { id: string; action: 'approve' | 'refuse' | 'withdraw'; note: string }) {
     return this.write<unknown>('orgHeadAsk', [input]);
   }
@@ -4003,7 +3825,7 @@ export class DemoApi implements Api {
   extraPosts() {
     return this.read((s, u) => s.extraPosts.board(u));
   }
-  extraPostsAct(action: 'ask' | 'decide' | 'rule', input: Record<string, unknown>) {
+  extraPostsAct(action: 'ask' | 'decide' | 'rule' | 'unlink', input: Record<string, unknown>) {
     return this.write<unknown>('extraPostsAct', [action, input]);
   }
   reportProblem(input: { what: string; screen: string; photo?: string | null }) {
@@ -4075,15 +3897,6 @@ export class DemoApi implements Api {
   }
   addLegalMatter(companyId: string, input: Parameters<Api['addLegalMatter']>[1]) {
     return this.write<unknown>('addLegalMatter', [companyId, input]);
-  }
-  addCorpAudit(companyId: string, input: Parameters<Api['addCorpAudit']>[1]) {
-    return this.write<unknown>('addCorpAudit', [companyId, input]);
-  }
-  addBcmSystem(input: Parameters<Api['addBcmSystem']>[0]) {
-    return this.write<unknown>('addBcmSystem', [input]);
-  }
-  addGrcObligation(companyId: string, input: Parameters<Api['addGrcObligation']>[1]) {
-    return this.write<unknown>('addGrcObligation', [companyId, input]);
   }
   legalMatterStep(id: string, action: Parameters<Api['legalMatterStep']>[1], body: Parameters<Api['legalMatterStep']>[2]) {
     return this.write<unknown>('legalMatterStep', [id, action, body]);
@@ -4169,43 +3982,8 @@ export class DemoApi implements Api {
   itemAct(requestId: string, action: ItemAction) {
     return this.write<{ replay: boolean; result: unknown }>('itemAct', [requestId, action]);
   }
-  // P85: reads of the item register. A scan check may note an unknown label for the limiter; that is not replayed.
-  itemScanCheck(purpose: Parameters<Api['itemScanCheck']>[0], contextId: string | null, entry: Parameters<Api['itemScanCheck']>[2]) {
-    return this.read((s, u) => s.items.scanCheck(u, purpose, contextId, entry));
-  }
-  itemResolve(code: string) {
-    return this.read((s, u) => s.items.resolve(u, code));
-  }
-  /** P98: the demo has no PDF reader on a server: the screen reads the PDF on this device instead. */
-  itemImportRead(_data: string): Promise<import('@prima/core').ReportTable> {
-    return Promise.reject(new Error('PDF_READ_LOCAL'));
-  }
-  itemPassport(itemId: string) {
-    return this.read((s, u) => s.items.passport(u, itemId));
-  }
-  itemLabels(batchId: string) {
-    return this.read((s, u) => s.items.labelBatch(u, batchId));
-  }
-  itemSiteBoard(siteId: string) {
-    return this.read((s, u) => s.items.siteBoard(u, siteId));
-  }
-  itemCount(countId: string) {
-    return this.read((s, u) => s.items.countDetail(u, countId));
-  }
-  itemReport(kind: Parameters<Api['itemReport']>[0], partyId: string | null, format: 'json' | 'csv') {
-    return this.read((s, u) => s.items.report(u, kind, partyId, format));
-  }
-  itemFinance(partyId: string | null) {
-    return this.read((s, u) => s.items.finance(u, partyId));
-  }
-  itemExportFile(batchId: string, name: string) {
-    return this.read((s, u) => s.items.batchFile(u, batchId, name));
-  }
   raisePurRequest(companyId: string, input: Parameters<Api['raisePurRequest']>[1]) {
     return this.write<unknown>('raisePurRequest', [companyId, input]);
-  }
-  purStoreItems(companyId: string) {
-    return this.read((s, u) => s.purStoreItems(u, companyId));
   }
   myItems() {
     return this.read((s, u) => s.myItems(u));
@@ -4352,9 +4130,6 @@ export class DemoApi implements Api {
   saveCompanyFile(companyId: string, input: Parameters<Api['saveCompanyFile']>[1]) {
     return this.write<unknown>('saveCompanyFile', [companyId, input]);
   }
-  startCompanyFile(companyId: string, input: Parameters<Api['startCompanyFile']>[1]) {
-    return this.write<unknown>('startCompanyFile', [companyId, input]);
-  }
   checkCompanyFile(companyId: string, input: Parameters<Api['checkCompanyFile']>[1]) {
     return this.write<unknown>('checkCompanyFile', [companyId, input]);
   }
@@ -4381,9 +4156,6 @@ export class DemoApi implements Api {
   }
   raiseCorpChange(companyId: string, input: Parameters<Api['raiseCorpChange']>[1]) {
     return this.write<unknown>('raiseCorpChange', [companyId, input]);
-  }
-  addCorpFiling(companyId: string, input: Parameters<Api['addCorpFiling']>[1]) {
-    return this.write<unknown>('addCorpFiling', [companyId, input]);
   }
   decideCorpChange(id: string, decision: 'approve' | 'reject', note: string, clauseRef: string) {
     return this.write<unknown>('decideCorpChange', [id, decision, note, clauseRef]);
@@ -4911,15 +4683,6 @@ export class DemoApi implements Api {
   finCloseStep(companyId: string, action: FinCloseAction, input: Record<string, unknown>) {
     return this.write<unknown>('finCloseStep', [companyId, action, input]);
   }
-  finAddBankAccount(companyId: string, input: { bank: string; last4: string; purpose: string }) {
-    return this.write<unknown>('finAddBankAccount', [companyId, input]);
-  }
-  finStartBooks(companyId: string, input: { team: number; fyEnd: string }) {
-    return this.write<unknown>('finStartBooks', [companyId, input]);
-  }
-  finAddPaper(companyId: string, pack: 'audit' | 'tax', input: { label: string; dueOn: string }) {
-    return this.write<unknown>('finAddPaper', [companyId, pack, input]);
-  }
   finDashboard() {
     return this.read((s, u) => s.financeControls.dashboard(u));
   }
@@ -5022,32 +4785,11 @@ export class DemoApi implements Api {
   setEmployerNos(companyId: string, input: Parameters<Api['setEmployerNos']>[1]) {
     return this.write<unknown>('setEmployerNos', [companyId, input]);
   }
-  contributionFiles() {
-    return this.read((s, u) => s.contributionFiles(u));
-  }
-  saveContributionFile(input: Parameters<Api['saveContributionFile']>[0]) {
-    return this.write<Awaited<ReturnType<Api['saveContributionFile']>>>('saveContributionFile', [input]);
-  }
-  contributionFile(companyId: string, id: string) {
-    return this.read((s, u) => s.contributionFile(u, companyId, id));
-  }
-  contributionFileDownloaded(companyId: string, id: string, kind: Parameters<Api['contributionFileDownloaded']>[2]) {
-    return this.write<unknown>('contributionFileDownloaded', [companyId, id, kind]);
-  }
-  contributionFileSubmitted(companyId: string, id: string, input: Parameters<Api['contributionFileSubmitted']>[2]) {
-    return this.write<unknown>('contributionFileSubmitted', [companyId, id, input]);
-  }
-  withdrawContributionFile(companyId: string, id: string, reason: string) {
-    return this.write<unknown>('withdrawContributionFile', [companyId, id, reason]);
-  }
   setStaffPayLine(runId: string, personId: string, patch: Parameters<Api['setStaffPayLine']>[2]) {
     return this.write<unknown>('setStaffPayLine', [runId, personId, patch]);
   }
   staffPayStep(runId: string, action: Parameters<Api['staffPayStep']>[1], body: Parameters<Api['staffPayStep']>[2]) {
     return this.write<unknown>('staffPayStep', [runId, action, body]);
-  }
-  staffPayFiled(runId: string, input: Parameters<Api['staffPayFiled']>[1]) {
-    return this.write<unknown>('staffPayFiled', [runId, input]);
   }
   staffPayExport(runId: string, kind: Parameters<Api['staffPayExport']>[1]) {
     return this.write<Awaited<ReturnType<Api['staffPayExport']>>>('staffPayExport', [runId, kind]);
@@ -5084,11 +4826,6 @@ export class DemoApi implements Api {
   }
   setGuardPayLine(runId: string, personId: string, patch: Parameters<Api['setGuardPayLine']>[2]) {
     return this.write<unknown>('setGuardPayLine', [runId, personId, patch]);
-  }
-  importGuardPayLines(runId: string, body: Parameters<Api['importGuardPayLines']>[1]) {
-    // The check keeps nothing, so it is a read here (not replayed); the import itself is a change like any other.
-    if (body.dryRun) return this.read((s, u) => s.importGuardPayLines(u, runId, body));
-    return this.write<Awaited<ReturnType<Api['importGuardPayLines']>>>('importGuardPayLines', [runId, body]);
   }
   guardPayStep(runId: string, action: Parameters<Api['guardPayStep']>[1], body: Parameters<Api['guardPayStep']>[2]) {
     return this.write<unknown>('guardPayStep', [runId, action, body]);
@@ -5569,9 +5306,6 @@ export class DemoApi implements Api {
   }
   addFwWorkerFromJa(jaRecordId: string, input: FwAddFromJaInput) {
     return this.write<unknown>('addFwWorkerFromJa', [jaRecordId, input]);
-  }
-  addFwWorker(input: Parameters<Api['addFwWorker']>[0]) {
-    return this.write<unknown>('addFwWorker', [input]);
   }
   doneFwmTask(id: string, note: string, proof: ProofInput[]) {
     return this.write<unknown>('doneFwmTask', [id, note, proof]);
@@ -6409,9 +6143,6 @@ export class DemoApi implements Api {
   publish(siteId: string, from: string, to: string) {
     return this.write<{ published: number; unfilled: number }>('publish', [siteId, from, to]);
   }
-  addShifts(siteId: string, input: Parameters<Api['addShifts']>[1]) {
-    return this.write<Awaited<ReturnType<Api['addShifts']>>>('addShifts', [siteId, input]);
-  }
   lockAttendance(companyId: string, date: string) {
     return this.write<{ locked: number }>('lockAttendance', [companyId, date]);
   }
@@ -6439,9 +6170,6 @@ export class DemoApi implements Api {
   }
   createQuotation(companyId: string, input: Parameters<Api['createQuotation']>[1]) {
     return this.write<Awaited<ReturnType<Api['createQuotation']>>>('createQuotation', [companyId, input]);
-  }
-  addTender(companyId: string, input: Parameters<Api['addTender']>[1]) {
-    return this.write<Awaited<ReturnType<Api['addTender']>>>('addTender', [companyId, input]);
   }
   correctQuotation(id: string, input: Parameters<Api['correctQuotation']>[1]) {
     return this.write<Awaited<ReturnType<Api['correctQuotation']>>>('correctQuotation', [id, input]);
@@ -6511,9 +6239,6 @@ export class DemoApi implements Api {
   }
   setMeetingAction(meetingId: string, index: number, done: boolean, note = '') {
     return this.write('setMeetingAction', [meetingId, index, done, note]);
-  }
-  addMeetingAction(meetingId: string, input: Parameters<Api['addMeetingAction']>[1]) {
-    return this.write('addMeetingAction', [meetingId, input]);
   }
   setMeetingPrep(meetingId: string, input: { index?: number; done?: boolean; add?: string }) {
     return this.write('setMeetingPrep', [meetingId, input]);

@@ -1,22 +1,16 @@
-import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { Named } from '../named';
-import { useRef, useState } from 'react';
-import { CalendarCheckIcon, CarIcon, ClipboardTextIcon, QuestionIcon } from '@phosphor-icons/react';
-import { useApp, useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
+import { useState } from 'react';
+import { useApp } from '../App';
 import { RecordButton } from './RecordForm';
-import { ImportButton } from './ImportDrawer';
-import { p91MayImport, type ProofInput, type VehicleRenewal } from '@prima/core';
+import { type ProofInput, type VehicleRenewal } from '@prima/core';
 import { api, type FleetBoard } from '../api';
-import { Card, Empty, Facts, PageHead, Split, Stat, Stats } from '../kit';
-import { EmptyStart } from '../empty-start';
-import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { ProofPicker } from './Proof';
 import { VehicleRentalsPanel } from './VehicleRentals';
 import { FuelUsagePanel, MyFuel } from './FuelUsage';
-import '../styles/ops.css';
 import { FleetRecordsPanel, FleetToday } from './FleetRecords';
-import { FromLibraryPanel } from './office/library/FromLibraryPanel';
+import { Kpis } from '../kpis';
 
 /**
  * Fleet (Fauzan, 26 Oct 2026). The head of Transport monitors every company vehicle and is reminded of renewals,
@@ -24,24 +18,6 @@ import { FromLibraryPanel } from './office/library/FromLibraryPanel';
  * CMS monitors the tracker, dashcam and driver health; nothing is connected yet, so those show as unknown. The PDPA
  * officer files each driver's consent before a monitored vehicle goes out.
  */
-
-/** P121: every section a link may open ('#fleet/mine'); one this person does not have falls back to their first. */
-const FLEET_TABS = [
-  'today',
-  'due',
-  'vehicles',
-  'requests',
-  'monitor',
-  'hours',
-  'usage',
-  'rentals',
-  'consent',
-  'mine',
-  'accidents',
-  'summonses',
-  'licences',
-  'myrecords',
-];
 
 type Row = FleetBoard['board'][number];
 type Request = FleetBoard['requests'][number];
@@ -67,26 +43,13 @@ const STATUS: Record<Request['status'], [Tone, string]> = {
   cancelled: ['neutral', 'Cancelled'],
 };
 
-const dueText = (days: number) => (days < 0 ? `${-days} days late` : days === 0 ? 'Today' : `${days} days`);
-
 export function FleetView() {
-  const { companyId, company, me } = useApp();
+  const { me } = useApp();
   const { data, error } = useLoad(() => api.fleetBoard(), []);
-  const [tab, setTab] = useRouteTab<string>('', FLEET_TABS);
-  if (error)
-    return (
-      <div className="page">
-        <ErrorNotice error={error} />
-      </div>
-    );
-  if (!data)
-    return (
-      <div className="page">
-        <Loading what="vehicles" />
-      </div>
-    );
+  const [tab, setTab] = useState<string | null>(null);
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="vehicles" />;
   const full = data.role === 'transport' || data.role === 'leader';
-  const waiting = data.requests.filter((r) => r.status === 'requested').length;
   // Rented vehicles (5 Nov 2026): Transport records, the FD or the CEO sets rents, the OGM and the COO monitor.
   const rentals =
     data.role === 'transport' ||
@@ -99,7 +62,7 @@ export function FleetView() {
         ['today', 'Do today', data.today.length],
         ['due', 'Reminders', data.reminders.length],
         ['vehicles', 'Vehicles', 0],
-        ['requests', 'Requests', waiting],
+        ['requests', 'Requests', data.requests.filter((r) => r.status === 'requested').length],
         ['monitor', 'Monitor', 0],
         ['hours', 'Trips and driving hours', 0],
         ['usage', 'Fuel and usage', 0],
@@ -131,71 +94,27 @@ export function FleetView() {
             ];
   const view = tab && tabs.some((t) => t[0] === tab) ? tab : tabs[0][0];
   const unknown = data.board.filter((v) => v.tracker === 'unknown' || v.dashcam === 'unknown' || v.health === 'unknown').length;
-  const go = (k: string) => (tabs.some((t) => t[0] === k) ? () => setTab(k) : undefined);
   return (
     <div className="page">
-      <PageHead
-        title="Vehicles"
-        sub="The head of Transport runs every company vehicle: renewals, servicing, payments, and each trip out and in. Staff request a vehicle here. CMS watches trackers, dashcams and driver health."
-        actions={
-          <>
-            <SopHelp id="equip-vehicle-request" />
-            {full && (
-              <>
-                <ImportButton kind="vehicle" companyId={companyId} />
-                <RecordButton
-                  kind="vehicle"
-                  companyId={companyId}
-                  label={company ? `Add vehicle (${company.code})` : 'Add vehicle'}
-                  primary
-                />
-                {/* P91: fuel and subsidy cards load from the old list by plate (Transport only). */}
-                {p91MayImport(me.user, 'fuelCard') && <ImportButton kind="fuelCard" label="Import fuel cards" />}
-              </>
-            )}
-          </>
-        }
-      />
-      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
-      <FromLibraryPanel topic="vehicles" />
+      <div className="page-head">
+        <h1>Vehicles</h1>
+        <Help className="muted">
+          The head of Transport runs every company vehicle: renewals, servicing, payments, and each trip out and in. Staff request a vehicle
+          here. CMS watches trackers, dashcams and driver health.
+        </Help>
+      </div>
       {data.board.length > 0 && (
-        <Stats>
+        <Kpis>
           {full && (
-            <Stat
+            <Kpi
               label="Due or overdue"
               value={data.reminders.length}
               tone={data.reminders.some((r) => r.tone === 'crit') ? 'crit' : data.reminders.length ? 'warn' : 'ok'}
-              note="Road tax, insurance, service, payments"
-              icon={<CalendarCheckIcon size={16} />}
-              onClick={go('due')}
             />
           )}
-          <Stat
-            label="Out now"
-            value={data.board.filter((v) => v.out).length}
-            note={`Of ${data.board.length} vehicles`}
-            icon={<CarIcon size={16} />}
-            tone="info"
-          />
-          {full && (
-            <Stat
-              label="Requests waiting"
-              value={waiting}
-              tone={waiting ? 'warn' : undefined}
-              note="For Transport to decide"
-              icon={<ClipboardTextIcon size={16} />}
-              onClick={go('requests')}
-            />
-          )}
-          <Stat
-            label="Devices unknown"
-            value={unknown}
-            tone={unknown ? 'unknown' : 'ok'}
-            note="Not connected or silent"
-            icon={<QuestionIcon size={16} />}
-            onClick={go('monitor')}
-          />
-        </Stats>
+          <Kpi label="Out now" value={data.board.filter((v) => v.out).length} />
+          <Kpi label="Devices unknown" value={unknown} tone={unknown ? 'unknown' : 'ok'} note="Not connected or silent" />
+        </Kpis>
       )}
       {tabs.length > 1 && (
         <div className="tabbar" role="tablist" aria-label="Vehicle sections">
@@ -228,109 +147,56 @@ export function FleetView() {
 
 function Reminders({ data }: { data: FleetBoard }) {
   return (
-    <Card title="Renewals, servicing and payments" sub="Most urgent first" flush>
-      {data.reminders.length === 0 && <Empty title="Nothing due." />}
-      <ul className="op-list">
-        {[...data.reminders]
-          .sort((a, b) => a.days - b.days)
-          .map((r, i) => (
-            <li key={i} className="op-item" data-tone={r.tone}>
-              <div className="op-line">
-                <div className="op-main">
-                  <span className="op-title">
-                    <span className="fl-plate">{r.plate}</span>: {r.what}
-                  </span>
-                  <span className="op-meta">
-                    {r.companyName} · {dateLabel(r.due)}
-                  </span>
-                </div>
-                <Chip tone={r.tone}>{dueText(r.days)}</Chip>
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Renewals, servicing and payments</h3>
+      </div>
+      <div className="list">
+        {data.reminders.length === 0 && <div className="empty">Nothing due.</div>}
+        {data.reminders.map((r, i) => (
+          <div key={i} className="list-item">
+            <div>
+              <div style={{ fontWeight: 600 }}>
+                {r.plate}: {r.what}
               </div>
-            </li>
-          ))}
-      </ul>
-    </Card>
+              <div className="muted small">
+                {r.companyName} · {dateLabel(r.due)}
+              </div>
+            </div>
+            <Chip tone={r.tone}>{r.days < 0 ? `${-r.days} days late` : r.days === 0 ? 'Today' : `${r.days} days`}</Chip>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 function Vehicles({ data, edit }: { data: FleetBoard; edit: boolean }) {
   const { companyId, company } = useApp();
-  const [pick, setPick] = useState<string | null>(null);
-  const detail = useRef<HTMLDivElement>(null);
-  const sel = data.board.find((v) => v.id === pick) ?? data.board[0];
-  const choose = (id: string) => {
-    setPick(id);
-    const el = detail.current;
-    if (el && window.matchMedia('(max-width: 860px)').matches)
-      requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  };
-  const list = (
-    <Card
-      title="Vehicles"
-      sub={`${data.board.length} vehicles`}
-      actions={
-        <>
-          <ImportButton kind="vehicle" companyId={companyId} />
-          <RecordButton kind="vehicle" companyId={companyId} label={company ? `Add vehicle (${company.code})` : 'Add vehicle'} />
-        </>
-      }
-      flush
-    >
-      {data.board.length === 0 && (
-        <EmptyStart title="No vehicles yet." add={<RecordButton kind="vehicle" companyId={companyId} label="+ Add vehicle" primary />}>
-          Add each company vehicle with its road tax, insurance and service dates; Prima reminds Transport before they fall due.
-        </EmptyStart>
-      )}
-      <ul className="op-list">
-        {data.board.map((v) => {
-          const worst = v.reminders?.[0];
-          return (
-            <li key={v.id}>
-              <button className="op-item fl-item" data-tone={worst?.tone} aria-current={sel?.id === v.id} onClick={() => choose(v.id)}>
-                <span className="op-main">
-                  <span className="op-title">
-                    <span className="fl-plate">{v.plate}</span> · {v.model}
-                  </span>
-                  <span className="op-meta">{v.out ? `Out with ${v.out.driver}` : 'In the yard'}</span>
-                  <span className="op-co">
-                    {v.companyName}
-                    {v.usedByName ? ` (used by ${v.usedByName})` : ''}
-                  </span>
-                </span>
-                {worst ? <Chip tone={worst.tone}>{worst.what}</Chip> : <Chip tone="ok">Up to date</Chip>}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
-  );
   return (
-    <Split
-      list={list}
-      detail={
-        <div ref={detail} className="fl-detail">
-          {sel ? (
-            <VehicleDetail
-              key={sel.id}
-              v={sel}
-              edit={edit}
-              drivers={data.drivers}
-              approved={data.requests.filter((r) => r.status === 'approved' && r.vehicleId === sel.id)}
-            />
-          ) : (
-            <Card title="Vehicle">
-              <Empty title="No vehicle chosen." />
-            </Card>
-          )}
-        </div>
-      }
-    />
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Vehicles</h3>
+        <RecordButton kind="vehicle" companyId={companyId} label={company ? `Add vehicle (${company.code})` : 'Add vehicle'} />
+      </div>
+      <div className="list">
+        {data.board.map((v) => (
+          <VehicleLine
+            key={v.id}
+            v={v}
+            edit={edit}
+            drivers={data.drivers}
+            approved={data.requests.filter((r) => r.status === 'approved' && r.vehicleId === v.id)}
+          />
+        ))}
+      </div>
+    </section>
   );
 }
 
-function VehicleDetail({ v, edit, approved, drivers }: { v: Row; edit: boolean; approved: Request[]; drivers: FleetBoard['drivers'] }) {
+function VehicleLine({ v, edit, approved, drivers }: { v: Row; edit: boolean; approved: Request[]; drivers: FleetBoard['drivers'] }) {
   const [driverUserId, setDriverUserId] = useState('');
+  const [open, setOpen] = useState(false);
   const [km, setKm] = useState(0);
   const [requestId, setRequestId] = useState(approved[0]?.id ?? '');
   const [driver, setDriver] = useState('');
@@ -341,245 +207,226 @@ function VehicleDetail({ v, edit, approved, drivers }: { v: Row; edit: boolean; 
   const [nextDueKm, setNextDueKm] = useState(0);
   const [proof, setProof] = useState<ProofInput[]>([]);
   const act = useAction();
-  const facts: [string, string][] = [
-    ['Where', v.out ? `Out with ${v.out.driver} since ${dateTimeLabel(v.out.at)}` : 'In the yard'],
-    ['Odometer', `${v.odometerKm?.toLocaleString() ?? '-'} km`],
-    ...Object.entries(v.renewals ?? {}).map(([k, d]) => [RENEWAL_LABEL[k as VehicleRenewal], dateLabel(d)] as [string, string]),
-    ['Service by', `${dateLabel(v.service?.dueOn)} or ${v.service?.dueKm.toLocaleString()} km`],
-    ...(v.payment
-      ? [
-          [
-            'Instalment',
-            `${v.payment.lender} RM${v.payment.monthly.toFixed(2)} on day ${v.payment.dayOfMonth}, until ${dateLabel(v.payment.endsOn)}`,
-          ] as [string, string],
-        ]
-      : []),
-  ];
+  const worst = v.reminders?.[0];
   return (
-    <Card
-      title={`${v.plate} · ${v.model}`}
-      sub={v.usedByName ? `${v.companyName} (used by ${v.usedByName})` : v.companyName}
-      actions={<RecordButton kind="vehicle" id={v.id} label="Edit vehicle" />}
-    >
-      <div className="op-chips">
-        {v.reminders && v.reminders.length > 0 ? (
-          v.reminders.map((r, i) => (
-            <Chip key={i} tone={r.tone}>
-              {r.what} · {dueText(r.days)}
-            </Chip>
-          ))
-        ) : (
-          <Chip tone="ok">Up to date</Chip>
-        )}
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>
+            {v.plate} · {v.model}
+          </div>
+          <div className="muted small">
+            {v.companyName}
+            {v.usedByName ? ` (used by ${v.usedByName})` : ''} · {v.odometerKm?.toLocaleString()} km
+            {v.out ? ` · out with ${v.out.driver} since ${dateTimeLabel(v.out.at)}` : ' · in the yard'}
+          </div>
+        </div>
+        <div className="row" style={{ gap: 6 }}>
+          {worst ? <Chip tone={worst.tone}>{worst.what}</Chip> : <Chip tone="ok">Up to date</Chip>}
+          <RecordButton kind="vehicle" id={v.id} />
+          <button className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? 'Hide' : edit ? 'Act' : 'Details'}
+          </button>
+        </div>
       </div>
-      <div className="op-facts">
-        <Facts items={facts} />
-      </div>
-
-      {edit && (
-        <section className="op-sec">
-          <div className="op-sec-head">
-            <h3>{v.out ? 'Log it back in' : 'Log it out'}</h3>
+      {open && (
+        <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div>
+            {Object.entries(v.renewals ?? {})
+              .map(([k, d]) => `${RENEWAL_LABEL[k as VehicleRenewal]} ${dateLabel(d)}`)
+              .join(' · ')}
           </div>
-          <div className="op-form-grid">
-            {!v.out && (
-              <label className="field">
-                <span className="label">Approved request</span>
-                <Select className="select" aria-label="Approved request" value={requestId} onChange={(e) => setRequestId(e.target.value)}>
-                  {approved.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}: {r.purpose}
-                    </option>
-                  ))}
-                  <option value="">No request (name the driver)</option>
-                </Select>
-              </label>
-            )}
-            {!v.out && !requestId && (
-              <label className="field">
-                <span className="label">Driver from staff list</span>
-                <Select
-                  className="select"
-                  aria-label="Driver from staff list"
-                  value={driverUserId}
-                  onChange={(e) => setDriverUserId(e.target.value)}
+          <div>
+            Service by {dateLabel(v.service?.dueOn)} or {v.service?.dueKm.toLocaleString()} km
+            {v.payment
+              ? ` · ${v.payment.lender} RM${v.payment.monthly.toFixed(2)} on day ${v.payment.dayOfMonth}, until ${dateLabel(v.payment.endsOn)}`
+              : ''}
+          </div>
+          {v.log && v.log.length > 0 && (
+            <ul style={{ margin: 0, paddingLeft: 18 }}>
+              {v.log.map((l, i) => (
+                <li key={i}>
+                  {l.what} · {l.by}, {dateTimeLabel(l.at)}
+                </li>
+              ))}
+            </ul>
+          )}
+          {edit && (
+            <>
+              <div style={{ fontWeight: 600 }}>{v.out ? 'Log it back in' : 'Log it out'}</div>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {!v.out && (
+                  <Named label="Approved request">
+                    <select
+                      className="select"
+                      aria-label="Approved request"
+                      value={requestId}
+                      onChange={(e) => setRequestId(e.target.value)}
+                    >
+                      {approved.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name}: {r.purpose}
+                        </option>
+                      ))}
+                      <option value="">No request (name the driver)</option>
+                    </select>
+                  </Named>
+                )}
+                {!v.out && !requestId && (
+                  <Named label="Driver from staff list">
+                    <select
+                      className="select"
+                      aria-label="Driver from staff list"
+                      value={driverUserId}
+                      onChange={(e) => setDriverUserId(e.target.value)}
+                    >
+                      <option value="">Driver not in the staff list (type the name)</option>
+                      {drivers.map((d) => (
+                        <option key={d.userId} value={d.userId} disabled={!!d.licence?.expired}>
+                          {d.name}
+                          {d.licence
+                            ? d.licence.expired
+                              ? ' (licence expired)'
+                              : ` (${d.licence.classes.join(' ')})`
+                            : ' (no licence on file)'}
+                        </option>
+                      ))}
+                    </select>
+                  </Named>
+                )}
+                {!v.out && !requestId && !driverUserId && (
+                  <Named label="Driver">
+                    <input
+                      className="input"
+                      aria-label="Driver"
+                      placeholder="Driver name"
+                      value={driver}
+                      onChange={(e) => setDriver(e.target.value)}
+                    />
+                  </Named>
+                )}
+                <Named label="Odometer km">
+                  <input
+                    className="input"
+                    type="number"
+                    aria-label="Odometer km"
+
+                    value={km || ''}
+                    onChange={(e) => setKm(Number(e.target.value) || 0)}
+                  />
+                </Named>
+                {v.out && (
+                  <Named label="Note">
+                    <input
+                      className="input"
+                      aria-label="Note"
+                      placeholder="Condition note"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                    />
+                  </Named>
+                )}
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy || !km}
+                  onClick={() =>
+                    act.run(
+                      () =>
+                        v.out
+                          ? api.vehicleIn(v.id, km, note)
+                          : api.vehicleOut(v.id, requestId || null, km, driver, requestId ? null : driverUserId || null),
+                      v.out ? 'Logged in.' : 'Logged out.',
+                    )
+                  }
                 >
-                  <option value="">Driver not in the staff list (type the name)</option>
-                  {drivers.map((d) => (
-                    <option key={d.userId} value={d.userId} disabled={!!d.licence?.expired}>
-                      {d.name}
-                      {d.licence
-                        ? d.licence.expired
-                          ? ' (licence expired)'
-                          : ` (${d.licence.classes.join(' ')})`
-                        : ' (no licence on file)'}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            )}
-            {!v.out && !requestId && !driverUserId && (
-              <label className="field">
-                <span className="label">Driver</span>
-                <input
-                  className="input"
-                  aria-label="Driver"
-                  placeholder="Driver name"
-                  value={driver}
-                  onChange={(e) => setDriver(e.target.value)}
-                />
-              </label>
-            )}
-            <label className="field">
-              <span className="label">Odometer km</span>
-              <input
-                className="input"
-                type="number"
-                aria-label="Odometer km"
-                placeholder="Odometer km"
-                value={km || ''}
-                onChange={(e) => setKm(Number(e.target.value) || 0)}
-              />
-            </label>
-            {v.out && (
-              <label className="field">
-                <span className="label">Condition note</span>
-                <input
-                  className="input"
-                  aria-label="Note"
-                  placeholder="Condition note"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                />
-              </label>
-            )}
-          </div>
-          <div className="op-form-actions">
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={act.busy || !km}
-              onClick={() =>
-                act.run(
-                  () =>
-                    v.out
-                      ? api.vehicleIn(v.id, km, note)
-                      : api.vehicleOut(v.id, requestId || null, km, driver, requestId ? null : driverUserId || null),
-                  v.out ? 'Logged in.' : 'Logged out.',
-                )
-              }
-            >
-              {v.out ? 'Log in' : 'Log out'}
-            </button>
-          </div>
-        </section>
-      )}
+                  {v.out ? 'Log in' : 'Log out'}
+                </button>
+              </div>
+              <div style={{ fontWeight: 600 }}>Record a renewal, service or payment</div>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <Named label="Work">
+                  <select className="select" aria-label="Work" value={work} onChange={(e) => setWork(e.target.value as typeof work)}>
+                    <option value="RENEWAL">Renewal</option>
+                    <option value="SERVICE">Service</option>
+                    {v.payment && <option value="PAYMENT">Instalment paid</option>}
+                  </select>
+                </Named>
+                {work === 'RENEWAL' && (
+                  <Named label="Renewal">
+                    <select
+                      className="select"
+                      aria-label="Renewal"
+                      value={renewal}
+                      onChange={(e) => setRenewal(e.target.value as VehicleRenewal)}
+                    >
+                      {Object.keys(v.renewals ?? {}).map((k) => (
+                        <option key={k} value={k}>
+                          {RENEWAL_LABEL[k as VehicleRenewal]}
+                        </option>
+                      ))}
+                    </select>
+                  </Named>
+                )}
+                {work !== 'PAYMENT' && (
+                  <label className="small">
+                    {work === 'RENEWAL' ? 'New expiry' : 'Next service'}{' '}
+                    <input className="input" type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} />
+                  </label>
+                )}
+                {work === 'SERVICE' && (
+                  <Named label="Next service km">
+                    <input
+                      className="input"
+                      type="number"
+                      aria-label="Next service km"
 
-      {edit && (
-        <section className="op-sec">
-          <div className="op-sec-head">
-            <h3>Record a renewal, service or payment</h3>
-          </div>
-          <div className="op-form-grid">
-            <label className="field">
-              <span className="label">Work</span>
-              <Select className="select" aria-label="Work" value={work} onChange={(e) => setWork(e.target.value as typeof work)}>
-                <option value="RENEWAL">Renewal</option>
-                <option value="SERVICE">Service</option>
-                {v.payment && <option value="PAYMENT">Instalment paid</option>}
-              </Select>
-            </label>
-            {work === 'RENEWAL' && (
-              <label className="field">
-                <span className="label">Renewal</span>
-                <Select
-                  className="select"
-                  aria-label="Renewal"
-                  value={renewal}
-                  onChange={(e) => setRenewal(e.target.value as VehicleRenewal)}
+                      value={nextDueKm || ''}
+                      onChange={(e) => setNextDueKm(Number(e.target.value) || 0)}
+                    />
+                  </Named>
+                )}
+              </div>
+              <ProofPicker site={null} refText={v.plate} items={proof} onChange={setProof} documentsOnly required />
+              <div>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy || !proof.length || (work !== 'PAYMENT' && !nextDue)}
+                  onClick={() =>
+                    act
+                      .run(
+                        () =>
+                          api.recordVehicleWork(
+                            v.id,
+                            { kind: work, renewal, nextDue: nextDue || undefined, nextDueKm: nextDueKm || undefined },
+                            proof,
+                          ),
+                        'Recorded.',
+                      )
+                      .then((r) => r && setProof([]))
+                  }
                 >
-                  {Object.keys(v.renewals ?? {}).map((k) => (
-                    <option key={k} value={k}>
-                      {RENEWAL_LABEL[k as VehicleRenewal]}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            )}
-            {work !== 'PAYMENT' && (
-              <label className="field">
-                <span className="label">{work === 'RENEWAL' ? 'New expiry' : 'Next service'}</span>
-                <input className="input" type="date" value={nextDue} onChange={(e) => setNextDue(e.target.value)} />
-              </label>
-            )}
-            {work === 'SERVICE' && (
-              <label className="field">
-                <span className="label">Next service km</span>
-                <input
-                  className="input"
-                  type="number"
-                  aria-label="Next service km"
-                  placeholder="Next service km"
-                  value={nextDueKm || ''}
-                  onChange={(e) => setNextDueKm(Number(e.target.value) || 0)}
-                />
-              </label>
-            )}
-          </div>
-          <ProofPicker site={null} refText={v.plate} items={proof} onChange={setProof} documentsOnly required />
-          <div className="op-form-actions">
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={act.busy || !proof.length || (work !== 'PAYMENT' && !nextDue)}
-              onClick={() =>
-                act
-                  .run(
-                    () =>
-                      api.recordVehicleWork(
-                        v.id,
-                        { kind: work, renewal, nextDue: nextDue || undefined, nextDueKm: nextDueKm || undefined },
-                        proof,
-                      ),
-                    'Recorded.',
-                  )
-                  .then((r) => r && setProof([]))
-              }
-            >
-              Record with receipt
-            </button>
-          </div>
-        </section>
+                  Record with receipt
+                </button>
+              </div>
+            </>
+          )}
+          <ErrorNotice error={act.error} />
+        </div>
       )}
-      <ErrorNotice error={act.error} />
-
-      {v.log && v.log.length > 0 && (
-        <section className="op-sec">
-          <div className="op-sec-head">
-            <h3>Recent history</h3>
-          </div>
-          <ul className="fl-log">
-            {v.log.map((l, i) => (
-              <li key={i}>
-                <span>{l.what}</span>
-                <span className="op-meta">
-                  {l.by}, {dateTimeLabel(l.at)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-    </Card>
+    </div>
   );
 }
 
 function Requests({ data, edit }: { data: FleetBoard; edit: boolean }) {
   const { me } = useApp();
-  const order = [...data.requests].sort((a, b) => (a.status === 'requested' ? 0 : 1) - (b.status === 'requested' ? 0 : 1));
   return (
-    <Card title="Requests" sub="Waiting for Transport first" flush>
-      {data.requests.length === 0 && <Empty title="No requests." />}
-      <ul className="op-list">
-        {order.map((r) => (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Requests</h3>
+      </div>
+      <div className="list">
+        {data.requests.length === 0 && <div className="empty">No requests.</div>}
+        {data.requests.map((r) => (
           <RequestLine
             key={r.id}
             r={r}
@@ -588,8 +435,8 @@ function Requests({ data, edit }: { data: FleetBoard; edit: boolean }) {
             vehicles={data.board}
           />
         ))}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -600,30 +447,30 @@ function RequestLine({ r, edit, vehicles }: { r: Request; edit: boolean; vehicle
   const [tone, label] = STATUS[r.status];
   const plate = vehicles.find((v) => v.id === r.vehicleId)?.plate;
   return (
-    <li className="op-item" data-tone={r.status === 'requested' ? 'warn' : undefined}>
-      <div className="op-line">
-        <div className="op-main">
-          <span className="op-title">
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>
             {r.name}: {r.purpose}
-          </span>
-          <span className="op-meta">
+          </div>
+          <div className="muted small">
             {dateTimeLabel(r.from)} to {dateTimeLabel(r.to)}
             {plate ? ` · ${plate}` : ''}
             {r.decision?.note ? ` · ${r.decision.note}` : ''}
-          </span>
+          </div>
         </div>
         <Chip tone={tone}>{label}</Chip>
       </div>
       {edit && (
-        <div className="op-act">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Vehicle">
-            <Select className="select" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+            <select className="select" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
               {vehicles.map((v) => (
                 <option key={v.id} value={v.id}>
                   {v.plate} · {v.model}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Note">
             <input
@@ -648,57 +495,62 @@ function RequestLine({ r, edit, vehicles }: { r: Request; edit: boolean; vehicle
           >
             Reject
           </button>
+          <ErrorNotice error={act.error} />
         </div>
       )}
-      <ErrorNotice error={act.error} />
-    </li>
+    </div>
   );
 }
 
 function Monitor({ rows }: { rows: Row[] }) {
   return (
-    <Card
-      title="Trackers, dashcams and driver health"
-      sub="CMS monitors; the Transport head acts. Unknown means not connected or silent for over 30 minutes, never fine."
-      flush
-    >
-      {rows.length === 0 && <Empty title="No vehicles." />}
-      <ul className="op-list">
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h3>Trackers, dashcams and driver health</h3>
+          <div className="muted small">
+            CMS monitors; the Transport head acts. Unknown means not connected or silent for over 30 minutes, never fine.
+          </div>
+        </div>
+      </div>
+      <div className="list">
         {rows.map((v) => (
-          <li key={v.id} className="op-item" data-tone={v.driverConsent === 'missing' ? 'crit' : undefined}>
-            <div className="op-main">
-              <span className="op-title">
-                <span className="fl-plate">{v.plate}</span> · {v.companyName}
-              </span>
-              {v.out && <span className="op-meta">Out with {v.out.driver}</span>}
+          <div key={v.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+            <div style={{ fontWeight: 600 }}>
+              {v.plate} · {v.companyName}
+              {v.out ? <span className="muted"> · out with {v.out.driver}</span> : null}
             </div>
-            <div className="op-chips">
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <Chip tone={DEVICE[v.tracker][0]}>Tracker: {DEVICE[v.tracker][1]}</Chip>
               <Chip tone={DEVICE[v.dashcam][0]}>Dashcam: {DEVICE[v.dashcam][1]}</Chip>
               <Chip tone={DEVICE[v.health][0]}>Driver health: {DEVICE[v.health][1]}</Chip>
               {v.driverConsent === 'missing' && <Chip tone="crit">Driver consent missing</Chip>}
             </div>
-          </li>
+          </div>
         ))}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
 function Consent({ data }: { data: FleetBoard }) {
   return (
-    <Card
-      title="Driver consent to monitoring"
-      sub="Dashcam footage and health readings are personal data. File each driver's signed consent before they drive a monitored vehicle."
-      flush
-    >
-      {data.consentNeeded.length === 0 && <Empty title="No driver is waiting for consent." />}
-      <ul className="op-list">
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h3>Driver consent to monitoring</h3>
+          <div className="muted small">
+            Dashcam footage and health readings are personal data. File each driver's signed consent before they drive a monitored vehicle.
+          </div>
+        </div>
+      </div>
+      <div className="list">
+        {data.consentNeeded.length === 0 && <div className="empty">No driver is waiting for consent.</div>}
         {data.consentNeeded.map((c) => (
           <ConsentLine key={c.personId} c={c} />
         ))}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -706,13 +558,12 @@ function ConsentLine({ c }: { c: FleetBoard['consentNeeded'][number] }) {
   const [proof, setProof] = useState<ProofInput[]>([]);
   const act = useAction();
   return (
-    <li className="op-item">
-      <div className="op-main">
-        <span className="op-title">{c.name}</span>
-        <span className="op-meta">Asked for {c.for}</span>
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <div style={{ fontWeight: 600 }}>
+        {c.name} <span className="muted small">· asked for {c.for}</span>
       </div>
       <ProofPicker site={null} refText="Consent" items={proof} onChange={setProof} documentsOnly required />
-      <div className="op-act">
+      <div>
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !proof.length}
@@ -722,7 +573,7 @@ function ConsentLine({ c }: { c: FleetBoard['consentNeeded'][number] }) {
         </button>
       </div>
       <ErrorNotice error={act.error} />
-    </li>
+    </div>
   );
 }
 
@@ -734,13 +585,40 @@ function Mine({ data }: { data: FleetBoard }) {
   const act = useAction();
   const iso = (v: string) => `${v}:00+08:00`;
   return (
-    <div className="op-grid-2">
-      <Card
-        title="Request a vehicle"
-        sub="Transport approves and chooses the vehicle if you leave it open"
-        footer={
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Request a vehicle</h3>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
+        <Named label="Purpose">
+          <input
+            className="input"
+            aria-label="Purpose"
+            placeholder="What it is for"
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+          />
+        </Named>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <label className="small">
+            From <input className="input" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
+          </label>
+          <label className="small">
+            To <input className="input" type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
+          </label>
+          <select className="select" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
+            <option value="">Any vehicle (Transport chooses)</option>
+            {data.vehicles.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.plate} · {v.model}
+                {v.busy ? ' (out now)' : ''}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
           <button
-            className="btn btn-primary"
+            className="btn btn-primary btn-sm"
             disabled={act.busy || purpose.trim().length < 3 || !from || !to}
             onClick={() =>
               act
@@ -755,53 +633,16 @@ function Mine({ data }: { data: FleetBoard }) {
           >
             Send request
           </button>
-        }
-      >
-        <div className="op-form">
-          <label className="field">
-            <span className="label">What it is for</span>
-            <input
-              className="input"
-              aria-label="Purpose"
-              placeholder="What it is for"
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-            />
-          </label>
-          <div className="op-form-grid">
-            <label className="field">
-              <span className="label">From</span>
-              <input className="input" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
-            </label>
-            <label className="field">
-              <span className="label">To</span>
-              <input className="input" type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
-            </label>
-          </div>
-          <label className="field">
-            <span className="label">Vehicle</span>
-            <Select className="select" aria-label="Vehicle" value={vehicleId} onChange={(e) => setVehicleId(e.target.value)}>
-              <option value="">Any vehicle (Transport chooses)</option>
-              {data.vehicles.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.plate} · {v.model}
-                  {v.busy ? ' (out now)' : ''}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <ErrorNotice error={act.error} />
         </div>
-      </Card>
-      <Card title="My requests" flush>
-        {data.mine.length === 0 && <Empty title="No requests yet." />}
-        <ul className="op-list">
-          {data.mine.map((r) => (
-            <RequestLine key={r.id} r={{ ...r, fromTransport: false }} edit={false} vehicles={[]} />
-          ))}
-        </ul>
-      </Card>
-    </div>
+        <ErrorNotice error={act.error} />
+      </div>
+      <div className="list">
+        {data.mine.length === 0 && <div className="empty">No requests yet.</div>}
+        {data.mine.map((r) => (
+          <RequestLine key={r.id} r={{ ...r, fromTransport: false }} edit={false} vehicles={[]} />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -817,72 +658,71 @@ function TripsAndHours() {
   return (
     <>
       {data.alerts.length > 0 && (
-        <Card title="Driver alerts" flush>
-          <ul className="op-list">
+        <section className="panel">
+          <div className="panel-head">
+            <h2>Driver alerts</h2>
+          </div>
+          <div className="list">
             {data.alerts.map((a, i) => (
-              <li key={i} className="op-item" data-tone={a.tone}>
-                <div className="op-line">
-                  <div className="op-main">
-                    <span className="op-title">{a.title}</span>
-                    <span className="op-meta">{a.detail}</span>
-                  </div>
-                  <Chip tone={a.tone}>{a.tone === 'crit' ? 'Stop' : 'Break'}</Chip>
+              <div key={i} className="list-item">
+                <div>
+                  <div style={{ fontWeight: 600 }}>{a.title}</div>
+                  <div className="muted small">{a.detail}</div>
                 </div>
-              </li>
+                <Chip tone={a.tone}>{a.tone === 'crit' ? 'Stop' : 'Break'}</Chip>
+              </div>
             ))}
-          </ul>
-        </Card>
+          </div>
+        </section>
       )}
-      <div className="op-grid-2">
-        <Card
-          title="On the road"
-          sub={`Proposed limits: ${h(data.rule.maxDayMin)} a day, a ${data.rule.breakMin} minute break after ${h(data.rule.maxStretchMin)}, ${data.rule.speedLimitKmh} km/h`}
-          flush
-        >
-          {data.onTheRoad.length === 0 && <Empty title="No vehicle out now." />}
-          <ul className="op-list">
-            {data.onTheRoad.map((v) => (
-              <li key={v.vehicleId} className="op-item" data-tone={v.trip?.panicAt ? 'crit' : undefined}>
-                <div className="op-line">
-                  <div className="op-main">
-                    <span className="op-title">
-                      <span className="fl-plate">{v.plate}</span> · {v.driver}
-                    </span>
-                    <span className="op-meta">
-                      {v.trip
-                        ? `${v.trip.km} km since ${dateTimeLabel(v.trip.start)} · top ${v.trip.maxKmh} km/h${v.trip.overSpeed ? ` · ${v.trip.overSpeed} over-speed` : ''}`
-                        : 'Tracker not sending'}
-                    </span>
-                  </div>
-                  <Chip tone={v.trip?.panicAt ? 'crit' : v.tracker === 'live' ? 'ok' : 'unknown'}>
-                    {v.trip?.panicAt ? 'Panic' : v.tracker}
-                  </Chip>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>On the road</h2>
+          <span className="muted small">
+            Proposed limits: {h(data.rule.maxDayMin)} a day, a {data.rule.breakMin} minute break after {h(data.rule.maxStretchMin)},{' '}
+            {data.rule.speedLimitKmh} km/h
+          </span>
+        </div>
+        <div className="list">
+          {data.onTheRoad.length === 0 && <div className="empty">No vehicle out now.</div>}
+          {data.onTheRoad.map((v) => (
+            <div key={v.vehicleId} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  {v.plate} · {v.driver}
                 </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card title="Driving hours today" flush>
-          {data.hours.length === 0 && <Empty title="No driving recorded today." />}
-          <ul className="op-list">
-            {data.hours.map((d) => (
-              <li key={d.driverUserId} className="op-item">
-                <div className="op-line">
-                  <div className="op-main">
-                    <span className="op-title">{d.driver}</span>
-                    <span className="op-meta">
-                      {h(d.drivingMin)} driven · {h(d.stretchMin)} since the last break · {d.vehicles.join(', ')}
-                    </span>
-                  </div>
-                  <Chip tone={d.overDay ? 'crit' : d.needsBreak ? 'warn' : 'ok'}>
-                    {d.overDay ? 'Over the day' : d.needsBreak ? 'Break due' : 'Fine'}
-                  </Chip>
+                <div className="muted small">
+                  {v.trip
+                    ? `${v.trip.km} km since ${dateTimeLabel(v.trip.start)} · top ${v.trip.maxKmh} km/h${v.trip.overSpeed ? ` · ${v.trip.overSpeed} over-speed` : ''}`
+                    : 'Tracker not sending'}
                 </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
+              </div>
+              <Chip tone={v.trip?.panicAt ? 'crit' : v.tracker === 'live' ? 'ok' : 'unknown'}>{v.trip?.panicAt ? 'Panic' : v.tracker}</Chip>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Driving hours today</h2>
+        </div>
+        <div className="list">
+          {data.hours.length === 0 && <div className="empty">No driving recorded today.</div>}
+          {data.hours.map((d) => (
+            <div key={d.driverUserId} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>{d.driver}</div>
+                <div className="muted small">
+                  {h(d.drivingMin)} driven · {h(d.stretchMin)} since the last break · {d.vehicles.join(', ')}
+                </div>
+              </div>
+              <Chip tone={d.overDay ? 'crit' : d.needsBreak ? 'warn' : 'ok'}>
+                {d.overDay ? 'Over the day' : d.needsBreak ? 'Break due' : 'Fine'}
+              </Chip>
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }

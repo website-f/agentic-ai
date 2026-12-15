@@ -4,12 +4,6 @@ import { Chip } from './ui';
 
 type Result = Awaited<ReturnType<typeof api.sinceAway>>;
 
-/** The server's answer has both lists (P194b, 14 Dec 2026: Home broke on live when an empty {} came back instead). */
-function isResult(x: unknown): x is Result {
-  const r = x as Partial<Result> | null | undefined;
-  return !!r && typeof r === 'object' && Array.isArray(r.added) && Array.isArray(r.finished);
-}
-
 /**
  * Since you were away (plan "Adding the 11 Slack and Salesforce ideas", idea 7, Fauzan 12 Dec 2026). One line at the top
  * of Do today: what is new on your list and what was finished since your last sign-in. Asked once per sign-in (kept for
@@ -20,9 +14,7 @@ export function SinceAwayLine({ userId, onOpen }: { userId: string; onOpen: (vie
   const [res, setRes] = useState<Result | undefined>(() => {
     try {
       const raw = sessionStorage.getItem(key);
-      const kept: unknown = raw ? JSON.parse(raw) : undefined;
-      // P194b: a kept answer that is not the expected shape (an empty {} from a refused or proxied call) is asked again.
-      return isResult(kept) ? kept : undefined;
+      return raw ? (JSON.parse(raw) as Result) : undefined;
     } catch {
       return undefined;
     }
@@ -35,10 +27,6 @@ export function SinceAwayLine({ userId, onOpen }: { userId: string; onOpen: (vie
       .sinceAway()
       .then((r) => {
         if (!live) return;
-        if (!isResult(r)) {
-          setRes(null);
-          return;
-        }
         setRes(r);
         try {
           sessionStorage.setItem(key, JSON.stringify(r));

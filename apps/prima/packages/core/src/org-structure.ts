@@ -62,32 +62,6 @@ export interface OrgLine {
 }
 
 /**
- * P141 (office, Fitri 27 Nov 2026: "add more departments, edit the name of the current department, fully custom, and
- * every change reflected"): a department's name chosen in the chart, or a department added there. One row per unit,
- * 'unit-<key>'. A department Prima comes with (d_*, c_*) keeps its key and its rights and only takes the new name; an
- * added one ('x_<slug>') carries no rights, lists its own people and may have a head and a deputy like any other.
- * Rows hold account ids, names and the reason only. Module org-units-v1: before it is installed the chart shows the
- * standard names and these changes are refused with a clear message.
- */
-export interface OrgUnit {
-  id: Id;
-  key: string;
-  label: string;
-  custom: boolean;
-  removed?: boolean;
-  /** An added department: the accounts in it. */
-  memberIds?: Id[];
-  reason: string;
-  by: string;
-  byId: Id;
-  at: IsoDateTime;
-}
-export const ORG_UNITS_MISSING = 'Adding and renaming departments is not installed in this database yet (module org-units-v1).';
-export function isCustomUnitKey(k: unknown): k is string {
-  return typeof k === 'string' && /^x_[a-z0-9_]{1,44}$/.test(k);
-}
-
-/**
  * A head named by the HR Administrator waits for the HR Director (Fauzan, 9 Dec 2026: "So can hr admin do this and cos or
  * hr director approve?"). The CoS, the DCoS or the CEO approves it with a comment, which names the head as they would
  * themselves; never the one who asked, nor the person named. Module head-asks-v1.
@@ -398,22 +372,6 @@ export class OrgStructureService {
     return this.store.hasTable('orgLines');
   }
 
-  private async unitsInstalled(store: Store = this.store): Promise<boolean> {
-    if (!store.hasTable) return true;
-    return store.hasTable('orgUnits');
-  }
-
-  /** P141: the department names and added departments (none before module org-units-v1). */
-  private async unitRows(store: Store = this.store): Promise<OrgUnit[]> {
-    try {
-      if (!(await this.unitsInstalled(store))) return [];
-      return ((await store.list('orgUnits', {})) ?? []) as OrgUnit[];
-    } catch {
-      // A dataset without the table (older test data) has no names of its own yet.
-      return [];
-    }
-  }
-
   private async people(store: Store = this.store): Promise<User[]> {
     return (await store.list('users', {})).filter((u) => onOrgChart(u, this.today()));
   }
@@ -481,9 +439,7 @@ export class OrgStructureService {
 
   /** The chart the person may see, with what they may change. */
   async chart(user: User) {
-    // Agentic Office (P151, Fitri 30 Nov 2026): officers (supervisors) are on the chart, so they may read their own line
-    // too (who they report to and who is under them); only the CEO, the HR Director and heads may change it, as before.
-    if (!onOrgChart(user, this.today())) throw new AccessDenied('view', '(office staff and officers only)');
+    if (!onOrgChart(user, this.today()) || user.role === 'supervisor') throw new AccessDenied('view', '(office staff only)');
     const installed = await this.installed();
     const users = await this.people();
     const me = users.find((u) => u.id === user.id) ?? user;
@@ -518,47 +474,30 @@ export class OrgStructureService {
         setBy: line && line.managerId ? { by: line.by, at: line.at, reason: line.reason, until: line.until ?? null } : null,
         heads: chartHeadsOf(u),
         deputyOf: u.deputyOf ?? [],
-        canMove: installed && me.role !== 'supervisor' && this.reaches(me, u, users, wide),
+        canMove: installed && this.reaches(me, u, users, wide),
         above: above.some((a) => a.id === u.id),
       };
     });
-    const headRows = new Map(lines.filter((l) => l.kind === 'head' && l.unit).map((l) => [l.unit!, l]));
-    // P141: names chosen in the chart and the departments added there.
-    const unitsReady = await this.unitsInstalled();
-    const unitRows = await this.unitRows();
-    const unitRow = new Map(unitRows.map((r) => [r.key, r]));
-    const known = new Set(users.map((u) => u.id));
-    const added = unitRows.filter((r) => r.custom && !r.removed && isCustomUnitKey(r.key));
-    const inAdded = (r: OrgUnit) => (r.memberIds ?? []).filter((id) => known.has(id));
-    const mineAdded = added.filter(
-      (r) => inAdded(r).includes(me.id) || headRows.get(r.key)?.headId === me.id || headRows.get(r.key)?.deputyId === me.id,
-    );
     const unitKeys = whole
-      ? [...UNIT_DEPARTMENTS.map((d) => `d_${d}`), ...UNIT_COMPANIES.map((c) => `c_${c}`), ...added.map((r) => r.key)]
-      : [...new Set([...myHeads, ...unitsOfMember(me), ...mineAdded.map((r) => r.key)])];
+      ? [...UNIT_DEPARTMENTS.map((d) => `d_${d}`), ...UNIT_COMPANIES.map((c) => `c_${c}`)]
+      : [...new Set([...myHeads, ...unitsOfMember(me)])];
+    const headRows = new Map(lines.filter((l) => l.kind === 'head' && l.unit).map((l) => [l.unit!, l]));
     const units = unitKeys.map((key) => {
-      const custom = isCustomUnitKey(key);
+      const heads = users.filter((u) => chartHeadsOf(u).includes(key));
       const row = headRows.get(key);
-      const own = unitRow.get(key);
-      const heads = custom ? users.filter((u) => row?.headId === u.id) : users.filter((u) => chartHeadsOf(u).includes(key));
       const deputy = row?.deputyId ? users.find((u) => u.id === row.deputyId) : users.find((u) => (u.deputyOf ?? []).includes(key));
-      const memberIds = custom && own ? inAdded(own) : null;
       return {
         key,
-        label: own?.label || unitLabel(key),
+        label: unitLabel(key),
         heads: heads.map((h) => ({
           id: h.id,
           name: h.name,
           title: h.title,
-          how: !custom && jobHeadsOf(h).includes(key) ? ('job' as const) : ('named' as const),
+          how: jobHeadsOf(h).includes(key) ? ('job' as const) : ('named' as const),
         })),
         deputy: deputy ? { id: deputy.id, name: deputy.name, title: deputy.title } : null,
-        members: memberIds ? memberIds.length : users.filter((u) => unitsOfMember(u).includes(key)).length,
+        members: users.filter((u) => unitsOfMember(u).includes(key)).length,
         named: row ? { by: row.by, at: row.at, reason: row.reason, until: row.until ?? null } : null,
-        /** P141: a department added in the chart (its people listed here), and the name Prima gives it. */
-        custom,
-        memberIds,
-        standardLabel: custom ? null : unitLabel(key),
       };
     });
     const gaps: string[] = [];
@@ -601,9 +540,6 @@ export class OrgStructureService {
       installed,
       whole,
       canNameHeads: installed && setsWholeChart(me),
-      // P141: add and rename departments (module org-units-v1).
-      canEditUnits: installed && unitsReady && setsWholeChart(me),
-      unitsInstalled: unitsReady,
       // The HR Administrator's "Name head" sends the choice to the HR Director instead (Fauzan, 9 Dec 2026).
       asksHeads: asksOn && asksHeads(me),
       headAsks,
@@ -613,12 +549,11 @@ export class OrgStructureService {
       gaps,
       managerChoices: choices.map((u) => ({ id: u.id, name: u.name, title: u.title })),
       // People the actor may bring under themselves, who are not already directly under them.
-      canBring:
-        installed && me.role !== 'supervisor'
-          ? users
-              .filter((u) => this.reaches(me, u, users, wide) && lineManagerOf(u, users).manager?.id !== me.id)
-              .map((u) => ({ id: u.id, name: u.name, title: u.title }))
-          : [],
+      canBring: installed
+        ? users
+            .filter((u) => this.reaches(me, u, users, wide) && lineManagerOf(u, users).manager?.id !== me.id)
+            .map((u) => ({ id: u.id, name: u.name, title: u.title }))
+        : [],
       officeUnits: whole ? null : myHeads,
     };
   }
@@ -684,8 +619,7 @@ export class OrgStructureService {
         at,
       };
       const before = await tx.get('orgLines', id);
-      // P138 (office): the database store refuses an update that names the row's id; send the fields only.
-      if (before) await tx.update('orgLines', id, withoutId(row));
+      if (before) await tx.update('orgLines', id, row);
       else await tx.insert('orgLines', row);
       await tx.audit({
         at,
@@ -716,10 +650,7 @@ export class OrgStructureService {
     asked: HeadAsk | null = null,
   ) {
     const unit = String(input.unit ?? '');
-    const unitRows = await this.unitRows();
-    if (!isUnitKey(unit) && !unitRows.some((r) => r.key === unit && r.custom && !r.removed && isCustomUnitKey(r.key)))
-      throw new BadRequest('Choose the department or central company.');
-    const unitName = unitRows.find((r) => r.key === unit)?.label || unitLabel(unit);
+    if (!isUnitKey(unit)) throw new BadRequest('Choose the department or central company.');
     const reason = String(input.reason ?? '')
       .trim()
       .slice(0, 300);
@@ -754,8 +685,7 @@ export class OrgStructureService {
         at,
       };
       const before = await tx.get('orgLines', id);
-      // P138 (office): the database store refuses an update that names the row's id; send the fields only.
-      if (before) await tx.update('orgLines', id, withoutId(row));
+      if (before) await tx.update('orgLines', id, row);
       else await tx.insert('orgLines', row);
       await tx.audit({
         at,
@@ -764,7 +694,7 @@ export class OrgStructureService {
         action: 'org.head_set',
         entity: 'hr.monitor',
         entityId: id,
-        summary: `${unitName}: head ${head?.name ?? 'not named'}, deputy ${deputy?.name ?? 'none'}${until ? `, until ${until}` : ''}. Reason: ${reason}`,
+        summary: `${unitLabel(unit)}: head ${head?.name ?? 'not named'}, deputy ${deputy?.name ?? 'none'}${until ? `, until ${until}` : ''}. Reason: ${reason}`,
       });
       if (asked) {
         const now = await tx.get('headAsks', asked.id);
@@ -894,100 +824,6 @@ export class OrgStructureService {
     });
   }
 
-  /**
-   * P141: add a department, rename any department, take an added one away, or change who is in an added one. The CEO
-   * or the HR Director (the Chief of Staff or Deputy; the office's owners and global admins open Prima as the CEO).
-   * A department Prima comes with keeps its rights and its people (they join it through their account); only its name
-   * changes. The reason may be left empty: the chart says where the change was made.
-   */
-  async setUnit(
-    user: User,
-    input: { action?: unknown; unit?: unknown; label?: unknown; reason?: unknown; add?: unknown; remove?: unknown },
-  ) {
-    if (!(await this.unitsInstalled())) throw new BadRequest(ORG_UNITS_MISSING);
-    if (!setsWholeChart(user)) throw new AccessDenied('hr.monitor', '(the CEO or the HR Director changes departments)');
-    const action = String(input.action ?? '');
-    if (!['add', 'rename', 'remove', 'members'].includes(action))
-      throw new BadRequest('Choose what to do: add, rename, remove or change the people.');
-    const reason =
-      String(input.reason ?? '')
-        .trim()
-        .slice(0, 300) || 'Changed in the org chart';
-    const label = String(input.label ?? '')
-      .replace(/\s+/g, ' ')
-      .trim();
-    const ids = (v: unknown) => (Array.isArray(v) ? [...new Set(v.map(String))].slice(0, 300) : []);
-    return this.oneAtATime(async (tx) => {
-      const rows = await this.unitRows(tx);
-      const live = rows.filter((r) => !r.removed);
-      const at = this.now();
-      const base = { reason, by: user.name, byId: user.id, at };
-      const names = [
-        ...UNIT_HEAD_KEYS.map((k) => ({ key: k, label: live.find((r) => r.key === k)?.label || unitLabel(k) })),
-        ...live.filter((r) => r.custom).map((r) => ({ key: r.key, label: r.label })),
-      ];
-      const checkLabel = (except?: string) => {
-        if (label.length < 2 || label.length > 80) throw new BadRequest('Give the department a name of 2 to 80 characters.');
-        if (names.some((x) => x.key !== except && x.label.toLowerCase() === label.toLowerCase()))
-          throw new BadRequest(`There is already a department called ${label}.`);
-      };
-      let row: OrgUnit;
-      let summary: string;
-      if (action === 'add') {
-        checkLabel();
-        const slug =
-          label
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, '_')
-            .replace(/^_+|_+$/g, '')
-            .slice(0, 36) || 'dept';
-        let key = `x_${slug}`;
-        for (let n = 2; rows.some((r) => r.key === key); n++) key = `x_${slug}_${n}`;
-        row = { id: `unit-${key}`, key, label, custom: true, removed: false, memberIds: [], ...base };
-        await tx.insert('orgUnits', row);
-        summary = `Department added: ${label}.`;
-      } else {
-        const unit = String(input.unit ?? '');
-        const before = rows.find((r) => r.key === unit);
-        const builtIn = isUnitKey(unit);
-        if (!builtIn && !(before && before.custom && !before.removed)) throw new BadRequest('Choose the department.');
-        if (action === 'rename') {
-          checkLabel(unit);
-          const old = before?.label || unitLabel(unit);
-          row = { id: `unit-${unit}`, key: unit, label, custom: !builtIn, removed: false, memberIds: before?.memberIds ?? [], ...base };
-          summary = `Department renamed: ${old} is now ${label}.`;
-        } else if (action === 'remove') {
-          if (builtIn) throw new BadRequest('A department Prima comes with cannot be taken away; rename it instead.');
-          row = { ...before!, removed: true, ...base };
-          summary = `Department taken away: ${before!.label}. Its people keep their own departments.`;
-        } else {
-          if (builtIn) throw new BadRequest('People join a department Prima comes with through their account (Members and roles).');
-          const users = await this.people(tx);
-          const known = new Set(users.map((u) => u.id));
-          const add = ids(input.add).filter((x) => known.has(x));
-          const drop = new Set(ids(input.remove));
-          if (!add.length && !drop.size) throw new BadRequest('Choose who to add or take out.');
-          const memberIds = [...new Set([...(before!.memberIds ?? []).filter((x) => !drop.has(x)), ...add])];
-          row = { ...before!, memberIds, ...base };
-          const who = (list: string[]) => list.map((x) => users.find((u) => u.id === x)?.name ?? 'someone').join(', ');
-          summary = `${before!.label}: ${[add.length ? `added ${who(add)}` : '', drop.size ? `took out ${who([...drop])}` : ''].filter(Boolean).join('; ')}.`;
-        }
-        if (before) await tx.update('orgUnits', row.id, withoutId(row));
-        else await tx.insert('orgUnits', row);
-      }
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId: null,
-        action: 'org.unit_set',
-        entity: 'hr.monitor',
-        entityId: row.id,
-        summary: `${summary} Reason: ${reason}`,
-      });
-      return row;
-    });
-  }
-
   /** Home line for the CoS, the DCoS and the CEO: heads HR asked for. */
   async homeItems(user: User) {
     if (!setsWholeChart(user) || !(await this.installed()) || !(await this.asksInstalled())) return [];
@@ -1008,10 +844,4 @@ export class OrgStructureService {
       },
     ];
   }
-}
-
-/** A row's fields without its id, for an update (the PostgreSQL store refuses a patch that names the id). */
-function withoutId<T extends { id: unknown }>(row: T): Omit<T, 'id'> {
-  const { id: _id, ...rest } = row;
-  return rest;
 }

@@ -11,15 +11,12 @@ import type {
   HrItApproval,
   HrItReceipt,
 } from './hr-it-types';
-import { AccessDenied, accessClosed, isOwnerAdmin } from './access';
+import { AccessDenied, accessClosed } from './access';
 import { BadRequest } from './service';
 import { withItRecordLock, realCalendarDate } from './it-manual';
 import { sha256Hex } from './audit';
 import { dateOf } from './time';
 const hr = (u: User) => u.department === 'hr';
-/** P78: the owner (master administrator) prepares a request for any company, like HR; the reviews stay with others. */
-const preparer = (u: User) => hr(u) || isOwnerAdmin(u);
-const scoped = (u: User, companyId: string) => (hr(u) && u.companyIds.includes(companyId)) || isOwnerAdmin(u);
 const it = (u: User) => u.role === 'pwvsb_officer' && u.department === 'it' && ['manager', 'lead', 'executive'].includes(u.itRole ?? '');
 const lead = (u: User) => it(u) && u.itRole === 'lead';
 const manager = (u: User) => it(u) && u.itRole === 'manager';
@@ -140,7 +137,7 @@ export class HrItIntakeService {
       manager(u) ||
       delegations.some((d) => this.validDelegation(d, u, r)) ||
       cos(u) ||
-      scoped(u, r.companyId) ||
+      (hr(u) && u.companyIds.includes(r.companyId)) ||
       !!this.mapped(m, u, 'company_head', r.companyId) ||
       !!this.mapped(m, u, 'hr_administrator', r.companyId)
     );
@@ -269,7 +266,7 @@ export class HrItIntakeService {
       bindingEnabled: false as const,
       directoryVerificationConfigured: false as const,
       capabilities: {
-        canCreate: !problems.length && preparer(user),
+        canCreate: !problems.length && hr(user),
         isHr: hr(user),
         isLead: lead(user),
         isManager: manager(user),
@@ -282,7 +279,7 @@ export class HrItIntakeService {
       rows = (await this.store.list('hrItRequests', {})).filter((r) => this.visible(user, r, maps, delegations)),
       users = await this.store.list('users', {}),
       allCompanies = await this.store.list('companies', {}),
-      companies = allCompanies.filter((c) => scoped(user, c.id));
+      companies = allCompanies.filter((c) => hr(user) && user.companyIds.includes(c.id));
     const reviewRows = await this.store.list('hrItApprovals', {});
     const requests = await Promise.all(
       rows.map(async (r) => {
@@ -297,7 +294,7 @@ export class HrItIntakeService {
         }
         const independent = user.id !== r.createdById && !this.owns(user, r),
           open = r.status !== 'cancelled',
-          scope = scoped(user, r.companyId),
+          scope = hr(user) && user.companyIds.includes(r.companyId),
           head = this.mapped(maps, user, 'company_head', r.companyId),
           admin = this.mapped(maps, user, 'hr_administrator', r.companyId),
           technicalReady = !!r.technical.oid && r.technical.tenantId === this.tenant(this.store);
@@ -369,7 +366,7 @@ export class HrItIntakeService {
     return {
       ...base,
       companies: companies.map((c) => ({ id: c.id, name: c.name })),
-      subjects: preparer(user)
+      subjects: hr(user)
         ? [
             ...users
               .filter(
@@ -555,7 +552,7 @@ export class HrItIntakeService {
     const at = this.clock();
     if (kind === 'request') {
       exact(i, ['operationId', 'workflow', 'subject', 'companyId', 'proposedRole', 'startOn', 'reason']);
-      if (typeof i.companyId !== 'string' || !scoped(u, i.companyId) || !(await tx.get('companies', i.companyId)))
+      if (!hr(u) || typeof i.companyId !== 'string' || !u.companyIds.includes(i.companyId) || !(await tx.get('companies', i.companyId)))
         throw new BadRequest('HR prepares intake only for its current company scope.');
       if (!['onboard', 'offboard'].includes(String(i.workflow)) || !i.subject || typeof i.subject !== 'object' || Array.isArray(i.subject))
         throw new BadRequest('Choose a workflow and authoritative subject.');
@@ -648,7 +645,7 @@ export class HrItIntakeService {
     const r = await this.getRequest(tx, u, i);
     if (kind !== 'cancel') await this.assertSubject(tx, r);
     const maps = await tx.list('hrItAuthorityMappings', {}),
-      scope = scoped(u, r.companyId),
+      scope = hr(u) && u.companyIds.includes(r.companyId),
       p = payload(r);
     if (kind === 'edit') {
       exact(i, ['operationId', 'id', 'expectedVersion', 'proposedRole', 'startOn', 'reason']);

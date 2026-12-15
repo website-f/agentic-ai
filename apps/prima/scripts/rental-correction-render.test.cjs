@@ -76,7 +76,6 @@ function fixture(phase = 'editing') {
     {
       exports,
       require: (id) => {
-        if (id === '../SearchSelect') return { Select: 'select' };
         if (id === 'react')
           return {
             useState: (init) => {

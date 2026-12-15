@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
@@ -223,7 +222,7 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
             <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
               <label className="field">
                 <span className="label">Decision</span>
-                <Select
+                <select
                   className="input"
                   aria-label="Rehire decision"
                   value={rehire.status}
@@ -235,7 +234,7 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                   {d.can.setDoNotRehire && (
                     <option value="do_not_rehire">Do not hire again (HR Director, COO, OGM, Ops Director or CEO)</option>
                   )}
-                </Select>
+                </select>
               </label>
               <label className="field">
                 <span className="label">Reason (kept by HR; a lookup shows only the decision)</span>
@@ -266,7 +265,7 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
               <div className="grid-2">
                 <label className="field">
                   <span className="label">Company</span>
-                  <Select
+                  <select
                     className="input"
                     aria-label="Old employment company"
                     value={old.companyId}
@@ -278,11 +277,11 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                         {c.name}
                       </option>
                     ))}
-                  </Select>
+                  </select>
                 </label>
                 <label className="field">
                   <span className="label">Job</span>
-                  <Select
+                  <select
                     className="input"
                     aria-label="Old employment job"
                     value={old.role}
@@ -293,7 +292,7 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                         {v}
                       </option>
                     ))}
-                  </Select>
+                  </select>
                 </label>
                 <label className="field">
                   <span className="label">First day</span>
@@ -317,7 +316,7 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                 </label>
                 <label className="field">
                   <span className="label">How it ended</span>
-                  <Select
+                  <select
                     className="input"
                     aria-label="Old employment ended"
                     value={old.ended}
@@ -328,7 +327,7 @@ function GroupHistoryBody({ d, reload }: { d: GroupHistory; reload: () => void }
                         {ENDED[k]}
                       </option>
                     ))}
-                  </Select>
+                  </select>
                 </label>
                 <label className="field">
                   <span className="label">Old file or register</span>
@@ -531,7 +530,7 @@ export function HistoryLookupPanel() {
         </label>
         <label className="field">
           <span className="label">Nationality</span>
-          <Select
+          <select
             className="input"
             aria-label="Nationality to look up"
             value={f.nationality}
@@ -539,7 +538,7 @@ export function HistoryLookupPanel() {
           >
             {role !== 'fwm' && <option value="MY">Malaysian</option>}
             <option value="NP">Nepali</option>
-          </Select>
+          </select>
         </label>
         <button className="btn btn-primary btn-sm" disabled={act.busy || f.idFull.trim().length < 6} onClick={() => lookup({ ...f })}>
           Look up

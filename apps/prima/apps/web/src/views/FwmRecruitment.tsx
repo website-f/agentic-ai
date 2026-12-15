@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useState } from 'react';
 import {
@@ -125,14 +124,14 @@ function OpenForm({ companies, onDone }: { companies: { id: string; name: string
   return (
     <div className="panel" style={{ margin: 12, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
       <Named label="Permit company">
-        <Select className="select" aria-label="Permit company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+        <select className="select" aria-label="Permit company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
           <option value="">Company that will hold the permit</option>
           {companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
+        </select>
       </Named>
       <Named label="Worker's name">
         <input

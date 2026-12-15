@@ -9,8 +9,6 @@ export const MODULE_SPECS = [
   { id: 'job_email', path: 'apps/api/src/connections-mail/job-email-v2.sql', requires: [] },
   // One item register (Fauzan, 6 Nov 2026; owner chose the release path for staging, 8 Nov 2026).
   { id: 'item_register', path: 'db/modules/item-register-v1.sql', requires: [] },
-  // Agentic Office: the QR item register part two (P85, the office's own; not upstream), right after the item register.
-  { id: 'item_register_v2', path: 'db/modules/item-register-v2.sql', requires: ['item_register'] },
   // All 25 other database parts on the release list (A3: Fauzan, 11 Nov 2026, "install all 25"). Order: dependencies
   // first (guard_pay after pay_formulas, panel after walls, run links after company office). The CEO runs each install.
   { id: 'central_admin_walls', path: 'db/modules/central-admin-walls-v1.sql', requires: [] },

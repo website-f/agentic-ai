@@ -1,8 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { Help } from '../help';
+import { useState } from 'react';
 import { api } from '../api';
 import { ErrorNotice, useAction, useLoad } from '../ui';
 import { readAsDataUrl } from './Proof';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 
 type View = Awaited<ReturnType<typeof api.finExceptionalCash>>;
 type Row = View['rows'][number];
@@ -16,21 +16,13 @@ function download(name: string, content: string, type = 'text/csv') {
   URL.revokeObjectURL(url);
 }
 const csv = (v: string) => '"' + (/^(?:\s*[=+@-]|[\t\r\n])/.test(v) ? "'" + v : v).replaceAll('"', '""') + '"';
-/** P90: people the server refuses (e.g. the CEO on Director Office) see nothing here, not a red error; `picker` shows only when allowed. */
-export function ExceptionalGuardCash({ companyId, picker }: { companyId: string; picker?: ReactNode }) {
+export function ExceptionalGuardCash({ companyId }: { companyId: string }) {
   const { data, error, reload } = useLoad(() => api.finExceptionalCash(companyId), [companyId]);
   const act = useAction();
   const [checked, setChecked] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
   // Only the authorized DOA and Finance work these lists; others on the screen do not see the panel (walkthrough, 1 Dec 2026).
   if (error && /^Not allowed/.test(error)) return null;
-  if (error)
-    return (
-      <>
-        {picker}
-        <ErrorNotice error={error} />
-      </>
-    );
+  if (error) return <ErrorNotice error={error} />;
   if (!data) return <p>Loading approved guard cash handovers…</p>;
   const submit = async (file?: File) => {
     if (!file) return;
@@ -44,7 +36,6 @@ export function ExceptionalGuardCash({ companyId, picker }: { companyId: string;
   return (
     <section className="panel" aria-label="Exceptional guard cash">
       <h3>Exceptional guard cash</h3>
-      {picker}
       <p>
         Operations Managers request support manually. CEO approves each named guard, amount and payment occasion manually. Director Office
         prepares the approved list in the separate controlled Excel workbook and hands it to Finance.
@@ -128,76 +119,13 @@ export function ExceptionalGuardCash({ companyId, picker }: { companyId: string;
         </div>
       )}
       <ErrorNotice error={act.error} />
-      {/* P107: the handovers as a table; clicking a row (or Open) shows its evidence and the next workflow form under it, as the card did. */}
-      <DataTable
-        label="Exceptional guard cash"
-        stateKey={`fin.guardcash.${companyId}`}
-        rows={data.rows}
-        rowKey={(r) => r.id}
-        columns={cashColumns(data)}
-        filters={CASH_FILTERS}
-        onRowClick={(r) => setOpen(open === r.id ? null : r.id)}
-        rowEnd={(r) => (
-          <button type="button" className="btn btn-sm" onClick={() => setOpen(open === r.id ? null : r.id)}>
-            {open === r.id ? 'Close' : 'Open'}
-          </button>
-        )}
-        rowDetail={(r) => (open === r.id ? <CashRow row={r} view={data} reload={reload} /> : null)}
-        empty={<p>No approved handovers for this company.</p>}
-      />
+      {!data.rows.length && <p>No approved handovers for this company.</p>}
+      {data.rows.map((r) => (
+        <CashRow key={r.id} row={r} view={data} reload={reload} />
+      ))}
     </section>
   );
 }
-/** The step a row waits for, as the server allows this person (the same rule the form below uses). */
-function nextAction(r: Row, view: View) {
-  return view.canSubmit && r.payout && !r.receipt
-    ? 'receipt'
-    : view.canFinance && r.status === 'submitted'
-      ? 'prepare'
-      : view.canFinance && r.status === 'prepared'
-        ? 'pay'
-        : view.canFinance && r.status === 'paid' && r.receipt
-          ? 'reconcile'
-          : view.canFinance && r.status === 'reconciled'
-            ? r.treatment?.status === 'pending'
-              ? 'reviewTreatment'
-              : r.accounting || !r.payout
-                ? 'complete'
-                : 'post'
-            : null;
-}
-const ACTION_LABEL = {
-  prepare: 'Record cash preparation and custody',
-  pay: 'Record actual payment',
-  receipt: 'Upload signed acknowledgement',
-  reconcile: 'Record cash return and reconciliation',
-  post: 'Record payroll accounting',
-  reviewTreatment: 'Record Finance/adviser treatment review',
-  complete: 'Mark complete',
-} as const;
-const cashColumns = (view: View): DtColumn<Row>[] => [
-  { id: 'name', label: 'Name', value: (r) => r.name, render: (r) => <strong>{r.name}</strong>, phone: 'title' },
-  { id: 'staffNo', label: 'Staff number', value: (r) => r.staffNo, phone: 'sub', hideBelow: 1100 },
-  { id: 'site', label: 'Site', value: (r) => r.siteName },
-  { id: 'occasion', label: 'Occasion', value: (r) => r.occasion, hideBelow: 1200 },
-  { id: 'amount', label: 'Approved', value: (r) => r.amount, sort: 'money', render: (r) => rm(r.amount) },
-  { id: 'status', label: 'Status', value: (r) => r.status, translate: true },
-  {
-    id: 'next',
-    label: 'Next step',
-    value: (r) => {
-      const a = nextAction(r, view);
-      return a ? ACTION_LABEL[a] : '';
-    },
-    translate: true,
-    hideBelow: 1100,
-  },
-];
-const CASH_FILTERS: DtFilter<Row>[] = [
-  { id: 'status', label: 'Status', value: (r) => r.status },
-  { id: 'site', label: 'Site', value: (r) => r.siteName },
-  { id: 'occasion', label: 'Occasion', value: (r) => r.occasion },
-];
 function CashRow({ row: r, view, reload }: { row: Row; view: View; reload: () => void }) {
   const act = useAction();
   const [ref, setRef] = useState('');
@@ -209,7 +137,22 @@ function CashRow({ row: r, view, reload }: { row: Row; view: View; reload: () =>
   const [payrollRef, setPayrollRef] = useState('');
   const [policyRef, setPolicyRef] = useState('');
   const [pendingTreatment, setPendingTreatment] = useState(true);
-  const action = nextAction(r, view);
+  const action =
+    view.canSubmit && r.payout && !r.receipt
+      ? 'receipt'
+      : view.canFinance && r.status === 'submitted'
+        ? 'prepare'
+        : view.canFinance && r.status === 'prepared'
+          ? 'pay'
+          : view.canFinance && r.status === 'paid' && r.receipt
+            ? 'reconcile'
+            : view.canFinance && r.status === 'reconciled'
+              ? r.treatment?.status === 'pending'
+                ? 'reviewTreatment'
+                : r.accounting || !r.payout
+                  ? 'complete'
+                  : 'post'
+              : null;
   const go = async () => {
     if (!action) return;
     const payload =
@@ -249,7 +192,7 @@ function CashRow({ row: r, view, reload }: { row: Row; view: View; reload: () =>
       reload();
   };
   return (
-    <article data-no-row-click style={{ overflowWrap: 'anywhere' }}>
+    <article className="panel" style={{ overflowWrap: 'anywhere' }}>
       <h4>
         {r.name} · {r.staffNo} · {r.siteName}
       </h4>
@@ -410,7 +353,17 @@ function CashRow({ row: r, view, reload }: { row: Row; view: View; reload: () =>
             disabled={act.busy || ((action === 'receipt' || action === 'post' || action === 'reviewTreatment') && !signed)}
             onClick={() => void go()}
           >
-            {ACTION_LABEL[action]}
+            {
+              {
+                prepare: 'Record cash preparation and custody',
+                pay: 'Record actual payment',
+                receipt: 'Upload signed acknowledgement',
+                reconcile: 'Record cash return and reconciliation',
+                post: 'Record payroll accounting',
+                reviewTreatment: 'Record Finance/adviser treatment review',
+                complete: 'Mark complete',
+              }[action]
+            }
           </button>
         </div>
       )}

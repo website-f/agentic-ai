@@ -1,7 +1,6 @@
-import { Select } from './SearchSelect';
 import { Help } from './help';
 import { useEffect, useRef, useState } from 'react';
-import { arishaMayPrepareFinance, arishaPilotAllowed, RECORD_KINDS, type Company, type User } from '@prima/core';
+import { arishaMayPrepareFinance, RECORD_KINDS, type Company, type User } from '@prima/core';
 import { api, type Api } from './api';
 
 type Review = Awaited<ReturnType<Api['arishaDrafts']>>[number];
@@ -19,22 +18,6 @@ export function ArishaReviewQueue({ user, companies }: { user: User; companies: 
   const [note, setNote] = useState('');
   const generation = useRef(0);
   const inFlight = useRef(false);
-  // P80: the leaders who prepare drafts always see the queue; anyone else only when a draft waits for their review.
-  const leader = arishaPilotAllowed(user);
-  const [visible, setVisible] = useState(leader);
-  useEffect(() => {
-    if (leader) return;
-    let live = true;
-    api.arishaDrafts().then(
-      (r) => {
-        if (live && r.length) setVisible(true);
-      },
-      () => undefined,
-    );
-    return () => {
-      live = false;
-    };
-  }, [leader]);
   const refresh = async () => {
     if (inFlight.current) return;
     const current = generation.current;
@@ -53,7 +36,17 @@ export function ArishaReviewQueue({ user, companies }: { user: User; companies: 
   };
   // Shown only to people who prepare Finance papers or who have drafts waiting (whole-app review, 23 Nov 2026): for
   // everyone else the always-on "Draft reviews" button took a row at the top of every phone screen for nothing.
-  // (P129: the office's P80 check above already asks once whether drafts wait, so "visible" covers upstream's hasDrafts.)
+  const [hasDrafts, setHasDrafts] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.arishaDrafts().then(
+      (r) => live && setHasDrafts(r.length > 0),
+      () => undefined,
+    );
+    return () => {
+      live = false;
+    };
+  }, [user.id]);
   const close = () => {
     generation.current++;
     setOpen(false);
@@ -148,9 +141,9 @@ export function ArishaReviewQueue({ user, companies }: { user: User; companies: 
       if (current === generation.current) setBusy(false);
     }
   };
-  if (!open && !visible && !arishaMayPrepareFinance(user)) return null;
+  if (!open && !hasDrafts && !arishaMayPrepareFinance(user)) return null;
   return (
-    <section aria-label="Draft reviews" className="draft-queue" data-open={open}>
+    <section aria-label="Draft reviews" style={{ padding: '8px 16px', borderBottom: '1px solid var(--line)' }}>
       <button
         className="btn btn-sm"
         aria-expanded={open}
@@ -162,11 +155,10 @@ export function ArishaReviewQueue({ user, companies }: { user: User; companies: 
           }
         }}
       >
-        <span className="hide-sm">Draft reviews</span>
-        <span className="show-sm">Drafts</span> {open ? '−' : '+'}
+        Draft reviews {open ? '−' : '+'}
       </button>
       {open && (
-        <div className="draft-queue-panel">
+        <div style={{ maxHeight: '60vh', overflow: 'auto', paddingTop: 8 }}>
           <Help className="small">
             A draft is a suggestion only. The person who can save it checks the details and presses Save. This panel gives the AI no access.
           </Help>
@@ -186,18 +178,18 @@ export function ArishaReviewQueue({ user, companies }: { user: User; companies: 
               </Help>
               <label>
                 Company{' '}
-                <Select style={{ maxWidth: '100%' }} value={companyId} onChange={(e) => void loadPapers(e.target.value)}>
+                <select style={{ maxWidth: '100%' }} value={companyId} onChange={(e) => void loadPapers(e.target.value)}>
                   <option value="">Choose company</option>
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.code} {c.name}
                     </option>
                   ))}
-                </Select>
+                </select>
               </label>{' '}
               <label>
                 Paper{' '}
-                <Select style={{ maxWidth: '100%' }} value={paperKey} onChange={(e) => setPaperKey(e.target.value)}>
+                <select style={{ maxWidth: '100%' }} value={paperKey} onChange={(e) => setPaperKey(e.target.value)}>
                   <option value="">Choose paper</option>
                   {papers
                     .filter((p) => p.status === 'todo')
@@ -206,7 +198,7 @@ export function ArishaReviewQueue({ user, companies }: { user: User; companies: 
                         {p.pack}: {p.label} [{p.id}] ({p.status})
                       </option>
                     ))}
-                </Select>
+                </select>
               </label>{' '}
               <button className="btn btn-sm" disabled={!paperKey} onClick={() => void submitPaper()}>
                 Submit preparation draft

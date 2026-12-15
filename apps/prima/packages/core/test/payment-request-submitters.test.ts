@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MemoryStore, PrimaService, generateDataset, isOwnerAdmin, myt, tenantCompanyIds } from '../src';
+import { MemoryStore, PrimaService, generateDataset, myt, tenantCompanyIds } from '../src';
 
 // Who submits payment requests, HQ templates included (Fauzan, 29 Nov 2026: "Company leader or the person needed").
 // Synthetic mock data only.
@@ -21,14 +21,8 @@ async function fresh() {
   const svc = new PrimaService(new MemoryStore(ds), () => NOW);
   const cm = await svc.user('u-cm-sasa');
   const CO = cm.companyIds[0];
-  // Office P78: the owner (isOwnerAdmin, the CEO record) may create a request for any company, so it is not a plain staff member here.
   const staff = ds.users.find(
-    (u) =>
-      u.id !== cm.id &&
-      !u.integration &&
-      !isOwnerAdmin(u) &&
-      u.role !== 'company_manager' &&
-      tenantCompanyIds(u, ds.grants, TODAY).includes(CO),
+    (u) => u.id !== cm.id && !u.integration && u.role !== 'company_manager' && tenantCompanyIds(u, ds.grants, TODAY).includes(CO),
   )!;
   const outsider = ds.users.find(
     (u) => u.id !== cm.id && !u.integration && u.role !== 'company_manager' && !tenantCompanyIds(u, ds.grants, TODAY).includes(CO),

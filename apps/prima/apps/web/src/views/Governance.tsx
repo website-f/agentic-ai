@@ -1,15 +1,11 @@
-import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
-import { CalendarXIcon, HourglassIcon, KeyIcon, PlusIcon, ScalesIcon, SealCheckIcon, WarningIcon } from '@phosphor-icons/react';
 import type { GovArea } from '@prima/core';
 import { api, type ArmsLegalDesk, type GovBoard, type GovMandateInput } from '../api';
-import { useApp, useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
-import { Card, Empty, PageHead, Stat, Stats, Steps, type StepState } from '../kit';
-import { Chip, Drawer, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
-import '../styles/gov.css';
+import { useApp } from '../App';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 
 /**
  * Governance and authority (V7, V8, V12). PWVSB acts in a company only under a signed management agreement or board
@@ -18,8 +14,6 @@ import '../styles/gov.css';
  */
 
 type Tab = 'mandates' | 'coverage' | 'matrix';
-/** P121: the tabs a link may ask for (#governance/mandates). */
-const GOV_TABS: readonly Tab[] = ['mandates', 'coverage', 'matrix'];
 type Row = GovBoard['rows'][number];
 
 const STATE: Record<Row['state'], ['ok' | 'warn' | 'crit' | 'info', string]> = {
@@ -36,75 +30,32 @@ const rm = (n: number) => `RM${n.toLocaleString('en-MY')}`;
 export function GovernanceView() {
   const { me } = useApp();
   const { data, error } = useLoad(() => api.govBoard(), []);
-  const [tab, setTab] = useRouteTab<Tab>('mandates', GOV_TABS);
-  const [adding, setAdding] = useState(false);
-  if (error)
-    return (
-      <div className="page">
-        <ErrorNotice error={error} />
-      </div>
-    );
-  if (!data)
-    return (
-      <div className="page">
-        <Loading what="mandates" />
-      </div>
-    );
+  const [tab, setTab] = useState<Tab>('mandates');
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="mandates" />;
   const k = data.kpis;
-  // PWVSB legal, the Chief of Staff and the owner register mandates (P78); the server checks again on save.
-  const canAdd = data.roles.includes('legal') || data.roles.includes('control');
-  const add = () => {
-    setTab('mandates');
-    setAdding(true);
-  };
   const legal = me.user.role === 'pwvsb_officer' && me.user.department === 'legal';
   return (
-    <div className="page gv-page">
-      <PageHead
-        title="Mandates and authority"
-        sub="PWVSB acts in a company only under a signed management agreement or board mandate, confirmed by the company's board and verified by PWVSB legal. Where there is none, PWVSB only monitors and the area shows as unknown."
-        actions={
-          <>
-            <SopHelp id="board-mandate" />
-            {canAdd && (
-              <button className="btn btn-primary" onClick={add}>
-                <PlusIcon size={16} /> Add mandate
-              </button>
-            )}
-          </>
-        }
-      >
+    <div className="page">
+      {legal && <ArmsLegalDeskPanel />}
+      <div className="page-head">
+        <h1>Mandates and authority</h1>
+        <Help className="muted">
+          PWVSB acts in a company only under a signed management agreement or board mandate, confirmed by the company's board and verified
+          by PWVSB legal. Where there is none, PWVSB only monitors and the area shows as unknown.
+        </Help>
         <p className="notice" data-tone="info">
           Test data. The areas and wording are proposals for counsel to check against the signed agreements.
         </p>
-      </PageHead>
-      {legal && <ArmsLegalDeskPanel />}
-      <Stats>
-        <Stat label="Mandates in force" value={k.active} tone="ok" icon={<SealCheckIcon size={16} />} />
-        <Stat
-          label={`Ending within ${data.rule.warnDays} days`}
-          value={k.expiring}
-          tone={k.expiring ? 'warn' : 'ok'}
-          icon={<HourglassIcon size={16} />}
-        />
-        <Stat label="Expired" value={k.expired} tone={k.expired ? 'crit' : 'ok'} icon={<CalendarXIcon size={16} />} />
-        <Stat label="Waiting for board or legal" value={k.waiting} tone={k.waiting ? 'warn' : 'ok'} icon={<ScalesIcon size={16} />} />
-        <Stat
-          label="Companies with no mandate"
-          value={k.noMandate}
-          tone={k.noMandate ? 'warn' : 'ok'}
-          note="shown as unknown"
-          icon={<WarningIcon size={16} />}
-          onClick={() => setTab('coverage')}
-        />
-        <Stat
-          label="Acting access without a mandate"
-          value={k.unsupportedGrants}
-          tone={k.unsupportedGrants ? 'warn' : 'ok'}
-          icon={<KeyIcon size={16} />}
-          onClick={() => setTab('coverage')}
-        />
-      </Stats>
+      </div>
+      <Kpis>
+        <Kpi label="Mandates in force" value={k.active} tone="ok" />
+        <Kpi label={`Ending within ${data.rule.warnDays} days`} value={k.expiring} tone={k.expiring ? 'warn' : 'ok'} />
+        <Kpi label="Expired" value={k.expired} tone={k.expired ? 'crit' : 'ok'} />
+        <Kpi label="Waiting for board or legal" value={k.waiting} tone={k.waiting ? 'warn' : 'ok'} />
+        <Kpi label="Companies with no mandate" value={k.noMandate} tone={k.noMandate ? 'warn' : 'ok'} note="shown as unknown" />
+        <Kpi label="Acting access without a mandate" value={k.unsupportedGrants} tone={k.unsupportedGrants ? 'warn' : 'ok'} />
+      </Kpis>
       <div className="tabbar" role="tablist" aria-label="Mandates">
         {(
           [
@@ -118,119 +69,42 @@ export function GovernanceView() {
           </button>
         ))}
       </div>
-      {tab === 'mandates' && <Mandates data={data} canAdd={canAdd} onAdd={add} />}
+      {tab === 'mandates' && <Mandates data={data} />}
       {tab === 'coverage' && <Coverage data={data} />}
       {tab === 'matrix' && <Matrix data={data} />}
-      {adding && (
-        <Drawer
-          title="Add a mandate"
-          sub="A signed management agreement or board mandate. After you save it, the company's board confirms it and PWVSB legal verifies the signed copy before it is in force."
-          onClose={() => setAdding(false)}
-        >
-          <NewMandate data={data} onDone={() => setAdding(false)} />
-        </Drawer>
-      )}
     </div>
   );
 }
 
-const kindLabel = (r: Row) => (r.mandate.kind === 'BOARD_MANDATE' ? 'Board mandate' : 'Management agreement');
-const MANDATE_COLUMNS: DtColumn<Row>[] = [
-  { id: 'ref', label: 'Reference', value: (r) => r.mandate.ref, render: (r) => <strong>{r.mandate.ref}</strong>, phone: 'title' },
-  { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  { id: 'kind', label: 'Kind', value: kindLabel, translate: true, hideBelow: 1200 },
-  { id: 'title', label: 'Title', value: (r) => r.mandate.title, hideBelow: 1100 },
-  { id: 'signed', label: 'Signed', value: (r) => r.mandate.signedOn, sort: 'date', hideBelow: 1300 },
-  { id: 'from', label: 'From', value: (r) => r.mandate.validFrom, sort: 'date', hideBelow: 1300 },
-  {
-    id: 'to',
-    label: 'To',
-    value: (r) => r.mandate.validTo,
-    sort: 'date',
-    render: (r) => (r.mandate.validTo ? dateLabel(r.mandate.validTo) : 'until ended'),
-  },
-  { id: 'left', label: 'Days left', value: (r) => (r.live && r.daysLeft !== null && r.daysLeft >= 0 ? r.daysLeft : null), sort: 'number' },
-  {
-    id: 'state',
-    label: 'Status',
-    value: (r) => STATE[r.state][1],
-    translate: true,
-    render: (r) => <Chip tone={STATE[r.state][0]}>{STATE[r.state][1]}</Chip>,
-  },
-];
-const MANDATE_FILTERS: DtFilter<Row>[] = [
-  {
-    id: 'show',
-    label: 'Show',
-    value: (r) => (r.state === 'terminated' ? 'ended' : 'current'),
-    options: [
-      { value: 'current', label: 'Not ended' },
-      { value: 'ended', label: 'Ended' },
-    ],
-  },
-  { id: 'state', label: 'Status', value: (r) => r.state, optionLabel: (v) => STATE[v as Row['state']]?.[1] ?? v },
-  {
-    id: 'kind',
-    label: 'Kind',
-    value: (r) => r.mandate.kind,
-    optionLabel: (v) => (v === 'BOARD_MANDATE' ? 'Board mandate' : 'Management agreement'),
-  },
-  { id: 'company', label: 'Company', value: (r) => r.companyName },
-];
-
-function Mandates({ data, canAdd, onAdd }: { data: GovBoard; canAdd: boolean; onAdd: () => void }) {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = data.rows.find((r) => r.mandate.id === openId);
+function Mandates({ data }: { data: GovBoard }) {
+  const [form, setForm] = useState(false);
+  const [all, setAll] = useState(false);
+  const canAdd = data.roles.includes('legal') || data.roles.includes('control');
+  const rows = data.rows.filter((r) => all || r.state !== 'terminated');
   return (
-    <Card
-      title="Management agreements and board mandates"
-      sub="Every agreement and mandate on the register. Open one for its steps and powers."
-      flush
-    >
-      <DataTable
-        label="Management agreements and board mandates"
-        stateKey="board.governance.mandates"
-        defaults={{ f: { show: 'current' } }}
-        rows={data.rows}
-        rowKey={(r) => r.mandate.id}
-        columns={MANDATE_COLUMNS}
-        filters={MANDATE_FILTERS}
-        onRowClick={(r) => setOpenId(r.mandate.id)}
-        rowTone={(r) => (STATE[r.state][0] === 'crit' ? 'crit' : STATE[r.state][0] === 'warn' ? 'warn' : undefined)}
-        actions={(r) => [{ label: 'Open', onClick: () => setOpenId(r.mandate.id) }]}
-        empty={
-          <Empty
-            title="No mandates registered."
-            action={
-              canAdd ? (
-                <button className="btn btn-primary" onClick={onAdd}>
-                  <PlusIcon size={16} /> Add mandate
-                </button>
-              ) : undefined
-            }
-          >
-            {canAdd
-              ? 'Add each signed management agreement or board mandate, with the powers it gives PWVSB.'
-              : 'PWVSB legal or the Chief of Staff adds them.'}
-          </Empty>
-        }
-      />
-      {open && (
-        <Drawer title={open.mandate.ref} sub={open.companyName} onClose={() => setOpenId(null)}>
-          <MandateLine r={open} data={data} />
-        </Drawer>
-      )}
-    </Card>
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Management agreements and board mandates</h3>
+        <div className="row" style={{ gap: 6 }}>
+          {canAdd && (
+            <button className="btn btn-sm" onClick={() => setForm(!form)}>
+              Register a mandate
+            </button>
+          )}
+          <button className="btn btn-sm" onClick={() => setAll(!all)}>
+            {all ? 'Hide ended' : 'Show ended'}
+          </button>
+        </div>
+      </div>
+      {form && <NewMandate data={data} onDone={() => setForm(false)} />}
+      <div className="list">
+        {!rows.length && <div className="empty">No mandates registered.</div>}
+        {rows.map((r) => (
+          <MandateLine key={r.mandate.id} r={r} data={data} />
+        ))}
+      </div>
+    </section>
   );
-}
-
-/** How far through its term a mandate is, for the validity bar; null when it has no end date. */
-function elapsed(from: string, to: string | null): number | null {
-  if (!to) return null;
-  const a = Date.parse(from);
-  const b = Date.parse(to);
-  if (Number.isNaN(a) || Number.isNaN(b) || b <= a) return null;
-  return Math.min(1, Math.max(0, (Date.now() - a) / (b - a)));
 }
 
 function MandateLine({ r, data }: { r: Row; data: GovBoard }) {
@@ -240,58 +114,29 @@ function MandateLine({ r, data }: { r: Row; data: GovBoard }) {
   const m = r.mandate;
   const [tone, label] = STATE[r.state];
   const areaLabel = (a: GovArea) => data.rule.areas.find((x) => x.area === a)?.label ?? a;
-  const ended = !!m.terminated;
-  const inForce: StepState = r.state === 'active' || r.state === 'expiring' ? 'done' : r.state === 'expired' || ended ? 'stopped' : 'todo';
-  const steps: { label: string; state: StepState; note?: string }[] = [
-    { label: 'Registered', state: 'done', note: m.addedBy },
-    {
-      label: 'Board resolution',
-      state: m.companyConfirm ? 'done' : ended ? 'todo' : 'now',
-      note: m.companyConfirm ? m.companyConfirm.resolutionRef : 'The company board confirms',
-    },
-    {
-      label: 'Legal verified',
-      state: m.legalVerify ? 'done' : m.companyConfirm && !ended ? 'now' : 'todo',
-      note: m.legalVerify ? m.legalVerify.by : 'PWVSB legal checks the signed copy',
-    },
-    { label: 'In force', state: inForce },
-  ];
-  const share = r.live ? elapsed(m.validFrom, m.validTo) : null;
   return (
-    <div className="gv-item" data-tone={tone === 'crit' ? 'crit' : tone === 'warn' ? 'warn' : undefined}>
-      <div className="gv-item-head">
-        <div className="gv-item-main">
-          <div className="gv-item-title">
-            <span className="gv-co">{r.companyName}:</span> {m.ref}
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>
+            {r.companyName}: {m.ref}
           </div>
-          <div className="gv-item-meta">
-            {m.kind === 'BOARD_MANDATE' ? 'Board mandate' : 'Management agreement'} · {m.title} · signed {dateLabel(m.signedOn)}
+          <div className="muted small">
+            {m.kind === 'BOARD_MANDATE' ? 'Board mandate' : 'Management agreement'} · {m.title} · signed {dateLabel(m.signedOn)} · runs{' '}
+            {dateLabel(m.validFrom)} to {m.validTo ? dateLabel(m.validTo) : 'until ended'}
+            {r.daysLeft !== null && r.daysLeft >= 0 && r.live ? ` (${r.daysLeft} days left)` : ''}
           </div>
         </div>
-        <div className="gv-item-state">
-          <Chip tone={tone}>{label}</Chip>
-        </div>
+        <Chip tone={tone}>{label}</Chip>
       </div>
-      <div className="gv-validity">
-        <span>
-          Runs {dateLabel(m.validFrom)} to {m.validTo ? dateLabel(m.validTo) : 'until ended'}
-          {r.daysLeft !== null && r.daysLeft >= 0 && r.live ? ` (${r.daysLeft} days left)` : ''}
-        </span>
-        {share !== null && (
-          <span className="gv-bar" data-tone={tone === 'crit' ? 'crit' : tone === 'warn' ? 'warn' : undefined} aria-hidden="true">
-            <span style={{ width: `${Math.round(share * 100)}%` }} />
-          </span>
-        )}
-      </div>
-      <Steps steps={steps} />
-      <div className="gv-chips" aria-label="Powers">
+      <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
         {m.powers.map((p, i) => (
           <Chip key={i} tone={p.scope === 'act' ? 'info' : 'ok'}>
             {areaLabel(p.area)}: {p.scope === 'act' ? `act${p.limit != null ? ` to ${rm(p.limit)}` : ''}` : 'monitor'}
           </Chip>
         ))}
       </div>
-      <div className="gv-item-meta">
+      <div className="muted small">
         Registered by {m.addedBy}
         {m.companyConfirm ? ` · board resolution ${m.companyConfirm.resolutionRef}` : ' · no board resolution yet'}
         {m.legalVerify ? ` · verified by ${m.legalVerify.by}` : ' · not verified by legal'}
@@ -300,74 +145,57 @@ function MandateLine({ r, data }: { r: Row; data: GovBoard }) {
       {!m.terminated && (
         <>
           {r.role === 'company' && !m.companyConfirm && (
-            <div className="gv-box">
-              <div className="gv-box-title">Record the board's confirmation</div>
-              <div className="gv-inline">
-                <Named label="Board resolution">
-                  <input
-                    className="input"
-                    aria-label="Board resolution"
-                    placeholder="Board resolution reference"
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                  />
-                </Named>
-                <button
-                  className="btn btn-sm btn-primary"
-                  disabled={act.busy || !text.trim()}
-                  onClick={() =>
-                    act.run(() => api.govMandateStep(m.id, 'confirm', { resolutionRef: text }), 'Board confirmation recorded.')
-                  }
-                >
-                  Board confirmed it
-                </button>
-              </div>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <Named label="Board resolution">
+                <input
+                  className="input"
+                  aria-label="Board resolution"
+                  placeholder="Board resolution reference"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+              </Named>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={act.busy || !text.trim()}
+                onClick={() => act.run(() => api.govMandateStep(m.id, 'confirm', { resolutionRef: text }), 'Board confirmation recorded.')}
+              >
+                Board confirmed it
+              </button>
             </div>
           )}
           {r.role === 'legal' && m.companyConfirm && !m.legalVerify && m.addedById !== me.user.id && (
-            <div className="gv-box">
-              <div className="gv-box-title">Verify the signed copy</div>
-              <div className="gv-inline">
-                <Named label="Verification note">
-                  <input
-                    className="input"
-                    aria-label="Verification note"
-                    placeholder="What you checked"
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                  />
-                </Named>
-                <button
-                  className="btn btn-sm btn-primary"
-                  disabled={act.busy || !text.trim()}
-                  onClick={() => act.run(() => api.govMandateStep(m.id, 'verify', { note: text }), 'Verified.')}
-                >
-                  Signed copy verified
-                </button>
-              </div>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <Named label="Verification note">
+                <input
+                  className="input"
+                  aria-label="Verification note"
+                  placeholder="What you checked"
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                />
+              </Named>
+              <button
+                className="btn btn-sm btn-primary"
+                disabled={act.busy || !text.trim()}
+                onClick={() => act.run(() => api.govMandateStep(m.id, 'verify', { note: text }), 'Verified.')}
+              >
+                Signed copy verified
+              </button>
             </div>
           )}
           {(r.role === 'legal' || r.role === 'control') && (r.state === 'expired' || r.state === 'expiring' || r.state === 'active') && (
-            <div className="gv-box">
-              <div className="gv-box-title">End this mandate</div>
-              <div className="gv-inline">
-                <Named label="Reason it ended">
-                  <input
-                    className="input"
-                    aria-label="Reason it ended"
-                    placeholder="Reason it ended"
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                  />
-                </Named>
-                <button
-                  className="btn btn-sm"
-                  disabled={act.busy || !text.trim()}
-                  onClick={() => act.run(() => api.govMandateStep(m.id, 'terminate', { note: text }), 'Recorded as ended.')}
-                >
-                  Mark ended
-                </button>
-              </div>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+              <Named label="Reason it ended">
+                <input className="input" aria-label="Reason it ended" value={text} onChange={(e) => setText(e.target.value)} />
+              </Named>
+              <button
+                className="btn btn-sm"
+                disabled={act.busy || !text.trim()}
+                onClick={() => act.run(() => api.govMandateStep(m.id, 'terminate', { note: text }), 'Recorded as ended.')}
+              >
+                Mark ended
+              </button>
             </div>
           )}
         </>
@@ -390,7 +218,6 @@ function NewMandate({ data, onDone }: { data: GovBoard; onDone: () => void }) {
     validTo: null,
   });
   const [powers, setPowers] = useState<Record<string, { scope: 'none' | 'monitor' | 'act'; limit: string }>>({});
-  const [tried, setTried] = useState(false);
   const list = data.rule.areas.map((a) => ({ ...a, v: powers[a.area] ?? { scope: 'none' as const, limit: '' } }));
   const input: GovMandateInput = {
     ...f,
@@ -398,49 +225,20 @@ function NewMandate({ data, onDone }: { data: GovBoard; onDone: () => void }) {
       .filter((a) => a.v.scope !== 'none')
       .map((a) => ({ area: a.area, scope: a.v.scope as 'act' | 'monitor', limit: a.v.limit ? Number(a.v.limit) : null })),
   };
-  const badLimit = input.powers.some((p) => p.limit !== null && !(Number.isFinite(p.limit) && p.limit >= 0));
-  const missing = !companyId
-    ? 'Choose the company.'
-    : !f.ref.trim()
-      ? 'Give the reference on the signed document.'
-      : !f.title.trim()
-        ? 'Give its title.'
-        : !f.signedOn
-          ? 'Give the date it was signed.'
-          : !f.validFrom
-            ? 'Give the date it runs from.'
-            : f.validTo && f.validTo < f.validFrom
-              ? 'It cannot end before it starts.'
-              : !input.powers.length
-                ? 'Choose at least one power the signed document gives PWVSB.'
-                : badLimit
-                  ? 'A limit must be an amount in RM.'
-                  : '';
-  const save = () => {
-    setTried(true);
-    if (missing) return;
-    act
-      .run(() => api.addGovMandate(companyId, input), 'Mandate added. The company board confirms it next.')
-      .then((x) => {
-        if (x) onDone();
-      });
-  };
   return (
-    <div className="gv-stack-sm" aria-label="Add a mandate">
-      <label className="field">
-        <span className="label">Company</span>
-        <Select className="select" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
+    <div className="panel" style={{ display: 'grid', gap: 6, marginBottom: 8 }}>
+      <Named label="Company">
+        <select className="input" aria-label="Company" value={companyId} onChange={(e) => setCompanyId(e.target.value)}>
           {companies.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
-      </label>
-      <label className="field">
-        <span className="label">Kind</span>
+        </select>
+      </Named>
+      <Named label="Kind">
         <select
-          className="select"
+          className="input"
           aria-label="Kind"
           value={f.kind}
           onChange={(e) => setF({ ...f, kind: e.target.value as GovMandateInput['kind'] })}
@@ -448,65 +246,36 @@ function NewMandate({ data, onDone }: { data: GovBoard; onDone: () => void }) {
           <option value="MANAGEMENT_AGREEMENT">Management agreement</option>
           <option value="BOARD_MANDATE">Board mandate</option>
         </select>
+      </Named>
+      <Named label="Reference">
+        <input className="input" aria-label="Reference" value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
+      </Named>
+      <Named label="Title">
+        <input className="input" aria-label="Title" value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} />
+      </Named>
+      <label className="small">
+        Signed on
+        <input className="input" type="date" value={f.signedOn} onChange={(e) => setF({ ...f, signedOn: e.target.value })} />
       </label>
-      <label className="field">
-        <span className="label">Reference</span>
-        <input
-          className="input"
-          aria-label="Reference"
-          placeholder="For example, MA/INAS/2026/01"
-          value={f.ref}
-          onChange={(e) => setF({ ...f, ref: e.target.value })}
-        />
+      <label className="small">
+        Runs from
+        <input className="input" type="date" value={f.validFrom} onChange={(e) => setF({ ...f, validFrom: e.target.value })} />
       </label>
-      <label className="field">
-        <span className="label">Title</span>
-        <input
-          className="input"
-          aria-label="Title"
-          placeholder="What the document covers"
-          value={f.title}
-          onChange={(e) => setF({ ...f, title: e.target.value })}
-        />
+      <label className="small">
+        Runs to (leave empty if open-ended)
+        <input className="input" type="date" value={f.validTo ?? ''} onChange={(e) => setF({ ...f, validTo: e.target.value || null })} />
       </label>
-      <label className="field">
-        <span className="label">Signed on</span>
-        <input
-          className="input"
-          type="date"
-          aria-label="Signed on"
-          value={f.signedOn}
-          onChange={(e) => setF({ ...f, signedOn: e.target.value })}
-        />
-      </label>
-      <label className="field">
-        <span className="label">Runs from</span>
-        <input
-          className="input"
-          type="date"
-          aria-label="Runs from"
-          value={f.validFrom}
-          onChange={(e) => setF({ ...f, validFrom: e.target.value })}
-        />
-      </label>
-      <label className="field">
-        <span className="label">Runs to</span>
-        <input
-          className="input"
-          type="date"
-          aria-label="Runs to"
-          value={f.validTo ?? ''}
-          onChange={(e) => setF({ ...f, validTo: e.target.value || null })}
-        />
-        <span className="help">Leave empty if it runs until it is ended.</span>
-      </label>
-      <div className="gv-box-title">Powers the signed document gives PWVSB</div>
+      <div className="small" style={{ fontWeight: 600 }}>
+        Powers the signed document gives PWVSB
+      </div>
       {list.map((a) => (
-        <div key={a.area} className="field">
-          <span className="label">{a.label}</span>
-          <div className="gv-btns">
+        <div key={a.area} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span className="small" style={{ minWidth: 160 }}>
+            {a.label}
+          </span>
+          <Named label={`${a.label} power`}>
             <select
-              className="select"
+              className="input"
               aria-label={`${a.label} power`}
               value={a.v.scope}
               onChange={(e) => setPowers({ ...powers, [a.area]: { ...a.v, scope: e.target.value as 'none' | 'monitor' | 'act' } })}
@@ -515,7 +284,9 @@ function NewMandate({ data, onDone }: { data: GovBoard; onDone: () => void }) {
               <option value="monitor">Monitor</option>
               <option value="act">Act</option>
             </select>
-            {a.v.scope === 'act' && (
+          </Named>
+          {a.v.scope === 'act' && (
+            <Named label={`${a.label} limit`}>
               <input
                 className="input"
                 aria-label={`${a.label} limit`}
@@ -524,112 +295,76 @@ function NewMandate({ data, onDone }: { data: GovBoard; onDone: () => void }) {
                 value={a.v.limit}
                 onChange={(e) => setPowers({ ...powers, [a.area]: { ...a.v, limit: e.target.value } })}
               />
-            )}
-          </div>
+            </Named>
+          )}
         </div>
       ))}
-      {tried && missing && (
-        <p className="help" role="alert">
-          {missing}
-        </p>
-      )}
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={act.busy || !companyId}
+        onClick={() =>
+          act
+            .run(() => api.addGovMandate(companyId, input), 'Registered. The company board confirms it next.')
+            .then((x) => {
+              if (x) onDone();
+            })
+        }
+      >
+        Register
+      </button>
       <ErrorNotice error={act.error} />
-      <div className="gv-form-foot">
-        <button className="btn btn-primary" disabled={act.busy} onClick={save}>
-          {act.busy ? 'Saving...' : 'Add mandate'}
-        </button>
-        <button className="btn btn-ghost" onClick={onDone}>
-          Cancel
-        </button>
-      </div>
     </div>
   );
 }
 
-type CoverageRow = GovBoard['coverage'][number];
-const areaText = (a: CoverageRow['areas'][number] | undefined) =>
-  !a ? '' : a.status === 'act' ? `act${a.limit != null ? ` to ${rm(a.limit)}` : ''}` : a.status === 'monitor' ? 'monitor' : 'unknown';
-const COVERAGE_FILTERS: DtFilter<CoverageRow>[] = [
-  {
-    id: 'mandate',
-    label: 'Mandates',
-    value: (c) => (c.liveMandates ? 'yes' : 'no'),
-    options: [
-      { value: 'yes', label: 'Mandate in force' },
-      { value: 'no', label: 'No mandate on file' },
-    ],
-  },
-];
-
 function Coverage({ data }: { data: GovBoard }) {
-  const grants = data.coverage.filter((c) => c.unsupportedGrants.length > 0);
-  const coverageColumns: DtColumn<CoverageRow>[] = [
-    { id: 'company', label: 'Company', value: (c) => c.companyName, render: (c) => <strong>{c.companyName}</strong>, phone: 'title' },
-    {
-      id: 'mandates',
-      label: 'Mandates',
-      value: (c) => c.liveMandates,
-      sort: 'number',
-      align: 'left',
-      render: (c) => (
-        <Chip tone={c.liveMandates ? 'ok' : 'warn'}>{c.liveMandates ? `${c.liveMandates} in force` : 'No mandate on file'}</Chip>
-      ),
-    },
-    ...data.rule.areas.map((area): DtColumn<CoverageRow> => ({
-      id: `area-${area.area}`,
-      label: area.label,
-      value: (c) => areaText(c.areas.find((x) => x.area === area.area)),
-      translate: true,
-      render: (c) => {
-        const a = c.areas.find((x) => x.area === area.area);
-        if (!a) return <span className="muted">–</span>;
-        return <Chip tone={a.status === 'act' ? 'info' : a.status === 'monitor' ? 'ok' : 'warn'}>{areaText(a)}</Chip>;
-      },
-    })),
-  ];
+  const label = (a: GovArea) => data.rule.areas.find((x) => x.area === a)?.label ?? a;
   return (
-    <div className="gv-stack">
-      <Card
-        title="What PWVSB may do, by company"
-        sub="From live, confirmed and verified mandates only. Unknown means nothing verified is on file, so PWVSB only monitors."
-        flush
-      >
-        {!data.coverage.length && <Empty title="No companies." />}
-        {data.coverage.length > 0 && (
-          <DataTable
-            label="What PWVSB may do, by company"
-            stateKey="board.governance.coverage"
-            rows={data.coverage}
-            rowKey={(c) => c.companyId}
-            columns={coverageColumns}
-            filters={COVERAGE_FILTERS}
-            phoneFacts={data.rule.areas.length + 1}
-            className="gv-matrix"
-          />
-        )}
-      </Card>
-      {grants.length > 0 && (
-        <Card title="Acting access with no mandate behind it" flush>
-          <ul className="gv-list">
-            {grants.map((c) => (
-              <li key={c.companyId} className="gv-item" data-tone="warn">
-                <div className="gv-item-title">{c.companyName}</div>
-                <div className="gv-lines">
-                  Acting access with no mandate behind it: {c.unsupportedGrants.map((g) => `${g.userName} (${g.grant.basis})`).join('; ')}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-    </div>
+    <section className="panel">
+      <div className="panel-head">
+        <h3>What PWVSB may do, by company</h3>
+      </div>
+      <Help className="muted small">
+        From live, confirmed and verified mandates only. Unknown means nothing verified is on file, so PWVSB only monitors.
+      </Help>
+      <div className="list">
+        {data.coverage.map((c) => (
+          <div key={c.companyId} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <div style={{ fontWeight: 600 }}>{c.companyName}</div>
+              <Chip tone={c.liveMandates ? 'ok' : 'warn'}>{c.liveMandates ? `${c.liveMandates} in force` : 'No mandate on file'}</Chip>
+            </div>
+            <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+              {c.areas.map((a) => (
+                <Chip key={a.area} tone={a.status === 'act' ? 'info' : a.status === 'monitor' ? 'ok' : 'warn'}>
+                  {label(a.area)}:{' '}
+                  {a.status === 'act'
+                    ? `act${a.limit != null ? ` to ${rm(a.limit)}` : ''}`
+                    : a.status === 'monitor'
+                      ? 'monitor'
+                      : 'unknown'}
+                </Chip>
+              ))}
+            </div>
+            {c.unsupportedGrants.length > 0 && (
+              <div className="small">
+                Acting access with no mandate behind it: {c.unsupportedGrants.map((g) => `${g.userName} (${g.grant.basis})`).join('; ')}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 function Matrix({ data }: { data: GovBoard }) {
   return (
-    <div className="gv-stack">
-      <Card title="Controlled by the company, monitored by PWVSB" flush>
+    <>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Controlled by the company, monitored by PWVSB</h3>
+        </div>
         <div className="table-wrap" tabIndex={0}>
           <table className="table">
             <thead>
@@ -642,9 +377,7 @@ function Matrix({ data }: { data: GovBoard }) {
             <tbody>
               {data.rule.areas.map((a) => (
                 <tr key={a.area}>
-                  <td>
-                    <strong>{a.label}</strong>
-                  </td>
+                  <td>{a.label}</td>
                   <td className="small">{a.company}</td>
                   <td className="small">{a.pwvsb}</td>
                 </tr>
@@ -652,28 +385,25 @@ function Matrix({ data }: { data: GovBoard }) {
             </tbody>
           </table>
         </div>
-      </Card>
-      <Card title="Who approves what" flush>
-        <ul className="gv-list">
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Who approves what</h3>
+        </div>
+        <div className="list">
           {data.rule.matrix.map((m) => (
-            <li key={m.matter} className="gv-item">
-              <div className="gv-item-head">
-                <div className="gv-item-main">
-                  <div className="gv-item-title">{m.matter}</div>
-                  <div className="gv-lines">{m.approves}</div>
-                  <div className="gv-item-meta">{m.source}</div>
-                </div>
-                {/proposed|assumption/i.test(m.source) && (
-                  <div className="gv-item-state">
-                    <Chip tone="warn">needs your confirmation</Chip>
-                  </div>
-                )}
+            <div key={m.matter} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+              <div style={{ fontWeight: 600 }}>{m.matter}</div>
+              <div className="small">{m.approves}</div>
+              <div className="muted small">
+                {m.source}
+                {/proposed|assumption/i.test(m.source) ? ' · needs your confirmation' : ''}
               </div>
-            </li>
+            </div>
           ))}
-        </ul>
-      </Card>
-    </div>
+        </div>
+      </section>
+    </>
   );
 }
 

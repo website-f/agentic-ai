@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
@@ -6,7 +5,6 @@ import type { ProofInput } from '@prima/core';
 import { api, type VehicleUsage } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { ProofPicker } from './Proof';
-import { ImportButton } from './ImportDrawer';
 import { KeyIn } from '../KeyIn';
 import { Kpis } from '../kpis';
 import { rm } from '../money';
@@ -69,14 +67,13 @@ export function FuelUsagePanel() {
       <section className="panel">
         <div className="panel-head" style={{ flexWrap: 'wrap', gap: 6 }}>
           <h3>Fuel and usage</h3>
-          <Select className="select" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
+          <select className="select" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
             {monthsBack(thisMonth, 6).map((m) => (
               <option key={m} value={m}>
                 {m}
               </option>
             ))}
-          </Select>
-          {transport && <ImportButton kind="fuelCard" label="Import fuel cards" />}
+          </select>
         </div>
         {data.total && (
           <Kpis>
@@ -292,7 +289,7 @@ function FillLine({ f, showPlate, onDone }: { f: Fill; showPlate?: boolean; onDo
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <Named label="Outcome">
-              <Select
+              <select
                 className="input"
                 aria-label="Outcome"
                 value={outcome}
@@ -304,7 +301,7 @@ function FillLine({ f, showPlate, onDone }: { f: Fill; showPlate?: boolean; onDo
                     {l}
                   </option>
                 ))}
-              </Select>
+              </select>
             </Named>
             {outcome === 'RECOVER' && (
               <Named label="Amount to recover (RM)">
@@ -400,7 +397,7 @@ function FillForm({
           />
         </Named>
         <Named label="Paid with">
-          <Select
+          <select
             className="input"
             aria-label="Paid with"
             value={paidWith}
@@ -412,11 +409,11 @@ function FillForm({
                 {l}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         {byCard && (
           <Named label="Card">
-            <Select
+            <select
               className="input"
               aria-label="Card"
               value={card?.id ?? ''}
@@ -429,11 +426,11 @@ function FillForm({
                   {c.label}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
         )}
         <Named label="Fuel">
-          <Select
+          <select
             className="input"
             aria-label="Fuel"
             value={fuel}
@@ -445,7 +442,7 @@ function FillForm({
                 {l}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -584,7 +581,7 @@ function CardForm({ vehicleId, defaultFuel, onDone }: { vehicleId: string; defau
           </select>
         </Named>
         <Named label="Fuel the card buys">
-          <Select
+          <select
             className="input"
             aria-label="Fuel the card buys"
             value={fuel}
@@ -596,7 +593,7 @@ function CardForm({ vehicleId, defaultFuel, onDone }: { vehicleId: string; defau
                 {l}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Last 4 digits">
           <input
@@ -783,7 +780,7 @@ function FuelForm({ v, onDone }: { v: Row; onDone: () => void }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <Named label="Vehicle fuel">
-          <Select
+          <select
             className="input"
             aria-label="Vehicle fuel"
             value={fuelType}
@@ -795,7 +792,7 @@ function FuelForm({ v, onDone }: { v: Row; onDone: () => void }) {
                 {l}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Tank size (litres)">
           <input

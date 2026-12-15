@@ -7,9 +7,6 @@ import { groupOf } from './DemoAdmin';
 
 type Person = Awaited<ReturnType<NonNullable<typeof api.viewAsPeople>>>[number];
 
-/** P187: inside the Agentic Office the bar is the system developer's (view-as.ts officeViewer). */
-const inOffice = (api as { office?: boolean }).office === true;
-
 /**
  * Staging View as bar (Fauzan, 30 Nov 2026; apps/api/src/view-as.ts). On any stage, a person the owner lets hold two
  * posts sees only the My post switch (Fauzan, 12 Dec 2026; apps/api/src/posts.ts). Shown only to a Microsoft account the staging
@@ -117,9 +114,7 @@ export function StaffViewAsBar({ me }: { me: Me }) {
       <span className="small hide-sm">
         {viewing
           ? 'Read only: you see what this person sees, and nothing can be saved.'
-          : inOffice
-            ? 'For the system developer. Pick a person to see Prima as they see it, read only.'
-            : 'Staging only. Pick a person to see Prima as they see it, read only.'}
+          : 'Staging only. Pick a person to see Prima as they see it, read only.'}
       </span>
       <span className="grow" />
       {viewing && (

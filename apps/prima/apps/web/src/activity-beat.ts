@@ -2,11 +2,10 @@
  * P155 (Fitri, 1 Dec 2026: "their screen time"): while someone really uses Prima, tell the office once a minute
  * (POST /api/activity/beat {where: 'prima'}). Really uses: the page is visible and there was a key press, click, scroll
  * or touch in the last two minutes. The office counts at most one minute a minute per person, however many tabs or
- * apps send it (apps/api/agentic/usage/activity.py), for Members and organization > Sign-in and usage.
+ * apps send it (apps/api/agentic/usage/activity.py), for the office's Sign-in and usage page.
  * Only with the office (server mode, me.office); never throws and never shows anything.
  */
 import { useEffect } from 'react';
-import { officeFetch } from './api/office';
 
 const EVERY = 60_000;
 const IDLE_AFTER = 120_000;
@@ -23,7 +22,12 @@ function onInput(): void {
 function tick(): void {
   if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
   if (Date.now() - lastInput > IDLE_AFTER) return;
-  void officeFetch('POST', '/api/activity/beat', { where: 'prima' }).catch(() => undefined);
+  const csrf = /(?:^|;\s*)agentic_csrf=([^;]+)/.exec(document.cookie)?.[1] ?? '';
+  void fetch('/api/activity/beat', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-csrf-token': decodeURIComponent(csrf) },
+    body: JSON.stringify({ where: 'prima' }),
+  }).catch(() => undefined);
 }
 
 /** Start the heartbeat (once, however many times it is asked for); the returned function stops it. */

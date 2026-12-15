@@ -1,33 +1,26 @@
-import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { Named } from '../named';
-import { useEffect, useRef, useState } from 'react';
-import { CalendarCheckIcon, HandshakeIcon, LinkBreakIcon, PlusIcon, ReceiptIcon, RocketLaunchIcon } from '@phosphor-icons/react';
+import { useState, useEffect, useRef } from 'react';
 import {
   BILLING_METHOD_LABEL,
   CMS_SERVICE_KINDS,
-  MOB_OWNER_LABEL,
   MOB_WORKSTREAM_LABEL,
-  PAPER_FIELD_LABEL,
-  extractPdfText,
   type BillingMethod,
   type CmsServiceKind,
   type ContractState,
+  MOB_OWNER_LABEL,
+  PAPER_FIELD_LABEL,
+  extractPdfText,
+  type PaperField,
   type MobOwner,
   type MobWorkstream,
-  type PaperField,
   type ProofInput,
 } from '@prima/core';
 import { api, type ContractBoard, type PaperReadingResult } from '../api';
-import { Card, Empty, Facts, PageHead, Search, Stat, Stats, Steps, Toolbar } from '../kit';
-import { SopHelp } from '../sop/SopHelp';
-import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
-import { useApp } from '../App';
-import { RecordButton } from './RecordForm';
-import { ImportButton } from './ImportDrawer';
+import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { DocList, ProofPicker } from './Proof';
 import { InstructionsSection } from './ClientQuality';
-import '../styles/biz.css';
-import { FromLibraryPanel } from './office/library/FromLibraryPanel';
+import { Kpis } from '../kpis';
 import { rm } from '../money';
 
 /**
@@ -48,14 +41,6 @@ const STATE: Record<ContractState, [Tone, string]> = {
   suspended: ['warn', 'Suspended'],
   terminated: ['neutral', 'Ended'],
 };
-const FILTERS = [
-  ['attention', 'Needs attention'],
-  ['mobilising', 'Mobilising'],
-  ['live', 'Live'],
-  ['all', 'All'],
-] as const;
-type Filter = (typeof FILTERS)[number][0];
-const pct = (done: number, total: number) => (total ? Math.round((done / total) * 100) : 0);
 const todayMyt = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
 const WS = Object.keys(MOB_WORKSTREAM_LABEL) as MobWorkstream[];
 const AUTO_LABEL = { roster: 'Roster', guard_clearance: 'Guard clearance', client_contacts: 'Client contacts' } as const;
@@ -64,10 +49,10 @@ export const OPEN_CONTRACT_KEY = 'prima.openContract';
 
 export function ContractsView() {
   const { data, error } = useLoad(() => api.contracts(), []);
-  const [filter, setFilter] = useState<Filter>('attention');
-  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'attention' | 'mobilising' | 'live' | 'all'>('attention');
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [q, setQ] = useState('');
   useEffect(() => {
     try {
       const id = sessionStorage.getItem(OPEN_CONTRACT_KEY);
@@ -80,22 +65,12 @@ export function ContractsView() {
       /* private window: nothing to open */
     }
   }, []);
-  if (error)
-    return (
-      <div className="page">
-        <ErrorNotice error={error} />
-      </div>
-    );
-  if (!data)
-    return (
-      <div className="page">
-        <Loading what="contracts" />
-      </div>
-    );
-  const needle = q.trim().toLowerCase();
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="contracts" />;
+  const term = q.trim().toLowerCase();
   const rows = data.rows.filter(
     (r) =>
-      (!needle || [r.contract.clientName, r.contract.ref, r.companyName].some((v) => v.toLowerCase().includes(needle))) &&
+      (!term || r.contract.clientName.toLowerCase().includes(term) || r.contract.ref.toLowerCase().includes(term)) &&
       (filter === 'attention'
         ? r.tone === 'crit' || r.tone === 'warn' || r.lastInvoice?.mismatch
         : filter === 'mobilising'
@@ -109,212 +84,134 @@ export function ContractsView() {
   const mismatch = data.rows.filter((r) => r.lastInvoice?.mismatch || (r.lastInvoice && r.lastInvoice.invoiced == null));
   const live = data.rows.filter((r) => r.contract.state === 'active');
   const loose = data.rows.filter((r) => !r.client && r.contract.state !== 'terminated');
-  const reviewsDue = data.rows.reduce((n, r) => n + r.reviewsDue.length, 0);
   const row = data.rows.find((r) => r.contract.id === open) ?? null;
   const multi = new Set(data.rows.map((r) => r.contract.companyId)).size > 1;
   return (
     <div className="page">
       {adding && <NewContractForm options={data.canAdd} onDone={() => setAdding(false)} />}
-      <PageHead
-        title="Contracts"
-        sub="Each site is mobilised against 12 workstreams (the 12th is CMS activation) and goes live only with the Site Ready-to-Operate Certificate. Reviews follow at day 1, 7, 14 and 30. The billing method changes only by a signed variation."
-        actions={
-          <>
-            <SopHelp id="sales-contract-golive" />
-            {data.canAdd.length > 0 && (
-              <>
-                <ImportButton kind="contract" choices={data.canAdd.map((c): [string, string] => [c.companyId, c.companyName])} />
-                <button className="btn btn-primary" onClick={() => setAdding(true)}>
-                  <PlusIcon size={16} weight="bold" aria-hidden="true" />
-                  New contract
-                </button>
-              </>
-            )}
-          </>
-        }
-      />
-      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
-      <FromLibraryPanel topic="contracts" />
-      <Stats>
-        <Stat
-          label="Live contracts"
-          value={live.length}
-          note={`${rm(live.reduce((n, r) => n + r.billing.total, 0))} a month`}
-          icon={<HandshakeIcon size={16} />}
-          tone="info"
-          onClick={() => setFilter('live')}
-        />
-        <Stat
+      <div className="page-head">
+        <div>
+          <h1>Contracts</h1>
+          <Help className="muted">
+            Each site is mobilised against 12 workstreams (the 12th is CMS activation) and goes live only with the Site Ready-to-Operate
+            Certificate. Reviews follow at day 1, 7, 14 and 30. The billing method changes only by a signed variation.
+          </Help>
+        </div>
+        {data.canAdd.length > 0 && (
+          <button className="btn btn-primary" onClick={() => setAdding(true)}>
+            New contract
+          </button>
+        )}
+      </div>
+      <Kpis>
+        <Kpi label="Live contracts" value={live.length} note={`${rm(live.reduce((n, r) => n + r.billing.total, 0))} a month`} />
+        <Kpi
           label="Sites being mobilised"
           value={mobilising.length + expanding.length}
           tone={mobilising.some((r) => r.tone === 'crit') ? 'crit' : mobilising.length || expanding.length ? 'warn' : 'ok'}
           note={`${mobilising.filter((r) => r.daysToStart <= data.rule.startWarnDays).length} start within ${data.rule.startWarnDays} days${expanding.length ? ` · ${expanding.length} expansion${expanding.length === 1 ? '' : 's'}` : ''}`}
-          icon={<RocketLaunchIcon size={16} />}
-          onClick={() => setFilter('mobilising')}
         />
-        <Stat
+        <Kpi
           label="Reviews due"
-          value={reviewsDue}
-          tone={reviewsDue ? 'warn' : 'ok'}
-          icon={<CalendarCheckIcon size={16} />}
-          onClick={() => setFilter('attention')}
+          value={data.rows.reduce((n, r) => n + r.reviewsDue.length, 0)}
+          tone={data.rows.some((r) => r.reviewsDue.length) ? 'warn' : 'ok'}
         />
-        <Stat
+        <Kpi
           label="Last month's invoice off or missing"
           value={mismatch.length}
           tone={mismatch.length ? 'warn' : 'ok'}
           note="Against the contract's billing"
-          icon={<ReceiptIcon size={16} />}
         />
-        <Stat
-          label="Not tied to a client"
-          value={loose.length}
-          tone={loose.length ? 'warn' : 'ok'}
-          note="Tie it to the client in Clients"
-          icon={<LinkBreakIcon size={16} />}
-        />
-      </Stats>
+        <Kpi label="Not tied to a client" value={loose.length} tone={loose.length ? 'warn' : 'ok'} note="Tie it to the client in Clients" />
+      </Kpis>
       {data.noContract.length > 0 && (
-        <Card
-          title={`Wins with no contract after ${data.chaseDays} days`}
-          sub="Each won tender or accepted quotation becomes a contract. Start it with New contract and choose the win, so its price is carried over."
-          flush
-        >
-          <ul className="bz-rows">
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Wins with no contract after {data.chaseDays} days</h3>
+          </div>
+          <Help className="muted small">
+            Each won tender or accepted quotation becomes a contract. Start it with New contract and choose the win, so its price is carried
+            over.
+          </Help>
+          <div className="list">
             {data.noContract.slice(0, 30).map((w) => (
-              <li key={`${w.kind}-${w.id}`} className="bz-row">
-                <span className="bz-row-main">
-                  <span className="bz-row-title">{w.title}</span>
-                  <span className="bz-row-meta">
+              <div key={`${w.kind}-${w.id}`} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{w.title}</div>
+                  <div className="muted small">
                     {multi ? `${w.companyName} · ` : ''}
                     {w.kind === 'tender' ? 'Tender' : 'Quotation'} {w.ref} · won {dateLabel(w.wonOn)}
                     {w.monthly ? ` · ${rm(w.monthly)} a month` : ''}
-                  </span>
-                </span>
+                  </div>
+                </div>
                 <Chip tone={w.days > data.chaseDays * 2 ? 'crit' : 'warn'}>{w.days} days</Chip>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
-
-      <Toolbar
-        end={
-          <div className="tabbar" role="tablist" aria-label="Contracts">
-            {FILTERS.map(([k, l]) => (
-              <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>
-                {l}
-              </button>
+              </div>
             ))}
           </div>
-        }
-      >
-        <Search value={q} onChange={setQ} placeholder="Search client, reference or company" label="Search contracts" />
-      </Toolbar>
-
-      <Card title={FILTERS.find(([k]) => k === filter)?.[1]} sub={`${rows.length} contract${rows.length === 1 ? '' : 's'}`} flush>
-        {rows.length === 0 ? (
-          <Empty
-            title="Nothing here."
-            action={
-              !needle &&
-              data.canAdd.length > 0 && (
-                <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-                  New contract
-                </button>
-              )
-            }
-          >
-            {needle
-              ? 'No contract matches the search.'
-              : data.canAdd.length === 0 && filter === 'all'
-                ? 'The company manager records each signed contract here; the company office and Operations then work through its mobilisation items.'
-                : filter !== 'all'
-                  ? 'Nothing in this view. Choose All to see every contract, or record a signed contract to start its mobilisation.'
-                  : 'Record a signed contract or letter of award to start its site mobilisation.'}
-          </Empty>
-        ) : (
-          <>
-            <div className="bz-ct-headrow" aria-hidden="true">
-              <span>Client</span>
-              <span>Value</span>
-              <span>Term</span>
-              <span>State</span>
-            </div>
-            <ul className="bz-rows">
-              {rows.slice(0, 120).map((r) => (
-                <li key={r.contract.id}>
-                  <ContractLine r={r} multi={multi} onOpen={() => setOpen(r.contract.id)} />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-        {rows.length > 120 && <p className="bz-note bz-ct-more">and {rows.length - 120} more</p>}
-      </Card>
+        </section>
+      )}
+      <div className="tabbar" role="tablist" aria-label="Contracts">
+        {(
+          [
+            ['attention', 'Needs attention'],
+            ['mobilising', 'Mobilising'],
+            ['live', 'Live'],
+            ['all', 'All'],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>
+            {l}
+          </button>
+        ))}
+      </div>
+      <input
+        className="input"
+        aria-label="Find a contract"
+        placeholder="Find by client or reference"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        style={{ marginBottom: 8 }}
+      />
+      <section className="panel">
+        <div className="list">
+          {rows.length === 0 && <div className="empty">Nothing here.</div>}
+          {rows.slice(0, 120).map((r) => {
+            const openRound = r.rounds.find((x) => !x.certified);
+            return (
+              <button
+                key={r.contract.id}
+                className="list-item"
+                style={{ width: '100%', textAlign: 'left', flexWrap: 'wrap', gap: 6 }}
+                onClick={() => setOpen(r.contract.id)}
+              >
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{r.contract.clientName}</div>
+                  <div className="muted small">
+                    {multi ? `${r.companyName} · ` : ''}
+                    {r.contract.ref} · {BILLING_METHOD_LABEL[r.current.billingMethod]} · {rm(r.billing.total)} a month
+                    {['awarded', 'mobilising'].includes(r.contract.state)
+                      ? ` · ${r.progress.done} of ${r.progress.total} items done, starts ${dateLabel(r.contract.startOn)}`
+                      : ''}
+                    {openRound
+                      ? ` · expansion ${openRound.round - 1}: ${openRound.progress.done} of ${openRound.progress.total} done, starts ${dateLabel(openRound.startOn)}`
+                      : ''}
+                    {r.reviewsDue.length ? ` · day ${r.reviewsDue.map((x) => x.day).join(', ')} review due` : ''}
+                    {r.lastInvoice?.mismatch
+                      ? ` · ${r.lastInvoice.period} invoice ${rm(r.lastInvoice.invoiced ?? 0)} against ${rm(r.lastInvoice.expected)}`
+                      : ''}
+                    {!r.client ? ' · not tied to a client' : ''}
+                    {r.priceWaiting ? ' · below the approved price, waits for the COO' : ''}
+                  </div>
+                </div>
+                <Chip tone={r.tone === 'crit' ? 'crit' : STATE[r.contract.state][0]}>{STATE[r.contract.state][1]}</Chip>
+              </button>
+            );
+          })}
+          {rows.length > 120 && <div className="muted small">and {rows.length - 120} more</div>}
+        </div>
+      </section>
       {row && <ContractDrawer row={row} options={data.canAdd} onClose={() => setOpen(null)} />}
     </div>
-  );
-}
-
-function ContractLine({ r, multi, onOpen }: { r: Row; multi: boolean; onOpen: () => void }) {
-  const c = r.contract;
-  const mob = ['awarded', 'mobilising'].includes(c.state);
-  const openRound = r.rounds.find((x) => !x.certified);
-  return (
-    <button className="bz-row bz-ct-row" data-tone={r.tone === 'crit' || r.tone === 'warn' ? r.tone : undefined} onClick={onOpen}>
-      <span className="bz-row-main">
-        <span className="bz-row-title">{c.clientName}</span>
-        <span className="bz-row-meta">
-          {multi ? `${r.companyName} · ` : ''}
-          <span className="mono">{c.ref}</span> · {BILLING_METHOD_LABEL[r.current.billingMethod]}
-        </span>
-        {mob && (
-          <span className="bz-ct-prog">
-            <span className="bz-meter" data-tone={r.tone === 'crit' ? 'crit' : undefined}>
-              <span style={{ width: `${pct(r.progress.done, r.progress.total)}%` }} />
-            </span>
-            <span className="bz-sub">
-              {r.progress.done} of {r.progress.total} items done, starts {dateLabel(c.startOn)}
-            </span>
-          </span>
-        )}
-        {openRound && (
-          <span className="bz-ct-prog">
-            <span className="bz-meter">
-              <span style={{ width: `${pct(openRound.progress.done, openRound.progress.total)}%` }} />
-            </span>
-            <span className="bz-sub">
-              Expansion {openRound.round - 1}: {openRound.progress.done} of {openRound.progress.total} done, starts{' '}
-              {dateLabel(openRound.startOn)}
-            </span>
-          </span>
-        )}
-        {(r.reviewsDue.length > 0 || r.lastInvoice?.mismatch || !r.client || r.priceWaiting) && (
-          <span className="bz-chips">
-            {r.reviewsDue.length > 0 && <Chip tone="warn">Day {r.reviewsDue.map((x) => x.day).join(', ')} review due</Chip>}
-            {r.lastInvoice?.mismatch && (
-              <Chip tone="warn">
-                {r.lastInvoice.period} invoice {rm(r.lastInvoice.invoiced ?? 0)} against {rm(r.lastInvoice.expected)}
-              </Chip>
-            )}
-            {!r.client && <Chip tone="warn">Not tied to a client</Chip>}
-            {r.priceWaiting && <Chip tone="crit">Below the approved price, waits for the COO</Chip>}
-          </span>
-        )}
-      </span>
-      <span className="bz-ct-value">
-        <span className="bz-amt">{rm(r.billing.total)}</span>
-        <span className="bz-sub">a month</span>
-      </span>
-      <span className="bz-ct-term">
-        <span>Ends {dateLabel(c.endOn)}</span>
-        <span className="bz-sub">From {dateLabel(c.startOn)}</span>
-      </span>
-      <span className="bz-ct-state">
-        <Chip tone={r.tone === 'crit' ? 'crit' : STATE[c.state][0]}>{STATE[c.state][1]}</Chip>
-      </span>
-    </button>
   );
 }
 
@@ -331,14 +228,12 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
   const opt = options.find((o) => o.companyId === c.companyId) ?? null;
   const rounds = [1, ...r.rounds.map((x) => x.round)];
   const shown = c.mobilisation.filter((i) => (i.round ?? 1) === round);
-  const shownDone = shown.filter((i) => i.status === 'done').length;
   const roundInfo = r.rounds.find((x) => x.round === round) ?? null;
   const roundOpen = round === 1 ? ['awarded', 'mobilising'].includes(c.state) : !!roundInfo && !roundInfo.certified;
   const toggle = (p: typeof panel) => setPanel(panel === p ? null : p);
-  const paperName = c.paper ? (c.paper.kind === 'loa' ? 'Letter of award' : 'Signed contract') : 'Paper';
   return (
     <Drawer title={c.clientName} sub={`${r.companyName} · ${c.ref} · ${dateLabel(c.startOn)} to ${dateLabel(c.endOn)}`} onClose={onClose}>
-      <div className="bz-chips">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
         <Chip tone={STATE[c.state][0]}>{STATE[c.state][1]}</Chip>
         {c.paper && <Chip tone="neutral">{c.paper.kind === 'loa' ? 'Letter of award' : 'Signed contract'}</Chip>}
         {c.rtoCert && <Chip tone="ok">Ready-to-Operate signed {dateLabel(c.rtoCert.at.slice(0, 10))}</Chip>}
@@ -356,22 +251,12 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
         {r.priceWaiting && <Chip tone="crit">Below the approved price: waits for the COO</Chip>}
         {c.source?.coo && <Chip tone="ok">Price confirmed by the COO</Chip>}
       </div>
-      <div className="bz-facts">
-        <Facts
-          items={[
-            ['Value this month', <span className="bz-amt">{rm(r.billing.total)}</span>],
-            ['Billing method', BILLING_METHOD_LABEL[r.current.billingMethod]],
-            ['Starts', dateLabel(c.startOn)],
-            ['Ends', dateLabel(c.endOn)],
-            ['Mobilisation', `${r.progress.done} of ${r.progress.total} done`],
-            ['Company', r.companyName],
-          ]}
-        />
-      </div>
       <ErrorNotice error={act.error} />
       {c.source?.belowQuote && (
-        <section className="bz-sec">
-          <h3>Price against the approved {c.source.kind}</h3>
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Price against the approved {c.source.kind}</h3>
+          </div>
           <div className="small">
             {c.source.ref} approved {rm(c.source.quoted ?? 0)} a month; the contract bills {rm(c.source.contracted)}. Company manager:{' '}
             {c.source.reason}
@@ -409,207 +294,182 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
         </section>
       )}
       {manager && c.state !== 'terminated' && (
-        <section className="bz-sec">
-          <h3>Company manager</h3>
-          <div className="bz-act">
-            <label className="field">
-              <span className="label">Note</span>
-              <input
-                className="input"
-                aria-label="Note"
-                placeholder="Note (needed to suspend or end)"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-            <div className="bz-actions">
-              {c.state === 'awarded' && (
-                <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => step('mobilise', 'Mobilisation started.')}>
-                  Start mobilising
-                </button>
-              )}
-              {c.state === 'mobilising' && (
-                <button
-                  className="btn btn-primary btn-sm"
-                  disabled={act.busy || !r.canCertify}
-                  onClick={() => step('certify', 'Site Ready-to-Operate Certificate signed.')}
-                >
-                  Sign Ready-to-Operate
-                </button>
-              )}
-              {c.state === 'ready' && (
-                <button
-                  className="btn btn-primary btn-sm"
-                  disabled={act.busy || today < c.startOn}
-                  onClick={() => step('activate', 'Contract is live.')}
-                >
-                  Go live
-                </button>
-              )}
-              {c.state === 'active' && (
-                <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('suspend', 'Suspended.')}>
-                  Suspend
-                </button>
-              )}
-              {c.state === 'suspended' && (
-                <button className="btn btn-sm" disabled={act.busy} onClick={() => step('resume', 'Resumed.')}>
-                  Resume
-                </button>
-              )}
-              <button data-step="final" className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('terminate', 'Contract ended.')}>
-                End contract
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Company manager</h3>
+          </div>
+          <Named label="Note">
+            <input
+              className="input"
+              aria-label="Note"
+              placeholder="Note (needed to suspend or end)"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+          </Named>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+            {c.state === 'awarded' && (
+              <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={() => step('mobilise', 'Mobilisation started.')}>
+                Start mobilising
               </button>
-              <button className="btn btn-sm" aria-expanded={panel === 'variation'} onClick={() => toggle('variation')}>
-                Record a variation
+            )}
+            {c.state === 'mobilising' && (
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={act.busy || !r.canCertify}
+                onClick={() => step('certify', 'Site Ready-to-Operate Certificate signed.')}
+              >
+                Sign Ready-to-Operate
               </button>
-              <button className="btn btn-sm" aria-expanded={panel === 'renew'} onClick={() => toggle('renew')}>
-                Record a renewal
+            )}
+            {c.state === 'ready' && (
+              <button
+                className="btn btn-primary btn-sm"
+                disabled={act.busy || today < c.startOn}
+                onClick={() => step('activate', 'Contract is live.')}
+              >
+                Go live
               </button>
-              {!r.client && opt && (
-                <button className="btn btn-sm" aria-expanded={panel === 'client'} onClick={() => toggle('client')}>
-                  Tie to a client
-                </button>
-              )}
-            </div>
-            {c.state === 'mobilising' && !r.canCertify && (
-              <p className="bz-note">
-                Sign only when every critical item is done and every other item due by the start is done or its risk accepted.
-              </p>
+            )}
+            {c.state === 'active' && (
+              <button className="btn btn-sm" disabled={act.busy || !note.trim()} onClick={() => step('suspend', 'Suspended.')}>
+                Suspend
+              </button>
+            )}
+            {c.state === 'suspended' && (
+              <button className="btn btn-sm" disabled={act.busy} onClick={() => step('resume', 'Resumed.')}>
+                Resume
+              </button>
+            )}
+            <button
+              data-step="final"
+              className="btn btn-sm"
+              disabled={act.busy || !note.trim()}
+              onClick={() => step('terminate', 'Contract ended.')}
+            >
+              End contract
+            </button>
+            <button className="btn btn-sm" onClick={() => toggle('variation')}>
+              Record a variation
+            </button>
+            <button className="btn btn-sm" onClick={() => toggle('renew')}>
+              Record a renewal
+            </button>
+            {!r.client && opt && (
+              <button className="btn btn-sm" onClick={() => toggle('client')}>
+                Tie to a client
+              </button>
             )}
           </div>
+          {c.state === 'mobilising' && !r.canCertify && (
+            <p className="muted small">
+              Sign only when every critical item is done and every other item due by the start is done or its risk accepted.
+            </p>
+          )}
           {panel === 'variation' && <VariationForm row={r} option={opt} onDone={() => setPanel(null)} />}
           {panel === 'renew' && <RenewForm row={r} onDone={() => setPanel(null)} />}
           {panel === 'client' && opt && <TieClientForm row={r} option={opt} onDone={() => setPanel(null)} />}
         </section>
       )}
-
-      <section className="bz-sec">
-        <h3>Terms</h3>
-        <ul className="bz-ct-lines">
-          <li>
-            <span>{paperName}</span>
-            <span>
-              <span className="mono">{c.ref}</span>
-              {c.paper?.poRef ? ` · client PO ${c.paper.poRef}` : ''}
-            </span>
-          </li>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Terms</h3>
+        </div>
+        <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div>
+            {c.paper ? (c.paper.kind === 'loa' ? 'Letter of award' : 'Signed contract') : 'Paper'} {c.ref}
+            {c.paper?.poRef ? ` · client PO ${c.paper.poRef}` : ''}
+          </div>
           {c.terms ? (
-            <>
-              <li>
-                <span>Payment and notice</span>
-                <span>
-                  within {c.terms.paymentDays} days · notice {c.terms.noticeDays} days
-                </span>
-              </li>
-              <li>
-                <span>Bond</span>
-                <span>
-                  {c.terms.bond ? `${rm(c.terms.bond.amount)} (${c.terms.bond.ref}) until ${dateLabel(c.terms.bond.expiresOn)}` : 'No bond'}
-                </span>
-              </li>
-            </>
+            <div>
+              Payment within {c.terms.paymentDays} days · notice {c.terms.noticeDays} days
+              {c.terms.bond
+                ? ` · bond ${rm(c.terms.bond.amount)} (${c.terms.bond.ref}) until ${dateLabel(c.terms.bond.expiresOn)}`
+                : ' · no bond'}
+            </div>
           ) : (
-            <li>
-              <span>Payment and notice</span>
-              <span className="bz-sub">Not recorded</span>
-            </li>
+            <div className="muted">Payment and notice terms not recorded.</div>
           )}
-          <li>
-            <span>Client in Clients</span>
-            <span>{r.client ? `${r.client.name}, contract ends ${dateLabel(r.client.contractEndsOn)}` : 'Not tied yet'}</span>
-          </li>
-          {r.sites.length > 0 && (
-            <li>
-              <span>Sites</span>
-              <span>{r.sites.map((s) => s.name).join(', ')}</span>
-            </li>
-          )}
-        </ul>
+          <div>
+            Client in Clients: {r.client ? `${r.client.name}, contract ends ${dateLabel(r.client.contractEndsOn)}` : 'not tied yet'}
+          </div>
+          {r.sites.length > 0 && <div>Sites: {r.sites.map((s) => s.name).join(', ')}</div>}
+        </div>
       </section>
-
-      <section className="bz-sec">
-        <div className="bz-sec-head">
+      <section className="panel">
+        <div className="panel-head">
           <h3>Billing</h3>
-          <span className="bz-sub">
+          <span className="muted small">
             v{r.current.version} from {dateLabel(r.current.effectiveFrom)} · {BILLING_METHOD_LABEL[r.current.billingMethod]}
           </span>
         </div>
-        <ul className="bz-ct-lines">
+        <div className="list">
           {r.billing.lines.map((l, k) => (
-            <li key={`${l.label}-${k}`}>
+            <div key={`${l.label}-${k}`} className="list-item">
               <span>
                 {l.label}
-                {l.hours ? <span className="bz-sub"> · {l.hours.toLocaleString('en-MY')} hours</span> : null}
+                {l.hours ? <span className="muted small"> · {l.hours.toLocaleString('en-MY')} hours</span> : null}
               </span>
-              <span className="bz-amt">{rm(l.amount)}</span>
-            </li>
+              <span>{rm(l.amount)}</span>
+            </div>
           ))}
-          <li className="bz-ct-total">
+          <div className="list-item" style={{ fontWeight: 700 }}>
             <span>This month ({r.billing.days} days)</span>
-            <span className="bz-amt">{rm(r.billing.total)}</span>
-          </li>
+            <span>{rm(r.billing.total)}</span>
+          </div>
           {r.lastInvoice && (
-            <li>
+            <div className="list-item">
               <span>{r.lastInvoice.period} invoice</span>
               <Chip tone={r.lastInvoice.invoiced == null ? 'unknown' : r.lastInvoice.mismatch ? 'warn' : 'ok'}>
                 {r.lastInvoice.invoiced == null ? 'Not recorded' : `${rm(r.lastInvoice.invoiced)} against ${rm(r.lastInvoice.expected)}`}
               </Chip>
-            </li>
+            </div>
           )}
-        </ul>
-        <p className="bz-note">
+        </div>
+        <Help className="muted small">
           SLA: replace an absent guard within {r.current.sla.replaceAbsentMinutes} minutes, incident report within{' '}
           {r.current.sla.incidentReportHours} hours, monthly report by the {r.current.sla.monthlyReportByDay}th. {r.current.penalties}
-        </p>
+        </Help>
         {c.versions.length > 1 && (
-          <ul className="bz-ct-tl">
+          <div className="list">
             {c.versions.map((v) => (
-              <li key={v.version}>
-                <strong>
-                  v{v.version} from {dateLabel(v.effectiveFrom)}
-                </strong>
-                <span className="bz-row-meta">
-                  {BILLING_METHOD_LABEL[v.billingMethod]}, {v.signedRef}, {v.reason}
-                </span>
-              </li>
+              <div key={v.version} className="muted small">
+                v{v.version} from {dateLabel(v.effectiveFrom)}: {BILLING_METHOD_LABEL[v.billingMethod]}, {v.signedRef}, {v.reason}
+              </div>
             ))}
-          </ul>
+          </div>
         )}
       </section>
-
       {r.checks && (
-        <section className="bz-sec">
-          <div className="bz-sec-head">
+        <section className="panel">
+          <div className="panel-head">
             <h3>Checked by the system</h3>
-            <span className="bz-sub">{r.checks.round === 1 ? 'First mobilisation' : `Expansion ${r.checks.round - 1}`}</span>
+            <span className="muted small">{r.checks.round === 1 ? 'First mobilisation' : `Expansion ${r.checks.round - 1}`}</span>
           </div>
-          <ul className="bz-ct-items">
+          <div className="list">
             {(['roster', 'guard_clearance', 'client_contacts'] as const).map((k) => (
-              <li key={k} className="bz-ct-item" data-state={r.checks![k].ok ? 'done' : undefined}>
-                <div className="bz-ct-item-top">
-                  <div className="bz-row-main">
-                    <span className="bz-ct-item-label">{AUTO_LABEL[k]}</span>
-                    <span className="bz-row-meta">{r.checks![k].detail}</span>
-                    {k === 'guard_clearance' &&
-                      r.checks!.guard_clearance.blocked.slice(0, 10).map((b) => (
-                        <span key={b.name} className="bz-row-meta">
-                          {b.name}: {b.reasons.join(' ')}
-                        </span>
-                      ))}
-                  </div>
+              <div key={k} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+                <div className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
+                  <span>{AUTO_LABEL[k]}</span>
                   <Chip tone={r.checks![k].ok ? 'ok' : 'warn'}>{r.checks![k].ok ? 'Passes' : 'Not yet'}</Chip>
                 </div>
-              </li>
+                <div className="muted small">{r.checks![k].detail}</div>
+                {k === 'guard_clearance' &&
+                  r.checks!.guard_clearance.blocked.slice(0, 10).map((b) => (
+                    <div key={b.name} className="small">
+                      {b.name}: {b.reasons.join(' ')}
+                    </div>
+                  ))}
+              </div>
             ))}
-          </ul>
+          </div>
         </section>
       )}
-
-      <section className="bz-sec">
-        <div className="bz-sec-head">
+      <section className="panel">
+        <div className="panel-head">
           <h3>Mobilisation</h3>
-          <span className="bz-sub">
-            {shownDone} of {shown.length} done
+          <span className="muted small">
+            {shown.filter((i) => i.status === 'done').length} of {shown.length} done
           </span>
         </div>
         {rounds.length > 1 && (
@@ -621,19 +481,14 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
             ))}
           </div>
         )}
-        <span className="bz-meter">
-          <span style={{ width: `${pct(shownDone, shown.length)}%` }} />
-        </span>
         {roundInfo && (
-          <div className="bz-act">
-            <p className="bz-note">
-              {roundInfo.reason} ({roundInfo.signedRef}) · starts {dateLabel(roundInfo.startOn)}
-              {roundInfo.certified
-                ? ` · certified ready by ${roundInfo.certified.by}, ${dateLabel(roundInfo.certified.at.slice(0, 10))}`
-                : ''}
-            </p>
+          <div className="small" style={{ marginBottom: 6 }}>
+            {roundInfo.reason} ({roundInfo.signedRef}) · starts {dateLabel(roundInfo.startOn)}
+            {roundInfo.certified
+              ? ` · certified ready by ${roundInfo.certified.by}, ${dateLabel(roundInfo.certified.at.slice(0, 10))}`
+              : ''}
             {manager && !roundInfo.certified && (
-              <div className="bz-actions">
+              <div style={{ marginTop: 6 }}>
                 <button
                   className="btn btn-primary btn-sm"
                   disabled={act.busy || !roundInfo.canCertify}
@@ -646,26 +501,24 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
           </div>
         )}
         {WS.filter((w) => shown.some((i) => i.workstream === w)).map((w) => (
-          <div key={w}>
-            <span className="label">
+          <div key={w} style={{ marginBottom: 8 }}>
+            <div className="small" style={{ fontWeight: 600, margin: '6px 0 2px' }}>
               {w} {MOB_WORKSTREAM_LABEL[w]}
-            </span>
-            <ul className="bz-ct-items">
+            </div>
+            <div className="list">
               {shown
                 .filter((i) => i.workstream === w)
                 .map((i) => (
                   <MobLine key={i.id} row={r} item={i} works={works && roundOpen && c.state !== 'terminated'} manager={manager} />
                 ))}
-            </ul>
+            </div>
           </div>
         ))}
         {manager && roundOpen && (
           <>
-            <div className="bz-actions">
-              <button className="btn btn-ghost btn-sm" aria-expanded={panel === 'item'} onClick={() => toggle('item')}>
-                Add an item for this site
-              </button>
-            </div>
+            <button className="btn btn-ghost btn-sm" onClick={() => toggle('item')}>
+              Add an item for this site
+            </button>
             {panel === 'item' && <AddItemForm contractId={c.id} round={round} onDone={() => setPanel(null)} />}
           </>
         )}
@@ -674,16 +527,11 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
         <CmsServicePanel row={r} manager={manager && c.state !== 'terminated'} />
       )}
       {['active', 'suspended'].includes(c.state) && (
-        <section className="bz-sec">
-          <h3>Reviews after go-live</h3>
-          <Steps
-            steps={c.reviews.map((rv) => ({
-              label: `Day ${rv.day}`,
-              state: rv.doneAt ? 'done' : rv.dueOn <= today ? 'now' : 'todo',
-              note: rv.doneAt ? `Done ${dateLabel(rv.doneAt.slice(0, 10))}` : `Due ${dateLabel(rv.dueOn)}`,
-            }))}
-          />
-          <ul className="bz-ct-items">
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Reviews after go-live</h3>
+          </div>
+          <div className="list">
             {c.reviews.map((rv) => (
               <ReviewLine
                 key={rv.day}
@@ -692,38 +540,35 @@ function ContractDrawer({ row: r, options, onClose }: { row: Row; options: AddOp
                 canDo={works && c.state === 'active' && !rv.doneAt && rv.dueOn <= today}
               />
             ))}
-          </ul>
+          </div>
         </section>
       )}
       {/* Operations outside its own area watches the contract but does not open its papers. */}
       {!(r.opsOnly && r.role === 'view') && <ProofSection id={c.id} />}
       <InstructionsSection siteIds={[...new Set([...c.siteIds, ...r.rounds.flatMap((x) => x.siteIds)])]} />
-      <section className="bz-sec">
-        <h3>History</h3>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>History</h3>
+        </div>
         {c.rosterCleared && (
-          <p className="bz-note">
+          <div className="small" style={{ marginBottom: 6 }}>
             When it ended, {c.rosterCleared.count} published shift{c.rosterCleared.count === 1 ? '' : 's'} after {c.rosterCleared.after}
             {c.rosterCleared.dates ? ` (${c.rosterCleared.dates.from} to ${c.rosterCleared.dates.to})` : ''} came off the roster (back to
             draft). Operations moves those guards to other posts.
             {c.rosterCleared.kept
               ? ` ${c.rosterCleared.kept} shift${c.rosterCleared.kept === 1 ? '' : 's'} on dates another contract covers stayed published.`
               : ''}
-          </p>
+          </div>
         )}
-        <ul className="bz-ct-tl">
+        <div className="list">
           {c.history.map((h, k) => (
-            <li key={`${h.at}-${k}`}>
-              <span className="bz-ct-tl-top">
-                <strong>{h.from && h.from !== h.to ? `${STATE[h.from][1]} to ${STATE[h.to][1]}` : h.from ? 'Note' : STATE[h.to][1]}</strong>
-                <time className="bz-sub">{dateTimeLabel(h.at)}</time>
-              </span>
-              <span className="bz-row-meta">
-                {h.by}
-                {h.note ? `, ${h.note}` : ''}
-              </span>
-            </li>
+            <div key={`${h.at}-${k}`} className="muted small">
+              {dateTimeLabel(h.at)} · {h.by}:{' '}
+              {h.from && h.from !== h.to ? `${STATE[h.from][1]} to ${STATE[h.to][1]}` : h.from ? '' : STATE[h.to][1]}
+              {h.note ? `${h.from && h.from === h.to ? '' : ', '}${h.note}` : ''}
+            </div>
           ))}
-        </ul>
+        </div>
       </section>
     </Drawer>
   );
@@ -760,10 +605,10 @@ function ConfirmPrice({ id }: { id: string }) {
 function ProofSection({ id }: { id: string }) {
   const [show, setShow] = useState(false);
   return (
-    <section className="bz-sec">
-      <div className="bz-sec-head">
+    <section className="panel">
+      <div className="panel-head">
         <h3>Papers and proof</h3>
-        <button className="btn btn-ghost btn-sm" aria-expanded={show} onClick={() => setShow(!show)}>
+        <button className="btn btn-ghost btn-sm" onClick={() => setShow(!show)}>
           {show ? 'Hide' : 'Show'}
         </button>
       </div>
@@ -776,21 +621,15 @@ function ProofList({ id }: { id: string }) {
   const { data, error } = useLoad(() => api.contractProof(id), [id]);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="papers" />;
-  if (!data.docs.length && !data.photos.length) return <p className="bz-note">No papers yet.</p>;
+  if (!data.docs.length && !data.photos.length) return <div className="empty">No papers yet.</div>;
   return (
     <>
       <DocList docs={data.docs} />
-      {data.photos.length > 0 && (
-        <ul className="bz-ct-tl">
-          {data.photos.map((p) => (
-            <li key={p.id}>
-              <span className="bz-row-meta">
-                Photo {p.caption ? `"${p.caption}" ` : ''}· {p.takenBy} · {dateTimeLabel(p.receivedAt)}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
+      {data.photos.map((p) => (
+        <div key={p.id} className="muted small">
+          Photo {p.caption ? `"${p.caption}" ` : ''}· {p.takenBy} · {dateTimeLabel(p.receivedAt)}
+        </div>
+      ))}
     </>
   );
 }
@@ -814,15 +653,20 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
     setProof([]);
   };
   return (
-    <li className="bz-ct-item" data-state={i.status === 'done' ? 'done' : late ? 'late' : undefined}>
-      <div className="bz-ct-item-top">
-        <div className="bz-row-main">
-          <span className="bz-ct-item-label">
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <div>
             {i.label}
-            {i.critical ? <strong className="bz-ct-crit"> · critical</strong> : null}
-            {i.extra ? <span className="bz-sub"> · added</span> : null}
-          </span>
-          <span className="bz-row-meta">
+            {i.critical ? (
+              <span className="small" style={{ fontWeight: 600 }}>
+                {' '}
+                · critical
+              </span>
+            ) : null}
+            {i.extra ? <span className="small"> · added</span> : null}
+          </div>
+          <div className="muted small">
             {MOB_OWNER_LABEL[owner]} · due {dateLabel(i.dueOn)}
             {i.auto ? ' · checked by the system' : ''}
             {i.status === 'done' && i.by
@@ -830,23 +674,23 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
               : ''}
             {i.status === 'done' && i.note ? `: ${i.note}` : ''}
             {i.status === 'risk_accepted' ? ` · risk accepted until ${dateLabel(i.acceptedUntil)} by ${i.by}: ${i.note}` : ''}
-          </span>
+          </div>
           {i.check === 'cms_activation' && i.status === 'open' && (
-            <span className="bz-row-meta">
+            <Help className="muted small">
               Prima checks this before it can be marked done: each site has a CCTV or alarm panel linked and tested, CMS has heard from it
               in the last 24 hours (a test alarm counts), and CMS has a site supervisor, the company manager and a Regional OM to call. It
               is a technical check only: it does not confirm a signed CMS service scope, the client's or operator's acceptance, or that the
               phone numbers were verified.
-            </span>
+            </Help>
           )}
-          {check && i.status !== 'done' && <span className="bz-row-meta">{check.detail}</span>}
+          {check && i.status !== 'done' && <div className="small">{check.detail}</div>}
         </div>
         <Chip tone={i.status === 'done' ? 'ok' : late ? 'crit' : i.status === 'risk_accepted' ? 'warn' : 'neutral'}>
           {i.status === 'done' ? 'Done' : late ? 'Overdue' : i.status === 'risk_accepted' ? 'Risk accepted' : 'Open'}
         </Chip>
       </div>
       {mayWork && !mode && (
-        <div className="bz-actions">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           {i.status !== 'done' ? (
             i.auto ? (
               <button
@@ -874,13 +718,12 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
         </div>
       )}
       {mode === 'done' && (
-        <div className="bz-act">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <ProofPicker site={site} refText={`${r.contract.ref} ${i.label}`} items={proof} onChange={setProof} required />
-          <label className="field">
-            <span className="label">Note (optional)</span>
-            <input className="input" aria-label="Note" value={why} onChange={(e) => setWhy(e.target.value)} />
-          </label>
-          <div className="bz-actions">
+          <Named label="Note">
+            <input className="input" aria-label="Note" placeholder="Note (optional)" value={why} onChange={(e) => setWhy(e.target.value)} />
+          </Named>
+          <div className="row" style={{ gap: 6 }}>
             <button
               className="btn btn-primary btn-sm"
               disabled={act.busy || !proof.length}
@@ -898,65 +741,62 @@ function MobLine({ row: r, item: i, works, manager }: { row: Row; item: Item; wo
         </div>
       )}
       {mode === 'open' && (
-        <div className="bz-act">
-          <label className="field">
-            <span className="label">Why it is opened again</span>
-            <input className="input" aria-label="Why" value={why} onChange={(e) => setWhy(e.target.value)} />
-          </label>
-          <div className="bz-actions">
-            <button
-              className="btn btn-sm"
-              disabled={act.busy || why.trim().length < 3}
-              onClick={async () => {
-                const ok = await act.run(() => api.setMobItem(r.contract.id, i.id, 'open', why, null), 'Opened again.');
-                if (ok) close();
-              }}
-            >
-              Open again
-            </button>
-            <button className="btn btn-ghost btn-sm" onClick={close}>
-              Close
-            </button>
-          </div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Why">
+            <input
+              className="input"
+              aria-label="Why"
+              placeholder="Why it is opened again"
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+            />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || why.trim().length < 3}
+            onClick={async () => {
+              const ok = await act.run(() => api.setMobItem(r.contract.id, i.id, 'open', why, null), 'Opened again.');
+              if (ok) close();
+            }}
+          >
+            Open again
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={close}>
+            Close
+          </button>
         </div>
       )}
       {mode === 'accept' && (
-        <div className="bz-act">
-          <div className="bz-form">
-            <label className="field">
-              <span className="label">Why</span>
-              <input
-                className="input"
-                aria-label="Why"
-                placeholder="Why the risk is accepted"
-                value={why}
-                onChange={(e) => setWhy(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span className="label">Until</span>
-              <input className="input" type="date" aria-label="Until" value={until} onChange={(e) => setUntil(e.target.value)} />
-            </label>
-          </div>
-          <div className="bz-actions">
-            <button
-              className="btn btn-sm btn-decide-yes"
-              disabled={act.busy || !why.trim() || !until}
-              onClick={async () => {
-                const ok = await act.run(() => api.setMobItem(r.contract.id, i.id, 'risk_accepted', why, until), 'Risk accepted.');
-                if (ok) close();
-              }}
-            >
-              Accept
-            </button>
-            <button className="btn btn-ghost btn-sm" onClick={close}>
-              Close
-            </button>
-          </div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Why">
+            <input
+              className="input"
+              aria-label="Why"
+              placeholder="Why the risk is accepted"
+              value={why}
+              onChange={(e) => setWhy(e.target.value)}
+            />
+          </Named>
+          <Named label="Until">
+            <input className="input" type="date" aria-label="Until" value={until} onChange={(e) => setUntil(e.target.value)} />
+          </Named>
+          <button
+            className="btn btn-sm btn-decide-yes"
+            disabled={act.busy || !why.trim() || !until}
+            onClick={async () => {
+              const ok = await act.run(() => api.setMobItem(r.contract.id, i.id, 'risk_accepted', why, until), 'Risk accepted.');
+              if (ok) close();
+            }}
+          >
+            Accept
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={close}>
+            Close
+          </button>
         </div>
       )}
       <ErrorNotice error={act.error} />
-    </li>
+    </div>
   );
 }
 
@@ -968,56 +808,49 @@ function AddItemForm({ contractId, round, onDone }: { contractId: string; round:
   const [due, setDue] = useState('');
   const [critical, setCritical] = useState(false);
   return (
-    <div className="bz-act">
-      <div className="bz-form">
-        <label className="field">
-          <span className="label">Workstream</span>
-          <Select className="select" aria-label="Workstream" value={ws} onChange={(e) => setWs(e.target.value as MobWorkstream)}>
-            {WS.map((w) => (
-              <option key={w} value={w}>
-                {w} {MOB_WORKSTREAM_LABEL[w]}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="field">
-          <span className="label">Who does it</span>
-          <Select className="select" aria-label="Who does it" value={owner} onChange={(e) => setOwner(e.target.value as MobOwner)}>
-            {(Object.keys(MOB_OWNER_LABEL) as MobOwner[]).map((o) => (
-              <option key={o} value={o}>
-                {MOB_OWNER_LABEL[o]}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label className="field bz-span">
-          <span className="label">What has to be done</span>
-          <input className="input" aria-label="What has to be done" value={label} onChange={(e) => setLabel(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">Due</span>
-          <input className="input" type="date" aria-label="Due" value={due} onChange={(e) => setDue(e.target.value)} />
-        </label>
-        <label className="bz-ct-check">
-          <input type="checkbox" checked={critical} onChange={(e) => setCritical(e.target.checked)} />
-          Critical: the site cannot go live without it
-        </label>
-      </div>
-      <div className="bz-actions">
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={act.busy || label.trim().length < 5 || !due}
-          onClick={async () => {
-            const ok = await act.run(
-              () => api.addMobItem(contractId, { workstream: ws, owner, label, dueOn: due, critical, round }),
-              'Item added.',
-            );
-            if (ok) onDone();
-          }}
-        >
-          Add item
-        </button>
-      </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+      <Named label="Workstream">
+        <select className="select" aria-label="Workstream" value={ws} onChange={(e) => setWs(e.target.value as MobWorkstream)}>
+          {WS.map((w) => (
+            <option key={w} value={w}>
+              {w} {MOB_WORKSTREAM_LABEL[w]}
+            </option>
+          ))}
+        </select>
+      </Named>
+      <Named label="What has to be done">
+        <input className="input" aria-label="What has to be done" value={label} onChange={(e) => setLabel(e.target.value)} />
+      </Named>
+      <Named label="Who does it">
+        <select className="select" aria-label="Who does it" value={owner} onChange={(e) => setOwner(e.target.value as MobOwner)}>
+          {(Object.keys(MOB_OWNER_LABEL) as MobOwner[]).map((o) => (
+            <option key={o} value={o}>
+              {MOB_OWNER_LABEL[o]}
+            </option>
+          ))}
+        </select>
+      </Named>
+      <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        Due
+        <input className="input" type="date" aria-label="Due" value={due} onChange={(e) => setDue(e.target.value)} />
+      </label>
+      <label className="row small" style={{ gap: 6 }}>
+        <input type="checkbox" checked={critical} onChange={(e) => setCritical(e.target.checked)} />
+        Critical: the site cannot go live without it
+      </label>
+      <button
+        className="btn btn-primary btn-sm"
+        disabled={act.busy || label.trim().length < 5 || !due}
+        onClick={async () => {
+          const ok = await act.run(
+            () => api.addMobItem(contractId, { workstream: ws, owner, label, dueOn: due, critical, round }),
+            'Item added.',
+          );
+          if (ok) onDone();
+        }}
+      >
+        Add item
+      </button>
       <ErrorNotice error={act.error} />
     </div>
   );
@@ -1028,22 +861,21 @@ function ReviewLine({ contractId, review: rv, canDo }: { contractId: string; rev
   const [note, setNote] = useState('');
   const [checked, setChecked] = useState(false);
   return (
-    <li className="bz-ct-item" data-state={rv.doneAt ? 'done' : undefined}>
-      <div className="bz-ct-item-top">
-        <span className="bz-ct-item-label">Day {rv.day}</span>
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
+        <span>Day {rv.day}</span>
         <Chip tone={rv.doneAt ? 'ok' : canDo ? 'warn' : 'neutral'}>
           {rv.doneAt ? `Done ${dateLabel(rv.doneAt.slice(0, 10))}` : `Due ${dateLabel(rv.dueOn)}`}
         </Chip>
       </div>
       {rv.doneAt && (
-        <span className="bz-row-meta">
+        <div className="muted small">
           {rv.by}: {rv.note}
-        </span>
+        </div>
       )}
       {canDo && (
-        <div className="bz-act">
-          <label className="field">
-            <span className="label">What the review found</span>
+        <>
+          <Named label={`Day ${rv.day} review`}>
             <input
               className="input"
               aria-label={`Day ${rv.day} review`}
@@ -1051,26 +883,24 @@ function ReviewLine({ contractId, review: rv, canDo }: { contractId: string; rev
               value={note}
               onChange={(e) => setNote(e.target.value)}
             />
-          </label>
+          </Named>
           {rv.day === 30 && (
-            <label className="bz-ct-check">
+            <label className="row small" style={{ gap: 6 }}>
               <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
               First invoice checked against the contract's billing
             </label>
           )}
-          <div className="bz-actions">
-            <button
-              className="btn btn-sm"
-              disabled={act.busy || !note.trim() || (rv.day === 30 && !checked)}
-              onClick={() => act.run(() => api.contractReview(contractId, rv.day, note, checked), 'Review recorded.')}
-            >
-              Record review
-            </button>
-          </div>
+          <button
+            className="btn btn-sm"
+            disabled={act.busy || !note.trim() || (rv.day === 30 && !checked)}
+            onClick={() => act.run(() => api.contractReview(contractId, rv.day, note, checked), 'Review recorded.')}
+          >
+            Record review
+          </button>
           <ErrorNotice error={act.error} />
-        </div>
+        </>
       )}
-    </li>
+    </div>
   );
 }
 
@@ -1102,17 +932,16 @@ const datesOf = (t?: string) => (t ?? '').split(/[\s,]+/).filter((d) => /^\d{4}-
 function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines: PostLine[]; onChange: (l: PostLine[]) => void }) {
   const set = (k: number, patch: Partial<PostLine>) => onChange(lines.map((l, j) => (j === k ? { ...l, ...patch } : l)));
   return (
-    <fieldset className="bz-span bz-ct-sites">
-      <legend className="label">Posts as in the contract{method === 'FIXED' ? ' (the fixed fee covers them all)' : ''}</legend>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="muted small">Posts as in the contract{method === 'FIXED' ? ' (the fixed fee covers them all)' : ''}</div>
       {lines.map((l, k) => (
-        <div key={k} className="bz-act">
-          <label className="field">
-            <span className="label">Post name</span>
+        <div key={k} className="panel" style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <Named label="Post name">
             <input className="input" aria-label="Post name" value={l.label} onChange={(e) => set(k, { label: e.target.value })} />
-          </label>
-          <div className="bz-form">
-            <label className="field">
-              <span className="label">Guards</span>
+          </Named>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 80px' }}>
+              Guards
               <input
                 className="input"
                 inputMode="numeric"
@@ -1121,8 +950,8 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
                 onChange={(e) => set(k, { guards: e.target.value })}
               />
             </label>
-            <label className="field">
-              <span className="label">Hours a day</span>
+            <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 80px' }}>
+              Hours a day
               <input
                 className="input"
                 inputMode="numeric"
@@ -1132,8 +961,8 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
               />
             </label>
             {method !== 'FIXED' && (
-              <label className="field">
-                <span className="label">RM a guard-hour</span>
+              <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 80px' }}>
+                RM a guard-hour
                 <input
                   className="input"
                   inputMode="decimal"
@@ -1144,8 +973,8 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
               </label>
             )}
             {method === 'M2' && (
-              <label className="field">
-                <span className="label">Hours a month</span>
+              <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 80px' }}>
+                Hours a month
                 <input
                   className="input"
                   inputMode="numeric"
@@ -1157,9 +986,9 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
             )}
           </div>
           {(method === 'M1' || method === 'M3') && (
-            <div className="bz-form" data-billing-week>
-              <label className="field">
-                <span className="label">Hours by weekday ({WEEK_HELP}), if they differ</span>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }} data-billing-week>
+              <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '2 1 200px' }}>
+                Hours by weekday ({WEEK_HELP}), if they differ
                 <input
                   className="input"
                   aria-label="Hours by weekday"
@@ -1168,8 +997,8 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
                   onChange={(e) => set(k, { week: e.target.value })}
                 />
               </label>
-              <label className="field">
-                <span className="label">Only these days (YYYY-MM-DD, comma between)</span>
+              <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '2 1 200px' }}>
+                Only these days (YYYY-MM-DD, comma between)
                 <input
                   className="input"
                   aria-label="Only these days"
@@ -1179,8 +1008,8 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
               </label>
             </div>
           )}
-          <div className="bz-actions">
-            <label className="bz-ct-check">
+          <div className="row" style={{ gap: 6, justifyContent: 'space-between' }}>
+            <label className="row small" style={{ gap: 4 }}>
               <input type="checkbox" checked={l.armed} onChange={(e) => set(k, { armed: e.target.checked })} />
               Armed
             </label>
@@ -1190,20 +1019,18 @@ function PostsEditor({ method, lines, onChange }: { method: BillingMethod; lines
           </div>
         </div>
       ))}
-      <div className="bz-actions">
-        <button
-          className="btn btn-ghost btn-sm"
-          onClick={() =>
-            onChange([
-              ...lines,
-              { postId: null, label: '', guards: '1', hoursPerDay: '12', rate: lines[0]?.rate ?? '', armed: false, contractedHours: '312' },
-            ])
-          }
-        >
-          Add a post
-        </button>
-      </div>
-    </fieldset>
+      <button
+        className="btn btn-ghost btn-sm"
+        onClick={() =>
+          onChange([
+            ...lines,
+            { postId: null, label: '', guards: '1', hoursPerDay: '12', rate: lines[0]?.rate ?? '', armed: false, contractedHours: '312' },
+          ])
+        }
+      >
+        Add a post
+      </button>
+    </div>
   );
 }
 
@@ -1247,43 +1074,35 @@ function VariationForm({ row: r, option, onDone }: { row: Row; option: AddOption
   const others = option?.sites.filter((s) => !r.contract.siteIds.includes(s.id)) ?? [];
   const live = !['awarded', 'mobilising'].includes(r.contract.state);
   return (
-    <div className="bz-act">
-      <span className="label">Variation</span>
-      <div className="bz-form">
-        <label className="field">
-          <span className="label">Billing method</span>
-          <Select
-            className="select"
-            aria-label="Billing method"
-            value={method}
-            onChange={(e) => setMethod(e.target.value as BillingMethod)}
-          >
-            {Object.entries(BILLING_METHOD_LABEL).map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </Select>
-        </label>
-        {method === 'FIXED' && (
-          <label className="field">
-            <span className="label">Fixed monthly fee, RM</span>
-            <input
-              className="input"
-              inputMode="decimal"
-              aria-label="Fixed fee"
-              placeholder="Fixed monthly fee, RM"
-              value={fee}
-              onChange={(e) => setFee(e.target.value)}
-            />
-          </label>
-        )}
-        <PostsEditor method={method} lines={lines} onChange={setLines} />
-        {others.length > 0 && (
-          <fieldset className="bz-span bz-ct-sites">
-            <legend className="label">Sites the variation adds</legend>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+      <Named label="Billing method">
+        <select className="select" aria-label="Billing method" value={method} onChange={(e) => setMethod(e.target.value as BillingMethod)}>
+          {Object.entries(BILLING_METHOD_LABEL).map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
+      </Named>
+      {method === 'FIXED' && (
+        <Named label="Fixed fee">
+          <input
+            className="input"
+            inputMode="decimal"
+            aria-label="Fixed fee"
+            placeholder="Fixed monthly fee, RM"
+            value={fee}
+            onChange={(e) => setFee(e.target.value)}
+          />
+        </Named>
+      )}
+      <PostsEditor method={method} lines={lines} onChange={setLines} />
+      {others.length > 0 && (
+        <>
+          <div className="muted small">Sites the variation adds</div>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 6, maxHeight: 140, overflow: 'auto' }}>
             {others.map((x) => (
-              <label key={x.id} className="bz-ct-check">
+              <label key={x.id} className="row small" style={{ gap: 4 }}>
                 <input
                   type="checkbox"
                   checked={addSites.includes(x.id)}
@@ -1292,73 +1111,65 @@ function VariationForm({ row: r, option, onDone }: { row: Row; option: AddOption
                 {x.name}
               </label>
             ))}
-          </fieldset>
-        )}
-        {live && (
-          <label className="bz-ct-check bz-span">
-            <input
-              type="checkbox"
-              checked={expansion || addSites.length > 0}
-              disabled={addSites.length > 0}
-              onChange={(e) => setExpansion(e.target.checked)}
-            />
-            More guards or armed posts: mobilise the change before it starts
-          </label>
-        )}
-        <label className="field">
-          <span className="label">Takes effect from</span>
-          <input className="input" type="date" aria-label="Takes effect from" value={from} onChange={(e) => setFrom(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">Signed variation reference</span>
+          </div>
+        </>
+      )}
+      {live && (
+        <label className="row small" style={{ gap: 6 }}>
           <input
-            className="input"
-            aria-label="Signed variation reference"
-            placeholder="Signed variation reference"
-            value={ref}
-            onChange={(e) => setRef(e.target.value)}
+            type="checkbox"
+            checked={expansion || addSites.length > 0}
+            disabled={addSites.length > 0}
+            onChange={(e) => setExpansion(e.target.checked)}
           />
+          More guards or armed posts: mobilise the change before it starts
         </label>
-        <label className="field bz-span">
-          <span className="label">What changes</span>
-          <input
-            className="input"
-            aria-label="What changes"
-            placeholder="What the variation changes"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </label>
-        <div className="bz-span">
-          <ProofPicker site={null} refText={`${r.contract.ref} variation`} items={proof} onChange={setProof} documentsOnly required />
-        </div>
-      </div>
-      <div className="bz-actions">
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={act.busy || !from || !ref.trim() || !reason.trim() || !proof.length}
-          onClick={async () => {
-            const ok = await act.run(
-              () =>
-                api.addContractVariation(r.contract.id, {
-                  effectiveFrom: from,
-                  billingMethod: method,
-                  posts: toPosts(lines).map((p) => ({ ...p, contractedHours: p.contractedHours ?? undefined })),
-                  fixedFee: method === 'FIXED' ? Number(fee) : null,
-                  signedRef: ref,
-                  reason,
-                  proof,
-                  addSiteIds: addSites,
-                  expansion,
-                }),
-              'Variation recorded.',
-            );
-            if (ok) onDone();
-          }}
-        >
-          Save variation
-        </button>
-      </div>
+      )}
+      <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        Takes effect from
+        <input className="input" type="date" aria-label="Takes effect from" value={from} onChange={(e) => setFrom(e.target.value)} />
+      </label>
+      <input
+        className="input"
+        aria-label="Signed variation reference"
+        placeholder="Signed variation reference"
+        value={ref}
+        onChange={(e) => setRef(e.target.value)}
+      />
+      <Named label="What changes">
+        <input
+          className="input"
+          aria-label="What changes"
+          placeholder="What the variation changes"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Named>
+      <ProofPicker site={null} refText={`${r.contract.ref} variation`} items={proof} onChange={setProof} documentsOnly required />
+      <button
+        className="btn btn-primary btn-sm"
+        disabled={act.busy || !from || !ref.trim() || !reason.trim() || !proof.length}
+        onClick={async () => {
+          const ok = await act.run(
+            () =>
+              api.addContractVariation(r.contract.id, {
+                effectiveFrom: from,
+                billingMethod: method,
+                posts: toPosts(lines).map((p) => ({ ...p, contractedHours: p.contractedHours ?? undefined })),
+                fixedFee: method === 'FIXED' ? Number(fee) : null,
+                signedRef: ref,
+                reason,
+                proof,
+                addSiteIds: addSites,
+                expansion,
+              }),
+            'Variation recorded.',
+          );
+          if (ok) onDone();
+        }}
+      >
+        Save variation
+      </button>
       <ErrorNotice error={act.error} />
     </div>
   );
@@ -1370,37 +1181,33 @@ function RenewForm({ row: r, onDone }: { row: Row; onDone: () => void }) {
   const [ref, setRef] = useState('');
   const [proof, setProof] = useState<ProofInput[]>([]);
   return (
-    <div className="bz-act">
-      <span className="label">Renewal</span>
-      <p className="bz-note">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+      <Help className="muted small">
         A renewal signed through Clients moves the end date by itself. Use this for one signed another way. A new price needs its own
         variation.
-      </p>
-      <div className="bz-form">
-        <label className="field">
-          <span className="label">New end date (now {dateLabel(r.contract.endOn)})</span>
-          <input className="input" type="date" aria-label="New end date" value={end} onChange={(e) => setEnd(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">Signed renewal reference</span>
-          <input className="input" aria-label="Signed renewal reference" value={ref} onChange={(e) => setRef(e.target.value)} />
-        </label>
-        <div className="bz-span">
-          <ProofPicker site={null} refText={`${r.contract.ref} renewal`} items={proof} onChange={setProof} documentsOnly required />
-        </div>
-      </div>
-      <div className="bz-actions">
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={act.busy || !end || !ref.trim() || !proof.length}
-          onClick={async () => {
-            const ok = await act.run(() => api.renewContract(r.contract.id, { newEndOn: end, signedRef: ref, proof }), 'Renewal recorded.');
-            if (ok) onDone();
-          }}
-        >
-          Save renewal
-        </button>
-      </div>
+      </Help>
+      <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        New end date (now {dateLabel(r.contract.endOn)})
+        <input className="input" type="date" aria-label="New end date" value={end} onChange={(e) => setEnd(e.target.value)} />
+      </label>
+      <input
+        className="input"
+        aria-label="Signed renewal reference"
+        placeholder="Signed renewal reference"
+        value={ref}
+        onChange={(e) => setRef(e.target.value)}
+      />
+      <ProofPicker site={null} refText={`${r.contract.ref} renewal`} items={proof} onChange={setProof} documentsOnly required />
+      <button
+        className="btn btn-primary btn-sm"
+        disabled={act.busy || !end || !ref.trim() || !proof.length}
+        onClick={async () => {
+          const ok = await act.run(() => api.renewContract(r.contract.id, { newEndOn: end, signedRef: ref, proof }), 'Renewal recorded.');
+          if (ok) onDone();
+        }}
+      >
+        Save renewal
+      </button>
       <ErrorNotice error={act.error} />
     </div>
   );
@@ -1410,31 +1217,28 @@ function TieClientForm({ row: r, option, onDone }: { row: Row; option: AddOption
   const act = useAction();
   const [id, setId] = useState('');
   return (
-    <div className="bz-act">
-      <label className="field">
-        <span className="label">Client</span>
-        <Select className="select" aria-label="Client" value={id} onChange={(e) => setId(e.target.value)}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+      <Named label="Client">
+        <select className="select" aria-label="Client" value={id} onChange={(e) => setId(e.target.value)}>
           <option value="">Choose the client in Clients</option>
           {option.clients.map((c) => (
             <option key={c.id} value={c.id}>
               {c.name}
             </option>
           ))}
-        </Select>
-      </label>
-      <p className="bz-note">Not on the list? Open the client in Clients first (a won lead opens as a client there).</p>
-      <div className="bz-actions">
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={act.busy || !id}
-          onClick={async () => {
-            const ok = await act.run(() => api.linkContractClient(r.contract.id, id), 'Tied to the client.');
-            if (ok) onDone();
-          }}
-        >
-          Tie to this client
-        </button>
-      </div>
+        </select>
+      </Named>
+      <p className="muted small">Not on the list? Open the client in Clients first (a won lead opens as a client there).</p>
+      <button
+        className="btn btn-primary btn-sm"
+        disabled={act.busy || !id}
+        onClick={async () => {
+          const ok = await act.run(() => api.linkContractClient(r.contract.id, id), 'Tied to the client.');
+          if (ok) onDone();
+        }}
+      >
+        Tie to this client
+      </button>
       <ErrorNotice error={act.error} />
     </div>
   );
@@ -1546,10 +1350,10 @@ function PaperHelp({
   };
   const usable = reading?.values.filter((v) => v.field in current && !same(v.field, v.value)) ?? [];
   return (
-    <div className="bz-act bz-span">
-      <div className="bz-sec-head">
-        <span className="label">Help from the paper</span>
-        <div className="bz-actions">
+    <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+        <strong className="small">Help from the paper</strong>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <button className="btn btn-ghost btn-sm" disabled={busy || !hasPdf} onClick={fromCopy}>
             {busy ? 'Reading…' : 'Read the attached copy'}
           </button>
@@ -1561,10 +1365,10 @@ function PaperHelp({
         </div>
       </div>
       {!hasPdf && paste == null && (
-        <p className="bz-note">
+        <span className="muted small">
           Attach the PDF copy above, then read it: the dates, posts, rates, terms and clauses to check are picked out with the words they
           came from.
-        </p>
+        </span>
       )}
       {noWords && (
         <div className="notice small" data-tone="warn">
@@ -1573,98 +1377,95 @@ function PaperHelp({
       )}
       {paste != null && (
         <>
-          <label className="field">
-            <span className="label">Text of the paper</span>
+          <Named label="Text of the paper">
             <textarea
-              className="textarea"
+              className="input"
               aria-label="Text of the paper"
               rows={4}
               placeholder="Paste the text of the contract or letter of award"
               value={paste}
               onChange={(e) => setPaste(e.target.value)}
             />
-          </label>
-          <div className="bz-actions">
-            <button className="btn btn-ghost btn-sm" disabled={busy || paste.trim().length < 40} onClick={() => readPaste(paste)}>
-              Read this text
-            </button>
-          </div>
+          </Named>
+          <button className="btn btn-ghost btn-sm" disabled={busy || paste.trim().length < 40} onClick={() => readPaste(paste)}>
+            Read this text
+          </button>
         </>
       )}
       <ErrorNotice error={error} />
       {reading && !noWords && (
         <>
-          <p className="bz-note">
+          <span className="muted small">
             Suggestions only. Check each one against the paper, then press Use. Nothing is saved until you press Save contract. The paper's
             words are not kept.
             {reading.quotation ? ` Compared with quotation ${reading.quotation.ref}.` : ''}
-          </p>
+          </span>
           {reading.flags.length > 0 && (
-            <>
-              <span className="label">To look at twice</span>
-              <ul className="bz-ct-tl">
-                {reading.flags.map((f) => (
-                  <li key={f.code}>
-                    <span>
-                      <Chip tone={FLAG_TONE[f.level]}>{f.level === 'warn' ? 'Check' : 'Note'}</Chip> {f.what}
-                    </span>
-                    {f.quote && (
-                      <q className="bz-row-meta" style={{ overflowWrap: 'anywhere' }}>
-                        {f.quote}
-                      </q>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div className="muted small">To look at twice</div>
+              {reading.flags.map((f) => (
+                <div key={f.code} className="small" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                  <span>
+                    <Chip tone={FLAG_TONE[f.level]}>{f.level === 'warn' ? 'Check' : 'Note'}</Chip> {f.what}
+                  </span>
+                  {f.quote && (
+                    <q className="muted small" style={{ overflowWrap: 'anywhere' }}>
+                      {f.quote}
+                    </q>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
           {reading.values.length === 0 ? (
-            <p className="bz-note">No values could be picked out. Type them from the paper.</p>
+            <span className="muted small">No values could be picked out. Type them from the paper.</span>
           ) : (
-            <>
-              <div className="bz-sec-head">
-                <span className="label">Read from the paper</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <span className="muted small">Read from the paper</span>
                 {usable.length > 1 && (
                   <button className="btn btn-ghost btn-sm" onClick={() => usable.forEach((v) => onUse(v.field, v.value))}>
                     Use all {usable.length}
                   </button>
                 )}
               </div>
-              <ul className="bz-ct-items">
-                {reading.values.map((v, k) => (
-                  <li key={`${v.field}-${k}`} className="bz-ct-item">
-                    <div className="bz-ct-item-top">
-                      <span>
-                        <strong>{PAPER_FIELD_LABEL[v.field]}</strong>:{' '}
-                        {v.field === 'paperKind'
-                          ? v.value === 'loa'
-                            ? 'Letter of award'
-                            : 'Signed contract'
-                          : v.field === 'startOn' || v.field === 'endOn'
-                            ? dateLabel(v.value)
-                            : v.value}
-                        {v.by === 'online' && <span className="bz-sub"> (second reading)</span>}
+              {reading.values.map((v, k) => (
+                <div
+                  key={`${v.field}-${k}`}
+                  className="small"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 2, borderTop: '1px solid var(--line, #e5e7eb)', paddingTop: 4 }}
+                >
+                  <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                    <span>
+                      <strong>{PAPER_FIELD_LABEL[v.field]}</strong>:{' '}
+                      {v.field === 'paperKind'
+                        ? v.value === 'loa'
+                          ? 'Letter of award'
+                          : 'Signed contract'
+                        : v.field === 'startOn' || v.field === 'endOn'
+                          ? dateLabel(v.value)
+                          : v.value}
+                      {v.by === 'online' && <span className="muted"> (second reading)</span>}
+                    </span>
+                    {!(v.field in current) ? (
+                      <span className="muted">compare with the posts</span>
+                    ) : same(v.field, v.value) ? (
+                      <Chip tone="ok">In the form</Chip>
+                    ) : (
+                      <span className="row" style={{ gap: 6 }}>
+                        {current[v.field] ? <span className="muted">form: {current[v.field]}</span> : null}
+                        <button className="btn btn-ghost btn-sm" onClick={() => onUse(v.field, v.value)}>
+                          Use
+                        </button>
                       </span>
-                      {!(v.field in current) ? (
-                        <span className="bz-sub">compare with the posts</span>
-                      ) : same(v.field, v.value) ? (
-                        <Chip tone="ok">In the form</Chip>
-                      ) : (
-                        <span className="bz-actions">
-                          {current[v.field] ? <span className="bz-sub">form: {current[v.field]}</span> : null}
-                          <button className="btn btn-ghost btn-sm" onClick={() => onUse(v.field, v.value)}>
-                            Use
-                          </button>
-                        </span>
-                      )}
-                    </div>
-                    <q className="bz-row-meta" style={{ overflowWrap: 'anywhere' }}>
-                      {v.quote.length > 200 ? `${v.quote.slice(0, 200)}…` : v.quote}
-                    </q>
-                  </li>
-                ))}
-              </ul>
-            </>
+                    )}
+                  </div>
+                  <q className="muted small" style={{ overflowWrap: 'anywhere' }}>
+                    {v.quote.length > 200 ? `${v.quote.slice(0, 200)}…` : v.quote}
+                  </q>
+                </div>
+              ))}
+            </div>
           )}
         </>
       )}
@@ -1686,11 +1487,7 @@ export function NewContractForm({
   clientId?: string;
 }) {
   const act = useAction();
-  const app = useApp();
-  // Start on the client's company when Clients opened the form; otherwise on the company chosen at the top of the app.
-  const first = initialClient
-    ? (options.find((o) => o.clients.some((c) => c.id === initialClient)) ?? options[0])
-    : (options.find((o) => o.companyId === app.companyId) ?? options[0]);
+  const first = initialClient ? (options.find((o) => o.clients.some((c) => c.id === initialClient)) ?? options[0]) : options[0];
   const [companyId, setCompanyId] = useState(first?.companyId ?? '');
   const co = options.find((o) => o.companyId === companyId) ?? options[0];
   const [paperKind, setPaperKind] = useState<'contract' | 'loa'>('contract');
@@ -1791,11 +1588,10 @@ export function NewContractForm({
       sub="Record the signed contract or letter of award. Mobilisation opens with all 12 workstreams due against the start date."
       onClose={onDone}
     >
-      <div className="bz-form">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {options.length > 1 && (
-          <label className="field bz-span">
-            <span className="label">Company</span>
-            <Select
+          <Named label="Company">
+            <select
               className="select"
               aria-label="Company"
               value={companyId}
@@ -1811,11 +1607,10 @@ export function NewContractForm({
                   {o.companyName}
                 </option>
               ))}
-            </Select>
-          </label>
+            </select>
+          </Named>
         )}
-        <label className="field bz-span">
-          <span className="label">Paper</span>
+        <Named label="Paper">
           <select
             className="select"
             aria-label="Paper"
@@ -1825,15 +1620,12 @@ export function NewContractForm({
             <option value="contract">Signed contract</option>
             <option value="loa">Letter of award (contract to follow)</option>
           </select>
-        </label>
-        <div className="field bz-span">
-          <span className="label">Copy of the signed paper (PDF best)</span>
-          <ProofPicker site={null} refText={ref || 'contract'} items={proof} onChange={setProof} documentsOnly required />
-        </div>
+        </Named>
+        <div className="muted small">Copy of the signed paper (PDF best)</div>
+        <ProofPicker site={null} refText={ref || 'contract'} items={proof} onChange={setProof} documentsOnly required />
         <PaperHelp proof={proof} companyId={co.companyId} clientId={clientId} current={current} onUse={use} />
-        <label className="field bz-span">
-          <span className="label">Client</span>
-          <Select
+        <Named label="Client">
+          <select
             className="select"
             aria-label="Client"
             value={clientId}
@@ -1849,33 +1641,23 @@ export function NewContractForm({
                 {c.name}
               </option>
             ))}
-          </Select>
-        </label>
+          </select>
+        </Named>
         {!clientId && (
-          <label className="field bz-span">
-            <span className="label">Client name</span>
-            <input
-              className="input"
-              aria-label="Client name"
-              placeholder="Client name"
-              value={clientName}
-              onChange={(e) => setClientName(e.target.value)}
-            />
-            <span className="bz-note">
+          <>
+            <Named label="Client name">
+              <input className="input" aria-label="Client name" value={clientName} onChange={(e) => setClientName(e.target.value)} />
+            </Named>
+            <span className="muted small">
               Better: open the client in Clients first (a won lead opens as a client there), then choose it here.
             </span>
-          </label>
+          </>
         )}
-        <fieldset className="bz-span bz-ct-sites">
-          <legend className="label">Sites under this contract</legend>
-          {co.sites.length === 0 && (
-            <span className="bz-note">
-              No sites yet. Add the site first so the contract carries its posts; saved without a site it bills one main post.{' '}
-              <RecordButton kind="site" companyId={co.companyId} label="Add site" />
-            </span>
-          )}
+        <div className="muted small">Sites under this contract</div>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 6, maxHeight: 160, overflow: 'auto' }}>
+          {co.sites.length === 0 && <span className="muted small">No sites yet. Add the site first under Sites.</span>}
           {co.sites.map((x) => (
-            <label key={x.id} className="bz-ct-check">
+            <label key={x.id} className="row small" style={{ gap: 4 }}>
               <input
                 type="checkbox"
                 checked={chosen.includes(x.id)}
@@ -1888,33 +1670,24 @@ export function NewContractForm({
               {x.armed ? ' (armed)' : ''}
             </label>
           ))}
-        </fieldset>
-        <label className="field">
-          <span className="label">Starts</span>
+        </div>
+        <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          Starts
           <input className="input" type="date" aria-label="Starts on" value={startOn} onChange={(e) => setStartOn(e.target.value)} />
         </label>
-        <label className="field">
-          <span className="label">Ends</span>
+        <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          Ends
           <input className="input" type="date" aria-label="Ends on" value={endOn} onChange={(e) => setEndOn(e.target.value)} />
         </label>
-        <label className="field">
-          <span className="label">Billing method</span>
-          <Select
-            className="select"
-            aria-label="Billing method"
-            value={method}
-            onChange={(e) => setMethod(e.target.value as BillingMethod)}
-          >
-            {Object.entries(BILLING_METHOD_LABEL).map(([k, l]) => (
-              <option key={k} value={k}>
-                {l}
-              </option>
-            ))}
-          </Select>
-        </label>
+        <select className="select" aria-label="Billing method" value={method} onChange={(e) => setMethod(e.target.value as BillingMethod)}>
+          {Object.entries(BILLING_METHOD_LABEL).map(([k, l]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+        </select>
         {method === 'FIXED' ? (
-          <label className="field">
-            <span className="label">Fixed monthly fee, RM</span>
+          <Named label="Fixed fee">
             <input
               className="input"
               inputMode="decimal"
@@ -1923,126 +1696,135 @@ export function NewContractForm({
               value={fee}
               onChange={(e) => setFee(e.target.value)}
             />
-          </label>
+          </Named>
         ) : (
           lines == null && (
-            <label className="field">
-              <span className="label">Rate per guard-hour for every post, RM</span>
+            <Named label="Rate">
               <input
                 className="input"
                 inputMode="decimal"
                 aria-label="Rate"
-                placeholder="Rate per guard-hour, RM"
+                placeholder="Rate per guard-hour for every post, RM"
                 value={rate}
                 onChange={(e) => setRate(e.target.value)}
               />
-            </label>
+            </Named>
           )
         )}
         {posts.length > 0 || lines ? (
           <PostsEditor method={method} lines={posts} onChange={setLines} />
         ) : (
-          <div className="bz-span bz-actions">
-            <button
-              className="btn btn-ghost btn-sm"
-              onClick={() =>
-                setLines([{ postId: null, label: 'Main post', guards: '1', hoursPerDay: '24', rate, armed: false, contractedHours: '312' }])
-              }
-            >
-              Add the posts
-            </button>
-          </div>
+          <button
+            className="btn btn-ghost btn-sm"
+            onClick={() =>
+              setLines([{ postId: null, label: 'Main post', guards: '1', hoursPerDay: '24', rate, armed: false, contractedHours: '312' }])
+            }
+          >
+            Add the posts
+          </button>
         )}
-        <span className="label bz-span">Service levels and penalties in the contract</span>
-        <label className="field">
-          <span className="label">Replace absent guard, minutes</span>
+        <div className="muted small">Service levels and penalties in the contract</div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 100px' }}>
+            Replace absent guard, minutes
+            <input
+              className="input"
+              inputMode="numeric"
+              aria-label="Replace absent guard within minutes"
+              value={sla.replaceAbsentMinutes}
+              onChange={(e) => setSla({ ...sla, replaceAbsentMinutes: e.target.value })}
+            />
+          </label>
+          <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 100px' }}>
+            Incident report, hours
+            <input
+              className="input"
+              inputMode="numeric"
+              aria-label="Incident report within hours"
+              value={sla.incidentReportHours}
+              onChange={(e) => setSla({ ...sla, incidentReportHours: e.target.value })}
+            />
+          </label>
+          <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 100px' }}>
+            Monthly report by day
+            <input
+              className="input"
+              inputMode="numeric"
+              aria-label="Monthly report by day"
+              value={sla.monthlyReportByDay}
+              onChange={(e) => setSla({ ...sla, monthlyReportByDay: e.target.value })}
+            />
+          </label>
+        </div>
+        <Named label="Penalties">
           <input
             className="input"
-            inputMode="numeric"
-            aria-label="Replace absent guard within minutes"
-            value={sla.replaceAbsentMinutes}
-            onChange={(e) => setSla({ ...sla, replaceAbsentMinutes: e.target.value })}
+            aria-label="Penalties"
+            placeholder="Penalties (as written in the contract)"
+            value={penalties}
+            onChange={(e) => setPenalties(e.target.value)}
           />
-        </label>
-        <label className="field">
-          <span className="label">Incident report, hours</span>
-          <input
-            className="input"
-            inputMode="numeric"
-            aria-label="Incident report within hours"
-            value={sla.incidentReportHours}
-            onChange={(e) => setSla({ ...sla, incidentReportHours: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span className="label">Monthly report by day</span>
-          <input
-            className="input"
-            inputMode="numeric"
-            aria-label="Monthly report by day"
-            value={sla.monthlyReportByDay}
-            onChange={(e) => setSla({ ...sla, monthlyReportByDay: e.target.value })}
-          />
-        </label>
-        <label className="field bz-span">
-          <span className="label">Penalties (as written in the contract)</span>
-          <input className="input" aria-label="Penalties" value={penalties} onChange={(e) => setPenalties(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">Payment within, days</span>
-          <input
-            className="input"
-            inputMode="numeric"
-            aria-label="Payment within days"
-            value={paymentDays}
-            onChange={(e) => setPaymentDays(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span className="label">Notice, days</span>
-          <input
-            className="input"
-            inputMode="numeric"
-            aria-label="Notice days"
-            value={noticeDays}
-            onChange={(e) => setNoticeDays(e.target.value)}
-          />
-        </label>
-        <span className="label bz-span">Performance bond or bank guarantee, if the contract asks</span>
-        <label className="field">
-          <span className="label">Bond amount, RM</span>
-          <input
-            className="input"
-            inputMode="decimal"
-            aria-label="Bond amount"
-            value={bond.amount}
-            onChange={(e) => setBond({ ...bond, amount: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span className="label">Bond reference</span>
-          <input
-            className="input"
-            aria-label="Bond reference"
-            value={bond.ref}
-            onChange={(e) => setBond({ ...bond, ref: e.target.value })}
-          />
-        </label>
-        <label className="field">
-          <span className="label">Bond expires</span>
-          <input
-            className="input"
-            type="date"
-            aria-label="Bond expires"
-            value={bond.expiresOn}
-            onChange={(e) => setBond({ ...bond, expiresOn: e.target.value })}
-          />
-        </label>
+        </Named>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 100px' }}>
+            Payment within, days
+            <input
+              className="input"
+              inputMode="numeric"
+              aria-label="Payment within days"
+              value={paymentDays}
+              onChange={(e) => setPaymentDays(e.target.value)}
+            />
+          </label>
+          <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: '1 1 100px' }}>
+            Notice, days
+            <input
+              className="input"
+              inputMode="numeric"
+              aria-label="Notice days"
+              value={noticeDays}
+              onChange={(e) => setNoticeDays(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="muted small">Performance bond or bank guarantee, if the contract asks</div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Bond amount">
+            <input
+              className="input"
+              inputMode="decimal"
+              aria-label="Bond amount"
+              placeholder="Amount, RM"
+              value={bond.amount}
+              onChange={(e) => setBond({ ...bond, amount: e.target.value })}
+              style={{ flex: '1 1 100px' }}
+            />
+          </Named>
+          <Named label="Bond reference">
+            <input
+              className="input"
+              aria-label="Bond reference"
+              placeholder="Reference"
+              value={bond.ref}
+              onChange={(e) => setBond({ ...bond, ref: e.target.value })}
+              style={{ flex: '1 1 100px' }}
+            />
+          </Named>
+          <Named label="Bond expires">
+            <input
+              className="input"
+              type="date"
+              aria-label="Bond expires"
+              value={bond.expiresOn}
+              onChange={(e) => setBond({ ...bond, expiresOn: e.target.value })}
+              style={{ flex: '1 1 100px' }}
+            />
+          </Named>
+        </div>
         {(co?.wins.length ?? 0) > 0 && (
           <>
-            <label className="field bz-span">
-              <span className="label">Started from</span>
-              <Select className="select" aria-label="Started from" value={win} onChange={(e) => setWin(e.target.value)}>
+            <Named label="Started from">
+              <select className="input" aria-label="Started from" value={win} onChange={(e) => setWin(e.target.value)}>
                 <option value="">Not from a tender or quotation in Prima</option>
                 {co!.wins.map((w) => (
                   <option key={`${w.kind}:${w.id}`} value={`${w.kind}:${w.id}`}>
@@ -2050,17 +1832,16 @@ export function NewContractForm({
                     {w.monthly ? ` (${rm(w.monthly)} a month)` : ''}
                   </option>
                 ))}
-              </Select>
-            </label>
+              </select>
+            </Named>
             {winRow && winRow.planPosts > 0 && !posts.length && method !== 'FIXED' ? (
-              <p className="muted bz-span" data-anchor="contract-plan-posts">
+              <p className="muted" data-anchor="contract-plan-posts">
                 {winRow.planPosts} post{winRow.planPosts === 1 ? '' : 's'} come from the deployment proposal on {winRow.ref}, one line per
                 post and shift. Leave the rate empty to use the proposal's rate.
               </p>
             ) : null}
             {winRow?.monthly ? (
-              <label className="field bz-span">
-                <span className="label">Reason if below the approved price</span>
+              <Named label="Reason if below the approved price">
                 <input
                   className="input"
                   aria-label="Reason if below the approved price"
@@ -2068,16 +1849,20 @@ export function NewContractForm({
                   value={belowReason}
                   onChange={(e) => setBelowReason(e.target.value)}
                 />
-              </label>
+              </Named>
             ) : null}
           </>
         )}
-        <label className="field">
-          <span className="label">Client's purchase order number (if any)</span>
-          <input className="input" aria-label="Client PO number" value={po} onChange={(e) => setPo(e.target.value)} />
-        </label>
-        <label className="field bz-span">
-          <span className="label">{paperKind === 'loa' ? 'Letter of award reference' : 'Signed contract reference'}</span>
+        <Named label="Client PO number">
+          <input
+            className="input"
+            aria-label="Client PO number"
+            placeholder="Client's purchase order number (if any)"
+            value={po}
+            onChange={(e) => setPo(e.target.value)}
+          />
+        </Named>
+        <Named label="Signed contract reference">
           <input
             className="input"
             aria-label="Signed contract reference"
@@ -2085,12 +1870,9 @@ export function NewContractForm({
             value={ref}
             onChange={(e) => setRef(e.target.value)}
           />
-        </label>
-      </div>
-      <ErrorNotice error={act.error} />
-      <div className="bz-form-foot">
+        </Named>
         <button
-          className="btn btn-primary"
+          className="btn btn-primary btn-sm"
           disabled={act.busy || !startOn || !endOn || !ref.trim() || (!clientId && !clientName.trim()) || !proof.length}
           onClick={async () => {
             const ok = await act.run(
@@ -2130,9 +1912,7 @@ export function NewContractForm({
         >
           Save contract
         </button>
-        <button className="btn btn-ghost" onClick={onDone}>
-          Cancel
-        </button>
+        <ErrorNotice error={act.error} />
       </div>
     </Drawer>
   );
@@ -2176,84 +1956,59 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
       )
       .then((x) => x && setEditing(false));
   return (
-    <section className="bz-sec">
-      <div className="bz-sec-head">
+    <section className="panel">
+      <div className="panel-head">
         <h3>CMS service</h3>
+        <span className="muted small">Signed scope, contacts verified by CMS, CMS acceptance, then the client&apos;s acceptance</span>
       </div>
-      <p className="bz-note">Signed scope, contacts verified by CMS, CMS acceptance, then the client&apos;s acceptance</p>
-      {svc && (
-        <Steps
-          steps={[
-            { label: 'Signed scope', state: 'done', note: `v${svc.version}` },
-            {
-              label: 'Contacts verified',
-              state: svc.contacts.length && svc.contacts.every((x) => x.verifiedAt) ? 'done' : 'now',
-            },
-            { label: 'CMS acceptance', state: svc.operatorAcceptance ? 'done' : 'todo' },
-            { label: 'Client acceptance', state: svc.clientAcceptance ? 'done' : svc.operatorAcceptance ? 'now' : 'todo' },
-          ]}
-        />
-      )}
-      <ErrorNotice error={act.error} />
-      {!c.siteIds.length && <p className="bz-note">Add the contract&apos;s sites first.</p>}
-      {svc ? (
-        <>
-          <p>
-            Scope v{svc.version}: {svc.services.map((x) => CMS_SERVICE_KINDS[x]).join(', ')}. Signed {dateLabel(svc.signedOn)} by{' '}
-            {svc.clientSignatory}, ref {svc.signedRef}. Recorded by {svc.recordedBy}.
-          </p>
-          <ul className="bz-ct-lines">
-            {svc.sites.map((x) => (
-              <li key={x.siteId}>
-                <span>{name(x.siteId)}</span>
-                <span className="bz-sub">
-                  watched {x.from} to {x.to} MYT
-                </span>
-              </li>
-            ))}
-          </ul>
-          <ul className="bz-ct-lines">
-            {svc.contacts.map((x, i) => (
-              <li key={i}>
-                <span>
-                  {CONTACT_ROLE[x.role]}
-                  {x.siteId ? ` (${name(x.siteId)})` : ''}: {x.name}
-                </span>
-                <Chip tone={x.verifiedAt ? 'ok' : 'warn'}>{x.verifiedAt ? `Verified by ${x.verifiedBy}` : 'Not verified by CMS yet'}</Chip>
-              </li>
-            ))}
-          </ul>
-          <div className="bz-facts">
-            <Facts
-              items={[
-                [
-                  'Acceptance tests',
-                  `${(svc.tests ?? []).length} of ${svc.services.length * svc.sites.length} recorded by CMS${
-                    (svc.tests ?? []).some((t) => t.basis === 'operator_attested')
-                      ? ' (attendance and patrol tests are attested by the operator; Prima cannot see the JA app)'
-                      : ''
-                  }`,
-                ],
-                [
-                  'CMS acceptance',
-                  svc.operatorAcceptance
-                    ? `${svc.operatorAcceptance.by}, ${dateTimeLabel(svc.operatorAcceptance.at)}: ${svc.operatorAcceptance.note}`
-                    : 'not yet',
-                ],
-                [
-                  'Client acceptance',
-                  svc.clientAcceptance
-                    ? `${svc.clientAcceptance.clientName}, ref ${svc.clientAcceptance.ref} (recorded by ${svc.clientAcceptance.recordedBy})`
-                    : 'not yet',
-                ],
-              ]}
-            />
-          </div>
-          {manager && svc.operatorAcceptance && !svc.clientAcceptance && (
-            <div className="bz-act">
-              <div className="bz-form">
-                <label className="field">
-                  <span className="label">Client's name</span>
+      <div className="panel-body" style={{ display: 'grid', gap: 8 }}>
+        <ErrorNotice error={act.error} />
+        {!c.siteIds.length && <p className="muted small">Add the contract&apos;s sites first.</p>}
+        {svc ? (
+          <>
+            <div className="small">
+              Scope v{svc.version}: {svc.services.map((x) => CMS_SERVICE_KINDS[x]).join(', ')}. Signed {dateLabel(svc.signedOn)} by{' '}
+              {svc.clientSignatory}, ref {svc.signedRef}. Recorded by {svc.recordedBy}.
+            </div>
+            <div className="list">
+              {svc.sites.map((x) => (
+                <div key={x.siteId} className="small">
+                  {name(x.siteId)}: watched {x.from} to {x.to} MYT
+                </div>
+              ))}
+            </div>
+            <div className="list">
+              {svc.contacts.map((x, i) => (
+                <div key={i} className="row small" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                  <span>
+                    {CONTACT_ROLE[x.role]}
+                    {x.siteId ? ` (${name(x.siteId)})` : ''}: {x.name}
+                  </span>
+                  <Chip tone={x.verifiedAt ? 'ok' : 'warn'}>
+                    {x.verifiedAt ? `Verified by ${x.verifiedBy}` : 'Not verified by CMS yet'}
+                  </Chip>
+                </div>
+              ))}
+            </div>
+            <div className="small">
+              Acceptance tests: {(svc.tests ?? []).length} of {svc.services.length * svc.sites.length} recorded by CMS
+              {(svc.tests ?? []).some((t) => t.basis === 'operator_attested')
+                ? ' (attendance and patrol tests are attested by the operator; Prima cannot see the JA app)'
+                : ''}
+              <br />
+              CMS acceptance:{' '}
+              {svc.operatorAcceptance
+                ? `${svc.operatorAcceptance.by}, ${dateTimeLabel(svc.operatorAcceptance.at)}: ${svc.operatorAcceptance.note}`
+                : 'not yet'}
+              <br />
+              Client acceptance:{' '}
+              {svc.clientAcceptance
+                ? `${svc.clientAcceptance.clientName}, ref ${svc.clientAcceptance.ref} (recorded by ${svc.clientAcceptance.recordedBy})`
+                : 'not yet'}
+            </div>
+            {manager && svc.operatorAcceptance && !svc.clientAcceptance && (
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <Named label="Client name">
                   <input
                     className="input"
                     aria-label="Client name"
@@ -2261,9 +2016,8 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
                     value={clientName}
                     onChange={(e) => setClientName(e.target.value)}
                   />
-                </label>
-                <label className="field">
-                  <span className="label">Acceptance reference</span>
+                </Named>
+                <Named label="Acceptance reference">
                   <input
                     className="input"
                     aria-label="Acceptance reference"
@@ -2271,9 +2025,7 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
                     value={clientRef}
                     onChange={(e) => setClientRef(e.target.value)}
                   />
-                </label>
-              </div>
-              <div className="bz-actions">
+                </Named>
                 <button
                   className="btn btn-sm"
                   disabled={act.busy}
@@ -2287,63 +2039,62 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
                   Record client acceptance
                 </button>
               </div>
-            </div>
-          )}
-        </>
-      ) : (
-        <p className="bz-note">No signed CMS service scope yet.</p>
-      )}
-      {manager && c.siteIds.length > 0 && !editing && (
-        <div className="bz-actions">
-          <button className="btn btn-sm" onClick={() => setEditing(true)}>
-            {svc ? 'Record a new signed scope (starts the checks again)' : 'Record the signed CMS scope'}
-          </button>
-        </div>
-      )}
-      {editing && (
-        <div className="bz-act">
-          <span className="label">Sites watched</span>
-          {sites.map((x, i) => (
-            <div key={x.siteId} className="bz-ct-hours">
-              <label className="bz-ct-check">
-                <input
-                  type="checkbox"
-                  checked={x.on}
-                  onChange={(e) => setSites(sites.map((y, j) => (j === i ? { ...y, on: e.target.checked } : y)))}
-                />{' '}
-                {name(x.siteId)}
-              </label>
-              <input
-                className="input bz-ct-time"
-                aria-label={`From, ${name(x.siteId)}`}
-                value={x.from}
-                onChange={(e) => setSites(sites.map((y, j) => (j === i ? { ...y, from: e.target.value } : y)))}
-              />
-              <span className="bz-sub">to</span>
-              <input
-                className="input bz-ct-time"
-                aria-label={`To, ${name(x.siteId)}`}
-                value={x.to}
-                onChange={(e) => setSites(sites.map((y, j) => (j === i ? { ...y, to: e.target.value } : y)))}
-              />
-            </div>
-          ))}
-          <span className="label">Services</span>
-          <div className="bz-actions">
-            {(Object.keys(CMS_SERVICE_KINDS) as CmsServiceKind[]).map((k) => (
-              <label key={k} className="bz-ct-check">
-                <input
-                  type="checkbox"
-                  checked={services.includes(k)}
-                  onChange={(e) => setServices(e.target.checked ? [...services, k] : services.filter((x) => x !== k))}
-                />{' '}
-                {CMS_SERVICE_KINDS[k]}
-              </label>
-            ))}
+            )}
+          </>
+        ) : (
+          <p className="muted small">No signed CMS service scope yet.</p>
+        )}
+        {manager && c.siteIds.length > 0 && !editing && (
+          <div>
+            <button className="btn btn-ghost btn-sm" onClick={() => setEditing(true)}>
+              {svc ? 'Record a new signed scope (starts the checks again)' : 'Record the signed CMS scope'}
+            </button>
           </div>
-          <div className="bz-form">
-            <label className="field bz-span">
-              <span className="label">Signed CMS service document reference</span>
+        )}
+        {editing && (
+          <div style={{ display: 'grid', gap: 6 }}>
+            {sites.map((x, i) => (
+              <div key={x.siteId} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <label className="small">
+                  <input
+                    type="checkbox"
+                    checked={x.on}
+                    onChange={(e) => setSites(sites.map((y, j) => (j === i ? { ...y, on: e.target.checked } : y)))}
+                  />{' '}
+                  {name(x.siteId)}
+                </label>
+                <Named label={`From, ${name(x.siteId)}`}>
+                  <input
+                    className="input"
+                    style={{ width: 80 }}
+                    aria-label={`From, ${name(x.siteId)}`}
+                    value={x.from}
+                    onChange={(e) => setSites(sites.map((y, j) => (j === i ? { ...y, from: e.target.value } : y)))}
+                  />
+                </Named>
+                <span className="small">to</span>
+                <input
+                  className="input"
+                  style={{ width: 80 }}
+                  aria-label={`To, ${name(x.siteId)}`}
+                  value={x.to}
+                  onChange={(e) => setSites(sites.map((y, j) => (j === i ? { ...y, to: e.target.value } : y)))}
+                />
+              </div>
+            ))}
+            <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+              {(Object.keys(CMS_SERVICE_KINDS) as CmsServiceKind[]).map((k) => (
+                <label key={k} className="small">
+                  <input
+                    type="checkbox"
+                    checked={services.includes(k)}
+                    onChange={(e) => setServices(e.target.checked ? [...services, k] : services.filter((x) => x !== k))}
+                  />{' '}
+                  {CMS_SERVICE_KINDS[k]}
+                </label>
+              ))}
+            </div>
+            <Named label="Signed document reference">
               <input
                 className="input"
                 aria-label="Signed document reference"
@@ -2351,9 +2102,8 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
                 value={signedRef}
                 onChange={(e) => setSignedRef(e.target.value)}
               />
-            </label>
-            <label className="field">
-              <span className="label">Client signatory's name</span>
+            </Named>
+            <Named label="Client signatory">
               <input
                 className="input"
                 aria-label="Client signatory"
@@ -2361,22 +2111,21 @@ function CmsServicePanel({ row: r, manager }: { row: Row; manager: boolean }) {
                 value={signatory}
                 onChange={(e) => setSignatory(e.target.value)}
               />
-            </label>
-            <label className="field">
-              <span className="label">Signed on</span>
+            </Named>
+            <Named label="Signed on">
               <input className="input" type="date" aria-label="Signed on" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
-            </label>
+            </Named>
+            <div className="row" style={{ gap: 6 }}>
+              <button className="btn btn-sm" disabled={act.busy} onClick={save}>
+                Save signed scope
+              </button>
+              <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
+                Close
+              </button>
+            </div>
           </div>
-          <div className="bz-actions">
-            <button className="btn btn-primary btn-sm" disabled={act.busy} onClick={save}>
-              Save signed scope
-            </button>
-            <button className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>
-              Close
-            </button>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </section>
   );
 }

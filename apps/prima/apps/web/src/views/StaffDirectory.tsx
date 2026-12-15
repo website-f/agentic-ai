@@ -1,13 +1,9 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
-import { useRef, useState } from 'react';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { useMemo, useRef, useState } from 'react';
 import { STAFF_DIRECTORY_ISSUE_LABELS, type StaffDirectoryIssue, type StaffDirectoryPreview } from '@prima/core';
 import { api } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, useAction, useLoad } from '../ui';
-import { Empty, PageHead } from '../kit';
-import { jumpTo } from './AddImportMenu';
 import { Kpis } from '../kpis';
 
 /**
@@ -23,152 +19,132 @@ const groupLabel = (g: string) => GROUPS.find(([k]) => k === g)?.[1] ?? g;
 
 export function StaffDirectory() {
   const status = useLoad(() => api.staffDirectoryStatus(), []);
-  // P90: the screen sits in the page frame with the kit's page head, like every other screen.
-  let body;
-  if (status.loading && !status.data) body = <Loading what="staff directory" />;
-  else if (status.error) body = <ErrorNotice error={status.error} />;
-  else if (!status.data?.enabled || !status.data.ready)
-    body = (
+  if (status.loading && !status.data) return <Loading what="staff directory" />;
+  if (status.error) return <ErrorNotice error={status.error} />;
+  if (!status.data?.enabled || !status.data.ready)
+    return (
       <section className="panel">
-        <Empty
-          title={
-            status.data?.enabled
-              ? 'The staff directory is switched on but not yet set up in the database.'
-              : 'The staff directory is not switched on yet.'
-          }
-        >
+        <h3>Staff directory</h3>
+        <Help className="muted">
+          {status.data?.enabled
+            ? 'The staff directory is switched on but not yet set up in the database.'
+            : 'The staff directory is not switched on yet.'}{' '}
           IT sets it up after the CEO approves the release.
-        </Empty>
+        </Help>
       </section>
     );
-  else body = <Directory />;
-  return (
-    <div className="page">
-      <PageHead
-        title="Staff directory"
-        sub="Office staff and their Microsoft 365 mailboxes. This list does not give anyone a sign-in: accounts are still linked one by one by IT through HR/IT coordination. Personal data: do not copy it out of Prima."
-      />
-      {body}
-    </div>
-  );
+  return <Directory />;
 }
-
-type DirectoryEntry = Awaited<ReturnType<typeof api.staffDirectory>>['entries'][number];
-const issueText = (i: StaffDirectoryIssue) => STAFF_DIRECTORY_ISSUE_LABELS[i].split(':')[0];
-
-/** P107: the directory's columns: who, their job, where they sit, their mailbox and what needs fixing. */
-const DIRECTORY_COLUMNS: DtColumn<DirectoryEntry>[] = [
-  { id: 'name', label: 'Name', value: (e) => e.name, render: (e) => <strong>{e.name}</strong>, phone: 'title' },
-  {
-    id: 'title',
-    label: 'Job title',
-    value: (e) => e.title,
-    render: (e) => e.title || <span className="muted">no title</span>,
-    phone: 'sub',
-  },
-  { id: 'group', label: 'Group', value: (e) => groupLabel(e.group), translate: true, hideBelow: 1200 },
-  { id: 'company', label: 'Company or unit', value: (e) => e.companyName ?? e.orgUnit },
-  {
-    id: 'mailbox',
-    label: 'Mailbox',
-    value: (e) => e.email,
-    render: (e) => (
-      <span className="small">
-        {e.email || 'no mailbox'}
-        {e.accountType ? ` · ${e.accountType}` : ''}
-        {e.accountStatus ? ` · ${e.accountStatus}` : ''}
-      </span>
-    ),
-  },
-  {
-    id: 'issues',
-    label: 'Needs fix',
-    value: (e) => e.issues.map(issueText).join(', '),
-    translate: true,
-    sort: false,
-    render: (e) =>
-      e.issues.length ? (
-        <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-          {e.issues.map((i) => (
-            <Chip key={i} tone="warn" title={STAFF_DIRECTORY_ISSUE_LABELS[i]}>
-              {issueText(i)}
-            </Chip>
-          ))}
-        </span>
-      ) : (
-        '–'
-      ),
-  },
-];
-const DIRECTORY_FILTERS: DtFilter<DirectoryEntry>[] = [
-  {
-    id: 'issue',
-    label: 'Needs fix',
-    value: (e) => e.issues,
-    options: (Object.keys(STAFF_DIRECTORY_ISSUE_LABELS) as StaffDirectoryIssue[]).map((k) => ({ value: k, label: issueText(k) })),
-  },
-  { id: 'group', label: 'Group', value: (e) => e.group, optionLabel: groupLabel },
-  { id: 'company', label: 'Company or unit', value: (e) => e.companyName ?? e.orgUnit },
-];
 
 function Directory() {
   const board = useLoad(() => api.staffDirectory(), []);
+  const [issue, setIssue] = useState<StaffDirectoryIssue | ''>('');
+  const [find, setFind] = useState('');
   const b = board.data;
+  const shown = useMemo(() => {
+    const q = find.trim().toLowerCase();
+    return (b?.entries ?? []).filter(
+      (e) => (!issue || e.issues.includes(issue)) && (!q || `${e.name} ${e.orgUnit} ${e.email} ${e.title}`.toLowerCase().includes(q)),
+    );
+  }, [b, issue, find]);
   if (board.loading && !b) return <Loading what="staff directory" />;
   if (board.error || !b) return <ErrorNotice error={board.error} />;
   const waiting = b.batches.filter((x) => x.status === 'waiting');
   return (
     <>
-      {/* P91: the two ways to add (the whole list from a file, approved as a batch, or one person) now sit in the
-          table's toolbar below (P107b), for the same people. */}
-      <Kpis>
-        <Kpi label="People listed" value={b.entries.length} />
-        <Kpi label="Personal Outlook" value={b.issueCounts.personal_outlook ?? 0} tone={b.issueCounts.personal_outlook ? 'warn' : 'ok'} />
-        <Kpi
-          label="Shared mailbox"
-          value={b.issueCounts.email_used_more_than_once ?? 0}
-          tone={b.issueCounts.email_used_more_than_once ? 'warn' : 'ok'}
-        />
-        <Kpi label="No job title" value={b.issueCounts.no_title ?? 0} tone={b.issueCounts.no_title ? 'warn' : 'ok'} />
-        <Kpi label="Batches waiting" value={waiting.length} tone={waiting.length ? 'info' : 'neutral'} />
-      </Kpis>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Staff directory</h3>
+        </div>
+        <div className="panel-body">
+          <p className="muted small">
+            Office staff and their Microsoft 365 mailboxes. This list does not give anyone a sign-in: accounts are still linked one by one
+            by IT through HR/IT coordination. Personal data: do not copy it out of Prima.
+          </p>
+        </div>
+        <Kpis>
+          <Kpi label="People listed" value={b.entries.length} />
+          <Kpi label="Personal Outlook" value={b.issueCounts.personal_outlook ?? 0} tone={b.issueCounts.personal_outlook ? 'warn' : 'ok'} />
+          <Kpi
+            label="Shared mailbox"
+            value={b.issueCounts.email_used_more_than_once ?? 0}
+            tone={b.issueCounts.email_used_more_than_once ? 'warn' : 'ok'}
+          />
+          <Kpi label="No job title" value={b.issueCounts.no_title ?? 0} tone={b.issueCounts.no_title ? 'warn' : 'ok'} />
+          <Kpi label="Batches waiting" value={waiting.length} tone={waiting.length ? 'info' : 'neutral'} />
+        </Kpis>
+      </section>
       {b.batches.length > 0 && <Batches batches={b.batches} />}
-      {b.can.prepare && (
-        <div id="sd-import">
-          <Import />
-        </div>
-      )}
-      {b.can.addOne && (
-        <div id="sd-add-one">
-          <AddOne />
-        </div>
-      )}
+      {b.can.prepare && <Import />}
+      {b.can.addOne && <AddOne />}
       <section className="panel">
         <div className="panel-head">
           <h3>Everyone listed</h3>
         </div>
         <div className="panel-body">
-          {/* P107: one data table (search, filters, sort, pages; cards on a phone) in place of the hand-drawn list.
-              P107b: View shows an entry's details (read only); Add one person and Load the staff list (CSV) jump to
-              their forms. No Export: the page says this personal data is not copied out of Prima. No Edit or Delete:
-              the API keeps entries by batch and add-one only (no change or removal action). */}
-          <DataTable
-            label="Everyone listed"
-            stateKey="staff-directory.entries"
-            rows={b.entries}
-            rowKey={(e) => e.id}
-            searchPlaceholder="Find a name, company, unit or mailbox"
-            searchText={(e) => `${e.orgUnit} ${e.email}`}
-            columns={DIRECTORY_COLUMNS}
-            filters={DIRECTORY_FILTERS}
-            details
-            exportable={false}
-            onAdd={b.can.addOne ? () => jumpTo('sd-add-one') : undefined}
-            addLabel="Add one person"
-            onImport={b.can.prepare ? () => jumpTo('sd-import') : undefined}
-            importLabel="Load the staff list (CSV)"
-            empty={<Empty title="Nobody listed yet." />}
-          />
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+            <input
+              className="input"
+              aria-label="Find"
+              placeholder="Find a name, company, unit or mailbox"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+            />
+            <Named label="Show only">
+              <select
+                className="select"
+                aria-label="Show only"
+                value={issue}
+                onChange={(e) => setIssue(e.target.value as StaffDirectoryIssue | '')}
+              >
+                <option value="">All entries</option>
+                {(Object.keys(STAFF_DIRECTORY_ISSUE_LABELS) as StaffDirectoryIssue[]).map((k) => (
+                  <option key={k} value={k}>
+                    Needs fix: {STAFF_DIRECTORY_ISSUE_LABELS[k].split(':')[0]} ({b.issueCounts[k] ?? 0})
+                  </option>
+                ))}
+              </select>
+            </Named>
+          </div>
+          {shown.length === 0 ? (
+            <p className="muted">Nobody listed{issue || find ? ' for this filter' : ' yet'}.</p>
+          ) : (
+            <div className="list">
+              {shown.map((e) => (
+                <div
+                  key={e.id}
+                  className="list-item"
+                  style={{
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    gap: 4,
+                  }}
+                >
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    <strong>{e.name}</strong>
+                    <span className="muted small">{e.title || 'no title'}</span>
+                    <span className="small">
+                      {groupLabel(e.group)} · {e.companyName ?? e.orgUnit}
+                    </span>
+                  </div>
+                  <span className="small">
+                    {e.email || 'no mailbox'}
+                    {e.accountType ? ` · ${e.accountType}` : ''}
+                    {e.accountStatus ? ` · ${e.accountStatus}` : ''}
+                  </span>
+                  {e.issues.length > 0 && (
+                    <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
+                      {e.issues.map((i) => (
+                        <Chip key={i} tone="warn" title={STAFF_DIRECTORY_ISSUE_LABELS[i]}>
+                          {STAFF_DIRECTORY_ISSUE_LABELS[i].split(':')[0]}
+                        </Chip>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
     </>
@@ -446,13 +422,13 @@ function AddOne() {
       <div className="panel-body">
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Group">
-            <Select className="select" aria-label="Group" value={f.group} onChange={set('group')}>
+            <select className="select" aria-label="Group" value={f.group} onChange={set('group')}>
               {GROUPS.map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Company, unit or region">
             <input

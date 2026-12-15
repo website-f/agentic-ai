@@ -1,13 +1,9 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api, type SiteHoursBoard } from '../api';
-import { Chip, Drawer, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
-import { DataTable, useTableState } from '../DataTable';
+import { Chip, ErrorNotice, Loading, dateTimeLabel, useAction, useLoad } from '../ui';
 import { PublicHolidaysPanel } from './PublicHolidays';
-import { useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
 import { Kpis } from '../kpis';
 import { takeScreenTab } from '../screenTarget';
 
@@ -31,10 +27,7 @@ const h = (n: number) => `${n.toLocaleString('en-MY', { maximumFractionDigits: 1
 
 export function SiteHoursView() {
   const [companyId, setCompanyId] = useState<string | null>(null);
-  // P121: '#sitehours/holidays' opens the public holidays (links from the SOP guide).
-  // P176: a Home to-do line's tab (upstream) opens first; otherwise the office's #view/tab route decides.
-  const [screenTab] = useState(() => takeScreenTab<'hours' | 'holidays'>('sitehours'));
-  const [tab, setTab] = useRouteTab<'hours' | 'holidays'>(screenTab ?? 'hours', ['hours', 'holidays']);
+  const [tab, setTab] = useState<'hours' | 'holidays'>(() => takeScreenTab<'hours' | 'holidays'>('sitehours') ?? 'hours');
   const tabs = (
     <div className="row" style={{ gap: 6, marginBottom: 12 }}>
       <button className={`btn btn-sm ${tab === 'hours' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('hours')}>
@@ -43,7 +36,6 @@ export function SiteHoursView() {
       <button className={`btn btn-sm ${tab === 'holidays' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => setTab('holidays')}>
         Public holidays
       </button>
-      <SopHelp id={tab === 'holidays' ? 'ops-public-holidays' : 'ops-site-hours'} />
     </div>
   );
   if (tab === 'holidays')
@@ -67,8 +59,7 @@ function SiteHoursBoardView({
   tabs: JSX.Element;
 }) {
   const [month, setMonth] = useState<string | null>(null);
-  const table = useTableState('sitehours.sites', { f: { show: 'flagged' } });
-  const [open, setOpen] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const { data, error } = useLoad(() => api.siteHoursBoard({ companyId, month }), [companyId, month]);
   if (error)
     return (
@@ -79,30 +70,27 @@ function SiteHoursBoardView({
     );
   if (!data) return <Loading what="site man-hours" />;
   const flagged = data.rows.filter((r) => r.check.status !== 'within');
-  const openRow = open ? data.rows.find((r) => r.siteId === open) : undefined;
+  const rows = showAll ? data.rows : flagged;
   return (
     <div className="page">
       <div className="page-head">
         <h1>Site man-hours</h1>
-        <Help>
-          <p>
-            Each site may use up to its total man-hours a month: guards per shift x hours covered a day x days in the month, for every post.
-            For example 2 guards on 12-hour shifts round the clock for 30 days is 4 people and 1,440 hours. Any site over its total is
-            flagged. The Operations Director (private sites) or the OGM (government sites) approves the extra hours with a reason before
-            salary.
-          </p>
-          <p>
-            {data.approverTier === 'ops_director'
-              ? 'You approve extra hours at private sites.'
-              : data.approverTier === 'ogm'
-                ? 'You approve extra hours at government sites.'
-                : 'You can see the hours. The Operations Director or the OGM approves extra hours.'}
-          </p>
-          <p>
-            {/* P121: "Test data." only in the test version; on the live app these are real hours. */}
-            {api.mode === 'demo' ? 'Test data. ' : ''}Hours worked are clock-in to clock-out inside the rostered shift; hours with no shift
-            (for example a new guard on on-the-job training) count in full. A night shift counts in the month it starts.
-          </p>
+        <Help className="muted">
+          Each site may use up to its total man-hours a month: guards per shift x hours covered a day x days in the month, for every post.
+          For example 2 guards on 12-hour shifts round the clock for 30 days is 4 people and 1,440 hours. Any site over its total is
+          flagged. The Operations Director (private sites) or the OGM (government sites) approves the extra hours with a reason before
+          salary.
+        </Help>
+        <Help className="small">
+          {data.approverTier === 'ops_director'
+            ? 'You approve extra hours at private sites.'
+            : data.approverTier === 'ogm'
+              ? 'You approve extra hours at government sites.'
+              : 'You can see the hours. The Operations Director or the OGM approves extra hours.'}
+        </Help>
+        <Help className="notice" data-tone="info">
+          Test data. Hours worked are clock-in to clock-out inside the rostered shift; hours with no shift (for example a new guard on
+          on-the-job training) count in full. A night shift counts in the month it starts.
         </Help>
         {!data.ready && (
           <p className="notice" data-tone="warn">
@@ -114,13 +102,13 @@ function SiteHoursBoardView({
       {tabs}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
         <Named label="Company">
-          <Select className="input" aria-label="Company" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)}>
+          <select className="input" aria-label="Company" value={data.companyId} onChange={(e) => setCompanyId(e.target.value)}>
             {data.companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Month">
           <input
@@ -146,120 +134,20 @@ function SiteHoursBoardView({
         <Kpi label="Heading over" value={String(data.totals.pace)} tone={data.totals.pace ? 'warn' : undefined} />
       </Kpis>
 
-      {/* P107: the sites as a data table. "Sites to look at" is the Show filter's first choice (flagged), "All sites"
-          the other; a site opens its old card (hours, approvals, posts, approval form) in a drawer. */}
       <section className="panel">
         <div className="panel-head">
-          <h2>{table.state.f.show === 'flagged' ? 'Sites to look at' : 'All sites'}</h2>
+          <h2>{showAll ? 'All sites' : 'Sites to look at'}</h2>
+          <button className="btn btn-sm btn-ghost" onClick={() => setShowAll(!showAll)}>
+            {showAll ? 'Show only flagged sites' : `Show all ${data.rows.length} sites`}
+          </button>
         </div>
-        <div className="panel-body">
-          {data.rows.length > 0 && flagged.length === 0 && table.state.f.show === 'flagged' ? (
-            <div className="empty">
-              Every site is within its total man-hours.{' '}
-              <button className="btn btn-sm btn-ghost" onClick={() => table.set({ f: { show: '' } })}>
-                All sites
-              </button>
-            </div>
-          ) : (
-            <DataTable
-              label="Site man-hours"
-              control={table}
-              rows={data.rows}
-              rowKey={(r) => r.siteId}
-              onView={(r) => setOpen(r.siteId)}
-              actions={(r) => [
-                { label: 'Approve extra hours', onClick: () => setOpen(r.siteId), hidden: !(r.canApprove && r.check.needsApproval > 0) },
-              ]}
-              rowTone={(r) => (STATUS[r.check.status][1] === 'crit' ? 'crit' : STATUS[r.check.status][1] === 'warn' ? 'warn' : undefined)}
-              searchPlaceholder="Find a site or code"
-              searchText={(r) => r.siteCode}
-              empty={<div className="empty">No sites.</div>}
-              columns={[
-                {
-                  id: 'site',
-                  label: 'Site',
-                  value: (r) => r.siteName,
-                  phone: 'title',
-                  render: (r) => (
-                    <span style={{ fontWeight: 600 }}>
-                      {r.siteName}{' '}
-                      <span className="muted small">
-                        ({r.siteCode}, {r.sector === 'government' ? 'government' : 'private'})
-                      </span>
-                    </span>
-                  ),
-                },
-                {
-                  id: 'status',
-                  label: 'Check',
-                  value: (r) => STATUS[r.check.status][0],
-                  translate: true,
-                  render: (r) => <Chip tone={STATUS[r.check.status][1]}>{STATUS[r.check.status][0]}</Chip>,
-                },
-                {
-                  id: 'allowed',
-                  label: 'Allowed',
-                  value: (r) => r.check.allowedHours + r.check.approvedExtra,
-                  sort: 'number',
-                  render: (r) => `${h(r.check.allowedHours)}${r.check.approvedExtra ? ` + ${h(r.check.approvedExtra)}` : ''}`,
-                },
-                {
-                  id: 'rostered',
-                  label: 'Rostered',
-                  value: (r) => r.check.rosteredHours,
-                  sort: 'number',
-                  render: (r) => h(r.check.rosteredHours),
-                  hideBelow: 1000,
-                },
-                { id: 'worked', label: 'Worked', value: (r) => r.check.workedHours, sort: 'number', render: (r) => h(r.check.workedHours) },
-                {
-                  id: 'over',
-                  label: 'Over',
-                  value: (r) => r.check.needsApproval,
-                  sort: 'number',
-                  render: (r) => (r.check.needsApproval > 0 ? <strong>{h(r.check.needsApproval)}</strong> : '–'),
-                },
-                {
-                  id: 'approver',
-                  label: 'Approves',
-                  value: (r) => (r.check.needsApproval > 0 ? r.approver : ''),
-                  hideBelow: 1200,
-                  phone: 'hidden',
-                },
-              ]}
-              filters={[
-                {
-                  id: 'show',
-                  label: 'Show',
-                  value: (r) => (r.check.status !== 'within' ? 'flagged' : 'within'),
-                  allLabel: 'All sites',
-                  options: [
-                    { value: 'flagged', label: 'Sites to look at' },
-                    { value: 'within', label: 'Within the total' },
-                  ],
-                },
-                {
-                  id: 'status',
-                  label: 'Check',
-                  value: (r) => r.check.status,
-                  optionLabel: (v) => STATUS[v as Row['check']['status']]?.[0] ?? v,
-                },
-                {
-                  id: 'sector',
-                  label: 'Sector',
-                  value: (r) => r.sector,
-                  optionLabel: (v) => (v === 'government' ? 'Government' : 'Private'),
-                },
-              ]}
-            />
-          )}
+        <div className="list">
+          {rows.length === 0 && <div className="empty">Every site is within its total man-hours.</div>}
+          {rows.map((r) => (
+            <SiteRow key={r.siteId} r={r} month={data.month} causes={data.causes} />
+          ))}
         </div>
       </section>
-      {openRow && (
-        <Drawer title={openRow.siteName} sub={`${openRow.siteCode} · ${data.month}`} onClose={() => setOpen(null)}>
-          <SiteRow r={openRow} month={data.month} causes={data.causes} />
-        </Drawer>
-      )}
     </div>
   );
 }
@@ -360,13 +248,13 @@ function SiteRow({ r, month, causes }: { r: Row; month: string; causes: SiteHour
             />
           </Named>
           <Named label="Why">
-            <Select className="input" aria-label="Why" value={cause} onChange={(e) => setCause(e.target.value as Cause)}>
+            <select className="input" aria-label="Why" value={cause} onChange={(e) => setCause(e.target.value as Cause)}>
               {causes.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.label}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Reason">
             <input

@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useState } from 'react';
 import { CLIENT_NEEDS, NEED_TOPICS, SITE_TASK_FOR_LABEL, type NeedConcern, type NeedTopic, type SiteTaskFor } from '@prima/core';
@@ -351,14 +350,14 @@ function TaskForm({ siteId, idea, onDone }: { siteId: string; idea: { topic: Nee
         </label>
         <label className="field">
           <span className="label">Client need it answers (optional)</span>
-          <Select className="select" value={needTopic} onChange={(e) => setNeedTopic(e.target.value)}>
+          <select className="select" value={needTopic} onChange={(e) => setNeedTopic(e.target.value)}>
             <option value="">None</option>
             {NEED_TOPICS.map((t) => (
               <option key={t.key} value={t.key}>
                 {t.title}
               </option>
             ))}
-          </Select>
+          </select>
         </label>
         <ErrorNotice error={act.error} />
         <button

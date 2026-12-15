@@ -1,18 +1,13 @@
-import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
-import { BuildingsIcon, PlusIcon, SmileyIcon, UsersThreeIcon, WarningIcon } from '@phosphor-icons/react';
-import type { ProofInput } from '@prima/core';
+import { type ProofInput } from '@prima/core';
 import { api, type ClientBoard, type ClientShareReport } from '../api';
-import { Card, Empty, Facts, PageHead, Search, Stat, Stats, Toolbar } from '../kit';
-import { SopHelp } from '../sop/SopHelp';
-import { Chip, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, humanize, useAction, useLoad, type Tone } from '../ui';
+import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { ProofPicker } from './Proof';
-import { ImportButton } from './ImportDrawer';
-import '../styles/biz.css';
 import { CRM_TABS, ClientFile, CrmView, type CrmTab } from './Crm';
-import { useApp, useRouteTab } from '../App';
-import { FromLibraryPanel } from './office/library/FromLibraryPanel';
+import { Kpis } from '../kpis';
+import { useApp } from '../App';
 import { takeScreenTab } from '../screenTarget';
 import { SavedViews } from '../SavedViews';
 
@@ -31,7 +26,6 @@ const STAGE_LABEL: Record<Account['stage'], string> = {
   offboarding: 'Offboarding',
   ended: 'Ended',
 };
-const STAGE_TONE: Record<Account['stage'], Tone> = { onboarding: 'info', active: 'ok', offboarding: 'warn', ended: 'neutral' };
 const VIA: Record<'meeting' | 'visit' | 'call' | 'email' | 'form', string> = {
   meeting: 'Meeting',
   visit: 'Visit',
@@ -46,56 +40,23 @@ const MEETING: Record<ClientBoard['opsMeetings'][number]['state'], [Tone, string
   scheduled: ['warn', 'Scheduled'],
   none: ['crit', 'Not scheduled'],
 };
-const FILTERS = [
-  ['attention', 'Needs attention'],
-  ['onboarding', 'Onboarding'],
-  ['offboarding', 'Offboarding'],
-  ['all', 'All'],
-] as const;
-type Filter = (typeof FILTERS)[number][0];
-
-const money = (n: number) => `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const latestRating = (a: Account) => [...a.ratings].sort((x, y) => x.at.localeCompare(y.at)).at(-1);
 
 export function ClientsView({ openClientId }: { openClientId?: string } = {}) {
   const { data, error } = useLoad(() => api.clientBoard(), []);
-  const [filter, setFilter] = useState<Filter>('attention');
-  const [company, setCompany] = useState('');
-  const [q, setQ] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  // Tabs other screens may open here (Do today links): 'risk' is At risk. A #clients/tab link still wins.
-  const [screenTab] = useState(() => {
-    const t = takeScreenTab<CrmTab>('clients');
-    return t && CRM_TABS.some(([k]) => k === t) ? t : null;
-  });
-  const [routeTab, setTab] = useRouteTab<CrmTab | 'board'>(screenTab ?? 'board', [
-    'board',
-    'pipeline',
-    'renewals',
-    'risk',
-    'open',
-    'lost',
-    'group',
-  ]);
-  // P121: the client file (due diligence, owner, renewals) opened from the board.
   // Find anything (idea 1, 12 Dec 2026) opens the client's file over the board.
-  const [fileId, setFileId] = useState<string | null>(openClientId ?? null);
-  const fileDrawer = fileId ? <ClientFile id={fileId} onClose={() => setFileId(null)} /> : null;
-  if (error)
-    return (
-      <div className="page">
-        <ErrorNotice error={error} />
-      </div>
-    );
-  if (!data)
-    return (
-      <div className="page">
-        <Loading what="clients" />
-      </div>
-    );
+  const [file, setFile] = useState<string | undefined>(openClientId);
+  const fileDrawer = file ? <ClientFile id={file} onClose={() => setFile(undefined)} /> : null;
+  const [filter, setFilter] = useState<'attention' | 'onboarding' | 'offboarding' | 'all'>('attention');
+  const [company, setCompany] = useState('');
+  const [adding, setAdding] = useState(false);
+  // Tabs other screens may open here (Do today links): 'risk' is At risk.
+  const [tab, setTab] = useState<CrmTab | 'board'>(() => {
+    const t = takeScreenTab<CrmTab>('clients');
+    return t && CRM_TABS.some(([k]) => k === t) ? t : 'board';
+  });
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="clients" />;
   // Client CRM (Fauzan, 4 Nov 2026): the lifecycle tabs sit beside the board; the Group tab is for group leadership only.
-  const tab = routeTab === 'group' && !data.leader ? 'board' : routeTab;
   const tabs = (
     <div className="tabbar crm-tabs" role="tablist" aria-label="Client CRM">
       {CRM_TABS.filter(([k]) => k !== 'group' || data.leader).map(([k, label]) => (
@@ -108,18 +69,20 @@ export function ClientsView({ openClientId }: { openClientId?: string } = {}) {
   if (tab !== 'board')
     return (
       <div className="page">
-        <PageHead title="Clients" actions={<SopHelp id="sales" />} />
+        <div className="page-head">
+          <div>
+            <h1>Clients</h1>
+          </div>
+        </div>
         {tabs}
         <CrmView tab={tab} />
         {fileDrawer}
       </div>
     );
   const act = data.role === 'act';
-  const needle = q.trim().toLowerCase();
   const rows = data.accounts.filter(
     (a) =>
       (!company || a.companyId === company) &&
-      (!needle || a.name.toLowerCase().includes(needle) || a.companyName.toLowerCase().includes(needle)) &&
       (filter === 'all' ||
         (filter === 'attention' && (a.tone === 'crit' || a.tone === 'warn')) ||
         (filter === 'onboarding' && a.stage === 'onboarding') ||
@@ -127,127 +90,97 @@ export function ClientsView({ openClientId }: { openClientId?: string } = {}) {
   );
   const crit = data.accounts.filter((a) => a.tone === 'crit').length;
   const unknown = data.accounts.filter((a) => a.tone === 'unknown').length;
-  const onboarding = data.accounts.filter((a) => a.stage === 'onboarding').length;
-  const offboarding = data.accounts.filter((a) => a.stage === 'offboarding').length;
-  const open = data.accounts.find((a) => a.id === openId) ?? null;
-  const showMeetings = data.opsMeetings.length > 0;
-  const showCompanies = data.byCompany.length > 1;
-  const companyName = company ? data.byCompany.find((c) => c.companyId === company)?.companyName : null;
   return (
     <div className="page">
       {fileDrawer}
       {adding && <NewClientForm options={data.canAdd} onDone={() => setAdding(false)} />}
-      <PageHead
-        title="Clients"
-        sub="Operations Managers, the Operations Director and officers look after each client. The COO monitors every company; each company manager monitors their own. Unknown is never shown as fine."
-        actions={
-          <>
-            <SopHelp id="sales" />
-            {data.canAdd.length > 0 && (
-              <>
-                <ImportButton kind="client" choices={data.canAdd.map((c): [string, string] => [c.companyId, c.companyName])} />
-                <button className="btn btn-primary" onClick={() => setAdding(true)}>
-                  <PlusIcon size={16} weight="bold" aria-hidden="true" />
-                  New client
-                </button>
-              </>
-            )}
-          </>
-        }
-      />
-      {/* P170 (Fitri, 2 Dec 2026): the papers already uploaded to the Library that belong on this page. */}
-      <FromLibraryPanel topic="contracts" title="Client and contract papers in the Library" />
+      <div className="page-head">
+        <div>
+          <h1>Clients</h1>
+          <p className="muted">
+            Operations Managers, the Operations Director and officers look after each client. The COO monitors every company; each company
+            manager monitors their own. Unknown is never shown as fine.
+          </p>
+        </div>
+        {data.canAdd.length > 0 && (
+          <button className="btn btn-primary" onClick={() => setAdding(true)}>
+            New client
+          </button>
+        )}
+      </div>
       {tabs}
       <ClientPortalPanel />
-      <Stats>
-        <Stat
-          label="Clients"
-          value={data.accounts.length}
-          icon={<UsersThreeIcon size={16} />}
-          tone="info"
-          onClick={() => setFilter('all')}
+      <Kpis>
+        <Kpi label="Clients" value={data.accounts.length} />
+        <Kpi label="Need attention" value={crit} tone={crit ? 'crit' : 'ok'} />
+        <Kpi label="Unknown" value={unknown} tone={unknown ? 'unknown' : 'ok'} note="Never visited, rated or billed on record" />
+        <Kpi
+          label="Onboarding / offboarding"
+          value={`${data.accounts.filter((a) => a.stage === 'onboarding').length} / ${data.accounts.filter((a) => a.stage === 'offboarding').length}`}
         />
-        <Stat
-          label="Need attention"
-          value={crit}
-          tone={crit ? 'crit' : 'ok'}
-          icon={<WarningIcon size={16} />}
-          note={filter === 'attention' ? 'Showing clients to follow up' : undefined}
-          onClick={() => setFilter('attention')}
-        />
-        <Stat
-          label="Unknown"
-          value={unknown}
-          tone={unknown ? 'unknown' : 'ok'}
-          icon={<SmileyIcon size={16} />}
-          note="Never visited, rated or billed on record"
-        />
-        <Stat label="Onboarding / offboarding" value={`${onboarding} / ${offboarding}`} icon={<BuildingsIcon size={16} />} />
-      </Stats>
-
-      {(showMeetings || showCompanies) && (
-        <div className={showMeetings && showCompanies ? 'bz-two' : 'bz-stack'}>
-          {showMeetings && (
-            <Card
-              title="Monthly operations meetings"
-              sub="The COO meets each company's operations every month. Schedule and file the minutes in Meetings."
-              flush
-            >
-              <ul className="bz-rows">
-                {data.opsMeetings.map((m) => (
-                  <li key={m.companyId} className="bz-row">
-                    <span className="bz-row-title">{m.companyName}</span>
-                    <Chip tone={MEETING[m.state][0]}>{MEETING[m.state][1]}</Chip>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-          {showCompanies && (
-            <Card title="By company" sub="Pick a company to narrow the list" flush>
-              <ul className="bz-rows">
-                {data.byCompany.map((c) => (
-                  <li key={c.companyId}>
-                    <button
-                      className="bz-row bz-cl-co"
-                      data-on={company === c.companyId || undefined}
-                      onClick={() => setCompany(company === c.companyId ? '' : c.companyId)}
-                      aria-pressed={company === c.companyId}
-                    >
-                      <span className="bz-row-main">
-                        <span className="bz-row-title">{c.companyName}</span>
-                        <span className="bz-row-meta">
-                          {c.clients} clients · satisfaction {c.avgScore ?? 'unknown'} of 5 · {c.onboarding} onboarding · {c.offboarding}{' '}
-                          offboarding
-                        </span>
-                      </span>
-                      {c.crit ? <Chip tone="crit">{c.crit} need attention</Chip> : <Chip tone="ok">No urgent issue</Chip>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
-        </div>
+      </Kpis>
+      {data.opsMeetings.length > 0 && (
+        <section className="panel">
+          <div className="panel-head">
+            <div>
+              <h3>Monthly operations meetings</h3>
+              <div className="muted small">
+                The COO meets each company's operations every month. Schedule and file the minutes in Meetings.
+              </div>
+            </div>
+          </div>
+          <div className="list">
+            {data.opsMeetings.map((m) => (
+              <div key={m.companyId} className="list-item">
+                <div>{m.companyName}</div>
+                <Chip tone={MEETING[m.state][0]}>{MEETING[m.state][1]}</Chip>
+              </div>
+            ))}
+          </div>
+        </section>
       )}
-
-      <Toolbar
-        end={
-          <div className="tabbar" role="tablist" aria-label="Client filter">
-            {FILTERS.map(([k, label]) => (
-              <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>
-                {label}
+      {data.byCompany.length > 1 && (
+        <section className="panel">
+          <div className="panel-head">
+            <h3>By company</h3>
+          </div>
+          <div className="list">
+            {data.byCompany.map((c) => (
+              <button
+                key={c.companyId}
+                className="list-item"
+                style={{ background: 'none', border: 0, width: '100%', textAlign: 'left', color: 'inherit', cursor: 'pointer' }}
+                onClick={() => setCompany(company === c.companyId ? '' : c.companyId)}
+                aria-pressed={company === c.companyId}
+              >
+                <div>
+                  <div style={{ fontWeight: 600 }}>{c.companyName}</div>
+                  <div className="muted small">
+                    {c.clients} clients · satisfaction {c.avgScore ?? 'unknown'} of 5 · {c.onboarding} onboarding · {c.offboarding}{' '}
+                    offboarding
+                  </div>
+                </div>
+                {c.crit ? <Chip tone="crit">{c.crit} need attention</Chip> : <Chip tone="ok">No urgent issue</Chip>}
               </button>
             ))}
           </div>
-        }
-      >
-        <Search value={q} onChange={setQ} placeholder="Search client or company" label="Search clients" />
-        {companyName && (
-          <button className="btn btn-sm" onClick={() => setCompany('')}>
-            {companyName} · show every company
+        </section>
+      )}
+      <div className="tabbar" role="tablist" aria-label="Client filter">
+        {(
+          [
+            ['attention', 'Needs attention'],
+            ['onboarding', 'Onboarding'],
+            ['offboarding', 'Offboarding'],
+            ['all', 'All'],
+          ] as const
+        ).map(([k, label]) => (
+          <button key={k} role="tab" aria-selected={filter === k} onClick={() => setFilter(k)}>
+            {label}
           </button>
-        )}
+        ))}
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
         <SavedViews
           screen="clients"
           value={{ filter, company }}
@@ -257,93 +190,53 @@ export function ClientsView({ openClientId }: { openClientId?: string } = {}) {
             setCompany(data.byCompany.some((c) => c.companyId === v.company) ? v.company : '');
           }}
         />
-      </Toolbar>
-
-      <Card title={FILTERS.find(([k]) => k === filter)?.[1]} sub={`${rows.length} client${rows.length === 1 ? '' : 's'}`} flush>
-        {rows.length === 0 ? (
-          <Empty
-            title="Nothing here."
-            action={
-              !needle &&
-              data.canAdd.length > 0 && (
-                <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-                  New client
-                </button>
-              )
-            }
-          >
-            {needle
-              ? 'No client matches the search.'
-              : 'A new client starts onboarding: contract, survey, award, deployment, billing and PDPA.'}
-          </Empty>
-        ) : (
-          <ul className="bz-rows">
-            {rows.slice(0, 60).map((a) => (
-              <li key={a.id}>
-                <ClientLine a={a} act={act && a.canAct} onOpen={() => setOpenId(a.id)} />
-              </li>
-            ))}
-          </ul>
-        )}
-        {rows.length > 60 && <p className="bz-note bz-cl-more">Showing 60 of {rows.length}. Pick a company above to narrow the list.</p>}
-      </Card>
-      {open && (
-        <ClientDetail
-          a={open}
-          act={act && open.canAct}
-          canBill={open.canBill}
-          onClose={() => setOpenId(null)}
-          onFile={() => {
-            setOpenId(null);
-            setFileId(open.id);
-          }}
-        />
-      )}
+      </div>
+      <section className="panel">
+        <div className="list">
+          {rows.length === 0 && <div className="empty">Nothing here.</div>}
+          {rows.slice(0, 60).map((a) => (
+            <ClientLine key={a.id} a={a} act={act && a.canAct} canBill={a.canBill} />
+          ))}
+          {rows.length > 60 && <div className="muted small">Showing 60 of {rows.length}. Pick a company above to narrow the list.</div>}
+        </div>
+      </section>
     </div>
   );
 }
 
-function ClientLine({ a, act, onOpen }: { a: Account; act: boolean; onOpen: () => void }) {
-  const rating = latestRating(a);
+function ClientLine({ a, act, canBill }: { a: Account; act: boolean; canBill: boolean }) {
+  const [open, setOpen] = useState(false);
+  const tone: Tone = a.tone;
+  const rating = [...a.ratings].sort((x, y) => x.at.localeCompare(y.at)).at(-1);
   return (
-    <button className="bz-row bz-cl-row" data-tone={a.tone === 'crit' || a.tone === 'warn' ? a.tone : undefined} onClick={onOpen}>
-      <span className="bz-row-main">
-        <span className="bz-row-title">{a.name}</span>
-        <span className="bz-row-meta">
-          {a.companyName} · satisfaction {rating ? `${rating.score} of 5` : 'unknown'}
-          {a.contractEndsOn ? ` · contract to ${dateLabel(a.contractEndsOn)}` : ''}
-        </span>
-        {a.issues.length > 0 && <span className="bz-cl-issues">{a.issues.map((i) => i.what).join(' · ')}</span>}
-      </span>
-      <span className="bz-row-side">
-        <span className="bz-chips">
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>{a.name}</div>
+          <div className="muted small">
+            {a.companyName} · {STAGE_LABEL[a.stage]} · satisfaction {rating ? `${rating.score} of 5` : 'unknown'}
+            {a.contractEndsOn ? ` · contract to ${dateLabel(a.contractEndsOn)}` : ''}
+          </div>
+        </div>
+        <div className="row" style={{ gap: 6 }}>
           {a.risk.level === 'high' && (
             <Chip tone="crit" title="Clients at risk: see the At risk tab">
               At risk
             </Chip>
           )}
-          <Chip tone={STAGE_TONE[a.stage]}>{STAGE_LABEL[a.stage]}</Chip>
-          <Chip tone={a.tone}>{TONE_LABEL[a.tone]}</Chip>
-        </span>
-        <span className="bz-sub">{act ? 'Act' : 'Details'}</span>
-      </span>
-    </button>
+          <Chip tone={tone}>{TONE_LABEL[a.tone]}</Chip>
+          <button className="btn btn-ghost btn-sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? 'Hide' : act ? 'Act' : 'Details'}
+          </button>
+        </div>
+      </div>
+      {a.issues.length > 0 && <div className="small">{a.issues.map((i) => i.what).join(' · ')}</div>}
+      {open && <ClientDetail a={a} act={act} canBill={canBill} />}
+    </div>
   );
 }
 
-function ClientDetail({
-  a,
-  act,
-  canBill,
-  onClose,
-  onFile,
-}: {
-  a: Account;
-  act: boolean;
-  canBill: boolean;
-  onClose: () => void;
-  onFile: () => void;
-}) {
+function ClientDetail({ a, act, canBill }: { a: Account; act: boolean; canBill: boolean }) {
   const [note, setNote] = useState('');
   const [proof, setProof] = useState<ProofInput[]>([]);
   const [score, setScore] = useState(0);
@@ -369,286 +262,248 @@ function ClientDetail({
   };
   const phases: ['onboarding' | 'offboarding', Account['onboarding']][] = [['onboarding', a.onboarding]];
   if (a.offboarding) phases.push(['offboarding', a.offboarding]);
-  const rating = ratings[0];
-  const invoices = a.invoices ?? [];
-  const yesNo = (v: boolean) => <Chip tone={v ? 'ok' : 'neutral'}>{v ? 'Yes' : 'No'}</Chip>;
   return (
-    <Drawer title={a.name} sub={`${a.companyName} · ${STAGE_LABEL[a.stage]}`} onClose={onClose}>
-      <div className="bz-chips">
-        <Chip tone={a.tone}>{TONE_LABEL[a.tone]}</Chip>
-        <Chip tone={STAGE_TONE[a.stage]}>{STAGE_LABEL[a.stage]}</Chip>
-        <button
-          type="button"
-          className="btn btn-sm"
-          onClick={onFile}
-          title="Due diligence, the person in charge, client contacts, renewal and requests"
-        >
-          Open the client file
-        </button>
-      </div>
-      <div className="bz-facts">
-        <Facts
-          items={[
-            ['Company', a.companyName],
-            ['Satisfaction', rating ? `${rating.score} of 5` : 'Unknown'],
-            ['Contract ends', a.contractEndsOn ? dateLabel(a.contractEndsOn) : 'Not recorded'],
-            ['Overdue', a.billing ? `${money(a.billing.overdueAmount)} (${a.billing.overdueDays} days)` : 'Unknown'],
-          ]}
-        />
-      </div>
-      {a.issues.length > 0 && (
-        <div className="notice" data-tone={a.tone === 'crit' ? 'crit' : 'warn'}>
-          {a.issues.map((i) => i.what).join(' · ')}
-        </div>
-      )}
-
+    <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <InfoPack clientId={a.id} siteIds={a.siteIds} />
       {phases.map(([phase, steps]) => (
-        <section key={phase} className="bz-sec">
-          <div className="bz-sec-head">
-            <h3>{phase === 'onboarding' ? 'Onboarding' : `Offboarding${a.offboardReason ? `: ${a.offboardReason}` : ''}`}</h3>
-            <span className="bz-count">
-              {steps.filter((s) => s.doneAt).length} of {steps.length}
-            </span>
+        <div key={phase}>
+          <div style={{ fontWeight: 600 }}>
+            {phase === 'onboarding' ? 'Onboarding' : `Offboarding${a.offboardReason ? `: ${a.offboardReason}` : ''}`}
           </div>
-          <ul className="bz-cl-checks">
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
             {steps.map((s) => (
-              <li key={s.key} data-done={s.doneAt ? 'yes' : undefined}>
-                <span className="bz-cl-tick" aria-hidden="true">
-                  {s.doneAt ? '✓' : ''}
-                </span>
-                <span className="bz-row-main">
-                  <span>{s.label}</span>
-                  {s.doneAt && (
-                    <span className="bz-row-meta">
-                      {s.by}, {dateTimeLabel(s.doneAt)}
-                    </span>
-                  )}
-                </span>
-                {!s.doneAt &&
-                  (phase === 'onboarding' && s.key === 'pdpa' ? (
-                    <span className="bz-sub">waiting for the PDPA officer (PDPA screen)</span>
-                  ) : act ? (
-                    <button
-                      className="btn btn-sm"
-                      disabled={action.busy}
-                      onClick={() => action.run(() => api.clientStep(a.id, phase, s.key, note, proof), 'Done.').then(clear)}
-                    >
-                      Mark done
-                    </button>
-                  ) : (
-                    <span className="bz-sub">not done</span>
-                  ))}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
-
-      <section className="bz-sec">
-        <h3>Relationship</h3>
-        {a.contacts.length === 0 ? (
-          <p className="bz-note">No visit or meeting logged.</p>
-        ) : (
-          <ul className="bz-cl-log">
-            {a.contacts.slice(-3).map((c, i) => (
-              <li key={i}>
-                <span className="bz-cl-log-top">
-                  <strong className="bz-cl-kind">{c.kind}</strong>
-                  <span className="bz-sub">
-                    {c.by}, {dateTimeLabel(c.at)}
-                  </span>
-                </span>
-                <span>{c.note}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="bz-note">Reports sent: {a.reports.length ? a.reports.map((r) => r.period).join(', ') : 'none on record'}</p>
-      </section>
-
-      <section className="bz-sec">
-        <h3>Satisfaction and complaints</h3>
-        {ratings.length === 0 && <p className="bz-note">Never rated.</p>}
-        {ratings.length > 0 && (
-          <ul className="bz-cl-log">
-            {ratings.slice(0, 3).map((r) => (
-              <li key={r.at}>
-                <span className="bz-cl-log-top">
-                  <strong>{r.score} of 5</strong>
-                  <span className="bz-sub">
-                    {r.by}, {dateLabel(r.at.slice(0, 10))}
-                  </span>
-                </span>
-                <span className="bz-row-meta">
-                  {r.from ? `from ${r.from}${r.via ? ` (${VIA_SHOWN[r.via]})` : ''}` : 'who at the client not recorded'}
-                  {r.comment ? ` · ${r.comment}` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {complaints.length === 0 && <p className="bz-note">No complaints on record.</p>}
-        {complaints.length > 0 && (
-          <ul className="bz-cl-log">
-            {complaints.slice(0, 5).map((c) => (
-              <li key={c.id}>
-                <span className="bz-cl-log-top">
-                  <Chip tone={c.resolvedAt ? 'ok' : 'warn'}>{c.resolvedAt ? 'Closed' : 'Open'}</Chip>
-                  <span className="bz-sub">
-                    {dateLabel(c.at.slice(0, 10))} · {c.from} ({VIA_SHOWN[c.via]})
-                  </span>
-                </span>
-                <span>{c.what}</span>
-                {c.resolvedAt && (
-                  <span className="bz-row-meta">
-                    done: {c.resolution} ({c.resolvedBy}, {dateLabel(c.resolvedAt.slice(0, 10))})
-                  </span>
-                )}
-                {act && !c.resolvedAt && (
-                  <span>
-                    <button
-                      className="btn btn-sm"
-                      disabled={action.busy || note.trim().length < 3}
-                      title="Write what was done in the note"
-                      onClick={() => action.run(() => api.resolveClientComplaint(a.id, c.id, note, proof), 'Complaint closed.').then(clear)}
-                    >
-                      Close (what was done in the note)
-                    </button>
-                  </span>
-                )}
-                {act && c.resolvedAt && (
-                  <span>
-                    <button
-                      className="btn btn-ghost btn-sm"
-                      disabled={action.busy || note.trim().length < 5}
-                      title="The client says it is not fixed: write what is still wrong in the note, and pick how they said it"
-                      onClick={() =>
-                        action.run(() => api.reopenClientComplaint(a.id, c.id, via, note), 'Complaint opened again.').then(clear)
-                      }
-                    >
-                      Client says not fixed: open again
-                    </button>
-                  </span>
-                )}
-                {(c.reopened ?? []).length > 0 && <span className="bz-row-meta">opened again {c.reopened!.length}×</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      {act && (
-        <section className="bz-sec">
-          <h3>Record an update</h3>
-          <div className="bz-act">
-            <p className="bz-note">
-              The note and proof go with the action you take here or above: a step marked done, a complaint closed, a contact, a report, a
-              rating or offboarding.
-            </p>
-            <label className="field">
-              <span className="label">Note</span>
-              <input className="input" aria-label="Note" placeholder="Note" value={note} onChange={(e) => setNote(e.target.value)} />
-            </label>
-            <ProofPicker site={null} refText={a.name.slice(0, 20)} items={proof} onChange={setProof} documentsOnly />
-            <div className="bz-cl-pair">
-              <label className="field">
-                <span className="label">Contact</span>
-                <select className="select" aria-label="Contact" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
-                  <option value="visit">Visit</option>
-                  <option value="meeting">Meeting</option>
-                  <option value="call">Call</option>
-                </select>
-              </label>
-              <button
-                className="btn"
-                disabled={action.busy || note.trim().length < 3}
-                onClick={() => action.run(() => api.clientContact(a.id, kind, note), 'Logged.').then(clear)}
-              >
-                Log contact
-              </button>
-            </div>
-            <div className="bz-cl-pair">
-              <label className="field">
-                <span className="label">Report month</span>
-                <input
-                  className="input"
-                  type="month"
-                  aria-label="Report month"
-                  value={period}
-                  onChange={(e) => setPeriod(e.target.value)}
-                />
-              </label>
-              <button
-                className="btn"
-                disabled={action.busy || !proof.length}
-                onClick={() => action.run(() => api.clientReport(a.id, period, proof), 'Report recorded.').then(clear)}
-              >
-                Report sent
-              </button>
-            </div>
-          </div>
-          <div className="bz-act">
-            <div className="bz-form">
-              <label className="field">
-                <span className="label">Who at the client</span>
-                <input
-                  className="input"
-                  aria-label="Who at the client"
-                  placeholder="Who at the client (name, position)"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                <span className="label">How they said it</span>
-                <Select
-                  className="select"
-                  aria-label="How they said it"
-                  value={via}
-                  onChange={(e) => setVia(e.target.value as keyof typeof VIA)}
-                >
-                  {(Object.keys(VIA) as (keyof typeof VIA)[]).map((k) => (
-                    <option key={k} value={k}>
-                      {VIA[k]}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-            </div>
-            <div className="bz-actions">
-              <span className="label">Satisfaction</span>
-              <div className="seg" role="group" aria-label="Satisfaction">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button key={n} aria-pressed={score === n} onClick={() => setScore(n)}>
-                    {n}
+              <li key={s.key}>
+                {s.label}:{' '}
+                {s.doneAt ? (
+                  `${s.by}, ${dateTimeLabel(s.doneAt)}`
+                ) : phase === 'onboarding' && s.key === 'pdpa' ? (
+                  <span className="muted">waiting for the PDPA officer (PDPA screen)</span>
+                ) : act ? (
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    disabled={action.busy}
+                    onClick={() => action.run(() => api.clientStep(a.id, phase, s.key, note, proof), 'Done.').then(clear)}
+                  >
+                    Mark done
                   </button>
+                ) : (
+                  <span className="muted">not done</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <div>
+        <div style={{ fontWeight: 600 }}>Relationship</div>
+        {a.contacts.length === 0 && <div className="muted">No visit or meeting logged.</div>}
+        {a.contacts.slice(-3).map((c, i) => (
+          <div key={i}>
+            {c.kind} · {c.by}, {dateTimeLabel(c.at)} · {c.note}
+          </div>
+        ))}
+        <div>Reports sent: {a.reports.length ? a.reports.map((r) => r.period).join(', ') : 'none on record'}</div>
+        <div>
+          Billing:{' '}
+          {a.billing
+            ? `invoiced to ${a.billing.invoicedTo ?? '-'}, RM${a.billing.overdueAmount.toFixed(2)} overdue (${a.billing.overdueDays} days), as of ${dateLabel(a.billing.asOf)}`
+            : 'unknown (SQL Account not connected)'}
+        </div>
+        <div>
+          Invoices (by hand and by email{a.invoicePortal ? `, and in ${a.invoicePortal}` : ''}):{' '}
+          {(a.invoices ?? []).length
+            ? (a.invoices ?? [])
+                .map(
+                  (v) =>
+                    `${v.period} RM${v.amount.toFixed(2)} ${[v.hand ? 'hand ✓' : 'hand ✗', v.email ? 'email ✓' : 'email ✗', ...(a.invoicePortal ? [v.portal ? 'system ✓' : 'system ✗'] : [])].join(' ')}`,
+                )
+                .join(' · ')
+            : 'none on record'}
+        </div>
+        <div>Client's signed acknowledgement and comment on the work: {(a.workAcks ?? []).length ? '' : 'none on record'}</div>
+        {[...(a.workAcks ?? [])]
+          .sort((x, y) => y.period.localeCompare(x.period))
+          .slice(0, 6)
+          .map((w) => (
+            <div key={w.period} style={{ paddingLeft: 10 }}>
+              <Chip tone={w.outcome === 'satisfied' ? 'ok' : 'warn'}>{w.outcome === 'satisfied' ? 'Satisfied' : 'Complaints'}</Chip>{' '}
+              {w.period}, signed by {w.signer} on {dateLabel(w.signedOn)}: “{w.comment}”{w.action ? ` · Action: ${w.action}` : ''}{' '}
+              <span className="muted">(uploaded by {w.by})</span>
+            </div>
+          ))}
+      </div>
+      <div>
+        <div style={{ fontWeight: 600 }}>Satisfaction and complaints</div>
+        {ratings.length === 0 && <div className="muted">Never rated.</div>}
+        {ratings.slice(0, 3).map((r) => (
+          <div key={r.at}>
+            {r.score} of 5 · {r.from ? `from ${r.from}${r.via ? ` (${VIA_SHOWN[r.via]})` : ''}` : 'who at the client not recorded'} · {r.by}
+            , {dateLabel(r.at.slice(0, 10))}
+            {r.comment ? ` · ${r.comment}` : ''}
+          </div>
+        ))}
+        {complaints.length === 0 && <div className="muted">No complaints on record.</div>}
+        {complaints.slice(0, 5).map((c) => (
+          <div key={c.id} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Chip tone={c.resolvedAt ? 'ok' : 'warn'}>{c.resolvedAt ? 'Closed' : 'Open'}</Chip>
+            <span>
+              {dateLabel(c.at.slice(0, 10))} · {c.from} ({VIA_SHOWN[c.via]}): {c.what}
+              {c.resolvedAt ? ` · done: ${c.resolution} (${c.resolvedBy}, ${dateLabel(c.resolvedAt.slice(0, 10))})` : ''}
+            </span>
+            {act && !c.resolvedAt && (
+              <button
+                className="btn btn-ghost btn-sm"
+                disabled={action.busy || note.trim().length < 3}
+                title="Write what was done in the note"
+                onClick={() => action.run(() => api.resolveClientComplaint(a.id, c.id, note, proof), 'Complaint closed.').then(clear)}
+              >
+                Close (what was done in the note)
+              </button>
+            )}
+            {act && c.resolvedAt && (
+              <button
+                className="btn btn-ghost btn-sm"
+                disabled={action.busy || note.trim().length < 5}
+                title="The client says it is not fixed: write what is still wrong in the note, and pick how they said it"
+                onClick={() => action.run(() => api.reopenClientComplaint(a.id, c.id, via, note), 'Complaint opened again.').then(clear)}
+              >
+                Client says not fixed: open again
+              </button>
+            )}
+            {(c.reopened ?? []).length > 0 && <span className="muted small">opened again {c.reopened!.length}×</span>}
+          </div>
+        ))}
+      </div>
+      <div>
+        <div style={{ fontWeight: 600 }}>Satisfaction and complaints</div>
+        {ratings.length === 0 && <div className="muted">Never rated.</div>}
+        {ratings.slice(0, 3).map((r) => (
+          <div key={r.at}>
+            {r.score} of 5 · {r.from ? `from ${r.from}${r.via ? ` (${VIA_SHOWN[r.via]})` : ''}` : 'who at the client not recorded'} · {r.by}
+            , {dateLabel(r.at.slice(0, 10))}
+            {r.comment ? ` · ${r.comment}` : ''}
+          </div>
+        ))}
+        {complaints.length === 0 && <div className="muted">No complaints on record.</div>}
+        {complaints.slice(0, 5).map((c) => (
+          <div key={c.id} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Chip tone={c.resolvedAt ? 'ok' : 'warn'}>{c.resolvedAt ? 'Closed' : 'Open'}</Chip>
+            <span>
+              {dateLabel(c.at.slice(0, 10))} · {c.from} ({VIA_SHOWN[c.via]}): {c.what}
+              {c.resolvedAt ? ` · done: ${c.resolution} (${c.resolvedBy}, ${dateLabel(c.resolvedAt.slice(0, 10))})` : ''}
+            </span>
+            {act && !c.resolvedAt && (
+              <button
+                className="btn btn-ghost btn-sm"
+                disabled={action.busy || note.trim().length < 3}
+                title="Write what was done in the note"
+                onClick={() => action.run(() => api.resolveClientComplaint(a.id, c.id, note, proof), 'Complaint closed.').then(clear)}
+              >
+                Close (what was done in the note)
+              </button>
+            )}
+            {act && c.resolvedAt && (
+              <button
+                className="btn btn-ghost btn-sm"
+                disabled={action.busy || note.trim().length < 5}
+                title="The client says it is not fixed: write what is still wrong in the note, and pick how they said it"
+                onClick={() => action.run(() => api.reopenClientComplaint(a.id, c.id, via, note), 'Complaint opened again.').then(clear)}
+              >
+                Client says not fixed: open again
+              </button>
+            )}
+            {(c.reopened ?? []).length > 0 && <span className="muted small">opened again {c.reopened!.length}×</span>}
+          </div>
+        ))}
+      </div>
+      {act && (
+        <>
+          <ProofPicker site={null} refText={a.name.slice(0, 20)} items={proof} onChange={setProof} documentsOnly />
+          <Named label="Note">
+            <input className="input" aria-label="Note" value={note} onChange={(e) => setNote(e.target.value)} />
+          </Named>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <Named label="Contact">
+              <select className="select" aria-label="Contact" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+                <option value="visit">Visit</option>
+                <option value="meeting">Meeting</option>
+                <option value="call">Call</option>
+              </select>
+            </Named>
+            <button
+              className="btn btn-sm"
+              disabled={action.busy || note.trim().length < 3}
+              onClick={() => action.run(() => api.clientContact(a.id, kind, note), 'Logged.').then(clear)}
+            >
+              Log contact
+            </button>
+            <Named label="Report month">
+              <input className="input" type="month" aria-label="Report month" value={period} onChange={(e) => setPeriod(e.target.value)} />
+            </Named>
+            <button
+              className="btn btn-sm"
+              disabled={action.busy || !proof.length}
+              onClick={() => action.run(() => api.clientReport(a.id, period, proof), 'Report recorded.').then(clear)}
+            >
+              Report sent
+            </button>
+          </div>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Named label="Who at the client">
+              <input
+                className="input"
+                aria-label="Who at the client"
+                placeholder="Who at the client (name, position)"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+            </Named>
+            <Named label="How they said it">
+              <select
+                className="select"
+                aria-label="How they said it"
+                value={via}
+                onChange={(e) => setVia(e.target.value as keyof typeof VIA)}
+              >
+                {(Object.keys(VIA) as (keyof typeof VIA)[]).map((k) => (
+                  <option key={k} value={k}>
+                    {VIA[k]}
+                  </option>
                 ))}
-              </div>
-            </div>
-            <div className="bz-actions">
+              </select>
+            </Named>
+            <button
+              className="btn btn-sm"
+              disabled={action.busy || from.trim().length < 2 || note.trim().length < 3}
+              title="Write the complaint in the note"
+              onClick={() => action.run(() => api.clientComplaint(a.id, { from, via, what: note, proof }), 'Complaint logged.').then(clear)}
+            >
+              Log complaint (in the note)
+            </button>
+          </div>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+            <span>Satisfaction</span>
+            {[1, 2, 3, 4, 5].map((n) => (
               <button
-                className="btn"
-                disabled={action.busy || !score || from.trim().length < 2}
-                title="Fill in who at the client gave it and how"
-                onClick={() => action.run(() => api.clientRating(a.id, score, note, { from, via, proof }), 'Rating saved.').then(clear)}
+                key={n}
+                className={`btn btn-sm${score === n ? ' btn-primary' : ''}`}
+                aria-pressed={score === n}
+                onClick={() => setScore(n)}
               >
-                Save rating
+                {n}
               </button>
-              <button
-                className="btn"
-                disabled={action.busy || from.trim().length < 2 || note.trim().length < 3}
-                title="Write the complaint in the note"
-                onClick={() =>
-                  action.run(() => api.clientComplaint(a.id, { from, via, what: note, proof }), 'Complaint logged.').then(clear)
-                }
-              >
-                Log complaint (in the note)
-              </button>
-            </div>
+            ))}
+            <button
+              className="btn btn-sm"
+              disabled={action.busy || !score || from.trim().length < 2}
+              title="Fill in who at the client gave it and how"
+              onClick={() => action.run(() => api.clientRating(a.id, score, note, { from, via, proof }), 'Rating saved.').then(clear)}
+            >
+              Save rating
+            </button>
           </div>
           {a.stage !== 'offboarding' && a.stage !== 'ended' && (
-            <div className="bz-actions">
+            <div>
               <button
                 className="btn btn-ghost btn-sm"
                 disabled={action.busy || note.trim().length < 3}
@@ -659,134 +514,55 @@ function ClientDetail({
               </button>
             </div>
           )}
-        </section>
+        </>
       )}
-
-      <section className="bz-sec">
-        <h3>Money</h3>
-        <div className="bz-facts bz-cl-billing">
-          <span className="label">Billing</span>
-          <span>
-            {a.billing
-              ? `invoiced to ${a.billing.invoicedTo ?? '-'}, RM${a.billing.overdueAmount.toFixed(2)} overdue (${a.billing.overdueDays} days), as of ${dateLabel(a.billing.asOf)}`
-              : 'unknown (SQL Account not connected)'}
-          </span>
-        </div>
-        <div className="bz-sec-head">
-          <span className="label">Invoices (by hand and by email{a.invoicePortal ? `, and in ${a.invoicePortal}` : ''})</span>
-        </div>
-        {invoices.length ? (
-          <div className="table-wrap" tabIndex={0}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Month</th>
-                  <th className="num">Amount</th>
-                  <th>By hand</th>
-                  <th>By email</th>
-                  {a.invoicePortal && <th>In system</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {invoices.map((v) => (
-                  <tr key={v.period}>
-                    <td>{v.period}</td>
-                    <td className="num">RM{v.amount.toFixed(2)}</td>
-                    <td>{yesNo(!!v.hand)}</td>
-                    <td>{yesNo(!!v.email)}</td>
-                    {a.invoicePortal && <td>{yesNo(!!v.portal)}</td>}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="bz-note">None on record.</p>
-        )}
-        <div className="bz-sec-head">
-          <span className="label">Client's signed acknowledgement and comment on the work</span>
-        </div>
-        {(a.workAcks ?? []).length ? (
-          <ul className="bz-cl-log">
-            {[...(a.workAcks ?? [])]
-              .sort((x, y) => y.period.localeCompare(x.period))
-              .slice(0, 6)
-              .map((w) => (
-                <li key={w.period}>
-                  <span className="bz-cl-log-top">
-                    <Chip tone={w.outcome === 'satisfied' ? 'ok' : 'warn'}>{w.outcome === 'satisfied' ? 'Satisfied' : 'Complaints'}</Chip>
-                    <span className="bz-sub">
-                      {w.period}, signed by {w.signer} on {dateLabel(w.signedOn)} (uploaded by {w.by})
-                    </span>
-                  </span>
-                  <span>
-                    “{w.comment}”{w.action ? ` · Action: ${w.action}` : ''}
-                  </span>
-                </li>
-              ))}
-          </ul>
-        ) : (
-          <p className="bz-note">None on record.</p>
-        )}
-        {canBill && <InvoiceForm a={a} />}
-        <SlipWaiver a={a} />
-        {canBill && <WorkAckForm a={a} />}
-        {canBill && (
-          <div className="bz-act">
-            <span className="label">Billing</span>
-            <div className="bz-cl-bill">
-              <label className="field">
-                <span className="label">Invoiced to</span>
-                <input
-                  className="input"
-                  type="month"
-                  aria-label="Invoiced to"
-                  value={bill.invoicedTo}
-                  onChange={(e) => setBill({ ...bill, invoicedTo: e.target.value })}
-                />
-              </label>
-              <label className="field">
-                <span className="label">Overdue RM</span>
-                <input
-                  className="input"
-                  type="number"
-                  min={0}
-                  aria-label="Overdue RM"
-                  placeholder="Overdue RM"
-                  value={bill.overdueAmount || ''}
-                  onChange={(e) => setBill({ ...bill, overdueAmount: Number(e.target.value) || 0 })}
-                />
-              </label>
-              <label className="field">
-                <span className="label">Days overdue</span>
-                <input
-                  className="input"
-                  type="number"
-                  min={0}
-                  aria-label="Overdue days"
-                  placeholder="Days overdue"
-                  value={bill.overdueDays || ''}
-                  onChange={(e) => setBill({ ...bill, overdueDays: Number(e.target.value) || 0 })}
-                />
-              </label>
-            </div>
-            <div className="bz-actions">
-              <button
-                className="btn btn-sm"
-                disabled={action.busy}
-                onClick={() =>
-                  action.run(() => api.clientBilling(a.id, { ...bill, invoicedTo: bill.invoicedTo || null }), 'Billing updated.')
-                }
-              >
-                Update billing
-              </button>
-            </div>
-          </div>
-        )}
-      </section>
+      {canBill && <InvoiceForm a={a} />}
+      <SlipWaiver a={a} />
       {canBill && a.stage !== 'ended' && <ShareLinks a={a} />}
+      {canBill && <WorkAckForm a={a} />}
+      {canBill && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span>Billing</span>
+          <input
+            className="input"
+            type="month"
+            aria-label="Invoiced to"
+            value={bill.invoicedTo}
+            onChange={(e) => setBill({ ...bill, invoicedTo: e.target.value })}
+          />
+          <Named label="Overdue RM">
+            <input
+              className="input"
+              type="number"
+              min={0}
+              aria-label="Overdue RM"
+
+              value={bill.overdueAmount || ''}
+              onChange={(e) => setBill({ ...bill, overdueAmount: Number(e.target.value) || 0 })}
+            />
+          </Named>
+          <Named label="Overdue days">
+            <input
+              className="input"
+              type="number"
+              min={0}
+              aria-label="Overdue days"
+              placeholder="Days overdue"
+              value={bill.overdueDays || ''}
+              onChange={(e) => setBill({ ...bill, overdueDays: Number(e.target.value) || 0 })}
+            />
+          </Named>
+          <button
+            className="btn btn-sm"
+            disabled={action.busy}
+            onClick={() => action.run(() => api.clientBilling(a.id, { ...bill, invoicedTo: bill.invoicedTo || null }), 'Billing updated.')}
+          >
+            Update billing
+          </button>
+        </div>
+      )}
       <ErrorNotice error={action.error} />
-    </Drawer>
+    </div>
   );
 }
 
@@ -866,44 +642,41 @@ function InvoiceForm({ a }: { a: Account }) {
   const waits =
     !existing && !(a.workAcks ?? []).some((w) => w.period === period) && !(a.slipWaivers ?? []).some((w) => w.period === period);
   return (
-    <div className="bz-act">
-      <span className="label">Record an invoice sent</span>
+    <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ fontWeight: 600 }}>Record an invoice sent</div>
       {waits && (
         <div className="notice" data-tone="warn">
           The {period} invoice waits for the client's signed slip. Upload the slip below first, or ask the COO to let it go with a reason.
         </div>
       )}
-      <div className="bz-cl-bill">
-        <label className="field">
-          <span className="label">Invoice month</span>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Named label="Invoice month">
           <input className="input" type="month" aria-label="Invoice month" value={period} onChange={(e) => setPeriod(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">Sent</span>
-          <Select className="select" aria-label="Sent" value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)}>
+        </Named>
+        <Named label="Sent">
+          <select className="select" aria-label="Sent" value={channel} onChange={(e) => setChannel(e.target.value as typeof channel)}>
             <option value="hand">By hand (client's received copy)</option>
             <option value="email">By email</option>
             {a.invoicePortal && <option value="portal">In {a.invoicePortal}</option>}
-          </Select>
-        </label>
+          </select>
+        </Named>
+        {!existing && sug && sug.period === period && amount !== sug.amount && (
+          <button className="btn btn-sm" title={sug.note} onClick={() => setAmount(sug.amount)}>
+            Use RM{sug.amount.toFixed(2)}
+          </button>
+        )}
         {!existing && (
-          <label className="field">
-            <span className="label">Invoice RM</span>
+          <Named label="Invoice RM">
             <input
               className="input"
               type="number"
               min={0}
               aria-label="Invoice RM"
-              placeholder="Invoice RM"
+
               value={amount || ''}
               onChange={(e) => setAmount(Number(e.target.value) || 0)}
             />
-          </label>
-        )}
-        {!existing && sug && sug.period === period && amount !== sug.amount && (
-          <button className="btn btn-sm" title={sug.note} onClick={() => setAmount(sug.amount)}>
-            Use RM{sug.amount.toFixed(2)}
-          </button>
+          </Named>
         )}
       </div>
       {!existing && sug && sug.period === period && (
@@ -912,7 +685,7 @@ function InvoiceForm({ a }: { a: Account }) {
         </div>
       )}
       <ProofPicker site={null} refText="Invoice" items={proof} onChange={setProof} documentsOnly required />
-      <div className="bz-actions">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !proof.length || (!existing && !amount)}
@@ -924,10 +697,7 @@ function InvoiceForm({ a }: { a: Account }) {
         >
           Record
         </button>
-      </div>
-      <div className="bz-cl-pair">
-        <label className="field">
-          <span className="label">Client's invoicing system</span>
+        <Named label="Client system">
           <input
             className="input"
             aria-label="Client system"
@@ -935,126 +705,13 @@ function InvoiceForm({ a }: { a: Account }) {
             value={portal}
             onChange={(e) => setPortal(e.target.value)}
           />
-        </label>
+        </Named>
         <button
           className="btn btn-ghost btn-sm"
           disabled={act.busy}
           onClick={() => act.run(() => api.setInvoicePortal(a.id, portal || null), 'Saved.')}
         >
           Save system
-        </button>
-      </div>
-      <ErrorNotice error={act.error} />
-    </div>
-  );
-}
-
-/**
- * The client's signed acknowledgement of a month's work (Fauzan, 4 Nov 2026): for all operations the OM uploads the
- * acknowledgement slip or signed paper by the 10th after the month closes and puts down the client's comment on the work.
- */
-function WorkAckForm({ a }: { a: Account }) {
-  const prev = new Date(Date.now() + 8 * 3_600_000);
-  prev.setUTCDate(0);
-  const [period, setPeriod] = useState(prev.toISOString().slice(0, 7));
-  const [signedOn, setSignedOn] = useState(new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10));
-  const [signer, setSigner] = useState('');
-  const [outcome, setOutcome] = useState<'satisfied' | 'complaints'>('satisfied');
-  const [comment, setComment] = useState('');
-  const [action, setAction] = useState('');
-  const [proof, setProof] = useState<ProofInput[]>([]);
-  const act = useAction();
-  const done = (a.workAcks ?? []).some((w) => w.period === period);
-  const ready =
-    proof.length > 0 &&
-    signer.trim().length >= 2 &&
-    comment.trim().length >= 2 &&
-    (outcome === 'satisfied' || action.trim().length >= 3) &&
-    !done;
-  return (
-    <div className="bz-act">
-      <span className="label">Client's acknowledgement of the month's work (due by the 10th)</span>
-      <p className="bz-note">
-        Upload the slip or the signed paper, and copy what the client wrote about the work. If the slip has no comment, write "No comment
-        written".
-      </p>
-      <div className="bz-cl-bill">
-        <label className="field">
-          <span className="label">Month of work</span>
-          <input className="input" type="month" aria-label="Month of work" value={period} onChange={(e) => setPeriod(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">Date signed</span>
-          <input className="input" type="date" aria-label="Date signed" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">Signed by</span>
-          <input
-            className="input"
-            aria-label="Signed by"
-            placeholder="Signed by (name and post)"
-            value={signer}
-            onChange={(e) => setSigner(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span className="label">Client's view</span>
-          <select
-            className="select"
-            aria-label="Client's view"
-            value={outcome}
-            onChange={(e) => setOutcome(e.target.value as typeof outcome)}
-          >
-            <option value="satisfied">Satisfied</option>
-            <option value="complaints">Complaints about the work</option>
-          </select>
-        </label>
-      </div>
-      <label className="field">
-        <span className="label">Client's comment</span>
-        <textarea
-          className="input"
-          aria-label="Client's comment"
-          placeholder="Client's comment on the work, as written"
-          rows={2}
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-        />
-      </label>
-      {outcome === 'complaints' && (
-        <label className="field">
-          <span className="label">What will be done</span>
-          <input
-            className="input"
-            aria-label="What will be done"
-            placeholder="What will be done about it (e.g. redo by a date)"
-            value={action}
-            onChange={(e) => setAction(e.target.value)}
-          />
-        </label>
-      )}
-      <ProofPicker site={null} refText="Acknowledgement" items={proof} onChange={setProof} documentsOnly required />
-      {done && <p className="bz-note">{period} is already recorded.</p>}
-      <div className="bz-actions">
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={act.busy || !ready}
-          onClick={() =>
-            act
-              .run(
-                () => api.clientWorkAck(a.id, { period, signedOn, signer, outcome, comment, action, proof }),
-                'Acknowledgement recorded.',
-              )
-              .then((r) => {
-                if (r) {
-                  setProof([]);
-                  setComment('');
-                  setAction('');
-                }
-              })
-          }
-        >
-          Record acknowledgement
         </button>
       </div>
       <ErrorNotice error={act.error} />
@@ -1085,110 +742,102 @@ function ShareLinks({ a }: { a: Account }) {
   const full = (u: string) => (u.startsWith('/') ? `${window.location.origin}${u}` : u);
   if (!open)
     return (
-      <div className="bz-actions">
-        <button className="btn" onClick={() => setOpen(true)}>
+      <div>
+        <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>
           Client report links
         </button>
       </div>
     );
   const d = view.data;
   return (
-    <section className="bz-sec">
-      <h3>Client report links</h3>
-      <p className="bz-note">
+    <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ fontWeight: 600 }}>Client report links</div>
+      <div className="muted">
         Read-only page for this client: its own sites, patrol scans, supervisor visits, incidents, emergency alerts, complaints and invoices
         sent. No staff names, no case details, no amounts owed. Invoices show as sent, never as paid. Invoices and monthly reports appear
         only for months wholly inside the period.
-      </p>
+      </div>
       {view.error && <ErrorNotice error={{ message: view.error, findings: [] }} />}
       {!d && !view.error && <Loading what="links" />}
       {d && !d.linksOn && (
-        <div className="notice">Report links are switched off on this server until the link key and public address are set.</div>
+        <div className="muted">Report links are switched off on this server until the link key and public address are set.</div>
       )}
       {d?.canCreate && d.linksOn && (
-        <div className="bz-act">
-          <div className="bz-form">
-            <label className="field bz-span">
-              <span className="label">Link for</span>
-              <input
-                className="input"
-                aria-label="Link for"
-                placeholder="Who receives it (name or role)"
-                value={form.recipient}
-                onChange={(e) => setForm({ ...form, recipient: e.target.value })}
-              />
-            </label>
-            <label className="field">
-              <span className="label">Report from</span>
-              <input
-                className="input"
-                type="date"
-                aria-label="Report from"
-                value={form.from}
-                max={today}
-                onChange={(e) => setForm({ ...form, from: e.target.value })}
-              />
-            </label>
-            <label className="field">
-              <span className="label">Report to</span>
-              <input
-                className="input"
-                type="date"
-                aria-label="Report to"
-                value={form.to}
-                max={today}
-                onChange={(e) => setForm({ ...form, to: e.target.value })}
-              />
-            </label>
-            <label className="field">
-              <span className="label">Link open for</span>
-              <Select
-                className="select"
-                aria-label="Link open for"
-                value={form.days}
-                onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}
-              >
-                {[1, 3, 7, 14, 30].map((n) => (
-                  <option key={n} value={n}>
-                    Open {n} day{n > 1 ? 's' : ''}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </div>
-          <div className="bz-actions">
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={act.busy || form.recipient.trim().length < 3}
-              onClick={() => act.run(() => api.createClientShareLink(a.id, form), 'Link made.').then((r) => r && setMade({ url: r.url }))}
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <Named label="Link for">
+            <input
+              className="input"
+              aria-label="Link for"
+              placeholder="Who receives it (name or role)"
+              value={form.recipient}
+              onChange={(e) => setForm({ ...form, recipient: e.target.value })}
+            />
+          </Named>
+          <Named label="Report from">
+            <input
+              className="input"
+              type="date"
+              aria-label="Report from"
+              value={form.from}
+              max={today}
+              onChange={(e) => setForm({ ...form, from: e.target.value })}
+            />
+          </Named>
+          <Named label="Report to">
+            <input
+              className="input"
+              type="date"
+              aria-label="Report to"
+              value={form.to}
+              max={today}
+              onChange={(e) => setForm({ ...form, to: e.target.value })}
+            />
+          </Named>
+          <Named label="Link open for">
+            <select
+              className="select"
+              aria-label="Link open for"
+              value={form.days}
+              onChange={(e) => setForm({ ...form, days: Number(e.target.value) })}
             >
-              Make link
-            </button>
-          </div>
+              {[1, 3, 7, 14, 30].map((n) => (
+                <option key={n} value={n}>
+                  Open {n} day{n > 1 ? 's' : ''}
+                </option>
+              ))}
+            </select>
+          </Named>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy || form.recipient.trim().length < 3}
+            onClick={() => act.run(() => api.createClientShareLink(a.id, form), 'Link made.').then((r) => r && setMade({ url: r.url }))}
+          >
+            Make link
+          </button>
         </div>
       )}
       {made && (
-        <div className="notice" data-tone="ok">
+        <div className="card" style={{ padding: 8 }}>
           {made.url ? (
-            <div className="bz-stack">
-              <span>Send this link to the client by your usual email. It is shown once here; make a new one if it is lost.</span>
-              <code className="bz-cl-url">{full(made.url)}</code>
-              <span>
-                <button className="btn btn-sm" onClick={() => void navigator.clipboard?.writeText(full(made.url!))}>
+            <>
+              <div>Send this link to the client by your usual email. It is shown once here; make a new one if it is lost.</div>
+              <code style={{ wordBreak: 'break-all' }}>{full(made.url)}</code>
+              <div>
+                <button className="btn btn-ghost btn-sm" onClick={() => void navigator.clipboard?.writeText(full(made.url!))}>
                   Copy link
                 </button>
-              </span>
-            </div>
+              </div>
+            </>
           ) : (
-            <span>
+            <div>
               Link made. This test build has no server, so the link cannot be opened from outside: use Preview to see the client page.
-            </span>
+            </div>
           )}
         </div>
       )}
       {d && d.links.length > 0 && (
         <div className="table-wrap" tabIndex={0}>
-          <table>
+          <table className="small">
             <thead>
               <tr>
                 <th>For</th>
@@ -1217,7 +866,7 @@ function ShareLinks({ a }: { a: Account }) {
                       <Chip tone="neutral">Expired</Chip>
                     )}
                   </td>
-                  <td className="bz-cl-nowrap">
+                  <td style={{ whiteSpace: 'nowrap' }}>
                     <button
                       className="btn btn-ghost btn-sm"
                       disabled={act.busy}
@@ -1245,9 +894,8 @@ function ShareLinks({ a }: { a: Account }) {
         </div>
       )}
       {revoking && (
-        <div className="bz-act">
-          <label className="field">
-            <span className="label">Why revoke</span>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Why revoke">
             <input
               className="input"
               aria-label="Why revoke"
@@ -1255,24 +903,22 @@ function ShareLinks({ a }: { a: Account }) {
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
-          </label>
-          <div className="bz-actions">
-            <button
-              data-step="final"
-              className="btn btn-sm"
-              disabled={act.busy || reason.trim().length < 5}
-              onClick={() =>
-                act
-                  .run(() => api.revokeClientShareLink(a.id, revoking, reason), 'Link revoked.')
-                  .then((r) => r !== undefined && setRevoking(null))
-              }
-            >
-              Revoke link
-            </button>
-            <button className="btn btn-ghost btn-sm" onClick={() => setRevoking(null)}>
-              Close
-            </button>
-          </div>
+          </Named>
+          <button
+            data-step="final"
+            className="btn btn-sm"
+            disabled={act.busy || reason.trim().length < 5}
+            onClick={() =>
+              act
+                .run(() => api.revokeClientShareLink(a.id, revoking, reason), 'Link revoked.')
+                .then((r) => r !== undefined && setRevoking(null))
+            }
+          >
+            Revoke link
+          </button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setRevoking(null)}>
+            Close
+          </button>
         </div>
       )}
       {d?.fromLink && (d.fromLink.ratings.length > 0 || d.fromLink.requests.length > 0) && (
@@ -1296,7 +942,7 @@ function ShareLinks({ a }: { a: Account }) {
       )}
       <ErrorNotice error={act.error} />
       {preview && <SharePreview r={preview} onClose={() => setPreview(null)} />}
-    </section>
+    </div>
   );
 }
 
@@ -1378,34 +1024,32 @@ function SharePreview({ r, onClose }: { r: ClientShareReport; onClose: () => voi
       sub={`Period ${dateLabel(r.from)} to ${dateLabel(r.to)}. Open until ${dateLabel(r.expiresOn)}. Preview only.`}
       onClose={onClose}
     >
-      <section className="bz-sec">
-        <h3>Sites</h3>
+      <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ fontWeight: 600 }}>Sites</div>
         <div className="table-wrap" tabIndex={0}>
-          <table>
+          <table className="small">
             <thead>
               <tr>
                 <th>Site</th>
-                <th className="num">Patrol checkpoints scanned</th>
-                <th className="num">Supervisor visits</th>
+                <th>Patrol checkpoints scanned</th>
+                <th>Supervisor visits</th>
               </tr>
             </thead>
             <tbody>
               {r.sites.map((s) => (
                 <tr key={s.name}>
                   <td>{s.name}</td>
-                  <td className="num">{s.patrolScans}</td>
-                  <td className="num">{s.visits}</td>
+                  <td>{s.patrolScans}</td>
+                  <td>{s.visits}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </section>
-      <section className="bz-sec">
-        <h3>Incidents at the client's sites</h3>
+        <div style={{ fontWeight: 600 }}>Incidents at the client's sites</div>
         {r.incidents.length ? (
           <div className="table-wrap" tabIndex={0}>
-            <table>
+            <table className="small">
               <thead>
                 <tr>
                   <th>Ref</th>
@@ -1419,45 +1063,145 @@ function SharePreview({ r, onClose }: { r: ClientShareReport; onClose: () => voi
               <tbody>
                 {r.incidents.map((c) => (
                   <tr key={c.ref}>
-                    <td className="mono">{c.ref}</td>
+                    <td>{c.ref}</td>
                     <td>{dateLabel(c.on)}</td>
                     <td>{c.site}</td>
-                    <td>{humanize(c.kind)}</td>
+                    <td>{c.kind}</td>
                     <td>{c.severity}</td>
-                    <td>{humanize(c.status)}</td>
+                    <td>{c.status}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <p className="bz-note">None in this period.</p>
+          <div className="muted">None in this period.</div>
         )}
-      </section>
-      <section className="bz-sec">
-        <h3>Invoices sent</h3>
+        <div style={{ fontWeight: 600 }}>Invoices sent</div>
         {r.invoices.length ? (
-          <ul className="bz-cl-log">
+          <ul style={{ margin: 0, paddingLeft: 18 }}>
             {r.invoices.map((x) => (
               <li key={x.period}>
-                <span className="bz-cl-log-top">
-                  <strong>{x.period}</strong>
-                  <span className="bz-amt">RM {x.amount.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</span>
-                </span>
-                <span className="bz-row-meta">{x.sentOn ? `sent ${dateLabel(x.sentOn)}` : 'not yet sent'}</span>
+                {x.period}: RM {x.amount.toLocaleString('en-MY', { minimumFractionDigits: 2 })},{' '}
+                {x.sentOn ? `sent ${dateLabel(x.sentOn)}` : 'not yet sent'}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="bz-note">None recorded for this period.</p>
+          <div className="muted">None recorded for this period.</div>
         )}
-        <p className="bz-note">The client page lists invoices sent. It is not a statement of account and does not show payments.</p>
-      </section>
-      <section className="bz-sec">
-        <h3>Monthly reports</h3>
-        <p>{r.reports.length ? r.reports.join(', ') : 'None recorded for this period.'}</p>
-      </section>
+        <div className="muted">The client page lists invoices sent. It is not a statement of account and does not show payments.</div>
+        <div style={{ fontWeight: 600 }}>Monthly reports</div>
+        <div>{r.reports.length ? r.reports.join(', ') : 'None recorded for this period.'}</div>
+      </div>
     </Drawer>
+  );
+}
+
+/**
+ * The client's signed acknowledgement of a month's work (Fauzan, 4 Nov 2026): for all operations the OM uploads the
+ * acknowledgement slip or signed paper by the 10th after the month closes and puts down the client's comment on the work.
+ */
+function WorkAckForm({ a }: { a: Account }) {
+  const prev = new Date(Date.now() + 8 * 3_600_000);
+  prev.setUTCDate(0);
+  const [period, setPeriod] = useState(prev.toISOString().slice(0, 7));
+  const [signedOn, setSignedOn] = useState(new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10));
+  const [signer, setSigner] = useState('');
+  const [outcome, setOutcome] = useState<'satisfied' | 'complaints'>('satisfied');
+  const [comment, setComment] = useState('');
+  const [action, setAction] = useState('');
+  const [proof, setProof] = useState<ProofInput[]>([]);
+  const act = useAction();
+  const done = (a.workAcks ?? []).some((w) => w.period === period);
+  const ready =
+    proof.length > 0 &&
+    signer.trim().length >= 2 &&
+    comment.trim().length >= 2 &&
+    (outcome === 'satisfied' || action.trim().length >= 3) &&
+    !done;
+  return (
+    <div className="small" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <div style={{ fontWeight: 600 }}>Client's acknowledgement of the month's work (due by the 10th)</div>
+      <div className="muted">
+        Upload the slip or the signed paper, and copy what the client wrote about the work. If the slip has no comment, write "No comment
+        written".
+      </div>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <Named label="Month of work">
+          <input className="input" type="month" aria-label="Month of work" value={period} onChange={(e) => setPeriod(e.target.value)} />
+        </Named>
+        <Named label="Date signed">
+          <input className="input" type="date" aria-label="Date signed" value={signedOn} onChange={(e) => setSignedOn(e.target.value)} />
+        </Named>
+        <Named label="Signed by">
+          <input
+            className="input"
+            aria-label="Signed by"
+            placeholder="Signed by (name and post)"
+            value={signer}
+            onChange={(e) => setSigner(e.target.value)}
+          />
+        </Named>
+        <Named label="Client's view">
+          <select
+            className="select"
+            aria-label="Client's view"
+            value={outcome}
+            onChange={(e) => setOutcome(e.target.value as typeof outcome)}
+          >
+            <option value="satisfied">Satisfied</option>
+            <option value="complaints">Complaints about the work</option>
+          </select>
+        </Named>
+      </div>
+      <Named label="Client's comment">
+        <textarea
+          className="input"
+          aria-label="Client's comment"
+          placeholder="Client's comment on the work, as written"
+          rows={2}
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+        />
+      </Named>
+      {outcome === 'complaints' && (
+        <Named label="What will be done">
+          <input
+            className="input"
+            aria-label="What will be done"
+            placeholder="What will be done about it (e.g. redo by a date)"
+            value={action}
+            onChange={(e) => setAction(e.target.value)}
+          />
+        </Named>
+      )}
+      <ProofPicker site={null} refText="Acknowledgement" items={proof} onChange={setProof} documentsOnly required />
+      {done && <div className="muted">{period} is already recorded.</div>}
+      <div>
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={act.busy || !ready}
+          onClick={() =>
+            act
+              .run(
+                () => api.clientWorkAck(a.id, { period, signedOn, signer, outcome, comment, action, proof }),
+                'Acknowledgement recorded.',
+              )
+              .then((r) => {
+                if (r) {
+                  setProof([]);
+                  setComment('');
+                  setAction('');
+                }
+              })
+          }
+        >
+          Record acknowledgement
+        </button>
+      </div>
+      <ErrorNotice error={act.error} />
+    </div>
   );
 }
 
@@ -1475,11 +1219,10 @@ function NewClientForm({ options, onDone }: { options: ClientBoard['canAdd']; on
       sub="Onboarding starts with every step open: contract, survey, award, deployment, billing and PDPA."
       onClose={onDone}
     >
-      <div className="bz-form">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {options.length > 1 && (
-          <label className="field bz-span">
-            <span className="label">Company</span>
-            <Select
+          <Named label="Company">
+            <select
               className="select"
               aria-label="Company"
               value={companyId}
@@ -1493,24 +1236,17 @@ function NewClientForm({ options, onDone }: { options: ClientBoard['canAdd']; on
                   {o.companyName}
                 </option>
               ))}
-            </Select>
-          </label>
+            </select>
+          </Named>
         )}
-        <label className="field bz-span">
-          <span className="label">Client name</span>
-          <input
-            className="input"
-            aria-label="Client name"
-            placeholder="Client name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </label>
-        <fieldset className="bz-span bz-cl-sites">
-          <legend className="label">Sites for this client (add a new site first under Sites if it is not listed)</legend>
-          {co?.sites.length === 0 && <span className="bz-note">No sites yet.</span>}
+        <Named label="Client name">
+          <input className="input" aria-label="Client name" value={name} onChange={(e) => setName(e.target.value)} />
+        </Named>
+        <div className="muted small">Sites for this client (add a new site first under Sites if it is not listed)</div>
+        <div className="row" style={{ flexWrap: 'wrap', gap: 6, maxHeight: 160, overflow: 'auto' }}>
+          {co?.sites.length === 0 && <span className="muted small">No sites yet.</span>}
           {co?.sites.map((x) => (
-            <label key={x.id} className="bz-cl-site">
+            <label key={x.id} className="row small" style={{ gap: 4 }}>
               <input
                 type="checkbox"
                 checked={siteIds.includes(x.id)}
@@ -1519,16 +1255,13 @@ function NewClientForm({ options, onDone }: { options: ClientBoard['canAdd']; on
               {x.name}
             </label>
           ))}
-        </fieldset>
-        <label className="field">
-          <span className="label">Contract ends (if known)</span>
+        </div>
+        <label className="small muted" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          Contract ends (if known)
           <input className="input" type="date" aria-label="Contract ends on" value={ends} onChange={(e) => setEnds(e.target.value)} />
         </label>
-      </div>
-      <ErrorNotice error={act.error} />
-      <div className="bz-form-foot">
         <button
-          className="btn btn-primary"
+          className="btn btn-primary btn-sm"
           disabled={act.busy || name.trim().length < 3}
           onClick={async () => {
             const ok = await act.run(
@@ -1540,9 +1273,7 @@ function NewClientForm({ options, onDone }: { options: ClientBoard['canAdd']; on
         >
           Save client
         </button>
-        <button className="btn btn-ghost" onClick={onDone}>
-          Cancel
-        </button>
+        <ErrorNotice error={act.error} />
       </div>
     </Drawer>
   );
@@ -1602,37 +1333,22 @@ function InfoPackBody({ clientId, siteIds }: { clientId: string; siteIds: string
       <div style={{ fontWeight: 600 }}>Record a site risk briefing (before a guard's first shift here)</div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <Named label="Site">
-          <Select
-            className="select"
-            value={brief.siteId}
-            onChange={(e) => setBrief({ ...brief, siteId: e.target.value })}
-            aria-label="Site"
-          >
+          <select value={brief.siteId} onChange={(e) => setBrief({ ...brief, siteId: e.target.value })} aria-label="Site">
             {data.sites.map((x) => (
               <option key={x.id} value={x.id}>
                 {x.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Guard record ID">
-          <input
-            placeholder="Guard record ID"
-            value={brief.personId}
-            onChange={(e) => setBrief({ ...brief, personId: e.target.value })}
-            aria-label="Guard record ID"
-          />
+          <input value={brief.personId} onChange={(e) => setBrief({ ...brief, personId: e.target.value })} aria-label="Guard record ID" />
         </Named>
         <Named label="Briefing date">
           <input type="date" value={brief.on} onChange={(e) => setBrief({ ...brief, on: e.target.value })} aria-label="Briefing date" />
         </Named>
         <Named label="What it covered">
-          <input
-            placeholder="What it covered"
-            value={brief.note}
-            onChange={(e) => setBrief({ ...brief, note: e.target.value })}
-            aria-label="What it covered"
-          />
+          <input value={brief.note} onChange={(e) => setBrief({ ...brief, note: e.target.value })} aria-label="What it covered" />
         </Named>
         <button
           className="btn btn-sm"

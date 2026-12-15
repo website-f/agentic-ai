@@ -2,7 +2,7 @@ import { liveItRows } from './it-cleanup-guards';
 // Manual IT work records only. Nothing here provisions accounts, changes permissions or certifies compliance.
 import type { Store } from './store';
 import type { ItAccount, ItAsset, ItManualMetadata, ItManualKind, ItOnboarding, User } from './types';
-import { AccessDenied, CENTRAL_EMPLOYER_IDS, accessClosed, centralEmployerName, isCentralEmployer, isOwnerAdmin } from './access';
+import { AccessDenied, CENTRAL_EMPLOYER_IDS, accessClosed, centralEmployerName, isCentralEmployer } from './access';
 import { BadRequest, NotFound } from './service';
 import { sha256Hex } from './audit';
 import { dateOf } from './time';
@@ -63,9 +63,6 @@ const isIt = (u: User) =>
   !u.integration && u.role === 'pwvsb_officer' && u.department === 'it' && ['manager', 'lead', 'executive'].includes(u.itRole ?? '');
 const isManager = (u: User) => isIt(u) && u.itRole === 'manager';
 const isLead = (u: User) => isIt(u) && ['manager', 'lead'].includes(u.itRole ?? '');
-/** P78: the owner (master administrator) records existing devices, systems and joiners too, and names the IT person. */
-const maker = (u: User) => isIt(u) || isOwnerAdmin(u);
-const assigns = (u: User) => isLead(u) || isOwnerAdmin(u);
 const mayRead = (u: User) =>
   !u.integration &&
   u.role !== 'site_device' &&
@@ -146,22 +143,22 @@ export class ItManualService {
       connection: 'not_connected' as const,
       configuration: ready ? 'ready' : 'setup_required',
       problems,
-      canCreate: ready && maker(user),
+      canCreate: ready && isIt(user),
       canCheck: ready && isManager(user),
-      canCreateAsset: ready && maker(user),
-      staff: maker(user) ? people.map((u) => ({ id: u.id, name: u.name, title: u.title })) : [],
-      itStaff: maker(user) ? people.filter(isIt).map((u) => ({ id: u.id, name: u.name })) : [],
+      canCreateAsset: ready && isIt(user),
+      staff: isIt(user) ? people.map((u) => ({ id: u.id, name: u.name, title: u.title })) : [],
+      itStaff: isIt(user) ? people.filter(isIt).map((u) => ({ id: u.id, name: u.name })) : [],
       // The central employers (PWVSB, Merdeka Network, Goodwill Empire, Sasa Team) have staff and devices too; they are not
       // rows of the companies table, so they are listed first by name (Arisha main review round 2, 2 Nov 2026).
-      companies: maker(user)
+      companies: isIt(user)
         ? [
             ...CENTRAL_EMPLOYER_IDS.map((id) => ({ id, name: centralEmployerName(id)! })),
             ...companies.map((c) => ({ id: c.id, name: c.name })),
           ]
         : [],
-      jobs: maker(user)
+      jobs: isIt(user)
         ? (await this.store.list('itJobs', {}))
-            .filter((j) => j.status !== 'cancelled' && (assigns(user) || j.assigneeId === user.id || j.givenById === user.id))
+            .filter((j) => j.status !== 'cancelled' && (isLead(user) || j.assigneeId === user.id || j.givenById === user.id))
             .map((j) => ({ id: j.id, title: j.title }))
         : [],
       onboarding: readonlyHr ? [] : await liveItRows(this.store, 'itOnboarding'),
@@ -197,7 +194,7 @@ export class ItManualService {
     const kind = i.kind as ItManualKind;
     return withItRecordLock(this.store, 'create', async (tx) => {
       user = await this.actor(user, tx);
-      if (!maker(user)) throw new AccessDenied('view', '(only IT reconciles its own manual attempts)');
+      if (!isIt(user)) throw new AccessDenied('view', '(only IT reconciles its own manual attempts)');
       if (((await tx.itManualProblems?.()) ?? []).length) throw new BadRequest('Manual IT storage protections are not configured.');
       const id = `${user.id}:${requestId}`,
         old = await tx.get('itManualReceipts', id);
@@ -266,7 +263,7 @@ export class ItManualService {
     const hash = sha256Hex(JSON.stringify({ kind, update, input: canonical(i) }));
     return withItRecordLock(this.store, 'create', async (tx) => {
       user = await this.actor(user, tx);
-      if (update ? !isIt(user) : !maker(user)) throw new AccessDenied('view', '(only authorized IT records manual work)');
+      if (!isIt(user)) throw new AccessDenied('view', '(only authorized IT records manual work)');
       if (((await tx.itManualProblems?.()) ?? []).length)
         throw new BadRequest(
           'Manual IT storage protections are not configured. No submission was accepted by this call; keep any uncertain earlier request for reconciliation.',
@@ -352,7 +349,7 @@ export class ItManualService {
     const hash = sha256Hex(JSON.stringify(keys.map((k) => [k, i[k]])));
     return (async (tx: Store) => {
       user = await this.actor(user, tx);
-      if (!maker(user)) throw new AccessDenied('view', '(only the authorized IT team records manual work)');
+      if (!isIt(user)) throw new AccessDenied('view', '(only the authorized IT team records manual work)');
       const rows = await this.rows(tx);
       const prior = this.prior(rows, user, requestId);
       if (prior) {
@@ -388,7 +385,7 @@ export class ItManualService {
               ? await this.leaver(tx, i.personUserId)
               : await this.person(tx, i.personUserId);
         const owner = await this.person(tx, i.ownerStaffId, true);
-        if (!assigns(user) && owner.id !== user.id) throw new BadRequest('Only the IT Manager or Lead assigns another IT person.');
+        if (!isLead(user) && owner.id !== user.id) throw new BadRequest('Only the IT Manager or Lead assigns another IT person.');
         manual.personUserId = person?.id ?? null;
         const personName = person?.name ?? text(i.personName, 'the unlinked person name', 120, 2);
         const jobTitle = person?.title ?? text(i.jobTitle, 'the job title', 120, 2);
@@ -462,7 +459,7 @@ export class ItManualService {
         if (kind === 'guidance') {
           manual.siteOwnerUserId = i.siteOwnerUserId === null ? null : (await this.person(tx, i.siteOwnerUserId)).id;
           manual.itResponsibleId = (await this.person(tx, i.itResponsibleId, true)).id;
-          if (!assigns(user) && manual.itResponsibleId !== user.id)
+          if (!isLead(user) && manual.itResponsibleId !== user.id)
             throw new BadRequest('Only the IT Manager or Lead assigns another IT person.');
           manual.guidanceById = null;
           manual.checkedById = null;
@@ -473,7 +470,7 @@ export class ItManualService {
           manual.guidanceNote = text(i.note, 'a guidance note', 500);
           if (i.jobId !== null) {
             const j = typeof i.jobId === 'string' ? await tx.get('itJobs', i.jobId) : null;
-            if (!j || j.status === 'cancelled' || (!assigns(user) && j.assigneeId !== user.id && j.givenById !== user.id))
+            if (!j || j.status === 'cancelled' || (!isLead(user) && j.assigneeId !== user.id && j.givenById !== user.id))
               throw new BadRequest('Choose an accessible current IT job.');
             manual.jobId = j.id;
           } else manual.jobId = null;

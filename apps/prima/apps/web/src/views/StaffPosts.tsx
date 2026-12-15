@@ -2,15 +2,9 @@ import { Help } from '../help';
 import { Named } from '../named';
 import { Fragment, useMemo, useState } from 'react';
 import { api } from '../api';
-import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
-import { chartPeopleByPost, useChartHolders } from './StaffPostsChart';
-import { useRouteTab } from '../App';
-import { Empty, PageHead } from '../kit';
-import { PostsEditor, SamePerson, WaitingAsks } from './PostsEditor';
-import { SealCheckIcon } from '@phosphor-icons/react';
 import { RunByForm } from './Office';
-import { MultiPick } from '../MultiPick';
 
 /**
  * Staff posts (Fauzan, 28 Nov 2026: "Staff mapping so we can set what staff for what post. What it need to do. What
@@ -37,101 +31,13 @@ const GROUPS: { key: 'all' | PostRow['group']; label: string }[] = [
   { key: 'company', label: 'Company offices' },
 ];
 
-const STAFF_POST_TABS = ['posts', 'duties'] as const;
-type StaffPostTab = (typeof STAFF_POST_TABS)[number];
-
-/**
- * P176 (Fitri, 5 Dec 2026: "staff posts must be the main and org chart is based on the staff posts; editing and adding
- * must exist in staff posts"): the Posts tab first (add, change, delete posts and put people in them; the org chart is
- * drawn from it), then Fauzan's post map with each job's duties, approvals and access (set a person's job post).
- */
 export function StaffPosts() {
-  const [tab, setTab] = useRouteTab<StaffPostTab>('posts', STAFF_POST_TABS);
-  // P194 (Fitri, 14 Dec 2026: "all approval things ... instead do a modal or offcanvas"): approvals open in a side panel.
-  const [approvals, setApprovals] = useState(false);
-  const [tick, setTick] = useState(0);
-  const posts = useLoad(() => api.orgPosts(), [tick]);
-  const waiting = posts.data?.asks.length ?? 0;
-  return (
-    <div className="page">
-      <PageHead
-        title="Staff posts"
-        sub="The organisation: every post, who holds it and who it reports to. The org chart is drawn from here."
-        actions={
-          <button type="button" className="btn sp-appr-btn" onClick={() => setApprovals(true)} aria-haspopup="dialog">
-            <SealCheckIcon size={17} aria-hidden="true" />
-            Approvals
-            {waiting > 0 && (
-              <span className="sp-appr-count" aria-label={`${waiting} waiting`}>
-                {waiting}
-              </span>
-            )}
-          </button>
-        }
-      />
-      {waiting > 0 && (
-        <button type="button" className="sp-appr-strip" onClick={() => setApprovals(true)}>
-          <SealCheckIcon size={18} aria-hidden="true" />
-          <span>{waiting === 1 ? '1 post change is waiting for approval.' : `${waiting} post changes are waiting for approval.`}</span>
-          <span className="sp-appr-open">Open</span>
-        </button>
-      )}
-      <div className="tabbar" role="tablist" aria-label="Staff posts">
-        <button role="tab" aria-selected={tab === 'posts'} onClick={() => setTab('posts')}>
-          Posts and people
-        </button>
-        <button role="tab" aria-selected={tab === 'duties'} onClick={() => setTab('duties')}>
-          Job duties and access
-        </button>
-      </div>
-      {tab === 'posts' ? <PostsEditor key={tick} /> : <JobDuties key={tick} />}
-      {approvals && posts.data && (
-        <PostApprovals m={posts.data} onClose={() => setApprovals(false)} onChanged={() => setTick((n) => n + 1)} />
-      )}
-    </div>
-  );
-}
-
-/** P194: every approval on Staff posts in one side panel: waiting changes, same-person sign-ins, who sets posts. */
-function PostApprovals({ m, onClose, onChanged }: { m: Map; onClose: () => void; onChanged: () => void }) {
-  const office = (api as { office?: boolean }).office === true;
-  const rules = m.whole || m.setters.canTune || m.setters.canNameAct;
-  const tabs = [
-    { id: 'waiting' as const, label: m.asks.length ? `Waiting (${m.asks.length})` : 'Waiting' },
-    ...(office ? [{ id: 'same' as const, label: 'Same person' }] : []),
-    ...(rules ? [{ id: 'rules' as const, label: 'Who sets posts' }] : []),
-  ];
-  const [tab, setTab] = useState<(typeof tabs)[number]['id']>('waiting');
-  return (
-    <Drawer title="Approvals" sub="Post changes waiting for approval, and who may set and approve posts." onClose={onClose}>
-      <div className="sp-appr">
-        <div className="seg sp-appr-tabs" role="tablist" aria-label="Approvals">
-          {tabs.map((x) => (
-            <button key={x.id} role="tab" aria-selected={tab === x.id} aria-pressed={tab === x.id} onClick={() => setTab(x.id)}>
-              {x.label}
-            </button>
-          ))}
-        </div>
-        {tab === 'waiting' &&
-          (m.asks.length ? (
-            <WaitingAsks m={m} onChanged={onChanged} />
-          ) : (
-            <Empty title="Nothing is waiting.">Post changes that need an approval show here until they are approved or withdrawn.</Empty>
-          ))}
-        {tab === 'same' && <SamePerson onChanged={onChanged} />}
-        {tab === 'rules' && <Setters m={m} onDone={onChanged} />}
-      </div>
-    </Drawer>
-  );
-}
-
-function JobDuties() {
   const m = useLoad(() => api.orgPosts(), []);
   if (m.loading && !m.data) return <Loading what="the staff post map" />;
   if (m.error || !m.data)
     return (
       <section className="panel">
-        <h3>Job duties and access</h3>
+        <h3>Staff posts</h3>
         <ErrorNotice error={m.error} />
       </section>
     );
@@ -139,11 +45,6 @@ function JobDuties() {
 }
 
 function Screen({ m, reload }: { m: Map; reload: () => void }) {
-  // P166: the org chart's roles and holders, beside Prima's posts.
-  const chart = useChartHolders();
-  const byPost = useMemo(() => chartPeopleByPost(chart.s, m.rows), [chart.s, m.rows]);
-  const onChart = (key: string) => (byPost.get(key) ?? []).map((p) => p.name);
-  const onChartOnly = (r: PostRow) => !r.filled && onChart(r.key).length > 0;
   const [group, setGroup] = useState<'all' | PostRow['group']>('all');
   const [find, setFind] = useState('');
   const [open, setOpen] = useState<string | null>(null);
@@ -154,21 +55,17 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
       m.rows.filter(
         (r) =>
           (group === 'all' || r.group === group) &&
-          (!q ||
-            `${r.label} ${r.unit} ${r.holders.map((h) => `${h.name} ${h.title}`).join(' ')} ${onChart(r.key).join(' ')}`
-              .toLowerCase()
-              .includes(q)),
+          (!q || `${r.label} ${r.unit} ${r.holders.map((h) => `${h.name} ${h.title}`).join(' ')}`.toLowerCase().includes(q)),
       ),
-    [m, group, q, byPost],
+    [m, group, q],
   );
-  const vacant = m.rows.filter((r) => r.status === 'vacant' && !onChartOnly(r)).length;
-  const fromChart = m.rows.filter(onChartOnly).length;
+  const vacant = m.rows.filter((r) => r.status === 'vacant').length;
   const short = m.rows.filter((r) => r.status === 'short').length;
   return (
     <>
       <section className="panel">
         <div className="panel-head">
-          <h3>Job duties and access</h3>
+          <h3>Staff posts and hierarchy</h3>
         </div>
         <div className="panel-body">
           <Help className="muted small">
@@ -184,13 +81,13 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
         <Kpis>
           <Kpi label="Posts" value={m.rows.length} />
           <Kpi label="Vacant" value={vacant} tone={vacant ? 'crit' : 'ok'} />
-          {fromChart > 0 && <Kpi label="Filled on the org chart" value={fromChart} tone="info" />}
           <Kpi label="Short of plan" value={short} tone={short ? 'warn' : 'ok'} />
           {m.whole && <Kpi label="Staff with no post" value={m.unmatched.length} tone={m.unmatched.length ? 'warn' : 'ok'} />}
         </Kpis>
       </section>
       <Mine m={m} />
       {m.canSetPost && <SetPost m={m} onDone={reload} />}
+      {(m.whole || m.setters.canTune || m.setters.canNameAct) && <Setters m={m} onDone={reload} />}
       <section className="panel">
         <div className="panel-head">
           <h3>Post map</h3>
@@ -224,15 +121,11 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                   }}
                 >
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <strong>{r.label}</strong>{' '}
-                    <Chip tone={onChartOnly(r) ? 'info' : STATUS[r.status].tone}>
-                      {onChartOnly(r) ? 'On the org chart' : STATUS[r.status].text}
-                    </Chip>
+                    <strong>{r.label}</strong> <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>
                   </div>
                   <div className="small muted">{`${r.unit} · reports to ${r.reportsTo.join(' or ') || 'nobody (top)'} · planned ${r.planned ?? 'not set'}`}</div>
                   <div className="small">
-                    {r.holders.map((h) => h.name).join(', ') ||
-                      (onChart(r.key).length ? `On the org chart: ${onChart(r.key).join(', ')}` : 'Nobody')}
+                    {r.holders.map((h) => h.name).join(', ') || 'Nobody'}
                     {r.hiddenHolders > 0 ? ` (+${r.hiddenHolders} outside your line)` : ''}
                     {r.holders.reduce((n, h) => n + h.underCount, 0) ? ` · ${r.holders.reduce((n, h) => n + h.underCount, 0)} under` : ''}
                   </div>
@@ -273,10 +166,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                           }}
                         >
                           {r.level > 0 && !q && group === 'all' ? '└ ' : ''}
-                          <strong>{r.label}</strong>{' '}
-                          <Chip tone={onChartOnly(r) ? 'info' : STATUS[r.status].tone}>
-                            {onChartOnly(r) ? 'On the org chart' : STATUS[r.status].text}
-                          </Chip>
+                          <strong>{r.label}</strong> <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>
                         </td>
                         <td>{r.unit}</td>
                         <td>
@@ -293,20 +183,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                             </div>
                           ))}
                           {r.hiddenHolders > 0 && <div className="muted">{`${r.hiddenHolders} outside your line`}</div>}
-                          {!r.filled &&
-                            (onChart(r.key).length ? (
-                              <div title="Placed in this role on the org chart; their Prima post is not set yet.">
-                                {(byPost.get(r.key) ?? []).map((p) => (
-                                  <div key={`${p.name}|${p.role}|${p.unit}`}>
-                                    {p.name}
-                                    <span className="muted">{` (${p.unit})`}</span>
-                                  </div>
-                                ))}
-                                <Chip tone="info">From the org chart</Chip>
-                              </div>
-                            ) : (
-                              <span className="muted">Nobody</span>
-                            ))}
+                          {!r.filled && <span className="muted">Nobody</span>}
                         </td>
                         <td>{r.holders.reduce((n, h) => n + h.underCount, 0) || '—'}</td>
                         <td>
@@ -480,6 +357,8 @@ function Detail({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }) {
           ) : (
             <span className="muted">{h.underCount ? ` · ${h.underCount} under (outside your line)` : ' · nobody under'}</span>
           )}
+          {!r.custom && h.canSet && <TakeOut r={r} h={h} m={m} onDone={onDone} />}
+          {!r.custom && !h.canSet && h.notSetWhy && <div className="muted">{`Not taken out here: ${h.notSetWhy}.`}</div>}
         </div>
       ))}
       {r.custom && (
@@ -526,30 +405,81 @@ function NoteForm({ r, onDone }: { r: PostRow; onDone: () => void }) {
   );
 }
 
-function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
+type Holder = PostRow['holders'][number];
+
+/**
+ * Take a wrongly placed person out of a post (Fauzan, 15 Dec 2026: "Why i cos cannot take out some one from post. As
+ * it put wrongfully"). Everyone holds one post, so taking them out means moving them to the right one: the post they
+ * held before the change is chosen for them when Prima knows it. A reason is required; the server checks every rule.
+ */
+function TakeOut({ r, h, m, onDone }: { r: PostRow; h: Holder; m: Map; onDone: () => void }) {
+  const [open, setOpen] = useState(false);
+  const back = h.putBack;
+  if (!open)
+    return (
+      <div>
+        <button className="btn btn-sm" onClick={() => setOpen(true)}>
+          {`Take ${h.name} out of ${r.label}`}
+        </button>
+      </div>
+    );
+  return (
+    <SetPost m={m} fixed={{ who: h.id, from: r.label, back }} onDone={() => (setOpen(false), onDone())} onCancel={() => setOpen(false)} />
+  );
+}
+
+function SetPost({
+  m,
+  onDone,
+  fixed,
+  onCancel,
+}: {
+  m: Map;
+  onDone: () => void;
+  /** Taking one person out of a post: the person is fixed, and the post they held before is offered first. */
+  fixed?: { who: string; from: string; back: Holder['putBack'] };
+  onCancel?: () => void;
+}) {
   const act = useAction();
-  const [who, setWho] = useState('');
-  const [post, setPost] = useState('');
-  const [title, setTitle] = useState('');
+  const back = fixed?.back ?? null;
+  const [who, setWho] = useState(fixed?.who ?? '');
+  const [post, setPost] = useState(back?.post ?? '');
+  const [title, setTitle] = useState(back?.title ?? '');
   const [companyId, setCompanyId] = useState('');
-  const [financeTeam, setFinanceTeam] = useState('');
-  const [actTeam, setActTeam] = useState('');
-  const [opsSector, setOpsSector] = useState('');
-  const [regionIds, setRegionIds] = useState<string[]>([]);
-  const [areaStates, setAreaStates] = useState<string[]>([]);
+  const [financeTeam, setFinanceTeam] = useState(back?.financeTeam ? String(back.financeTeam) : '');
+  const [actTeam, setActTeam] = useState(back?.actTeam ? String(back.actTeam) : '');
+  const [opsSector, setOpsSector] = useState(back?.opsSector ?? '');
+  const [regionIds, setRegionIds] = useState<string[]>(back?.regionIds ?? []);
+  const [areaStates, setAreaStates] = useState<string[]>(back?.areaStates ?? []);
   const [reason, setReason] = useState('');
   const t = m.templates.find((x) => x.key === post);
+  const pickMany = (e: React.ChangeEvent<HTMLSelectElement>) => [...e.target.selectedOptions].map((o) => o.value);
   const person = m.people.find((p) => p.id === who);
   return (
     <section className="panel">
       <div className="panel-head">
-        <h3>Set a staff member's post</h3>
+        <h3>{fixed ? `Take ${person?.name ?? 'this person'} out of ${fixed.from}` : "Set a staff member's post"}</h3>
       </div>
       <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
-        <Help className="muted small">
-          The post decides what screens and approvals the person gets. It changes at once; their org chart line and any unit they head stay.
-          Moving into a company office post ends their other company access. Leaders' posts and your own are not set here.
-        </Help>
+        {fixed ? (
+          <p className="small" role="note">
+            {back
+              ? `Before ${back.changedBy} changed it on ${dateLabel(back.changedAt.slice(0, 10))}, ${person?.name ?? 'they'} held ${
+                  m.templates.find((x) => x.key === back.post)?.label ?? back.post
+                }: that post is chosen below. Choose another if that was wrong too.`
+              : 'Everyone holds one post, so choose the right post for them. Prima has no earlier post on record for them.'}
+          </p>
+        ) : (
+          <Help className="muted small">
+            The post decides what screens and approvals the person gets. It changes at once; their org chart line and any unit they head
+            stay. Moving into a company office post ends their other company access. Leaders' posts and your own are not set here.
+          </Help>
+        )}
+        {t?.where === 'office' && (
+          <p className="small" role="alert">
+            {`Check before saving: ${t.label} is a company office post. Saving ends ${person?.name ?? 'this person'}'s access to every other company; only the company chosen below stays.`}
+          </p>
+        )}
         {t && m.secondPosts.includes(t.key) && (
           <p className="small" role="note">
             This post handles money, pay, stock or controlled items. Saving sends it to the Chief of Staff, the Deputy Chief of Staff or the
@@ -558,7 +488,7 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
         )}
         <ErrorNotice error={act.error} />
         <Named label="Staff member">
-          <select className="input" aria-label="Staff member" value={who} onChange={(e) => setWho(e.target.value)}>
+          <select className="input" aria-label="Staff member" value={who} disabled={!!fixed} onChange={(e) => setWho(e.target.value)}>
             <option value="">Choose the staff member…</option>
             {m.people.map((p) => (
               <option key={p.id} value={p.id}>
@@ -627,28 +557,28 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
           </Named>
         )}
         {t?.needs.includes('regionIds') && (
-          <div className="field">
+          <label className="field">
             <span>Regions covered</span>
-            <MultiPick
-              label="Regions covered"
-              value={regionIds}
-              onChange={setRegionIds}
-              placeholder="Search a region to add…"
-              options={m.regions.map((r) => ({ value: r.id, label: r.name }))}
-            />
-          </div>
+            <select className="input" multiple value={regionIds} onChange={(e) => setRegionIds(pickMany(e))}>
+              {m.regions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {t?.needs.includes('areaStates') && (
-          <div className="field">
+          <label className="field">
             <span>States the OM covers</span>
-            <MultiPick
-              label="States the OM covers"
-              value={areaStates}
-              onChange={setAreaStates}
-              placeholder="Search a state to add…"
-              options={m.states.map((s) => ({ value: s, label: s }))}
-            />
-          </div>
+            <select className="input" multiple value={areaStates} onChange={(e) => setAreaStates(pickMany(e))}>
+              {m.states.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         <Named label="Reason">
           <input
@@ -678,17 +608,18 @@ function SetPost({ m, onDone }: { m: Map; onDone: () => void }) {
                     areaStates,
                     reason,
                   }),
-                // Agentic Office (P151): a money post waits for a second CoS, DCoS or CEO (integrity module); say so.
-                (r) =>
-                  (r as { pending?: boolean } | undefined)?.pending
-                    ? `${person?.name ?? 'Staff member'} as ${t?.label ?? 'the new post'}: waiting for a second person to confirm it (Integrity checks).`
-                    : `${person?.name ?? 'Staff member'} is now ${t?.label ?? 'in the new post'}.`,
+                `${person?.name ?? 'Staff member'} is now ${t?.label ?? 'in the new post'}.`,
               )
-              .then((r) => r && (setWho(''), setPost(''), setTitle(''), setReason(''), onDone()))
+              .then((r) => r && (setWho(fixed?.who ?? ''), setPost(''), setTitle(''), setReason(''), onDone()))
           }
         >
-          Set post
+          {fixed ? 'Move to this post' : 'Set post'}
         </button>
+        {onCancel && (
+          <button className="btn btn-sm" onClick={onCancel}>
+            Cancel
+          </button>
+        )}
       </div>
     </section>
   );
@@ -1326,16 +1257,16 @@ function Setters({ m, onDone }: { m: Map; onDone: () => void }) {
             <label className="row" style={{ gap: 6 }}>
               <input type="checkbox" checked={second} onChange={(e) => setSecond(e.target.checked)} /> Posts that handle money need approval
             </label>
-            <div className="field">
+            <label className="field">
               <span>Other named staff</span>
-              <MultiPick
-                label="Other named staff"
-                value={ids}
-                onChange={setIds}
-                placeholder="Search a person to add…"
-                options={s.candidates.map((p) => ({ value: p.id, label: p.name, hint: p.title || undefined }))}
-              />
-            </div>
+              <select className="input" multiple value={ids} onChange={(e) => setIds([...e.target.selectedOptions].map((o) => o.value))}>
+                {s.candidates.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {`${p.name} (${p.title})`}
+                  </option>
+                ))}
+              </select>
+            </label>
             <Named label="Reason">
               <input
                 className="input"

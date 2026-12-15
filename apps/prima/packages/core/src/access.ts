@@ -114,8 +114,6 @@ const COMPANY_ROLE_ACTIONS: Record<User['role'], Action[]> = {
 
 /** Actions an 'act' grant allows a group-level user. Closing cases stays with the company. */
 const GRANT_ACT_ACTIONS: Action[] = ['view', 'roster.edit', 'roster.publish', 'attendance.lock', 'case.raise', 'case.update'];
-/** Maker steps the owner (isOwnerAdmin) takes for any company it sees (P78). */
-const OWNER_MAKER_ACTIONS: Action[] = ['roster.edit', 'roster.publish', 'case.raise', 'case.update'];
 
 export function activeGrants(user: User, grants: AuthorityGrant[], today: IsoDate): AuthorityGrant[] {
   return grants.filter((g) => g.userId === user.id && g.validFrom <= today && today <= g.validTo);
@@ -129,27 +127,6 @@ export function activeGrants(user: User, grants: AuthorityGrant[], today: IsoDat
 export function isGroupLeader(user: User): boolean {
   if (user.role === 'director') return true;
   return user.role === 'pwvsb_officer' && (user.opsTier === 'ceo' || user.opsTier === 'coo' || !!user.leadership || isActHead(user));
-}
-
-/**
- * P83: a foreign worker is someone whose RECORDED nationality is not Malaysian. A nationality not recorded yet (staff
- * loaded from the real staff list, 6 Nov 2026) is not "foreign": it must not move a person from HR to the foreign
- * worker team, nor onto foreign-worker boards. Safety rules (armed posts, government sites) keep treating "not
- * recorded" as "not shown to be Malaysian" and stay strict.
- */
-export function isForeign(person: Pick<Person, 'nationality'>): boolean {
-  return !!person.nationality && person.nationality !== 'MY';
-}
-
-/**
- * P78 (Agentic Office): the owner, signed in as Prima's CEO record, is the master administrator of every module
- * ("the CEO is the owner and master administrator of every system", PILOT-IT). Where a module lets a department
- * enter or start a record (a maker step), the owner may enter it too, for any company. Checks, approvals and
- * payments keep their own people, and nobody ever approves a record they entered themselves (maker-checker).
- * Every entry is in the audit trail under the owner's name.
- */
-export function isOwnerAdmin(user: User): boolean {
-  return !user.integration && user.opsTier === 'ceo' && (user.role === 'director' || user.role === 'pwvsb_officer');
 }
 
 /**
@@ -324,9 +301,6 @@ export function can(user: User, grants: AuthorityGrant[], today: IsoDate, action
     // The Marketing desk prepares and lodges tenders for the companies it is granted (Fauzan, 23 Nov 2026); paused
     // while tender work sits inside each company.
     if (action === 'tender.work') return gs.length > 0 && isMarketing(user) && !companyOnly;
-    // P78: the owner prepares like the company's admin team (leads, tenders, quotations); approving stays with the
-    // company manager ('commercial.approve'), and nobody approves a quotation they prepared.
-    if (action === 'commercial.prepare' && isOwnerAdmin(user)) return gs.length > 0;
     // Group users see HR only if their department needs to know (group leadership always).
     if (action === 'site.visit') return gs.length > 0 && (user.role === 'director' || user.department === 'operations');
     if (action === 'site.patrol') return gs.length > 0 && (user.role === 'director' || user.department === 'operations');
@@ -349,9 +323,6 @@ export function can(user: User, grants: AuthorityGrant[], today: IsoDate, action
           (user.department === 'operations' && !!user.opsTier && user.opsTier !== 'patrol'))
       );
     if (action === 'leave.request') return false;
-    // P78: the owner works the roster and raises and updates cases for every company it can see, not only those under
-    // an 'act' grant. Locking attendance and closing cases stay with the company.
-    if (isOwnerAdmin(user) && gs.length > 0 && OWNER_MAKER_ACTIONS.includes(action)) return true;
     return gs.some((g) => g.scope === 'act') && GRANT_ACT_ACTIONS.includes(action);
   }
   if (!user.companyIds.includes(companyId)) return false;
@@ -376,8 +347,8 @@ export function canSeePerson(
   action: 'hr.profile' | 'hr.pay',
   person: Pick<Person, 'companyId' | 'nationality'>,
 ): boolean {
-  if (user.role === 'pwvsb_officer' && user.department === 'fwm' && !isForeign(person)) return false;
-  if (user.role === 'pwvsb_officer' && user.department === 'hr' && isForeign(person)) return false;
+  if (user.role === 'pwvsb_officer' && user.department === 'fwm' && person.nationality === 'MY') return false;
+  if (user.role === 'pwvsb_officer' && user.department === 'hr' && person.nationality !== 'MY') return false;
   return can(user, grants, today, action, person.companyId);
 }
 
@@ -425,17 +396,9 @@ export function assetRole(user: User): 'team' | 'oversee' | null {
 }
 
 /** ACT (Audit, Compliance and Transformation) and group leadership; owners of a finding see only their own. */
-/**
- * P193 (Fitri, 14 Dec 2026: the ACT page on live had no Team work tab): an office full-access account that holds the ACT
- * Director post (heldPost, P189) works ACT as its Director, as the ACT Director's own account does on staging.
- */
-export function heldActDirector(user: User): boolean {
-  return !user.integration && !!user.id?.startsWith('u-off-') && user.heldPost === 'act_director';
-}
-
 export function actRole(user: User): 'act' | 'leader' | null {
   if (user.integration) return null;
-  if (user.department === 'audit' || heldActDirector(user)) return 'act';
+  if (user.department === 'audit') return 'act';
   if (isGroupLeader(user)) return 'leader';
   return null;
 }
@@ -742,7 +705,7 @@ export const CENTRAL_EMPLOYER_IDS: readonly Id[] = [
 /** The ACT job of a department member (Director, Auditor or Enforcement), from server identity only. */
 export function actJobOf(user: User): 'director' | 'manager' | 'auditor' | 'enforcement' | null {
   if (actRole(user) !== 'act') return null;
-  if (user.actRole === 'lead' || heldActDirector(user)) return 'director';
+  if (user.actRole === 'lead') return 'director';
   if (user.actRole === 'manager') return 'manager';
   if (user.actRole === 'auditor') return 'auditor';
   if (user.actRole === 'enforcement') return 'enforcement';

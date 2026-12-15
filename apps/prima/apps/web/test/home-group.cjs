@@ -74,8 +74,7 @@ assert.equal(tr('3 companies not yet accepted by KDN', 'ms'), '3 syarikat belum 
 assert.equal(tr('Unknown words stay (2)', 'ms'), 'Unknown words stay (2)');
 assert.equal(tr('Guard absent: Tan Wei Ming', 'en'), 'Guard absent: Tan Wei Ming');
 // 3. Batch 2 lines (29 Nov 2026).
-// Office: tr() shows ISO months as month names first (tidy), then translates the line.
-assert.equal(tr('2026-12 mileage rates carried forward from 2026-11', 'ms'), 'Kadar perbatuan Dis 2026 dibawa dari Nov 2026');
+assert.equal(tr('2026-12 mileage rates carried forward from 2026-11', 'ms'), 'Kadar perbatuan 2026-12 dibawa dari 2026-11');
 assert.equal(tr('Acknowledge all 4', 'ms'), 'Akui kesemua 4');
 assert.equal(tr('Find a replacement for 2 shifts', 'ms'), 'Cari pengganti untuk 2 syif');
 assert.equal(tr('Confirm 1 swap', 'ms'), 'Sahkan 1 pertukaran');

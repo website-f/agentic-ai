@@ -1,7 +1,6 @@
 import { AccessDenied, isActHead, isGroupLeader } from './access';
 import type { ArchiveFolder } from './archive';
 import { zipFiles } from './am-bq-xlsx';
-import type { ImportKind } from './org-import';
 import type { RecordKind } from './records';
 import { BadRequest } from './service';
 import { simplePdf } from './simple-pdf';
@@ -41,23 +40,12 @@ export interface ScreenTools {
   folder: ArchiveFolder;
   /** Plain record kinds keyed in from this screen (shown only to their keepers). */
   records?: RecordKind[];
-  /**
-   * Other records this screen loads from a file with its own Import (P81/P90/P91 import kinds that are not plain record
-   * forms). Upload offers these and the importable `records` (screen-upload.ts); the server checks every row again.
-   */
-  imports?: ImportKind[];
   /** When nothing is keyed in on this screen by design, why (shown instead of forms). */
   readOnly?: string;
   /** Sensitive data on every tab of this screen. Tabs may add more (see exportSensitivity). */
   sensitive?: ExportSensitivity;
   /** No toolbar at all (the site device). */
   none?: boolean;
-  /**
-   * P177b: a person's own screen (My details, my clock). Someone who keeps none of this screen's records sees only
-   * "How to use" and "Download" here, never the record-admin tools (Upload existing data, Add a record, Remove).
-   * Nothing is granted or taken away: the server decides who may add, as before.
-   */
-  self?: boolean;
 }
 
 const s = (folder: ArchiveFolder, more: Omit<ScreenTools, 'folder'> = {}): ScreenTools => ({ folder, ...more });
@@ -66,7 +54,7 @@ const s = (folder: ArchiveFolder, more: Omit<ScreenTools, 'folder'> = {}): Scree
 export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   home: s('other', { readOnly: 'Home lists your work from every screen. Key in on the screen the work belongs to.' }),
   overview: s('company', { records: ['company'] }),
-  company: s('company', { records: ['company'], imports: ['licence'] }),
+  company: s('company', { records: ['company'] }),
   office: s('company'),
   sites: s('operations', { records: ['site', 'post', 'checkpoint'] }),
   roster: s('operations'),
@@ -74,9 +62,8 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   duty: s('operations'),
   area: s('operations', { readOnly: "My area today only shows the day. Key in on each site's guard plan or cleaning plan." }),
   cleaning: s('operations'),
-  sitestock: s('operations', { imports: ['siteKitItem'] }),
-  // P177b: guards' training records load here too (the company head keeps them), not only on HR.
-  people: s('staff', { records: ['officeStaff'], imports: ['guardPaper', 'staffTraining'], sensitive: 'personal' }),
+  sitestock: s('operations'),
+  people: s('staff', { records: ['officeStaff'], sensitive: 'personal' }),
   attendance: s('operations', {
     readOnly:
       'Attendance comes from the clock and the JA Group app feed. It is corrected through the screen’s own steps, never typed over.',
@@ -85,75 +72,59 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   compliance: s('licences', { records: ['licence'] }),
   selfaudit: s('operations'),
   rba: s('company'),
-  commercial: s('tenders', { imports: ['tender'] }),
-  ops: s('operations', { imports: ['site'] }),
-  hr: s('staff', { imports: ['leaveEntitlement', 'publicHoliday', 'staffTraining', 'guardPaper'], sensitive: 'personal' }),
+  commercial: s('tenders'),
+  ops: s('operations'),
+  hr: s('staff', { sensitive: 'personal' }),
   insurance: s('insurance', { records: ['insurancePolicy', 'insuranceClaim', 'insuranceGuarantee'] }),
   arms: s('operations', {
     records: ['vault', 'firearm', 'dealerLicence', 'armsAgreement', 'armsSupplier', 'supplierItem'],
     sensitive: 'firearms',
   }),
   cms: s('operations', { records: ['phoneExtension', 'siteSystem', 'cmsStaff'] }),
-  cmsready: s('operations', { records: ['siteSystem'], imports: ['cmsDevice'] }),
+  cmsready: s('operations', { records: ['siteSystem'] }),
   audit: s('other', { readOnly: 'The audit trail is written by Prima itself and is never typed in or changed.' }),
   device: s('operations', { none: true }),
   doa: s('letters'),
-  marketing: s('tenders', { imports: ['tender', 'client'] }),
+  marketing: s('tenders'),
   reports: s('operations', { readOnly: 'Reports are worked out from the records. Key in on the screen the record belongs to.' }),
   surveys: s('clients'),
   meetings: s('letters'),
-  mine: s('staff', { sensitive: 'personal', self: true }),
-  clock: s('staff', { sensitive: 'personal', self: true }),
+  mine: s('staff', { sensitive: 'personal' }),
+  clock: s('staff', { sensitive: 'personal' }),
   staffclock: s('staff', { sensitive: 'personal' }),
   work: s('operations'),
   branchwork: s('operations'),
-  fwm: s('staff', { imports: ['fwWorker', 'fwPaper'], sensitive: 'personal' }),
+  fwm: s('staff', { sensitive: 'personal' }),
   socso: s('staff', { sensitive: 'medical' }),
   fwcost: s('finance'),
   fwstat: s('pay', { sensitive: 'pay' }),
-  // P177b: who sleeps at which hostel, from the old hostel lists.
-  hostels: s('assets', { records: ['hostel'], imports: ['hostelStay'] }),
+  hostels: s('assets', { records: ['hostel'] }),
   claims: s('finance', { sensitive: 'medical' }),
   memos: s('letters'),
-  pdpa: s('company', { imports: ['pdpaRegisterItem', 'pdpaProduct'], sensitive: 'personal' }),
-  fleet: s('assets', { records: ['vehicle'], imports: ['fuelCard'] }),
-  clients: s('clients', { imports: ['client'] }),
+  pdpa: s('company', { sensitive: 'personal' }),
+  fleet: s('assets', { records: ['vehicle'] }),
+  clients: s('clients'),
   requests: s('finance'),
   payreq: s('finance', { sensitive: 'bank' }),
   ja: s('operations', { readOnly: 'JA app data is read from the JA Group app. Change it in the JA Group app.' }),
   jaswitch: s('operations'),
   assets: s('assets', { records: ['amUnit', 'amTenancy', 'amWorkOrder', 'amAsset'] }),
   staffpay: s('pay', { sensitive: 'pay' }),
-  // P128: the salary sheet is uploaded on the screen itself (read on the device); its own downloads are audited.
-  contribfiles: s('pay', {
-    sensitive: 'pay',
-    readOnly: 'Upload the salary sheet in New file: Prima reads it and works out the contributions. Nothing is keyed in by hand here.',
-  }),
   guardpay: s('pay', { sensitive: 'pay' }),
   advances: s('pay', { sensitive: 'pay' }),
   statutory: s('pay'),
   arrivalcash: s('pay', { sensitive: 'pay' }),
   loans: s('pay', { sensitive: 'pay' }),
-  finance: s('finance', { imports: ['finBankAccount'], sensitive: 'bank' }),
-  contracts: s('clients', { imports: ['contract'] }),
-  branches: s('company', { imports: ['branch'] }),
-  it: s('assets', { records: ['itDomain'], imports: ['itAsset'] }),
+  finance: s('finance', { sensitive: 'bank' }),
+  contracts: s('clients'),
+  branches: s('company'),
+  it: s('assets', { records: ['itDomain'] }),
   'it-metrics': s('operations', { readOnly: 'Times and quality are measured by Prima from each job’s own steps.' }),
   'work-kpi': s('operations', { readOnly: 'KPIs are measured by Prima from each job’s own steps.' }),
-  'it-procurement': s('assets', { imports: ['itAsset'] }),
+  'it-procurement': s('assets'),
   'hr-it-intake': s('staff'),
-  'staff-directory': s('staff', { records: ['officeStaff'], sensitive: 'personal' }),
-  orgchart: s('staff', { records: ['officeStaff'] }),
-  // P134 (office): Members and organization, opened from the office; who signs in is kept by the office.
-  members: s('staff', { sensitive: 'personal' }),
-  // P153 (office): the office's Library, Forms and AI reports, drawn in Prima; their files stay in the office's file store.
-  library: s('other', { readOnly: 'Upload, download and search files with the Library’s own buttons on this screen.' }),
-  forms: s('other', { readOnly: 'Download a blank and hand it in with the form’s own buttons on this screen.' }),
-  aireports: s('other', { readOnly: 'Reports are written by your AI team; download each table as CSV on this screen.' }),
-  // P170: each paper opens its record’s own form (only for that record's keepers).
-  fromlibrary: s('other', { readOnly: 'Each paper opens its record’s own form, filled in from the paper; check it and save there.' }),
-  // P183l: Library analytics are counted from the Library's own uploads.
-  libanalytics: s('other', { readOnly: 'The numbers are counted from the files people upload in the Library; upload there.' }),
+  'staff-directory': s('staff', { sensitive: 'personal' }),
+  orgchart: s('staff'),
   posts: s('staff'),
   postings: s('staff'),
   training: s('staff'),
@@ -164,27 +135,23 @@ export const SCREEN_TOOLS: Record<string, ScreenTools> = {
   assistant: s('other'),
   'shared-logins': s('other'),
   websites: s('other', { records: ['itDomain'] }),
-  corporate: s('company', { imports: ['corpFiling', 'corpAudit', 'legalMatter'] }),
-  renewals: s('licences', { imports: ['licence'] }),
+  corporate: s('company'),
+  renewals: s('licences'),
   credit: s('finance', { sensitive: 'bank' }),
-  purchasing: s('finance', { records: ['stockItem'], imports: ['purSupplier'] }),
-  items: s('assets', { imports: ['itemType', 'itemUnit', 'itemStock'] }),
+  purchasing: s('finance', { records: ['stockItem'] }),
+  items: s('assets'),
   governance: s('company'),
   quality: s('operations'),
-  grc: s('other', { imports: ['grcObligation'] }),
-  registers: s('company', { imports: ['regRisk'] }),
+  grc: s('other'),
+  registers: s('company'),
   act: s('operations'),
   payformulas: s('pay'),
-  // P177b: the public holidays tab loads the same holidays HR keeps.
-  sitehours: s('operations', { imports: ['publicHoliday'] }),
+  sitehours: s('operations'),
   salarycalc: s('pay', { sensitive: 'pay', readOnly: 'The calculator works a month out from the records; nothing is saved from it.' }),
-  continuity: s('other', { imports: ['bcmSystem'] }),
+  continuity: s('other'),
   connections: s('other', { readOnly: 'Your own Microsoft 365 links. Nothing is keyed in here.' }),
   'it-extraction': s('other'),
   handovers: s('letters'),
-  // Agentic Office screens (P121): the SOP guide is read-only text; asking for equipment files under assets.
-  sop: s('other', { readOnly: 'The SOP and workflow guide is read-only text. Nothing is keyed in here.' }),
-  equiprequests: s('assets'),
 };
 
 /** Words in a tab's name that make its download sensitive, whatever the screen. Checked in this order. */

@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Plan3 } from './FinancePlan3';
 import { Payouts } from './FinancePayouts';
@@ -17,7 +16,6 @@ import { LedgerPanels } from './FinanceLedger';
 import { SqlAccountLinkPanel } from './FinanceSqlLink';
 import { ClientCredit, SupplierStatements } from './FinanceCredit';
 import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone, statusWord } from '../ui';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { rmOr } from '../money';
 
 const rm = rmOr('–');
@@ -100,34 +98,36 @@ export function ChecksTab({ desk, target }: { desk: FinDesk; target?: { section?
   return (
     <>
       <MyDailyCash />
-      <div className="fin-checks-bar">
-        <label className="field fin-checks-co">
-          <span>Company</span>
-          <Select
-            className="select"
-            value={companyId}
-            onChange={(e) => {
-              setChosen(e.target.value);
-              setSection(null);
-            }}
-          >
-            {companies.map((c) => (
-              <option key={c.companyId} value={c.companyId}>
-                {c.companyName} (Team {c.team}){total(c.companyId) ? ` · ${total(c.companyId)} to do` : ''}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <div className="tabbar fin-tabs" role="tablist" aria-label="Checks section">
-          {SECTIONS.map(([k, label, what]) => (
-            <button key={k} role="tab" aria-selected={sec === k} title={what} onClick={() => setSection(k)}>
-              {label}
-              {(mine[k] ?? 0) > 0 && <span className="fin-count">{mine[k]}</span>}
-            </button>
+      <Field label="Company">
+        <select
+          className="select"
+          value={companyId}
+          onChange={(e) => {
+            setChosen(e.target.value);
+            setSection(null);
+          }}
+        >
+          {companies.map((c) => (
+            <option key={c.companyId} value={c.companyId}>
+              {c.companyName} (Team {c.team}){total(c.companyId) ? ` · ${total(c.companyId)} to do` : ''}
+            </option>
           ))}
-        </div>
+        </select>
+      </Field>
+      <div className="tabbar" role="tablist" aria-label="Checks section" style={{ marginTop: 8 }}>
+        {SECTIONS.map(([k, label, what]) => (
+          <button key={k} role="tab" aria-selected={sec === k} title={what} onClick={() => setSection(k)}>
+            {label}
+            {(mine[k] ?? 0) > 0 && (
+              <>
+                {' '}
+                <Chip tone="warn">{mine[k]}</Chip>
+              </>
+            )}
+          </button>
+        ))}
       </div>
-      <Help className="muted small fin-section-note">
+      <Help className="muted small" style={{ margin: '4px 0 8px' }}>
         {SECTIONS.find((x) => x[0] === sec)![2]}. Test data: SQL Account and the banks are not connected; figures are typed or loaded from
         files.
       </Help>
@@ -210,6 +210,7 @@ function Payees({ v, co }: { v: FinControls; co: Co }) {
   const [f, setF] = useState<Record<string, string>>({ kind: 'supplier' });
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
   const sel = v.payees.find((p) => p.id === open) ?? null;
+  const tone = (s: string) => (s === 'verified' ? 'ok' : s === 'blocked' ? 'crit' : 'warn');
   return (
     <section className="panel">
       <div className="panel-head">
@@ -220,13 +221,13 @@ function Payees({ v, co }: { v: FinControls; co: Co }) {
           </button>
         )}
       </div>
-      <p className="muted small fin-intro">
+      <p className="muted small" style={{ padding: '0 12px' }}>
         A new payee or a change of bank account is verified by someone other than the person who entered it, by calling back on a number
         from your own records (never the number on the request). Payments to a payee that is not verified cannot be approved or released.
       </p>
       <ErrorNotice error={act.error} />
       {adding && (
-        <div className="fin-pad">
+        <div style={{ padding: 12 }}>
           <Field label="Fill from the supplier's e-Invoice (paste the MyInvois document, optional)">
             <textarea className="input" rows={3} value={f.einv ?? ''} onChange={set('einv')} />
           </Field>
@@ -250,13 +251,17 @@ function Payees({ v, co }: { v: FinControls; co: Co }) {
               Fill name and registration number
             </button>
           )}
-          {f.einvError && <p className="small fin-crit">{f.einvError}</p>}
+          {f.einvError && (
+            <p className="small" style={{ color: 'var(--crit, #b00)' }}>
+              {f.einvError}
+            </p>
+          )}
           <Field label="Type">
-            <Select className="select" value={f.kind} onChange={set('kind')}>
+            <select className="select" value={f.kind} onChange={set('kind')}>
               {['supplier', 'statutory', 'payroll', 'tax', 'intercompany', 'other'].map((k) => (
                 <option key={k}>{k}</option>
               ))}
-            </Select>
+            </select>
           </Field>
           <Field label="Name">
             <input className="input" value={f.name ?? ''} onChange={set('name')} />
@@ -297,56 +302,30 @@ function Payees({ v, co }: { v: FinControls; co: Co }) {
           </button>
         </div>
       )}
-      <DataTable
-        label="Payees"
-        stateKey={`fin.payees.${v.companyId}`}
-        rows={v.payees}
-        rowKey={(p) => p.id}
-        columns={PAYEE_COLUMNS}
-        filters={PAYEE_FILTERS}
-        onRowClick={(p) => setOpen(open === p.id ? null : p.id)}
-        empty={<div className="empty">No payees yet.</div>}
-      />
+      <div className="list">
+        {v.payees.length === 0 && <div className="empty">No payees yet.</div>}
+        {v.payees.map((p) => (
+          <button
+            key={p.id}
+            className="list-item"
+            style={{ width: '100%', textAlign: 'left', flexWrap: 'wrap', gap: 6 }}
+            onClick={() => setOpen(open === p.id ? null : p.id)}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{p.name}</div>
+              <div className="muted small">
+                {p.kind} · {p.regNo} · {p.bank} ending {p.accountLast4} · {p.accountName}
+                {p.held ? ` · ${p.held} payment(s) on hold` : ''}
+              </div>
+            </div>
+            <Chip tone={tone(p.status)}>{p.status === 'pending' ? 'To verify' : p.status === 'verified' ? 'Verified' : 'Blocked'}</Chip>
+          </button>
+        ))}
+      </div>
       {sel && co.canAct && <PayeeActions v={v} p={sel} />}
     </section>
   );
 }
-
-type Payee = FinControls['payees'][number];
-const payeeTone = (s: string) => (s === 'verified' ? 'ok' : s === 'blocked' ? 'crit' : 'warn');
-const PAYEE_STATUS: Record<string, string> = { pending: 'To verify', verified: 'Verified', blocked: 'Blocked' };
-const payeeStatus = (s: string) => PAYEE_STATUS[s] ?? 'Blocked';
-/** P107: the payees as a table; clicking a row opens its verify / change / block steps under the table, as before. */
-const PAYEE_COLUMNS: DtColumn<Payee>[] = [
-  { id: 'name', label: 'Name', value: (p) => p.name, render: (p) => <span className="fin-strong">{p.name}</span>, phone: 'title' },
-  { id: 'kind', label: 'Type', value: (p) => p.kind, translate: true, phone: 'sub' },
-  { id: 'regNo', label: 'Registration number', value: (p) => p.regNo, hideBelow: 1200 },
-  { id: 'bank', label: 'Bank', value: (p) => `${p.bank} ending ${p.accountLast4}` },
-  { id: 'accountName', label: 'Account name', value: (p) => p.accountName, hideBelow: 1100 },
-  {
-    id: 'held',
-    label: 'On hold',
-    value: (p) => p.held || null,
-    sort: 'number',
-    render: (p) => (p.held ? `${p.held} payment(s) on hold` : '–'),
-  },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (p) => payeeStatus(p.status),
-    translate: true,
-    render: (p) => <Chip tone={payeeTone(p.status)}>{payeeStatus(p.status)}</Chip>,
-  },
-];
-const PAYEE_FILTERS: DtFilter<Payee>[] = [
-  { id: 'kind', label: 'Type', value: (p) => p.kind },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (p) => (p.status in PAYEE_STATUS ? p.status : 'blocked'),
-    options: Object.entries(PAYEE_STATUS).map(([value, label]) => ({ value, label })),
-  },
-];
 
 function PayeeActions({ v, p }: { v: FinControls; p: FinControls['payees'][number] }) {
   const { act, go } = useControl(v.companyId);
@@ -355,7 +334,7 @@ function PayeeActions({ v, p }: { v: FinControls; p: FinControls['payees'][numbe
   const [mode, setMode] = useState<'verify' | 'change' | 'block' | null>(p.status === 'pending' ? 'verify' : null);
   const run = (action: string, msg: string) => go('payees', action, { ...f, payeeId: p.id }, msg).then((r) => r && setMode(null));
   return (
-    <div className="fin-pad fin-sep">
+    <div style={{ padding: 12, borderTop: '1px solid var(--line, #ddd)' }}>
       <div className="muted small">
         Entered by {p.entered.by}, {dateTimeLabel(p.entered.at)}
         {p.verified ? ` · verified by ${p.verified.by} (${p.verified.method}, ${p.verified.contact}), ${dateTimeLabel(p.verified.at)}` : ''}
@@ -366,7 +345,7 @@ function PayeeActions({ v, p }: { v: FinControls; p: FinControls['payees'][numbe
         </div>
       )}
       <ErrorNotice error={act.error} />
-      <div className="row fin-my">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
         {p.status === 'pending' && (
           <button className="btn btn-sm" onClick={() => setMode('verify')}>
             Verify
@@ -463,13 +442,13 @@ function BankRecs({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Bank reconciliation with SQL Account, {v.period}</h3>
-        <Help className="muted small fin-intro">
-          Load the bank statement above, then paste SQL Account&apos;s ledger for the same bank account (GL Ledger or Cash Book export:
-          date, document no, description, debit, credit). Prima matches every line by reference, then by amount and date, then batches,
-          carries last month&apos;s outstanding items forward, and proves the balance. Whoever paid from the account does not reconcile it;
-          someone else reviews.
-        </Help>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Load the bank statement above, then paste SQL Account&apos;s ledger for the same bank account (GL Ledger or Cash Book export: date,
+        document no, description, debit, credit). Prima matches every line by reference, then by amount and date, then batches, carries last
+        month&apos;s outstanding items forward, and proves the balance. Whoever paid from the account does not reconcile it; someone else
+        reviews.
+      </Help>
       <ErrorNotice error={act.error} />
       {v.statements.map((s) => {
         const rec = s.rec;
@@ -495,10 +474,10 @@ function BankRecs({ v, co }: { v: FinControls; co: Co }) {
         const matchedL = new Set(rec?.pairs.flatMap((p) => p.lineIds) ?? []);
         const matchedG = new Set(rec?.pairs.flatMap((p) => p.ledgerIds) ?? []);
         return (
-          <div key={s.bank.id} className="fin-sep">
-            <div className="list-item">
-              <div className="fin-min0">
-                <div className="fin-strong">
+          <div key={s.bank.id} style={{ borderTop: '1px solid var(--line, #ddd)' }}>
+            <div className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>
                   {s.bank.bank} {s.bank.accountMasked}
                 </div>
                 {r && (
@@ -509,7 +488,7 @@ function BankRecs({ v, co }: { v: FinControls; co: Co }) {
                   </div>
                 )}
               </div>
-              <div className="row">
+              <div className="row" style={{ gap: 6 }}>
                 <Chip tone={tone}>{label}</Chip>
                 {co.canAct && s.statement && (
                   <button className="btn btn-sm" onClick={() => setOpen(open === s.bank.id ? null : s.bank.id)}>
@@ -519,7 +498,7 @@ function BankRecs({ v, co }: { v: FinControls; co: Co }) {
               </div>
             </div>
             {open === s.bank.id && (
-              <div className="fin-pad">
+              <div style={{ padding: 12 }}>
                 <Field label="SQL Account opening balance for the month (RM)">
                   <input className="input" inputMode="decimal" value={f.opening ?? ''} onChange={set('opening')} />
                 </Field>
@@ -563,7 +542,7 @@ function BankRecs({ v, co }: { v: FinControls; co: Co }) {
               </div>
             )}
             {rec && r && (
-              <div className="fin-padb">
+              <div style={{ padding: '0 12px 12px' }}>
                 {r.outstanding.length > 0 && (
                   <p className="small">
                     <b>Payments in SQL Account not yet at the bank:</b>{' '}
@@ -587,8 +566,8 @@ function BankRecs({ v, co }: { v: FinControls; co: Co }) {
                   <div className="list">
                     <div className="muted small">Bank lines with no SQL Account entry (post them in SQL Account, or match by hand):</div>
                     {r.bankOnly.map((l) => (
-                      <div key={l.id} className="list-item">
-                        <label className="fin-min0">
+                      <div key={l.id} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                        <label style={{ minWidth: 0 }}>
                           {co.canAct && !rec.reviewed && (
                             <input type="checkbox" checked={pick.lines.includes(l.id)} onChange={() => toggle('lines', l.id)} />
                           )}{' '}
@@ -648,7 +627,7 @@ function BankRecs({ v, co }: { v: FinControls; co: Co }) {
                   </details>
                 )}
                 {co.canAct && !rec.reviewed && Math.abs(r.difference) < 0.005 && !r.unexplained.length && (
-                  <div className="row fin-mt">
+                  <div className="row" style={{ gap: 6, marginTop: 8 }}>
                     <input className="input" placeholder="Review comment" value={f[`rv-${rec.id}`] ?? ''} onChange={set(`rv-${rec.id}`)} />
                     <button
                       className="btn btn-sm btn-primary"
@@ -686,11 +665,11 @@ function Statements({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Bank statements, {v.period}</h3>
-        <Help className="muted small fin-intro">
-          Load each bank's statement (CSV from the bank portal: date, description, reference, amount, with money out negative). Prima
-          matches money out to released payments by amount and bank reference. Every other payment out must be explained before the close.
-        </Help>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Load each bank's statement (CSV from the bank portal: date, description, reference, amount, with money out negative). Prima matches
+        money out to released payments by amount and bank reference. Every other payment out must be explained before the close.
+      </Help>
       <ErrorNotice error={act.error} />
       {v.uncleared.length > 0 && (
         <p className="notice" data-tone="warn">
@@ -699,27 +678,41 @@ function Statements({ v, co }: { v: FinControls; co: Co }) {
         </p>
       )}
       {v.afterPayment.length > 0 && (
-        <details className="fin-padb" open={v.afterPayment.some((x) => x.status === 'fail' || x.status === 'review')}>
+        <details style={{ padding: '0 12px 8px' }} open={v.afterPayment.some((x) => x.status === 'fail' || x.status === 'review')}>
           <summary className="small">
             Check after payment (automatic): {v.afterPayment.filter((x) => x.status === 'pass').length} passed,{' '}
             {v.afterPayment.filter((x) => x.status === 'fail').length} failed, {v.afterPayment.filter((x) => x.status === 'review').length}{' '}
             to compare, {v.afterPayment.filter((x) => x.status === 'waiting').length} waiting for the statement
           </summary>
-          <DataTable
-            label="Check after payment"
-            stateKey={`fin.afterpay.${v.companyId}`}
-            rows={v.afterPayment}
-            rowKey={(x) => x.id}
-            columns={AFTER_PAY_COLUMNS}
-            filters={AFTER_PAY_FILTERS}
-          />
+          <div className="list">
+            {v.afterPayment.map((x) => (
+              <div key={x.id} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <span style={{ minWidth: 0, flex: '1 1 240px' }}>
+                  {x.payee} {rm(x.amount)} · released {x.releasedOn ? dateLabel(x.releasedOn) : '-'}
+                  {(x.status === 'fail' || x.status === 'review') && (
+                    <span className="muted small">
+                      {' '}
+                      ·{' '}
+                      {x.checks
+                        .filter((c) => c.ok === false || (c.ok === null && c.key !== 'bank'))
+                        .map((c) => c.label + (c.detail ? ` (${c.detail})` : ''))
+                        .join('; ')}
+                    </span>
+                  )}
+                </span>
+                <Chip tone={x.status === 'pass' ? 'ok' : x.status === 'fail' ? 'crit' : 'warn'}>
+                  {x.status === 'pass' ? 'Passed' : x.status === 'fail' ? 'Failed' : x.status === 'review' ? 'Compare' : 'Waiting'}
+                </Chip>
+              </div>
+            ))}
+          </div>
         </details>
       )}
       {v.statements.map((s) => (
-        <div key={s.bank.id} className="fin-sep">
-          <div className="list-item">
-            <div className="fin-min0">
-              <div className="fin-strong">
+        <div key={s.bank.id} style={{ borderTop: '1px solid var(--line, #ddd)' }}>
+          <div className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>
                 {s.bank.bank} {s.bank.accountMasked}
               </div>
               <div className="muted small">
@@ -728,7 +721,7 @@ function Statements({ v, co }: { v: FinControls; co: Co }) {
                   : 'Not loaded'}
               </div>
             </div>
-            <div className="row">
+            <div className="row" style={{ gap: 6 }}>
               {s.statement && (
                 <Chip tone={s.unmatchedOut ? 'warn' : 'ok'}>{s.unmatchedOut ? `${s.unmatchedOut} to match` : 'All matched'}</Chip>
               )}
@@ -746,7 +739,7 @@ function Statements({ v, co }: { v: FinControls; co: Co }) {
             </div>
           </div>
           {loading === s.bank.id && (
-            <div className="fin-pad">
+            <div style={{ padding: 12 }}>
               <Field label="Statement file from the bank portal (CSV)">
                 <input
                   className="input"
@@ -812,253 +805,144 @@ function Statements({ v, co }: { v: FinControls; co: Co }) {
             </div>
           )}
           {s.statement && (
-            <DataTable
-              label="Statement lines"
-              stateKey={`fin.stmt.${s.bank.id}`}
-              rows={s.lines}
-              rowKey={(l) => l.id}
-              columns={LINE_COLUMNS}
-              filters={LINE_FILTERS}
-              rowDetail={
-                co.canAct
-                  ? (l) => {
-                      const st = line[l.id] ?? {};
-                      const setL = (k: 'paymentId' | 'comment', val: string) =>
-                        setLine((x) => ({ ...x, [l.id]: { ...x[l.id], [k]: val } }));
-                      if (!l.match && !l.suggest.length && l.amount >= 0) return null;
-                      return (
-                        <div data-no-row-click>
-                          {co.canAct && !l.match && l.suggest.length > 0 && (
-                            <div className="row">
-                              {l.suggest.map((x) => (
-                                <button
-                                  key={x.paymentId}
-                                  className="btn btn-sm btn-primary"
-                                  disabled={act.busy}
-                                  onClick={() =>
-                                    go(
-                                      'statements',
-                                      'match',
-                                      {
-                                        statementId: s.statement!.id,
-                                        lineId: l.id,
-                                        paymentId: x.paymentId,
-                                        comment: `Accepted Prima's suggestion: same amount, ${x.days} day(s) from the release`,
-                                      },
-                                      'Matched.',
-                                    )
-                                  }
-                                >
-                                  Match to {x.payee} {rm(x.amount)} (released {x.releasedOn ? dateLabel(x.releasedOn) : '?'})
-                                </button>
-                              ))}
-                            </div>
-                          )}
-                          {co.canAct && !l.match && l.amount < 0 && (
-                            <div className="row">
-                              <Select className="select" value={st.paymentId ?? ''} onChange={(e) => setL('paymentId', e.target.value)}>
-                                <option value="">Match to a payment…</option>
-                                {released.map((p) => (
-                                  <option key={p.id} value={p.id}>
-                                    {p.payee} {rm(p.amount)}
-                                  </option>
-                                ))}
-                              </Select>
-                              <input
-                                className="input"
-                                placeholder="Comment, or why it is not a payment (10+ characters)"
-                                value={st.comment ?? ''}
-                                onChange={(e) => setL('comment', e.target.value)}
-                              />
-                              <button
-                                className="btn btn-sm"
-                                disabled={act.busy || !st.paymentId || !(st.comment ?? '').trim()}
-                                onClick={() =>
-                                  go(
-                                    'statements',
-                                    'match',
-                                    { statementId: s.statement!.id, lineId: l.id, paymentId: st.paymentId, comment: st.comment },
-                                    'Matched.',
-                                  )
-                                }
-                              >
-                                Match
-                              </button>
-                              <button
-                                className="btn btn-sm"
-                                disabled={act.busy || (st.comment ?? '').trim().length < 10}
-                                onClick={() =>
-                                  go(
-                                    'statements',
-                                    'explain',
-                                    { statementId: s.statement!.id, lineId: l.id, comment: st.comment },
-                                    'Explained.',
-                                  )
-                                }
-                              >
-                                Explain
-                              </button>
-                              <button
-                                className="btn btn-sm"
-                                title="Explain it and let Prima explain the same kind of line next time"
-                                disabled={act.busy || (st.comment ?? '').trim().length < 10}
-                                onClick={() =>
-                                  go(
-                                    'statements',
-                                    'explain',
-                                    { statementId: s.statement!.id, lineId: l.id, comment: st.comment, remember: true },
-                                    'Explained and remembered.',
-                                  )
-                                }
-                              >
-                                Explain and remember
-                              </button>
-                            </div>
-                          )}
-                          {co.canAct && l.match && (
-                            <div className="row">
-                              <input
-                                className="input"
-                                placeholder="Why unmatch (10+ characters)"
-                                value={st.comment ?? ''}
-                                onChange={(e) => setL('comment', e.target.value)}
-                              />
-                              <button
-                                className="btn btn-sm"
-                                disabled={act.busy || (st.comment ?? '').trim().length < 10}
-                                onClick={() =>
-                                  go(
-                                    'statements',
-                                    'unmatch',
-                                    { statementId: s.statement!.id, lineId: l.id, comment: st.comment },
-                                    'Unmatched.',
-                                  )
-                                }
-                              >
-                                Unmatch
-                              </button>
-                            </div>
-                          )}
+            <div className="list">
+              {s.lines.map((l) => {
+                const st = line[l.id] ?? {};
+                const setL = (k: 'paymentId' | 'comment', val: string) => setLine((x) => ({ ...x, [l.id]: { ...x[l.id], [k]: val } }));
+                return (
+                  <div key={l.id} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div>
+                        {dateLabel(l.date)} · {l.description} · {l.ref} · <b>{rm(l.amount)}</b>
+                      </div>
+                      <div className="muted small">
+                        {l.match?.kind === 'payment' && `Matched to the payment to ${l.payee} (${l.match.by})`}
+                        {l.match?.kind === 'other' && `Explained: ${l.match.note} (${l.match.by})`}
+                        {l.match?.kind === 'receipt' && `Customer receipt found by Prima for invoice case ${l.match.caseId}`}
+                        {l.match?.kind === 'regular' && `Direct debit found by Prima for ${l.match.regularId} (${l.match.period})`}
+                        {l.match?.kind === 'guarantee' && `Guarantee collateral paid back, found by Prima (${l.match.guaranteeId})`}
+                        {l.match?.kind === 'hostel' && `Hostel bill paid by the company, found by Prima (${l.match.hostelBillId})`}
+                        {l.match?.kind === 'deposit' && `Client deposit or retention paid back, found by Prima (${l.match.depositId})`}
+                        {l.match?.kind === 'fd' && `Fixed deposit placed or uplifted, found by Prima (${l.match.fdId})`}
+                        {!l.match && (l.amount < 0 ? 'Money out with no approved payment' : 'Money in')}
+                      </div>
+                      {l.nameSeen === false && (
+                        <div className="small" style={{ color: 'var(--crit, #b00)' }}>
+                          The payee's name is not on this bank line. Check who was paid.
                         </div>
-                      );
-                    }
-                  : undefined
-              }
-            />
+                      )}
+                    </div>
+                    {co.canAct && !l.match && l.suggest.length > 0 && (
+                      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                        {l.suggest.map((x) => (
+                          <button
+                            key={x.paymentId}
+                            className="btn btn-sm btn-primary"
+                            disabled={act.busy}
+                            onClick={() =>
+                              go(
+                                'statements',
+                                'match',
+                                {
+                                  statementId: s.statement!.id,
+                                  lineId: l.id,
+                                  paymentId: x.paymentId,
+                                  comment: `Accepted Prima's suggestion: same amount, ${x.days} day(s) from the release`,
+                                },
+                                'Matched.',
+                              )
+                            }
+                          >
+                            Match to {x.payee} {rm(x.amount)} (released {x.releasedOn ? dateLabel(x.releasedOn) : '?'})
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {co.canAct && !l.match && l.amount < 0 && (
+                      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                        <select className="select" value={st.paymentId ?? ''} onChange={(e) => setL('paymentId', e.target.value)}>
+                          <option value="">Match to a payment…</option>
+                          {released.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.payee} {rm(p.amount)}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          className="input"
+                          placeholder="Comment, or why it is not a payment (10+ characters)"
+                          value={st.comment ?? ''}
+                          onChange={(e) => setL('comment', e.target.value)}
+                        />
+                        <button
+                          className="btn btn-sm"
+                          disabled={act.busy || !st.paymentId || !(st.comment ?? '').trim()}
+                          onClick={() =>
+                            go(
+                              'statements',
+                              'match',
+                              { statementId: s.statement!.id, lineId: l.id, paymentId: st.paymentId, comment: st.comment },
+                              'Matched.',
+                            )
+                          }
+                        >
+                          Match
+                        </button>
+                        <button
+                          className="btn btn-sm"
+                          disabled={act.busy || (st.comment ?? '').trim().length < 10}
+                          onClick={() =>
+                            go('statements', 'explain', { statementId: s.statement!.id, lineId: l.id, comment: st.comment }, 'Explained.')
+                          }
+                        >
+                          Explain
+                        </button>
+                        <button
+                          className="btn btn-sm"
+                          title="Explain it and let Prima explain the same kind of line next time"
+                          disabled={act.busy || (st.comment ?? '').trim().length < 10}
+                          onClick={() =>
+                            go(
+                              'statements',
+                              'explain',
+                              { statementId: s.statement!.id, lineId: l.id, comment: st.comment, remember: true },
+                              'Explained and remembered.',
+                            )
+                          }
+                        >
+                          Explain and remember
+                        </button>
+                      </div>
+                    )}
+                    {co.canAct && l.match && (
+                      <div className="row" style={{ gap: 6 }}>
+                        <input
+                          className="input"
+                          placeholder="Why unmatch (10+ characters)"
+                          value={st.comment ?? ''}
+                          onChange={(e) => setL('comment', e.target.value)}
+                        />
+                        <button
+                          className="btn btn-sm"
+                          disabled={act.busy || (st.comment ?? '').trim().length < 10}
+                          onClick={() =>
+                            go('statements', 'unmatch', { statementId: s.statement!.id, lineId: l.id, comment: st.comment }, 'Unmatched.')
+                          }
+                        >
+                          Unmatch
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           )}
         </div>
       ))}
     </section>
   );
 }
-
-type AfterPay = FinControls['afterPayment'][number];
-const AFTER_PAY: Record<string, [Tone, string]> = {
-  pass: ['ok', 'Passed'],
-  fail: ['crit', 'Failed'],
-  review: ['warn', 'Compare'],
-  waiting: ['warn', 'Waiting'],
-};
-const afterPay = (s: string) => AFTER_PAY[s] ?? AFTER_PAY.waiting;
-/** P107: the checks after payment as a table: who was paid, how much, when, what did not pass, and the result. */
-const AFTER_PAY_COLUMNS: DtColumn<AfterPay>[] = [
-  { id: 'payee', label: 'Payee', value: (x) => x.payee, phone: 'title' },
-  { id: 'amount', label: 'Amount', value: (x) => x.amount, sort: 'money', render: (x) => rm(x.amount) },
-  {
-    id: 'released',
-    label: 'Released',
-    value: (x) => x.releasedOn,
-    sort: 'date',
-    render: (x) => (x.releasedOn ? dateLabel(x.releasedOn) : '-'),
-  },
-  {
-    id: 'checks',
-    label: 'Checks',
-    sort: false,
-    value: (x) =>
-      x.status === 'fail' || x.status === 'review'
-        ? x.checks
-            .filter((c) => c.ok === false || (c.ok === null && c.key !== 'bank'))
-            .map((c) => c.label + (c.detail ? ` (${c.detail})` : ''))
-            .join('; ')
-        : '',
-    render: (x) =>
-      x.status === 'fail' || x.status === 'review' ? (
-        <span className="muted small">
-          {x.checks
-            .filter((c) => c.ok === false || (c.ok === null && c.key !== 'bank'))
-            .map((c) => c.label + (c.detail ? ` (${c.detail})` : ''))
-            .join('; ')}
-        </span>
-      ) : (
-        '–'
-      ),
-  },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (x) => afterPay(x.status)[1],
-    translate: true,
-    render: (x) => <Chip tone={afterPay(x.status)[0]}>{afterPay(x.status)[1]}</Chip>,
-  },
-];
-const AFTER_PAY_FILTERS: DtFilter<AfterPay>[] = [
-  {
-    id: 'status',
-    label: 'Status',
-    value: (x) => x.status,
-    options: Object.entries(AFTER_PAY).map(([value, [, label]]) => ({ value, label })),
-  },
-];
-
-type StLine = FinControls['statements'][number]['lines'][number];
-/** What a statement line was matched to, in the words the list used before. */
-function lineMatch(l: StLine): string {
-  if (l.match?.kind === 'payment') return `Matched to the payment to ${l.payee} (${l.match.by})`;
-  if (l.match?.kind === 'other') return `Explained: ${l.match.note} (${l.match.by})`;
-  if (l.match?.kind === 'receipt') return `Customer receipt found by Prima for invoice case ${l.match.caseId}`;
-  if (l.match?.kind === 'regular') return `Direct debit found by Prima for ${l.match.regularId} (${l.match.period})`;
-  if (l.match?.kind === 'guarantee') return `Guarantee collateral paid back, found by Prima (${l.match.guaranteeId})`;
-  if (l.match?.kind === 'hostel') return `Hostel bill paid by the company, found by Prima (${l.match.hostelBillId})`;
-  if (l.match?.kind === 'deposit') return `Client deposit or retention paid back, found by Prima (${l.match.depositId})`;
-  if (l.match?.kind === 'fd') return `Fixed deposit placed or uplifted, found by Prima (${l.match.fdId})`;
-  if (!l.match) return l.amount < 0 ? 'Money out with no approved payment' : 'Money in';
-  return '';
-}
-const LINE_MATCH: Record<string, string> = {
-  out: 'Money out with no approved payment',
-  in: 'Money in',
-  payment: 'Matched',
-  other: 'Explained',
-  prima: 'Found by Prima',
-};
-/** P107: each bank's statement lines as a table; the match, explain and unmatch controls sit under each line, as before. */
-const LINE_COLUMNS: DtColumn<StLine>[] = [
-  { id: 'date', label: 'Date', value: (l) => l.date, sort: 'date', render: (l) => dateLabel(l.date), phone: 'sub' },
-  { id: 'description', label: 'Description', value: (l) => l.description, phone: 'title' },
-  { id: 'ref', label: 'Reference', value: (l) => l.ref },
-  { id: 'amount', label: 'Amount', value: (l) => l.amount, sort: 'money', render: (l) => <b>{rm(l.amount)}</b> },
-  {
-    id: 'match',
-    label: 'Status',
-    value: lineMatch,
-    render: (l) => (
-      <>
-        <span className="muted small">{lineMatch(l)}</span>
-        {l.nameSeen === false && <div className="small fin-crit">The payee's name is not on this bank line. Check who was paid.</div>}
-      </>
-    ),
-  },
-];
-const LINE_FILTERS: DtFilter<StLine>[] = [
-  {
-    id: 'match',
-    label: 'Status',
-    value: (l) =>
-      !l.match ? (l.amount < 0 ? 'out' : 'in') : l.match.kind === 'payment' || l.match.kind === 'other' ? l.match.kind : 'prima',
-    options: Object.entries(LINE_MATCH).map(([value, label]) => ({ value, label })),
-  },
-];
 
 // ---------- Invoice problems and bad debt ----------
 
@@ -1083,64 +967,6 @@ const AR_STATUS: Record<ArCase['status'], [Tone, string]> = {
   closed: ['neutral', 'Closed'],
 };
 
-/** P107: the invoice cases as a table; clicking a row opens the case under the table, as before. */
-const CASE_COLUMNS: DtColumn<ArCase>[] = [
-  {
-    id: 'invoiceNo',
-    label: 'Invoice',
-    value: (c) => c.invoiceNo,
-    render: (c) => <span className="fin-strong">{c.invoiceNo}</span>,
-    phone: 'title',
-  },
-  { id: 'customer', label: 'Customer', value: (c) => c.customer, phone: 'sub' },
-  { id: 'outstanding', label: 'Unpaid', value: (c) => c.outstanding, sort: 'money', render: (c) => rm(c.outstanding) },
-  { id: 'reason', label: 'Reason', value: (c) => AR_REASON[c.reason], translate: true, hideBelow: 1100 },
-  {
-    id: 'invoiceDate',
-    label: 'Invoice date',
-    value: (c) => c.invoiceDate,
-    sort: 'date',
-    render: (c) => `${dateLabel(c.invoiceDate)} (${c.ageDays} days)`,
-    hideBelow: 1200,
-  },
-  {
-    id: 'flags',
-    label: 'Note',
-    sort: false,
-    value: (c) => [c.priorYear ? 'in an audited year' : '', c.stale ? 'FOLLOW-UP OVERDUE' : ''].filter(Boolean).join(' · '),
-    render: (c) => (
-      <span className="muted small">
-        {[c.priorYear ? 'in an audited year' : '', c.stale ? 'FOLLOW-UP OVERDUE' : ''].filter(Boolean).join(' · ') || '–'}
-      </span>
-    ),
-  },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (c) => AR_STATUS[c.status][1],
-    translate: true,
-    render: (c) => <Chip tone={AR_STATUS[c.status][0]}>{AR_STATUS[c.status][1]}</Chip>,
-  },
-];
-const CASE_FILTERS: DtFilter<ArCase>[] = [
-  {
-    id: 'status',
-    label: 'Status',
-    value: (c) => c.status,
-    options: Object.entries(AR_STATUS).map(([value, [, label]]) => ({ value, label })),
-  },
-  { id: 'reason', label: 'Reason', value: (c) => c.reason, options: Object.entries(AR_REASON).map(([value, label]) => ({ value, label })) },
-  {
-    id: 'stale',
-    label: 'Follow-up',
-    value: (c) => (c.stale ? 'overdue' : 'ok'),
-    options: [
-      { value: 'overdue', label: 'FOLLOW-UP OVERDUE' },
-      { value: 'ok', label: 'On time' },
-    ],
-  },
-];
-
 function InvoiceCases({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
   const { act, go } = useControl(v.companyId);
   const ar = v.ar;
@@ -1159,7 +985,7 @@ function InvoiceCases({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }
           </button>
         )}
       </div>
-      <p className="muted small fin-intro">
+      <p className="muted small" style={{ padding: '0 12px' }}>
         An invoice is never deleted. A wrong payer or site is fixed with a credit note and a new invoice to the right payer (an e-Invoice
         only within 72 hours can be cancelled in MyInvois instead). A customer who will not pay is followed up at least every{' '}
         {ar.rule.followUpDays} days, provided for, and after {ar.rule.writeOffMinDays} days of recovery steps (or insolvency) written off
@@ -1167,7 +993,7 @@ function InvoiceCases({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }
         case.
       </p>
       <ErrorNotice error={act.error} />
-      <div className="list-item muted small">
+      <div className="list-item muted small" style={{ flexWrap: 'wrap', gap: 6 }}>
         <span>
           {ar.auditedTo
             ? `Audited accounts signed to ${dateLabel(ar.auditedTo.date)} (${ar.auditedTo.set.comment}). Nothing on or before that date is changed: corrections go in the current month and the auditor is told.`
@@ -1175,9 +1001,9 @@ function InvoiceCases({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }
         </span>
       </div>
       {ar.over90.cases > 0 && (
-        <div className="list-item">
-          <div className="fin-min0">
-            <div className="fin-strong">
+        <div className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}>
               Over 90 days: {ar.over90.cases} invoice(s), {rm(ar.over90.unpaid)} unpaid
               {ar.over90.noFollowUp ? `, ${ar.over90.noFollowUp} with no follow-up this month` : ''}
             </div>
@@ -1198,7 +1024,7 @@ function InvoiceCases({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }
         </p>
       )}
       {adding && (
-        <div className="fin-pad">
+        <div style={{ padding: 12 }}>
           <Field label="SQL Account invoice number">
             <input className="input" value={f.invoiceNo ?? ''} onChange={set('invoiceNo')} />
           </Field>
@@ -1218,13 +1044,13 @@ function InvoiceCases({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }
             <input className="input" value={f.eInvoiceUuid ?? ''} onChange={set('eInvoiceUuid')} />
           </Field>
           <Field label="What is wrong">
-            <Select className="select" value={f.reason} onChange={set('reason')}>
+            <select className="select" value={f.reason} onChange={set('reason')}>
               {Object.entries(AR_REASON).map(([k, l]) => (
                 <option key={k} value={k}>
                   {l}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           <Field label="What happened (at least 10 characters)">
             <input className="input" value={f.detail ?? ''} onChange={set('detail')} />
@@ -1252,20 +1078,32 @@ function InvoiceCases({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }
           </button>
         </div>
       )}
-      <DataTable
-        label="Invoice problems and bad debt"
-        stateKey={`fin.arcases.${v.companyId}`}
-        rows={ar.cases}
-        rowKey={(c) => c.id}
-        columns={CASE_COLUMNS}
-        filters={CASE_FILTERS}
-        phoneFacts={5}
-        onRowClick={(c) => setOpenId(openId === c.id ? null : c.id)}
-        empty={<div className="empty">No invoice problems recorded.</div>}
-      />
+      <div className="list">
+        {ar.cases.length === 0 && <div className="empty">No invoice problems recorded.</div>}
+        {ar.cases.map((c) => (
+          <button
+            key={c.id}
+            className="list-item"
+            style={{ width: '100%', textAlign: 'left', flexWrap: 'wrap', gap: 6 }}
+            onClick={() => setOpenId(openId === c.id ? null : c.id)}
+          >
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>
+                {c.invoiceNo} · {c.customer} · {rm(c.outstanding)} unpaid
+              </div>
+              <div className="muted small">
+                {AR_REASON[c.reason]} · {dateLabel(c.invoiceDate)} ({c.ageDays} days)
+                {c.priorYear ? ' · in an audited year' : ''}
+                {c.stale ? ' · FOLLOW-UP OVERDUE' : ''}
+              </div>
+            </div>
+            <Chip tone={AR_STATUS[c.status][0]}>{AR_STATUS[c.status][1]}</Chip>
+          </button>
+        ))}
+      </div>
       {sel && <CaseDetail v={v} co={co} c={sel} />}
       {co.canAct && (
-        <details className="fin-pad">
+        <details style={{ padding: 12 }}>
           <summary>Record the latest audited year (Finance Director or CEO)</summary>
           <Field label="Financial year end of the signed audited accounts">
             <input className="input" type="date" value={f.auditDate ?? ''} onChange={set('auditDate')} />
@@ -1290,7 +1128,7 @@ function FdReview({ v }: { v: FinControls }) {
   const { act, go } = useControl(v.companyId);
   const [comment, setComment] = useState('');
   return (
-    <div className="row">
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
       <ErrorNotice error={act.error} />
       <input
         className="input"
@@ -1335,7 +1173,7 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
           ? [['sstRelief', 'SST bad debt relief']]
           : [];
   return (
-    <div className="fin-pad fin-sep">
+    <div style={{ padding: 12, borderTop: '1px solid var(--line, #ddd)' }}>
       <div className="small">{c.detail}</div>
       {(c.receipts ?? []).map((r) => (
         <div key={r.id} className="small">
@@ -1386,7 +1224,7 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
       )}
       <div className="list">
         {[...c.log].reverse().map((l, i) => (
-          <div key={i} className="list-item small">
+          <div key={i} className="list-item small" style={{ flexWrap: 'wrap', gap: 6 }}>
             <span>
               {l.kind.replace('_', ' ')}: {l.text}
             </span>
@@ -1399,7 +1237,7 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
       {co.canAct && modes.length > 0 && (
         <>
           <ErrorNotice error={act.error} />
-          <div className="row fin-my">
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
             {modes.map(([k, l]) => (
               <button key={k} className={`btn btn-sm${mode === k ? ' btn-primary' : ''}`} onClick={() => setMode(k)}>
                 {l}
@@ -1445,14 +1283,14 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
                 <input className="input" type="date" value={f.on ?? ''} onChange={set('on')} />
               </Field>
               <Field label="Paid into">
-                <Select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
+                <select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
                   <option value="">Choose the bank account</option>
                   {co.banks.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.bank} {b.accountMasked}
                     </option>
                   ))}
-                </Select>
+                </select>
               </Field>
               <Help className="muted small">
                 The invoice stays unpaid until Prima finds this money on the bank statement of that account. Nobody confirms it by hand.
@@ -1588,7 +1426,7 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
             </>
           )}
           {mode === 'decide' && (
-            <div className="row">
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <input
                 className="input"
                 placeholder="Comment (needed; 10+ characters to return)"
@@ -1612,7 +1450,7 @@ function CaseDetail({ v, co, c }: { v: FinControls; co: Co; c: ArCase }) {
             </div>
           )}
           {mode === 'close' && (
-            <div className="row">
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <input className="input" placeholder="Why it is settled (10+ characters)" value={f.comment ?? ''} onChange={set('comment')} />
               <button
                 data-step="final"
@@ -1681,55 +1519,36 @@ function Ageing({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Customer and supplier ageing, {v.period}</h3>
-        <Help className="muted small fin-intro">
-          Every month, from the SQL Account Customer and Supplier Aging reports. The totals must agree with debtors and creditors in the
-          ledger, or the difference becomes a close exception.
-        </Help>
         <Chip tone={r?.reviewed ? 'ok' : r ? 'warn' : v.ageing.late ? 'crit' : 'warn'}>
           {r?.reviewed ? 'Reviewed' : r ? 'To review' : v.ageing.late ? 'Late' : `Due ${dateLabel(v.ageing.dueOn)}`}
         </Chip>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Every month, from the SQL Account Customer and Supplier Aging reports. The totals must agree with debtors and creditors in the
+        ledger, or the difference becomes a close exception.
+      </Help>
       <ErrorNotice error={act.error} />
       {r && (
-        <>
-          <div className="fin-scroll fin-sep fin-mt">
-            <table className="fin-table">
-              <thead>
-                <tr>
-                  <th />
-                  {BUCKETS.map(([k, l]) => (
-                    <th key={k} className="fin-num">
-                      {l}
-                    </th>
-                  ))}
-                  <th className="fin-num">Total</th>
-                  <th className="fin-num">Ledger</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(['ar', 'ap'] as const).map((side) => (
-                  <tr key={side}>
-                    <td className="fin-strong">{side === 'ar' ? 'Customers owe' : 'We owe suppliers'}</td>
-                    {BUCKETS.map(([k]) => (
-                      <td key={k} className="fin-num">
-                        {rm(r[side][k])}
-                      </td>
-                    ))}
-                    <td className="fin-num fin-strong">{rm(side === 'ar' ? v.ageing.arTotal : v.ageing.apTotal)}</td>
-                    <td className="fin-num">{rm(side === 'ar' ? r.glAr : r.glAp)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="muted small fin-intro fin-mb">
+        <div className="list">
+          {(['ar', 'ap'] as const).map((side) => (
+            <div key={side} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>
+                  {side === 'ar' ? 'Customers owe' : 'We owe suppliers'} {rm(side === 'ar' ? v.ageing.arTotal : v.ageing.apTotal)} (ledger{' '}
+                  {rm(side === 'ar' ? r.glAr : r.glAp)})
+                </div>
+                <div className="muted small">{BUCKETS.map(([k, l]) => `${l} ${rm(r[side][k])}`).join(' · ')}</div>
+              </div>
+            </div>
+          ))}
+          <div className="list-item muted small">
             {r.source} · prepared by {r.prepared.by}
             {r.reviewed ? ` · reviewed by ${r.reviewed.by}: "${r.reviewed.comment}"` : ''}
-          </p>
-        </>
+          </div>
+        </div>
       )}
       {co.canAct && r && !r.reviewed && (
-        <div className="row fin-pad">
+        <div className="row" style={{ gap: 6, padding: 12 }}>
           <input className="input" placeholder="Review comment (needed)" value={comment} onChange={(e) => setComment(e.target.value)} />
           <button
             className="btn btn-sm btn-primary"
@@ -1741,16 +1560,19 @@ function Ageing({ v, co }: { v: FinControls; co: Co }) {
         </div>
       )}
       {co.canAct && !r?.reviewed && (
-        <details className="fin-pad">
+        <details style={{ padding: 12 }}>
           <summary>{r ? 'Record again' : 'Record the ageing'}</summary>
           {(['ar', 'ap'] as const).map((side) => (
             <div key={side}>
-              <div className="fin-strong fin-subhead">{side === 'ar' ? 'Customers (receivables)' : 'Suppliers (payables)'}</div>
-              <div className="row">
+              <div style={{ fontWeight: 600, margin: '8px 0 4px' }}>
+                {side === 'ar' ? 'Customers (receivables)' : 'Suppliers (payables)'}
+              </div>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 {BUCKETS.map(([k, l]) => (
                   <input
                     key={k}
-                    className="input fin-maxw"
+                    className="input"
+                    style={{ maxWidth: 130 }}
                     inputMode="decimal"
                     placeholder={l}
                     value={f[`${side}.${k}`] ?? ''}
@@ -1853,15 +1675,15 @@ function EInvoice({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
     <section className="panel">
       <div className="panel-head">
         <h3>e-Invoice (LHDN MyInvois), {v.period}</h3>
-        <Help className="muted small fin-intro">
-          Each company is tested on its own turnover: from RM3 million it must issue e-Invoices. SQL Account sends the e-Invoices to
-          MyInvois. Each month, count from SQL Account's MyInvois Transaction listing (after Batch Check E-Invoice Status): every sales
-          document must be Valid, sales to buyers who did not ask for an e-Invoice go into one consolidated e-Invoice by the 7th (
-          {dateLabel(e.consolidateBy)}), a single sale above RM10,000 gets its own e-Invoice, and after 72 hours a mistake is corrected with
-          a credit note, not a cancellation.
-        </Help>
         <Chip tone={tone}>{label}</Chip>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Each company is tested on its own turnover: from RM3 million it must issue e-Invoices. SQL Account sends the e-Invoices to MyInvois.
+        Each month, count from SQL Account's MyInvois Transaction listing (after Batch Check E-Invoice Status): every sales document must be
+        Valid, sales to buyers who did not ask for an e-Invoice go into one consolidated e-Invoice by the 7th ({dateLabel(e.consolidateBy)}
+        ), a single sale above RM10,000 gets its own e-Invoice, and after 72 hours a mistake is corrected with a credit note, not a
+        cancellation.
+      </Help>
       <ErrorNotice error={act.error} />
       {e.setup && (
         <div className="list-item muted small">
@@ -1873,9 +1695,9 @@ function EInvoice({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
       )}
       {r && (
         <div className="list">
-          <div className="list-item">
-            <div className="fin-min0">
-              <div className="fin-strong">
+          <div className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>
                 {r.valid} of {r.issued} valid · {r.invalid} invalid · {r.submitting} stuck · {r.notSubmitted} not submitted
               </div>
               <div className="muted small">
@@ -1898,7 +1720,7 @@ function EInvoice({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
         </div>
       )}
       {co.canAct && r && !r.reviewed && (
-        <div className="row fin-pad">
+        <div className="row" style={{ gap: 6, padding: 12 }}>
           <input className="input" placeholder="Review comment (needed)" value={comment} onChange={(ev) => setComment(ev.target.value)} />
           <button
             className="btn btn-sm btn-primary"
@@ -1910,9 +1732,9 @@ function EInvoice({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
         </div>
       )}
       {co.canAct && r?.reviewed && (
-        <details className="fin-pad">
+        <details style={{ padding: 12 }}>
           <summary className="small">Reopen (team leader, Finance Director or CEO)</summary>
-          <div className="row">
+          <div className="row" style={{ gap: 6 }}>
             <input
               className="input"
               placeholder="Why it is reopened (needed)"
@@ -1930,7 +1752,7 @@ function EInvoice({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
         </details>
       )}
       {co.canAct && e.setup?.required && !r?.reviewed && (
-        <details className="fin-pad">
+        <details style={{ padding: 12 }}>
           <summary>{r ? 'Count again' : 'Record the month’s e-Invoice check'}</summary>
           {EI_COUNTS.map(([k, l]) => (
             <Field key={k} label={l}>
@@ -1991,7 +1813,7 @@ function EInvoice({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
         </p>
       )}
       {co.canAct && lead && (
-        <details className="fin-pad">
+        <details style={{ padding: 12 }}>
           <summary>e-Invoice set-up (Finance Director or CEO)</summary>
           <Field label="Must this company issue e-Invoices?">
             <select className="select" value={f.required ?? (e.setup?.required === false ? 'no' : 'yes')} onChange={set('required')}>
@@ -2071,12 +1893,12 @@ function Sst({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Service tax (SST) to Customs</h3>
-        <Help className="muted small fin-intro">
-          Security services are taxable at 8%. A registered company files SST-02 in MySST every two months and pays Customs by the last day
-          of the month after the period. Late payment adds 10%, then 15% and 15% more (up to 40%). The payment to Customs goes through a
-          normal Prima payment and must equal the declared tax exactly.
-        </Help>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Security services are taxable at 8%. A registered company files SST-02 in MySST every two months and pays Customs by the last day of
+        the month after the period. Late payment adds 10%, then 15% and 15% more (up to 40%). The payment to Customs goes through a normal
+        Prima payment and must equal the declared tax exactly.
+      </Help>
       <ErrorNotice error={act.error} />
       {s?.mustRegister && (
         <p className="notice" data-tone="crit">
@@ -2091,10 +1913,10 @@ function Sst({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
       )}
       <div className="list">
         {(s?.returns ?? []).map((r) => (
-          <div key={r.from} className="list-item fin-stack">
-            <div className="row fin-between">
-              <div className="fin-min0">
-                <div className="fin-strong">
+          <div key={r.from} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>
                   {r.from} to {r.to} · due {dateLabel(r.dueOn)}
                 </div>
                 <div className="muted small">
@@ -2105,7 +1927,11 @@ function Sst({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
                   {r.payment ? ` · payment ${rm(r.payment.amount)} ${r.payment.status}` : ''}
                 </div>
                 {r.record && r.problems.length > 0 && <div className="small">{r.problems.join(' · ')}</div>}
-                {r.penalty > 0 && <div className="small fin-crit">Late payment penalty so far: {rm(r.penalty)}</div>}
+                {r.penalty > 0 && (
+                  <div className="small" style={{ color: 'var(--crit, #b00)' }}>
+                    Late payment penalty so far: {rm(r.penalty)}
+                  </div>
+                )}
               </div>
               <Chip tone={r.tone}>{r.tone === 'ok' ? 'Filed and paid' : r.tone === 'crit' ? 'Late' : 'Open'}</Chip>
             </div>
@@ -2115,7 +1941,7 @@ function Sst({ v, co, lead }: { v: FinControls; co: Co; lead: boolean }) {
       </div>
       {s && <SstClaims v={v} co={co} claims={s.claims} />}
       {co.canAct && lead && (
-        <details className="fin-pad">
+        <details style={{ padding: 12 }}>
           <summary>SST registration (Finance Director or CEO)</summary>
           <Field label="Registered with Customs?">
             <select className="select" value={f.registered ?? (s?.registered ? 'yes' : 'no')} onChange={set('registered')}>
@@ -2181,17 +2007,17 @@ function SstClaims({ v, co, claims }: { v: FinControls; co: Co; claims: Claim[] 
       .map((x) => x.trim())
       .filter(Boolean);
   return (
-    <div className="fin-padb">
-      <div className="fin-strong fin-subhead">Claims to Customs</div>
+    <div style={{ padding: '0 12px 12px' }}>
+      <div style={{ fontWeight: 600, margin: '8px 0 4px' }}>Claims to Customs</div>
       <ErrorNotice error={act.error} />
       {claims.length === 0 && (
         <div className="muted small">None. Tax is paid when the customer pays, so bad debt relief should rarely be needed.</div>
       )}
       {claims.map((c) => (
-        <div key={c.id} className="list-item fin-stack">
-          <div className="row fin-between">
-            <div className="fin-min0">
-              <div className="fin-strong">
+        <div key={c.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+          <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>
                 {c.kind === 'bad_debt_relief' ? 'Bad debt relief' : 'Wrong payment'} · {rm(c.amount)}
               </div>
               <div className="muted small">
@@ -2205,7 +2031,7 @@ function SstClaims({ v, co, claims }: { v: FinControls; co: Co; claims: Claim[] 
             </Chip>
           </div>
           {co.canAct && !c.submitted && (
-            <div className="row">
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <input className="input" placeholder="Customs claim reference" value={f[`ref-${c.id}`] ?? ''} onChange={set(`ref-${c.id}`)} />
               <input
                 className="input"
@@ -2225,7 +2051,7 @@ function SstClaims({ v, co, claims }: { v: FinControls; co: Co; claims: Claim[] 
             </div>
           )}
           {co.canAct && c.submitted && !c.result && (
-            <div className="row">
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <select className="select" value={f[`out-${c.id}`] ?? 'approved'} onChange={set(`out-${c.id}`)}>
                 <option value="approved">Approved</option>
                 <option value="rejected">Rejected</option>
@@ -2267,7 +2093,7 @@ function SstClaims({ v, co, claims }: { v: FinControls; co: Co; claims: Claim[] 
         </div>
       ))}
       {co.canAct && (
-        <details className="fin-mt">
+        <details style={{ marginTop: 8 }}>
           <summary>Claim back a wrong payment to Customs</summary>
           <Field label="Amount (RM)">
             <input className="input" inputMode="decimal" value={f.amount ?? ''} onChange={set('amount')} />
@@ -2358,7 +2184,7 @@ function SstReturnActions({
         </>
       )}
       {rec && !rec.reviewed && (
-        <div className="row">
+        <div className="row" style={{ gap: 6 }}>
           <input className="input" placeholder="Review comment (needed)" value={f.comment ?? ''} onChange={set('comment')} />
           <button
             className="btn btn-sm btn-primary"
@@ -2397,15 +2223,15 @@ function SstReturnActions({
         </>
       )}
       {rec?.reviewed && !rec.paymentId && (
-        <div className="row fin-mt">
-          <Select className="select" value={f.paymentId ?? ''} onChange={set('paymentId')}>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+          <select className="select" value={f.paymentId ?? ''} onChange={set('paymentId')}>
             <option value="">Payment to Customs…</option>
             {tax.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.payee} {rm(p.amount)} ({p.status})
               </option>
             ))}
-          </Select>
+          </select>
           <button
             className="btn btn-sm"
             disabled={busy || !f.paymentId}
@@ -2464,12 +2290,7 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
     <section className="panel">
       <div className="panel-head">
         <h3>Budget and forecast, {pv.year}</h3>
-        <Help className="muted small fin-intro">
-          The budget is set once a year and approved by the Finance Director or the CEO. It is not changed after approval: a revision
-          approved by the Finance Director or the CEO applies from an open month, and other changes go into the forecasts, made yearly (the
-          whole year's outlook) and quarterly (after each quarter closes). Differences above the Finance Director's threshold need a reason.
-        </Help>
-        <div className="row">
+        <div className="row" style={{ gap: 6 }}>
           <button className={`btn btn-sm${which === 'this' ? ' btn-primary' : ''}`} onClick={() => setWhich('this')}>
             {v.plan.year}
           </button>
@@ -2478,9 +2299,14 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
           </button>
         </div>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        The budget is set once a year and approved by the Finance Director or the CEO. It is not changed after approval: a revision approved
+        by the Finance Director or the CEO applies from an open month, and other changes go into the forecasts, made yearly (the whole
+        year's outlook) and quarterly (after each quarter closes). Differences above the Finance Director's threshold need a reason.
+      </Help>
       <ErrorNotice error={act.error} />
       {b && (
-        <div className="list-item muted small">
+        <div className="list-item muted small" style={{ flexWrap: 'wrap', gap: 6 }}>
           <Chip tone={b.status === 'approved' ? 'ok' : b.status === 'returned' ? 'crit' : 'warn'}>{statusWord(b.status)}</Chip>
           <span>
             {b.prepared ? `Prepared by ${b.prepared.by}` : ''}
@@ -2503,7 +2329,7 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
         </p>
       )}
       {shown.length > 0 && (
-        <div className="fin-padx fin-scroll">
+        <div style={{ overflowX: 'auto', padding: '0 12px' }}>
           <table className="table small">
             <thead>
               <tr>
@@ -2530,9 +2356,11 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
       )}
       {pv.toExplain.length > 0 && (
         <div className="list">
-          <div className="list-item fin-strong">Differences to explain</div>
+          <div className="list-item" style={{ fontWeight: 600 }}>
+            Differences to explain
+          </div>
           {pv.toExplain.map((x) => (
-            <div key={x.key} className="list-item">
+            <div key={x.key} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
               <span>
                 {x.month} {LINE_LABEL[x.line]}: budget {rm(x.budget)}, actual {rm(x.actual)} ({x.diff! > 0 ? '+' : ''}
                 {rm(x.diff)})
@@ -2543,7 +2371,7 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
                 {x.overdue && <Chip tone="crit">Late</Chip>}
               </span>
               {co.canAct && (
-                <div className="row">
+                <div className="row" style={{ gap: 6 }}>
                   <input
                     className="input"
                     placeholder="Why (10+ characters)"
@@ -2565,14 +2393,16 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
       )}
       {pv.toAccept.length > 0 && (
         <div className="list">
-          <div className="list-item fin-strong">Explanations to accept (Finance Director or CEO)</div>
+          <div className="list-item" style={{ fontWeight: 600 }}>
+            Explanations to accept (Finance Director or CEO)
+          </div>
           {pv.toAccept.map((x) => (
-            <div key={x.key} className="list-item">
+            <div key={x.key} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
               <span>
                 {x.key}: {x.text} <span className="muted small">· {x.by}</span>
               </span>
               {lead && co.canAct && x.byId !== me && (
-                <div className="row">
+                <div className="row" style={{ gap: 6 }}>
                   <input
                     className="input"
                     placeholder="Comment (needed)"
@@ -2593,9 +2423,9 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
         </div>
       )}
       {co.canAct && (
-        <div className="fin-pad">
+        <div style={{ padding: 12 }}>
           {b?.status === 'submitted' && (
-            <div className="row fin-mb">
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
               <input
                 className="input"
                 placeholder="Comment (needed; 10+ characters to return)"
@@ -2620,8 +2450,9 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
           )}
           {(b?.status === 'draft' || b?.status === 'returned') && b.prepared && (
             <button
-              className="btn btn-sm btn-primary fin-mb"
+              className="btn btn-sm btn-primary"
               disabled={act.busy}
+              style={{ marginBottom: 8 }}
               onClick={() => go('plan', 'submit', { year: pv.year, seq: b.seq ?? 0 }, 'Budget submitted for approval.')}
             >
               Submit budget for approval
@@ -2666,7 +2497,7 @@ function Plan({ v, co, lead, me }: { v: FinControls; co: Co; lead: boolean; me: 
                 <Field label="What changed since the budget or the last forecast (10+ characters)">
                   <textarea className="textarea" rows={2} value={f.note ?? ''} onChange={set('note')} />
                 </Field>
-                <div className="row">
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   {(pv.quarterEnd || pv.forecastsOwed.length > 0) && (
                     <button
                       className="btn btn-sm btn-primary"
@@ -2725,7 +2556,7 @@ function Actuals({ v, year }: { v: FinControls; year: number }) {
   const [vals, setVals] = useState<Record<string, string>>({});
   const [source, setSource] = useState('');
   return (
-    <details className="fin-mt">
+    <details style={{ marginTop: 8 }}>
       <summary>Record a month's actuals from the SQL Account profit and loss</summary>
       <ErrorNotice error={act.error} />
       <Field label="Month">
@@ -2794,31 +2625,13 @@ function AuditDates({ v }: { v: FinControls }) {
           <span>{dateLabel(a.formCBy)}</span>
         </div>
       </div>
-      <Help className="muted small fin-padb">
+      <Help className="muted small" style={{ padding: '0 12px 12px' }}>
         The monthly audit file (in each company's drawer) keeps the auditor's usual requests up every month: trial balance, ageing, fixed
         assets, payroll, SST, accruals, contracts, minutes, intercompany and customer confirmations.
       </Help>
     </section>
   );
 }
-
-type MatchRule = FinControls['matchRules'][number];
-/** P107: the remembered explanations as a table: the words, which way the money goes, up to how much, why, who and how often. */
-const RULE_COLUMNS: DtColumn<MatchRule>[] = [
-  {
-    id: 'pattern',
-    label: 'Description',
-    value: (r) => r.pattern,
-    render: (r) => <span className="fin-strong">&quot;{r.pattern}&quot;</span>,
-    phone: 'title',
-  },
-  { id: 'direction', label: 'Direction', value: (r) => `money ${r.direction}`, translate: true },
-  { id: 'maxAmount', label: 'Up to', value: (r) => r.maxAmount, sort: 'money', render: (r) => rm(r.maxAmount) },
-  { id: 'note', label: 'Note', value: (r) => r.note, phone: 'sub' },
-  { id: 'by', label: 'By', value: (r) => r.by, hideBelow: 1200 },
-  { id: 'used', label: 'Used', value: (r) => r.used, sort: 'number', render: (r) => `${r.used} time(s)` },
-];
-const RULE_FILTERS: DtFilter<MatchRule>[] = [{ id: 'direction', label: 'Direction', value: (r) => `money ${r.direction}` }];
 
 /** Automation A6 (Fauzan, 2 Nov 2026): explanations Prima remembers and applies to the same kind of bank line. */
 function MatchRules({ v, co }: { v: FinControls; co: Co }) {
@@ -2829,10 +2642,6 @@ function MatchRules({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Remembered explanations</h3>
-        <Help className="muted small fin-intro">
-          Prima explains a bank line with these words, in this direction and up to this amount, the way a reviewer did before. The
-          reconciliation reviewer still sees each one.
-        </Help>
         {co.canAct && (
           <button
             className="btn btn-sm"
@@ -2843,36 +2652,42 @@ function MatchRules({ v, co }: { v: FinControls; co: Co }) {
           </button>
         )}
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Prima explains a bank line with these words, in this direction and up to this amount, the way a reviewer did before. The
+        reconciliation reviewer still sees each one.
+      </Help>
       <ErrorNotice error={act.error} />
-      <DataTable
-        label="Remembered explanations"
-        stateKey={`fin.matchrules.${v.companyId}`}
-        rows={v.matchRules}
-        rowKey={(r) => r.id}
-        columns={RULE_COLUMNS}
-        filters={RULE_FILTERS}
-        rowEnd={
-          co.canAct
-            ? (r) => (
-                <div className="row">
-                  <input
-                    className="input"
-                    placeholder="Why remove (10+ characters)"
-                    value={why[r.id] ?? ''}
-                    onChange={(e) => setWhy((x) => ({ ...x, [r.id]: e.target.value }))}
-                  />
-                  <button
-                    className="btn btn-sm"
-                    disabled={act.busy || (why[r.id] ?? '').trim().length < 10}
-                    onClick={() => go('statements', 'forget', { ruleId: r.id, comment: why[r.id] }, 'Removed.')}
-                  >
-                    Remove
-                  </button>
-                </div>
-              )
-            : undefined
-        }
-      />
+      <div className="list">
+        {v.matchRules.map((r) => (
+          <div key={r.id} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>
+                &quot;{r.pattern}&quot;, money {r.direction}, up to {rm(r.maxAmount)}
+              </div>
+              <div className="muted small">
+                {r.note} · by {r.by} · used {r.used} time(s)
+              </div>
+            </div>
+            {co.canAct && (
+              <div className="row" style={{ gap: 6 }}>
+                <input
+                  className="input"
+                  placeholder="Why remove (10+ characters)"
+                  value={why[r.id] ?? ''}
+                  onChange={(e) => setWhy((x) => ({ ...x, [r.id]: e.target.value }))}
+                />
+                <button
+                  className="btn btn-sm"
+                  disabled={act.busy || (why[r.id] ?? '').trim().length < 10}
+                  onClick={() => go('statements', 'forget', { ruleId: r.id, comment: why[r.id] }, 'Removed.')}
+                >
+                  Remove
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -2891,17 +2706,17 @@ function TaxCalendar({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Tax and statutory calendar</h3>
-        <Help className="muted small fin-intro">
-          Built from the financial year end. Prima ticks what it can see (SST filed, payments made from the regular payments list, the
-          consolidated e-Invoice). Record the others once filed in the portal. The Finance Director confirms the dates from the published
-          LHDN, SSM and Customs guidance.
-        </Help>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Built from the financial year end. Prima ticks what it can see (SST filed, payments made from the regular payments list, the
+        consolidated e-Invoice). Record the others once filed in the portal. The Finance Director confirms the dates from the published
+        LHDN, SSM and Customs guidance.
+      </Help>
       <ErrorNotice error={act.error} />
       <div className="list">
         {v.taxCalendar.map((x) => (
-          <div key={x.key} className="list-item">
-            <div className="fin-min0">
+          <div key={x.key} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <div style={{ minWidth: 0 }}>
               <div>
                 <b>{dateLabel(x.dueOn)}</b> · {x.what} · {x.body}
               </div>
@@ -2909,7 +2724,7 @@ function TaxCalendar({ v, co }: { v: FinControls; co: Co }) {
             </div>
             <Chip tone={TONE[x.status][0]}>{TONE[x.status][1]}</Chip>
             {co.canAct && x.status !== 'done' && (
-              <div className="row">
+              <div className="row" style={{ gap: 6 }}>
                 <input
                   className="input"
                   type="date"
@@ -2938,31 +2753,6 @@ function TaxCalendar({ v, co }: { v: FinControls; co: Co }) {
   );
 }
 
-type Reminder = FinControls['reminders'][number];
-const REMINDER_BAND: Record<string, string> = { d30: '30 to 59 days', d60: '60 to 89 days', d90: '90 days or more' };
-/** P107: the reminders as a table; the draft opens under its row, Copy and Mark sent stay on the row. */
-const REMINDER_COLUMNS: DtColumn<Reminder>[] = [
-  { id: 'customer', label: 'Customer', value: (r) => r.customer, render: (r) => <b>{r.customer}</b>, phone: 'title' },
-  { id: 'invoiceNo', label: 'Invoice', value: (r) => r.invoiceNo, phone: 'sub' },
-  { id: 'outstanding', label: 'Unpaid', value: (r) => r.outstanding, sort: 'money', render: (r) => rm(r.outstanding) },
-  { id: 'days', label: 'Days', value: (r) => r.days, sort: 'number' },
-  {
-    id: 'lastReminder',
-    label: 'Last reminder',
-    value: (r) => r.lastReminder,
-    sort: 'date',
-    render: (r) => (r.lastReminder ? dateLabel(r.lastReminder) : '–'),
-  },
-];
-const REMINDER_FILTERS: DtFilter<Reminder>[] = [
-  {
-    id: 'band',
-    label: 'Days',
-    value: (r) => (r.days >= 90 ? 'd90' : r.days >= 60 ? 'd60' : 'd30'),
-    options: Object.entries(REMINDER_BAND).map(([value, label]) => ({ value, label })),
-  },
-];
-
 /** Automation A12 (Fauzan, 2 Nov 2026): reminder letters Prima drafted; staff send them and mark them sent. */
 function Reminders({ v, co }: { v: FinControls; co: Co }) {
   const { act, go } = useControl(v.companyId);
@@ -2972,53 +2762,53 @@ function Reminders({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Client reminders to send</h3>
-        <Help className="muted small fin-intro">
-          Prima drafts a reminder at 30, 60 and 90 days after the invoice date. Read it, send it by email or letter, then mark it sent.
-          Prima sends nothing.
-        </Help>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Prima drafts a reminder at 30, 60 and 90 days after the invoice date. Read it, send it by email or letter, then mark it sent. Prima
+        sends nothing.
+      </Help>
       <ErrorNotice error={act.error} />
-      <DataTable
-        label="Client reminders to send"
-        stateKey={`fin.reminders.${v.companyId}`}
-        rows={v.reminders}
-        rowKey={(r) => r.caseId}
-        columns={REMINDER_COLUMNS}
-        filters={REMINDER_FILTERS}
-        rowEnd={(r) => (
-          <div className="row">
-            <button className="btn btn-sm btn-ghost" onClick={() => setOpen(open === r.caseId ? null : r.caseId)}>
-              {open === r.caseId ? 'Hide draft' : 'Show draft'}
-            </button>
-            <button
-              className="btn btn-sm btn-ghost"
-              onClick={() => navigator.clipboard?.writeText(`${r.subject}\n\n${r.text}`).catch(() => undefined)}
-            >
-              Copy
-            </button>
-            {co.canAct && (
-              <button
-                className="btn btn-sm"
-                disabled={act.busy}
-                onClick={() =>
-                  go('ar', 'note', { caseId: r.caseId, kind: 'reminder', text: `${r.subject} sent to ${r.customer}` }, 'Marked sent.')
-                }
-              >
-                Mark sent
-              </button>
+      <div className="list">
+        {v.reminders.map((r) => (
+          <div key={r.caseId} className="list-item" style={{ display: 'block' }}>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+              <div>
+                <b>{r.customer}</b> · invoice {r.invoiceNo} · {rm(r.outstanding)} · {r.days} days
+                {r.lastReminder ? ` · last reminder ${dateLabel(r.lastReminder)}` : ''}
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn btn-sm btn-ghost" onClick={() => setOpen(open === r.caseId ? null : r.caseId)}>
+                  {open === r.caseId ? 'Hide draft' : 'Show draft'}
+                </button>
+                <button
+                  className="btn btn-sm btn-ghost"
+                  onClick={() => navigator.clipboard?.writeText(`${r.subject}\n\n${r.text}`).catch(() => undefined)}
+                >
+                  Copy
+                </button>
+                {co.canAct && (
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy}
+                    onClick={() =>
+                      go('ar', 'note', { caseId: r.caseId, kind: 'reminder', text: `${r.subject} sent to ${r.customer}` }, 'Marked sent.')
+                    }
+                  >
+                    Mark sent
+                  </button>
+                )}
+              </div>
+            </div>
+            {open === r.caseId && (
+              <pre className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 6 }}>
+                {r.subject}
+                {'\n\n'}
+                {r.text}
+              </pre>
             )}
           </div>
-        )}
-        rowDetail={(r) =>
-          open === r.caseId ? (
-            <pre className="small fin-mt fin-pre">
-              {r.subject}
-              {'\n\n'}
-              {r.text}
-            </pre>
-          ) : null
-        }
-      />
+        ))}
+      </div>
     </section>
   );
 }

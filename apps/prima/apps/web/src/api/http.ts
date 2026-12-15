@@ -15,13 +15,6 @@ import type {
   HomeFiguresInput,
 } from './types';
 import { isLocked, markLocked, resetUse, setSignInCheck, takeLockedFlag, webSessionHeaders } from './web-session';
-import { viewAsTarget } from './view-as';
-
-/** P187: the View as header inside the office (the developer looking at Prima as someone, read only). */
-function officeViewAs(): Record<string, string> {
-  const t = viewAsTarget();
-  return t ? { 'x-prima-view-as': t } : {};
-}
 import { invalidateDutyContext } from '../duty/context';
 import { setPostChoice, setViewAsTarget } from './view-as';
 import { type ExtractionStatus, type ExtractionRequest, type ExtractionPreview } from './it-extraction';
@@ -48,13 +41,15 @@ import type {
   TrainingAction,
   DisciplineAppealDecision,
   DisciplineAppeals,
-  OrgUnitInput,
   PolicyCopyInput,
   RosterActName,
   StaffLangId,
   McClinicCheckInput,
 } from './types';
 import {
+  type GateOpeningView,
+  type GateOpeningInput,
+  type CmsGateOpenings,
   type FinControlArea,
   ApiError,
   type Api,
@@ -80,14 +75,26 @@ import {
   type VehicleWorkInput,
   type PhotoInput,
   type CmsDispatches,
+  type CmsVisits,
+  type SiteRunbookView,
   type DeviceDispatches,
   type DispatchInput,
+  type SiteRunbookInput,
   type VideoInput,
   type DutyDevice,
   type SiteDutyLog,
   type PostLogInput,
   type GateInInput,
   type SiteTaskBoard,
+  type PrimaHomeSiteBoard,
+  type GateHomeBoard,
+  type GateScreensBoard,
+  type PrimaHomeGateSync,
+  type GateWalkinInput,
+  type GateRefuseInput,
+  type GateInsideCheckInput,
+  type GateSettingsInput,
+  type GateSpotSample,
   type NeedsReviewInput,
   type SiteTaskInput,
   type DoSiteTaskInput,
@@ -128,32 +135,16 @@ import {
   type ClientWorkAckInput,
   type GuardTermsInput,
   type OpportunityInput,
+  type OpportunityChecklistReview,
   type SourceCheckInput,
   type WatchFindAnswer,
   type AmBqActionInput,
   type PaperReadingResult,
-  type CmsVisits,
-  type SiteRunbookView,
-  type SiteRunbookInput,
-  type OpportunityChecklistReview,
-  type GateOpeningView,
-  type GateOpeningInput,
-  type CmsGateOpenings,
-  type PrimaHomeSiteBoard,
-  type GateHomeBoard,
-  type GateScreensBoard,
-  type PrimaHomeGateSync,
-  type GateWalkinInput,
-  type GateRefuseInput,
-  type GateInsideCheckInput,
-  type GateSettingsInput,
-  type GateSpotSample,
 } from './types';
 import { MicrosoftSignIn, type SignInConfig } from './microsoft';
 
 const TOKEN_KEY = 'prima-token';
-
-/** The office's CSRF token (its agentic_csrf cookie), sent back as a header on every call. */
+/** Agentic Office: its CSRF token (agentic_csrf cookie), sent back as x-csrf-token (double submit). */
 function officeCsrf(): string {
   const m = /(?:^|;\s*)agentic_csrf=([^;]+)/.exec(document.cookie);
   return m ? decodeURIComponent(m[1]) : '';
@@ -161,8 +152,6 @@ function officeCsrf(): string {
 const SITE_PHONE_KEY = 'prima-site-phone';
 /** Sent on window when the server says the sign-in is no longer valid (HTTP 401). */
 export const SESSION_ENDED = 'prima:session-ended';
-/** P179r: the API refused a call because the person has not signed their ethics declaration yet (ethics-gate.ts). */
-export const ETHICS_REQUIRED = 'prima:ethics-required';
 
 /** Client for the Prima Secure API. Staff sign in with Microsoft 365; the development picker only when the server allows it. */
 export class HttpApi implements Api {
@@ -170,10 +159,7 @@ export class HttpApi implements Api {
   private token: string | null = null;
   private setup: Promise<{ config: SignInConfig; ms: MicrosoftSignIn | null }> | null = null;
 
-  /**
-   * P66: inside the Agentic Office (/prima/), Prima opens with the office's own sign-in. The office signs each call
-   * for the person signed in (apps/api/agentic/prima), so the browser holds no Prima token at all.
-   */
+  /** office: inside the Agentic Office the office signs each call (no Prima token in the browser). */
   constructor(
     private base = '',
     readonly office = false,
@@ -284,37 +270,9 @@ export class HttpApi implements Api {
     return (ms?.account() ? await ms.token() : null) ?? this.token;
   }
 
-  /**
-   * P78: the "receipt-checked" IT and HR screens, inside the office. The office signs every call for the person signed
-   * in (there is no Microsoft token in the browser), so the same checks run over that transport: the person is still
-   * the one the screen opened for, and the receipt names them and the service.
-   */
-  private async officeStrict(
-    expectedUserId: string,
-    method: 'GET' | 'POST',
-    path: string,
-    body: unknown,
-    serviceId: string | null,
-    label: string,
-  ): Promise<unknown> {
-    if (!expectedUserId) throw new ApiError(`Reopen ${label}.`, 401, []);
-    const me = await this.call<Me>('GET', '/me');
-    if (me.user.id !== expectedUserId || me.user.integration) throw new ApiError('Your identity no longer matches this screen.', 401, []);
-    const result = await this.call<{ userId?: string; serviceId?: string } | null>(method, path, method === 'GET' ? undefined : body);
-    if (serviceId && (!result || result.userId !== expectedUserId || result.serviceId !== serviceId))
-      throw new ApiError(`${label} receipt identity did not match.`, 409, []);
-    return result;
-  }
-
   async signInOptions() {
     const { config } = await this.ready();
-    return {
-      microsoft: !!config.microsoft,
-      devLogin: config.devLogin,
-      guardPhone: !!config.guardPhone,
-      office: this.office,
-      siteDevice: !!config.siteDevice,
-    };
+    return { microsoft: !!config.microsoft, devLogin: config.devLogin, guardPhone: !!config.guardPhone, office: this.office, siteDevice: !!config.siteDevice };
   }
 
   async signInMicrosoft() {
@@ -329,16 +287,11 @@ export class HttpApi implements Api {
     invalidateDutyContext();
     setViewAsTarget(null, false);
     setPostChoice(null, false);
-    // In the office, signing out of Prima is signing out of the office (P99 for Prima-only people; P123 for everyone:
-    // Prima is the app people open first, with the Agentic Office inside it).
     if (this.office) {
-      // P181i: as the office's own sign-out (apps/web use-sign-out.ts): this device stops getting this person's
-      // notifications (approvals with Approve buttons), so the next person on it does not get them; and this tab's
-      // remembered searches and filters are not left for them either.
+      // Agentic Office: signing out of Prima signs out of the office.
       const pushEndpoint = await officePushOff();
       await fetch('/api/auth/logout', {
         method: 'POST',
-        credentials: 'same-origin',
         headers: { 'content-type': 'application/json', 'x-csrf-token': officeCsrf() },
         body: JSON.stringify(pushEndpoint ? { push_endpoint: pushEndpoint } : {}),
       }).catch(() => undefined);
@@ -368,50 +321,11 @@ export class HttpApi implements Api {
     read: (taskId) => this.call('POST', `/org/inbox/${encodeURIComponent(taskId)}/read`, {}),
     map: () => this.call('GET', '/org/map'),
     importTemplate: (kind) => this.call('GET', `/org/import/${encodeURIComponent(kind)}/template`),
-    importPreview: (kind, companyId, csv, opts) =>
-      this.call('POST', `/org/import/${encodeURIComponent(kind)}/preview`, { companyId, csv, ...opts }),
-    importCommit: (kind, companyId, csv, fingerprint, opts) =>
-      this.call('POST', `/org/import/${encodeURIComponent(kind)}/commit`, { companyId, csv, fingerprint, ...opts }),
+    importPreview: (kind, companyId, csv) => this.call('POST', `/org/import/${encodeURIComponent(kind)}/preview`, { companyId, csv }),
+    importCommit: (kind, companyId, csv, fingerprint, backup) =>
+      this.call('POST', `/org/import/${encodeURIComponent(kind)}/commit`, { companyId, csv, fingerprint, backup: backup ?? '' }),
     importLoads: () => this.call('GET', '/org/import-loads'),
     importOk: (id, comment) => this.call('POST', `/org/import-loads/${encodeURIComponent(id)}/ok`, { comment }),
-    importAiState: () => this.call('GET', '/org/import-ai'),
-    importAiColumns: (kind, columns) => this.call('POST', `/org/import/${encodeURIComponent(kind)}/ai-columns`, { columns }),
-  };
-
-  /** P81: past attendance from the monthly PDF reports, sent in 1 MB pieces (the office signs JSON of at most 3 MB). */
-  readonly attendanceReports: import('./attendance-reports').AttendanceReportsClient = {
-    // Built here, not imported: the IT screens' test harnesses load this file with a fixed import list.
-    overview: (f) => {
-      const p = new URLSearchParams();
-      if (f.month) p.set('month', f.month);
-      // P112: a period of whole months.
-      if (f.from) p.set('from', f.from);
-      if (f.to) p.set('to', f.to);
-      if (f.companyId) p.set('companyId', f.companyId);
-      if (f.department) p.set('department', f.department);
-      if (f.q?.trim()) p.set('q', f.q.trim());
-      const qs = p.toString();
-      return this.call('GET', `/attendance-reports${qs ? `?${qs}` : ''}`);
-    },
-    person: (importId, key) =>
-      this.call('GET', `/attendance-reports/person?importId=${encodeURIComponent(importId)}&key=${encodeURIComponent(key)}`),
-    personPeriod: (importId, key, from, to) =>
-      this.call(
-        'GET',
-        `/attendance-reports/person-period?importId=${encodeURIComponent(importId)}&key=${encodeURIComponent(key)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
-      ),
-    unmatched: () => this.call('GET', '/attendance-reports/unmatched'),
-    staff: (companyId, q) =>
-      this.call('GET', `/attendance-reports/staff?companyId=${encodeURIComponent(companyId)}&q=${encodeURIComponent(q)}`),
-    match: (companyId, key, personId) => this.call('POST', '/attendance-reports/match', { companyId, key, personId }),
-    start: (file) => this.call('POST', '/attendance-reports/uploads', file),
-    chunk: (id, index, data) => this.call('POST', `/attendance-reports/uploads/${encodeURIComponent(id)}/chunk`, { index, data }),
-    finish: (id) => this.call('POST', `/attendance-reports/uploads/${encodeURIComponent(id)}/finish`, {}),
-    status: (id) => this.call('GET', `/attendance-reports/uploads/${encodeURIComponent(id)}`),
-    preview: (id, companies) => this.call('POST', `/attendance-reports/uploads/${encodeURIComponent(id)}/preview`, { companies }),
-    save: (id, companies, replace) =>
-      this.call('POST', `/attendance-reports/uploads/${encodeURIComponent(id)}/save`, { companies, replace }),
-    cancel: (id) => this.call('POST', `/attendance-reports/uploads/${encodeURIComponent(id)}/cancel`, {}),
   };
 
   private async call<T>(
@@ -431,22 +345,17 @@ export class HttpApi implements Api {
     const res = await fetch(`${this.base}/api${path}`, {
       method,
       signal,
-      credentials: 'same-origin',
       headers: {
         'content-type': 'application/json',
         ...(token ? { authorization: `Bearer ${token}`, ...webSessionHeaders() } : {}),
-        // The office's session cookie goes with the call; its CSRF token must match (double submit).
-        // P187: and the developer's View as choice on reads (the office passes it on only for its developer).
-        ...(this.office ? { 'x-csrf-token': officeCsrf(), ...(method === 'GET' ? officeViewAs() : {}) } : {}),
+        // Agentic Office: its session cookie goes with the call; the CSRF token must match (double submit).
+        ...(this.office ? { 'x-csrf-token': officeCsrf() } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new ApiError(data.message ?? `Request failed (${res.status})`, res.status, data.findings ?? []);
-      // P85: a scanned receipt's conflict names the lines that changed, so the phone can offer to scan them again.
-      if (res.status === 409 && data.details && typeof data.details === 'object')
-        (err as ApiError & { details?: unknown }).details = data.details;
       // The sign-in has ended (Microsoft session expired or was removed): the app goes back to the sign-in screen
       // instead of leaving every screen showing an error.
       if (res.status === 401) invalidateDutyContext();
@@ -455,7 +364,6 @@ export class HttpApi implements Api {
       // The person's daily, weekly or monthly Microsoft sign-in check is due (rule SIGNIN-CHECK): ask for the password.
       if (res.status === 401 && data.code === 'signin_check') markLocked(true);
       if (res.status === 401) window.dispatchEvent(new CustomEvent(SESSION_ENDED, { detail: err.message }));
-      if (res.status === 403 && data.code === 'ethics_required') window.dispatchEvent(new CustomEvent(ETHICS_REQUIRED));
       throw err;
     }
     return data as T;
@@ -535,12 +443,6 @@ export class HttpApi implements Api {
   keyInStatus(signal?: AbortSignal) {
     return this.call<import('./key-in').KeyInStatus>('GET', '/key-in', undefined, signal);
   }
-  quoteSheetStatus(signal?: AbortSignal) {
-    return this.call<import('./key-in').QuoteSheetStatus>('GET', '/quote-sheet', undefined, signal);
-  }
-  quoteSheetAi(ask: { text: string; want: (import('@prima/core').QuoteField | 'items')[] }, signal?: AbortSignal) {
-    return this.call<{ found: Partial<Omit<import('@prima/core').QuoteRead, 'origin'>> }>('POST', '/quote-sheet/ai', ask, signal);
-  }
   keyInRead(paper: import('@prima/core').KeyInAnyPaper, ask: import('./key-in').KeyInAsk, signal?: AbortSignal) {
     return this.call<import('@prima/core').KeyInResult>(
       'POST',
@@ -564,6 +466,25 @@ export class HttpApi implements Api {
   sharePointRequestPreview(url: string, signal?: AbortSignal) {
     return this.call<import('./connections').ConnectionRequestPreview>('POST', '/connections/sharepoint/requests/preview', { url }, signal);
   }
+  /** Agentic Office: the receipt-checked screens over the office's transport (it signs every call for the person
+   *  signed in). Same checks: the person is still the one the screen opened for, and the receipt names them + service. */
+  private async officeStrict(
+    expectedUserId: string,
+    method: 'GET' | 'POST',
+    path: string,
+    body: unknown,
+    serviceId: string | null,
+    label: string,
+  ): Promise<unknown> {
+    if (!expectedUserId) throw new ApiError(`Reopen ${label}.`, 401, []);
+    const me = await this.call<Me>('GET', '/me');
+    if (me.user.id !== expectedUserId || me.user.integration) throw new ApiError('Your identity no longer matches this screen.', 401, []);
+    const result = await this.call<{ userId?: string; serviceId?: string } | null>(method, path, method === 'GET' ? undefined : body);
+    if (serviceId && (!result || result.userId !== expectedUserId || result.serviceId !== serviceId))
+      throw new ApiError(`${label} receipt identity did not match.`, 409, []);
+    return result;
+  }
+
   async sharePointRequest(
     url: string,
     requestId: string,
@@ -571,14 +492,7 @@ export class HttpApi implements Api {
     signal?: AbortSignal,
   ): Promise<import('./connections').ConnectionRequestReceipt> {
     if (this.office)
-      return (await this.officeStrict(
-        expectedUserId,
-        'POST',
-        '/connections/sharepoint/requests',
-        { url, requestId },
-        null,
-        'setup',
-      )) as import('./connections').ConnectionRequestReceipt;
+      return (await this.officeStrict(expectedUserId, 'POST', '/connections/sharepoint/requests', { url, requestId }, null, 'setup')) as import('./connections').ConnectionRequestReceipt;
     const { ms } = await this.ready();
     const account = () => ms?.account()?.homeAccountId ?? null;
     const selected = account();
@@ -702,21 +616,6 @@ export class HttpApi implements Api {
   }
   myDuty() {
     return this.call<Awaited<ReturnType<Api['myDuty']>>>('GET', '/me/duty');
-  }
-  myPayslips() {
-    return this.call<Awaited<ReturnType<Api['myPayslips']>>>('GET', '/me/payslips');
-  }
-  myContributions(year?: string) {
-    return this.call<Awaited<ReturnType<Api['myContributions']>>>(
-      'GET',
-      `/me/contributions${year ? `?year=${encodeURIComponent(year)}` : ''}`,
-    );
-  }
-  myClockRecords(month?: string) {
-    return this.call<Awaited<ReturnType<Api['myClockRecords']>>>(
-      'GET',
-      `/me/clock-records${month ? `?month=${encodeURIComponent(month)}` : ''}`,
-    );
   }
   myStaffClock() {
     return this.call<Awaited<ReturnType<Api['myStaffClock']>>>('GET', '/me/clock');
@@ -1019,9 +918,6 @@ export class HttpApi implements Api {
   cancelStaffMovement(id: string, note: string) {
     return this.call('POST', `/hr/movements/${encodeURIComponent(id)}/cancel`, { note });
   }
-  changeStaffJobTitle(personId: string, jobTitle: string, reason: string) {
-    return this.call('POST', `/hr/people/${encodeURIComponent(personId)}/job-title`, { jobTitle, reason });
-  }
   authoriseMovementLogin(id: string, approve: boolean, note: string) {
     return this.call('POST', `/hr/movements/${encodeURIComponent(id)}/login/authorise`, { approve, note });
   }
@@ -1075,69 +971,6 @@ export class HttpApi implements Api {
   }
   staffPing(input: Parameters<Api['staffPing']>[0]) {
     return this.call('POST', '/me/clock/ping', input);
-  }
-  staffPings(readings: Parameters<Api['staffPings']>[0], notes?: Parameters<Api['staffPings']>[1]) {
-    return this.call<{ accepted: number; skipped: number; notes?: number }>(
-      'POST',
-      '/me/clock/pings',
-      notes?.length ? { readings, notes } : { readings },
-    );
-  }
-  clockPhotoReviews() {
-    return this.call<Awaited<ReturnType<Api['clockPhotoReviews']>>>('GET', '/staff-clock-photos');
-  }
-  decideClockPhoto(id: string, decision: 'cleared' | 'upheld', note: string) {
-    return this.call('POST', `/staff-clock-photos/${encodeURIComponent(id)}`, { decision, note });
-  }
-  // P81: staff check-in by place (apps/api/src/checkin.controller.ts).
-  // P90: the owner's test check-in (owner only; the server refuses anyone else).
-  myTestCheckins() {
-    return this.call<Awaited<ReturnType<Api['myTestCheckins']>>>('GET', '/me/test-checkin');
-  }
-  testCheckin(step: 'in' | 'ping' | 'out', fix: Parameters<Api['testCheckin']>[1]) {
-    return this.call<unknown>('POST', `/me/test-checkin/${step}`, fix);
-  }
-  myCheckin() {
-    return this.call<Awaited<ReturnType<Api['myCheckin']>>>('GET', '/me/checkin');
-  }
-  checkinPreview(fix: Parameters<Api['checkinPreview']>[0]) {
-    return this.call<Awaited<ReturnType<Api['checkinPreview']>>>('POST', '/me/checkin/preview', fix);
-  }
-  checkIn(kind: 'in' | 'out', input: Parameters<Api['checkIn']>[1]) {
-    return this.call<Awaited<ReturnType<Api['checkIn']>>>('POST', `/me/checkin/${kind}`, input);
-  }
-  checkinSetup() {
-    return this.call<Awaited<ReturnType<Api['checkinSetup']>>>('GET', '/checkin/setup');
-  }
-  saveCheckinPlace(input: Parameters<Api['saveCheckinPlace']>[0]) {
-    return this.call('POST', '/checkin/places', input);
-  }
-  setCheckinPlaceActive(id: string, active: boolean) {
-    return this.call('POST', `/checkin/places/${encodeURIComponent(id)}/active`, { active });
-  }
-  setCheckinPolicy(companyId: string, outOfArea: Parameters<Api['setCheckinPolicy']>[1]) {
-    return this.call('POST', '/checkin/policy', { companyId, outOfArea });
-  }
-  setCheckinRules(userIds: string[], rule: Parameters<Api['setCheckinRules']>[1]) {
-    return this.call<{ updated: number }>('POST', '/checkin/rules', { userIds, rule });
-  }
-  checkinSites(companyId: string) {
-    return this.call<Awaited<ReturnType<Api['checkinSites']>>>('GET', `/checkin/sites?companyId=${encodeURIComponent(companyId)}`);
-  }
-  checkinDay(date?: string) {
-    return this.call<Awaited<ReturnType<Api['checkinDay']>>>('GET', `/checkin/day${date ? `?date=${encodeURIComponent(date)}` : ''}`);
-  }
-  checkinReviews() {
-    return this.call<Awaited<ReturnType<Api['checkinReviews']>>>('GET', '/checkin/reviews');
-  }
-  decideCheckin(id: string, decision: 'cleared' | 'upheld', note: string) {
-    return this.call('POST', `/checkin/reviews/${encodeURIComponent(id)}`, { decision, note });
-  }
-  geoSearch(q: string) {
-    return this.call<Awaited<ReturnType<Api['geoSearch']>>>('GET', `/geo/search?q=${encodeURIComponent(q)}`);
-  }
-  geoReverse(lat: number, lng: number) {
-    return this.call<Awaited<ReturnType<Api['geoReverse']>>>('GET', `/geo/reverse?lat=${lat}&lng=${lng}`);
   }
   staffAttendanceMonth(month?: string) {
     return this.call<Awaited<ReturnType<Api['staffAttendanceMonth']>>>(
@@ -1828,8 +1661,8 @@ export class HttpApi implements Api {
   arishaStatus() {
     return this.call<{ enabled: boolean }>('GET', '/arisha');
   }
-  arisha(input: Parameters<Api['arisha']>[0], signal?: AbortSignal) {
-    return this.call<Awaited<ReturnType<Api['arisha']>>>('POST', '/arisha', input, signal);
+  arisha(input: Parameters<Api['arisha']>[0]) {
+    return this.call<Awaited<ReturnType<Api['arisha']>>>('POST', '/arisha', input);
   }
   recordForm(kind: Parameters<Api['recordForm']>[0], id: string | null, companyId: string | null) {
     const q = new URLSearchParams();
@@ -1891,7 +1724,7 @@ export class HttpApi implements Api {
     return this.call<Awaited<ReturnType<Api['orgPosts']>>>('GET', '/org/posts');
   }
   orgPostsAct(
-    action: 'set' | 'clear' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters' | 'addon' | 'act-director',
+    action: 'set' | 'note' | 'sector' | 'plan' | 'custom' | 'custom-hold' | 'custom-end' | 'setters' | 'act-director',
     input: Record<string, unknown>,
   ) {
     return this.call<unknown>('POST', `/org/posts/${action}`, input);
@@ -1908,9 +1741,6 @@ export class HttpApi implements Api {
   orgSetHead(input: { unit: string; headId: string | null; deputyId: string | null; reason: string; until?: string | null }) {
     return this.call<unknown>('POST', '/org/head', input);
   }
-  orgSetUnit(input: OrgUnitInput) {
-    return this.call<unknown>('POST', '/org/unit', input);
-  }
   orgHeadAsk(input: { id: string; action: 'approve' | 'refuse' | 'withdraw'; note: string }) {
     return this.call<unknown>('POST', '/org/head-ask', input);
   }
@@ -1920,7 +1750,7 @@ export class HttpApi implements Api {
   extraPosts() {
     return this.call<Awaited<ReturnType<Api['extraPosts']>>>('GET', '/accounts/extra-posts');
   }
-  extraPostsAct(action: 'ask' | 'decide' | 'rule', input: Record<string, unknown>) {
+  extraPostsAct(action: 'ask' | 'decide' | 'rule' | 'unlink', input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/accounts/extra-posts/${action}`, input);
   }
   problems() {
@@ -2118,15 +1948,6 @@ export class HttpApi implements Api {
   addLegalMatter(companyId: string, input: Parameters<Api['addLegalMatter']>[1]) {
     return this.call<unknown>('POST', `/corporate/${encodeURIComponent(companyId)}/legal-matters`, input);
   }
-  addCorpAudit(companyId: string, input: Parameters<Api['addCorpAudit']>[1]) {
-    return this.call<unknown>('POST', `/corporate/${encodeURIComponent(companyId)}/audits`, input);
-  }
-  addBcmSystem(input: Parameters<Api['addBcmSystem']>[0]) {
-    return this.call<unknown>('POST', '/continuity/systems', input);
-  }
-  addGrcObligation(companyId: string, input: Parameters<Api['addGrcObligation']>[1]) {
-    return this.call<unknown>('POST', `/grc/companies/${encodeURIComponent(companyId)}/obligations`, input);
-  }
   legalMatterStep(id: string, action: Parameters<Api['legalMatterStep']>[1], body: Parameters<Api['legalMatterStep']>[2]) {
     return this.call<unknown>('POST', `/corporate/legal-matters/${encodeURIComponent(id)}/${action}`, body);
   }
@@ -2211,48 +2032,8 @@ export class HttpApi implements Api {
   itemAct(requestId: string, action: Parameters<Api['itemAct']>[1]) {
     return this.call<Awaited<ReturnType<Api['itemAct']>>>('POST', '/items/act', { requestId, action });
   }
-  itemScanCheck(purpose: Parameters<Api['itemScanCheck']>[0], contextId: string | null, entry: Parameters<Api['itemScanCheck']>[2]) {
-    return this.call<Awaited<ReturnType<Api['itemScanCheck']>>>('POST', '/items/scan-check', { purpose, contextId, entry });
-  }
-  itemResolve(code: string) {
-    return this.call<Awaited<ReturnType<Api['itemResolve']>>>('POST', '/items/resolve', { code: code.slice(0, 80) });
-  }
-  itemImportRead(data: string) {
-    return this.call<Awaited<ReturnType<Api['itemImportRead']>>>('POST', '/items/import/read', { data });
-  }
-  itemPassport(itemId: string) {
-    return this.call<Awaited<ReturnType<Api['itemPassport']>>>('GET', `/items/passport/${encodeURIComponent(itemId.slice(0, 80))}`);
-  }
-  itemLabels(batchId: string) {
-    return this.call<Awaited<ReturnType<Api['itemLabels']>>>('GET', `/items/labels/${encodeURIComponent(batchId.slice(0, 80))}`);
-  }
-  itemSiteBoard(siteId: string) {
-    return this.call<Awaited<ReturnType<Api['itemSiteBoard']>>>('GET', `/items/site/${encodeURIComponent(siteId.slice(0, 80))}`);
-  }
-  itemCount(countId: string) {
-    return this.call<Awaited<ReturnType<Api['itemCount']>>>('GET', `/items/counts/${encodeURIComponent(countId.slice(0, 80))}`);
-  }
-  itemReport(kind: Parameters<Api['itemReport']>[0], partyId: string | null, format: 'json' | 'csv') {
-    const q = new URLSearchParams({ format, ...(partyId ? { partyId } : {}) });
-    return this.call<Awaited<ReturnType<Api['itemReport']>>>('GET', `/items/reports/${encodeURIComponent(kind)}?${q}`);
-  }
-  itemFinance(partyId: string | null) {
-    return this.call<Awaited<ReturnType<Api['itemFinance']>>>(
-      'GET',
-      `/items/finance${partyId ? `?partyId=${encodeURIComponent(partyId)}` : ''}`,
-    );
-  }
-  itemExportFile(batchId: string, name: string) {
-    return this.call<Awaited<ReturnType<Api['itemExportFile']>>>(
-      'GET',
-      `/items/finance/batches/${encodeURIComponent(batchId)}/files/${encodeURIComponent(name)}`,
-    );
-  }
   raisePurRequest(companyId: string, input: Parameters<Api['raisePurRequest']>[1]) {
     return this.call<unknown>('POST', `/purchasing/${encodeURIComponent(companyId)}/requests`, input);
-  }
-  purStoreItems(companyId: string) {
-    return this.call<Awaited<ReturnType<Api['purStoreItems']>>>('GET', `/purchasing/${encodeURIComponent(companyId)}/store-items`);
   }
   myItems() {
     return this.call<Awaited<ReturnType<Api['myItems']>>>('GET', '/me/items');
@@ -2384,9 +2165,6 @@ export class HttpApi implements Api {
   saveCompanyFile(companyId: string, input: Parameters<Api['saveCompanyFile']>[1]) {
     return this.call<unknown>('POST', `/corporate/${encodeURIComponent(companyId)}/file`, input);
   }
-  startCompanyFile(companyId: string, input: Parameters<Api['startCompanyFile']>[1]) {
-    return this.call<unknown>('POST', `/corporate/${encodeURIComponent(companyId)}/file/start`, input);
-  }
   checkCompanyFile(companyId: string, input: Parameters<Api['checkCompanyFile']>[1]) {
     return this.call<unknown>('POST', `/corporate/${encodeURIComponent(companyId)}/file/check`, input);
   }
@@ -2413,9 +2191,6 @@ export class HttpApi implements Api {
   }
   raiseCorpChange(companyId: string, input: Parameters<Api['raiseCorpChange']>[1]) {
     return this.call<unknown>('POST', `/corporate/${encodeURIComponent(companyId)}/changes`, input);
-  }
-  addCorpFiling(companyId: string, input: Parameters<Api['addCorpFiling']>[1]) {
-    return this.call<unknown>('POST', `/corporate/${encodeURIComponent(companyId)}/filings`, input);
   }
   decideCorpChange(id: string, decision: 'approve' | 'reject', note: string, clauseRef: string) {
     return this.call<unknown>('POST', `/corporate/changes/${encodeURIComponent(id)}/decide`, { decision, note, clauseRef });
@@ -2463,9 +2238,7 @@ export class HttpApi implements Api {
     expectedUserId: string,
   ): Promise<{ userId: string; observedAt: string; board: Awaited<ReturnType<Api['itBoard']>> }> {
     if (this.office) {
-      const board = (await this.officeStrict(expectedUserId, 'GET', '/it', undefined, null, 'your workflow guide')) as Awaited<
-        ReturnType<Api['itBoard']>
-      >;
+      const board = (await this.officeStrict(expectedUserId, 'GET', '/it', undefined, null, 'your workflow guide')) as Awaited<ReturnType<Api['itBoard']>>;
       return { userId: expectedUserId, observedAt: new Date().toISOString(), board };
     }
     const { ms } = await this.ready();
@@ -2643,8 +2416,7 @@ export class HttpApi implements Api {
       ].includes(action)
     )
       throw new ApiError('Unsupported Rental correction action.', 400, []);
-    if (this.office)
-      return this.officeStrict(expectedUserId, 'POST', `/it/act/${action}`, input, 'it-rental-correction', 'Rental correction');
+    if (this.office) return this.officeStrict(expectedUserId, 'POST', `/it/act/${action}`, input, 'it-rental-correction', 'Rental correction');
     const { ms } = await this.ready();
     const account = () => {
       const a = ms?.account();
@@ -3002,15 +2774,6 @@ export class HttpApi implements Api {
   finCloseStep(companyId: string, action: FinCloseAction, input: Record<string, unknown>) {
     return this.call<unknown>('POST', `/finance/${encodeURIComponent(companyId)}/close/${action}`, input);
   }
-  finAddBankAccount(companyId: string, input: { bank: string; last4: string; purpose: string }) {
-    return this.call<unknown>('POST', `/finance/${encodeURIComponent(companyId)}/banks`, input);
-  }
-  finStartBooks(companyId: string, input: { team: number; fyEnd: string }) {
-    return this.call<unknown>('POST', `/finance/${encodeURIComponent(companyId)}/books`, input);
-  }
-  finAddPaper(companyId: string, pack: 'audit' | 'tax', input: { label: string; dueOn: string }) {
-    return this.call<unknown>('POST', `/finance/${encodeURIComponent(companyId)}/papers/${pack}`, input);
-  }
   finChecksTodo() {
     return this.call<Awaited<ReturnType<Api['finChecksTodo']>>>('GET', '/finance/checks-todo');
   }
@@ -3131,45 +2894,11 @@ export class HttpApi implements Api {
   setEmployerNos(companyId: string, input: Parameters<Api['setEmployerNos']>[1]) {
     return this.call<unknown>('POST', `/staff-pay/employer-nos/${encodeURIComponent(companyId)}`, input);
   }
-  contributionFiles() {
-    return this.call<Awaited<ReturnType<Api['contributionFiles']>>>('GET', '/staff-pay/contribution-files');
-  }
-  saveContributionFile(input: Parameters<Api['saveContributionFile']>[0]) {
-    return this.call<Awaited<ReturnType<Api['saveContributionFile']>>>('POST', '/staff-pay/contribution-files', input);
-  }
-  contributionFile(companyId: string, id: string) {
-    return this.call<Awaited<ReturnType<Api['contributionFile']>>>(
-      'GET',
-      `/staff-pay/contribution-files/${encodeURIComponent(companyId)}/${encodeURIComponent(id)}`,
-    );
-  }
-  contributionFileDownloaded(companyId: string, id: string, kind: Parameters<Api['contributionFileDownloaded']>[2]) {
-    return this.call<unknown>(
-      'POST',
-      `/staff-pay/contribution-files/${encodeURIComponent(companyId)}/${encodeURIComponent(id)}/downloaded`,
-      { kind },
-    );
-  }
-  contributionFileSubmitted(companyId: string, id: string, input: Parameters<Api['contributionFileSubmitted']>[2]) {
-    return this.call<unknown>(
-      'POST',
-      `/staff-pay/contribution-files/${encodeURIComponent(companyId)}/${encodeURIComponent(id)}/submitted`,
-      input,
-    );
-  }
-  withdrawContributionFile(companyId: string, id: string, reason: string) {
-    return this.call<unknown>('POST', `/staff-pay/contribution-files/${encodeURIComponent(companyId)}/${encodeURIComponent(id)}/withdraw`, {
-      reason,
-    });
-  }
   setStaffPayLine(runId: string, personId: string, patch: Parameters<Api['setStaffPayLine']>[2]) {
     return this.call<unknown>('POST', `/staff-pay/${encodeURIComponent(runId)}/lines/${encodeURIComponent(personId)}`, patch);
   }
   staffPayStep(runId: string, action: Parameters<Api['staffPayStep']>[1], body: Parameters<Api['staffPayStep']>[2]) {
     return this.call<unknown>('POST', `/staff-pay/${encodeURIComponent(runId)}/${action}`, body);
-  }
-  staffPayFiled(runId: string, input: Parameters<Api['staffPayFiled']>[1]) {
-    return this.call<unknown>('POST', `/staff-pay/${encodeURIComponent(runId)}/filed`, input);
   }
   staffPayExport(runId: string, kind: Parameters<Api['staffPayExport']>[1]) {
     return this.call<Awaited<ReturnType<Api['staffPayExport']>>>('POST', `/staff-pay/${encodeURIComponent(runId)}/files/${kind}`, {});
@@ -3212,9 +2941,6 @@ export class HttpApi implements Api {
   }
   setGuardPayLine(runId: string, personId: string, patch: Parameters<Api['setGuardPayLine']>[2]) {
     return this.call<unknown>('POST', `/guard-pay/${encodeURIComponent(runId)}/lines/${encodeURIComponent(personId)}`, patch);
-  }
-  importGuardPayLines(runId: string, body: Parameters<Api['importGuardPayLines']>[1]) {
-    return this.call<Awaited<ReturnType<Api['importGuardPayLines']>>>('POST', `/guard-pay/${encodeURIComponent(runId)}/import`, body);
   }
   guardPayStep(runId: string, action: Parameters<Api['guardPayStep']>[1], body: Parameters<Api['guardPayStep']>[2]) {
     return this.call<unknown>('POST', `/guard-pay/${encodeURIComponent(runId)}/${action}`, body);
@@ -3636,9 +3362,6 @@ export class HttpApi implements Api {
   addFwWorkerFromJa(jaRecordId: string, input: FwAddFromJaInput) {
     return this.call<unknown>('POST', `/fwm/ja-workers/${encodeURIComponent(jaRecordId)}/add`, input);
   }
-  addFwWorker(input: Parameters<Api['addFwWorker']>[0]) {
-    return this.call<unknown>('POST', '/fwm/workers', input);
-  }
   createFwmTask(personId: string, input: Parameters<Api['createFwmTask']>[1]) {
     return this.call<unknown>('POST', `/people/${encodeURIComponent(personId)}/fwm-tasks`, input);
   }
@@ -3883,9 +3606,6 @@ export class HttpApi implements Api {
   }
   publish(siteId: string, from: string, to: string) {
     return this.call<{ published: number; unfilled: number }>('POST', `/sites/${siteId}/roster/publish`, { from, to });
-  }
-  addShifts(siteId: string, input: Parameters<Api['addShifts']>[1]) {
-    return this.call<Awaited<ReturnType<Api['addShifts']>>>('POST', `/sites/${siteId}/roster/shifts`, input);
   }
   attendance(id: string, date: string) {
     return this.call<Awaited<ReturnType<Api['attendance']>>>('GET', `/companies/${id}/attendance${this.q({ date })}`);
@@ -4559,9 +4279,6 @@ export class HttpApi implements Api {
   createQuotation(id: string, input: Parameters<Api['createQuotation']>[1]) {
     return this.call<Awaited<ReturnType<Api['createQuotation']>>>('POST', `/companies/${id}/quotations`, input);
   }
-  addTender(companyId: string, input: Parameters<Api['addTender']>[1]) {
-    return this.call<Awaited<ReturnType<Api['addTender']>>>('POST', `/companies/${encodeURIComponent(companyId)}/tenders`, input);
-  }
   correctQuotation(id: string, input: Parameters<Api['correctQuotation']>[1]) {
     return this.call<Awaited<ReturnType<Api['correctQuotation']>>>('POST', `/quotations/${encodeURIComponent(id)}/correct`, input);
   }
@@ -4630,9 +4347,6 @@ export class HttpApi implements Api {
   }
   setMeetingAction(meetingId: string, index: number, done: boolean, note = '') {
     return this.call('POST', `/meetings/${meetingId}/actions/${index}`, { done, note });
-  }
-  addMeetingAction(meetingId: string, input: Parameters<Api['addMeetingAction']>[1]) {
-    return this.call('POST', `/meetings/${encodeURIComponent(meetingId)}/actions`, input);
   }
   setMeetingPrep(meetingId: string, input: { index?: number; done?: boolean; add?: string }) {
     return this.call('POST', `/meetings/${meetingId}/prep`, input);
@@ -4902,10 +4616,7 @@ export class HttpApi implements Api {
   }
 }
 
-/**
- * P181i: this device's web-push subscription for the office (its service worker at the site root), dropped before
- * signing out; its endpoint, for the office to forget, or null. Never holds up signing out for more than 3 seconds.
- */
+/** Agentic Office: drop this device's office web-push subscription (service worker at '/'); its endpoint or null. Max 3 s. */
 async function officePushOff(): Promise<string | null> {
   const off = (async () => {
     try {

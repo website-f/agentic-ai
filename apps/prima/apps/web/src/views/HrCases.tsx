@@ -1,13 +1,9 @@
-import { Select } from '../SearchSelect';
+import { Named } from '../named';
 import { useState } from 'react';
-import { isOwnerAdmin } from '@prima/core';
 import { api } from '../api';
 import { useApp } from '../App';
 import { DisciplineAppealBox } from './People';
-import { Card, Empty } from '../kit';
 import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
-import '../styles/hrx.css';
-import { MultiPick } from '../MultiPick';
 
 /**
  * HR Phase 3, slice 3E (Fauzan, 2 Nov 2026): each staff member's HR file. Misconduct with the right to be heard,
@@ -70,8 +66,7 @@ export function HrCasesPanel() {
   const u = me.user;
   const allowed = keepsHr(u) || u.opsTier === 'ceo' || u.role === 'company_manager';
   const list = useLoad(() => (allowed ? api.hrCases() : Promise.resolve(null)), [allowed]);
-  // The staff list for opening a case: HR, and the owner, who may open one too (P78).
-  const staff = useLoad(() => (keepsHr(u) || isOwnerAdmin(u) ? api.hrLeaveSettings() : Promise.resolve(null)), [u.id]);
+  const staff = useLoad(() => (keepsHr(u) ? api.hrLeaveSettings() : Promise.resolve(null)), [u.id]);
   const act = useAction();
   const [opening, setOpening] = useState(false);
   const [f, setF] = useState({
@@ -97,345 +92,348 @@ export function HrCasesPanel() {
   if (!list.data) return <Loading what="HR cases" />;
   const d = list.data;
   const people = staff.data?.staff ?? [];
-  const openCount = d.rows.filter((r) => r.status === 'open').length;
   return (
-    <Card
-      flush
-      title="Staff HR files"
-      sub="What happened with each staff member. The staff member is told the charge in writing and heard before any inquiry. Sexual harassment complaints are confidential to HR, the HR Director and the CEO."
-      actions={
-        <>
-          <Chip tone="info">{openCount} open</Chip>
-          {d.canOpen && !opening && (
-            <button className="btn btn-sm btn-primary" onClick={() => setOpening(true)}>
-              Open a case
-            </button>
-          )}
-        </>
-      }
-    >
-      {opening && (
-        <div className="hp-section">
-          <div className="hx-form">
-            <h3 className="hx-form-title">Open a case</h3>
-            <div className="hx-form-grid">
-              <label className="field">
-                <span className="label">Staff member</span>
-                <Select
-                  className="select"
-                  value={f.personId}
-                  onChange={(e) => setF({ ...f, personId: e.target.value })}
-                  aria-label="Staff member"
-                >
-                  <option value="">Choose</option>
-                  {people
-                    .filter((p) => !p.own)
-                    .map((p) => (
-                      <option key={p.personId} value={p.personId}>
-                        {p.name} ({p.staffNo})
-                      </option>
-                    ))}
-                </Select>
-              </label>
-              <label className="field">
-                <span className="label">Kind</span>
-                <Select
-                  className="select"
-                  value={f.kind}
-                  onChange={(e) => setF({ ...f, kind: e.target.value as keyof typeof KIND_LABEL })}
-                  aria-label="Kind"
-                >
-                  {(Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).map((k) => (
-                    <option key={k} value={k}>
-                      {KIND_LABEL[k]}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <label className="field">
-                <span className="label">Complainant (if any)</span>
-                <Select
-                  className="select"
-                  value={f.complainantId}
-                  onChange={(e) => setF({ ...f, complainantId: e.target.value })}
-                  aria-label="Complainant"
-                >
-                  <option value="">None</option>
-                  {people
-                    .filter((p) => !p.own && p.personId !== f.personId)
-                    .map((p) => (
-                      <option key={p.personId} value={p.personId}>
-                        {p.name}
-                      </option>
-                    ))}
-                </Select>
-              </label>
-              <label className="field">
-                <span className="label">Received on</span>
-                <input
-                  className="input"
-                  type="date"
-                  value={f.receivedOn}
-                  onChange={(e) => setF({ ...f, receivedOn: e.target.value })}
-                  aria-label="Received on"
-                />
-              </label>
-              <label className="field hx-form-wide">
-                <span className="label">What the case is about</span>
-                <input
-                  className="input"
-                  placeholder="What the case is about"
-                  aria-label="What the case is about"
-                  value={f.title}
-                  onChange={(e) => setF({ ...f, title: e.target.value })}
-                />
-              </label>
-              <label className="field hx-form-wide">
-                <span className="label">First note</span>
-                <input
-                  className="input"
-                  placeholder="First note"
-                  aria-label="First note"
-                  value={f.note}
-                  onChange={(e) => setF({ ...f, note: e.target.value })}
-                />
-              </label>
-            </div>
-            <div className="hx-form-actions">
-              <button
-                className="btn btn-primary btn-sm"
-                disabled={act.busy || !f.personId || f.title.trim().length < 5 || !f.receivedOn}
-                onClick={async () => {
-                  const r = await act.run(() => api.openHrCase({ ...f, complainantId: f.complainantId || null }), 'Case opened.');
-                  if (r) {
-                    setOpening(false);
-                    list.reload();
-                  }
-                }}
-              >
-                Open case
-              </button>
-              <button className="btn btn-sm btn-ghost" onClick={() => setOpening(false)}>
-                Close
-              </button>
-            </div>
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h2>Staff HR files</h2>
+          <div className="muted small">
+            What happened with each staff member. The staff member is told the charge in writing and heard before any inquiry. Sexual
+            harassment complaints are confidential to HR, the HR Director and the CEO.
           </div>
         </div>
-      )}
-      {d.rows.length === 0 && <Empty title="No cases." />}
-      {d.rows.length > 0 && (
-        <ul className="hx-rows">
-          {d.rows.slice(0, 40).map((c) => (
-            <li key={c.id} className="hx-row" data-tone={c.replyOverdue ? 'crit' : undefined}>
-              <div className="hx-row-main">
-                <span className="hx-row-title">
+        <Chip tone="info">{d.rows.filter((r) => r.status === 'open').length} open</Chip>
+      </div>
+      <div className="list">
+        {d.rows.length === 0 && <div className="empty">No cases.</div>}
+        {d.rows.slice(0, 40).map((c) => (
+          <div key={c.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ fontWeight: 600 }}>
                   {c.person?.name ?? c.personId} · {KIND_LABEL[c.kind]}
-                </span>
-                <span className="hx-row-meta">
+                </div>
+                <div className="muted small">
                   {c.title} · received {dateLabel(c.receivedOn)}
-                </span>
-                {(c.shAnswerBy || c.replyOverdue) && (
-                  <span className="hp-due" data-late={c.replyOverdue ? '1' : undefined}>
-                    {c.shAnswerBy ? `Inquire or answer in writing by ${dateLabel(c.shAnswerBy)}` : ''}
-                    {c.shAnswerBy && c.replyOverdue ? ' · ' : ''}
-                    {c.replyOverdue ? 'Reply overdue' : ''}
-                  </span>
-                )}
+                  {c.shAnswerBy ? ` · inquire or answer in writing by ${dateLabel(c.shAnswerBy)}` : ''}
+                  {c.replyOverdue ? ' · reply overdue' : ''}
+                </div>
               </div>
-              <div className="hx-row-side">
+              <div className="row" style={{ gap: 6 }}>
                 {c.confidential && <Chip tone="crit">confidential</Chip>}
                 <Chip tone={c.status === 'open' ? 'warn' : 'neutral'}>{c.status}</Chip>
-                <button className="btn btn-sm" aria-expanded={openId === c.id} onClick={() => setOpenId(openId === c.id ? null : c.id)}>
+                <button className="btn btn-sm" onClick={() => setOpenId(openId === c.id ? null : c.id)}>
                   {openId === c.id ? 'Close' : 'File'}
                 </button>
               </div>
-              {openId === c.id && (
-                <div className="hx-row-body">
-                  <ol className="hp-tl" aria-label="Steps in this file">
-                    {c.steps.map((s, i) => (
-                      <li key={i}>
-                        <span className="hp-tl-dot" aria-hidden="true" />
-                        <div className="hp-tl-text">
-                          <span className="hp-tl-head">
-                            <b>{STEP_LABEL[s.kind]}</b>
-                            <span className="hx-row-meta">
-                              {dateTimeLabel(s.at)} · {s.by}
-                            </span>
-                          </span>
-                          <span className="hx-row-text">
-                            {s.note}
-                            {s.replyDue ? ` (reply by ${dateLabel(s.replyDue)})` : ''}
-                            {s.panel ? ` (panel: ${s.panel.join(', ')}, hearing ${s.hearingOn ? dateLabel(s.hearingOn) : ''})` : ''}
-                            {s.proven != null ? ` (${s.proven ? 'proven' : 'not proven'})` : ''}
-                            {s.outcome ? ` (${s.outcome.replace('_', ' ')}${s.suspensionDays ? `, ${s.suspensionDays} days` : ''})` : ''}
-                            {s.appealResult
-                              ? ` (${APPEAL_RESULT[s.appealResult]}${s.variedTo ? `: ${VARIED_TO[s.variedTo as keyof typeof VARIED_TO] ?? s.variedTo}` : ''})`
-                              : ''}
-                            {s.kind === 'appeal' && s.lang
-                              ? ` (letter in ${APPEAL_LANGS[s.lang as keyof typeof APPEAL_LANGS] ?? s.lang})`
-                              : ''}
-                          </span>
-                        </div>
-                      </li>
-                    ))}
-                  </ol>
-                  {(c.canAct || c.canDecideOutcome) && (
-                    <div className="hx-form">
-                      <h3 className="hx-form-title">Record the next step</h3>
-                      <div className="hx-form-grid">
-                        <label className="field">
-                          <span className="label">Step</span>
-                          <Select
-                            className="select"
-                            value={st.kind}
-                            onChange={(e) => setSt({ ...st, kind: e.target.value as StepKind })}
-                            aria-label="Step"
-                          >
-                            {(Object.keys(STEP_LABEL) as StepKind[])
-                              .filter(
-                                (k) =>
-                                  k !== 'appeal' &&
-                                  k !== 'appeal_decided' &&
-                                  (k === 'outcome' ? c.canDecideOutcome : c.canAct) &&
-                                  (k !== 'refuse_inquiry' || c.kind === 'sexual_harassment'),
-                              )
-                              .map((k) => (
-                                <option key={k} value={k}>
-                                  {STEP_LABEL[k]}
-                                </option>
-                              ))}
-                          </Select>
-                        </label>
-                        {st.kind === 'inquiry_set' && (
-                          <>
-                            <div className="field">
-                              <span className="label">Inquiry panel</span>
-                              <MultiPick
-                                label="Inquiry panel"
-                                value={st.panelIds ? st.panelIds.split(',') : []}
-                                onChange={(ids) => setSt({ ...st, panelIds: ids.join(',') })}
-                                placeholder="Search a person to add…"
-                                options={people
-                                  .filter((p) => p.personId !== c.personId && p.personId !== c.complainantId)
-                                  .map((p) => ({ value: p.personId, label: p.name }))}
-                              />
-                            </div>
-                            <label className="field">
-                              <span className="label">Hearing day</span>
-                              <input
-                                className="input"
-                                type="date"
-                                aria-label="Hearing day"
-                                value={st.hearingOn}
-                                onChange={(e) => setSt({ ...st, hearingOn: e.target.value })}
-                              />
-                            </label>
-                          </>
-                        )}
-                        {st.kind === 'inquiry_held' && (
-                          <label className="field">
-                            <span className="label">Proven?</span>
+            </div>
+            {openId === c.id && (
+              <>
+                <ol style={{ margin: '0 0 0 18px' }} className="small">
+                  {c.steps.map((s, i) => (
+                    <li key={i}>
+                      <b>{STEP_LABEL[s.kind]}</b> · {dateTimeLabel(s.at)} · {s.by}: {s.note}
+                      {s.replyDue ? ` (reply by ${dateLabel(s.replyDue)})` : ''}
+                      {s.panel ? ` (panel: ${s.panel.join(', ')}, hearing ${s.hearingOn ? dateLabel(s.hearingOn) : ''})` : ''}
+                      {s.proven != null ? ` (${s.proven ? 'proven' : 'not proven'})` : ''}
+                      {s.outcome ? ` (${s.outcome.replace('_', ' ')}${s.suspensionDays ? `, ${s.suspensionDays} days` : ''})` : ''}
+                      {s.appealResult
+                        ? ` (${APPEAL_RESULT[s.appealResult]}${s.variedTo ? `: ${VARIED_TO[s.variedTo as keyof typeof VARIED_TO] ?? s.variedTo}` : ''})`
+                        : ''}
+                      {s.kind === 'appeal' && s.lang ? ` (letter in ${APPEAL_LANGS[s.lang as keyof typeof APPEAL_LANGS] ?? s.lang})` : ''}
+                    </li>
+                  ))}
+                </ol>
+                {(c.canAct || c.canDecideOutcome) && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                      <Named label="Step">
+                        <select
+                          className="select"
+                          value={st.kind}
+                          onChange={(e) => setSt({ ...st, kind: e.target.value as StepKind })}
+                          aria-label="Step"
+                        >
+                          {(Object.keys(STEP_LABEL) as StepKind[])
+                            .filter(
+                              (k) =>
+                                k !== 'appeal' &&
+                                k !== 'appeal_decided' &&
+                                (k === 'outcome' ? c.canDecideOutcome : c.canAct) &&
+                                (k !== 'refuse_inquiry' || c.kind === 'sexual_harassment'),
+                            )
+                            .map((k) => (
+                              <option key={k} value={k}>
+                                {STEP_LABEL[k]}
+                              </option>
+                            ))}
+                        </select>
+                      </Named>
+                      {st.kind === 'inquiry_set' && (
+                        <>
+                          <Named label="Inquiry panel">
                             <select
                               className="select"
-                              value={st.proven}
-                              onChange={(e) => setSt({ ...st, proven: e.target.value })}
-                              aria-label="Proven"
+                              multiple
+                              aria-label="Inquiry panel"
+                              value={st.panelIds ? st.panelIds.split(',') : []}
+                              onChange={(e) =>
+                                setSt({
+                                  ...st,
+                                  panelIds: Array.from(e.target.selectedOptions, (o) => o.value).join(','),
+                                })
+                              }
                             >
-                              <option value="">Proven?</option>
-                              <option value="yes">Proven</option>
-                              <option value="no">Not proven</option>
+                              {people
+                                .filter((p) => p.personId !== c.personId && p.personId !== c.complainantId)
+                                .map((p) => (
+                                  <option key={p.personId} value={p.personId}>
+                                    {p.name}
+                                  </option>
+                                ))}
                             </select>
-                          </label>
-                        )}
-                        {st.kind === 'outcome' && (
-                          <label className="field">
-                            <span className="label">Outcome</span>
-                            <select
-                              className="select"
-                              value={st.outcome}
-                              onChange={(e) => setSt({ ...st, outcome: e.target.value as Outcome })}
-                              aria-label="Outcome"
-                            >
-                              <option value="">Outcome</option>
-                              <option value="no_action">No action</option>
-                              <option value="warning">Warning</option>
-                              <option value="suspension">Suspension without wages</option>
-                              <option value="downgrade">Downgrade</option>
-                              <option value="dismissal">Dismissal</option>
-                            </select>
-                          </label>
-                        )}
-                        {(st.kind === 'suspension_pending_inquiry' || st.outcome === 'suspension') && (
-                          <label className="field">
-                            <span className="label">Days</span>
+                          </Named>
+                          <Named label="Hearing day">
                             <input
                               className="input"
-                              inputMode="numeric"
-                              placeholder="Days"
-                              aria-label="Days"
-                              value={st.days}
-                              onChange={(e) => setSt({ ...st, days: e.target.value })}
+                              type="date"
+                              aria-label="Hearing day"
+                              value={st.hearingOn}
+                              onChange={(e) => setSt({ ...st, hearingOn: e.target.value })}
                             />
-                          </label>
-                        )}
-                        <label className="field hx-form-wide">
-                          <span className="label">What happened</span>
+                          </Named>
+                        </>
+                      )}
+                      {st.kind === 'inquiry_held' && (
+                        <Named label="Proven">
+                          <select
+                            className="select"
+                            value={st.proven}
+                            onChange={(e) => setSt({ ...st, proven: e.target.value })}
+                            aria-label="Proven"
+                          >
+                            <option value="">Proven?</option>
+                            <option value="yes">Proven</option>
+                            <option value="no">Not proven</option>
+                          </select>
+                        </Named>
+                      )}
+                      {st.kind === 'outcome' && (
+                        <Named label="Outcome">
+                          <select
+                            className="select"
+                            value={st.outcome}
+                            onChange={(e) => setSt({ ...st, outcome: e.target.value as Outcome })}
+                            aria-label="Outcome"
+                          >
+                            <option value="">Outcome</option>
+                            <option value="no_action">No action</option>
+                            <option value="warning">Warning</option>
+                            <option value="suspension">Suspension without wages</option>
+                            <option value="downgrade">Downgrade</option>
+                            <option value="dismissal">Dismissal</option>
+                          </select>
+                        </Named>
+                      )}
+                      {(st.kind === 'suspension_pending_inquiry' || st.outcome === 'suspension') && (
+                        <Named label="Days">
                           <input
                             className="input"
-                            placeholder="What happened (needed)"
-                            aria-label="What happened"
-                            value={st.note}
-                            onChange={(e) => setSt({ ...st, note: e.target.value })}
+                            style={{ width: 90 }}
+                            inputMode="numeric"
+
+                            aria-label="Days"
+                            value={st.days}
+                            onChange={(e) => setSt({ ...st, days: e.target.value })}
                           />
-                        </label>
-                      </div>
-                      <div className="hx-form-actions">
-                        <button
-                          className="btn btn-sm btn-primary"
-                          disabled={act.busy || !st.note.trim()}
-                          onClick={async () => {
-                            const r = await act.run(
-                              () =>
-                                api.hrCaseStep(c.id, {
-                                  kind: st.kind,
-                                  note: st.note,
-                                  panelIds: st.panelIds
-                                    ? st.panelIds
-                                        .split(',')
-                                        .map((x) => x.trim())
-                                        .filter(Boolean)
-                                    : undefined,
-                                  hearingOn: st.hearingOn || null,
-                                  proven: st.proven ? st.proven === 'yes' : null,
-                                  outcome: st.outcome || null,
-                                  suspensionDays: st.days ? Number(st.days) : null,
-                                }),
-                              'Recorded.',
-                            );
-                            if (r) {
-                              setSt({ kind: 'note', note: '', panelIds: '', hearingOn: '', proven: '', outcome: '', days: '' });
-                              list.reload();
-                            }
-                          }}
-                        >
-                          Record
-                        </button>
-                      </div>
+                        </Named>
+                      )}
                     </div>
-                  )}
-                  <AppealBox c={c} onDone={() => list.reload()} />
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                    <Named label="What happened">
+                      <input
+                        className="input"
+                        placeholder="What happened (needed)"
+                        aria-label="What happened"
+                        value={st.note}
+                        onChange={(e) => setSt({ ...st, note: e.target.value })}
+                      />
+                    </Named>
+                    <button
+                      className="btn btn-sm btn-primary"
+                      style={{ alignSelf: 'flex-start' }}
+                      disabled={act.busy || !st.note.trim()}
+                      onClick={async () => {
+                        const r = await act.run(
+                          () =>
+                            api.hrCaseStep(c.id, {
+                              kind: st.kind,
+                              note: st.note,
+                              panelIds: st.panelIds
+                                ? st.panelIds
+                                    .split(',')
+                                    .map((x) => x.trim())
+                                    .filter(Boolean)
+                                : undefined,
+                              hearingOn: st.hearingOn || null,
+                              proven: st.proven ? st.proven === 'yes' : null,
+                              outcome: st.outcome || null,
+                              suspensionDays: st.days ? Number(st.days) : null,
+                            }),
+                          'Recorded.',
+                        );
+                        if (r) {
+                          setSt({
+                            kind: 'note',
+                            note: '',
+                            panelIds: '',
+                            hearingOn: '',
+                            proven: '',
+                            outcome: '',
+                            days: '',
+                          });
+                          list.reload();
+                        }
+                      }}
+                    >
+                      Record
+                    </button>
+                  </div>
+                )}
+                <AppealBox c={c} onDone={() => list.reload()} />
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+      {d.canOpen && !opening && (
+        <button className="btn btn-sm" style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => setOpening(true)}>
+          Open a case
+        </button>
       )}
-      {act.error && (
-        <div className="hp-section">
-          <ErrorNotice error={act.error} />
+      {opening && (
+        <div
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+            marginTop: 8,
+          }}
+        >
+          <div className="grid-2">
+            <label className="field">
+              <span className="label">Staff member</span>
+              <select
+                className="select"
+                value={f.personId}
+                onChange={(e) => setF({ ...f, personId: e.target.value })}
+                aria-label="Staff member"
+              >
+                <option value="">Choose</option>
+                {people
+                  .filter((p) => !p.own)
+                  .map((p) => (
+                    <option key={p.personId} value={p.personId}>
+                      {p.name} ({p.staffNo})
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="label">Kind</span>
+              <select
+                className="select"
+                value={f.kind}
+                onChange={(e) =>
+                  setF({
+                    ...f,
+                    kind: e.target.value as keyof typeof KIND_LABEL,
+                  })
+                }
+                aria-label="Kind"
+              >
+                {(Object.keys(KIND_LABEL) as (keyof typeof KIND_LABEL)[]).map((k) => (
+                  <option key={k} value={k}>
+                    {KIND_LABEL[k]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="label">Complainant (if any)</span>
+              <select
+                className="select"
+                value={f.complainantId}
+                onChange={(e) => setF({ ...f, complainantId: e.target.value })}
+                aria-label="Complainant"
+              >
+                <option value="">None</option>
+                {people
+                  .filter((p) => !p.own && p.personId !== f.personId)
+                  .map((p) => (
+                    <option key={p.personId} value={p.personId}>
+                      {p.name}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="field">
+              <span className="label">Received on</span>
+              <input
+                className="input"
+                type="date"
+                value={f.receivedOn}
+                onChange={(e) => setF({ ...f, receivedOn: e.target.value })}
+                aria-label="Received on"
+              />
+            </label>
+          </div>
+          <Named label="What the case is about">
+            <input
+              className="input"
+
+              aria-label="What the case is about"
+              value={f.title}
+              onChange={(e) => setF({ ...f, title: e.target.value })}
+            />
+          </Named>
+          <Named label="First note">
+            <input
+              className="input"
+
+              aria-label="First note"
+              value={f.note}
+              onChange={(e) => setF({ ...f, note: e.target.value })}
+            />
+          </Named>
+          <div className="row" style={{ gap: 6 }}>
+            <button
+              className="btn btn-primary"
+              disabled={act.busy || !f.personId || f.title.trim().length < 5 || !f.receivedOn}
+              onClick={async () => {
+                const r = await act.run(
+                  () =>
+                    api.openHrCase({
+                      ...f,
+                      complainantId: f.complainantId || null,
+                    }),
+                  'Case opened.',
+                );
+                if (r) {
+                  setOpening(false);
+                  list.reload();
+                }
+              }}
+            >
+              Open case
+            </button>
+            <button className="btn" onClick={() => setOpening(false)}>
+              Close
+            </button>
+          </div>
         </div>
       )}
-    </Card>
+      <ErrorNotice error={act.error} />
+    </section>
   );
 }
 
@@ -451,10 +449,12 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
   const ap = c.appeal;
   if (!ap.against) return null;
   return (
-    <div className="hx-form">
-      <h3 className="hx-form-title">Appeal</h3>
-      <p className="hx-row-text">
-        Against {STEP_LABEL[ap.against.kind as StepKind] ?? ap.against.kind}
+    <div
+      className="small"
+      style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid var(--line, #ddd)', paddingTop: 6 }}
+    >
+      <div>
+        <b>Appeal</b> · against {STEP_LABEL[ap.against.kind as StepKind] ?? ap.against.kind}
         {ap.against.outcome ? ` (${ap.against.outcome.replace('_', ' ')})` : ''} by {ap.against.by}.{' '}
         {ap.decided ? (
           <Chip tone="ok">{APPEAL_RESULT[ap.decided.result ?? 'upheld']}</Chip>
@@ -463,60 +463,54 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
         ) : (
           <span className="muted">The staff member may appeal in writing by {ap.dueBy ? dateLabel(ap.dueBy) : ''}.</span>
         )}
-      </p>
+      </div>
       {ap.canLodge && (
-        <>
-          <div className="hx-form-grid">
-            <label className="field hx-form-wide">
-              <span className="label">Grounds of appeal</span>
-              <input
-                className="input"
-                placeholder="From the staff member's letter"
-                aria-label="Grounds of appeal"
-                value={a.note}
-                onChange={(e) => setA({ ...a, note: e.target.value })}
-              />
-            </label>
-            <label className="field">
-              <span className="label">Language of the letter</span>
-              <Select
-                className="select"
-                aria-label="Language of the letter"
-                value={a.lang}
-                onChange={(e) => setA({ ...a, lang: e.target.value })}
-              >
-                {Object.entries(APPEAL_LANGS).map(([k, l]) => (
-                  <option key={k} value={k}>
-                    {l}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          </div>
-          <div className="hx-form-actions">
-            <button
-              className="btn btn-sm btn-primary"
-              disabled={act.busy || a.note.trim().length < 10}
-              onClick={async () => {
-                const r = await act.run(
-                  () => api.hrCaseStep(c.id, { kind: 'appeal', note: a.note, lang: a.lang as keyof typeof APPEAL_LANGS }),
-                  'Appeal recorded.',
-                );
-                if (r) onDone();
-              }}
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <Named label="Grounds of appeal">
+            <input
+              className="input"
+              style={{ flex: 1, minWidth: 200 }}
+              placeholder="Grounds of appeal, from the staff member's letter"
+              aria-label="Grounds of appeal"
+              value={a.note}
+              onChange={(e) => setA({ ...a, note: e.target.value })}
+            />
+          </Named>
+          <Named label="Language of the letter">
+            <select
+              className="select"
+              aria-label="Language of the letter"
+              value={a.lang}
+              onChange={(e) => setA({ ...a, lang: e.target.value })}
             >
-              Record appeal
-            </button>
-          </div>
-        </>
+              {Object.entries(APPEAL_LANGS).map(([k, l]) => (
+                <option key={k} value={k}>
+                  {l}
+                </option>
+              ))}
+            </select>
+          </Named>
+          <button
+            className="btn btn-sm btn-primary"
+            disabled={act.busy || a.note.trim().length < 10}
+            onClick={async () => {
+              const r = await act.run(
+                () => api.hrCaseStep(c.id, { kind: 'appeal', note: a.note, lang: a.lang as keyof typeof APPEAL_LANGS }),
+                'Appeal recorded.',
+              );
+              if (r) onDone();
+            }}
+          >
+            Record appeal
+          </button>
+        </div>
       )}
       {ap.canDecide && (
-        <>
-          <p className="hx-row-text muted">Grounds: {ap.lodged?.note}</p>
-          <div className="hx-form-grid">
-            <label className="field">
-              <span className="label">Decision</span>
-              <Select
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div className="muted">Grounds: {ap.lodged?.note}</div>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <Named label="Appeal decision">
+              <select
                 className="select"
                 aria-label="Appeal decision"
                 value={a.result}
@@ -528,12 +522,11 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
                     {l}
                   </option>
                 ))}
-              </Select>
-            </label>
+              </select>
+            </Named>
             {a.result === 'varied' && (
-              <label className="field">
-                <span className="label">Varied to</span>
-                <Select
+              <Named label="Varied to">
+                <select
                   className="select"
                   aria-label="Varied to"
                   value={a.variedTo}
@@ -545,42 +538,40 @@ function AppealBox({ c, onDone }: { c: CaseRow; onDone: () => void }) {
                       {l}
                     </option>
                   ))}
-                </Select>
-              </label>
+                </select>
+              </Named>
             )}
-            <label className="field hx-form-wide">
-              <span className="label">Reasons in writing</span>
-              <input
-                className="input"
-                placeholder="Reasons in writing (needed)"
-                aria-label="Reasons for the appeal decision"
-                value={a.note}
-                onChange={(e) => setA({ ...a, note: e.target.value })}
-              />
-            </label>
           </div>
-          <div className="hx-form-actions">
-            <button
-              className="btn btn-sm btn-primary"
-              disabled={act.busy || !a.result || a.note.trim().length < 20 || (a.result === 'varied' && !a.variedTo)}
-              onClick={async () => {
-                const r = await act.run(
-                  () =>
-                    api.hrCaseStep(c.id, {
-                      kind: 'appeal_decided',
-                      note: a.note,
-                      appealResult: a.result as keyof typeof APPEAL_RESULT,
-                      variedTo: a.result === 'varied' ? (a.variedTo as keyof typeof VARIED_TO) : null,
-                    }),
-                  'Appeal decided.',
-                );
-                if (r) onDone();
-              }}
-            >
-              Decide appeal
-            </button>
-          </div>
-        </>
+          <Named label="Reasons for the appeal decision">
+            <input
+              className="input"
+              placeholder="Reasons in writing (needed)"
+              aria-label="Reasons for the appeal decision"
+              value={a.note}
+              onChange={(e) => setA({ ...a, note: e.target.value })}
+            />
+          </Named>
+          <button
+            className="btn btn-sm btn-primary"
+            style={{ alignSelf: 'flex-start' }}
+            disabled={act.busy || !a.result || a.note.trim().length < 20 || (a.result === 'varied' && !a.variedTo)}
+            onClick={async () => {
+              const r = await act.run(
+                () =>
+                  api.hrCaseStep(c.id, {
+                    kind: 'appeal_decided',
+                    note: a.note,
+                    appealResult: a.result as keyof typeof APPEAL_RESULT,
+                    variedTo: a.result === 'varied' ? (a.variedTo as keyof typeof VARIED_TO) : null,
+                  }),
+                'Appeal decided.',
+              );
+              if (r) onDone();
+            }}
+          >
+            Decide appeal
+          </button>
+        </div>
       )}
       <ErrorNotice error={act.error} />
     </div>
@@ -596,32 +587,30 @@ export function DisciplineAppealsPanel() {
   if (!b.data) return b.loading ? <Loading what="appeals" /> : null;
   const rows = b.data.rows;
   return (
-    <Card
-      flush
-      title="Guard discipline appeals"
-      sub={`A guard may appeal a warning, suspension, downgrade or dismissal within ${b.data.rule.value.withinDays} days. The HR Director or the CEO who did not record the step decides, with reasons.`}
-    >
-      {rows.length === 0 ? (
-        <Empty title="No appeals." />
-      ) : (
-        <ul className="hx-rows">
-          {rows.map((r) => (
-            <li key={r.id} className="hx-row">
-              <div className="hx-row-main">
-                <span className="hx-row-title">
-                  {r.personName} ({r.staffNo}) · {r.label} · {dateLabel(r.date)}
-                </span>
-                <span className="hx-row-meta">
-                  {r.by}: {r.note}
-                </span>
-              </div>
-              <div className="hx-row-body">
-                <DisciplineAppealBox x={r} self={false} onChange={() => b.reload()} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h2>Guard discipline appeals</h2>
+          <div className="muted small">
+            A guard may appeal a warning, suspension, downgrade or dismissal within {b.data.rule.value.withinDays} days. The HR Director or
+            the CEO who did not record the step decides, with reasons.
+          </div>
+        </div>
+      </div>
+      <div className="list">
+        {rows.length === 0 && <div className="empty">No appeals.</div>}
+        {rows.map((r) => (
+          <div key={r.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+            <div style={{ fontWeight: 600 }}>
+              {r.personName} ({r.staffNo}) · {r.label} · {dateLabel(r.date)}
+            </div>
+            <div className="muted small">
+              {r.by}: {r.note}
+            </div>
+            <DisciplineAppealBox x={r} self={false} onChange={() => b.reload()} />
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

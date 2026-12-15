@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { api, type PayChangesData } from '../api';
 import { Chip, ErrorNotice, Loading, dateLabel, dateTimeLabel, useAction, useLoad } from '../ui';
 import { VcRecordForm } from './VcRecord';
-import { useApp } from '../App';
 
 const rm = (n: number | null) => (n == null ? 'none' : `RM${n.toLocaleString('en-MY')}`);
 
@@ -14,7 +13,6 @@ const rm = (n: number | null) => (n == null ? 'none' : `RM${n.toLocaleString('en
  */
 export function PayChangesPanel() {
   const { data, error } = useLoad(() => api.payChanges(), []);
-  const { go, canOpen } = useApp();
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="pay changes" />;
   const pending = data.rows.filter((r) => r.change.status === 'pending');
@@ -36,12 +34,6 @@ export function PayChangesPanel() {
         ))}
       </div>
       <div className="muted small" style={{ padding: '8px 12px' }}>
-        {/* P177b (workflow HR-8 step 1): say where HR keys the new pay, the staff form on Staff. */}
-        {canOpen?.('people') && (
-          <button type="button" className="btn btn-sm" style={{ float: 'right', marginLeft: 8 }} onClick={() => go({ view: 'people' })}>
-            Change someone&apos;s pay
-          </button>
-        )}
         HR sets the pay or salary account on the staff form. The current pay stays until the Chief of Staff or Deputy verifies it (the Vice
         Chairman for their own pay). A new salary account is used only after the HR Director and Finance both check it, and the staff member
         is told. Nobody verifies their own request or their own record.

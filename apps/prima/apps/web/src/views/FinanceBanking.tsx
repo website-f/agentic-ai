@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls } from '../api';
@@ -40,7 +39,7 @@ export function FixedDeposits({ v }: { v: FinControls }) {
           {adding ? 'Close' : 'Add fixed deposit'}
         </button>
       </div>
-      <p className="small fin-intro">
+      <p className="small" style={{ padding: '0 12px' }}>
         Current accounts {rm(b.current)} (last statements) · fixed deposits {rm(b.placed)}
         <span className="muted">
           {' '}
@@ -49,7 +48,7 @@ export function FixedDeposits({ v }: { v: FinControls }) {
       </p>
       <ErrorNotice error={act.error} />
       {adding && (
-        <div className="fin-pad">
+        <div style={{ padding: 12 }}>
           {(
             [
               ['bank', 'Bank'],
@@ -64,14 +63,14 @@ export function FixedDeposits({ v }: { v: FinControls }) {
             </Field>
           ))}
           <Field label="Placed from (and paid back into)">
-            <Select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
+            <select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
               <option value="">Choose</option>
               {v.statements.map((s) => (
                 <option key={s.bank.id} value={s.bank.id}>
                   {s.bank.bank} {s.bank.accountMasked}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           <Field label="Placed on">
             <input className="input" type="date" value={f.placedOn ?? ''} onChange={set('placedOn')} />
@@ -128,8 +127,8 @@ function FdLine({
               ? ['neutral', 'Closed']
               : ['info', 'Placed'];
   return (
-    <div className="list-item fin-block">
-      <div className="row fin-between">
+    <div className="list-item" style={{ display: 'block' }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
         <span>
           {d.bank} {d.refMasked} · {rm(d.amount)} at {d.rate}% · matures {dateLabel(d.maturesOn)}
           <span className="muted">
@@ -138,7 +137,7 @@ function FdLine({
             {d.placedSeen ? ' · placement seen in bank' : ''}
           </span>
         </span>
-        <span className="row">
+        <span className="row" style={{ gap: 6 }}>
           <Chip tone={chip[0]}>{chip[1]}</Chip>
           {(d.status === 'pending' || d.status === 'placed' || (d.status === 'uplifted' && !d.upliftSeen)) && (
             <button className="btn btn-sm" onClick={() => setOpen(!open)}>
@@ -148,7 +147,7 @@ function FdLine({
         </span>
       </div>
       {open && (
-        <div className="fin-pt">
+        <div style={{ paddingTop: 8 }}>
           {d.status === 'pending' && (
             <>
               <Field label="What you checked it against">
@@ -164,7 +163,7 @@ function FdLine({
             </>
           )}
           {d.status === 'placed' && (
-            <div className="row fin-end">
+            <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
               <Field label="Renew to">
                 <input className="input" type="date" value={f.to ?? ''} onChange={set('to')} />
               </Field>
@@ -225,21 +224,21 @@ export function BankCharges({ v }: { v: FinControls }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Bank charges, {v.banking.period}</h3>
-        <Help className="muted small fin-intro">
-          Prima adds up the charges and fees on each statement. Record what the bank agreed once per account; a month above it is explained
-          by a reviewer (refund asked, or why it is right).
-        </Help>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Prima adds up the charges and fees on each statement. Record what the bank agreed once per account; a month above it is explained by
+        a reviewer (refund asked, or why it is right).
+      </Help>
       <ErrorNotice error={act.error} />
       <div className="list">
         {v.banking.charges.map((c) => (
-          <div key={c.bankId} className="list-item fin-block">
-            <div className="row fin-between">
+          <div key={c.bankId} className="list-item" style={{ display: 'block' }}>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
               <span>
                 {c.bank} · {c.charges == null ? 'no statement' : `${rm(c.charges)} in ${c.lines.length} line(s)`}
                 <span className="muted"> · agreed {c.terms ? `up to ${rm(c.terms.monthlyMax)}` : 'not recorded'}</span>
               </span>
-              <span className="row">
+              <span className="row" style={{ gap: 6 }}>
                 <Chip tone={c.toExplain ? 'warn' : c.over ? 'info' : 'ok'}>
                   {c.toExplain ? 'Above agreed' : c.review ? 'Explained' : c.charges == null ? 'Waiting' : 'Within'}
                 </Chip>
@@ -249,9 +248,9 @@ export function BankCharges({ v }: { v: FinControls }) {
               </span>
             </div>
             {edit === c.bankId && (
-              <div className="fin-pt">
+              <div style={{ paddingTop: 8 }}>
                 {c.lines.length > 0 && (
-                  <ul className="small fin-ul">
+                  <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
                     {c.lines.map((l, i) => (
                       <li key={i}>
                         {dateLabel(l.date)} · {l.description} · {rm(l.amount)}
@@ -278,7 +277,7 @@ export function BankCharges({ v }: { v: FinControls }) {
                     </button>
                   </>
                 )}
-                <div className="row fin-mt fin-end">
+                <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 8 }}>
                   <Field label="Agreed charges a month (team leader, FD, CEO)">
                     <input className="input" inputMode="decimal" value={f.monthlyMax ?? ''} onChange={set('monthlyMax')} />
                   </Field>

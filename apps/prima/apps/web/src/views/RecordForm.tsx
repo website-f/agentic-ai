@@ -1,6 +1,4 @@
-import { Select } from '../SearchSelect';
 import { useEffect, useState } from 'react';
-import { PlusIcon } from '@phosphor-icons/react';
 import type { RecordKind, RecordValues } from '@prima/core';
 import { api, type RecordFormData } from '../api';
 import { useApp } from '../App';
@@ -40,7 +38,6 @@ export function RecordButton({
   label,
   primary = false,
   prefill,
-  onSaved,
 }: {
   kind: RecordKind;
   id?: string | null;
@@ -49,8 +46,6 @@ export function RecordButton({
   primary?: boolean;
   /** Values read from a paper (the document desk): shown filled in for the person to check before they save. */
   prefill?: RecordValues;
-  /** P170: called once the record is saved (the From the Library list then drops the paper it came from). */
-  onSaved?: (saved: unknown) => void;
 }) {
   const kinds = useRecordKinds();
   const [open, setOpen] = useState(false);
@@ -58,36 +53,31 @@ export function RecordButton({
   return (
     <>
       <button
-        className={primary ? 'btn btn-primary' : 'btn btn-sm'}
+        className={`btn btn-sm${primary ? ' btn-primary' : ''}`}
         onClick={(e) => {
           e.stopPropagation();
           setOpen(true);
         }}
       >
-        {primary && !id && <PlusIcon size={16} weight="bold" aria-hidden="true" />}
         {label ?? (id ? 'Edit' : 'Add')}
       </button>
-      {open && (
-        <RecordDrawer kind={kind} id={id} companyId={companyId} prefill={prefill} onClose={() => setOpen(false)} onSaved={onSaved} />
-      )}
+      {open && <RecordDrawer kind={kind} id={id} companyId={companyId} prefill={prefill} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-export function RecordDrawer({
+function RecordDrawer({
   kind,
   id,
   companyId: given,
   prefill,
   onClose,
-  onSaved,
 }: {
   kind: RecordKind;
   id: string | null;
   companyId: string | null;
   prefill?: RecordValues;
   onClose: () => void;
-  onSaved?: (saved: unknown) => void;
 }) {
   const [companyId, setCompanyId] = useState(given);
   const [form, setForm] = useState<RecordFormData | null>(null);
@@ -105,14 +95,14 @@ export function RecordDrawer({
       {form?.chooseCompany && (
         <label className="field">
           <span className="label">Which company is this for?</span>
-          <Select className="select" aria-label="Company" value="" onChange={(e) => e.target.value && setCompanyId(e.target.value)}>
+          <select className="select" aria-label="Company" value="" onChange={(e) => e.target.value && setCompanyId(e.target.value)}>
             <option value="">Choose…</option>
             {form.chooseCompany.map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
               </option>
             ))}
-          </Select>
+          </select>
         </label>
       )}
       {form && !form.chooseCompany && (
@@ -121,7 +111,6 @@ export function RecordDrawer({
           kind={kind}
           id={id}
           onDone={onClose}
-          onSaved={onSaved}
           prefilled={!!prefill}
         />
       )}
@@ -134,14 +123,12 @@ function RecordFields({
   kind,
   id,
   onDone,
-  onSaved,
   prefilled = false,
 }: {
   form: RecordFormData;
   kind: RecordKind;
   id: string | null;
   onDone: () => void;
-  onSaved?: (saved: unknown) => void;
   prefilled?: boolean;
 }) {
   const act = useAction();
@@ -186,7 +173,7 @@ function RecordFields({
             <label key={f.key} className="field">
               {label}
               {f.type === 'select' || f.type === 'ref' ? (
-                <Select
+                <select
                   className="select"
                   aria-label={f.label}
                   value={v == null ? '' : String(v)}
@@ -198,7 +185,7 @@ function RecordFields({
                       {l}
                     </option>
                   ))}
-                </Select>
+                </select>
               ) : f.type === 'textarea' ? (
                 <textarea
                   className="input"
@@ -239,10 +226,7 @@ function RecordFields({
                 (id || kind === 'company') && !creating ? 'Saved.' : `${form.spec.label} added.`,
               )
               .then((x) => {
-                if (x) {
-                  onSaved?.(x);
-                  onDone();
-                }
+                if (x) onDone();
               })
           }
         >

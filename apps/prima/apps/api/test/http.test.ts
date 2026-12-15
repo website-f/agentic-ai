@@ -94,7 +94,6 @@ describe('API over HTTP with Microsoft sign-in', () => {
       microsoft: { tenantId: TENANT, clientId: SPA, scope: `api://${API}/access_as_user` },
       devLogin: false,
       guardPhone: false,
-      office: false,
       siteDevice: false,
       signInCheck: false,
     });

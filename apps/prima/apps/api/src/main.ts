@@ -11,12 +11,8 @@ import { siteDeviceConfig } from './site-device';
 import { Db, assertRestrictedLogin, assertSchemaCurrent } from './db';
 import { DomainErrors } from './errors';
 import { hideSecrets, rateLimit, securityHeaders } from './security';
-import { serverTiming } from './server-timing';
-import { settingsCheck } from './settings-check';
-import { useReceiptPictures } from './receipt-picture';
 import { uploadCheck } from './upload-check';
 import { viewAsConfig, viewAsScope } from './view-as';
-import { ethicsGateScope } from './ethics-gate';
 
 export async function createApp() {
   // The container image runs with NODE_ENV=production: the test sign-in can never be switched on there.
@@ -30,10 +26,6 @@ export async function createApp() {
   viewAsConfig();
   // GUARD_PAY_PRIMA_PAYS=true anywhere but staging stops the API here (guard-pay-staging.ts).
   guardPayStagingConfig();
-  // P174 (W14): a switch that differs from the settings sheet stops the API here when SETTINGS_SHEET_CHECK=enforce.
-  settingsCheck();
-  // P174 (W15): receipt photos get a picture fingerprint for the receipt checks.
-  useReceiptPictures();
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ['error', 'warn', 'log'], rawBody: true });
   // Stamped photos from the in-app camera are sent as JPEG data URLs (rule EVID-GEO caps one at 700 KB).
   app.useBodyParser('json', { limit: '3mb' });
@@ -44,10 +36,6 @@ export async function createApp() {
   app.set('json replacer', hideSecrets);
   // Each request's own scope first, so a View as request's transactions open READ ONLY (view-as.ts).
   app.use(viewAsScope);
-  // P179r: each request's route for the ethics declaration gate (ethics-gate.ts).
-  app.use(ethicsGateScope);
-  // P148d: where each request's time went (Server-Timing: the API, its database queries, the wait for a connection).
-  app.use(serverTiming);
   app.use(securityHeaders);
   // Client report links are public: a tighter limit per address on top of the general one.
   app.use('/api/share', rateLimit(Number(process.env.SHARE_RATE_LIMIT_PER_MIN ?? 30)));

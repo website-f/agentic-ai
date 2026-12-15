@@ -65,4 +65,23 @@ describe('Extra post for the same person', () => {
     const guardUser = await svc.user(guard.id);
     await expect(svc.extraPosts.board(guardUser)).rejects.toThrow();
   });
+
+  it('IT or HR unlinks a wrong link with a reason; the account loses the sign-in; never on their own accounts', async () => {
+    const { svc, store } = await setup();
+    const it = await svc.user('u-it-mgr');
+    const r = await svc.extraPosts.ask(it, { userId: 'u-it-ex2', sameAsId: 'u-audit', reason: 'Synthetic: wrong person' });
+    expect((await svc.extraPosts.board(it)).canUnlink).toBe(true);
+    await expect(svc.extraPosts.act(it, 'unlink', { id: r.id, reason: '' })).rejects.toThrow(/reason/);
+    // Staff outside IT and HR cannot; nor can the person on either side of the link.
+    await expect(svc.extraPosts.act(await svc.user('u-fin-t1-de1'), 'unlink', { id: r.id, reason: 'Synthetic' })).rejects.toThrow();
+    await expect(svc.extraPosts.act(await svc.user('u-it-ex2'), 'unlink', { id: r.id, reason: 'Synthetic' })).rejects.toThrow();
+    const u = await svc.extraPosts.act(it, 'unlink', { id: r.id, reason: 'Synthetic: linked to the wrong person' });
+    expect(u).toMatchObject({ status: 'unlinked', unlinkedBy: expect.any(String), unlinkReason: 'Synthetic: linked to the wrong person' });
+    expect(u).not.toHaveProperty('oid');
+    expect((await store.get('users', 'u-it-ex2'))!.entraOid).toBeFalsy();
+    expect((await store.get('users', 'u-audit'))!.entraOid).toBe(OID);
+    // Once unlinked it cannot be unlinked again, and the account can be linked again to the right person.
+    await expect(svc.extraPosts.act(it, 'unlink', { id: r.id, reason: 'Synthetic again' })).rejects.toThrow(/not linked/);
+    expect((await svc.extraPosts.board(it)).accounts.map((a) => a.id)).toContain('u-it-ex2');
+  });
 });

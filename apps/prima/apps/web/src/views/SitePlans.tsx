@@ -2,7 +2,6 @@ import { Named } from '../named';
 // Site stock and fittings (Inventory monitors every site, guard uniforms included), the per-site fittings plan with
 // contract-end take back, and guard / patrolling officer duty plans (Fauzan, 4 Nov 2026). Execution of guard duties
 // stays in the JA app or another app; Prima prepares and publishes the plan.
-import { Select } from '../SearchSelect';
 import { useEffect, useState } from 'react';
 import {
   SITE_KIT_CATEGORY_LABEL,
@@ -17,14 +16,9 @@ import {
   type SiteKitOwner,
 } from '@prima/core';
 import { api, type CleaningProofInput, type GuardTermsInput, type OfficerHoursInput } from '../api';
-import { useApp, useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
+import { useApp } from '../App';
 import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, hhmm, useAction, useLoad } from '../ui';
 import { ReturnSpec, TimeMarkedPhoto } from './Cleaning';
-import { p91MayImport } from '@prima/core';
-import { PlusIcon } from '@phosphor-icons/react';
-import { ImportButton } from './ImportDrawer';
-import { DataTable } from '../DataTable';
 import { DeploymentProposalPanel } from './DeploymentProposal';
 import { rm as RM } from '../money';
 
@@ -33,11 +27,9 @@ import { rm as RM } from '../money';
 export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
   const { me, setCompanyId } = useApp();
   const [siteId, setSiteId] = useState<string | null>(openSiteId ?? null);
-  // P121: '#sitestock/fittings' opens the fittings of one site (links from the SOP guide).
-  const [mode, setMode] = useRouteTab<'board' | 'fittings'>(openSiteId ? 'fittings' : 'board', ['board', 'fittings']);
+  const [mode, setMode] = useState<'board' | 'fittings'>(openSiteId ? 'fittings' : 'board');
   const board = useLoad(() => api.inventorySites(), []);
   const b = board.data;
-  const mayAddFittings = p91MayImport(me.user, 'siteKitItem');
   return (
     <div className="page">
       <div className="page-head">
@@ -48,26 +40,13 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
             covers the site records.
           </p>
         </div>
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-          {/* P91: the OM adds a site's fittings, or loads them from the old list, from the top of the screen.
-              P107b: on the All sites board the same two buttons sit in the table's toolbar. */}
-          {mayAddFittings && mode === 'fittings' && (
-            <>
-              <button className="btn btn-primary" onClick={() => setMode('fittings')}>
-                <PlusIcon size={16} weight="bold" aria-hidden="true" /> Add fittings
-              </button>
-              <ImportButton kind="siteKitItem" label="Import fittings" />
-            </>
-          )}
-          <SopHelp id="equip-site-fittings" />
-          <div className="seg">
-            <button aria-pressed={mode === 'board'} onClick={() => setMode('board')}>
-              All sites
-            </button>
-            <button aria-pressed={mode === 'fittings'} onClick={() => setMode('fittings')}>
-              Fittings for one site
-            </button>
-          </div>
+        <div className="seg">
+          <button aria-pressed={mode === 'board'} onClick={() => setMode('board')}>
+            All sites
+          </button>
+          <button aria-pressed={mode === 'fittings'} onClick={() => setMode('fittings')}>
+            Fittings for one site
+          </button>
         </div>
       </div>
       {mode === 'board' && (
@@ -134,204 +113,97 @@ export function SiteStockView({ openSiteId }: { openSiteId?: string } = {}) {
                     Supplies over {b.rule.value.overUsePct}% or under {b.rule.value.underUsePct}% of budget are flagged
                   </Chip>
                 </div>
-                {/* P107: the sites as a data table: find a site or company; filter by company and what needs a look;
-                    each row keeps its cleaning, guard and fittings chips and its Fittings button. */}
-                <div className="panel-body">
-                  <DataTable
-                    label="Sites"
-                    stateKey="sitestock.sites"
-                    rows={b.rows}
-                    rowKey={(r) => r.siteId}
-                    searchPlaceholder="Find a site or company"
-                    empty={<div className="empty">Nothing to show.</div>}
-                    // P107b: View opens every column read only (the board has no site card of its own); Fittings stays
-                    // the row's own action (the OM edits the plan there). Ticks, Export; Add fittings and Import
-                    // fittings for the people the page head showed them to. No Delete: a site's stock row is a summary.
-                    details
-                    selectable
-                    exportName="site-stock"
-                    onAdd={mayAddFittings ? () => setMode('fittings') : undefined}
-                    addLabel="Add fittings"
-                    importKind={mayAddFittings ? 'siteKitItem' : undefined}
-                    importLabel="Import fittings"
-                    actions={(r) => [
-                      {
-                        label: 'Fittings',
-                        onClick: () => {
-                          setCompanyId(r.companyId);
-                          setSiteId(r.siteId);
-                          setMode('fittings');
-                        },
-                      },
-                    ]}
-                    columns={[
-                      {
-                        id: 'site',
-                        label: 'Site',
-                        value: (r) => r.siteName,
-                        phone: 'title',
-                        render: (r) => <span style={{ fontWeight: 600 }}>{r.siteName}</span>,
-                      },
-                      { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-                      {
-                        id: 'cleaning',
-                        label: 'Cleaning',
-                        value: (r) => r.cleaning?.flagged.length ?? null,
-                        exportValue: (r) =>
-                          r.cleaning
-                            ? [
-                                ...r.cleaning.flagged.map(
-                                  (f) =>
-                                    `${f.name}: ${f.flags.map((x) => x.replace('_', ' ')).join(', ')}${f.usePct != null ? ` (${f.usePct}%)` : ''}`,
-                                ),
-                                ...r.cleaning.equipmentShort.map(
-                                  (e) => `${e.name}: ${e.working ?? '–'} of ${e.required} working${e.broken ? `, ${e.broken} broken` : ''}`,
-                                ),
-                                ...(r.cleaning.pendingDeliveries ? [`${r.cleaning.pendingDeliveries} deliveries not yet received`] : []),
-                                `Last check ${r.cleaning.lastCheck ?? 'none'}`,
-                              ].join('; ')
-                            : '',
-                        sort: 'number',
-                        align: 'left',
-                        render: (r) =>
-                          r.cleaning ? (
-                            <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
-                              {r.cleaning.flagged.map((f) => (
-                                <Chip
-                                  key={f.name}
-                                  tone={
-                                    f.flags.includes('over_use') || f.flags.includes('short_delivery')
-                                      ? 'crit'
-                                      : f.flags.includes('no_check')
-                                        ? 'unknown'
-                                        : 'warn'
-                                  }
-                                >
-                                  {f.name}: {f.flags.map((x) => x.replace('_', ' ')).join(', ')}
-                                  {f.usePct != null ? ` (${f.usePct}%)` : ''}
-                                </Chip>
-                              ))}
-                              {r.cleaning.equipmentShort.map((e) => (
-                                <Chip key={e.name} tone="warn">
-                                  {e.name}: {e.working ?? '–'}/{e.required} working
-                                  {e.broken ? `, ${e.broken} broken` : ''}
-                                </Chip>
-                              ))}
-                              {r.cleaning.pendingDeliveries > 0 && (
-                                <Chip tone="info">{r.cleaning.pendingDeliveries} deliveries not yet received</Chip>
-                              )}
-                              <span className="muted">Last check {r.cleaning.lastCheck ? dateLabel(r.cleaning.lastCheck) : 'none'}</span>
-                            </div>
-                          ) : (
-                            '–'
-                          ),
-                      },
-                      {
-                        id: 'guards',
-                        label: 'Guards',
-                        value: (r) => r.security?.guards ?? null,
-                        exportValue: (r) =>
-                          r.security
-                            ? [
-                                `${r.security.guards} guards`,
-                                ...(r.security.noUniform.length ? [`${r.security.noUniform.length} with no uniform on record`] : []),
-                                ...(r.security.unconfirmed ? [`${r.security.unconfirmed} not confirmed by the guard`] : []),
-                                ...(r.security.disputed ? [`${r.security.disputed} disputed`] : []),
-                                ...(r.security.lostWaiting ? [`${r.security.lostWaiting} lost or damaged waiting`] : []),
-                                ...r.security.held.map((h) => `${h.qty} x ${h.name}`),
-                              ].join('; ')
-                            : '',
-                        sort: 'number',
-                        align: 'left',
-                        render: (r) =>
-                          r.security ? (
-                            <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
-                              <span className="label">Guards ({r.security.guards})</span>
-                              {r.security.noUniform.length > 0 && (
-                                <Chip tone="crit" title={r.security.noUniform.map((p) => p.name).join(', ')}>
-                                  {r.security.noUniform.length} with no uniform on record
-                                </Chip>
-                              )}
-                              {r.security.unconfirmed > 0 && <Chip tone="warn">{r.security.unconfirmed} not confirmed by the guard</Chip>}
-                              {r.security.disputed > 0 && <Chip tone="warn">{r.security.disputed} disputed</Chip>}
-                              {r.security.lostWaiting > 0 && <Chip tone="warn">{r.security.lostWaiting} lost or damaged waiting</Chip>}
-                              {r.security.held.slice(0, 5).map((h) => (
-                                <Chip key={h.kind + h.name} tone="neutral">
-                                  {h.qty} × {h.name}
-                                </Chip>
-                              ))}
-                            </div>
-                          ) : (
-                            '–'
-                          ),
-                      },
-                      {
-                        id: 'fittings',
-                        label: 'Fittings',
-                        value: (r) => r.fittings?.items.length ?? null,
-                        exportValue: (r) =>
-                          r.fittings
-                            ? [
-                                ...r.fittings.items.map(
-                                  (i) =>
-                                    `${i.name}: ${i.working ?? 'not recorded'} of ${i.required}${i.broken ? `, ${i.broken} broken` : ''}`,
-                                ),
-                                ...(r.fittings.checkDue ? ['Monthly check due'] : []),
-                                ...(r.fittings.notRecovered ? [`${r.fittings.notRecovered} not recovered`] : []),
-                                ...(r.fittings.awaitingStore ? ['Store count waiting'] : []),
-                                ...r.fittings.missingOpen.map(
-                                  (m) =>
-                                    `Missing since ${m.date}: ${m.qty} ${m.name}${m.explained ? ` (OM: ${m.explained})` : ' (not explained)'}`,
-                                ),
-                              ].join('; ') || 'All in place'
-                            : '',
-                        sort: 'number',
-                        align: 'left',
-                        render: (r) =>
-                          r.fittings ? (
-                            <div className="row small" style={{ gap: 4, flexWrap: 'wrap' }}>
-                              {r.fittings.items.map((i) => (
-                                <Chip key={i.name} tone={i.working == null ? 'unknown' : 'warn'}>
-                                  {i.name}: {i.working ?? 'not recorded'}/{i.required}
-                                  {i.broken ? `, ${i.broken} broken` : ''}
-                                </Chip>
-                              ))}
-                              {r.fittings.checkDue && <Chip tone="warn">Monthly check due</Chip>}
-                              {r.fittings.notRecovered > 0 && <Chip tone="crit">{r.fittings.notRecovered} not recovered</Chip>}
-                              {r.fittings.awaitingStore > 0 && <Chip tone="warn">Store count waiting</Chip>}
-                              {r.fittings.missingOpen.map((m) => (
-                                <Chip key={`${m.date}-${m.name}`} tone="crit">
-                                  Missing since {m.date}: {m.qty} {m.name}
-                                  {m.explained ? ` (OM: ${m.explained})` : ' (not explained)'}
-                                </Chip>
-                              ))}
-                              {!r.fittings.items.length && !r.fittings.checkDue && <Chip tone="ok">All in place</Chip>}
-                            </div>
-                          ) : (
-                            '–'
-                          ),
-                      },
-                    ]}
-                    filters={[
-                      { id: 'company', label: 'Company', value: (r) => r.companyName },
-                      {
-                        id: 'needs',
-                        label: 'Show',
-                        value: (r) => [
-                          ...(r.cleaning && (r.cleaning.flagged.length || r.cleaning.equipmentShort.length) ? ['cleaning'] : []),
-                          ...(r.security && r.security.noUniform.length ? ['uniform'] : []),
-                          ...(r.fittings && (r.fittings.items.length || r.fittings.checkDue || r.fittings.notRecovered)
-                            ? ['fittings']
-                            : []),
-                        ],
-                        options: [
-                          { value: 'cleaning', label: 'Cleaning stock flags' },
-                          { value: 'uniform', label: 'Guards with no uniform on record' },
-                          { value: 'fittings', label: 'Fittings short or broken' },
-                        ],
-                      },
-                    ]}
-                  />
+                {!b.rows.length && <div className="empty">Nothing to show.</div>}
+                <div className="list">
+                  {b.rows.map((r) => (
+                    <div key={r.siteId} className="list-item" style={{ flexDirection: 'column' }}>
+                      <div className="row" style={{ justifyContent: 'space-between', width: '100%' }}>
+                        <div>
+                          <div style={{ fontWeight: 600 }}>{r.siteName}</div>
+                          <div className="small muted">{r.companyName}</div>
+                        </div>
+                        <button
+                          className="btn btn-sm"
+                          onClick={() => {
+                            setCompanyId(r.companyId);
+                            setSiteId(r.siteId);
+                            setMode('fittings');
+                          }}
+                        >
+                          Fittings
+                        </button>
+                      </div>
+                      {r.cleaning && (
+                        <div className="row small" style={{ gap: 4 }}>
+                          <span className="label">Cleaning</span>
+                          {r.cleaning.flagged.map((f) => (
+                            <Chip
+                              key={f.name}
+                              tone={
+                                f.flags.includes('over_use') || f.flags.includes('short_delivery')
+                                  ? 'crit'
+                                  : f.flags.includes('no_check')
+                                    ? 'unknown'
+                                    : 'warn'
+                              }
+                            >
+                              {f.name}: {f.flags.map((x) => x.replace('_', ' ')).join(', ')}
+                              {f.usePct != null ? ` (${f.usePct}%)` : ''}
+                            </Chip>
+                          ))}
+                          {r.cleaning.equipmentShort.map((e) => (
+                            <Chip key={e.name} tone="warn">
+                              {e.name}: {e.working ?? '–'}/{e.required} working
+                              {e.broken ? `, ${e.broken} broken` : ''}
+                            </Chip>
+                          ))}
+                          {r.cleaning.pendingDeliveries > 0 && (
+                            <Chip tone="info">{r.cleaning.pendingDeliveries} deliveries not yet received</Chip>
+                          )}
+                          <span className="muted">Last check {r.cleaning.lastCheck ? dateLabel(r.cleaning.lastCheck) : 'none'}</span>
+                        </div>
+                      )}
+                      {r.security && (
+                        <div className="row small" style={{ gap: 4 }}>
+                          <span className="label">Guards ({r.security.guards})</span>
+                          {r.security.noUniform.length > 0 && (
+                            <Chip tone="crit" title={r.security.noUniform.map((p) => p.name).join(', ')}>
+                              {r.security.noUniform.length} with no uniform on record
+                            </Chip>
+                          )}
+                          {r.security.unconfirmed > 0 && <Chip tone="warn">{r.security.unconfirmed} not confirmed by the guard</Chip>}
+                          {r.security.disputed > 0 && <Chip tone="warn">{r.security.disputed} disputed</Chip>}
+                          {r.security.lostWaiting > 0 && <Chip tone="warn">{r.security.lostWaiting} lost or damaged waiting</Chip>}
+                          {r.security.held.slice(0, 5).map((h) => (
+                            <Chip key={h.kind + h.name} tone="neutral">
+                              {h.qty} × {h.name}
+                            </Chip>
+                          ))}
+                        </div>
+                      )}
+                      {r.fittings && (
+                        <div className="row small" style={{ gap: 4 }}>
+                          <span className="label">Fittings</span>
+                          {r.fittings.items.map((i) => (
+                            <Chip key={i.name} tone={i.working == null ? 'unknown' : 'warn'}>
+                              {i.name}: {i.working ?? 'not recorded'}/{i.required}
+                              {i.broken ? `, ${i.broken} broken` : ''}
+                            </Chip>
+                          ))}
+                          {r.fittings.checkDue && <Chip tone="warn">Monthly check due</Chip>}
+                          {r.fittings.notRecovered > 0 && <Chip tone="crit">{r.fittings.notRecovered} not recovered</Chip>}
+                          {r.fittings.awaitingStore > 0 && <Chip tone="warn">Store count waiting</Chip>}
+                          {r.fittings.missingOpen.map((m) => (
+                            <Chip key={`${m.date}-${m.name}`} tone="crit">
+                              Missing since {m.date}: {m.qty} {m.name}
+                              {m.explained ? ` (OM: ${m.explained})` : ' (not explained)'}
+                            </Chip>
+                          ))}
+                          {!r.fittings.items.length && !r.fittings.checkDue && <Chip tone="ok">All in place</Chip>}
+                        </div>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </section>
             </>
@@ -353,7 +225,7 @@ function FittingsPicker({ siteId, setSiteId, today }: { siteId: string | null; s
     <>
       <div className="row">
         <Named label="Site">
-          <Select
+          <select
             className="select"
             aria-label="Site"
             value={siteId ?? ''}
@@ -366,7 +238,7 @@ function FittingsPicker({ siteId, setSiteId, today }: { siteId: string | null; s
                 {s.site.code} · {s.site.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       </div>
       {siteId && <Fittings siteId={siteId} today={today} />}
@@ -390,23 +262,6 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
   const manage = d.access === 'manage';
   const dirty = JSON.stringify(items) !== JSON.stringify(d.kit?.items ?? []);
   const set = (i: number, p: Partial<SiteKitItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
-  const addItem = () => {
-    let n = items.length + 1;
-    while (items.some((x) => x.id === `item-${n}`)) n++;
-    setItems([
-      ...items,
-      {
-        id: `item-${n}`,
-        name: 'New item',
-        category: 'furniture',
-        required: 1,
-        owner: 'company',
-        note: '',
-        atEnd: 'take_back',
-        handOverRef: '',
-      },
-    ]);
-  };
   const mgmt =
     me.user.role === 'director' || (me.user.role === 'pwvsb_officer' && (me.user.opsTier === 'coo' || me.user.opsTier === 'ceo'));
   return (
@@ -415,11 +270,6 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
         <div className="panel-head">
           <h2>Fittings plan: {d.site.name}</h2>
           <div className="row">
-            {manage && (
-              <button className="btn btn-primary btn-sm" onClick={addItem}>
-                <PlusIcon size={14} weight="bold" aria-hidden="true" /> Add an item
-              </button>
-            )}
             <Chip tone={manage ? 'info' : 'neutral'}>{manage ? 'You manage this site' : 'View only'}</Chip>
             {d.status?.checkDue && <Chip tone="warn">Monthly check due</Chip>}
             {d.status?.lastRecord && <Chip tone="neutral">Last record {dateLabel(d.status.lastRecord)}</Chip>}
@@ -452,7 +302,7 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
                       />
                     </td>
                     <td>
-                      <Select
+                      <select
                         className="select"
                         disabled={!manage}
                         value={it.category}
@@ -463,7 +313,7 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
                             {SITE_KIT_CATEGORY_LABEL[c]}
                           </option>
                         ))}
-                      </Select>
+                      </select>
                     </td>
                     <td>
                       <input
@@ -478,7 +328,7 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
                       />
                     </td>
                     <td>
-                      <Select
+                      <select
                         className="select"
                         disabled={!manage}
                         value={it.owner}
@@ -489,7 +339,7 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
                             {SITE_KIT_OWNER_LABEL[o]}
                           </option>
                         ))}
-                      </Select>
+                      </select>
                     </td>
                     <td>
                       {st?.inPlace == null ? (
@@ -530,7 +380,26 @@ function Fittings({ siteId, today }: { siteId: string; today: string }) {
         {!items.length && <div className="empty">No fittings planned for this site.</div>}
         {manage && (
           <div className="panel-body row">
-            <button className="btn btn-sm" onClick={addItem}>
+            <button
+              className="btn btn-sm"
+              onClick={() => {
+                let n = items.length + 1;
+                while (items.some((x) => x.id === `item-${n}`)) n++;
+                setItems([
+                  ...items,
+                  {
+                    id: `item-${n}`,
+                    name: 'New item',
+                    category: 'furniture',
+                    required: 1,
+                    owner: 'company',
+                    note: '',
+                    atEnd: 'take_back',
+                    handOverRef: '',
+                  },
+                ]);
+              }}
+            >
               Add an item
             </button>
             <button
@@ -1237,8 +1106,7 @@ export function DutyView({ openSiteId }: { openSiteId?: string } = {}) {
   const { me, companyId } = useApp();
   const today = dateOf(me.now);
   const [date, setDate] = useState(today);
-  // P121: '#duty/posts' or '#duty/routes' opens that part (links from the SOP guide).
-  const [mode, setMode] = useRouteTab<'posts' | 'routes' | 'proposal'>('posts', ['posts', 'routes', 'proposal']);
+  const [mode, setMode] = useState<'posts' | 'routes' | 'proposal'>('posts');
   const [siteId, setSiteId] = useState(openSiteId ?? '');
   const [officerId, setOfficerId] = useState('');
   // Guard duty plans list only sites with security; cleaning-only sites are planned in Cleaning plans (12 Dec 2026).
@@ -1261,7 +1129,6 @@ export function DutyView({ openSiteId }: { openSiteId?: string } = {}) {
           </p>
         </div>
         <div className="row">
-          <SopHelp id="ops-duty-plan" />
           <div className="seg">
             <button aria-pressed={mode === 'posts'} onClick={() => setMode('posts')}>
               Posts
@@ -1288,7 +1155,7 @@ export function DutyView({ openSiteId }: { openSiteId?: string } = {}) {
       {mode === 'posts' && (
         <>
           <Named label="Site">
-            <Select
+            <select
               className="select"
               aria-label="Site"
               value={siteId}
@@ -1300,7 +1167,7 @@ export function DutyView({ openSiteId }: { openSiteId?: string } = {}) {
                   {s.site.code} · {s.site.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           {siteId && <PostPlan siteId={siteId} date={date} />}
         </>
@@ -1312,7 +1179,7 @@ export function DutyView({ openSiteId }: { openSiteId?: string } = {}) {
           {officers.data && !officers.data.length && <div className="empty">No patrolling officers on sites you cover.</div>}
           {!!officers.data?.length && (
             <Named label="Officer">
-              <Select
+              <select
                 className="select"
                 aria-label="Officer"
                 value={officerId}
@@ -1324,7 +1191,7 @@ export function DutyView({ openSiteId }: { openSiteId?: string } = {}) {
                     {o.name} · {o.sites} sites
                   </option>
                 ))}
-              </Select>
+              </select>
             </Named>
           )}
           {officerId && <RoutePlan officerId={officerId} date={date} />}

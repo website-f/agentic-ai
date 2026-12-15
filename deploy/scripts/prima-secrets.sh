@@ -21,6 +21,9 @@ add PRIMA_OWNER_PASSWORD "$(hex 24)"
 add PRIMA_API_DB_PASSWORD "$(hex 24)"   # >= 24 characters (db-setup requires it)
 add PRIMA_PIN_PEPPER "$(hex 32)"        # >= 32 characters (staff/guard PINs)
 add PRIMA_OFFICE_SECRET "$(hex 32)"     # P66: the office signs its calls to Prima with it
+add PRIMA_FACE_CHALLENGE_SECRET "$(hex 32)"  # P200: server face checks (FACE_ENGINE=server)
+add PRIMA_GUARD_PHONE_SECRET "$(hex 32)"     # P200: guard phone sign-in tokens
+add PRIMA_SITE_DEVICE_SECRET "$(hex 32)"     # P200: shared site phone sign-in tokens
 
 staging=apps/prima/infra/staging.env
 val() { grep -E "^$1=" "$staging" 2>/dev/null | head -1 | cut -d= -f2- | tr -d '"'"'"' \r'; }

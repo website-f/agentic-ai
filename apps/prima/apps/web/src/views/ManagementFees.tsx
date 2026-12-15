@@ -1,10 +1,8 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api, type ManagementFeeBills, type ManagementFees } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
-import { DataTable } from '../DataTable';
 import { Kpis } from '../kpis';
 import { rmOr } from '../money';
 
@@ -180,18 +178,18 @@ function FeeForm({ r, d, chargedBy, current, onDone }: { r: Row; d: Data; charge
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {!chargedBy && (
           <Named label="Billed by">
-            <Select className="input" aria-label="Billed by" value={by} onChange={(e) => setBy(e.target.value)} style={{ width: 'auto' }}>
+            <select className="input" aria-label="Billed by" value={by} onChange={(e) => setBy(e.target.value)} style={{ width: 'auto' }}>
               <option value="">Billed by…</option>
               {chargers.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
         )}
         <Named label="Fee type">
-          <Select
+          <select
             className="input"
             aria-label="Fee type"
             value={kind}
@@ -201,7 +199,7 @@ function FeeForm({ r, d, chargedBy, current, onDone }: { r: Row; d: Data; charge
             <option value="percent">% of billing</option>
             <option value="fixed">RM a month</option>
             {chargedBy && <option value="end">End the fee</option>}
-          </Select>
+          </select>
         </Named>
         {kind !== 'end' && (
           <>
@@ -222,7 +220,7 @@ function FeeForm({ r, d, chargedBy, current, onDone }: { r: Row; d: Data; charge
           </>
         )}
         <Named label="Applies from">
-          <Select
+          <select
             className="input"
             aria-label="Applies from"
             value={from}
@@ -234,7 +232,7 @@ function FeeForm({ r, d, chargedBy, current, onDone }: { r: Row; d: Data; charge
                 From {m}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       </div>
       {kind !== 'end' && (
@@ -297,13 +295,13 @@ export function ManagementFeeBillsPanel() {
     <section className="panel">
       <div className="panel-head" style={{ flexWrap: 'wrap', gap: 6 }}>
         <h3>Management fee bills (draft)</h3>
-        <Select className="select" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
+        <select className="select" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
           {months.map((m) => (
             <option key={m} value={m}>
               {m}
             </option>
           ))}
-        </Select>
+        </select>
       </div>
       {error ? <ErrorNotice error={error} /> : !data ? <Loading what="the fee bills" /> : <Bills d={data} />}
     </section>
@@ -328,23 +326,20 @@ function Bills({ d }: { d: ManagementFeeBills }) {
           />
         ))}
       </Kpis>
-      {/* P107: the month's bills as a data table: find a company, filter by who bills, sort by billing or fee. */}
-      <div className="panel-body">
-        <DataTable
-          details
-          label="Management fee bills (draft)"
-          stateKey="ops.feebills"
-          rows={d.bills}
-          rowKey={(b) => `${b.chargedById}-${b.companyId}`}
-          searchPlaceholder="Find a company"
-          columns={[
-            {
-              id: 'company',
-              label: 'Company',
-              value: (b) => b.companyName,
-              phone: 'title',
-              render: (b) => (
-                <>
+      <div className="table-wrap" tabIndex={0}>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th className="hide-sm">Billed by</th>
+              <th className="num hide-sm">Billing</th>
+              <th className="num">Fee</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.bills.map((b) => (
+              <tr key={`${b.chargedById}-${b.companyId}`}>
+                <td>
                   {b.companyName}
                   <div className="muted small">
                     {b.sites} site{b.sites === 1 ? '' : 's'} · {b.fee ? feeText(b.fee) : 'fee not entered'}
@@ -355,42 +350,17 @@ function Bills({ d }: { d: ManagementFeeBills }) {
                       {b.unknownSites.length > 3 ? ` and ${b.unknownSites.length - 3} more` : ''}
                     </div>
                   )}
-                </>
-              ),
-            },
-            {
-              id: 'by',
-              label: 'Billed by',
-              value: (b) => b.chargedByName,
-              render: (b) => (
-                <>
+                </td>
+                <td className="hide-sm">
                   {b.chargedByName}
                   <div className="muted small">on {basisText(b.basis)}</div>
-                </>
-              ),
-            },
-            { id: 'billing', label: 'Billing', value: (b) => b.billing, sort: 'money', render: (b) => rm(b.billing) },
-            {
-              id: 'fee',
-              label: 'Fee',
-              value: (b) => b.amount,
-              sort: 'money',
-              render: (b) => (b.amount == null ? <Chip tone="neutral">Unknown</Chip> : rm(b.amount)),
-            },
-          ]}
-          filters={[
-            { id: 'by', label: 'Billed by', value: (b) => b.chargedByName },
-            {
-              id: 'known',
-              label: 'Fee',
-              value: (b) => (b.amount == null ? 'unknown' : 'known'),
-              options: [
-                { value: 'known', label: 'Known' },
-                { value: 'unknown', label: 'Unknown' },
-              ],
-            },
-          ]}
-        />
+                </td>
+                <td className="num hide-sm">{rm(b.billing)}</td>
+                <td className="num">{b.amount == null ? <Chip tone="neutral">Unknown</Chip> : rm(b.amount)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
       <div className="panel-body">
         {d.notes.map((n) => (

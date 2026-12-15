@@ -1,10 +1,8 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateTimeLabel, useAction, type Tone } from '../ui';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { rmOr } from '../money';
 
 const rm = rmOr('–');
@@ -41,26 +39,6 @@ export function LedgerPanels({ v, co, lead, me, reviewer }: { v: FinControls; co
     </>
   );
 }
-
-type Sync = L['sql']['syncs'][number];
-/** P107: the connector's reads as a table: when, what was read, for which month, and how it went. */
-const SYNC_COLUMNS: DtColumn<Sync>[] = [
-  { id: 'at', label: 'When', value: (s) => s.at, sort: 'date', render: (s) => dateTimeLabel(s.at), phone: 'sub' },
-  { id: 'externalId', label: 'Reference', value: (s) => s.externalId, phone: 'title' },
-  { id: 'period', label: 'Month', value: (s) => s.period },
-  { id: 'status', label: 'Status', value: (s) => s.status, translate: true },
-  {
-    id: 'reasons',
-    label: 'Reason',
-    value: (s) => s.reasons.join(' '),
-    sort: false,
-    render: (s) => <span className="small">{s.reasons.join(' ') || '–'}</span>,
-  },
-];
-const SYNC_FILTERS: DtFilter<Sync>[] = [
-  { id: 'status', label: 'Status', value: (s) => s.status },
-  { id: 'period', label: 'Month', value: (s) => s.period },
-];
 
 const n = (s: string) => (s.trim() === '' ? '' : Number(s.replace(/,/g, '')));
 
@@ -166,7 +144,7 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
         </tbody>
       </table>
       {fig && (
-        <div className="small fin-mt">
+        <div className="small" style={{ marginTop: 6 }}>
           Figures for {fig.period} from {fig.origin === 'connector' ? 'the SQL Account connector' : fig.source}, recorded by{' '}
           {fig.prepared.by} ·{' '}
           {fig.reviewed ? (
@@ -174,7 +152,7 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
           ) : !reviewer || fig.prepared.byId === me ? (
             <Chip tone="warn">Waiting for review by someone else (deputy, team leader, FD or CEO)</Chip>
           ) : (
-            <span className="row fin-inline">
+            <span className="row" style={{ gap: 6, display: 'inline-flex' }}>
               <Chip tone="warn">Waiting for review</Chip>
               <Named label="Review comment">
                 <input className="input" aria-label="Review comment" value={comment} onChange={(e) => setComment(e.target.value)} />
@@ -195,9 +173,9 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
           )}
         </div>
       )}
-      <details className="fin-mt" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
+      <details open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} style={{ marginTop: 8 }}>
         <summary>Record the {l.period} figures</summary>
-        <div className="grid-2 fin-gap fin-mt">
+        <div className="grid-2" style={{ gap: 6, marginTop: 6 }}>
           <label className="field">
             <span>SQL Account reports filed (file name or SharePoint link)</span>
             <input
@@ -280,12 +258,12 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
             </>
           )}
         </div>
-        <div className="stack fin-gap fin-mt">
+        <div className="stack" style={{ gap: 4, marginTop: 6 }}>
           <strong className="small">Schedules (FS-12)</strong>
           {sch.map((s, i) => (
-            <div className="row" key={i}>
+            <div className="row" key={i} style={{ gap: 6, flexWrap: 'wrap' }}>
               <Named label={`Schedule ${i + 1} kind`}>
-                <Select
+                <select
                   className="select"
                   aria-label={`Schedule ${i + 1} kind`}
                   value={s.kind}
@@ -296,7 +274,7 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
                       {SCHEDULE[k] ?? k}
                     </option>
                   ))}
-                </Select>
+                </select>
               </Named>
               <Named label={`Schedule ${i + 1} ledger balance`}>
                 <input
@@ -331,17 +309,18 @@ function StatementTests({ l, co, me, reviewer }: { l: L; co: Co; me: string; rev
             </div>
           ))}
           <button
-            className="btn btn-ghost fin-self-start"
+            className="btn btn-ghost"
+            style={{ alignSelf: 'flex-start' }}
             onClick={() => setSch([...sch, { kind: 'payroll_deductions', gl: '', schedule: '', doc: '' }])}
           >
             Add a schedule
           </button>
         </div>
-        <label className="field fin-mt">
+        <label className="field" style={{ marginTop: 6 }}>
           <span>Note (optional)</span>
           <input className="input" aria-label="Figures note" value={g('note')} onChange={(e) => setF({ ...f, note: e.target.value })} />
         </label>
-        <button className="btn btn-primary fin-mt" disabled={act.busy} onClick={save}>
+        <button className="btn btn-primary" disabled={act.busy} onClick={save} style={{ marginTop: 6 }}>
           Save figures
         </button>
       </details>
@@ -385,7 +364,7 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
         )}
       </div>
       {p && (
-        <div className="panel fin-mt">
+        <div className="panel" style={{ marginTop: 6 }}>
           <div className="small">
             Version {p.version} from {p.from}, proposed by {p.proposed.by}: {p.accounts.length} accounts, {p.banks.length} bank account(s),{' '}
             {p.projects.length} project(s).
@@ -398,7 +377,7 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
             </ul>
           )}
           {lead && (
-            <div className="row fin-mt">
+            <div className="row" style={{ gap: 6, marginTop: 4 }}>
               <Named label="Mapping comment">
                 <input
                   className="input"
@@ -431,9 +410,9 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
         </div>
       )}
       {!p && (
-        <details className="fin-mt">
+        <details style={{ marginTop: 8 }}>
           <summary>Propose a mapping</summary>
-          <div className="stack fin-gap fin-mt">
+          <div className="stack" style={{ gap: 6, marginTop: 6 }}>
             <label className="field">
               <span>First month it applies (YYYY-MM)</span>
               <input
@@ -496,7 +475,7 @@ function ChartOfAccounts({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
         </details>
       )}
       {l.coaHistory.length > 0 && (
-        <details className="fin-mt">
+        <details style={{ marginTop: 6 }}>
           <summary className="small">All versions</summary>
           <ul className="small">
             {l.coaHistory.map((m) => (
@@ -568,7 +547,7 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           {d.confirmed ? (
             <Chip tone="ok">Confirmed by {d.confirmed.by}</Chip>
           ) : lead ? (
-            <span className="row fin-inline">
+            <span className="row" style={{ gap: 6, display: 'inline-flex' }}>
               <Named label="Set-up comment">
                 <input
                   className="input"
@@ -591,9 +570,9 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           )}
         </div>
       )}
-      <details className="fin-mt">
+      <details style={{ marginTop: 6 }}>
         <summary className="small">Record the SQL Account set-up (team leader, FD or CEO)</summary>
-        <div className="grid-2 fin-gap fin-mt">
+        <div className="grid-2" style={{ gap: 6, marginTop: 6 }}>
           <label className="field">
             <span>Company file or database name</span>
             <input
@@ -646,8 +625,9 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
           </label>
         </div>
         <button
-          className="btn btn-primary fin-mt"
+          className="btn btn-primary"
           disabled={act.busy}
+          style={{ marginTop: 6 }}
           onClick={() =>
             act.run(
               () =>
@@ -667,14 +647,14 @@ function SqlConnector({ l, co, lead }: { l: L; co: Co; lead: boolean }) {
         </button>
       </details>
       {l.sql.syncs.length > 0 && (
-        <DataTable
-          label="SQL Account connection"
-          stateKey={`fin.sqlsyncs.${co.companyId}`}
-          rows={l.sql.syncs}
-          rowKey={(s) => s.id}
-          columns={SYNC_COLUMNS}
-          filters={SYNC_FILTERS}
-        />
+        <ul className="small">
+          {l.sql.syncs.map((s) => (
+            <li key={s.id}>
+              {dateTimeLabel(s.at)} read {s.externalId} for {s.period}: {s.status}
+              {s.reasons.length ? ` (${s.reasons.join(' ')})` : ''}
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

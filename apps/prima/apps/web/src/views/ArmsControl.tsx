@@ -1,39 +1,13 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { api, type ArmsControl } from '../api';
 import { useApp } from '../App';
 import { useState } from 'react';
-import {
-  BriefcaseIcon,
-  CalendarCheckIcon,
-  ClockCountdownIcon,
-  HeadsetIcon,
-  PackageIcon,
-  ShieldWarningIcon,
-  VaultIcon,
-  WrenchIcon,
-} from '@phosphor-icons/react';
 import { RecordButton } from './RecordForm';
-import { ImportButton } from './ImportDrawer';
 import { OpsGuide } from './OpsGuide';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, hhmm, useAction, useLoad, type Tone } from '../ui';
 import { PoliceHelpPanel } from './PoliceHelp';
-import { Card, Empty, Stat, Stats } from '../kit';
-import { Chip, ErrorNotice, Loading, dateLabel, hhmm, useAction, useLoad, type Tone } from '../ui';
-import '../styles/ops.css';
-import { DataTable } from '../DataTable';
-
-/** P107: a row's coloured edge from the list's old tone. */
-const edge = (t: string | undefined): 'crit' | 'warn' | 'info' | undefined => (t === 'crit' ? 'crit' : t === 'warn' ? 'warn' : undefined);
-/** P107: the words for a tone, for the filters. */
-const TONE_WORD: Record<string, string> = {
-  crit: 'Urgent',
-  warn: 'Follow up',
-  ok: 'Fine',
-  info: 'For information',
-  neutral: 'For information',
-  unknown: 'Unknown',
-};
+import { Kpis } from '../kpis';
 
 export type ArmsTab =
   | 'alerts'
@@ -101,72 +75,57 @@ export function ArmsControlBoard({ tab, onTab }: { tab: ArmsTab; onTab: (t: Arms
   const t = data.tiles;
   return (
     <>
-      <Stats>
-        <Stat
+      <Kpis>
+        <Kpi
           label="Not cleared for armed duty"
           value={t.notReady}
           tone={t.notReady ? 'crit' : 'ok'}
           note={`${t.armedShiftsToday} armed duties, next 24 hours`}
-          icon={<ShieldWarningIcon size={16} />}
-          onClick={() => onTab('ready')}
         />
-        <Stat
+        <Kpi
           label="Firearms out now"
           value={t.out}
           tone={t.overdue ? 'crit' : 'ok'}
           note={t.overdue ? `${t.overdue} overdue` : 'All on time'}
-          icon={<ClockCountdownIcon size={16} />}
-          onClick={() => onTab('log')}
         />
-        <Stat
+        <Kpi
           label="Armed jobs running"
           value={t.jobsActive}
           tone={t.jobsProblem ? 'warn' : 'ok'}
           note={t.jobsProblem ? `${t.jobsProblem} delayed or incident` : 'Bodyguard, CIT, CDM, vault'}
-          icon={<BriefcaseIcon size={16} />}
-          onClick={() => onTab('jobs')}
         />
-        <Stat
+        <Kpi
           label="Renewals due"
           value={t.renewalsDue}
           tone={t.renewalsOverdue ? 'crit' : t.renewalsDue ? 'warn' : 'ok'}
           note={t.renewalsOverdue ? `${t.renewalsOverdue} expired` : 'Licences, permits, vaults'}
-          icon={<CalendarCheckIcon size={16} />}
-          onClick={() => onTab('renewals')}
         />
-        <Stat
+        <Kpi
           label="Servicing due"
           value={t.serviceDue}
           tone={t.serviceOverdue ? 'crit' : t.serviceDue ? 'warn' : 'ok'}
           note={t.serviceOverdue ? `${t.serviceOverdue} overdue` : 'Armourer service'}
-          icon={<WrenchIcon size={16} />}
-          onClick={() => onTab('renewals')}
         />
-        <Stat
+        <Kpi
           label="Vault exceptions"
           value={t.vaultExceptions}
           tone={t.vaultExceptions ? 'crit' : 'ok'}
           note="CCTV, recorder, alarm, door"
-          icon={<VaultIcon size={16} />}
-          onClick={() => onTab('vaults')}
         />
-        <Stat
+        <Kpi
           label="Ammunition exceptions"
           value={t.ammoExceptions}
           tone={t.ammoExceptions ? 'crit' : 'ok'}
           note="Counts and rounds returned"
-          icon={<PackageIcon size={16} />}
-          onClick={() => onTab('ammo')}
         />
-        <Stat
+        <Kpi
           label="CMS gaps now"
           value={t.cmsGapsNow}
           tone={t.cmsGapsNow ? 'crit' : 'ok'}
           note={`${t.cmsWeekGaps} shifts uncovered this week`}
-          icon={<HeadsetIcon size={16} />}
         />
-      </Stats>
-      <div className="tabbar op-tabs" role="tablist" aria-label="Arms control sections">
+      </Kpis>
+      <div className="tabbar" role="tablist" aria-label="Arms control sections">
         {ARMS_TABS.filter((x) => x.id !== 'legal' || data.canSeeLegalFlags).map((x) => (
           <button key={x.id} role="tab" aria-selected={tab === x.id} onClick={() => onTab(x.id)}>
             {x.label}
@@ -205,36 +164,25 @@ export function ArmsControlBoard({ tab, onTab }: { tab: ArmsTab; onTab: (t: Arms
 function Alerts({ data }: { data: ArmsControl }) {
   const { setCompanyId } = useApp();
   return (
-    <Card title="CMS arms alerts" sub="What the CMS arms desk is watching now. Open one to switch to that company." flush>
-      {/* P107: the alerts as a data table: by kind, company and urgency; a row switches to its company. */}
-      <DataTable
-        label="CMS arms alerts"
-        stateKey="arms.alerts"
-        rows={data.alerts}
-        rowKey={(a) => `${a.kind}:${a.companyId}:${a.title}:${a.detail}`}
-        onView={(a) => setCompanyId(a.companyId)}
-        rowTone={(a) => edge(a.tone)}
-        searchPlaceholder="Find an alert or company"
-        empty={<Empty title="No arms alerts." />}
-        columns={[
-          {
-            id: 'title',
-            label: 'Alert',
-            value: (a) => a.title,
-            phone: 'title',
-            render: (a) => <span className="op-title">{a.title}</span>,
-          },
-          { id: 'detail', label: 'Detail', value: (a) => a.detail, phone: 'sub', sort: false },
-          { id: 'company', label: 'Company', value: (a) => a.companyName, hideBelow: 1000 },
-          { id: 'kind', label: 'Kind', value: (a) => a.kind, translate: true, render: (a) => <Chip tone={a.tone}>{a.kind}</Chip> },
-        ]}
-        filters={[
-          { id: 'kind', label: 'Kind', value: (a) => a.kind },
-          { id: 'company', label: 'Company', value: (a) => a.companyName },
-          { id: 'tone', label: 'Urgency', value: (a) => a.tone, optionLabel: (v) => TONE_WORD[v] ?? v },
-        ]}
-      />
-    </Card>
+    <section className="panel">
+      <div className="panel-head">
+        <h2>CMS arms alerts</h2>
+        <span className="muted small">What the CMS arms desk is watching now</span>
+      </div>
+      <div className="list">
+        {data.alerts.length === 0 && <div className="empty">No arms alerts.</div>}
+        {data.alerts.map((a, i) => (
+          <button key={i} className="list-item" onClick={() => setCompanyId(a.companyId)}>
+            <div>
+              <div style={{ fontWeight: 600 }}>{a.title}</div>
+              <div className="muted small">{a.detail}</div>
+              <div className="small">{a.companyName}</div>
+            </div>
+            <Chip tone={a.tone}>{a.kind}</Chip>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -252,75 +200,59 @@ const WATCH_STATE: Record<ArmsControl['vaults'][number]['watchState'], { label: 
   none: { label: 'No watch now', tone: 'neutral' },
 };
 
-const doorWord = (k: string) => (k === 'DOOR_FORCED' ? 'door forced' : k === 'ACCESS_DENIED' ? 'access refused' : 'door opened');
-
 function Vaults({ data }: { data: ArmsControl }) {
   return (
     <>
-      <Card
-        title="Vaults, as CMS control sees them"
-        sub={`Day and night watch check in at least every ${data.vaultCheckMin} minutes`}
-        actions={<RecordButton kind="vault" label="Add vault" />}
-      >
-        <div className="ar-vaults">
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Vaults, as CMS control sees them</h2>
+          <span className="muted small">Day and night watch check in at least every {data.vaultCheckMin} minutes</span>
+          <RecordButton kind="vault" label="Add vault" />
+        </div>
+        <div className="list">
           {data.vaults.map((v) => {
             const police = v.vault.kind === 'POLICE_STATION';
             const w = police ? { label: 'Kept by police', tone: 'neutral' as Tone } : WATCH_STATE[v.watchState];
             const c = v.current;
             return (
-              <article key={v.vault.id} className="ar-vault">
-                <div className="ar-vault-head">
-                  <div className="op-main">
-                    <h3>{v.vault.name}</h3>
-                    <span className="op-co">{v.companyName}</span>
+              <div key={v.vault.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+                  <div>
+                    <div style={{ fontWeight: 600 }}>{v.vault.name}</div>
+                    <div className="muted small">{STORAGE_LABEL[v.vault.kind ?? 'COMPANY_ARMOURY']}</div>
+                    {v.vault.authorisedUsers && <div className="muted small">Authorised: {v.vault.authorisedUsers.join(', ')}</div>}
+                    <div className="small">{v.companyName}</div>
+                    <div style={{ marginTop: 4 }}>
+                      <RecordButton kind="vault" id={v.vault.id} label="Edit vault" />
+                    </div>
                   </div>
                   <Chip tone={w.tone}>{w.label}</Chip>
                 </div>
-                <span className="op-meta">{STORAGE_LABEL[v.vault.kind ?? 'COMPANY_ARMOURY']}</span>
-                <div className="ar-vault-figs">
-                  <div>
-                    <span>In vault</span>
-                    <strong>{v.inVault}</strong>
-                  </div>
-                  <div>
-                    <span>Out now</span>
-                    <strong>{v.out}</strong>
-                  </div>
-                  <div>
-                    <span>Today out / back</span>
-                    <strong>
-                      {v.outToday} / {v.inToday}
-                    </strong>
-                  </div>
-                  <div>
-                    <span>Last count</span>
-                    <strong className={v.vault.lastCountOk === false ? 'op-crit' : undefined}>
-                      {v.vault.lastCountAt ? hhmm(v.vault.lastCountAt) : 'never'}
-                      {v.vault.lastCountOk === false ? ' (difference)' : ''}
-                    </strong>
-                  </div>
-                </div>
-                {v.vault.authorisedUsers && <span className="op-meta">Authorised: {v.vault.authorisedUsers.join(', ')}</span>}
-                <span className="op-meta">
+                <div className="muted small">
                   A licence: {v.vault.aLicenceHolder ?? 'not recorded'}
                   {v.vault.aLicenceRole ? ` (${v.vault.aLicenceRole.replace(/^A licence holder, /, '')})` : ''} · Amra: {v.vault.custodian}
                   {v.vault.custodianRole ? ` (${v.vault.custodianRole.replace(/^Amra, /, '')})` : ''}
-                </span>
+                </div>
+                <div className="muted small">
+                  {v.inVault} in vault · {v.out} out now · today {v.outToday} out, {v.inToday} back · last count{' '}
+                  {v.vault.lastCountAt ? hhmm(v.vault.lastCountAt) : 'never'}
+                  {v.vault.lastCountOk === false ? ' (difference)' : ''}
+                </div>
                 {v.vault.kind !== 'POLICE_STATION' && (
-                  <span className="op-meta">
+                  <div className="muted small">
                     Register book and online register:{' '}
                     {v.vault.registerCheckedAt
                       ? `checked ${dateLabel(v.vault.registerCheckedAt.slice(0, 10))} ${hhmm(v.vault.registerCheckedAt)}`
                       : 'never checked'}
-                  </span>
+                  </div>
                 )}
-                <span className="op-meta">
+                <div className="muted small">
                   {c
                     ? `${c.shift === 'day' ? 'Day' : 'Night'} watch ${hhmm(c.start)}–${hhmm(c.end)}: ${c.watcher ?? 'nobody'}${c.clockIn ? `, in ${hhmm(c.clockIn)}` : ''}${c.lastCheckAt ? `, last check ${hhmm(c.lastCheckAt)}` : ''}`
                     : 'No watch now'}
                   {v.next ? ` · next ${v.next.shift} watch ${hhmm(v.next.start)}: ${v.next.watcher ?? 'nobody rostered'}` : ''}
-                </span>
-                <div className="op-chips">
+                </div>
+                <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
                   {!police && (
                     <>
                       <Chip tone={v.vault.alarmOnline === true ? 'ok' : v.vault.alarmOnline === false ? 'crit' : 'warn'}>
@@ -361,352 +293,190 @@ function Vaults({ data }: { data: ArmsControl }) {
                         : `Approval ${v.approval.daysLeft} days`}
                   </Chip>
                 </div>
-                <div className="ar-vault-foot">
-                  <RecordButton kind="vault" id={v.vault.id} label="Edit vault" />
-                </div>
-              </article>
+              </div>
             );
           })}
         </div>
-      </Card>
-      <Card
-        title="Vault door events, last 24 hours"
-        sub={`Each opening should match an issue, return or count within ${data.doorMatchMin} minutes`}
-        flush
-      >
-        {/* P107: the door events as a data table: matched or not, by company and vault. */}
-        <DataTable
-          details
-          label="Vault door events, last 24 hours"
-          stateKey="arms.doors"
-          rows={data.doors}
-          rowKey={(d) => d.event.id}
-          rowTone={(d) => (d.matched ? undefined : d.event.kind === 'ACCESS_DENIED' ? 'warn' : 'crit')}
-          searchPlaceholder="Find a vault, person or company"
-          empty={<Empty title="No door events from the vault access systems." />}
-          columns={[
-            {
-              id: 'at',
-              label: 'Time',
-              value: (d) => d.event.at,
-              sort: 'date',
-              render: (d) => <span className="op-time">{hhmm(d.event.at)}</span>,
-              width: '5rem',
-            },
-            {
-              id: 'what',
-              label: 'Event',
-              value: (d) => `${d.vaultName}: ${doorWord(d.event.kind)}`,
-              phone: 'title',
-              render: (d) => (
-                <span className="op-title">
-                  {d.vaultName}: {doorWord(d.event.kind)}
-                </span>
-              ),
-            },
-            { id: 'by', label: 'By', value: (d) => d.event.by ?? 'Person not identified', phone: 'sub' },
-            { id: 'company', label: 'Company', value: (d) => d.companyName, hideBelow: 1000 },
-            {
-              id: 'matched',
-              label: 'Check',
-              value: (d) => (d.matched ? 'Matches a movement' : 'No matching record'),
-              translate: true,
-              render: (d) => (
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Vault door events, last 24 hours</h2>
+          <span className="muted small">Each opening should match an issue, return or count within {data.doorMatchMin} minutes</span>
+        </div>
+        <div className="list">
+          {data.doors.length === 0 && <div className="empty">No door events from the vault access systems.</div>}
+          {data.doors.map((d) => (
+            <div key={d.event.id} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  {d.vaultName}:{' '}
+                  {d.event.kind === 'DOOR_FORCED' ? 'door forced' : d.event.kind === 'ACCESS_DENIED' ? 'access refused' : 'door opened'}
+                </div>
+                <div className="muted small">{d.event.by ?? 'Person not identified'}</div>
+                <div className="small">{d.companyName}</div>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+                <span className="mono small">{hhmm(d.event.at)}</span>
                 <Chip tone={d.matched ? 'ok' : d.event.kind === 'ACCESS_DENIED' ? 'warn' : 'crit'}>
                   {d.matched ? 'Matches a movement' : 'No matching record'}
                 </Chip>
-              ),
-            },
-          ]}
-          filters={[
-            {
-              id: 'matched',
-              label: 'Check',
-              value: (d) => (d.matched ? 'yes' : 'no'),
-              options: [
-                { value: 'no', label: 'No matching record' },
-                { value: 'yes', label: 'Matches a movement' },
-              ],
-            },
-            { id: 'vault', label: 'Vault', value: (d) => d.vaultName },
-            { id: 'company', label: 'Company', value: (d) => d.companyName },
-          ]}
-        />
-      </Card>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }
 
-const logState = (l: { dir: string; state: string }) =>
-  l.dir !== 'out' ? 'In' : l.state === 'returned' ? 'Out, back' : l.state === 'out' ? 'Out' : 'Overdue';
-
-/** The custody log: every firearm out and back, newest first, with who holds it and who witnessed. */
 function Log({ data }: { data: ArmsControl }) {
   return (
-    <Card title="Firearms in and out, last 24 hours" sub="All companies, newest first" flush>
-      {/* P107: the custody log as a data table: out or in, overdue, by company; newest first as before. */}
-      <DataTable
-        details
-        label="Firearms in and out, last 24 hours"
-        stateKey="arms.log"
-        rows={data.log.map((l, i) => ({ ...l, key: i, late: l.dir === 'out' && l.state !== 'out' && l.state !== 'returned' }))}
-        rowKey={(l) => String(l.key)}
-        rowTone={(l) => (l.late ? 'crit' : undefined)}
-        searchPlaceholder="Find a tag, person or place"
-        empty={<Empty title="No movements in the last 24 hours." />}
-        columns={[
-          {
-            id: 'at',
-            label: 'Time',
-            value: (l) => l.at,
-            sort: 'date',
-            render: (l) => <span className="op-time">{hhmm(l.at)}</span>,
-            width: '5rem',
-          },
-          {
-            id: 'what',
-            label: 'Movement',
-            value: (l) => `${l.tag} ${l.dir === 'out' ? 'out to' : 'back from'} ${l.person}`,
-            phone: 'title',
-            render: (l) => (
-              <span className="op-title">
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Firearms in and out, last 24 hours</h2>
+        <span className="muted small">All companies, newest first</span>
+      </div>
+      <div className="list">
+        {data.log.length === 0 && <div className="empty">No movements in the last 24 hours.</div>}
+        {data.log.map((l, i) => (
+          <div key={i} className="list-item">
+            <div>
+              <div style={{ fontWeight: 600 }}>
                 <span className="mono">{l.tag}</span> {l.dir === 'out' ? 'out to' : 'back from'} {l.person}
-              </span>
-            ),
-          },
-          { id: 'place', label: 'Place and witness', value: (l) => `${l.place} · witness ${l.witness || 'none'}`, phone: 'sub' },
-          { id: 'company', label: 'Company', value: (l) => l.companyName, hideBelow: 1000 },
-          {
-            id: 'state',
-            label: 'Status',
-            value: (l) => logState(l),
-            translate: true,
-            render: (l) =>
-              l.dir === 'out' ? (
-                <Chip tone={l.state === 'out' || l.state === 'returned' ? 'info' : 'crit'}>{logState(l)}</Chip>
+              </div>
+              <div className="muted small">
+                {l.place} · witness {l.witness || 'none'}
+              </div>
+              <div className="small">{l.companyName}</div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+              <span className="mono small">{hhmm(l.at)}</span>
+              {l.dir === 'out' ? (
+                <Chip tone={l.state === 'out' || l.state === 'returned' ? 'info' : 'crit'}>
+                  {l.state === 'returned' ? 'Out, back' : l.state === 'out' ? 'Out' : 'Overdue'}
+                </Chip>
               ) : (
                 <Chip tone="ok">In</Chip>
-              ),
-          },
-        ]}
-        filters={[
-          {
-            id: 'dir',
-            label: 'Direction',
-            value: (l) => l.dir,
-            options: [
-              { value: 'out', label: 'Out' },
-              { value: 'in', label: 'In' },
-            ],
-          },
-          { id: 'state', label: 'Status', value: (l) => logState(l) },
-          { id: 'company', label: 'Company', value: (l) => l.companyName },
-        ]}
-      />
-    </Card>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 function Jobs({ data }: { data: ArmsControl }) {
   return (
-    <Card title="Armed jobs, today and next 24 hours" sub="Close protection, cash-in-transit, cash deposit machines, cash vaulting" flush>
-      {/* P107: the armed jobs as a data table: by kind, status and company. */}
-      <DataTable
-        details
-        label="Armed jobs"
-        stateKey="arms.jobs"
-        rows={data.jobs}
-        rowKey={(j) => j.job.id}
-        rowTone={(j) => edge(JOB_STATUS[j.job.status].tone)}
-        searchPlaceholder="Find a job, client, crew or firearm"
-        searchText={(j) => `${j.crew.join(' ')} ${j.firearms.join(' ')} ${j.job.vehicle ?? ''}`}
-        empty={<Empty title="No armed jobs." />}
-        columns={[
-          {
-            id: 'job',
-            label: 'Job',
-            value: (j) => `${JOB_LABEL[j.job.kind]} · ${j.job.client}`,
-            phone: 'title',
-            render: ({ job, crew, firearms }) => (
-              <span className="op-main">
-                <span className="op-title">
-                  {JOB_LABEL[job.kind]} · {job.client}
-                </span>
-                <span className="op-meta">
-                  {job.ref} · {job.detail}
-                </span>
-                <span className="op-meta">
-                  Crew {crew.join(', ') || 'not named'} · firearms {firearms.join(', ') || 'none out'}
-                  {job.vehicle ? ` · ${job.vehicle}` : ''}
-                </span>
-              </span>
-            ),
-          },
-          { id: 'start', label: 'Time', value: (j) => j.job.start, sort: 'date', render: (j) => `${hhmm(j.job.start)}–${hhmm(j.job.end)}` },
-          {
-            id: 'company',
-            label: 'Company',
-            value: (j) => j.companyName,
-            hideBelow: 1100,
-            render: (j) => (
-              <span className="op-co">
-                {j.companyName} · {j.job.lastUpdate} ({hhmm(j.job.lastUpdateAt)})
-              </span>
-            ),
-          },
-          {
-            id: 'status',
-            label: 'Status',
-            value: (j) => JOB_STATUS[j.job.status].label,
-            translate: true,
-            render: ({ job, police }) => (
-              <div className="op-side">
-                <Chip tone={JOB_STATUS[job.status].tone}>{JOB_STATUS[job.status].label}</Chip>
-                {/* The police reference is a task to record here; whether it is legally in order is for the directors' view. */}
-                <Chip tone={police.notice ? 'ok' : 'neutral'}>
-                  {police.notice ? `Police notice ${police.notice.ref}` : 'Police notice: to record'}
-                </Chip>
-                {police.needsApproval && (
-                  <Chip tone={police.approval ? 'ok' : 'neutral'}>
-                    {police.approval
-                      ? `Approval to ${police.away.join(', ')} ${police.approval.ref}`
-                      : `Approval to ${police.away.join(', ')}: to record`}
-                  </Chip>
-                )}
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Armed jobs, today and next 24 hours</h2>
+        <span className="muted small">Close protection, cash-in-transit, cash deposit machines, cash vaulting</span>
+      </div>
+      <div className="list">
+        {data.jobs.length === 0 && <div className="empty">No armed jobs.</div>}
+        {data.jobs.map(({ job, companyName, crew, firearms, police }) => (
+          <div key={job.id} className="list-item">
+            <div>
+              <div style={{ fontWeight: 600 }}>
+                {JOB_LABEL[job.kind]} · {job.client}
               </div>
-            ),
-          },
-        ]}
-        filters={[
-          { id: 'kind', label: 'Kind', value: (j) => j.job.kind, optionLabel: (v) => JOB_LABEL[v as keyof typeof JOB_LABEL] ?? v },
-          {
-            id: 'status',
-            label: 'Status',
-            value: (j) => j.job.status,
-            optionLabel: (v) => JOB_STATUS[v as keyof typeof JOB_STATUS]?.label ?? v,
-          },
-          { id: 'company', label: 'Company', value: (j) => j.companyName },
-        ]}
-      />
-    </Card>
+              <div className="muted small">
+                {job.ref} · {hhmm(job.start)}–{hhmm(job.end)} · {job.detail}
+              </div>
+              <div className="muted small">
+                Crew {crew.join(', ') || 'not named'} · firearms {firearms.join(', ') || 'none out'}
+                {job.vehicle ? ` · ${job.vehicle}` : ''}
+              </div>
+              <div className="small">
+                {companyName} · {job.lastUpdate} ({hhmm(job.lastUpdateAt)})
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+              <Chip tone={JOB_STATUS[job.status].tone}>{JOB_STATUS[job.status].label}</Chip>
+              {/* The police reference is a task to record here; whether it is legally in order is for the directors' view. */}
+              <Chip tone={police.notice ? 'ok' : 'neutral'}>
+                {police.notice ? `Police notice ${police.notice.ref}` : 'Police notice: to record'}
+              </Chip>
+              {police.needsApproval && (
+                <Chip tone={police.approval ? 'ok' : 'neutral'}>
+                  {police.approval
+                    ? `Approval to ${police.away.join(', ')} ${police.approval.ref}`
+                    : `Approval to ${police.away.join(', ')}: to record`}
+                </Chip>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 function Renewals({ data }: { data: ArmsControl }) {
   return (
-    <Card title="Renewals and servicing" sub="Firearm licences run to 30 June. Unknown is never counted as fine." flush>
-      {/* P107: renewals and servicing as a data table: sort by days left, by what, company and urgency. */}
-      <DataTable
-        details
-        label="Renewals and servicing"
-        stateKey="arms.renewals"
-        rows={data.renewals.map((r, i) => ({ ...r, key: i }))}
-        rowKey={(r) => String(r.key)}
-        rowTone={(r) => edge(r.tone)}
-        searchPlaceholder="Find an item or company"
-        empty={<Empty title="Nothing due." />}
-        columns={[
-          { id: 'what', label: 'What', value: (r) => r.what, phone: 'title', render: (r) => <span className="op-title">{r.what}</span> },
-          { id: 'item', label: 'Item', value: (r) => r.item, phone: 'sub' },
-          { id: 'company', label: 'Company', value: (r) => r.companyName, hideBelow: 1000 },
-          {
-            id: 'days',
-            label: 'Due',
-            value: (r) => r.daysLeft,
-            sort: 'number',
-            align: 'left',
-            render: (r) => (
-              <Chip tone={r.tone}>
-                {r.due === null
-                  ? 'No record'
-                  : (r.daysLeft ?? 0) < 0
-                    ? `${-(r.daysLeft ?? 0)} days late`
-                    : `${r.daysLeft} days · ${dateLabel(r.due)}`}
-              </Chip>
-            ),
-          },
-        ]}
-        filters={[
-          { id: 'tone', label: 'Urgency', value: (r) => r.tone, optionLabel: (v) => TONE_WORD[v] ?? v },
-          { id: 'what', label: 'What', value: (r) => r.what },
-          { id: 'company', label: 'Company', value: (r) => r.companyName },
-        ]}
-      />
-    </Card>
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Renewals and servicing</h2>
+        <span className="muted small">Firearm licences run to 30 June. Unknown is never counted as fine.</span>
+      </div>
+      <div className="list">
+        {data.renewals.length === 0 && <div className="empty">Nothing due.</div>}
+        {data.renewals.map((r, i) => (
+          <div key={i} className="list-item">
+            <div>
+              <div style={{ fontWeight: 600 }}>{r.what}</div>
+              <div className="muted small">{r.item}</div>
+              <div className="small">{r.companyName}</div>
+            </div>
+            <Chip tone={r.tone}>
+              {r.due === null
+                ? 'No record'
+                : (r.daysLeft ?? 0) < 0
+                  ? `${-(r.daysLeft ?? 0)} days late`
+                  : `${r.daysLeft} days · ${dateLabel(r.due)}`}
+            </Chip>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
-function TenderList({ rows, empty, label }: { rows: ArmsControl['tenders']; empty: string; label: string }) {
+function TenderList({ rows, empty }: { rows: ArmsControl['tenders']; empty: string }) {
   return (
-    <>
-      {/* P107: the tenders as a data table: soonest closing, blocked ones marked. */}
-      <DataTable
-        details
-        label={label}
-        stateKey={`arms.tenders.${label}`}
-        rows={rows}
-        rowKey={(t) => t.tender.id}
-        rowTone={(t) => (t.findings.some((f) => f.level === 'block') ? 'crit' : undefined)}
-        searchPlaceholder="Find a tender, ref or buyer"
-        empty={<Empty title={empty} />}
-        columns={[
-          {
-            id: 'title',
-            label: 'Tender',
-            value: (t) => t.tender.title,
-            phone: 'title',
-            render: (t) => {
-              const blocked = t.findings.filter((f) => f.level === 'block');
-              const supply = t.tender.kind === 'ARMS_SUPPLY';
-              return (
-                <span className="op-main">
-                  <span className="op-title">{t.tender.title}</span>
-                  <span className="op-meta">
-                    {t.tender.ref} · {t.tender.buyer}
-                    {supply ? '' : ` · ${t.tender.guards} guards`}
-                  </span>
-                  {!supply && (
-                    <span className="op-meta">
-                      Company holds {t.firearmsHeld} firearms and {t.permitHolders} guards with a valid firearm permit
-                    </span>
-                  )}
-                  {blocked.length > 0 && <span className="small op-crit">{blocked.map((f) => f.message).join(' ')}</span>}
-                </span>
-              );
-            },
-          },
-          { id: 'company', label: 'Company', value: (t) => t.companyName, phone: 'sub' },
-          { id: 'closes', label: 'Closes', value: (t) => t.tender.closesOn, sort: 'date' },
-          {
-            id: 'left',
-            label: 'Status',
-            value: (t) => (t.tender.status === 'submitted' ? -1 : t.daysLeft),
-            sort: 'number',
-            align: 'left',
-            render: (t) => {
-              const blocked = t.findings.some((f) => f.level === 'block');
-              return (
-                <Chip tone={blocked ? 'crit' : t.tender.status === 'submitted' ? 'ok' : t.daysLeft <= 7 ? 'warn' : 'neutral'}>
-                  {t.tender.status === 'submitted' ? 'Submitted' : `${t.daysLeft} days left`}
-                </Chip>
-              );
-            },
-          },
-        ]}
-        filters={[
-          {
-            id: 'blocked',
-            label: 'Show',
-            value: (t) => (t.findings.some((f) => f.level === 'block') ? 'blocked' : 'clear'),
-            options: [
-              { value: 'blocked', label: 'Blocked' },
-              { value: 'clear', label: 'Not blocked' },
-            ],
-          },
-          { id: 'company', label: 'Company', value: (t) => t.companyName },
-        ]}
-      />
-    </>
+    <div className="list">
+      {rows.length === 0 && <div className="empty">{empty}</div>}
+      {rows.map((t) => {
+        const blocked = t.findings.filter((f) => f.level === 'block');
+        const supply = t.tender.kind === 'ARMS_SUPPLY';
+        return (
+          <div key={t.tender.id} className="list-item">
+            <div>
+              <div style={{ fontWeight: 600 }}>{t.tender.title}</div>
+              <div className="muted small">
+                {t.tender.ref} · {t.tender.buyer}
+                {supply ? '' : ` · ${t.tender.guards} guards`} · closes {dateLabel(t.tender.closesOn)}
+              </div>
+              {!supply && (
+                <div className="muted small">
+                  Company holds {t.firearmsHeld} firearms and {t.permitHolders} guards with a valid firearm permit
+                </div>
+              )}
+              {blocked.length > 0 && (
+                <div className="small" style={{ color: 'var(--crit)' }}>
+                  {blocked.map((f) => f.message).join(' ')}
+                </div>
+              )}
+              <div className="small">{t.companyName}</div>
+            </div>
+            <Chip tone={blocked.length ? 'crit' : t.tender.status === 'submitted' ? 'ok' : t.daysLeft <= 7 ? 'warn' : 'neutral'}>
+              {t.tender.status === 'submitted' ? 'Submitted' : `${t.daysLeft} days left`}
+            </Chip>
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -714,14 +484,22 @@ function Tenders({ data }: { data: ArmsControl }) {
   const supply = data.tenders.filter((t) => t.tender.kind === 'ARMS_SUPPLY');
   const guarding = data.tenders.filter((t) => t.tender.kind !== 'ARMS_SUPPLY');
   return (
-    <div className="op-grid-2">
-      <Card title="Tenders to supply arms-related items" sub="Bid under an arms dealer licence, priced from the supplier catalogue" flush>
-        <TenderList rows={supply} empty="No supply tenders open." label="Tenders to supply arms-related items" />
-      </Card>
-      <Card title="Guarding tenders that need arms" sub="Only armed work is shown. The company bids in its own name." flush>
-        <TenderList rows={guarding} empty="No armed guarding tenders open." label="Guarding tenders that need arms" />
-      </Card>
-    </div>
+    <>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Tenders to supply arms-related items</h2>
+          <span className="muted small">Bid under an arms dealer licence, priced from the supplier catalogue</span>
+        </div>
+        <TenderList rows={supply} empty="No supply tenders open." />
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Guarding tenders that need arms</h2>
+          <span className="muted small">Only armed work is shown. The company bids in its own name.</span>
+        </div>
+        <TenderList rows={guarding} empty="No armed guarding tenders open." />
+      </section>
+    </>
   );
 }
 
@@ -729,19 +507,15 @@ function Suppliers({ data }: { data: ArmsControl }) {
   const d = data.dealer;
   return (
     <>
-      <Card
-        title="Arms dealer licence"
-        actions={
-          <>
-            <Chip tone={d.rows.some((r) => r.licence.status === 'approved') ? 'ok' : 'warn'}>
-              {d.rows.filter((r) => r.licence.status === 'approved').length} of {d.target} companies licensed
-            </Chip>
-            <RecordButton kind="dealerLicence" label="Add dealer licence" />
-          </>
-        }
-      >
-        <div className="op-form">
-          <p className="op-note">
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Arms dealer licence</h2>
+          <Chip tone={d.rows.some((r) => r.licence.status === 'approved') ? 'ok' : 'warn'}>
+            {d.rows.filter((r) => r.licence.status === 'approved').length} of {d.target} companies licensed
+          </Chip>
+        </div>
+        <div className="panel-body">
+          <p className="small" style={{ marginTop: 0 }}>
             {d.target} licensed security companies will hold a licence to buy and sell arms, and keep trade stock in their own vault to save
             on vaulting. Trade stock is registered apart from operational firearms and is never issued to a guard.
           </p>
@@ -750,91 +524,86 @@ function Suppliers({ data }: { data: ArmsControl }) {
               The {d.target} companies are not chosen yet. Trade stock held: {d.tradeStockHeld}.
             </div>
           ) : (
-            <div className="op-box">
+            <div className="list">
               {d.rows.map((r) => (
-                <div key={r.licence.id} className="op-item">
-                  <div className="op-line">
-                    <div className="op-main">
-                      <span className="op-title">{r.companyName}</span>
-                      <span className="op-meta">
-                        {r.licence.reference ?? 'Not applied yet'} · {r.vault ? `vault ${r.vault}` : 'no vault on record yet'} · trade stock{' '}
-                        {r.tradeStock}
-                      </span>
+                <div key={r.licence.id} className="list-item">
+                  <div>
+                    <div style={{ fontWeight: 600 }}>{r.companyName}</div>
+                    <div className="muted small">
+                      {r.licence.reference ?? 'Not applied yet'} · {r.vault ? `vault ${r.vault}` : 'no vault on record yet'} · trade stock{' '}
+                      {r.tradeStock}
                     </div>
-                    <div className="op-chips">
-                      <Chip
-                        tone={
-                          r.licence.status === 'approved'
-                            ? 'ok'
-                            : r.licence.status === 'refused' || r.licence.status === 'expired'
-                              ? 'crit'
-                              : 'warn'
-                        }
-                      >
-                        {r.licence.status}
-                      </Chip>
-                      <RecordButton kind="dealerLicence" id={r.licence.id} />
-                    </div>
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    <Chip
+                      tone={
+                        r.licence.status === 'approved'
+                          ? 'ok'
+                          : r.licence.status === 'refused' || r.licence.status === 'expired'
+                            ? 'crit'
+                            : 'warn'
+                      }
+                    >
+                      {r.licence.status}
+                    </Chip>
+                    <RecordButton kind="dealerLicence" id={r.licence.id} />
                   </div>
                 </div>
               ))}
             </div>
           )}
-          <Help className="op-note">
-            To confirm with counsel and PDRM first: whether an armoury approved for a company&apos;s own firearms may also hold dealer stock
+          <Help className="muted small">
+            To confirm with counsel and PDRM first: whether an armoury approved for a company's own firearms may also hold dealer stock
             (rule {d.rule.id}, {d.rule.label}).
           </Help>
+          <RecordButton kind="dealerLicence" label="Add dealer licence" />
         </div>
-      </Card>
-      <Card
-        title="Suppliers and their items"
-        sub="Specs and prices for every item from suppliers we have engaged"
-        actions={
-          <>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Suppliers and their items</h2>
+          <span className="muted small">Specs and prices for every item from suppliers we have engaged</span>
+          <div className="row" style={{ gap: 6 }}>
             <RecordButton kind="armsSupplier" label="Add supplier" />
             <RecordButton kind="supplierItem" label="Add item and price" />
-            <ImportButton kind="armsSupplier" label="Import suppliers" />
-            <ImportButton kind="supplierItem" label="Import price list" />
-          </>
-        }
-        flush
-      >
-        <ul className="op-list">
+          </div>
+        </div>
+        <div className="list">
           {data.suppliers.map(({ supplier, licence, items }) => (
-            <li key={supplier.id} className="op-item">
-              <div className="op-line">
-                <div className="op-main">
-                  <span className="op-title">{supplier.name}</span>
-                  <span className="op-meta">
+            <div key={supplier.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+                <div>
+                  <div style={{ fontWeight: 600 }}>{supplier.name}</div>
+                  <div className="muted small">
                     {supplier.supplies.join(', ')} · {supplier.contact}
                     {supplier.lastOrderOn ? ` · last order ${dateLabel(supplier.lastOrderOn)}` : ''}
-                  </span>
+                  </div>
+                  <div style={{ marginTop: 4 }}>
+                    <RecordButton kind="armsSupplier" id={supplier.id} label="Edit supplier" />
+                  </div>
                 </div>
-                <div className="op-chips">
-                  <Chip
-                    tone={
-                      licence.status === 'OK'
-                        ? 'ok'
-                        : licence.status === 'OVERDUE'
-                          ? 'crit'
-                          : licence.status === 'UNKNOWN'
-                            ? 'neutral'
-                            : 'warn'
-                    }
-                  >
-                    {licence.status === 'UNKNOWN'
-                      ? 'Licence not on file'
-                      : licence.status === 'OK'
-                        ? 'Licence valid'
-                        : licence.status === 'OVERDUE'
-                          ? 'Licence expired'
-                          : `Licence ${licence.daysLeft} days`}
-                  </Chip>
-                  <RecordButton kind="armsSupplier" id={supplier.id} label="Edit supplier" />
-                </div>
+                <Chip
+                  tone={
+                    licence.status === 'OK'
+                      ? 'ok'
+                      : licence.status === 'OVERDUE'
+                        ? 'crit'
+                        : licence.status === 'UNKNOWN'
+                          ? 'neutral'
+                          : 'warn'
+                  }
+                >
+                  {licence.status === 'UNKNOWN'
+                    ? 'Licence not on file'
+                    : licence.status === 'OK'
+                      ? 'Licence valid'
+                      : licence.status === 'OVERDUE'
+                        ? 'Licence expired'
+                        : `Licence ${licence.daysLeft} days`}
+                </Chip>
               </div>
               {items.length > 0 && (
-                <div className="table-wrap op-box" tabIndex={0}>
+                <div className="table-wrap" tabIndex={0} style={{ marginTop: 8 }}>
                   <table>
                     <thead>
                       <tr>
@@ -842,23 +611,19 @@ function Suppliers({ data }: { data: ArmsControl }) {
                         <th className="num">Price (RM)</th>
                         <th className="hide-sm">Lead time</th>
                         <th>Price valid</th>
-                        <th aria-label="Edit" />
+                        <th />
                       </tr>
                     </thead>
                     <tbody>
                       {items.map(({ item, priceStatus }) => (
                         <tr key={item.id}>
                           <td>
-                            <div className="op-company">
-                              {item.name}
-                              <span>{item.spec}</span>
-                            </div>
+                            <div style={{ fontWeight: 600 }}>{item.name}</div>
+                            <div className="muted small">{item.spec}</div>
                           </td>
                           <td className="num">
-                            <div className="op-company">
-                              {item.unitPrice.toLocaleString('en-MY')}
-                              <span>{item.unit}</span>
-                            </div>
+                            {item.unitPrice.toLocaleString('en-MY')}
+                            <div className="muted small">{item.unit}</div>
                           </td>
                           <td className="hide-sm small">{item.leadTimeDays ? `${item.leadTimeDays} days` : '-'}</td>
                           <td>
@@ -889,10 +654,10 @@ function Suppliers({ data }: { data: ArmsControl }) {
                   </table>
                 </div>
               )}
-            </li>
+            </div>
           ))}
-        </ul>
-      </Card>
+        </div>
+      </section>
     </>
   );
 }
@@ -909,30 +674,30 @@ function Readiness({ data }: { data: ArmsControl }) {
     (a, b) => (a.verdict === 'no_go' ? 0 : a.verdict === 'unknown' ? 1 : 2) - (b.verdict === 'no_go' ? 0 : b.verdict === 'unknown' ? 1 : 2),
   );
   return (
-    <Card
-      title="Armed-duty readiness, now and next 24 hours"
-      sub="Company licence, guard permit, range practice, client agreement, insurance, vault approval"
-      flush
-    >
-      {rows.length === 0 && <Empty title="No armed shifts or armed jobs in the next 24 hours." />}
-      <ul className="op-list">
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Armed-duty readiness, now and next 24 hours</h2>
+        <span className="muted small">Company licence, guard permit, range practice, client agreement, insurance, vault approval</span>
+      </div>
+      <div className="list">
+        {rows.length === 0 && <div className="empty">No armed shifts or armed jobs in the next 24 hours.</div>}
         {rows.map((r) => (
-          <li key={r.duty.id} className="op-item" data-tone={r.verdict === 'no_go' ? 'crit' : undefined}>
-            <div className="op-line">
-              <div className="op-main">
-                <span className="op-title">
+          <div key={r.duty.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+              <div>
+                <div style={{ fontWeight: 600 }}>
                   {r.person} · {r.siteName}
-                </span>
-                <span className="op-meta">
+                </div>
+                <div className="muted small">
                   {hhmm(r.duty.start)}–{hhmm(r.duty.end)}
                   {r.issued ? ` · firearm ${r.issued} issued` : ''}
-                </span>
-                <span className="op-co">{r.companyName}</span>
+                </div>
+                <div className="small">{r.companyName}</div>
               </div>
               <Chip tone={VERDICT[r.verdict].tone}>{VERDICT[r.verdict].label}</Chip>
             </div>
             {r.verdict !== 'go' && (
-              <div className="op-chips">
+              <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
                 {r.checks
                   .filter((c) => c.state !== 'ok')
                   .map((c) => (
@@ -942,10 +707,10 @@ function Readiness({ data }: { data: ArmsControl }) {
                   ))}
               </div>
             )}
-          </li>
+          </div>
         ))}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -953,13 +718,13 @@ function Readiness({ data }: { data: ArmsControl }) {
 function Ammo({ data }: { data: ArmsControl }) {
   return (
     <>
-      <Card
-        title="Ammunition by vault"
-        sub="Ledger against the last count. A difference opens a case; nobody edits the ledger to match."
-        flush
-      >
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Ammunition by vault</h2>
+          <span className="muted small">Ledger against the last count. A difference opens a case; nobody edits the ledger to match.</span>
+        </div>
         <div className="table-wrap" tabIndex={0}>
-          <table className="op-sticky-first">
+          <table>
             <thead>
               <tr>
                 <th>Vault</th>
@@ -974,10 +739,8 @@ function Ammo({ data }: { data: ArmsControl }) {
               {data.ammo.map((a) => (
                 <tr key={a.stock.id}>
                   <td>
-                    <div className="op-company">
-                      {a.vaultName}
-                      <span>{a.stock.countedAt ? `Counted ${hhmm(a.stock.countedAt)}` : 'Never counted'}</span>
-                    </div>
+                    <div style={{ fontWeight: 600 }}>{a.vaultName}</div>
+                    <div className="muted small">{a.stock.countedAt ? `Counted ${hhmm(a.stock.countedAt)}` : 'Never counted'}</div>
                   </td>
                   <td>{a.stock.calibre}</td>
                   <td className="num">{a.stock.ledger}</td>
@@ -1001,28 +764,30 @@ function Ammo({ data }: { data: ArmsControl }) {
             </tbody>
           </table>
         </div>
-      </Card>
-      <Card title="Rounds not returned" sub="Returns with fewer rounds than issued and no case opened" flush>
-        {data.roundsShort.length === 0 && <Empty title="Every return matched the rounds issued." />}
-        <ul className="op-list">
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Rounds not returned</h2>
+          <span className="muted small">Returns with fewer rounds than issued and no case opened</span>
+        </div>
+        <div className="list">
+          {data.roundsShort.length === 0 && <div className="empty">Every return matched the rounds issued.</div>}
           {data.roundsShort.map((r) => (
-            <li key={r.movement.id} className="op-item" data-tone="crit">
-              <div className="op-line">
-                <div className="op-main">
-                  <span className="op-title">
-                    <span className="mono">{r.tag}</span> · {r.person}
-                  </span>
-                  <span className="op-meta">
-                    Issued {r.movement.rounds}, returned {r.movement.roundsReturned} at {hhmm(r.movement.returnedAt!)}
-                  </span>
-                  <span className="op-co">{r.companyName}</span>
+            <div key={r.movement.id} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  <span className="mono">{r.tag}</span> · {r.person}
                 </div>
-                <Chip tone="crit">{r.movement.rounds - (r.movement.roundsReturned ?? 0)} short</Chip>
+                <div className="muted small">
+                  Issued {r.movement.rounds}, returned {r.movement.roundsReturned} at {hhmm(r.movement.returnedAt!)}
+                </div>
+                <div className="small">{r.companyName}</div>
               </div>
-            </li>
+              <Chip tone="crit">{r.movement.rounds - (r.movement.roundsReturned ?? 0)} short</Chip>
+            </div>
           ))}
-        </ul>
-      </Card>
+        </div>
+      </section>
     </>
   );
 }
@@ -1044,66 +809,66 @@ function Requests({ data }: { data: ArmsControl }) {
   const [note, setNote] = useState<Record<string, string>>({});
   const { run, busy, error } = useAction();
   return (
-    <Card
-      title="Arms requests"
-      sub="Ten steps from draft to closed. Arms Control reviews; the company with the A licence authorises."
-      flush
-    >
-      {error && (
-        <div className="op-pad">
-          <ErrorNotice error={error} />
-        </div>
-      )}
-      {data.requests.length === 0 && <Empty title="No open requests." />}
-      <ul className="op-list">
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Arms requests</h2>
+        <span className="muted small">
+          Ten steps from draft to closed. Arms Control reviews; the company with the A licence authorises.
+        </span>
+      </div>
+      <ErrorNotice error={error} />
+      <div className="list">
+        {data.requests.length === 0 && <div className="empty">No open requests.</div>}
         {data.requests.map((r) => {
           const step = data.requestSteps[r.step - 1];
           const mine = data.canReview && r.request.state === 'arms_review';
           return (
-            <li key={r.request.id} className="op-item" data-tone={mine ? 'warn' : undefined}>
-              <div className="op-line">
-                <div className="op-main">
-                  <span className="op-title">{r.request.title}</span>
-                  <span className="op-meta">
+            <div key={r.request.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'nowrap' }}>
+                <div>
+                  <div style={{ fontWeight: 600 }}>{r.request.title}</div>
+                  <div className="muted small">
                     {r.request.ref} · {REQUEST_KIND[r.request.kind]} · raised by {r.request.raisedBy}
                     {r.request.needsLegal ? ' · needs legal check' : ''}
-                  </span>
-                  <span className="op-meta">{r.request.note}</span>
-                  <span className="op-co">{r.companyName}</span>
+                  </div>
+                  <div className="muted small">{r.request.note}</div>
+                  {r.police.moving && (
+                    <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
+                      {r.request.fromState && (
+                        <span className="small">
+                          {r.request.fromState} to {r.request.toState}
+                        </span>
+                      )}
+                      <Chip tone={r.police.notice ? 'ok' : 'neutral'}>
+                        {r.police.notice ? `Police notice ${r.police.notice.ref}` : 'Police notice: to record'}
+                      </Chip>
+                      {r.police.interstate && (
+                        <Chip tone={r.police.approval ? 'ok' : 'neutral'}>
+                          {r.police.approval ? `Police approval ${r.police.approval.ref}` : 'Police approval: to record'}
+                        </Chip>
+                      )}
+                    </div>
+                  )}
+                  <div className="small">{r.companyName}</div>
                 </div>
-                <div className="op-side">
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
                   <Chip tone={mine ? 'warn' : 'info'}>
                     Step {r.step} of {data.requestSteps.length}
                   </Chip>
                   {r.daysLeft !== null && <Chip tone={r.daysLeft <= 2 ? 'crit' : 'warn'}>Due {dateLabel(r.request.dueBy!)}</Chip>}
                 </div>
               </div>
-              {r.police.moving && (
-                <div className="op-chips">
-                  {r.request.fromState && (
-                    <span className="small">
-                      {r.request.fromState} to {r.request.toState}
-                    </span>
-                  )}
-                  <Chip tone={r.police.notice ? 'ok' : 'neutral'}>
-                    {r.police.notice ? `Police notice ${r.police.notice.ref}` : 'Police notice: to record'}
-                  </Chip>
-                  {r.police.interstate && (
-                    <Chip tone={r.police.approval ? 'ok' : 'neutral'}>
-                      {r.police.approval ? `Police approval ${r.police.approval.ref}` : 'Police approval: to record'}
-                    </Chip>
-                  )}
-                </div>
-              )}
-              <div className="op-main">
-                <span className="small">
-                  Now: <strong>{step.label}</strong> · with {step.owner}
-                </span>
-                <div className="op-ladder" aria-hidden>
-                  {data.requestSteps.map((s, i) => (
-                    <span key={s.id} title={s.label} data-on={i < r.step} />
-                  ))}
-                </div>
+              <div className="small">
+                Now: <strong>{step.label}</strong> · with {step.owner}
+              </div>
+              <div style={{ display: 'flex', gap: 2 }} aria-hidden>
+                {data.requestSteps.map((s, i) => (
+                  <span
+                    key={s.id}
+                    title={s.label}
+                    style={{ flex: 1, height: 4, borderRadius: 2, background: i < r.step ? 'var(--accent)' : 'var(--line)' }}
+                  />
+                ))}
               </div>
               {r.request.state === 'draft' && (
                 <Resubmit
@@ -1132,11 +897,11 @@ function Requests({ data }: { data: ArmsControl }) {
                   run={run}
                 />
               )}
-            </li>
+            </div>
           );
         })}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -1200,7 +965,7 @@ export function StepActions(props: {
   const naming = !!dealers && (state === 'submitted' || state === 'arms_review');
   const today = new Date().toISOString().slice(0, 10);
   return (
-    <div className="op-act">
+    <div className="row" style={{ flexWrap: 'wrap' }}>
       <Named label={`Reason or reference for ${label}`}>
         <input
           className="input"
@@ -1208,11 +973,12 @@ export function StepActions(props: {
           placeholder={actions.some((a) => a.police) ? 'Reason, or the PDRM / KDN reference' : 'Reason (needed for a decision)'}
           value={note}
           onChange={(e) => onNote(e.target.value)}
+          style={{ flex: 1, minWidth: 160 }}
         />
       </Named>
       {naming && (
         <Named label={`Licensed dealer for ${label}`}>
-          <Select
+          <select
             className="input"
             aria-label={`Licensed dealer for ${label}`}
             value={dealer}
@@ -1225,7 +991,7 @@ export function StepActions(props: {
                 {d.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       )}
       {actions.map((a) => (
@@ -1275,46 +1041,47 @@ export function Resubmit(props: {
     ...(cost !== (props.estCost == null ? '' : String(props.estCost)) ? { estCost: cost === '' ? null : Number(cost) } : {}),
   };
   return (
-    <div className="op-main">
-      <span className="small op-warn">Sent back for correction.</span>
-      <div className="op-act">
+    <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+      <span className="small">Sent back for correction.</span>
+      <input
+        className="input"
+        type="number"
+        min={1}
+        aria-label={`Quantity for ${label}`}
+        placeholder="Quantity"
+        value={qty}
+        onChange={(e) => setQty(e.target.value)}
+        style={{ width: 100 }}
+      />
+      <Named label={`Cost for ${label}`}>
         <input
-          className="input op-narrow"
+          className="input"
           type="number"
-          min={1}
-          aria-label={`Quantity for ${label}`}
-          placeholder="Quantity"
-          value={qty}
-          onChange={(e) => setQty(e.target.value)}
+          min={0}
+          aria-label={`Cost for ${label}`}
+          placeholder="Cost RM"
+          value={cost}
+          onChange={(e) => setCost(e.target.value)}
+          style={{ width: 110 }}
         />
-        <Named label={`Cost for ${label}`}>
-          <input
-            className="input op-narrow"
-            type="number"
-            min={0}
-            aria-label={`Cost for ${label}`}
-            placeholder="Cost RM"
-            value={cost}
-            onChange={(e) => setCost(e.target.value)}
-          />
-        </Named>
-        <Named label={`What was corrected on ${label}`}>
-          <input
-            className="input"
-            aria-label={`What was corrected on ${label}`}
-            placeholder="What you corrected"
-            value={why}
-            onChange={(e) => setWhy(e.target.value)}
-          />
-        </Named>
-        <button
-          className="btn btn-sm btn-primary"
-          disabled={busy || why.trim().length < 3}
-          onClick={() => run(() => api.armsRequestStep(id, 'resubmit', why, { changes }), `${label} sent again to Arms Control`)}
-        >
-          Correct and resubmit
-        </button>
-      </div>
+      </Named>
+      <Named label={`What was corrected on ${label}`}>
+        <input
+          className="input"
+          aria-label={`What was corrected on ${label}`}
+          placeholder="What you corrected"
+          value={why}
+          onChange={(e) => setWhy(e.target.value)}
+          style={{ flex: 1, minWidth: 160 }}
+        />
+      </Named>
+      <button
+        className="btn btn-sm btn-primary"
+        disabled={busy || why.trim().length < 3}
+        onClick={() => run(() => api.armsRequestStep(id, 'resubmit', why, { changes }), `${label} sent again to Arms Control`)}
+      >
+        Correct and resubmit
+      </button>
     </div>
   );
 }
@@ -1328,32 +1095,32 @@ function LegalFlags() {
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="legal points" />;
   return (
-    <Card
-      title="Legal points for the directors"
-      sub={`${data.totals.open} open. Seen only by the group directors; staff screens show the task without legal notices.`}
-      flush
-    >
-      {data.rows.length === 0 && <Empty title="No open legal points from Special Ops." />}
-      <ul className="op-list">
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Legal points for the directors</h2>
+        <span className="muted small">
+          {data.totals.open} open. Seen only by the group directors; staff screens show the task without legal notices.
+        </span>
+      </div>
+      <div className="list">
+        {data.rows.length === 0 && <div className="empty">No open legal points from Special Ops.</div>}
         {data.rows.map((f) => (
-          <li key={f.id} className="op-item" data-tone="warn">
-            <div className="op-line">
-              <span className="op-title">{f.title}</span>
+          <div key={f.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <div style={{ fontWeight: 600 }}>{f.title}</div>
               <Chip tone="warn">Open, not verified</Chip>
             </div>
-            <div className="op-main">
-              <span className="op-meta">
-                {f.companyName} · since {dateLabel(f.since)} · responsible: {f.responsible}
-                {f.responsibleAssumed ? ' (assumed, to confirm)' : ''}
-              </span>
-              <span className="small">Source: {f.source}</span>
-              <span className="small">Records: {f.records.map((r) => r.label).join('; ')}</span>
-              <span className="small">{f.detail}</span>
+            <div className="muted small">
+              {f.companyName} · since {dateLabel(f.since)} · responsible: {f.responsible}
+              {f.responsibleAssumed ? ' (assumed, to confirm)' : ''}
             </div>
+            <div className="small">Source: {f.source}</div>
+            <div className="small">Records: {f.records.map((r) => r.label).join('; ')}</div>
+            <div className="small">{f.detail}</div>
             {f.history.length > 0 && (
-              <details className="ar-history">
+              <details className="small">
                 <summary>History ({f.history.length})</summary>
-                <ul>
+                <ul style={{ margin: '4px 0 0 18px' }}>
                   {f.history.map((h, i) => (
                     <li key={i}>
                       {h.at.slice(0, 16).replace('T', ' ')} · {h.actor}: {h.summary}
@@ -1362,10 +1129,10 @@ function LegalFlags() {
                 </ul>
               </details>
             )}
-          </li>
+          </div>
         ))}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -1380,50 +1147,53 @@ export function Trading() {
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="arms trading" />;
   return (
-    <Card title="Arms trading and import" actions={<Chip tone={data.on ? 'warn' : 'neutral'}>{data.on ? 'On' : 'Off'}</Chip>}>
-      <div className="op-form">
-        <Help className="op-note">
-          Buying and selling trade stock and importing (Port Klang or KLIA, after the CPO, with KDN papers) are built but stay off until the
-          CEO or the Chief of Staff switches them on. While off, every trading request is refused and the refusal is logged.
-        </Help>
-        {data.by && (
-          <span className="small">
-            Last switched by {data.by}
-            {data.at ? ` on ${dateLabel(data.at.slice(0, 10))}` : ''}: {data.reason}
-          </span>
-        )}
-        <ErrorNotice error={act.error} />
-        {data.canSwitch && (
-          <div className="op-act">
-            <Named label="Reason">
-              <input
-                className="input"
-                aria-label="Reason"
-                placeholder="Reason, for example the dealer licence reference"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </Named>
-            <button
-              className="btn btn-sm btn-primary"
-              disabled={act.busy || reason.trim().length < 5}
-              onClick={() =>
-                act.run(
-                  () =>
-                    api.setArmsTrading(!data.on, reason).then(() => {
-                      setReason('');
-                      reload();
-                    }),
-                  data.on ? 'Arms trading switched off' : 'Arms trading switched on',
-                )
-              }
-            >
-              {data.on ? 'Switch off' : 'Switch on'}
-            </button>
-          </div>
-        )}
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Arms trading and import</h2>
+        <Chip tone={data.on ? 'warn' : 'neutral'}>{data.on ? 'On' : 'Off'}</Chip>
       </div>
-    </Card>
+      <Help className="muted small">
+        Buying and selling trade stock and importing (Port Klang or KLIA, after the CPO, with KDN papers) are built but stay off until the
+        CEO or the Chief of Staff switches them on. While off, every trading request is refused and the refusal is logged.
+      </Help>
+      {data.by && (
+        <div className="small">
+          Last switched by {data.by}
+          {data.at ? ` on ${dateLabel(data.at.slice(0, 10))}` : ''}: {data.reason}
+        </div>
+      )}
+      <ErrorNotice error={act.error} />
+      {data.canSwitch && (
+        <div className="row" style={{ flexWrap: 'wrap', marginTop: 8 }}>
+          <Named label="Reason">
+            <input
+              className="input"
+              aria-label="Reason"
+              placeholder="Reason, for example the dealer licence reference"
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              style={{ flex: 1, minWidth: 200 }}
+            />
+          </Named>
+          <button
+            className="btn btn-sm btn-primary"
+            disabled={act.busy || reason.trim().length < 5}
+            onClick={() =>
+              act.run(
+                () =>
+                  api.setArmsTrading(!data.on, reason).then(() => {
+                    setReason('');
+                    reload();
+                  }),
+                data.on ? 'Arms trading switched off' : 'Arms trading switched on',
+              )
+            }
+          >
+            {data.on ? 'Switch off' : 'Switch on'}
+          </button>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -1444,67 +1214,66 @@ const AGREEMENT_STATE: Record<ArmsControl['agreements'][number]['state'], { labe
 /** Client arms agreements and armed-service insurance for every armed site and armed job (V14 s.212, s.224). */
 function Agreements({ data }: { data: ArmsControl }) {
   return (
-    <Card
-      title="Client arms agreements"
-      sub="Set-up: notify the police once, install the site vault if used, get police approval, then go live. Plus a signed agreement and current insurance."
-      actions={<RecordButton kind="armsAgreement" label="Add arms agreement" />}
-      flush
-    >
-      <ul className="op-list">
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Client arms agreements</h2>
+        <span className="muted small">
+          Set-up: notify the police once, install the site vault if used, get police approval, then go live. Plus a signed agreement and
+          current insurance.
+        </span>
+        <RecordButton kind="armsAgreement" label="Add arms agreement" />
+      </div>
+      <div className="list">
         {data.sitesWithoutAgreement.map((x) => (
-          <li key={x.site.id} className="op-item" data-tone="crit">
-            <div className="op-line">
-              <div className="op-main">
-                <span className="op-title">{x.site.name}</span>
-                <span className="op-meta">{x.site.client} · armed site with no arms agreement on file</span>
-                <span className="op-co">{x.companyName}</span>
-              </div>
-              <div className="op-chips">
-                <Chip tone="crit">No agreement</Chip>
-                <RecordButton kind="armsAgreement" companyId={x.site.companyId} label="Add" />
-              </div>
+          <div key={x.site.id} className="list-item">
+            <div>
+              <div style={{ fontWeight: 600 }}>{x.site.name}</div>
+              <div className="muted small">{x.site.client} · armed site with no arms agreement on file</div>
+              <div className="small">{x.companyName}</div>
             </div>
-          </li>
+            <div className="row" style={{ gap: 6 }}>
+              <Chip tone="crit">No agreement</Chip>
+              <RecordButton kind="armsAgreement" companyId={x.site.companyId} label="Add" />
+            </div>
+          </div>
         ))}
         {data.agreements.map((a) => (
-          <li key={a.agreement.id} className="op-item">
-            <div className="op-line">
-              <div className="op-main">
-                <span className="op-title">
-                  {a.siteName ??
-                    a.agreement.siteName ??
-                    `${a.agreement.client} · ${a.agreement.jobKind ? JOB_LABEL[a.agreement.jobKind] : 'Armed job'}`}
-                </span>
-                <span className="op-meta">
-                  {a.agreement.client} · {a.agreement.armedPosts} armed {a.agreement.siteId ? 'posts' : 'crew'}
-                  {a.agreement.endsOn ? ` · to ${dateLabel(a.agreement.endsOn)}` : ''}
-                </span>
-                <span className="op-meta">
-                  Insurance {a.agreement.insurer ?? 'not recorded'}
-                  {a.agreement.policyRef ? ` · ${a.agreement.policyRef}` : ''}
-                  {a.agreement.insuranceExpiresOn ? ` · to ${dateLabel(a.agreement.insuranceExpiresOn)}` : ''}
-                </span>
-                <span className="op-co">{a.companyName}</span>
+          <div key={a.agreement.id} className="list-item">
+            <div>
+              <div style={{ fontWeight: 600 }}>
+                {a.siteName ??
+                  a.agreement.siteName ??
+                  `${a.agreement.client} · ${a.agreement.jobKind ? JOB_LABEL[a.agreement.jobKind] : 'Armed job'}`}
               </div>
-              <div className="op-side">
-                <Chip tone={AGREEMENT_STATE[a.state].tone}>{AGREEMENT_STATE[a.state].label}</Chip>
-                <Chip tone={SETUP_STEP[a.setupStep].tone}>{SETUP_STEP[a.setupStep].label}</Chip>
-                {a.insurance.status !== 'OK' && (
-                  <Chip tone={a.insurance.status === 'OVERDUE' ? 'crit' : a.insurance.status === 'UNKNOWN' ? 'neutral' : 'warn'}>
-                    {a.insurance.status === 'UNKNOWN'
-                      ? 'Insurance unknown'
-                      : a.insurance.status === 'OVERDUE'
-                        ? 'Insurance expired'
-                        : `Insurance ${a.insurance.daysLeft} days`}
-                  </Chip>
-                )}
-                <RecordButton kind="armsAgreement" id={a.agreement.id} />
+              <div className="muted small">
+                {a.agreement.client} · {a.agreement.armedPosts} armed {a.agreement.siteId ? 'posts' : 'crew'}
+                {a.agreement.endsOn ? ` · to ${dateLabel(a.agreement.endsOn)}` : ''}
               </div>
+              <div className="muted small">
+                Insurance {a.agreement.insurer ?? 'not recorded'}
+                {a.agreement.policyRef ? ` · ${a.agreement.policyRef}` : ''}
+                {a.agreement.insuranceExpiresOn ? ` · to ${dateLabel(a.agreement.insuranceExpiresOn)}` : ''}
+              </div>
+              <div className="small">{a.companyName}</div>
             </div>
-          </li>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
+              <Chip tone={AGREEMENT_STATE[a.state].tone}>{AGREEMENT_STATE[a.state].label}</Chip>
+              <Chip tone={SETUP_STEP[a.setupStep].tone}>{SETUP_STEP[a.setupStep].label}</Chip>
+              <RecordButton kind="armsAgreement" id={a.agreement.id} />
+              {a.insurance.status !== 'OK' && (
+                <Chip tone={a.insurance.status === 'OVERDUE' ? 'crit' : a.insurance.status === 'UNKNOWN' ? 'neutral' : 'warn'}>
+                  {a.insurance.status === 'UNKNOWN'
+                    ? 'Insurance unknown'
+                    : a.insurance.status === 'OVERDUE'
+                      ? 'Insurance expired'
+                      : `Insurance ${a.insurance.daysLeft} days`}
+                </Chip>
+              )}
+            </div>
+          </div>
         ))}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -1513,61 +1282,61 @@ function Police({ data }: { data: ArmsControl }) {
   const p = data.police;
   return (
     <>
-      <div className="op-grid-2">
-        <Card
-          title="Police reports for missing firearms"
-          sub={`Report within ${p.reportDays} days of finding out, at the nearest police station`}
-          flush
-        >
-          {p.reports.length === 0 && <Empty title="No firearm is missing." />}
-          <ul className="op-list">
-            {p.reports.map((r) => (
-              <li key={r.firearm.id} className="op-item" data-tone={r.report ? undefined : 'crit'}>
-                <div className="op-line">
-                  <div className="op-main">
-                    <span className="op-title">
-                      <span className="mono">{r.firearm.tag}</span> · {r.firearm.kind}
-                    </span>
-                    <span className="op-meta">
-                      Missing since {dateLabel(r.missingSince.slice(0, 10))} {hhmm(r.missingSince)}
-                      {r.report ? ` · reported ${r.report.ref} on ${dateLabel(r.report.on)}` : ` · report by ${dateLabel(r.dueBy)}`}
-                    </span>
-                    <span className="op-co">{r.companyName}</span>
-                  </div>
-                  <Chip tone={r.report ? 'ok' : r.daysLeft <= 4 ? 'crit' : 'warn'}>
-                    {r.report ? 'Reported' : r.daysLeft < 0 ? `${-r.daysLeft} days late` : `${r.daysLeft} days left`}
-                  </Chip>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Police reports for missing firearms</h2>
+          <span className="muted small">Report within {p.reportDays} days of finding out, at the nearest police station</span>
+        </div>
+        <div className="list">
+          {p.reports.length === 0 && <div className="empty">No firearm is missing.</div>}
+          {p.reports.map((r) => (
+            <div key={r.firearm.id} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  <span className="mono">{r.firearm.tag}</span> · {r.firearm.kind}
                 </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <Card title="Firearms to deposit with the police" sub="Licence expired or revoked: deposit without delay" flush>
-          {p.deposits.length === 0 && <Empty title="Every firearm has a current licence." />}
-          <ul className="op-list">
-            {p.deposits.map((d) => (
-              <li key={d.firearm.id} className="op-item" data-tone={d.deposited ? undefined : 'crit'}>
-                <div className="op-line">
-                  <div className="op-main">
-                    <span className="op-title">
-                      <span className="mono">{d.firearm.tag}</span> · licence {d.firearm.licenceRef}
-                    </span>
-                    <span className="op-meta">
-                      Expired {dateLabel(d.expiredOn)}
-                      {d.deposited
-                        ? ` · deposited at ${d.deposited.station} on ${dateLabel(d.deposited.on)}`
-                        : ' · still in the company vault'}
-                    </span>
-                    <span className="op-co">{d.companyName}</span>
-                  </div>
-                  <Chip tone={d.deposited ? 'ok' : 'crit'}>{d.deposited ? 'Deposited' : 'Not deposited'}</Chip>
+                <div className="muted small">
+                  Missing since {dateLabel(r.missingSince.slice(0, 10))} {hhmm(r.missingSince)}
+                  {r.report ? ` · reported ${r.report.ref} on ${dateLabel(r.report.on)}` : ` · report by ${dateLabel(r.dueBy)}`}
                 </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-      <Card title="Firearms out at once" sub="No limit on firearms per permit. Shown so Arms Control sees how many are out." flush>
+                <div className="small">{r.companyName}</div>
+              </div>
+              <Chip tone={r.report ? 'ok' : r.daysLeft <= 4 ? 'crit' : 'warn'}>
+                {r.report ? 'Reported' : r.daysLeft < 0 ? `${-r.daysLeft} days late` : `${r.daysLeft} days left`}
+              </Chip>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Firearms to deposit with the police</h2>
+          <span className="muted small">Licence expired or revoked: deposit without delay</span>
+        </div>
+        <div className="list">
+          {p.deposits.length === 0 && <div className="empty">Every firearm has a current licence.</div>}
+          {p.deposits.map((d) => (
+            <div key={d.firearm.id} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  <span className="mono">{d.firearm.tag}</span> · licence {d.firearm.licenceRef}
+                </div>
+                <div className="muted small">
+                  Expired {dateLabel(d.expiredOn)}
+                  {d.deposited ? ` · deposited at ${d.deposited.station} on ${dateLabel(d.deposited.on)}` : ' · still in the company vault'}
+                </div>
+                <div className="small">{d.companyName}</div>
+              </div>
+              <Chip tone={d.deposited ? 'ok' : 'crit'}>{d.deposited ? 'Deposited' : 'Not deposited'}</Chip>
+            </div>
+          ))}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Firearms out at once</h2>
+          <span className="muted small">No limit on firearms per permit. Shown so Arms Control sees how many are out.</span>
+        </div>
         <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
@@ -1588,14 +1357,14 @@ function Police({ data }: { data: ArmsControl }) {
             </tbody>
           </table>
         </div>
-      </Card>
-      <Card
-        title={`Annual firearms return to KDN, ${p.year}`}
-        sub="Number and type every year. Prepared here; the company checks and files it."
-        flush
-      >
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Annual firearms return to KDN, {p.year}</h2>
+          <span className="muted small">Number and type every year. Prepared here; the company checks and files it.</span>
+        </div>
         <div className="table-wrap" tabIndex={0}>
-          <table className="op-sticky-first">
+          <table>
             <thead>
               <tr>
                 <th>Company</th>
@@ -1616,7 +1385,7 @@ function Police({ data }: { data: ArmsControl }) {
                   <td className="num">{r.revolver}</td>
                   <td className="num">{r.pistol}</td>
                   <td className="num hide-sm">{r.trade}</td>
-                  <td className="num hide-sm op-num" data-tone={r.lostOrUnverified ? 'crit' : undefined}>
+                  <td className="num hide-sm" style={r.lostOrUnverified ? { color: 'var(--crit)', fontWeight: 600 } : undefined}>
                     {r.lostOrUnverified}
                   </td>
                   <td className="num hide-sm">{r.permitHolders}</td>
@@ -1626,7 +1395,7 @@ function Police({ data }: { data: ArmsControl }) {
             </tbody>
           </table>
         </div>
-      </Card>
+      </section>
     </>
   );
 }

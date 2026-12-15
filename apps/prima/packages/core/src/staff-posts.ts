@@ -1,4 +1,4 @@
-import { AccessDenied, CENTRAL_EMPLOYER_IDS, accessClosed, isActHead } from './access';
+import { AccessDenied, CENTRAL_EMPLOYER_IDS, accessClosed } from './access';
 import { ACCOUNT_TEMPLATES, leaderAccount } from './accounts-access';
 import type { AccountTemplate } from './accounts-access';
 import { sha256Hex } from './audit';
@@ -12,7 +12,6 @@ import {
   type SetterRule,
 } from './post-setters';
 import { chainOf, onOrgChart, seesWholeChart, setsWholeChart, unitsOfMember, chartHeadsOf } from './org-structure';
-import type { OrgLine } from './org-structure';
 import { RACI } from './raci';
 import { REGIONS } from './regions';
 import { RULES } from './rules';
@@ -44,63 +43,6 @@ import { lineManagerOf } from './work';
  * Each change is kept (prima.post_changes) and audited. On PostgreSQL the app role still may not write accounts: the
  * change goes through prima.set_staff_post (module staff-posts-v1), which checks the same rules again.
  */
-
-/**
- * P189 (Agentic Office, Fitri 11 Dec 2026: "make it the IT, HR, ACTs, CEO and system dev can do add people in each posts";
- * asked whether leader posts too: "Everyone who sets posts"): the leader posts any post setter may fill on Staff posts,
- * each as the account shape Prima's own leaders carry. The CEO stays the CEO's own record; the Sector Head, Deputy FD,
- * credit officer and Branch Manager sit on top of another post (their own steps); officers come from the JA app.
- * Module office-leader-posts-v1 lets prima.set_staff_post do the same on PostgreSQL.
- */
-export const LEADER_TEMPLATES: AccountTemplate[] = [
-  { key: 'chairman', label: 'Chairman', shape: { role: 'pwvsb_officer', leadership: 'chairman' }, where: 'central' },
-  { key: 'vice_chairman', label: 'Vice Chairman', shape: { role: 'pwvsb_officer', leadership: 'vice_chairman' }, where: 'central' },
-  {
-    key: 'coo',
-    label: 'Chief Operating Officer',
-    shape: { role: 'pwvsb_officer', department: 'operations', opsTier: 'coo' },
-    where: 'central',
-  },
-  {
-    key: 'finance_director',
-    label: 'Finance Director',
-    shape: { role: 'pwvsb_officer', leadership: 'finance_director' },
-    where: 'central',
-  },
-  {
-    key: 'cos',
-    label: 'Chief of Staff (HR Director)',
-    shape: { role: 'pwvsb_officer', department: 'chief_of_staff', leadership: 'cos' },
-    where: 'central',
-  },
-  {
-    key: 'deputy_cos',
-    label: 'Deputy Chief of Staff (HR Director)',
-    shape: { role: 'pwvsb_officer', department: 'chief_of_staff', leadership: 'deputy_cos' },
-    where: 'central',
-  },
-  { key: 'act_director', label: 'ACT Director', shape: { role: 'pwvsb_officer', department: 'audit', actRole: 'lead' }, where: 'central' },
-  {
-    key: 'asset_director',
-    label: 'Asset Director',
-    shape: { role: 'pwvsb_officer', department: 'asset', assetRole: 'director' },
-    where: 'central',
-  },
-  {
-    key: 'ogm',
-    label: 'Operations General Manager (government)',
-    shape: { role: 'pwvsb_officer', department: 'operations', opsTier: 'ogm' },
-    where: 'central',
-  },
-  {
-    key: 'ops_director',
-    label: 'Operations Director (private)',
-    shape: { role: 'pwvsb_officer', department: 'operations', opsTier: 'ops_director' },
-    where: 'central',
-  },
-];
-/** Every post Staff posts can fill: the kinds of account (accounts-access.ts) and, P189, the leader posts. */
-export const SETTABLE_TEMPLATES: AccountTemplate[] = [...ACCOUNT_TEMPLATES, ...LEADER_TEMPLATES];
 
 /** The job fields that make up a post. Every one is cleared and set again when a post changes. */
 export const POST_FIELDS = [
@@ -193,7 +135,7 @@ const P = (
   duties,
   approves,
   basis,
-  settable: SETTABLE_TEMPLATES.some((t) => t.key === key),
+  settable: ACCOUNT_TEMPLATES.some((t) => t.key === key),
   dotted: DOTTED[key] ?? [],
 });
 const one = { min: 1, max: 1 };
@@ -871,13 +813,35 @@ export function holdsTemplate(u: User, t: AccountTemplate): boolean {
 
 /** The post a person holds now, or null when their job fields match no post (shown as a gap). */
 export function postOf(u: User): string | null {
-  // P182 (Fitri, 9 Dec 2026): the office's global admins get the CEO's access on their own office account (director, CEO
-  // tier) as an exception; they do not hold the CEO post, which stays the CEO's alone.
-  // P189: unless they hold a post on Staff posts as well (heldPost), shown with their full access unchanged.
-  if (officeFullAccess(u)) return u.heldPost && u.heldPost !== 'ceo' ? u.heldPost : null;
   const s = specialPost(u);
   if (s) return s;
   return ACCOUNT_TEMPLATES.find((t) => holdsTemplate(u, t))?.key ?? null;
+}
+
+/**
+ * The post a person held before their latest post change, when that change made their present post: the post to put
+ * them back to after a wrong change. Null when there is no such change or the old fields match no post Prima sets.
+ */
+export function putBackOf(u: User, changes: PostChange[]) {
+  const last = changes.filter((c) => c.userId === u.id).sort((a, b) => b.at.localeCompare(a.at))[0];
+  if (!last || postOf(u) !== last.post) return null;
+  const f = last.before.fields;
+  const was = { ...u, ...Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS].map((k) => [k, f[k]])) } as User;
+  const t = ACCOUNT_TEMPLATES.find((x) => holdsTemplate(was, x));
+  if (!t || t.key === last.post) return null;
+  const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  return {
+    post: t.key,
+    title: last.before.title,
+    changedAt: last.at,
+    changedBy: last.by,
+    financeTeam: num(f.financeTeam),
+    actTeam: num(f.actTeam),
+    opsSector: typeof f.opsSector === 'string' ? f.opsSector : undefined,
+    regionIds: list(f.regionIds),
+    areaStates: list(f.areaStates),
+  };
 }
 
 /** Whether a person holds a post. Sector head and Deputy FD sit on top of the person's own post (company head, team leader). */
@@ -1009,38 +973,6 @@ const STATES = [...new Set(REGIONS.flatMap((r) => r.states))];
 const tidy = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 const CONTROL = /[\u0000-\u001f\u007f]/;
 
-/** P182: an office owner's, admin's or developer's own account with the CEO's access (director, CEO tier, u-off-). */
-export function officeFullAccess(u: User): boolean {
-  return !!u.id?.startsWith('u-off-') && u.role === 'director' && u.opsTier === 'ceo';
-}
-
-/**
- * P189: the post an office job title names ("Director of Finance" is the Finance Director, "ACT Director" the ACT
- * Director): the same words in any order, small words and brackets left out. Never the CEO's post.
- */
-export function postFromJobTitle(title: string | null | undefined): string | null {
-  const words = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/\([^)]*\)/g, ' ')
-      .split(/[^a-z]+/)
-      .filter((w) => w && !['of', 'the', 'and', 'for'].includes(w))
-      .sort()
-      .join(' ');
-  const want = words(title ?? '');
-  if (!want) return null;
-  const hit = POSTS.find((p) => p.key !== 'ceo' && (words(p.label) === want || words(p.label.replace(/\(.*$/, '')) === want));
-  return hit?.key ?? null;
-}
-
-/** P192: why the credit officer or Branch Manager post cannot go on this account (null when it can). */
-export function addOnRefusal(target: User, today: IsoDate): string | null {
-  if (target.integration || ['guard', 'site_device', 'supervisor'].includes(target.role)) return 'not an office staff account';
-  if (accessClosed(target, today)) return 'their access is closed';
-  if (officeFullAccess(target) || target.opsTier === 'ceo' || target.role === 'director') return 'a director or full-access account';
-  return null;
-}
-
 /** Who names the ACT Director: the CEO (Fauzan, 11 Dec 2026). */
 export function namesActDirector(u: User): boolean {
   return !u.integration && !u.accessClosedFrom && u.opsTier === 'ceo' && (u.role === 'director' || u.role === 'pwvsb_officer');
@@ -1066,17 +998,13 @@ export function actDirectorCandidate(u: User, today: IsoDate): boolean {
 /** Whether this account's post may be set here at all (and why not). */
 export function postSettableReason(target: User, today: IsoDate): string | null {
   if (target.integration || target.role === 'guard' || target.role === 'site_device') return 'not a staff account';
-  if (accessClosed(target, today)) return 'their access is closed';
-  // P189: an office full-access account holds a post too (heldPost); its access stays the office's full access.
-  if (officeFullAccess(target)) return null;
   if (target.opsTier === 'ceo') return "the CEO's own account is not changed from inside Prima";
-  // P189: the leader posts (LEADER_TEMPLATES) are set here now; a director account (the board's own) is not.
-  if (target.role === 'director') return "a director's account is not set here";
+  if (leaderAccount(target)) return "a leader's post is not set here";
+  if (accessClosed(target, today)) return 'their access is closed';
   if (target.role === 'supervisor') return 'officers stay in the JA app';
   if (target.sectorOf?.length) return 'they head a company sector; name another sector head first';
   const s = specialPost(target);
-  if (s && !LEADER_TEMPLATES.some((t) => t.key === s))
-    return `the ${POSTS.find((p) => p.key === s)?.label ?? s} post is set by its own decision`;
+  if (s) return `the ${POSTS.find((p) => p.key === s)?.label ?? s} post is set by its own decision`;
   return null;
 }
 
@@ -1099,27 +1027,8 @@ export function withPost(target: User, t: AccountTemplate, detail: PostDetail, t
 export interface SecondPerson {
   installed(): Promise<boolean>;
   askPost(user: User, target: User, post: string, postLabel: string, input: Record<string, unknown>, reason: string): Promise<{ id: Id }>;
-  askFor(user: User, askId: Id, targetId: Id, post: string): Promise<{ id: Id; input: Record<string, unknown>; createdById?: Id }>;
+  askFor(user: User, askId: Id, targetId: Id, post: string): Promise<{ id: Id; input: Record<string, unknown> }>;
   closeAsk(tx: Store, user: User, r: { id: Id; input: Record<string, unknown> }, status: 'done', note: string): Promise<void>;
-  /** P199: the person's own ask still waiting (to set it now once no approval is needed). */
-  ownAsk?(user: User, askId: Id): Promise<{ id: Id; userId: Id; post: string; reason: string; input: Record<string, unknown> } | null>;
-  /** P191: the post changes still waiting for approval. */
-  waitingPostAsks?(): Promise<
-    {
-      id: Id;
-      userId: Id;
-      userName: string;
-      post: string;
-      postLabel: string;
-      reason: string;
-      createdAt: IsoDateTime;
-      createdBy: string;
-      createdById: Id;
-      input?: Record<string, unknown>;
-    }[]
-  >;
-  /** P191: close a person's waiting asks once their post is set or cleared directly. */
-  supersedeAsks?(tx: Store, user: User, targetId: Id, note: string): Promise<number>;
 }
 
 /**
@@ -1133,14 +1042,6 @@ export interface SecondPerson {
 export function setsStaffPosts(u: User, rule: SetterRule = SETTERS_BEFORE_MODULE): boolean {
   if (u.integration || u.accessClosedFrom) return false;
   return setsWholeChart(u) || hrAdminOnly(u, rule);
-}
-
-/**
- * P189 (Agentic Office, Fitri 11 Dec 2026: "for IT can add but need approval from act director thats the flow"): a post
- * change by the IT team waits for the ACT Director (or the CoS, DCoS or CEO) to approve it; IT does not take people out.
- */
-export function itAsksForPosts(u: User, rule: SetterRule = SETTERS_BEFORE_MODULE): boolean {
-  return hrAdminOnly(u, rule) && u.department === 'it' && !isActHead(u);
 }
 
 /** A delegated setter (HR Administrator, IT team or a named person the ACT Director switched on), not a leader. */
@@ -1400,8 +1301,7 @@ export class StaffPostsService {
     const companyName = new Map(companies.map((c) => [c.id, c.name]));
     const licensed = companies.filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id));
     const noteOf = new Map(notes.map((x) => [x.id, x]));
-    const label = (key: string) =>
-      key === 'none' ? 'No post' : (POSTS.find((p) => p.key === key)?.label ?? customs.find((c) => c.id === key)?.label ?? key);
+    const label = (key: string) => POSTS.find((p) => p.key === key)?.label ?? customs.find((c) => c.id === key)?.label ?? key;
     const postLabelOf = (u: User) => customOf(u)?.label ?? label(postOf(u) ?? '');
     const person = (u: User) => {
       const m = managerOf.get(u.id);
@@ -1420,6 +1320,16 @@ export class StaffPostsService {
           .map((x) => ({ id: x.id, name: x.name, title: x.title, post: postLabelOf(x) })),
         underCount: under(u.id).length,
         canSet: canSetPost && u.id !== me.id && postSettableReason(u, today) === null,
+        // Why a setter cannot take this person out here (Fauzan, 15 Dec 2026: "Why i cos cannot take out some one from
+        // post. As it put wrongfully"), so the screen says so instead of showing nothing.
+        notSetWhy: !canSetPost
+          ? null
+          : u.id === me.id
+            ? 'nobody sets their own post; another of the CoS, DCoS or CEO does'
+            : postSettableReason(u, today),
+        // The post they held before the latest change into this one, to put a wrong change back. Office posts ask for
+        // the company again (it is not kept with the change).
+        putBack: canSetPost ? putBackOf(u, changes) : null,
       };
     };
     // A person in an added post is listed under that post, not again under its base post.
@@ -1559,62 +1469,11 @@ export class StaffPostsService {
       }
     const myPost = postOf(me);
     const t = (k: AccountTemplate) => ({ key: k.key, label: k.label, where: k.where, needs: k.needs ?? [] });
-    // P191 (Fitri, 13 Dec 2026): the post changes waiting for approval, on Staff posts itself; who approves them (the
-    // IT team's: the Chief of Staff, the Deputy or the ACT Director; a money post's: the CoS, DCoS or CEO).
-    const approvesAll = setsWholeChart(me) || tunesPostSetters(me);
-    const byId = new Map(all.map((u) => [u.id, u]));
-    const waiting =
-      canSetPost && this.second?.waitingPostAsks && (await this.second.installed())
-        ? await this.second.waitingPostAsks().catch(() => [])
-        : [];
-    const askCompanies = waiting.length
-      ? new Set((await companyList(this.store)).filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id)).map((c) => c.id))
-      : new Set<Id>();
-    const asks = waiting
-      .filter((a) => approvesAll || a.createdById === me.id)
-      .map((a) => {
-        const target = byId.get(a.userId);
-        // P199c: an ask for an account closed since (e.g. merged into the person's other account on 13 Dec) cannot be set.
-        const closed = !target || accessClosed(target, today);
-        const itAsk = byId.get(a.createdById)?.department === 'it';
-        const mine = a.createdById === me.id;
-        return {
-          id: a.id,
-          userId: a.userId,
-          // P198: today's names (the ask keeps the name as it was when asked; names were tidied on 14 Dec 2026).
-          userName: target?.name ?? a.userName,
-          post: a.post,
-          postLabel: a.postLabel,
-          reason: a.reason,
-          createdBy: byId.get(a.createdById)?.name ?? a.createdBy,
-          createdAt: a.createdAt,
-          mine,
-          itAsk,
-          canApprove: !closed && !mine && (setsWholeChart(me) || (itAsk && tunesPostSetters(me))),
-          closed,
-          /** P199: your own ask that no longer needs approval: set it now. */
-          canSetNow: !closed && mine && !(MONEY_POSTS.includes(a.post) && rule.moneyNeedsSecond) && !itAsksForPosts(me, rule),
-          /** P199: someone changed this person's post after the ask; check before setting it. */
-          changedSince: changes.some((c) => c.userId === a.userId && Date.parse(c.at) > Date.parse(a.createdAt)),
-          /** P198: the change is already in place (approving it just closes it). */
-          already: !!target && this.holdsAlready(target, a.input ?? {}, askCompanies),
-        };
-      });
-    const holds = (u: User, k: string) => u.leadership === k || u.heldPost === k;
-    const approvers = all
-      .filter((u) => !u.integration && !accessClosed(u, today) && (holds(u, 'cos') || holds(u, 'deputy_cos') || tunesPostSetters(u)))
-      .sort((a, b) => Number(holds(b, 'cos')) - Number(holds(a, 'cos')) || a.name.localeCompare(b.name))
-      .map((u) => ({ id: u.id, name: u.name, post: postLabelOf(u) }));
     return {
       installed,
       whole,
       canSet,
       canSetPost,
-      asks,
-      /** Who approves the IT team's post changes, the Chief of Staff first (the reminder email goes to them). */
-      approvers,
-      /** P191: the IT team's own view: their changes wait for approval and they see their own line of the chart. */
-      itView: canSetPost && itAsksForPosts(me, rule),
       /** Posts the HR Administrator asks for and one of the CoS, DCoS or CEO confirms. */
       secondPosts: canSetPost && rule.moneyNeedsSecond ? MONEY_POSTS : [],
       /** Who sets posts besides the CoS, DCoS or CEO; the ACT Director changes it (module post-setters-v1). */
@@ -1691,7 +1550,7 @@ export class StaffPostsService {
             ]
           : [],
       },
-      templates: canSetPost ? SETTABLE_TEMPLATES.map(t) : [],
+      templates: canSetPost ? ACCOUNT_TEMPLATES.map(t) : [],
       companies: canSetPost ? licensed.map((c) => ({ id: c.id, name: c.name })).sort((a, b) => a.name.localeCompare(b.name)) : [],
       regions: canSetPost ? REGIONS.map((r) => ({ id: r.id, name: r.name })) : [],
       runBy: (() => {
@@ -1717,8 +1576,6 @@ export class StaffPostsService {
         };
       })(),
       sectors: this.sectorView(sectors, users, licensed, companyName, whole || canSet, me, today),
-      // P192: what the four add-on posts' pickers need (the CEO, the CoS or the Deputy only).
-      addOns: canSet ? await this.addOnView(users, companyName, today) : null,
       checks: whole ? await this.checks(users, managerOf) : [],
       raci: RACI.map((r) => {
         const who = (keys: string[]) =>
@@ -1757,23 +1614,6 @@ export class StaffPostsService {
             }))
         : [],
     };
-  }
-
-  /** P198: does the person already hold what this ask sets (same post fields, title and companies)? */
-  private holdsAlready(target: User, input: Record<string, unknown>, companyIds: Set<Id>): boolean {
-    const t = SETTABLE_TEMPLATES.find((x) => x.key === input.post);
-    if (!t) return false;
-    try {
-      const detail = this.detailOf(t, input, companyIds);
-      const title = tidy(input.title) || t.label;
-      const after = officeFullAccess(target) ? ({ ...target, heldPost: t.key, title } as User) : withPost(target, t, detail, title);
-      const rec = (u: User) => u as unknown as Record<string, unknown>;
-      return [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds', 'heldPost'].every(
-        (f) => JSON.stringify(rec(after)[f] ?? null) === JSON.stringify(rec(target)[f] ?? null),
-      );
-    } catch {
-      return false;
-    }
   }
 
   private detailOf(t: AccountTemplate, input: Record<string, unknown>, companyIds: Set<Id>): PostDetail {
@@ -1816,70 +1656,20 @@ export class StaffPostsService {
   async setPost(user: User, input: Record<string, unknown>) {
     if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
     // While the ACT Director keeps the money-post approval off (Fauzan, 9 Dec 2026), money posts are set at once too.
-    // P189: the IT team's every post change waits for the ACT Director; an approval (askId) always goes through the ask.
-    const rule0 = await postSetters(this.store);
-    // P199 (Fitri, 14 Dec 2026: "chief of staff pn zuhana dont need any approval, straight away can add ... refer the
-    // original prima logic"): upstream sets a post at once unless the ACT Director's money-post approval is on (off since
-    // 9 Dec). Asks made before that switch still wait; the person who asked sets their own ask now, as a direct change.
-    const needsNow = (post: string) => (MONEY_POSTS.includes(post) && rule0.moneyNeedsSecond) || itAsksForPosts(user, rule0);
-    if (input.askId && this.second?.ownAsk && (await this.second.installed())) {
-      const own = await this.second.ownAsk(user, String(input.askId).slice(0, 160));
-      // While it still needs approval, the usual refusal follows (askFor: another person confirms it).
-      if (own && !needsNow(own.post)) {
-        const direct = { ...own.input, userId: own.userId, post: own.post, reason: tidy(input.reason) || own.reason };
-        const close = (note: string) => this.store.transaction((tx) => this.second!.closeAsk(tx, user, own, 'done', note));
-        try {
-          const done = await this.setPostNow(user, direct, false, null);
-          await close('Set by the person who asked; no approval is needed now.');
-          await this.supersede(user, own.userId, `Post set directly by ${user.name}.`);
-          return done;
-        } catch (e) {
-          if (!(e as { alreadyHolds?: boolean }).alreadyHolds) throw e;
-          await close('Already in this post.');
-          return { id: own.id, post: own.post, already: true as const, askId: own.id, title: '', endedGrants: 0, headOf: [] as string[] };
-        }
-      }
-    }
     const gated =
       !!this.second &&
-      ((MONEY_POSTS.includes(String(input.post ?? '')) && rule0.moneyNeedsSecond) || itAsksForPosts(user, rule0) || !!input.askId) &&
+      MONEY_POSTS.includes(String(input.post ?? '')) &&
+      (await postSetters(this.store)).moneyNeedsSecond &&
       (await this.second.installed());
     let ask: { id: Id; input: Record<string, unknown> } | null = null;
     if (gated && input.askId) {
       // The second person confirms what was asked, not a different post or detail.
-      const asked = await this.second!.askFor(
-        user,
-        String(input.askId).slice(0, 160),
-        String(input.userId ?? ''),
-        String(input.post ?? ''),
-      );
-      const asker = asked.createdById ? await this.store.get('users', asked.createdById) : undefined;
-      if (asker && asker.department === 'it' && !(isActHead(user) || tunesPostSetters(user) || setsWholeChart(user)))
-        throw new AccessDenied('hr.monitor', "(the ACT Director approves the IT team's post changes)");
-      ask = asked;
+      ask = await this.second!.askFor(user, String(input.askId).slice(0, 160), String(input.userId ?? ''), String(input.post ?? ''));
       input = { ...ask.input, askId: ask.id, reason: input.reason };
     }
     try {
-      const done = await this.setPostNow(user, input, gated, ask);
-      // P191: a direct change closes the person's older asks still waiting (an approved ask is closed already).
-      if (!ask) await this.supersede(user, String(input.userId ?? ''), `Post set directly by ${user.name}.`);
-      return done;
+      return await this.setPostNow(user, input, gated, ask);
     } catch (e) {
-      // P198 (Fitri, 14 Dec 2026: "when i click approve nothing happens"): an old ask whose change is already in place
-      // (the person already holds that post) is closed as done on approval instead of refusing it.
-      if (ask && (e as { alreadyHolds?: boolean }).alreadyHolds) {
-        const done = ask;
-        await this.store.transaction((tx) => this.second!.closeAsk(tx, user, done, 'done', 'Already in this post when approved.'));
-        return {
-          id: done.id,
-          post: String(input.post ?? ''),
-          already: true as const,
-          askId: done.id,
-          title: '',
-          endedGrants: 0,
-          headOf: [] as string[],
-        };
-      }
       if (!(e instanceof NeedsSecond)) throw e;
       const r = await this.second!.askPost(user, e.target, e.post, e.label, input, tidy(input.reason));
       return { id: r.id, post: e.post, pending: true as const, askId: r.id, title: e.label, endedGrants: 0, headOf: [] as string[] };
@@ -2035,30 +1825,20 @@ export class StaffPostsService {
       if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post; another of the CoS, DCoS or CEO does)');
       const why = postSettableReason(target, today);
       if (why) throw new BadRequest(`${target.name}'s post is not set here: ${why}.`);
-      const t = SETTABLE_TEMPLATES.find((x) => x.key === input.post);
+      const t = ACCOUNT_TEMPLATES.find((x) => x.key === input.post);
       if (!t) throw new BadRequest('Choose the post.');
       const companies = await companyList(tx);
       const detail = this.detailOf(t, input, new Set(companies.filter((c) => !CENTRAL_EMPLOYER_IDS.includes(c.id)).map((c) => c.id)));
       const title = tidy(input.title) || t.label;
       if (title.length < 2 || title.length > 160 || CONTROL.test(String(input.title ?? '')))
         throw new BadRequest('The job title must be 2 to 160 characters.');
-      const full = officeFullAccess(target);
-      // P189: an office full-access account only takes the post's name (heldPost); its access stays the same.
-      const after = full ? ({ ...target, heldPost: t.key, title } as User) : withPost(target, t, detail, title);
+      const after = withPost(target, t, detail, title);
       const rec = (u: User) => u as unknown as Record<string, unknown>;
-      const same = [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds', 'heldPost'].every(
+      const same = [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].every(
         (f) => JSON.stringify(rec(after)[f] ?? null) === JSON.stringify(rec(target)[f] ?? null),
       );
-      if (same) {
-        // P198: marked, so an approval of an ask already in place just closes it (see setPost).
-        throw Object.assign(new BadRequest(`${target.name} already holds this post.`), { alreadyHolds: true });
-      }
-      if (
-        hrAdminOnly(me, rule) &&
-        rule.moneyNeedsSecond &&
-        MONEY_POSTS.includes(t.key) &&
-        !(ask && (isActHead(me) || tunesPostSetters(me)))
-      ) {
+      if (same) throw new BadRequest(`${target.name} already holds this post.`);
+      if (hrAdminOnly(me, rule) && rule.moneyNeedsSecond && MONEY_POSTS.includes(t.key)) {
         // The HR Administrator asks; one of the CoS, DCoS or CEO confirms (never the HR Administrator).
         if (ask || !gated)
           throw new AccessDenied(
@@ -2069,30 +1849,17 @@ export class StaffPostsService {
       if (gated && !ask) throw new NeedsSecond(target, t.key, t.label);
       const at = this.clock();
       const id = `post-${sha256Hex(`${target.id}|${t.key}|${at}|${me.id}`).slice(0, 16)}`;
-      // P195 (audit against upstream bd6b6618): one ACT Director, as set_act_director keeps it. Filling the post here ends
-      // any other holder's ACT Director role (on PostgreSQL the trigger of module office-act-one-holder-v1 does it).
-      const endedAct =
-        t.key === 'act_director'
-          ? (await tx.list('users', {})).filter((u) => u.id !== target.id && (u.actRole === 'lead' || u.heldPost === 'act_director'))
-          : [];
       let change: PostChange;
       if (tx.setStaffPost) {
         change = await tx.setStaffPost({ id, userId: target.id, post: t.key, detail, title, reason });
       } else {
-        for (const u of endedAct)
-          await tx.update('users', u.id, {
-            ...(u.actRole === 'lead' ? { actRole: undefined } : {}),
-            ...(u.heldPost === 'act_director' ? { heldPost: undefined } : {}),
-          } as Partial<User>);
         const before = Object.fromEntries(
           [...POST_FIELDS, ...POST_DETAIL_FIELDS].filter((f) => rec(target)[f] !== undefined).map((f) => [f, rec(target)[f]]),
         );
-        const patch = full
-          ? { heldPost: t.key, title }
-          : Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].map((f) => [f, rec(after)[f]]));
+        const patch = Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].map((f) => [f, rec(after)[f]]));
         await tx.update('users', target.id, patch as Partial<User>);
         const endedGrants: Id[] = [];
-        if (t.where === 'office' && !full) {
+        if (t.where === 'office') {
           for (const g of await tx.list('grants', {}))
             if (g.userId === target.id && g.validTo >= today) {
               const end = dateOf(new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString());
@@ -2124,7 +1891,7 @@ export class StaffPostsService {
         entity: 'hr.monitor',
         entityId: id,
         summary:
-          `${target.name}: post ${postLabelOfFields(change.before.fields)} -> ${t.label} (${title})${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}${ask ? ' (second person confirmed the ask)' : ''}${endedAct.length ? ` (ACT Director ended for ${endedAct.map((u) => u.name).join(', ')})` : ''}. Reason: ${reason}`.slice(
+          `${target.name}: post ${postLabelOfFields(change.before.fields)} -> ${t.label} (${title})${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}${ask ? ' (second person confirmed the ask)' : ''}. Reason: ${reason}`.slice(
             0,
             900,
           ),
@@ -2132,133 +1899,6 @@ export class StaffPostsService {
       if (ask) await this.second!.closeAsk(tx, me, ask, 'done', reason);
       return { id, post: t.key, title, endedGrants: change.endedGrants.length, headOf: chartHeadsOf(target) };
     });
-  }
-
-  /**
-   * P178 (Agentic Office, Fitri 7 Dec 2026: "clear all staff posts, do from scratch"): the CoS, DCoS or CEO takes a staff
-   * member out of their post, straight away, with a reason. Every job field is cleared; the account is plain central
-   * staff (their own record, clock, leave and claims). Same accounts as setPost; kept in the post history as "none".
-   * On PostgreSQL prima.clear_staff_post (module office-staff-posts-clear-v1) checks the same rules again.
-   */
-  async clearPost(user: User, input: Record<string, unknown>) {
-    if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
-    const reason = tidy(input.reason);
-    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
-      throw new BadRequest('Give the reason (3 to 300 characters).');
-    const out = await this.store.transaction(async (tx) => {
-      await tx.lock?.('postChanges', 'posts');
-      const today = this.today();
-      const me = await tx.get('users', user.id);
-      // P188: the staff who set posts (HR, IT, the ACT Director) also take people out, while no money post waits for a
-      // second person (module office-post-setters-act-v1 checks the same on PostgreSQL).
-      const rule = await postSetters(tx);
-      if (
-        !me ||
-        !(setsWholeChart(me) || (hrAdminOnly(me, rule) && !rule.moneyNeedsSecond && !itAsksForPosts(me, rule))) ||
-        accessClosed(me, today)
-      )
-        throw new AccessDenied(
-          'hr.monitor',
-          '(the Chief of Staff, the Deputy Chief of Staff, the CEO or staff the ACT Director switched on take people out of posts)',
-        );
-      const target = await tx.get('users', String(input.userId ?? ''));
-      if (!target) throw new NotFound('Staff member');
-      if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post; another of the CoS, DCoS or CEO does)');
-      const why = postSettableReason(target, today);
-      if (why) throw new BadRequest(`${target.name}'s post is not set here: ${why}.`);
-      const was = postOf(target);
-      const rec = (u: User) => u as unknown as Record<string, unknown>;
-      const office = target.role === 'company_manager' || target.role === 'admin_exec';
-      const at = this.clock();
-      const id = `post-${sha256Hex(`${target.id}|none|${at}|${me.id}`).slice(0, 16)}`;
-      let change: PostChange;
-      if (officeFullAccess(target) && !target.heldPost) throw new BadRequest(`${target.name} holds no post.`);
-      if (tx.clearStaffPost) {
-        change = await tx.clearStaffPost({ id, userId: target.id, reason });
-      } else if (officeFullAccess(target)) {
-        // P189: their post's name comes off; their full access stays.
-        await tx.update('users', target.id, { heldPost: undefined } as Partial<User>);
-        change = {
-          id,
-          userId: target.id,
-          name: target.name,
-          before: { fields: { heldPost: target.heldPost }, title: target.title },
-          post: 'none',
-          title: target.title,
-          detail: {},
-          reason,
-          by: me.name,
-          byId: me.id,
-          at,
-          endedGrants: [],
-        };
-        await tx.insert('postChanges', change);
-      } else {
-        const before = Object.fromEntries(
-          [...POST_FIELDS, ...POST_DETAIL_FIELDS].filter((f) => rec(target)[f] !== undefined).map((f) => [f, rec(target)[f]]),
-        );
-        const out = { ...target } as Record<string, unknown>;
-        for (const f of [...POST_FIELDS, ...POST_DETAIL_FIELDS]) delete out[f];
-        Object.assign(out, { role: 'pwvsb_officer', title: 'Staff' }, office ? { companyIds: [] } : {});
-        if (
-          [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].every(
-            (f) => JSON.stringify(out[f] ?? null) === JSON.stringify(rec(target)[f] ?? null),
-          )
-        )
-          throw new BadRequest(`${target.name} holds no post.`);
-        const patch = Object.fromEntries([...POST_FIELDS, ...POST_DETAIL_FIELDS, 'title', 'companyIds'].map((f) => [f, out[f]]));
-        await tx.update('users', target.id, patch as Partial<User>);
-        const endedGrants: Id[] = [];
-        if (office)
-          for (const g of await tx.list('grants', {}))
-            if (g.userId === target.id && g.validTo >= today) {
-              const end = dateOf(new Date(Date.parse(`${today}T00:00:00Z`) - 86_400_000).toISOString());
-              await tx.update('grants', g.id, { validTo: end < g.validFrom ? g.validFrom : end });
-              endedGrants.push(g.id);
-            }
-        change = {
-          id,
-          userId: target.id,
-          name: target.name,
-          before: { fields: before, title: target.title },
-          post: 'none',
-          title: 'Staff',
-          detail: {},
-          reason,
-          by: me.name,
-          byId: me.id,
-          at,
-          endedGrants,
-        };
-        await tx.insert('postChanges', change);
-      }
-      await tx.audit({
-        at,
-        actor: me.name,
-        companyId: null,
-        action: 'org.post_set',
-        entity: 'hr.monitor',
-        entityId: id,
-        summary:
-          `${target.name}: post ${postLabelOfFields(change.before.fields)} -> no post${change.endedGrants.length ? `, ${change.endedGrants.length} company access line(s) ended` : ''}. Reason: ${reason}`.slice(
-            0,
-            900,
-          ),
-      });
-      return { id, post: 'none', was, endedGrants: change.endedGrants.length };
-    });
-    // P191: nothing waits any more for someone just taken out of their post.
-    await this.supersede(user, String(input.userId ?? ''), `Taken out of their post by ${user.name}.`);
-    return out;
-  }
-
-  /** P191: close the person's waiting asks after a direct change; never fails the change itself (already made). */
-  private async supersede(user: User, targetId: Id, note: string): Promise<void> {
-    try {
-      if (this.second?.supersedeAsks && (await this.second.installed())) await this.second.supersedeAsks(this.store, user, targetId, note);
-    } catch {
-      /* the ask stays open; Integrity checks still lists it */
-    }
   }
 
   /** The sectors as the map shows them: companies, head, and the licensed companies in no sector. */
@@ -2305,56 +1945,6 @@ export class StaffPostsService {
             .filter((u) => u.role === 'company_manager' && !u.integration)
             .map((u) => ({ id: u.id, name: u.name, title: u.title, companyId: u.companyIds[0] ?? null }))
         : [],
-    };
-  }
-
-  /** P192: Finance's head and deputy (org chart), the Finance team leaders, and the branches with their managers. */
-  private async addOnView(users: User[], companyName: Map<Id, string>, today: IsoDate) {
-    const line = (await this.store.list('orgLines', {}).catch(() => [] as OrgLine[])).find(
-      (l) => l.id === 'head-d_finance' && (!l.until || l.until >= today),
-    );
-    const open = users.filter((u) => !accessClosed(u, today) && !u.integration);
-    const name = (id: Id | null | undefined) => (id ? (users.find((u) => u.id === id)?.name ?? null) : null);
-    const headId = line ? (line.headId ?? null) : (open.find((u) => u.headOf?.includes('d_finance'))?.id ?? null);
-    const deputyId = line ? (line.deputyId ?? null) : (open.find((u) => u.deputyOf?.includes('d_finance'))?.id ?? null);
-    const branches = await this.store.list('branches', {}).catch(() => []);
-    return {
-      finance: {
-        headId,
-        headName: name(headId),
-        deputyId,
-        deputyName: name(deputyId),
-        leaders: open
-          .filter((u) => u.role === 'pwvsb_officer' && u.financeRole === 'leader')
-          .map((u) => ({ id: u.id, name: u.name, team: u.financeTeam ?? null }))
-          .sort((a, b) => a.name.localeCompare(b.name)),
-      },
-      branches: branches
-        .filter((b) => b.status !== 'closed')
-        .map((b) => {
-          const m = open.find((u) => u.branchId === b.id);
-          return {
-            id: b.id,
-            name: b.name,
-            companyId: b.companyId,
-            company: companyName.get(b.companyId) ?? b.companyId,
-            managerId: m?.id ?? null,
-            managerName: m?.name ?? null,
-          };
-        })
-        .sort((a, b) => `${a.company} ${a.name}`.localeCompare(`${b.company} ${b.name}`)),
-      // Who may take either post: office staff with no director or full access (addOnRefusal).
-      people: open
-        .filter((u) => addOnRefusal(u, today) === null)
-        .map((u) => ({
-          id: u.id,
-          name: u.name,
-          title: u.title,
-          companyIds: u.companyIds,
-          creditOfficer: !!u.creditOfficer,
-          branchId: u.branchId ?? null,
-        }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
     };
   }
 
@@ -2478,103 +2068,6 @@ export class StaffPostsService {
         summary: `Sector ${name}: ${companyIds.length} company(ies), head ${headId ?? 'not named'}. Reason: ${reason}`.slice(0, 900),
       });
       return row;
-    });
-  }
-
-  /**
-   * P192 (Agentic Office, Fitri 13 Dec 2026: "why I cant people in some posts?", then "yes proceed"): the credit officer
-   * and a Branch Manager are put in, and taken off, on Staff posts. Both sit on the person's own account as one field
-   * (creditOfficer, branchId) on top of their post, so this changes that field only, never the post's other job fields.
-   * The CEO, the Chief of Staff or the Deputy (and the office's full-access accounts) set them, with a reason. A Branch
-   * Manager runs one branch of a company they work for, one manager to a branch. On PostgreSQL the app role may not write
-   * accounts: prima.set_staff_addon (module office-addon-posts-v1) checks the same rules again and writes it.
-   */
-  async setAddOn(user: User, input: Record<string, unknown>) {
-    if (!(await this.installed())) throw new BadRequest(STAFF_POSTS_MISSING);
-    const post = String(input.post ?? '');
-    if (post !== 'credit_officer' && post !== 'branch_manager') throw new BadRequest('Choose the credit officer or Branch Manager post.');
-    const on = input.on === true;
-    const reason = tidy(input.reason);
-    if (reason.length < 3 || reason.length > 300 || CONTROL.test(String(input.reason ?? '')))
-      throw new BadRequest('Give the reason (3 to 300 characters).');
-    return this.store.transaction(async (tx) => {
-      await tx.lock?.('postChanges', 'posts');
-      const today = this.today();
-      const me = await tx.get('users', user.id);
-      if (!me || !setsWholeChart(me) || accessClosed(me, today))
-        throw new AccessDenied(
-          'hr.monitor',
-          '(the CEO, the Chief of Staff or the Deputy Chief of Staff sets the credit officer and Branch Managers)',
-        );
-      const target = await tx.get('users', String(input.userId ?? ''));
-      if (!target) throw new NotFound('Staff member');
-      if (target.id === me.id) throw new AccessDenied('hr.monitor', '(nobody sets their own post)');
-      const why = addOnRefusal(target, today);
-      if (why) throw new BadRequest(`${target.name} cannot be given this post: ${why}.`);
-      let branchId: Id | null = null;
-      if (post === 'credit_officer') {
-        if (on && target.creditOfficer) throw new BadRequest(`${target.name} is already the credit officer.`);
-        if (!on && !target.creditOfficer) throw new BadRequest(`${target.name} is not a credit officer.`);
-        if (on && target.branchId) throw new BadRequest(`${target.name} is a Branch Manager. Take them off their branch first.`);
-      } else if (on) {
-        branchId = tidy(input.branchId);
-        const branch = branchId ? await tx.get('branches', branchId) : null;
-        if (!branch || branch.status === 'closed') throw new BadRequest('Choose an open branch.');
-        if (target.branchId === branchId) throw new BadRequest(`${target.name} already manages this branch.`);
-        if (target.creditOfficer) throw new BadRequest(`${target.name} is the credit officer. Take them off that first.`);
-        if (!target.companyIds.includes(branch.companyId))
-          throw new BadRequest(`${target.name} does not work for the company of ${branch.name}. Choose a branch of their own company.`);
-        const other = (await tx.list('users', {})).find((u) => u.id !== target.id && u.branchId === branchId && !accessClosed(u, today));
-        if (other) throw new BadRequest(`${other.name} manages ${branch.name}. Take them off it first.`);
-      } else if (!target.branchId) throw new BadRequest(`${target.name} is not a Branch Manager.`);
-      const field = post === 'credit_officer' ? 'creditOfficer' : 'branchId';
-      const rec = (u: User) => u as unknown as Record<string, unknown>;
-      const before = Object.fromEntries(
-        [...POST_FIELDS, ...POST_DETAIL_FIELDS, 'branchId']
-          .filter((f) => rec(target)[f] !== undefined && rec(target)[f] !== null)
-          .map((f) => [f, rec(target)[f]]),
-      );
-      const after = { ...target } as Record<string, unknown>;
-      if (on) after[field] = post === 'credit_officer' ? true : branchId;
-      else delete after[field];
-      const nowPost = postOf(after as unknown as User) ?? 'none';
-      const at = this.clock();
-      const id = `post-${sha256Hex(`${target.id}|${post}|${on}|${at}|${me.id}`).slice(0, 16)}`;
-      let change: PostChange;
-      if (tx.setStaffAddOn) {
-        change = await tx.setStaffAddOn({ id, userId: target.id, post, on, branchId, after: nowPost, reason });
-      } else {
-        await tx.update('users', target.id, { [field]: on ? after[field] : undefined } as Partial<User>);
-        change = {
-          id,
-          userId: target.id,
-          name: target.name,
-          before: { fields: before, title: target.title },
-          post: nowPost,
-          title: target.title,
-          detail: {},
-          reason,
-          by: me.name,
-          byId: me.id,
-          at,
-          endedGrants: [],
-        };
-        await tx.insert('postChanges', change);
-      }
-      const label = POSTS.find((p) => p.key === post)!.label;
-      await tx.audit({
-        at,
-        actor: me.name,
-        companyId: null,
-        action: 'org.post_addon',
-        entity: 'hr.monitor',
-        entityId: id,
-        summary: `${target.name}: ${on ? 'made' : 'no longer'} ${label}${branchId ? ` (${branchId})` : ''}. Reason: ${reason}`.slice(
-          0,
-          900,
-        ),
-      });
-      return { id: change.id, post: change.post, on };
     });
   }
 

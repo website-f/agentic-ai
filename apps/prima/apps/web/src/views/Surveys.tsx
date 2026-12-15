@@ -1,4 +1,4 @@
-import { Select } from '../SearchSelect';
+import { Help } from '../help';
 import { Named } from '../named';
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -14,10 +14,6 @@ import {
 } from '@prima/core';
 import { api, type SiteSurveyBoard, type SiteSurveySetup } from '../api';
 import { Chip, Drawer, ErrorNotice, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
-import { Empty, PageHead } from '../kit';
-import { useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
-import { DataTable } from '../DataTable';
 import { EvidenceCamera, gps } from './Camera';
 import {
   NUMBER_LABEL,
@@ -47,8 +43,7 @@ import {
  * Director (COO, Operations General Manager, Operations Director) accepts or returns it with a reason.
  */
 export function SurveysView({ ownerId, offline = false }: { ownerId: string; offline?: boolean }) {
-  // P121: '#surveys/decide' opens the Project Director's list (links from the SOP guide). Offline there is no link.
-  const [tab, setTab] = useRouteTab<'phone' | 'sent' | 'decide'>('phone', ['phone', 'sent', 'decide']);
+  const [tab, setTab] = useState<'phone' | 'sent' | 'decide'>('phone');
   const [local, setLocal] = useState<LocalSurvey[] | null>(null);
   const [others, setOthers] = useState(0);
   const [saves, setSaves] = useState(true);
@@ -160,25 +155,14 @@ export function SurveysView({ ownerId, offline = false }: { ownerId: string; off
     );
 
   return (
-    // P90: the page frame (padding, width, rhythm) and the kit's page head, with New site survey as the main action.
-    <div className={offline ? 'survey' : 'page survey'} style={{ display: 'flex', flexDirection: 'column', gap: offline ? 12 : undefined }}>
-      <PageHead
-        title="Site survey"
-        sub="Fill it in at the site, even with no signal. Photos and measurements stay on this phone and are sent by themselves when there is a signal."
-        actions={
-          <>
-            {!offline && <SopHelp id="ops-site-survey" />}
-            {!offline && waiting > 0 && (
-              <button className="btn btn-lg" onClick={() => send(true)}>
-                Send now
-              </button>
-            )}
-            <button className="btn btn-primary btn-lg" onClick={start} disabled={!setup || setup.companies.length === 0}>
-              New site survey
-            </button>
-          </>
-        }
-      />
+    <div className="page survey" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="page-head">
+        <h1>Site survey</h1>
+        <Help className="muted">
+          Fill it in at the site, even with no signal. Photos and measurements stay on this phone and are sent by themselves when there is a
+          signal.
+        </Help>
+      </div>
       <div className="notice" data-tone={online && !offline ? 'ok' : 'warn'} role="status">
         {online && !offline ? 'Signal: on.' : 'No signal. You can still fill in surveys; they are sent later.'}
         {waiting > 0 && ` ${waiting} survey${waiting === 1 ? '' : 's'} waiting to send.`}
@@ -201,6 +185,17 @@ export function SurveysView({ ownerId, offline = false }: { ownerId: string; off
       )}
       {setup && setup.companies.length === 0 && <div className="notice">You have no company to survey for. Ask your manager.</div>}
 
+      <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <button className="btn btn-primary btn-lg" onClick={start} disabled={!setup || setup.companies.length === 0}>
+          New site survey
+        </button>
+        {!offline && waiting > 0 && (
+          <button className="btn btn-lg" onClick={() => send(true)}>
+            Send now
+          </button>
+        )}
+      </div>
+
       {!offline && (
         <div className="seg" role="group" aria-label="Survey list" style={{ alignSelf: 'flex-start' }}>
           <button aria-pressed={tab === 'phone'} onClick={() => setTab('phone')}>
@@ -215,36 +210,34 @@ export function SurveysView({ ownerId, offline = false }: { ownerId: string; off
         </div>
       )}
 
-      <section className="panel survey-list">
-        {(offline || tab === 'phone') && <LocalList rows={local} onOpen={setEditing} onChanged={reload} />}
-        {!offline && tab !== 'phone' && (
-          <ServerList
-            decide={tab === 'decide'}
-            onRedo={async (s) => {
-              const id = newSurveyId();
-              const redo: LocalSurvey = {
-                id,
-                ownerId,
-                state: 'draft',
-                startedAt: fromMs(Date.now()),
-                finishedAt: null,
-                updatedAt: Date.now(),
-                form: s,
-                photos: [],
-                serverReceived: false,
-                ref: null,
-                error: null,
-                tries: 0,
-                nextTryAt: 0,
-                sentAt: null,
-              };
-              await putLocal(redo);
-              setTab('phone');
-              setEditing(redo);
-            }}
-          />
-        )}
-      </section>
+      {(offline || tab === 'phone') && <LocalList rows={local} onOpen={setEditing} onChanged={reload} />}
+      {!offline && tab !== 'phone' && (
+        <ServerList
+          decide={tab === 'decide'}
+          onRedo={async (s) => {
+            const id = newSurveyId();
+            const redo: LocalSurvey = {
+              id,
+              ownerId,
+              state: 'draft',
+              startedAt: fromMs(Date.now()),
+              finishedAt: null,
+              updatedAt: Date.now(),
+              form: s,
+              photos: [],
+              serverReceived: false,
+              ref: null,
+              error: null,
+              tries: 0,
+              nextTryAt: 0,
+              sentAt: null,
+            };
+            await putLocal(redo);
+            setTab('phone');
+            setEditing(redo);
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -267,8 +260,7 @@ function placeOf(f: SurveyForm, setup?: SiteSurveySetup | null): string {
 
 function LocalList({ rows, onOpen, onChanged }: { rows: LocalSurvey[] | null; onOpen: (s: LocalSurvey) => void; onChanged: () => void }) {
   if (!rows) return null;
-  if (!rows.length)
-    return <Empty title="No surveys on this phone.">Press New site survey at the site; it saves here even with no signal.</Empty>;
+  if (!rows.length) return <div className="empty">No surveys on this phone.</div>;
   return (
     <div className="list">
       {rows.map((s) => (
@@ -328,55 +320,28 @@ function ServerList({ decide, onRedo }: { decide: boolean; onRedo: (f: SurveyFor
       {decide && !data.isProjectDirector && (
         <div className="notice">Only the Project Director (COO, Operations General Manager, Operations Director) decides surveys.</div>
       )}
-      {/* P107: the sent surveys as a data table: find a ref, place or surveyor; by status and company. */}
-      <DataTable<SiteSurveyBoard['rows'][number]>
-        label={decide ? 'To decide' : 'Sent surveys'}
-        stateKey={decide ? 'surveys.decide' : 'surveys.sent'}
-        rows={rows}
-        rowKey={(r) => r.survey.id}
-        onView={(r) => setOpen(r.survey.id)}
-        searchPlaceholder="Find a ref, place or surveyor"
-        empty={<Empty title={decide ? 'No surveys waiting for you.' : 'No surveys sent yet.'} />}
-        columns={[
-          {
-            id: 'ref',
-            label: 'Survey',
-            value: (r) => `${r.survey.ref} · ${r.survey.place}`,
-            phone: 'title',
-            render: (r) => (
-              <span style={{ fontWeight: 600 }}>
+      <div className="list">
+        {rows.length === 0 && <div className="empty">{decide ? 'No surveys waiting for you.' : 'No surveys sent yet.'}</div>}
+        {rows.map((r: SiteSurveyBoard['rows'][number]) => (
+          <button
+            key={r.survey.id}
+            className="list-item"
+            style={{ textAlign: 'left', width: '100%', cursor: 'pointer' }}
+            onClick={() => setOpen(r.survey.id)}
+          >
+            <div style={{ flex: 1 }}>
+              <div style={{ fontWeight: 600 }}>
                 {r.survey.ref} · {r.survey.place}
-              </span>
-            ),
-          },
-          { id: 'company', label: 'Company', value: (r) => r.company, phone: 'sub' },
-          { id: 'by', label: 'Surveyor', value: (r) => r.survey.surveyorName, hideBelow: 1000 },
-          {
-            id: 'received',
-            label: 'Received',
-            value: (r) => r.survey.receivedAt,
-            sort: 'date',
-            render: (r) => dateTimeLabel(r.survey.receivedAt),
-          },
-          { id: 'guards', label: 'Guards a day', value: (r) => r.survey.guardsPerDay, sort: 'number' },
-          {
-            id: 'status',
-            label: 'Status',
-            value: (r) => SURVEY_STATUS_LABEL[r.survey.status],
-            translate: true,
-            render: (r) => <Chip tone={SERVER_TONE[r.survey.status] ?? 'neutral'}>{SURVEY_STATUS_LABEL[r.survey.status]}</Chip>,
-          },
-        ]}
-        filters={[
-          {
-            id: 'status',
-            label: 'Status',
-            value: (r) => r.survey.status,
-            optionLabel: (v) => SURVEY_STATUS_LABEL[v as keyof typeof SURVEY_STATUS_LABEL] ?? v,
-          },
-          { id: 'company', label: 'Company', value: (r) => r.company },
-        ]}
-      />
+              </div>
+              <div className="muted small">
+                {r.company} · {r.survey.surveyorName} · received {dateTimeLabel(r.survey.receivedAt)} · {r.survey.guardsPerDay} guard
+                {r.survey.guardsPerDay === 1 ? '' : 's'} a day
+              </div>
+            </div>
+            <Chip tone={SERVER_TONE[r.survey.status] ?? 'neutral'}>{SURVEY_STATUS_LABEL[r.survey.status]}</Chip>
+          </button>
+        ))}
+      </div>
       {open && <SurveyDrawer id={open} onClose={() => setOpen(null)} onRedo={onRedo} />}
     </>
   );
@@ -714,14 +679,14 @@ function SurveyEditor({
         {setup && setup.companies.length > 1 && (
           <label className="field">
             <span className="label">Company</span>
-            <Select className="input" value={f.companyId} onChange={(e) => set({ companyId: e.target.value, leadId: '', siteId: '' })}>
+            <select className="input" value={f.companyId} onChange={(e) => set({ companyId: e.target.value, leadId: '', siteId: '' })}>
               <option value="">Choose the company</option>
               {setup.companies.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </label>
         )}
         {!setup && (
@@ -742,27 +707,27 @@ function SurveyEditor({
         {f.target === 'lead' && (
           <label className="field">
             <span className="label">Sales lead</span>
-            <Select className="input" value={f.leadId} onChange={(e) => set({ leadId: e.target.value })}>
+            <select className="input" value={f.leadId} onChange={(e) => set({ leadId: e.target.value })}>
               <option value="">Choose the lead</option>
               {company?.leads.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.ref} · {l.prospect}
                 </option>
               ))}
-            </Select>
+            </select>
           </label>
         )}
         {f.target === 'site' && (
           <label className="field">
             <span className="label">Site</span>
-            <Select className="input" value={f.siteId} onChange={(e) => set({ siteId: e.target.value })}>
+            <select className="input" value={f.siteId} onChange={(e) => set({ siteId: e.target.value })}>
               <option value="">Choose the site</option>
               {company?.sites.map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.code} · {x.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </label>
         )}
         {f.target === 'new' && (
@@ -858,7 +823,7 @@ function SurveyEditor({
               />
             </Named>
             <Named label="Unit">
-              <Select
+              <select
                 className="input"
                 style={{ flex: '0 1 90px' }}
                 aria-label="Unit"
@@ -872,7 +837,7 @@ function SurveyEditor({
                     {l}
                   </option>
                 ))}
-              </Select>
+              </select>
             </Named>
             <button className="btn btn-ghost" onClick={() => set({ measures: f.measures.filter((_, k) => k !== i) })}>
               Remove

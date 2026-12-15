@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { useApp } from '../App';
 import { useState } from 'react';
@@ -28,19 +27,19 @@ export function TenderOpportunitiesPanel({ companyId }: { companyId?: string }) 
     <section className="panel">
       <div className="panel-head">
         <h3>Tenders and quotations found (peluang)</h3>
-        <Help className="muted small">
-          {doa
-            ? data.canSetCompanies
-              ? 'Record each tender or quotation found and set which companies enter it. Companies can also enter one themselves or tell you about one they found; that only informs you.'
-              : "Record each tender or quotation found (the tender watcher's finds come from Tender sites below). Add the arahan petender you opened: Prima drafts the checklist, you check it, then share the brief. Every company gets the same brief at once and chooses by itself to enter or not; you see each answer."
-            : 'The Director Office lists what it found and shares a brief with the checklist from the tender instructions. Your company chooses whether to enter, or says why not. You can also enter one yourself, or tell the Director Office about a tender or quotation you found or entered. No approval needed.'}
-        </Help>
         {data.canRecord && !adding && (
           <button className="btn btn-sm" onClick={() => setAdding(true)}>
             {doa ? 'Record what was found' : 'Tell the Director Office'}
           </button>
         )}
       </div>
+      <Help className="muted small" style={{ margin: '0 0 8px' }}>
+        {doa
+          ? data.canSetCompanies
+            ? 'Record each tender or quotation found and set which companies enter it. Companies can also enter one themselves or tell you about one they found; that only informs you.'
+            : "Record each tender or quotation found (the tender watcher's finds come from Tender sites below). Add the arahan petender you opened: Prima drafts the checklist, you check it, then share the brief. Every company gets the same brief at once and chooses by itself to enter or not; you see each answer."
+          : 'The Director Office lists what it found and shares a brief with the checklist from the tender instructions. Your company chooses whether to enter, or says why not. You can also enter one yourself, or tell the Director Office about a tender or quotation you found or entered. No approval needed.'}
+      </Help>
       {doa && (
         <Kpis>
           <Kpi label="Open" value={open.length} />
@@ -680,12 +679,6 @@ export function TenderSourcesPanel() {
     <section className="panel">
       <div className="panel-head">
         <h3>Sites to check for tenders</h3>
-        <Help className="muted small">
-          Staff check each site and record what they saw. Where the Director Office has read a site's terms and allowed it, the tender
-          watcher also reads its public pages once a day, lists the guarding notices it finds and the papers each notice links to (fixed
-          rules, no AI). Prima never registers, fills forms or logs in to these sites. A page that could be read does not prove every tender
-          or vendor invitation was seen; a failed or partly read page is checked again on the next sweep.
-        </Help>
         {data.canEdit && (
           <div className="row" style={{ gap: 6 }}>
             {data.starterLeft > 0 && (
@@ -705,6 +698,12 @@ export function TenderSourcesPanel() {
           </div>
         )}
       </div>
+      <Help className="muted small" style={{ margin: '0 0 8px' }}>
+        Staff check each site and record what they saw. Where the Director Office has read a site's terms and allowed it, the tender watcher
+        also reads its public pages once a day, lists the guarding notices it finds and the papers each notice links to (fixed rules, no
+        AI). Prima never registers, fills forms or logs in to these sites. A page that could be read does not prove every tender or vendor
+        invitation was seen; a failed or partly read page is checked again on the next sweep.
+      </Help>
       <Kpis>
         <Kpi label="Sites watched" value={data.summary.watched} />
         <Kpi label="Read by the watcher" value={data.summary.byWatcher} />
@@ -1097,13 +1096,13 @@ function CheckForm({ id, labels, onDone }: { id: string; labels: TenderSources['
     <div style={{ display: 'grid', gap: 8, width: '100%' }}>
       <label className="field">
         <span className="label">What the check found</span>
-        <Select className="select" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as SourceCheckInput['status'] })}>
+        <select className="select" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as SourceCheckInput['status'] })}>
           {(['CHECKED', 'VENDOR_LIMITED', 'PARTIAL', 'ERROR'] as const).map((s) => (
             <option key={s} value={s}>
               {labels[s]}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       <label className="field">
         <span className="label">Result and gaps</span>

@@ -17,9 +17,7 @@
 // punishment: a person in ACT decides.
 import { AccessDenied, accessClosed, isActHead, isHrDirector, seesStaffAccounts, actsAsCoo } from './access';
 import { sha256Hex } from './audit';
-import { tunesPostSetters } from './post-setters';
 import { RULES } from './rules';
-import { receiptPatterns } from './receipt-marks';
 import { BadRequest, NotFound, type HomeItem, type PrimaService, type ProofInput } from './service';
 import type { Store } from './store';
 import { addDays, dateOf, toMs } from './time';
@@ -872,9 +870,7 @@ export class IntegrityService {
     const open = (await this.recs()).find(
       (r): r is PostAskRec => r.kind === 'post_ask' && r.status === 'waiting' && r.userId === target.id,
     );
-    // P191 (Fitri, 13 Dec 2026): asking again replaces your own waiting ask; someone else's still waits for its decision.
-    if (open && open.createdById === user.id) await this.closeAsk(this.store, user, open, 'withdrawn', 'Asked again with a new change.');
-    else if (open) throw new BadRequest(`A post change for ${target.name} is already waiting (asked by ${open.createdBy}).`);
+    if (open) throw new BadRequest(`A post change for ${target.name} is already waiting (asked by ${open.createdBy}).`);
     const { askId: _a, ...rest } = input;
     const rec: PostAskRec = {
       id: this.newId('ipa', target.id),
@@ -897,9 +893,7 @@ export class IntegrityService {
       rec,
       user,
       'post_ask',
-      user.department === 'it'
-        ? `${target.name}: post change to ${postLabel} asked by ${user.name} (IT team); the ACT Director approves it. Reason: ${reason}`
-        : `${target.name}: post change to ${postLabel} asked by ${user.name}; it handles money, pay, stock or controlled items, so another of the CoS, DCoS or CEO confirms it. Reason: ${reason}`,
+      `${target.name}: post change to ${postLabel} asked by ${user.name}; it handles money, pay, stock or controlled items, so another of the CoS, DCoS or CEO confirms it. Reason: ${reason}`,
     );
     return rec;
   }
@@ -912,31 +906,6 @@ export class IntegrityService {
     if (r.createdById === user.id) throw new BadRequest('You asked for this change, so another of the CoS, DCoS or CEO confirms it.');
     if (r.userId !== targetId || r.post !== post) throw new BadRequest('The person or post differs from what was asked. Ask again.');
     return r;
-  }
-
-  /** P199: the person's own ask still waiting (they set it themselves once no approval is needed). */
-  async ownAsk(user: User, askId: Id): Promise<PostAskRec | null> {
-    if (!(await this.installed())) return null;
-    const r = (await this.store.get('integrityRecs', askId)) as PostAskRec | undefined;
-    return r && r.kind === 'post_ask' && r.status === 'waiting' && r.createdById === user.id ? r : null;
-  }
-
-  /** P191: the post changes waiting for approval, for the Staff posts screen. */
-  async waitingPostAsks(): Promise<PostAskRec[]> {
-    return (await this.recs()).filter((r): r is PostAskRec => r.kind === 'post_ask' && r.status === 'waiting');
-  }
-
-  /**
-   * P191 (Fitri, 13 Dec 2026: an old ask kept blocking a new change): once a person's post is set or cleared directly,
-   * the asks still waiting for them are closed (withdrawn, with who changed the post), so nothing stale stays open.
-   */
-  async supersedeAsks(tx: Store, user: User, targetId: Id, note: string): Promise<number> {
-    if (!(await this.installed())) return 0;
-    const open = (await this.recs()).filter(
-      (r): r is PostAskRec => r.kind === 'post_ask' && r.status === 'waiting' && r.userId === targetId,
-    );
-    for (const r of open) await this.closeAsk(tx, user, r, 'withdrawn', note);
-    return open.length;
   }
 
   async closeAsk(tx: Store, user: User, r: PostAskRec, status: 'done' | 'refused' | 'withdrawn', note: string) {
@@ -955,8 +924,7 @@ export class IntegrityService {
     // The staff member who asked (HR Administrator, IT team or anyone the ACT Director switched on, Fauzan 9 Dec 2026)
     // may withdraw their own ask; only the CoS, DCoS or CEO refuse or confirm one.
     const asker = withdraw && r.createdById === user.id && user.role === 'pwvsb_officer';
-    const setter =
-      !user.integration && (user.opsTier === 'ceo' || isHrDirector(user) || isActHead(user) || tunesPostSetters(user) || asker);
+    const setter = !user.integration && (user.opsTier === 'ceo' || isHrDirector(user) || asker);
     if (!setter) throw new AccessDenied('hr.monitor', '(the CoS, DCoS or CEO)');
     if (withdraw && r.createdById !== user.id) throw new BadRequest('Only the person who asked withdraws it.');
     if (!withdraw && r.createdById === user.id)
@@ -1447,8 +1415,7 @@ export class IntegrityService {
       out.headcountsAll = mine<HeadcountRec>('headcount');
       out.companies = (await this.store.list('companies', {})).map((c) => ({ id: c.id, name: c.name }));
     }
-    // P189: the ACT Director approves the IT team's post changes, so sees them too.
-    if (this.ceo(user) || isHrDirector(user) || isActHead(user)) {
+    if (this.ceo(user) || isHrDirector(user)) {
       roles.push('posts');
       out.postAsks = recs
         .filter((r): r is PostAskRec => r.kind === 'post_ask')
@@ -1476,14 +1443,14 @@ export class IntegrityService {
           go,
         });
     }
-    if (this.ceo(user) || isHrDirector(user) || isActHead(user)) {
+    if (this.ceo(user) || isHrDirector(user)) {
       const n = recs.filter((r) => r.kind === 'post_ask' && r.status === 'waiting' && r.createdById !== user.id).length;
       if (n)
         out.push({
           tone: 'warn',
           tag: 'Posts',
           title: `${n} post change${n === 1 ? '' : 's'} wait for a second person`,
-          detail: "Money posts need another of the CoS, DCoS or CEO; the IT team's changes need the ACT Director.",
+          detail: 'Money posts need another of the CoS, DCoS or CEO.',
           go,
         });
     }
@@ -1863,32 +1830,6 @@ export class IntegrityService {
       why: 'A claim dated on leave or before joining, a receipt file carrying photo-editor marks, figures typed differently from what the phone read, or a round amount. Each has innocent reasons; a person checks the receipt.',
       items: receipt,
     });
-
-    // P174 (go-live checklist W15, 3 Dec 2026): the weekly receipt patterns over the receipt marks (module
-    // receipt-marks-v1): look-alikes, the same shop and amount from 3 or more staff, amounts just under a limit, repeated
-    // round amounts, receipt numbers in sequence. Flags only; ACT decides whether to open a finding.
-    if (!this.store.hasTable || (await this.store.hasTable('receiptMarks'))) {
-      const marks = await this.store.list('receiptMarks', {}).catch(() => []);
-      const lim = RULES.staffClaims.value;
-      const dayOf = new Map(claims.map((c) => [c.id, c.date]));
-      for (const g of receiptPatterns({
-        since: addDays(this.today(), -7),
-        claims,
-        marks,
-        limits: [
-          { amount: lim.medicalPerYear, label: 'yearly medical limit' },
-          { amount: lim.opticalPer2Years, label: 'optical limit' },
-          { amount: cfg.fastAmount, label: 'large approval amount' },
-        ],
-        roundFrom: cfg.roundFrom,
-      }))
-        groups.push({
-          key: `receipt_${g.key}`,
-          title: `${g.title} (last 7 days)`,
-          why: /person/.test(g.why) ? g.why : `${g.why} A person checks each one.`,
-          items: g.items.map((i) => ({ id: i.id, ref: i.refs[0] ?? '', text: i.text, at: dayOf.get(i.refs[0] ?? '') ?? this.today() })),
-        });
-    }
 
     // T4, T13, W6: the samples that came back "not confirmed".
     const failed: AnomalyGroup['items'] = [];

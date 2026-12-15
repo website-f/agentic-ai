@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { SiteSuppliesPanel } from './SiteSupplies';
@@ -129,12 +128,12 @@ function DeviceLine({ d }: { d: Device }) {
       {open && !d.report && (
         <>
           <Named label="What happened">
-            <Select className="select" aria-label="What happened" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
+            <select className="select" aria-label="What happened" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}>
               <option value="damaged">Rosak</option>
               <option value="not_working">Tidak berfungsi</option>
               <option value="lost">Hilang</option>
               <option value="stolen">Dicuri</option>
-            </Select>
+            </select>
           </Named>
           <Named label="What happened, where and when">
             <textarea
@@ -184,11 +183,11 @@ function IssuedToMe({ items }: { items: Row[] }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Items issued to me</h3>
-        <Help className="muted small">
-          Check each item and confirm you received it. Company items go back to the store when you leave. Nothing is charged to you.
-        </Help>
         {open > 0 && <Chip tone="warn">{open} to confirm</Chip>}
       </div>
+      <Help className="muted small">
+        Check each item and confirm you received it. Company items go back to the store when you leave. Nothing is charged to you.
+      </Help>
       <div className="list">
         {items.map((r) => (
           <ItemLine key={r.issue.id} r={r} />
@@ -278,13 +277,13 @@ function PassOnPanel({ rows }: { rows: PassOn[] }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Items to pass on</h3>
-        <Help className="muted small">
-          Each item goes from the Goodwill store to you, then to the patrolling officer, then to the guard. Confirm you received it, then
-          the patrolling officer and the guard sign on your screen. If they cannot, attach the slip they signed, and for the guard a photo
-          of the guard holding the item. The company is billed once the guard has it.
-        </Help>
         <Chip tone="warn">{rows.length} open</Chip>
       </div>
+      <Help className="muted small">
+        Each item goes from the Goodwill store to you, then to the patrolling officer, then to the guard. Confirm you received it, then the
+        patrolling officer and the guard sign on your screen. If they cannot, attach the slip they signed, and for the guard a photo of the
+        guard holding the item. The company is billed once the guard has it.
+      </Help>
       <div className="list">
         {rows.map((r) => (
           <PassOnLine key={r.issue.id} r={r} />
@@ -430,8 +429,8 @@ function PassOnLine({ r }: { r: PassOn }) {
 
 type UReq = UniformRequests['requests'][number];
 
-export const REQ_TONE = { open: 'warn', issued: 'ok', refused: 'crit', cancelled: 'neutral' } as const;
-export const REQ_LABEL = {
+const REQ_TONE = { open: 'warn', issued: 'ok', refused: 'crit', cancelled: 'neutral' } as const;
+const REQ_LABEL = {
   open: 'Waiting for the store',
   issued: 'Issued: confirm and collect signatures below',
   refused: 'Refused',
@@ -491,14 +490,14 @@ function UniformRequestPanel() {
             ))}
           </datalist>
           <Named label="Uniform">
-            <Select className="input" aria-label="Uniform" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+            <select className="input" aria-label="Uniform" value={itemId} onChange={(e) => setItemId(e.target.value)}>
               <option value="">Uniform and size…</option>
               {data.uniforms.map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.name} ({u.onHand} in store)
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Pieces">
             <input className="input" aria-label="Pieces" inputMode="numeric" value={qty} onChange={(e) => setQty(e.target.value)} />

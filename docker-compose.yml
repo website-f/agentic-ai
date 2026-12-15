@@ -722,17 +722,11 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgres://prima_owner:${PRIMA_OWNER_PASSWORD:-prima_owner_dev_password}@prima-db:5432/prima
       PRIMA_API_DB_PASSWORD: ${PRIMA_API_DB_PASSWORD:-prima_api_dev_password_0123456789}
-      # P126: Fauzan's go-ahead modules (apps/prima/db/office-pending.json) run only when this is 1 for a run.
-      PRIMA_PENDING_MODULES: ${PRIMA_PENDING_MODULES:-}
       ENTRA_BOOTSTRAP_LINKS: ${PRIMA_ENTRA_BOOTSTRAP_LINKS:-}
-      # P81: the group's real companies and staff (apps/prima/scripts/build-real-data.mjs), loaded
-      # into an EMPTY database instead of the sample clean slate. Personal data: the file lives in
-      # ./data/prima-real/ (gitignored, readable by uid 1000), never in the repository. Empty = the
-      # clean slate as before; a database already in use never reads it.
-      PRIMA_REAL_DATA: ${PRIMA_REAL_DATA:-}
+    # P200: upstream's db-setup, release modules and staging off-list (deploy/prima/prima-setup.cjs).
     volumes:
       - ./deploy/prima/prima-setup.cjs:/setup/prima-setup.cjs:ro
-      - ./data/prima-real:/run/prima-real:ro
+      - ./deploy/prima/offlist-markers.json:/setup/offlist-markers.json:ro
     depends_on:
       prima-db: { condition: service_healthy }
     mem_limit: 256m
@@ -770,24 +764,21 @@ services:
       # P88: the staff directory (office staff and their Microsoft 365 mailboxes; gives nobody a sign-in). Its module
       # (staff-directory-v1) is installed on the office database with the owner's approval of 8 Nov 2026. false = off.
       STAFF_DIRECTORY_ENABLED: ${PRIMA_STAFF_DIRECTORY_ENABLED:-true}
-      # P90: timesheet PDFs are read by this many threads (each ~200 MB for a 500-page month); see mem_limit below.
-      PRIMA_PDF_WORKERS: ${PRIMA_PDF_WORKERS:-2}
-      # P80: Prima's assistant Arisha runs on the office's AI: each model turn goes to the office
-      # api on the private network (edge; nginx never serves /internal/), signed with
-      # OFFICE_SIGNING_SECRET, and counts toward the person's daily AI allowance. Empty = Arisha
-      # off (unless Azure OpenAI is set up for her: ARISHA_ENABLED and AZURE_OPENAI_*).
-      OFFICE_MODEL_URL: ${PRIMA_OFFICE_MODEL_URL-http://api:8501/internal/prima/model}
       # P129: "Old files and data" keeps its files on this server's disk (no Azure storage here): only the
       # prima-archive folder of the office's files volume, so the nightly backup takes them with the office files.
       # The folder must exist and belong to uid 1000 first (deploy: mkdir + chown, see docs/RUNBOOK.md P129).
       ARCHIVE_DISK_DIR: ${PRIMA_ARCHIVE_DISK_DIR-/data/prima-archive}
-      # P174 (W14): at start-up compare this server's settings with the office column of the settings sheet
-      # (apps/prima/apps/api/src/settings-sheet.ts). warn = log differences; enforce = a differing switch, secret
-      # or id stops the API (live matched the sheet with 0 differences on 3 Dec 2026).
-      SETTINGS_SHEET_STAGE: office
-      SETTINGS_SHEET_CHECK: ${PRIMA_SETTINGS_SHEET_CHECK:-enforce}
-      # P174: Asset Management > Quotation sheet may ask the office AI for the fields its rules could not read.
-      QUOTE_SHEET_AI_ENABLED: ${PRIMA_QUOTE_SHEET_AI_ENABLED:-true}
+      # P200: the switches Prima's staging runs with that need no outside provider here (apps/prima = upstream).
+      # Who may sign in: the office, site devices and guard phones rollouts (PRIMA_ROLLOUTS, packages/core rollouts.ts).
+      PRIMA_ROLLOUTS: ${PRIMA_ROLLOUTS:-all_office,site_devices,guard_phones}
+      # Face checks confirmed on the server with FACE_ENGINE=server (face-engine.ts; the server sets it); FACE_CHALLENGE_SECRET signs each challenge.
+      FACE_ENGINE: ${PRIMA_FACE_ENGINE:-phone}
+      FACE_CHALLENGE_SECRET: ${PRIMA_FACE_CHALLENGE_SECRET:-}
+      # A guard's own phone and shared site phones sign in with their own signed tokens (each secret 32+ characters).
+      GUARD_PHONE: ${PRIMA_GUARD_PHONE:-off}
+      GUARD_PHONE_SECRET: ${PRIMA_GUARD_PHONE_SECRET:-}
+      SITE_DEVICE_SIGNIN: ${PRIMA_SITE_DEVICE_SIGNIN:-off}
+      SITE_DEVICE_SECRET: ${PRIMA_SITE_DEVICE_SECRET:-}
     volumes:
       - type: volume
         source: files

@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useState } from 'react';
 import { DILIGENCE_CHECK_LABEL, DILIGENCE_RESULT_LABEL, type DiligenceCheckKind } from '@prima/core';
@@ -103,14 +102,14 @@ export function DiligenceSection({ accountId }: { accountId: string }) {
         <div style={{ display: 'grid', gap: 6, marginTop: 6 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <Named label="Check">
-              <Select className="input" aria-label="Check" value={v('kind')} onChange={(e) => set('kind', e.target.value)}>
+              <select className="input" aria-label="Check" value={v('kind')} onChange={(e) => set('kind', e.target.value)}>
                 <option value="">Record a check…</option>
                 {dd.checks.map((k) => (
                   <option key={k.kind} value={k.kind}>
                     {DILIGENCE_CHECK_LABEL[k.kind]}
                   </option>
                 ))}
-              </Select>
+              </select>
             </Named>
             <Named label="Result">
               <select className="input" aria-label="Result" value={v('status') || 'clear'} onChange={(e) => set('status', e.target.value)}>
@@ -167,12 +166,12 @@ export function DiligenceSection({ accountId }: { accountId: string }) {
           <b>Your decision</b>
           {d.open.length > 0 && <div className="muted">Still open: {d.open.map((k) => DILIGENCE_CHECK_LABEL[k]).join('; ')}</div>}
           <Named label="Decision">
-            <Select className="input" aria-label="Decision" value={v('result')} onChange={(e) => set('result', e.target.value)}>
+            <select className="input" aria-label="Decision" value={v('result')} onChange={(e) => set('result', e.target.value)}>
               <option value="">Choose…</option>
               {d.open.length === 0 && d.concerns.length === 0 && <option value="accepted">{DILIGENCE_RESULT_LABEL.accepted}</option>}
               {d.open.length === 0 && <option value="accepted_conditions">{DILIGENCE_RESULT_LABEL.accepted_conditions}</option>}
               <option value="declined">{DILIGENCE_RESULT_LABEL.declined}</option>
-            </Select>
+            </select>
           </Named>
           <Named label="Decision reason">
             <input

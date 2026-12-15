@@ -1,32 +1,19 @@
-import { Select } from '../SearchSelect';
-import { useRef, useState } from 'react';
-import {
-  FootprintsIcon,
-  HeadsetIcon,
-  PhoneIncomingIcon,
-  SirenIcon,
-  UserCheckIcon,
-  VideoCameraIcon,
-  WarningIcon,
-} from '@phosphor-icons/react';
+import { Help } from '../help';
 import { WatchWordsPanel } from './WatchWords';
+import { Named } from '../named';
+import { useState } from 'react';
+import { PoliceHelpPanel } from './PoliceHelp';
 import { api, type Cms, type CmsSettingsPatch, type CmsVisits } from '../api';
-import { useApp, useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
+import { useApp } from '../App';
 import { ATTENDANCE_ISSUE_LABEL, CMS_SERVICE_KINDS, type AttendanceIssueView } from '@prima/core';
-import { Card, Empty, Facts, PageHead, Split, Stat, Stats } from '../kit';
-import { Chip, ErrorNotice, Loading, dateLabel, hhmm, humanize, useAction, useLoad, type Tone } from '../ui';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, hhmm, useAction, useLoad, type Tone } from '../ui';
 import { AlertState, FollowUpDrawer } from './FollowUp';
 import { RecordButton } from './RecordForm';
-import { ImportButton } from './ImportDrawer';
-import '../styles/ops.css';
 import { CmsDevicesTab } from './SiteDispatch';
-import { PoliceHelpPanel } from './PoliceHelp';
 import { GuardPhonesBoard } from './GuardPhoneOffice';
 import { parseCsv } from './JaSwitch';
 import { mapColumns } from './JaUploads';
-import { Help } from '../help';
-import { Named } from '../named';
+import { Kpis } from '../kpis';
 
 type Tab =
   | 'now'
@@ -56,21 +43,6 @@ const TABS: { id: Tab; label: string }[] = [
   { id: 'staff', label: 'Staff' },
   { id: 'commissioning', label: 'Commissioning' },
 ];
-// P121: the sections a link may open (#cms/roster); every CMS screen user sees every tab. P177b: Officer visits too (SO-15).
-const LINK_TABS: readonly Tab[] = [
-  'now',
-  'emergencies',
-  'devices',
-  'sites',
-  'visits',
-  'phones',
-  'guardphones',
-  'roster',
-  'settings',
-  'duties',
-  'staff',
-  'commissioning',
-];
 
 const POST: Record<Cms['staff'][number]['posts'][number], string> = {
   HEAD_CONTROL: 'Head Control',
@@ -93,19 +65,13 @@ const DUTY: Record<Cms['duties'][number]['status'], { label: string; tone: Tone 
   off: { label: 'Off by policy', tone: 'unknown' },
 };
 
-/** On a phone the chosen item's detail sits under the list, so bring it into view. */
-function revealOnPhone(el: HTMLElement | null) {
-  if (el && window.matchMedia('(max-width: 860px)').matches)
-    requestAnimationFrame(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-}
-
 /**
  * CMS management (Fauzan, 25 Oct 2026). Arms Control sets the roster and the CMS parameters; every
  * shift has 1 Head Control and 1 Monitor Officer. CMS is also the focal point for every company's
  * IP phones. CMS monitors and escalates; each company still decides (V13 s.2).
  */
 export function CmsView() {
-  const [tab, setTab] = useRouteTab<Tab>('now', LINK_TABS);
+  const [tab, setTab] = useState<Tab>('now');
   const { data, error } = useLoad(() => api.cms(), []);
   if (error)
     return (
@@ -123,75 +89,63 @@ export function CmsView() {
   const o = data.ops.tiles;
   return (
     <div className="page">
-      <PageHead
-        title="CMS command centre"
-        actions={<SopHelp id="security" />}
-        sub={
-          <>
-            The 24-hour centre that watches every site of every company: guards&apos; attendance and patrols, CCTV linked from sites,
-            emergencies and incidents, arms out of the vault and vault watch, and every company&apos;s IP phones. Each shift has at least{' '}
+      <div className="page-head">
+        <div>
+          <h1>CMS command centre</h1>
+          <Help>
+            The 24-hour centre that watches every site of every company: guards' attendance and patrols, CCTV linked from sites, emergencies
+            and incidents, arms out of the vault and vault watch, and every company's IP phones. Each shift has at least{' '}
             {data.minimum.headControl} Head Control and {data.minimum.monitorOfficers} Monitor Officer. Arms Control sets the roster and the
             settings. CMS monitors and escalates; the company decides.
-          </>
-        }
-      />
+          </Help>
+        </div>
+      </div>
       {/* Watch words (idea 6, 12 Dec 2026): new text with a listed word, until CMS marks it seen. */}
       <WatchWordsPanel />
-      <Stats>
-        <Stat
+      <Kpis>
+        <Kpi
           label="Emergencies not acknowledged"
           value={o.alarmsNotAcked}
           tone={o.alarmsLate ? 'crit' : o.alarmsNotAcked ? 'warn' : 'ok'}
           note={`Acknowledge within ${data.settings.alarmAckSec} s`}
-          icon={<SirenIcon size={16} />}
-          onClick={() => setTab('emergencies')}
         />
-        <Stat
+        <Kpi
           label="Guards on post now"
           value={`${o.guardsOnDuty} of ${o.guardsExpected}`}
           tone={o.noShow + o.uncovered ? 'crit' : o.late ? 'warn' : 'ok'}
           note={`${o.noShow} not clocked in, ${o.uncovered} posts empty`}
-          icon={<UserCheckIcon size={16} />}
-          onClick={() => setTab('sites')}
         />
-        <Stat
+        <Kpi
           label="Patrols missed"
           value={o.patrolMissedSites}
           tone={o.patrolMissedSites ? 'warn' : 'ok'}
           note="Sites with a checkpoint not tapped in time"
-          icon={<FootprintsIcon size={16} />}
         />
-        <Stat
+        <Kpi
           label="Open incidents"
           value={o.incidentsOpen}
           tone={o.p1Open ? 'crit' : o.incidentsOpen ? 'warn' : 'ok'}
           note={`${o.p1Open} P1`}
-          icon={<WarningIcon size={16} />}
         />
-        <Stat
+        <Kpi
           label="CCTV live"
           value={`${o.cctvLive} of ${o.sites}`}
           tone={o.cctvFaults ? 'crit' : 'ok'}
           note={`${o.cctvFaults} faults, ${o.notLinked} sites not linked`}
-          icon={<VideoCameraIcon size={16} />}
         />
-        <Stat
+        <Kpi
           label="CMS on shift"
           value={`${t.onShiftNow} of ${t.seatsNow}`}
           tone={t.seatsNow && t.onShiftNow === t.seatsNow ? 'ok' : 'crit'}
           note={`${t.rosterGaps} empty seats ahead`}
-          icon={<HeadsetIcon size={16} />}
-          onClick={() => setTab('roster')}
         />
-        <Stat
+        <Kpi
           label="To call back"
           value={t.awaitingCallback}
           tone={t.lateCallbacks ? 'crit' : t.awaitingCallback ? 'warn' : 'ok'}
           note={`${t.lateCallbacks} late`}
-          icon={<PhoneIncomingIcon size={16} />}
-          onClick={() => setTab('phones')}
         />
-      </Stats>
+      </Kpis>
       <div className="tabbar" role="tablist" aria-label="CMS sections">
         {/* Leaders who watch CMS do not run the desk: Commissioning is a desk tool (workflow check, 12 Dec 2026). */}
         {TABS.filter((x) => x.id !== 'commissioning' || data.canDesk).map((x) => (
@@ -239,62 +193,51 @@ function Now({ data }: { data: Cms }) {
   return (
     <>
       <MyDesk data={data} />
-      <div className="cm-now">
-        <Card
-          title="To act on"
-          sub="Most urgent first. Arms alerts are on the Arms control board."
-          actions={
-            <Chip tone={data.alerts.some((a) => a.tone === 'crit') ? 'crit' : data.alerts.length ? 'warn' : 'ok'}>
-              {data.alerts.length}
-            </Chip>
-          }
-          flush
-        >
-          {data.alerts.length === 0 && <Empty title="Nothing to act on." />}
-          <ul className="op-list">
-            {data.alerts.map((a, i) => (
-              <li key={i} className="op-item cm-q" data-tone={a.tone}>
-                <span className="cm-q-bar" aria-hidden="true" />
-                <span className="op-main">
-                  <span className="op-title">{a.title}</span>
-                  <span className="op-meta">{a.detail}</span>
-                </span>
-                <Chip tone={a.tone}>{a.kind}</Chip>
-              </li>
-            ))}
-          </ul>
-        </Card>
-
-        <Card title="On shift now" sub={c ? `${dateLabel(c.date)} ${hhmm(c.start)}–${hhmm(c.end)}` : undefined} flush>
-          {!c && <Empty title="No shift is planned for now.">Plan the roster.</Empty>}
-          <ul className="op-list">
-            {c?.seats.map((s) => (
-              <li key={s.shift.id} className="op-item">
-                <div className="op-line">
-                  <div className="op-main">
-                    <span className="op-title">{s.shift.staffName ?? 'Nobody rostered'}</span>
-                    <span className="op-meta">
-                      {POST[s.shift.post]}
-                      {s.shift.clockIn ? ` · in ${hhmm(s.shift.clockIn)}` : ''}
-                    </span>
-                  </div>
-                  <Chip tone={SEAT[s.state].tone}>{SEAT[s.state].label}</Chip>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>On shift now</h2>
+          {c && (
+            <span className="muted small">
+              {dateLabel(c.date)} {hhmm(c.start)}–{hhmm(c.end)}
+            </span>
+          )}
+        </div>
+        <div className="list">
+          {!c && <div className="empty">No shift is planned for now. Plan the roster.</div>}
+          {c?.seats.map((s) => (
+            <div key={s.shift.id} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>{s.shift.staffName ?? 'Nobody rostered'}</div>
+                <div className="muted small">
+                  {POST[s.shift.post]}
+                  {s.shift.clockIn ? ` · in ${hhmm(s.shift.clockIn)}` : ''}
                 </div>
-              </li>
-            ))}
-            {c?.handover && (
-              <li className="op-item">
-                <HandoverView h={c.handover} />
-              </li>
-            )}
-            {next?.handover && (
-              <li className="op-item">
-                <HandoverView h={next.handover} title={`Handover to the ${hhmm(next.start)} shift`} />
-              </li>
-            )}
-          </ul>
-        </Card>
-      </div>
+              </div>
+              <Chip tone={SEAT[s.state].tone}>{SEAT[s.state].label}</Chip>
+            </div>
+          ))}
+          {c?.handover && <HandoverView h={c.handover} />}
+          {next?.handover && <HandoverView h={next.handover} title={`Handover to the ${hhmm(next.start)} shift`} />}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>To act on</h2>
+          <span className="muted small">Most urgent first. Arms alerts are on the Arms control board.</span>
+        </div>
+        <div className="list">
+          {data.alerts.length === 0 && <div className="empty">Nothing to act on.</div>}
+          {data.alerts.map((a, i) => (
+            <div key={i} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>{a.title}</div>
+                <div className="muted small">{a.detail}</div>
+              </div>
+              <Chip tone={a.tone}>{a.kind}</Chip>
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }
@@ -306,34 +249,34 @@ function HandoverView({ h, title = 'Shift handover' }: { h: Handover; title?: st
   const out = h.outgoing?.written ?? null;
   const tone: Tone = h.disputed ? 'crit' : h.at ? 'ok' : 'warn';
   return (
-    <div className="op-stack">
-      <div className="op-line">
-        <span className="op-title">{title}</span>
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap', alignItems: 'flex-start' }}>
+        <div style={{ fontWeight: 600 }}>{title}</div>
         <Chip tone={tone}>{h.disputed ? 'Not agreed' : h.at ? 'Taken' : 'Open'}</Chip>
       </div>
-      <span className="op-meta">
+      <div className="small">
         <span className="muted">1. Handed over by: </span>
         {out
           ? `${out.by} at ${hhmm(out.at)}${out.via === 'cms_app' ? ' (CMS desk)' : ''}: ${out.note}`
           : h.outgoing
             ? `${h.outgoing.name} has not written it yet`
             : 'No Head Control on the shift before'}
-      </span>
+      </div>
       {out && out.openItems.length > 0 && (
-        <ul className="op-meta" style={{ margin: '0 0 0 18px', padding: 0 }}>
+        <ul className="small" style={{ margin: '0 0 0 18px', padding: 0 }}>
           {out.openItems.slice(0, 12).map((i) => (
             <li key={i.kind + i.ref}>{i.label}</li>
           ))}
           {out.openItems.length > 12 && <li>and {out.openItems.length - 12} more</li>}
         </ul>
       )}
-      {out && out.openItems.length === 0 && <span className="op-meta">Nothing open on the board when it was written.</span>}
-      <span className="op-meta">
+      {out && out.openItems.length === 0 && <div className="muted small">Nothing open on the board when it was written.</div>}
+      <div className="small">
         <span className="muted">2. Taken by: </span>
         {h.at
           ? `${h.takenBy} at ${hhmm(h.at)}${h.via === 'cms_app' ? ' (CMS desk)' : ''}: ${h.note}`
           : `${h.takenBy ?? 'Head Control'} has not taken it yet`}
-      </span>
+      </div>
     </div>
   );
 }
@@ -353,11 +296,13 @@ function MyDesk({ data }: { data: Cms }) {
   const val = (k: string) => text[k] ?? '';
   const set = (k: string, v: string) => setText({ ...text, [k]: v });
   return (
-    <Card title="My seat" sub="Head Control stays on the desk until the next Head Control takes the handover." flush>
-      <div className="op-pad">
-        <ErrorNotice error={error} />
+    <section className="panel">
+      <div className="panel-head">
+        <h2>My seat</h2>
+        <span className="muted small">Head Control stays on the desk until the next Head Control takes the handover.</span>
       </div>
-      <ul className="op-list">
+      <ErrorNotice error={error} />
+      <div className="list">
         {mine.map(({ r, s }) => {
           const sh = s.shift;
           const hc = sh.post === 'HEAD_CONTROL';
@@ -370,21 +315,21 @@ function MyDesk({ data }: { data: Cms }) {
           const early = nowMs < endMs - data.restRules.earlyGraceMin * 60_000;
           const k = sh.id;
           return (
-            <li key={k} className="op-item">
-              <div className="op-line">
-                <div className="op-main">
-                  <span className="op-title">
+            <div key={k} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
+              <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+                <div>
+                  <div style={{ fontWeight: 600 }}>
                     {POST[sh.post]} · {dateLabel(r.date)} {hhmm(r.start)}–{hhmm(r.end)}
-                  </span>
-                  <span className="op-meta">
+                  </div>
+                  <div className="muted small">
                     {sh.clockIn ? `In ${hhmm(sh.clockIn)}` : 'Not clocked in'}
                     {sh.clockOut ? ` · out ${hhmm(sh.clockOut)}` : ''}
-                  </span>
+                  </div>
                 </div>
                 <Chip tone={SEAT[s.state].tone}>{SEAT[s.state].label}</Chip>
               </div>
               {canIn && (
-                <div className="op-form-actions">
+                <div>
                   <button
                     className="btn btn-primary btn-sm"
                     disabled={busy}
@@ -395,8 +340,10 @@ function MyDesk({ data }: { data: Cms }) {
                 </div>
               )}
               {take && (
-                <div className="op-box">
-                  <span className="op-section-title">Take the handover</span>
+                <>
+                  <div className="small" style={{ fontWeight: 600 }}>
+                    Take the handover
+                  </div>
                   <HandoverView h={r.handover!} />
                   <Named label="Handover taken, note">
                     <textarea
@@ -407,7 +354,7 @@ function MyDesk({ data }: { data: Cms }) {
                       onChange={(e) => set(k + ':in', e.target.value)}
                     />
                   </Named>
-                  <div className="op-form-actions">
+                  <div className="row">
                     <button
                       className="btn btn-primary btn-sm btn-decide-yes"
                       disabled={busy}
@@ -428,12 +375,14 @@ function MyDesk({ data }: { data: Cms }) {
                       Take over, not agreed
                     </button>
                   </div>
-                </div>
+                </>
               )}
               {writeOut && (
-                <div className="op-box">
-                  <span className="op-section-title">Write the handover for the next Head Control</span>
-                  <span className="op-meta">Open alarms, false alarms to review and calls to return are added from the board.</span>
+                <>
+                  <div className="small" style={{ fontWeight: 600 }}>
+                    Write the handover for the next Head Control
+                  </div>
+                  <div className="muted small">Open alarms, false alarms to review and calls to return are added from the board.</div>
                   <Named label="Handover for the next shift">
                     <textarea
                       className="textarea"
@@ -443,7 +392,7 @@ function MyDesk({ data }: { data: Cms }) {
                       onChange={(e) => set(k + ':out', e.target.value)}
                     />
                   </Named>
-                  <div className="op-form-actions">
+                  <div>
                     <button
                       className="btn btn-primary btn-sm"
                       disabled={busy}
@@ -452,15 +401,15 @@ function MyDesk({ data }: { data: Cms }) {
                       Write handover
                     </button>
                   </div>
-                </div>
+                </>
               )}
               {hc && r.handoverOut && (
-                <span className="op-meta">
+                <div className="muted small">
                   Handover written at {hhmm(r.handoverOut.at)}. Wait for the next Head Control to take it, then clock out.
-                </span>
+                </div>
               )}
               {onDesk && (
-                <div className="op-act">
+                <div className="row" style={{ flexWrap: 'nowrap' }}>
                   {early && (
                     <Named label="Why you are leaving early">
                       <input
@@ -481,11 +430,11 @@ function MyDesk({ data }: { data: Cms }) {
                   </button>
                 </div>
               )}
-            </li>
+            </div>
           );
         })}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -564,169 +513,171 @@ function RosterTab({ data }: { data: Cms }) {
   const { run, busy, error } = useAction();
   const active = data.staff.filter((s) => s.active);
   return (
-    <Card
-      title="Roster"
-      sub={`Planned to ${data.tiles.plannedTo ? dateLabel(data.tiles.plannedTo) : '–'}`}
-      actions={
-        data.canManage && (
-          <button
-            className="btn btn-sm btn-primary"
-            disabled={busy}
-            onClick={() => run(() => api.planCmsRoster(7), 'Next week added. Put someone on each seat.')}
-          >
-            Plan next week
-          </button>
-        )
-      }
-      flush
-    >
-      <div className="op-pad">
-        <ErrorNotice error={error} />
-        {data.canManage && <CmsRosterUpload />}
-        <Help className="op-note">
-          {data.settings.shiftPattern === '2x12' ? 'Two 12-hour shifts' : 'Three 8-hour shifts'} from {data.settings.firstShiftStart}, with{' '}
-          {data.settings.headControlPerShift} Head Control and {data.settings.monitorOfficersPerShift} Monitor Officer
-          {data.settings.monitorOfficersPerShift === 1 ? '' : 's'}. Nobody works more than {data.restRules.maxHours} hours in a row,
-          everyone has at least {data.restRules.minRestHours} hours' rest between stretches (Arms Control setting) and a rest day after{' '}
-          {data.restRules.maxDaysInRow} days in a row, and nobody is put on a seat during approved leave.
-        </Help>
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Roster</h2>
+        <div className="row">
+          <span className="muted small">Planned to {data.tiles.plannedTo ? dateLabel(data.tiles.plannedTo) : '–'}</span>
+          {data.canManage && (
+            <button
+              className="btn btn-sm btn-primary"
+              disabled={busy}
+              onClick={() => run(() => api.planCmsRoster(7), 'Next week added. Put someone on each seat.')}
+            >
+              Plan next week
+            </button>
+          )}
+        </div>
       </div>
-      <ul className="op-list op-top-line">
-        {data.roster.map((r) => {
-          const empty = r.short.headControl + r.short.monitorOfficers;
-          return (
-            <li key={r.start} className="op-item" data-tone={empty ? 'crit' : undefined}>
-              <div className="op-line">
-                <span className="op-title">
-                  {dateLabel(r.date)} {hhmm(r.start)}–{hhmm(r.end)}
-                </span>
-                <Chip tone={empty ? 'crit' : r.live ? 'info' : 'ok'}>{empty ? `${empty} empty` : r.live ? 'Now' : 'Full'}</Chip>
+      <ErrorNotice error={error} />
+      {data.canManage && <CmsRosterUpload />}
+      <Help className="muted small" style={{ padding: '10px 16px 0' }}>
+        {data.settings.shiftPattern === '2x12' ? 'Two 12-hour shifts' : 'Three 8-hour shifts'} from {data.settings.firstShiftStart}, with{' '}
+        {data.settings.headControlPerShift} Head Control and {data.settings.monitorOfficersPerShift} Monitor Officer
+        {data.settings.monitorOfficersPerShift === 1 ? '' : 's'}. Nobody works more than {data.restRules.maxHours} hours in a row, everyone
+        has at least {data.restRules.minRestHours} hours' rest between stretches (Arms Control setting) and a rest day after{' '}
+        {data.restRules.maxDaysInRow} days in a row, and nobody is put on a seat during approved leave.
+      </Help>
+      <div className="list">
+        {data.roster.map((r) => (
+          <div key={r.start} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'nowrap' }}>
+              <div style={{ fontWeight: 600 }}>
+                {dateLabel(r.date)} {hhmm(r.start)}–{hhmm(r.end)}
               </div>
-              {r.seats.map((s) => {
-                const can = data.canManage && !r.done && (s.state === 'uncovered' || s.state === 'later' || s.state === 'no_show');
-                const who = active.filter((p) => p.posts.includes(s.shift.post));
-                return (
-                  <div key={s.shift.id} className="cm-seat-row">
-                    <span>
-                      <span className="muted">{POST[s.shift.post]}:</span> {s.shift.staffName ?? <span className="op-crit">nobody</span>}
-                      {s.state === 'no_show' ? <span className="op-crit"> · not clocked in</span> : null}
-                      {s.shift.replacementOf ? (
-                        <span className="muted"> · replacement for the rest of the shift ({s.shift.replacementReason})</span>
-                      ) : null}
-                      {s.shift.clockOut && !s.shift.replacementOf ? <span className="muted"> · left {hhmm(s.shift.clockOut)}</span> : null}
-                      {s.shift.released?.length ? (
-                        <span className="muted">
-                          {' '}
-                          · taken off: {s.shift.released[s.shift.released.length - 1].name} (
-                          {s.shift.released[s.shift.released.length - 1].reason})
-                        </span>
-                      ) : null}
-                    </span>
-                    {data.canManage && s.shift.staffName && !s.shift.clockIn && !r.done && (
-                      <div className="op-act">
-                        <Named label={`Why take ${s.shift.staffName} off ${s.shift.id}`}>
-                          <input
-                            className="input"
-                            aria-label={`Why take ${s.shift.staffName} off ${s.shift.id}`}
-                            placeholder="Sick, leave, emergency…"
-                            value={why[s.shift.id] ?? ''}
-                            onChange={(e) => setWhy({ ...why, [s.shift.id]: e.target.value })}
-                          />
-                        </Named>
-                        <button
-                          className="btn btn-sm"
-                          disabled={busy || (why[s.shift.id] ?? '').trim().length < 3}
-                          onClick={() =>
-                            run(() => api.releaseCmsSeat(s.shift.id, why[s.shift.id] ?? ''), 'Taken off the seat. Put someone else on it.')
-                          }
-                        >
-                          Take off
-                        </button>
-                      </div>
-                    )}
-                    {data.canManage &&
-                      !r.done &&
-                      !!s.shift.clockIn &&
-                      !!s.shift.clockOut &&
-                      Date.parse(s.shift.end) - Date.now() > 15 * 60_000 && (
-                        <div className="op-act">
-                          <Named label={`Replacement for ${s.shift.id}`}>
-                            <Select
-                              className="select"
-                              aria-label={`Replacement for ${s.shift.id}`}
-                              value={pick[`r:${s.shift.id}`] ?? ''}
-                              onChange={(e) => setPick({ ...pick, [`r:${s.shift.id}`]: e.target.value })}
-                            >
-                              <option value="">Replacement…</option>
-                              {who.map((p) => (
-                                <option key={p.id} value={p.id}>
-                                  {p.name}
-                                </option>
-                              ))}
-                            </Select>
-                          </Named>
-                          <Named label={`Why a replacement for ${s.shift.id}`}>
-                            <input
-                              className="input"
-                              aria-label={`Why a replacement for ${s.shift.id}`}
-                              placeholder="Why (sick, emergency…)"
-                              value={why[`r:${s.shift.id}`] ?? ''}
-                              onChange={(e) => setWhy({ ...why, [`r:${s.shift.id}`]: e.target.value })}
-                            />
-                          </Named>
-                          <button
-                            className="btn btn-sm btn-primary"
-                            disabled={busy || !pick[`r:${s.shift.id}`] || (why[`r:${s.shift.id}`] ?? '').trim().length < 3}
-                            onClick={() =>
-                              run(
-                                () => api.replaceCmsSeat(s.shift.id, pick[`r:${s.shift.id}`], why[`r:${s.shift.id}`] ?? ''),
-                                'Replacement on the seat for the rest of the shift.',
-                              )
-                            }
-                          >
-                            Replace for the rest
-                          </button>
-                        </div>
-                      )}
-                    {can && (
-                      <div className="op-act">
-                        <Named label={`Who sits ${POST[s.shift.post]} ${s.shift.id}`}>
-                          <Select
+              <Chip tone={r.short.headControl + r.short.monitorOfficers ? 'crit' : r.live ? 'info' : 'ok'}>
+                {r.short.headControl + r.short.monitorOfficers
+                  ? `${r.short.headControl + r.short.monitorOfficers} empty`
+                  : r.live
+                    ? 'Now'
+                    : 'Full'}
+              </Chip>
+            </div>
+            {r.seats.map((s) => {
+              const can = data.canManage && !r.done && (s.state === 'uncovered' || s.state === 'later' || s.state === 'no_show');
+              const who = active.filter((p) => p.posts.includes(s.shift.post));
+              return (
+                <div key={s.shift.id} className="row" style={{ justifyContent: 'space-between' }}>
+                  <div className="small">
+                    <span className="muted">{POST[s.shift.post]}:</span>{' '}
+                    {s.shift.staffName ?? <span style={{ color: 'var(--crit)' }}>nobody</span>}
+                    {s.state === 'no_show' ? <span style={{ color: 'var(--crit)' }}> · not clocked in</span> : null}
+                    {s.shift.replacementOf ? (
+                      <span className="muted"> · replacement for the rest of the shift ({s.shift.replacementReason})</span>
+                    ) : null}
+                    {s.shift.clockOut && !s.shift.replacementOf ? <span className="muted"> · left {hhmm(s.shift.clockOut)}</span> : null}
+                    {s.shift.released?.length ? (
+                      <span className="muted">
+                        {' '}
+                        · taken off: {s.shift.released[s.shift.released.length - 1].name} (
+                        {s.shift.released[s.shift.released.length - 1].reason})
+                      </span>
+                    ) : null}
+                  </div>
+                  {data.canManage && s.shift.staffName && !s.shift.clockIn && !r.done && (
+                    <div className="row" style={{ flexWrap: 'nowrap' }}>
+                      <Named label={`Why take ${s.shift.staffName} off ${s.shift.id}`}>
+                        <input
+                          className="input"
+                          aria-label={`Why take ${s.shift.staffName} off ${s.shift.id}`}
+                          placeholder="Sick, leave, emergency…"
+                          value={why[s.shift.id] ?? ''}
+                          onChange={(e) => setWhy({ ...why, [s.shift.id]: e.target.value })}
+                        />
+                      </Named>
+                      <button
+                        className="btn btn-sm"
+                        disabled={busy || (why[s.shift.id] ?? '').trim().length < 3}
+                        onClick={() =>
+                          run(() => api.releaseCmsSeat(s.shift.id, why[s.shift.id] ?? ''), 'Taken off the seat. Put someone else on it.')
+                        }
+                      >
+                        Take off
+                      </button>
+                    </div>
+                  )}
+                  {data.canManage &&
+                    !r.done &&
+                    !!s.shift.clockIn &&
+                    !!s.shift.clockOut &&
+                    Date.parse(s.shift.end) - Date.now() > 15 * 60_000 && (
+                      <div className="row" style={{ flexWrap: 'nowrap' }}>
+                        <Named label={`Replacement for ${s.shift.id}`}>
+                          <select
                             className="select"
-                            aria-label={`Who sits ${POST[s.shift.post]} ${s.shift.id}`}
-                            value={pick[s.shift.id] ?? ''}
-                            onChange={(e) => setPick({ ...pick, [s.shift.id]: e.target.value })}
+                            aria-label={`Replacement for ${s.shift.id}`}
+                            value={pick[`r:${s.shift.id}`] ?? ''}
+                            onChange={(e) => setPick({ ...pick, [`r:${s.shift.id}`]: e.target.value })}
                           >
-                            <option value="">{s.shift.staffName ? 'Replace…' : 'Choose…'}</option>
+                            <option value="">Replacement…</option>
                             {who.map((p) => (
                               <option key={p.id} value={p.id}>
                                 {p.name}
                               </option>
                             ))}
-                          </Select>
+                          </select>
+                        </Named>
+                        <Named label={`Why a replacement for ${s.shift.id}`}>
+                          <input
+                            className="input"
+                            aria-label={`Why a replacement for ${s.shift.id}`}
+                            placeholder="Why (sick, emergency…)"
+                            value={why[`r:${s.shift.id}`] ?? ''}
+                            onChange={(e) => setWhy({ ...why, [`r:${s.shift.id}`]: e.target.value })}
+                          />
                         </Named>
                         <button
                           className="btn btn-sm btn-primary"
-                          disabled={busy || !pick[s.shift.id]}
+                          disabled={busy || !pick[`r:${s.shift.id}`] || (why[`r:${s.shift.id}`] ?? '').trim().length < 3}
                           onClick={() =>
                             run(
-                              () => api.assignCmsShift(s.shift.id, pick[s.shift.id]),
-                              `${who.find((p) => p.id === pick[s.shift.id])?.name ?? 'Staff member'} is on the seat`,
+                              () => api.replaceCmsSeat(s.shift.id, pick[`r:${s.shift.id}`], why[`r:${s.shift.id}`] ?? ''),
+                              'Replacement on the seat for the rest of the shift.',
                             )
                           }
                         >
-                          Set
+                          Replace for the rest
                         </button>
                       </div>
                     )}
-                  </div>
-                );
-              })}
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
+                  {can && (
+                    <div className="row" style={{ flexWrap: 'nowrap' }}>
+                      <Named label={`Who sits ${POST[s.shift.post]} ${s.shift.id}`}>
+                        <select
+                          className="select"
+                          aria-label={`Who sits ${POST[s.shift.post]} ${s.shift.id}`}
+                          value={pick[s.shift.id] ?? ''}
+                          onChange={(e) => setPick({ ...pick, [s.shift.id]: e.target.value })}
+                        >
+                          <option value="">{s.shift.staffName ? 'Replace…' : 'Choose…'}</option>
+                          {who.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.name}
+                            </option>
+                          ))}
+                        </select>
+                      </Named>
+                      <button
+                        className="btn btn-sm btn-primary"
+                        disabled={busy || !pick[s.shift.id]}
+                        onClick={() =>
+                          run(
+                            () => api.assignCmsShift(s.shift.id, pick[s.shift.id]),
+                            `${who.find((p) => p.id === pick[s.shift.id])?.name ?? 'Staff member'} is on the seat`,
+                          )
+                        }
+                      >
+                        Set
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -742,39 +693,42 @@ function Phones({ data }: { data: Cms }) {
   const [notes, setNotes] = useState<Record<string, string>>({});
   return (
     <>
-      <Card
-        title="Call back"
-        sub={`Calls forwarded to CMS that nobody answered. Call back within ${data.settings.callbackWithinMin} minutes.`}
-        actions={
-          <Chip tone={data.callbacks.some((c) => c.late) ? 'crit' : data.callbacks.length ? 'warn' : 'ok'}>{data.callbacks.length}</Chip>
-        }
-        flush
-      >
-        {error && (
-          <div className="op-pad">
-            <ErrorNotice error={error} />
-          </div>
-        )}
-        {data.callbacks.length === 0 && <Empty title="No calls waiting." />}
-        <ul className="op-list">
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Call back</h2>
+          <span className="muted small">
+            Calls forwarded to CMS that nobody answered. Call back within {data.settings.callbackWithinMin} minutes.
+          </span>
+        </div>
+        <ErrorNotice error={error} />
+        <div className="list">
+          {data.callbacks.length === 0 && <div className="empty">No calls waiting.</div>}
           {data.callbacks.map((c) => (
-            <li key={c.call.id} className="op-item" data-tone={c.late ? 'crit' : 'warn'}>
-              <div className="op-line">
-                <div className="op-main">
-                  <span className="op-title">
+            <div key={c.call.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+              <div
+                className="row"
+                style={{
+                  justifyContent: 'space-between',
+                  flexWrap: 'nowrap',
+                  alignItems: 'flex-start',
+                }}
+              >
+                <div>
+                  <div style={{ fontWeight: 600 }}>
                     {c.call.caller} · {hhmm(c.call.at)}
-                  </span>
-                  <span className="op-meta">
+                  </div>
+                  <div className="muted small">
                     {c.extLabel} · {c.companyName}
-                  </span>
+                  </div>
                 </div>
                 <Chip tone={c.late ? 'crit' : 'warn'}>{c.waited} min</Chip>
               </div>
               {data.canDesk && (
-                <div className="op-act">
+                <div className="row" style={{ flexWrap: 'nowrap' }}>
                   <Named label={`Call-back note ${c.call.id}`}>
                     <input
                       className="input"
+                      style={{ flex: 1 }}
                       aria-label={`Call-back note ${c.call.id}`}
                       placeholder="What they needed, passed to whom"
                       value={notes[c.call.id] ?? ''}
@@ -790,123 +744,122 @@ function Phones({ data }: { data: Cms }) {
                   </button>
                 </div>
               )}
-            </li>
+            </div>
           ))}
-        </ul>
-      </Card>
-      <div className="op-grid-2">
-        <Card title="Today by company" sub={`${data.tiles.companiesWithoutPhones} companies have no phones linked yet: Unknown`} flush>
-          <div className="table-wrap" tabIndex={0}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Company</th>
-                  <th className="num">Calls</th>
-                  <th className="num">To CMS</th>
-                  <th className="num">CMS answered</th>
-                  <th className="num">Missed</th>
-                  <th className="num hide-sm">Phones</th>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Today by company</h2>
+          <span className="muted small">{data.tiles.companiesWithoutPhones} companies have no phones linked yet: Unknown</span>
+        </div>
+        <div className="table-wrap" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th className="num">Calls</th>
+                <th className="num">To CMS</th>
+                <th className="num">CMS answered</th>
+                <th className="num">Missed</th>
+                <th className="num hide-sm">Phones</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.phoneByCompany.map((p) => (
+                <tr key={p.company.id}>
+                  <td>{p.company.name}</td>
+                  <td className="num">{p.calls}</td>
+                  <td className="num">{p.forwarded}</td>
+                  <td className="num">{p.cmsAnswered}</td>
+                  <td className="num" style={p.awaitingCallback ? { color: 'var(--crit)', fontWeight: 600 } : undefined}>
+                    {p.missed}
+                  </td>
+                  <td className="num hide-sm">
+                    {p.extensions}
+                    {p.extensionIssues ? ` (${p.extensionIssues} problem${p.extensionIssues === 1 ? '' : 's'})` : ''}
+                  </td>
                 </tr>
-              </thead>
-              <tbody>
-                {data.phoneByCompany.map((p) => (
-                  <tr key={p.company.id}>
-                    <td>{p.company.name}</td>
-                    <td className="num">{p.calls}</td>
-                    <td className="num">{p.forwarded}</td>
-                    <td className="num">{p.cmsAnswered}</td>
-                    <td className="num op-num" data-tone={p.awaitingCallback ? 'crit' : undefined}>
-                      {p.missed}
-                    </td>
-                    <td className="num hide-sm">
-                      {p.extensions}
-                      {p.extensionIssues ? ` (${p.extensionIssues} problem${p.extensionIssues === 1 ? '' : 's'})` : ''}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-        <Card
-          title="Company extensions"
-          sub={`Forward to CMS after ${data.settings.forwardAfterSec} seconds of ringing; set in each phone system`}
-          actions={
-            <>
-              <ImportButton kind="phoneExtension" />
-              <RecordButton kind="phoneExtension" label="Add extension" />
-            </>
-          }
-          flush
-        >
-          <ul className="op-list">
-            {data.extensions.map((x) => (
-              <li key={x.ext.id} className="op-item">
-                <div className="op-line">
-                  <div className="op-main">
-                    <span className="op-title">
-                      {x.ext.label} · ext {x.ext.ext}
-                    </span>
-                    <span className="op-meta">
-                      {x.ext.forwardToCms ? `Forwards after ${x.ext.forwardAfterSec ?? '?'} s` : 'Does not forward'} · {x.ext.status}
-                      {x.ext.lastSeenAt ? `, seen ${hhmm(x.ext.lastSeenAt)}` : ''}
-                    </span>
-                    <span className="op-co">{x.companyName}</span>
-                  </div>
-                  <div className="op-chips">
-                    <Chip tone={x.issue ? ISSUE[x.issue].tone : 'ok'}>{x.issue ? ISSUE[x.issue].label : 'OK'}</Chip>
-                    <RecordButton kind="phoneExtension" id={x.ext.id} />
-                  </div>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Company extensions</h2>
+          <span className="muted small">
+            Forward to CMS after {data.settings.forwardAfterSec} seconds of ringing; set in each phone system
+          </span>
+          <RecordButton kind="phoneExtension" label="Add extension" />
+        </div>
+        <div className="list">
+          {data.extensions.map((x) => (
+            <div key={x.ext.id} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  {x.ext.label} · ext {x.ext.ext}
                 </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      </div>
-      <Card title="Calls today" sub="Latest first, from the phone system's call records" flush>
-        <ul className="op-list">
-          {data.calls.map((c) => (
-            <li key={c.call.id} className="op-item">
-              <div className="op-line">
-                <div className="op-main">
-                  <span className="op-title">
-                    {hhmm(c.call.at)} · {c.call.caller}
-                  </span>
-                  <span className="op-meta">
-                    {c.extLabel} · {c.companyName}
-                  </span>
-                  {c.call.answeredBy && <span className="op-meta">Answered at CMS by {c.call.answeredBy}</span>}
-                  {c.call.callbackAt && (
-                    <span className="op-meta">
-                      Called back {hhmm(c.call.callbackAt)}
-                      {c.call.callbackBy ? ` by ${c.call.callbackBy}` : ''}
-                    </span>
-                  )}
+                <div className="muted small">
+                  {x.ext.forwardToCms ? `Forwards after ${x.ext.forwardAfterSec ?? '?'} s` : 'Does not forward'} · {x.ext.status}
+                  {x.ext.lastSeenAt ? `, seen ${hhmm(x.ext.lastSeenAt)}` : ''}
                 </div>
-                <Chip
-                  tone={
-                    c.call.outcome === 'answered'
-                      ? 'neutral'
-                      : c.call.outcome === 'forwarded_answered'
-                        ? 'ok'
-                        : c.call.callbackAt
-                          ? 'neutral'
-                          : 'crit'
-                  }
-                >
-                  {c.call.outcome === 'answered'
-                    ? `Answered ${c.call.answerSec} s`
-                    : c.call.outcome === 'forwarded_answered'
-                      ? `CMS ${c.call.answerSec} s`
-                      : c.call.callbackAt
-                        ? 'Missed, called back'
-                        : 'Missed'}
-                </Chip>
+                <div className="small">{x.companyName}</div>
               </div>
-            </li>
+              <div className="row" style={{ gap: 6 }}>
+                <Chip tone={x.issue ? ISSUE[x.issue].tone : 'ok'}>{x.issue ? ISSUE[x.issue].label : 'OK'}</Chip>
+                <RecordButton kind="phoneExtension" id={x.ext.id} />
+              </div>
+            </div>
           ))}
-        </ul>
-      </Card>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Calls today</h2>
+          <span className="muted small">Latest first, from the phone system's call records</span>
+        </div>
+        <div className="list">
+          {data.calls.map((c) => (
+            <div key={c.call.id} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  {hhmm(c.call.at)} · {c.call.caller}
+                </div>
+                <div className="muted small">
+                  {c.extLabel} · {c.companyName}
+                </div>
+                {c.call.answeredBy && <div className="muted small">Answered at CMS by {c.call.answeredBy}</div>}
+                {c.call.callbackAt && (
+                  <div className="muted small">
+                    Called back {hhmm(c.call.callbackAt)}
+                    {c.call.callbackBy ? ` by ${c.call.callbackBy}` : ''}
+                  </div>
+                )}
+              </div>
+              <Chip
+                tone={
+                  c.call.outcome === 'answered'
+                    ? 'neutral'
+                    : c.call.outcome === 'forwarded_answered'
+                      ? 'ok'
+                      : c.call.callbackAt
+                        ? 'neutral'
+                        : 'crit'
+                }
+              >
+                {c.call.outcome === 'answered'
+                  ? `Answered ${c.call.answerSec} s`
+                  : c.call.outcome === 'forwarded_answered'
+                    ? `CMS ${c.call.answerSec} s`
+                    : c.call.callbackAt
+                      ? 'Missed, called back'
+                      : 'Missed'}
+              </Chip>
+            </div>
+          ))}
+        </div>
+      </section>
     </>
   );
 }
@@ -984,37 +937,19 @@ function Settings({ data }: { data: Cms }) {
   const dirty = Object.keys(form).length > 0;
   const off = !data.canManage;
   return (
-    <Card
-      title="CMS settings"
-      sub={s.updatedAt ? `Last changed ${dateLabel(s.updatedAt.slice(0, 10))} ${hhmm(s.updatedAt)} by ${s.updatedBy}` : 'Default settings'}
-      footer={
-        !off && (
-          <>
-            {dirty && (
-              <button className="btn" onClick={() => setForm({})}>
-                Undo
-              </button>
-            )}
-            <button
-              className="btn btn-primary"
-              disabled={busy || !dirty}
-              onClick={async () => {
-                const r = (await run(() => api.updateCmsSettings(form), 'CMS settings saved')) as { changes: string[] } | undefined;
-                if (r) setForm({});
-              }}
-            >
-              Save settings
-            </button>
-          </>
-        )
-      }
-    >
-      <div className="op-form">
+    <section className="panel">
+      <div className="panel-head">
+        <h2>CMS settings</h2>
+        <span className="muted small">
+          {s.updatedAt ? `Last changed ${dateLabel(s.updatedAt.slice(0, 10))} ${hhmm(s.updatedAt)} by ${s.updatedBy}` : 'Default settings'}
+        </span>
+      </div>
+      <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {off && <div className="notice">Only Arms Control can change these.</div>}
         <ErrorNotice error={error} />
-        <div className="op-form-grid">
+        <div className="grid-2">
           <label className="field">
-            <span className="label">Shift pattern</span>
+            <span className="small">Shift pattern</span>
             <select
               className="select"
               disabled={off}
@@ -1031,7 +966,7 @@ function Settings({ data }: { data: Cms }) {
             </select>
           </label>
           <label className="field">
-            <span className="label">First shift starts</span>
+            <span className="small">First shift starts</span>
             <input
               className="input"
               disabled={off}
@@ -1043,7 +978,7 @@ function Settings({ data }: { data: Cms }) {
           </label>
           {NUM_FIELDS.map((f) => (
             <label key={f.key} className="field">
-              <span className="label">{f.label}</span>
+              <span className="small">{f.label}</span>
               <input
                 className="input"
                 disabled={off}
@@ -1059,13 +994,32 @@ function Settings({ data }: { data: Cms }) {
             </label>
           ))}
         </div>
-        <Help className="op-note">
-          A change to the shift pattern or staffing applies from tomorrow&apos;s first shift. Seats that no longer fit are cancelled and
-          listed in the audit trail so they can be rostered again. The ring time is set in each company&apos;s phone system; CMS flags any
-          extension that differs.
+        <Help className="muted small">
+          A change to the shift pattern or staffing applies from tomorrow's first shift. Seats that no longer fit are cancelled and listed
+          in the audit trail so they can be rostered again. The ring time is set in each company's phone system; CMS flags any extension
+          that differs.
         </Help>
+        {!off && (
+          <div className="row">
+            <button
+              className="btn btn-primary"
+              disabled={busy || !dirty}
+              onClick={async () => {
+                const r = (await run(() => api.updateCmsSettings(form), 'CMS settings saved')) as { changes: string[] } | undefined;
+                if (r) setForm({});
+              }}
+            >
+              Save settings
+            </button>
+            {dirty && (
+              <button className="btn" onClick={() => setForm({})}>
+                Undo
+              </button>
+            )}
+          </div>
+        )}
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -1086,8 +1040,6 @@ function PrimaHomeGateOpenings() {
   const { data, error } = useLoad(() => api.cmsGateOpenings(), []);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="gate openings" />;
-  // P177u: nothing to watch until module gate-open-consent-v1 is installed (held back in the office).
-  if (!data.installed) return null;
   return (
     <section className="panel" data-cms-gate-openings>
       <div className="panel-head">
@@ -1192,60 +1144,55 @@ function OfficerVisits() {
 
 function Duties({ data }: { data: Cms }) {
   return (
-    <Card title="What CMS does" sub="Not shown as done until it works at a site." flush>
-      <ul className="op-list">
+    <section className="panel">
+      <div className="panel-head">
+        <h2>What CMS does</h2>
+        <span className="muted small">Not shown as done until it works at a site.</span>
+      </div>
+      <div className="list">
         {data.duties.map((d, i) => (
-          <li key={i} className="op-item">
-            <div className="op-line">
-              <div className="op-main">
-                <span className="op-title">{d.duty}</span>
-              </div>
-              <Chip tone={DUTY[d.status].tone}>{DUTY[d.status].label}</Chip>
+          <div key={i} className="list-item">
+            <div>
+              <div style={{ fontWeight: 600 }}>{d.duty}</div>
             </div>
-          </li>
+            <Chip tone={DUTY[d.status].tone}>{DUTY[d.status].label}</Chip>
+          </div>
         ))}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
 function Staff({ data }: { data: Cms }) {
   return (
-    <Card
-      title="CMS staff"
-      sub="Head Control staff can also sit as Monitor Officer"
-      actions={
-        <>
-          <ImportButton kind="cmsStaff" />
-          <RecordButton kind="cmsStaff" label="Add CMS staff" />
-        </>
-      }
-      flush
-    >
-      <ul className="op-list">
+    <section className="panel">
+      <div className="panel-head">
+        <h2>CMS staff</h2>
+        <span className="muted small">Head Control staff can also sit as Monitor Officer</span>
+        <RecordButton kind="cmsStaff" label="Add CMS staff" />
+      </div>
+      <div className="list">
         {data.staff.map((p) => (
-          <li key={p.id} className="op-item">
-            <div className="op-line">
-              <div className="op-main">
-                <span className="op-title">{p.name}</span>
-                <span className="op-meta">
-                  {p.posts.map((x) => POST[x]).join(', ')} · console ext {p.ext}
-                </span>
-              </div>
-              <div className="op-chips">
-                <Chip tone={p.linked ? 'ok' : 'warn'}>{p.linked ? 'Prima account linked' : 'No Prima account: cannot clock in'}</Chip>
-                <Chip tone={p.active ? 'ok' : 'neutral'}>{p.active ? 'Active' : 'Inactive'}</Chip>
-                <RecordButton kind="cmsStaff" id={p.id} />
+          <div key={p.id} className="list-item">
+            <div>
+              <div style={{ fontWeight: 600 }}>{p.name}</div>
+              <div className="muted small">
+                {p.posts.map((x) => POST[x]).join(', ')} · console ext {p.ext}
               </div>
             </div>
-          </li>
+            <div className="row" style={{ gap: 6 }}>
+              <Chip tone={p.linked ? 'ok' : 'warn'}>{p.linked ? 'Prima account linked' : 'No Prima account: cannot clock in'}</Chip>
+              <Chip tone={p.active ? 'ok' : 'neutral'}>{p.active ? 'Active' : 'Inactive'}</Chip>
+              <RecordButton kind="cmsStaff" id={p.id} />
+            </div>
+          </div>
         ))}
-      </ul>
+      </div>
       {data.hours && (
         <>
-          <div className="op-pad">
-            <span className="op-section-title">Hours this month</span>
-            <p className="op-note">From clock-in to clock-out. This is the hours record for HR, not a payslip.</p>
+          <div className="panel-head">
+            <h2>Hours this month</h2>
+            <span className="muted small">From clock-in to clock-out. This is the hours record for HR, not a payslip.</span>
           </div>
           <div className="table-wrap" tabIndex={0}>
             <table>
@@ -1281,7 +1228,7 @@ function Staff({ data }: { data: Cms }) {
           </div>
         </>
       )}
-    </Card>
+    </section>
   );
 }
 
@@ -1292,187 +1239,160 @@ const ALARM: Record<Cms['ops']['alarms'][number]['alarm']['kind'], string> = {
   FIRE: 'Fire alarm',
   CAMERA_TAMPER: 'Camera tamper',
   LINK_LOST: 'Site link lost',
-  CMS_EVENT: 'CMS event',
   AI_CCTV: 'AI on CCTV',
   AI_SENSOR: 'AI on sensor',
   VEHICLE_WATCH: 'Vehicle on watch at gate',
+  CMS_EVENT: 'CMS event',
 };
 
 const secs = (n: number) => (n < 120 ? `${n} s` : n < 7200 ? `${Math.floor(n / 60)} min` : `${Math.floor(n / 3600)} h`);
 
-type AlarmRow = Cms['ops']['alarms'][number];
-
-function alarmState(a: AlarmRow): { tone: Tone; label: string } {
-  const x = a.alarm;
-  const tone: Tone =
-    x.status === 'new' ? (a.late ? 'crit' : 'warn') : x.status === 'acknowledged' ? 'info' : x.verdict === 'real' ? 'crit' : 'neutral';
-  const label =
-    x.status === 'new'
-      ? `Waiting ${secs(a.waitedSec)}`
-      : x.status === 'acknowledged'
-        ? 'Being checked'
-        : x.verdict === 'real'
-          ? 'Real, incident opened'
-          : 'False alarm';
-  return { tone, label };
-}
-
 function Emergencies({ data }: { data: Cms }) {
   const { run, busy, error } = useAction();
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const [pick, setPick] = useState<string | null>(null);
-  const detail = useRef<HTMLDivElement>(null);
   const { setCompanyId, go } = useApp();
-  const alarms = data.ops.alarms;
-  const sel = alarms.find((a) => a.alarm.id === pick) ?? alarms.find((a) => a.alarm.status === 'new') ?? alarms[0];
-  const choose = (id: string) => {
-    setPick(id);
-    revealOnPhone(detail.current);
-  };
-  const queue = (
-    <Card
-      title="Emergencies and alarms"
-      sub={`Guard SOS, panic, intrusion, fire, camera tamper. Acknowledge within ${data.settings.alarmAckSec} s, check, then close.`}
-      flush
-    >
-      {alarms.length === 0 && <Empty title="No alarms today." />}
-      <ul className="op-list">
-        {alarms.map((a) => {
-          const x = a.alarm;
-          const st = alarmState(a);
-          return (
-            <li key={x.id}>
-              <button
-                className="op-item cm-q cm-alarm"
-                data-tone={st.tone}
-                aria-current={sel?.alarm.id === x.id}
-                onClick={() => choose(x.id)}
-              >
-                <span className="cm-q-bar" aria-hidden="true" />
-                <span className="op-main">
-                  <span className="op-title">{ALARM[x.kind]}</span>
-                  <span className="op-meta">
-                    {a.siteName} · {a.companyName}
-                  </span>
-                  <span className="op-time">{hhmm(x.at)}</span>
-                </span>
-                <span className="op-side">
-                  {x.status === 'new' && (
-                    <span className="cm-age" data-tone={st.tone}>
-                      {secs(a.waitedSec)}
-                    </span>
-                  )}
-                  <Chip tone={st.tone}>{x.status === 'new' ? 'Waiting' : st.label}</Chip>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </Card>
-  );
-  const x = sel?.alarm;
-  const st = sel ? alarmState(sel) : null;
-  const panel = (
-    <div ref={detail} className="cm-detail">
-      {sel && x && st ? (
-        <Card title={`${ALARM[x.kind]} · ${hhmm(x.at)}`} sub={sel.siteName} actions={<Chip tone={st.tone}>{st.label}</Chip>}>
-          <div className="op-facts">
-            <Facts
-              items={[
-                ['Site', sel.siteName],
-                ['Company', sel.companyName],
-                ['Source', x.source],
-                ['Raised', hhmm(x.at)],
-                [
-                  'Acknowledged',
-                  x.ackAt
-                    ? `By ${x.ackBy} after ${secs(sel.ackSec ?? 0)}${sel.late && x.status !== 'new' ? ' (late)' : ''}`
-                    : `Not yet, waiting ${secs(sel.waitedSec)}`,
-                ],
-                ...(x.note ? ([['Note', x.note]] as [string, string][]) : []),
-              ]}
-            />
-          </div>
-          <ErrorNotice error={error} />
-          {data.canDesk && x.status === 'new' && (
-            <div className="op-sec">
-              <p className="op-note">Acknowledge first, then check the camera and call the guard.</p>
-              <div className="op-act">
-                <button
-                  className="btn btn-primary"
-                  disabled={busy}
-                  onClick={() => run(() => api.acknowledgeAlarm(x.id), 'Acknowledged. Check the camera and call the guard.')}
-                >
-                  Acknowledge
-                </button>
-              </div>
-            </div>
-          )}
-          {data.canDesk && x.status === 'acknowledged' && (
-            <div className="op-sec">
-              <label className="field">
-                <span className="label">What was checked</span>
-                <input
-                  className="input"
-                  aria-label={`What was checked ${x.id}`}
-                  placeholder="What was checked: camera, guard, call"
-                  value={notes[x.id] ?? ''}
-                  onChange={(e) => setNotes({ ...notes, [x.id]: e.target.value })}
-                />
-              </label>
-              <div className="op-act">
-                <button
-                  className="btn btn-danger"
-                  disabled={busy}
-                  onClick={() => run(() => api.closeAlarm(x.id, 'real', notes[x.id] ?? ''), 'Incident opened for the company')}
-                >
-                  Real: open incident
-                </button>
-                <button
-                  className="btn"
-                  disabled={busy}
-                  onClick={() => run(() => api.closeAlarm(x.id, 'false', notes[x.id] ?? ''), 'Recorded as a false alarm')}
-                >
-                  False alarm
-                </button>
-              </div>
-            </div>
-          )}
-        </Card>
-      ) : (
-        <Card title="Alarm detail">
-          <Empty title="No alarm chosen.">Alarms show here as they come in.</Empty>
-        </Card>
-      )}
-    </div>
-  );
   return (
     <>
-      <Split list={queue} detail={panel} />
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Emergencies and alarms</h2>
+          <span className="muted small">
+            Guard SOS, panic, intrusion, fire, camera tamper. Acknowledge within {data.settings.alarmAckSec} s, check, then close.
+          </span>
+        </div>
+        <ErrorNotice error={error} />
+        <div className="list">
+          {data.ops.alarms.length === 0 && <div className="empty">No alarms today.</div>}
+          {data.ops.alarms.map((a) => {
+            const x = a.alarm;
+            const tone: Tone =
+              x.status === 'new'
+                ? a.late
+                  ? 'crit'
+                  : 'warn'
+                : x.status === 'acknowledged'
+                  ? 'info'
+                  : x.verdict === 'real'
+                    ? 'crit'
+                    : 'neutral';
+            const label =
+              x.status === 'new'
+                ? `Waiting ${secs(a.waitedSec)}`
+                : x.status === 'acknowledged'
+                  ? 'Being checked'
+                  : x.verdict === 'real'
+                    ? 'Real, incident opened'
+                    : 'False alarm';
+            return (
+              <div
+                key={x.id}
+                className="list-item"
+                style={{
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: 6,
+                }}
+              >
+                <div
+                  className="row"
+                  style={{
+                    justifyContent: 'space-between',
+                    flexWrap: 'nowrap',
+                    alignItems: 'flex-start',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600 }}>
+                      {ALARM[x.kind]} · {hhmm(x.at)}
+                    </div>
+                    <div className="muted small">
+                      {a.siteName} · {x.source}
+                    </div>
+                    {x.ackAt && (
+                      <div className="muted small">
+                        Acknowledged by {x.ackBy} after {secs(a.ackSec ?? 0)}
+                        {a.late && x.status !== 'new' ? ' (late)' : ''}
+                      </div>
+                    )}
+                    {x.note && <div className="muted small">{x.note}</div>}
+                    <div className="small">{a.companyName}</div>
+                  </div>
+                  <Chip tone={tone}>{label}</Chip>
+                </div>
+                {data.canDesk && x.status === 'new' && (
+                  <div>
+                    <button
+                      className="btn btn-sm btn-primary"
+                      disabled={busy}
+                      onClick={() => run(() => api.acknowledgeAlarm(x.id), 'Acknowledged. Check the camera and call the guard.')}
+                    >
+                      Acknowledge
+                    </button>
+                  </div>
+                )}
+                {data.canDesk && x.status === 'acknowledged' && (
+                  <div className="row" style={{ flexWrap: 'wrap' }}>
+                    <Named label={`What was checked ${x.id}`}>
+                      <input
+                        className="input"
+                        style={{ flex: 1, minWidth: 180 }}
+                        aria-label={`What was checked ${x.id}`}
+                        placeholder="What was checked: camera, guard, call"
+                        value={notes[x.id] ?? ''}
+                        onChange={(e) => setNotes({ ...notes, [x.id]: e.target.value })}
+                      />
+                    </Named>
+                    <button
+                      className="btn btn-sm btn-danger"
+                      disabled={busy}
+                      onClick={() => run(() => api.closeAlarm(x.id, 'real', notes[x.id] ?? ''), 'Incident opened for the company')}
+                    >
+                      Real: open incident
+                    </button>
+                    <button
+                      className="btn btn-sm"
+                      disabled={busy}
+                      onClick={() => run(() => api.closeAlarm(x.id, 'false', notes[x.id] ?? ''), 'Recorded as a false alarm')}
+                    >
+                      False alarm
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
       {data.ops.falseToReview.length > 0 && (
-        <Card
-          title="False alarms for Head Control to review"
-          sub="Another person checks every false alarm. Not agreeing opens the incident for the company."
-          flush
-        >
-          <ul className="op-list">
+        <section className="panel">
+          <div className="panel-head">
+            <h2>False alarms for Head Control to review</h2>
+            <span className="muted small">Another person checks every false alarm. Not agreeing opens the incident for the company.</span>
+          </div>
+          <div className="list">
             {data.ops.falseToReview.map((f) => (
-              <li key={f.alarm.id} className="op-item">
-                <div className="op-main">
-                  <span className="op-title">
-                    {ALARM[f.alarm.kind]} · {hhmm(f.alarm.at)} · {f.siteName}
-                  </span>
-                  <span className="op-meta">
-                    Closed as false by {f.alarm.closedBy ?? 'CMS'}
-                    {f.alarm.note ? `: ${f.alarm.note}` : ''}
-                  </span>
+              <div
+                key={f.alarm.id}
+                className="list-item"
+                style={{
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: 6,
+                }}
+              >
+                <div style={{ fontWeight: 600 }}>
+                  {ALARM[f.alarm.kind]} · {hhmm(f.alarm.at)} · {f.siteName}
+                </div>
+                <div className="muted small">
+                  Closed as false by {f.alarm.closedBy ?? 'CMS'}
+                  {f.alarm.note ? `: ${f.alarm.note}` : ''}
                 </div>
                 {data.canDesk && (
-                  <div className="op-act">
+                  <div className="row" style={{ flexWrap: 'wrap' }}>
                     <Named label={`Review note ${f.alarm.id}`}>
                       <input
                         className="input"
+                        style={{ flex: 1, minWidth: 180 }}
                         aria-label={`Review note ${f.alarm.id}`}
                         placeholder="What you checked (always needed; a short note is fine)"
                         value={notes[f.alarm.id] ?? ''}
@@ -1500,49 +1420,49 @@ function Emergencies({ data }: { data: Cms }) {
                     </button>
                   </div>
                 )}
-              </li>
+              </div>
             ))}
-          </ul>
-        </Card>
+          </div>
+        </section>
       )}
-      <Card title="Open incidents at sites" sub="The company decides the response and closes the case; CMS follows it" flush>
-        {data.ops.incidents.length === 0 && <Empty title="No open incidents." />}
-        <ul className="op-list">
-          {data.ops.incidents.map((k) => {
-            const tone: Tone =
-              k.case.sla === 'breached' ? 'crit' : k.case.severity === 'P1' ? 'crit' : k.case.severity === 'P2' ? 'warn' : 'neutral';
-            return (
-              <li key={k.case.id}>
-                <button
-                  className="op-item"
-                  data-tone={tone}
-                  disabled={!data.canManage}
-                  onClick={() => {
-                    if (!data.canManage) return;
-                    setCompanyId(k.case.companyId);
-                    go({ view: 'cases', caseId: k.case.id });
-                  }}
-                >
-                  <span className="op-line">
-                    <span className="op-main">
-                      <span className="op-title">
-                        {k.case.severity} {k.case.title}
-                      </span>
-                      <span className="op-meta">
-                        {k.case.ref} · {k.siteName} · opened {hhmm(k.case.openedAt)} · {humanize(k.case.status)}
-                      </span>
-                      <span className="op-co">{k.companyName}</span>
-                    </span>
-                    <Chip tone={tone}>
-                      {k.case.sla === 'breached' ? 'Response late' : k.case.sla === 'met' ? 'Responded' : 'Clock running'}
-                    </Chip>
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Open incidents at sites</h2>
+          <span className="muted small">The company decides the response and closes the case; CMS follows it</span>
+        </div>
+        <div className="list">
+          {data.ops.incidents.length === 0 && <div className="empty">No open incidents.</div>}
+          {data.ops.incidents.map((k) => (
+            <button
+              key={k.case.id}
+              className="list-item"
+              disabled={!data.canManage}
+              onClick={() => {
+                if (!data.canManage) return;
+                setCompanyId(k.case.companyId);
+                go({ view: 'cases', caseId: k.case.id });
+              }}
+            >
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  {k.case.severity} {k.case.title}
+                </div>
+                <div className="muted small">
+                  {k.case.ref} · {k.siteName} · opened {hhmm(k.case.openedAt)} · {k.case.status}
+                </div>
+                <div className="small">{k.companyName}</div>
+              </div>
+              <Chip
+                tone={
+                  k.case.sla === 'breached' ? 'crit' : k.case.severity === 'P1' ? 'crit' : k.case.severity === 'P2' ? 'warn' : 'neutral'
+                }
+              >
+                {k.case.sla === 'breached' ? 'Response late' : k.case.sla === 'met' ? 'Responded' : 'Clock running'}
+              </Chip>
+            </button>
+          ))}
+        </div>
+      </section>
     </>
   );
 }
@@ -1572,47 +1492,49 @@ function Commissioning() {
   if (!data) return <Loading what="commissioning" />;
   const key = (id: string, i: number | 'accept') => `${id}:${i}`;
   return (
-    <Card
-      title="Commissioning: signed CMS service per contract"
-      sub="Verify each contact by a test call and record a test of each signed service at each site. CCTV and alarm tests are checked against Prima's records; attendance and patrol run in the JA app, so the operator attests them. Accepting needs all of these."
-      flush
-    >
-      {act.error && (
-        <div className="op-pad">
-          <ErrorNotice error={act.error} />
-        </div>
-      )}
-      {data.rows.length === 0 && <Empty title="No contract has a signed CMS scope yet." />}
-      <ul className="op-list">
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Commissioning: signed CMS service per contract</h2>
+        <span className="muted small">
+          Verify each contact by a test call and record a test of each signed service at each site. CCTV and alarm tests are checked against
+          Prima&apos;s records; attendance and patrol run in the JA app, so the operator attests them. Accepting needs all of these.
+        </span>
+      </div>
+      <div className="panel-body" style={{ display: 'grid', gap: 12 }}>
+        <ErrorNotice error={act.error} />
+        {data.rows.length === 0 && <p className="muted">No contract has a signed CMS scope yet.</p>}
         {data.rows.map((r) => {
           const svc = r.service;
           return (
-            <li key={r.contractId} className="op-item">
-              <div className="op-line">
-                <div className="op-main">
-                  <span className="op-title">
-                    {r.ref} · {r.clientName} · {r.companyName}
-                  </span>
-                  <span className="op-meta">
-                    Scope v{svc.version}, signed {dateLabel(svc.signedOn)} by {svc.clientSignatory} (ref {svc.signedRef}).{' '}
-                    {r.siteNames.map((x) => `${x.name} ${x.from}-${x.to}`).join('; ')}
-                  </span>
-                </div>
+            <div key={r.contractId} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+              <div
+                className="row"
+                style={{
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 6,
+                }}
+              >
+                <b>
+                  {r.ref} · {r.clientName} · {r.companyName}
+                </b>
                 <Chip tone={r.gaps.length ? 'warn' : 'ok'}>{r.gaps.length ? `${r.gaps.length} to do` : 'Commissioned'}</Chip>
               </div>
+              <div className="muted small">
+                Scope v{svc.version}, signed {dateLabel(svc.signedOn)} by {svc.clientSignatory} (ref {svc.signedRef}).{' '}
+                {r.siteNames.map((x) => `${x.name} ${x.from}-${x.to}`).join('; ')}
+              </div>
               {svc.contacts.map((c, i) => (
-                <div key={i} className="cm-check">
-                  <span>
+                <div key={i} className="row small" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <span style={{ minWidth: 220 }}>
                     {CONTACT_ROLE[c.role]}: {c.name}
                   </span>
                   {c.verifiedAt ? (
-                    <span>
-                      <Chip tone="ok">Verified by {c.verifiedBy}</Chip>
-                    </span>
+                    <Chip tone="ok">Verified by {c.verifiedBy}</Chip>
                   ) : c.userId === data.userId ? (
                     <span className="muted">Another operator verifies your number</span>
                   ) : (
-                    <div className="op-act">
+                    <>
                       <Named label={`How ${c.name} was verified`}>
                         <input
                           className="input"
@@ -1639,7 +1561,7 @@ function Commissioning() {
                       >
                         Mark verified
                       </button>
-                    </div>
+                    </>
                   )}
                 </div>
               ))}
@@ -1648,18 +1570,16 @@ function Commissioning() {
                   const done = (svc.tests ?? []).find((t) => t.service === service && t.siteId === site.siteId);
                   const k = `${r.contractId}:test:${service}:${site.siteId}`;
                   return (
-                    <div key={k} className="cm-check">
-                      <span>
+                    <div key={k} className="row small" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <span style={{ minWidth: 220 }}>
                         Test: {CMS_SERVICE_KINDS[service]}, {site.name}
                       </span>
                       {done ? (
-                        <span>
-                          <Chip tone={done.basis === 'prima_record' ? 'ok' : 'warn'}>
-                            {done.basis === 'prima_record' ? `Checked in Prima, by ${done.by}` : `Operator attested, by ${done.by}`}
-                          </Chip>
-                        </span>
+                        <Chip tone={done.basis === 'prima_record' ? 'ok' : 'warn'}>
+                          {done.basis === 'prima_record' ? `Checked in Prima, by ${done.by}` : `Operator attested, by ${done.by}`}
+                        </Chip>
                       ) : (
-                        <div className="op-act">
+                        <>
                           <Named label={`Test of ${CMS_SERVICE_KINDS[service]} at ${site.name}`}>
                             <input
                               className="input"
@@ -1681,21 +1601,21 @@ function Commissioning() {
                           >
                             Record test
                           </button>
-                        </div>
+                        </>
                       )}
                     </div>
                   );
                 }),
               )}
               {r.gaps.length > 0 && (
-                <ul className="cm-gaps">
+                <ul className="small" style={{ margin: 0 }}>
                   {r.gaps.map((g) => (
                     <li key={g}>{g}</li>
                   ))}
                 </ul>
               )}
               {data.canAccept && !svc.operatorAcceptance && (
-                <div className="op-act">
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   <Named label="Reason for accepting">
                     <input
                       className="input"
@@ -1726,18 +1646,18 @@ function Commissioning() {
                 </div>
               )}
               {svc.operatorAcceptance && (
-                <p className="op-note">
+                <div className="small">
                   Accepted for CMS by {svc.operatorAcceptance.by}.{' '}
                   {svc.clientAcceptance
                     ? `Client accepted (${svc.clientAcceptance.clientName}, ref ${svc.clientAcceptance.ref}).`
                     : "Waiting for the company to record the client's acceptance."}
-                </p>
+                </div>
               )}
-            </li>
+            </div>
           );
         })}
-      </ul>
-    </Card>
+      </div>
+    </section>
   );
 }
 
@@ -1747,60 +1667,46 @@ const kpiTime = (sec: number | null) => (sec === null ? '-' : sec < 120 ? `${sec
 function CmsResponseKpis({ k }: { k: Cms['ops']['kpis'] }) {
   const cov = k.coverage;
   return (
-    <Card
-      title="Response and coverage, last 24 hours"
-      sub={`Target: acknowledge within ${k.targetSec} s (CMS setting). Unknown is never counted as online.`}
-      flush
-    >
-      <div className="op-pad">
-        <div className="cm-kpi-strip">
-          <div className="cm-kpi">
-            <span>Alarms</span>
-            <strong>{k.all.alarms}</strong>
-          </div>
-          <div className="cm-kpi">
-            <span>Acknowledge, median</span>
-            <strong>{kpiTime(k.all.ackMedianSec)}</strong>
-          </div>
-          <div className="cm-kpi">
-            <span>90% within</span>
-            <strong>{kpiTime(k.all.ackP90Sec)}</strong>
-          </div>
-          <div className="cm-kpi" data-tone={k.all.ackOverTarget ? 'warn' : undefined}>
-            <span>Over target</span>
-            <strong>{k.all.ackOverTarget}</strong>
-          </div>
-          <div className="cm-kpi" data-tone={k.all.waitingOverTarget ? 'crit' : undefined}>
-            <span>Waiting over target now</span>
-            <strong>{k.all.waitingOverTarget}</strong>
-          </div>
-          <div className="cm-kpi">
-            <span>False alarms</span>
-            <strong>
-              {k.all.falseAlarms}
-              {k.all.falseRatePct === null ? '' : ` (${k.all.falseRatePct}%)`}
-            </strong>
-          </div>
+    <section className="panel">
+      <div className="panel-head">
+        <h2>Response and coverage, last 24 hours</h2>
+        <span className="muted small">Target: acknowledge within {k.targetSec} s (CMS setting). Unknown is never counted as online.</span>
+      </div>
+      <div className="panel-body">
+        <div className="row" style={{ flexWrap: 'wrap', gap: 16 }}>
+          <span>Alarms: {k.all.alarms}</span>
+          <span>Acknowledge, median: {kpiTime(k.all.ackMedianSec)}</span>
+          <span>90% within: {kpiTime(k.all.ackP90Sec)}</span>
+          <span style={k.all.ackOverTarget ? { color: 'var(--warn)', fontWeight: 600 } : undefined}>
+            Over target: {k.all.ackOverTarget}
+          </span>
+          <span style={k.all.waitingOverTarget ? { color: 'var(--crit)', fontWeight: 600 } : undefined}>
+            Waiting over target now: {k.all.waitingOverTarget}
+          </span>
+          <span>
+            False alarms: {k.all.falseAlarms}
+            {k.all.falseRatePct === null ? '' : ` (${k.all.falseRatePct}%)`}
+          </span>
         </div>
-        <p className="small">
+        <p className="small" style={{ marginBottom: 0 }}>
           Linked systems: {cov.online} online, {cov.offline} offline, <b>{cov.unknown} unknown</b>
           {cov.unknownPct === null ? '' : ` (${cov.unknownPct}%)`} of {cov.linkedSystems}. Sites not linked to CMS: {cov.sitesNotLinked}.
         </p>
-        <p className="small">
+        <Help className="small" style={{ marginBottom: 0 }}>
           Contracted monitoring: {k.contracted.contractedMin} min signed, {k.contracted.reachableMin} min with CMS evidence a linked system
           was up, {k.contracted.downMin} min down, <b>{k.contracted.unknownMin} min unknown</b>
           {k.contracted.reachablePct === null ? '' : ` (${k.contracted.reachablePct}% of signed minutes)`}.
           {k.contracted.contractsWithoutScope > 0 &&
             ` ${k.contracted.contractsWithoutScope} live or mobilising contract(s) have no signed CMS scope.`}
-        </p>
-        <Help className="op-note">
+        </Help>
+        <Help className="muted small" style={{ marginBottom: 0 }}>
           These counts are each system&apos;s last reported status and Prima&apos;s own alarm records. Contracted minutes count as up only
           while the CMS app&apos;s reports (sent every 5 minutes, each good for 15) show a linked system up; time with no report is unknown.
           None of this shows guards on post, or that recordings are complete and intact.
         </Help>
       </div>
-      <div className="table-wrap op-top-line" tabIndex={0}>
-        <table className="op-sticky-first">
+      <div className="table-wrap" tabIndex={0}>
+        <table>
           <thead>
             <tr>
               <th>Company</th>
@@ -1831,7 +1737,7 @@ function CmsResponseKpis({ k }: { k: Cms['ops']['kpis'] }) {
           </tbody>
         </table>
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -1842,105 +1748,11 @@ function Sites({ data }: { data: Cms }) {
   const companies = [...new Map(data.ops.sites.map((s) => [s.companyId, s.companyName])).entries()];
   return (
     <>
-      <Card
-        title="Sites"
-        sub={`${rows.length} shown`}
-        actions={
-          <>
-            <ImportButton kind="siteSystem" label="Import CCTV and alarms" />
-            {/* P91: Add is also at the top of the list, not only on each site's line. */}
-            <RecordButton kind="siteSystem" label="Add CCTV or alarm" primary />
-            <Named label="Company">
-              <Select className="select op-filter" aria-label="Company" value={company} onChange={(e) => setCompany(e.target.value)}>
-                <option value="">All companies</option>
-                {companies.map(([id, n]) => (
-                  <option key={id} value={id}>
-                    {n}
-                  </option>
-                ))}
-              </Select>
-            </Named>
-            <div className="seg" role="group" aria-label="Which sites">
-              <button aria-pressed={!all} onClick={() => setAll(false)}>
-                Needs attention
-              </button>
-              <button aria-pressed={all} onClick={() => setAll(true)}>
-                All {data.ops.tiles.sites}
-              </button>
-            </div>
-          </>
-        }
-        flush
-      >
-        {rows.length === 0 && <Empty title="Every site is fine." />}
-        <ul className="op-list">
-          {rows.map((s) => {
-            const m = MONITORING[s.monitoring];
-            const cctv = s.cctv;
-            const tone: Tone = s.worst === 'crit' ? 'crit' : s.worst === 'warn' ? 'warn' : 'ok';
-            return (
-              <li key={s.site.id} className="op-item" data-tone={tone}>
-                <div className="op-line">
-                  <div className="op-main">
-                    <span className="op-title">{s.site.name}</span>
-                    <span className="op-meta">
-                      {s.site.code} · {s.site.client} · {s.site.risk} risk
-                      {s.site.armed ? ' · armed' : ''}
-                    </span>
-                    <span className="op-co">{s.companyName}</span>
-                  </div>
-                  <Chip tone={tone}>{s.worst === 'ok' ? 'Fine' : s.worst === 'crit' ? 'Act now' : 'Check'}</Chip>
-                </div>
-                <div className="op-main">
-                  <span className="small">
-                    <span className="muted">Attendance:</span>{' '}
-                    {s.manning.expected === 0 ? (
-                      'no shift now'
-                    ) : (
-                      <>
-                        {s.manning.onDuty} of {s.manning.expected} on post
-                        {s.manning.late ? `, ${s.manning.late} late` : ''}
-                        {s.manning.noShow ? <span className="op-crit">, {s.manning.noShow} not clocked in</span> : null}
-                        {s.manning.uncovered ? <span className="op-crit">, {s.manning.uncovered} post empty</span> : null}
-                      </>
-                    )}
-                  </span>
-                  <span className="small">
-                    <span className="muted">Patrol:</span>{' '}
-                    {s.patrolMissed.length ? (
-                      <span className="op-warn">
-                        {s.patrolMissed.join(', ')} not tapped in {s.patrolIntervalMin} min
-                      </span>
-                    ) : s.manning.onDuty ? (
-                      'on time'
-                    ) : (
-                      'no guard on post'
-                    )}
-                  </span>
-                </div>
-                <div className="op-chips small">
-                  <Chip tone={m.tone}>{m.label}</Chip>
-                  {cctv?.linked && cctv.cameras !== null && (
-                    <span className="muted">
-                      {cctv.camerasOnline ?? 0}/{cctv.cameras} cameras
-                      {cctv.status === 'not_recording' ? ', not recording' : ''}
-                    </span>
-                  )}
-                  {s.alarmPanel && <span className="muted">· alarm panel {s.alarmPanel.status}</span>}
-                  {s.openAlarms > 0 && <Chip tone="crit">{s.openAlarms} alarm open</Chip>}
-                  {s.openIncidents > 0 && <Chip tone="crit">{s.openIncidents} incident</Chip>}
-                </div>
-                <div className="op-act">
-                  {cctv && <RecordButton kind="siteSystem" id={cctv.id} label="Edit CCTV" />}
-                  {s.alarmPanel && <RecordButton kind="siteSystem" id={s.alarmPanel.id} label="Edit alarm panel" />}
-                  <RecordButton kind="siteSystem" companyId={s.site.companyId} label="Add CCTV or alarm" />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </Card>
-      <Card title="By company, now" sub={`${data.ops.tiles.companiesWithoutSites} companies have no site data yet: Unknown`} flush>
+      <section className="panel">
+        <div className="panel-head">
+          <h2>By company, now</h2>
+          <span className="muted small">{data.ops.tiles.companiesWithoutSites} companies have no site data yet: Unknown</span>
+        </div>
         <div className="table-wrap" tabIndex={0}>
           <table>
             <thead>
@@ -1955,10 +1767,10 @@ function Sites({ data }: { data: Cms }) {
               {data.ops.byCompany.map((c) => (
                 <tr key={c.companyId}>
                   <td>{c.companyName}</td>
-                  <td className="num op-num" data-tone={c.noShow ? 'crit' : undefined}>
+                  <td className="num" style={c.noShow ? { color: 'var(--crit)', fontWeight: 600 } : undefined}>
                     {c.noShow}
                   </td>
-                  <td className="num op-num" data-tone={c.uncovered ? 'crit' : undefined}>
+                  <td className="num" style={c.uncovered ? { color: 'var(--crit)', fontWeight: 600 } : undefined}>
                     {c.uncovered}
                   </td>
                   <td className="num">{c.patrolMissedSites}</td>
@@ -1967,8 +1779,114 @@ function Sites({ data }: { data: Cms }) {
             </tbody>
           </table>
         </div>
-      </Card>
+      </section>
       <CmsResponseKpis k={data.ops.kpis} />
+      <section className="panel">
+        <div className="panel-head">
+          <h2>Sites</h2>
+          <div className="row">
+            <Named label="Company">
+              <select className="select" aria-label="Company" value={company} onChange={(e) => setCompany(e.target.value)}>
+                <option value="">All companies</option>
+                {companies.map(([id, n]) => (
+                  <option key={id} value={id}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </Named>
+            <div className="seg">
+              <button aria-pressed={!all} onClick={() => setAll(false)}>
+                Needs attention
+              </button>
+              <button aria-pressed={all} onClick={() => setAll(true)}>
+                All {data.ops.tiles.sites}
+              </button>
+            </div>
+          </div>
+        </div>
+        <div className="list">
+          {rows.length === 0 && <div className="empty">Every site is fine.</div>}
+          {rows.map((s) => {
+            const m = MONITORING[s.monitoring];
+            const cctv = s.cctv;
+            return (
+              <div
+                key={s.site.id}
+                className="list-item"
+                style={{
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: 4,
+                }}
+              >
+                <div
+                  className="row"
+                  style={{
+                    justifyContent: 'space-between',
+                    flexWrap: 'nowrap',
+                    alignItems: 'flex-start',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontWeight: 600 }}>{s.site.name}</div>
+                    <div className="muted small">
+                      {s.site.code} · {s.site.client} · {s.site.risk} risk
+                      {s.site.armed ? ' · armed' : ''}
+                    </div>
+                    <div className="small">{s.companyName}</div>
+                  </div>
+                  <Chip tone={s.worst === 'crit' ? 'crit' : s.worst === 'warn' ? 'warn' : 'ok'}>
+                    {s.worst === 'ok' ? 'Fine' : s.worst === 'crit' ? 'Act now' : 'Check'}
+                  </Chip>
+                </div>
+                <div className="small">
+                  <span className="muted">Attendance:</span>{' '}
+                  {s.manning.expected === 0 ? (
+                    'no shift now'
+                  ) : (
+                    <>
+                      {s.manning.onDuty} of {s.manning.expected} on post
+                      {s.manning.late ? `, ${s.manning.late} late` : ''}
+                      {s.manning.noShow ? <span style={{ color: 'var(--crit)' }}>, {s.manning.noShow} not clocked in</span> : null}
+                      {s.manning.uncovered ? <span style={{ color: 'var(--crit)' }}>, {s.manning.uncovered} post empty</span> : null}
+                    </>
+                  )}
+                </div>
+                <div className="small">
+                  <span className="muted">Patrol:</span>{' '}
+                  {s.patrolMissed.length ? (
+                    <span style={{ color: 'var(--warn)' }}>
+                      {s.patrolMissed.join(', ')} not tapped in {s.patrolIntervalMin} min
+                    </span>
+                  ) : s.manning.onDuty ? (
+                    'on time'
+                  ) : (
+                    'no guard on post'
+                  )}
+                </div>
+                <div className="row small" style={{ gap: 6 }}>
+                  <Chip tone={m.tone}>{m.label}</Chip>
+                  {cctv?.linked && cctv.cameras !== null && (
+                    <span className="muted">
+                      {cctv.camerasOnline ?? 0}/{cctv.cameras} cameras
+                      {cctv.status === 'not_recording' ? ', not recording' : ''}
+                    </span>
+                  )}
+                  {s.alarmPanel && <span className="muted">· alarm panel {s.alarmPanel.status}</span>}
+                  {s.openAlarms > 0 && <Chip tone="crit">{s.openAlarms} alarm open</Chip>}
+                  {s.openIncidents > 0 && <Chip tone="crit">{s.openIncidents} incident</Chip>}
+                </div>
+                <div className="row small" style={{ gap: 6 }}>
+                  {cctv && <RecordButton kind="siteSystem" id={cctv.id} label="Edit CCTV" />}
+                  {s.alarmPanel && <RecordButton kind="siteSystem" id={s.alarmPanel.id} label="Edit alarm panel" />}
+                  <RecordButton kind="siteSystem" companyId={s.site.companyId} label="Add CCTV or alarm" />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
     </>
   );
 }
@@ -1978,35 +1896,28 @@ function AttendanceAlertsPanel({ data }: { data: Cms }) {
   const [open, setOpen] = useState<AttendanceIssueView | null>(null);
   const items = data.attendanceAlerts;
   return (
-    <section className="k-card" aria-label="Attendance alerts">
-      <div className="k-card-head">
-        <div className="k-card-title">
-          <h2>Attendance alerts to the PIC</h2>
-          <p>Repeating every {data.attendanceRepeatMin} min until acted on. CMS may call the guard; the company sends the replacement.</p>
-        </div>
-        <Chip tone={items.some((i) => i.repeating) ? 'crit' : items.length ? 'warn' : 'ok'}>{items.length}</Chip>
+    <section className="panel" aria-label="Attendance alerts">
+      <div className="panel-head">
+        <h2>Attendance alerts to the PIC</h2>
+        <span className="muted small">
+          Repeating every {data.attendanceRepeatMin} min until acted on. CMS may call the guard; the company sends the replacement.
+        </span>
       </div>
-      <div className="k-card-body k-flush">
-        {items.length === 0 && <Empty title="No attendance alerts running." />}
-        <ul className="op-list">
-          {items.slice(0, 40).map((i) => (
-            <li key={i.key}>
-              <button className="op-item" onClick={() => setOpen(i)}>
-                <span className="op-line">
-                  <span className="op-main">
-                    <span className="op-title">
-                      {ATTENDANCE_ISSUE_LABEL[i.issue]}: {i.personName ?? i.postName}
-                    </span>
-                    <span className="op-meta">
-                      {i.siteName} · {i.companyName} · PIC {i.pic.name}
-                    </span>
-                  </span>
-                  <AlertState i={i} every={data.attendanceRepeatMin} />
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      <div className="list">
+        {items.length === 0 && <div className="empty">No attendance alerts running.</div>}
+        {items.slice(0, 40).map((i) => (
+          <button key={i.key} className="list-item" onClick={() => setOpen(i)}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>
+                {ATTENDANCE_ISSUE_LABEL[i.issue]}: {i.personName ?? i.postName}
+              </div>
+              <div className="muted small">
+                {i.siteName} · {i.companyName} · PIC {i.pic.name}
+              </div>
+            </div>
+            <AlertState i={i} every={data.attendanceRepeatMin} />
+          </button>
+        ))}
       </div>
       {open && (
         <FollowUpDrawer

@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { useState } from 'react';
 import {
@@ -177,7 +176,7 @@ export function FollowUpDrawer({
             {kind === 'REPLACEMENT' && (
               <label className="field">
                 <span className="label">Replacement or buffer guard</span>
-                <Select className="select" value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Replacement guard">
+                <select className="select" value={person} onChange={(e) => setPerson(e.target.value)} aria-label="Replacement guard">
                   <option value="">{cands.loading ? 'Loading…' : 'Choose a guard who passes the checks'}</option>
                   {options.map((c) => (
                     <option key={c.person.id} value={c.person.id}>
@@ -185,7 +184,7 @@ export function FollowUpDrawer({
                       {c.sameBranch ? '' : ' · other branch'}
                     </option>
                   ))}
-                </Select>
+                </select>
               </label>
             )}
             {kind === 'DISCIPLINE' && i.personId && (
@@ -265,7 +264,7 @@ function DisciplinePicker({
       )}
       <label className="field">
         <span className="label">Step the company decided</span>
-        <Select
+        <select
           className="select"
           value={step ?? ''}
           onChange={(e) => setStep(e.target.value as DisciplineStep)}
@@ -279,7 +278,7 @@ function DisciplinePicker({
               {o.allowed ? '' : `, ${o.reason}`}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       {chosen && <div className="muted small">{chosen.law}</div>}
       {step === 'SUSPENSION' && (

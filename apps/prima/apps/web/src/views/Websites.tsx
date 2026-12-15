@@ -1,19 +1,11 @@
-import { Select } from '../SearchSelect';
 import { WebTicketReview, LegacyWebsiteActions } from './WebTicketReview';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, type WebBoardOk } from '../api';
 import { saveFile } from '../save';
-import { useApp, useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
+import { useApp } from '../App';
 import { loadWebsiteVisit, websiteNoticeIsMonth, type WebsiteVisit } from './website-schedule-state';
-import { Chip, Drawer, ErrorNotice, Loading, dataNotice, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
-import { Card, PageHead, Stat, Stats, Steps, type StepState } from '../kit';
-import { ImportButton } from './ImportDrawer';
-import { RecordButton } from './RecordForm';
-import { ArrowsClockwiseIcon, BuildingsIcon, CalendarCheckIcon, CheckSquareIcon, GlobeIcon, SealCheckIcon, WarningIcon } from '@phosphor-icons/react';
-import { printPage } from '../native';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
-import { MultiPick } from '../MultiPick';
+import { Chip, Drawer, ErrorNotice, Kpi, Loading, dataNotice, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
+import { Kpis } from '../kpis';
 
 
 /**
@@ -24,8 +16,6 @@ import { MultiPick } from '../MultiPick';
 
 type B = WebBoardOk;
 type Tab = 'overview' | 'companies' | 'sites' | 'domains' | 'social' | 'email' | 'reviews' | 'checks' | 'issues' | 'dns' | 'reports' | 'settings';
-/** P121: the tabs a link may ask for (#websites/issues); a tab this person does not have opens the overview. */
-const LINK_TABS: readonly Tab[] = ['overview', 'companies', 'sites', 'domains', 'social', 'email', 'reviews', 'checks', 'issues', 'dns', 'reports', 'settings'];
 type Open = { kind: 'company' | 'site' | 'domain' | 'social' | 'review' | 'check' | 'issue' | 'dns'; id: string } | null;
 type Act = ReturnType<typeof useAction>;
 
@@ -98,15 +88,17 @@ export function WebsitesView() {
   const visit = useRef<WebsiteVisit>({ active: true, attempted: false, generation: 0 });
   useEffect(() => { visit.current.active = true; return () => { visit.current.active = false; visit.current.generation++; }; }, []);
   const { data, error, reload } = useLoad(() => loadWebsiteVisit(api, visit.current), []);
-  const [asked, setTab] = useRouteTab<Tab>('overview', LINK_TABS);
+  const [tab, setTab] = useState<Tab>('overview');
   const [open, setOpen] = useState<Open>(null);
   const [filter, setFilter] = useState<{ label: string; ids: string[] } | null>(null);
-  if (error) return <div className="ws-retry"><ErrorNotice error={error} /><button className="btn" onClick={reload}>Retry Websites</button></div>;
+  if (error) return <><ErrorNotice error={error} /><button className="btn" onClick={reload}>Retry Websites</button></>;
   if (!data) return <Loading what="websites" />;
   if (!data.allowed)
     return (
-      <div className="page ws-page">
-        <PageHead title="Websites" />
+      <div className="page">
+        <div className="page-head">
+          <h1>Websites</h1>
+        </div>
         <div className="empty">No company websites are assigned to you. IT, group management and each company's Head of Company, content owner and approver work here.</div>
       </div>
     );
@@ -125,36 +117,27 @@ export function WebsitesView() {
     ['reports', 'Reports'],
     ...(r.admin ? ([['settings', 'Settings']] as [Tab, string][]) : []),
   ];
-  const tab: Tab = tabs.some(([t]) => t === asked) ? asked : 'overview';
   const go = (kind: NonNullable<Open>['kind'], id: string) => setOpen({ kind, id });
   const drill = (label: string, ids: string[]) => {
     setFilter({ label, ids });
     setTab('companies');
   };
   return (
-    <div className="page ws-page">
-      <PageHead
-        title="Websites"
-        actions={
-          <>
-            <SopHelp id="it-website-issue" />
-            <ImportButton kind="itDomain" />
-            <RecordButton kind="itDomain" label="Add domain" primary />
-          </>
-        }
-        sub={
-          r.itHead || r.group
+    <div className="page">
+      <div className="page-head">
+        <h1>Websites</h1>
+        <p className="muted">
+          {r.itHead || r.group
             ? `Domains, websites, quarterly content reviews, monthly checks and issues for every company in the group. ${data.quarter.key} runs ${dateLabel(data.quarter.start)} to ${dateLabel(data.quarter.end)}.`
             : r.head || r.company
               ? 'Your companies’ websites: answer the quarterly review, approve changes and follow open issues.'
-              : 'The websites and domains assigned to you.'
-        }
-      >
+              : 'The websites and domains assigned to you.'}
+        </p>
         <p className="notice" data-tone="info">
           {dataNotice(me.dataMode)} Publications and renewals are recorded by hand. Optional connector readings are labelled with their source and time; notices show inside Prima only.
         </p>
-      </PageHead>
-      <div className="tabbar ws-tabs" role="tablist" aria-label="Website sections">
+      </div>
+      <div className="tabbar" role="tablist" aria-label="Website sections" style={{ flexWrap: 'wrap' }}>
         {tabs.map(([t, l]) => (
           <button
             key={t}
@@ -197,9 +180,9 @@ export function WebsitesView() {
 
 function Line({ k, children }: { k: string; children: ReactNode }) {
   return (
-    <div className="ws-line">
-      <span className="ws-line-k">{k}</span>
-      <span className="ws-line-v">{children}</span>
+    <div className="list-item">
+      <span className="muted">{k}</span>
+      <span style={{ textAlign: 'right', minWidth: 0, overflowWrap: 'anywhere' }}>{children}</span>
     </div>
   );
 }
@@ -207,26 +190,6 @@ function Line({ k, children }: { k: string; children: ReactNode }) {
 function Pill({ map, k }: { map: Record<string, [Tone, string]>; k: string }) {
   const [tone, label] = map[k] ?? ['unknown', k];
   return <Chip tone={tone}>{label}</Chip>;
-}
-
-/** P107: a status's words (what the table sorts, searches and filters by). */
-const pillLabel = (map: Record<string, [Tone, string]>, k: string) => (map[k] ?? ['unknown', k])[1];
-/** P107: a filter's choices from one of the status maps, in the map's order. */
-const pillOptions = (map: Record<string, [Tone, string]>, keys?: string[]) => (keys ?? Object.keys(map)).map((k) => ({ value: k, label: map[k][1] }));
-function ChipRow({ children }: { children: ReactNode }) {
-  return (
-    <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-      {children}
-    </span>
-  );
-}
-const muted = (s: ReactNode) => <span className="muted small">{s}</span>;
-
-/** Days to a domain's expiry at a glance: expired or within 30 days red, within 60 amber. Nothing when no date is recorded. */
-function ExpiryChip({ days }: { days: number | null | undefined }) {
-  if (days == null) return null;
-  if (days < 0) return <Chip tone="crit">{days === -1 ? '1 day ago' : `${-days} days ago`}</Chip>;
-  return <Chip tone={days <= 30 ? 'crit' : days <= 60 ? 'warn' : 'ok'}>{days === 1 ? '1 day left' : `${days} days left`}</Chip>;
 }
 
 function Manual() {
@@ -242,7 +205,7 @@ function PersonPick({ data, value, onChange, label, it = false }: { data: B; val
   return (
     <label className="field">
       <span>{label}</span>
-      <Select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Not assigned</option>
         {list.map((p) => (
           <option key={p.id} value={p.id}>
@@ -250,7 +213,7 @@ function PersonPick({ data, value, onChange, label, it = false }: { data: B; val
             {p.title ? ` (${p.title})` : ''}
           </option>
         ))}
-      </Select>
+      </select>
     </label>
   );
 }
@@ -268,25 +231,26 @@ function Text({ label, value, onChange, area = false, placeholder }: { label: st
   );
 }
 
-/** A titled card; lists inside it run edge to edge. */
-function Panel({ title, note, actions, children }: { title: string; note?: ReactNode; actions?: ReactNode; children: ReactNode }) {
+function Panel({ title, note, children }: { title: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <div className="ws-card">
-      <Card title={title} sub={note} actions={actions}>
-        {children}
-      </Card>
-    </div>
+    <section className="panel">
+      <div className="panel-head">
+        <h3>{title}</h3>
+        {note && <span className="muted small">{note}</span>}
+      </div>
+      {children}
+    </section>
   );
 }
 
 function RowButton({ onClick, title, sub, right }: { onClick: () => void; title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
   return (
-    <button className="ws-row" onClick={onClick}>
-      <span className="ws-row-main">
-        <span className="ws-row-title">{title}</span>
-        {sub && <span className="ws-row-sub">{sub}</span>}
-      </span>
-      {right && <span className="ws-row-right">{right}</span>}
+    <button className="list-item" style={{ width: '100%', textAlign: 'left', flexWrap: 'wrap', gap: 6 }} onClick={onClick}>
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontWeight: 600 }}>{title}</div>
+        {sub && <div className="muted small">{sub}</div>}
+      </div>
+      {right && <div className="row" style={{ gap: 4, flexWrap: 'wrap' }}>{right}</div>}
     </button>
   );
 }
@@ -306,7 +270,7 @@ function OnBehalf() {
   return (
     <Panel title="Recording for the company" note="Pilot: the companies and ACT are not on Prima yet">
       <p className="muted small">Write who in the company (or ACT) gave this answer, check or approval, and how they gave it. Both are kept on the record.</p>
-      <div className="ws-form">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <Text
           label="Given by (name and role)"
           value={name}
@@ -336,9 +300,9 @@ function Overview({ data, go, drill, setTab }: { data: B; go: (k: NonNullable<Op
   const r = data.role;
   const act = useAction();
   const tile = (label: string, ids: string[], tone: Tone) => (
-    <button className="ws-tile" data-tone={ids.length ? tone : 'ok'} onClick={() => drill(label, ids)} key={label}>
-      <span className="ws-tile-n">{ids.length}</span>
-      <span className="ws-tile-l">{label}</span>
+    <button className="list-item" style={{ width: '100%', textAlign: 'left' }} onClick={() => drill(label, ids)} key={label}>
+      <span>{label}</span>
+      <Chip tone={ids.length ? tone : 'ok'}>{ids.length}</Chip>
     </button>
   );
   const goTodo = (t: { go: { tab: string; id: string } }) => {
@@ -348,49 +312,45 @@ function Overview({ data, go, drill, setTab }: { data: B; go: (k: NonNullable<Op
   };
   return (
     <>
-      <Stats>
-        <Stat label="Companies" value={k.companies} note="From the company list" icon={<BuildingsIcon size={16} />} onClick={() => setTab('companies')} />
-        <Stat label="Live websites" value={k.liveSites} tone="ok" note={k.offlineOrCritical ? `${k.offlineOrCritical} offline or critical` : undefined} icon={<GlobeIcon size={16} />} onClick={() => setTab('sites')} />
-        <Stat
+      <Kpis>
+        <Kpi label="Companies" value={k.companies} note="From the company list" />
+        <Kpi label="Live websites" value={k.liveSites} tone="ok" note={k.offlineOrCritical ? `${k.offlineOrCritical} offline or critical` : undefined} />
+        <Kpi
           label={`${data.quarter.key} reviews done`}
           value={k.reviewsDone}
           note={`${k.reviewsOpen} in progress · ${k.reviewsOverdue} overdue`}
           tone={k.reviewsOverdue ? 'crit' : 'ok'}
-          icon={<CalendarCheckIcon size={16} />}
-          onClick={() => setTab('reviews')}
         />
-        <Stat label="Domains expiring" value={k.expiring30} note={`within 30 days · ${k.expiring60} within 60 · ${k.expired} expired`} tone={k.expired ? 'crit' : k.expiring30 ? 'warn' : 'ok'} icon={<ArrowsClockwiseIcon size={16} />} onClick={() => setTab('domains')} />
-        <Stat label="Critical issues" value={k.critical} tone={k.critical ? 'crit' : 'ok'} icon={<WarningIcon size={16} />} onClick={() => setTab('issues')} />
-        <Stat label="Waiting for approval" value={k.awaitingApproval} tone={k.awaitingApproval ? 'warn' : 'ok'} icon={<SealCheckIcon size={16} />} onClick={() => setTab('reviews')} />
-        {(r.it || r.group) && <Stat label="Monthly checks" value={k.checksDue} note={`due · ${k.checksOverdue} overdue`} tone={k.checksOverdue ? 'crit' : 'ok'} icon={<CheckSquareIcon size={16} />} onClick={() => setTab('checks')} />}
-      </Stats>
+        <Kpi label="Domains expiring" value={k.expiring30} note={`within 30 days · ${k.expiring60} within 60 · ${k.expired} expired`} tone={k.expired ? 'crit' : k.expiring30 ? 'warn' : 'ok'} />
+        <Kpi label="Critical issues" value={k.critical} tone={k.critical ? 'crit' : 'ok'} />
+        <Kpi label="Waiting for approval" value={k.awaitingApproval} tone={k.awaitingApproval ? 'warn' : 'ok'} />
+        {(r.it || r.group) && <Kpi label="Monthly checks" value={k.checksDue} note={`due · ${k.checksOverdue} overdue`} tone={k.checksOverdue ? 'crit' : 'ok'} />}
+      </Kpis>
       <ErrorNotice error={act.error} />
-      <div className={c ? 'ws-grid' : 'ws-stack'}>
-        <Panel title={r.itHead || r.group || r.cos ? 'Needs action' : 'Your to-do'} note={`${data.todo.length} item${data.todo.length === 1 ? '' : 's'}`}>
+      <Panel title={r.itHead || r.group || r.cos ? 'Needs action' : 'Your to-do'} note={`${data.todo.length} item${data.todo.length === 1 ? '' : 's'}`}>
+        <div className="list">
+          {data.todo.slice(0, 25).map((t, i) => (
+            <RowButton key={i} onClick={() => goTodo(t)} title={t.text} right={<Chip tone={t.tone}>{t.tone === 'crit' ? 'Urgent' : t.tone === 'warn' ? 'Due' : 'To do'}</Chip>} />
+          ))}
+          {data.todo.length > 25 && <div className="muted small">and {data.todo.length - 25} more</div>}
+          {!data.todo.length && <div className="empty">Nothing waiting on you.</div>}
+        </div>
+      </Panel>
+      {c && (
+        <Panel title="Company coverage" note={`${c.total} companies in the company list`}>
           <div className="list">
-            {data.todo.slice(0, 25).map((t, i) => (
-              <RowButton key={i} onClick={() => goTodo(t)} title={t.text} right={<Chip tone={t.tone}>{t.tone === 'crit' ? 'Urgent' : t.tone === 'warn' ? 'Due' : 'To do'}</Chip>} />
-            ))}
-            {data.todo.length > 25 && <div className="muted small ws-more">and {data.todo.length - 25} more</div>}
-            {!data.todo.length && <div className="empty">Nothing waiting on you.</div>}
+            {tile('With a live website', c.live, 'ok')}
+            {tile('Domain but no live website', c.domainNoSite, 'warn')}
+            {tile('No domain', c.noDomain, 'warn')}
+            {tile('No website', c.noSite, 'warn')}
+            {tile('Neither domain nor website', c.neither, 'warn')}
+            {tile('Missing owner or administrator', c.missingOwners, 'crit')}
+            {tile('Quarterly review overdue', c.overdue, 'crit')}
+            {tile('Website not required (with reason)', c.notRequired, 'neutral')}
+            {tile('Incomplete or unknown records', c.incomplete, 'warn')}
           </div>
         </Panel>
-        {c && (
-          <Panel title="Company coverage" note={`${c.total} companies in the company list`}>
-            <div className="ws-tiles">
-              {tile('With a live website', c.live, 'ok')}
-              {tile('Domain but no live website', c.domainNoSite, 'warn')}
-              {tile('No domain', c.noDomain, 'warn')}
-              {tile('No website', c.noSite, 'warn')}
-              {tile('Neither domain nor website', c.neither, 'warn')}
-              {tile('Missing owner or administrator', c.missingOwners, 'crit')}
-              {tile('Quarterly review overdue', c.overdue, 'crit')}
-              {tile('Website not required (with reason)', c.notRequired, 'neutral')}
-              {tile('Incomplete or unknown records', c.incomplete, 'warn')}
-            </div>
-          </Panel>
-        )}
-      </div>
+      )}
       {r.cos && (
         <Panel title="Administration exceptions" note="Monitor and chase; approvals stay with the company and IT">
           <div className="list">
@@ -430,7 +390,7 @@ function Overview({ data, go, drill, setTab }: { data: B; go: (k: NonNullable<Op
                 </tbody>
               </table>
             </div>
-            <div className="list ws-gap-top">
+            <div className="list" style={{ marginTop: 8 }}>
               <Line k="Company answers pending">{k.awaitingCompany}</Line>
               <Line k="Waiting to be published">{k.awaitingPublish}</Line>
               <Line k="Failed tests">{k.failedTests}</Line>
@@ -439,7 +399,7 @@ function Overview({ data, go, drill, setTab }: { data: B; go: (k: NonNullable<Op
             </div>
           </Panel>
           <Panel title="Start the cycle" note="Run again safely: nothing is opened twice">
-            <div className="ws-actions">
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => call(act, 'openReviews', { quarter: data.quarter.key }, `${data.quarter.key} reviews opened.`)}>
                 Open {data.quarter.key} reviews
               </button>
@@ -448,7 +408,7 @@ function Overview({ data, go, drill, setTab }: { data: B; go: (k: NonNullable<Op
               </button>
             </div>
             {data.schedule.canForce && (
-              <div className="ws-actions ws-gap-top">
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                 <button
                   className="btn btn-sm"
                   disabled={act.busy}
@@ -494,43 +454,11 @@ function Overview({ data, go, drill, setTab }: { data: B; go: (k: NonNullable<Op
 
 // ---------- Companies ----------
 
-type CompanyRow = B['companies'][number];
-/** P107: the company register as a table: who heads it, its IT administrator, what it holds and where it stands. */
-const COMPANY_COLUMNS: DtColumn<CompanyRow>[] = [
-  {
-    id: 'name',
-    label: 'Company',
-    value: (c) => c.company.name,
-    render: (c) => (
-      <span>
-        <strong>{c.company.name}</strong>
-        {(c.missing.length > 0 || c.mainIssue) && (
-          <span className="muted small" style={{ display: 'block' }}>
-            {[c.missing.length ? `missing: ${c.missing.join(', ')}` : '', c.mainIssue ?? ''].filter(Boolean).join(' · ')}
-          </span>
-        )}
-      </span>
-    ),
-    phone: 'title',
-  },
-  { id: 'head', label: 'Head of Company', value: (c) => c.head, phone: 'sub' },
-  { id: 'it', label: 'IT administrator', value: (c) => c.itAdmin ?? '', render: (c) => c.itAdmin ?? muted('not assigned') },
-  { id: 'domains', label: 'Domains', value: (c) => c.domainCount, sort: 'number', hideBelow: 1100 },
-  { id: 'sites', label: 'Websites', value: (c) => c.siteCount, sort: 'number', hideBelow: 1100 },
-  { id: 'review', label: 'Last review', value: (c) => c.lastReview?.quarter ?? '', hideBelow: 1250 },
-  { id: 'website', label: 'Website', value: (c) => pillLabel(SITE_STATUS, c.websiteStatus), translate: true, render: (c) => <Pill map={SITE_STATUS} k={c.websiteStatus} /> },
-  { id: 'domain', label: 'Domain', value: (c) => pillLabel(DOMAIN_STATUS, c.domainStatus), translate: true, render: (c) => <Pill map={DOMAIN_STATUS} k={c.domainStatus} /> },
-  { id: 'quarter', label: 'This quarter', value: (c) => pillLabel(Q_STATUS, c.quarterStatus), translate: true, render: (c) => <Pill map={Q_STATUS} k={c.quarterStatus} /> },
-];
-const COMPANY_FILTERS: DtFilter<CompanyRow>[] = [
-  { id: 'website', label: 'Website', value: (c) => c.websiteStatus, optionLabel: (k) => pillLabel(SITE_STATUS, k) },
-  { id: 'domain', label: 'Domain', value: (c) => c.domainStatus, optionLabel: (k) => pillLabel(DOMAIN_STATUS, k) },
-  { id: 'quarter', label: 'This quarter', value: (c) => c.quarterStatus, optionLabel: (k) => pillLabel(Q_STATUS, k) },
-  { id: 'it', label: 'IT administrator', value: (c) => c.itAdmin ?? '' },
-];
-
 function Companies({ data, go, filter, clearFilter }: { data: B; go: (k: NonNullable<Open>['kind'], id: string) => void; filter: { label: string; ids: string[] } | null; clearFilter: () => void }) {
-  const rows = data.companies.filter((c) => !filter || filter.ids.includes(c.company.id));
+  const [q, setQ] = useState('');
+  const rows = data.companies.filter(
+    (c) => (!filter || filter.ids.includes(c.company.id)) && (!q.trim() || `${c.company.name} ${c.head} ${c.itAdmin ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())),
+  );
   return (
     <Panel title="Company register" note={`${rows.length} of ${data.companies.length}`}>
       {filter && (
@@ -541,18 +469,32 @@ function Companies({ data, go, filter, clearFilter }: { data: B; go: (k: NonNull
           </button>
         </div>
       )}
-      <DataTable
-        label="Company register"
-        stateKey="it.websites.companies"
-        rows={rows}
-        rowKey={(c) => c.company.id}
-        columns={COMPANY_COLUMNS}
-        filters={COMPANY_FILTERS}
-        searchPlaceholder="Company, Head of Company or IT administrator"
-        searchText={(c) => `${c.missing.join(' ')} ${c.mainIssue ?? ''}`}
-        onView={(c) => go('company', c.company.id)}
-        empty={<div className="empty">No company matches.</div>}
-      />
+      <input className="input" aria-label="Search" placeholder="Company, Head of Company or IT administrator" value={q} onChange={(e) => setQ(e.target.value)} style={{ marginBottom: 8 }} />
+      <div className="list">
+        {rows.map((c) => (
+          <RowButton
+            key={c.company.id}
+            onClick={() => go('company', c.company.id)}
+            title={c.company.name}
+            sub={
+              <>
+                Head: {c.head} · IT: {c.itAdmin ?? 'not assigned'} · {c.domainCount} domain{c.domainCount === 1 ? '' : 's'}, {c.siteCount} website{c.siteCount === 1 ? '' : 's'}
+                {c.lastReview ? ` · last review ${c.lastReview.quarter}` : ''}
+                {c.missing.length ? ` · missing: ${c.missing.join(', ')}` : ''}
+                {c.mainIssue ? ` · ${c.mainIssue}` : ''}
+              </>
+            }
+            right={
+              <>
+                <Pill map={SITE_STATUS} k={c.websiteStatus} />
+                <Pill map={DOMAIN_STATUS} k={c.domainStatus} />
+                <Pill map={Q_STATUS} k={c.quarterStatus} />
+              </>
+            }
+          />
+        ))}
+        {!rows.length && <div className="empty">No company matches.</div>}
+      </div>
     </Panel>
   );
 }
@@ -615,12 +557,7 @@ function CompanyDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k:
               onClick={() => go('domain', d.domain.id)}
               title={d.domain.name}
               sub={d.domain.expiresOn ? `Expires ${dateLabel(d.domain.expiresOn)}` : 'Expiry not recorded'}
-              right={
-                <>
-                  <ExpiryChip days={d.days} />
-                  <Pill map={DOMAIN_STATUS} k={d.status} />
-                </>
-              }
+              right={<Pill map={DOMAIN_STATUS} k={d.status} />}
             />
           ))}
           {!domains.length && <div className="empty">No domain recorded.</div>}
@@ -628,7 +565,7 @@ function CompanyDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k:
       </Panel>
       {(data.role.itHead || data.role.group) && (
         <Panel title="Set up" note="IT Head or group management">
-          <div className="ws-form">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <label className="field">
               <span>Website needed?</span>
               <select className="select" value={required} onChange={(e) => setRequired(e.target.value)}>
@@ -666,81 +603,52 @@ function CompanyDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k:
 // ---------- Websites ----------
 
 function Sites({ data, go }: { data: B; go: (k: NonNullable<Open>['kind'], id: string) => void }) {
+  const [status, setStatus] = useState('ALL');
   const [adding, setAdding] = useState(false);
-  type Row = B['sites'][number];
-  const columns: DtColumn<Row>[] = [
-    {
-      id: 'site',
-      label: 'Website',
-      value: (s) => s.site.name,
-      render: (s) => (
-        <span>
-          <strong>{s.site.name}</strong>
-          <span className="muted small" style={{ display: 'block', overflowWrap: 'anywhere' }}>{s.site.url}</span>
-        </span>
-      ),
-      phone: 'title',
-    },
-    { id: 'company', label: 'Company', value: (s) => s.companyName, phone: 'sub' },
-    {
-      id: 'host',
-      label: 'Hosting',
-      value: (s) => s.site.hosting.provider || '',
-      render: (s) => (
-        <>
-          {s.site.hosting.provider || muted('host unknown')}
-          {s.site.hosting.free ? ' (free plan)' : ''}
-          {s.missing.length > 0 && <span className="muted small" style={{ display: 'block' }}>{`missing ${s.missing.join(', ')}`}</span>}
-        </>
-      ),
-      hideBelow: 1200,
-    },
-    { id: 'it', label: 'IT administrator', value: (s) => s.owners.itAdmin ?? '', render: (s) => s.owners.itAdmin ?? muted('not assigned') },
-    { id: 'checked', label: 'Last checked', value: (s) => s.lastCheckOn ?? '', sort: 'date', hideBelow: 1100 },
-    {
-      id: 'status',
-      label: 'Status',
-      value: (s) => pillLabel(SITE_STATUS, s.site.status),
-      translate: true,
-      render: (s) => (
-        <ChipRow>
-          <Pill map={SITE_STATUS} k={s.site.status} />
-          {s.currentReview && <Pill map={Q_STATUS} k={s.currentReview.label} />}
-          {s.critical && <Chip tone="crit">Critical issue</Chip>}
-        </ChipRow>
-      ),
-    },
-  ];
-  const filters: DtFilter<Row>[] = [
-    { id: 'status', label: 'Status', value: (s) => s.site.status, options: pillOptions(SITE_STATUS, ['live', 'development', 'offline', 'retired']) },
-    { id: 'company', label: 'Company', value: (s) => s.companyName },
-    { id: 'it', label: 'IT administrator', value: (s) => s.owners.itAdmin ?? '' },
-  ];
+  const rows = data.sites.filter((s) => status === 'ALL' || s.site.status === status);
   return (
     <>
-      <Panel
-        title="Website register"
-        note={`${data.sites.length} websites`}
-        actions={
-          (data.role.itHead || data.role.admin) && (
-            <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
+      <Panel title="Website register" note={`${rows.length} shown`}>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+          <select className="select" aria-label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="ALL">Every status</option>
+            {['live', 'development', 'offline', 'retired'].map((s) => (
+              <option key={s} value={s}>
+                {SITE_STATUS[s][1]}
+              </option>
+            ))}
+          </select>
+          {data.role.itHead && (
+            <button className="btn btn-sm" onClick={() => setAdding(true)}>
               Add website
             </button>
-          )
-        }
-      >
-        <DataTable
-          label="Website register"
-          stateKey="it.websites.sites"
-          rows={data.sites}
-          rowKey={(s) => s.site.id}
-          columns={columns}
-          filters={filters}
-          searchText={(s) => `${s.site.url} ${s.site.hosting.free ? 'free plan' : ''} ${s.missing.join(' ')}`}
-          rowTone={(s) => (s.critical ? 'crit' : undefined)}
-          onView={(s) => go('site', s.site.id)}
-          empty={<div className="empty">No website matches.</div>}
-        />
+          )}
+        </div>
+        <div className="list">
+          {rows.map((s) => (
+            <RowButton
+              key={s.site.id}
+              onClick={() => go('site', s.site.id)}
+              title={`${s.companyName} · ${s.site.name}`}
+              sub={
+                <>
+                  {s.site.url} · {s.site.hosting.provider || 'host unknown'}
+                  {s.site.hosting.free ? ' (free plan)' : ''} · IT {s.owners.itAdmin ?? 'not assigned'}
+                  {s.lastCheckOn ? ` · checked ${dateLabel(s.lastCheckOn)}` : ''}
+                  {s.missing.length ? ` · missing ${s.missing.join(', ')}` : ''}
+                </>
+              }
+              right={
+                <>
+                  <Pill map={SITE_STATUS} k={s.site.status} />
+                  {s.currentReview && <Pill map={Q_STATUS} k={s.currentReview.label} />}
+                  {s.critical && <Chip tone="crit">Critical issue</Chip>}
+                </>
+              }
+            />
+          ))}
+          {!rows.length && <div className="empty">No website matches.</div>}
+        </div>
       </Panel>
       {adding && (
         <Drawer title="Add website" onClose={() => setAdding(false)}>
@@ -880,37 +788,37 @@ function SiteForm({ data, site, onDone }: { data: B; site?: B['sites'][number]['
   const tri = (v: string) => (v === '' ? null : v === 'true');
   const companyDomains = data.domains.filter((d) => d.domain.companyIds.includes(f.companyId));
   return (
-    <div className="ws-form">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <ErrorNotice error={act.error} />
       <Text label="Website name" value={f.name} onChange={set('name')} />
       {!site && (
         <label className="field">
           <span>Company</span>
-          <Select className="select" value={f.companyId} onChange={(e) => set('companyId')(e.target.value)}>
+          <select className="select" value={f.companyId} onChange={(e) => set('companyId')(e.target.value)}>
             {data.companies.map((c) => (
               <option key={c.company.id} value={c.company.id}>
                 {c.company.name}
               </option>
             ))}
-          </Select>
+          </select>
         </label>
       )}
       <Text label="Address (https://…)" value={f.url} onChange={set('url')} />
       <label className="field">
         <span>Status</span>
-        <Select className="select" value={f.status} onChange={(e) => set('status')(e.target.value)}>
+        <select className="select" value={f.status} onChange={(e) => set('status')(e.target.value)}>
           {['live', 'development', 'offline', 'retired'].map((s) => (
             <option key={s} value={s}>
               {SITE_STATUS[s][1]}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       <Text label="Purpose" value={f.purpose} onChange={set('purpose')} />
       <fieldset className="field">
         <span>Linked domains</span>
         {companyDomains.map((d) => (
-          <label key={d.domain.id} className="ws-check">
+          <label key={d.domain.id} className="row" style={{ gap: 6 }}>
             <input
               type="checkbox"
               checked={domainIds.includes(d.domain.id)}
@@ -934,13 +842,13 @@ function SiteForm({ data, site, onDone }: { data: B; site?: B['sites'][number]['
       </label>
       <label className="field">
         <span>Deployment</span>
-        <Select className="select" value={f.deploy} onChange={(e) => set('deploy')(e.target.value)}>
+        <select className="select" value={f.deploy} onChange={(e) => set('deploy')(e.target.value)}>
           {Object.entries(DEPLOY).map(([k, l]) => (
             <option key={k} value={k}>
               {l}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       <Text label="Repository (address or reference)" value={f.repoRef} onChange={set('repoRef')} />
       <Text label="Source files (SharePoint, OneDrive or repository)" value={f.sourceRef} onChange={set('sourceRef')} />
@@ -976,7 +884,7 @@ function SiteForm({ data, site, onDone }: { data: B; site?: B['sites'][number]['
           <PersonPick data={data} value={f.approverId} onChange={set('approverId')} label="Content approver (blank: company default)" />
         </>
       )}
-      <div className="ws-actions">
+      <div className="row" style={{ gap: 6 }}>
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy}
@@ -1023,99 +931,40 @@ function SiteForm({ data, site, onDone }: { data: B; site?: B['sites'][number]['
 
 // ---------- Domains ----------
 
-type DomainRow = B['domains'][number];
-const expiryWindow = (days: number | null | undefined) => (days == null ? 'unknown' : days < 0 ? 'expired' : days <= 30 ? '30' : days <= 60 ? '60' : 'later');
-/** P107: the domain register as a table, soonest expiry first as before (the list's own order). */
-const DOMAIN_COLUMNS: DtColumn<DomainRow>[] = [
-  {
-    id: 'name',
-    label: 'Domain',
-    value: (d) => d.domain.name,
-    render: (d) => (
-      <span>
-        <strong>{d.domain.name}</strong>
-        {(d.dnsDrift || d.expiryMismatch) && (
-          <span className="muted small" style={{ display: 'block' }}>
-            {[d.dnsDrift ? 'DNS changed outside an approved change' : '', d.expiryMismatch ? 'registry date differs' : ''].filter(Boolean).join(' · ')}
-          </span>
-        )}
-      </span>
-    ),
-    phone: 'title',
-  },
-  { id: 'company', label: 'Company', value: (d) => d.companyNames.join(' + '), phone: 'sub' },
-  { id: 'registrar', label: 'Registrar', value: (d) => d.domain.registrar || '', render: (d) => d.domain.registrar || muted('registrar unknown'), hideBelow: 1200 },
-  {
-    id: 'expires',
-    label: 'Expires',
-    value: (d) => d.domain.expiresOn ?? '',
-    sort: 'date',
-    render: (d) => (
-      <ChipRow>
-        {d.domain.expiresOn ? dateLabel(d.domain.expiresOn) : muted('expiry not recorded')}
-        <ExpiryChip days={d.days} />
-      </ChipRow>
-    ),
-  },
-  { id: 'mail', label: 'Microsoft 365 email', value: (d) => (d.domain.m365Email ? 'Yes' : 'No'), translate: true, hideBelow: 1300 },
-  { id: 'renewal', label: 'Renewal owner', value: (d) => d.renewalOwner ?? '', render: (d) => d.renewalOwner ?? muted('no owner'), hideBelow: 1100 },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (d) => pillLabel(DOMAIN_STATUS, d.status),
-    translate: true,
-    render: (d) => (
-      <ChipRow>
-        <Pill map={DOMAIN_STATUS} k={d.status} />
-        {d.escalate && <Chip tone="crit">Renewal not confirmed</Chip>}
-      </ChipRow>
-    ),
-  },
-];
-const DOMAIN_FILTERS: DtFilter<DomainRow>[] = [
-  { id: 'status', label: 'Status', value: (d) => d.status, optionLabel: (k) => pillLabel(DOMAIN_STATUS, k) },
-  {
-    id: 'expiry',
-    label: 'Expires',
-    value: (d) => expiryWindow(d.days),
-    options: [
-      { value: 'expired', label: 'Expired' },
-      { value: '30', label: 'Within 30 days' },
-      { value: '60', label: 'In 31 to 60 days' },
-      { value: 'later', label: 'Later' },
-      { value: 'unknown', label: 'Not recorded' },
-    ],
-  },
-  { id: 'company', label: 'Company', value: (d) => d.companyNames },
-  { id: 'registrar', label: 'Registrar', value: (d) => d.domain.registrar || '' },
-];
-
 function Domains({ data, go }: { data: B; go: (k: NonNullable<Open>['kind'], id: string) => void }) {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <Panel
-        title="Domain register"
-        note={`${data.domains.length} · soonest expiry first`}
-        actions={
-          (data.role.itHead || data.role.admin) && (
-            <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-              Add domain
-            </button>
-          )
-        }
-      >
-        <DataTable
-          label="Domain register"
-          stateKey="it.websites.domains"
-          rows={data.domains}
-          rowKey={(d) => d.domain.id}
-          columns={DOMAIN_COLUMNS}
-          filters={DOMAIN_FILTERS}
-          searchText={(d) => `${d.domain.m365Email ? 'Microsoft 365 email' : ''} ${d.dnsDrift ? 'DNS changed' : ''}`}
-          rowTone={(d) => (d.escalate ? 'crit' : undefined)}
-          onView={(d) => go('domain', d.domain.id)}
-        />
+      <Panel title="Domain register" note={`${data.domains.length} · soonest expiry first`}>
+        {data.role.itHead && (
+          <button className="btn btn-sm" onClick={() => setAdding(true)} style={{ marginBottom: 8 }}>
+            Add domain
+          </button>
+        )}
+        <div className="list">
+          {data.domains.map((d) => (
+            <RowButton
+              key={d.domain.id}
+              onClick={() => go('domain', d.domain.id)}
+              title={d.domain.name}
+              sub={
+                <>
+                  {d.companyNames.join(' + ')} · {d.domain.registrar || 'registrar unknown'} ·{' '}
+                  {d.days == null ? 'expiry not recorded' : d.days < 0 ? `expired ${-d.days} days ago` : `expires in ${d.days} days (${dateLabel(d.domain.expiresOn)})`}
+                  {d.domain.m365Email ? ' · Microsoft 365 email' : ''} · renewal: {d.renewalOwner ?? 'no owner'}
+                  {d.dnsDrift ? ' · DNS changed outside an approved change' : ''}
+                  {d.expiryMismatch ? ' · registry date differs' : ''}
+                </>
+              }
+              right={
+                <>
+                  <Pill map={DOMAIN_STATUS} k={d.status} />
+                  {d.escalate && <Chip tone="crit">Renewal not confirmed</Chip>}
+                </>
+              }
+            />
+          ))}
+        </div>
       </Panel>
       {adding && (
         <Drawer title="Add domain" onClose={() => setAdding(false)}>
@@ -1188,7 +1037,7 @@ function DomainDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: 
               )}
               {x.receiptRef && <Line k="Receipt">{x.receiptRef}</Line>}
             </div>
-            <div className="ws-actions">
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               {d.canEdit && (
                 <button className="btn btn-sm" onClick={() => setEditing(true)}>
                   Edit
@@ -1214,7 +1063,7 @@ function DomainDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: 
           )}
           {d.canConfirmRenewal && (
             <Panel title="Confirm renewal" note="Marked renewed only with the new expiry date and evidence">
-              <div className="ws-form">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 <label className="field">
                   <span>New expiry date</span>
                   <input className="input" type="date" value={newExpiry} onChange={(e) => setNewExpiry(e.target.value)} />
@@ -1233,7 +1082,7 @@ function DomainDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: 
           )}
           {(isRenewalOwner || data.role.itHead) && d.canConfirmRenewal && (
             <Panel title="Renewal payment">
-              <div className="ws-actions">
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 <input className="input" placeholder="Payment reference" value={payRef} onChange={(e) => setPayRef(e.target.value)} />
                 <button className="btn btn-sm" disabled={act.busy} onClick={() => call(act, 'recordPayment', { domainId: id, status: 'paid', ref: payRef }, 'Payment recorded.')}>
                   Paid
@@ -1295,19 +1144,25 @@ function DomainForm({ data, domain, onDone }: { data: B; domain?: B['domains'][n
   const [companyIds, setCompanyIds] = useState<string[]>(domain?.companyIds ?? []);
   const set = (k: keyof typeof f) => (v: string) => setF((x) => ({ ...x, [k]: v }));
   return (
-    <div className="ws-form">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <ErrorNotice error={act.error} />
       <Text label="Domain name (like company.com.my)" value={f.name} onChange={set('name')} />
-      <div className="field">
+      <label className="field">
         <span>Companies (usually one)</span>
-        <MultiPick
-          label="Companies"
+        <select
+          className="select"
+          multiple
+          size={5}
           value={companyIds}
-          onChange={setCompanyIds}
-          placeholder="Search a company to add…"
-          options={data.companies.map((c) => ({ value: c.company.id, label: c.company.name }))}
-        />
-      </div>
+          onChange={(e) => setCompanyIds(Array.from(e.target.selectedOptions).map((o) => o.value))}
+        >
+          {data.companies.map((c) => (
+            <option key={c.company.id} value={c.company.id}>
+              {c.company.name}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="field">
         <span>Primary or secondary</span>
         <select className="select" value={f.primary} onChange={(e) => set('primary')(e.target.value)}>
@@ -1318,13 +1173,13 @@ function DomainForm({ data, domain, onDone }: { data: B; domain?: B['domains'][n
       <Text label="Registrar" value={f.registrar} onChange={set('registrar')} />
       <label className="field">
         <span>Registration status</span>
-        <Select className="select" value={f.status} onChange={(e) => set('status')(e.target.value)}>
+        <select className="select" value={f.status} onChange={(e) => set('status')(e.target.value)}>
           {['active', 'expired', 'pending', 'transferring', 'unknown'].map((s) => (
             <option key={s} value={s}>
               {s}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       <label className="field">
         <span>Registered on</span>
@@ -1371,7 +1226,7 @@ function DomainForm({ data, domain, onDone }: { data: B; domain?: B['domains'][n
       <Text label="Who may open it" value={f.vaultAccess} onChange={set('vaultAccess')} />
       <Text label="Receipt or document link" value={f.receiptRef} onChange={set('receiptRef')} />
       <Text label="Notes" value={f.note} onChange={set('note')} area />
-      <div className="ws-actions">
+      <div className="row" style={{ gap: 6 }}>
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy}
@@ -1405,61 +1260,39 @@ function DomainForm({ data, domain, onDone }: { data: B; domain?: B['domains'][n
 
 // ---------- Quarterly reviews ----------
 
-type ReviewRow = B['reviews'][number];
-const myTurn = (r: ReviewRow) => Object.values(r.can).some(Boolean);
-/** P107: quarterly reviews as a table; "Waiting on me" is its own filter now, beside the status. */
-const REVIEW_COLUMNS: DtColumn<ReviewRow>[] = [
-  { id: 'site', label: 'Website', value: (r) => r.siteName, render: (r) => <strong>{r.siteName}</strong>, phone: 'title' },
-  { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  { id: 'quarter', label: 'Quarter', value: (r) => r.review.quarter },
-  {
-    id: 'stage',
-    label: 'Stage',
-    value: (r) => r.stageLabel,
-    translate: true,
-    render: (r) => (
-      <span>
-        {r.stageLabel}
-        {r.review.needsHelp && <span className="muted small" style={{ display: 'block' }}>company asked for help</span>}
-      </span>
-    ),
-    hideBelow: 1100,
-  },
-  { id: 'due', label: 'Company answers by', value: (r) => r.review.responseDue, sort: 'date' },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (r) => pillLabel(Q_STATUS, r.label),
-    translate: true,
-    render: (r) => (
-      <ChipRow>
-        <Pill map={Q_STATUS} k={r.label} />
-        {myTurn(r) && <Chip tone="warn">Your turn</Chip>}
-      </ChipRow>
-    ),
-  },
-];
-const REVIEW_FILTERS: DtFilter<ReviewRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => r.label, options: pillOptions(Q_STATUS, Object.keys(Q_STATUS).filter((k) => k !== 'not_applicable')) },
-  { id: 'mine', label: 'Waiting on me', value: (r) => (myTurn(r) ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Your turn' }, { value: 'no', label: 'Not your turn' }] },
-  { id: 'quarter', label: 'Quarter', value: (r) => r.review.quarter },
-  { id: 'company', label: 'Company', value: (r) => r.companyName },
-];
-
 function Reviews({ data, go }: { data: B; go: (k: NonNullable<Open>['kind'], id: string) => void }) {
+  const [state, setState] = useState('ALL');
+  const rows = data.reviews.filter((r) => state === 'ALL' || r.label === state || (state === 'mine' && Object.values(r.can).some(Boolean)));
   return (
     <Panel title="Quarterly reviews" note={`${data.quarter.key} and anything still open`}>
-      <DataTable
-        label="Quarterly reviews"
-        stateKey="it.websites.reviews"
-        rows={data.reviews}
-        rowKey={(r) => r.review.id}
-        columns={REVIEW_COLUMNS}
-        filters={REVIEW_FILTERS}
-        rowTone={(r) => (myTurn(r) ? 'warn' : undefined)}
-        onView={(r) => go('review', r.review.id)}
-        empty={<div className="empty">No review matches.</div>}
-      />
+      <select className="select" aria-label="Filter" value={state} onChange={(e) => setState(e.target.value)} style={{ marginBottom: 8 }}>
+        <option value="ALL">All</option>
+        <option value="mine">Waiting on me</option>
+        {Object.entries(Q_STATUS)
+          .filter(([k]) => k !== 'not_applicable')
+          .map(([k, [, l]]) => (
+            <option key={k} value={k}>
+              {l}
+            </option>
+          ))}
+      </select>
+      <div className="list">
+        {rows.map((r) => (
+          <RowButton
+            key={r.review.id}
+            onClick={() => go('review', r.review.id)}
+            title={`${r.companyName} · ${r.siteName}`}
+            sub={`${r.review.quarter} · ${r.stageLabel} · company answers by ${dateLabel(r.review.responseDue)}${r.review.needsHelp ? ' · company asked for help' : ''}`}
+            right={
+              <>
+                <Pill map={Q_STATUS} k={r.label} />
+                {Object.values(r.can).some(Boolean) && <Chip tone="warn">Your turn</Chip>}
+              </>
+            }
+          />
+        ))}
+        {!rows.length && <div className="empty">No review matches.</div>}
+      </div>
     </Panel>
   );
 }
@@ -1488,14 +1321,12 @@ function ReviewDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: 
     <Drawer title={`${row.siteName} · ${r.quarter}`} sub={`${row.companyName} · ${row.stageLabel}`} onClose={onClose}>
       <ErrorNotice error={act.error} />
       {data.role.proxy && ['request', 'verify', 'compliance', 'approval'].includes(r.stage) && <OnBehalf />}
-      <div className="ws-steps">
-        <Steps
-          steps={STAGES.filter((s) => s !== 'compliance' || r.changes.some((c) => c.compliance)).map((s) => ({
-            label: STAGE_SHORT[s],
-            state: (STAGES.indexOf(s) < at ? 'done' : s === r.stage ? (row.overdue ? 'stopped' : 'now') : 'todo') as StepState,
-            note: s === r.stage && row.overdue ? 'Overdue' : undefined,
-          }))}
-        />
+      <div className="row" style={{ gap: 4, flexWrap: 'wrap', marginBottom: 8 }}>
+        {STAGES.filter((s) => s !== 'compliance' || r.changes.some((c) => c.compliance)).map((s) => (
+          <Chip key={s} tone={STAGES.indexOf(s) < at ? 'ok' : s === r.stage ? (row.overdue ? 'crit' : 'warn') : 'neutral'}>
+            {STAGE_SHORT[s]}
+          </Chip>
+        ))}
       </div>
       <Panel title="Dates and people">
         <div className="list">
@@ -1518,8 +1349,8 @@ function ReviewDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: 
             {r.response.note ? `: ${r.response.note}` : ''}
           </p>
           {r.changes.map((c, i) => (
-            <div key={i} className="list-item ws-block">
-              <div className="ws-strong">{c.page}</div>
+            <div key={i} className="list-item" style={{ display: 'block' }}>
+              <div style={{ fontWeight: 600 }}>{c.page}</div>
               <div className="muted small">Now: {c.existing || '–'}</div>
               <div>Change to: {c.proposed}</div>
               <div className="muted small">
@@ -1623,9 +1454,9 @@ function TestList({ data, row, go }: { data: B; row: B['reviews'][number]; go: (
     <Panel title="Tests after publication" note={<Manual />}>
       <div className="list">
         {row.review.tests.map((t) => (
-          <div key={t.key} className="list-item ws-wrap">
+          <div key={t.key} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
             <span>{data.lists.tests.find(([k]) => k === t.key)?.[1]}</span>
-            <span className="ws-chips">
+            <span className="row" style={{ gap: 4 }}>
               {t.result ? <Pill map={RESULT} k={t.result} /> : <Chip tone="neutral">Not entered</Chip>}
               {t.issueId && (
                 <button className="btn btn-sm" onClick={() => go('issue', t.issueId!)}>
@@ -1634,7 +1465,7 @@ function TestList({ data, row, go }: { data: B; row: B['reviews'][number]; go: (
               )}
             </span>
             {(t.note || t.correction) && (
-              <div className="muted small ws-full">
+              <div className="muted small" style={{ width: '100%' }}>
                 {t.note}
                 {t.correction ? ` · corrected: ${t.correction}` : ''}
               </div>
@@ -1666,7 +1497,7 @@ function RespondForm({ data, row, act }: { data: B; row: B['reviews'][number]; a
           ))}
         </div>
       )}
-      <div className="ws-form">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <label className="field">
           <span>Result</span>
           <select className="select" value={outcome} onChange={(e) => setOutcome(e.target.value as typeof outcome)}>
@@ -1679,7 +1510,7 @@ function RespondForm({ data, row, act }: { data: B; row: B['reviews'][number]; a
           <fieldset className="field">
             <span>What I checked</span>
             {data.lists.topics.map(([k, l]) => (
-              <label key={k} className="ws-check">
+              <label key={k} className="row" style={{ gap: 6 }}>
                 <input type="checkbox" checked={topics.includes(k)} onChange={(e) => setTopics((t) => (e.target.checked ? [...t, k] : t.filter((x) => x !== k)))} />
                 {l}
               </label>
@@ -1691,14 +1522,14 @@ function RespondForm({ data, row, act }: { data: B; row: B['reviews'][number]; a
         )}
         {outcome === 'changes' &&
           changes.map((c, i) => (
-            <div key={i} className="panel ws-form">
+            <div key={i} className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
               <Text label="Page or section" value={c.page} onChange={(v) => setChange(i, 'page', v)} />
               <Text label="What it says now" value={c.existing} onChange={(v) => setChange(i, 'existing', v)} area />
               <Text label="What it should say" value={c.proposed} onChange={(v) => setChange(i, 'proposed', v)} area />
               <Text label="Reason" value={c.reason} onChange={(v) => setChange(i, 'reason', v)} />
               <Text label="Supporting document or image (where)" value={c.docRef} onChange={(v) => setChange(i, 'docRef', v)} />
               <Text label="Business owner who checked it" value={c.verifiedBy} onChange={(v) => setChange(i, 'verifiedBy', v)} />
-              <label className="ws-check">
+              <label className="row" style={{ gap: 6 }}>
                 <input type="checkbox" checked={c.compliance} onChange={(e) => setChange(i, 'compliance', e.target.checked)} />
                 Licence, certification or other claim: needs a compliance check
               </label>
@@ -1710,7 +1541,7 @@ function RespondForm({ data, row, act }: { data: B; row: B['reviews'][number]; a
           </button>
         )}
         {outcome === 'no_changes' && (
-          <label className="ws-check">
+          <label className="row" style={{ gap: 6 }}>
             <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />I confirm I reviewed the website content and it is correct.
           </label>
         )}
@@ -1732,11 +1563,11 @@ function ComplianceForm({ queue, act }: { queue: B['complianceQueue'][number]; a
   return (
     <Panel title="Compliance check" note="ACT verifies licence and certification claims">
       {queue.changes.map((c) => (
-        <div key={c.index} className="list-item ws-block">
-          <div className="ws-strong">{c.page}</div>
+        <div key={c.index} className="list-item" style={{ display: 'block' }}>
+          <div style={{ fontWeight: 600 }}>{c.page}</div>
           <div>{c.proposed}</div>
           <Text label="Comment (always needed: what you checked, or why not confirmed)" value={note} onChange={setNote} />
-          <div className="ws-actions">
+          <div className="row" style={{ gap: 6 }}>
             <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => call(act, 'complianceDecide', { reviewId: queue.reviewId, index: c.index, ok: true, note }, 'Claim confirmed.')}>
               Claim confirmed
             </button>
@@ -1758,14 +1589,14 @@ function PrepareForm({ id, act }: { id: string; act: Act }) {
   const [mobileOk, setMob] = useState(false);
   return (
     <Panel title="Prepare the change" note="Stage 4: in a draft or branch, keep the previous version">
-      <div className="ws-form">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <Text label="Preview link" value={previewUrl} onChange={setPreview} />
         <Text label="Previous version kept (deployment, commit or backup)" value={previousVersion} onChange={setPrev} />
-        <label className="ws-check">
+        <label className="row" style={{ gap: 6 }}>
           <input type="checkbox" checked={desktopOk} onChange={(e) => setDesk(e.target.checked)} />
           Checked on desktop
         </label>
-        <label className="ws-check">
+        <label className="row" style={{ gap: 6 }}>
           <input type="checkbox" checked={mobileOk} onChange={(e) => setMob(e.target.checked)} />
           Checked on mobile
         </label>
@@ -1783,7 +1614,7 @@ function ApproveForm({ id, act, noChange }: { id: string; act: Act; noChange: bo
   return (
     <Panel title="Approve" note={noChange ? 'Stage 5: approve the no-change confirmation' : 'Stage 5: check the preview first'}>
       <Text label="Comment (always needed: what you checked, or what must change)" value={note} onChange={setNote} area />
-      <div className="ws-actions">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => call(act, 'approve', { reviewId: id, decision: 'approve', note }, 'Approved.')}>
           Approve
         </button>
@@ -1806,7 +1637,7 @@ function PublishForm({ id, act, url }: { id: string; act: Act; url: string }) {
   const [issue, setIssue] = useState('');
   return (
     <Panel title="Record publication" note="Stage 6: publish with the usual method, then record it here (manual)">
-      <div className="ws-form">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <Text label="Deployment or version reference" value={versionRef} onChange={setVersion} />
         <Text label="Live address" value={liveUrl} onChange={setLive} />
         <Text label="Any issue during publication" value={issue} onChange={setIssue} />
@@ -1824,13 +1655,13 @@ function TestForm({ row, lists, act }: { row: B['reviews'][number]; lists: B['li
   const set = (k: string, f: string, val: string) => setV((x) => ({ ...x, [k]: { ...x[k], [f]: val } }));
   return (
     <Panel title="Record tests" note="Stage 7: a failure opens an issue">
-      <div className="ws-form">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {row.review.tests.map((t) => (
-          <div key={t.key} className="ws-test">
-            <div className="ws-strong">{lists.tests.find(([k]) => k === t.key)?.[1]}</div>
-            <div className="ws-actions">
+          <div key={t.key} style={{ borderBottom: '1px solid var(--line, #ddd)', paddingBottom: 6 }}>
+            <div style={{ fontWeight: 600 }}>{lists.tests.find(([k]) => k === t.key)?.[1]}</div>
+            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
               {(['pass', 'fail', 'na'] as const).map((res) => (
-                <label key={res} className="ws-check">
+                <label key={res} className="row" style={{ gap: 4 }}>
                   <input type="radio" name={`t-${t.key}`} checked={v[t.key].result === res} onChange={() => set(t.key, 'result', res)} />
                   {RESULT[res][1]}
                 </label>
@@ -1869,36 +1700,6 @@ function TestForm({ row, lists, act }: { row: B['reviews'][number]; lists: B['li
 
 // ---------- Monthly checks ----------
 
-type CheckRow = B['checks'][number];
-const checkKind = (c: CheckRow) => (c.kind === 'social' ? 'Social media' : c.kind === 'mail' ? 'Email' : 'Website');
-/** P107: the month's checks as a table: what was checked, by whom, when, and where it stands. */
-const CHECK_COLUMNS: DtColumn<CheckRow>[] = [
-  { id: 'site', label: 'Checked', value: (c) => c.siteName, render: (c) => <strong>{c.siteName}</strong>, phone: 'title' },
-  { id: 'company', label: 'Company', value: (c) => c.companyName, phone: 'sub' },
-  { id: 'kind', label: 'Kind', value: checkKind, translate: true },
-  { id: 'month', label: 'Month', value: (c) => c.check.month, hideBelow: 1100 },
-  { id: 'who', label: 'Assigned to', value: (c) => c.assignedTo ?? '', render: (c) => c.assignedTo ?? muted('no one assigned') },
-  { id: 'done', label: 'Done', value: (c) => c.check.doneAt ?? '', sort: 'date', render: (c) => (c.check.doneAt ? dateTimeLabel(c.check.doneAt) : '–'), hideBelow: 1100 },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (c) => pillLabel(CHECK_STATUS, c.status),
-    translate: true,
-    render: (c) => (
-      <ChipRow>
-        <Pill map={CHECK_STATUS} k={c.status} />
-        <Manual />
-      </ChipRow>
-    ),
-  },
-];
-const CHECK_FILTERS: DtFilter<CheckRow>[] = [
-  { id: 'status', label: 'Status', value: (c) => c.status, optionLabel: (k) => pillLabel(CHECK_STATUS, k) },
-  { id: 'kind', label: 'Kind', value: checkKind },
-  { id: 'who', label: 'Assigned to', value: (c) => c.assignedTo ?? '' },
-  { id: 'company', label: 'Company', value: (c) => c.companyName },
-];
-
 function Checks({ data, go }: { data: B; go: (k: NonNullable<Open>['kind'], id: string) => void }) {
   const act = useAction();
   const [assignTo, setAssignTo] = useState('');
@@ -1907,15 +1708,15 @@ function Checks({ data, go }: { data: B; go: (k: NonNullable<Open>['kind'], id: 
       {data.role.itHead && (
         <Panel title="Assign in a batch" note={`${data.month}: one result kept per website`}>
           <ErrorNotice error={act.error} />
-          <div className="ws-actions">
-            <Select className="select" value={assignTo} onChange={(e) => setAssignTo(e.target.value)}>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <select className="select" value={assignTo} onChange={(e) => setAssignTo(e.target.value)}>
               <option value="">Each website’s own IT administrator</option>
               {data.itTeam.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
                 </option>
               ))}
-            </Select>
+            </select>
             <button className="btn btn-sm" disabled={act.busy} onClick={() => call(act, 'openChecks', { month: data.month, assignToId: assignTo }, 'Checks assigned.')}>
               Open and assign {data.month}
             </button>
@@ -1923,16 +1724,23 @@ function Checks({ data, go }: { data: B; go: (k: NonNullable<Open>['kind'], id: 
         </Panel>
       )}
       <Panel title="Monthly checks" note="Confirmed by a person; automated checks are not connected">
-        <DataTable
-          label="Monthly checks"
-          stateKey="it.websites.checks"
-          rows={data.checks}
-          rowKey={(c) => c.check.id}
-          columns={CHECK_COLUMNS}
-          filters={CHECK_FILTERS}
-          onView={(c) => go('check', c.check.id)}
-          empty={<div className="empty">No checks open for this month.</div>}
-        />
+        <div className="list">
+          {data.checks.map((c) => (
+            <RowButton
+              key={c.check.id}
+              onClick={() => go('check', c.check.id)}
+              title={`${c.companyName} · ${c.siteName}`}
+              sub={`${c.kind === 'social' ? 'Social media · ' : c.kind === 'mail' ? 'Email · ' : ''}${c.check.month} · ${c.assignedTo ?? 'no one assigned'}${c.check.doneAt ? ` · done ${dateTimeLabel(c.check.doneAt)}` : ''}`}
+              right={
+                <>
+                  <Pill map={CHECK_STATUS} k={c.status} />
+                  <Manual />
+                </>
+              }
+            />
+          ))}
+          {!data.checks.length && <div className="empty">No checks open for this month.</div>}
+        </div>
       </Panel>
     </>
   );
@@ -1954,11 +1762,11 @@ function CheckDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: N
     <Drawer title={`${row.siteName} · ${c.month}`} sub={`${row.companyName} · ${row.url}`} onClose={onClose}>
       <ErrorNotice error={act.error} />
       <Panel title="Checklist" note={<Pill map={CHECK_STATUS} k={row.status} />}>
-        <div className="ws-form">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {c.items.map((it) => (
             <div key={it.key}>
-              <div className="ws-spread">
-                <span className="ws-strong">{(c.kind === 'social' ? data.lists.social : c.kind === 'mail' ? data.lists.mail : data.lists.monthly).find(([k]) => k === it.key)?.[1]}</span>
+              <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 }}>
+                <span style={{ fontWeight: 600 }}>{(c.kind === 'social' ? data.lists.social : c.kind === 'mail' ? data.lists.mail : data.lists.monthly).find(([k]) => k === it.key)?.[1]}</span>
                 {it.issueId && (
                   <button className="btn btn-sm" onClick={() => go('issue', it.issueId!)}>
                     Issue
@@ -1967,9 +1775,9 @@ function CheckDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: N
               </div>
               {row.canRecord && !c.doneAt ? (
                 <>
-                  <div className="ws-actions">
+                  <div className="row" style={{ gap: 6 }}>
                     {(['pass', 'fail', 'na'] as const).map((res) => (
-                      <label key={res} className="ws-check">
+                      <label key={res} className="row" style={{ gap: 4 }}>
                         <input type="radio" name={`c-${it.key}`} checked={v[it.key]?.result === res} onChange={() => setV((x) => ({ ...x, [it.key]: { ...x[it.key], result: res } }))} />
                         {RESULT[res][1]}
                       </label>
@@ -1989,7 +1797,7 @@ function CheckDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: N
       </Panel>
       {row.canRecord && !c.doneAt && (
         <Panel title="Save">
-          <div className="ws-actions">
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <button className="btn btn-sm" disabled={act.busy} onClick={() => call(act, 'recordCheck', { checkId: id, results }, 'Saved.')}>
               Save
             </button>
@@ -1997,7 +1805,7 @@ function CheckDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: N
               Complete check
             </button>
           </div>
-          <div className="ws-actions ws-gap-top">
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
             <input className="input" placeholder="Reason it does not apply this month" value={na} onChange={(e) => setNa(e.target.value)} />
             <button className="btn btn-sm" disabled={act.busy} onClick={() => call(act, 'recordCheck', { checkId: id, na }, 'Marked not applicable.')}>
               Not applicable
@@ -2011,61 +1819,39 @@ function CheckDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: N
 
 // ---------- Issues ----------
 
-type IssueRow = B['issues'][number];
-const isOpenIssue = (i: IssueRow) => i.issue.status === 'open' || i.issue.status === 'in_progress';
-const SEV_ORDER: Record<string, number> = { critical: 4, high: 3, normal: 2, low: 1 };
-/** P107: issues as a table; "Show resolved and closed" is now the Open / Resolved filter (open first, as before). */
-const ISSUE_COLUMNS: DtColumn<IssueRow>[] = [
-  {
-    id: 'ref',
-    label: 'Issue',
-    value: (i) => i.issue.ref,
-    render: (i) => (
-      <span>
-        <strong>{i.issue.ref}</strong>
-        <span className="small" style={{ display: 'block' }}>{i.issue.description}</span>
-      </span>
-    ),
-    phone: 'title',
-  },
-  { id: 'company', label: 'Company', value: (i) => `${i.companyName}${i.siteName ? ` · ${i.siteName}` : ''}`, phone: 'sub' },
-  { id: 'owner', label: 'Owner', value: (i) => i.owner ?? '', render: (i) => i.owner ?? muted('no owner') },
-  { id: 'due', label: 'Due', value: (i) => i.issue.targetOn, sort: 'date', render: (i) => `${dateLabel(i.issue.targetOn)}${i.late ? ' (late)' : ''}` },
-  { id: 'severity', label: 'Severity', value: (i) => SEV_ORDER[i.issue.severity] ?? 0, sort: 'number', search: false, align: 'left', render: (i) => <Chip tone={SEV[i.issue.severity]}>{i.issue.severity}</Chip> },
-  { id: 'status', label: 'Status', value: (i) => i.issue.status.replace('_', ' '), translate: true, render: (i) => <Chip tone="neutral">{i.issue.status.replace('_', ' ')}</Chip> },
-];
-const ISSUE_FILTERS: DtFilter<IssueRow>[] = [
-  { id: 'open', label: 'Show', value: (i) => (isOpenIssue(i) ? 'open' : 'closed'), options: [{ value: 'open', label: 'Open and in progress' }, { value: 'closed', label: 'Resolved and closed' }] },
-  { id: 'severity', label: 'Severity', value: (i) => i.issue.severity },
-  { id: 'late', label: 'Late', value: (i) => (i.late ? 'yes' : 'no'), options: [{ value: 'yes', label: 'Late' }, { value: 'no', label: 'On time' }] },
-  { id: 'company', label: 'Company', value: (i) => i.companyName },
-];
-
 function Issues({ data, go }: { data: B; go: (k: NonNullable<Open>['kind'], id: string) => void }) {
   const [raising, setRaising] = useState(false);
+  const [showClosed, setShowClosed] = useState(false);
+  const rows = data.issues.filter((i) => showClosed || i.issue.status === 'open' || i.issue.status === 'in_progress');
   return (
     <>
-      <Panel
-        title="Issues and urgent changes"
-        note="Handled at once, not at the quarterly review"
-        actions={
+      <Panel title="Issues and urgent changes" note="Handled at once, not at the quarterly review">
+        <div className="row" style={{ gap: 6, marginBottom: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-sm btn-primary" onClick={() => setRaising(true)}>
             Report an issue
           </button>
-        }
-      >
-        <DataTable
-          label="Issues and urgent changes"
-          stateKey="it.websites.issues"
-          defaults={{ f: { open: 'open' } }}
-          rows={data.issues}
-          rowKey={(i) => i.issue.id}
-          columns={ISSUE_COLUMNS}
-          filters={ISSUE_FILTERS}
-          rowTone={(i) => (i.late && isOpenIssue(i) ? 'crit' : undefined)}
-          onView={(i) => go('issue', i.issue.id)}
-          empty={<div className="empty">No open issues.</div>}
-        />
+          <label className="row" style={{ gap: 4 }}>
+            <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} />
+            Show resolved and closed
+          </label>
+        </div>
+        <div className="list">
+          {rows.map((i) => (
+            <RowButton
+              key={i.issue.id}
+              onClick={() => go('issue', i.issue.id)}
+              title={`${i.issue.ref} · ${i.companyName}${i.siteName ? ` · ${i.siteName}` : ''}`}
+              sub={`${i.issue.description} · ${i.owner ?? 'no owner'} · due ${dateLabel(i.issue.targetOn)}${i.late ? ' (late)' : ''}`}
+              right={
+                <>
+                  <Chip tone={SEV[i.issue.severity]}>{i.issue.severity}</Chip>
+                  <Chip tone="neutral">{i.issue.status.replace('_', ' ')}</Chip>
+                </>
+              }
+            />
+          ))}
+          {!rows.length && <div className="empty">No open issues.</div>}
+        </div>
       </Panel>
       {raising && (
         <Drawer title="Report a website issue" onClose={() => setRaising(false)}>
@@ -2088,32 +1874,32 @@ function IssueForm({ data, onDone }: { data: B; onDone: () => void }) {
   const [ownerId, setOwner] = useState('');
   const sites = data.sites.filter((s) => s.site.companyId === companyId);
   return (
-    <div className="ws-form">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <ErrorNotice error={act.error} />
       <label className="field">
         <span>Company</span>
-        <Select className="select" value={companyId} onChange={(e) => (setCompany(e.target.value), setSite(''))}>
+        <select className="select" value={companyId} onChange={(e) => (setCompany(e.target.value), setSite(''))}>
           {data.companies.map((c) => (
             <option key={c.company.id} value={c.company.id}>
               {c.company.name}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       <label className="field">
         <span>Website</span>
-        <Select className="select" value={siteId} onChange={(e) => setSite(e.target.value)}>
+        <select className="select" value={siteId} onChange={(e) => setSite(e.target.value)}>
           <option value="">Not about one website</option>
           {sites.map((s) => (
             <option key={s.site.id} value={s.site.id}>
               {s.site.name}
             </option>
           ))}
-        </Select>
+        </select>
       </label>
       <label className="field">
         <span>What kind</span>
-        <Select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
+        <select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
           {Object.entries(CATEGORY)
             .filter(([k]) => k !== 'TEST_FAIL')
             .map(([k, l]) => (
@@ -2121,7 +1907,7 @@ function IssueForm({ data, onDone }: { data: B; onDone: () => void }) {
                 {l}
               </option>
             ))}
-        </Select>
+        </select>
       </label>
       <label className="field">
         <span>How serious</span>
@@ -2255,7 +2041,7 @@ function IssueDrawer({ data, id, go, onClose }: { data: B; id: string; go: (k: N
           <Text label="Note or what was done" value={note} onChange={setNote} area />
           <Text label="Evidence it works (needed to resolve)" value={evidence} onChange={setEvidence} />
           <p className="small muted">Resolution note and evidence are preserved without truncation. Note: 3–680 characters; evidence: 3–300 characters. This records work, not independent confirmation.</p>
-          <div className="ws-actions">
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {i.status === 'open' && (
               <button className="btn btn-sm" disabled={act.busy} onClick={() => step('start', {}, 'Started.')}>
                 Start
@@ -2298,43 +2084,22 @@ function DnsWarning() {
   );
 }
 
-/** P107: DNS changes as a table. */
-const DNS_COLUMNS: DtColumn<B['dns'][number]>[] = [
-  { id: 'ref', label: 'Change', value: (c) => c.change.ref, render: (c) => <strong>{c.change.ref}</strong>, phone: 'title' },
-  { id: 'domain', label: 'Domain', value: (c) => c.domainName, phone: 'sub' },
-  {
-    id: 'reason',
-    label: 'Reason',
-    value: (c) => c.change.reason,
-    render: (c) => (
-      <span>
-        {c.change.reason}
-        {c.m365 && <span className="muted small" style={{ display: 'block' }}>Microsoft 365 email on this domain</span>}
-      </span>
-    ),
-  },
-  { id: 'window', label: 'Window', value: (c) => c.change.windowFrom, sort: 'date', render: (c) => dateTimeLabel(c.change.windowFrom) },
-  { id: 'owner', label: 'Owner', value: (c) => c.owner ?? '', hideBelow: 1100 },
-  { id: 'status', label: 'Status', value: (c) => c.change.status, translate: true, render: (c) => <Chip tone={c.change.status === 'done' ? 'ok' : c.change.status === 'draft' ? 'warn' : 'info'}>{c.change.status}</Chip> },
-];
-
 function DnsList({ data, go }: { data: B; go: (k: NonNullable<Open>['kind'], id: string) => void }) {
   return (
     <Panel title="DNS and nameserver changes" note="Raise one from the domain">
       <DnsWarning />
-      <DataTable
-        label="DNS and nameserver changes"
-        stateKey="it.websites.dns"
-        rows={data.dns}
-        rowKey={(c) => c.change.id}
-        columns={DNS_COLUMNS}
-        filters={[
-          { id: 'status', label: 'Status', value: (c) => c.change.status },
-          { id: 'domain', label: 'Domain', value: (c) => c.domainName },
-        ]}
-        onView={(c) => go('dns', c.change.id)}
-        empty={<div className="empty">No DNS changes recorded.</div>}
-      />
+      <div className="list">
+        {data.dns.map((c) => (
+          <RowButton
+            key={c.change.id}
+            onClick={() => go('dns', c.change.id)}
+            title={`${c.change.ref} · ${c.domainName}`}
+            sub={`${c.change.reason} · window ${dateTimeLabel(c.change.windowFrom)} · ${c.owner ?? ''}${c.m365 ? ' · Microsoft 365 email on this domain' : ''}`}
+            right={<Chip tone={c.change.status === 'done' ? 'ok' : c.change.status === 'draft' ? 'warn' : 'info'}>{c.change.status}</Chip>}
+          />
+        ))}
+        {!data.dns.length && <div className="empty">No DNS changes recorded.</div>}
+      </div>
     </Panel>
   );
 }
@@ -2346,7 +2111,7 @@ function DnsForm({ data, domainId, m365, onDone }: { data: B; domainId: string; 
   const [to, setTo] = useState('');
   const [ownerId, setOwner] = useState('');
   return (
-    <div className="ws-form">
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <DnsWarning />
       {m365 && <div className="notice" data-tone="crit">This domain carries Microsoft 365 email.</div>}
       <ErrorNotice error={act.error} />
@@ -2392,7 +2157,7 @@ function DnsDrawer({ data, id, onClose }: { data: B; id: string; onClose: () => 
           {data.lists.dnsPre.map(([k, label]) => {
             const p = c.pre.find((x) => x.key === k)!;
             return (
-              <div key={k} className="list-item ws-wrap">
+              <div key={k} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
                 <span>{label}</span>
                 {p.doneAt ? (
                   <span className="muted small">
@@ -2400,7 +2165,7 @@ function DnsDrawer({ data, id, onClose }: { data: B; id: string; onClose: () => 
                     {p.note ? `: ${p.note}` : ''}
                   </span>
                 ) : row.canWork && c.status === 'draft' ? (
-                  <span className="ws-chips">
+                  <span className="row" style={{ gap: 4 }}>
                     <input className="input" placeholder="Where it is recorded" value={notes[k] ?? ''} onChange={(e) => setNotes((n) => ({ ...n, [k]: e.target.value }))} />
                     <button className="btn btn-sm" disabled={act.busy} onClick={() => step('pre', { key: k, note: notes[k] ?? '' }, 'Done.')}>
                       Done
@@ -2428,12 +2193,12 @@ function DnsDrawer({ data, id, onClose }: { data: B; id: string; onClose: () => 
             {data.lists.dnsPost.map(([k, label]) => {
               const p = c.post.find((x) => x.key === k)!;
               return (
-                <div key={k} className="list-item ws-wrap">
+                <div key={k} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
                   <span>{label}</span>
                   {p.result ? (
                     <Pill map={RESULT} k={p.result} />
                   ) : row.canWork && c.status === 'approved' ? (
-                    <span className="ws-chips">
+                    <span className="row" style={{ gap: 4 }}>
                       {(['pass', 'fail', 'na'] as const).map((res) => (
                         <button key={res} className="btn btn-sm" disabled={act.busy} onClick={() => step('post', { key: k, result: res }, 'Saved.')}>
                           {RESULT[res][1]}
@@ -2448,10 +2213,10 @@ function DnsDrawer({ data, id, onClose }: { data: B; id: string; onClose: () => 
             })}
           </div>
           {c.status === 'approved' && row.canWork && (
-            <div className="ws-form ws-gap-top">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
               <Text label="Final DNS set-up" value={finalConfig} onChange={setFinal} area />
               <Text label="Incident and resolution (needed if a test failed)" value={incident} onChange={setIncident} />
-              <div className="ws-actions">
+              <div className="row" style={{ gap: 6 }}>
                 <button className="btn btn-sm btn-primary" disabled={act.busy} onClick={() => step('finish', { finalConfig, incident }, 'Change closed.')}>
                   Close the change
                 </button>
@@ -2569,36 +2334,36 @@ function Reports({ data }: { data: B }) {
   const itNames = [...new Set(data.itTeam.map((t) => t.name))];
   return (
     <Panel title="Reports" note="Opens in Excel; print to save as PDF">
-      <div className="ws-toolbar">
-        <Select className="select" aria-label="Report" value={which} onChange={(e) => setWhich(e.target.value)}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
+        <select className="select" aria-label="Report" value={which} onChange={(e) => setWhich(e.target.value)}>
           {reports.map((x) => (
             <option key={x.key} value={x.key}>
               {x.title}
             </option>
           ))}
-        </Select>
-        <Select className="select" aria-label="Company" value={company} onChange={(e) => setCompany(e.target.value)}>
+        </select>
+        <select className="select" aria-label="Company" value={company} onChange={(e) => setCompany(e.target.value)}>
           <option value="">Every company</option>
           {data.companies.map((c) => (
             <option key={c.company.id} value={c.company.id}>
               {c.company.name}
             </option>
           ))}
-        </Select>
+        </select>
         {itNames.length > 0 && (
-          <Select className="select" aria-label="IT administrator" value={itAdmin} onChange={(e) => setItAdmin(e.target.value)}>
+          <select className="select" aria-label="IT administrator" value={itAdmin} onChange={(e) => setItAdmin(e.target.value)}>
             <option value="">Every IT administrator</option>
             {itNames.map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
             ))}
-          </Select>
+          </select>
         )}
         <button className="btn btn-sm" onClick={csv}>
           Export (Excel)
         </button>
-        <button className="btn btn-sm" onClick={() => void printPage('Websites')}>
+        <button className="btn btn-sm" onClick={() => window.print()}>
           Print or PDF
         </button>
       </div>
@@ -2655,7 +2420,7 @@ function Settings({ data }: { data: B }) {
   return (
     <Panel title="Settings" note={s.updatedBy ? `Last changed by ${s.updatedBy}` : 'Proposed defaults, for approval'}>
       <ErrorNotice error={act.error} />
-      <div className="ws-form">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <Text label="Domain reminders (days before expiry)" value={f.reminders} onChange={set('reminders')} />
         <Text label="Escalate an unconfirmed renewal this many days before expiry" value={f.escalate} onChange={set('escalate')} />
         <Text label="Review opens (days after the quarter starts)" value={f.requestDay} onChange={set('requestDay')} />
@@ -2666,11 +2431,11 @@ function Settings({ data }: { data: B }) {
         <Text label="Remind the checker (days before the monthly check is due)" value={f.checkReminder} onChange={set('checkReminder')} />
         <Text label="Tell management this many days after a deadline is missed" value={f.overdueEscalate} onChange={set('overdueEscalate')} />
         <PersonPick data={data} value={esc} onChange={setEsc} label="Management escalation recipient" />
-        <label className="ws-check">
+        <label className="row" style={{ gap: 6 }}>
           <input type="checkbox" checked={f.auto} onChange={(e) => setF((x) => ({ ...x, auto: e.target.checked }))} />
           Open reviews and checks and send reminders automatically
         </label>
-        <label className="ws-check">
+        <label className="row" style={{ gap: 6 }}>
           <input type="checkbox" checked={f.blockSelf} onChange={(e) => setF((x) => ({ ...x, blockSelf: e.target.checked }))} />
           Nobody approves content they submitted
         </label>
@@ -2716,11 +2481,10 @@ function Connectors({ data }: { data: B }) {
   return (
     <Panel title="Connections" note="Supported readers are off until authorized configuration is complete. Microsoft 365 delivery is unavailable in this pilot; manual work remains available.">
       <ErrorNotice error={act.error} />
-      <div className="ws-conns">
+      <div className="list">
         {data.integrations.map((i) => (
-          <div key={i.key} className="ws-conn" data-on={i.on ? 'true' : 'false'}>
-            <div className="ws-conn-head">
-              <span className="ws-strong">{i.name}</span>
+          <div key={i.key} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '6px 0' }}>
+            <Line k={i.name}>
               {!i.on ? (
                 <Chip tone="unknown">Off</Chip>
               ) : !i.state ? (
@@ -2729,12 +2493,12 @@ function Connectors({ data }: { data: B }) {
                 <Chip tone="ok">Read {i.state.lastSync ? dateTimeLabel(i.state.lastSync) : ''}</Chip>
               ) : (
                 <Chip tone="crit">Failed: {i.state.error}</Chip>
-              )}
-            </div>
-            <span className="muted small">{i.key === 'm365' ? 'Unavailable in this pilot: Microsoft 365 delivery is disabled. A legacy enabled flag may only be switched off.' : i.on ? i.reads : i.manual}</span>
+              )}{' '}
+              <span className="muted small">{i.key === 'm365' ? 'Unavailable in this pilot: Microsoft 365 delivery is disabled. A legacy enabled flag may only be switched off.' : i.on ? i.reads : i.manual}</span>
+            </Line>
             {i.state && i.state.unmatched.length > 0 && <span className="muted small">Not in the register: {i.state.unmatched.slice(0, 8).join(', ')}{i.state.unmatched.length > 8 ? ' …' : ''}</span>}
             {data.canConnect && (
-              <div className="ws-inline-form">
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                 <Text label="Comment (needed)" value={notes[i.key] ?? ''} onChange={(x) => setNotes((n) => ({ ...n, [i.key]: x }))} />
                 <button className="btn btn-sm" disabled={act.busy || (i.key === 'm365' && !i.on)} onClick={() => { if (act.busy || (i.key === 'm365' && !i.on)) return; return call(act, 'setConnector', { key: i.key, on: !i.on, note: notes[i.key] ?? '' }, `${i.name} switched ${i.on ? 'off' : 'on'}.`); }}>
                   {i.on ? 'Switch off' : i.key === 'm365' ? 'Unavailable in this pilot' : 'Switch on'}
@@ -2746,7 +2510,7 @@ function Connectors({ data }: { data: B }) {
       </div>
       {data.canSync && anyOn && (
         <button
-          className="btn btn-sm btn-primary ws-gap-top"
+          className="btn btn-sm btn-primary"
           disabled={act.busy}
           onClick={() =>
             act.run(
@@ -2771,7 +2535,7 @@ function SpInbox({ data }: { data: B }) {
       <ErrorNotice error={act.error} />
       <div className="list">
         {data.spInbox.map((x) => (
-          <div key={x.id} className="ws-item">
+          <div key={x.id} style={{ display: 'flex', flexDirection: 'column', gap: 4, padding: '6px 0' }}>
             <strong>
               {x.kind === 'proposal' ? 'Proposal' : x.kind === 'instruction' ? 'Instruction' : 'Change'}: {x.title}
             </strong>
@@ -2781,17 +2545,17 @@ function SpInbox({ data }: { data: B }) {
             {x.detail && <span>{x.detail}</span>}
             <label className="small">
               Company{' '}
-              <Select value={company[x.id] ?? ''} onChange={(e) => setCompany((c) => ({ ...c, [x.id]: e.target.value }))}>
+              <select value={company[x.id] ?? ''} onChange={(e) => setCompany((c) => ({ ...c, [x.id]: e.target.value }))}>
                 <option value="">Match by website address</option>
                 {data.companies.map((c) => (
                   <option key={c.company.id} value={c.company.id}>
                     {c.company.name}
                   </option>
                 ))}
-              </Select>
+              </select>
             </label>
             <Text label="Comment (needed)" value={notes[x.id] ?? ''} onChange={(v) => setNotes((n) => ({ ...n, [x.id]: v }))} />
-            <div className="ws-actions">
+            <div className="row" style={{ gap: 6 }}>
               <button className="btn btn-sm btn-primary btn-decide-yes" disabled={act.busy} onClick={() => call(act, 'spDecide', { id: x.id, accept: true, note: notes[x.id] ?? '', companyId: company[x.id] || undefined }, 'Accepted: website issue opened.')}>
                 Accept
               </button>
@@ -2828,47 +2592,28 @@ function Flags({ flags }: { flags: string[] }) {
   return <Chip tone="warn">{flags.length === 1 ? flags[0] : `${flags.length} to fix`}</Chip>;
 }
 
-/** P107: social media accounts as a table. */
-const SOCIAL_COLUMNS: DtColumn<B['social'][number]>[] = [
-  { id: 'name', label: 'Account', value: (a) => a.account.name, render: (a) => <strong>{a.account.name}</strong>, phone: 'title' },
-  { id: 'platform', label: 'Platform', value: (a) => a.platform, phone: 'sub' },
-  { id: 'company', label: 'Company', value: (a) => a.companyName },
-  { id: 'admins', label: 'Admins', value: (a) => a.account.admins.length, sort: 'number', hideBelow: 1100 },
-  { id: 'it', label: 'IT administrator', value: (a) => a.itAdmin ?? '', render: (a) => a.itAdmin ?? muted('none'), hideBelow: 1200 },
-  { id: 'post', label: 'Last post', value: (a) => a.account.lastPostOn ?? '', sort: 'date' },
-  { id: 'flags', label: 'Needs fix', value: (a) => a.flags.length, sort: 'number', search: false, align: 'left', render: (a) => <Flags flags={a.flags} /> },
-];
-
 function Social({ data, go }: { data: B; go: (k: NonNullable<Open>['kind'], id: string) => void }) {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <Panel
-        title="Social media and online listings"
-        note="Who holds each account and who can get in matters most; posts are checked every month"
-        actions={
-          (data.role.it || data.role.admin) && (
-            <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-              Add account
-            </button>
-          )
-        }
-      >
-        <DataTable
-          label="Social media and online listings"
-          stateKey="it.websites.social"
-          rows={data.social}
-          rowKey={(a) => a.account.id}
-          columns={SOCIAL_COLUMNS}
-          filters={[
-            { id: 'platform', label: 'Platform', value: (a) => a.platform },
-            { id: 'company', label: 'Company', value: (a) => a.companyName },
-            { id: 'flags', label: 'Needs fix', value: (a) => (a.flags.length ? 'yes' : 'no'), options: [{ value: 'yes', label: 'To fix' }, { value: 'no', label: 'In order' }] },
-          ]}
-          searchText={(a) => a.flags.join(' ')}
-          onView={(a) => go('social', a.account.id)}
-          empty={<div className="empty">No social media accounts recorded yet.</div>}
-        />
+      <Panel title="Social media and online listings" note="Who holds each account and who can get in matters most; posts are checked every month">
+        {(data.role.it || data.role.admin) && (
+          <button className="btn btn-sm" onClick={() => setAdding(true)} style={{ marginBottom: 8 }}>
+            Add account
+          </button>
+        )}
+        <div className="list">
+          {data.social.map((a) => (
+            <RowButton
+              key={a.account.id}
+              onClick={() => go('social', a.account.id)}
+              title={`${a.platform}: ${a.account.name}`}
+              sub={`${a.companyName} · ${a.account.admins.length} admin${a.account.admins.length === 1 ? '' : 's'} · IT: ${a.itAdmin ?? 'none'}${a.account.lastPostOn ? ` · last post ${dateLabel(a.account.lastPostOn)}` : ''}`}
+              right={<Flags flags={a.flags} />}
+            />
+          ))}
+          {!data.social.length && <div className="empty">No social media accounts recorded yet.</div>}
+        </div>
       </Panel>
       {adding && <SocialForm data={data} onDone={() => setAdding(false)} />}
     </>
@@ -2897,29 +2642,29 @@ function SocialForm({ data, account, onDone }: { data: B; account?: B['social'][
   return (
     <Panel title={account ? 'Edit account' : 'Add account'} note="Never a password: only where the sign-in is kept">
       <ErrorNotice error={act.error} />
-      <div className="ws-form">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         {!account && (
           <label className="small">
             Company{' '}
-            <Select className="select" value={f.companyId} onChange={(e) => set('companyId')(e.target.value)}>
+            <select className="select" value={f.companyId} onChange={(e) => set('companyId')(e.target.value)}>
               <option value="">Choose</option>
               {data.companies.map((c) => (
                 <option key={c.company.id} value={c.company.id}>
                   {c.company.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </label>
         )}
         <label className="small">
           Platform{' '}
-          <Select className="select" value={f.platform} onChange={(e) => set('platform')(e.target.value)}>
+          <select className="select" value={f.platform} onChange={(e) => set('platform')(e.target.value)}>
             {Object.entries(data.platforms).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
               </option>
             ))}
-          </Select>
+          </select>
         </label>
         <Text label="Page or account name" value={f.name} onChange={set('name')} />
         <Text label="Address (link)" value={f.url} onChange={set('url')} />
@@ -2950,13 +2695,13 @@ function SocialForm({ data, account, onDone }: { data: B; account?: B['social'][
         <Text label="Password manager entry (name only)" value={f.vaultEntry} onChange={set('vaultEntry')} />
         <strong className="small">Admins</strong>
         {admins.map((a, k) => (
-          <div key={k} className="ws-actions">
+          <div key={k} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <input className="input" placeholder="Name and role" value={a.name} onChange={(e) => setAdmins((x) => x.map((y, j) => (j === k ? { ...y, name: e.target.value } : y)))} />
-            <label className="ws-check small">
+            <label className="row small" style={{ gap: 4 }}>
               <input type="checkbox" checked={a.companyEmail} onChange={(e) => setAdmins((x) => x.map((y, j) => (j === k ? { ...y, companyEmail: e.target.checked } : y)))} />
               Company email
             </label>
-            <label className="ws-check small">
+            <label className="row small" style={{ gap: 4 }}>
               <input type="checkbox" checked={a.twoFactor === true} onChange={(e) => setAdmins((x) => x.map((y, j) => (j === k ? { ...y, twoFactor: e.target.checked } : y)))} />
               Two-step sign-in on
             </label>
@@ -2969,7 +2714,7 @@ function SocialForm({ data, account, onDone }: { data: B; account?: B['social'][
           Add admin
         </button>
         <Text label="Notes" value={f.note} onChange={set('note')} area />
-        <div className="ws-actions">
+        <div className="row" style={{ gap: 6 }}>
           <button
             className="btn btn-sm btn-primary"
             disabled={act.busy || ((f.status==='dormant'||f.status==='closed')&&(f.statusReason.trim().length<3||f.statusReason.trim().length>500))}
@@ -3071,84 +2816,6 @@ const MAIL_LABEL: Record<string, string> = {
   unknown: 'Not checked',
 };
 
-type MailRow = B['mail'][number];
-/** P107: the email checks that fail for a domain (spf, dkim, dmarc, mx), for the "Failing check" filter. */
-const mailFailing = (m: MailRow): string[] => {
-  const h = m.health;
-  if (!h) return [];
-  return [
-    h.spf === 'missing' || h.spf === 'too_many_lookups' ? 'spf' : '',
-    h.dkim === 'off' ? 'dkim' : '',
-    h.dmarc === 'missing' ? 'dmarc' : '',
-    h.mx === 'missing' ? 'mx' : '',
-  ].filter(Boolean);
-};
-const mailCell = (k: 'spf' | 'dkim' | 'dmarc' | 'mx', label: string): DtColumn<MailRow> => ({
-  id: k,
-  label,
-  value: (m) => (m.health ? MAIL_LABEL[m.health[k]] : ''),
-  translate: true,
-  render: (m) => (m.health ? MAIL_LABEL[m.health[k]] : muted('Not checked')),
-});
-/** P107: email health per domain as a table (the hand-entry form opens under it). */
-const MAIL_COLUMNS: DtColumn<MailRow>[] = [
-  { id: 'name', label: 'Domain', value: (m) => m.name, render: (m) => <strong>{m.name}</strong>, phone: 'title' },
-  mailCell('spf', 'SPF'),
-  mailCell('dkim', 'DKIM'),
-  mailCell('dmarc', 'DMARC'),
-  mailCell('mx', 'MX'),
-  {
-    id: 'checked',
-    label: 'Checked',
-    value: (m) => m.health?.checkedAt ?? '',
-    sort: 'date',
-    render: (m) =>
-      m.health ? (
-        <span className="small">
-          {m.health.source === 'dns' ? 'read from DNS' : `by ${m.health.checkedBy ?? 'IT'}`} {m.health.checkedAt ? dateTimeLabel(m.health.checkedAt) : ''}
-        </span>
-      ) : (
-        '–'
-      ),
-    hideBelow: 1200,
-  },
-  {
-    id: 'flags',
-    label: 'Needs fix',
-    value: (m) => m.flags.length,
-    sort: 'number',
-    search: false,
-    align: 'left',
-    render: (m) => (
-      <span>
-        <Flags flags={m.flags} />
-        {m.flags.length > 1 && <span className="muted small" style={{ display: 'block' }}>{m.flags.join(' · ')}</span>}
-      </span>
-    ),
-  },
-];
-/** P107: the 90-day mailbox review per company as a table (the review form opens under it). */
-const MAILBOX_COLUMNS: DtColumn<B['mailboxes'][number]>[] = [
-  { id: 'company', label: 'Company', value: (m) => m.companyName, render: (m) => <strong>{m.companyName}</strong>, phone: 'title' },
-  { id: 'licensed', label: 'Licensed', value: (m) => m.mailboxes?.licensed ?? null, sort: 'number' },
-  { id: 'shared', label: 'Shared', value: (m) => m.mailboxes?.shared ?? null, sort: 'number' },
-  { id: 'reviewed', label: 'Reviewed', value: (m) => m.mailboxes?.reviewedAt ?? '', sort: 'date', render: (m) => (m.mailboxes?.reviewedAt ? dateTimeLabel(m.mailboxes.reviewedAt) : m.mailboxes ? 'never' : muted('Not reviewed')) },
-  {
-    id: 'flags',
-    label: 'Needs fix',
-    value: (m) => m.flags.length,
-    sort: 'number',
-    search: false,
-    align: 'left',
-    render: (m) => (
-      <span>
-        <Flags flags={m.flags} />
-        {m.flags.length > 1 && <span className="muted small" style={{ display: 'block' }}>{m.flags.join(' · ')}</span>}
-      </span>
-    ),
-  },
-];
-
 function Email({ data }: { data: B; go: (k: NonNullable<Open>['kind'], id: string) => void }) {
   const act = useAction();
   const [editDomain, setEditDomain] = useState<string | null>(null);
@@ -3160,13 +2827,13 @@ function Email({ data }: { data: B; go: (k: NonNullable<Open>['kind'], id: strin
   const sel = (k: string, opts: string[]) => (
     <label className="small">
       {k.toUpperCase()}{' '}
-      <Select className="select" value={f[k] ?? 'unknown'} onChange={(e) => set(k)(e.target.value)}>
+      <select className="select" value={f[k] ?? 'unknown'} onChange={(e) => set(k)(e.target.value)}>
         {opts.map((o) => (
           <option key={o} value={o}>
             {MAIL_LABEL[o] ?? o}
           </option>
         ))}
-      </Select>
+      </select>
     </label>
   );
   return (
@@ -3176,49 +2843,40 @@ function Email({ data }: { data: B; go: (k: NonNullable<Open>['kind'], id: strin
       </Panel>
       <Panel title="Email health per domain" note="SPF, DKIM and DMARC keep company email delivered and stop others sending as the company">
         <ErrorNotice error={act.error} />
-        <DataTable
-          details
-          label="Email health per domain"
-          stateKey="it.websites.mail"
-          rows={data.mail}
-          rowKey={(m) => m.domainId}
-          columns={MAIL_COLUMNS}
-          filters={[
-            { id: 'failing', label: 'Failing check', value: (m) => mailFailing(m), optionLabel: (k) => k.toUpperCase() },
-            { id: 'flags', label: 'Needs fix', value: (m) => (m.flags.length ? 'yes' : 'no'), options: [{ value: 'yes', label: 'To fix' }, { value: 'no', label: 'In order' }] },
-          ]}
-          searchText={(m) => m.flags.join(' ')}
-          rowEnd={(m) =>
-            m.canEdit && editDomain !== m.domainId ? (
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => (setEditDomain(m.domainId), setF({ spf: m.health?.spf ?? 'unknown', dkim: m.health?.dkim ?? 'unknown', dmarc: m.health?.dmarc ?? 'unknown', mx: m.health?.mx ?? 'unknown', dmarcReports: m.health?.dmarcReports == null ? 'unknown' : m.health.dmarcReports ? 'yes' : 'no' }))}>
-                Record by hand
-              </button>
-            ) : null
-          }
-          empty={<div className="empty">No domains with Microsoft 365 email recorded.</div>}
-        />
-        {data.mail
-          .filter((m) => editDomain === m.domainId)
-          .map((m) => (
-            <div key={m.domainId} className="ws-item">
+        <div className="list">
+          {data.mail.map((m) => (
+            <div key={m.domainId} style={{ padding: '6px 0' }}>
               <Line k={m.name}>
+                {m.health ? (
+                  <span className="small">
+                    SPF {MAIL_LABEL[m.health.spf]} · DKIM {MAIL_LABEL[m.health.dkim]} · DMARC {MAIL_LABEL[m.health.dmarc]} · MX {MAIL_LABEL[m.health.mx]} ·{' '}
+                    {m.health.source === 'dns' ? 'read from DNS' : `by ${m.health.checkedBy ?? 'IT'}`} {m.health.checkedAt ? dateTimeLabel(m.health.checkedAt) : ''}
+                  </span>
+                ) : (
+                  <span className="muted small">Not checked</span>
+                )}{' '}
                 <Flags flags={m.flags} />
               </Line>
               {m.flags.length > 0 && <div className="muted small">{m.flags.join(' · ')}</div>}
-              {(
-                <div className="ws-form ws-gap-top">
+              {m.canEdit && editDomain !== m.domainId && (
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => (setEditDomain(m.domainId), setF({ spf: m.health?.spf ?? 'unknown', dkim: m.health?.dkim ?? 'unknown', dmarc: m.health?.dmarc ?? 'unknown', mx: m.health?.mx ?? 'unknown', dmarcReports: m.health?.dmarcReports == null ? 'unknown' : m.health.dmarcReports ? 'yes' : 'no' }))}>
+                  Record by hand
+                </button>
+              )}
+              {editDomain === m.domainId && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
                   {sel('spf', ['pass', 'missing', 'too_many_lookups', 'unknown'])}
                   {sel('dkim', ['on', 'off', 'unknown'])}
                   {sel('dmarc', ['reject', 'quarantine', 'none', 'missing', 'unknown'])}
                   {sel('mx', ['m365', 'other', 'missing', 'unknown'])}
-                  <label className="ws-check small">
+                  <label className="row small" style={{ gap: 4 }}>
                     DMARC reports collected
                     <select className="select" aria-label="DMARC reports collected" value={f.dmarcReports ?? 'unknown'} onChange={(e) => set('dmarcReports')(e.target.value)}>
                       <option value="unknown">Not checked</option><option value="yes">Yes</option><option value="no">No</option>
                     </select>
                   </label>
                   <Text label="Comment (needed: where you checked it)" value={f.note ?? ''} onChange={set('note')} />
-                  <div className="ws-actions">
+                  <div className="row" style={{ gap: 6 }}>
                     <button
                       className="btn btn-sm btn-primary"
                       disabled={act.busy}
@@ -3237,43 +2895,38 @@ function Email({ data }: { data: B; go: (k: NonNullable<Open>['kind'], id: strin
               )}
             </div>
           ))}
+          {!data.mail.length && <div className="empty">No domains with Microsoft 365 email recorded.</div>}
+        </div>
       </Panel>
       <Panel title="Mailbox review per company" note="Every 90 days in the Microsoft 365 admin centre: leavers, forwarding outside, full mailboxes">
-        <DataTable
-          details
-          label="Mailbox review per company"
-          stateKey="it.websites.mailboxes"
-          rows={data.mailboxes}
-          rowKey={(m) => m.companyId}
-          columns={MAILBOX_COLUMNS}
-          filters={[{ id: 'flags', label: 'Needs fix', value: (m) => (m.flags.length ? 'yes' : 'no'), options: [{ value: 'yes', label: 'To fix' }, { value: 'no', label: 'In order' }] }]}
-          searchText={(m) => m.flags.join(' ')}
-          rowEnd={(m) =>
-            m.canEdit && editCo !== m.companyId ? (
-              <button className="btn btn-sm" disabled={act.busy} onClick={() => (setEditCo(m.companyId), setMailboxForm({}))}>
-                Record review
-              </button>
-            ) : null
-          }
-          empty={<div className="empty">No company with Microsoft 365 email recorded.</div>}
-        />
-        {data.mailboxes
-          .filter((m) => editCo === m.companyId)
-          .map((m) => (
-            <div key={m.companyId} className="ws-item">
+        <div className="list">
+          {data.mailboxes.map((m) => (
+            <div key={m.companyId} style={{ padding: '6px 0' }}>
               <Line k={m.companyName}>
+                {m.mailboxes ? (
+                  <span className="small">
+                    {m.mailboxes.licensed ?? '?'} licensed · {m.mailboxes.shared ?? '?'} shared · reviewed {m.mailboxes.reviewedAt ? dateTimeLabel(m.mailboxes.reviewedAt) : 'never'}
+                  </span>
+                ) : (
+                  <span className="muted small">Not reviewed</span>
+                )}{' '}
                 <Flags flags={m.flags} />
               </Line>
               {m.flags.length > 0 && <div className="muted small">{m.flags.join(' · ')}</div>}
-              {(
-                <div className="ws-form ws-gap-top">
+              {m.canEdit && editCo !== m.companyId && (
+                <button className="btn btn-sm" disabled={act.busy} onClick={() => (setEditCo(m.companyId), setMailboxForm({}))}>
+                  Record review
+                </button>
+              )}
+              {editCo === m.companyId && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
                   <Text label="Licensed mailboxes" value={mailboxForm.licensed ?? ''} onChange={setMailbox('licensed')} />
                   <Text label="Shared mailboxes" value={mailboxForm.shared ?? ''} onChange={setMailbox('shared')} />
                   <Text label="Leaver mailboxes still open" value={mailboxForm.leaversPending ?? ''} onChange={setMailbox('leaversPending')} />
                   <Text label="Mailboxes close to full" value={mailboxForm.nearFull ?? ''} onChange={setMailbox('nearFull')} />
                   <Text label="Forwarding outside the company" value={mailboxForm.forwardingOutside ?? ''} onChange={setMailbox('forwardingOutside')} />
                   <Text label="Comment (needed: what you checked)" value={mailboxForm.note ?? ''} onChange={setMailbox('note')} />
-                  <div className="ws-actions">
+                  <div className="row" style={{ gap: 6 }}>
                     <button
                       className="btn btn-sm btn-primary"
                       disabled={act.busy}
@@ -3292,6 +2945,8 @@ function Email({ data }: { data: B; go: (k: NonNullable<Open>['kind'], id: strin
               )}
             </div>
           ))}
+          {!data.mailboxes.length && <div className="empty">No company with Microsoft 365 email recorded.</div>}
+        </div>
       </Panel>
     </>
   );

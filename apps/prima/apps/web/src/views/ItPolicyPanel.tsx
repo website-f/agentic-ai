@@ -1,14 +1,13 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
-import type { KeyInAnyPaper, KeyInField, ProofInput } from '@prima/core';
+import type { KeyInAnyPaper, KeyInField } from '@prima/core';
 import { KeyIn } from '../KeyIn';
-import { createContext, useContext, useState } from 'react';
+import { useState } from 'react';
+import type { ProofInput } from '@prima/core';
 import { api } from '../api';
-import { Drawer, ErrorNotice, Loading, humanize, useAction, useLoad } from '../ui';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
-import { useApp } from '../App';
+import { ErrorNotice, Loading, useAction, useLoad } from '../ui';
 import { ProofPicker } from './Proof';
+import { useApp } from '../App';
 import {
   PickBox,
   defaultFor,
@@ -43,7 +42,6 @@ type Rec = {
   assetId?: string;
   companyId?: string | null;
   d: Record<string, unknown>;
-  history?: { at: string; by: string; action: string; note: string }[];
 };
 type PurchaseRow = {
   purchaseId: string;
@@ -104,7 +102,7 @@ type Board = {
 };
 
 const WEB_FIELDS: Field[] = [
-  { k: 'companyId', l: 'Company' },
+  { k: 'companyId', l: 'Company id' },
   { k: 'kind', l: 'New website or major redesign', t: 'select', o: ['new', 'redesign'] },
   { k: 'siteName', l: 'Website name' },
   { k: 'scope', l: 'Scope and functions wanted', t: 'area' },
@@ -169,54 +167,17 @@ const IT_FORBIDDEN_BM = [
   'Jangan beli langganan Microsoft atau perisian lain untuk syarikat di luar pembelian IT.',
 ];
 
-/** `labels` (P105): what a select shows for each value (a name for an id, plain words for a code); the value sent is unchanged. */
 export type Field = {
   k: string;
   l: string;
-  t?: 'text' | 'number' | 'date' | 'select' | 'yn' | 'check' | 'proof' | 'photos' | 'list' | 'area' | 'company';
+  t?: 'text' | 'number' | 'date' | 'select' | 'yn' | 'check' | 'proof' | 'photos' | 'list' | 'area';
   o?: readonly string[];
-  labels?: Readonly<Record<string, string>>;
   /** Shown text for a select value (the value still travels). */ ol?: Record<string, string>;
   /** Names to pick from when the box takes a record's id (the id still travels). The engine fills company, staff, guard and site lists itself. */
   pick?: PickOption[];
   /** The value the box starts with; Prima also fills today, this month and the working company itself (form-fill.tsx). */
   def?: unknown;
 };
-
-/** P105: a field that names a company by its id is a pick-list of the person's companies (the value sent is still the id). */
-const COMPANY_KEYS = /^(companyId|ownerId|ownerCompanyId|managingCompanyId|tenantCompanyId)$/;
-const isCompanyField = (f: Field) => f.t === 'company' || (!f.t && COMPANY_KEYS.test(f.k));
-
-/**
- * P105: the IT assets the person may pick (tag and model), given by the IT screen. The policy steps name an asset by its
- * record id, which nobody sees on screen; with this list an "Asset" field is a searchable pick-list by tag instead.
- */
-export const ItAssetChoices = createContext<{ id: string; label: string }[]>([]);
-const isAssetField = (f: Field) => !f.t && f.k === 'assetId';
-
-function AssetPick({ value, onChange, label = 'Asset' }: { value: string; onChange: (v: string) => void; label?: string }) {
-  const assets = useContext(ItAssetChoices);
-  if (!assets.length)
-    return <input className="input" aria-label={label} placeholder={label} value={value} onChange={(e) => onChange(e.target.value)} />;
-  return (
-    <Select className="select" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Choose the asset (tag)</option>
-      {assets.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.label}
-        </option>
-      ))}
-    </Select>
-  );
-}
-
-/** P105: a stored code shown as words ("beyond_repair" becomes "Beyond repair"); codes in capitals (P1, KBK) stay. */
-export function optionLabel(o: string): string {
-  if (o === 'yes') return 'Yes';
-  if (o === 'no') return 'No';
-  if (o === 'unknown') return 'Unknown';
-  return /[a-z]/.test(o) ? humanize(o) : o.replace(/_/g, ' ');
-}
 
 const KIND_BM: Record<string, string> = {
   request: 'Permohonan peralatan IT',
@@ -239,18 +200,6 @@ const KIND_BM: Record<string, string> = {
   webProject: 'Laman web baharu',
   settings: 'Tetapan',
 };
-
-/**
- * P105: what the server says back when it is not a plain save, so the person sees it instead of "Saved.": a message
- * ("Fix it yourself, no request needed.") or a report that went to IT as a help request.
- */
-function answerText(r: unknown): string | null {
-  if (!r || typeof r !== 'object') return null;
-  const x = r as { message?: unknown; goesTo?: unknown };
-  if (typeof x.message === 'string' && x.message) return x.message;
-  if (x.goesTo === 'IT') return 'This is an IT device: it went to IT as a help request. Follow it under IT > My requests.';
-  return null;
-}
 
 /** One small form that sends one policy action (the IT door by default; the arms policy panel passes its own). */
 /** "Isi automatik" on a form: the kind of paper, and which form field takes which value read from it. */
@@ -281,7 +230,6 @@ export function OpForm({
   const [open, setOpen] = useState(false);
   const [v, setV] = useState<Record<string, unknown>>({});
   const set = (k: string, x: unknown) => setV((p) => ({ ...p, [k]: x }));
-  const companies = me?.companies ?? [];
   // Boxes that take a record's id show names instead (form-fill.tsx); a screen's own list wins over the engine's.
   const kindOf = (f: Field): PickKind | null => (f.t || f.pick ? null : pickKindOf(f.k, f.l));
   const lists = usePickLists(
@@ -347,10 +295,7 @@ export function OpForm({
       else if (x !== undefined) out[f.k] = x;
     }
     void act
-      .run(
-        () => (sendTo ? sendTo(out) : api.itAct('policyAct', out)),
-        (r: unknown) => answerText(r) ?? done,
-      )
+      .run(() => (sendTo ? sendTo(out) : api.itAct('policyAct', out)), done)
       .then((r) => {
         if (!r) return;
         if (userId) for (const f of fields) if (remembers(f) && typeof v[f.k] === 'string') writeLast(userId, op, f.k, v[f.k] as string);
@@ -381,31 +326,14 @@ export function OpForm({
         ) : f.t === 'select' || f.t === 'yn' ? (
           <label key={f.k} className="small">
             {f.l}{' '}
-            <Select className="select" aria-label={f.l} value={String(v[f.k] ?? '')} onChange={(e) => set(f.k, e.target.value)}>
+            <select className="select" aria-label={f.l} value={String(v[f.k] ?? '')} onChange={(e) => set(f.k, e.target.value)}>
               <option value="">-</option>
               {(f.t === 'yn' ? ['yes', 'no', 'unknown'] : (f.o ?? [])).map((o) => (
                 <option key={o} value={o}>
-                  {f.ol?.[o] ?? f.labels?.[o] ?? optionLabel(o)}
+                  {f.ol?.[o] ?? o}
                 </option>
               ))}
-            </Select>
-          </label>
-        ) : isAssetField(f) ? (
-          <label key={f.k} className="small">
-            {f.l === 'Asset id' ? 'Asset' : f.l}{' '}
-            <AssetPick value={String(v[f.k] ?? '')} onChange={(x) => set(f.k, x)} label={f.l === 'Asset id' ? 'Asset' : f.l} />
-          </label>
-        ) : isCompanyField(f) && companies.length > 0 ? (
-          <label key={f.k} className="small">
-            {f.l}{' '}
-            <Select className="select" aria-label={f.l} value={String(v[f.k] ?? '')} onChange={(e) => set(f.k, e.target.value)}>
-              <option value="">-</option>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
+            </select>
           </label>
         ) : f.t === 'check' ? (
           <label key={f.k} className="small">
@@ -509,18 +437,8 @@ function MineSection({ b }: { b: Board }) {
             {b.mine.map((r) => (
               <tr key={r.id}>
                 <td>{r.ref}</td>
-                <td>
-                  {KIND_BM[r.kind] ?? r.kind}
-                  {summary(r) && <div className="muted small">{summary(r)}</div>}
-                </td>
-                <td>
-                  {humanize(r.status)}
-                  {/^(declined|rejected|returned)$/.test(r.status) && r.history?.length ? (
-                    <div className="muted small">
-                      {r.history[r.history.length - 1].by}: {r.history[r.history.length - 1].note}
-                    </div>
-                  ) : null}
-                </td>
+                <td>{KIND_BM[r.kind] ?? r.kind}</td>
+                <td>{r.status}</td>
                 <td>
                   {r.kind === 'acctReq' && r.status === 'submitted' && r.lineManagerId && r.requesterId !== r.lineManagerId && (
                     <OpForm
@@ -603,25 +521,14 @@ function summary(r: Rec): string {
   ];
   return pick
     .filter((k) => d[k] != null && d[k] !== '' && !(Array.isArray(d[k]) && !(d[k] as unknown[]).length))
-    .map((k) => `${humanize(k)}: ${Array.isArray(d[k]) ? (d[k] as unknown[]).join(', ') : String(d[k])}`)
+    .map((k) => `${k}: ${Array.isArray(d[k]) ? (d[k] as unknown[]).join(', ') : String(d[k])}`)
     .slice(0, 5)
     .join(' · ');
 }
 
-/** P105: where a disposal waits, in words (Q16: IT Manager, then the head, then HQ). */
-const DISPOSAL_STATUS: Record<string, string> = {
-  asked: 'Waiting for the inspection',
-  inspected: 'Waiting for the IT Manager',
-  manager: 'Waiting for the head of the company or department',
-  head: 'Waiting for HQ (the COO)',
-  approved: 'Approved: record the disposal when done',
-};
-const statusLabel = (r: Rec) => (r.kind === 'disposal' ? DISPOSAL_STATUS[r.status] : undefined) ?? humanize(r.status);
-
 /** The actions that fit one record, for the person looking at it; the server decides who may. */
 function RecordActions({ r, b }: { r: Rec; b: Board }) {
   const it = b.role === 'manager' || b.role === 'it';
-  const assets = useContext(ItAssetChoices);
   const out: JSX.Element[] = [];
   if (r.kind === 'request' && r.status === 'submitted' && it) {
     out.push(
@@ -633,7 +540,7 @@ function RecordActions({ r, b }: { r: Rec; b: Board }) {
         fields={[
           { k: 'kind', l: 'Asset kind', t: 'select', o: ['LAPTOP', 'DESKTOP', 'PHONE', 'TABLET', 'PRINTER', 'NETWORK', 'CCTV', 'OTHER'] },
           { k: 'unitPrice', l: 'Estimated unit price (RM)', t: 'number' },
-          { k: 'ownerId', l: 'Owner company (blank = Merdeka Network)' },
+          { k: 'ownerId', l: 'Owner company id (blank = Merdeka)' },
         ]}
         done="IT purchase opened."
       />,
@@ -641,13 +548,6 @@ function RecordActions({ r, b }: { r: Rec; b: Board }) {
     out.push(<OpForm key="d" title="Decline" op="requestDecline" fixed={{ id: r.id }} fields={[REASON]} />);
   }
   if (r.kind === 'disposal') {
-    // P105: the IT Manager approves first and nobody approves what they inspected, so the Lead or an Executive inspects.
-    if (r.status === 'asked' && b.role === 'manager')
-      out.push(
-        <p key="hint" className="muted small">
-          You approve first: the IT Lead or an IT Executive records the inspection.
-        </p>,
-      );
     if (r.status === 'asked' && it)
       out.push(
         <OpForm
@@ -696,16 +596,7 @@ function RecordActions({ r, b }: { r: Rec; b: Board }) {
         title="Release a unit from quarantine"
         op="grnRelease"
         fixed={{ id: r.id }}
-        fields={[
-          {
-            k: 'assetId',
-            l: 'Unit in quarantine',
-            t: 'select',
-            o: r.d.quarantine as string[],
-            labels: Object.fromEntries(assets.map((a) => [a.id, a.label])),
-          },
-          REASON,
-        ]}
+        fields={[{ k: 'assetId', l: 'Asset id', t: 'select', o: r.d.quarantine as string[] }, REASON]}
       />,
     );
   if (r.kind === 'agreement' && r.status !== 'signed' && b.role === 'manager')
@@ -877,234 +768,142 @@ function AgreementPrint({ r }: { r: Rec }) {
   );
 }
 
-/** One IT purchase file: timing, quotes compared, budget, documents and the forms that move it on. */
-function PurchaseFile({ p, b }: { p: PurchaseRow; b: Board }) {
-  const it = b.role === 'manager' || b.role === 'it';
-  return (
-    <div style={{ padding: '6px 0' }}>
-      <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <strong>{p.ref}</strong>
-        {p.stage && (
-          <span className="chip" data-tone={p.late ? 'crit' : 'ok'}>
-            {p.stage}: {p.daysInStage} working day(s){p.late ? ' · lewat' : ''}
-          </span>
-        )}
-        <span className="chip" data-tone={p.quotes.ok ? 'ok' : 'warn'}>
-          {p.quotes.physical} physical + {p.quotes.online} online quote(s)
-        </span>
-        {p.route === 'b' && (
-          <span className="chip" data-tone={p.paidFirstUndelivered ? 'crit' : 'warn'}>
-            bayaran dahulu{p.paidFirstUndelivered ? ' · not delivered yet' : ''}
-          </span>
-        )}
-        {p.budgetMissing && (
-          <span className="chip" data-tone="warn">
-            no budget check
-          </span>
-        )}
-        {p.budget && <span className="chip">bajet {p.budget.available}</span>}
-      </div>
-      {p.comparison.length > 0 && (
-        <div className="table-wrap">
-          <table className="table small">
-            <thead>
-              <tr>
-                <th>Supplier</th>
-                <th>Type</th>
-                <th>RM</th>
-                <th>Warranty (mo)</th>
-                <th>Lead (days)</th>
-                <th>Technical fit</th>
-                <th>Capability</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.comparison.map((q) => (
-                <tr key={q.supplier + q.type}>
-                  <td>
-                    {q.supplier}
-                    {p.recommendation?.supplier === q.supplier ? ' (recommended)' : ''}
-                    {q.expired ? ' · expired' : ''}
-                    {q.payFirst ? ' · pay first' : ''}
-                  </td>
-                  <td>{q.type}</td>
-                  <td>{q.price.toFixed(2)}</td>
-                  <td>{q.warrantyMonths}</td>
-                  <td>{q.leadDays}</td>
-                  <td>{q.technicalFit}</td>
-                  <td>{q.capability}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {p.docsMissing.length > 0 && (
-        <div className="muted small">
-          Documents still missing: {p.docsMissing.map(docLabel).join(', ')} · keep until {p.keepUntil}
-        </div>
-      )}
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        {it && (
-          <>
-            <OpForm
-              title="Technical assessment"
-              op="assess"
-              fixed={{ purchaseId: p.purchaseId }}
-              fields={[
-                { k: 'brandModel', l: 'Recommended brand or model' },
-                { k: 'spec', l: 'Specification', t: 'area' },
-                { k: 'compatible', l: 'Compatible with our systems', t: 'yn' },
-                { k: 'compatibleNote', l: 'Compatibility note' },
-                { k: 'estCost', l: 'Estimated cost (RM)', t: 'number' },
-                { k: 'alternatives', l: 'Alternatives' },
-                { k: 'leadTime', l: 'Lead time' },
-                { k: 'security', l: 'Security notes' },
-                { k: 'buyAnywayReason', l: 'Reason to buy although spares exist' },
-              ]}
-            />
-            <QuotesForm purchaseId={p.purchaseId} />
-            {p.comparison.length > 0 && (
-              <OpForm
-                title="Recommend a supplier"
-                op="recommend"
-                fixed={{ purchaseId: p.purchaseId }}
-                fields={[
-                  { k: 'supplier', l: 'Supplier', t: 'select', o: [...new Set(p.comparison.map((q) => q.supplier))] },
-                  { k: 'reason', l: 'Reason for the recommendation' },
-                ]}
-              />
-            )}
-            <OpForm
-              title="Receive and inspect (GRN)"
-              op="grn"
-              fixed={{ purchaseId: p.purchaseId }}
-              fields={[
-                { k: 'doNo', l: 'Delivery order number' },
-                { k: 'invoiceNo', l: 'Tax invoice number' },
-                { k: 'qty', l: 'Quantity received', t: 'number' },
-                { k: 'inspectedOn', l: 'Inspected on', t: 'date' },
-                { k: 'packageOk', l: 'Packaging intact', t: 'yn' },
-                { k: 'specOk', l: 'Matches the specification', t: 'yn' },
-                { k: 'physicalOk', l: 'No physical damage', t: 'yn' },
-                { k: 'functionOk', l: 'Works (function test)', t: 'yn' },
-                { k: 'accessoriesOk', l: 'Accessories complete', t: 'yn' },
-                { k: 'failedAssetIds', l: 'Asset ids that failed', t: 'list' },
-                { k: 'warrantyCert', l: 'Warranty certificate reference' },
-                { k: 'note', l: 'What does not match' },
-              ]}
-            />
-          </>
-        )}
-        {b.role === 'party' && (
-          <OpForm
-            title="Budget check (Finance)"
-            op="budget"
-            fixed={{ purchaseId: p.purchaseId }}
-            fields={[
-              { k: 'available', l: 'Budget available', t: 'select', o: ['yes', 'no'] },
-              { k: 'allocation', l: 'Budget line or allocation' },
-              { k: 'comment', l: 'Comment' },
-            ]}
-          />
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** P107: the IT purchase files as a data table (stage, timing, quotes, budget); a row opens its file in a drawer. */
-const POLICY_PURCHASE_COLUMNS: DtColumn<PurchaseRow>[] = [
-  { id: 'ref', label: 'Reference', value: (p) => p.ref, render: (p) => <strong>{p.ref}</strong>, phone: 'title' },
-  { id: 'stage', label: 'Stage', value: (p) => p.stage ?? '', phone: 'sub' },
-  {
-    id: 'days',
-    label: 'Working days in stage',
-    value: (p) => (p.stage ? p.daysInStage : null),
-    sort: 'number',
-    render: (p) =>
-      p.stage ? <span className="chip" data-tone={p.late ? 'crit' : 'ok'}>{`${p.daysInStage}${p.late ? ' · lewat' : ''}`}</span> : '–',
-  },
-  {
-    id: 'quotes',
-    label: 'Quotes',
-    value: (p) => p.quotes.physical + p.quotes.online,
-    sort: 'number',
-    render: (p) => (
-      <span
-        className="chip"
-        data-tone={p.quotes.ok ? 'ok' : 'warn'}
-      >{`${p.quotes.physical} physical + ${p.quotes.online} online quote(s)`}</span>
-    ),
-  },
-  {
-    id: 'budget',
-    label: 'Budget',
-    value: (p) => (p.budgetMissing ? 'no budget check' : p.budget ? `bajet ${p.budget.available}` : ''),
-    render: (p) => (
-      <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-        {p.route === 'b' && (
-          <span className="chip" data-tone={p.paidFirstUndelivered ? 'crit' : 'warn'}>
-            bayaran dahulu{p.paidFirstUndelivered ? ' · not delivered yet' : ''}
-          </span>
-        )}
-        {p.budgetMissing && (
-          <span className="chip" data-tone="warn">
-            no budget check
-          </span>
-        )}
-        {p.budget && <span className="chip">bajet {p.budget.available}</span>}
-      </span>
-    ),
-  },
-  { id: 'docs', label: 'Documents missing', value: (p) => p.docsMissing.length, sort: 'number', hideBelow: 1100 },
-];
-const POLICY_PURCHASE_FILTERS: DtFilter<PurchaseRow>[] = [
-  { id: 'stage', label: 'Stage', value: (p) => p.stage ?? '' },
-  {
-    id: 'late',
-    label: 'Late',
-    value: (p) => (p.late ? 'yes' : 'no'),
-    options: [
-      { value: 'yes', label: 'Late' },
-      { value: 'no', label: 'On time' },
-    ],
-  },
-  {
-    id: 'budget',
-    label: 'Budget',
-    value: (p) => (p.budgetMissing ? 'missing' : 'ok'),
-    options: [
-      { value: 'missing', label: 'No budget check' },
-      { value: 'ok', label: 'Budget checked' },
-    ],
-  },
-];
-
 function PurchasesSection({ b }: { b: Board }) {
-  const [openId, setOpenId] = useState<string | null>(null);
+  const it = b.role === 'manager' || b.role === 'it';
   const rows = b.purchases ?? [];
   if (!rows.length) return null;
-  const p = rows.find((x) => x.purchaseId === openId) ?? null;
   return (
     <div className="panel">
       <h3>Pembelian IT: tempoh, sebut harga, bajet dan dokumen</h3>
-      <DataTable
-        label="IT purchases: timing, quotes, budget and documents"
-        stateKey="it.policy.purchases"
-        rows={rows}
-        rowKey={(x) => x.purchaseId}
-        columns={POLICY_PURCHASE_COLUMNS}
-        filters={POLICY_PURCHASE_FILTERS}
-        searchPlaceholder="Reference or stage"
-        onView={(x) => setOpenId(x.purchaseId)}
-        rowTone={(x) => (x.late || x.paidFirstUndelivered ? 'crit' : x.budgetMissing ? 'warn' : undefined)}
-      />
-      {p && (
-        <Drawer title={p.ref} sub={p.stage ?? undefined} onClose={() => setOpenId(null)}>
-          <PurchaseFile p={p} b={b} />
-        </Drawer>
-      )}
+      {rows.map((p) => (
+        <div key={p.purchaseId} style={{ borderTop: '1px solid var(--line, #ddd)', padding: '6px 0' }}>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <strong>{p.ref}</strong>
+            {p.stage && (
+              <span className="chip" data-tone={p.late ? 'crit' : 'ok'}>
+                {p.stage}: {p.daysInStage} working day(s){p.late ? ' · lewat' : ''}
+              </span>
+            )}
+            <span className="chip" data-tone={p.quotes.ok ? 'ok' : 'warn'}>
+              {p.quotes.physical} physical + {p.quotes.online} online quote(s)
+            </span>
+            {p.route === 'b' && (
+              <span className="chip" data-tone={p.paidFirstUndelivered ? 'crit' : 'warn'}>
+                bayaran dahulu{p.paidFirstUndelivered ? ' · not delivered yet' : ''}
+              </span>
+            )}
+            {p.budgetMissing && (
+              <span className="chip" data-tone="warn">
+                no budget check
+              </span>
+            )}
+            {p.budget && <span className="chip">bajet {p.budget.available}</span>}
+          </div>
+          {p.comparison.length > 0 && (
+            <table className="table small">
+              <thead>
+                <tr>
+                  <th>Supplier</th>
+                  <th>Type</th>
+                  <th>RM</th>
+                  <th>Warranty (mo)</th>
+                  <th>Lead (days)</th>
+                  <th>Technical fit</th>
+                  <th>Capability</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.comparison.map((q) => (
+                  <tr key={q.supplier + q.type}>
+                    <td>
+                      {q.supplier}
+                      {p.recommendation?.supplier === q.supplier ? ' (recommended)' : ''}
+                      {q.expired ? ' · expired' : ''}
+                      {q.payFirst ? ' · pay first' : ''}
+                    </td>
+                    <td>{q.type}</td>
+                    <td>{q.price.toFixed(2)}</td>
+                    <td>{q.warrantyMonths}</td>
+                    <td>{q.leadDays}</td>
+                    <td>{q.technicalFit}</td>
+                    <td>{q.capability}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          {p.docsMissing.length > 0 && (
+            <div className="muted small">
+              Documents still missing: {p.docsMissing.join(', ')} · keep until {p.keepUntil}
+            </div>
+          )}
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            {it && (
+              <>
+                <OpForm
+                  title="Technical assessment"
+                  op="assess"
+                  fixed={{ purchaseId: p.purchaseId }}
+                  fields={[
+                    { k: 'brandModel', l: 'Recommended brand or model' },
+                    { k: 'spec', l: 'Specification', t: 'area' },
+                    { k: 'compatible', l: 'Compatible with our systems', t: 'yn' },
+                    { k: 'compatibleNote', l: 'Compatibility note' },
+                    { k: 'estCost', l: 'Estimated cost (RM)', t: 'number' },
+                    { k: 'alternatives', l: 'Alternatives' },
+                    { k: 'leadTime', l: 'Lead time' },
+                    { k: 'security', l: 'Security notes' },
+                    { k: 'buyAnywayReason', l: 'Reason to buy although spares exist' },
+                  ]}
+                />
+                <QuotesForm purchaseId={p.purchaseId} />
+                {p.comparison.length > 0 && (
+                  <OpForm
+                    title="Recommend a supplier"
+                    op="recommend"
+                    fixed={{ purchaseId: p.purchaseId }}
+                    fields={[
+                      { k: 'supplier', l: 'Supplier', t: 'select', o: [...new Set(p.comparison.map((q) => q.supplier))] },
+                      { k: 'reason', l: 'Reason for the recommendation' },
+                    ]}
+                  />
+                )}
+                <OpForm
+                  title="Receive and inspect (GRN)"
+                  op="grn"
+                  fixed={{ purchaseId: p.purchaseId }}
+                  fields={[
+                    { k: 'doNo', l: 'Delivery order number' },
+                    { k: 'invoiceNo', l: 'Tax invoice number' },
+                    { k: 'qty', l: 'Quantity received', t: 'number' },
+                    { k: 'inspectedOn', l: 'Inspected on', t: 'date' },
+                    { k: 'packageOk', l: 'Packaging intact', t: 'yn' },
+                    { k: 'specOk', l: 'Matches the specification', t: 'yn' },
+                    { k: 'physicalOk', l: 'No physical damage', t: 'yn' },
+                    { k: 'functionOk', l: 'Works (function test)', t: 'yn' },
+                    { k: 'accessoriesOk', l: 'Accessories complete', t: 'yn' },
+                    { k: 'failedAssetIds', l: 'Asset ids that failed', t: 'list' },
+                    { k: 'warrantyCert', l: 'Warranty certificate reference' },
+                    { k: 'note', l: 'What does not match' },
+                  ]}
+                />
+              </>
+            )}
+            {b.role === 'party' && (
+              <OpForm
+                title="Budget check (Finance)"
+                op="budget"
+                fixed={{ purchaseId: p.purchaseId }}
+                fields={[
+                  { k: 'available', l: 'Budget available', t: 'select', o: ['yes', 'no'] },
+                  { k: 'allocation', l: 'Budget line or allocation' },
+                  { k: 'comment', l: 'Comment' },
+                ]}
+              />
+            )}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -1159,10 +958,10 @@ function QuotesForm({ purchaseId }: { purchaseId: string }) {
       {rows.map((r, i) => (
         <div key={i} className="row" style={{ gap: 4, flexWrap: 'wrap', marginTop: 4 }}>
           <Named label="Quote type">
-            <Select className="select" aria-label="Quote type" value={String(r.type)} onChange={(e) => set(i, 'type', e.target.value)}>
+            <select className="select" aria-label="Quote type" value={String(r.type)} onChange={(e) => set(i, 'type', e.target.value)}>
               <option>physical</option>
               <option>online</option>
-            </Select>
+            </select>
           </Named>
           {cols.map(([k, l, t]) => (
             <input
@@ -1333,7 +1132,7 @@ function ItTools({ b }: { b: Board }) {
             title="Perjanjian sewaan baharu"
             op="agreement"
             fields={[
-              { k: 'companyId', l: 'Company' },
+              { k: 'companyId', l: 'Company id' },
               { k: 'agreementNo', l: 'Agreement number' },
               { k: 'start', l: 'Start', t: 'date' },
               { k: 'end', l: 'End (blank = until ended)', t: 'date' },
@@ -1371,7 +1170,7 @@ function ItTools({ b }: { b: Board }) {
             { k: 'onboardingId', l: 'Joiner checklist id' },
             { k: 'trainingOn', l: 'Training given on', t: 'date' },
             { k: 'status', l: 'Status', t: 'select', o: ['active', 'blocked', 'deleted'] },
-            { k: 'companyId', l: 'Company' },
+            { k: 'companyId', l: 'Company id' },
             { k: 'note', l: 'Note' },
           ]}
         />
@@ -1409,7 +1208,7 @@ function ItTools({ b }: { b: Board }) {
                 'other',
               ],
             },
-            { k: 'companyId', l: 'Owner company' },
+            { k: 'companyId', l: 'Owner company id' },
             { k: 'description', l: 'Description' },
             { k: 'custodian', l: 'Custodian (role)' },
             { k: 'provider', l: 'Provider' },
@@ -1467,8 +1266,8 @@ function RefurbForm() {
     );
   return (
     <div className="panel">
-      <Named label="Asset">
-        <AssetPick value={assetId} onChange={setAssetId} />
+      <Named label="Asset id">
+        <input className="input" aria-label="Asset id" value={assetId} onChange={(e) => setAssetId(e.target.value)} />
       </Named>
       {REFURB.map((k) => (
         <label key={k} className="small" style={{ marginRight: 8 }}>
@@ -1509,8 +1308,8 @@ function ReturnForm() {
     );
   return (
     <div className="panel">
-      <Named label="Asset">
-        <AssetPick value={assetId} onChange={setAssetId} />
+      <Named label="Asset id">
+        <input className="input" aria-label="Asset id" value={assetId} onChange={(e) => setAssetId(e.target.value)} />
       </Named>
       {ACC.map((k) => (
         <label key={k} className="small" style={{ marginRight: 8 }}>
@@ -1543,239 +1342,128 @@ function ReturnForm() {
   );
 }
 
-/** P105: the documents a purchase file still needs, in words. */
-const DOC_LABEL: Record<string, string> = {
-  assessment: 'Technical assessment',
-  quotes: 'Quotes',
-  approvals: 'Approvals',
-  po: 'Purchase order',
-  deliveryOrder: 'Delivery order',
-  grn: 'Goods received note',
-  taxInvoice: 'Tax invoice',
-  warrantyCertificate: 'Warranty certificate',
-  userAcknowledgement: "User's acknowledgement",
-  assetAssignment: 'Asset assignment',
-};
-const docLabel = (k: string) => DOC_LABEL[k] ?? humanize(k);
-
-type DueRow = NonNullable<Board['dues']>[number];
-type DomainRow = NonNullable<Board['domainSecurity']>[number];
-type M365Row = NonNullable<Board['m365Review']>[number];
-
-/** P105: the periodic asset work, searchable by tag. P107: a data table (search, kind filter, pages). */
-function DuesSection({ dues }: { dues: NonNullable<Board['dues']> }) {
-  return (
-    <div className="panel">
-      <h3>Kerja berkala aset ({dues.length})</h3>
-      <DataTable
-        details
-        label="Periodic asset work"
-        stateKey="it.policy.dues"
-        rows={dues}
-        rowKey={(d) => d.assetId + d.what}
-        columns={[
-          { id: 'tag', label: 'Asset tag', value: (d: DueRow) => d.tag, render: (d: DueRow) => <strong>{d.tag}</strong>, phone: 'title' },
-          { id: 'label', label: 'Work', value: (d: DueRow) => d.label, phone: 'sub' },
-          { id: 'what', label: 'Kind', value: (d: DueRow) => humanize(d.what), translate: true },
-        ]}
-        filters={[{ id: 'what', label: 'Kind', value: (d: DueRow) => d.what, optionLabel: humanize }]}
-        searchPlaceholder="Search by asset tag"
-        defaults={{ size: 10 }}
-        empty={<p className="muted small">No asset matches.</p>}
-      />
-    </div>
-  );
-}
-
-/** P105: domain security, the ones to fix first. P107: a data table with a "Show" filter (to fix first). */
-function DomainSecuritySection({ rows }: { rows: NonNullable<Board['domainSecurity']> }) {
-  const todo = rows.filter((d) => d.tone !== 'ok');
-  return (
-    <div className="panel">
-      <h3>Keselamatan domain</h3>
-      <p className="muted small">
-        {todo.length ? (
-          <>
-            Registrar lock or 2FA not confirmed yet: <strong>{todo.length}</strong> / {rows.length}
-          </>
-        ) : (
-          'Registrar lock and 2FA confirmed on every domain.'
-        )}
-      </p>
-      <DataTable
-        details
-        label="Domain security"
-        stateKey="it.policy.domains"
-        defaults={{ size: 10, f: { state: todo.length ? 'fix' : '' } }}
-        rows={rows}
-        rowKey={(d) => d.domain}
-        columns={[
-          {
-            id: 'domain',
-            label: 'Domain',
-            value: (d: DomainRow) => d.domain,
-            render: (d: DomainRow) => <strong>{d.domain}</strong>,
-            phone: 'title',
-          },
-          { id: 'lock', label: 'Registrar lock', value: (d: DomainRow) => d.lock },
-          { id: 'twoFa', label: 'Registrar 2FA', value: (d: DomainRow) => d.twoFa },
-          {
-            id: 'state',
-            label: 'Status',
-            value: (d: DomainRow) => (d.tone === 'ok' ? 'Confirmed' : 'To fix'),
-            translate: true,
-            render: (d: DomainRow) => (
-              <span className="chip" data-tone={d.tone}>
-                {d.tone === 'ok' ? 'Confirmed' : 'To fix'}
-              </span>
-            ),
-          },
-        ]}
-        filters={[
-          {
-            id: 'state',
-            label: 'Show',
-            value: (d: DomainRow) => (d.tone === 'ok' ? 'ok' : 'fix'),
-            options: [
-              { value: 'fix', label: 'To fix' },
-              { value: 'ok', label: 'Confirmed' },
-            ],
-          },
-        ]}
-        searchPlaceholder="Domain"
-        rowTone={(d) => (d.tone === 'crit' ? 'crit' : d.tone === 'warn' ? 'warn' : undefined)}
-      />
-    </div>
-  );
-}
-
-/** P107: the M365 accounts with problems as a data table (search, type filter, pages). */
-function M365ReviewTable({ rows }: { rows: M365Row[] }) {
-  return (
-    <DataTable
-      details
-      label="M365 account review"
-      stateKey="it.policy.m365"
-      rows={rows}
-      rowKey={(r) => r.id}
-      columns={[
-        { id: 'email', label: 'Email', value: (r: M365Row) => r.email, phone: 'title' },
-        { id: 'type', label: 'Type', value: (r: M365Row) => r.type, phone: 'sub' },
-        { id: 'problems', label: 'Problems', value: (r: M365Row) => r.problems.join(', '), sort: false },
-      ]}
-      filters={[{ id: 'type', label: 'Type', value: (r: M365Row) => r.type }]}
-      searchPlaceholder="Email or problem"
-      defaults={{ size: 10 }}
-    />
-  );
-}
-
-/** "Polisi IT". `assets` (P105): the IT register from the IT screen, so asset fields are pick-lists by tag. */
-export function ItPolicyPanel({
-  assets = [],
-  companyNames = {},
-}: {
-  assets?: { id: string; label: string }[];
-  companyNames?: Record<string, string>;
-}) {
+export function ItPolicyPanel() {
   const { data: b, error } = useLoad(() => api.itAct('policyAct', { op: 'board' }) as Promise<Board>, []);
-  const { me } = useApp();
+  const [kind, setKind] = useState('ALL');
   if (error) return <ErrorNotice error={error} />;
   if (!b) return <Loading what="IT policies" />;
   const it = b.role === 'manager' || b.role === 'it';
-  const recs = (b.records ?? []).filter((r) => r.kind !== 'settings');
-  const coName = (id: string) => me?.companies.find((c) => c.id === id)?.name ?? companyNames[id] ?? id;
+  const recs = (b.records ?? []).filter((r) => r.kind !== 'settings' && (kind === 'ALL' || r.kind === kind));
   return (
-    <ItAssetChoices.Provider value={assets}>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <details className="panel" open={b.role === 'staff'}>
-          <summary>
-            <strong>Polisi IT Merdeka Network (berkuat kuasa {b.effective})</strong>
-          </summary>
-          <ul className="small">
-            {b.docs.map((d) => (
-              <li key={d.code}>
-                {d.code}: {d.title}
-              </li>
-            ))}
-          </ul>
-          <Help className="muted small">
-            The signed BM copy and the checked English copy are kept in the HR policy library; staff acknowledge them there.
-          </Help>
-        </details>
-        <div className="panel">
-          <h3>Dilarang / not allowed</h3>
-          <ul className="small">
-            {IT_FORBIDDEN_BM.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ul>
-        </div>
-        <MineSection b={b} />
-        {it && <LateSection b={b} />}
-        {b.role !== 'staff' && (
-          <>
-            <PurchasesSection b={b} />
-            {it && <ItTools b={b} />}
-            {(b.dues?.length ?? 0) > 0 && <DuesSection dues={b.dues!} />}
-            {(b.quarantine?.length ?? 0) > 0 && (
-              <p className="notice" data-tone="warn">
-                Kuarantin: {b.quarantine!.map((id) => assets.find((a) => a.id === id)?.label ?? id).join(', ')}
-              </p>
-            )}
-            {(b.noAgreement?.length ?? 0) > 0 && (
-              <p className="notice" data-tone="warn">
-                Using Merdeka devices with no signed rental agreement: {b.noAgreement!.map(coName).join(', ')}
-              </p>
-            )}
-            {(b.m365Review?.some((r) => r.problems.length) ?? false) && (
-              <div className="panel">
-                <h3>Semakan akaun M365</h3>
-                <M365ReviewTable rows={b.m365Review!.filter((r) => r.problems.length)} />
-                {(b.licenceUse ?? []).map((l) => (
-                  <div key={l.licence} className="muted small">
-                    {l.licence}: {l.used} used{l.bought != null ? ` of ${l.bought} bought` : ''}
-                  </div>
-                ))}
-              </div>
-            )}
-            {(b.domainSecurity?.length ?? 0) > 0 && <DomainSecuritySection rows={b.domainSecurity!} />}
-            <div className="panel">
-              <h3>Rekod</h3>
-              {b.wipeReadOnly && <p className="muted small">PDPA officer: the data wipe log, read only.</p>}
-              {/* P107: the records as a data table (search, record kind and status filters, pages instead of the 200-row cap). */}
-              <DataTable
-                details
-                label="Records"
-                stateKey="it.policy.records"
-                rows={recs}
-                rowKey={(r) => r.id}
-                columns={[
-                  { id: 'ref', label: 'Reference', value: (r: Rec) => r.ref, phone: 'title' },
-                  { id: 'kind', label: 'Record', value: (r: Rec) => KIND_BM[r.kind] ?? r.kind, phone: 'sub' },
-                  { id: 'status', label: 'Status', value: (r: Rec) => statusLabel(r), translate: true },
-                  { id: 'at', label: 'Date', value: (r: Rec) => r.at, sort: 'date', hideBelow: 1200 },
-                  { id: 'summary', label: 'Details', value: (r: Rec) => summary(r), sort: false },
-                ]}
-                filters={[
-                  {
-                    id: 'kind',
-                    label: 'Record kind',
-                    value: (r: Rec) => r.kind,
-                    options: Object.entries(KIND_BM)
-                      .filter(([k]) => k !== 'settings')
-                      .map(([k, l]) => ({ value: k, label: l })),
-                  },
-                  { id: 'status', label: 'Status', value: (r: Rec) => statusLabel(r) },
-                ]}
-                searchPlaceholder="Reference, record or detail"
-                rowEnd={b.wipeReadOnly ? undefined : (r) => <RecordActions r={r} b={b} />}
-                empty={<p className="muted small">No records.</p>}
-              />
-            </div>
-          </>
-        )}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="panel">
+        <h3>Polisi IT Merdeka Network (berkuat kuasa {b.effective})</h3>
+        <ul className="small">
+          {b.docs.map((d) => (
+            <li key={d.code}>
+              {d.code}: {d.title}
+            </li>
+          ))}
+        </ul>
+        <Help className="muted small">
+          The signed BM copy and the checked English copy are kept in the HR policy library; staff acknowledge them there.
+        </Help>
       </div>
-    </ItAssetChoices.Provider>
+      <div className="panel">
+        <h3>Dilarang / not allowed</h3>
+        <ul className="small">
+          {IT_FORBIDDEN_BM.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      </div>
+      <MineSection b={b} />
+      {it && <LateSection b={b} />}
+      {b.role !== 'staff' && (
+        <>
+          <PurchasesSection b={b} />
+          {it && <ItTools b={b} />}
+          {(b.dues?.length ?? 0) > 0 && (
+            <div className="panel">
+              <h3>Kerja berkala aset</h3>
+              <ul className="small">
+                {b.dues!.slice(0, 50).map((d) => (
+                  <li key={d.assetId + d.what}>
+                    {d.tag}: {d.label}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {(b.quarantine?.length ?? 0) > 0 && (
+            <p className="notice" data-tone="warn">
+              Kuarantin: {b.quarantine!.join(', ')}
+            </p>
+          )}
+          {(b.noAgreement?.length ?? 0) > 0 && (
+            <p className="notice" data-tone="warn">
+              Using Merdeka devices with no signed rental agreement: {b.noAgreement!.join(', ')}
+            </p>
+          )}
+          {(b.m365Review?.some((r) => r.problems.length) ?? false) && (
+            <div className="panel">
+              <h3>Semakan akaun M365</h3>
+              <ul className="small">
+                {b
+                  .m365Review!.filter((r) => r.problems.length)
+                  .map((r) => (
+                    <li key={r.id}>
+                      {r.email} ({r.type}): {r.problems.join(', ')}
+                    </li>
+                  ))}
+              </ul>
+              {(b.licenceUse ?? []).map((l) => (
+                <div key={l.licence} className="muted small">
+                  {l.licence}: {l.used} used{l.bought != null ? ` of ${l.bought} bought` : ''}
+                </div>
+              ))}
+            </div>
+          )}
+          {(b.domainSecurity?.length ?? 0) > 0 && (
+            <div className="panel">
+              <h3>Keselamatan domain</h3>
+              {b.domainSecurity!.map((d) => (
+                <span key={d.domain} className="chip" data-tone={d.tone} style={{ marginRight: 6 }}>
+                  {d.domain}: lock {d.lock}, 2FA {d.twoFa}
+                </span>
+              ))}
+            </div>
+          )}
+          <div className="panel">
+            <div className="row" style={{ gap: 6 }}>
+              <h3>Rekod</h3>
+              <select className="select" aria-label="Record kind" value={kind} onChange={(e) => setKind(e.target.value)}>
+                <option value="ALL">All</option>
+                {Object.entries(KIND_BM)
+                  .filter(([k]) => k !== 'settings')
+                  .map(([k, l]) => (
+                    <option key={k} value={k}>
+                      {l}
+                    </option>
+                  ))}
+              </select>
+            </div>
+            {b.wipeReadOnly && <p className="muted small">PDPA officer: the data wipe log, read only.</p>}
+            {recs.length ? (
+              <table className="table small">
+                <tbody>
+                  {recs.slice(0, 200).map((r) => (
+                    <tr key={r.id}>
+                      <td>{r.ref}</td>
+                      <td>{KIND_BM[r.kind] ?? r.kind}</td>
+                      <td>{r.status}</td>
+                      <td>{summary(r)}</td>
+                      <td>{!b.wipeReadOnly && <RecordActions r={r} b={b} />}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : (
+              <p className="muted small">No records.</p>
+            )}
+          </div>
+        </>
+      )}
+    </div>
   );
 }

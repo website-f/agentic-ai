@@ -3,7 +3,7 @@ import { ItExtractionController } from './arisha-it-extraction.controller';
 import { ItImportReviewController } from './arisha-it-import.controller';
 import { DraftHelpController } from './draft-help.controller';
 import { KeyInController } from './key-in.controller';
-import { QuoteSheetController } from './quote-sheet.controller';
+import { OfficeController } from './office.controller';
 import { StaffDirectoryController } from './staff-directory.controller';
 import { jobEmailRuntimeModule } from './connections-mail/controllers';
 import { Module } from '@nestjs/common';
@@ -15,7 +15,6 @@ import {
   DoorFeedController,
   HealthController,
   JaFeedController,
-  OfficeController,
   PlannerFeedController,
   ShareController,
 } from './controllers';
@@ -38,9 +37,6 @@ import { AutoReportsRunner } from './auto-reports-online';
 import { PlannerSyncRunner } from './planner-sync-online';
 import { TeamsApprovalsRunner } from './teams-approvals-online';
 import { OfflineController } from './offline.controller';
-// Agentic Office: office sign-in/hosting routes, staff check-in by place and the InfoTech attendance PDF reports.
-import { CheckinController } from './checkin.controller';
-import { AttendanceReportsController, AttendanceUploads } from './attendance-reports.controller';
 import { PRIMAHOME_CONTROLLERS } from './primahome-link.controller';
 import { PrimaHomeSender } from './primahome-sender';
 
@@ -52,11 +48,9 @@ const m365 = m365ConnectionsModule();
 
 @Module({
   controllers: [
-    HealthController,
-    AttendanceReportsController,
-    AuthController,
-    CheckinController,
     OfficeController,
+    HealthController,
+    AuthController,
     AppController,
     JaFeedController,
     DoorFeedController,
@@ -81,7 +75,6 @@ const m365 = m365ConnectionsModule();
     ...alerts.controllers,
     DraftHelpController,
     KeyInController,
-    QuoteSheetController,
     GuardPhoneOpenController,
     GuardPhoneController,
     SiteDeviceOpenController,
@@ -93,7 +86,6 @@ const m365 = m365ConnectionsModule();
   providers: [
     Db,
     { provide: SharePointConnections, useFactory: () => new SharePointConnections() },
-    { provide: AttendanceUploads, useFactory: () => new AttendanceUploads() },
     ...jobEmail.providers,
     ...teamsEvidence.providers,
     WhatsAppRunner,

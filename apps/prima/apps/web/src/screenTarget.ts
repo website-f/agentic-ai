@@ -32,9 +32,6 @@ export function scrollToAnchor(anchor: string, waitMs = 8000) {
     const el = document.querySelector<HTMLElement>(`[data-anchor="${CSS.escape(anchor)}"]`);
     if (el) {
       if (el instanceof HTMLDetailsElement) el.open = true;
-      // P176: a folded HR group (closed on a phone) opens first, so the part is not hidden inside it.
-      const folded = el.closest<HTMLElement>('.hr-group[data-closed]');
-      if (folded?.id) window.dispatchEvent(new CustomEvent('hr-open', { detail: folded.id }));
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       el.classList.add('anchor-flash');
       setTimeout(() => el.classList.remove('anchor-flash'), 2500);

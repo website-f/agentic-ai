@@ -8,12 +8,6 @@ import { IMPORTABLE_KINDS } from './org-import';
 import { RECORD_KINDS } from './records';
 import type { FieldSpec, RecordKind } from './records';
 
-// Agentic Office: the office's import also takes item lists and other kinds that are not record forms; the data
-// manager suggests only the record forms, as upstream built it.
-const RECORD_IMPORT_KINDS: readonly RecordKind[] = IMPORTABLE_KINDS.filter((k): k is RecordKind =>
-  Object.prototype.hasOwnProperty.call(RECORD_KINDS, k),
-);
-
 export type Confidence = 'sure' | 'unsure' | 'none';
 
 const norm = (s: string) =>
@@ -149,8 +143,8 @@ export function suggestImportMapping(table: string[][], chosenKind?: RecordKind)
     const missing = fields.filter((f) => f.required && !usedField.has(f.key)).map((f) => f.label);
     return { kind, label: RECORD_KINDS[kind].label, score, columns, missing };
   };
-  const ranked = RECORD_IMPORT_KINDS.map(mapFor).sort((a, b) => b.score - a.score);
-  const best = chosenKind && RECORD_IMPORT_KINDS.includes(chosenKind) ? mapFor(chosenKind) : ranked[0];
+  const ranked = IMPORTABLE_KINDS.map(mapFor).sort((a, b) => b.score - a.score);
+  const best = chosenKind && IMPORTABLE_KINDS.includes(chosenKind) ? mapFor(chosenKind) : ranked[0];
   return {
     best,
     kinds: ranked.slice(0, 5).map((k) => ({ kind: k.kind, label: k.label, score: k.score })),

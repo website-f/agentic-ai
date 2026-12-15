@@ -27,15 +27,12 @@ import {
   type IdLinker,
 } from '@prima/core';
 import { Pool } from 'pg';
-import { PgStore, TABLE } from './pg-store';
-import { withReadSnapshots } from './read-cache';
-import { ownRecordCompanyIds } from './office-accounts';
-import { FileStore, archiveDiskFromEnv, fileBackendFromEnv } from './file-store';
+import { PgStore } from './pg-store';
+import { ownRecordCompanyIds } from './office';
+import { FileStore, fileBackendFromEnv, archiveDiskFromEnv } from './file-store';
 import { BackendArchiveBytes } from './archive-bytes';
 import { migrationSha } from './schema';
-import { timeQueries, timedConnect } from './server-timing';
 import { readOnlyRequest } from './view-as';
-import { ethicsGate } from './ethics-gate';
 import { primaHomeConfig } from './primahome-link';
 import { GraphPlannerGateway, plannerGraphConfiguration } from './planner-graph';
 import { LiveJobAdPublisher, jobAdsConfiguration } from './job-ads-publish';
@@ -138,30 +135,6 @@ export class Db implements OnModuleDestroy {
   }
 
   /**
-   * P148d: home builds running now, by person, company asked for and day. When Prima opens, the home screen and the alert
-   * bell (whose list is the home's to-do list for leaders and managers) asked for the same build at the same moment, and
-   * on a busy group home each cost over a second. The later request now waits for the running build and gets its own
-   * copy; nothing is kept once the build ends, so the next request builds afresh. A build that fails is not shared: the
-   * waiting request builds its own.
-   */
-  private readonly homesBuilding = new Map<string, Promise<unknown>>();
-  shareHome<T>(key: string, build: () => Promise<T>): Promise<T> {
-    const running = this.homesBuilding.get(key) as Promise<T> | undefined;
-    if (running)
-      return running.then(
-        (h) => structuredClone(h),
-        () => build(),
-      );
-    const mine = build();
-    this.homesBuilding.set(key, mine);
-    const done = () => {
-      if (this.homesBuilding.get(key) === mine) this.homesBuilding.delete(key);
-    };
-    mine.then(done, done);
-    return mine;
-  }
-
-  /**
    * Run one request as a user. The user and their grants are read first; then the
    * transaction drops to the prima_app role with app.company_ids set, so row-level
    * security, not only application code, keeps each company's records apart. app.walls
@@ -174,8 +147,7 @@ export class Db implements OnModuleDestroy {
     fn: (svc: PrimaService, user: User, store: Store) => Promise<R>,
     clock: () => string = nowMyt,
   ): Promise<R> {
-    // P148d: counted for the Server-Timing header (server-timing.ts); the connection itself is unchanged.
-    const client = timeQueries(await timedConnect(() => this.pool.connect()));
+    const client = await this.pool.connect();
     try {
       // A staging View as request (view-as.ts) can read only, whatever the route does.
       await client.query(readOnlyRequest() ? 'BEGIN READ ONLY' : 'BEGIN');
@@ -212,17 +184,15 @@ export class Db implements OnModuleDestroy {
         actingLines,
         dateOf(clock()),
       );
-      // P109: an office account of central staff also reaches its own staff record in a licensed company (office-accounts.ts).
+      // Agentic Office (P109): a grant-less central-staff office account (u-off-) also reaches its own staff record.
       const companies = [...new Set([...tenantCompanyIds(user, grants, dateOf(clock())), ...ownRecordCompanyIds(user)])];
-      // P148d: the five request settings in one round trip (they were five); the same values, set for this transaction.
-      await client.query(
-        `SELECT set_config('app.company_ids', $1, true), set_config('app.user_id', $2, true), set_config('app.user_role', $3, true), set_config('app.group_user', $4, true), set_config('app.walls', $5, true)`,
-        [companies.join(','), user.id, user.role, isGroupRole(user) ? 'on' : 'off', dataWalls(user).join(',')],
-      );
+      await client.query(`SELECT set_config('app.company_ids', $1, true)`, [companies.join(',')]);
+      await client.query(`SELECT set_config('app.user_id', $1, true)`, [user.id]);
+      await client.query(`SELECT set_config('app.user_role', $1, true)`, [user.role]);
+      await client.query(`SELECT set_config('app.group_user', $1, true)`, [isGroupRole(user) ? 'on' : 'off']);
+      await client.query(`SELECT set_config('app.walls', $1, true)`, [dataWalls(user).join(',')]);
       // Hand-overs between departments ride the audit log in this same transaction, when switched on.
-      // P83: per-request read snapshots (read-cache.ts): one query per table instead of one per company.
-      const reads = process.env.PRIMA_READ_SNAPSHOTS === 'false' ? pgStore : withReadSnapshots(pgStore, client, (t) => TABLE[t], user.id);
-      const fileStore = this.files ? this.files.wrap(reads) : reads;
+      const fileStore = this.files ? this.files.wrap(pgStore) : pgStore;
       const linked = this.orgLinks ? withOrgLinks(fileStore) : fileStore;
       // Finance payments in their own table (gap B3, module fin-payments-v1), only once the module is installed.
       const store = (await pgStore.hasTable('finPayments')) ? withFinPayments(linked) : linked;
@@ -244,11 +214,8 @@ export class Db implements OnModuleDestroy {
       // SQL_POSTING_ENABLED is on.
       svc.sqlConnector = !!process.env.SQL_CONNECTOR_API_KEY?.trim() && !!process.env.SQL_CONNECTOR_SIGNING_SECRET?.trim();
       svc.teamsServiceOid = process.env.TEAMS_FLOW_SERVICE_OID ?? '';
-      svc.homeShare = (key, build) => this.shareHome(key, build);
       if (this.planner) svc.plannerGateway = this.planner;
       if (this.jobAds) svc.jobAdPublisher = this.jobAds;
-      // P179r: nothing but signing until the person has signed their ethics declaration (ethics-gate.ts).
-      await ethicsGate(svc, user);
       const out = await fn(svc, user, store);
       await client.query('COMMIT');
       return out;
@@ -268,7 +235,7 @@ export class Db implements OnModuleDestroy {
    * department walls, so row-level security limits the page to that company's records whatever the code asks for.
    */
   async asShareLink<R>(companyId: string, fn: (svc: PrimaService, store: Store) => Promise<R>, clock: () => string = nowMyt): Promise<R> {
-    const client = timeQueries(await timedConnect(() => this.pool.connect()));
+    const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       await client.query('SET LOCAL ROLE prima_app');
@@ -375,8 +342,7 @@ function makePool(): Pool {
     max: Number(process.env.DB_POOL_MAX ?? 10),
     // Fail fast instead of hanging a request when the database is away, and let Azure close idle connections.
     connectionTimeoutMillis: 10_000,
-    // P83: a new connection costs ~0.4 s on a busy server (password check, role setup); keep them for 10 minutes.
-    idleTimeoutMillis: 600_000,
+    idleTimeoutMillis: 30_000,
     // No single statement may hold a connection for more than 30 seconds.
     statement_timeout: 30_000,
     idle_in_transaction_session_timeout: 60_000,
@@ -384,16 +350,6 @@ function makePool(): Pool {
   // A connection the server drops while idle (Azure maintenance, failover) must not crash the API: log it and let
   // the pool open a new one.
   pool.on('error', (e) => console.error(`Database connection dropped: ${e.message}`));
-  // P83: open a few connections at start, so the first screens after a deploy do not each pay for a new one.
-  const warm = Math.min(3, Number(process.env.DB_POOL_MAX ?? 10));
-  void Promise.all(
-    Array.from({ length: warm }, () =>
-      pool.connect().then(
-        (c) => c.release(),
-        () => undefined,
-      ),
-    ),
-  );
   return pool;
 }
 

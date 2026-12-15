@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { Fragment, useState } from 'react';
@@ -32,20 +31,20 @@ export function TenderCounterPanel({ companyId }: { companyId?: string }) {
     <section className="panel">
       <div className="panel-head">
         <h3>{companyId ? 'Tender and quotation counter' : 'Tender and quotation counter, every company'}</h3>
-        <Help className="muted small">
-          Entered = bid lodged with the slip. Won and accepted are counted in the six months the result was recorded. Counts only, not a
-          ranking.
-        </Help>
         <Named label="Six-month period">
-          <Select value={h} onChange={(e) => setHalf(Number(e.target.value))} aria-label="Six-month period">
+          <select value={h} onChange={(e) => setHalf(Number(e.target.value))} aria-label="Six-month period">
             {data.halves.map((x, i) => (
               <option key={x.key} value={i}>
                 {x.label}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       </div>
+      <Help className="muted small" style={{ margin: '0 0 8px' }}>
+        Entered = bid lodged with the slip. Won and accepted are counted in the six months the result was recorded. Counts only, not a
+        ranking.
+      </Help>
       {companyId ? (
         <CompanyDetail row={rows[0]} data={data} h={h} />
       ) : (

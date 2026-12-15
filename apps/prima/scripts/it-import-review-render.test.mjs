@@ -13,8 +13,6 @@ let code = ts.transpileModule(fs.readFileSync(new URL('../apps/web/src/views/ItI
 code = code
   .replaceAll('"react/jsx-runtime"', JSON.stringify(pathToFileURL(require.resolve('react/jsx-runtime')).href))
   .replaceAll("'react'", JSON.stringify(pathToFileURL(require.resolve('react')).href));
-// P90: the searchable pick-list is a separate module; a plain select stands in for it in this offline render.
-code = code.replace("import { Select } from '../SearchSelect';", "const Select='select';");
 const { ItImportReview } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
 const row = {
   row: 1,

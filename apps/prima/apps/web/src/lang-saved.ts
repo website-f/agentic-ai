@@ -8,9 +8,6 @@ export function savedLang(): Lang {
   try {
     const v = localStorage.getItem('prima.lang');
     if (v === 'en' || v === 'ms' || v === 'mix') return v;
-    // P97: opened from the Agentic Office (same site): the office's language until Prima's own is picked.
-    const office = localStorage.getItem('agentic.lang');
-    if (office === 'en' || office === 'ms') return office;
   } catch {
     /* private window: use the default */
   }

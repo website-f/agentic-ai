@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
@@ -16,14 +15,9 @@ import {
   type RptStatus,
 } from '@prima/core';
 import { api, type RegBoard } from '../api';
-import { ImportButton } from './ImportDrawer';
-import { useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
-import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
 import { takeScreenTab } from '../screenTarget';
-import { EmptyStart } from '../empty-start';
 
 /**
  * Governance registers (Fauzan, 5 Nov 2026). The group does not list, but keeps four light registers the way a listed
@@ -33,15 +27,6 @@ import { EmptyStart } from '../empty-start';
  */
 
 type Tab = 'deals' | 'interests' | 'committees' | 'risks';
-/** P121: the tabs a link may ask for (#registers/deals); each person still sees only the registers that are theirs. */
-// Single quotes here: the SOP guide's test reads the tab names from this line.
-const REG_TABS: readonly (Tab | '')[] = ['deals', 'interests', 'committees', 'risks'];
-const REG_SOP: Record<Tab, string> = {
-  deals: 'board-related-party-deal',
-  interests: 'board-director-interests',
-  committees: 'board',
-  risks: 'board-risk-register',
-};
 type Deals = NonNullable<RegBoard['deals']>;
 type Interests = NonNullable<RegBoard['interests']>;
 type Committees = NonNullable<RegBoard['committees']>;
@@ -88,9 +73,7 @@ const head = {
 
 export function RegistersView() {
   const { data, error } = useLoad(() => api.registerBoard(), []);
-  // P176: a Home to-do line's tab (upstream) opens first; otherwise the office's #view/tab route decides.
-  const [screenTab] = useState(() => takeScreenTab<Tab>('registers'));
-  const [pick, setPick] = useRouteTab<Tab | ''>(screenTab ?? '', REG_TABS);
+  const [pick, setPick] = useState<Tab | null>(() => takeScreenTab<Tab>('registers'));
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="governance registers" />;
   const tabs = (
@@ -113,11 +96,6 @@ export function RegistersView() {
         <p className="notice" data-tone="info">
           Test data.
         </p>
-        {tab && (
-          <span style={{ alignSelf: 'flex-start' }}>
-            <SopHelp id={REG_SOP[tab]} />
-          </span>
-        )}
       </div>
       <Kpis>
         {data.deals && (
@@ -163,84 +141,42 @@ function CompanyPick({ companies, value, onChange }: { companies: Company[]; val
   if (companies.length < 2) return null;
   return (
     <Named label="Company">
-      <Select className="select" aria-label="Company" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className="select" aria-label="Company" value={value} onChange={(e) => onChange(e.target.value)}>
         {companies.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
           </option>
         ))}
-      </Select>
+      </select>
     </Named>
   );
 }
 
 // ---------- Related-party deals ----------
 
-const tone4 = (t: string) => (t === 'crit' ? 'crit' : t === 'warn' ? 'warn' : undefined);
-
-const DEAL_COLUMNS: DtColumn<DealRow>[] = [
-  { id: 'start', label: 'From', value: (r) => r.deal.startOn, sort: 'date', width: '8rem', hideBelow: 1100 },
-  { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  {
-    id: 'counterparty',
-    label: 'Counterparty',
-    value: (r) => r.deal.counterparty,
-    render: (r) => <strong>{r.deal.counterparty}</strong>,
-    phone: 'title',
-  },
-  { id: 'nature', label: 'Deal', value: (r) => RPT_NATURE_LABEL[r.deal.nature], translate: true },
-  { id: 'party', label: 'Related party', value: (r) => `${RPT_PARTY_LABEL[r.deal.party]} (${r.deal.relationship})`, hideBelow: 1200 },
-  { id: 'amount', label: 'Amount', value: (r) => r.deal.amount, sort: 'money' },
-  { id: 'by', label: 'Recorded by', value: (r) => r.deal.recordedBy, hideBelow: 1300 },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (r) => DEAL_STATUS[r.deal.status][1],
-    translate: true,
-    render: (r) => (
-      <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-        {r.needsBoard && <Chip tone="info">Board decides</Chip>}
-        <Chip tone={DEAL_STATUS[r.deal.status][0]}>{DEAL_STATUS[r.deal.status][1]}</Chip>
-      </span>
-    ),
-  },
-];
-const DEAL_FILTERS: DtFilter<DealRow>[] = [
-  {
-    id: 'show',
-    label: 'Show',
-    value: (r) => (r.deal.status === 'done' ? 'done' : 'open'),
-    options: [
-      { value: 'open', label: 'Open' },
-      { value: 'done', label: 'Finished' },
-    ],
-  },
-  { id: 'status', label: 'Status', value: (r) => r.deal.status, optionLabel: (v) => DEAL_STATUS[v as RptStatus]?.[1] ?? v },
-  { id: 'company', label: 'Company', value: (r) => r.companyName },
-  { id: 'nature', label: 'Deal', value: (r) => r.deal.nature, optionLabel: (v) => RPT_NATURE_LABEL[v as RptNature] ?? v },
-  { id: 'party', label: 'Related party', value: (r) => r.deal.party, optionLabel: (v) => RPT_PARTY_LABEL[v as RptParty] ?? v },
-];
-
 function DealsPanel({ d }: { d: Deals }) {
   const [form, setForm] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = d.rows.find((r) => r.deal.id === openId);
+  const [all, setAll] = useState(false);
+  const rows = d.rows.filter((r) => all || r.deal.status !== 'done');
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Related-party deals</h3>
-        <Help className="muted small">
-          Any rent, loan, purchase, fee or rental between a group company and a director, a shareholder, their family, their companies or
-          another PWVSB company. The Deputy Chief of Staff records it and the Chief of Staff reviews it with a reason.
-        </Help>
         <div className="row" style={{ gap: 6 }}>
           {d.canRecord && (
-            <button className="btn btn-sm btn-primary" onClick={() => setForm(!form)}>
+            <button className="btn btn-sm" onClick={() => setForm(!form)}>
               Record a deal
             </button>
           )}
+          <button className="btn btn-sm" onClick={() => setAll(!all)}>
+            {all ? 'Hide finished' : 'Show finished'}
+          </button>
         </div>
       </div>
+      <Help className="muted small">
+        Any rent, loan, purchase, fee or rental between a group company and a director, a shareholder, their family, their companies or
+        another PWVSB company. The Deputy Chief of Staff records it and the Chief of Staff reviews it with a reason.
+      </Help>
       <p className="muted small">
         {d.boardApprovalAbove === null
           ? 'Board resolution: no limit set by the CEO yet, so no board step.'
@@ -248,34 +184,12 @@ function DealsPanel({ d }: { d: Deals }) {
       </p>
       {d.canSetLimit && <BoardLimit d={d} />}
       {form && <DealForm companies={d.companies} onDone={() => setForm(false)} />}
-      <DataTable
-        label="Related-party deals"
-        stateKey="board.registers.deals"
-        defaults={{ f: { show: 'open' } }}
-        rows={d.rows}
-        rowKey={(r) => r.deal.id}
-        columns={DEAL_COLUMNS}
-        filters={DEAL_FILTERS}
-        searchText={(r) => `${r.deal.fairPriceBasis} ${r.deal.interestedDirectors.join(' ')}`}
-        onView={(r) => setOpenId(r.deal.id)}
-        rowTone={(r) => tone4(DEAL_STATUS[r.deal.status][0])}
-        actions={(r) => [
-          {
-            label: r.canReview ? 'Review' : r.canAnswer ? 'Answer' : r.canRecordBoard ? 'Record board' : 'Open',
-            onClick: () => setOpenId(r.deal.id),
-          },
-        ]}
-        empty={<div className="empty">Nothing open.</div>}
-      />
-      {open && (
-        <Drawer
-          title={`${RPT_NATURE_LABEL[open.deal.nature]} · ${open.deal.counterparty}`}
-          sub={open.companyName}
-          onClose={() => setOpenId(null)}
-        >
-          <DealLine row={open} />
-        </Drawer>
-      )}
+      <div className="list">
+        {!rows.length && <div className="empty">Nothing open.</div>}
+        {rows.map((r) => (
+          <DealLine key={r.deal.id} row={r} />
+        ))}
+      </div>
     </section>
   );
 }
@@ -287,7 +201,7 @@ function BoardLimit({ d }: { d: Deals }) {
   const [note, setNote] = useState('');
   return (
     <div style={col}>
-      <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(!open)}>
+      <button className="btn btn-sm" onClick={() => setOpen(!open)}>
         Set the board limit
       </button>
       {open && (
@@ -562,13 +476,13 @@ function DealForm({ companies, onDone }: { companies: Company[]; onDone: () => v
         />
       </Named>
       <Named label="Who they are">
-        <Select className="select" aria-label="Who they are" value={party} onChange={(e) => setParty(e.target.value as RptParty)}>
+        <select className="select" aria-label="Who they are" value={party} onChange={(e) => setParty(e.target.value as RptParty)}>
           {(Object.keys(RPT_PARTY_LABEL) as RptParty[]).map((x) => (
             <option key={x} value={x}>
               {RPT_PARTY_LABEL[x]}
             </option>
           ))}
-        </Select>
+        </select>
       </Named>
       <Named label="How related">
         <input
@@ -580,13 +494,13 @@ function DealForm({ companies, onDone }: { companies: Company[]; onDone: () => v
         />
       </Named>
       <Named label="Kind of deal">
-        <Select className="select" aria-label="Kind of deal" value={nature} onChange={(e) => setNature(e.target.value as RptNature)}>
+        <select className="select" aria-label="Kind of deal" value={nature} onChange={(e) => setNature(e.target.value as RptNature)}>
           {(Object.keys(RPT_NATURE_LABEL) as RptNature[]).map((x) => (
             <option key={x} value={x}>
               {RPT_NATURE_LABEL[x]}
             </option>
           ))}
-        </Select>
+        </select>
       </Named>
       <Named label="Total value">
         <input
@@ -656,55 +570,14 @@ function DealForm({ companies, onDone }: { companies: Company[]; onDone: () => v
 
 // ---------- Directors' interests ----------
 
-type InterestRow = Interests['rows'][number];
-const INTEREST_COLUMNS: DtColumn<InterestRow>[] = [
-  {
-    id: 'director',
-    label: 'Director',
-    value: (r) => r.declaration.directorName,
-    render: (r) => <strong>{r.declaration.directorName}</strong>,
-    phone: 'title',
-  },
-  { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  { id: 'declared', label: 'Declared', value: (r) => r.declaration.declaredOn, sort: 'date' },
-  { id: 'form', label: 'Form', value: (r) => r.declaration.formRef, hideBelow: 1200 },
-  {
-    id: 'interests',
-    label: 'Interests',
-    value: (r) => (r.declaration.nothingToDeclare ? 'Nothing to declare' : r.declaration.interests.length),
-    sort: false,
-    render: (r) => (r.declaration.nothingToDeclare ? 'Nothing to declare' : `${r.declaration.interests.length}`),
-    hideBelow: 1100,
-  },
-  { id: 'due', label: 'Next by', value: (r) => r.dueOn, sort: 'date' },
-  {
-    id: 'state',
-    label: 'Status',
-    value: (r) => STATE[r.state][1],
-    translate: true,
-    render: (r) => (
-      <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-        {r.doneThisYear && <Chip tone="ok">Done this year</Chip>}
-        <Chip tone={STATE[r.state][0]}>{STATE[r.state][1]}</Chip>
-      </span>
-    ),
-  },
-];
-const INTEREST_FILTERS: DtFilter<InterestRow>[] = [
-  { id: 'state', label: 'Status', value: (r) => r.state, optionLabel: (v) => STATE[v as InterestRow['state']]?.[1] ?? v },
-  { id: 'company', label: 'Company', value: (r) => r.companyName },
-];
-
 function InterestsPanel({ d, rule }: { d: Interests; rule: RegBoard['rule'] }) {
   const [form, setForm] = useState<string | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = d.rows.find((r) => r.declaration.id === openId);
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Directors' interests</h3>
         {d.canRecord && (
-          <button className="btn btn-sm btn-primary" onClick={() => setForm(form === null ? '' : null)}>
+          <button className="btn btn-sm" onClick={() => setForm(form === null ? '' : null)}>
             Record a declaration
           </button>
         )}
@@ -720,31 +593,10 @@ function InterestsPanel({ d, rule }: { d: Interests; rule: RegBoard['rule'] }) {
             <Chip tone="warn">Unknown</Chip>
           </div>
         ))}
+        {d.rows.map((r) => (
+          <InterestLine key={r.declaration.id} row={r} onRenew={() => setForm(r.declaration.directorName)} />
+        ))}
       </div>
-      <DataTable
-        label="Directors' interests"
-        stateKey="board.registers.interests"
-        rows={d.rows}
-        rowKey={(r) => r.declaration.id}
-        columns={INTEREST_COLUMNS}
-        filters={INTEREST_FILTERS}
-        searchText={(r) => r.declaration.interests.map((i) => i.detail).join(' ')}
-        onView={(r) => setOpenId(r.declaration.id)}
-        rowTone={(r) => tone4(STATE[r.state][0])}
-        actions={(r) => [{ label: r.canSee ? 'Read' : 'Open', onClick: () => setOpenId(r.declaration.id) }]}
-        empty={d.noDeclarations.length ? <span /> : undefined}
-      />
-      {open && (
-        <Drawer title={open.declaration.directorName} sub={open.companyName} onClose={() => setOpenId(null)}>
-          <InterestLine
-            row={open}
-            onRenew={() => {
-              setOpenId(null);
-              setForm(open.declaration.directorName);
-            }}
-          />
-        </Drawer>
-      )}
     </section>
   );
 }
@@ -855,7 +707,7 @@ function InterestForm({ companies, director, onDone }: { companies: Company[]; d
         items.map((it, n) => (
           <div key={n} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <Named label="Kind of interest">
-              <Select
+              <select
                 className="select"
                 aria-label="Kind of interest"
                 value={it.kind}
@@ -866,7 +718,7 @@ function InterestForm({ companies, director, onDone }: { companies: Company[]; d
                     {INTEREST_KIND_LABEL[x]}
                   </option>
                 ))}
-              </Select>
+              </select>
             </Named>
             <Named label="Interest">
               <input
@@ -913,66 +765,29 @@ function InterestForm({ companies, director, onDone }: { companies: Company[]; d
 
 // ---------- Committees ----------
 
-type CommitteeRow = Committees['rows'][number];
-const COMMITTEE_COLUMNS: DtColumn<CommitteeRow>[] = [
-  { id: 'name', label: 'Committee', value: (r) => r.committee.name, render: (r) => <strong>{r.committee.name}</strong>, phone: 'title' },
-  { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  { id: 'kind', label: 'Kind', value: (r) => COMMITTEE_KIND_LABEL[r.committee.kind], translate: true, hideBelow: 1100 },
-  { id: 'every', label: 'Meets every (months)', value: (r) => r.committee.meetEveryMonths, sort: 'number', hideBelow: 1200 },
-  { id: 'members', label: 'Members', value: (r) => r.committee.members.length, sort: 'number', hideBelow: 1200 },
-  { id: 'last', label: 'Last met', value: (r) => r.last?.on, sort: 'date' },
-  { id: 'next', label: 'Next by', value: (r) => r.nextDue, sort: 'date' },
-  {
-    id: 'state',
-    label: 'Status',
-    value: (r) => STATE[r.state][1],
-    translate: true,
-    render: (r) => <Chip tone={STATE[r.state][0]}>{STATE[r.state][1]}</Chip>,
-  },
-];
-const COMMITTEE_FILTERS: DtFilter<CommitteeRow>[] = [
-  { id: 'state', label: 'Status', value: (r) => r.state, optionLabel: (v) => STATE[v as CommitteeRow['state']]?.[1] ?? v },
-  { id: 'company', label: 'Company', value: (r) => r.companyName },
-  { id: 'kind', label: 'Kind', value: (r) => r.committee.kind, optionLabel: (v) => COMMITTEE_KIND_LABEL[v as CommitteeKind] ?? v },
-];
-
 function CommitteesPanel({ d }: { d: Committees }) {
   const [form, setForm] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = d.rows.find((r) => r.committee.id === openId);
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Board committees</h3>
-        <Help className="muted small">
-          Who sits on each committee, how often it meets, and the minutes of each meeting. A committee with no meeting on file shows as
-          Unknown.
-        </Help>
         {d.companies.length > 0 && (
-          <button className="btn btn-sm btn-primary" onClick={() => setForm(!form)}>
+          <button className="btn btn-sm" onClick={() => setForm(!form)}>
             Add a committee
           </button>
         )}
       </div>
+      <Help className="muted small">
+        Who sits on each committee, how often it meets, and the minutes of each meeting. A committee with no meeting on file shows as
+        Unknown.
+      </Help>
       {form && <CommitteeForm companies={d.companies} onDone={() => setForm(false)} />}
-      <DataTable
-        label="Board committees"
-        stateKey="board.registers.committees"
-        rows={d.rows}
-        rowKey={(r) => r.committee.id}
-        columns={COMMITTEE_COLUMNS}
-        filters={COMMITTEE_FILTERS}
-        searchText={(r) => `${r.committee.termsRef} ${r.committee.members.map((m) => m.name).join(' ')}`}
-        onView={(r) => setOpenId(r.committee.id)}
-        rowTone={(r) => tone4(STATE[r.state][0])}
-        actions={(r) => [{ label: r.canRecord ? 'Record a meeting' : 'Open', onClick: () => setOpenId(r.committee.id) }]}
-        empty={<div className="empty">No committees recorded.</div>}
-      />
-      {open && (
-        <Drawer title={open.committee.name} sub={open.companyName} onClose={() => setOpenId(null)}>
-          <CommitteeLine row={open} />
-        </Drawer>
-      )}
+      <div className="list">
+        {!d.rows.length && <div className="empty">No committees recorded.</div>}
+        {d.rows.map((c) => (
+          <CommitteeLine key={c.committee.id} row={c} />
+        ))}
+      </div>
     </section>
   );
 }
@@ -1104,13 +919,13 @@ function CommitteeForm({ companies, onDone }: { companies: Company[]; onDone: ()
         />
       </Named>
       <Named label="Kind">
-        <Select className="select" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as CommitteeKind)}>
+        <select className="select" aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value as CommitteeKind)}>
           {(Object.keys(COMMITTEE_KIND_LABEL) as CommitteeKind[]).map((x) => (
             <option key={x} value={x}>
               {COMMITTEE_KIND_LABEL[x]}
             </option>
           ))}
-        </Select>
+        </select>
       </Named>
       <Named label="Meets every">
         <input
@@ -1184,108 +999,36 @@ function CommitteeForm({ companies, onDone }: { companies: Company[]; onDone: ()
 
 // ---------- Risks ----------
 
-const riskLevel = (r: RiskRow) => (r.risk.status === 'closed' ? 'Closed' : LEVEL[r.level][1]);
-const RISK_COLUMNS: DtColumn<RiskRow>[] = [
-  { id: 'title', label: 'Risk', value: (r) => r.risk.title, render: (r) => <strong>{r.risk.title}</strong>, phone: 'title' },
-  { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  { id: 'category', label: 'Category', value: (r) => RISK_CATEGORY_LABEL[r.risk.category], translate: true, hideBelow: 1200 },
-  { id: 'owner', label: 'Owner', value: (r) => r.risk.ownerName, hideBelow: 1100 },
-  {
-    id: 'score',
-    label: 'Score',
-    value: (r) => r.score,
-    sort: 'number',
-    render: (r) => `${r.risk.likelihood} × ${r.risk.impact} = ${r.score}`,
-  },
-  {
-    id: 'action',
-    label: 'Action by',
-    value: (r) => r.risk.actionDueOn,
-    sort: 'date',
-    render: (r) => (r.risk.actionDueOn ? `${dateLabel(r.risk.actionDueOn)}${r.actionLate ? ' (late)' : ''}` : '–'),
-    hideBelow: 1300,
-  },
-  { id: 'review', label: 'Review by', value: (r) => r.reviewDue, sort: 'date' },
-  { id: 'given', label: 'Given to', value: (r) => r.risk.assignedTo, hideBelow: 1300 },
-  {
-    id: 'level',
-    label: 'Level',
-    value: riskLevel,
-    translate: true,
-    render: (r) => (
-      <span className="row" style={{ gap: 4, flexWrap: 'wrap' }}>
-        {r.mine && <Chip tone="info">Given to you</Chip>}
-        {r.reviewLate && <Chip tone="warn">Review late</Chip>}
-        <Chip tone={r.risk.status === 'closed' ? 'info' : LEVEL[r.level][0]}>{riskLevel(r)}</Chip>
-      </span>
-    ),
-  },
-];
-const RISK_FILTERS: DtFilter<RiskRow>[] = [
-  {
-    id: 'show',
-    label: 'Show',
-    value: (r) => r.risk.status,
-    options: [
-      { value: 'open', label: 'Open' },
-      { value: 'closed', label: 'Closed' },
-    ],
-  },
-  { id: 'level', label: 'Level', value: (r) => r.level, optionLabel: (v) => LEVEL[v as RiskRow['level']]?.[1] ?? v },
-  { id: 'company', label: 'Company', value: (r) => r.companyName },
-  { id: 'category', label: 'Category', value: (r) => r.risk.category, optionLabel: (v) => RISK_CATEGORY_LABEL[v as RiskCategory] ?? v },
-  {
-    id: 'mine',
-    label: 'Given to',
-    value: (r) => (r.mine ? 'mine' : 'others'),
-    options: [
-      { value: 'mine', label: 'Given to you' },
-      { value: 'others', label: 'Others' },
-    ],
-  },
-];
-
 function RisksPanel({ d, rule }: { d: Risks; rule: RegBoard['rule'] }) {
   const [form, setForm] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const open = d.rows.find((r) => r.risk.id === openId);
+  const [all, setAll] = useState(false);
+  const rows = d.rows.filter((r) => all || r.risk.status === 'open');
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Risk register</h3>
-        <Help className="muted small">
-          {`ACT only. The ACT Director scores each risk 1 to 5 for how likely it is and how bad it would be, gives the work to the ACT team and settles it. ${rule.highRiskScore} or more is high and is reviewed every ${rule.highRiskReviewMonths} months; others every ${rule.otherRiskReviewMonths}.`}
-        </Help>
         <div className="row" style={{ gap: 6 }}>
           {d.canAdd && (
-            <button className="btn btn-sm btn-primary" onClick={() => setForm(!form)}>
+            <button className="btn btn-sm" onClick={() => setForm(!form)}>
               Add a risk
             </button>
           )}
-          {d.canAdd && <ImportButton kind="regRisk" choices={d.companies.map((c): [string, string] => [c.id, c.name])} />}
+          <button className="btn btn-sm" onClick={() => setAll(!all)}>
+            {all ? 'Hide closed' : 'Show closed'}
+          </button>
         </div>
       </div>
+      <Help className="muted small">
+        {`ACT only. The ACT Director scores each risk 1 to 5 for how likely it is and how bad it would be, gives the work to the ACT team and settles it. ${rule.highRiskScore} or more is high and is reviewed every ${rule.highRiskReviewMonths} months; others every ${rule.otherRiskReviewMonths}.`}
+      </Help>
       <Heat heat={d.heat} rule={rule} />
       {form && <RiskForm companies={d.companies} onDone={() => setForm(false)} />}
-      <DataTable
-        label="Risk register"
-        stateKey="board.registers.risks"
-        defaults={{ f: { show: 'open' }, sort: 'score', dir: 'desc' }}
-        rows={d.rows}
-        rowKey={(r) => r.risk.id}
-        columns={RISK_COLUMNS}
-        filters={RISK_FILTERS}
-        searchText={(r) => `${r.risk.controls} ${r.risk.action ?? ''}`}
-        onView={(r) => setOpenId(r.risk.id)}
-        rowTone={(r) => (r.risk.status === 'closed' ? undefined : tone4(LEVEL[r.level][0]))}
-        actions={(r) => [{ label: r.canUpdate || r.canAssign || r.canClose ? 'Review' : 'Open', onClick: () => setOpenId(r.risk.id) }]}
-        empty={<EmptyStart title="No risks recorded." />}
-      />
-      {open && (
-        <Drawer title={open.risk.title} sub={open.companyName} onClose={() => setOpenId(null)}>
-          <RiskLine row={open} team={d.team} />
-        </Drawer>
-      )}
+      <div className="list">
+        {!rows.length && <div className="empty">No risks recorded.</div>}
+        {rows.map((r) => (
+          <RiskLine key={r.risk.id} row={r} team={d.team} />
+        ))}
+      </div>
     </section>
   );
 }
@@ -1410,13 +1153,13 @@ function RiskLine({ row, team }: { row: RiskRow; team: Risks['team'] }) {
       )}
       {mode === 'assign' && (
         <Named label="Team member">
-          <Select className="select" aria-label="Team member" value={toId} onChange={(e) => setToId(e.target.value)}>
+          <select className="select" aria-label="Team member" value={toId} onChange={(e) => setToId(e.target.value)}>
             {team.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       )}
       {mode && (
@@ -1477,13 +1220,13 @@ function Score({ label, value, onChange }: { label: string; value: string; onCha
   return (
     <label className="small" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       {label}
-      <Select className="select" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className="select" aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
         {[1, 2, 3, 4, 5].map((n) => (
           <option key={n} value={n}>
             {n}
           </option>
         ))}
-      </Select>
+      </select>
     </label>
   );
 }
@@ -1512,13 +1255,13 @@ function RiskForm({ companies, onDone }: { companies: Company[]; onDone: () => v
         />
       </Named>
       <Named label="Kind of risk">
-        <Select className="select" aria-label="Kind of risk" value={category} onChange={(e) => setCategory(e.target.value as RiskCategory)}>
+        <select className="select" aria-label="Kind of risk" value={category} onChange={(e) => setCategory(e.target.value as RiskCategory)}>
           {(Object.keys(RISK_CATEGORY_LABEL) as RiskCategory[]).map((x) => (
             <option key={x} value={x}>
               {RISK_CATEGORY_LABEL[x]}
             </option>
           ))}
-        </Select>
+        </select>
       </Named>
       <Named label="Owner">
         <input

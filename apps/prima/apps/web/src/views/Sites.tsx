@@ -1,14 +1,8 @@
-import { Select } from '../SearchSelect';
 import { useState } from 'react';
-import { BuildingsIcon, SirenIcon, UserCheckIcon, WarningIcon } from '@phosphor-icons/react';
 import { ShiftBrief } from './ShiftBrief';
 import { siteHasCleaning, siteServicesLabel, type SiteService } from '@prima/core';
 import { api } from '../api';
 import { useApp } from '../App';
-import { SopHelp } from '../sop/SopHelp';
-import { Card, Empty, Facts, PageHead, Stat, Stats } from '../kit';
-import { EmptyStart } from '../empty-start';
-import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
 import { SavedViews } from '../SavedViews';
 import { RecordNotes } from './RecordNotes';
 import { SiteVisitsSection } from './Visits';
@@ -19,84 +13,16 @@ import { GateRecordsSection, GateScreensSection } from './GateRecords';
 import { SitePhonesSection } from './SitePhones';
 import { SiteRunbookSection } from './SiteRunbook';
 import { GateOpeningSection } from './GateOpening';
-import { RecordButton, RecordDrawer, useRecordKinds } from './RecordForm';
-import { ImportButton } from './ImportDrawer';
+import { RecordButton } from './RecordForm';
 import { SiteCheckpoints } from './SiteCheckpoints';
 import { PatrolRouteSection } from './PatrolRoute';
 import { Chip, Drawer, ErrorNotice, Loading, Sev, hhmm, useAction, useLoad, statusWord } from '../ui';
 import { SHIFT_STATE } from './shared';
-import '../styles/ops.css';
-
-type SiteRow = Awaited<ReturnType<typeof api.sites>>[number];
-const RISK: Record<string, string> = { high: 'High', medium: 'Medium', low: 'Low' };
-
-/** P107: the site list's columns: the old row (name with risk and armed chips, code and address, branch, figures). */
-const SITE_COLUMNS: DtColumn<SiteRow>[] = [
-  {
-    id: 'name',
-    label: 'Site',
-    value: (r) => r.site.name,
-    phone: 'title',
-    render: (r) => (
-      <span className="st-main">
-        <span className="st-name">
-          {r.site.name}
-          <Chip tone={r.site.risk === 'high' ? 'crit' : r.site.risk === 'medium' ? 'warn' : 'neutral'}>{r.site.risk}</Chip>
-          {r.site.armed && <Chip tone="crit">Armed</Chip>}
-          {siteHasCleaning(r.site) && <Chip tone="info">{siteServicesLabel(r.site)}</Chip>}
-        </span>
-      </span>
-    ),
-  },
-  {
-    id: 'code',
-    label: 'Code and address',
-    value: (r) => `${r.site.code} · ${r.site.address}`,
-    phone: 'sub',
-    hideBelow: 1100,
-    render: (r) => (
-      <span className="st-sub">
-        <span className="mono">{r.site.code}</span> · {r.site.address}
-      </span>
-    ),
-  },
-  { id: 'branch', label: 'Branch', value: (r) => r.branchName, hideBelow: 900 },
-  { id: 'posts', label: 'Posts', value: (r) => r.posts, sort: 'number' },
-  { id: 'onDuty', label: 'On duty', value: (r) => r.onDuty, sort: 'number', render: (r) => `${r.onDuty} / ${r.shiftsToday}` },
-  {
-    id: 'problems',
-    label: 'Problems',
-    value: (r) => r.problems,
-    sort: 'number',
-    render: (r) => (
-      <span className="op-num" data-tone={r.problems ? 'crit' : undefined}>
-        {r.problems}
-      </span>
-    ),
-  },
-  { id: 'cases', label: 'Cases', value: (r) => r.openCases, sort: 'number' },
-];
-const SITE_FILTERS: DtFilter<SiteRow>[] = [
-  {
-    id: 'show',
-    label: 'Show',
-    value: (r) => [...(r.problems > 0 ? ['problems'] : []), ...(r.site.armed ? ['armed'] : [])],
-    options: [
-      { value: 'problems', label: 'Needs attention' },
-      { value: 'armed', label: 'Armed' },
-    ],
-  },
-  { id: 'risk', label: 'Risk', value: (r) => r.site.risk, optionLabel: (v) => RISK[v] ?? v },
-  { id: 'branch', label: 'Branch', value: (r) => r.branchName },
-];
 
 export function Sites({ openSiteId }: { openSiteId?: string }) {
   const { companyId } = useApp();
-  const table = useTableState('sites.list');
+  const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | undefined>(openSiteId);
-  // P107b: Add site and Edit site open the existing site form, for the people who keep site records (as before).
-  const mayKeep = useRecordKinds().has('site');
-  const [record, setRecord] = useState<{ id: string | null } | null>(null);
   const { data, error } = useLoad(() => api.sites(companyId), [companyId]);
   if (error)
     return (
@@ -110,95 +36,82 @@ export function Sites({ openSiteId }: { openSiteId?: string }) {
         <Loading what="sites" />
       </div>
     );
-  const show = table.state.f.show ?? '';
-  const setShow = (v: '' | 'problems') => table.set({ f: { show: v } });
-  const sum = (k: 'posts' | 'onDuty' | 'shiftsToday' | 'problems' | 'openCases') => data.reduce((n, r) => n + r[k], 0);
-  const problemSites = data.filter((r) => r.problems > 0).length;
-  const armed = data.filter((r) => r.site.armed).length;
+  const ql = q.trim().toLowerCase();
+  const rows = data.filter(
+    (r) =>
+      !ql || r.site.name.toLowerCase().includes(ql) || r.site.code.toLowerCase().includes(ql) || r.site.address.toLowerCase().includes(ql),
+  );
 
   return (
     <div className="page">
-      <PageHead
-        title="Sites"
-        sub={`${data.length} sites. Problems counts no-shows, late guards and unfilled shifts today.`}
-        actions={
-          <>
-            {/* Upstream (12 Dec 2026): saved list views keep the search and the table's filters. */}
-            <SavedViews
-              screen="sites"
-              value={{ q: table.state.q, show: table.state.f.show ?? '', risk: table.state.f.risk ?? '', branch: table.state.f.branch ?? '' }}
-              defaults={{ q: '', show: '', risk: '', branch: '' }}
-              onApply={(v) => table.set({ q: v.q, f: { show: v.show, risk: v.risk, branch: v.branch } })}
-            />
-            <SopHelp id="ops" />
-          </>
-        }
-      />
-      <Stats>
-        <Stat
-          label="Sites"
-          value={data.length}
-          note={`${sum('posts')} posts${armed ? `, ${armed} armed sites` : ''}`}
-          icon={<BuildingsIcon size={16} />}
-          tone="info"
-        />
-        <Stat
-          label="On duty now"
-          value={`${sum('onDuty')} / ${sum('shiftsToday')}`}
-          note="Guards on duty of shifts today"
-          icon={<UserCheckIcon size={16} />}
-        />
-        <Stat
-          label="Problems today"
-          value={sum('problems')}
-          note={
-            problemSites
-              ? `At ${problemSites} site${problemSites === 1 ? '' : 's'}${show === 'problems' ? ', showing only these' : ''}`
-              : 'No-shows, late, unfilled'
-          }
-          tone={sum('problems') ? 'crit' : 'ok'}
-          icon={<WarningIcon size={16} />}
-          onClick={() => setShow(show === 'problems' ? '' : 'problems')}
-        />
-        <Stat
-          label="Open cases"
-          value={sum('openCases')}
-          note="At these sites"
-          tone={sum('openCases') ? 'warn' : undefined}
-          icon={<SirenIcon size={16} />}
-        />
-      </Stats>
-
-      {/* P107: the site list as a data table; the old search and All / Needs attention / Armed buttons are its search
-          and Show filter (the Problems tile still picks Needs attention). P107b: View (the site drawer), Edit site, ticks
-          and Export; Add site and Import from file moved from the page head into the table's toolbar. No Delete: Prima
-          has no close or remove action for a site (sites are kept; the API has none). */}
-      <Card title="Site list" sub={`${data.length} sites`} flush>
-        <DataTable
-          label="Site list"
-          control={table}
-          rows={data}
-          rowKey={(r) => r.site.id}
-          onView={(r) => setOpen(r.site.id)}
-          onEdit={mayKeep ? (r) => setRecord({ id: r.site.id }) : undefined}
-          editLabel="Edit site"
-          onAdd={mayKeep ? () => setRecord({ id: null }) : undefined}
-          addLabel="Add site"
-          importKind="site"
-          importCompanyId={companyId}
-          selectable
-          exportName="sites"
-          rowTone={(r) => (r.problems > 0 ? 'crit' : undefined)}
-          searchPlaceholder="Search name, code or town"
-          columns={SITE_COLUMNS}
-          filters={SITE_FILTERS}
-          empty={
-            <EmptyStart title="No sites yet.">Add the site, then its posts and patrol checkpoints. Its roster opens from here.</EmptyStart>
-          }
-        />
-      </Card>
+      <div className="page-head">
+        <div>
+          <h1>Sites</h1>
+          <p>{data.length} sites. Problems counts no-shows, late guards and unfilled shifts today.</p>
+        </div>
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <input
+            id="site-search"
+            className="input"
+            placeholder="Search name, code or town"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <SavedViews screen="sites" value={{ q }} defaults={{ q: '' }} onApply={(v) => setQ(v.q)} />
+          <RecordButton kind="site" companyId={companyId} label="Add site" primary />
+        </div>
+      </div>
+      <section className="panel">
+        <div className="table-wrap" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th>Site</th>
+                <th className="hide-sm">Branch</th>
+                <th>Risk</th>
+                <th className="num">Posts</th>
+                <th className="num">On duty</th>
+                <th className="num">Problems</th>
+                <th className="num">Cases</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.site.id} className="clickable" onClick={() => setOpen(r.site.id)}>
+                  <td>
+                    <div style={{ fontWeight: 600 }}>{r.site.name}</div>
+                    <div className="muted small">
+                      <span className="mono">{r.site.code}</span> · {r.site.address}
+                    </div>
+                  </td>
+                  <td className="hide-sm">{r.branchName}</td>
+                  <td>
+                    <Chip tone={r.site.risk === 'high' ? 'crit' : r.site.risk === 'medium' ? 'warn' : 'neutral'}>{r.site.risk}</Chip>
+                    {siteHasCleaning(r.site) && (
+                      <div>
+                        <Chip tone="info">{siteServicesLabel(r.site)}</Chip>
+                      </div>
+                    )}
+                    {r.site.armed && (
+                      <div>
+                        <Chip tone="crit">Armed</Chip>
+                      </div>
+                    )}
+                  </td>
+                  <td className="num">{r.posts}</td>
+                  <td className="num">
+                    {r.onDuty} / {r.shiftsToday}
+                  </td>
+                  <td className="num">{r.problems ? <Chip tone="crit">{r.problems}</Chip> : '0'}</td>
+                  <td className="num">{r.openCases}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length === 0 && <div className="empty">No site matches “{q}”.</div>}
+        </div>
+      </section>
       {open && <SiteDrawer siteId={open} onClose={() => setOpen(undefined)} />}
-      {record && <RecordDrawer kind="site" id={record.id} companyId={record.id ? null : companyId} onClose={() => setRecord(null)} />}
     </div>
   );
 }
@@ -215,135 +128,118 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
       {!data && !error && <Loading what="site" />}
       {data && (
         <>
-          <div className="st-actions">
+          <div className="row">
             <button className="btn btn-primary" onClick={() => go({ view: 'roster', siteId })}>
               Open roster
             </button>
             <RecordButton kind="site" id={siteId} label="Edit site" />
-          </div>
-          <div className="op-facts">
-            <Facts
-              items={[
-                ['Client', data.site.client],
-                ['Branch', data.branch?.name ?? '-'],
-                ['Clock-in allowed within', `${data.site.geofenceM} m`],
-                ['Posts', data.posts.length],
-                ['Shifts today', data.shifts.length],
-                ['Open cases', data.cases.length],
-              ]}
-            />
+            <span className="muted small">
+              Clock-in allowed within {data.site.geofenceM} m · {data.branch?.name}
+            </span>
           </div>
           <ShiftBrief siteId={siteId} />
-
+          <section>
+            <div className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
+              <h3>Posts</h3>
+              <RecordButton kind="post" companyId={data.site.companyId} label="Add post" />
+            </div>
+            <div className="list">
+              {data.posts.length === 0 && <div className="empty">No posts yet.</div>}
+              {data.posts.map((p) => (
+                <div key={p.id} className="list-item">
+                  <div>
+                    <div>{p.name}</div>
+                    <div className="muted small">
+                      {p.shiftStructure === 'X'
+                        ? `Own hours: ${(p.shiftsPerDay ?? 1) > 1 ? `${p.shiftsPerDay} x ` : ''}${p.shiftHours} h${p.restHours ? `, ${p.restHours} h rest` : ''}`
+                        : `Pattern ${p.shiftStructure}`}{' '}
+                      · {p.guardsPerShift} per shift
+                    </div>
+                  </div>
+                  <RecordButton kind="post" id={p.id} />
+                </div>
+              ))}
+            </div>
+          </section>
           <SiteVisitsSection siteId={siteId} />
-
           {/* What the client needs and the tasks the OM sets from it (Fauzan, 6 Nov 2026). */}
-          <details className="op-sec" open={setsTasks} data-site-tasks>
-            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
-              <h3>Site tasks for the site device, and client needs</h3>
+          <details open={setsTasks} data-site-tasks>
+            <summary className="label" style={{ cursor: 'pointer' }}>
+              Site tasks for the site device, and client needs
             </summary>
             <SiteTasksView siteId={siteId} />
           </details>
           {/* What CMS does for each kind of alarm, approved by the company manager (Fauzan, 2 Dec 2026; rule CMS-RUNBOOK). */}
-          <details className="op-sec" data-site-runbook-section data-anchor="cms-runbook">
-            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
-              <h3>CMS runbook: what CMS does for each alarm</h3>
+          <details data-site-runbook-section data-anchor="cms-runbook">
+            <summary className="label" style={{ cursor: 'pointer' }}>
+              CMS runbook: what CMS does for each alarm
             </summary>
             <SiteRunbookSection siteId={siteId} />
           </details>
-          <PrimaHomeParts siteId={siteId} companyId={data.site.companyId} />
+          {/* Prima Home: tie the site to an estate, its device screens and the link (docs/prima-home/02, 5 Dec 2026). */}
+          <details data-primahome-section data-anchor="prima-home">
+            <summary className="label" style={{ cursor: 'pointer' }}>
+              Prima Home: estate, device screens and link
+            </summary>
+            <PrimaHomeSiteSection siteId={siteId} />
+          </details>
+          {/* Gate records: keep period, refused entries, still-inside checks (docs/prima-home/03, 5 Dec 2026). */}
+          <details data-gate-records-section data-anchor="gate-records">
+            <summary className="label" style={{ cursor: 'pointer' }}>
+              Gate records: keep period, refused entries, still-inside checks
+            </summary>
+            <GateRecordsSection siteId={siteId} />
+          </details>
+          {/* Prima Home gate settings, daily gate check and weekly spot check (docs/prima-home/04, 5 Dec 2026). */}
+          <details data-gate-screens-section data-anchor="gate-screens">
+            <summary className="label" style={{ cursor: 'pointer' }}>
+              Prima Home gate: settings, daily check, spot check
+            </summary>
+            <GateScreensSection siteId={siteId} />
+          </details>
+          {/* Prima Home may open the gate only with the company's signed consent (Fauzan, 4 Dec 2026; rule GATE-OPEN-CONSENT). */}
+          <details data-gate-opening-section data-anchor="gate-opening">
+            <summary className="label" style={{ cursor: 'pointer' }}>
+              Prima Home gate opening: company consent and log
+            </summary>
+            <GateOpeningSection companyId={data.site.companyId} siteId={siteId} />
+          </details>
           {/* The site's shared phone and its one-time Prima device code (Fauzan, 30 Nov 2026; rule SITE-DEVICE-LINK). */}
-          <details className="op-sec" data-site-phones>
-            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
-              <h3>Site phone: set up with a device code</h3>
+          <details data-site-phones>
+            <summary className="label" style={{ cursor: 'pointer' }}>
+              Site phone: set up with a device code
             </summary>
             <SitePhonesSection siteId={siteId} />
           </details>
-
           {/* Post log and gate log from the site's shared device (Fauzan, 6 Nov 2026). */}
-          <details className="op-sec">
-            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
-              <h3>Duty log: post log and gate</h3>
+          <details>
+            <summary className="label" style={{ cursor: 'pointer' }}>
+              Duty log: post log and gate
             </summary>
-            <SiteDutyLogView siteId={siteId} layout="cards" />
+            <SiteDutyLogView siteId={siteId} />
           </details>
-
-          <section className="op-sec">
-            <div className="op-sec-head">
-              <h3>On duty and today</h3>
-            </div>
-            <div className="op-box">
-              {data.shifts.length === 0 && <Empty title="No shifts today." />}
+          <section>
+            <h3>On duty and today</h3>
+            <div className="list">
+              {data.shifts.length === 0 && <div className="empty">No shifts today.</div>}
               {data.shifts.map((s) => {
                 const st = SHIFT_STATE[s.state];
                 return (
-                  <div key={s.id} className="op-item">
-                    <div className="op-line">
-                      <div className="op-main">
-                        <span className="op-title">{s.personName ?? 'Nobody assigned'}</span>
-                        <span className="op-meta">
-                          {s.postName} · {hhmm(s.start)}–{hhmm(s.end)}
-                          {s.attendance?.clockIn && ` · in ${hhmm(s.attendance.clockIn)}`}
-                          {s.attendance?.flags.length ? ` · ${s.attendance.flags.join(', ').toLowerCase().replace(/_/g, ' ')}` : ''}
-                        </span>
+                  <div key={s.id} className="list-item">
+                    <div>
+                      <div style={{ fontWeight: 600 }}>{s.personName ?? 'Nobody assigned'}</div>
+                      <div className="muted small">
+                        {s.postName} · {hhmm(s.start)}–{hhmm(s.end)}
+                        {s.attendance?.clockIn && ` · in ${hhmm(s.attendance.clockIn)}`}
+                        {s.attendance?.flags.length ? ` · ${s.attendance.flags.join(', ').toLowerCase().replace(/_/g, ' ')}` : ''}
                       </div>
-                      <Chip tone={st.tone}>{st.label}</Chip>
                     </div>
+                    <Chip tone={st.tone}>{st.label}</Chip>
                   </div>
                 );
               })}
             </div>
           </section>
-
-          <section className="op-sec">
-            <div className="op-sec-head">
-              <h3>Cases</h3>
-            </div>
-            <div className="op-box">
-              {data.cases.length === 0 && <Empty title="No open cases at this site." />}
-              {data.cases.map((c) => (
-                <button key={c.id} className="op-item" onClick={() => go({ view: 'cases', caseId: c.id })}>
-                  <div className="op-line">
-                    <div className="op-chips">
-                      <Sev s={c.severity} />
-                      <span className="op-title">{c.title}</span>
-                    </div>
-                    <Chip tone="neutral">{statusWord(c.status)}</Chip>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="op-sec">
-            <div className="op-sec-head">
-              <h3>Posts</h3>
-              <span className="row" style={{ gap: 6 }}>
-                <ImportButton kind="post" companyId={data.site.companyId} />
-                <RecordButton kind="post" companyId={data.site.companyId} label="Add post" />
-              </span>
-            </div>
-            <div className="op-box">
-              {data.posts.length === 0 && <Empty title="No posts yet." />}
-              {data.posts.map((p) => (
-                <div key={p.id} className="op-item">
-                  <div className="op-line">
-                    <div className="op-main">
-                      <span className="op-title">{p.name}</span>
-                      <span className="op-meta">
-                        {p.shiftStructure === 'X'
-                          ? `Own hours: ${(p.shiftsPerDay ?? 1) > 1 ? `${p.shiftsPerDay} x ` : ''}${p.shiftHours} h${p.restHours ? `, ${p.restHours} h rest` : ''}`
-                          : `Pattern ${p.shiftStructure}`}{' '}
-                        · {p.guardsPerShift} per shift
-                      </span>
-                    </div>
-                    <RecordButton kind="post" id={p.id} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-
           <SiteServicesSection siteId={siteId} services={data.services} />
           <PatrolTime siteId={siteId} patrol={data.patrol} />
           {data.patrol.routeDate && <PatrolRouteSection siteId={siteId} today={data.patrol.routeDate} />}
@@ -355,7 +251,21 @@ export function SiteDrawer({ siteId, onClose }: { siteId: string; onClose: () =>
             rows={data.checkpoints}
             canSet={data.patrol.canSetCheckpoints}
           />
-          {/* P121: Site visits are shown once, near the top (they were drawn twice, so the visit form appeared twice). */}
+          <section>
+            <h3>Cases</h3>
+            <div className="list">
+              {data.cases.length === 0 && <div className="empty">No open cases at this site.</div>}
+              {data.cases.map((c) => (
+                <button key={c.id} className="list-item" onClick={() => go({ view: 'cases', caseId: c.id })}>
+                  <div className="row" style={{ flexWrap: 'nowrap' }}>
+                    <Sev s={c.severity} />
+                    <span>{c.title}</span>
+                  </div>
+                  <Chip tone="neutral">{statusWord(c.status)}</Chip>
+                </button>
+              ))}
+            </div>
+          </section>
           <RecordNotes kind="site" id={siteId} />
         </>
       )}
@@ -390,112 +300,55 @@ function PatrolTime({
     if (r) setEditing(false);
   };
   return (
-    <section className="op-sec">
-      <div className="op-sec-head">
-        <h3>Patrol time</h3>
+    <section>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div>
+          <div style={{ fontWeight: 600 }}>Patrol every {every(patrol.intervalMin)}</div>
+          <div className="muted small">{patrol.clientSet ? `Client request: ${patrol.note}` : 'Group default'}</div>
+        </div>
+        {patrol.canSet && !editing && (
+          <button className="btn btn-sm" onClick={() => setEditing(true)}>
+            Change
+          </button>
+        )}
       </div>
-      <div className="op-box">
-        <div className="op-item">
-          <div className="st-patrol">
-            <div className="op-main">
-              <span className="op-title">Patrol every {every(patrol.intervalMin)}</span>
-              <span className="op-meta">{patrol.clientSet ? `Client request: ${patrol.note}` : 'Group default'}</span>
-            </div>
-            {patrol.canSet && !editing && (
-              <button className="btn btn-sm" onClick={() => setEditing(true)}>
-                Change
-              </button>
-            )}
+      {editing && (
+        <div className="list" style={{ gap: 10, marginTop: 10 }}>
+          <ErrorNotice error={error} />
+          <div className="field">
+            <label htmlFor="pt-m">Patrol time</label>
+            <select id="pt-m" className="select" value={minutes} onChange={(e) => setMinutes(e.target.value)}>
+              <option value="default">Group default (every {every(patrol.defaultMin)})</option>
+              {PATROL_CHOICES.map((m) => (
+                <option key={m} value={m}>
+                  Every {every(m)}
+                </option>
+              ))}
+            </select>
           </div>
-          {editing && (
-            <div className="op-form">
-              <ErrorNotice error={error} />
-              <div className="field">
-                <label htmlFor="pt-m">Patrol time</label>
-                <Select id="pt-m" className="select" value={minutes} onChange={(e) => setMinutes(e.target.value)}>
-                  <option value="default">Group default (every {every(patrol.defaultMin)})</option>
-                  {PATROL_CHOICES.map((m) => (
-                    <option key={m} value={m}>
-                      Every {every(m)}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-              {minutes !== 'default' && (
-                <div className="field">
-                  <label htmlFor="pt-n">Client request it follows</label>
-                  <input
-                    id="pt-n"
-                    className="input"
-                    placeholder="e.g. Client email 25 Oct: hourly rounds"
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                  />
-                </div>
-              )}
-              <div className="op-form-actions">
-                <button className="btn" onClick={() => setEditing(false)}>
-                  Close
-                </button>
-                <button className="btn btn-primary" disabled={busy} onClick={save}>
-                  Save
-                </button>
-              </div>
+          {minutes !== 'default' && (
+            <div className="field">
+              <label htmlFor="pt-n">Client request it follows</label>
+              <input
+                id="pt-n"
+                className="input"
+                placeholder="e.g. Client email 25 Oct: hourly rounds"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
             </div>
           )}
+          <div className="row">
+            <button className="btn btn-primary" disabled={busy} onClick={save}>
+              Save
+            </button>
+            <button className="btn" onClick={() => setEditing(false)}>
+              Close
+            </button>
+          </div>
         </div>
-      </div>
+      )}
     </section>
-  );
-}
-
-/**
- * Upstream's Prima Home parts of a site (docs/prima-home/02-04, gate opening consent; Fauzan, 4-5 Dec 2026). P177u: the
- * office holds their modules back (primahome-link-v1, gate-home-v1, gate-open-consent-v1, pending the go-ahead), so each
- * part shows only once its module is installed; until then the site drawer stays as it was.
- */
-function PrimaHomeParts({ siteId, companyId }: { siteId: string; companyId: string }) {
-  const home = useLoad(() => api.primaHomeSite(siteId), [siteId]);
-  const gate = useLoad(() => api.gateHomeBoard(siteId), [siteId]);
-  const opening = useLoad(() => api.gateOpening(companyId), [companyId]);
-  return (
-    <>
-      {home.data?.installed && (
-        <details className="op-sec" data-primahome-section data-anchor="prima-home">
-          <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
-            <h3>Prima Home: estate, device screens and link</h3>
-          </summary>
-          <PrimaHomeSiteSection siteId={siteId} />
-        </details>
-      )}
-      {gate.data?.installed && (
-        <>
-          {/* Gate records: keep period, refused entries, still-inside checks (docs/prima-home/03, 5 Dec 2026). */}
-          <details className="op-sec" data-gate-records-section data-anchor="gate-records">
-            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
-              <h3>Gate records: keep period, refused entries, still-inside checks</h3>
-            </summary>
-            <GateRecordsSection siteId={siteId} />
-          </details>
-          {/* Prima Home gate settings, daily gate check and weekly spot check (docs/prima-home/04, 5 Dec 2026). */}
-          <details className="op-sec" data-gate-screens-section data-anchor="gate-screens">
-            <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
-              <h3>Prima Home gate: settings, daily check, spot check</h3>
-            </summary>
-            <GateScreensSection siteId={siteId} />
-          </details>
-        </>
-      )}
-      {opening.data?.installed && (
-        // Prima Home may open the gate only with the company's signed consent (Fauzan, 4 Dec 2026; rule GATE-OPEN-CONSENT).
-        <details className="op-sec" data-gate-opening-section data-anchor="gate-opening">
-          <summary className="op-sec-head" style={{ cursor: 'pointer' }}>
-            <h3>Prima Home gate opening: company consent and log</h3>
-          </summary>
-          <GateOpeningSection companyId={companyId} siteId={siteId} />
-        </details>
-      )}
-    </>
   );
 }
 
@@ -554,13 +407,13 @@ function SiteServicesSection({
           <ErrorNotice error={error} />
           <div className="field">
             <label htmlFor="sv-c">What we provide here</label>
-            <Select id="sv-c" className="select" value={choice} onChange={(e) => setChoice(e.target.value)}>
+            <select id="sv-c" className="select" value={choice} onChange={(e) => setChoice(e.target.value)}>
               {SERVICE_CHOICES.map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
               ))}
-            </Select>
+            </select>
           </div>
           <div className="field">
             <label htmlFor="sv-n">Contract or client letter it follows</label>

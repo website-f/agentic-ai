@@ -34,12 +34,13 @@
 //   node dist/src/office-accounts.js        (PORT, default 3100; DATABASE_URL = the owner URL)
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { isDeepStrictEqual } from 'node:util';
-import { CENTRAL_EMPLOYER_IDS, dateOf, fromMs, isCentralEmployer, postFromJobTitle, type AuthorityGrant, type IsoDate, type User, type UserRole } from '@prima/core';
+import { CENTRAL_EMPLOYER_IDS, fromMs, isCentralEmployer, type User, type UserRole } from '@prima/core';
 import { Pool, type PoolClient } from 'pg';
 import { officeSecret, verifyOffice } from './office';
 import { PgStore } from './pg-store';
 
-export const OFFICE_ACCOUNT_PREFIX = 'u-off-';
+export { OFFICE_ACCOUNT_PREFIX, ownRecordCompanyIds } from './office';
+import { OFFICE_ACCOUNT_PREFIX } from './office';
 
 /** P191: whether Prima's Staff posts are switched on (module staff-posts-v1): then posts alone decide every role. */
 async function postsInstalled(client: PoolClient): Promise<boolean> {
@@ -185,7 +186,8 @@ export function checkAccountInput(raw: unknown): OfficeAccountInput {
   if (o.relink !== undefined && typeof o.relink !== 'boolean') throw new AccountRefused('relink must be true or false.');
   if (o.fullAccess !== undefined && typeof o.fullAccess !== 'boolean') throw new AccountRefused('fullAccess must be true or false.');
   if (o.developer !== undefined && typeof o.developer !== 'boolean') throw new AccountRefused('developer must be true or false.');
-  const jobTitle = o.jobTitle === undefined || o.jobTitle === null ? '' : text(o.jobTitle, 'The job title', 0, 120);
+  if (o.jobTitle !== undefined && o.jobTitle !== null) text(o.jobTitle, 'The job title', 0, 120);
+  // P200: fullAccess, developer and jobTitle are still accepted from the office but no longer change anything.
   // P81: a central employer's staff are central staff. An admin_exec there would read every central staff record.
   const role = companyIds.some(isCentralEmployer) ? 'pwvsb_officer' : (o.role as UserRole);
   if (o.department && CENTRAL_ONLY_DEPARTMENTS.includes(o.department as never) && role !== 'pwvsb_officer')
@@ -199,9 +201,6 @@ export function checkAccountInput(raw: unknown): OfficeAccountInput {
     ...(o.department ? { department: o.department as User['department'] } : {}),
     ...(email ? { email } : {}),
     ...(o.relink === true ? { relink: true } : {}),
-    ...(o.fullAccess === true ? { fullAccess: true } : {}),
-    ...(o.fullAccess === true && o.developer === true ? { developer: true } : {}),
-    ...(o.fullAccess === true && jobTitle ? { jobTitle } : {}),
   };
 }
 
@@ -286,36 +285,14 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
       };
       await client.query(`INSERT INTO prima.users (id, data) VALUES ($1, $2)`, [id, user]);
     }
-    // P182: the CEO's access on the office's global admins' own accounts (fullAccess); taken away when not asked.
-    const fullBefore = !!old && old.role === 'director' && old.opsTier === 'ceo';
-    // P187: the developer mark goes with full access, and comes off when the office stops asking.
-    const { developer: _dev, ...noDev } = user;
-    if (input.fullAccess) {
-      // P189: the post their job title names, until Prima's Staff posts screen sets it (then it is kept as set there).
-      const { heldPost: _held, ...noPost } = noDev;
-      const held = postSetHere ? noDev.heldPost : (postFromJobTitle(input.jobTitle) ?? undefined);
-      user = { ...noPost, role: 'director', opsTier: 'ceo', ...(input.developer ? { developer: true } : {}), ...(held ? { heldPost: held } : {}) };
-      await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
-    } else if (fullBefore || user.developer) {
-      const { opsTier: _t, heldPost: _h, ...rest } = noDev;
-      user = { ...rest, role: user.role === 'director' ? (postsOnly ? 'pwvsb_officer' : access.role) : user.role } as User;
-      await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [id, user]);
-    }
-    // P183g: and the CEO's company grants with it (a group role passes no company check without them).
-    const grants = await mirrorCeoGrants(client, id, !!input.fullAccess, dateOf(fromMs(now)));
-    // A full-access account the office re-asks (it does so every 30 minutes, so the CEO's grant changes follow) with
-    // nothing to change is not audited again: the chain shows changes, not the office's periodic check.
-    if (input.fullAccess && found0 && !relinked && isDeepStrictEqual(found0, user) && !grants.changes) {
+    // P200 (apps/prima = upstream b6f1ae07): the office's CEO-access copy (P182/P183g), developer mark (P187) and
+    // job-title posts (P189) are gone; Prima's Staff posts alone decide a person's access. The office's periodic re-ask
+    // with nothing to change is not audited again.
+    if (found0 && !relinked && isDeepStrictEqual(found0, user)) {
       await client.query('COMMIT');
       return { id, name: user.name, role: user.role, companyIds: user.companyIds, ...(user.personId ? { personId: user.personId } : {}), created: false, closed: false };
     }
-    const ceoGrants = input.fullAccess
-      ? grants.from
-        ? ` and the CEO's ${grants.count} company grant${grants.count === 1 ? '' : 's'}${grants.changes ? ` (${grantChanges(grants)})` : ''}`
-        : ' (no CEO record to copy company grants from)'
-      : '';
-    const what = `${user.role}${user.opsTier === 'ceo' ? ` with the CEO access${ceoGrants}${user.heldPost ? `, holding the ${user.heldPost} post` : ''}` : ''} for ${user.companyIds.join(', ')}${input.department && !postsOnly ? `, ${input.department}` : ''}`;
-    const grantsGone = !input.fullAccess && grants.removed ? `; the CEO's ${grants.removed} company grant${grants.removed === 1 ? '' : 's'} removed` : '';
+    const what = `${user.role} for ${user.companyIds.join(', ')}${input.department && !postsOnly ? `, ${input.department}` : ''}`;
     const link = found ? `; linked to staff record ${found.personId} (same ${found.by})` : '';
     const why = postsOnly
       ? old
@@ -329,7 +306,7 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
       : '';
     const changed = old && (old.role !== user.role || old.opsTier !== user.opsTier || old.companyIds.join(',') !== user.companyIds.join(','));
     const summary = old
-      ? `Office account ${input.name} updated: ${what}${changed ? ` (was ${old.role} for ${old.companyIds.join(', ')})` : ''}${why}${link}${was}${grantsGone}`
+      ? `Office account ${input.name} updated: ${what}${changed ? ` (was ${old.role} for ${old.companyIds.join(', ')})` : ''}${why}${link}${was}`
       : `Office account ${input.name} created: ${what}${why}${link}`;
     await new PgStore(client).audit({ at: fromMs(now), actor: by.trim(), companyId: user.companyIds[0] ?? null, action: 'OFFICE_ACCOUNT', entity: 'user', entityId: id, summary });
     await client.query('COMMIT');
@@ -338,201 +315,6 @@ export async function upsertOfficeAccount(client: PoolClient, raw: unknown, by: 
     await client.query('ROLLBACK').catch(() => undefined);
     throw e;
   }
-}
-
-/** P191b: what a Same person merge kept and closed. */
-export interface MergeResult {
-  keptId: string;
-  closedId: string;
-  /** The staff record link (and Microsoft link) moved to the kept account. */
-  recordMoved: boolean;
-}
-
-/**
- * P191b (Fitri, 13 Dec 2026: "some of the staff posts assignment cause duplication and redundant data, we only follow
- * roles from Prima"): one person with two office sign-ins had two Prima accounts. The office now opens one of them from
- * both sign-ins; this keeps that one and closes the other, in one transaction, audited. Kept: the account with the
- * CEO's access (a global admin), else the one whose post was set on Staff posts, else the one with more than plain staff
- * access, else the one linked to the staff record, else `into`. The closed account's staff record and Microsoft links
- * move to the kept one when it has none. Nothing else changes; a closed account stays on record.
- */
-export async function mergeOfficeAccounts(client: PoolClient, raw: unknown, by: string, now = Date.now()): Promise<MergeResult> {
-  if (!by.trim()) throw new AccountRefused('Say who is making the change.');
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new AccountRefused('Send the two accounts as a JSON object.');
-  const o = raw as Record<string, unknown>;
-  const extra = Object.keys(o).filter((k) => k !== 'fromOfficeUserId' && k !== 'intoOfficeUserId');
-  if (extra.length) throw new AccountRefused(`A merge cannot set ${extra.sort().join(', ')}.`);
-  const a = officeAccountId(o.fromOfficeUserId);
-  const b = officeAccountId(o.intoOfficeUserId);
-  if (a === b) throw new AccountRefused('Choose two different accounts.');
-  await client.query('BEGIN');
-  try {
-    const got = await client.query('SELECT id, data FROM prima.users WHERE id = ANY($1::text[]) ORDER BY id FOR UPDATE', [[a, b]]);
-    const byId = new Map(got.rows.map((r) => [r.id as string, r.data as User]));
-    const ua = byId.get(a);
-    const ub = byId.get(b);
-    if (!ua || !ub) throw new AccountRefused('Each sign-in opens Prima once before the two are made one person.');
-    if (ua.integration || ub.integration) throw new AccountRefused('A system feed is never an office account.');
-    // Row security: this transaction sees (post changes) and audits (both rows) the two accounts' companies.
-    const companies = [...new Set([...ua.companyIds, ...ub.companyIds])];
-    await client.query(`SELECT set_config('app.company_ids', $1, true)`, [companies.join(',')]);
-    const today = dateOf(fromMs(now));
-    const closed = (u: User) => !!u.accessClosedFrom && u.accessClosedFrom <= today;
-    const posted = new Set<string>();
-    if (await postsInstalled(client)) {
-      const last = await client.query(
-        `SELECT DISTINCT ON (data->>'userId') data->>'userId' AS u, data->>'post' AS p FROM prima.post_changes
-          WHERE data->>'userId' = ANY($1::text[]) ORDER BY data->>'userId', data->>'at' DESC`,
-        [[a, b]],
-      );
-      for (const r of last.rows) if (r.p !== 'none') posted.add(r.u as string);
-    }
-    const score = (u: User) =>
-      (closed(u) ? -100 : 0) +
-      (u.role === 'director' && u.opsTier === 'ceo' ? 16 : 0) +
-      (posted.has(u.id) ? 8 : 0) +
-      (u.role !== 'pwvsb_officer' || u.department ? 4 : 0) +
-      (u.personId ? 1 : 0);
-    const keep = score(ua) > score(ub) ? ua : ub;
-    const drop = keep === ua ? ub : ua;
-    let kept: User = { ...keep };
-    const dropped: User = { ...drop, accessClosedFrom: closed(drop) ? drop.accessClosedFrom! : today };
-    let recordMoved = false;
-    // The staff record and the Microsoft link go with the person: to the kept account when it has none.
-    for (const f of ['personId', 'entraOid'] as const) {
-      if (!kept[f] && drop[f]) {
-        kept = { ...kept, [f]: drop[f] };
-        delete dropped[f];
-        recordMoved = true;
-      }
-    }
-    await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [dropped.id, dropped]);
-    await client.query(`UPDATE prima.users SET data = $2 WHERE id = $1 AND id LIKE 'u-off-%'`, [kept.id, kept]);
-    const store = new PgStore(client);
-    const at = fromMs(now);
-    await store.audit({
-      at,
-      actor: by.trim(),
-      companyId: kept.companyIds[0] ?? null,
-      action: 'OFFICE_ACCOUNT',
-      entity: 'user',
-      entityId: kept.id,
-      summary: `Same person: ${kept.name} also signs in as ${drop.id}; this account is kept${recordMoved ? ' and takes its staff record link' : ''}`,
-    });
-    await store.audit({
-      at,
-      actor: by.trim(),
-      companyId: dropped.companyIds[0] ?? null,
-      action: 'OFFICE_ACCOUNT',
-      entity: 'user',
-      entityId: dropped.id,
-      summary: `Same person: closed from ${dropped.accessClosedFrom}; ${drop.name} now opens Prima as ${kept.id}`,
-    });
-    await client.query('COMMIT');
-    return { keptId: kept.id, closedId: dropped.id, recordMoved };
-  } catch (e) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw e;
-  }
-}
-
-/** P183g: the basis on the company grants a full-access office account copies from the CEO (P182). */
-export const FULL_ACCESS_BASIS = 'Office global admin: same access as the CEO (P182)';
-
-/** P183g: the id of the CEO grant a full-access office account holds in one company. */
-export function fullAccessGrantId(accountId: string, companyId: string): string {
-  return `gr-${accountId}-${companyId}`;
-}
-
-/**
- * Prima's top record, as the office finds it (OfficeController staff `top`, the office's top_of): the account with the
- * CEO operations tier, else the COO's; never an office account (a full-access one has the CEO tier too) nor a feed.
- */
-async function topRecordId(client: PoolClient): Promise<string | null> {
-  const r = await client.query(
-    `SELECT id FROM prima.users
-      WHERE id NOT LIKE 'u-off-%' AND data->>'opsTier' IN ('ceo', 'coo')
-        AND coalesce(data->'integration', 'null'::jsonb) IN ('false'::jsonb, 'null'::jsonb)
-      ORDER BY (data->>'opsTier' = 'ceo') DESC, id LIMIT 1`,
-  );
-  return (r.rows[0]?.id as string | undefined) ?? null;
-}
-
-interface GrantMirror {
-  /** The top record the grants were copied from (null: none, so the account holds no copied grant). */
-  from: string | null;
-  /** The copied grants the account holds now. */
-  count: number;
-  added: number;
-  changed: number;
-  removed: number;
-  changes: number;
-}
-
-function grantChanges(g: GrantMirror): string {
-  return [g.added && `${g.added} added`, g.changed && `${g.changed} changed`, g.removed && `${g.removed} removed`].filter(Boolean).join(', ');
-}
-
-/**
- * P183g (Fitri, 9 Dec 2026, after P182: every company screen refused "Not allowed: ... for company (any)"): a group role
- * passes a company check only with a dated grant there (access.ts can(), activeGrants), so the CEO's access needs the
- * CEO's grants too. With `full`, the account's grants mirror the top record's grants active today: one per company
- * (`gr-<account>-<company>`, act before monitor, then the longest), same scope and dates, basis FULL_ACCESS_BASIS;
- * missing ones are added, changed ones updated, and ones the CEO no longer has removed. Without `full`, exactly those
- * copied grants are removed. Only rows of this account with that id and basis are ever changed or removed: a grant
- * made any other way (Accounts and Access, by hand) is left as it is. prima.grants has no row security (the company
- * wall is on the tenant tables and prima.companies), so the owner connection writes every company's row without
- * opening app.company_ids.
- */
-export async function mirrorCeoGrants(client: PoolClient, accountId: string, full: boolean, today: IsoDate): Promise<GrantMirror> {
-  if (!accountId.startsWith(OFFICE_ACCOUNT_PREFIX)) throw new AccountRefused('Only office accounts are changed here.');
-  const mine = await client.query(
-    `SELECT id, data FROM prima.grants WHERE data->>'userId' = $1::text AND data->>'basis' = $2::text AND id = 'gr-' || $1::text || '-' || company_id FOR UPDATE`,
-    [accountId, FULL_ACCESS_BASIS],
-  );
-  const held = new Map(mine.rows.map((r) => [r.id as string, r.data as AuthorityGrant]));
-  const from = full ? await topRecordId(client) : null;
-  const want = new Map<string, AuthorityGrant>();
-  if (from) {
-    const ceo = await client.query(
-      `SELECT data FROM prima.grants WHERE data->>'userId' = $1 AND data->>'validFrom' <= $2 AND data->>'validTo' >= $2 ORDER BY id`,
-      [from, today],
-    );
-    for (const { data } of ceo.rows as { data: AuthorityGrant }[]) {
-      if (!data.companyId || (data.scope !== 'act' && data.scope !== 'monitor')) continue;
-      const gid = fullAccessGrantId(accountId, data.companyId);
-      const had = want.get(gid);
-      if (had && (had.scope === 'act') > (data.scope === 'act')) continue;
-      if (had && had.scope === data.scope && had.validTo >= data.validTo) continue;
-      want.set(gid, { id: gid, userId: accountId, companyId: data.companyId, scope: data.scope, basis: FULL_ACCESS_BASIS, validFrom: data.validFrom, validTo: data.validTo });
-    }
-  }
-  const out: GrantMirror = { from, count: 0, added: 0, changed: 0, removed: 0, changes: 0 };
-  for (const [gid, g] of want) {
-    const had = held.get(gid);
-    if (had && isDeepStrictEqual(had, g)) {
-      out.count++;
-      continue;
-    }
-    // A row of that id made some other way is never taken over (the update only applies to this account's copy).
-    const r = await client.query(
-      `INSERT INTO prima.grants (id, company_id, data) VALUES ($1, $2, $3)
-         ON CONFLICT (id) DO UPDATE SET company_id = EXCLUDED.company_id, data = EXCLUDED.data
-         WHERE prima.grants.data->>'userId' = EXCLUDED.data->>'userId' AND prima.grants.data->>'basis' = EXCLUDED.data->>'basis'`,
-      [gid, g.companyId, g],
-    );
-    if (!r.rowCount) continue;
-    out.count++;
-    if (had) out.changed++;
-    else out.added++;
-  }
-  const gone = [...held.keys()].filter((gid) => !want.has(gid));
-  if (gone.length) {
-    const r = await client.query(`DELETE FROM prima.grants WHERE id = ANY($1::text[]) AND data->>'userId' = $2 AND data->>'basis' = $3`, [gone, accountId, FULL_ACCESS_BASIS]);
-    out.removed = r.rowCount ?? 0;
-  }
-  out.changes = out.added + out.changed + out.removed;
-  return out;
 }
 
 /**
@@ -548,17 +330,6 @@ export function accessFor(
   if (input.role === 'admin_exec' && recordCompanyId && !isCentralEmployer(recordCompanyId) && input.companyIds.includes(recordCompanyId) && input.companyIds.length > 1)
     return { role: 'admin_exec', companyIds: [recordCompanyId], why: `their own staff record is in ${recordCompanyId}, so they manage only that company` };
   return { role: input.role, companyIds: input.companyIds, why: '' };
-}
-
-/**
- * P109: the licensed companies whose rows the database opens to an office account of central staff (pwvsb_officer) so
- * it reaches its own staff record there (My details, staff clock, leave, claims), as a guard's sign-in reaches its own
- * company: the account has no grant, so visibleCompanyIds() and can() still open no company screen, and the service
- * shows it only its own record (isOwnRecord). Only an office account (u-off-) with a linked record; never a feed.
- */
-export function ownRecordCompanyIds(user: Pick<User, 'id' | 'role' | 'personId' | 'companyIds' | 'integration'>): string[] {
-  if (!user.id.startsWith(OFFICE_ACCOUNT_PREFIX) || user.role !== 'pwvsb_officer' || !user.personId || user.integration) return [];
-  return user.companyIds.filter((c) => !isCentralEmployer(c));
 }
 
 /**
@@ -670,7 +441,7 @@ export function accountsHandler(pool: Pick<Pool, 'connect'>, env: NodeJS.Process
     try {
       const url = req.url ?? '';
       if (req.method === 'GET' && url === '/health') return send(res, 200, { ok: true });
-      if (url !== '/accounts' && url !== '/accounts/merge') return send(res, 404, { message: 'Not found.' });
+      if (url !== '/accounts') return send(res, 404, { message: 'Not found.' });
       if (req.method !== 'POST') return send(res, 405, { message: 'Only POST.' });
       const declared = Number(req.headers['content-length'] ?? 0);
       if (declared > BODY_LIMIT) return send(res, 413, { message: 'Too large.' });
@@ -685,7 +456,6 @@ export function accountsHandler(pool: Pick<Pool, 'connect'>, env: NodeJS.Process
       }
       const client = await pool.connect();
       try {
-        if (url === '/accounts/merge') return send(res, 200, await mergeOfficeAccounts(client, input, 'Agentic Office', clock()));
         return send(res, 200, await upsertOfficeAccount(client, input, 'Agentic Office', clock()));
       } finally {
         client.release();

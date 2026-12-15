@@ -9,14 +9,7 @@ import { itOperationsProblems } from './it-operations-readiness';
 import { itManualProblems } from './it-manual-readiness';
 import { amExtrasInstalled } from './am-extras-readiness';
 import { cleaningOpsInstalled } from './cleaning-ops-readiness';
-import {
-  ITEM_TABLE_NAMES,
-  ITEM_V2_TABLE_NAMES,
-  itemRegisterInstalled,
-  itemRegisterProblems,
-  itemRegisterV2Installed,
-  itemRegisterV2Problems,
-} from './item-register-readiness';
+import { ITEM_TABLE_NAMES, itemRegisterInstalled, itemRegisterProblems } from './item-register-readiness';
 import { REMOVABLE_TABLES, LINK_SKIP_TABLES } from '@prima/core';
 import {
   GENESIS_HASH,
@@ -54,18 +47,6 @@ const ROSTER_TABLES = [
 ] as const;
 const ROSTER_MISSING = 'The guard roster is not switched on yet. Ask IT (module guard-roster-v1).';
 const MODULE_TABLES: Partial<Record<TableName, string>> = {
-  // P88 (office): every table of the new upstream modules says so in words until the CEO approves installing it.
-  fwStatCharges: 'Foreign worker EPF and SOCSO recharges are not switched on in this database yet (module fw-epf-socso-recharge-v1).',
-  fwCostCharges: 'Foreign worker recruitment costs are not switched on in this database yet (module fw-recruitment-cost-v1).',
-  fwCostRates: 'Foreign worker recruitment costs are not switched on in this database yet (module fw-recruitment-cost-v1).',
-  fwPlacementHosts: 'Foreign worker recruitment costs are not switched on in this database yet (module fw-recruitment-cost-v1).',
-  fwPlacements: 'Foreign worker recruitment costs are not switched on in this database yet (module fw-recruitment-cost-v1).',
-  siteSurveyPhotos: 'Site surveys are not switched on in this database yet (module site-surveys-v1).',
-  siteSurveys: 'Site surveys are not switched on in this database yet (module site-surveys-v1).',
-  staffDirectory: 'The staff directory is not switched on in this database yet (module staff-directory-v1).',
-  staffDirectoryBatches: 'The staff directory is not switched on in this database yet (module staff-directory-v1).',
-  tenderOpportunities: 'Tender opportunities are not switched on in this database yet (module tender-opportunities-v1).',
-  tenderSources: 'Tender opportunities are not switched on in this database yet (module tender-opportunities-v1).',
   finPayments: 'Finance payments in their own table are not switched on yet. Ask IT (module fin-payments-v1).',
   clientCodes: 'Client requirements and the yearly self-audit are not switched on yet. Ask IT (module client-codes-v1).',
   clientCodeChecks: 'Client requirements and the yearly self-audit are not switched on yet. Ask IT (module client-codes-v1).',
@@ -81,8 +62,6 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   sharedLoginKinds: 'The kinds of portal are not switched on yet. Ask IT (module shared-logins-v1).',
   requestTypeSwitches: 'The payment request types switch is not switched on yet. Ask IT (module request-types-v1).',
   orgLines: 'The org chart settings are not switched on yet. Ask IT (module org-lines-v1).',
-  orgUnits: 'Adding and renaming departments is not installed in this database yet (module org-units-v1).',
-  receiptMarks: 'Receipt checks are not installed in this database yet (module receipt-marks-v1).',
   headAsks: 'Heads asked by HR are not switched on yet. Ask IT (module head-asks-v1).',
   accountRequests: 'Accounts and Access is not switched on yet. Ask IT (module accounts-access-v1).',
   postChanges: 'Setting staff posts is not switched on yet. Ask IT (module staff-posts-v1, after accounts-access-v1).',
@@ -186,16 +165,11 @@ const MODULE_TABLES: Partial<Record<TableName, string>> = {
   pdpaRegister: 'The personal data register is not switched on yet. Ask IT (module pdpa-register-v1).',
   pdpaConsents: 'The consent register is not switched on yet. Ask IT (module pdpa-register-v1).',
   pdpaSettings: 'The PDPA settings are not switched on yet. Ask IT (module pdpa-register-v1).',
-  // P90: the owner's test check-in (db/modules/owner-test-checkin-v1.sql, applied by the office prima-setup).
-  ownerTestCheckins: 'The owner test check-in is not set up in this database yet (module owner-test-checkin-v1).',
-  // P97: the staff check-in and check-out face photos (db/modules/clock-snaps-v1.sql, applied by the office prima-setup).
-  clockSnaps: 'Check-in face photos are not set up in this database yet (module clock-snaps-v1).',
   ...Object.fromEntries(ROSTER_TABLES.map((t) => [t, ROSTER_MISSING])),
   stockRequests: 'Uniform requests are not switched on yet. Ask IT (module uniform-requests-v1).',
 };
 
-// Exported for the per-request read snapshots (read-cache.ts, P83).
-export const TABLE: Record<TableName, string> = {
+const TABLE: Record<TableName, string> = {
   itMetricStreams: 'prima.it_metric_streams',
   itMetricReceipts: 'prima.it_metric_receipts',
   itMetricTargets: 'prima.it_metric_targets',
@@ -213,12 +187,6 @@ export const TABLE: Record<TableName, string> = {
   itemSettings: 'prima.item_settings',
   itemDocs: 'prima.item_docs',
   uniformRecords: 'prima.item_uniform_records',
-  itemLabelPrints: 'prima.item_label_prints',
-  itemSqlBooks: 'prima.item_sql_books',
-  itemSyncBatches: 'prima.item_sync_batches',
-  itemSqlSnapshots: 'prima.item_sql_snapshots',
-  itemCounters: 'prima.item_counters',
-  itemScanDenials: 'prima.item_scan_denials',
   itImportReviews: 'prima.it_import_reviews',
   companies: 'prima.companies',
   branches: 'prima.branches',
@@ -389,13 +357,6 @@ export const TABLE: Record<TableName, string> = {
   flexRequests: 'prima.flex_requests',
   vacancies: 'prima.vacancies',
   staffMovements: 'prima.staff_movements',
-  // P81: staff check-in by place (checkin.ts).
-  checkinPlaces: 'prima.checkin_places',
-  checkinRules: 'prima.checkin_rules',
-  checkinSettings: 'prima.checkin_settings',
-  checkinEvents: 'prima.checkin_events',
-  ownerTestCheckins: 'prima.owner_test_checkins',
-  clockSnaps: 'prima.clock_snaps',
   loginHandovers: 'prima.login_handovers',
   hrFilings: 'prima.hr_filings',
   hrCases: 'prima.hr_cases',
@@ -445,17 +406,12 @@ export const TABLE: Record<TableName, string> = {
   legalHolds: 'prima.legal_holds',
   legalHoldVersions: 'prima.legal_hold_versions',
   orgEvents: 'prima.org_events',
-  // P81: past attendance from the InfoTech monthly PDF reports.
-  attendanceImports: 'prima.attendance_imports',
-  attendanceDays: 'prima.attendance_days',
-  attendanceMatches: 'prima.attendance_matches',
   orgTasks: 'prima.org_tasks',
   orgNotices: 'prima.org_notices',
   orgImports: 'prima.org_imports',
   orgImportOks: 'prima.org_import_oks',
   problemReports: 'prima.problem_reports',
   orgLines: 'prima.org_lines',
-  orgUnits: 'prima.org_units',
   headAsks: 'prima.head_asks',
   accountRequests: 'prima.account_requests',
   postChanges: 'prima.post_changes',
@@ -600,7 +556,6 @@ export const TABLE: Record<TableName, string> = {
   qmsItems: 'prima.qms_items',
   qmsNonconformities: 'prima.qms_nonconformities',
   fwRecruitFiles: 'prima.fw_recruit_files',
-  receiptMarks: 'prima.receipt_marks',
 };
 
 /**
@@ -627,27 +582,14 @@ const COMPANY_INDEXED = new Set<TableName>([
   'contracts',
   'staffClaims',
   'finStatus',
-  // P81: a month of report attendance is thousands of day rows; a person's month is read by id (primary key).
-  'attendanceImports',
-  'attendanceDays',
-  'attendanceMatches',
   'finPayments',
 ]);
 
 /** Tables whose rows carry companyId in a company_id column. */
 const HAS_COMPANY_COLUMN = new Set<TableName>([
-  // P81: report attendance and check-in by place.
-  'attendanceImports',
-  'attendanceDays',
-  'attendanceMatches',
-  'checkinPlaces',
-  'checkinRules',
-  'checkinSettings',
-  'checkinEvents',
   'fwGapRecs',
   'fwMedicalClaims',
   'integrityRecs',
-  'receiptMarks',
   'clockFiles',
   'clockNumbers',
   'inventoryRecs',
@@ -692,7 +634,6 @@ const HAS_COMPANY_COLUMN = new Set<TableName>([
   'meetings',
   'staffClocks',
   'locationPings',
-  'clockSnaps',
   'remoteArrangements',
   'remoteDays',
   'flexRequests',
@@ -920,7 +861,8 @@ export class PgStore implements Store {
   private officeReady: boolean | null = null;
   /** Whether the optional company office module (db/modules/company-office-v1.sql) is applied in this database. */
   async companyOfficeReady(): Promise<boolean> {
-    if (this.officeReady === null) this.officeReady = await this.relationExists('prima.company_desks');
+    if (this.officeReady === null)
+      this.officeReady = (await this.client.query("SELECT to_regclass('prima.company_desks') IS NOT NULL AS ok")).rows[0].ok === true;
     return this.officeReady;
   }
   private speakUpWall: Promise<SpeakUpWall | null> | null = null;
@@ -989,7 +931,8 @@ export class PgStore implements Store {
   private runLinksReady: boolean | null = null;
   /** Whether the optional module for companies run by another office (db/modules/company-run-links-v1.sql) is applied. */
   async companyRunLinksReady(): Promise<boolean> {
-    if (this.runLinksReady === null) this.runLinksReady = await this.relationExists('prima.company_run_links');
+    if (this.runLinksReady === null)
+      this.runLinksReady = (await this.client.query("SELECT to_regclass('prima.company_run_links') IS NOT NULL AS ok")).rows[0].ok === true;
     return this.runLinksReady;
   }
 
@@ -1002,22 +945,6 @@ export class PgStore implements Store {
       if (problems.length) throw new Error('Item register protections need setup: ' + problems.join(' '));
       return true;
     })());
-  }
-  private itemsV2Presence: Promise<boolean> | null = null;
-  /** Whether the second part (db/modules/item-register-v2.sql, P85) is applied on top of the first. */
-  private itemsV2Ready(): Promise<boolean> {
-    return (this.itemsV2Presence ??= (async () => {
-      if (!(await this.itemsReady())) return false;
-      if (!(await itemRegisterV2Installed(this.client))) return false;
-      const problems = await itemRegisterV2Problems(this.client);
-      if (problems.length) throw new Error('Item register protections need setup: ' + problems.join(' '));
-      return true;
-    })());
-  }
-  private static readonly ITEMS_V2 = new Set<TableName>(ITEM_V2_TABLE_NAMES);
-  /** The readiness of the module a table belongs to. */
-  private itemsOn(table: TableName): Promise<boolean> {
-    return PgStore.ITEMS_V2.has(table) ? this.itemsV2Ready() : this.itemsReady();
   }
   private static readonly ITEMS = new Set<TableName>(ITEM_TABLE_NAMES);
   private static readonly ITEMS_OFF = 'The item register is not installed in this database yet.';
@@ -1049,18 +976,6 @@ export class PgStore implements Store {
     const r = await this.client.query('SELECT prima.ic_archived($1,$2) AS archived', [kind, id]);
     if (typeof r.rows[0]?.archived !== 'boolean') throw Error('Archive state unavailable.');
     return r.rows[0].archived as boolean;
-  }
-  /** P123: the same prima.ic_archived check for every id, in one query instead of one round trip per row. */
-  async itCleanupArchivedMany(kind: CleanupKind, ids: string[]) {
-    if (!ids.length) return [];
-    if (!(await this.cleanupInstalled())) return ids.map(() => false);
-    const r = await this.client.query(
-      'SELECT prima.ic_archived($1,x.id) AS archived FROM unnest($2::text[]) WITH ORDINALITY AS x(id,n) ORDER BY x.n',
-      [kind, ids],
-    );
-    if (r.rows.length !== ids.length || r.rows.some((x: { archived?: unknown }) => typeof x.archived !== 'boolean'))
-      throw Error('Archive state unavailable.');
-    return r.rows.map((x: { archived: boolean }) => x.archived);
   }
   async itCleanupDependencies(kind: CleanupKind, id: string) {
     if (!(await this.cleanupInstalled())) return { complete: false, reasons: ['cleanup_storage_unavailable'] };
@@ -1107,40 +1022,13 @@ export class PgStore implements Store {
     return result.rows[0].data as ItTicket;
   }
 
-  /**
-   * P148d (speed): the prima schema's tables, read once per request. A leader's home asked "is this module's table
-   * installed?" about 290 times (one to_regclass round trip each, the toolbox and KDN boards once per row); now one
-   * catalog query answers them all for the rest of the request. Per request only, so a module installed since the
-   * last request is seen at once, as before.
-   */
-  private relations: Promise<Set<string>> | null = null;
-  private async relationExists(qualified: string): Promise<boolean> {
-    const m = /^prima\.([a-z0-9_]+)$/.exec(qualified);
-    if (!m) return (await this.client.query('SELECT to_regclass($1) IS NOT NULL AS ok', [qualified])).rows[0]?.ok === true;
-    const mine = (this.relations ??= this.client
-      .query(
-        `SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'prima' AND c.relkind IN ('r', 'p', 'v', 'm', 'f')`,
-      )
-      .then((r) => new Set(r.rows.map((x: { relname: string }) => x.relname))));
-    try {
-      return (await mine).has(m[1]);
-    } catch (e) {
-      if (this.relations === mine) this.relations = null;
-      throw e;
-    }
-  }
-
-  private async allExist(names: string[]): Promise<boolean> {
-    for (const n of names) if (!(await this.relationExists(n))) return false;
-    return true;
-  }
-
   private moduleChecked = new Set<TableName>();
   /** A proposed-module table must exist before it is used; the check runs once per request. */
   private async needModule(table: TableName): Promise<void> {
     const why = MODULE_TABLES[table];
     if (!why || this.moduleChecked.has(table)) return;
-    if (!(await this.relationExists(TABLE[table]))) throw new BadRequest(why);
+    const r = await this.client.query('SELECT to_regclass($1) IS NOT NULL AS ok', [TABLE[table]]);
+    if (r.rows[0]?.ok !== true) throw new BadRequest(why);
     this.moduleChecked.add(table);
   }
 
@@ -1205,32 +1093,32 @@ export class PgStore implements Store {
   }
 
   async hasTable(table: TableName): Promise<boolean> {
-    return this.relationExists(TABLE[table]);
+    const r = await this.client.query(`SELECT to_regclass($1) IS NOT NULL AS ok`, [TABLE[table]]);
+    return r.rows[0]?.ok === true;
   }
 
   private payFormulasPresent: boolean | null = null;
   /** Whether the optional pay formulas module (db/modules/pay-formulas-v1.sql) is applied in this database. */
   async payFormulasReady(): Promise<boolean> {
     if (this.payFormulasPresent === null)
-      this.payFormulasPresent = await this.allExist([
-        'prima.pay_formulas',
-        'prima.pay_formula_uses',
-        'prima.site_hours_approvals',
-        'prima.public_holiday_lists',
-        'prima.pay_law_versions',
-      ]);
+      this.payFormulasPresent =
+        (
+          await this.client.query(
+            "SELECT to_regclass('prima.pay_formulas') IS NOT NULL AND to_regclass('prima.pay_formula_uses') IS NOT NULL AND to_regclass('prima.site_hours_approvals') IS NOT NULL AND to_regclass('prima.public_holiday_lists') IS NOT NULL AND to_regclass('prima.pay_law_versions') IS NOT NULL AS ok",
+          )
+        ).rows[0].ok === true;
     return this.payFormulasPresent;
   }
   private guardPayPresent: boolean | null = null;
   /** Whether the optional guard pay module (db/modules/guard-pay-v1.sql) is applied in this database. */
   async guardPayReady(): Promise<boolean> {
     if (this.guardPayPresent === null)
-      this.guardPayPresent = await this.allExist([
-        'prima.guard_pay_runs',
-        'prima.guard_pay_advances',
-        'prima.statutory_versions',
-        'prima.guard_loans',
-      ]);
+      this.guardPayPresent =
+        (
+          await this.client.query(
+            "SELECT to_regclass('prima.guard_pay_runs') IS NOT NULL AND to_regclass('prima.guard_pay_advances') IS NOT NULL AND to_regclass('prima.statutory_versions') IS NOT NULL AND to_regclass('prima.guard_loans') IS NOT NULL AS ok",
+          )
+        ).rows[0].ok === true;
     return this.guardPayPresent;
   }
   private async payFormulaTable(table: TableName): Promise<'ready' | 'missing' | 'other'> {
@@ -1250,7 +1138,7 @@ export class PgStore implements Store {
   async list<T extends TableName>(table: T, filter?: Filter<T>, range?: Range<T>): Promise<Row<T>[]> {
     await this.needModule(table);
     if ((await this.payFormulaTable(table)) === 'missing') return [];
-    if (PgStore.ITEMS.has(table) && !(await this.itemsOn(table))) return [];
+    if (PgStore.ITEMS.has(table) && !(await this.itemsReady())) return [];
     if (table === 'companyDesks' && !(await this.companyOfficeReady())) return [];
     if (table === 'companyRunLinks' && !(await this.companyRunLinksReady())) return [];
     if (PgStore.CLEANING_OPS.has(table) && !(await this.cleaningOpsReady())) return [];
@@ -1319,13 +1207,13 @@ export class PgStore implements Store {
   async get<T extends TableName>(table: T, id: Id): Promise<Row<T> | undefined> {
     await this.needModule(table);
     if ((await this.payFormulaTable(table)) === 'missing') return undefined;
-    if (PgStore.ITEMS.has(table) && !(await this.itemsOn(table))) return undefined;
+    if (PgStore.ITEMS.has(table) && !(await this.itemsReady())) return undefined;
     if (table === 'companyDesks' && !(await this.companyOfficeReady())) return undefined;
     if (table === 'companyRunLinks' && !(await this.companyRunLinksReady())) return undefined;
     if (PgStore.CLEANING_OPS.has(table) && !(await this.cleaningOpsReady())) return undefined;
     if (PgStore.AM_EXTRAS.has(table) && !(await this.amExtrasReady())) return undefined;
     if ((await this.payFormulaTable(table)) === 'missing') return undefined;
-    if (PgStore.ITEMS.has(table) && !(await this.itemsOn(table))) return undefined;
+    if (PgStore.ITEMS.has(table) && !(await this.itemsReady())) return undefined;
     const key = table === 'audit' ? 'seq' : 'id';
     const res = await this.client.query(`SELECT data FROM ${TABLE[table]} WHERE ${key} = $1`, [table === 'audit' ? Number(id) : id]);
     return res.rows[0]?.data as Row<T> | undefined;
@@ -1393,12 +1281,6 @@ export class PgStore implements Store {
       throw new BadRequest('Cleaning and duty plans are not installed in this database yet.');
     if (PgStore.AM_EXTRAS.has(table) && !(await this.amExtrasReady())) throw new BadRequest(PgStore.AM_EXTRAS_MISSING);
     if (table === 'audit') return;
-    // P93: one person's clock steps (opening Prima, check-in, check-out, sign-out, a second tab or phone) one at a time,
-    // even before their first clock row exists, so two of them never both open a clock or both check in.
-    if ((table === 'staffClocks' || table === 'ownerTestCheckins') && id.startsWith('user:')) {
-      await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${table}:${id}`]);
-      return;
-    }
     // Two sends of the same new offline operation at once: the second waits, then finds the first's receipt.
     // Also serializes one person's help-request duplicate check (id `help:<userId>`) across different operation IDs.
     if (table === 'offlineOps') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`offline-op:${id}`]);
@@ -1492,7 +1374,7 @@ export class PgStore implements Store {
       return;
     }
     if (PgStore.ITEMS.has(table)) {
-      if (!(await this.itemsOn(table))) throw new Error(PgStore.ITEMS_OFF);
+      if (!(await this.itemsReady())) throw new Error(PgStore.ITEMS_OFF);
       // Serialize per record, so two people sending or issuing one item at once go one after the other.
       await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`items:${table}:${id}`]);
       return;
@@ -1536,12 +1418,6 @@ export class PgStore implements Store {
       return;
     }
     if (table === 'webSettings') await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`web-settings:${id}`]);
-    // P81: one attendance import per company and month at a time, and one remembered match per employee key, even
-    // before any row exists.
-    if ((table === 'attendanceImports' && id.startsWith('attendance-import:')) || table === 'attendanceMatches') {
-      await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`${table}:${id}`]);
-      return;
-    }
     // Leave: "a refusal is corrected once" and "one MC is used once" serialize on a key, not a row (Arisha review, 3 Nov 2026).
     if (table === 'leaveRequests' && /^leave-(correct|mc):/.test(id)) {
       await this.client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [id]);
@@ -1567,7 +1443,7 @@ export class PgStore implements Store {
     if ((await this.payFormulaTable(table)) === 'missing') throw new Error(missingMessage(table));
     const r = row as unknown as { id: string; companyId?: string; partyIds?: string[] };
     if (PgStore.ITEMS.has(table)) {
-      if (!(await this.itemsOn(table))) throw new Error(PgStore.ITEMS_OFF);
+      if (!(await this.itemsReady())) throw new Error(PgStore.ITEMS_OFF);
       await this.client.query(`INSERT INTO ${TABLE[table]} (id, party_ids, data) VALUES ($1, $2, $3)`, [r.id, r.partyIds ?? [], row]);
       return;
     }
@@ -1575,34 +1451,6 @@ export class PgStore implements Store {
       await this.client.query(`INSERT INTO ${TABLE[table]} (id, company_id, data) VALUES ($1, $2, $3)`, [r.id, r.companyId, row]);
     } else {
       await this.client.query(`INSERT INTO ${TABLE[table]} (id, data) VALUES ($1, $2)`, [r.id, row]);
-    }
-  }
-
-  /**
-   * P81: many rows of one company-column table in a few statements (2,000 rows each): a month of report attendance is
-   * thousands of rows, and one INSERT each would hold the request for seconds. The company wall checks every row.
-   * Tables behind an optional module or a special insert path go row by row through insert() and its checks.
-   */
-  async insertMany<T extends TableName>(table: T, rows: Row<T>[]): Promise<void> {
-    if (table === 'audit') throw new Error('Use audit() to append to the audit log');
-    const special =
-      table === 'companyDesks' ||
-      table === 'companyRunLinks' ||
-      PgStore.ITEMS.has(table) ||
-      PgStore.CLEANING_OPS.has(table) ||
-      PgStore.AM_EXTRAS.has(table) ||
-      MODULE_TABLES[table] !== undefined ||
-      (await this.payFormulaTable(table)) !== 'other';
-    if (!HAS_COMPANY_COLUMN.has(table) || special) {
-      for (const row of rows) await this.insert(table, row);
-      return;
-    }
-    for (let i = 0; i < rows.length; i += 2000) {
-      const part = rows.slice(i, i + 2000);
-      await this.client.query(
-        `INSERT INTO ${TABLE[table]} (id, company_id, data) SELECT x->>'id', x->>'companyId', x FROM jsonb_array_elements($1::jsonb) AS x`,
-        [JSON.stringify(part)],
-      );
     }
   }
 
@@ -1616,7 +1464,7 @@ export class PgStore implements Store {
     if ('id' in patch || 'companyId' in patch) throw new Error('id and companyId cannot be changed');
     if ((await this.payFormulaTable(table)) === 'missing') throw new Error(missingMessage(table));
     if (PgStore.ITEMS.has(table)) {
-      if (!(await this.itemsOn(table))) throw new Error(PgStore.ITEMS_OFF);
+      if (!(await this.itemsReady())) throw new Error(PgStore.ITEMS_OFF);
       const parties = (patch as { partyIds?: string[] }).partyIds;
       const res = await this.client.query(
         `UPDATE ${TABLE[table]} SET data = data || $2::jsonb, party_ids = coalesce($3::text[], party_ids) WHERE id = $1 RETURNING data`,
@@ -1655,19 +1503,6 @@ export class PgStore implements Store {
     return res.rows[0].r;
   }
 
-  /** P174: whether module office-accounts-close-v1 is installed. */
-  async accountCloseReady(): Promise<boolean> {
-    const ready = await this.client.query(`SELECT to_regprocedure('prima.apply_account_close(text)') IS NOT NULL AS ok`);
-    return !!ready.rows[0]?.ok;
-  }
-
-  /** P174: a close-only request is applied by prima.apply_account_close (module office-accounts-close-v1). */
-  async applyAccountClose(requestId: Id): Promise<{ at: string; users: Id[]; grants: Id[]; ended: Id[]; closed: Id[] }> {
-    if (!(await this.accountCloseReady())) throw new BadRequest('Closing accounts needs database module office-accounts-close-v1.');
-    const res = await this.client.query('SELECT prima.apply_account_close($1) AS r', [requestId]);
-    return res.rows[0].r;
-  }
-
   /** Staff postings: the person's own posted site or branch, from prima.posted_place (module staff-postings-place-v1). */
   async postedPlace(): Promise<import('@prima/core').PostedPlace | null> {
     const fn = await this.client.query("SELECT to_regprocedure('prima.posted_place()') IS NOT NULL AS ok");
@@ -1701,45 +1536,18 @@ export class PgStore implements Store {
     return res.rows[0].r;
   }
 
-  /** P192: the credit officer or a Branch Manager on or off, through prima.set_staff_addon (module office-addon-posts-v1). */
-  async setStaffAddOn(input: {
-    id: Id;
-    userId: Id;
-    post: 'credit_officer' | 'branch_manager';
-    on: boolean;
-    branchId: Id | null;
-    after: string;
-    reason: string;
-  }): Promise<PostChange> {
-    if (
-      (await this.client.query(`SELECT to_regprocedure('prima.set_staff_addon(text,text,text,boolean,text,text,text)') IS NOT NULL AS ok`))
-        .rows[0].ok !== true
-    )
-      throw new BadRequest(
-        'Putting in the credit officer and Branch Managers is not switched on yet. Ask IT (module office-addon-posts-v1).',
-      );
-    const res = await this.client.query('SELECT prima.set_staff_addon($1, $2, $3, $4, $5, $6, $7) AS r', [
-      input.id,
-      input.userId,
-      input.post,
-      input.on,
-      input.branchId,
-      input.after,
-      input.reason,
-    ]);
-    return res.rows[0].r;
-  }
-
-  /** P178: taking someone out of their post goes through prima.clear_staff_post (module office-staff-posts-clear-v1). */
-  async clearStaffPost(input: { id: Id; userId: Id; reason: string }): Promise<PostChange> {
-    if ((await this.client.query(`SELECT to_regprocedure('prima.clear_staff_post(text,text,text)') IS NOT NULL AS ok`)).rows[0].ok !== true)
-      throw new BadRequest('Taking someone out of a post is not switched on yet. Ask IT (module office-staff-posts-clear-v1).');
-    const res = await this.client.query('SELECT prima.clear_staff_post($1, $2, $3) AS r', [input.id, input.userId, input.reason]);
-    return res.rows[0].r;
-  }
-
   /** One person, more than one post: every write through prima.extra_post_* (module extra-posts-v1), which checks it all again. */
-  async extraPost(op: 'ask' | 'decide' | 'rule', i: Record<string, unknown>): Promise<Record<string, unknown>> {
+  async extraPost(op: 'ask' | 'decide' | 'rule' | 'unlink', i: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (op === 'unlink') {
+      // Module extra-post-unlink-v1 (Fauzan, 15 Dec 2026).
+      try {
+        return (await this.client.query('SELECT prima.extra_post_unlink($1, $2) AS r', [i.id, i.reason])).rows[0].r;
+      } catch (e) {
+        if ((e as { code?: string }).code === '42883')
+          throw new BadRequest('Unlinking an extra post is not switched on yet. Ask IT (module extra-post-unlink-v1).');
+        throw e;
+      }
+    }
     const q =
       op === 'ask'
         ? this.client.query('SELECT prima.extra_post_ask($1, $2, $3, $4) AS r', [i.id, i.userId, i.sameAsId, i.reason])

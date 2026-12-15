@@ -1,12 +1,9 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../api';
-import { Chip, ErrorNotice, Loading, useAction, useLoad } from '../ui';
-import { OpForm, type Field } from './ItPolicyPanel';
-import { personField, scopeName, type PickPerson } from './Toolbox';
+import { Chip, Loading, useAction, useLoad } from '../ui';
 import { useApp } from '../App';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { OpForm, type Field } from './ItPolicyPanel';
 
 /**
  * Mesyuarat bulanan JA Group (Part Y, Fauzan's answers 14 Nov 2026): each company reports on the 14-item template and
@@ -64,8 +61,6 @@ type Duties = {
     doneOn: string | null;
     status: string;
     checkedBy: string | null;
-    checkerId?: string | null;
-    taskId?: string | null;
   }[];
   can: { keep: boolean };
 };
@@ -122,35 +117,13 @@ const STATUS_BM: Record<string, [string, 'ok' | 'warn' | 'crit' | 'neutral' | 'i
   verified: ['Disahkan', 'ok'],
 };
 
-const MINUTES_BM: Record<string, string> = {
-  none: 'belum ditulis',
-  draft: 'draf',
-  submitted: 'menunggu pengesahan',
-  returned: 'dikembalikan',
-  verified: 'disahkan',
-};
-const EVERY_OPT = { daily: 'Harian', weekly: 'Mingguan', monthly: 'Bulanan', yearly: 'Tahunan', adhoc: 'Ad hoc' };
-const TEMPLATE_BM: Record<string, string> = { company_manager: 'Pengurus syarikat', admin_exec: 'Eksekutif pentadbiran' };
-
-export function GroupMonthlyPanel({ people = [] }: { people?: PickPerson[] }) {
+export function GroupMonthlyPanel() {
+  const { me } = useApp();
   const [tab, setTab] = useState<'board' | 'report' | 'audit' | 'duties' | 'registers'>('board');
   const [period, setPeriod] = useState(lastMonth());
-  const me = useApp()?.me;
   // A company office starts on its own company's report (workflow check, 12 Dec 2026).
-  const office = !!me && (me.user.role === 'company_manager' || me.user.role === 'admin_exec') && me.user.companyIds.length === 1;
-  const [scope, setScope] = useState(office && me ? `co:${me.user.companyIds[0]}` : '');
-  // P105: the company or unit is picked by name from the board's list (it was typed as "co:co-sasa" / "dept:it").
-  const board = useLoad(() => send('board')({ period }) as Promise<Board>, [period]);
-  // Without the group board (a company or unit person), their own companies and unit are the choices.
-  const own = [
-    ...(me?.companies ?? []).map((c) => ({ scope: `co:${c.id}`, name: c.name })),
-    ...(me?.user.department ? [{ scope: `dept:${me.user.department}`, name: `Unit ${scopeName(me.user.department)}` }] : []),
-  ];
-  const scopes = board.data ? board.data.rows.map((r) => ({ scope: r.scope, name: scopeName(r.name) })) : board.error ? own : [];
-  const onlyOne = !board.data && board.error && own.length === 1 ? own[0].scope : '';
-  useEffect(() => {
-    if (onlyOne && !scope) setScope(onlyOne);
-  }, [onlyOne, scope]);
+  const office = (me.user.role === 'company_manager' || me.user.role === 'admin_exec') && me.user.companyIds.length === 1;
+  const [scope, setScope] = useState(office ? `co:${me.user.companyIds[0]}` : '');
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div className="tabbar" role="tablist" aria-label="Monthly group meeting">
@@ -174,61 +147,27 @@ export function GroupMonthlyPanel({ people = [] }: { people?: PickPerson[] }) {
         </label>
         <label className="small">
           Syarikat / unit{' '}
-          {scopes.length ? (
-            <Select className="select" aria-label="Syarikat / unit" value={scope} onChange={(e) => setScope(e.target.value)}>
-              <option value="">Pilih syarikat atau unit</option>
-              {scopes.map((x) => (
-                <option key={x.scope} value={x.scope}>
-                  {x.name}
-                </option>
-              ))}
-            </Select>
-          ) : (
-            <input
-              className="input"
-              placeholder="co:co-sasa atau dept:it"
-              value={scope}
-              onChange={(e) => setScope(e.target.value.trim())}
-            />
-          )}
+          <input className="input" placeholder="co:co-sasa atau dept:it" value={scope} onChange={(e) => setScope(e.target.value.trim())} />
         </label>
       </div>
-      {tab === 'board' && <BoardTab board={board} period={period} onPick={(s) => (setScope(s), setTab('report'))} />}
+      {tab === 'board' && <BoardTab period={period} onPick={(s) => (setScope(s), setTab('report'))} />}
       {tab === 'report' &&
         (scope ? (
           <ReportTab scope={scope} period={period} />
         ) : (
           <p className="muted">Pilih syarikat atau unit (dari senarai "Siapa sudah hantar").</p>
         ))}
-      {tab === 'audit' && <AuditTab period={period} companies={scopes.filter((x) => x.scope.startsWith('co:'))} />}
+      {tab === 'audit' && <AuditTab period={period} />}
       {tab === 'duties' &&
-        (scope ? (
-          <DutiesTab scope={scope} period={period} people={people} />
-        ) : (
-          <p className="muted">Pilih syarikat atau unit untuk senarai tugasnya.</p>
-        ))}
-      {tab === 'registers' && <RegistersTab companyId={scope.startsWith('co:') ? scope.slice(3) : ''} people={people} />}
+        (scope ? <DutiesTab scope={scope} period={period} /> : <p className="muted">Pilih syarikat atau unit untuk senarai tugasnya.</p>)}
+      {tab === 'registers' && <RegistersTab companyId={scope.startsWith('co:') ? scope.slice(3) : ''} />}
     </div>
   );
 }
 
-function BoardTab({
-  board,
-  period,
-  onPick,
-}: {
-  board: { data: Board | null; error: string | null };
-  period: string;
-  onPick: (scope: string) => void;
-}) {
-  const { data, error } = board;
-  if (error)
-    return (
-      <p className="muted">
-        Senarai &quot;Siapa sudah hantar&quot; untuk Unit HR, Pejabat Pengarah dan kepimpinan kumpulan. Pilih syarikat atau unit anda di
-        atas, kemudian buka &quot;Laporan bulanan&quot; atau &quot;Senarai tugas&quot;.
-      </p>
-    );
+function BoardTab({ period, onPick }: { period: string; onPick: (scope: string) => void }) {
+  const { data, error } = useLoad(() => send('board')({ period }) as Promise<Board>, [period]);
+  if (error) return <p className="muted">{error}</p>;
   if (!data) return <Loading what="monthly meeting" />;
   return (
     <section className="panel">
@@ -242,7 +181,7 @@ function BoardTab({
         </span>
       </div>
       <p className="small">
-        Disahkan {data.sent} daripada {data.rows.length}. Minit: {MINUTES_BM[data.minutesStatus] ?? data.minutesStatus}.
+        Disahkan {data.sent} daripada {data.rows.length}. Minit: {data.minutesStatus}.
       </p>
       {data.can.organise && (
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -310,58 +249,23 @@ function BoardTab({
           {data.minutes}
         </pre>
       )}
-      {/* P107: 40-60 companies and units: a data table (search, Status / Lewat filters, sort, pages; cards on a phone).
-          A row opens that company's or unit's monthly report, as its name button did. */}
-      <DataTable
-        label="Siapa sudah hantar"
-        stateKey="gm.board"
-        rows={data.rows}
-        rowKey={(r) => r.scope}
-        columns={BOARD_COLUMNS}
-        filters={BOARD_FILTERS}
-        onView={(r) => onPick(r.scope)}
-      />
+      <div className="list">
+        {data.rows.map((r) => (
+          <div key={r.scope} className="item">
+            <div className="item-main">
+              <button className="btn btn-sm" onClick={() => onPick(r.scope)}>
+                {r.name}
+              </button>{' '}
+              <Chip tone={STATUS_BM[r.status]?.[1] ?? 'neutral'}>{STATUS_BM[r.status]?.[0] ?? r.status}</Chip>{' '}
+              {r.late && <Chip tone="warn">Lewat</Chip>} {r.red && <Chip tone="crit">Tiada pada hari mesyuarat</Chip>}
+              {r.verifiedBy && <span className="muted small"> · disahkan oleh {r.verifiedBy}</span>}
+            </div>
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
-
-type BoardRow = Board['rows'][number];
-const statusBm = (s: string) => STATUS_BM[s]?.[0] ?? s;
-const BOARD_COLUMNS: DtColumn<BoardRow>[] = [
-  {
-    id: 'name',
-    label: 'Syarikat / unit',
-    value: (r) => scopeName(r.name),
-    render: (r) => <strong>{scopeName(r.name)}</strong>,
-    phone: 'title',
-  },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (r) => statusBm(r.status),
-    render: (r) => <Chip tone={STATUS_BM[r.status]?.[1] ?? 'neutral'}>{statusBm(r.status)}</Chip>,
-  },
-  { id: 'late', label: 'Lewat', value: (r) => (r.late ? 'Lewat' : null), render: (r) => (r.late ? <Chip tone="warn">Lewat</Chip> : '–') },
-  {
-    id: 'red',
-    label: 'Hari mesyuarat',
-    value: (r) => (r.red ? 'Tiada pada hari mesyuarat' : null),
-    render: (r) => (r.red ? <Chip tone="crit">Tiada pada hari mesyuarat</Chip> : '–'),
-  },
-  { id: 'verifiedBy', label: 'Disahkan oleh', value: (r) => r.verifiedBy, hideBelow: 1100 },
-];
-const BOARD_FILTERS: DtFilter<BoardRow>[] = [
-  { id: 'status', label: 'Status', value: (r) => r.status, optionLabel: statusBm },
-  {
-    id: 'late',
-    label: 'Lewat',
-    value: (r) => (r.late ? 'yes' : 'no'),
-    options: [
-      { value: 'yes', label: 'Lewat' },
-      { value: 'no', label: 'Tidak lewat' },
-    ],
-  },
-];
 
 function ReportTab({ scope, period }: { scope: string; period: string }) {
   const { data, error } = useLoad(() => send('reportView')({ scope, period }) as Promise<Report>, [scope, period]);
@@ -415,7 +319,7 @@ function ReportTab({ scope, period }: { scope: string; period: string }) {
                   />
                 </Named>
                 <Named label={`Tanda ${it.key}`}>
-                  <Select
+                  <select
                     className="select"
                     aria-label={`Tanda ${it.key}`}
                     value={ticks[it.key] ?? data.ticks[it.key] ?? ''}
@@ -424,7 +328,7 @@ function ReportTab({ scope, period }: { scope: string; period: string }) {
                     <option value="">-</option>
                     <option value="berubah">berubah</option>
                     <option value="tiada_perubahan">tiada perubahan</option>
-                  </Select>
+                  </select>
                 </Named>
               </div>
             )}
@@ -508,7 +412,7 @@ function ReportTab({ scope, period }: { scope: string; period: string }) {
   );
 }
 const JTK: Field[] = [
-  { k: 'type', l: 'Jenis', t: 'select', o: ['complaint', 'audit'], labels: { complaint: 'Aduan', audit: 'Audit' } },
+  { k: 'type', l: 'Jenis', t: 'select', o: ['complaint', 'audit'] },
   { k: 'ref', l: 'Rujukan JTK' },
   { k: 'receivedOn', l: 'Tarikh diterima', t: 'date' },
   { k: 'staffNo', l: 'No. pekerja (bukan nama)' },
@@ -519,7 +423,7 @@ const JTK: Field[] = [
   { k: 'close', l: 'Tutup rekod ini', t: 'check' },
 ];
 
-function AuditTab({ period, companies }: { period: string; companies: { scope: string; name: string }[] }) {
+function AuditTab({ period }: { period: string }) {
   const grid = useLoad(
     () =>
       send('acctTracker')({ year: period.slice(0, 4) }) as Promise<{
@@ -558,15 +462,7 @@ function AuditTab({ period, companies }: { period: string; companies: { scope: s
           op="acctReview"
           send={send('acctReview')}
           fields={[
-            companies.length
-              ? {
-                  k: 'companyId',
-                  l: 'Syarikat',
-                  t: 'select',
-                  o: companies.map((c) => c.scope.slice(3)),
-                  labels: Object.fromEntries(companies.map((c) => [c.scope.slice(3), c.name])),
-                }
-              : { k: 'companyId', l: 'Syarikat (ID)' },
+            { k: 'companyId', l: 'Syarikat (ID)' },
             { k: 'period', l: 'Bulan (YYYY-MM)' },
             { k: 'comment', l: 'Ulasan semakan' },
           ]}
@@ -591,45 +487,8 @@ function AuditTab({ period, companies }: { period: string; companies: { scope: s
   );
 }
 
-/** P177b (ALL-6): the checker named on a duty line (not the line manager) accepts or returns the finished task here. */
-function DutyReview({ taskId, onDone }: { taskId: string; onDone: () => void }) {
-  const act = useAction();
-  const [note, setNote] = useState('');
-  return (
-    <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-      <input
-        className="input"
-        aria-label="Catatan semakan"
-        placeholder="Catatan (perlu untuk kembalikan)"
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        style={{ minWidth: 180, flex: '1 1 180px' }}
-      />
-      <button
-        type="button"
-        className="btn btn-sm btn-primary"
-        disabled={act.busy}
-        onClick={() => act.run(() => api.workTaskReview(taskId, true, note).then(onDone), 'Diterima.')}
-      >
-        Terima
-      </button>
-      <button
-        type="button"
-        className="btn btn-sm"
-        disabled={act.busy || note.trim().length < 10}
-        onClick={() => act.run(() => api.workTaskReview(taskId, false, note).then(onDone), 'Dikembalikan untuk dibetulkan.')}
-      >
-        Kembalikan
-      </button>
-      <ErrorNotice error={act.error} />
-    </div>
-  );
-}
-
-function DutiesTab({ scope, period, people }: { scope: string; period: string; people: PickPerson[] }) {
-  const [tick, setTick] = useState(0);
-  const myId = useApp()?.me?.user.id;
-  const { data, error } = useLoad(() => send('duties')({ scope }) as Promise<Duties>, [scope, tick]);
+function DutiesTab({ scope, period }: { scope: string; period: string }) {
+  const { data, error } = useLoad(() => send('duties')({ scope }) as Promise<Duties>, [scope]);
   const kpi = useLoad(
     () =>
       send('dutyKpi')({ scope, month: period }) as Promise<{
@@ -653,16 +512,10 @@ function DutiesTab({ scope, period, people }: { scope: string; period: string; p
             send={send('dutyLoad')}
             fixed={{ scope }}
             fields={[
-              {
-                k: 'role',
-                l: 'Templat',
-                t: 'select',
-                o: Object.keys(data.templates),
-                labels: Object.fromEntries(Object.entries(data.templates).map(([k, n]) => [k, `${TEMPLATE_BM[k] ?? k} (${n} baris)`])),
-              },
-              personField('picId', 'PIC', people),
-              personField('backupId', 'Ganti', people),
-              personField('checkerId', 'Penyemak (bukan PIC)', people),
+              { k: 'role', l: 'Templat', t: 'select', o: Object.keys(data.templates) },
+              { k: 'picId', l: 'PIC (ID pengguna)' },
+              { k: 'backupId', l: 'Ganti (ID pengguna)' },
+              { k: 'checkerId', l: 'Penyemak (ID pengguna, bukan PIC)' },
             ]}
           />
           <OpForm
@@ -672,37 +525,37 @@ function DutiesTab({ scope, period, people }: { scope: string; period: string; p
             fixed={{ scope }}
             fields={[
               { k: 'text', l: 'Tugas' },
-              { k: 'every', l: 'Kekerapan', t: 'select', o: ['daily', 'weekly', 'monthly', 'yearly', 'adhoc'], labels: EVERY_OPT },
+              { k: 'every', l: 'Kekerapan', t: 'select', o: ['daily', 'weekly', 'monthly', 'yearly', 'adhoc'] },
               { k: 'fromDay', l: 'Dari hari (hb)', t: 'number' },
               { k: 'toDay', l: 'Hingga hari (hb)', t: 'number' },
               { k: 'month', l: 'Bulan (tahunan)', t: 'number' },
               { k: 'weekday', l: 'Hari (mingguan, 1-5)', t: 'number' },
-              personField('picId', 'PIC', people),
-              personField('backupId', 'Ganti', people),
-              personField('checkerId', 'Penyemak (bukan PIC)', people),
+              { k: 'picId', l: 'PIC (ID pengguna)' },
+              { k: 'backupId', l: 'Ganti (ID pengguna)' },
+              { k: 'checkerId', l: 'Penyemak (ID pengguna, bukan PIC)' },
               { k: 'sopRef', l: 'Rujukan SOP' },
             ]}
           />
         </div>
       )}
-      {/* P107: tens of duty lines: a data table (search, Status / Tempoh / PIC filters, sort, pages; cards on a phone).
-          "Buang baris" stays on each row for those who keep the list. */}
-      <DataTable
-        details
-        label="Senarai tugas"
-        stateKey="gm.duties"
-        rows={data.lines}
-        rowKey={(l) => l.id}
-        columns={DUTY_COLUMNS}
-        filters={DUTY_FILTERS}
-        searchText={(l) => `${l.backupName ?? ''} ${l.checkerName ?? ''} ${l.sopRef} ${l.checkedBy ?? ''}`}
-        phoneFacts={5}
-        rowEnd={(l) => {
-          const review = l.taskId && l.status === 'menunggu semakan' && !!myId && l.checkerId === myId;
-          if (!data.can.keep && !review) return null;
-          return (
-            <div style={{ display: 'inline-block', whiteSpace: 'normal', textAlign: 'left' }}>
-              {review && <DutyReview taskId={l.taskId!} onDone={() => setTick((n) => n + 1)} />}
+      <div className="list">
+        {data.lines.map((l) => (
+          <div key={l.id} className="item">
+            <div className="item-main">
+              <strong>
+                {l.no}. {l.text}
+              </strong>{' '}
+              <Chip tone="neutral">{l.window}</Chip> <Chip tone={DUTY_TONE[l.status] ?? 'neutral'}>{l.status}</Chip>
+              <div className="muted small">
+                PIC {l.picName}
+                {l.backupName ? ` · ganti ${l.backupName}` : ''}
+                {l.checkerName ? ` · penyemak ${l.checkerName}` : ''}
+                {l.sopRef ? ` · SOP ${l.sopRef}` : ''}
+              </div>
+              <div className="muted small">
+                Sasaran {l.target ?? '-'} · siap {l.doneOn ?? '-'}
+                {l.checkedBy ? ` · disemak oleh ${l.checkedBy}` : ''}
+              </div>
               {data.can.keep && (
                 <OpForm
                   title="Buang baris"
@@ -713,10 +566,10 @@ function DutiesTab({ scope, period, people }: { scope: string; period: string; p
                 />
               )}
             </div>
-          );
-        }}
-        empty={<p className="muted">Tiada senarai tugas lagi: pelan peranan draf masih digunakan.</p>}
-      />
+          </div>
+        ))}
+        {!data.lines.length && <p className="muted">Tiada senarai tugas lagi: pelan peranan draf masih digunakan.</p>}
+      </div>
       <CalendarBox cal={data.calendar} />
       {kpi.data && kpi.data.people.length > 0 && (
         <div className="list">
@@ -740,43 +593,6 @@ const DUTY_TONE: Record<string, 'ok' | 'warn' | 'crit' | 'neutral' | 'info'> = {
   terbuka: 'info',
   'belum dibuka': 'neutral',
 };
-type DutyLine = Duties['lines'][number];
-const DUTY_COLUMNS: DtColumn<DutyLine>[] = [
-  { id: 'no', label: 'No.', value: (l) => l.no, sort: 'number', width: '3.5rem', phone: 'hidden' },
-  {
-    id: 'text',
-    label: 'Tugas',
-    value: (l) => l.text,
-    phone: 'title',
-    render: (l) => (
-      <span style={{ display: 'grid', gap: 2 }}>
-        <strong>{l.text}</strong>
-        {(l.backupName || l.checkerName || l.sopRef || l.checkedBy) && (
-          <span className="muted small">
-            {[
-              l.backupName ? `ganti ${l.backupName}` : '',
-              l.checkerName ? `penyemak ${l.checkerName}` : '',
-              l.sopRef ? `SOP ${l.sopRef}` : '',
-              l.checkedBy ? `disemak oleh ${l.checkedBy}` : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </span>
-        )}
-      </span>
-    ),
-  },
-  { id: 'window', label: 'Tempoh', value: (l) => l.window, render: (l) => <Chip tone="neutral">{l.window}</Chip> },
-  { id: 'status', label: 'Status', value: (l) => l.status, render: (l) => <Chip tone={DUTY_TONE[l.status] ?? 'neutral'}>{l.status}</Chip> },
-  { id: 'pic', label: 'PIC', value: (l) => l.picName },
-  { id: 'target', label: 'Sasaran', value: (l) => l.target, render: (l) => l.target ?? '-', hideBelow: 1100 },
-  { id: 'done', label: 'Siap', value: (l) => l.doneOn, render: (l) => l.doneOn ?? '-', hideBelow: 1100 },
-];
-const DUTY_FILTERS: DtFilter<DutyLine>[] = [
-  { id: 'status', label: 'Status', value: (l) => l.status },
-  { id: 'window', label: 'Tempoh', value: (l) => l.window },
-  { id: 'pic', label: 'PIC', value: (l) => l.picName },
-];
 const EVERY_BM: Record<string, string> = {
   monthly: 'setiap bulan',
   bimonthly: 'setiap 2 bulan',
@@ -840,7 +656,7 @@ const REG_STATUS: Record<string, [string, 'ok' | 'warn' | 'crit' | 'neutral' | '
 };
 
 /** Part Z4-Z13: the duty map registers (records only; no provider is connected and Prima moves no money). */
-function RegistersTab({ companyId, people }: { companyId: string; people: PickPerson[] }) {
+function RegistersTab({ companyId }: { companyId: string }) {
   const [kind, setKind] = useState('');
   const { data, error } = useLoad(() => reg('board')({ companyId }) as Promise<RegBoard>, [companyId]);
   if (error) return <p className="muted">{error}</p>;
@@ -853,7 +669,7 @@ function RegistersTab({ companyId, people }: { companyId: string; people: PickPe
           Rekod sahaja: nombor pekerja, bukan nama; tiada nombor IC atau akaun bank. Penyedia tidak menyemak rekodnya sendiri.
         </span>
       </div>
-      {!companyId && <p className="muted small">Pilih syarikat di atas untuk daftar syarikat; daftar unit dipaparkan di bawah.</p>}
+      {!companyId && <p className="muted small">Taip syarikat (co:...) di atas untuk daftar syarikat; daftar unit dipaparkan di bawah.</p>}
       <div className="list">
         {data.registers.map((r) => (
           <div key={`${r.kind}-${r.companyId ?? 'g'}`} className="item">
@@ -904,7 +720,10 @@ function RegistersTab({ companyId, people }: { companyId: string; people: PickPe
         title="Tetapkan pelulus tabung kebajikan (CoS / DCoS)"
         op="setApprover"
         send={reg('setApprover')}
-        fields={[personField('userId', 'Pelulus', people), { k: 'reason', l: 'Sebab' }]}
+        fields={[
+          { k: 'userId', l: 'Pelulus (ID pengguna)' },
+          { k: 'reason', l: 'Sebab' },
+        ]}
       />
       {kind && <RegisterList kind={kind} companyId={companyId} />}
     </section>
@@ -917,64 +736,29 @@ function RegisterList({ kind, companyId }: { kind: string; companyId: string }) 
   if (!data) return <Loading what="register" />;
   const fields: Field[] = data.spec.fields.map((f) => ({ k: f.k, l: `${f.l}${f.req ? ' *' : ''}`, t: f.t ?? 'text', o: f.o }) as Field);
   const fixed = { kind, ...(data.spec.scope === 'company' ? { companyId } : {}) };
-  // P107: the register's own fields are the columns (as the server's spec lists them), then status and who prepared
-  // and checked it. Values show as typed, as before; a blank shows a dash.
-  const shown = (v: unknown) => (v == null || v === '' ? '–' : String(v));
-  const fieldCols: DtColumn<RegRow>[] = data.spec.fields.map((f, i): DtColumn<RegRow> => ({
-    id: `f:${f.k}`,
-    label: f.l,
-    value: (r) =>
-      r[f.k] == null || r[f.k] === '' ? null : f.t === 'number' && Number.isFinite(Number(r[f.k])) ? Number(r[f.k]) : String(r[f.k]),
-    sort: f.t === 'number' ? 'number' : f.t === 'date' ? 'date' : 'text',
-    render: (r) => shown(r[f.k]),
-    phone: i === 0 ? 'title' : 'fact',
-    hideBelow: i >= 4 ? 1200 : undefined,
-  }));
-  const statusCol: DtColumn<RegRow> = {
-    id: 'status',
-    label: 'Status',
-    value: (r) => REG_STATUS[r.status]?.[0] ?? r.status,
-    render: (r) => {
-      const [label, tone] = REG_STATUS[r.status] ?? [r.status, 'neutral'];
-      return <Chip tone={tone}>{label}</Chip>;
-    },
-  };
-  const columns: DtColumn<RegRow>[] = [
-    ...fieldCols.slice(0, 1),
-    statusCol,
-    ...fieldCols.slice(1),
-    { id: 'preparedBy', label: 'Disediakan oleh', value: (r) => shown(r.preparedBy), hideBelow: 1100 },
-    {
-      id: 'checkedBy',
-      label: 'Disemak oleh',
-      value: (r) => (r.checkedBy ? String(r.checkedBy) : null),
-      render: (r) => (r.checkedBy ? `${String(r.checkedBy)} (${String(r.checkedOn ?? '')})` : '–'),
-      hideBelow: 1100,
-    },
-  ];
-  const filters: DtFilter<RegRow>[] = [
-    { id: 'status', label: 'Status', value: (r) => r.status, optionLabel: (s) => REG_STATUS[s]?.[0] ?? s },
-  ];
   return (
-    <div className="list" style={{ gap: 8 }}>
+    <div className="list">
       <strong>
         {data.spec.label}
         {data.spec.confidential ? ' (SULIT)' : ''}
       </strong>
       {data.can.add && <OpForm title="Tambah rekod" op="put" send={reg('put')} fixed={fixed} fields={fields} />}
-      {/* P107: tens to hundreds of records: a data table (search, Status filter, sort, pages; cards on a phone). The fix,
-          check and return forms sit under their row, as they did inside it. */}
-      <DataTable
-        details
-        label={data.spec.label}
-        stateKey={`gm.register.${kind}`}
-        rows={data.rows}
-        rowKey={(r) => r.id}
-        columns={columns}
-        filters={filters}
-        rowDetail={(r) =>
-          (data.can.add && r.status === 'returned') || r.canCheck ? (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+      {data.rows.map((r) => {
+        const [label, tone] = REG_STATUS[r.status] ?? [r.status, 'neutral'];
+        return (
+          <div key={r.id} className="item">
+            <div className="item-main">
+              <Chip tone={tone}>{label}</Chip>{' '}
+              <span className="small">
+                {data.spec.fields
+                  .map((f) => (r[f.k] == null || r[f.k] === '' ? null : `${f.l}: ${String(r[f.k])}`))
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+              <div className="muted small">
+                Disediakan oleh {String(r.preparedBy ?? '-')}
+                {r.checkedBy ? ` · disemak oleh ${String(r.checkedBy)} (${String(r.checkedOn ?? '')})` : ''}
+              </div>
               {data.can.add && r.status === 'returned' && (
                 <OpForm title="Betulkan dan hantar semula" op="put" send={reg('put')} fixed={{ ...fixed, id: r.id }} fields={fields} />
               )}
@@ -997,11 +781,10 @@ function RegisterList({ kind, companyId }: { kind: string; companyId: string }) 
                 </span>
               )}
             </div>
-          ) : null
-        }
-        empty={<p className="muted small">Tiada rekod lagi.</p>}
-      />
+          </div>
+        );
+      })}
+      {!data.rows.length && <p className="muted small">Tiada rekod lagi.</p>}
     </div>
   );
 }
-type RegRow = RegList['rows'][number];

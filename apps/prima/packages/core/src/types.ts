@@ -59,14 +59,6 @@ export interface Company {
   /** Who last saved the draft (Central Admin 5A part 3): the person who checks it against SSM is someone else. */
   draftById?: Id | null;
   draftBy?: string | null;
-  /**
-   * P81 (real data): what the company is in the group. Missing means a licensed security company. 'asset' is Prisma
-   * Wiramaju, asset management. The central employers (PWVSB, Merdeka Network, Goodwill Empire, Sasa Team) have no
-   * company record at all (access.ts CENTRAL_EMPLOYER_IDS).
-   */
-  groupRole?: 'licensed' | 'asset';
-  /** P81: other names the staff list uses for the company, so the office's branches match it (api/office/companies). */
-  aliases?: string[];
   /** Flow gap 8 (Fauzan, 28 Nov 2026): where the company stands in the group. Missing reads as live. */
   status?: CompanyStatus;
   /** Every status change, with the reason, newest last. */
@@ -432,10 +424,6 @@ export interface Person {
   maritalStatus?: 'single' | 'married' | 'divorced' | 'widowed';
   children?: number;
   email?: string;
-  /** P81: the person's other work mailboxes on the staff list (an office sign-in with any of them is theirs). */
-  otherEmails?: string[];
-  /** P81: the operations area an office staff member works in (Goodwill Empire's regional offices). */
-  area?: { label: string; regionId: string; states: string[] } | null;
   address?: string;
   department?: string;
   /** Who the staff member reports to, by name. */
@@ -746,10 +734,9 @@ export interface Credential {
   /**
    * Where the date came from (FWM real use, 5 Nov 2026): 'prima' = recorded in Prima from a copy of the paper,
    * 'ja' = taken from the JA Group app feed (copy not seen in Prima), 'list' = loaded from FWM's own Excel or CSV list
-   * (rule FWM-BULK-LOAD, copy not seen yet). P90: 'typed' = typed by FWM from an old list or by hand when adding the
-   * worker (copy not seen in Prima). Missing on older and sample rows.
+   * (rule FWM-BULK-LOAD, copy not seen yet). Missing on older and sample rows.
    */
-  source?: 'prima' | 'ja' | 'typed' | 'list';
+  source?: 'prima' | 'ja' | 'list';
   /** Copy of the paper (evidence documents, fwmId = this id). */
   docIds?: Id[];
   /** The JA record and its JA change time, when the date came from the JA feed. */
@@ -1663,10 +1650,6 @@ export type StaffClockFlag =
   | 'LEFT_BEFORE_SIGN_OUT'
   /** Clocked in at sign-in; the face check has not been done yet (Fauzan, 2 Nov 2026). */
   | 'FACE_PENDING'
-  /** P81: checked in or out outside the allowed area, with a reason, for the manager or HR to review (checkin.ts). */
-  | 'OUT_OF_AREA'
-  /** P123: checked in or out on a reading rougher than 100 m (up to 300 m); its accuracy is on the check-in (checkin.ts). */
-  | 'ROUGH_GPS'
   /** Recheck T12 (28 Nov 2026): the office showed a code for the day and none was typed. */
   | 'NO_PLACE_CODE'
   /** Recheck T12: the code typed is not today's office code. */
@@ -1702,8 +1685,8 @@ export interface StaffClockShot {
   /** Metres from the base, when the staff member has one and the phone gave a location. */
   distanceM: number | null;
   face: FaceCapture | null;
-  /** 'login': taken automatically when the staff member signed in or out (no photo). P81 'checkin': at a check-out, with its place. */
-  source: 'in_app_camera' | 'test_picture' | 'login' | 'door' | 'checkin';
+  /** 'login': taken automatically when the staff member signed in or out (no photo). */
+  source: 'in_app_camera' | 'test_picture' | 'login' | 'door';
 }
 
 /**
@@ -1730,8 +1713,6 @@ export interface StaffClock {
   mode?: 'login' | 'photo';
   /** The face check after a sign-in clock in (Fauzan, 2 Nov 2026), with the photo kept for HR to spot-check. */
   faceCheck?: StaffClockShot | null;
-  /** P97: what the phone said about following the location (background, permission off, no signal), newest kept. */
-  trackNotes?: import('./movement').TrackerNote[];
   /** Recheck T12 (28 Nov 2026): when the office code for the day was typed, and whether it was right. */
   placeCode?: { at: IsoDateTime; ok: boolean } | null;
 }
@@ -3644,18 +3625,6 @@ export interface User {
   siteIds: Id[];
   /** For a guard's own sign-in, and for officers: their own person record, which they may read (Fauzan, 25 Oct 2026). */
   personId?: Id;
-  /**
-   * P187 (Fitri, 11 Dec 2026: "me as a system developer should not have boundaries"): the office's system developer's
-   * own account (office-accounts.ts, with fullAccess). It may prepare staff postings like HR and look at Prima as any
-   * person, read only (View as through the office). Set only by the office's accounts call; never on a staff record.
-   */
-  developer?: boolean;
-  /**
-   * P189 (Fitri, 11 Dec 2026: "syahirah is act manager but the role is global admin but in staff posts the act is
-   * empty"): the post an office full-access account (director, CEO tier, u-off-) holds on Staff posts. Its access stays
-   * the full access; the post is shown and counted. Found from the office job title, or set on Staff posts.
-   */
-  heldPost?: string;
   /** For PWVSB staff: the central department they work in (V7: central departments sit at PWVSB). */
   department?:
     | 'operations'
@@ -3975,13 +3944,6 @@ export interface Dataset {
   itemSettings: import('./items').ItemSettings[];
   uniformRecords: import('./items').UniformRecord[];
   itemDocs: import('./items').ItemDoc[];
-  /** P85: label print log, SQL books, export batches, SQL snapshots, running references and the unknown-label limiter. */
-  itemLabelPrints: import('./items').ItemLabelPrint[];
-  itemSqlBooks: import('./items').ItemSqlBook[];
-  itemSyncBatches: import('./items').ItemSyncBatch[];
-  itemSqlSnapshots: import('./items').ItemSqlSnapshot[];
-  itemCounters: import('./items').ItemCounter[];
-  itemScanDenials: import('./items').ItemScanDenial[];
   itImportReviews: import('./it-import-review').ItImportReview[];
   companies: Company[];
   branches: Branch[];
@@ -4233,19 +4195,12 @@ export interface Dataset {
   orgTasks: import('./org-links').OrgTask[];
   orgNotices: import('./org-links').OrgNotice[];
   orgImports: import('./org-import').OrgImportReceipt[];
-  /** P81: past attendance read from the InfoTech monthly PDF reports (attendance-reports.ts). */
-  attendanceImports: import('./attendance-reports').AttendanceImport[];
-  attendanceDays: import('./attendance-reports').AttendanceDayRow[];
-  attendanceMatches: import('./attendance-reports').AttendanceMatch[];
   orgImportOks: import('./org-import').OrgImportOk[];
   problemReports: import('./problem-reports').ProblemReport[];
   /** Org chart lines and named unit heads (Fauzan, 23 Nov 2026; module org-lines-v1). */
   orgLines: import('./org-structure').OrgLine[];
-  orgUnits: import('./org-structure').OrgUnit[];
   headAsks: import('./org-structure').HeadAsk[];
   accountRequests: import('./accounts-access').AccountRequest[];
-  /** P174 receipt genuineness checks (module receipt-marks-v1): one mark per receipt file, written once. */
-  receiptMarks: import('./receipt-marks').ReceiptMark[];
   /** Staff posts (Fauzan, 28 Nov 2026; module staff-posts-v1): each post change, and HR's job description lines per post. */
   postChanges: import('./staff-posts').PostChange[];
   postNotes: import('./staff-posts').PostNote[];
@@ -4286,15 +4241,6 @@ export interface Dataset {
   companyDesks: import('./company-office').CompanyDeskAssignment[];
   /** Which licensed company's office runs a company (Fauzan, 3 Nov 2026), set by the CEO. */
   companyRunLinks: import('./company-office').CompanyRunLink[];
-  /** P81: staff check-in by place (checkin.ts): each company's places, who checks in where, the company's out-of-area choice, and every check-in. */
-  checkinPlaces: import('./checkin').CheckinPlace[];
-  checkinRules: import('./checkin').CheckinRule[];
-  checkinSettings: import('./checkin').CheckinSettings[];
-  checkinEvents: import('./checkin').CheckinEvent[];
-  /** P90: the owner's TEST check-ins (owner-test-checkin.ts): never a clock, attendance or pay record. */
-  ownerTestCheckins: import('./owner-test-checkin').OwnerTestCheckin[];
-  /** P97: the face photo at each staff check-in and check-out (clock-snap.ts; db/modules/clock-snaps-v1.sql). */
-  clockSnaps: import('./clock-snap').ClockSnap[];
   fwWelfareChecks: FwWelfareCheck[];
   fwPlacements: FwPlacement[];
   fwPlacementHosts: FwPlacementHostView[];
@@ -5337,34 +5283,6 @@ export interface StaffPayRun {
   afterPay?: StaffPayFix[];
   /** Flow gap 2: arrears from earlier months paid in this run (their ids), marked paid when this run is paid. */
   arrearsIds?: Id[];
-  /**
-   * My HR (Fitri, 1 Dec 2026): HR's record of each submission to KWSP, PERKESO, LHDN or the zakat body, by body, with
-   * the portal's reference. Prima never submits; HR does it on the portal and records it here (my-hr.ts).
-   */
-  filings?: Partial<Record<StaffPayFilingBody, StaffPayFiling>>;
-}
-
-/** The bodies a staff pay run is submitted to: KWSP (EPF), PERKESO (SOCSO and EIS), LHDN (PCB) and the zakat body. */
-export type StaffPayFilingBody = 'epf' | 'socso' | 'eis' | 'pcb' | 'zakat';
-
-/** One recorded submission; a correction keeps the record it replaced under earlier, with the reason. */
-export interface StaffPayFiling {
-  reference: string;
-  date: IsoDate;
-  by: string;
-  byId: Id;
-  at: IsoDateTime;
-  note: string;
-  earlier?: {
-    reference: string;
-    date: IsoDate;
-    by: string;
-    at: IsoDateTime;
-    note: string;
-    replacedBy: string;
-    replacedAt: IsoDateTime;
-    reason: string;
-  }[];
 }
 
 /**
@@ -6208,8 +6126,6 @@ export interface FinStatus {
     hrd: string | null;
     set: { by: string; byId: Id; at: IsoDateTime };
   } | null;
-  /** P128: contribution files made from an uploaded salary sheet (PERKESO text file and converter, EPF list), newest first. */
-  contributionFiles?: import('./contribution-files').ContribFileRecord[];
   /** Group board pay settings set by the Finance Director (kept on PWVSB's own row only; board-pay.ts). */
   boardPay?: import('./board-pay').BoardPayVersion[];
   /** Insurance guarantees (IG) and bank guarantees (BG) with their cash collateral (Fauzan, 2 Nov 2026). */
@@ -6903,8 +6819,6 @@ export interface ActImprovement {
   ownerUserId: Id;
   ownerName: string;
   ledBy: string;
-  /** Who proposed it (P78); they never approve it themselves. Absent on older rows. */
-  ledById?: Id;
   targetOn: IsoDate;
   steps: { text: string; doneOn: IsoDate | null; by: string | null }[];
   approved: { by: string; at: IsoDateTime; note?: string } | null;

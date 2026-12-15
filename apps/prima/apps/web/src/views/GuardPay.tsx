@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
@@ -7,10 +6,6 @@ import { ProofPicker } from './Proof';
 import type { GuardPayLine, GuardPayStage } from '@prima/core';
 import { api, type GuardAdvanceBoard, type GuardLoanBoard, type GuardPayBoard, type GuardPayFile, type GuardPayRunView } from '../api';
 import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
-import { Empty } from '../kit';
-import { SopHelp } from '../sop/SopHelp';
-import { DataTable } from '../DataTable';
-import { GuardPayAddImport } from './GuardPayImport';
 import { Kpis } from '../kpis';
 
 /**
@@ -51,16 +46,9 @@ export function GuardPayView() {
       <div className="page-head">
         <h1>Guard pay</h1>
         <Help className="muted">
-          {/* P105: plainer order of who does what (B1: the Company Manager names who prepares). */}
-          Monthly pay for guards and officers, from locked attendance and the ACT pay formula used at each site. A company executive named
-          by the Company Manager prepares it, the COO approves with a reason, and Finance pays through the bank. Prima only drafts the
-          files.
+          Monthly pay for guards and officers, from locked attendance and the ACT pay formula used at each site. The company executive the
+          Company Manager names prepares, the COO approves with a reason, and Finance pays through the bank. Prima only drafts the files.
         </Help>
-        <div className="row" style={{ marginTop: 8, gap: 8, flexWrap: 'wrap' }}>
-          {/* Fitri, 23 Nov 2026: Add and Import, for the person named to prepare a company's run (the server's rule). */}
-          <GuardPayAddImport data={data} />
-          <SopHelp id="pay-guard-run" />
-        </div>
       </div>
       {!data.rule.primaPays && (
         <div className="notice" data-tone="info">
@@ -90,9 +78,6 @@ function SharedOfficers() {
     <section className="panel" data-shared-officers data-anchor="shared-officers">
       <div className="panel-head">
         <h3>Shared patrol officers</h3>
-        <Help className="muted small">
-          The home company pays the officer. Each other company owes its share, split by its guards under the officer that month.
-        </Help>
         <Named label="Month">
           <input
             className="input"
@@ -104,6 +89,9 @@ function SharedOfficers() {
           />
         </Named>
       </div>
+      <Help className="muted small">
+        The home company pays the officer. Each other company owes its share, split by its guards under the officer that month.
+      </Help>
       <div className="list">
         {data.officers.map((o) => (
           <div key={o.userId} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
@@ -182,8 +170,8 @@ function Preparers({ e }: { e: GuardPayBoard['employers'][number] }) {
   const [reason, setReason] = useState('');
   const names = e.preparerNames.length ? e.preparerNames.join(', ') : null;
   return (
-    <div className="small">
-      {/* P107: the table's "Prepared by" heading (or the phone card's label) names this cell. */}
+    <div className="small" style={{ marginTop: 4 }}>
+      <span className="muted">Prepared by: </span>
       {names ?? <Chip tone="warn">nobody named yet</Chip>}
       {e.canNamePreparers && !editing && (
         <button className="btn btn-ghost btn-sm" style={{ marginLeft: 6 }} onClick={() => setEditing(true)}>
@@ -249,6 +237,7 @@ function Runs({ data, onOpen }: { data: GuardPayBoard; onOpen: (id: string) => v
   const mine = data.runs.filter((r) => r.mineToAct);
   const late = data.employers.filter((e) => e.lastLate);
   const lastMonth = data.runs.filter((r) => r.period === data.prev);
+  const periods = [...new Set(data.runs.map((r) => r.period))];
   const prepare = (companyId: string, period: string) =>
     act.run(() => api.prepareGuardPay(companyId, period), 'Prepared. Check the lines, then submit.');
   return (
@@ -277,152 +266,78 @@ function Runs({ data, onOpen }: { data: GuardPayBoard; onOpen: (id: string) => v
         <div className="panel-head">
           <h3>By company</h3>
         </div>
-        {data.employers.length === 0 && (
-          <Empty title="No guards or officers on the pay list yet">
-            A company appears here once it has active guards or officers in People. The person its Company Manager names then prepares each
-            month's pay from their locked attendance.
-          </Empty>
-        )}
-        {data.employers.length > 0 && (
-          <div className="panel-body">
-            {/* P107: a data table (search, status filter, sort, pages; cards on a phone) in place of the hand-drawn list. */}
-            <DataTable
-              label="By company"
-              stateKey="guardpay.companies"
-              rows={data.employers}
-              rowKey={(e) => e.companyId}
-              searchText={(e) => e.preparerNames.join(' ')}
-              columns={[
-                {
-                  id: 'company',
-                  label: 'Company',
-                  value: (e) => e.companyName,
-                  render: (e) => <strong>{e.companyName}</strong>,
-                  phone: 'title',
-                },
-                { id: 'guards', label: 'Guards and officers', value: (e) => e.guards, sort: 'number' },
-                { id: 'preparers', label: 'Prepared by', value: (e) => e.preparerNames.join(', '), render: (e) => <Preparers e={e} /> },
-                {
-                  id: 'last',
-                  label: 'Last month',
-                  value: (e) => (e.last ? STAGE[e.last.stage][1] : 'not prepared'),
-                  translate: true,
-                  render: (e) => monthCell(data.prev, e.last, e),
-                },
-                {
-                  id: 'current',
-                  label: 'This month',
-                  value: (e) => (e.current ? STAGE[e.current.stage][1] : 'not prepared'),
-                  translate: true,
-                  render: (e) => monthCell(data.period, e.current, e),
-                },
-              ]}
-              filters={[
-                {
-                  id: 'stage',
-                  label: 'Status',
-                  value: (e) => [e.last?.stage ?? 'none', e.current?.stage ?? 'none'],
-                  options: [
-                    ...(Object.keys(STAGE) as GuardPayStage[]).map((k) => ({ value: k, label: STAGE[k][1] })),
-                    { value: 'none', label: 'Not prepared' },
-                  ],
-                },
-              ]}
-            />
-          </div>
-        )}
-      </section>
-      {data.runs.length > 0 && (
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Pay runs</h3>
-          </div>
-          <div className="panel-body">
-            {/* P107: every month's runs in one data table (month, status, company and "your turn" filters) in place of a panel per month. */}
-            <DataTable
-              label="Pay runs"
-              stateKey="guardpay.runs"
-              phoneFacts={5}
-              rows={data.runs}
-              rowKey={(r) => r.id}
-              onRowClick={(r) => onOpen(r.id)}
-              columns={[
-                {
-                  id: 'company',
-                  label: 'Company',
-                  value: (r) => r.companyName,
-                  render: (r) => <strong>{r.companyName}</strong>,
-                  phone: 'title',
-                },
-                { id: 'month', label: 'Month', value: (r) => r.period, sort: 'date', render: (r) => monthLabel(r.period), phone: 'sub' },
-                { id: 'headcount', label: 'Guards and officers', value: (r) => r.totals.headcount, sort: 'number', hideBelow: 1100 },
-                {
-                  id: 'gross',
-                  label: 'Gross pay',
-                  value: (r) => r.totals.gross,
-                  sort: 'money',
-                  render: (r) => rm(r.totals.gross),
-                  hideBelow: 1200,
-                },
-                { id: 'net', label: 'Net pay', value: (r) => r.totals.net, sort: 'money', render: (r) => rm(r.totals.net) },
-                {
-                  id: 'cost',
-                  label: 'Employer cost',
-                  value: (r) => r.totals.cost,
-                  sort: 'money',
-                  render: (r) => rm(r.totals.cost),
-                  hideBelow: 1200,
-                },
-                {
-                  id: 'status',
-                  label: 'Status',
-                  value: (r) => (r.late ? 'Late' : STAGE[r.stage][1]),
-                  translate: true,
-                  render: (r) => (
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                      {r.trial && <Chip tone="info">Trial</Chip>}
-                      {r.mineToAct && <Chip tone="warn">Your turn</Chip>}
-                      <Chip tone={r.late ? 'crit' : STAGE[r.stage][0]}>{r.late ? 'Late' : STAGE[r.stage][1]}</Chip>
-                    </div>
+        <div className="list">
+          {data.employers.map((e) => (
+            <div key={e.companyId} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{e.companyName}</div>
+                <div className="muted small">{e.guards} guards and officers</div>
+                <Preparers e={e} />
+              </div>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                {(
+                  [
+                    [data.prev, e.last],
+                    [data.period, e.current],
+                  ] as const
+                ).map(([p, r]) =>
+                  r ? (
+                    <button key={p} className="btn btn-ghost btn-sm" onClick={() => onOpen(r.id)}>
+                      {monthLabel(p)}: <Chip tone={STAGE[r.stage][0]}>{STAGE[r.stage][1]}</Chip>
+                    </button>
+                  ) : e.prepares && data.on ? (
+                    <button
+                      key={p}
+                      className={`btn btn-sm${p === data.prev ? ' btn-primary' : ''}`}
+                      disabled={act.busy}
+                      onClick={() => prepare(e.companyId, p)}
+                    >
+                      Prepare {monthLabel(p)}
+                    </button>
+                  ) : (
+                    <Chip key={p} tone="unknown">
+                      {monthLabel(p)}: not prepared
+                    </Chip>
                   ),
-                },
-              ]}
-              filters={[
-                { id: 'month', label: 'Month', value: (r) => r.period, optionLabel: monthLabel },
-                { id: 'stage', label: 'Status', value: (r) => r.stage, optionLabel: (v) => STAGE[v as GuardPayStage]?.[1] ?? v },
-                { id: 'company', label: 'Company', value: (r) => r.companyName },
-                {
-                  id: 'only',
-                  label: 'Show only',
-                  value: (r) => [r.mineToAct ? 'mine' : '', r.late ? 'late' : '', r.trial ? 'trial' : ''],
-                  options: [
-                    { value: 'mine', label: 'Your turn' },
-                    { value: 'late', label: 'Late' },
-                    { value: 'trial', label: 'Trial' },
-                  ],
-                },
-              ]}
-            />
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+      {periods.map((p) => (
+        <section key={p} className="panel">
+          <div className="panel-head">
+            <h3>{monthLabel(p)}</h3>
+          </div>
+          <div className="list">
+            {data.runs
+              .filter((r) => r.period === p)
+              .map((r) => (
+                <button
+                  key={r.id}
+                  className="list-item"
+                  style={{ flexWrap: 'wrap', gap: 6, textAlign: 'left', width: '100%' }}
+                  onClick={() => onOpen(r.id)}
+                >
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600 }}>{r.companyName}</div>
+                    <div className="muted small">
+                      {r.totals.headcount} guards · gross {rm(r.totals.gross)} · net {rm(r.totals.net)} · employer cost {rm(r.totals.cost)}
+                    </div>
+                  </div>
+                  <div className="row" style={{ gap: 6 }}>
+                    {r.trial && <Chip tone="info">Trial</Chip>}
+                    {r.mineToAct && <Chip tone="warn">Your turn</Chip>}
+                    <Chip tone={r.late ? 'crit' : STAGE[r.stage][0]}>{r.late ? 'Late' : STAGE[r.stage][1]}</Chip>
+                  </div>
+                </button>
+              ))}
           </div>
         </section>
-      )}
+      ))}
     </>
   );
-
-  /** A company's month in the By company table: open its run, prepare it, or say it is not prepared (as before P107). */
-  function monthCell(p: string, r: GuardPayBoard['employers'][number]['last'], e: GuardPayBoard['employers'][number]) {
-    return r ? (
-      <button className="btn btn-ghost btn-sm" onClick={() => onOpen(r.id)}>
-        {monthLabel(p)}: <Chip tone={STAGE[r.stage][0]}>{STAGE[r.stage][1]}</Chip>
-      </button>
-    ) : e.prepares && data.on ? (
-      <button className={`btn btn-sm${p === data.prev ? ' btn-primary' : ''}`} disabled={act.busy} onClick={() => prepare(e.companyId, p)}>
-        Prepare {monthLabel(p)}
-      </button>
-    ) : (
-      <Chip tone="unknown">{monthLabel(p)}: not prepared</Chip>
-    );
-  }
 }
 
 function RunDrawer({ runId, onClose }: { runId: string; onClose: () => void }) {
@@ -776,97 +691,45 @@ function RunBody({ data, onSlip, onChanged }: { data: GuardPayRunView; onSlip: (
             All ({totals.headcount})
           </button>
         </div>
-        {/* P107: a data table (search by name, staff number or formula; site and formula filters; sort; pages; cards on a
-            phone). The To check / All tabs still choose the rows; a line opens its payslip as before. */}
-        <div className="panel-body">
-          <DataTable
-            label="Guards and officers"
-            stateKey={`guardpay.lines.${run.id}`}
-            rows={lines}
-            rowKey={(l) => l.personId}
-            onRowClick={onSlip}
-            searchText={(l) => `${l.staffNo} ${l.formulaCode ?? ''}`}
-            empty={<div className="empty">Nothing to check.</div>}
-            columns={[
-              {
-                id: 'name',
-                label: 'Name',
-                value: (l) => l.name,
-                render: (l) => (
-                  <>
-                    <span style={{ fontWeight: 600 }}>{l.name}</span> <span className="muted small">{l.staffNo}</span>
-                  </>
-                ),
-                phone: 'title',
-              },
-              {
-                id: 'site',
-                label: 'Site',
-                value: (l) => l.mainSiteName || 'no shifts',
-                render: (l) => (
-                  <>
-                    {l.mainSiteName || 'no shifts'}
-                    <div className="muted small">{l.formulaCode ?? 'No formula'}</div>
-                  </>
-                ),
-                phone: 'sub',
-              },
-              {
-                id: 'days',
-                label: 'Days',
-                value: (l) => l.daysWorked,
-                sort: 'number',
-                render: (l) => (
-                  <>
-                    {l.daysWorked}{' '}
-                    <span className="muted small">
-                      ({l.restDaysWorked} rest, {l.holidaysWorked} holiday)
-                    </span>
-                  </>
-                ),
-              },
-              { id: 'ot', label: 'Overtime hours', value: (l) => l.otHours, sort: 'number' },
-              { id: 'gross', label: 'Gross pay', value: (l) => l.gross, sort: 'money', render: (l) => rm(l.gross) },
-              {
-                id: 'net',
-                label: 'Net pay',
-                value: (l) => l.net,
-                sort: 'money',
-                render: (l) => <span style={{ fontWeight: 600 }}>{rm(l.net)}</span>,
-              },
-            ]}
-            filters={[
-              { id: 'site', label: 'Site', value: (l) => l.mainSiteName || 'no shifts' },
-              { id: 'formula', label: 'Formula', value: (l) => l.formulaCode ?? 'No formula' },
-            ]}
-            rowDetail={(l) => {
-              const consent =
-                data.role === 'hr' && (l.accountProblem || (l.bank && (l.bank.holder ?? 'own') !== 'own') || l.bank?.kind === 'ewallet');
-              if (!l.hours && !l.flags.length && !(l.exceptions ?? []).length && !can.prepare && !consent) return null;
-              return (
-                <div data-no-row-click style={{ display: 'grid', gap: 4, minWidth: 0 }}>
-                  {l.hours && <HoursLine h={l.hours} />}
-                  {l.flags.map((f) => (
-                    <div key={f} className="small" style={{ color: 'var(--warn, #b45309)' }}>
-                      {f}
-                    </div>
-                  ))}
-                  {(l.exceptions ?? []).length > 0 && (
-                    <div className="small" style={{ marginTop: 4 }}>
-                      <strong>Exception list</strong> (the rest of the month is paid)
-                      <ul style={{ margin: '2px 0 0 18px', padding: 0 }}>
-                        {(l.exceptions ?? []).map((x) => (
-                          <li key={x}>{x}</li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  {can.prepare && <LineEdit runId={run.id} line={l} onChanged={onChanged} />}
-                  {consent && <ConsentEdit line={l} onChanged={onChanged} />}
+        <div className="list">
+          {lines.map((l) => (
+            <div key={l.personId} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <button className="btn btn-ghost btn-sm" style={{ padding: 0, textAlign: 'left' }} onClick={() => onSlip(l)}>
+                  <span style={{ fontWeight: 600 }}>{l.name}</span>{' '}
+                  <span className="muted small">
+                    {l.staffNo} · {l.mainSiteName || 'no shifts'}
+                  </span>
+                </button>
+                <span style={{ fontWeight: 600 }}>{rm(l.net)}</span>
+              </div>
+              <div className="muted small">
+                {l.formulaCode ?? 'No formula'} · {l.daysWorked} days ({l.restDaysWorked} rest, {l.holidaysWorked} holiday) · {l.otHours} OT
+                h · gross {rm(l.gross)}
+              </div>
+              {l.hours && <HoursLine h={l.hours} />}
+              {l.flags.map((f) => (
+                <div key={f} className="small" style={{ color: 'var(--warn, #b45309)' }}>
+                  {f}
                 </div>
-              );
-            }}
-          />
+              ))}
+              {(l.exceptions ?? []).length > 0 && (
+                <div className="small" style={{ marginTop: 4 }}>
+                  <strong>Exception list</strong> (the rest of the month is paid)
+                  <ul style={{ margin: '2px 0 0 18px', padding: 0 }}>
+                    {(l.exceptions ?? []).map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {can.prepare && <LineEdit runId={run.id} line={l} onChanged={onChanged} />}
+              {data.role === 'hr' && (l.accountProblem || (l.bank && (l.bank.holder ?? 'own') !== 'own') || l.bank?.kind === 'ewallet') && (
+                <ConsentEdit line={l} onChanged={onChanged} />
+              )}
+            </div>
+          ))}
+          {!lines.length && <div className="empty">Nothing to check.</div>}
         </div>
       </section>
     </>
@@ -890,11 +753,11 @@ function Holidays({ data, onChanged }: { data: GuardPayRunView; onChanged: () =>
       <section className="panel">
         <div className="panel-head">
           <h3>Public holidays in {monthLabel(run.period)}</h3>
-          <Help className="muted small">
-            From the guard public holiday lists the Operations Director or the OGM set for the year (each site's state, else the whole
-            company). Staff holidays are separate. Change the list under Site man-hours, Public holidays, then recalculate.
-          </Help>
         </div>
+        <Help className="muted small">
+          From the guard public holiday lists the Operations Director or the OGM set for the year (each site's state, else the whole
+          company). Staff holidays are separate. Change the list on the Pay formulas screen, then recalculate.
+        </Help>
         {dates.length ? (
           <div className="list">
             {dates.map((d) => (
@@ -1253,9 +1116,6 @@ function PayOut({ data, onChanged }: { data: GuardPayRunView; onChanged: () => v
   const act = useAction();
   const [reason, setReason] = useState<Record<string, string>>({});
   const cash = run.cash ?? [];
-  // P107: the cash list in its usual order (by site, then staff number), and each guard's main site for the unpayable table.
-  const cashRows = [...cash].sort((a, b) => (a.siteName ?? '').localeCompare(b.siteName ?? '') || a.staffNo.localeCompare(b.staffNo));
-  const siteOf = (personId: string) => run.lines.find((l) => l.personId === personId)?.mainSiteName || null;
   const go = async (personId: string, action: 'list' | 'unlist' | 'supersede' | 'decide', give?: boolean) => {
     if (
       await act.run(
@@ -1295,60 +1155,31 @@ function PayOut({ data, onChanged }: { data: GuardPayRunView; onChanged: () => v
         and never deducted from ordinary wages.
       </p>
       {pay.unpayable.length > 0 && (
-        // P107: a data table (search, site filter, sort, pages; cards on a phone); the cash listing form sits under each row.
-        <div className="panel-body">
-          <DataTable
-            label="Cannot be paid into an account"
-            stateKey={`guardpay.unpayable.${run.id}`}
-            rows={pay.unpayable}
-            rowKey={(u) => u.personId}
-            searchText={(u) => u.staffNo}
-            columns={[
-              {
-                id: 'name',
-                label: 'Name',
-                value: (u) => u.name,
-                render: (u) => (
-                  <>
-                    <span style={{ fontWeight: 600 }}>{u.name}</span> <span className="muted small">{u.staffNo}</span>
-                  </>
-                ),
-                phone: 'title',
-              },
-              { id: 'site', label: 'Site', value: (u) => siteOf(u.personId) },
-              {
-                id: 'problem',
-                label: 'Problem',
-                value: (u) => u.problem,
-                render: (u) => (
-                  <span className="small" style={{ color: 'var(--warn, #b45309)' }}>
-                    {u.problem}
-                  </span>
-                ),
-              },
-              { id: 'net', label: 'Net pay', value: (u) => u.net, sort: 'money', render: (u) => rm(u.net) },
-            ]}
-            filters={[
-              { id: 'site', label: 'Site', value: (u) => siteOf(u.personId) },
-              { id: 'problem', label: 'Problem', value: (u) => u.problem },
-            ]}
-            rowDetail={
-              can.listCash
-                ? (u) => (
-                    <div className="row" data-no-row-click style={{ gap: 6, flexWrap: 'wrap' }}>
-                      {field(u.personId, 'Why this guard needs cash')}
-                      <button
-                        className="btn btn-sm"
-                        disabled={act.busy || (reason[u.personId] ?? '').trim().length < 5}
-                        onClick={() => go(u.personId, 'list')}
-                      >
-                        List for cash
-                      </button>
-                    </div>
-                  )
-                : undefined
-            }
-          />
+        <div className="list">
+          {pay.unpayable.map((u) => (
+            <div key={u.personId} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>
+                  {u.name} <span className="muted small">{u.staffNo}</span>
+                </div>
+                <div className="small" style={{ color: 'var(--warn, #b45309)' }}>
+                  {u.problem} · {rm(u.net)}
+                </div>
+              </div>
+              {can.listCash && (
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  {field(u.personId, 'Why this guard needs cash')}
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || (reason[u.personId] ?? '').trim().length < 5}
+                    onClick={() => go(u.personId, 'list')}
+                  >
+                    List for cash
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       )}
       {cash.length > 0 && (
@@ -1362,79 +1193,26 @@ function PayOut({ data, onChanged }: { data: GuardPayRunView; onChanged: () => v
               {pay.cash.count} · signed receipts {pay.cashReceipts}/{pay.cash.count}
             </p>
           )}
-          {/* P107: a data table (search, site, decision and receipt filters, sort, pages; cards on a phone). Each row's
-              decision, take-off, replace, hand-out and receipt steps sit under it with the same permission checks as before. */}
-          <div className="panel-body">
-            <DataTable
-              label="Cash list (Director Office)"
-              stateKey={`guardpay.cash.${run.id}`}
-              rows={cashRows}
-              rowKey={(c) => c.personId}
-              searchText={(c) => `${c.staffNo} ${c.reason}`}
-              columns={[
-                {
-                  id: 'name',
-                  label: 'Name',
-                  value: (c) => c.name,
-                  render: (c) => (
-                    <>
-                      <span style={{ fontWeight: 600 }}>{c.name}</span> <span className="muted small">{c.staffNo}</span>
-                    </>
-                  ),
-                  phone: 'title',
-                },
-                { id: 'site', label: 'Site', value: (c) => c.siteName ?? null },
-                {
-                  id: 'amount',
-                  label: 'Amount',
-                  value: (c) => c.amount ?? null,
-                  sort: 'money',
-                  render: (c) => (c.amount != null ? rm(c.amount) : '\u2013'),
-                },
-                {
-                  id: 'decision',
-                  label: 'Decision',
-                  value: (c) => (c.decision ? (c.decision.give ? 'Cash given' : 'Cash refused') : null),
-                  translate: true,
-                  render: (c) =>
-                    c.decision ? (
-                      <span className="small">
+          <div className="list">
+            {[...cash]
+              .sort((a, b) => (a.siteName ?? '').localeCompare(b.siteName ?? '') || a.staffNo.localeCompare(b.staffNo))
+              .map((c) => (
+                <div key={c.personId} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 600 }}>
+                      {c.name} <span className="muted small">{c.staffNo}</span>
+                      {c.amount != null && <span> · {rm(c.amount)}</span>}
+                    </div>
+                    {c.siteName && <div className="muted small">Site: {c.siteName}</div>}
+                    <div className="muted small">
+                      Listed by {c.listedBy}: {c.reason}
+                    </div>
+                    {c.decision && (
+                      <div className="small">
                         {c.decision.give ? 'Cash given' : 'Cash refused'} by the {c.decision.tier.toUpperCase()} ({c.decision.by}):{' '}
                         {c.decision.note}
-                      </span>
-                    ) : !can.decideCash ? (
-                      <Chip tone="warn">Waiting for the CEO</Chip>
-                    ) : (
-                      '\u2013'
-                    ),
-                },
-              ]}
-              filters={[
-                { id: 'site', label: 'Site', value: (c) => c.siteName ?? null },
-                {
-                  id: 'decision',
-                  label: 'Decision',
-                  value: (c) => (c.decision ? (c.decision.give ? 'given' : 'refused') : 'waiting'),
-                  options: [
-                    { value: 'waiting', label: 'Undecided' },
-                    { value: 'given', label: 'Cash given' },
-                    { value: 'refused', label: 'Cash refused' },
-                  ],
-                },
-                {
-                  id: 'receipt',
-                  label: 'Signed receipt',
-                  value: (c) => (c.receipt ? 'yes' : c.decision?.give ? 'no' : null),
-                  options: [
-                    { value: 'yes', label: 'Uploaded' },
-                    { value: 'no', label: 'Not uploaded' },
-                  ],
-                },
-              ]}
-              rowDetail={(c) => (
-                <div data-no-row-click style={{ display: 'grid', gap: 6, minWidth: 0 }}>
-                  <div className="muted small">
-                    Listed by {c.listedBy}: {c.reason}
+                      </div>
+                    )}
                   </div>
                   {!c.decision && can.decideCash && (
                     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -1456,12 +1234,11 @@ function PayOut({ data, onChanged }: { data: GuardPayRunView; onChanged: () => v
                     </div>
                   )}
                   {!c.decision && can.listCash && (
-                    <div>
-                      <button className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => go(c.personId, 'unlist')}>
-                        Take off the list
-                      </button>
-                    </div>
+                    <button className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => go(c.personId, 'unlist')}>
+                      Take off the list
+                    </button>
                   )}
+                  {!c.decision && !can.decideCash && <Chip tone="warn">Waiting for the CEO</Chip>}
                   {can.listCash &&
                     !run.paid &&
                     !c.handedOut &&
@@ -1485,8 +1262,7 @@ function PayOut({ data, onChanged }: { data: GuardPayRunView; onChanged: () => v
                     <CashHandOut runId={run.id} c={c} canHandOut={can.handOutCash} canUpload={can.uploadReceipt} onChanged={onChanged} />
                   )}
                 </div>
-              )}
-            />
+              ))}
           </div>
         </>
       )}
@@ -1802,9 +1578,6 @@ export function GuardAdvancesView() {
           Paid on the {data.payDay}th to the guard's bank account or e-wallet. The OM picks {data.amounts.map((x) => `RM${x}`).join(', ')}{' '}
           for one guard or many; the OD or OGM approves, and the month's pay takes it back.
         </Help>
-        <div className="row" style={{ marginTop: 8 }}>
-          <SopHelp id="pay-wage-advance" />
-        </div>
       </div>
       {!data.primaPays && (
         <div className="notice" data-tone="info">
@@ -1819,7 +1592,7 @@ export function GuardAdvancesView() {
       )}
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
         <Named label="Company">
-          <Select
+          <select
             className="input"
             style={{ maxWidth: 260 }}
             aria-label="Company"
@@ -1831,7 +1604,7 @@ export function GuardAdvancesView() {
                 {c.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Month">
           <input
@@ -1899,14 +1672,14 @@ function AdvanceForm({ data, onDone }: { data: GuardAdvanceBoard; onDone: () => 
         </Named>
         {basis !== 'company' && (
           <Named label="Which">
-            <Select className="input" style={{ maxWidth: 240 }} aria-label="Which" value={ref} onChange={(e) => setRef(e.target.value)}>
+            <select className="input" style={{ maxWidth: 240 }} aria-label="Which" value={ref} onChange={(e) => setRef(e.target.value)}>
               <option value="">Pick…</option>
               {choices.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
         )}
         <Named label="Amount each">
@@ -2044,147 +1817,115 @@ function AdvanceList({ data, onChanged }: { data: GuardAdvanceBoard; onChanged: 
         </div>
       )}
       <ErrorNotice error={act.error} />
-      {/* P107: a data table (search, status and approver filters, sort, pages; cards on a phone). The ticks keep feeding the
-          approve bar above; the change form opens under its row. */}
-      <div className="panel-body">
-        <DataTable
-          label="Advances"
-          stateKey="advances.list"
-          phoneFacts={5}
-          rows={data.advances}
-          rowKey={(a) => a.id}
-          searchText={(a) => `${a.staffNo} ${a.set.by}`}
-          empty={<div className="empty">No advances set for this month.</div>}
-          selection={approvable.length > 0 ? { selected: picked, onChange: setPicked, canSelect: (a) => a.can.approve } : undefined}
-          columns={[
-            {
-              id: 'name',
-              label: 'Name',
-              value: (a) => a.name,
-              render: (a) => (
-                <>
-                  <span style={{ fontWeight: 600 }}>{a.name}</span> <span className="muted small">{a.staffNo}</span>
-                </>
-              ),
-              phone: 'title',
-            },
-            {
-              id: 'amount',
-              label: 'Amount',
-              value: (a) => a.amount,
-              sort: 'money',
-              render: (a) => <span style={{ fontWeight: 600 }}>{rm(a.amount)}</span>,
-            },
-            { id: 'payOn', label: 'Pay date', value: (a) => a.payOn, sort: 'date', render: (a) => dateLabel(a.payOn) },
-            { id: 'basis', label: 'For', value: (a) => a.basisLabel, hideBelow: 1200 },
-            {
-              id: 'approver',
-              label: 'Approver',
-              value: (a) => (a.approverTier === 'ogm' ? 'OGM' : 'Operations Director'),
-              translate: true,
-              hideBelow: 1100,
-            },
-            {
-              id: 'status',
-              label: 'Status',
-              value: (a) => STATUS[a.status][1],
-              translate: true,
-              render: (a) => <Chip tone={STATUS[a.status][0]}>{STATUS[a.status][1]}</Chip>,
-            },
-          ]}
-          filters={[
-            { id: 'status', label: 'Status', value: (a) => a.status, optionLabel: (v) => STATUS[v]?.[1] ?? v },
-            {
-              id: 'approver',
-              label: 'Approver',
-              value: (a) => a.approverTier,
-              optionLabel: (v) => (v === 'ogm' ? 'OGM' : 'Operations Director'),
-            },
-          ]}
-          actions={
-            data.advances.some((a) => a.can.change)
-              ? (a) => [
-                  {
-                    label: 'Change or cancel',
-                    hidden: !a.can.change || !!edit[a.id],
-                    onClick: () => setEdit((x) => ({ ...x, [a.id]: { amount: String(a.amount), payOn: a.payOn, reason: '' } })),
-                  },
-                ]
-              : undefined
-          }
-          rowDetail={(a) => {
-            const e = edit[a.id];
-            return (
-              <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
-                <div className="muted small">
-                  set by {a.set.by}
-                  {a.version > 1 ? ` · changed ${a.version - 1} time${a.version > 2 ? 's' : ''}` : ''}
-                  {a.approvals.length ? ` · last approved by ${a.approvals[a.approvals.length - 1].by}` : ''}
-                </div>
-                {a.flags.map((f) => (
-                  <div key={f} className="small" style={{ color: 'var(--warn, #b45309)' }}>
-                    {f}
-                  </div>
-                ))}
-                {a.can.pay && <PayAdvance id={a.id} onPaid={onChanged} />}
-                {a.paid && (
-                  <div className="muted small">
-                    Paid {dateLabel(a.paid.paidOn)}, bank reference {a.paid.bankRef}, recorded by {a.paid.by}
-                  </div>
-                )}
-                {a.can.change && e && (
-                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                    <Named label="New amount">
-                      <select
-                        className="input"
-                        style={{ maxWidth: 110 }}
-                        aria-label="New amount"
-                        value={e.amount}
-                        onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, amount: ev.target.value } }))}
-                      >
-                        {data.amounts.map((x) => (
-                          <option key={x} value={x}>
-                            RM{x}
-                          </option>
-                        ))}
-                      </select>
-                    </Named>
-                    <Named label="Why it changes">
-                      <input
-                        className="input"
-                        style={{ maxWidth: 220 }}
-                        aria-label="Why it changes"
-                        placeholder="Why it changes"
-                        value={e.reason}
-                        onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, reason: ev.target.value } }))}
-                      />
-                    </Named>
-                    <button
-                      className="btn btn-sm"
-                      disabled={act.busy || e.reason.trim().length < 3}
-                      onClick={() =>
-                        done(
-                          () => api.changeGuardAdvance(a.id, { action: 'change', amount: Number(e.amount), reason: e.reason }),
-                          a.status === 'approved' ? 'Changed. It needs one more approval.' : 'Changed.',
-                        )
+      <div className="list">
+        {data.advances.map((a) => {
+          const e = edit[a.id];
+          return (
+            <div key={a.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <label className="row" style={{ gap: 6 }}>
+                  {a.can.approve && (
+                    <input
+                      type="checkbox"
+                      aria-label={`Pick ${a.staffNo}`}
+                      checked={picked.has(a.id)}
+                      onChange={(ev) =>
+                        setPicked((s) => {
+                          const n = new Set(s);
+                          if (ev.target.checked) n.add(a.id);
+                          else n.delete(a.id);
+                          return n;
+                        })
                       }
-                    >
-                      Save change
-                    </button>
-                    <button
-                      data-step="final"
-                      className="btn btn-ghost btn-sm"
-                      disabled={act.busy || e.reason.trim().length < 3}
-                      onClick={() => done(() => api.changeGuardAdvance(a.id, { action: 'cancel', reason: e.reason }), 'Cancelled.')}
-                    >
-                      Cancel advance
-                    </button>
-                  </div>
-                )}
+                    />
+                  )}
+                  <span style={{ fontWeight: 600 }}>{a.name}</span>
+                  <span className="muted small">{a.staffNo}</span>
+                </label>
+                <span className="row" style={{ gap: 6 }}>
+                  <span style={{ fontWeight: 600 }}>{rm(a.amount)}</span>
+                  <Chip tone={STATUS[a.status][0]}>{STATUS[a.status][1]}</Chip>
+                </span>
               </div>
-            );
-          }}
-        />
+              <div className="muted small">
+                Pay on {dateLabel(a.payOn)} · {a.basisLabel} · set by {a.set.by} · approver{' '}
+                {a.approverTier === 'ogm' ? 'OGM' : 'Operations Director'}
+                {a.version > 1 ? ` · changed ${a.version - 1} time${a.version > 2 ? 's' : ''}` : ''}
+                {a.approvals.length ? ` · last approved by ${a.approvals[a.approvals.length - 1].by}` : ''}
+              </div>
+              {a.flags.map((f) => (
+                <div key={f} className="small" style={{ color: 'var(--warn, #b45309)' }}>
+                  {f}
+                </div>
+              ))}
+              {a.can.change && !e && (
+                <div className="row" style={{ gap: 6 }}>
+                  <button
+                    className="btn btn-ghost btn-sm"
+                    onClick={() => setEdit((x) => ({ ...x, [a.id]: { amount: String(a.amount), payOn: a.payOn, reason: '' } }))}
+                  >
+                    Change or cancel
+                  </button>
+                </div>
+              )}
+              {a.can.pay && <PayAdvance id={a.id} onPaid={onChanged} />}
+              {a.paid && (
+                <div className="muted small">
+                  Paid {dateLabel(a.paid.paidOn)}, bank reference {a.paid.bankRef}, recorded by {a.paid.by}
+                </div>
+              )}
+              {a.can.change && e && (
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <Named label="New amount">
+                    <select
+                      className="input"
+                      style={{ maxWidth: 110 }}
+                      aria-label="New amount"
+                      value={e.amount}
+                      onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, amount: ev.target.value } }))}
+                    >
+                      {data.amounts.map((x) => (
+                        <option key={x} value={x}>
+                          RM{x}
+                        </option>
+                      ))}
+                    </select>
+                  </Named>
+                  <Named label="Why it changes">
+                    <input
+                      className="input"
+                      style={{ maxWidth: 220 }}
+                      aria-label="Why it changes"
+                      value={e.reason}
+                      onChange={(ev) => setEdit((x) => ({ ...x, [a.id]: { ...e, reason: ev.target.value } }))}
+                    />
+                  </Named>
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || e.reason.trim().length < 3}
+                    onClick={() =>
+                      done(
+                        () => api.changeGuardAdvance(a.id, { action: 'change', amount: Number(e.amount), reason: e.reason }),
+                        a.status === 'approved' ? 'Changed. It needs one more approval.' : 'Changed.',
+                      )
+                    }
+                  >
+                    Save change
+                  </button>
+                  <button
+                    data-step="final"
+                    className="btn btn-ghost btn-sm"
+                    disabled={act.busy || e.reason.trim().length < 3}
+                    onClick={() => done(() => api.changeGuardAdvance(a.id, { action: 'cancel', reason: e.reason }), 'Cancelled.')}
+                  >
+                    Cancel advance
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {!data.advances.length && <div className="empty">No advances set for this month.</div>}
       </div>
     </section>
   );
@@ -2201,11 +1942,11 @@ function ConsentLetters() {
     <section className="panel">
       <div className="panel-head">
         <h3>Consent letters waiting for the COO</h3>
-        <Help className="muted small">
-          A guard paid into an immediate relative's or close friend's account needs a written consent letter stamped by a Commissioner for
-          Oaths (Pesuruhjaya Sumpah), approved by the COO. Until then the guard cannot be paid into that account.
-        </Help>
       </div>
+      <Help className="muted small">
+        A guard paid into an immediate relative's or close friend's account needs a written consent letter stamped by a Commissioner for
+        Oaths (Pesuruhjaya Sumpah), approved by the COO. Until then the guard cannot be paid into that account.
+      </Help>
       <div className="list">
         {data.map((c) => (
           <div key={c.personId} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
@@ -2259,11 +2000,323 @@ function ConsentLetters() {
   );
 }
 
+type Stat = Awaited<ReturnType<typeof api.statutoryBoard>>['inForce'];
+type StatOther = Stat['others'][number];
+const pct = (n: number | null | undefined) => (n == null ? '' : String(Math.round(n * 100000) / 1000));
+const fromPct = (v: string) => (v.trim() === '' ? NaN : Number(v) / 100);
+
 /**
- * Statutory rates (Fauzan, 6 Nov 2026): the CEO sets EPF, SOCSO, EIS, LINDUNG and HRD from a month. P98 moved the screen
- * to its own file, laid out like the salary calculator (StatutoryRates.tsx, statutory-model.ts, styles/statutory.css).
+ * Statutory rates (Fauzan, 6 Nov 2026): "Ceo can set ... how salary is set and how the base is set base by the new law
+ * that came. Even with socso or epf or add new way." The CEO sets EPF, SOCSO, EIS, LINDUNG and HRD from a month and can
+ * add a new contribution; HR, Finance and ACT see what is in force. The day divisor is on the Pay formulas screen.
  */
-export { StatutoryRatesView as StatutoryView } from './StatutoryRates';
+export function StatutoryView() {
+  const [tick, setTick] = useState(0);
+  const { data, error } = useLoad(() => api.statutoryBoard(), [tick]);
+  if (error) return <ErrorNotice error={error} />;
+  if (!data) return <Loading what="statutory rates" />;
+  return (
+    <div className="page">
+      <div className="page-head">
+        <h1>Statutory rates</h1>
+        <Help className="muted">
+          EPF, SOCSO, EIS, LINDUNG 24 Jam and HRD rates used by guard pay and staff payroll, and any new contribution the law brings. The
+          CEO changes them from a month with a reason and the law reference. The day divisor and other pay law settings are on the Pay
+          formulas screen.
+        </Help>
+      </div>
+      {!data.on && (
+        <div className="notice" data-tone="warn">
+          Not switched on in this database yet: pay uses the law as at November 2026 until the guard pay module is installed with approval.
+        </div>
+      )}
+      <StatPanel title={`In force for ${monthLabel(data.month)}`} s={data.inForce} />
+      {data.canSet && <StatForm start={data.inForce} month={data.month} onDone={() => setTick((n) => n + 1)} />}
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Changes</h3>
+        </div>
+        <div className="list">
+          {data.versions.map((v) => (
+            <div key={v.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+              <div style={{ fontWeight: 600 }}>
+                From {monthLabel(v.effectiveFrom)} {v.replacedBy && <Chip tone="neutral">Replaced</Chip>}
+              </div>
+              <div className="muted small">
+                {v.setBy} · {dateTimeLabel(v.setAt)} · {v.reason}
+              </div>
+              <div className="small">Law: {v.settings.lawRef}</div>
+            </div>
+          ))}
+          {!data.versions.length && <div className="empty">No change yet: the law as at November 2026 applies.</div>}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function StatPanel({ title, s }: { title: string; s: Stat }) {
+  const row = (label: string, value: string) => (
+    <div key={label} className="list-item">
+      <span>{label}</span>
+      <span className="small">{value}</span>
+    </div>
+  );
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>{title}</h3>
+      </div>
+      <div className="list">
+        {row(
+          'EPF',
+          `employee ${pct(s.epf.eeRate)}%, employer ${pct(s.epf.erRateLow)}% up to ${rm(s.epf.erLimit)} then ${pct(s.epf.erRateHigh)}%; from ${s.epf.olderAge}: ${pct(s.epf.olderEeRate)}% / ${pct(s.epf.olderErRate)}%; foreign ${pct(s.epf.foreignEeRate)}% / ${pct(s.epf.foreignErRate)}%; never on overtime`,
+        )}
+        {row(
+          'SOCSO',
+          `employee ${pct(s.socso.eeRate)}%, employer ${pct(s.socso.erRate)}% up to ${rm(s.socso.wageCap)}; from ${s.socso.olderAge}: employer ${pct(s.socso.olderErRate)}%`,
+        )}
+        {row(
+          'EIS',
+          `${pct(s.eis.eeRate)}% / ${pct(s.eis.erRate)}% up to ${rm(s.eis.wageCap)}, ages ${s.eis.minAge} to ${s.eis.maxAge - 1}${s.eis.malaysiansOnly ? ', Malaysians' : ''}`,
+        )}
+        {row(
+          'LINDUNG 24 Jam',
+          s.lindung.rate == null ? 'dated rates in the LINDUNG rule' : `${pct(s.lindung.rate)}% up to ${rm(s.lindung.wageCap)}`,
+        )}
+        {row('HRD levy', `${pct(s.hrd.rate)}% of basic and fixed allowances${s.hrd.malaysiansOnly ? ', Malaysians' : ''}`)}
+        {s.others.map((o) =>
+          row(
+            `${o.name} (${o.code})`,
+            `employee ${pct(o.eeRate)}%, employer ${pct(o.erRate)}%${o.wageCap ? ` up to ${rm(o.wageCap)}` : ''}${o.includeOt ? ', overtime counts' : ', not on overtime'}, ${o.appliesTo === 'all' ? 'everyone' : o.appliesTo === 'malaysian' ? 'Malaysians' : 'foreign workers'}${o.maxAge ? `, under ${o.maxAge}` : ''}; paid to ${o.payee}`,
+          ),
+        )}
+      </div>
+      <p className="muted small">Law: {s.lawRef}</p>
+    </section>
+  );
+}
+
+function StatForm({ start, month, onDone }: { start: Stat; month: string; onDone: () => void }) {
+  const act = useAction();
+  const [from, setFrom] = useState(month);
+  const [reason, setReason] = useState('');
+  const [lawRef, setLawRef] = useState('');
+  const [f, setF] = useState<Record<string, string>>(() => ({
+    epfEe: pct(start.epf.eeRate),
+    epfErLow: pct(start.epf.erRateLow),
+    epfErHigh: pct(start.epf.erRateHigh),
+    epfLimit: String(start.epf.erLimit),
+    epfForeignEe: pct(start.epf.foreignEeRate),
+    epfForeignEr: pct(start.epf.foreignErRate),
+    socsoEe: pct(start.socso.eeRate),
+    socsoEr: pct(start.socso.erRate),
+    socsoCap: String(start.socso.wageCap),
+    eisEe: pct(start.eis.eeRate),
+    eisEr: pct(start.eis.erRate),
+    eisCap: String(start.eis.wageCap),
+    lindung: pct(start.lindung.rate),
+    hrd: pct(start.hrd.rate),
+  }));
+  const [others, setOthers] = useState<StatOther[]>(start.others);
+  const field = (k: string, label: string, unit = '%') => (
+    <label key={k} className="small" style={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 150 }}>
+      {label}
+      <span className="row" style={{ gap: 4 }}>
+        <input
+          className="input"
+          inputMode="decimal"
+          aria-label={label}
+          value={f[k]}
+          onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))}
+        />
+        {unit}
+      </span>
+    </label>
+  );
+  const setOther = (i: number, patch: Partial<StatOther>) => setOthers((o) => o.map((x, k) => (k === i ? { ...x, ...patch } : x)));
+  const save = () =>
+    act.run(async () => {
+      const r = await api.setStatutory({
+        effectiveFrom: from,
+        reason,
+        settings: {
+          ...start,
+          epf: {
+            ...start.epf,
+            eeRate: fromPct(f.epfEe),
+            erRateLow: fromPct(f.epfErLow),
+            erRateHigh: fromPct(f.epfErHigh),
+            erLimit: Number(f.epfLimit),
+            foreignEeRate: fromPct(f.epfForeignEe),
+            foreignErRate: fromPct(f.epfForeignEr),
+          },
+          socso: { ...start.socso, eeRate: fromPct(f.socsoEe), erRate: fromPct(f.socsoEr), wageCap: Number(f.socsoCap) },
+          eis: { ...start.eis, eeRate: fromPct(f.eisEe), erRate: fromPct(f.eisEr), wageCap: Number(f.eisCap) },
+          lindung: { ...start.lindung, rate: f.lindung.trim() === '' ? null : fromPct(f.lindung) },
+          hrd: { ...start.hrd, rate: fromPct(f.hrd) },
+          others,
+          lawRef,
+        },
+      });
+      onDone();
+      return r;
+    }, 'Saved. Pay prepared for that month onwards uses the new settings; recalculate any draft month.');
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Change from a month (CEO)</h3>
+      </div>
+      <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <label className="small" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          From
+          <input className="input" type="month" aria-label="From month" value={from} onChange={(e) => setFrom(e.target.value)} />
+        </label>
+        {field('epfEe', 'EPF employee')}
+        {field('epfErLow', 'EPF employer (low)')}
+        {field('epfErHigh', 'EPF employer (high)')}
+        {field('epfLimit', 'EPF low up to', 'RM')}
+        {field('epfForeignEe', 'EPF foreign employee')}
+        {field('epfForeignEr', 'EPF foreign employer')}
+        {field('socsoEe', 'SOCSO employee')}
+        {field('socsoEr', 'SOCSO employer')}
+        {field('socsoCap', 'SOCSO wage cap', 'RM')}
+        {field('eisEe', 'EIS employee')}
+        {field('eisEr', 'EIS employer')}
+        {field('eisCap', 'EIS wage cap', 'RM')}
+        {field('lindung', 'LINDUNG (blank = rule)')}
+        {field('hrd', 'HRD levy')}
+      </div>
+      <h4 className="small" style={{ marginTop: 10 }}>
+        New contributions
+      </h4>
+      <div className="list">
+        {others.map((o, i) => (
+          <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <Named label="Code">
+              <input
+                className="input"
+                style={{ maxWidth: 110 }}
+                aria-label="Code"
+                value={o.code}
+                onChange={(e) => setOther(i, { code: e.target.value.toUpperCase() })}
+              />
+            </Named>
+            <Named label="Name">
+              <input
+                className="input"
+                style={{ maxWidth: 180 }}
+                aria-label="Name"
+                value={o.name}
+                onChange={(e) => setOther(i, { name: e.target.value })}
+              />
+            </Named>
+            <Named label="Employee %">
+              <input
+                className="input"
+                style={{ maxWidth: 90 }}
+                aria-label="Employee %"
+                placeholder="Emp. %"
+                value={pct(o.eeRate)}
+                onChange={(e) => setOther(i, { eeRate: fromPct(e.target.value) || 0 })}
+              />
+            </Named>
+            <Named label="Employer %">
+              <input
+                className="input"
+                style={{ maxWidth: 90 }}
+                aria-label="Employer %"
+                placeholder="Empr. %"
+                value={pct(o.erRate)}
+                onChange={(e) => setOther(i, { erRate: fromPct(e.target.value) || 0 })}
+              />
+            </Named>
+            <Named label="Wage cap">
+              <input
+                className="input"
+                style={{ maxWidth: 110 }}
+                aria-label="Wage cap"
+                placeholder="Cap RM"
+                value={o.wageCap ?? ''}
+                onChange={(e) => setOther(i, { wageCap: e.target.value ? Number(e.target.value) : null })}
+              />
+            </Named>
+            <Named label="Applies to">
+              <select
+                className="input"
+                style={{ maxWidth: 150 }}
+                aria-label="Applies to"
+                value={o.appliesTo}
+                onChange={(e) => setOther(i, { appliesTo: e.target.value as StatOther['appliesTo'] })}
+              >
+                <option value="all">Everyone</option>
+                <option value="malaysian">Malaysians</option>
+                <option value="foreign">Foreign workers</option>
+              </select>
+            </Named>
+            <label className="row small" style={{ gap: 4 }}>
+              <input type="checkbox" checked={o.includeOt} onChange={(e) => setOther(i, { includeOt: e.target.checked })} />
+              Overtime counts
+            </label>
+            <input
+              className="input"
+              style={{ maxWidth: 160 }}
+              aria-label="Paid to"
+              placeholder="Paid to"
+              value={o.payee}
+              onChange={(e) => setOther(i, { payee: e.target.value })}
+            />
+            <button className="btn btn-ghost btn-sm" onClick={() => setOthers((x) => x.filter((_, k) => k !== i))}>
+              Remove
+            </button>
+          </div>
+        ))}
+      </div>
+      <button
+        className="btn btn-sm"
+        style={{ marginTop: 6 }}
+        onClick={() =>
+          setOthers((x) => [
+            ...x,
+            { code: '', name: '', eeRate: 0, erRate: 0, wageCap: null, includeOt: false, appliesTo: 'all', maxAge: null, payee: '' },
+          ])
+        }
+      >
+        Add a contribution
+      </button>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+        <Named label="Law reference">
+          <input
+            className="input"
+            style={{ maxWidth: 320 }}
+            aria-label="Law reference"
+            placeholder="Law or gazette reference"
+            value={lawRef}
+            onChange={(e) => setLawRef(e.target.value)}
+          />
+        </Named>
+        <Named label="Reason">
+          <input
+            className="input"
+            style={{ maxWidth: 320 }}
+            aria-label="Reason"
+            placeholder="Why it changes"
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Named>
+        <button
+          className="btn btn-primary btn-sm"
+          disabled={act.busy || reason.trim().length < 5 || lawRef.trim().length < 5}
+          onClick={save}
+        >
+          Save from {monthLabel(from || month)}
+        </button>
+      </div>
+      <ErrorNotice error={act.error} />
+    </section>
+  );
+}
 
 const LOAN_STATUS: Record<string, [Tone, string]> = {
   pending_cos: ['warn', 'Waiting for the Chief of Staff'],
@@ -2298,9 +2351,6 @@ export function GuardLoansView() {
           on the 20th is on its own screen. Exceptional guard cash support is additional pay, never a repayable loan or a wage deduction;
           use the separate manually approved DOA handover for that support.
         </Help>
-        <div className="row" style={{ marginTop: 8 }}>
-          <SopHelp id="pay-advance-loan" />
-        </div>
       </div>
       {!data.primaPays && (
         <div className="notice" data-tone="info">
@@ -2315,7 +2365,7 @@ export function GuardLoansView() {
       )}
       <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
         <Named label="Company">
-          <Select
+          <select
             className="input"
             style={{ maxWidth: 260 }}
             aria-label="Company"
@@ -2327,7 +2377,7 @@ export function GuardLoansView() {
                 {c.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       </div>
       <Kpis>
@@ -2365,76 +2415,89 @@ function LoanForm({ data, onDone }: { data: GuardLoanBoard; onDone: () => void }
       <div className="panel-head">
         <h3>Record an advance or loan</h3>
       </div>
-      {/* P98: each box has its name above it and the boxes share the width (on a phone they no longer pile up unnamed). */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12, marginBottom: 10 }}>
-        <label className="field">
-          <span>Guard</span>
-          <Select className="input" aria-label="Guard" value={f.personId} onChange={set('personId')}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <Named label="Guard">
+          <select className="input" style={{ maxWidth: 240 }} aria-label="Guard" value={f.personId} onChange={set('personId')}>
             <option value="">Pick a guard…</option>
             {data.guards.map((g) => (
               <option key={g.id} value={g.id}>
                 {g.name}
               </option>
             ))}
-          </Select>
-        </label>
-        <label className="field">
-          <span>Kind</span>
-          <select className="input" aria-label="Kind" value={f.kind} onChange={set('kind')}>
+          </select>
+        </Named>
+        <Named label="Kind">
+          <select className="input" style={{ maxWidth: 120 }} aria-label="Kind" value={f.kind} onChange={set('kind')}>
             <option value="loan">Loan</option>
             <option value="advance">Advance</option>
           </select>
-        </label>
-        <label className="field">
-          <span>Limit (RM)</span>
-          <input className="input" aria-label="Limit" inputMode="decimal" placeholder="Limit RM" value={f.limit} onChange={set('limit')} />
-        </label>
-        <label className="field">
-          <span>Amount lent (RM)</span>
+        </Named>
+        <Named label="Limit">
           <input
             className="input"
+            style={{ maxWidth: 110 }}
+            aria-label="Limit"
+            inputMode="decimal"
+            placeholder="Limit RM"
+            value={f.limit}
+            onChange={set('limit')}
+          />
+        </Named>
+        <Named label="Amount lent">
+          <input
+            className="input"
+            style={{ maxWidth: 130 }}
             aria-label="Amount lent"
             inputMode="decimal"
             placeholder="Lent RM (= limit)"
             value={f.amount}
             onChange={set('amount')}
           />
-        </label>
-        <label className="field">
-          <span>Purpose</span>
-          <input className="input" aria-label="Purpose" placeholder="Purpose" value={f.purpose} onChange={set('purpose')} />
-        </label>
-        <label className="field">
-          <span>Months to repay</span>
+        </Named>
+        <Named label="Purpose">
+          <input className="input" style={{ maxWidth: 260 }} aria-label="Purpose" value={f.purpose} onChange={set('purpose')} />
+        </Named>
+        <Named label="Months to repay">
           <input
             className="input"
+            style={{ maxWidth: 110 }}
             aria-label="Months to repay"
             inputMode="numeric"
             placeholder="Months"
             value={f.months}
             onChange={set('months')}
           />
-        </label>
-        <label className="field">
-          <span>First repayment month</span>
-          <input className="input" type="month" aria-label="First repayment month" value={f.firstPeriod} onChange={set('firstPeriod')} />
-        </label>
-        <label className="field">
-          <span>Signed agreement reference</span>
+        </Named>
+        <Named label="First repayment month">
           <input
             className="input"
+            type="month"
+            style={{ maxWidth: 170 }}
+            aria-label="First repayment month"
+            value={f.firstPeriod}
+            onChange={set('firstPeriod')}
+          />
+        </Named>
+        <Named label="Signed agreement reference">
+          <input
+            className="input"
+            style={{ maxWidth: 200 }}
             aria-label="Signed agreement reference"
             placeholder="Signed agreement ref."
             value={f.docRef}
             onChange={set('docRef')}
           />
-        </label>
-        <label className="field">
-          <span>Date the worker signed</span>
-          <input className="input" type="date" aria-label="Date the worker signed" value={f.signedOn} onChange={set('signedOn')} />
-        </label>
-      </div>
-      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        </Named>
+        <Named label="Date the worker signed">
+          <input
+            className="input"
+            type="date"
+            style={{ maxWidth: 170 }}
+            aria-label="Date the worker signed"
+            value={f.signedOn}
+            onChange={set('signedOn')}
+          />
+        </Named>
         <button
           className="btn btn-primary btn-sm"
           disabled={act.busy || !ready}
@@ -2489,178 +2552,122 @@ function LoanList({ data, onChanged }: { data: GuardLoanBoard; onChanged: () => 
       </div>
       <ErrorNotice error={act.error} />
       {!data.loans.length && <p className="muted small">No advance or loan recorded for this company.</p>}
-      {/* P107: a data table (search, status and kind filters, sort, pages; cards on a phone). Each record's details and its
-          approve, pay-out and cancel steps sit under its row with the same checks as before. */}
-      {data.loans.length > 0 && (
-        <div className="panel-body">
-          <DataTable
-            label="Records"
-            stateKey="loans.list"
-            rows={data.loans}
-            rowKey={(l) => l.id}
-            searchText={(l) => `${l.staffNo} ${l.signature.docRef} ${l.requested.by}`}
-            columns={[
-              {
-                id: 'name',
-                label: 'Name',
-                value: (l) => l.name,
-                render: (l) => (
-                  <>
-                    <span style={{ fontWeight: 600 }}>{l.name}</span> <span className="muted small">{l.staffNo}</span>
-                  </>
-                ),
-                phone: 'title',
-              },
-              { id: 'kind', label: 'Kind', value: (l) => (l.kind === 'loan' ? 'Loan' : 'Advance'), translate: true },
-              { id: 'purpose', label: 'Purpose', value: (l) => l.purpose, hideBelow: 1200, phone: 'sub' },
-              {
-                id: 'amount',
-                label: 'Amount',
-                value: (l) => l.amount,
-                sort: 'money',
-                render: (l) => <span style={{ fontWeight: 600 }}>{rm(l.amount)}</span>,
-              },
-              {
-                id: 'owed',
-                label: 'Owed',
-                value: (l) => (l.status === 'paid_out' || l.status === 'settled' ? l.balance : null),
-                sort: 'money',
-                render: (l) => (l.status === 'paid_out' || l.status === 'settled' ? rm(l.balance) : '\u2013'),
-                hideBelow: 1100,
-              },
-              {
-                id: 'status',
-                label: 'Status',
-                value: (l) => LOAN_STATUS[l.status][1],
-                translate: true,
-                render: (l) => <Chip tone={LOAN_STATUS[l.status][0]}>{LOAN_STATUS[l.status][1]}</Chip>,
-              },
-            ]}
-            filters={[
-              { id: 'status', label: 'Status', value: (l) => l.status, optionLabel: (v) => LOAN_STATUS[v]?.[1] ?? v },
-              {
-                id: 'kind',
-                label: 'Kind',
-                value: (l) => l.kind,
-                options: [
-                  { value: 'loan', label: 'Loan' },
-                  { value: 'advance', label: 'Advance' },
-                ],
-              },
-            ]}
-            rowDetail={(l) => {
-              const n = note[l.id] ?? '';
-              return (
-                <div style={{ display: 'grid', gap: 4, minWidth: 0 }}>
-                  <div className="muted small">
-                    {l.kind === 'loan' ? 'Loan' : 'Advance'} · {l.purpose} · limit {rm(l.limit)} · {l.months} month
-                    {l.months === 1 ? '' : 's'} at {rm(l.instalment)} from {monthLabel(l.firstPeriod)} · signed agreement{' '}
-                    {l.signature.docRef} ({dateLabel(l.signature.signedOn)}) · recorded by {l.requested.by}
-                  </div>
-                  <div className="small">
-                    {l.cos ? `Chief of Staff approved (${l.cos.by}): ${l.cos.note}` : ''}
-                    {l.ceo ? ` · CEO approved: ${l.ceo.note}` : ''}
-                    {l.rejected
-                      ? `${l.status === 'cancelled' ? 'Cancelled' : `Rejected by the ${l.rejected.tier === 'cos' ? 'Chief of Staff' : 'CEO'}`}: ${l.rejected.note}`
-                      : ''}
-                    {l.paidOut ? ` · paid out ${dateLabel(l.paidOut.paidOn)} (${l.paidOut.bankRef})` : ''}
-                    {l.status === 'paid_out' || l.status === 'settled'
-                      ? ` · repaid ${rm(l.amount - l.balance)}, owed ${rm(l.balance)}`
-                      : ''}
-                  </div>
-                  {l.flags.map((f) => (
-                    <div key={f} className="small" style={{ color: 'var(--warn, #b45309)' }}>
-                      {f}
-                    </div>
-                  ))}
-                  {data.role === 'finance' && l.financeNotices.length > 0 && (
-                    <div className="muted small">
-                      Finance notices: {l.financeNotices.map((x) => `${dateTimeLabel(x.at)} ${x.text}`).join(' · ')}
-                    </div>
-                  )}
-                  {(l.can.cos || l.can.ceo) && (
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                      <Named label="Reason or comment">
-                        <input
-                          className="input"
-                          style={{ maxWidth: 260 }}
-                          aria-label="Reason or comment"
-                          placeholder="Reason or comment"
-                          value={n}
-                          onChange={(e) => setNote((x) => ({ ...x, [l.id]: e.target.value }))}
-                        />
-                      </Named>
-                      <button
-                        className="btn btn-primary btn-sm btn-decide-yes"
-                        disabled={act.busy || n.trim().length < 3}
-                        onClick={() =>
-                          done(
-                            l.id,
-                            () => api.guardLoanStep(l.id, 'decide', { decision: 'approve', note: n }),
-                            'Approved. Finance has been told.',
-                          )
-                        }
-                      >
-                        Approve
-                      </button>
-                      <button
-                        className="btn btn-sm btn-decide-no"
-                        disabled={act.busy || n.trim().length < 3}
-                        onClick={() => done(l.id, () => api.guardLoanStep(l.id, 'decide', { decision: 'reject', note: n }), 'Rejected.')}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  )}
-                  {l.can.payOut && (
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                      <Named label="Bank reference">
-                        <input
-                          className="input"
-                          style={{ maxWidth: 220 }}
-                          aria-label="Bank reference"
-                          placeholder="Bank reference"
-                          value={bankRef[l.id] ?? ''}
-                          onChange={(e) => setBankRef((x) => ({ ...x, [l.id]: e.target.value }))}
-                        />
-                      </Named>
-                      <button
-                        className="btn btn-primary btn-sm"
-                        disabled={act.busy || !(bankRef[l.id] ?? '').trim()}
-                        onClick={() => done(l.id, () => api.guardLoanStep(l.id, 'payout', { bankRef: bankRef[l.id] }), 'Paid out.')}
-                      >
-                        Paid out
-                      </button>
-                    </div>
-                  )}
-                  {l.can.cancel && (
-                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                      <Named label="Why cancel">
-                        <input
-                          className="input"
-                          style={{ maxWidth: 260 }}
-                          aria-label="Why cancel"
-                          placeholder="Why cancel"
-                          value={n}
-                          onChange={(e) => setNote((x) => ({ ...x, [l.id]: e.target.value }))}
-                        />
-                      </Named>
-                      <button
-                        data-step="final"
-                        className="btn btn-ghost btn-sm"
-                        disabled={act.busy || n.trim().length < 3}
-                        onClick={() => done(l.id, () => api.guardLoanStep(l.id, 'cancel', { note: n }), 'Cancelled.')}
-                      >
-                        Cancel record
-                      </button>
-                    </div>
-                  )}
+      <div className="list">
+        {data.loans.map((l) => {
+          const n = note[l.id] ?? '';
+          return (
+            <div key={l.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <span>
+                  <span style={{ fontWeight: 600 }}>{l.name}</span> <span className="muted small">{l.staffNo}</span>
+                </span>
+                <span className="row" style={{ gap: 6 }}>
+                  <span style={{ fontWeight: 600 }}>{rm(l.amount)}</span>
+                  <Chip tone={LOAN_STATUS[l.status][0]}>{LOAN_STATUS[l.status][1]}</Chip>
+                </span>
+              </div>
+              <div className="muted small">
+                {l.kind === 'loan' ? 'Loan' : 'Advance'} · {l.purpose} · limit {rm(l.limit)} · {l.months} month{l.months === 1 ? '' : 's'}{' '}
+                at {rm(l.instalment)} from {monthLabel(l.firstPeriod)} · signed agreement {l.signature.docRef} (
+                {dateLabel(l.signature.signedOn)}) · recorded by {l.requested.by}
+              </div>
+              <div className="small">
+                {l.cos ? `Chief of Staff approved (${l.cos.by}): ${l.cos.note}` : ''}
+                {l.ceo ? ` · CEO approved: ${l.ceo.note}` : ''}
+                {l.rejected
+                  ? `${l.status === 'cancelled' ? 'Cancelled' : `Rejected by the ${l.rejected.tier === 'cos' ? 'Chief of Staff' : 'CEO'}`}: ${l.rejected.note}`
+                  : ''}
+                {l.paidOut ? ` · paid out ${dateLabel(l.paidOut.paidOn)} (${l.paidOut.bankRef})` : ''}
+                {l.status === 'paid_out' || l.status === 'settled' ? ` · repaid ${rm(l.amount - l.balance)}, owed ${rm(l.balance)}` : ''}
+              </div>
+              {l.flags.map((f) => (
+                <div key={f} className="small" style={{ color: 'var(--warn, #b45309)' }}>
+                  {f}
                 </div>
-              );
-            }}
-          />
-        </div>
-      )}
+              ))}
+              {data.role === 'finance' && l.financeNotices.length > 0 && (
+                <div className="muted small">
+                  Finance notices: {l.financeNotices.map((x) => `${dateTimeLabel(x.at)} ${x.text}`).join(' · ')}
+                </div>
+              )}
+              {(l.can.cos || l.can.ceo) && (
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <Named label="Reason or comment">
+                    <input
+                      className="input"
+                      style={{ maxWidth: 260 }}
+                      aria-label="Reason or comment"
+                      value={n}
+                      onChange={(e) => setNote((x) => ({ ...x, [l.id]: e.target.value }))}
+                    />
+                  </Named>
+                  <button
+                    className="btn btn-primary btn-sm btn-decide-yes"
+                    disabled={act.busy || n.trim().length < 3}
+                    onClick={() =>
+                      done(
+                        l.id,
+                        () => api.guardLoanStep(l.id, 'decide', { decision: 'approve', note: n }),
+                        'Approved. Finance has been told.',
+                      )
+                    }
+                  >
+                    Approve
+                  </button>
+                  <button
+                    className="btn btn-sm btn-decide-no"
+                    disabled={act.busy || n.trim().length < 3}
+                    onClick={() => done(l.id, () => api.guardLoanStep(l.id, 'decide', { decision: 'reject', note: n }), 'Rejected.')}
+                  >
+                    Reject
+                  </button>
+                </div>
+              )}
+              {l.can.payOut && (
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <Named label="Bank reference">
+                    <input
+                      className="input"
+                      style={{ maxWidth: 220 }}
+                      aria-label="Bank reference"
+                      value={bankRef[l.id] ?? ''}
+                      onChange={(e) => setBankRef((x) => ({ ...x, [l.id]: e.target.value }))}
+                    />
+                  </Named>
+                  <button
+                    className="btn btn-primary btn-sm"
+                    disabled={act.busy || !(bankRef[l.id] ?? '').trim()}
+                    onClick={() => done(l.id, () => api.guardLoanStep(l.id, 'payout', { bankRef: bankRef[l.id] }), 'Paid out.')}
+                  >
+                    Paid out
+                  </button>
+                </div>
+              )}
+              {l.can.cancel && (
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                  <Named label="Why cancel">
+                    <input
+                      className="input"
+                      style={{ maxWidth: 260 }}
+                      aria-label="Why cancel"
+                      value={n}
+                      onChange={(e) => setNote((x) => ({ ...x, [l.id]: e.target.value }))}
+                    />
+                  </Named>
+                  <button
+                    data-step="final"
+                    className="btn btn-ghost btn-sm"
+                    disabled={act.busy || n.trim().length < 3}
+                    onClick={() => done(l.id, () => api.guardLoanStep(l.id, 'cancel', { note: n }), 'Cancelled.')}
+                  >
+                    Cancel record
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
     </section>
   );
 }

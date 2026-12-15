@@ -10,7 +10,6 @@ import { Client } from 'pg';
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
 import { payFormulasModuleSql } from '../src/schema';
-import { OPTIONAL_MODULE_SPECS } from '../src/release-artifact';
 
 const URL = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 process.env.DATABASE_URL = URL;

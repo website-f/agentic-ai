@@ -1,6 +1,7 @@
 import type { User } from './types';
-import { isGroupLeader, isOwnerAdmin } from './access';
-import { isCompanySecretary, isCorpAdminOwner } from './central-admin';
+import { isGroupLeader } from './access';
+import { isCompanySecretary } from './central-admin';
+import { isCorpAdminOwner } from './central-admin';
 
 /**
  * In-app guide cards for the Central Admin tasks (Arisha main review, 2 Nov 2026, section A). Deterministic and
@@ -23,9 +24,7 @@ export type GuideRoleKey =
   | 'task_owner'
   | 'director'
   | 'finance_director'
-  | 'delegation_lead'
-  /** P78: the owner, signed in as the CEO record, does the maker steps of every module. */
-  | 'owner_admin';
+  | 'delegation_lead';
 type T = { ms: string; en: string };
 export interface GuideField {
   name: T;
@@ -68,7 +67,7 @@ const DATE = [
 export const CENTRAL_ADMIN_GUIDE: GuideCard[] = [
   {
     id: 'company-file-draft',
-    roles: ['company_manager', 'corp_owner', 'owner_admin'],
+    roles: ['company_manager', 'corp_owner'],
     view: 'corporate',
     tab: 'files',
     title: t('Fail syarikat: sediakan draf', 'Company file: prepare the draft'),
@@ -222,7 +221,7 @@ export const CENTRAL_ADMIN_GUIDE: GuideCard[] = [
   },
   {
     id: 'renewal',
-    roles: ['admin_exec', 'company_manager', 'corp_owner', 'owner_admin'],
+    roles: ['admin_exec', 'company_manager', 'corp_owner'],
     view: 'renewals',
     title: t('Pembaharuan lesen dan pendaftaran', 'Licence and registration renewal'),
     purpose: t(
@@ -586,7 +585,7 @@ export const CENTRAL_ADMIN_GUIDE: GuideCard[] = [
   },
   {
     id: 'panel-firm',
-    roles: ['corp_owner', 'legal', 'owner_admin'],
+    roles: ['corp_owner', 'legal'],
     view: 'corporate',
     tab: 'panel',
     title: t('Firma panel', 'Panel firms'),
@@ -895,7 +894,7 @@ export const CENTRAL_ADMIN_GUIDE: GuideCard[] = [
   },
   {
     id: 'adviser-money',
-    roles: ['corp_owner', 'legal', 'finance_director', 'owner_admin'],
+    roles: ['corp_owner', 'legal', 'finance_director'],
     view: 'corporate',
     tab: 'panel',
     title: t('Bajet dan invois penasihat', 'Adviser budgets and invoices'),
@@ -1021,7 +1020,6 @@ export function centralAdminGuideRoles(user: User): GuideRoleKey[] {
   if (user.leadership === 'finance_director') r.add('finance_director');
   // The service's delegationLead: the CEO or the Chief of Staff.
   if (user.opsTier === 'ceo' || user.leadership === 'cos') r.add('delegation_lead');
-  if (isOwnerAdmin(user)) r.add('owner_admin');
   if (isCompanySecretary(user)) r.delete('task_owner');
   return [...r];
 }

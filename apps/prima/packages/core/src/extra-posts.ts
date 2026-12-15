@@ -20,7 +20,7 @@ export interface ExtraPost {
   id: Id;
   userId: Id;
   sameAsId: Id;
-  status: 'waiting' | 'linked' | 'refused';
+  status: 'waiting' | 'linked' | 'refused' | 'unlinked';
   reason: string;
   by: string;
   byId: Id;
@@ -28,6 +28,10 @@ export interface ExtraPost {
   decidedBy?: string | null;
   decidedAt?: IsoDateTime | null;
   comment?: string | null;
+  /** Taken off again (Fauzan, 15 Dec 2026, "Yes proceed" to an Unlink for a wrong link): who, when and why. */
+  unlinkedBy?: string | null;
+  unlinkedAt?: IsoDateTime | null;
+  unlinkReason?: string | null;
   /** The Microsoft account, kept for sign-in; never sent to a screen. */
   oid?: string;
 }
@@ -76,7 +80,17 @@ export class ExtraPostsService {
     if (!r.view) throw new AccessDenied('view', '(Accounts and Access: IT, HR, the HR Director and the CEO only)');
     const installed = await this.installed();
     if (!installed)
-      return { installed, ceoApproves: false, canAsk: false, canDecide: false, canSwitch: false, rows: [], accounts: [], people: [] };
+      return {
+        installed,
+        ceoApproves: false,
+        canAsk: false,
+        canUnlink: false,
+        canDecide: false,
+        canSwitch: false,
+        rows: [],
+        accounts: [],
+        people: [],
+      };
     const [rows, users] = await Promise.all([this.store.list('extraPosts', {}), this.store.list('users', {})]);
     const name = (id: Id) => users.find((u) => u.id === id)?.name ?? id;
     const live = users.filter((u) => openStaff(u, today));
@@ -84,6 +98,7 @@ export class ExtraPostsService {
       installed,
       ceoApproves: await this.rule(this.store),
       canAsk: r.prepare || r.approve,
+      canUnlink: r.prepare || r.approve,
       canDecide: r.ceo,
       canSwitch: r.ceo,
       rows: rows
@@ -213,9 +228,44 @@ export class ExtraPostsService {
     });
   }
 
-  /** One door for the screen: ask, decide or rule. */
+  /**
+   * IT, HR, the HR Director or the CEO takes a wrong link off again, with a reason (Fauzan, 15 Dec 2026: "Yes proceed"
+   * to an Unlink button). The extra account loses the person's Microsoft sign-in and keeps its own records; the link
+   * row is kept as unlinked. Nobody unlinks a link on their own accounts.
+   */
+  async unlink(user: User, input: Record<string, unknown>) {
+    const reason = reasonOf(input.reason);
+    if (!(await this.installed())) throw new BadRequest('Extra posts are not switched on yet. Ask IT (module extra-posts-v1).');
+    const id = String(input.id ?? '').slice(0, 160);
+    const at = this.clock();
+    return this.store.transaction(async (tx) => {
+      if (tx.extraPost) {
+        const row = await tx.extraPost('unlink', { id, reason });
+        await this.audit(user, at, id, `Unlinked the extra post. Reason: ${reason}`, tx);
+        return row;
+      }
+      const me = await tx.get('users', user.id);
+      const r = accountRoles(me, dateOf(at));
+      if (!me || !(r.prepare || r.approve)) throw new AccessDenied('view', '(IT, HR, the HR Director or the CEO unlinks an extra post)');
+      const row = await tx.get('extraPosts', id);
+      if (!row || row.status !== 'linked') throw new BadRequest('That link is not linked now.');
+      if (row.userId === me.id || row.sameAsId === me.id)
+        throw new AccessDenied('view', '(nobody unlinks their own extra post; someone else in IT or HR does)');
+      const target = await tx.get('users', row.userId);
+      if (target?.entraOid && row.oid && target.entraOid.toLowerCase() === row.oid.toLowerCase())
+        await tx.update('users', row.userId, { entraOid: undefined } as Partial<User>);
+      const patch = { status: 'unlinked' as const, unlinkedBy: me.name, unlinkedAt: at, unlinkReason: reason };
+      await tx.update('extraPosts', id, patch);
+      await this.audit(me, at, id, `Unlinked ${target?.name ?? row.userId} from the same person's sign-in. Reason: ${reason}`, tx);
+      const { oid: _o, ...out } = { ...row, ...patch };
+      return out;
+    });
+  }
+
+  /** One door for the screen: ask, decide, rule or unlink. */
   act(user: User, action: string, input: Record<string, unknown>) {
     if (action === 'ask') return this.ask(user, input);
+    if (action === 'unlink') return this.unlink(user, input);
     if (action === 'decide') return this.decide(user, input);
     if (action === 'rule') return this.setRule(user, input);
     throw new BadRequest('Unknown action');

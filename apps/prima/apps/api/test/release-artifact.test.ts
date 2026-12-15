@@ -5,10 +5,9 @@ import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
 import { releaseArtifact, releaseRoot, MODULE_SPECS, OPTIONAL_MODULE_SPECS, selectedModuleSql } from '../src/release-artifact';
 import { moduleBody } from '../src/module-install';
-// Agentic Office: upstream's 32 plus the office's QR item register part two (item_register_v2).
-it('complete artifact pins base and all 33 modules (A3 + H2 speak-up wall + the office item register part two)', () => {
+it('complete artifact pins base and all 32 modules (A3 + H2 speak-up wall: every database part on the release list)', () => {
   const a = releaseArtifact();
-  assert.equal(a.manifest.modules.length, 33);
+  assert.equal(a.manifest.modules.length, 32);
   assert.equal(OPTIONAL_MODULE_SPECS.length, 0);
   const seen = new Set<string>();
   for (const m of a.manifest.modules) {

@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
@@ -44,22 +43,22 @@ export function PublicHolidaysPanel({ companyId, onCompany }: { companyId: strin
       )}
       <div className="row" style={{ gap: 8, flexWrap: 'wrap', margin: '8px 0 12px' }}>
         <Named label="Company">
-          <Select className="input" aria-label="Company" value={data.companyId} onChange={(e) => onCompany(e.target.value)}>
+          <select className="input" aria-label="Company" value={data.companyId} onChange={(e) => onCompany(e.target.value)}>
             {data.companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Year">
-          <Select className="input" aria-label="Year" value={data.year} onChange={(e) => setYear(Number(e.target.value))}>
+          <select className="input" aria-label="Year" value={data.year} onChange={(e) => setYear(Number(e.target.value))}>
             {data.years.map((y) => (
               <option key={y} value={y}>
                 {y}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Chip tone={data.missing.length ? (data.due.late ? 'crit' : 'warn') : 'ok'}>
           {data.missing.length

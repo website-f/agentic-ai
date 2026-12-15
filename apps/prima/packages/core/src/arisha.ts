@@ -1,10 +1,4 @@
-import {
-  arishaMayConsult,
-  arishaMayReadContext,
-  arishaMayPrepareFinance,
-  arishaRecordKindsFor,
-  type ArishaPilotUser,
-} from './arisha-policy';
+import { arishaLeader, arishaMayReadContext, arishaMayPrepareFinance, arishaRecordKindsFor, type ArishaPilotUser } from './arisha-policy';
 import type { ArishaContextSummary } from './arisha-context';
 import { RECORD_KINDS, checkRecordValues, type RecordKind, type RecordValues } from './records';
 
@@ -96,17 +90,14 @@ export const ARISHA_TOOLS: ArishaToolSpec[] = [
   },
 ];
 
-/**
- * Advertised tools are scoped too; every execution still rechecks authorization in the service.
- * P80: everyone who may consult Arisha gets the read-only guide (task_guide: their own cards); summaries, record and
- * finance preparation stay with the leaders arisha-policy names.
- */
+/** Advertised tools are scoped too; every execution still rechecks authorization in the service. */
 export function arishaToolsFor(user: ArishaPilotUser): ArishaToolSpec[] {
-  if (!arishaMayConsult(user)) return [];
+  const role = arishaLeader(user);
+  if (!role) return [];
   const contexts = ['operations', 'compliance', 'finance-papers'].filter((context) => arishaMayReadContext(user, context));
   return ARISHA_TOOLS.filter(
     (tool) =>
-      (tool.name === 'executive_summary' && contexts.length > 0) ||
+      tool.name === 'executive_summary' ||
       tool.name === 'task_guide' ||
       ((tool.name === 'record_form' || tool.name === 'prepare_record') && arishaRecordKindsFor(user).length > 0) ||
       ((tool.name === 'finance_papers' || tool.name === 'prepare_finance_paper') && arishaMayPrepareFinance(user)),

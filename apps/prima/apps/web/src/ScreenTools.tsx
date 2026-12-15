@@ -1,5 +1,7 @@
 import { Help } from './help';
-import { Suspense, lazy, useEffect, useState, type RefObject } from 'react';
+import { JaUploadsPanel } from './views/JaUploads';
+import { ClockFilesUpload } from './views/ClockFiles';
+import { useEffect, useState, type RefObject } from 'react';
 import {
   EXPORT_RULE,
   EXPORT_SENSITIVITY_LABELS,
@@ -17,22 +19,13 @@ import { useApp } from './App';
 import { useLang } from './i18n';
 import { Drawer, ErrorNotice, Loading, useAction, useLoad, useToast } from './ui';
 import { GuideCardView } from './views/GuideCard';
+import { ArchiveUpload } from './views/Archive';
 import { RecordButton, useRecordKinds } from './views/RecordForm';
-import { arrivalTool, selfServiceNow } from './empty-start';
-
-// Upload reads files and runs the import (views/ScreenUpload.tsx); it loads only when someone presses Upload.
-const ScreenUpload = lazy(() => import('./views/ScreenUpload'));
-// P176: the workflows that pass through a screen (the 199 of the workflow catalogue), loaded when "How to use" opens.
-const ScreenWorkflows = lazy(() => import('./sop/WorkflowGuide').then((m) => ({ default: m.ScreenWorkflows })));
-// P195: who adds the records on a screen, when "+ Add a record" has nothing for this person.
-const WhoAdds = lazy(() => import('./sop/WhoAdds'));
 
 /**
  * Upload, Key in and Download on every screen and tab (Fauzan, 23 Nov 2026: "After we check upload button for all tab
  * or all deparment. Dont have upload, key in , download"). One toolbar above every screen; it adds no authority:
- * - Upload works like Import (Fitri, 24 Nov 2026): a list is read on the device, matched to this screen's records, its
- *   columns and rows checked, sorted and saved through the screen's own import (views/ScreenUpload.tsx). Any other file
- *   is kept in "Old files and data" where the file manager is installed; where it is not, the person is told plainly.
+ * - Upload files into "Old files and data" for the person's own unit (the archive's walls decide who sees them).
  * - Key in opens the plain record forms this screen holds (keepers only; the server checks again) and points to the
  *   open tab's own forms.
  * - Download gives the open tab as the person sees it, as Excel, CSV or PDF, logged first; sensitive data needs a reason.
@@ -41,12 +34,32 @@ const WhoAdds = lazy(() => import('./sop/WhoAdds'));
 type Tool = 'guide' | 'upload' | 'keyin' | 'remove' | 'download';
 
 const L = {
-  guide: { ms: 'Cara guna', en: 'How to use' },
+  guide: { ms: '? Cara guna', en: '? How to use' },
   remove: { ms: 'Padam', en: 'Remove' },
-  // P176 (Fitri: "i cant see the button to add existing data"): the words say what they are for.
-  upload: { ms: 'Muat naik data sedia ada', en: 'Upload existing data' },
-  keyin: { ms: '+ Tambah rekod', en: '+ Add a record' },
+  upload: { ms: 'Muat naik', en: 'Upload' },
+  keyin: { ms: 'Isi data', en: 'Key in' },
   download: { ms: 'Muat turun', en: 'Download' },
+};
+
+/** The ⋯ menu: each tool with one line on what it does. */
+const M: Record<Tool, { name: { ms: string; en: string }; line: { ms: string; en: string } }> = {
+  upload: {
+    name: { ms: 'Muat naik fail', en: 'Upload files' },
+    line: { ms: 'Excel, CSV, PDF atau gambar', en: 'Excel, CSV, PDF or photos' },
+  },
+  keyin: { name: { ms: 'Isi data', en: 'Key in' }, line: { ms: 'Borang untuk skrin ini', en: 'Forms for this screen' } },
+  download: {
+    name: { ms: 'Muat turun', en: 'Download' },
+    line: { ms: 'Excel, CSV atau PDF bagi tab yang dibuka', en: 'Excel, CSV or PDF of the open tab' },
+  },
+  guide: {
+    name: { ms: 'Cara guna skrin ini', en: 'How to use this screen' },
+    line: { ms: 'Langkah ringkas dan tugas anda', en: 'Short steps and your tasks' },
+  },
+  remove: {
+    name: { ms: 'Buang rekod tersilap…', en: 'Take out a record keyed in by mistake…' },
+    line: { ms: 'Rekod 7 hari lepas sahaja, boleh dipulihkan', en: 'Last 7 days only, can be put back' },
+  },
 };
 
 /** Buttons on a tab that key in a record: Add, New, Record, Request and the like. */
@@ -150,72 +163,73 @@ export function ScreenTools({ screen, label, contentRef }: { screen: string; lab
   const { lang } = useLang();
   const tr = (x: { ms: string; en: string }) => (lang === 'en' ? x.en : lang === 'ms' ? x.ms : `${x.ms} / ${x.en}`);
   const [open, setOpen] = useState<{ tool: Tool; tab: string } | null>(null);
-  // P177b: an empty record list's "Upload existing data" and "+ Add a record" (empty-start.tsx) open these same tools.
+  const [menu, setMenu] = useState(false);
   useEffect(() => {
-    const on = (e: Event) => {
-      const tool = (e as CustomEvent<Tool>).detail;
-      if (tool === 'guide' || tool === 'upload' || tool === 'keyin') setOpen({ tool, tab: openTabName(contentRef.current) });
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMenu(false);
     };
-    window.addEventListener('prima:screen-tool', on);
-    // Asked for on the way here (Home's "Bring in your existing lists"): open it once the screen has drawn.
-    const asked = arrivalTool();
-    const t = asked
-      ? window.setTimeout(() => {
-          arrivalTool(true);
-          setOpen({ tool: asked, tab: openTabName(contentRef.current) });
-        }, 400)
-      : 0;
-    return () => {
-      window.removeEventListener('prima:screen-tool', on);
-      window.clearTimeout(t);
-    };
-  }, [contentRef]);
-  // P177b (coordinator, 7 Dec 2026: a staff member signing their own ethics declaration saw "Upload existing data / + Add
-  // a record / Remove"): on a person's own screen, someone who keeps none of its records sees only "How to use" and
-  // "Download". The screen says so itself when it shows only the person's own part (SelfServiceScreen, empty-start.tsx).
-  const [selfSignal, setSelfSignal] = useState(selfServiceNow);
-  useEffect(() => {
-    const on = (e: Event) => setSelfSignal(!!(e as CustomEvent<boolean>).detail);
-    window.addEventListener('prima:self-service', on);
-    setSelfSignal(selfServiceNow());
-    return () => window.removeEventListener('prima:self-service', on);
-  }, [screen]);
-  const keptKinds = useRecordKinds();
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [menu]);
   const tools = SCREEN_TOOLS[screen];
-  const selfOnly = !!tools && (!!tools.self || selfSignal) && !(tools.records ?? []).some((k) => keptKinds.has(k));
   // Guards and site devices keep their short phone screens; integrations have no screens.
   if (!tools || tools.none || me.user.integration || me.user.role === 'guard' || me.user.role === 'site_device') return null;
   const show = (tool: Tool) => setOpen({ tool, tab: openTabName(contentRef.current) });
-  // Upstream's button research change 1 (5 Dec 2026) put these tools behind one ? and a ••• menu. The office keeps them
-  // as visible buttons (P176, Fitri: "i cant see the button to add existing data"; the screen guides point at them).
+  const pick = (tool: Tool) => {
+    setMenu(false);
+    show(tool);
+  };
+  // Button research change 1 (Fauzan, 5 Dec 2026): the five tools sit behind one ⋯ beside the screen, with ? on its own,
+  // so the screen opens on its work. Each item says what it does; Remove is red and last.
   return (
     <div className="screen-tools" data-screen-tools="" role="toolbar" aria-label={tr({ ms: 'Alat skrin', en: 'Screen tools' })}>
-      {(selfOnly ? (['guide', 'download'] as const) : (['guide', 'upload', 'keyin', 'remove', 'download'] as const)).map((t) => (
-        <button key={t} className="btn btn-sm" data-tool={t} onClick={() => show(t)}>
-          {/* P177b: the same round ? as every explanation, so "How to use" lines up with the head's own buttons. */}
-          {t === 'guide' && (
-            <span className="help-q-mark tool-q" aria-hidden="true">
-              ?
-            </span>
-          )}
-          {tr(L[t])}
-        </button>
-      ))}
-      {open?.tool === 'upload' && (
-        <Suspense fallback={null}>
-          <ScreenUpload
-            screen={screen}
-            title={`${tr(L.upload)}: ${label}${open.tab ? ` · ${open.tab}` : ''}`}
-            contentRef={contentRef}
-            onKeyIn={() => setOpen({ tool: 'keyin', tab: open.tab })}
-            onClose={() => setOpen(null)}
-          />
-        </Suspense>
+      <button
+        type="button"
+        className="tool-round"
+        data-tool="guide"
+        aria-label={tr(L.guide)}
+        title={tr(L.guide)}
+        onClick={() => show('guide')}
+      >
+        ?
+      </button>
+      <button
+        type="button"
+        className="tool-round tool-more"
+        data-tool-menu=""
+        aria-haspopup="menu"
+        aria-expanded={menu}
+        aria-label={tr({ ms: 'Lagi: muat naik, isi data, muat turun, buang', en: 'More: upload, key in, download, remove' })}
+        onClick={() => setMenu(!menu)}
+      >
+        •••
+      </button>
+      {menu && (
+        <>
+          <div className="tool-menu-back" onClick={() => setMenu(false)} />
+          <div className="tool-menu" role="menu">
+            {(['upload', 'keyin', 'download', 'guide', 'remove'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                role="menuitem"
+                className={`tool-item${t === 'remove' ? ' tool-item-danger' : ''}`}
+                data-tool={t === 'guide' ? 'guide-menu' : t}
+                onClick={() => pick(t)}
+              >
+                <span className="tool-item-name">{tr(M[t].name)}</span>
+                <span className="tool-item-line">{tr(M[t].line)}</span>
+              </button>
+            ))}
+          </div>
+        </>
       )}
-      {open && open.tool !== 'upload' && (
+      {open && (
         <Drawer title={`${tr(L[open.tool])}: ${label}${open.tab ? ` · ${open.tab}` : ''}`} onClose={() => setOpen(null)}>
           {open.tool === 'guide' && <GuidePanel screen={screen} tr={tr} />}
           {open.tool === 'remove' && <RemovePanel screen={screen} tr={tr} contentRef={contentRef} onClose={() => setOpen(null)} />}
+          {open.tool === 'upload' && <UploadPanel screen={screen} tr={tr} />}
           {open.tool === 'keyin' && <KeyInPanel screen={screen} tr={tr} contentRef={contentRef} onClose={() => setOpen(null)} />}
           {open.tool === 'download' && <DownloadPanel screen={screen} label={label} tab={open.tab} tr={tr} contentRef={contentRef} />}
         </Drawer>
@@ -263,23 +277,22 @@ function GuidePanel({ screen, tr }: { screen: string; tr: Tr }) {
             {say(card.who)}
           </div>
         </div>
-      ) : null}
-      <Suspense fallback={<Loading what="the workflows" />}>
-        <ScreenWorkflows screen={screen} />
-      </Suspense>
+      ) : (
+        <p className="small muted">{tr({ ms: 'Tiada panduan skrin untuk anda di sini.', en: 'No screen guide for you here.' })}</p>
+      )}
       <div className="small">
         <strong>{tr({ ms: 'Butang di atas setiap skrin', en: 'The buttons above every screen' })}</strong>
         <ul style={{ margin: '4px 0 0 18px' }}>
           <li>
             {tr({
-              ms: 'Muat naik data sedia ada: simpan fail (PDF, gambar, Excel, CSV dan lain-lain) untuk unit anda.',
-              en: 'Upload existing data: bring in an Excel or CSV list you already have (it is checked and matched to this screen first), or keep a file (PDF, photo) for your unit.',
+              ms: 'Muat naik: simpan fail (PDF, gambar, Excel, CSV dan lain-lain) untuk unit anda.',
+              en: 'Upload: keep a file (PDF, photo, Excel, CSV and more) for your unit.',
             })}
           </li>
           <li>
             {tr({
-              ms: 'Tambah rekod: buka borang untuk menambah atau membetulkan rekod di skrin ini.',
-              en: 'Add a record: open the forms to add or correct a record on this screen, one at a time.',
+              ms: 'Isi data: buka borang untuk menambah atau membetulkan rekod di skrin ini.',
+              en: 'Key in: open the forms to add or correct a record on this screen.',
             })}
           </li>
           <li>
@@ -586,6 +599,37 @@ function RemovePanel({
   );
 }
 
+function UploadPanel({ screen, tr }: { screen: string; tr: Tr }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Help className="muted small">
+        {tr({
+          ms: 'Fail disimpan dalam "Fail & data lama" untuk unit anda. Hanya unit anda, anda dan pemimpin kumpulan boleh membukanya; fail staf dan gaji lebih terhad. Gambar atau kertas untuk satu rekod (contohnya resit tuntutan) dilampirkan pada borang rekod itu sendiri.',
+          en: 'Files are kept in "Old files and data" for your unit. Only your unit, you and the group leaders can open them; staff and pay files are more restricted. A photo or paper for one record (a claim receipt, say) is attached on that record’s own form.',
+        })}
+      </Help>
+      <ArchiveUpload folder={SCREEN_TOOLS[screen].folder} />
+      {/* JA's salary or roster CSV goes to the JA upload, so the guard pay run checks each guard against it (Fauzan, 29 Nov 2026). Shown only to those who may upload it. */}
+      <details data-ja-upload>
+        <summary className="small">
+          {tr({ ms: 'Fail gaji atau jadual tugas dari JA (CSV)', en: 'Salary or roster file from JA (CSV)' })}
+        </summary>
+        <JaUploadsPanel />
+      </details>
+      {/* GEP, TrackerHero, thumbprint, punch card scans and clocking devices (Fauzan, 2 Dec 2026): one upload for all. */}
+      <details data-clock-upload>
+        <summary className="small">
+          {tr({
+            ms: 'Fail kehadiran dan perakam waktu (GEP, TrackerHero, cap jari, kad perakam)',
+            en: 'Clocking files (GEP, TrackerHero, thumbprint, punch cards)',
+          })}
+        </summary>
+        <ClockFilesUpload />
+      </details>
+    </div>
+  );
+}
+
 function KeyInPanel({
   screen,
   tr,
@@ -650,24 +694,13 @@ function KeyInPanel({
         </div>
       )}
       {!mine.length && !ownUnique.length && (
-        <>
-          <p className="small" role="status">
-            {tools.readOnly ??
-              tr({
-                ms: 'Tiada apa untuk anda isi pada tab ini. Kerja tab ini dibuat oleh orang lain, atau dari skrin lain.',
-                en: 'Nothing for you to key in on this tab. Its work is done by others, or from another screen.',
-              })}
-          </p>
-          <Suspense fallback={null}>
-            <WhoAdds
-              screen={screen}
-              onGuide={() => {
-                onClose();
-                window.setTimeout(() => window.dispatchEvent(new CustomEvent('prima:screen-tool', { detail: 'guide' })), 50);
-              }}
-            />
-          </Suspense>
-        </>
+        <p className="small" role="status">
+          {tools.readOnly ??
+            tr({
+              ms: 'Tiada apa untuk anda isi pada tab ini. Kerja tab ini dibuat oleh orang lain, atau dari skrin lain.',
+              en: 'Nothing for you to key in on this tab. Its work is done by others, or from another screen.',
+            })}
+        </p>
       )}
     </div>
   );

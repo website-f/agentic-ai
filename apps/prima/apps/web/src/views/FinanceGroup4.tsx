@@ -1,9 +1,7 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction, type Tone } from '../ui';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 import { rmOr } from '../money';
 
 const rm = rmOr('–');
@@ -22,78 +20,6 @@ const STATUS: Record<Pair['status'], [Tone, string]> = {
   missing: ['warn', 'Waiting for a side'],
   differs: ['crit', 'Sides differ'],
 };
-
-const pairKey = (p: Pair) => `${p.period}|${p.withId}|${p.kind}`;
-/** P107: the intercompany balances as a table: month, other company, kind, both sides, the difference and its status. */
-const PAIR_COLUMNS: DtColumn<Pair>[] = [
-  { id: 'period', label: 'Month', value: (p) => p.period, phone: 'sub' },
-  { id: 'with', label: 'Company', value: (p) => p.with, render: (p) => <strong>{p.with}</strong>, phone: 'title' },
-  { id: 'kind', label: 'Kind', value: (p) => KIND[p.kind] ?? p.kind, translate: true },
-  {
-    id: 'mine',
-    label: 'Ours',
-    value: (p) => p.mine?.balance,
-    sort: 'money',
-    render: (p) =>
-      p.mine ? (
-        <>
-          {rm(p.mine.balance)}
-          <div className="muted small">
-            {p.mine.sqlRef}, {p.mine.by}
-          </div>
-        </>
-      ) : (
-        <span className="muted small">{p.carried ? 'not recorded (there was a balance last month)' : 'not recorded'}</span>
-      ),
-  },
-  {
-    id: 'theirs',
-    label: 'Theirs',
-    value: (p) => p.theirs?.balance,
-    sort: 'money',
-    render: (p) =>
-      p.theirs ? (
-        <>
-          {rm(p.theirs.balance)}
-          <div className="muted small">
-            {p.theirs.sqlRef}, {p.theirs.by}
-          </div>
-        </>
-      ) : (
-        <span className="muted small">not recorded</span>
-      ),
-  },
-  {
-    id: 'difference',
-    label: 'Difference',
-    value: (p) => (p.difference != null && Math.abs(p.difference) >= 0.005 ? p.difference : null),
-    sort: 'money',
-    render: (p) => (p.difference != null && Math.abs(p.difference) >= 0.005 ? rm(p.difference) : '–'),
-  },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (p) => STATUS[p.status][1],
-    translate: true,
-    render: (p) => (
-      <>
-        <Chip tone={STATUS[p.status][0]}>{STATUS[p.status][1]}</Chip>
-        {p.explained && <div className="muted small">{`explained by ${p.explained.by}: ${p.explained.reason}`}</div>}
-      </>
-    ),
-  },
-];
-const PAIR_FILTERS: DtFilter<Pair>[] = [
-  { id: 'period', label: 'Month', value: (p) => p.period },
-  { id: 'with', label: 'Company', value: (p) => p.with },
-  { id: 'kind', label: 'Kind', value: (p) => p.kind, options: Object.entries(KIND).map(([value, label]) => ({ value, label })) },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (p) => p.status,
-    options: Object.entries(STATUS).map(([value, [, label]]) => ({ value, label })),
-  },
-];
 
 export function Intercompany({ v, co }: { v: FinControls; co: Co }) {
   const ic = v.intercompany;
@@ -121,31 +47,31 @@ export function Intercompany({ v, co }: { v: FinControls; co: Co }) {
           </div>
         </div>
       </div>
-      <div className="row fin-mb">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
         <Named label="Month">
-          <Select className="select" aria-label="Month" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })}>
+          <select className="select" aria-label="Month" value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })}>
             {ic.periods.map((p) => (
               <option key={p}>{p}</option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Other company">
-          <Select className="select" aria-label="Other company" value={f.withId} onChange={(e) => setF({ ...f, withId: e.target.value })}>
+          <select className="select" aria-label="Other company" value={f.withId} onChange={(e) => setF({ ...f, withId: e.target.value })}>
             {ic.companies.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Kind">
-          <Select className="select" aria-label="Kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+          <select className="select" aria-label="Kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
             {Object.entries(KIND).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Who owes">
           <select className="select" aria-label="Who owes" value={f.side} onChange={(e) => setF({ ...f, side: e.target.value })}>
@@ -188,51 +114,68 @@ export function Intercompany({ v, co }: { v: FinControls; co: Co }) {
         </button>
       </div>
       <ErrorNotice error={act.error} />
-      <DataTable
-        label="Intercompany balances"
-        stateKey={`fin.intercompany.${co.companyId}`}
-        rows={ic.pairs}
-        rowKey={pairKey}
-        columns={PAIR_COLUMNS}
-        filters={PAIR_FILTERS}
-        empty={<div className="empty">No intercompany balances recorded for the last three months.</div>}
-        rowEnd={(p) => {
-          if (p.status !== 'differs') return null;
-          const key = pairKey(p);
+      <div className="list">
+        {ic.pairs.length === 0 && <div className="empty">No intercompany balances recorded for the last three months.</div>}
+        {ic.pairs.map((p) => {
+          const key = `${p.period}|${p.withId}|${p.kind}`;
+          const [tone, label] = STATUS[p.status];
           return (
-            <div className="row">
-              {explain?.key === key ? (
-                <>
-                  <Named label="Why the sides differ">
-                    <input
-                      className="input"
-                      aria-label="Why the sides differ"
-                      placeholder="Why the sides differ (for example a credit note booked next month)"
-                      value={explain.comment}
-                      onChange={(e) => setExplain({ key, comment: e.target.value })}
-                    />
-                  </Named>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    disabled={act.busy}
-                    onClick={() =>
-                      go('explain', { period: p.period, withId: p.withId, kind: p.kind, comment: explain.comment }, 'Explained.').then(
-                        (x) => x && setExplain(null),
-                      )
-                    }
-                  >
-                    Save
-                  </button>
-                </>
-              ) : (
-                <button className="btn btn-sm" onClick={() => setExplain({ key, comment: '' })}>
-                  Explain the difference (reviewer)
-                </button>
+            <div key={key} className="list-item" style={{ display: 'block' }}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                <div>
+                  <strong>
+                    {p.period} · {p.with} · {KIND[p.kind]}
+                  </strong>
+                  <div className="muted small">
+                    Ours:{' '}
+                    {p.mine
+                      ? `${rm(p.mine.balance)} (${p.mine.sqlRef}, ${p.mine.by})`
+                      : p.carried
+                        ? 'not recorded (there was a balance last month)'
+                        : 'not recorded'}{' '}
+                    · Theirs: {p.theirs ? `${rm(p.theirs.balance)} (${p.theirs.sqlRef}, ${p.theirs.by})` : 'not recorded'}
+                    {p.difference != null && Math.abs(p.difference) >= 0.005 ? ` · difference ${rm(p.difference)}` : ''}
+                    {p.explained ? ` · explained by ${p.explained.by}: ${p.explained.reason}` : ''}
+                  </div>
+                </div>
+                <Chip tone={tone}>{label}</Chip>
+              </div>
+              {p.status === 'differs' && (
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                  {explain?.key === key ? (
+                    <>
+                      <Named label="Why the sides differ">
+                        <input
+                          className="input"
+                          aria-label="Why the sides differ"
+                          placeholder="Why the sides differ (for example a credit note booked next month)"
+                          value={explain.comment}
+                          onChange={(e) => setExplain({ key, comment: e.target.value })}
+                        />
+                      </Named>
+                      <button
+                        className="btn btn-primary btn-sm"
+                        disabled={act.busy}
+                        onClick={() =>
+                          go('explain', { period: p.period, withId: p.withId, kind: p.kind, comment: explain.comment }, 'Explained.').then(
+                            (x) => x && setExplain(null),
+                          )
+                        }
+                      >
+                        Save
+                      </button>
+                    </>
+                  ) : (
+                    <button className="btn btn-sm" onClick={() => setExplain({ key, comment: '' })}>
+                      Explain the difference (reviewer)
+                    </button>
+                  )}
+                </div>
               )}
             </div>
           );
-        }}
-      />
+        })}
+      </div>
     </section>
   );
 }
@@ -270,7 +213,7 @@ export function CashForecast({ v, co }: { v: FinControls; co: Co }) {
         </div>
       )}
       {adding && (
-        <div className="row fin-mb">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 8 }}>
           <Named label="In or out">
             <select
               className="select"
@@ -333,20 +276,20 @@ export function CashForecast({ v, co }: { v: FinControls; co: Co }) {
         </div>
       )}
       <ErrorNotice error={act.error} />
-      <div className="fin-scroll">
+      <div style={{ overflowX: 'auto' }}>
         <table className="table small">
           <thead>
             <tr>
               <th>Week of</th>
-              <th className="fin-num">Opening</th>
-              <th className="fin-num">In</th>
-              <th className="fin-num">Out</th>
-              <th className="fin-num">Closing</th>
+              <th style={{ textAlign: 'right' }}>Opening</th>
+              <th style={{ textAlign: 'right' }}>In</th>
+              <th style={{ textAlign: 'right' }}>Out</th>
+              <th style={{ textAlign: 'right' }}>Closing</th>
             </tr>
           </thead>
           <tbody>
             {c.weeks.map((w) => (
-              <tr className="fin-click" key={w.week} onClick={() => setOpen(open === w.week ? null : w.week)}>
+              <tr key={w.week} onClick={() => setOpen(open === w.week ? null : w.week)} style={{ cursor: 'pointer' }}>
                 <td>
                   {dateLabel(w.from)}
                   {open === w.week && (
@@ -362,12 +305,10 @@ export function CashForecast({ v, co }: { v: FinControls; co: Co }) {
                     </div>
                   )}
                 </td>
-                <td className="fin-num">{rm(w.opening)}</td>
-                <td className="fin-num">{rm(w.moneyIn)}</td>
-                <td className="fin-num">{rm(w.moneyOut)}</td>
-                <td className="fin-num" data-neg={w.closing < 0 ? 'yes' : undefined}>
-                  {rm(w.closing)}
-                </td>
+                <td style={{ textAlign: 'right' }}>{rm(w.opening)}</td>
+                <td style={{ textAlign: 'right' }}>{rm(w.moneyIn)}</td>
+                <td style={{ textAlign: 'right' }}>{rm(w.moneyOut)}</td>
+                <td style={{ textAlign: 'right', color: w.closing < 0 ? 'var(--crit, #b3261e)' : undefined }}>{rm(w.closing)}</td>
               </tr>
             ))}
           </tbody>
@@ -375,7 +316,7 @@ export function CashForecast({ v, co }: { v: FinControls; co: Co }) {
       </div>
       <div className="muted small">Press a week to see what is in it.</div>
       {c.lines.length > 0 && (
-        <div className="muted small fin-mt">
+        <div className="muted small" style={{ marginTop: 6 }}>
           Lines added by Finance:{' '}
           {c.lines.map((l) => (
             <span key={l.id}>
@@ -392,7 +333,7 @@ export function CashForecast({ v, co }: { v: FinControls; co: Co }) {
           ))}
         </div>
       )}
-      <div className="row fin-mt">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
         <span className="muted small">
           {c.review
             ? `Last reviewed by ${c.review.by} on ${dateLabel(c.review.at.slice(0, 10))}: ${c.review.comment}`

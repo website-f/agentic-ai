@@ -105,9 +105,8 @@ export class DomainErrors implements ExceptionFilter {
     if (err instanceof HttpException) {
       // A locked or remotely signed-out tab (rule WEB-IDLE-LOCK) tells the screen so with a fixed code.
       const body = err.getResponse();
-      // P179r: the ethics declaration still to sign (ethics-gate.ts) has its own code too.
-      const said = body && typeof body === 'object' ? (body as { code?: unknown }).code : undefined;
-      const code = said === 'session_locked' || said === 'ethics_required' ? said : undefined;
+      const code =
+        body && typeof body === 'object' && (body as { code?: unknown }).code === 'session_locked' ? 'session_locked' : undefined;
       res.status(err.getStatus()).json(code ? { message: err.message, code } : { message: err.message });
     } else if (err instanceof RuleBlocked) {
       res.status(422).json({ message: err.message, findings: err.findings });
@@ -117,9 +116,7 @@ export class DomainErrors implements ExceptionFilter {
       res.status(404).json({ message: err.message });
     } else if (err instanceof ReviewConflict) {
       // A stale screen: the record changed after it was shown; the screen loads it again.
-      // P85: a scanned receipt names the lines that changed, so the phone can offer "scan again" or "leave out".
-      const details = (err as { details?: unknown }).details;
-      res.status(409).json(details && typeof details === 'object' ? { message: err.message, details } : { message: err.message });
+      res.status(409).json({ message: err.message });
     } else if (err instanceof BadRequest) {
       res.status(400).json({ message: err.message });
     } else if (err instanceof SurveyStorageMissing) {

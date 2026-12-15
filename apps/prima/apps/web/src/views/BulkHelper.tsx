@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useMemo, useState } from 'react';
 import {
@@ -70,7 +69,7 @@ export function ColumnHelper({
               <tr key={i}>
                 <td>{c.header || `(column ${i + 1})`}</td>
                 <td>
-                  <Select
+                  <select
                     aria-label={`Field for ${c.header}`}
                     value={current[i] ?? ''}
                     onChange={(e) => setMap(current.map((v, k) => (k === i ? e.target.value || null : v)))}
@@ -82,7 +81,7 @@ export function ColumnHelper({
                         {f.required ? ' (needed)' : ''}
                       </option>
                     ))}
-                  </Select>
+                  </select>
                 </td>
                 <td>
                   {map === null ? (
@@ -172,7 +171,7 @@ export function FileHelper({ people }: { people: { id: string; name: string; sta
         <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
           <span>{r.file}</span>
           <Named label="Person">
-            <Select
+            <select
               aria-label="Person"
               value={r.personId ?? ''}
               onChange={(e) =>
@@ -185,10 +184,10 @@ export function FileHelper({ people }: { people: { id: string; name: string; sta
                   {p.staffNo} {p.name}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Paper">
-            <Select
+            <select
               aria-label="Paper"
               value={r.kind}
               onChange={(e) => {
@@ -206,7 +205,7 @@ export function FileHelper({ people }: { people: { id: string; name: string; sta
                   {BULK_FILING_LABEL[k].label}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           {done[i] ? (
             <Chip tone="ok">{done[i]}</Chip>

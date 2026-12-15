@@ -2,7 +2,7 @@
   "status": "PROPOSED, not installed, not in db/release-manifest.json. No install, migration or deploy is authorized by this file; the release owner packages it and Fauzan approves the install (he said yes on 2 Nov 2026, through the release path after the combined review).",
   "base": {
     "path": "db/migrations/001_init.sql",
-    "sha256": "c5d8867df97f9535a3f447bdb6e1823e2cd783ad80ea4969edd71f5dc9fedd81"
+    "sha256": "970b976babec96f85f2a7952fff027a9978eee76f86e19ac07b08cd3947771da"
   },
   "after": [
     "procurement",
@@ -10,8 +10,7 @@
     "cleanup",
     "metrics",
     "job_email",
-    "item_register",
-    "item_register_v2"
+    "item_register"
   ],
   "modules": [
     {

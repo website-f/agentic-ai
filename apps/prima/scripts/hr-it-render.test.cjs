@@ -87,7 +87,6 @@ function fixture(board = base()) {
       {
         exports,
         require: (id) => {
-          if (id === '../SearchSelect') return { Select: 'select' };
           if (id === 'react') return { useState, useReducer: (_f, v) => useState(v), useMemo: (fn) => useState(fn)[0], useEffect() {} };
           if (id === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'fragment' };
           if (id === '../App') return { useApp: () => ({ me: { user: { id: 'u1' } } }) };
@@ -129,8 +128,6 @@ function fixture(board = base()) {
               }),
             };
           }
-          // The office's ? help beside the title (P121) is a .tsx with its own catalogue; nothing to render here.
-          if (id === '../sop/SopHelp') return { SopHelp: () => null };
           return load(path.resolve(path.dirname(p), id + '.ts'));
         },
       },

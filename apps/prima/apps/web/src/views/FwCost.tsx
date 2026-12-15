@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
@@ -6,9 +5,6 @@ import type { ProofInput } from '@prima/core';
 import { api, type FwCostBoard } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { DocList, ProofPicker } from './Proof';
-import { NoAddNote } from './FwmAdd';
-import { useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
 import { Kpis } from '../kpis';
 
 /**
@@ -53,8 +49,7 @@ const STATUS_LABEL: Record<Charge['status'], string> = {
 
 export function FwCostView() {
   const { data, error } = useLoad(() => api.fwCostBoard(), []);
-  const [tab, setTab] = useRouteTab<'charges' | 'placements' | 'rates' | 'ceo'>('charges', ['charges', 'placements', 'rates', 'ceo']);
-  const [startAdding, setStartAdding] = useState(0);
+  const [tab, setTab] = useState<'charges' | 'placements' | 'rates' | 'ceo'>('charges');
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="recruitment cost" />;
   const running = data.placements.filter((p) => p.running).length;
@@ -69,19 +64,6 @@ export function FwCostView() {
             and FWM pays the owning company back. Any day in a month counts as the full month; two hosts in one month pay half each. The
             Finance Director or CEO sets both rates.
           </Help>
-        </div>
-        {/* P93: the add at the top for FWM; for everyone else, who adds instead of a silent gap. */}
-        <div className="k-head-actions">
-          <SopHelp id="fw-recruitment-cost" />
-          {data.can.place ? (
-            <button className="btn btn-primary btn-sm" onClick={() => (setTab('placements'), setStartAdding((n) => n + 1))}>
-              Record a placement
-            </button>
-          ) : (
-            <NoAddNote>
-              Placements are recorded by the FWM team. Charges are drafted by Finance and approved by the Finance Director or CEO.
-            </NoAddNote>
-          )}
         </div>
       </div>
       <Kpis>
@@ -135,9 +117,7 @@ export function FwCostView() {
           </div>
         </div>
         {tab === 'charges' && data.scope !== 'placements' && <Charges data={data} />}
-        {(tab === 'placements' || (data.scope === 'placements' && tab === 'charges')) && (
-          <Placements key={startAdding} data={data} startAdding={startAdding > 0} />
-        )}
+        {(tab === 'placements' || (data.scope === 'placements' && tab === 'charges')) && <Placements data={data} />}
         {tab === 'rates' && data.rates && <Rates data={data} />}
         {tab === 'ceo' && data.legal && <CeoLog legal={data.legal} />}
       </section>
@@ -384,8 +364,8 @@ function BookForm({ c, step, onDone }: { c: Charge; step: 'billed' | 'paid'; onD
 
 // ---------- Placements ----------
 
-function Placements({ data, startAdding = false }: { data: FwCostBoard; startAdding?: boolean }) {
-  const [adding, setAdding] = useState(startAdding && data.can.place);
+function Placements({ data }: { data: FwCostBoard }) {
+  const [adding, setAdding] = useState(false);
   const [q, setQ] = useState('');
   const needle = q.trim().toLowerCase();
   const shown = data.placements.filter(
@@ -411,12 +391,6 @@ function Placements({ data, startAdding = false }: { data: FwCostBoard; startAdd
           </button>
         )}
       </div>
-      {data.can.place && (
-        <p className="muted small" style={{ padding: '0 12px', margin: 0 }}>
-          Placements from before Prima: record each one here, oldest first, with its real start date. They are not imported from a file
-          because each month of a placement becomes a charge.
-        </p>
-      )}
       {adding && <PlacementForm data={data} onDone={() => setAdding(false)} />}
       {shown.length === 0 && (
         <div className="empty">{data.placements.length ? 'No placement matches.' : 'No worker is under another company’s job.'}</div>
@@ -513,18 +487,18 @@ function PlacementForm({ data, onDone }: { data: FwCostBoard; onDone: () => void
   return (
     <div className="panel" style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, margin: '0 12px' }}>
       <Named label="Worker">
-        <Select className="select" aria-label="Worker" value={personId} onChange={(e) => setPersonId(e.target.value)}>
+        <select className="select" aria-label="Worker" value={personId} onChange={(e) => setPersonId(e.target.value)}>
           <option value="">Choose the worker</option>
           {data.workers.map((w) => (
             <option key={w.id} value={w.id}>
               {w.name} · {w.staffNo} · {w.companyName}
             </option>
           ))}
-        </Select>
+        </select>
       </Named>
       <div className="grid-2">
         <Named label="Works under company">
-          <Select
+          <select
             className="select"
             aria-label="Works under company"
             value={hostCompanyId}
@@ -539,10 +513,10 @@ function PlacementForm({ data, onDone }: { data: FwCostBoard; onDone: () => void
                 {c.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Branch">
-          <Select
+          <select
             className="select"
             aria-label="Branch"
             value={hostBranchId}
@@ -557,7 +531,7 @@ function PlacementForm({ data, onDone }: { data: FwCostBoard; onDone: () => void
                 {b.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       </div>
       <div className="muted small">The worker keeps wearing their own company's uniform at the host's site.</div>

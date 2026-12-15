@@ -2,23 +2,9 @@ import { Help } from '../help';
 import { Named } from '../named';
 import { OpeningBalancesButton } from './OpeningBalances';
 import { HrListsButton } from './HrLists';
+import { useState } from 'react';
 import { FileHelper } from './BulkHelper';
-import { Select } from '../SearchSelect';
-import { useEffect, useMemo, useState } from 'react';
-import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
-import { CheckCircleIcon, FileXIcon, PhoneIcon, ProhibitIcon, UsersThreeIcon, WarningIcon } from '@phosphor-icons/react';
-import {
-  ATTENDANCE_ISSUE_LABEL,
-  GROUP_EMPLOYER_ID,
-  LEAVE_LABEL,
-  RULES,
-  ageOn,
-  isGroupLeader,
-  jaOwns,
-  missingStaffFacts,
-  p91MayImport,
-  staffHistoryRole,
-} from '@prima/core';
+import { ATTENDANCE_ISSUE_LABEL, GROUP_EMPLOYER_ID, LEAVE_LABEL, RULES, ageOn, isGroupLeader, jaOwns, staffHistoryRole } from '@prima/core';
 import { api, type GuardProfile, type PersonDetail } from '../api';
 import { useApp } from '../App';
 import { SavedViews } from '../SavedViews';
@@ -37,21 +23,14 @@ import {
   useLoad,
   statusWord,
 } from '../ui';
-import { Avatar, Card, Facts, PageHead, Person, Stat, Stats } from '../kit';
 import { LeaveChangeButtons, LeaveForm } from './Leave';
 import { SocsoTab } from './Socso';
-import { ClaimsPolicy, DisciplinePolicy, HiringChecklist, HospitalClaims, MedicalHistory, Sec } from './HrFile';
+import { ClaimsPolicy, DisciplinePolicy, HiringChecklist, HospitalClaims, MedicalHistory } from './HrFile';
 import { SHIFT_STATE } from './shared';
-import { RecordButton, RecordDrawer, useRecordKinds } from './RecordForm';
-import { ImportButton } from './ImportDrawer';
+import { RecordButton } from './RecordForm';
 import { GuardTrainingPanel } from './HrDevelop';
-import { jumpTo } from './AddImportMenu';
-import { FaceCapture } from './FaceCheck';
 import { GroupHistoryTab, HistoryLookupPanel } from './StaffHistory';
 import { GuardPhoneBulkCodes, GuardPhoneCard } from './GuardPhoneOffice';
-import { StaffBulkBar, StaffPersonActions, useStaffChangeRights, type BulkPerson, type StaffChangeRights } from './StaffBulk';
-import { OfficeMemberCard } from './OfficeMemberCard';
-import '../styles/people.css';
 import { Kpis } from '../kpis';
 import { takeScreenTab } from '../screenTarget';
 
@@ -118,57 +97,12 @@ function PeopleFull({ openPersonId }: { openPersonId?: string }) {
   const hr = me.user.department === 'hr' || isGroupLeader(me.user);
   const [central, setCentral] = useState(false);
   const companyId = hr && central ? GROUP_EMPLOYER_ID : chosen;
+  const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<'all' | 'blocked' | 'np' | 'noagr'>('all');
   const [open, setOpen] = useState<string | undefined>(openPersonId);
   const [hireCheck, setHireCheck] = useState(false);
   const historyRole = staffHistoryRole(me.user);
-  const papers = p91MayImport(me.user, 'guardPaper');
-  // P107: the company's list is loaded once; the data table searches, filters, sorts and pages it on this device.
-  const { data, error } = useLoad(() => api.people(companyId), [companyId]);
-  const table = useTableState('people.list');
-  // P107b: Add office staff and Edit staff details open the existing office staff form, for HR as before.
-  const mayKeepStaff = useRecordKinds().has('officeStaff');
-  const [record, setRecord] = useState<{ id: string | null } | null>(null);
-  // P111 (Fitri, 17 Nov 2026): HR ticks staff and changes their designation or company in one go (StaffBulk.tsx). The
-  // ticks are kept here (for the bulk bar); Change company needs HR's Staff movement form data, loaded for HR only.
-  const [ticked, setTicked] = useState<Set<string>>(() => new Set());
-  useEffect(() => setTicked(new Set()), [companyId]);
-  // P112: the same rights for the bulk bar and for one person's details (StaffBulk.tsx useStaffChangeRights).
-  const rights = useStaffChangeRights();
-  const prep = rights.prep;
-  const titles = useMemo(
-    () => [...new Set((data ?? []).map((r) => r.person.jobTitle?.trim()).filter((t): t is string => !!t))].sort(),
-    [data],
-  );
-  const tickedPeople: BulkPerson[] = (data ?? [])
-    .filter((r) => ticked.has(r.person.id))
-    .map((r) => ({
-      id: r.person.id,
-      name: r.person.name,
-      staffNo: r.person.staffNo,
-      role: r.person.role,
-      status: r.person.status,
-      leaving: !!r.person.leaving,
-      companyId: r.person.companyId,
-      jobTitle: r.person.jobTitle ?? null,
-    }));
-  const bulk =
-    mayKeepStaff || prep ? (
-      <StaffBulkBar
-        ticked={tickedPeople}
-        canTitle={mayKeepStaff}
-        prep={prep}
-        companyId={companyId}
-        titles={titles}
-        onUntick={() => setTicked(new Set())}
-        onDone={(ids) =>
-          setTicked((t) => {
-            const next = new Set(t);
-            ids.forEach((id) => next.delete(id));
-            return next;
-          })
-        }
-      />
-    ) : undefined;
+  const { data, error } = useLoad(() => api.people(companyId, q), [companyId, q]);
 
   if (error)
     return (
@@ -176,249 +110,148 @@ function PeopleFull({ openPersonId }: { openPersonId?: string }) {
         <ErrorNotice error={error} />
       </div>
     );
+  const rows = (data ?? []).filter((r) =>
+    filter === 'blocked'
+      ? !r.deployable
+      : filter === 'np'
+        ? r.person.nationality === 'NP'
+        : filter === 'noagr'
+          ? r.agreement === false
+          : true,
+  );
   // Guard employment agreements (Fauzan, 23 Nov 2026): every guard's signed agreement uploaded; the roster warns, never stops duty.
   const noAgreement = (data ?? []).filter((r) => r.agreement === false).length;
   const blockedCount = (data ?? []).filter((r) => !r.deployable).length;
-  const dueCount = (data ?? []).filter((r) => r.deployable && r.warnings).length;
-  const okCount = (data ?? []).filter((r) => r.deployable && !r.warnings).length;
 
   return (
-    <div className="page pp-page">
-      <PageHead
-        title={hr ? 'People' : 'Guards'}
-        sub={
-          <>
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>{hr ? 'People' : 'Guards'}</h1>
+          <Help>
             Allowed to work means a valid KDN guard card (or vetting already submitted in eSIMS while KDN decides), CSG training done within
-            the first year of work, age 60 or under, and for Nepali guards a valid permit, passport, FOMEMA and insurance. Guards and
-            officers come from the JA Group app; office staff are added here.
-          </>
-        }
-        actions={
-          <>
-            {/* Upstream (12 Dec 2026): saved list views keep the search, the table's filters and central staff. */}
-            <SavedViews
-              screen="people"
-              value={{
-                q: table.state.q,
-                work: table.state.f.work ?? '',
-                from: table.state.f.from ?? '',
-                role: table.state.f.role ?? '',
-                jobTitle: table.state.f.jobTitle ?? '',
-                department: table.state.f.department ?? '',
-                agreement: table.state.f.agreement ?? '',
-                central,
-              }}
-              defaults={{ q: '', work: '', from: '', role: '', jobTitle: '', department: '', agreement: '', central: false }}
-              onApply={(v) => {
-                table.set({
-                  q: v.q,
-                  f: { work: v.work, from: v.from, role: v.role, jobTitle: v.jobTitle, department: v.department, agreement: v.agreement },
-                });
-                setCentral(hr && v.central);
-              }}
-            />
-            {companyId !== GROUP_EMPLOYER_ID && <GuardPhoneBulkCodes companyId={companyId} />}
-            {me.user.department === 'hr' && <OpeningBalancesButton companyId={companyId} />}
-            {me.user.role === 'pwvsb_officer' &&
-              (me.user.department === 'hr' || me.user.leadership === 'cos' || me.user.leadership === 'deputy_cos') && <HrListsButton />}
-            {me.user.department === 'hr' && (
-              <FileHelperButton people={(data ?? []).map((r) => ({ id: r.person.id, name: r.person.name, staffNo: r.person.staffNo }))} />
-            )}
-            {historyRole && (
-              <button className="btn" aria-pressed={hireCheck} onClick={() => setHireCheck(!hireCheck)}>
-                Look up staff history
+            the first year of work, age 60 or under, and for Nepali guards a valid permit, passport, FOMEMA and insurance.
+          </Help>
+        </div>
+        <div className="row">
+          <input
+            id="people-search"
+            className="input"
+            placeholder="Search name or staff number"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+          />
+          <div className="seg" role="group" aria-label="Filter">
+            <button aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+              All
+            </button>
+            <button aria-pressed={filter === 'blocked'} onClick={() => setFilter('blocked')}>
+              Not allowed ({blockedCount})
+            </button>
+            <button
+              aria-pressed={filter === 'noagr'}
+              onClick={() => setFilter('noagr')}
+              title="Guards with no signed employment agreement uploaded"
+            >
+              No agreement ({noAgreement})
+            </button>
+            {me.user.department !== 'hr' && (
+              <button aria-pressed={filter === 'np'} onClick={() => setFilter('np')}>
+                Nepali
               </button>
             )}
-          </>
-        }
-      >
-        {/* P91: guards come from the JA app; their KDN card, CSG and TNG papers are recorded or loaded here. */}
-        {papers && (
-          <div className="p91-actions">
-            <button className="btn" onClick={() => jumpTo('pp-guard-papers')}>
-              Record guard papers
+          </div>
+          {hr && (
+            <div className="seg" role="group" aria-label="Employer">
+              <button aria-pressed={!central} onClick={() => setCentral(false)}>
+                Chosen company
+              </button>
+              <button aria-pressed={central} onClick={() => setCentral(true)}>
+                PWVSB central staff
+              </button>
+            </div>
+          )}
+          <SavedViews
+            screen="people"
+            value={{ q, filter, central }}
+            defaults={{ q: '', filter: 'all', central: false }}
+            onApply={(v) => {
+              setQ(v.q);
+              setFilter((['all', 'blocked', 'np', 'noagr'] as const).find((k) => k === v.filter) ?? 'all');
+              setCentral(hr && v.central);
+            }}
+          />
+          <RecordButton kind="officeStaff" companyId={companyId} label="Add office staff" />
+          {companyId !== GROUP_EMPLOYER_ID && <GuardPhoneBulkCodes companyId={companyId} />}
+          {me.user.department === 'hr' && <OpeningBalancesButton companyId={companyId} />}
+          {me.user.role === 'pwvsb_officer' &&
+            (me.user.department === 'hr' || me.user.leadership === 'cos' || me.user.leadership === 'deputy_cos') && <HrListsButton />}
+          {me.user.department === 'hr' && (
+            <FileHelperButton people={(data ?? []).map((r) => ({ id: r.person.id, name: r.person.name, staffNo: r.person.staffNo }))} />
+          )}
+          {historyRole && (
+            <button className="btn" aria-pressed={hireCheck} onClick={() => setHireCheck(!hireCheck)}>
+              Look up staff history
             </button>
-            <ImportButton kind="guardPaper" label="Import guard papers" />
+          )}
+        </div>
+      </div>
+      {hireCheck && <HistoryLookupPanel />}
+      <GuardTrainingPanel />
+      <section className="panel">
+        {!data && <Loading what="guards" />}
+        {data && (
+          <div className="table-wrap" tabIndex={0}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Staff no</th>
+                  <th className="hide-sm">Role</th>
+                  <th className="hide-sm">From</th>
+                  <th>Can work</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, 300).map((r) => (
+                  <tr key={r.person.id} className="clickable" onClick={() => setOpen(r.person.id)}>
+                    <td style={{ fontWeight: 600 }}>{r.person.name}</td>
+                    <td className="mono">{r.person.staffNo}</td>
+                    <td className="hide-sm">{r.person.role.replace('_', ' ')}</td>
+                    <td className="hide-sm">{r.person.nationality === 'NP' ? 'Nepal' : 'Malaysia'}</td>
+                    <td>
+                      {r.deployable ? (
+                        r.warnings ? (
+                          <Chip tone="warn">Yes, papers due</Chip>
+                        ) : (
+                          <Chip tone="ok">Yes</Chip>
+                        )
+                      ) : (
+                        <Chip tone="crit">No</Chip>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {rows.length > 300 && <div className="empty">Showing 300 of {rows.length}. Search to narrow down.</div>}
+            {rows.length === 0 && <div className="empty">Nobody matches.</div>}
           </div>
         )}
-      </PageHead>
-
-      {data && (
-        <Stats>
-          <Stat
-            label="On the list"
-            value={data.length}
-            icon={<UsersThreeIcon />}
-            tone="info"
-            onClick={() => table.set({ q: '', f: { work: '' } })}
-          />
-          <Stat label="Allowed to work" value={okCount} icon={<CheckCircleIcon />} tone={okCount ? 'ok' : 'neutral'} />
-          <Stat label="Allowed, papers due" value={dueCount} icon={<WarningIcon />} tone={dueCount ? 'warn' : 'neutral'} />
-          <Stat
-            label="Not allowed"
-            value={blockedCount}
-            icon={<ProhibitIcon />}
-            tone={blockedCount ? 'crit' : 'ok'}
-            onClick={() => table.set({ f: { work: 'no' } })}
-          />
-          {noAgreement > 0 && (
-            <Stat
-              label="No agreement"
-              value={noAgreement}
-              icon={<FileXIcon />}
-              tone="warn"
-              note="No signed employment agreement uploaded"
-              onClick={() => table.set({ f: { agreement: 'no' } })}
-            />
-          )}
-        </Stats>
-      )}
-
-      {hireCheck && <HistoryLookupPanel />}
-
-      <Card>
-        {/* P107: the data table (search, filters, sort, pages; one card per person on a phone).
-            P107b: View (the profile drawer), Edit staff details for office staff (HR's existing form), ticks and Export;
-            Add office staff and Import office staff moved from the page head into the toolbar. No Delete: Prima removes
-            nobody; an office staff member leaves through the form's Status and Leaving fields, and guards come from
-            the JA app. */}
-        <DataTable
-          label={hr ? 'People' : 'Guards'}
-          control={table}
-          rows={data}
-          loading={!data}
-          loadingWhat="guards"
-          rowKey={(r) => r.person.id}
-          searchPlaceholder="Search name or staff number"
-          searchText={(r) => r.person.staffNo}
-          onView={(r) => setOpen(r.person.id)}
-          onEdit={mayKeepStaff ? (r) => setRecord({ id: r.person.id }) : undefined}
-          canEdit={(r) => r.person.role === 'office'}
-          editLabel="Edit staff details"
-          onAdd={mayKeepStaff ? () => setRecord({ id: null }) : undefined}
-          addLabel="Add office staff"
-          importKind="officeStaff"
-          importCompanyId={companyId}
-          importLabel="Import office staff"
-          selectable
-          selection={{ selected: ticked, onChange: setTicked }}
-          bulk={bulk}
-          exportName={hr ? 'people' : 'guards'}
-          columns={PEOPLE_COLUMNS}
-          filters={PEOPLE_FILTERS}
-          empty={<div className="empty">Nobody matches.</div>}
-          toolbar={
-            hr && (
-              <div className="seg" role="group" aria-label="Employer">
-                <button aria-pressed={!central} onClick={() => setCentral(false)}>
-                  Chosen company
-                </button>
-                <button aria-pressed={central} onClick={() => setCentral(true)}>
-                  PWVSB central staff
-                </button>
-              </div>
-            )
-          }
-        />
-      </Card>
-
-      <div id="pp-guard-papers">
-        <GuardTrainingPanel />
-      </div>
-      {open && <PersonDrawer personId={open} rights={rights} titles={titles} onClose={() => setOpen(undefined)} />}
-      {record && (
-        <RecordDrawer kind="officeStaff" id={record.id} companyId={record.id ? null : companyId} onClose={() => setRecord(null)} />
-      )}
+      </section>
+      {open && <PersonDrawer personId={open} onClose={() => setOpen(undefined)} />}
     </div>
   );
 }
 
-type PeopleRow = Awaited<ReturnType<typeof api.people>>[number];
-const NO_TITLE = 'No job title';
-const canWork = (r: PeopleRow) => (r.deployable ? (r.warnings ? 'due' : 'ok') : 'no');
-const CAN_WORK: Record<'ok' | 'due' | 'no', [string, 'ok' | 'warn' | 'crit']> = {
-  ok: ['Yes', 'ok'],
-  due: ['Yes, papers due', 'warn'],
-  no: ['No', 'crit'],
-};
-
-/** P107: the people list's columns and filters. */
-const PEOPLE_COLUMNS: DtColumn<PeopleRow>[] = [
-  {
-    id: 'name',
-    label: 'Name',
-    value: (r) => r.person.name,
-    render: (r) => <Person name={r.person.name} sub={<span className="mono">{r.person.staffNo}</span>} size={34} />,
-    phone: 'title',
-  },
-  // P107b: the staff number has its own column for Export and the details (the table shows it under the name).
-  { id: 'staffNo', label: 'Staff number', value: (r) => r.person.staffNo, hideBelow: 100000, phone: 'hidden' },
-  // P111: the job title (designation) and department, so HR can sort and filter the list before changing it.
-  { id: 'jobTitle', label: 'Job title', value: (r) => r.person.jobTitle?.trim() || '', phone: 'sub' },
-  { id: 'department', label: 'Department', value: (r) => r.person.department?.trim() || '', hideBelow: 1440 },
-  {
-    id: 'role',
-    label: 'Role',
-    value: (r) => r.person.role.replace('_', ' '),
-    translate: true,
-    render: (r) => <span className="pp-cap">{r.person.role.replace('_', ' ')}</span>,
-  },
-  { id: 'from', label: 'From', value: (r) => nationalityLabel(r.person.nationality), translate: true },
-  {
-    id: 'work',
-    label: 'Can work',
-    value: (r) => CAN_WORK[canWork(r)][0],
-    translate: true,
-    render: (r) => <Chip tone={CAN_WORK[canWork(r)][1]}>{CAN_WORK[canWork(r)][0]}</Chip>,
-  },
-];
-const PEOPLE_FILTERS: DtFilter<PeopleRow>[] = [
-  {
-    id: 'work',
-    label: 'Can work',
-    value: canWork,
-    options: (['ok', 'due', 'no'] as const).map((k) => ({ value: k, label: CAN_WORK[k][0] })),
-  },
-  { id: 'from', label: 'From', value: (r) => r.person.nationality ?? '', optionLabel: (v) => nationalityLabel(v) },
-  { id: 'role', label: 'Role', value: (r) => r.person.role, optionLabel: (v) => v.replace('_', ' ') },
-  { id: 'jobTitle', label: 'Job title', value: (r) => r.person.jobTitle?.trim() || NO_TITLE },
-  { id: 'department', label: 'Department', value: (r) => r.person.department?.trim() || '' },
-  // Guard employment agreements (Fauzan, 23 Nov 2026): guards with no signed agreement uploaded (the roster warns, never stops duty).
-  {
-    id: 'agreement',
-    label: 'Agreement',
-    value: (r) => (r.agreement === false ? 'no' : r.agreement === true ? 'yes' : ''),
-    options: [
-      { value: 'no', label: 'No agreement' },
-      { value: 'yes', label: 'Signed agreement uploaded' },
-    ],
-  },
-];
-
 type Tab = 'work' | 'training' | 'hours' | 'leave' | 'socso' | 'warnings' | 'benefits' | 'history';
-
-const STATUS_LABEL: Record<string, [string, 'ok' | 'warn' | 'neutral']> = {
-  active: ['Active', 'ok'],
-  suspended: ['Suspended', 'warn'],
-  left: ['Left', 'neutral'],
-};
 
 /**
  * The guard profile (Fauzan, 25 Oct 2026): HR details, papers and training with what comes next, hours worked,
  * warnings, chances to upgrade, leave and sick-day balances, and pay and benefits for the company and HR only.
  * Users who may not open the profile see the basic record.
  */
-function PersonDrawer({
-  personId,
-  rights,
-  titles,
-  onClose,
-}: {
-  personId: string;
-  rights: StaffChangeRights;
-  titles: string[];
-  onClose: () => void;
-}) {
+function PersonDrawer({ personId, onClose }: { personId: string; onClose: () => void }) {
   const prof = useLoad(() => api.guardProfile(personId), [personId]);
   const basic = useLoad(() => (prof.error ? api.person(personId) : Promise.resolve(null)), [personId, !!prof.error]);
   const data = prof.data ?? basic.data;
@@ -441,20 +274,9 @@ function PersonDrawer({
     : history.length
       ? [['work', 'Work'], ...history]
       : [];
-  const blocked = data ? data.findings.some((f) => f.level === 'block') : false;
-  const status = p ? STATUS_LABEL[p.status] : undefined;
   return (
     <Drawer
-      title={
-        p ? (
-          <span className="pp-title">
-            <Avatar name={p.name} size={40} />
-            <span>{p.name}</span>
-          </span>
-        ) : (
-          'Guard'
-        )
-      }
+      title={p?.name ?? 'Guard'}
       sub={p ? `${p.staffNo} · ${p.jobTitle ?? ROLE_LABEL[p.role]} · ${data?.branch?.name ?? ''}` : undefined}
       onClose={onClose}
     >
@@ -462,50 +284,13 @@ function PersonDrawer({
       {!data && !basic.error && <Loading what="profile" />}
       {data && p && (
         <>
-          <div className="pp-hero">
-            <div className="pp-hero-chips">
-              {status && <Chip tone={status[1]}>{status[0]}</Chip>}
-              <Chip tone="neutral">{nationalityLabel(p.nationality)}</Chip>
-              {p.role !== 'office' &&
-                (blocked ? (
-                  <Chip tone="crit">Cannot work today</Chip>
-                ) : data.findings.length ? (
-                  <Chip tone="warn">Can work, papers due</Chip>
-                ) : (
-                  <Chip tone="ok">Can work</Chip>
-                ))}
+          {p.role === 'office' && (
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <RecordButton kind="officeStaff" id={p.id} label="Edit staff details" />
             </div>
-            <div className="pp-hero-actions">
-              {/\d/.test(p.phone) && (
-                <a className="btn btn-sm" href={`tel:${p.phone.replace(/[^\d+]/g, '')}`}>
-                  <PhoneIcon /> Call
-                </a>
-              )}
-              {p.role === 'office' && <RecordButton kind="officeStaff" id={p.id} label="Edit staff details" />}
-            </div>
-          </div>
-          {/* P112 (Fitri, 17 Nov 2026): Change designation and Change company for this one person, the same dialog and
-              rules as the staff list's bulk bar (StaffBulk.tsx), shown only to those the server allows. */}
-          <StaffPersonActions
-            person={{
-              id: p.id,
-              name: p.name,
-              staffNo: p.staffNo,
-              role: p.role,
-              status: p.status,
-              leaving: !!p.leaving,
-              companyId: p.companyId,
-              jobTitle: p.jobTitle ?? null,
-            }}
-            rights={rights}
-            titles={titles}
-            onDone={() => (prof.data ? prof.reload() : basic.reload())}
-          />
-          <OfficeMemberCard
-            person={{ id: p.id, name: p.name, jobTitle: p.jobTitle ?? null, companyId: p.companyId, staffNo: p.staffNo ?? null }}
-          />
+          )}
           {tabs.length > 0 && (
-            <div className="tabbar pp-tabs" role="tablist" aria-label="Profile sections">
+            <div className="tabbar" role="tablist" aria-label="Profile sections" style={{ flexWrap: 'wrap' }}>
               {tabs.map(([k, label]) => (
                 <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
                   {label}
@@ -531,36 +316,6 @@ function PersonDrawer({
   );
 }
 
-/**
- * Face for clock-in, not enrolled yet (P78). An office staff member opening their own record registers it here with
- * the full-screen camera; HR then approves the photo. Everyone else registers on their own phone.
- */
-function FaceNotEnrolled({ personId, office }: { personId: string; office: boolean }) {
-  const { me } = useApp();
-  const act = useAction();
-  const [sent, setSent] = useState(false);
-  const own = office && me.user.personId === personId;
-  return (
-    <div className="pp-face">
-      <Chip tone={sent ? 'info' : 'warn'}>{sent ? 'Waiting for HR to approve' : 'Not enrolled'}</Chip>
-      {own && !sent && (
-        <FaceCapture
-          label="Register my face"
-          title="Register your face"
-          busy={act.busy}
-          onCapture={(r) =>
-            void act
-              .run(() => api.registerFace({ photo: r.photo, descriptor: r.descriptor }), 'Sent to HR to approve.')
-              .then((ok) => ok && setSent(true))
-          }
-        />
-      )}
-      {!own && office && <span className="muted small">They register it on their own phone, on the Clock screen.</span>}
-      <ErrorNotice error={act.error} />
-    </div>
-  );
-}
-
 const ROLE_LABEL: Record<string, string> = {
   guard: 'Guard',
   supervisor: 'Officer',
@@ -569,67 +324,57 @@ const ROLE_LABEL: Record<string, string> = {
   cleaner: 'Cleaner',
 };
 
-// P81: a record loaded from the staff list has no nationality, IC, birth date, phone or joining date yet. It says so,
-// never a default that looks like a fact.
-const NOT_RECORDED = 'Not recorded yet';
-function nationalityLabel(n: string | undefined): string {
-  return n === 'NP' ? 'Nepal' : n === 'MY' ? 'Malaysia' : 'Nationality not recorded yet';
-}
-
 export function WorkTab({ data }: { data: PersonDetail }) {
   const p = data.person;
-  const missing = missingStaffFacts(p);
   return (
-    <div className="pp-tab">
-      {missing.length > 0 && (
-        <div className="notice" data-tone="warn">
-          Not recorded yet: {missing.join(', ')}. HR adds them with Edit on this record; payroll waits for the birth date, joining date and
-          nationality.
+    <>
+      <div className="grid-2">
+        <div>
+          <div className="label">Identity (masked)</div>
+          <div className="mono">{p.idMasked}</div>
         </div>
-      )}
-      <Sec title="Personal and employment">
-        <div className="pp-box pp-pad">
-          <Facts
-            items={[
-              ['Identity (masked)', p.idMasked ? <span className="mono">{p.idMasked}</span> : NOT_RECORDED],
-              ['Born', p.dob ? dateLabel(p.dob) : NOT_RECORDED],
-              ['Phone', p.phone ? <span className="mono">{p.phone}</span> : NOT_RECORDED],
-              ['Joined', p.hiredOn ? dateLabel(p.hiredOn) : NOT_RECORDED],
-              [
-                'Face for clock-in',
-                p.faceEnrolledOn ? (
-                  `Enrolled ${dateLabel(p.faceEnrolledOn)}`
-                ) : (
-                  <FaceNotEnrolled personId={p.id} office={p.role === 'office'} />
-                ),
-              ],
-            ]}
-          />
+        <div>
+          <div className="label">Born</div>
+          <div>{dateLabel(p.dob)}</div>
         </div>
-      </Sec>
-      {p.role !== 'office' && (
-        <Sec title="Can this guard work today?">
-          {data.findings.length === 0 ? (
-            <div className="notice" data-tone="ok">
-              Yes. All required papers are valid.
-            </div>
-          ) : (
-            <div className="pp-box pp-pad">
-              <Findings items={data.findings} />
-            </div>
-          )}
-          {data.armedFindings.some((f) => f.code === 'MISSING_FIREARM_PERMIT' || f.code === 'EXPIRED_FIREARM_PERMIT') && (
-            <p className="pp-note">Not cleared for armed posts.</p>
-          )}
-        </Sec>
-      )}
+        <div>
+          <div className="label">Phone</div>
+          <div className="mono">{p.phone}</div>
+        </div>
+        <div>
+          <div className="label">Joined</div>
+          <div>{dateLabel(p.hiredOn)}</div>
+        </div>
+        <div>
+          <div className="label">Face for clock-in</div>
+          <div>{p.faceEnrolledOn ? `Enrolled ${dateLabel(p.faceEnrolledOn)}` : <Chip tone="warn">Not enrolled</Chip>}</div>
+        </div>
+      </div>
       {'hiring' in data && <HiringChecklist d={data as GuardProfile} />}
       <AgeExceptionSection data={data} />
       <LocationHoldSection personId={data.person.id} />
       {(data.canSetPin || data.accounts.length > 0) && <AccessSection data={data} />}
       {p.role !== 'office' && (
-        <Sec title="Shifts, last and next 7 days">
-          <div className="list pp-box">
+        <section>
+          <h3>Can this guard work today?</h3>
+          {data.findings.length === 0 ? (
+            <div className="notice" data-tone="ok">
+              Yes. All required papers are valid.
+            </div>
+          ) : (
+            <Findings items={data.findings} />
+          )}
+          {data.armedFindings.some((f) => f.code === 'MISSING_FIREARM_PERMIT' || f.code === 'EXPIRED_FIREARM_PERMIT') && (
+            <p className="muted small" style={{ marginTop: 6 }}>
+              Not cleared for armed posts.
+            </p>
+          )}
+        </section>
+      )}
+      {p.role !== 'office' && (
+        <section>
+          <h3>Shifts, last and next 7 days</h3>
+          <div className="list">
             {data.shifts.length === 0 && <div className="empty">No shifts.</div>}
             {data.shifts.map((s) => (
               <div key={s.id} className="list-item">
@@ -643,9 +388,9 @@ export function WorkTab({ data }: { data: PersonDetail }) {
               </div>
             ))}
           </div>
-        </Sec>
+        </section>
       )}
-    </div>
+    </>
   );
 }
 
@@ -661,9 +406,10 @@ function AccessSection({ data }: { data: PersonDetail }) {
   const [from, setFrom] = useState('');
   const p = data.person;
   return (
-    <Sec title="PIN and Prima access">
+    <section>
+      <h3>PIN and Prima access</h3>
       <ErrorNotice error={act.error} />
-      <div className="list pp-box">
+      <div className="list">
         <div className="list-item">
           <div>
             <div>PIN for site devices and witness sign-offs</div>
@@ -672,7 +418,7 @@ function AccessSection({ data }: { data: PersonDetail }) {
           {data.pinSet ? <Chip tone="ok">Set</Chip> : <Chip tone="warn">Not set</Chip>}
         </div>
         {data.canSetPin && p.status === 'active' && (
-          <div className="list-item pp-pin">
+          <div className="list-item" style={{ gap: 8 }}>
             <Named label="New PIN">
               <input
                 className="input"
@@ -701,8 +447,8 @@ function AccessSection({ data }: { data: PersonDetail }) {
         )}
         {data.canSetPin && p.status === 'active' && p.role !== 'office' && <GuardPhoneCard personId={p.id} companyId={p.companyId} />}
         {data.accounts.map((a) => (
-          <div key={a.userId} className="list-item pp-stack">
-            <div className="pp-line">
+          <div key={a.userId} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div className="row" style={{ justifyContent: 'space-between' }}>
               <div>
                 <div>Prima account: {a.title}</div>
                 {a.closed && (
@@ -715,14 +461,14 @@ function AccessSection({ data }: { data: PersonDetail }) {
             </div>
             {a.canClose && (a.closedFrom || closing === a.userId) && <LeaverSharedLogins userId={a.userId} />}
             {a.canClose && !a.closedFrom && closing !== a.userId && (
-              <div className="pp-actions">
+              <div className="row" style={{ justifyContent: 'flex-end' }}>
                 <button className="btn btn-sm" onClick={() => setClosing(a.userId)}>
                   Close access
                 </button>
               </div>
             )}
             {closing === a.userId && (
-              <div className="pp-form">
+              <>
                 <Named label="Reason">
                   <input
                     className="input"
@@ -739,7 +485,7 @@ function AccessSection({ data }: { data: PersonDetail }) {
                 <Help className="muted small">
                   From that day Prima refuses this account and its company grants end. IT still disables the Microsoft account.
                 </Help>
-                <div className="pp-actions">
+                <div className="row" style={{ justifyContent: 'flex-end', gap: 8 }}>
                   <button className="btn btn-sm" onClick={() => setClosing(null)}>
                     Close
                   </button>
@@ -758,25 +504,26 @@ function AccessSection({ data }: { data: PersonDetail }) {
                     Close access
                   </button>
                 </div>
-              </div>
+              </>
             )}
           </div>
         ))}
       </div>
-    </Sec>
+    </section>
   );
 }
 
 export function TrainingTab({ d }: { d: GuardProfile }) {
   return (
-    <div className="pp-tab">
-      <Sec title="Coming next">
+    <>
+      <section>
+        <h3>Coming next</h3>
         {d.next.length === 0 ? (
           <div className="notice" data-tone="ok">
             Nothing due in the next 90 days.
           </div>
         ) : (
-          <div className="list pp-box">
+          <div className="list">
             {d.next.map((n) => (
               <div key={n.type} className="list-item">
                 <div>
@@ -788,9 +535,10 @@ export function TrainingTab({ d }: { d: GuardProfile }) {
             ))}
           </div>
         )}
-      </Sec>
-      <Sec title="Licences, training and certificates">
-        <div className="list pp-box">
+      </section>
+      <section>
+        <h3>Licences, training and certificates</h3>
+        <div className="list">
           {d.credentials.length === 0 && <div className="empty">None needed for this job.</div>}
           {d.credentials.map((c) => (
             <div key={c.type} className="list-item">
@@ -808,10 +556,11 @@ export function TrainingTab({ d }: { d: GuardProfile }) {
             </div>
           ))}
         </div>
-      </Sec>
-      <Sec title="Courses a guard needs">
+      </section>
+      <section>
+        <h3>Courses a guard needs</h3>
         {!d.courses.set && <p className="muted small">Not set by HR.</p>}
-        <div className="list pp-box">
+        <div className="list">
           {d.courses.items.map((c) => (
             <div key={c.name} className="list-item">
               <div>
@@ -823,9 +572,10 @@ export function TrainingTab({ d }: { d: GuardProfile }) {
           ))}
         </div>
         {d.courses.set && <p className="muted small">Set by HR, in force from {d.courses.from}.</p>}
-      </Sec>
-      <Sec title="Chances to upgrade">
-        <div className="list pp-box">
+      </section>
+      <section>
+        <h3>Chances to upgrade</h3>
+        <div className="list">
           {d.upgrades.map((u) => (
             <div key={u.id} className="list-item">
               <div>
@@ -838,9 +588,11 @@ export function TrainingTab({ d }: { d: GuardProfile }) {
             </div>
           ))}
         </div>
-        <p className="pp-note">Placeholder list until Group HR gives the real course catalogue and HRD Corp rules ({d.upgradeRule.id}).</p>
-      </Sec>
-    </div>
+        <p className="muted small">
+          Placeholder list until Group HR gives the real course catalogue and HRD Corp rules ({d.upgradeRule.id}).
+        </p>
+      </section>
+    </>
   );
 }
 
@@ -851,7 +603,7 @@ export function TrainingTab({ d }: { d: GuardProfile }) {
 export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
   const m = d.hours;
   return (
-    <div className="pp-tab">
+    <>
       <Kpis>
         <Kpi
           label="Hours this month"
@@ -870,21 +622,22 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
           note={`${m.thisMonth.late} late`}
         />
       </Kpis>
-      {!d.pay && d.access.pay && jaOwns('payroll') && <p className="pp-note">Pay and payslips are in the JA Group app.</p>}
+      {!d.pay && d.access.pay && jaOwns('payroll') && <p className="muted small">Pay and payslips are in the JA Group app.</p>}
       {d.pay && (
-        <Sec title="Pay this month (estimate)">
+        <section>
+          <h3>Pay this month (estimate)</h3>
           {d.pay.basic == null ? (
             <div className="notice" data-tone="warn">
               No pay on record.
             </div>
           ) : (
-            <div className="list pp-box">
+            <div className="list">
               <div className="list-item">
                 <span>Basic pay</span>
                 <span className="mono">RM{d.pay.basic.toFixed(2)}</span>
               </div>
               {d.pay.workings.map((w, i) => (
-                <div key={w.label} className={i === d.pay!.workings.length - 1 ? 'list-item pp-total' : 'list-item'}>
+                <div key={w.label} className="list-item" style={i === d.pay!.workings.length - 1 ? { fontWeight: 600 } : undefined}>
                   <div>
                     <div>{w.label}</div>
                     {!self && (
@@ -899,13 +652,14 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
               ))}
             </div>
           )}
-          <Help className="pp-note">
+          <Help className="muted small">
             An estimate from clock-in times, before payroll. EPF, SOCSO, EIS and tax deductions come with the payroll rules and payslips.
           </Help>
-        </Sec>
+        </section>
       )}
-      <Sec title="Hours day by day, this month">
-        <div className="list pp-box">
+      <section>
+        <h3>Hours day by day, this month</h3>
+        <div className="list">
           {m.days.length === 0 && <div className="empty">No clocked shift this month yet.</div>}
           {m.days.map((x) => (
             <div key={x.clockIn} className="list-item">
@@ -917,39 +671,25 @@ export function HoursTab({ d, self }: { d: GuardProfile; self?: boolean }) {
                   in {hhmm(x.clockIn)} · out {hhmm(x.clockOut)} · {x.normal} h normal{x.overtime ? ` + ${x.overtime} h overtime` : ''}
                 </div>
               </div>
-              <div className="pp-chips">
+              <div className="row" style={{ gap: 6 }}>
                 {x.late && <Chip tone="warn">Late</Chip>}
                 <span className="mono">{x.hours} h</span>
               </div>
             </div>
           ))}
         </div>
-        <p className="pp-note">
+        <p className="muted small">
           {self
             ? `Total this month: ${m.thisMonth.hours} h.`
             : `Hours over 8 in a day count as overtime. Total this month: ${m.thisMonth.hours} h.`}
         </p>
-      </Sec>
-    </div>
+      </section>
+    </>
   );
 }
 
-export function LeaveTab({
-  d,
-  personId,
-  self,
-  startAsking,
-  askInHead,
-}: {
-  d: GuardProfile;
-  personId: string;
-  self?: boolean;
-  startAsking?: boolean;
-  /** P185d: My details puts Apply for leave in its Leave heading, so the tab does not show a second button. */
-  askInHead?: boolean;
-}) {
-  // P176: My details' "Apply for leave" opens the form straight away.
-  const [asking, setAsking] = useState(!!startAsking && d.access.requestLeave);
+export function LeaveTab({ d, personId, self }: { d: GuardProfile; personId: string; self?: boolean }) {
+  const [asking, setAsking] = useState(false);
   const [redo, setRedo] = useState<{
     kind: (typeof d.leave.requests)[number]['kind'];
     from: string;
@@ -963,7 +703,7 @@ export function LeaveTab({
   } | null>(null);
   const b = d.leave.balances;
   return (
-    <div className="pp-tab">
+    <>
       <Kpis>
         <Kpi
           label="Annual leave left"
@@ -988,22 +728,22 @@ export function LeaveTab({
           <Kpi label="Paternity leave" value={b.paternity.entitled - b.paternity.taken} note={`of ${b.paternity.entitled} days a birth`} />
         )}
       </Kpis>
-      <div className="pp-bar">
-        <Help className="pp-note">
-          {b.years} year{b.years === 1 ? '' : 's'} of service. {b.note ? `${b.note} ` : ''}
-          {b.lapse
-            ? `${b.lapse.days} annual leave day(s) left lapse on ${b.lapse.on}${b.lapse.carryForward ? ` (up to ${b.lapse.carryForward} carry into next year)` : ''}. `
-            : ''}
-          {b.opening
-            ? `Includes the opening balance before Prima (to ${b.opening.asAt}): annual ${b.opening.annual}, sick ${b.opening.sick}, hospital ${b.opening.hospital} days. `
-            : ''}
-        </Help>
-        {d.access.requestLeave && !asking && !askInHead && (
-          <button className="btn btn-sm btn-primary" onClick={() => setAsking(true)}>
+      <Help className="muted small">
+        {b.years} year{b.years === 1 ? '' : 's'} of service. {b.note ? `${b.note} ` : ''}
+        {b.lapse
+          ? `${b.lapse.days} annual leave day(s) left lapse on ${b.lapse.on}${b.lapse.carryForward ? ` (up to ${b.lapse.carryForward} carry into next year)` : ''}. `
+          : ''}
+        {b.opening
+          ? `Includes the opening balance before Prima (to ${b.opening.asAt}): annual ${b.opening.annual}, sick ${b.opening.sick}, hospital ${b.opening.hospital} days. `
+          : ''}
+      </Help>
+      {d.access.requestLeave && !asking && (
+        <div>
+          <button className="btn btn-sm" onClick={() => setAsking(true)}>
             {self ? 'Ask for leave' : 'Ask for leave for this person'}
           </button>
-        )}
-      </div>
+        </div>
+      )}
       {asking && (
         <LeaveForm
           key={redo ? `${redo.from}-${redo.to}` : 'new'}
@@ -1012,11 +752,12 @@ export function LeaveTab({
           onDone={() => (setAsking(false), setRedo(null))}
         />
       )}
-      <Sec title="Requests">
-        <div className="list pp-box">
+      <section>
+        <h3>Requests</h3>
+        <div className="list">
           {d.leave.requests.length === 0 && <div className="empty">No requests yet.</div>}
           {d.leave.requests.map((q) => (
-            <div key={q.id} className="list-item">
+            <div key={q.id} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
               <div>
                 <div>
                   {LEAVE_LABEL[q.kind]} · {dateLabel(q.from)}
@@ -1036,7 +777,7 @@ export function LeaveTab({
                   {q.proofIds.length ? ` · ${q.kind === 'SICK' || q.kind === 'HOSPITAL' ? 'MC' : 'document'} uploaded` : ''}
                 </div>
               </div>
-              <div className="pp-chips">
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap', flexShrink: 0 }}>
                 <Chip tone={q.status === 'approved' ? 'ok' : q.status === 'rejected' ? 'crit' : q.status === 'cancelled' ? 'info' : 'warn'}>
                   {statusWord(q.status)}
                 </Chip>
@@ -1067,23 +808,24 @@ export function LeaveTab({
             </div>
           ))}
         </div>
-      </Sec>
+      </section>
       <HospitalClaims d={d} />
-    </div>
+    </>
   );
 }
 
 export function WarningsTab({ d, self, onChange }: { d: GuardProfile; self?: boolean; onChange?: () => void }) {
   const w = d.warnings;
   return (
-    <div className="pp-tab">
+    <>
       {!self && <DisciplinePolicy d={d} />}
-      <Sec title="Disciplinary record">
-        <div className="list pp-box">
+      <section>
+        <h3>Disciplinary record</h3>
+        <div className="list">
           {w.discipline.length === 0 && <div className="empty">No warnings on record.</div>}
           {w.discipline.map((x) => (
-            <div key={x.id} className="list-item pp-stack">
-              <div className="pp-strong">
+            <div key={x.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 2 }}>
+              <div style={{ fontWeight: 600 }}>
                 {x.label} · {dateLabel(x.date)}
               </div>
               <div className="muted small">
@@ -1094,9 +836,10 @@ export function WarningsTab({ d, self, onChange }: { d: GuardProfile; self?: boo
             </div>
           ))}
         </div>
-      </Sec>
-      <Sec title="Attendance problems, last 30 days">
-        <div className="list pp-box">
+      </section>
+      <section>
+        <h3>Attendance problems, last 30 days</h3>
+        <div className="list">
           {w.recent.length === 0 && <div className="empty">None.</div>}
           {w.recent.map((x, i) => (
             <div key={i} className="list-item">
@@ -1110,33 +853,32 @@ export function WarningsTab({ d, self, onChange }: { d: GuardProfile; self?: boo
             </div>
           ))}
         </div>
-      </Sec>
-    </div>
+      </section>
+    </>
   );
 }
 
 export function BenefitsTab({ d, self }: { d: GuardProfile; self?: boolean }) {
   return (
-    <div className="pp-tab">
-      <Sec title="Medical and other benefits">
-        <div className="list pp-box">
-          {(d.benefits ?? []).map((b) => (
-            <div key={b.name} className="list-item">
-              <div>
-                <div>{b.name}</div>
-                <div className="muted small">{b.detail}</div>
-              </div>
-              <Chip tone={b.status === 'unknown' ? 'warn' : 'ok'}>
-                {b.status === 'statutory' ? 'Statutory' : b.status === 'on_record' ? 'On record' : 'Unknown'}
-              </Chip>
+    <section>
+      <h3>Medical and other benefits</h3>
+      <div className="list">
+        {(d.benefits ?? []).map((b) => (
+          <div key={b.name} className="list-item">
+            <div>
+              <div>{b.name}</div>
+              <div className="muted small">{b.detail}</div>
             </div>
-          ))}
-        </div>
-        <p className="pp-note">Company cover and claims are not linked yet, so they show as Unknown, never as fine.</p>
-      </Sec>
+            <Chip tone={b.status === 'unknown' ? 'warn' : 'ok'}>
+              {b.status === 'statutory' ? 'Statutory' : b.status === 'on_record' ? 'On record' : 'Unknown'}
+            </Chip>
+          </div>
+        ))}
+      </div>
+      <p className="muted small">Company cover and claims are not linked yet, so they show as Unknown, never as fine.</p>
       <MedicalHistory d={d} />
       <ClaimsPolicy d={d} self={self} />
-    </div>
+    </section>
   );
 }
 
@@ -1229,7 +971,7 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
             />
           </Named>
           <Named label="Language of the appeal">
-            <Select
+            <select
               className="select"
               aria-label="Language of the appeal"
               value={f.lang}
@@ -1241,7 +983,7 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
                   {l}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <button
             className="btn btn-sm btn-primary"
@@ -1263,7 +1005,7 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <Named label="Appeal decision">
-              <Select
+              <select
                 className="select"
                 aria-label="Appeal decision"
                 value={f.result}
@@ -1275,11 +1017,11 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
                     {l}
                   </option>
                 ))}
-              </Select>
+              </select>
             </Named>
             {f.result === 'varied' && (
               <Named label="Varied to">
-                <Select
+                <select
                   className="select"
                   aria-label="Varied to"
                   value={f.variedTo}
@@ -1291,7 +1033,7 @@ export function DisciplineAppealBox({ x, self, onChange }: { x: DisciplineEntry;
                       {STEP_LABEL_SHORT[k]}
                     </option>
                   ))}
-                </Select>
+                </select>
               </Named>
             )}
           </div>
@@ -1495,7 +1237,8 @@ function AgeExceptionSection({ data }: { data: PersonDetail }) {
     me.user.opsTier === 'ceo';
   const over = age > RULES.ageException.value.upToAge;
   return (
-    <Sec title={`Age exception (${age})`}>
+    <section>
+      <h3>Age exception ({age})</h3>
       <p className="muted small">
         Guards may work up to {RULES.maxGuardAge.value}. From 61 to {RULES.ageException.value.upToAge} only with a valid yearly medical and
         an exception from the HR Director or the CEO, at most {RULES.ageException.value.maxMonths} months at a time. Over{' '}
@@ -1553,6 +1296,6 @@ function AgeExceptionSection({ data }: { data: PersonDetail }) {
         </div>
       )}
       <ErrorNotice error={act.error} />
-    </Sec>
+    </section>
   );
 }

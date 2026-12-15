@@ -25,7 +25,7 @@ export function ItPurchaseDecision({
         value={note}
         onChange={(e) => onNote(e.target.value)}
       />
-      <div className="row it-actions">
+      <div className="row" style={{ gap: 6 }}>
         <button className="btn btn-primary btn-sm btn-decide-yes" disabled={blocked} onClick={() => decide('approve')}>
           Approve
         </button>

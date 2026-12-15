@@ -115,4 +115,32 @@ describe('Extra post for the same person (PostgreSQL)', () => {
     );
     if (audit) assert.ok(audit.rows[0].n >= 3);
   });
+
+  it('unlink: told to ask IT before its module; then IT unlinks with a reason, never on their own, and sign-in follows', async () => {
+    const row = (await admin(`SELECT data FROM prima.extra_posts WHERE data->>'userId' = 'u-it-ex2'`)).rows[0].data;
+    await assert.rejects(
+      as('u-it-mgr', (svc, u) => svc.extraPosts.unlink(u, { id: row.id, reason: 'Synthetic: wrong person' })),
+      /extra-post-unlink-v1/,
+    );
+    await admin(mod('extra-post-unlink-v1'));
+    await admin(mod('extra-post-unlink-v1'));
+    await assert.rejects(
+      as('u-it-mgr', (svc) => svc.store.extraPost('unlink', { id: row.id, reason: 'x' })),
+      /Reason/,
+    );
+    await assert.rejects(
+      as('u-it-ex2', (svc) => svc.store.extraPost('unlink', { id: row.id, reason: 'Synthetic: own' })),
+      /(own extra post|Only IT)/,
+    );
+    const u = await as('u-it-mgr', (svc, me) => svc.extraPosts.unlink(me, { id: row.id, reason: 'Synthetic: linked to the wrong person' }));
+    assert.equal(u.status, 'unlinked');
+    assert.equal(u.oid, undefined);
+    assert.ok(!(await userRow('u-it-ex2')).entraOid);
+    assert.equal((await userRow('u-audit')).entraOid, OID);
+    await assert.rejects(userForEntra(db, { oid: OID, tid: 'x' } as never, req('u-it-ex2')), /Choose one of your own posts/);
+    await assert.rejects(
+      as('u-it-mgr', (svc, me) => svc.extraPosts.unlink(me, { id: row.id, reason: 'Synthetic again' })),
+      /not linked/,
+    );
+  });
 });

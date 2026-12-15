@@ -1,11 +1,9 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
-import { createContext, useContext, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../api';
 import { saveFile } from '../save';
 import { Chip, Loading, dateLabel, useAction, useLoad, statusWord } from '../ui';
-import { OpForm, type Field } from './ItPolicyPanel';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { OpForm } from './ItPolicyPanel';
 
 /**
  * Kawalan Inventori (Part U, Fitri package; Fauzan's answers 14 Nov 2026): the monthly and the 6-monthly major stock
@@ -89,19 +87,6 @@ type Board = {
   dataAsAt: string;
 };
 const send = (op: string) => (i: Record<string, unknown>) => api.inventoryAct(op, i);
-
-/**
- * P105: the store's items (from the store list on the same screen), so a field that names a store item is a
- * searchable pick-list by name instead of a typed record id nobody sees. Empty: the typed field stays.
- */
-const StoreItems = createContext<{ id: string; label: string }[]>([]);
-function useItemField() {
-  const items = useContext(StoreItems);
-  return (k: string, l: string): Field =>
-    items.length
-      ? { k, l, t: 'select', o: items.map((x) => x.id), labels: Object.fromEntries(items.map((x) => [x.id, x.label])) }
-      : { k, l };
-}
 const REASONS = ['shortage', 'lost', 'damaged', 'counting_error', 'issue_not_recorded', 'receipt_not_recorded', 'other'];
 const CAUSES = ['WEAR', 'ACCIDENT', 'NEGLIGENCE', 'MISUSE', 'UNKNOWN'];
 const DISP_STATUS: Record<string, string> = {
@@ -180,340 +165,227 @@ const KPI_LABEL: Record<string, string> = {
   reachedStorePct: 'Pembelian sampai ke stor %',
 };
 
-/** P107: the damage / loss charges and the items past their useful life as data tables (this panel is in Malay). */
-type Charge = Board['charges'][number];
-const CHARGE_COLUMNS: DtColumn<Charge>[] = [
-  { id: 'person', label: 'Nama', value: (c) => c.personName, render: (c) => `${c.personName} (${c.staffNo})`, phone: 'title' },
-  { id: 'item', label: 'Barang', value: (c) => c.itemName, phone: 'sub' },
-  { id: 'cause', label: 'Punca', value: (c) => c.cause },
-  {
-    id: 'amount',
-    label: 'Jumlah',
-    value: (c) => c.amount,
-    sort: 'money',
-    render: (c) => (c.amount === null ? 'menunggu harga' : `RM${c.amount.toFixed(2)}`),
-  },
-  { id: 'period', label: 'Gaji', value: (c) => (c.amount === null ? null : c.period), hideBelow: 1100 },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (c) => c.status,
-    render: (c) => <Chip tone={c.status === 'due' ? 'warn' : 'info'}>{statusWord(c.status)}</Chip>,
-  },
-  { id: 'hr', label: 'HR', value: (c) => c.hr?.decision ?? null, hideBelow: 1200 },
-];
-const CHARGE_FILTERS: DtFilter<Charge>[] = [
-  { id: 'status', label: 'Status', value: (c) => c.status },
-  { id: 'period', label: 'Gaji', value: (c) => (c.amount === null ? null : c.period) },
-  { id: 'cause', label: 'Punca', value: (c) => c.cause },
-];
-type PastLife = Board['pastLife'][number];
-const PAST_LIFE_COLUMNS: DtColumn<PastLife>[] = [
-  { id: 'item', label: 'Barang', value: (p) => p.item, render: (p) => <strong>{p.item}</strong>, phone: 'title' },
-  { id: 'person', label: 'Dengan', value: (p) => p.personName, phone: 'sub' },
-  { id: 'since', label: 'Sejak', value: (p) => p.since, sort: 'date' },
-];
-
 async function pdf(op: string, id: string) {
   const p = (await api.inventoryAct(op, { id })) as { name: string; base64: string };
   await saveFile(p.name, `data:application/pdf;base64,${p.base64}`);
   return p;
 }
 
-/**
- * `chargesOnly` (P177b, workflow PUR-6): HR reviews damage and loss charges from the item register, since HR has no
- * Procurement screen; it shows only the charges list and HR's review form (the server checks HR again).
- */
-export function InventoryPanel({ items = [], chargesOnly }: { items?: { id: string; label: string }[]; chargesOnly?: boolean }) {
+export function InventoryPanel() {
   const { data, error } = useLoad(() => api.inventoryAct('board', {}) as Promise<Board>, []);
   const act = useAction();
   if (error) return null;
-  if (!data) return chargesOnly ? null : <Loading what="inventory control" />;
+  if (!data) return <Loading what="inventory control" />;
   const k = data.kpi;
-  if (chargesOnly)
-    return data.can.hr ? (
-      <section className="panel">
-        <div className="panel-head">
-          <h3>Damage and loss charges to review (HR)</h3>
-        </div>
-        <p className="muted small">{data.settings.legalFlag}</p>
-        {data.charges.length === 0 ? (
-          <p className="muted small">No charge waits for HR.</p>
-        ) : (
-          <DataTable
-            label="Damage and loss charges"
-            stateKey="items.hr-charges"
-            rows={data.charges}
-            rowKey={(c) => c.id}
-            columns={CHARGE_COLUMNS}
-            filters={CHARGE_FILTERS}
-            searchText={(c) => c.staffNo}
-            phoneFacts={5}
-            rowDetail={(c) =>
-              c.status === 'due' || c.status === 'waiting_price' ? (
-                <div data-no-row-click style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                  <OpForm
-                    title="HR review: keep, reduce, spread or cancel"
-                    op="chargeHr"
-                    send={send('chargeHr')}
-                    fixed={{ id: c.id }}
-                    fields={[
-                      { k: 'decision', l: 'Decision', t: 'select', o: ['keep', 'reduce', 'spread', 'cancel'] },
-                      { k: 'amount', l: 'Reduced amount (RM)', t: 'number' },
-                      { k: 'months', l: 'Months (spread)', t: 'number' },
-                      { k: 'note', l: 'Reason' },
-                    ]}
-                  />
-                </div>
-              ) : null
-            }
-          />
-        )}
-      </section>
-    ) : null;
   return (
-    <StoreItems.Provider value={items}>
-      <section className="panel">
-        <div className="panel-head">
-          <h3>Kawalan Inventori</h3>
-          <span className="muted small">
-            Data setakat {data.dataAsAt.slice(0, 16).replace('T', ' ')} · sumber: {k.sources.join(', ')}
-          </span>
-        </div>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {data.openCount?.frozen && (
-            <Chip tone={data.openCount.late ? 'crit' : 'warn'}>Kiraan stok besar sedang berjalan: stok keluar masuk dibekukan</Chip>
-          )}
-          {data.countDue && <Chip tone="warn">Kiraan bulanan perlu dibuat (setiap {data.settings.countEveryDays} hari)</Chip>}
-          {data.majorDue && (
-            <Chip tone="warn">
-              Kiraan besar 6 bulanan ({data.settings.majorWindow.from}-{data.settings.majorWindow.to}) belum dibuat
-            </Chip>
-          )}
-          <Chip tone={data.week.confirmed ? 'ok' : data.week.late ? 'warn' : 'info'}>
-            Baki pembukaan minggu {dateLabel(data.week.monday)}: {data.week.confirmed ? 'disahkan' : 'belum'}
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Kawalan Inventori</h3>
+        <span className="muted small">
+          Data setakat {data.dataAsAt.slice(0, 16).replace('T', ' ')} · sumber: {k.sources.join(', ')}
+        </span>
+      </div>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        {data.openCount?.frozen && (
+          <Chip tone={data.openCount.late ? 'crit' : 'warn'}>Kiraan stok besar sedang berjalan: stok keluar masuk dibekukan</Chip>
+        )}
+        {data.countDue && <Chip tone="warn">Kiraan bulanan perlu dibuat (setiap {data.settings.countEveryDays} hari)</Chip>}
+        {data.majorDue && (
+          <Chip tone="warn">
+            Kiraan besar 6 bulanan ({data.settings.majorWindow.from}-{data.settings.majorWindow.to}) belum dibuat
           </Chip>
-        </div>
-        <h4>KPI bulan ini</h4>
-        <div className="muted small">
-          {Object.entries(KPI_LABEL)
-            .map(
-              ([key, l]) =>
-                `${l}: ${k[key] ?? 'tiada data'}${data.settings.kpiTargets[key] !== undefined ? ` (sasaran ${data.settings.kpiTargets[key]})` : ''}`,
-            )
-            .join(' · ')}
-        </div>
-        {data.can.count && (
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
-            {!data.openCount && (
-              <>
-                <button
-                  className="btn btn-sm"
-                  disabled={act.busy}
-                  onClick={() => act.run(() => api.inventoryAct('countStart', { kind: 'monthly' }), 'Kiraan bulanan dibuka.')}
-                >
-                  Mula kiraan bulanan
-                </button>
-                <button
-                  className="btn btn-sm"
-                  disabled={act.busy}
-                  onClick={() => act.run(() => api.inventoryAct('countStart', { kind: 'major' }), 'Kiraan besar dibuka; stok dibekukan.')}
-                >
-                  Mula kiraan besar (bekukan stok)
-                </button>
-              </>
-            )}
-            {!data.week.confirmed && (
+        )}
+        <Chip tone={data.week.confirmed ? 'ok' : data.week.late ? 'warn' : 'info'}>
+          Baki pembukaan minggu {dateLabel(data.week.monday)}: {data.week.confirmed ? 'disahkan' : 'belum'}
+        </Chip>
+      </div>
+      <h4>KPI bulan ini</h4>
+      <div className="muted small">
+        {Object.entries(KPI_LABEL)
+          .map(
+            ([key, l]) =>
+              `${l}: ${k[key] ?? 'tiada data'}${data.settings.kpiTargets[key] !== undefined ? ` (sasaran ${data.settings.kpiTargets[key]})` : ''}`,
+          )
+          .join(' · ')}
+      </div>
+      {data.can.count && (
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+          {!data.openCount && (
+            <>
               <button
                 className="btn btn-sm"
                 disabled={act.busy}
-                onClick={() => act.run(() => api.inventoryAct('weekClose', {}), 'Baki pembukaan disahkan.')}
+                onClick={() => act.run(() => api.inventoryAct('countStart', { kind: 'monthly' }), 'Kiraan bulanan dibuka.')}
               >
-                Sahkan baki pembukaan minggu ini
+                Mula kiraan bulanan
               </button>
-            )}
-          </div>
-        )}
-        {data.openCount && <OpenCount c={data.openCount} canCount={data.can.count} canMgmt={data.can.mgmt} />}
-        {data.counts
-          .filter((c) => c.status === 'variance')
-          .map((c) => (
-            <Variances key={c.id} c={c} canDecide={data.can.decide} canMgmt={data.can.mgmt} limit={data.settings.adjustOgmAbove} />
-          ))}
-        {data.repeatShort.length > 0 && <p className="small">Isu berulang (kurang 3 kali berturut-turut): {data.repeatShort.join(', ')}</p>}
-        {data.buffer.length > 0 && (
-          <>
-            <h4>Simpanan uniform kursus CSG/TNG</h4>
-            {data.buffer.map((b) => (
-              <div key={b.id} className="item small">
-                {b.name} {b.size ?? ''}: {b.onHand} ada, simpanan {b.level ?? 'belum ditetapkan'}{' '}
-                {b.below && <Chip tone="crit">Bawah simpanan</Chip>} {b.stockOut && <Chip tone="crit">Habis</Chip>}
-                {b.suggest && (
-                  <span className="muted">
-                    {' '}
-                    · cadangan pesan {b.suggest.qty} (guna {b.suggest.weekly}/minggu, tempoh {b.suggest.leadDays} hari)
-                  </span>
-                )}
-              </div>
-            ))}
-          </>
-        )}
-        {data.bufferStale.length > 0 && (
-          <p className="muted small">Paras simpanan perlu disemak semula: {data.bufferStale.map((b) => b.name).join(', ')}</p>
-        )}
-        {data.can.mgmt && (
-          <OpForm
-            title="Tetapkan simpanan kursus (OGM)"
-            op="buffer"
-            send={send('buffer')}
-            fields={[
-              (items.length
-                ? {
-                    k: 'itemId',
-                    l: 'Barang',
-                    t: 'select',
-                    o: items.map((x) => x.id),
-                    labels: Object.fromEntries(items.map((x) => [x.id, x.label])),
-                  }
-                : { k: 'itemId', l: 'ID barang' }) as Field,
-              { k: 'level', l: 'Paras simpanan', t: 'number' },
-              { k: 'reason', l: 'Sebab (pengambilan kursus)' },
-            ]}
-          />
-        )}
-        {data.suggestions.length > 0 && (
-          <p className="muted small">
-            Cadangan pesanan (bukan automatik): {data.suggestions.map((s) => `${s.name} ${s.s.qty}`).join(', ')}
-          </p>
-        )}
-        <StockBalance />
-        <h4>Kes pelupusan</h4>
-        {data.can.count && <NewDisposal />}
-        {data.disposals.map((d) => (
-          <Disposal key={d.id} d={d} can={data.can} days={data.settings.disposalDays} />
-        ))}
-        {data.charges.length > 0 && (
-          <>
-            <h4>Caj kerosakan / kehilangan barang syarikat</h4>
-            <p className="muted small">{data.settings.legalFlag}</p>
-            {/* P107: the charges as a data table; HR's review and the price form stay open under each row that needs them. */}
-            <DataTable
-              label="Caj kerosakan / kehilangan barang syarikat"
-              stateKey="purchasing.inv-charges"
-              rows={data.charges}
-              rowKey={(c) => c.id}
-              columns={CHARGE_COLUMNS}
-              filters={CHARGE_FILTERS}
-              searchText={(c) => c.staffNo}
-              phoneFacts={5}
-              rowDetail={(c) => {
-                const hr = data.can.hr && (c.status === 'due' || c.status === 'waiting_price');
-                const price = c.status === 'waiting_price';
-                if (!hr && !price) return null;
-                return (
-                  <div data-no-row-click style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'flex-start' }}>
-                    {hr && (
-                      <OpForm
-                        title="Semakan HR"
-                        op="chargeHr"
-                        send={send('chargeHr')}
-                        fixed={{ id: c.id }}
-                        fields={[
-                          { k: 'decision', l: 'Keputusan', t: 'select', o: ['keep', 'reduce', 'spread', 'cancel'] },
-                          { k: 'amount', l: 'Jumlah dikurangkan (RM)', t: 'number' },
-                          { k: 'months', l: 'Bulan (ansuran)', t: 'number' },
-                          { k: 'note', l: 'Sebab' },
-                        ]}
-                      />
-                    )}
-                    {price && (
-                      <OpForm
-                        title="Masukkan harga"
-                        op="chargePrice"
-                        send={send('chargePrice')}
-                        fixed={{ id: c.id }}
-                        fields={[
-                          { k: 'unitPrice', l: 'Harga seunit (RM)', t: 'number' },
-                          { k: 'note', l: 'Sumber harga' },
-                        ]}
-                      />
-                    )}
-                  </div>
-                );
-              }}
-            />
-          </>
-        )}
-        {data.pastLife.length > 0 && (
-          <>
-            <h4>Melepasi jangka hayat</h4>
-            <p className="muted small">Semak setiap satu untuk baiki, guna semula atau lupus.</p>
-            {/* P107: a data table (search, sort, pages) in place of one line per item. */}
-            <DataTable
-              label="Melepasi jangka hayat"
-              stateKey="purchasing.inv-past-life"
-              rows={data.pastLife}
-              rowKey={(p) => p.issueId}
-              columns={PAST_LIFE_COLUMNS}
-              filters={[{ id: 'item', label: 'Barang', value: (p) => p.item }]}
-            />
-          </>
-        )}
-        <h4>Laporan bulanan</h4>
-        {data.can.decide && (
-          <OpForm
-            title="Sediakan laporan bulan lepas"
-            op="reportBuild"
-            send={send('reportBuild')}
-            fields={[{ k: 'month', l: 'Bulan (YYYY-MM, kosong = bulan lepas)' }]}
-          />
-        )}
-        {data.reports.map((r) => (
-          <div key={r.id} className="item small">
-            {r.month} <Chip tone={r.status === 'reviewed' ? 'ok' : 'info'}>{statusWord(r.status)}</Chip>{' '}
-            {r.openItems.length ? `· ${r.openItems.length} perkara terbuka` : ''}{' '}
+              <button
+                className="btn btn-sm"
+                disabled={act.busy}
+                onClick={() => act.run(() => api.inventoryAct('countStart', { kind: 'major' }), 'Kiraan besar dibuka; stok dibekukan.')}
+              >
+                Mula kiraan besar (bekukan stok)
+              </button>
+            </>
+          )}
+          {!data.week.confirmed && (
             <button
               className="btn btn-sm"
               disabled={act.busy}
-              onClick={() => act.run(() => pdf('reportPdf', r.id), 'Laporan dimuat turun.')}
+              onClick={() => act.run(() => api.inventoryAct('weekClose', {}), 'Baki pembukaan disahkan.')}
             >
-              PDF
+              Sahkan baki pembukaan minggu ini
             </button>
-            {data.can.decide && (r.status === 'draft' || r.status === 'returned') && (
-              <OpForm
-                title="Hantar"
-                op="reportSubmit"
-                send={send('reportSubmit')}
-                fixed={{ id: r.id }}
-                fields={[
-                  { k: 'comments', l: 'Ulasan', t: 'area' },
-                  { k: 'actions', l: 'Tindakan', t: 'area' },
-                ]}
-              />
-            )}
-            {data.can.mgmt && r.status === 'submitted' && (
-              <OpForm
-                title="Semak (OGM)"
-                op="reportReview"
-                send={send('reportReview')}
-                fixed={{ id: r.id }}
-                fields={[
-                  { k: 'ok', l: 'Diterima', t: 'check' },
-                  { k: 'note', l: 'Catatan' },
-                ]}
-              />
-            )}
-          </div>
+          )}
+        </div>
+      )}
+      {data.openCount && <OpenCount c={data.openCount} canCount={data.can.count} canMgmt={data.can.mgmt} />}
+      {data.counts
+        .filter((c) => c.status === 'variance')
+        .map((c) => (
+          <Variances key={c.id} c={c} canDecide={data.can.decide} canMgmt={data.can.mgmt} limit={data.settings.adjustOgmAbove} />
         ))}
-        <Match />
-        <p className="muted small">Rekod inventori, kiraan dan pelupusan disimpan sekurang-kurangnya {data.settings.recordsYears} tahun.</p>
-      </section>
-    </StoreItems.Provider>
+      {data.repeatShort.length > 0 && <p className="small">Isu berulang (kurang 3 kali berturut-turut): {data.repeatShort.join(', ')}</p>}
+      {data.buffer.length > 0 && (
+        <>
+          <h4>Simpanan uniform kursus CSG/TNG</h4>
+          {data.buffer.map((b) => (
+            <div key={b.id} className="item small">
+              {b.name} {b.size ?? ''}: {b.onHand} ada, simpanan {b.level ?? 'belum ditetapkan'}{' '}
+              {b.below && <Chip tone="crit">Bawah simpanan</Chip>} {b.stockOut && <Chip tone="crit">Habis</Chip>}
+              {b.suggest && (
+                <span className="muted">
+                  {' '}
+                  · cadangan pesan {b.suggest.qty} (guna {b.suggest.weekly}/minggu, tempoh {b.suggest.leadDays} hari)
+                </span>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+      {data.bufferStale.length > 0 && (
+        <p className="muted small">Paras simpanan perlu disemak semula: {data.bufferStale.map((b) => b.name).join(', ')}</p>
+      )}
+      {data.can.mgmt && (
+        <OpForm
+          title="Tetapkan simpanan kursus (OGM)"
+          op="buffer"
+          send={send('buffer')}
+          fields={[
+            { k: 'itemId', l: 'ID barang' },
+            { k: 'level', l: 'Paras simpanan', t: 'number' },
+            { k: 'reason', l: 'Sebab (pengambilan kursus)' },
+          ]}
+        />
+      )}
+      {data.suggestions.length > 0 && (
+        <p className="muted small">Cadangan pesanan (bukan automatik): {data.suggestions.map((s) => `${s.name} ${s.s.qty}`).join(', ')}</p>
+      )}
+      <StockBalance />
+      <h4>Kes pelupusan</h4>
+      {data.can.count && <NewDisposal />}
+      {data.disposals.map((d) => (
+        <Disposal key={d.id} d={d} can={data.can} days={data.settings.disposalDays} />
+      ))}
+      {data.charges.length > 0 && (
+        <>
+          <h4>Caj kerosakan / kehilangan barang syarikat</h4>
+          <p className="muted small">{data.settings.legalFlag}</p>
+          {data.charges.map((c) => (
+            <div key={c.id} className="item small">
+              {c.personName} ({c.staffNo}) · {c.itemName} · {c.cause} ·{' '}
+              {c.amount === null ? 'menunggu harga' : `RM${c.amount.toFixed(2)} gaji ${c.period}`}{' '}
+              <Chip tone={c.status === 'due' ? 'warn' : 'info'}>{statusWord(c.status)}</Chip>
+              {c.hr ? ` · HR: ${c.hr.decision}` : ''}
+              {data.can.hr && (c.status === 'due' || c.status === 'waiting_price') && (
+                <OpForm
+                  title="Semakan HR"
+                  op="chargeHr"
+                  send={send('chargeHr')}
+                  fixed={{ id: c.id }}
+                  fields={[
+                    { k: 'decision', l: 'Keputusan', t: 'select', o: ['keep', 'reduce', 'spread', 'cancel'] },
+                    { k: 'amount', l: 'Jumlah dikurangkan (RM)', t: 'number' },
+                    { k: 'months', l: 'Bulan (ansuran)', t: 'number' },
+                    { k: 'note', l: 'Sebab' },
+                  ]}
+                />
+              )}
+              {c.status === 'waiting_price' && (
+                <OpForm
+                  title="Masukkan harga"
+                  op="chargePrice"
+                  send={send('chargePrice')}
+                  fixed={{ id: c.id }}
+                  fields={[
+                    { k: 'unitPrice', l: 'Harga seunit (RM)', t: 'number' },
+                    { k: 'note', l: 'Sumber harga' },
+                  ]}
+                />
+              )}
+            </div>
+          ))}
+        </>
+      )}
+      {data.pastLife.length > 0 && (
+        <>
+          <h4>Melepasi jangka hayat</h4>
+          {data.pastLife.map((p) => (
+            <div key={p.issueId} className="item small">
+              {p.item} dengan {p.personName} sejak {dateLabel(p.since)}: semak untuk baiki, guna semula atau lupus
+            </div>
+          ))}
+        </>
+      )}
+      <h4>Laporan bulanan</h4>
+      {data.can.decide && (
+        <OpForm
+          title="Sediakan laporan bulan lepas"
+          op="reportBuild"
+          send={send('reportBuild')}
+          fields={[{ k: 'month', l: 'Bulan (YYYY-MM, kosong = bulan lepas)' }]}
+        />
+      )}
+      {data.reports.map((r) => (
+        <div key={r.id} className="item small">
+          {r.month} <Chip tone={r.status === 'reviewed' ? 'ok' : 'info'}>{statusWord(r.status)}</Chip>{' '}
+          {r.openItems.length ? `· ${r.openItems.length} perkara terbuka` : ''}{' '}
+          <button className="btn btn-sm" disabled={act.busy} onClick={() => act.run(() => pdf('reportPdf', r.id), 'Laporan dimuat turun.')}>
+            PDF
+          </button>
+          {data.can.decide && (r.status === 'draft' || r.status === 'returned') && (
+            <OpForm
+              title="Hantar"
+              op="reportSubmit"
+              send={send('reportSubmit')}
+              fixed={{ id: r.id }}
+              fields={[
+                { k: 'comments', l: 'Ulasan', t: 'area' },
+                { k: 'actions', l: 'Tindakan', t: 'area' },
+              ]}
+            />
+          )}
+          {data.can.mgmt && r.status === 'submitted' && (
+            <OpForm
+              title="Semak (OGM)"
+              op="reportReview"
+              send={send('reportReview')}
+              fixed={{ id: r.id }}
+              fields={[
+                { k: 'ok', l: 'Diterima', t: 'check' },
+                { k: 'note', l: 'Catatan' },
+              ]}
+            />
+          )}
+        </div>
+      ))}
+      <Match />
+      <p className="muted small">Rekod inventori, kiraan dan pelupusan disimpan sekurang-kurangnya {data.settings.recordsYears} tahun.</p>
+    </section>
   );
 }
 
 function OpenCount({ c, canCount, canMgmt }: { c: NonNullable<Board['openCount']>; canCount: boolean; canMgmt: boolean }) {
-  const itemField = useItemField();
   const act = useAction();
   const [v, setV] = useState<Record<string, { physical: string; reason: string; note: string }>>({});
   const [w, setW] = useState({ staffNo: '', pin: '' });
@@ -566,7 +438,7 @@ function OpenCount({ c, canCount, canMgmt }: { c: NonNullable<Board['openCount']
               </td>
               <td>
                 {canCount ? (
-                  <Select
+                  <select
                     className="select"
                     aria-label={`Sebab ${l.name}`}
                     value={v[l.itemId]?.reason ?? l.reason ?? ''}
@@ -581,7 +453,7 @@ function OpenCount({ c, canCount, canMgmt }: { c: NonNullable<Board['openCount']
                     {REASONS.map((r) => (
                       <option key={r}>{r}</option>
                     ))}
-                  </Select>
+                  </select>
                 ) : (
                   (l.reason ?? '')
                 )}
@@ -645,7 +517,7 @@ function OpenCount({ c, canCount, canMgmt }: { c: NonNullable<Board['openCount']
           op="urgent"
           send={send('urgent')}
           fields={[
-            itemField('itemId', 'Barang'),
+            { k: 'itemId', l: 'ID barang' },
             { k: 'qty', l: 'Kuantiti', t: 'number' },
             { k: 'reason', l: 'Kenapa tidak boleh tunggu' },
           ]}
@@ -699,7 +571,6 @@ function Variances({ c, canDecide, canMgmt, limit }: { c: Board['counts'][number
 }
 
 function NewDisposal() {
-  const itemField = useItemField();
   return (
     <OpForm
       title="Mohon pelupusan (satu barang)"
@@ -729,7 +600,7 @@ function NewDisposal() {
         { k: 'phone', l: 'No. telefon' },
         { k: 'zone', l: 'Zon / tender / negeri' },
         ...DISP_CATS.map(([k, l]) => ({ k: `cat_${k}`, l: `Kategori: ${l}`, t: 'check' as const })),
-        itemField('itemId', 'Barang stor (kosong untuk barang tapak)'),
+        { k: 'itemId', l: 'ID barang stor (kosong untuk barang tapak)' },
         { k: 'name', l: 'Nama barang (barang tapak)' },
         { k: 'siteId', l: 'ID tapak (barang tapak)' },
         { k: 'qty', l: 'Kuantiti', t: 'number' },
@@ -886,37 +757,6 @@ function Disposal({ d, can, days }: { d: Board['disposals'][number]; can: Board[
   );
 }
 
-type MatchRow = { ref: string; line: string; problem: string; k: number };
-/** The kind of mismatch, from the server's wording (inventory-control.ts match). */
-const matchKind = (p: string) =>
-  p.startsWith('invoice without')
-    ? 'invoice'
-    : p.startsWith('received but not linked')
-      ? 'unlinked'
-      : p.startsWith('received ')
-        ? 'qty'
-        : p.startsWith('not in the store')
-          ? 'late'
-          : 'other';
-const MATCH_COLUMNS: DtColumn<MatchRow>[] = [
-  { id: 'ref', label: 'Rujukan', value: (r) => r.ref, render: (r) => <strong>{r.ref}</strong>, phone: 'title' },
-  { id: 'line', label: 'Barang', value: (r) => r.line, phone: 'sub' },
-  { id: 'problem', label: 'Masalah', value: (r) => r.problem },
-];
-const MATCH_FILTERS: DtFilter<MatchRow>[] = [
-  {
-    id: 'kind',
-    label: 'Masalah',
-    value: (r) => matchKind(r.problem),
-    options: [
-      { value: 'invoice', label: 'Invois tanpa terimaan barang' },
-      { value: 'unlinked', label: 'Tidak dipautkan ke barang stor' },
-      { value: 'qty', label: 'Kuantiti diterima berbeza' },
-      { value: 'late', label: 'Belum masuk stor atau daftar' },
-    ],
-  },
-];
-
 type Balance = {
   companyName: string;
   asAt: string;
@@ -1059,15 +899,11 @@ function Match() {
     <>
       <h4>Padanan pembelian ke stor</h4>
       <span className="muted small">Data setakat {data.dataAsAt.slice(0, 16).replace('T', ' ')}</span>
-      {/* P107: every row the server sends, paged by the table (the screen showed only the first 50). */}
-      <DataTable
-        label="Padanan pembelian ke stor"
-        stateKey="purchasing.inv-match"
-        rows={data.rows.map((r, k) => ({ ...r, k }))}
-        rowKey={(r) => String(r.k)}
-        columns={MATCH_COLUMNS}
-        filters={MATCH_FILTERS}
-      />
+      {data.rows.slice(0, 50).map((r, k) => (
+        <div key={k} className="item small">
+          {r.ref} · {r.line}: {r.problem}
+        </div>
+      ))}
     </>
   );
 }

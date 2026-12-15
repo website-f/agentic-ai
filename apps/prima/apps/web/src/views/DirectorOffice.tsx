@@ -1,115 +1,17 @@
-import { Select } from '../SearchSelect';
 import { useState } from 'react';
-import { FileTextIcon, HourglassIcon, LightningIcon, TrayIcon } from '@phosphor-icons/react';
 import { ExceptionalGuardCash } from './ExceptionalGuardCash';
 import { JointTenders } from './JointTenders';
 import { DirectorDesk } from './DirectorDesk';
-import { SopHelp } from '../sop/SopHelp';
-import { MyDailyCash } from './FinanceDailyCash';
 import { api } from '../api';
 import { useApp } from '../App';
-import { Chip, ErrorNotice, Loading, dateLabel, useLoad } from '../ui';
-import { Card, Empty, PageHead, Stat, Stats } from '../kit';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useLoad } from '../ui';
 import { rm } from './Commercial';
 import { PriorityChip } from './TenderFlow';
 import { TenderCounterPanel } from './TenderCounter';
 import { DirectorOfficeCounterPanel } from './DirectorOfficeCounter';
 import { TenderOpportunitiesPanel, TenderSourcesPanel } from './TenderOpportunities';
-import { DataTable, useTableState, type DtColumn, type DtFilter } from '../DataTable';
-import '../styles/leadership.css';
-
-type TenderRow = Awaited<ReturnType<typeof api.tenderBoard>>['rows'][number];
-
-const TENDER_COLUMNS: DtColumn<TenderRow>[] = [
-  { id: 'title', label: 'Tender', value: (r) => r.tender.title, render: (r) => <strong>{r.tender.title}</strong>, phone: 'title' },
-  { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  {
-    id: 'ref',
-    label: 'Reference',
-    value: (r) => r.tender.ref,
-    render: (r) => <span className="mono small">{r.tender.ref}</span>,
-    hideBelow: 1300,
-  },
-  {
-    id: 'channel',
-    label: 'Channel',
-    value: (r) => (r.tender.channel === 'GOVERNMENT' ? 'Government' : 'Private'),
-    translate: true,
-    hideBelow: 1200,
-  },
-  {
-    id: 'checklist',
-    label: 'Checklist',
-    value: (r) => (r.total ? r.done / r.total : null),
-    sort: 'number',
-    align: 'left',
-    render: (r) => (
-      <span className="small">
-        {r.total ? `${r.done} of ${r.total} done` : 'not started'}
-        {r.checklistItems > 0 && !r.reviewed ? ', not checked yet' : ''}
-        {r.checks.length
-          ? ` · checks: ${r.checks.map((c) => ({ PREPARER: 'preparer', CHECK: 'Marketing check', MANAGER: 'manager' })[c]).join(', ')}`
-          : ''}
-        {r.total > 0 && (
-          <span className="ld-bar" aria-hidden="true">
-            <span style={{ width: `${Math.round((r.done / r.total) * 100)}%` }} />
-          </span>
-        )}
-      </span>
-    ),
-    hideBelow: 1100,
-  },
-  {
-    id: 'stage',
-    label: 'Stage',
-    value: (r) => r.stage,
-    translate: true,
-    render: (r) => (
-      <span className="ld-chips">
-        <Chip tone={r.mine ? 'warn' : r.tender.status === 'submitted' ? 'ok' : 'neutral'}>{r.stage}</Chip>
-        <PriorityChip p={r.priority} />
-        {r.naWaiting > 0 && <Chip tone="warn">{r.naWaiting} T/B to confirm</Chip>}
-        {r.openQueries > 0 && <Chip tone="info">{r.openQueries} questions to the buyer open</Chip>}
-        {r.leadOnly && <Chip tone="unknown">Lead only</Chip>}
-      </span>
-    ),
-  },
-  { id: 'closes', label: 'Closes', value: (r) => r.tender.closesOn, sort: 'date' },
-  {
-    id: 'left',
-    label: 'Days left',
-    value: (r) => (r.tender.status === 'submitted' ? null : r.daysLeft),
-    sort: 'number',
-    render: (r) =>
-      r.tender.status === 'submitted' ? (
-        '–'
-      ) : (
-        <span className="ld-when-left" data-soon={r.daysLeft >= 0 && r.daysLeft <= 7 ? true : undefined}>
-          {r.daysLeft >= 0 ? `${r.daysLeft} days` : 'Closed'}
-        </span>
-      ),
-  },
-];
-const TENDER_FILTERS: DtFilter<TenderRow>[] = [
-  {
-    id: 'show',
-    label: 'Show',
-    value: (r) => [r.mine ? 'mine' : '', r.tender.status !== 'submitted' ? 'live' : ''].filter(Boolean),
-    options: [
-      { value: 'mine', label: 'Waiting for you' },
-      { value: 'live', label: 'Being worked on' },
-    ],
-  },
-  { id: 'company', label: 'Company', value: (r) => r.companyName },
-  { id: 'channel', label: 'Channel', value: (r) => r.tender.channel, optionLabel: (v) => (v === 'GOVERNMENT' ? 'Government' : 'Private') },
-  { id: 'stage', label: 'Stage', value: (r) => r.stage },
-  {
-    id: 'priority',
-    label: 'Priority',
-    value: (r) => r.priority?.level ?? '',
-    optionLabel: (v) => (v === 'URGENT' ? 'Urgent' : 'Short window'),
-  },
-];
+import { MyDailyCash } from './FinanceDailyCash';
+import { Kpis } from '../kpis';
 
 /**
  * The Director Office Administrator's desk. Its own work comes first (Director Office study B4, Fauzan 23 Nov 2026): the
@@ -118,14 +20,9 @@ const TENDER_FILTERS: DtFilter<TenderRow>[] = [
  * it has started Marketing runs every bid and the Director Office only monitors.
  */
 export function DirectorOfficeView() {
-  const { companyId, me, setCompanyId, go, canOpen } = useApp();
-  // Tenders and quotations are added on the company's Tenders and quotations screen (each bids in its own name).
-  const toCommercial = canOpen ? canOpen('commercial') : true;
+  const { companyId, me, setCompanyId, go } = useApp();
   const [cashCompany, setCashCompany] = useState(companyId);
   const { data, error } = useLoad(() => api.tenderBoard(), []);
-  // P121: loaded here (not in the desk) so the head can offer a jump to CEO instructions to those who keep them.
-  const instr = useLoad(() => api.ceoInstructions().catch(() => null), []);
-  const table = useTableState('board.doa.tenders');
   if (error)
     return (
       <div className="page">
@@ -140,148 +37,126 @@ export function DirectorOfficeView() {
     );
   const live = data.rows.filter((r) => r.tender.status !== 'submitted');
   const mine = data.rows.filter((r) => r.mine).length;
-  // What waits for this person opens first; otherwise every tender (until the person picks).
-  const control = { state: { ...table.state, f: { ...table.state.f, show: table.state.f.show ?? (mine ? 'mine' : '') } }, set: table.set };
-  const setShow = (v: 'mine' | 'live' | '') => table.set({ f: { show: v } });
-  // Director Office study B4 (Fauzan, 23 Nov 2026): once the Marketing desk has started, Marketing runs every bid and the
-  // Director Office only monitors the tenders.
   const monitorOnly = data.marketingDeskOn;
   return (
-    <div className="page ld">
-      <PageHead
-        title="Director Office"
-        sub={
-          <>
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Director Office</h1>
+          <p>
             The directors' week in one place: CEO instructions to done, reports due to the Director Office, meetings and minutes, and the
             legal points for the directors.{' '}
             {monitorOnly
               ? 'Marketing prepares and lodges every bid; the Director Office monitors them below.'
               : "Below: every company's tenders, which the Director Office still checks until the Marketing desk starts."}
-          </>
-        }
-        actions={
-          <>
-            {instr.data && (
-              <button
-                className="btn"
-                onClick={() => document.getElementById('ceo-instructions')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-              >
-                CEO instructions
-                {instr.data.totals.waiting > 0 && <Chip tone="warn">{instr.data.totals.waiting}</Chip>}
-              </button>
-            )}
-            <SopHelp id={instr.data ? 'board-ceo-instruction' : 'board'} />
-            {toCommercial && (
-              <button className="btn" onClick={() => go({ view: 'commercial' })}>
-                Open Tenders and quotations
-              </button>
-            )}
-          </>
-        }
-      />
-
-      <DirectorDesk instr={instr} />
+          </p>
+        </div>
+      </div>
+      <DirectorDesk />
       <DirectorOfficeCounterPanel />
-      <Card title="Cash lists">
-        <ExceptionalGuardCash
-          key={cashCompany}
-          companyId={cashCompany}
-          picker={
-            <label>
-              Cash handover company
-              <Select className="select" value={cashCompany} onChange={(e) => setCashCompany(e.target.value)}>
-                {me.companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </label>
-          }
-        />
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Cash lists</h3>
+        </div>
+        <label>
+          Cash handover company
+          <select className="select" value={cashCompany} onChange={(e) => setCashCompany(e.target.value)}>
+            {me.companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <ExceptionalGuardCash key={cashCompany} companyId={cashCompany} />
         <MyDailyCash />
-      </Card>
-
-      <h2 style={{ margin: '16px 0 0', fontSize: '1.1rem' }}>
-        {monitorOnly ? 'Tenders: monitor only (Marketing runs the bids)' : 'Tenders'}
-      </h2>
-      <Stats>
-        {!monitorOnly && (
-          <Stat label="Waiting for you" value={mine} tone={mine ? 'warn' : 'ok'} icon={<TrayIcon />} onClick={() => setShow('mine')} />
-        )}
-        <Stat label="Tenders being worked on" value={live.length} icon={<FileTextIcon />} onClick={() => setShow('live')} />
-        <Stat
+      </section>
+      <h2 style={{ marginTop: 16 }}>{monitorOnly ? 'Tenders: monitor only (Marketing runs the bids)' : 'Tenders'}</h2>
+      <Kpis>
+        {!monitorOnly && <Kpi label="Waiting for you" value={mine} tone={mine ? 'warn' : 'ok'} />}
+        <Kpi label="Tenders being worked on" value={live.length} />
+        <Kpi
           label="Urgent or short window"
           value={live.filter((r) => r.priority?.level).length}
           tone={live.some((r) => r.priority?.level === 'URGENT') ? 'crit' : live.some((r) => r.priority?.level) ? 'warn' : undefined}
-          icon={<LightningIcon />}
         />
-        <Stat
+        <Kpi
           label="No arahan petender yet"
           value={live.filter((r) => !r.hasArahan).length}
           tone={live.some((r) => !r.hasArahan) ? 'warn' : 'ok'}
-          icon={<HourglassIcon />}
         />
-      </Stats>
+      </Kpis>
       <TenderCounterPanel />
       <TenderOpportunitiesPanel />
       <TenderSourcesPanel />
       <JointTenders board={data} />
-
-      <Card title="Tenders" sub={data.reader.readsFiles ? data.reader.name : 'Checklists: test version sample draft'} flush>
-        {data.rows.length === 0 ? (
-          <Empty
-            title="No tenders being worked on."
-            action={
-              toCommercial && (
-                <button className="btn btn-sm" onClick={() => go({ view: 'commercial' })}>
-                  Open Tenders and quotations
-                </button>
-              )
-            }
-          >
-            Each company works its tenders and quotations on its Tenders and quotations screen; they show here as they move.
-          </Empty>
-        ) : (
-          <DataTable
-            label="Tenders"
-            control={control}
-            rows={data.rows}
-            rowKey={(r) => r.tender.id}
-            columns={TENDER_COLUMNS}
-            filters={TENDER_FILTERS}
-            onRowClick={(r) => {
-              setCompanyId(r.tender.companyId);
-              go({ view: 'commercial', tenderId: r.tender.id });
-            }}
-            rowTone={(r) => (r.mine ? 'warn' : undefined)}
-          />
-        )}
-      </Card>
-
-      <Card
-        title="Quotations waiting for approval"
-        actions={<Chip tone={data.quotationsWaiting.length ? 'warn' : 'ok'}>{data.quotationsWaiting.length}</Chip>}
-        flush
-      >
-        {data.quotationsWaiting.length === 0 ? (
-          <Empty title="None waiting." />
-        ) : (
-          <ul className="ld-rows">
-            {data.quotationsWaiting.map((q) => (
-              <li key={q.id} className="ld-row">
-                <span className="ld-row-main">
-                  <span className="ld-row-title">
-                    {q.client} <span className="muted small mono">{q.ref}</span>
-                  </span>
-                  <span className="ld-row-meta">{q.companyName}</span>
-                </span>
-                <span className="ld-row-aside ld-money">{rm(q.monthlyTotal)} a month</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Tenders</h3>
+          <span className="muted small">{data.reader.readsFiles ? data.reader.name : 'Checklists: test version sample draft'}</span>
+        </div>
+        <div className="list">
+          {data.rows.map((r) => (
+            <button
+              key={r.tender.id}
+              className="list-item list-button"
+              style={{ alignItems: 'flex-start' }}
+              onClick={() => {
+                setCompanyId(r.tender.companyId);
+                go({ view: 'commercial', tenderId: r.tender.id });
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{r.tender.title}</div>
+                <div className="muted small">
+                  {r.companyName} · <span className="mono">{r.tender.ref}</span> ·{' '}
+                  {r.tender.channel === 'GOVERNMENT' ? 'Government' : 'Private'}
+                </div>
+                <div className="muted small">
+                  Checklist {r.total ? `${r.done} of ${r.total} done` : 'not started'}
+                  {r.checklistItems > 0 && !r.reviewed ? ', not checked yet' : ''}
+                  {r.checks.length
+                    ? ` · checks: ${r.checks.map((c) => ({ PREPARER: 'preparer', CHECK: 'Marketing check', MANAGER: 'manager' })[c]).join(', ')}`
+                    : ''}
+                </div>
+                <div className="row" style={{ marginTop: 4, gap: 4, flexWrap: 'wrap' }}>
+                  <Chip tone={r.mine ? 'warn' : r.tender.status === 'submitted' ? 'ok' : 'neutral'}>{r.stage}</Chip>
+                  <PriorityChip p={r.priority} />
+                  {r.naWaiting > 0 && <Chip tone="warn">{r.naWaiting} T/B to confirm</Chip>}
+                  {r.openQueries > 0 && <Chip tone="info">{r.openQueries} questions to the buyer open</Chip>}
+                  {r.leadOnly && <Chip tone="unknown">Lead only</Chip>}
+                </div>
+              </div>
+              <div className="num small" style={{ flexShrink: 0, textAlign: 'right' }}>
+                <div>{dateLabel(r.tender.closesOn)}</div>
+                {r.tender.status !== 'submitted' && <div className="muted">{r.daysLeft >= 0 ? `${r.daysLeft} days` : 'Closed'}</div>}
+              </div>
+            </button>
+          ))}
+          {data.rows.length === 0 && <div className="empty">No tenders being worked on.</div>}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Quotations waiting for approval</h3>
+          <Chip tone={data.quotationsWaiting.length ? 'warn' : 'ok'}>{data.quotationsWaiting.length}</Chip>
+        </div>
+        <div className="list">
+          {data.quotationsWaiting.length === 0 && <div className="empty">None waiting.</div>}
+          {data.quotationsWaiting.map((q) => (
+            <div key={q.id} className="list-item">
+              <div>
+                <div style={{ fontWeight: 600 }}>
+                  {q.client} <span className="muted small mono">{q.ref}</span>
+                </div>
+                <div className="muted small">
+                  {q.companyName} · {rm(q.monthlyTotal)} a month
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
     </div>
   );
 }

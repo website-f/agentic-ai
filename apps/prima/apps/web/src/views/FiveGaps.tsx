@@ -4,7 +4,6 @@ import { api } from '../api';
 import type { ProofInput } from '@prima/core';
 import { ProofPicker } from './Proof';
 import { Chip, ErrorNotice, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
-import { MultiPick } from '../MultiPick';
 
 /**
  * The last five gaps (Fauzan, 29 Nov 2026). Acting head and mandatory leave show on Home only for the people they
@@ -174,18 +173,23 @@ export function MandatoryLeavePanel() {
               onChange={(e) => setDays(Number(e.target.value))}
             />
           </Named>
-          <div className="named">
-            <span className="named-label" data-no-export>
-              Staff in money posts
-            </span>
-            <MultiPick
-              label="Staff in money posts"
+          <Named label="Staff in money posts">
+            <select
+              className="input"
+              multiple
+              size={8}
+              aria-label="Staff in money posts"
               value={pick}
-              onChange={setPick}
-              placeholder="Search a person to add…"
-              options={data.people.map((p) => ({ value: p.id, label: p.name, hint: p.title || undefined }))}
-            />
-          </div>
+              onChange={(e) => setPick([...e.target.selectedOptions].map((o) => o.value))}
+            >
+              {data.people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.title ? ` (${p.title})` : ''}
+                </option>
+              ))}
+            </select>
+          </Named>
           <Named label="Reason">
             <input className="input" aria-label="Reason" value={reason} onChange={(e) => setReason(e.target.value)} />
           </Named>

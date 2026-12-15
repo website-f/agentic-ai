@@ -1,27 +1,11 @@
 import { EInvoiceScan } from './EInvoiceScan';
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { useState } from 'react';
 import type { FinCloseAction, FinPackItem, FinPackKind, FinPackStatus, FinPaymentAction, FinPlanLine, FinSubject } from '@prima/core';
 import { LINE_LABEL } from './FinanceChecks';
 import { api, type FinDesk } from '../api';
 import { FinGuide } from './FinGuide';
-import {
-  ArrowUUpLeftIcon,
-  BankIcon,
-  CheckCircleIcon,
-  HourglassMediumIcon,
-  ListChecksIcon,
-  PaperPlaneTiltIcon,
-  PlusIcon,
-  SealCheckIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react';
 import { Chip, Drawer, ErrorNotice, dateLabel, dateTimeLabel, useAction, type Tone } from '../ui';
-import { Card, Empty, Stat, Stats, Steps, type StepState } from '../kit';
-import { FoldNotice } from '../fold';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
-import '../styles/finance.css';
 import { KeyIn } from '../KeyIn';
 import { rm } from '../money';
 
@@ -100,63 +84,45 @@ export function PaymentsTab({ desk }: { desk: FinDesk }) {
     .sort((a, b) => (a.p.status === 'released' ? 1 : 0) - (b.p.status === 'released' ? 1 : 0));
   const sel = all.find((x) => x.p.id === open) ?? null;
   const canAdd = desk.companies.some((c) => c.canAct);
-  const returned = all.filter(({ p }) => p.status === 'returned').length;
-  const toRelease = all.filter(({ p }) => p.status === 'approved').length;
-  const short = desk.companies.reduce((n, c) => n + c.cash.filter((x) => (x.short7 ?? 0) > 0).length, 0);
   return (
     <>
-      <Stats>
-        <Stat label="Waiting for you" value={mine.length} tone={mine.length ? 'warn' : 'ok'} icon={<HourglassMediumIcon size={18} />} />
-        <Stat
-          label="Returned"
-          value={returned}
-          tone={returned ? 'crit' : 'ok'}
-          note="Back with the preparer"
-          icon={<ArrowUUpLeftIcon size={18} />}
-        />
-        <Stat
-          label="To release"
-          value={toRelease}
-          tone={toRelease ? 'info' : 'ok'}
-          note="Approved, not yet paid in the bank portal"
-          icon={<PaperPlaneTiltIcon size={18} />}
-        />
-        <Stat
-          label="Bank accounts short this week"
-          value={short}
-          tone={short ? 'crit' : 'ok'}
-          note="For approved payments"
-          icon={<BankIcon size={18} />}
-        />
-      </Stats>
-      <Card
-        title="Waiting for you"
-        sub={`${mine.length} payment${mine.length === 1 ? '' : 's'}`}
-        actions={
-          canAdd ? (
-            <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-              <PlusIcon size={14} aria-hidden="true" />
-              New payment
-            </button>
-          ) : undefined
-        }
-        flush
-      >
-        <PayTable stateKey="fin.pay.mine" rows={mine} onOpen={openPay} empty={<Empty title="Nothing waiting for you." />} />
-      </Card>
+      <p className="notice" data-tone="info">
+        Prima approves; the bank portal pays. One person never approves and releases the same payment. Approval is by subject (only the FD,
+        the CEO and the COO approve anything): Finance payments by the Finance Director or the CEO; payments for the departments the COO
+        monitors by the COO or the CEO. Team leaders and deputies review; Finance releases. The CEO is also reminded of payments of{' '}
+        {rm(desk.rule.ceoNoticeFrom)} or more.
+      </p>
+      {canAdd && (
+        <div className="row" style={{ marginBottom: 8 }}>
+          <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
+            New payment
+          </button>
+        </div>
+      )}
       <CashPanel desk={desk} />
-      <Card title="Other payments" sub="Open, and closed in the last 60 days" flush>
-        <PayTable stateKey="fin.pay.others" rows={others} onOpen={openPay} byMonth empty={<Empty title="None." />} />
-      </Card>
-      {/* P128: the rule folds to one line until opened. */}
-      <FoldNotice id="fin.pay.rule" tone="info" summary="Prima approves; the bank portal pays.">
-        <p>
-          One person never approves and releases the same payment. Approval is by subject (only the FD, the CEO and the COO approve
-          anything): Finance payments by the Finance Director or the CEO; payments for the departments the COO monitors by the COO or the
-          CEO. Team leaders and deputies review; Finance releases. The CEO is also reminded of payments of {rm(desk.rule.ceoNoticeFrom)} or
-          more.
-        </p>
-      </FoldNotice>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Waiting for you</h3>
+          <span className="muted small">{mine.length}</span>
+        </div>
+        <div className="list">
+          {mine.length === 0 && <div className="empty">Nothing waiting for you.</div>}
+          {mine.map(({ c, p }) => (
+            <PayLine key={p.id} c={c} p={p} onOpen={openPay} />
+          ))}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Other payments (open, and closed in the last 60 days)</h3>
+        </div>
+        <div className="list">
+          {others.length === 0 && <div className="empty">None.</div>}
+          {others.map(({ c, p }) => (
+            <PayLine key={p.id} c={c} p={p} onOpen={openPay} />
+          ))}
+        </div>
+      </section>
       {sel && <PaymentDrawer key={`${sel.p.id}-${editing}`} c={sel.c} p={sel.p} startEdit={editing} onClose={() => setOpen(null)} />}
       {adding && <NewPayment desk={desk} onClose={() => setAdding(false)} />}
     </>
@@ -164,191 +130,76 @@ export function PaymentsTab({ desk }: { desk: FinDesk }) {
 }
 
 /** Cash needed (automation, 1 Nov 2026): approved payments due in 7 and 30 days against each bank's last known balance. */
-type CashLine = { c: Co; x: Co['cash'][number] };
-const coverOf = (x: CashLine['x']) => (x.balance == null ? 'unknown' : x.short7 ? 'short7' : x.short30 ? 'short30' : 'enough');
-const COVER: Record<ReturnType<typeof coverOf>, string> = {
-  short7: 'Short this week',
-  short30: 'Short in 30 days',
-  enough: 'Enough',
-  unknown: 'Unknown',
-};
-// P107: a table (search, company and cover filters, sortable amounts) in place of the plain table; amounts as before.
-const CASH_COLUMNS: DtColumn<CashLine>[] = [
-  {
-    id: 'company',
-    label: 'Company',
-    value: ({ c }) => c.companyName,
-    render: ({ c }) => <span className="fin-strong">{c.companyName}</span>,
-    phone: 'title',
-  },
-  { id: 'bank', label: 'Bank', value: ({ x }) => x.bank, phone: 'sub' },
-  {
-    id: 'balance',
-    label: 'Balance',
-    value: ({ x }) => x.balance,
-    sort: 'money',
-    render: ({ x }) =>
-      x.balance == null ? (
-        <span className="muted">No statement loaded, balance unknown</span>
-      ) : (
-        <>
-          {rm(x.balance)}
-          <span className="muted small fin-block">at {dateLabel(x.balanceAsOf!)}</span>
-        </>
-      ),
-  },
-  { id: 'due7', label: 'Due in 7 days', value: ({ x }) => x.due7, sort: 'money', render: ({ x }) => rm(x.due7) },
-  { id: 'due30', label: 'Due in 30 days', value: ({ x }) => x.due30, sort: 'money', render: ({ x }) => rm(x.due30) },
-  {
-    id: 'cover',
-    label: 'Cover',
-    value: ({ x }) => COVER[coverOf(x)],
-    translate: true,
-    render: ({ x }) =>
-      x.balance == null ? (
-        <Chip tone="warn">Unknown</Chip>
-      ) : x.short7 ? (
-        <Chip tone="crit">Short {rm(x.short7)} this week</Chip>
-      ) : x.short30 ? (
-        <Chip tone="warn">Short {rm(x.short30)} in 30 days</Chip>
-      ) : (
-        <Chip tone="ok">Enough</Chip>
-      ),
-  },
-];
-const CASH_FILTERS: DtFilter<CashLine>[] = [
-  { id: 'company', label: 'Company', value: ({ c }) => c.companyName },
-  {
-    id: 'cover',
-    label: 'Cover',
-    value: ({ x }) => coverOf(x),
-    options: (Object.keys(COVER) as (keyof typeof COVER)[]).map((k) => ({ value: k, label: COVER[k] })),
-  },
-];
-
 function CashPanel({ desk }: { desk: FinDesk }) {
-  const rows: CashLine[] = desk.companies.flatMap((c) => c.cash.filter((x) => x.due30 > 0 || (x.short7 ?? 0) > 0).map((x) => ({ c, x })));
+  const rows = desk.companies.flatMap((c) => c.cash.filter((x) => x.due30 > 0 || (x.short7 ?? 0) > 0).map((x) => ({ c, x })));
   if (rows.length === 0) return null;
   return (
-    <Card title="Cash needed for approved payments" sub="balance = last statement's closing less payments released since" flush>
-      <DataTable
-        label="Cash needed for approved payments"
-        stateKey="fin.cash"
-        rows={rows}
-        rowKey={({ c, x }) => `${c.companyId}-${x.bankId}`}
-        columns={CASH_COLUMNS}
-        filters={CASH_FILTERS}
-      />
-    </Card>
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Cash needed for approved payments</h3>
+        <span className="muted small">balance = last statement's closing less payments released since</span>
+      </div>
+      <div className="list">
+        {rows.map(({ c, x }) => (
+          <div key={`${c.companyId}-${x.bankId}`} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>
+                {c.companyName} · {x.bank}
+              </div>
+              <div className="muted small">
+                {x.balance == null ? 'No statement loaded, balance unknown' : `Balance ${rm(x.balance)} at ${dateLabel(x.balanceAsOf!)}`} ·
+                due in 7 days {rm(x.due7)} · in 30 days {rm(x.due30)}
+              </div>
+            </div>
+            {x.balance == null ? (
+              <Chip tone="warn">Unknown</Chip>
+            ) : x.short7 ? (
+              <Chip tone="crit">Short {rm(x.short7)} this week</Chip>
+            ) : x.short30 ? (
+              <Chip tone="warn">Short {rm(x.short30)} in 30 days</Chip>
+            ) : (
+              <Chip tone="ok">Enough</Chip>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
-type PayRow = { c: Co; p: Pay };
-const teamLabel = (team: number | string) => `Team ${team}`;
-const payStatus = (p: Pay) =>
-  p.status === 'reviewed' && p.approvalMethod === 'teams'
-    ? 'Waiting for approval in Teams'
-    : p.status === 'reviewed' && p.approvalMethod === 'sharepoint'
-      ? 'Waiting for approval in SharePoint'
-      : PAY[p.status][1];
-const monthOf = (iso: string) => dateLabel(`${iso.slice(0, 7)}-01`).replace(/^\d+ /, '');
-
-/**
- * P107: the payment lists as tables (search, status, company, team and approver filters, sortable due date and amount;
- * cards on a phone) in place of the payment lines. A row opens the payment; a returned one keeps its Edit button.
- */
-function PayTable({
-  stateKey,
-  rows,
-  onOpen,
-  byMonth,
-  empty,
-}: {
-  stateKey: string;
-  rows: PayRow[];
-  onOpen: (id: string, edit?: boolean) => void;
-  byMonth?: boolean;
-  empty: React.ReactNode;
-}) {
-  const columns: DtColumn<PayRow>[] = [
-    {
-      id: 'payee',
-      label: 'Payee',
-      value: ({ p }) => p.payee,
-      render: ({ p }) => <span className="fin-strong">{p.payee}</span>,
-      phone: 'title',
-    },
-    { id: 'company', label: 'Company', value: ({ c }) => c.companyName, phone: 'sub' },
-    {
-      id: 'team',
-      label: 'Team',
-      value: ({ c }) => c.team,
-      sort: 'number',
-      align: 'left',
-      render: ({ c }) => teamLabel(c.team),
-      hideBelow: 1400,
-      phone: 'hidden',
-    },
-    { id: 'ref', label: 'Reference', value: ({ p }) => p.sqlRef, hideBelow: 1100, phone: 'hidden' },
-    { id: 'due', label: 'Due', value: ({ p }) => p.dueOn, sort: 'date' },
-    { id: 'needs', label: 'Final approval by', value: ({ p }) => NEEDS[p.needs], translate: true, hideBelow: 1200 },
-    {
-      id: 'amount',
-      label: 'Amount',
-      value: ({ p }) => p.amount,
-      sort: 'money',
-      render: ({ p }) => <span className="fin-strong">{rm(p.amount)}</span>,
-    },
-    {
-      id: 'status',
-      label: 'Status',
-      value: ({ p }) => payStatus(p),
-      translate: true,
-      render: ({ p }) => (
-        <span className="fin-chips">
-          {p.budget && p.budget.over > 0 && <Chip tone="warn">Over budget {rm(p.budget.over)}</Chip>}
-          {p.watch.length > 0 && <Chip tone="info">{p.watch[0]}</Chip>}
-          <Chip tone={PAY[p.status][0]}>{payStatus(p)}</Chip>
-        </span>
-      ),
-    },
-  ];
-  const filters: DtFilter<PayRow>[] = [
-    {
-      id: 'status',
-      label: 'Status',
-      value: ({ p }) => p.status,
-      options: (Object.keys(PAY) as Pay['status'][]).map((s) => ({ value: s, label: PAY[s][1] })),
-    },
-    { id: 'company', label: 'Company', value: ({ c }) => c.companyName },
-    { id: 'team', label: 'Team', value: ({ c }) => String(c.team), optionLabel: teamLabel },
-    { id: 'needs', label: 'Final approval by', value: ({ p }) => NEEDS[p.needs] },
-    ...(byMonth ? [{ id: 'month', label: 'Due month', value: ({ p }: PayRow) => p.dueOn.slice(0, 7), optionLabel: monthOf }] : []),
-  ];
+function PayLine({ c, p, onOpen }: { c: Co; p: Pay; onOpen: (id: string, edit?: boolean) => void }) {
   return (
-    <DataTable
-      label="Payments"
-      stateKey={stateKey}
-      rows={rows}
-      rowKey={({ p }) => p.id}
-      columns={columns}
-      filters={filters}
-      searchText={({ p }) => `${p.sqlRef} ${p.watch.join(' ')}`}
-      onRowClick={({ p }) => onOpen(p.id)}
-      rowTone={({ p }) => (p.status === 'returned' ? 'crit' : undefined)}
-      rowEnd={({ p }) =>
-        p.may.includes('resubmit') ? (
-          <button
-            className="btn btn-sm btn-primary fin-pay-edit"
-            aria-label={`Edit returned payment to ${p.payee}`}
-            onClick={() => onOpen(p.id, true)}
-          >
-            Edit
-          </button>
-        ) : null
-      }
-      empty={empty}
-    />
+    <div className="row" style={{ gap: 6, alignItems: 'stretch' }}>
+      <button className="list-item" style={{ flex: 1, textAlign: 'left', flexWrap: 'wrap', gap: 6 }} onClick={() => onOpen(p.id)}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>
+            {p.payee} · {rm(p.amount)}
+          </div>
+          <div className="muted small">
+            {c.companyName} · Team {c.team} · {p.sqlRef} · due {dateLabel(p.dueOn)} · needs the {NEEDS[p.needs]}
+          </div>
+        </div>
+        {p.budget && p.budget.over > 0 && <Chip tone="warn">Over budget {rm(p.budget.over)}</Chip>}
+        {p.watch.length > 0 && <Chip tone="info">{p.watch[0]}</Chip>}
+        <Chip tone={PAY[p.status][0]}>
+          {p.status === 'reviewed' && p.approvalMethod === 'teams'
+            ? 'Waiting for approval in Teams'
+            : p.status === 'reviewed' && p.approvalMethod === 'sharepoint'
+              ? 'Waiting for approval in SharePoint'
+              : PAY[p.status][1]}
+        </Chip>
+      </button>
+      {p.may.includes('resubmit') && (
+        <button
+          className="btn btn-sm btn-primary"
+          style={{ alignSelf: 'center' }}
+          aria-label={`Edit returned payment to ${p.payee}`}
+          onClick={() => onOpen(p.id, true)}
+        >
+          Edit
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -384,7 +235,7 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
     <Drawer title={`${p.payee} · ${rm(p.amount)}`} sub={`${c.companyName} · ${p.id}`} onClose={onClose}>
       {editing && <EditReturned c={c} p={p} onDone={onClose} onCancel={() => setEditing(false)} />}
       <section className="panel">
-        <div className="list fin-dl">
+        <div className="list">
           <div className="list-item">
             <span>Status</span>
             <Chip tone={PAY[p.status][0]}>
@@ -516,8 +367,8 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
         </div>
         {ext ? (
           <div className="list">
-            <div className="list-item">
-              <div className="fin-min0">
+            <div className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ minWidth: 0 }}>
                 <a href={ext.url} target="_blank" rel="noreferrer">
                   {ext.system === 'teams' ? 'Teams' : 'SharePoint'}: {ext.requestRef}
                 </a>
@@ -528,8 +379,8 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
             </div>
             {ext.decisions.length === 0 && <div className="empty">No decisions recorded yet.</div>}
             {ext.decisions.map((d, i) => (
-              <div key={i} className="list-item">
-                <div className="fin-min0">
+              <div key={i} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <div style={{ minWidth: 0 }}>
                   <div>
                     {d.approver} · {dateLabel(d.decidedOn)}
                   </div>
@@ -553,7 +404,7 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
         </div>
         <div className="list">
           {p.steps.map((s, i) => (
-            <div key={i} className="list-item">
+            <div key={i} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
               <div>
                 <div>
                   {s.step} by {s.by}
@@ -566,7 +417,7 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
         </div>
       </section>
       {p.may.some((a) => a !== 'link') && (
-        <section className="panel fin-pad">
+        <section className="panel" style={{ padding: 12 }}>
           <FinGuide
             id={
               p.may.includes('release') ? 'fin.payment.release' : p.may.includes('approve') ? 'fin.payment.approve' : 'fin.payment.review'
@@ -602,7 +453,7 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
                 <Field
                   label={`Second approver in the bank (mandate ${p.mandate.rule === 'any_two' ? 'needs two' : p.mandate.twoAbove != null ? `needs two above ${rm(p.mandate.twoAbove)}` : 'one is enough unless above a personal limit'})`}
                 >
-                  <Select className="select" value={coId} onChange={(e) => setCoId(e.target.value)}>
+                  <select className="select" value={coId} onChange={(e) => setCoId(e.target.value)}>
                     <option value="">None needed</option>
                     {p.mandate.approvers.map((x) => (
                       <option key={x.userId} value={x.userId}>
@@ -610,7 +461,7 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
                         {x.limit != null ? ` (limit ${rm(x.limit)})` : ''}
                       </option>
                     ))}
-                  </Select>
+                  </select>
                 </Field>
               )}
             </>
@@ -618,7 +469,7 @@ function PaymentDrawer({ c, p, startEdit = false, onClose }: { c: Co; p: Pay; st
           <Field label={ACT[p.may.find((a) => a !== 'link') ?? 'review'][1]}>
             <textarea className="textarea" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
           </Field>
-          <div className="row">
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {p.may
               .filter((a) => a !== 'resubmit' && a !== 'link')
               .map((a) => (
@@ -690,7 +541,7 @@ function EditReturned({ c, p, onDone, onCancel }: { c: Co; p: Pay; onDone: () =>
     if (r) onDone();
   };
   return (
-    <section className="panel fin-pad">
+    <section className="panel" style={{ padding: 12 }}>
       <div className="panel-head">
         <h3>Correct and resubmit</h3>
       </div>
@@ -711,13 +562,13 @@ function EditReturned({ c, p, onDone, onCancel }: { c: Co; p: Pay; onDone: () =>
         <input className="input" type="date" value={f.dueOn} onChange={set('dueOn')} />
       </Field>
       <Field label="Pay from">
-        <Select className="select" value={f.bankId} onChange={set('bankId')}>
+        <select className="select" value={f.bankId} onChange={set('bankId')}>
           {c.banks.map((b) => (
             <option key={b.id} value={b.id}>
               {b.bank} {b.accountMasked}
             </option>
           ))}
-        </Select>
+        </select>
       </Field>
       <Field label="SQL Account document number">
         <input className="input" value={f.sqlRef} onChange={set('sqlRef')} />
@@ -732,7 +583,7 @@ function EditReturned({ c, p, onDone, onCancel }: { c: Co; p: Pay; onDone: () =>
       <Field label="What you changed">
         <textarea className="textarea" rows={2} value={f.comment} onChange={set('comment')} />
       </Field>
-      <div className="row">
+      <div className="row" style={{ gap: 6 }}>
         <button className="btn btn-sm btn-primary" disabled={act.busy || !(Number(f.amount) > 0)} onClick={() => void save()}>
           Save and resubmit
         </button>
@@ -744,7 +595,7 @@ function EditReturned({ c, p, onDone, onCancel }: { c: Co; p: Pay; onDone: () =>
   );
 }
 
-export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => void }) {
+function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => void }) {
   const act = useAction();
   const cos = desk.companies.filter((c) => c.canAct);
   const [f, setF] = useState({
@@ -821,17 +672,17 @@ export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => vo
       <FinGuide id="fin.payment.prepare" />
       <ErrorNotice error={act.error} />
       <Field label="Company">
-        <Select className="select" value={f.companyId} onChange={(e) => set('companyId')(e.target.value)}>
+        <select className="select" value={f.companyId} onChange={(e) => set('companyId')(e.target.value)}>
           {cos.map((c) => (
             <option key={c.companyId} value={c.companyId}>
               {c.companyName} (Team {c.team})
             </option>
           ))}
-        </Select>
+        </select>
       </Field>
       {(co?.requests.length ?? 0) > 0 && (
         <Field label="For an approved payment request (its final approval is this payment's approval)">
-          <Select
+          <select
             className="select"
             value={f.requestId}
             onChange={(e) => {
@@ -849,12 +700,12 @@ export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => vo
                 {r.title} · {rm(r.amount)} · {r.payee}
               </option>
             ))}
-          </Select>
+          </select>
         </Field>
       )}
       {(co?.purchases.length ?? 0) > 0 && !f.requestId && (
         <Field label="For a Procurement purchase (three-way match passed, posted in SQL Account)">
-          <Select
+          <select
             className="select"
             value={f.purchaseId}
             onChange={(e) => {
@@ -882,11 +733,11 @@ export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => vo
                 {r.payeeId ? '' : ` · add the supplier's account ending ${r.accountLast4} as a payee first`}
               </option>
             ))}
-          </Select>
+          </select>
         </Field>
       )}
       <Field label="Pay to (from the company's payee list; only verified payees can be approved)">
-        <Select className="select" value={f.payeeId} onChange={(e) => set('payeeId')(e.target.value)}>
+        <select className="select" value={f.payeeId} onChange={(e) => set('payeeId')(e.target.value)}>
           <option value="">Choose a payee</option>
           {co?.payees
             .filter((x) => x.status !== 'blocked')
@@ -896,22 +747,22 @@ export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => vo
                 {x.status === 'pending' ? ' · NOT VERIFIED' : ''}
               </option>
             ))}
-        </Select>
+        </select>
       </Field>
       <Help className="muted small">
         A new payee, or a change of bank account, is added under Checks and verified by a call-back before any payment to it is approved.
       </Help>
       <Field label="What it is for (decides who approves)">
-        <Select className="select" value={f.subject} onChange={(e) => set('subject')(e.target.value)}>
+        <select className="select" value={f.subject} onChange={(e) => set('subject')(e.target.value)}>
           {(Object.keys(SUBJECT) as FinSubject[]).map((k) => (
             <option key={k} value={k}>
               {SUBJECT[k]}
             </option>
           ))}
-        </Select>
+        </select>
       </Field>
       <Field label="Budget line it is spent from (the reviewer and approver are warned if it goes over)">
-        <Select className="select" value={f.budgetLine} onChange={(e) => set('budgetLine')(e.target.value)}>
+        <select className="select" value={f.budgetLine} onChange={(e) => set('budgetLine')(e.target.value)}>
           <option value="">Not given</option>
           {(Object.keys(LINE_LABEL) as FinPlanLine[])
             .filter((k) => k !== 'revenue')
@@ -920,7 +771,7 @@ export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => vo
                 {LINE_LABEL[k]}
               </option>
             ))}
-        </Select>
+        </select>
       </Field>
       <Field label="Approved in (one only, never both)">
         <select
@@ -957,14 +808,14 @@ export function NewPayment({ desk, onClose }: { desk: FinDesk; onClose: () => vo
         }}
       />
       <Field label="Pay from">
-        <Select className="select" value={f.bankId} onChange={(e) => set('bankId')(e.target.value)}>
+        <select className="select" value={f.bankId} onChange={(e) => set('bankId')(e.target.value)}>
           <option value="">Choose a bank account</option>
           {co?.banks.map((b) => (
             <option key={b.id} value={b.id}>
               {b.bank} {b.accountMasked} ({b.purpose})
             </option>
           ))}
-        </Select>
+        </select>
       </Field>
       <Field label="SQL Account document number (purchase invoice or payment voucher)">
         <input className="input" value={f.sqlRef} onChange={(e) => set('sqlRef')(e.target.value)} />
@@ -1003,7 +854,7 @@ function LinkApproval({ c, p }: { c: Co; p: Pay }) {
   const setD = (i: number, k: keyof Decision, v: string) => setDs((x) => x.map((d, j) => (j === i ? { ...d, [k]: v } : d)));
   const blank = ds.some((d) => !d.comment.trim() || d.approver.trim().length < 2 || !d.decidedOn);
   return (
-    <div className="fin-pad">
+    <div style={{ padding: 12 }}>
       <ErrorNotice error={act.error} />
       <Field label="Where the approval is">
         <select className="select" value={system} onChange={(e) => setSystem(e.target.value as 'teams' | 'sharepoint')}>
@@ -1023,8 +874,8 @@ function LinkApproval({ c, p }: { c: Co; p: Pay }) {
         <input className="input" value={requestRef} onChange={(e) => setRequestRef(e.target.value)} />
       </Field>
       {ds.map((d, i) => (
-        <div key={i} className="fin-subcard">
-          <div className="row">
+        <div key={i} className="panel" style={{ padding: 8, marginBottom: 6 }}>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <input
               className="input"
               placeholder="Approver's name"
@@ -1048,7 +899,7 @@ function LinkApproval({ c, p }: { c: Co; p: Pay }) {
           />
         </div>
       ))}
-      <div className="row">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <button
           className="btn btn-sm"
           onClick={() => setDs((x) => [...x, { approver: '', decision: 'approved', comment: '', decidedOn: '' }])}
@@ -1074,55 +925,6 @@ function LinkApproval({ c, p }: { c: Co; p: Pay }) {
 
 // ---------- Month-end close ----------
 
-/** The close's three hands, drawn from its status: the team prepares, the deputy or leader reviews, the FD or CEO approves. */
-function closeSteps(status: string) {
-  const at = ({ open: 0, prepared: 1, reviewed: 2, approved: 3 } as Record<string, number>)[status] ?? 0;
-  const labels = ['Team prepares', 'Deputy or leader reviews', 'FD or CEO approves'];
-  return labels.map((label, i) => ({ label, state: (at > i ? 'done' : at === i ? 'now' : 'todo') as StepState }));
-}
-
-/** P107: the companies' closes as a table (search, status and team filters, pages; cards on a phone). */
-const CLOSE_COLUMNS: DtColumn<Co>[] = [
-  {
-    id: 'company',
-    label: 'Company',
-    value: (c) => c.companyName,
-    render: (c) => <span className="fin-strong">{c.companyName}</span>,
-    phone: 'title',
-  },
-  { id: 'team', label: 'Team', value: (c) => c.team, sort: 'number', align: 'left', render: (c) => teamLabel(c.team), phone: 'sub' },
-  { id: 'fix', label: 'To fix', value: (c) => c.close.check.blockers.length, sort: 'number' },
-  { id: 'explain', label: 'To explain', value: (c) => c.close.check.exceptions.filter((e) => !e.explained).length, sort: 'number' },
-  {
-    id: 'steps',
-    label: 'Steps',
-    render: (c) => (
-      <span className="fin-close-steps">
-        <Steps steps={closeSteps(c.close.status)} />
-      </span>
-    ),
-    width: '24rem',
-    hideBelow: 1200,
-    phone: 'hidden',
-  },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (c) => CLOSE[c.close.status][1],
-    translate: true,
-    render: (c) => <Chip tone={CLOSE[c.close.status][0]}>{CLOSE[c.close.status][1]}</Chip>,
-  },
-];
-const CLOSE_FILTERS: DtFilter<Co>[] = [
-  {
-    id: 'status',
-    label: 'Status',
-    value: (c) => c.close.status,
-    options: Object.keys(CLOSE).map((s) => ({ value: s, label: CLOSE[s][1] })),
-  },
-  { id: 'team', label: 'Team', value: (c) => String(c.team), optionLabel: teamLabel },
-];
-
 export function CloseTab({ desk }: { desk: FinDesk }) {
   const [open, setOpen] = useState<string | null>(null);
   const sel = desk.companies.find((c) => c.companyId === open) ?? null;
@@ -1130,57 +932,34 @@ export function CloseTab({ desk }: { desk: FinDesk }) {
   const rows = [...desk.companies].sort(
     (a, b) => order[a.close.status] - order[b.close.status] || a.team - b.team || a.companyName.localeCompare(b.companyName),
   );
-  const by = (s: string) => desk.companies.filter((c) => c.close.status === s).length;
   return (
     <>
-      <Stats>
-        <Stat
-          label="Open"
-          value={by('open')}
-          tone={by('open') ? 'warn' : 'ok'}
-          note="Team to prepare"
-          icon={<ListChecksIcon size={18} />}
-        />
-        <Stat
-          label="To review"
-          value={by('prepared')}
-          tone={by('prepared') ? 'warn' : 'ok'}
-          note="Deputy or leader"
-          icon={<HourglassMediumIcon size={18} />}
-        />
-        <Stat
-          label="Waiting for approval"
-          value={by('reviewed')}
-          tone={by('reviewed') ? 'info' : 'ok'}
-          note="Finance Director or the CEO"
-          icon={<SealCheckIcon size={18} />}
-        />
-        <Stat
-          label="Approved financials"
-          value={by('approved')}
-          tone="ok"
-          note={`of ${desk.companies.length}`}
-          icon={<CheckCircleIcon size={18} />}
-        />
-      </Stats>
-      <FoldNotice id="fin.close.rule" tone="info" summary="What a closed month needs">
-        <p>
-          Closing {desk.period}: SQL Account closed, every bank account reconciled with its report attached, FS-01, FS-02 and FS-06 at
-          RM0.00 and every other exception explained. The team prepares, the deputy or leader reviews, and the Finance Director or the CEO
-          approves the financials.
-        </p>
-      </FoldNotice>
-      <Card title={`Close ${desk.period}`} sub="Press a company for its checklist" flush>
-        <DataTable
-          label="Month-end close"
-          stateKey="fin.close"
-          rows={rows}
-          rowKey={(c) => c.companyId}
-          columns={CLOSE_COLUMNS}
-          filters={CLOSE_FILTERS}
-          onRowClick={(c) => setOpen(c.companyId)}
-        />
-      </Card>
+      <Help className="notice" data-tone="info">
+        Closing {desk.period}: SQL Account closed, every bank account reconciled with its report attached, FS-01, FS-02 and FS-06 at RM0.00
+        and every other exception explained. The team prepares, the deputy or leader reviews, and the Finance Director or the CEO approves
+        the financials.
+      </Help>
+      <section className="panel">
+        <div className="list">
+          {rows.map((c) => (
+            <button
+              key={c.companyId}
+              className="list-item"
+              style={{ width: '100%', textAlign: 'left', flexWrap: 'wrap', gap: 6 }}
+              onClick={() => setOpen(c.companyId)}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600 }}>{c.companyName}</div>
+                <div className="muted small">
+                  Team {c.team} · {c.close.check.blockers.length} to fix · {c.close.check.exceptions.filter((e) => !e.explained).length} to
+                  explain
+                </div>
+              </div>
+              <Chip tone={CLOSE[c.close.status][0]}>{CLOSE[c.close.status][1]}</Chip>
+            </button>
+          ))}
+        </div>
+      </section>
       {sel && <CloseDrawer c={sel} period={desk.period} onClose={() => setOpen(null)} />}
     </>
   );
@@ -1198,57 +977,54 @@ function CloseDrawer({ c, period, onClose }: { c: Co; period: string; onClose: (
   const attached = (bankId: string) => c.close.record?.bankRecRefs.find((r) => r.bankId === bankId) ?? null;
   return (
     <Drawer title={`${c.companyName}: close ${period}`} sub={CLOSE[c.close.status][1]} onClose={onClose}>
-      <div className="fin-drawer-steps">
-        <Steps steps={closeSteps(c.close.status)} />
-      </div>
       <ErrorNotice error={act.error} />
-      <Card title="Checklist" sub={`${ck.done.length} done · ${ck.blockers.length + (ck.bankPackOpen > 0 ? 1 : 0)} to fix`} flush>
-        <ul className="fin-check">
-          {ck.done.map((d) => (
-            <li key={d} data-state="done">
-              <CheckCircleIcon size={18} weight="fill" aria-hidden="true" />
-              <span>
-                {d} <span className="muted small">· done (checked by Prima)</span>
-              </span>
-            </li>
-          ))}
+      {ck.done.length > 0 && (
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Already done (checked by Prima)</h3>
+          </div>
+          <div className="list">
+            {ck.done.map((d) => (
+              <div key={d} className="list-item">
+                <Chip tone="ok">Done</Chip> {d}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      <section className="panel">
+        <div className="panel-head">
+          <h3>To fix before the close</h3>
+        </div>
+        <div className="list">
+          {ck.blockers.length === 0 && <div className="empty">Nothing blocks the close.</div>}
           {ck.blockers.map((b) => (
-            <li key={b} data-state="todo">
-              <WarningCircleIcon size={18} aria-hidden="true" />
-              <span>{b}</span>
-            </li>
+            <div key={b} className="list-item">
+              {b}
+            </div>
           ))}
-          {ck.bankPackOpen > 0 && (
-            <li data-state="todo">
-              <WarningCircleIcon size={18} aria-hidden="true" />
-              <span>{ck.bankPackOpen} bank pack item(s) to review before approval.</span>
-            </li>
-          )}
-          {ck.blockers.length === 0 && (
-            <li data-state="done">
-              <CheckCircleIcon size={18} weight="fill" aria-hidden="true" />
-              <span>Nothing blocks the close.</span>
-            </li>
-          )}
-        </ul>
-      </Card>
-      <Card title="Bank reconciliation reports" flush>
-        <div className="fin-rows">
+          {ck.bankPackOpen > 0 && <div className="list-item">{ck.bankPackOpen} bank pack item(s) to review before approval.</div>}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Bank reconciliation reports</h3>
+        </div>
+        <div className="list">
           {c.banks.map((b) => {
             const a = attached(b.id);
             return (
-              <div key={b.id} className="fin-kv fin-kv-wrap">
-                <span className="fin-kv-label">
-                  <span>
+              <div key={b.id} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div>
                     {b.bank} {b.accountMasked}
-                  </span>
-                  <span className="muted small">{a ? `${a.ref} · ${a.by}` : 'Not attached'}</span>
-                </span>
-                {may.includes('evidence') ? (
-                  <span className="fin-inline-form">
+                  </div>
+                  <div className="muted small">{a ? `${a.ref} · ${a.by}` : 'Not attached'}</div>
+                </div>
+                {may.includes('evidence') && (
+                  <div className="row" style={{ gap: 6 }}>
                     <input
                       className="input"
-                      aria-label={`Reconciliation report for ${b.bank} ${b.accountMasked}`}
                       placeholder="Report file name or SharePoint link"
                       value={refs[b.id] ?? ''}
                       onChange={(e) => setRefs((x) => ({ ...x, [b.id]: e.target.value }))}
@@ -1260,70 +1036,72 @@ function CloseDrawer({ c, period, onClose }: { c: Co; period: string; onClose: (
                     >
                       Attach
                     </button>
-                  </span>
-                ) : (
-                  <Chip tone={a ? 'ok' : 'warn'}>{a ? 'Attached' : 'Not attached'}</Chip>
+                  </div>
                 )}
               </div>
             );
           })}
         </div>
-      </Card>
-      <Card title="Exceptions to explain" flush>
-        {ck.exceptions.length === 0 ? (
-          <Empty title="No exceptions." />
-        ) : (
-          <div className="fin-rows">
-            {ck.exceptions.map((e) => (
-              <div key={e.key} className="fin-kv fin-kv-wrap">
-                <span className="fin-kv-label">
-                  <span>{e.text}</span>
-                  <span className="muted small">{e.explained ?? 'Not explained yet'}</span>
-                </span>
-                {may.includes('explain') && (
-                  <span className="fin-inline-form">
-                    <input
-                      className="input"
-                      aria-label="Why it is acceptable"
-                      placeholder="Why it is acceptable (at least 10 characters)"
-                      value={why[e.key] ?? ''}
-                      onChange={(ev) => setWhy((x) => ({ ...x, [e.key]: ev.target.value }))}
-                    />
-                    <button
-                      className="btn btn-sm"
-                      disabled={act.busy || (why[e.key] ?? '').trim().length < 10}
-                      onClick={() => run('explain', { key: e.key, text: why[e.key] }, 'Explained.')}
-                    >
-                      Save
-                    </button>
-                  </span>
-                )}
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Exceptions to explain</h3>
+        </div>
+        <div className="list">
+          {ck.exceptions.length === 0 && <div className="empty">No exceptions.</div>}
+          {ck.exceptions.map((e) => (
+            <div key={e.key} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ minWidth: 0 }}>
+                <div>{e.text}</div>
+                <div className="muted small">{e.explained ?? 'Not explained yet'}</div>
+              </div>
+              {may.includes('explain') && (
+                <div className="row" style={{ gap: 6 }}>
+                  <input
+                    className="input"
+                    placeholder="Why it is acceptable (at least 10 characters)"
+                    value={why[e.key] ?? ''}
+                    onChange={(ev) => setWhy((x) => ({ ...x, [e.key]: ev.target.value }))}
+                  />
+                  <button
+                    className="btn btn-sm"
+                    disabled={act.busy || (why[e.key] ?? '').trim().length < 10}
+                    onClick={() => run('explain', { key: e.key, text: why[e.key] }, 'Explained.')}
+                  >
+                    Save
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </section>
+      {c.close.record && c.close.record.steps.length > 0 && (
+        <section className="panel">
+          <div className="panel-head">
+            <h3>Who did what</h3>
+          </div>
+          <div className="list">
+            {c.close.record.steps.map((s, i) => (
+              <div key={i} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <div>
+                  <div>
+                    {s.step} by {s.by}
+                  </div>
+                  {s.comment && <div className="muted small">{s.comment}</div>}
+                </div>
+                <span className="muted small">{dateTimeLabel(s.at)}</span>
               </div>
             ))}
           </div>
-        )}
-      </Card>
-      {c.close.record && c.close.record.steps.length > 0 && (
-        <Card title="Who did what" flush>
-          <ol className="fin-trail">
-            {c.close.record.steps.map((s, i) => (
-              <li key={i}>
-                <span>
-                  <span className="fin-strong">{s.step}</span> by {s.by}
-                  {s.comment && <span className="muted small fin-block">{s.comment}</span>}
-                </span>
-                <span className="muted small fin-nowrap">{dateTimeLabel(s.at)}</span>
-              </li>
-            ))}
-          </ol>
-        </Card>
+        </section>
       )}
       {may.some((a) => ['prepare', 'review', 'approve', 'return', 'reopen'].includes(a)) && (
-        <section className="fin-actions">
+        <section className="panel" style={{ padding: 12 }}>
           <Field label={may.includes('approve') || may.includes('review') ? 'Comment (needed; a short one is fine)' : 'Comment or reason'}>
             <textarea className="textarea" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
           </Field>
-          <div className="row">
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             {may.includes('prepare') && (
               <button
                 className="btn btn-sm btn-primary"
@@ -1410,67 +1188,70 @@ export function FinPackPanel({
 }) {
   const act = useAction();
   const [notes, setNotes] = useState<Record<string, string>>({});
-  const sent = items.filter((i) => i.status === 'sent').length;
   return (
-    <Card title={title} sub={items.length ? `${sent} of ${items.length} sent` : undefined} flush>
+    <section className="panel">
+      <div className="panel-head">
+        <h3>{title}</h3>
+      </div>
       <ErrorNotice error={act.error} />
-      {items.length === 0 ? (
-        <Empty title="Nothing in this pack yet." />
-      ) : (
-        <div className="fin-rows">
-          {items.map((i) => {
-            const next = NEXT[i.status];
-            const needsNote = next && next[0] !== 'prepared';
-            const own = !!next && needsNote && !!meId && i.preparedById === meId;
-            return (
-              <div key={i.id} className="fin-kv fin-kv-wrap fin-paper">
-                <span className="fin-kv-label">
-                  <span>{i.label}</span>
-                  <span className="muted small">
-                    Due {dateLabel(i.dueOn)}
-                    {i.by ? ` · ${i.by}, ${dateTimeLabel(i.at!)}` : ''}
-                    {i.comment ? ` · "${i.comment}"` : ''}
-                  </span>
-                  {i.autoChanged && <span className="small fin-warn">Changed since it was reviewed: review it again.</span>}
-                  {i.auto && i.auto.length > 0 && (
-                    <ul className="muted small fin-ul">
-                      {i.auto.map((x, k) => (
-                        <li key={k}>{x}</li>
-                      ))}
-                    </ul>
-                  )}
-                </span>
-                <span className="fin-inline-form">
-                  <Chip tone={PACK[i.status][0]}>{PACK[i.status][1]}</Chip>
-                  {canSet && next && may.includes(next[0]) && !own && (
-                    <>
-                      {needsNote && (
-                        <input
-                          className="input fin-maxw"
-                          aria-label={`Comment for ${i.label}`}
-                          placeholder="Comment (needed)"
-                          value={notes[i.id] ?? ''}
-                          onChange={(e) => setNotes((x) => ({ ...x, [i.id]: e.target.value }))}
-                        />
-                      )}
-                      <button
-                        className="btn btn-sm"
-                        disabled={act.busy || (needsNote && !(notes[i.id] ?? '').trim())}
-                        onClick={() =>
-                          act.run(() => api.setFinPack(companyId, pack, i.id, next[0], notes[i.id]), `${next[1].replace('Mark ', '')}.`)
-                        }
-                      >
-                        {next[1]}
-                      </button>
-                    </>
-                  )}
-                  {own && <span className="muted small">You prepared it; someone else reviews</span>}
-                </span>
+      <div className="list">
+        {items.length === 0 && <div className="empty">Nothing in this pack yet.</div>}
+        {items.map((i) => {
+          const next = NEXT[i.status];
+          const needsNote = next && next[0] !== 'prepared';
+          const own = !!next && needsNote && !!meId && i.preparedById === meId;
+          return (
+            <div key={i.id} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <div style={{ minWidth: 0 }}>
+                <div>{i.label}</div>
+                <div className="muted small">
+                  Due {dateLabel(i.dueOn)}
+                  {i.by ? ` · ${i.by}, ${dateTimeLabel(i.at!)}` : ''}
+                  {i.comment ? ` · "${i.comment}"` : ''}
+                </div>
+                {i.autoChanged && (
+                  <div className="small" style={{ color: 'var(--warn, #a60)' }}>
+                    Changed since it was reviewed: review it again.
+                  </div>
+                )}
+                {i.auto && i.auto.length > 0 && (
+                  <ul className="muted small" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                    {i.auto.map((x, k) => (
+                      <li key={k}>{x}</li>
+                    ))}
+                  </ul>
+                )}
               </div>
-            );
-          })}
-        </div>
-      )}
-    </Card>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <Chip tone={PACK[i.status][0]}>{PACK[i.status][1]}</Chip>
+                {canSet && next && may.includes(next[0]) && !own && (
+                  <>
+                    {needsNote && (
+                      <input
+                        className="input"
+                        placeholder="Comment (needed)"
+                        value={notes[i.id] ?? ''}
+                        onChange={(e) => setNotes((x) => ({ ...x, [i.id]: e.target.value }))}
+                        style={{ maxWidth: 200 }}
+                      />
+                    )}
+                    <button
+                      className="btn btn-sm"
+                      disabled={act.busy || (needsNote && !(notes[i.id] ?? '').trim())}
+                      onClick={() =>
+                        act.run(() => api.setFinPack(companyId, pack, i.id, next[0], notes[i.id]), `${next[1].replace('Mark ', '')}.`)
+                      }
+                    >
+                      {next[1]}
+                    </button>
+                  </>
+                )}
+                {own && <span className="muted small">You prepared it; someone else reviews</span>}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
   );
 }

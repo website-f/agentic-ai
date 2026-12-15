@@ -15,7 +15,6 @@ import { AccessDenied, actsAsCoo } from './access';
 import { GROUP_EMPLOYER_ID } from './access';
 import { isActHead } from './access';
 import { centralEmployerName } from './access';
-import { isOwnerAdmin } from './access';
 import { tenantCompanyIds } from './access';
 import type { HomeItem } from './service';
 import type { FinRequest } from './types';
@@ -283,11 +282,10 @@ function finalName(r: Pick<FinRequest, 'subject' | 'kind'>): string {
 const headFits = (u: User, companyId: Id) => u.role === 'company_manager' && u.companyIds.includes(companyId);
 /**
  * Who submits payment requests, HQ templates included (Fauzan, 29 Nov 2026: "Company leader or the person needed"):
- * the company head, or a person the company head named as a submitter for that company. Office P78: the owner (master
- * administrator) may also create one for any company; the creator never approves it (actedIds).
+ * the company head, or a person the company head named as a submitter for that company.
  */
 const creatorFits = (u: User, f: FinStatus) =>
-  !u.integration && (headFits(u, f.companyId) || (f.requestSubmitters ?? []).some((x) => x.userId === u.id) || isOwnerAdmin(u));
+  !u.integration && (headFits(u, f.companyId) || (f.requestSubmitters ?? []).some((x) => x.userId === u.id));
 
 /** Everyone who did a step on this round of the request (since the last resubmission), and the creator. */
 function actedIds(r: FinRequest): Id[] {
@@ -429,8 +427,6 @@ export class FinanceRequestService {
     return {
       requests: out.sort((a, b) => b.created.at.localeCompare(a.created.at)),
       canCreate: creates,
-      /** Names for the company picker (the owner may create for any company). */
-      companyNames: Object.fromEntries(creates.map((id) => [id, nameOf(id)])) as Record<Id, string>,
       submitters,
       subjects: FIN_SUBJECTS.map((s) => ({
         id: s,

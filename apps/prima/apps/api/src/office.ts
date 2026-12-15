@@ -1,4 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { Injectable, UnauthorizedException, type CanActivate, type ExecutionContext } from '@nestjs/common';
+import type { Request } from 'express';
+import { isCentralEmployer, type User } from '@prima/core';
 
 // The Agentic Office link (P66, P67). Prima runs inside the office: people sign in to the office once, and the office's
 // AI staff work in Prima for the person they act for. The office is the sign-in: it links each of its people to one
@@ -67,4 +70,29 @@ export function verifyOffice(
   } else if (!/^(person|agent:[^\n]{1,80})$/.test(call.via) || !USER_ID.test(call.user)) return null;
   const want = officeSign(secret, officePayload(ts, method, url, call, rawBody ?? Buffer.alloc(0)));
   return same(sig, want) ? call : null;
+}
+
+/** The Agentic Office itself (via "system"): only OfficeController's read-only lists. People are refused. */
+@Injectable()
+export class OfficeSystemGuard implements CanActivate {
+  canActivate(ctx: ExecutionContext): boolean {
+    const req = ctx.switchToHttp().getRequest<Request & { rawBody?: Buffer }>();
+    const call = verifyOffice(req.headers as Record<string, unknown>, req.method, req.originalUrl, req.rawBody);
+    if (!call || call.via !== 'system') throw new UnauthorizedException('Only the Agentic Office may ask this.');
+    return true;
+  }
+}
+
+/** The id prefix of an account the Agentic Office made (prima-accounts). */
+export const OFFICE_ACCOUNT_PREFIX = 'u-off-';
+
+/**
+ * P109: the licensed companies whose rows the database opens to an office account of central staff (pwvsb_officer) so
+ * it reaches its own staff record there (My details, staff clock, leave, claims), as a guard's sign-in reaches its own
+ * company: the account has no grant, so visibleCompanyIds() and can() still open no company screen, and the service
+ * shows it only its own record (isOwnRecord). Only an office account (u-off-) with a linked record; never a feed.
+ */
+export function ownRecordCompanyIds(user: Pick<User, 'id' | 'role' | 'personId' | 'companyIds' | 'integration'>): string[] {
+  if (!user.id.startsWith(OFFICE_ACCOUNT_PREFIX) || user.role !== 'pwvsb_officer' || !user.personId || user.integration) return [];
+  return user.companyIds.filter((c) => !isCentralEmployer(c));
 }

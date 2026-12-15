@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useEffect, useRef, useState } from 'react';
 import { EVIDENCE_PLACE_LABEL, EVIDENCE_TIME_LABEL, fromMs, type EvidenceVideo } from '@prima/core';
@@ -116,14 +115,14 @@ function DutyLogPicker({ sites }: { sites: CmsDispatches['sites'] }) {
       <div className="panel-head">
         <h2>Site duty logs</h2>
         <Named label="Site duty log">
-          <Select className="select" aria-label="Site duty log" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
+          <select className="select" aria-label="Site duty log" value={siteId} onChange={(e) => setSiteId(e.target.value)}>
             <option value="">Choose a site</option>
             {sites.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.code} {s.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       </div>
       {siteId && (
@@ -190,13 +189,13 @@ function Detections({
       {api.simulateDetection && data.canDesk && data.sites.length > 0 && (
         <div className="panel-body row" style={{ flexWrap: 'wrap' }}>
           <span className="label">Test only: an analytics detection arrives</span>
-          <Select className="select" aria-label="Site for the test detection" value={simSite} onChange={(e) => setSimSite(e.target.value)}>
+          <select className="select" aria-label="Site for the test detection" value={simSite} onChange={(e) => setSimSite(e.target.value)}>
             {data.sites.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.code} {s.name}
               </option>
             ))}
-          </Select>
+          </select>
           <button
             className="btn btn-sm"
             disabled={act.busy}
@@ -303,14 +302,14 @@ function SendForm({
       <div className="panel-body" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <label className="field">
           <span className="label">Site</span>
-          <Select className="select" value={f.siteId} disabled={!!f.alarmId} onChange={(e) => set({ siteId: e.target.value })}>
+          <select className="select" value={f.siteId} disabled={!!f.alarmId} onChange={(e) => set({ siteId: e.target.value })}>
             {data.sites.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.companyName} · {s.code} {s.name}
                 {s.bodycams.length ? ' · bodycam' : ''}
               </option>
             ))}
-          </Select>
+          </select>
         </label>
         <RunbookNote data={data} siteId={f.siteId} alarmId={f.alarmId} />
         <div className="field">

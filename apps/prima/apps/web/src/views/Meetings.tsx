@@ -1,35 +1,20 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useMemo, useState } from 'react';
-import {
-  CalendarBlankIcon,
-  ChecksIcon,
-  ClipboardTextIcon,
-  ClockCountdownIcon,
-  EnvelopeSimpleIcon,
-  ListChecksIcon,
-  NotePencilIcon,
-  PlusIcon,
-} from '@phosphor-icons/react';
 import { myt } from '@prima/core';
 import { api, type Meetings } from '../api';
-import { useApp, useRouteTab } from '../App';
-import { SopHelp } from '../sop/SopHelp';
+import { useApp } from '../App';
 import { ToolboxPanel } from './Toolbox';
 import { GroupMonthlyPanel } from './GroupMonthly';
 import { saveFile } from '../save';
 import { tr, useLang } from '../i18n';
-import { Chip, notify, Drawer, ErrorNotice, Loading, dateLabel, dateTimeLabel, hhmm, useAction, useLoad, type Tone } from '../ui';
-import { Card, Empty, Facts, PageHead, Person, Stat, Stats } from '../kit';
+import { Chip, notify, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, hhmm, useAction, useLoad, type Tone } from '../ui';
+import { Kpis } from '../kpis';
 import { takeScreenTab } from '../screenTarget';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
-import '../styles/leadership.css';
 
 type Row = Meetings['rows'][number];
 type Deadline = Meetings['deadlines'][number];
-/** Staff who can be invited: names and job titles only. */
-type StaffPick = Meetings['people'][number];
+type Person = Meetings['people'][number];
 type Section = NonNullable<Meetings['sections']>[number];
 
 const KIND: Record<Deadline['kind'], { label: string; tone: Tone }> = {
@@ -103,21 +88,6 @@ async function download(items: Deadline[], name: string) {
   if (problem) notify(problem);
 }
 
-const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-/** A calendar leaf for a YYYY-MM-DD date: weekday, day and month. */
-function DateLeaf({ date }: { date: string }) {
-  const dt = new Date(`${date.slice(0, 10)}T00:00:00Z`);
-  return (
-    <span className="ld-leaf" aria-hidden="true">
-      <span className="ld-leaf-wd">{WDAY[dt.getUTCDay()]}</span>
-      <span className="ld-leaf-d">{dt.getUTCDate()}</span>
-      <span className="ld-leaf-m">{MON[dt.getUTCMonth()]}</span>
-    </span>
-  );
-}
-
 const monthLabel = (d = new Date()) => d.toLocaleDateString('en-MY', { month: 'long', year: 'numeric', timeZone: 'Asia/Kuala_Lumpur' });
 
 type Draft = {
@@ -140,18 +110,13 @@ const EVERY: Record<PlanRow['every'], string> = {
   year: 'Once a year',
 };
 
-type MeetingsTab = 'calendar' | 'meetings' | 'mine' | 'plan' | 'sections' | 'toolbox' | 'monthly';
-/** P121: the tabs a link may ask for (#meetings/toolbox). */
-const MEETINGS_TABS: readonly MeetingsTab[] = ['calendar', 'meetings', 'mine', 'plan', 'sections', 'toolbox', 'monthly'];
-const MEETINGS_SOP: Partial<Record<MeetingsTab, string>> = { toolbox: 'board-toolbox', monthly: 'board-group-monthly' };
-
 /** Meetings across the group: invitations, agenda, pre-brief, minutes, action items and every deadline (Fauzan, 25 Oct and 5 Nov 2026). */
 export function MeetingsView() {
   const { lang } = useLang();
   const { data, error } = useLoad(() => api.meetings(), []);
-  // Upstream (#243): a Home to-do line may name the tab to open on (takeScreenTab, read once); a #meetings/<tab> link still wins.
-  const [asked] = useState(() => takeScreenTab<MeetingsTab>('meetings'));
-  const [tabPick, setTab] = useRouteTab<MeetingsTab>(asked ?? 'meetings', MEETINGS_TABS);
+  const [tab, setTab] = useState<'calendar' | 'meetings' | 'mine' | 'plan' | 'sections' | 'toolbox' | 'monthly'>(
+    () => takeScreenTab<'calendar' | 'meetings' | 'mine' | 'plan' | 'sections' | 'toolbox' | 'monthly'>('meetings') ?? 'meetings',
+  );
   const [open, setOpen] = useState<string | null>(null);
   const [creating, setCreating] = useState<Draft | null>(null);
   if (error)
@@ -166,101 +131,37 @@ export function MeetingsView() {
         <Loading what="meetings" />
       </div>
     );
-  const tab: MeetingsTab = tabPick === 'sections' && !data.sections ? 'meetings' : tabPick;
   const row = data.rows.find((r) => r.meeting.id === open);
   const toCheck = data.rows.filter((r) => r.canCheck).length;
   const noMinutes = data.rows.filter((r) => r.minutesLateDays > 0).length;
-  const now = new Date().toISOString();
-  // Upcoming first, soonest at the top; then what was held, latest first.
-  const upcoming = data.rows.filter((r) => r.meeting.end >= now).sort((a, b) => a.meeting.start.localeCompare(b.meeting.start));
-  const past = data.rows.filter((r) => r.meeting.end < now).sort((a, b) => b.meeting.start.localeCompare(a.meeting.start));
-  const meetingRow = (r: Row) => (
-    <li key={r.meeting.id}>
-      <button type="button" className="ld-agenda-row" onClick={() => setOpen(r.meeting.id)}>
-        <DateLeaf date={r.meeting.start} />
-        <span className="ld-row-main">
-          <span className="ld-row-title">{r.meeting.title}</span>
-          <span className="ld-row-meta">
-            {dateLabel(r.meeting.start.slice(0, 10))} {hhmm(r.meeting.start)} · {r.sectionLabel ?? r.companyName} ·{' '}
-            {MEETING_KIND[r.meeting.kind]}
-          </span>
-        </span>
-        <span className="ld-row-aside">
-          <MeetingChip r={r} />
-          {r.myInvite && r.meeting.status === 'scheduled' && !r.myInvite.answer && <Chip tone="warn">Answer the invitation</Chip>}
-        </span>
-      </button>
-    </li>
-  );
-  const newMeeting = data.canSchedule && (
-    <button className="btn btn-primary" onClick={() => setCreating({})}>
-      <PlusIcon size={16} weight="bold" aria-hidden="true" /> New meeting
-    </button>
-  );
   return (
-    <div className="page ld">
-      <PageHead
-        title="Meetings"
-        sub="Invitations, agenda, pre-briefing checklist, minutes and action items, and the dates that matter: meetings, actions, tender closing dates and reports due."
-        actions={
-          <>
-            <SopHelp id={MEETINGS_SOP[tab] ?? 'board-meeting'} />
-            {newMeeting}
-          </>
-        }
-      />
-      <Stats>
-        <Stat
-          label="Invitations to answer"
-          value={data.toAnswer}
-          tone={data.toAnswer ? 'warn' : 'ok'}
-          icon={<EnvelopeSimpleIcon />}
-          onClick={() => setTab('meetings')}
-        />
-        <Stat
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>Meetings</h1>
+          <Help>
+            Invitations, agenda, pre-briefing checklist, minutes and action items, and the dates that matter: meetings, actions, tender
+            closing dates and reports due.
+          </Help>
+        </div>
+        {data.canSchedule && (
+          <button className="btn btn-primary" onClick={() => setCreating({})}>
+            New meeting
+          </button>
+        )}
+      </div>
+      <Kpis>
+        <Kpi label="Invitations to answer" value={data.toAnswer} tone={data.toAnswer ? 'warn' : 'ok'} />
+        <Kpi
           label="My action items"
           value={data.myActions.length}
           tone={data.myActions.some((a) => a.overdue) ? 'crit' : data.myActions.length ? 'warn' : 'ok'}
-          icon={<ListChecksIcon />}
-          onClick={() => setTab('mine')}
         />
-        <Stat
-          label="Action items overdue"
-          value={data.overdueActions.length}
-          tone={data.overdueActions.length ? 'crit' : 'ok'}
-          icon={<ClockCountdownIcon />}
-        />
-        <Stat
-          label="Held, minutes late"
-          value={noMinutes}
-          tone={noMinutes ? 'warn' : 'ok'}
-          icon={<NotePencilIcon />}
-          onClick={() => setTab('meetings')}
-        />
-        <Stat
-          label="Within 24 hours, pre-brief not done"
-          value={data.prepNotReady}
-          tone={data.prepNotReady ? 'crit' : 'ok'}
-          icon={<ClipboardTextIcon />}
-          onClick={() => setTab('meetings')}
-        />
-        {data.doa && (
-          <Stat
-            label="Summaries to check"
-            value={toCheck}
-            tone={toCheck ? 'warn' : 'ok'}
-            icon={<ChecksIcon />}
-            onClick={() => setTab('meetings')}
-          />
-        )}
-        <Stat
-          label="Dates in next 60 days"
-          value={data.deadlines.length}
-          icon={<CalendarBlankIcon />}
-          tone="info"
-          onClick={() => setTab('calendar')}
-        />
-      </Stats>
+        <Kpi label="Action items overdue" value={data.overdueActions.length} tone={data.overdueActions.length ? 'crit' : 'ok'} />
+        <Kpi label="Held, minutes late" value={noMinutes} tone={noMinutes ? 'warn' : 'ok'} />
+        <Kpi label="Within 24 hours, pre-brief not done" value={data.prepNotReady} tone={data.prepNotReady ? 'crit' : 'ok'} />
+        {data.doa && <Kpi label="Summaries to check" value={toCheck} tone={toCheck ? 'warn' : 'ok'} />}
+      </Kpis>
       <div className="tabbar" role="tablist" aria-label="Meetings sections">
         <button role="tab" aria-selected={tab === 'meetings'} onClick={() => setTab('meetings')}>
           Meetings and minutes
@@ -280,49 +181,37 @@ export function MeetingsView() {
           Toolbox
         </button>
         <button role="tab" aria-selected={tab === 'monthly'} onClick={() => setTab('monthly')}>
-          JA Group monthly meeting
+          Mesyuarat bulanan JA Group
         </button>
         <button role="tab" aria-selected={tab === 'calendar'} onClick={() => setTab('calendar')}>
           Calendar
         </button>
       </div>
-      {tab === 'toolbox' && <ToolboxPanel meetings={data.rows.map((r) => r.meeting)} people={data.people} />}
-      {tab === 'monthly' && <GroupMonthlyPanel people={data.people} />}
+      {tab === 'toolbox' && <ToolboxPanel meetings={data.rows.map((r) => r.meeting)} />}
+      {tab === 'monthly' && <GroupMonthlyPanel />}
       {tab === 'calendar' && <Calendar data={data} />}
-      {tab === 'meetings' &&
-        (data.rows.length === 0 ? (
-          <Card>
-            <Empty title="No meetings yet." action={newMeeting}>
-              {data.canSchedule ? 'Set the first meeting; its minutes and action items are kept here after it is held.' : undefined}
-            </Empty>
-          </Card>
-        ) : (
-          <>
-            <Card title="Upcoming" actions={<Chip tone="info">{upcoming.length}</Chip>} flush>
-              {upcoming.length === 0 ? <Empty title="No meetings coming up." /> : <ul className="ld-rows">{upcoming.map(meetingRow)}</ul>}
-            </Card>
-            {past.length > 0 && (
-              <Card
-                title="Past meetings"
-                sub="Minutes, summaries and action items"
-                actions={<Chip tone="neutral">{past.length}</Chip>}
-                flush
-              >
-                {/* P107: hundreds over time: one data table (search, filters, sort, pages; cards on a phone), latest first as before. */}
-                <DataTable
-                  label="Past meetings"
-                  stateKey="meetings.past"
-                  rows={past}
-                  rowKey={(r) => r.meeting.id}
-                  columns={PAST_COLUMNS}
-                  filters={PAST_FILTERS}
-                  searchText={(r) => `${r.meeting.location} ${r.meeting.organiser}`}
-                  onView={(r) => setOpen(r.meeting.id)}
-                />
-              </Card>
-            )}
-          </>
-        ))}
+      {tab === 'meetings' && (
+        <section className="panel">
+          <div className="list">
+            {data.rows.length === 0 && <div className="empty">No meetings yet.</div>}
+            {data.rows.map((r) => (
+              <button key={r.meeting.id} className="list-item list-button" onClick={() => setOpen(r.meeting.id)}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontWeight: 600 }}>{r.meeting.title}</div>
+                  <div className="muted small">
+                    {dateLabel(r.meeting.start.slice(0, 10))} {hhmm(r.meeting.start)} · {r.sectionLabel ?? r.companyName} ·{' '}
+                    {MEETING_KIND[r.meeting.kind]}
+                  </div>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+                  <MeetingChip r={r} />
+                  {r.myInvite && r.meeting.status === 'scheduled' && !r.myInvite.answer && <Chip tone="warn">Answer the invitation</Chip>}
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
       {tab === 'mine' && <MyActions data={data} onOpen={setOpen} />}
       {tab === 'plan' && (
         <Plan
@@ -367,64 +256,39 @@ export function MeetingsView() {
 }
 
 function Calendar({ data }: { data: Meetings }) {
-  // The calendar grouped by day.
-  const days: [string, Deadline[]][] = [];
-  for (const d of data.deadlines) {
-    const last = days[days.length - 1];
-    if (last && last[0] === d.date) last[1].push(d);
-    else days.push([d.date, [d]]);
-  }
   return (
-    <Card
-      title="Next 60 days"
-      actions={
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Next 60 days</h3>
         <button className="btn btn-sm" disabled={!data.deadlines.length} onClick={() => download(data.deadlines, 'prima-deadlines.ics')}>
           Add all to Outlook
         </button>
-      }
-      footer={
-        <Help className="muted small ld-foot-text">
-          Opens as a calendar file in Outlook, with a reminder the day before. Prima does not send Outlook invitations or emails yet;
-          invited staff see the meeting and their reminders here.
-        </Help>
-      }
-      flush
-    >
-      {data.deadlines.length === 0 ? (
-        <Empty title="Nothing in the next 60 days." />
-      ) : (
-        <ul className="ld-days">
-          {days.map(([date, items]) => (
-            <li key={date} className="ld-day">
-              <DateLeaf date={date} />
-              <ul className="ld-day-items">
-                {items.map((d, i) => (
-                  <li key={i} className="ld-day-item" data-kind={d.kind}>
-                    <span className="ld-row-main">
-                      <span className="ld-row-title">{d.title}</span>
-                      <span className="ld-row-meta">
-                        {dateLabel(d.date)}
-                        {d.start ? ` · ${hhmm(d.start)}–${hhmm(d.end)}` : ''} · {d.detail}
-                      </span>
-                    </span>
-                    <span className="ld-row-aside">
-                      <Chip tone={KIND[d.kind].tone}>{KIND[d.kind].label}</Chip>
-                      <button
-                        className="btn btn-sm btn-ghost"
-                        aria-label={`Add ${d.title} to Outlook`}
-                        onClick={() => download([d], 'prima-date.ics')}
-                      >
-                        Outlook
-                      </button>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+      </div>
+      <div className="list">
+        {data.deadlines.length === 0 && <div className="empty">Nothing in the next 60 days.</div>}
+        {data.deadlines.map((d, i) => (
+          <div key={i} className="list-item" style={{ alignItems: 'flex-start' }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{d.title}</div>
+              <div className="muted small">
+                {dateLabel(d.date)}
+                {d.start ? ` · ${hhmm(d.start)}–${hhmm(d.end)}` : ''} · {d.detail}
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+              <Chip tone={KIND[d.kind].tone}>{KIND[d.kind].label}</Chip>
+              <button className="btn btn-sm" aria-label={`Add ${d.title} to Outlook`} onClick={() => download([d], 'prima-date.ics')}>
+                Outlook
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <Help className="muted small" style={{ padding: '8px 12px' }}>
+        Opens as a calendar file in Outlook, with a reminder the day before. Prima does not send Outlook invitations or emails yet; invited
+        staff see the meeting and their reminders here.
+      </Help>
+    </section>
   );
 }
 
@@ -434,130 +298,91 @@ function Plan({ plan, onOpen, onSet }: { plan: PlanRow[]; onOpen: (id: string) =
   const shown = only ? plan.filter((p) => p.state !== 'held') : plan;
   const mine = plan.filter((p) => p.iSet && p.state === 'none').length;
   return (
-    <Card
-      title="Regular meetings"
-      sub={`The meetings your job needs. If you set the meeting, tap "Set it": the title, invitations and agenda are filled in for you, with what is important now at the top.${mine ? ` ${mine} to set now.` : ''}`}
-      actions={
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h3>Regular meetings</h3>
+          <div className="muted small">
+            {`The meetings your job needs. If you set the meeting, tap "Set it": the title, invitations and agenda are filled in for you, with what is important now at the top.${mine ? ` ${mine} to set now.` : ''}`}
+          </div>
+        </div>
         <button className="btn btn-sm" aria-pressed={only} onClick={() => setOnly(!only)}>
           {only ? 'Show all' : 'Only not done'}
         </button>
-      }
-      flush
-    >
-      {shown.length === 0 ? (
-        <Empty title="No regular meetings for your job." />
-      ) : (
-        <ul className="ld-rows">
-          {shown.map((p) => (
-            <li key={p.seriesKey} className="ld-row" data-tone={p.late ? 'crit' : undefined}>
-              <span className="ld-row-main">
-                <span className="ld-row-title">{p.title}</span>
-                <span className="ld-row-meta">
-                  {EVERY[p.every]} · {p.start ? `${dateLabel(p.start.slice(0, 10))} ${hhmm(p.start)}` : 'not set for this period'} ·{' '}
-                  {p.iSet ? 'You set it' : 'You attend'}
-                </span>
-                <span className="ld-row-meta">{p.who}</span>
-                {p.iSet && p.important.length > 0 && (
-                  <ul className="ld-row-text">
-                    {p.important.map((x) => (
-                      <li key={x}>{x}</li>
-                    ))}
-                  </ul>
-                )}
-              </span>
-              <span className="ld-row-aside">
-                <Chip tone={p.late ? 'crit' : SECTION_STATE[p.state][0]}>
-                  {SECTION_STATE[p.state][1]}
-                  {p.late ? ' (late)' : ''}
-                </Chip>
-                {p.meetingId ? (
-                  <button className="btn btn-sm" onClick={() => onOpen(p.meetingId!)}>
-                    Open
+      </div>
+      <div className="list">
+        {shown.length === 0 && <div className="empty">No regular meetings for your job.</div>}
+        {shown.map((p) => (
+          <div key={p.seriesKey} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{p.title}</div>
+              <div className="muted small">
+                {EVERY[p.every]} · {p.start ? `${dateLabel(p.start.slice(0, 10))} ${hhmm(p.start)}` : 'not set for this period'} ·{' '}
+                {p.iSet ? 'You set it' : 'You attend'}
+              </div>
+              <div className="muted small">{p.who}</div>
+              {p.iSet && p.important.length > 0 && (
+                <ul className="small" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                  {p.important.map((x) => (
+                    <li key={x}>{x}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+              <Chip tone={p.late ? 'crit' : SECTION_STATE[p.state][0]}>
+                {SECTION_STATE[p.state][1]}
+                {p.late ? ' (late)' : ''}
+              </Chip>
+              {p.meetingId ? (
+                <button className="btn btn-sm" onClick={() => onOpen(p.meetingId!)}>
+                  Open
+                </button>
+              ) : (
+                p.iSet && (
+                  <button className="btn btn-sm btn-primary" onClick={() => onSet(p)}>
+                    Set it
                   </button>
-                ) : (
-                  p.iSet && (
-                    <button className="btn btn-sm btn-primary" onClick={() => onSet(p)}>
-                      Set it
-                    </button>
-                  )
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
+                )
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
 function MyActions({ data, onOpen }: { data: Meetings; onOpen: (id: string) => void }) {
   return (
-    <Card
-      title="Action items given to you"
-      actions={<Chip tone={data.myActions.length ? 'warn' : 'ok'}>{data.myActions.length}</Chip>}
-      flush
-    >
-      {/* P107: a data table (search, Status filter, sort, pages; cards on a phone); a row opens its meeting as before. */}
-      <DataTable
-        label="Action items given to you"
-        stateKey="meetings.myActions"
-        rows={data.myActions}
-        rowKey={(a) => `${a.meetingId}-${a.index}`}
-        columns={ACTION_COLUMNS}
-        filters={ACTION_FILTERS}
-        onView={(a) => onOpen(a.meetingId)}
-        rowTone={(a) => (a.overdue ? 'crit' : undefined)}
-        empty={<Empty title="No open action items for you." />}
-      />
-    </Card>
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Action items given to you</h3>
+      </div>
+      <div className="list">
+        {data.myActions.length === 0 && <div className="empty">No open action items for you.</div>}
+        {data.myActions.map((a) => (
+          <button key={`${a.meetingId}-${a.index}`} className="list-item list-button" onClick={() => onOpen(a.meetingId)}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{a.text}</div>
+              <div className="muted small">
+                From {a.meeting}
+                {a.due ? ` · by ${dateLabel(a.due)}` : ''}
+              </div>
+            </div>
+            <Chip tone={a.overdue ? 'crit' : 'warn'}>{a.overdue ? 'Overdue' : 'Open'}</Chip>
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }
-
-type MyAction = Meetings['myActions'][number];
-const ACTION_STATE = [
-  { value: 'overdue', label: 'Overdue' },
-  { value: 'open', label: 'Open' },
-];
-const ACTION_COLUMNS: DtColumn<MyAction>[] = [
-  { id: 'text', label: 'Action items', value: (a) => a.text, render: (a) => <strong>{a.text}</strong>, phone: 'title' },
-  { id: 'meeting', label: 'From', value: (a) => a.meeting, phone: 'sub' },
-  { id: 'due', label: 'Due', value: (a) => a.due, sort: 'date' },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (a) => (a.overdue ? 'Overdue' : 'Open'),
-    translate: true,
-    render: (a) => <Chip tone={a.overdue ? 'crit' : 'warn'}>{a.overdue ? 'Overdue' : 'Open'}</Chip>,
-  },
-];
-const ACTION_FILTERS: DtFilter<MyAction>[] = [
-  { id: 'status', label: 'Status', value: (a) => (a.overdue ? 'overdue' : 'open'), options: ACTION_STATE },
-];
 
 const COMPANY_STATE: Record<Meetings['companyMeetings'][number]['state'], [Tone, string]> = {
   held: ['ok', 'Held, minutes in'],
   scheduled: ['info', 'Set, coming up'],
   none: ['neutral', 'Not set'],
 };
-type CompanyMeeting = Meetings['companyMeetings'][number];
-const COMPANY_COLUMNS: DtColumn<CompanyMeeting>[] = [
-  { id: 'company', label: 'Company', value: (c) => c.companyName, render: (c) => <strong>{c.companyName}</strong>, phone: 'title' },
-  {
-    id: 'state',
-    label: 'Status',
-    value: (c) => COMPANY_STATE[c.state][1],
-    translate: true,
-    render: (c) => <Chip tone={COMPANY_STATE[c.state][0]}>{COMPANY_STATE[c.state][1]}</Chip>,
-  },
-];
-const COMPANY_FILTERS: DtFilter<CompanyMeeting>[] = [
-  {
-    id: 'state',
-    label: 'Status',
-    value: (c) => c.state,
-    options: Object.entries(COMPANY_STATE).map(([value, [, label]]) => ({ value, label })),
-  },
-];
 
 function Sections({
   companies,
@@ -576,62 +401,69 @@ function Sections({
 }) {
   const done = sections.filter((s) => s.state === 'held').length;
   return (
-    <>
-      <Card
-        title={`COO monthly operations meetings, ${monthLabel()}`}
-        sub={`One meeting a month with each operations section. Set it by day ${rule.scheduleByDay} of the month; file the minutes within ${rule.minutesWithinDays} days. Reminders stay on the COO's home until the minutes are in.`}
-        actions={<Chip tone={done === sections.length ? 'ok' : 'warn'}>{`${done} of ${sections.length} done`}</Chip>}
-        flush
-      >
-        <ul className="ld-rows">
-          {sections.map((s) => (
-            <li key={s.key} className="ld-row" data-tone={s.late ? 'crit' : undefined}>
-              <span className="ld-row-main">
-                <span className="ld-row-title">{s.label}</span>
-                <span className="ld-row-meta">
-                  {s.start ? `${dateLabel(s.start.slice(0, 10))} ${hhmm(s.start)}` : 'No meeting this month yet'}
-                </span>
-              </span>
-              <span className="ld-row-aside">
-                <Chip tone={s.late ? 'crit' : SECTION_STATE[s.state][0]}>
-                  {s.late ? `${SECTION_STATE[s.state][1]}, late` : SECTION_STATE[s.state][1]}
-                </Chip>
-                {s.meetingId ? (
-                  <button className="btn btn-sm" onClick={() => onOpen(s.meetingId!)}>
-                    Open
+    <section className="panel">
+      <div className="panel-head">
+        <div>
+          <h3>{`COO monthly operations meetings, ${monthLabel()}: ${done} of ${sections.length} done`}</h3>
+          <div className="muted small">
+            {`One meeting a month with each operations section. Set it by day ${rule.scheduleByDay} of the month; file the minutes within ${rule.minutesWithinDays} days. Reminders stay on the COO's home until the minutes are in.`}
+          </div>
+        </div>
+      </div>
+      <div className="list">
+        {sections.map((s) => (
+          <div key={s.key} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontWeight: 600 }}>{s.label}</div>
+              <div className="muted small">
+                {s.start ? `${dateLabel(s.start.slice(0, 10))} ${hhmm(s.start)}` : 'No meeting this month yet'}
+              </div>
+            </div>
+            <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+              <Chip tone={s.late ? 'crit' : SECTION_STATE[s.state][0]}>
+                {s.late ? `${SECTION_STATE[s.state][1]}, late` : SECTION_STATE[s.state][1]}
+              </Chip>
+              {s.meetingId ? (
+                <button className="btn btn-sm" onClick={() => onOpen(s.meetingId!)}>
+                  Open
+                </button>
+              ) : (
+                canSet && (
+                  <button className="btn btn-sm btn-primary" onClick={() => onSet(s)}>
+                    Set this month's meeting
                   </button>
-                ) : (
-                  canSet && (
-                    <button className="btn btn-sm btn-primary" onClick={() => onSet(s)}>
-                      Set this month's meeting
-                    </button>
-                  )
-                )}
-              </span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+                )
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
       {companies.length > 0 && (
-        <Card
-          title="Each company's operations"
-          sub="The company office sets its own monthly operations meeting (kind Operations) in Meetings."
-          flush
-        >
-          {/* P107: 20-40 companies: a data table (search, Status filter, sort, pages; cards on a phone); Open stays on the row. */}
-          <DataTable
-            details
-            label="Each company's operations"
-            stateKey="meetings.companyOps"
-            rows={companies}
-            rowKey={(c) => c.companyId}
-            columns={COMPANY_COLUMNS}
-            filters={COMPANY_FILTERS}
-            actions={(c) => [{ label: 'Open', onClick: () => onOpen(c.meetingId!), hidden: !c.meetingId }]}
-          />
-        </Card>
+        <>
+          <div className="panel-head">
+            <div>
+              <h3>Each company's operations</h3>
+              <div className="muted small">The company office sets its own monthly operations meeting (kind Operations) in Meetings.</div>
+            </div>
+          </div>
+          <div className="list">
+            {companies.map((c) => (
+              <div key={c.companyId} className="list-item">
+                <div>{c.companyName}</div>
+                <div className="row" style={{ gap: 6, alignItems: 'center' }}>
+                  <Chip tone={COMPANY_STATE[c.state][0]}>{COMPANY_STATE[c.state][1]}</Chip>
+                  {c.meetingId && (
+                    <button className="btn btn-sm" onClick={() => onOpen(c.meetingId!)}>
+                      Open
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
-    </>
+    </section>
   );
 }
 
@@ -651,242 +483,146 @@ function MeetingChip({ r }: { r: Row }) {
   return <Chip tone="ok">Minutes in</Chip>;
 }
 
-/** P107: where a held meeting stands (the same steps as MeetingChip after the meeting), for the Past meetings filter. */
-const PAST_STATE = [
-  { value: 'cancelled', label: 'Cancelled' },
-  { value: 'late', label: 'Held, minutes late' },
-  { value: 'due', label: 'Minutes due' },
-  { value: 'check', label: 'Summary to check' },
-  { value: 'in', label: 'Minutes in' },
-];
-function pastState(r: Row): string {
-  const m = r.meeting;
-  if (m.status === 'cancelled') return 'cancelled';
-  if (!m.minutes) return r.minutesLateDays ? 'late' : 'due';
-  if (m.summary && !m.summary.checkedBy) return 'check';
-  return 'in';
-}
-const pastStateLabel = (r: Row) => PAST_STATE.find((s) => s.value === pastState(r))?.label ?? '';
-/** My answer to the invitation, as the chip reads ('Answer the invitation' while it still stands open). */
-const answerLabel = (r: Row): string | null => {
-  if (!r.myInvite) return null;
-  if (r.myInvite.answer) return ANSWER[r.myInvite.answer][1];
-  return r.meeting.status === 'scheduled' ? 'Answer the invitation' : null;
-};
-
-const PAST_COLUMNS: DtColumn<Row>[] = [
-  { id: 'title', label: 'Title', value: (r) => r.meeting.title, render: (r) => <strong>{r.meeting.title}</strong>, phone: 'title' },
-  {
-    id: 'start',
-    label: 'Date',
-    value: (r) => r.meeting.start,
-    sort: 'date',
-    render: (r) => `${dateLabel(r.meeting.start.slice(0, 10))} ${hhmm(r.meeting.start)}`,
-    phone: 'sub',
-  },
-  { id: 'for', label: 'For', value: (r) => r.sectionLabel ?? r.companyName, hideBelow: 1100 },
-  { id: 'kind', label: 'Kind', value: (r) => MEETING_KIND[r.meeting.kind], translate: true, hideBelow: 1200 },
-  { id: 'status', label: 'Status', value: pastStateLabel, translate: true, render: (r) => <MeetingChip r={r} /> },
-  { id: 'late', label: 'Days late', value: (r) => r.minutesLateDays || null, sort: 'number', hideBelow: 1280, phone: 'hidden' },
-  {
-    id: 'answer',
-    label: 'Answer',
-    value: answerLabel,
-    translate: true,
-    hideBelow: 1100,
-    render: (r) =>
-      r.myInvite?.answer ? (
-        <Chip tone={ANSWER[r.myInvite.answer][0]}>{ANSWER[r.myInvite.answer][1]}</Chip>
-      ) : r.myInvite && r.meeting.status === 'scheduled' ? (
-        <Chip tone="warn">Answer the invitation</Chip>
-      ) : (
-        '–'
-      ),
-  },
-];
-const PAST_FILTERS: DtFilter<Row>[] = [
-  {
-    id: 'kind',
-    label: 'Kind',
-    value: (r) => r.meeting.kind,
-    optionLabel: (k) => MEETING_KIND[k as keyof typeof MEETING_KIND] ?? k,
-    allLabel: 'All kinds',
-  },
-  { id: 'for', label: 'For', value: (r) => r.sectionLabel ?? r.companyName },
-  { id: 'status', label: 'Status', value: pastState, options: PAST_STATE },
-  // The month as the date column reads it ("Nov 2026"; the page shows it in Malay).
-  {
-    id: 'month',
-    label: 'Month',
-    value: (r) => r.meeting.start.slice(0, 7),
-    optionLabel: (ym) => `${MON[Number(ym.slice(5, 7)) - 1] ?? ''} ${ym.slice(0, 4)}`,
-  },
-];
-
-function MeetingDrawer({ r, people, onClose }: { r: Row; people: StaffPick[]; onClose: () => void }) {
+function MeetingDrawer({ r, people, onClose }: { r: Row; people: Person[]; onClose: () => void }) {
   const m = r.meeting;
   const [mode, setMode] = useState<'view' | 'change' | 'cancel'>('view');
   const past = m.start <= new Date().toISOString();
   if (mode === 'change') return <MeetingForm doa={false} people={people} edit={r} onClose={() => setMode('view')} />;
   return (
     <Drawer title={m.title} sub={`${r.sectionLabel ?? r.companyName} · ${dateTimeLabel(m.start)} · ${m.location}`} onClose={onClose}>
-      <div className="ld-detail">
-        {m.status === 'cancelled' && m.cancelled && (
-          <div className="notice" data-tone="warn">
-            Cancelled by {m.cancelled.by}, {dateTimeLabel(m.cancelled.at)}: {m.cancelled.reason}
-          </div>
-        )}
-        <section className="ld-detail-sec">
-          <div className="ld-detail-top">
-            <MeetingChip r={r} />
-            <Chip tone="neutral">{MEETING_KIND[m.kind]}</Chip>
-          </div>
-          <Facts
-            items={[
-              ['When', `${dateTimeLabel(m.start)}–${hhmm(m.end)}`],
-              ['Where', m.location || '–'],
-              ['Organised by', m.organiser],
-              ['For', r.sectionLabel ?? r.companyName],
-            ]}
-          />
-          {r.myInvite && m.status === 'scheduled' && !past && <MyAnswer r={r} />}
-        </section>
-
-        <section className="ld-detail-sec">
-          <h3>Invited</h3>
-          {r.invited.length === 0 && m.attendees.length === 0 && <p className="muted small">Nobody invited on record.</p>}
-          {r.invited.length > 0 && (
-            <ul className="ld-actionlist">
-              {r.invited.map((p) => (
-                <li key={p.userId} className="ld-action-item">
-                  <span className="ld-row-main">
-                    <Person name={p.name} sub={p.note || undefined} size={26} />
-                  </span>
-                  <span className="ld-row-aside">
-                    {p.answer ? <Chip tone={ANSWER[p.answer][0]}>{ANSWER[p.answer][1]}</Chip> : <Chip tone="neutral">No answer yet</Chip>}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-          {m.attendees.length > 0 && (
-            <div className="ld-attendees">
-              <span className="label">Guests and others</span>
-              <ul className="ld-people">
-                {m.attendees.map((a, i) => (
-                  <li key={i}>
-                    <Person name={a} size={26} />
-                  </li>
-                ))}
-              </ul>
+      {m.status === 'cancelled' && m.cancelled && (
+        <div className="notice" data-tone="warn">
+          Cancelled by {m.cancelled.by}, {dateTimeLabel(m.cancelled.at)}: {m.cancelled.reason}
+        </div>
+      )}
+      <section>
+        <div className="muted small">Organised by {m.organiser}</div>
+        {r.myInvite && m.status === 'scheduled' && !past && <MyAnswer r={r} />}
+        <h3>Invited</h3>
+        {r.invited.length === 0 && m.attendees.length === 0 && <div className="empty">Nobody invited on record.</div>}
+        <div className="list">
+          {r.invited.map((p) => (
+            <div key={p.userId} className="list-item">
+              <div>
+                <div>{p.name}</div>
+                {p.note && <div className="muted small">{p.note}</div>}
+              </div>
+              {p.answer ? <Chip tone={ANSWER[p.answer][0]}>{ANSWER[p.answer][1]}</Chip> : <Chip tone="neutral">No answer yet</Chip>}
             </div>
-          )}
+          ))}
+        </div>
+        {m.attendees.length > 0 && <div className="small">Guests and others: {m.attendees.join(', ')}</div>}
+      </section>
+      {r.carried.length > 0 && (
+        <section>
+          <h3>Open actions from the last meeting</h3>
+          <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
+            {r.carried.map((a, i) => (
+              <li key={i}>
+                {a.text} · {a.owner}
+                {a.due ? ` · due ${a.due}` : ''}
+              </li>
+            ))}
+          </ul>
         </section>
-
-        {r.carried.length > 0 && (
-          <section className="ld-detail-sec">
-            <h3>Still open from the last meeting</h3>
-            <ul className="ld-actionlist">
-              {r.carried.map((a) => (
-                <li key={`${a.meetingId}-${a.index}`} className="ld-action-item" data-done={a.done}>
-                  <span className="ld-row-main">
-                    <span className="ld-row-text ld-action-text">{a.text}</span>
-                    <span className="ld-action-who">
-                      <Person name={a.owner} size={22} />
-                      <span className="muted small">
-                        {a.due ? `by ${dateLabel(a.due)} · ` : ''}
-                        {dateLabel(a.meetingStart.slice(0, 10))}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="ld-row-aside">
-                    <Chip tone="warn">Open</Chip>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+      )}
+      <section>
+        <h3>Agenda</h3>
+        {r.agendaItems.length === 0 ? (
+          <div className="empty">No agenda given.</div>
+        ) : (
+          <ol className="small" style={{ margin: 0, paddingLeft: 20 }}>
+            {r.agendaItems.map((a, i) => (
+              <li key={i}>{a}</li>
+            ))}
+          </ol>
         )}
-
-        <section className="ld-detail-sec">
-          <h3>Agenda</h3>
-          {r.agendaItems.length === 0 ? (
-            <p className="muted small">No agenda given.</p>
-          ) : (
-            <ol className="ld-agenda">
-              {r.agendaItems.map((a, i) => (
-                <li key={i}>{a}</li>
-              ))}
-            </ol>
-          )}
-        </section>
-
-        {m.status === 'scheduled' && !past && <PrepChecklist r={r} />}
-        {m.summary && <Summary r={r} people={people} />}
-
-        {m.attendance && m.attendance.length > 0 && (
-          <section className="ld-detail-sec">
-            <h3>Attendance</h3>
-            <Facts
-              items={(['present', 'apology', 'absent'] as const)
-                .map(
-                  (st) =>
-                    [
-                      st === 'present' ? 'Present' : st === 'apology' ? 'Apology' : 'Absent',
-                      m.attendance!.filter((a) => a.state === st).map((a) => a.name),
-                    ] as const,
-                )
-                .filter(([, names]) => names.length > 0)
-                .map(([label, names]) => [label, names.join(', ')])}
-            />
-          </section>
-        )}
-
-        {m.minutes && (
-          <section className="ld-detail-sec">
-            <div className="ld-detail-h">
-              <h3>Minutes</h3>
-              <span className="muted small">
-                {m.minutes.by}, {dateTimeLabel(m.minutes.at)}
-              </span>
-            </div>
-            <pre className="ld-minutes">{m.minutes.text}</pre>
-          </section>
-        )}
-        {r.canRun && past && m.status !== 'cancelled' && (!m.minutes || !m.summary?.checkedBy) && <AddMinutes r={r} />}
-        {!m.minutes && !past && m.status === 'scheduled' && <p className="muted small">Minutes are added after the meeting.</p>}
-
-        {(m.changes ?? []).length > 0 && (
-          <section className="ld-detail-sec">
-            <h3>Changes</h3>
-            <ul className="ld-actionlist">
-              {m.changes!.map((c, i) => (
-                <li key={i} className="ld-action-item">
-                  <span className="ld-row-main">
-                    <span className="ld-row-text">
-                      {c.what}: {c.reason}
-                    </span>
-                    <span className="muted small">
-                      {c.by}, {dateTimeLabel(c.at)}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {r.canChange && mode === 'view' && (
-          <div className="ld-actions">
-            <button data-no-confirm="" className="btn btn-sm" onClick={() => setMode('cancel')}>
-              Cancel the meeting
-            </button>
-            <button className="btn btn-sm" onClick={() => setMode('change')}>
-              Change date, place, agenda or invitees
-            </button>
+      </section>
+      {r.carried.length > 0 && (
+        <section>
+          <h3>Still open from the last meeting</h3>
+          <div className="list">
+            {r.carried.map((a) => (
+              <div key={`${a.meetingId}-${a.index}`} className="list-item">
+                <div>
+                  <div
+                    style={{
+                      textDecoration: a.done ? 'line-through' : undefined,
+                    }}
+                  >
+                    {a.text}
+                  </div>
+                  <div className="muted small">
+                    {a.owner}
+                    {a.due ? ` · by ${dateLabel(a.due)}` : ''} · {dateLabel(a.meetingStart.slice(0, 10))}
+                  </div>
+                </div>
+                <Chip tone="warn">Open</Chip>
+              </div>
+            ))}
           </div>
-        )}
-        {mode === 'cancel' && <CancelMeeting r={r} onDone={() => setMode('view')} />}
-      </div>
+        </section>
+      )}
+      {m.status === 'scheduled' && !past && <PrepChecklist r={r} />}
+      {m.summary && <Summary r={r} people={people} />}
+      {m.attendance && m.attendance.length > 0 && (
+        <section>
+          <h3>Attendance</h3>
+          <div className="small">
+            {(['present', 'apology', 'absent'] as const).map((st) => {
+              const names = m.attendance!.filter((a) => a.state === st).map((a) => a.name);
+              return names.length ? (
+                <div key={st}>
+                  {st === 'present' ? 'Present' : st === 'apology' ? 'Apology' : 'Absent'}: {names.join(', ')}
+                </div>
+              ) : null;
+            })}
+          </div>
+        </section>
+      )}
+      {m.minutes && (
+        <section>
+          <h3>Minutes</h3>
+          <div className="muted small">
+            {m.minutes.by}, {dateTimeLabel(m.minutes.at)}
+          </div>
+          <pre className="small" style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>
+            {m.minutes.text}
+          </pre>
+        </section>
+      )}
+      {r.canRun && past && m.status !== 'cancelled' && (!m.minutes || !m.summary?.checkedBy) && <AddMinutes r={r} />}
+      {!m.minutes && !past && m.status === 'scheduled' && <p className="muted">Minutes are added after the meeting.</p>}
+      {(m.changes ?? []).length > 0 && (
+        <section>
+          <h3>Changes</h3>
+          <div className="list">
+            {m.changes!.map((c, i) => (
+              <div key={i} className="list-item">
+                <div>
+                  <div className="small">
+                    {c.what}: {c.reason}
+                  </div>
+                  <div className="muted small">
+                    {c.by}, {dateTimeLabel(c.at)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {r.canChange && mode === 'view' && (
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          <button className="btn btn-sm" onClick={() => setMode('change')}>
+            Change date, place, agenda or invitees
+          </button>
+          <button data-no-confirm="" className="btn btn-sm" onClick={() => setMode('cancel')}>
+            Cancel the meeting
+          </button>
+        </div>
+      )}
+      {mode === 'cancel' && <CancelMeeting r={r} onDone={() => setMode('view')} />}
     </Drawer>
   );
 }
@@ -897,19 +633,9 @@ function MyAnswer({ r }: { r: Row }) {
   const [why, setWhy] = useState('');
   const mine = r.myInvite?.answer ?? null;
   return (
-    <div className="ld-subpanel">
-      <h3>{mine ? `Your answer: ${ANSWER[mine][1]}` : 'You are invited. Are you attending?'}</h3>
-      <div className="ld-actions">
-        <button
-          className="btn btn-sm"
-          disabled={act.busy}
-          onClick={() => act.run(() => api.answerMeeting(r.meeting.id, 'maybe', ''), 'Answer saved.')}
-        >
-          Not sure yet
-        </button>
-        <button className="btn btn-sm" disabled={act.busy} onClick={() => setNo(true)}>
-          Not attending
-        </button>
+    <div className="notice" data-tone={mine ? 'info' : 'warn'} style={{ marginTop: 8 }}>
+      <div style={{ fontWeight: 600 }}>{mine ? `Your answer: ${ANSWER[mine][1]}` : 'You are invited. Are you attending?'}</div>
+      <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
         <button
           className="btn btn-sm btn-primary"
           disabled={act.busy}
@@ -917,9 +643,19 @@ function MyAnswer({ r }: { r: Row }) {
         >
           Attending
         </button>
+        <button className="btn btn-sm" disabled={act.busy} onClick={() => setNo(true)}>
+          Not attending
+        </button>
+        <button
+          className="btn btn-sm"
+          disabled={act.busy}
+          onClick={() => act.run(() => api.answerMeeting(r.meeting.id, 'maybe', ''), 'Answer saved.')}
+        >
+          Not sure yet
+        </button>
       </div>
       {no && (
-        <div className="ld-inline-add">
+        <div className="row" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
           <Named label="Reason for not attending">
             <input
               className="input"
@@ -953,23 +689,17 @@ function CancelMeeting({ r, onDone }: { r: Row; onDone: () => void }) {
   const act = useAction();
   const [why, setWhy] = useState('');
   return (
-    <section className="ld-detail-sec">
-      <label className="field">
-        <span className="label">Cancel the meeting: why</span>
-        <textarea
-          className="textarea"
-          rows={2}
-          aria-label="Reason for cancelling"
-          placeholder="Why it is cancelled"
-          value={why}
-          onChange={(e) => setWhy(e.target.value)}
-        />
-      </label>
-      <ErrorNotice error={act.error} />
-      <div className="ld-actions">
-        <button className="btn btn-sm" onClick={onDone}>
-          Keep the meeting
-        </button>
+    <section>
+      <h3>Cancel the meeting</h3>
+      <textarea
+        className="input"
+        rows={2}
+        aria-label="Reason for cancelling"
+        placeholder="Why it is cancelled"
+        value={why}
+        onChange={(e) => setWhy(e.target.value)}
+      />
+      <div className="row" style={{ gap: 6, marginTop: 6 }}>
         <button
           data-step="final"
           className="btn btn-sm btn-danger"
@@ -984,12 +714,16 @@ function CancelMeeting({ r, onDone }: { r: Row; onDone: () => void }) {
         >
           Cancel it
         </button>
+        <button className="btn btn-sm" onClick={onDone}>
+          Keep the meeting
+        </button>
       </div>
+      <ErrorNotice error={act.error} />
     </section>
   );
 }
 
-function Summary({ r, people }: { r: Row; people: StaffPick[] }) {
+function Summary({ r, people }: { r: Row; people: Person[] }) {
   const m = r.meeting;
   const s = m.summary!;
   const act = useAction();
@@ -997,43 +731,32 @@ function Summary({ r, people }: { r: Row; people: StaffPick[] }) {
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState<Record<number, string>>({});
   return (
-    <>
-      <section className="ld-detail-sec">
-        <div className="ld-detail-h">
-          <h3>Summary</h3>
-          {s.checkedBy ? <Chip tone="ok">Checked by {s.checkedBy}</Chip> : <Chip tone="warn">Not checked yet</Chip>}
-        </div>
-        <p className="ld-prose">{s.text}</p>
-        <p className="muted small">Drafted automatically from the minutes; the Director Office checks it.</p>
-      </section>
-      <section className="ld-detail-sec">
-        <div className="ld-detail-h">
-          <h3>Action items</h3>
-          <Chip tone={s.actions.some((a) => !a.done) ? 'warn' : 'ok'}>
-            {s.actions.filter((a) => a.done).length} of {s.actions.length} done
-          </Chip>
-        </div>
-        {editing ? (
-          <EditActions r={r} people={people} onDone={() => setEditing(false)} />
-        ) : s.actions.length === 0 ? (
-          <p className="muted small">No action items found.</p>
-        ) : (
-          <ul className="ld-actionlist">
-            {s.actions.map((a, i) => {
-              const mine = a.ownerId === me.user.id;
-              return (
-                <li key={i} className="ld-action-item" data-done={a.done}>
-                  <span className="ld-row-main">
-                    <span className="ld-row-text ld-action-text">{a.text}</span>
-                    <span className="ld-action-who">
-                      <Person name={a.owner} size={22} />
-                      <span className="muted small">
-                        {a.ownerId ? '' : '(not linked to a staff account) '}
-                        {a.due ? `by ${dateLabel(a.due)}` : ''}
-                        {a.done && a.doneBy ? ` · done by ${a.doneBy}${a.doneNote ? `: ${a.doneNote}` : ''}` : ''}
-                      </span>
-                    </span>
-                    {(r.canRun || mine) && !a.done && (
+    <section>
+      <h3>Summary {s.checkedBy ? <Chip tone="ok">Checked by {s.checkedBy}</Chip> : <Chip tone="warn">Not checked yet</Chip>}</h3>
+      <p>{s.text}</p>
+      <div className="muted small">Drafted automatically from the minutes; the Director Office checks it.</div>
+      <h3>Action items</h3>
+      {editing ? (
+        <EditActions r={r} people={people} onDone={() => setEditing(false)} />
+      ) : (
+        <div className="list">
+          {s.actions.length === 0 && <div className="empty">No action items found.</div>}
+          {s.actions.map((a, i) => {
+            const mine = a.ownerId === me.user.id;
+            return (
+              <div key={i} className="list-item" style={{ flexWrap: 'wrap', gap: 6 }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ textDecoration: a.done ? 'line-through' : undefined }}>{a.text}</div>
+                  <div className="muted small">
+                    {a.owner}
+                    {a.ownerId ? '' : ' (not linked to a staff account)'}
+                    {a.due ? ` · by ${dateLabel(a.due)}` : ''}
+                    {a.done && a.doneBy ? ` · done by ${a.doneBy}${a.doneNote ? `: ${a.doneNote}` : ''}` : ''}
+                  </div>
+                </div>
+                {r.canRun || mine ? (
+                  <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                    {!a.done && (
                       <Named label={`What was done: ${a.text}`}>
                         <input
                           className="input"
@@ -1044,49 +767,44 @@ function Summary({ r, people }: { r: Row; people: StaffPick[] }) {
                         />
                       </Named>
                     )}
-                  </span>
-                  <span className="ld-row-aside">
-                    {r.canRun || mine ? (
-                      <button
-                        className="btn btn-sm"
-                        disabled={act.busy}
-                        onClick={() =>
-                          act.run(() => api.setMeetingAction(m.id, i, !a.done, note[i] ?? ''), a.done ? 'Reopened.' : 'Marked done.')
-                        }
-                      >
-                        {a.done ? 'Reopen' : 'Done'}
-                      </button>
-                    ) : (
-                      <Chip tone={a.done ? 'ok' : 'warn'}>{a.done ? 'Done' : 'Open'}</Chip>
-                    )}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {!editing && r.canRun && <AddAction meetingId={m.id} />}
-        {r.canCheck && !editing && (
-          <div className="ld-actions">
-            <button className="btn btn-sm" onClick={() => setEditing(true)}>
-              Correct the action items
-            </button>
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={act.busy}
-              onClick={() => act.run(() => api.checkMeetingSummary(m.id, {}), 'Summary checked.')}
-            >
-              Summary is right
-            </button>
-          </div>
-        )}
-        <ErrorNotice error={act.error} />
-      </section>
-    </>
+                    <button
+                      className="btn btn-sm"
+                      disabled={act.busy}
+                      onClick={() =>
+                        act.run(() => api.setMeetingAction(m.id, i, !a.done, note[i] ?? ''), a.done ? 'Reopened.' : 'Marked done.')
+                      }
+                    >
+                      {a.done ? 'Reopen' : 'Done'}
+                    </button>
+                  </div>
+                ) : (
+                  <Chip tone={a.done ? 'ok' : 'warn'}>{a.done ? 'Done' : 'Open'}</Chip>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {r.canCheck && !editing && (
+        <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy}
+            onClick={() => act.run(() => api.checkMeetingSummary(m.id, {}), 'Summary checked.')}
+          >
+            Summary is right
+          </button>
+          <button className="btn btn-sm" onClick={() => setEditing(true)}>
+            Correct the action items
+          </button>
+        </div>
+      )}
+      <ErrorNotice error={act.error} />
+    </section>
   );
 }
 
-function EditActions({ r, people, onDone }: { r: Row; people: StaffPick[]; onDone: () => void }) {
+function EditActions({ r, people, onDone }: { r: Row; people: Person[]; onDone: () => void }) {
   const act = useAction();
   const s = r.meeting.summary!;
   const [rows, setRows] = useState(s.actions.map((a) => ({ text: a.text, owner: a.owner, ownerId: a.ownerId ?? '', due: a.due ?? '' })));
@@ -1097,53 +815,46 @@ function EditActions({ r, people, onDone }: { r: Row; people: StaffPick[]; onDon
   }, [r.invited, people]);
   const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((x, j) => (j === i ? { ...x, ...patch } : x)));
   return (
-    <div className="ld-subpanel">
+    <div className="list">
       {rows.map((a, i) => (
-        <div key={i} className="ld-form ld-form-3">
-          <label className="field ld-span">
-            <span className="label">Action {i + 1}</span>
+        <div key={i} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+          <Named label={`Action ${i + 1}`}>
             <input className="input" aria-label={`Action ${i + 1}`} value={a.text} onChange={(e) => set(i, { text: e.target.value })} />
-          </label>
-          <label className="field">
-            <span className="label">Who does it</span>
-            <Select
-              className="select"
-              aria-label={`Owner of action ${i + 1}`}
-              value={a.ownerId}
-              onChange={(e) => set(i, { ownerId: e.target.value })}
-            >
-              <option value="">{a.owner || 'Not named'} (not linked)</option>
-              {choices.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </Select>
-          </label>
-          <label className="field">
-            <span className="label">By when</span>
-            <input
-              className="input"
-              type="date"
-              aria-label={`Due date of action ${i + 1}`}
-              value={a.due}
-              onChange={(e) => set(i, { due: e.target.value })}
-            />
-          </label>
-          <div className="ld-actions">
-            <button className="btn btn-sm btn-ghost" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
+          </Named>
+          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+            <Named label={`Owner of action ${i + 1}`}>
+              <select
+                className="select"
+                aria-label={`Owner of action ${i + 1}`}
+                value={a.ownerId}
+                onChange={(e) => set(i, { ownerId: e.target.value })}
+              >
+                <option value="">{a.owner || 'Not named'} (not linked)</option>
+                {choices.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </Named>
+            <Named label={`Due date of action ${i + 1}`}>
+              <input
+                className="input"
+                type="date"
+                aria-label={`Due date of action ${i + 1}`}
+                value={a.due}
+                onChange={(e) => set(i, { due: e.target.value })}
+              />
+            </Named>
+            <button className="btn btn-sm" onClick={() => setRows(rows.filter((_, j) => j !== i))}>
               Remove
             </button>
           </div>
         </div>
       ))}
-      <ErrorNotice error={act.error} />
-      <div className="ld-actions">
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap', padding: 8 }}>
         <button className="btn btn-sm" onClick={() => setRows([...rows, { text: '', owner: '', ownerId: '', due: '' }])}>
-          <PlusIcon size={14} weight="bold" aria-hidden="true" /> Add an action
-        </button>
-        <button className="btn btn-sm" onClick={onDone}>
-          Back
+          Add an action
         </button>
         <button
           className="btn btn-sm btn-primary"
@@ -1164,64 +875,11 @@ function EditActions({ r, people, onDone }: { r: Row; people: StaffPick[]; onDon
         >
           Save and mark checked
         </button>
-      </div>
-    </div>
-  );
-}
-
-/** Add an action item the minutes reader missed: what, who and by when (office P78: the organiser adds it without waiting for the check). */
-function AddAction({ meetingId }: { meetingId: string }) {
-  const act = useAction();
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [owner, setOwner] = useState('');
-  const [due, setDue] = useState('');
-  if (!open)
-    return (
-      <div>
-        <button className="btn btn-sm" onClick={() => setOpen(true)}>
-          <PlusIcon size={14} weight="bold" aria-hidden="true" /> Add an action item
+        <button className="btn btn-sm" onClick={onDone}>
+          Back
         </button>
       </div>
-    );
-  return (
-    <div className="ld-subpanel">
-      <div className="ld-form">
-        <label className="field">
-          <span className="label">What has to be done</span>
-          <input className="input" aria-label="Action item" value={text} onChange={(e) => setText(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">Who does it</span>
-          <input className="input" aria-label="Action owner" placeholder="Name" value={owner} onChange={(e) => setOwner(e.target.value)} />
-        </label>
-        <label className="field">
-          <span className="label">By when (optional)</span>
-          <input className="input" type="date" aria-label="Action due date" value={due} onChange={(e) => setDue(e.target.value)} />
-        </label>
-      </div>
-      {text.trim().length > 0 && text.trim().length < 3 && <p className="help">Say a little more about what has to be done.</p>}
       <ErrorNotice error={act.error} />
-      <div className="ld-actions">
-        <button className="btn btn-sm" disabled={act.busy} onClick={() => setOpen(false)}>
-          Cancel
-        </button>
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={act.busy || text.trim().length < 3 || !owner.trim()}
-          onClick={async () => {
-            const r = await act.run(() => api.addMeetingAction(meetingId, { text, owner, due: due || null }), 'Action item added.');
-            if (r) {
-              setText('');
-              setOwner('');
-              setDue('');
-              setOpen(false);
-            }
-          }}
-        >
-          {act.busy ? 'Saving…' : 'Add action item'}
-        </button>
-      </div>
     </div>
   );
 }
@@ -1235,77 +893,71 @@ function AddMinutes({ r }: { r: Row }) {
   );
   const [guests, setGuests] = useState(m.attendees.join(', '));
   return (
-    <section className="ld-detail-sec">
+    <section>
       <h3>{m.minutes ? 'Correct the minutes' : 'Add the minutes'}</h3>
       {r.invited.length > 0 && (
-        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend className="label">Who was there</legend>
-          <ul className="ld-actionlist">
-            {r.invited.map((p) => (
-              <li key={p.userId} className="ld-action-item">
-                <span className="ld-row-main">
-                  <Person name={p.name} size={22} />
-                </span>
-                <span className="ld-row-aside">
-                  {(['present', 'apology', 'absent'] as const).map((st) => (
-                    <label key={st} className="small">
-                      <input
-                        type="radio"
-                        name={`att-${p.userId}`}
-                        checked={states[p.userId] === st}
-                        onChange={() => setStates({ ...states, [p.userId]: st })}
-                      />{' '}
-                      {st === 'present' ? 'Present' : st === 'apology' ? 'Apology' : 'Absent'}
-                    </label>
-                  ))}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <fieldset style={{ border: 0, padding: 0, margin: '0 0 8px' }}>
+          <legend className="small" style={{ fontWeight: 600 }}>
+            Who was there
+          </legend>
+          {r.invited.map((p) => (
+            <div key={p.userId} className="row small" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <span style={{ minWidth: 160 }}>{p.name}</span>
+              {(['present', 'apology', 'absent'] as const).map((st) => (
+                <label key={st}>
+                  <input
+                    type="radio"
+                    name={`att-${p.userId}`}
+                    checked={states[p.userId] === st}
+                    onChange={() => setStates({ ...states, [p.userId]: st })}
+                  />{' '}
+                  {st === 'present' ? 'Present' : st === 'apology' ? 'Apology' : 'Absent'}
+                </label>
+              ))}
+            </div>
+          ))}
         </fieldset>
       )}
       <label className="field">
         <span className="label">Guests present (names, separated by commas)</span>
         <input className="input" aria-label="Guests present" value={guests} onChange={(e) => setGuests(e.target.value)} />
       </label>
-      <label className="field">
-        <span className="label">Minutes</span>
+      <Named label="Minutes">
         <textarea
-          className="textarea"
+          className="input"
           rows={8}
           aria-label="Minutes"
           placeholder={'Paste the minutes. Start action items with "Action:" and end with (Owner, by YYYY-MM-DD).'}
           value={minutes}
           onChange={(e) => setMinutes(e.target.value)}
         />
-      </label>
+      </Named>
       <Help className="muted small">
         A draft summary and the action items are made from the "Action:" lines. Owners who are invited staff are linked so they can mark
         their items done. The Director Office checks the summary.
       </Help>
+      <button
+        className="btn btn-primary btn-sm"
+        style={{ marginTop: 8 }}
+        disabled={act.busy || minutes.trim().length < 20}
+        onClick={() =>
+          act.run(
+            () =>
+              api.addMinutes(m.id, minutes, [
+                ...r.invited.map((p) => ({ userId: p.userId, state: states[p.userId] ?? 'present' })),
+                ...guests
+                  .split(',')
+                  .map((g) => g.trim())
+                  .filter(Boolean)
+                  .map((name) => ({ userId: null, name, state: 'present' as const })),
+              ]),
+            'Minutes saved.',
+          )
+        }
+      >
+        Save minutes
+      </button>
       <ErrorNotice error={act.error} />
-      <div>
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={act.busy || minutes.trim().length < 20}
-          onClick={() =>
-            act.run(
-              () =>
-                api.addMinutes(m.id, minutes, [
-                  ...r.invited.map((p) => ({ userId: p.userId, state: states[p.userId] ?? 'present' })),
-                  ...guests
-                    .split(',')
-                    .map((g) => g.trim())
-                    .filter(Boolean)
-                    .map((name) => ({ userId: null, name, state: 'present' as const })),
-                ]),
-              'Minutes saved.',
-            )
-          }
-        >
-          Save minutes
-        </button>
-      </div>
     </section>
   );
 }
@@ -1316,57 +968,58 @@ function PrepChecklist({ r }: { r: Row }) {
   const m = r.meeting;
   const done = r.prep.filter((x) => x.done).length;
   return (
-    <section className="ld-detail-sec">
-      <div className="ld-detail-h">
-        <h3>Pre-briefing checklist</h3>
+    <section>
+      <h3>
+        Pre-briefing checklist{' '}
         <Chip tone={r.prepState === 'ready' ? 'ok' : r.prepState === 'late' ? 'crit' : 'warn'}>
           {done} of {r.prep.length} done
         </Chip>
-      </div>
-      {r.prep.length > 0 && (
-        <span className="ld-bar" aria-hidden="true">
-          <span style={{ width: `${Math.round((done / r.prep.length) * 100)}%` }} />
-        </span>
-      )}
+      </h3>
       {r.prepState === 'late' && (
         <div className="notice" data-tone="warn">
           The meeting is within 24 hours and the pre-brief is not finished.
         </div>
       )}
-      <ul className="ld-checklist">
+      <div className="list">
         {r.prep.map((x, i) => (
-          <li key={i}>
-            <label className="ld-check" data-done={x.done}>
-              <input
-                type="checkbox"
-                checked={x.done}
-                disabled={!r.canRun || act.busy}
-                onChange={(e) =>
-                  act.run(
-                    () =>
-                      api.setMeetingPrep(m.id, {
-                        index: i,
-                        done: e.target.checked,
-                      }),
-                    e.target.checked ? 'Ticked.' : 'Unticked.',
-                  )
-                }
-              />
-              <span className="ld-check-text">
-                <span>{x.label}</span>
-                {x.done && x.by && (
-                  <span className="muted small">
-                    {x.by}
-                    {x.at ? `, ${dateTimeLabel(x.at)}` : ''}
-                  </span>
-                )}
-              </span>
-            </label>
-          </li>
+          <label
+            key={i}
+            className="list-item"
+            style={{
+              gap: 8,
+              justifyContent: 'flex-start',
+              alignItems: 'flex-start',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={x.done}
+              disabled={!r.canRun || act.busy}
+              onChange={(e) =>
+                act.run(
+                  () =>
+                    api.setMeetingPrep(m.id, {
+                      index: i,
+                      done: e.target.checked,
+                    }),
+                  e.target.checked ? 'Ticked.' : 'Unticked.',
+                )
+              }
+            />
+            <div style={{ minWidth: 0 }}>
+              <div>{x.label}</div>
+              {x.done && x.by && (
+                <div className="muted small">
+                  {x.by}
+                  {x.at ? `, ${dateTimeLabel(x.at)}` : ''}
+                </div>
+              )}
+            </div>
+          </label>
         ))}
-      </ul>
+      </div>
       {r.canRun && (
-        <div className="ld-inline-add">
+        <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
           <Named label="Add a checklist item">
             <input
               className="input"
@@ -1397,7 +1050,7 @@ function PrepChecklist({ r }: { r: Row }) {
 }
 
 /** Pick invited staff by name; the list holds names and job titles only. */
-function InvitePicker({ people, value, onChange }: { people: StaffPick[]; value: string[]; onChange: (ids: string[]) => void }) {
+function InvitePicker({ people, value, onChange }: { people: Person[]; value: string[]; onChange: (ids: string[]) => void }) {
   const [q, setQ] = useState('');
   const shown = people
     .filter((p) => value.includes(p.id) || (q.trim().length >= 2 && `${p.name} ${p.title}`.toLowerCase().includes(q.trim().toLowerCase())))
@@ -1414,24 +1067,22 @@ function InvitePicker({ people, value, onChange }: { people: StaffPick[]; value:
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
-      <ul className="ld-checklist" style={{ maxHeight: 220, overflowY: 'auto' }}>
+      <div className="list" style={{ maxHeight: 220, overflowY: 'auto' }}>
         {shown.map((p) => (
-          <li key={p.id}>
-            <label className="ld-check">
-              <input
-                type="checkbox"
-                checked={value.includes(p.id)}
-                onChange={(e) => onChange(e.target.checked ? [...value, p.id] : value.filter((x) => x !== p.id))}
-              />
-              <span className="ld-check-text">
-                <span>{p.name}</span>
-                <span className="muted small">{p.title}</span>
-              </span>
-            </label>
-          </li>
+          <label key={p.id} className="list-item" style={{ gap: 8, justifyContent: 'flex-start' }}>
+            <input
+              type="checkbox"
+              checked={value.includes(p.id)}
+              onChange={(e) => onChange(e.target.checked ? [...value, p.id] : value.filter((x) => x !== p.id))}
+            />
+            <div style={{ minWidth: 0 }}>
+              <div>{p.name}</div>
+              <div className="muted small">{p.title}</div>
+            </div>
+          </label>
         ))}
-      </ul>
-      {shown.length === 0 && <p className="muted small">Type at least two letters to find staff.</p>}
+        {shown.length === 0 && <div className="empty small">Type at least two letters to find staff.</div>}
+      </div>
     </div>
   );
 }
@@ -1445,7 +1096,7 @@ function MeetingForm({
   onClose,
 }: {
   doa: boolean;
-  people: StaffPick[];
+  people: Person[];
   draft?: Draft;
   edit?: Row;
   onClose: () => void;
@@ -1454,8 +1105,6 @@ function MeetingForm({
   const m = edit?.meeting;
   const isCompanyUser = me.user.role === 'company_manager' || me.user.role === 'admin_exec';
   const [forCompany, setForCompany] = useState(draft?.group ? false : isCompanyUser);
-  // A Director Office meeting may be for any company the person can see, not only the one open now.
-  const [target, setTarget] = useState(companyId);
   const [title, setTitle] = useState(m?.title ?? draft?.title ?? '');
   const [kind, setKind] = useState<keyof typeof MEETING_KIND>(m?.kind ?? draft?.kind ?? 'management');
   const startLocal = (t: string) => new Date(Date.parse(t) + 8 * 3_600_000).toISOString();
@@ -1497,7 +1146,7 @@ function MeetingForm({
     return act.run(
       () =>
         api.scheduleMeeting({
-          companyId: draft?.seriesKey ? (draft.companyId ?? null) : forCompany ? (doa ? target || companyId : companyId) : null,
+          companyId: draft?.seriesKey ? (draft.companyId ?? null) : forCompany ? companyId : null,
           kind,
           title,
           start: myt(date, from),
@@ -1527,26 +1176,19 @@ function MeetingForm({
       }
       onClose={onClose}
     >
-      <div className="ld-editor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         {doa && !m && !section && (
           <label className="field">
             <span className="label">For</span>
-            <Select
+            <select
               className="select"
-              value={forCompany ? target : 'group'}
-              onChange={(e) => {
-                setForCompany(e.target.value !== 'group');
-                if (e.target.value !== 'group') setTarget(e.target.value);
-              }}
+              value={forCompany ? 'company' : 'group'}
+              onChange={(e) => setForCompany(e.target.value === 'company')}
               aria-label="For"
             >
               <option value="group">The group (Director Office)</option>
-              {(me.companies.length ? me.companies : company ? [company] : []).map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
+              <option value="company">{company?.name ?? 'This company'}</option>
+            </select>
           </label>
         )}
         <label className="field">
@@ -1555,7 +1197,7 @@ function MeetingForm({
         </label>
         <label className="field">
           <span className="label">Kind</span>
-          <Select
+          <select
             className="select"
             aria-label="Kind of meeting"
             value={kind}
@@ -1570,26 +1212,28 @@ function MeetingForm({
                 {v}
               </option>
             ))}
-          </Select>
+          </select>
         </label>
-        <div className="ld-form ld-form-3">
+        <div className="grid-2">
           <label className="field">
             <span className="label">Date</span>
             <input className="input" type="date" aria-label="Date" value={date} onChange={(e) => setDate(e.target.value)} />
           </label>
-          <label className="field">
-            <span className="label">From</span>
-            <input className="input" type="time" aria-label="Start time" value={from} onChange={(e) => setFrom(e.target.value)} />
-          </label>
-          <label className="field">
-            <span className="label">To</span>
-            <input className="input" type="time" aria-label="End time" value={to} onChange={(e) => setTo(e.target.value)} />
-          </label>
+          <div className="row" style={{ gap: 6 }}>
+            <label className="field">
+              <span className="label">From</span>
+              <input className="input" type="time" aria-label="Start time" value={from} onChange={(e) => setFrom(e.target.value)} />
+            </label>
+            <label className="field">
+              <span className="label">To</span>
+              <input className="input" type="time" aria-label="End time" value={to} onChange={(e) => setTo(e.target.value)} />
+            </label>
+          </div>
         </div>
-        <div className="ld-form">
+        <div className="row" style={{ gap: 6 }}>
           <label className="field">
             <span className="label">Repeats</span>
-            <Select
+            <select
               className="select"
               aria-label="Repeats"
               value={repeat}
@@ -1600,7 +1244,7 @@ function MeetingForm({
                   {v}
                 </option>
               ))}
-            </Select>
+            </select>
           </label>
           {repeat && (
             <label className="field">
@@ -1642,7 +1286,7 @@ function MeetingForm({
         <label className="field">
           <span className="label">Agenda, one item per line</span>
           <textarea
-            className="textarea"
+            className="input"
             rows={section ? 7 : 4}
             aria-label="Agenda"
             placeholder={'1. Actions from the last meeting\n2. …'}
@@ -1662,10 +1306,7 @@ function MeetingForm({
         )}
         {m && <p className="muted small">A new date or time clears the answers already given, so invited staff answer again.</p>}
         <ErrorNotice error={act.error} />
-        <div className="ld-sticky ld-actions">
-          <button className="btn" onClick={onClose}>
-            Back
-          </button>
+        <div className="row" style={{ gap: 6 }}>
           <button
             className="btn btn-primary"
             disabled={act.busy || !title.trim() || !agenda.trim() || (!!m && reason.trim().length < 5)}
@@ -1675,6 +1316,9 @@ function MeetingForm({
             }}
           >
             {m ? 'Save the change' : 'Save meeting'}
+          </button>
+          <button className="btn" onClick={onClose}>
+            Back
           </button>
         </div>
       </div>

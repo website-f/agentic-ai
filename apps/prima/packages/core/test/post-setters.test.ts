@@ -22,58 +22,13 @@ describe('Who sets staff posts', () => {
     expect(m.canSetPost).toBe(true);
     expect(m.secondPosts).toEqual([]);
     expect(m.setters).toMatchObject({ installed: true, hrAdmin: true, itTeam: true, moneyNeedsSecond: false, canTune: false });
-    // P189 (Fitri, 11 Dec 2026: "for IT can add but need approval from ACT Director"): the IT team asks; the ACT Director approves.
     const r = await svc.posts.setPost(it, { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic: new IT Lead' });
-    expect(r).toMatchObject({ post: 'it_lead', pending: true });
-    expect((await store.get('users', 'u-it-ex2'))!.itRole).not.toBe('lead');
-    await svc.posts.setPost(await svc.user('u-audit'), { userId: 'u-it-ex2', post: 'it_lead', askId: r.askId, reason: 'Synthetic: approved' });
+    expect(r).toMatchObject({ post: 'it_lead' });
     expect((await store.get('users', 'u-it-ex2'))!.itRole).toBe('lead');
     const company = (await store.list('companies')).find((c) => !['pwvsb', 'merdeka', 'goodwill', 'sasateam', 'pgl'].includes(c.id))!;
     const set = await svc.posts.setPost(it, { userId: 'u-it-ex3', post: 'admin_exec', companyId: company.id, reason: 'Synthetic' });
-    expect(set).toMatchObject({ post: 'admin_exec', pending: true });
-  });
-
-  it('P198: approving an ask whose change is already in place closes it as done instead of refusing', async () => {
-    const { svc, store } = setup();
-    const it = await svc.user('u-it-mgr');
-    const act = await svc.user('u-audit');
-    const r = await svc.posts.setPost(it, { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic: new IT Lead' });
-    expect((await svc.posts.map(act)).asks.find((a) => a.id === r.askId)).toMatchObject({ canApprove: true, already: false });
-    await svc.posts.setPost(act, { userId: 'u-it-ex2', post: 'it_lead', askId: r.askId, reason: 'Synthetic: approved' });
-    // The same change asked again after it was made some other way: still waiting, already in place.
-    await store.update('integrityRecs', r.askId, { status: 'waiting', decided: null } as never);
-    expect((await svc.posts.map(act)).asks.find((a) => a.id === r.askId)).toMatchObject({ already: true });
-    const done = await svc.posts.setPost(act, { userId: 'u-it-ex2', post: 'it_lead', askId: r.askId, reason: 'Synthetic: approved' });
-    expect(done).toMatchObject({ already: true, askId: r.askId });
-    expect(await store.get('integrityRecs', r.askId)).toMatchObject({ status: 'done' });
-    expect((await svc.posts.map(act)).asks.some((a) => a.id === r.askId)).toBe(false);
-    // A direct set (no ask) of a post already held is still refused.
-    await expect(svc.posts.setPost(act, { userId: 'u-it-ex2', post: 'it_lead', reason: 'Synthetic: again' })).rejects.toThrow(/already holds/);
-  });
-
-  it('P199: the CoS needs no approval (upstream); her ask from when the approval was on is set by her now', async () => {
-    const { svc, store } = setup();
-    const act = await svc.user('u-audit');
-    const cos = await svc.user('u-cos');
-    await svc.posts.tuneSetters(act, { hrAdmin: true, itTeam: true, moneyNeedsSecond: true, reason: 'Synthetic: on' });
-    const company = (await store.list('companies')).find((c) => !['pwvsb', 'merdeka', 'goodwill', 'sasateam', 'pgl'].includes(c.id))!;
-    const ask = await svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', companyId: company.id, reason: 'Synthetic' });
-    expect(ask).toMatchObject({ pending: true });
-    const askId = (ask as { askId: string }).askId;
-    // While the approval is on, her own ask is not hers to set.
-    expect((await svc.posts.map(cos)).asks.find((a) => a.id === askId)).toMatchObject({ mine: true, canSetNow: false, canApprove: false });
-    await expect(svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', askId, reason: 'Synthetic: now' })).rejects.toThrow(
-      /another of the CoS, DCoS or CEO confirms it/,
-    );
-    await svc.posts.tuneSetters(act, { hrAdmin: true, itTeam: true, moneyNeedsSecond: false, reason: 'Synthetic: off' });
-    expect((await svc.posts.map(cos)).asks.find((a) => a.id === askId)).toMatchObject({ canSetNow: true, changedSince: false });
-    const done = await svc.posts.setPost(cos, { userId: 'u-it-ex3', post: 'admin_exec', askId, reason: 'Synthetic: set now' });
-    expect(done).toMatchObject({ post: 'admin_exec' });
-    expect((await store.get('users', 'u-it-ex3'))!.companyIds ?? (await store.get('users', 'u-it-ex3'))!.companyId).toBeTruthy();
-    expect(await store.get('integrityRecs', askId)).toMatchObject({ status: 'done' });
-    // A direct set by the CoS goes straight through (no ask).
-    const direct = await svc.posts.setPost(cos, { userId: 'u-it-ex2', post: 'admin_exec', companyId: company.id, reason: 'Synthetic' });
-    expect(direct).not.toHaveProperty('pending');
+    expect(set).toMatchObject({ post: 'admin_exec' });
+    expect((await store.get('users', 'u-it-ex3'))!.companyIds).toEqual([company.id]);
   });
 
   it('when the ACT Director turns the approval on, a money post waits and the asker may withdraw it', async () => {

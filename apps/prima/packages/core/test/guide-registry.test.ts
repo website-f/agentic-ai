@@ -102,9 +102,8 @@ describe('guide registry: the whole system', () => {
       .guideCards(await svc.user((await svc.store.list('users', {})).find((u) => u.role === 'guard')!.id))
       .cards.map((c) => c.id)
       .filter((id) => id.startsWith('screen.'));
-    // Office (P121): guards also have the read-only SOP and workflows screen.
     expect(guard.sort()).toEqual(
-      ['screen.grc', 'screen.it-metrics', 'screen.items', 'screen.memos', 'screen.mine', 'screen.sop']
+      ['screen.grc', 'screen.it-metrics', 'screen.items', 'screen.memos', 'screen.mine']
         .filter((v) => menu.get(v.slice(7))!.includes('guard'))
         .sort(),
     );

@@ -38,7 +38,7 @@ export function sharePointAdapter(client: ConnectionsClient): Adapter {
         </p>
       );
     return (
-      <div className="ix-block-gap">
+      <div style={{ marginTop: 12 }}>
         <p className="small muted">
           The check covers this site only. Each library request is separately authorized by the server. Only explicitly approved libraries
           are listed.
@@ -55,7 +55,7 @@ export function sharePointAdapter(client: ConnectionsClient): Adapter {
           </>
         )}
         {state.libraries.length > 0 && (
-          <div className="ix-block-gap">
+          <div style={{ marginTop: 12 }}>
             <label htmlFor="connection-library">Approved library</label>
             <select
               id="connection-library"
@@ -87,9 +87,9 @@ export function sharePointAdapter(client: ConnectionsClient): Adapter {
           </p>
         )}
         {state.items.length > 0 && (
-          <ul className="ix-list" aria-label="SharePoint root metadata">
+          <ul style={{ paddingLeft: 20 }} aria-label="SharePoint root metadata">
             {state.items.map((i) => (
-              <li key={i.id} className="ix-wrap">
+              <li key={i.id} style={{ overflowWrap: 'anywhere' }}>
                 <strong>{i.name}</strong>
                 {i.kind === 'file' && sharePointBrowserUrl(i.webUrl) && (
                   <>

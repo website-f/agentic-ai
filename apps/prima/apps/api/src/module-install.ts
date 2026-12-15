@@ -25,28 +25,7 @@ const PREFIX: Record<ReleaseModuleId, Marker> = {
   cleanup: { tables: ['it_cleanup_%'], functions: 'ic_' },
   metrics: { tables: ['it_metric_%'], functions: 'wm_' },
   job_email: { tables: ['job_email_%'], functions: 'job_email_' },
-  // Agentic Office: exact table names, because a LIKE 'item\\_%' marker would also match the second part's tables (P85).
-  item_register: {
-    tables: [
-      'item_skus',
-      'item_units',
-      'item_lots',
-      'item_events',
-      'item_movements',
-      'item_cases',
-      'item_counts',
-      'item_sync_jobs',
-      'item_requests',
-      'item_settings',
-      'item_docs',
-      'item_uniform_records',
-    ],
-    functions: 'item_',
-  },
-  item_register_v2: {
-    tables: ['item_label_prints', 'item_sql_books', 'item_sync_batches', 'item_sql_snapshots', 'item_counters', 'item_scan_denials'],
-    functions: null,
-  },
+  item_register: { tables: ['item\\_%'], functions: 'item_' },
   central_admin_walls: { tables: [], functions: null, policies: ['central_admin_wall'] },
   central_admin_panel: { tables: ['panel_firms'], functions: null, policies: ['panel_firms_wall'] },
   central_admin_delegations: {

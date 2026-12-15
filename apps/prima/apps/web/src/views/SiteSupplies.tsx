@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
@@ -8,43 +7,6 @@ import { Chip, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { OpForm } from './ItPolicyPanel';
 import { ProofPicker } from './Proof';
 import { saveFile } from '../save';
-import { useApp } from '../App';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
-
-/**
- * P105: the OM picks the site by name from the sites they cover (every company they see), instead of typing a site
- * record id that no screen shows. The list is read once when the form opens.
- */
-export function SitePick({ value, onChange }: { value: string; onChange: (id: string) => void }) {
-  const { me } = useApp();
-  const { data } = useLoad(
-    () =>
-      Promise.all(
-        (me?.companies ?? []).map((c) =>
-          api
-            .sites(c.id)
-            .then((rows) => rows.map((r) => ({ id: r.site.id, name: r.site.name, company: c.name })))
-            .catch(() => [] as { id: string; name: string; company: string }[]),
-        ),
-      ).then((x) => x.flat()),
-    [],
-  );
-  if (!data) return <Loading what="your sites" />;
-  if (!data.length)
-    return (
-      <input className="input" placeholder="ID tapak" aria-label="ID tapak" value={value} onChange={(e) => onChange(e.target.value)} />
-    );
-  return (
-    <Select className="select" aria-label="Tapak" value={value} onChange={(e) => onChange(e.target.value)}>
-      <option value="">Pilih tapak</option>
-      {data.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.name} · {s.company}
-        </option>
-      ))}
-    </Select>
-  );
-}
 
 /**
  * Permohonan Pesanan Barang (Part T, Fitri package; Fauzan's answers 13 Nov 2026): one site supplies request for
@@ -215,54 +177,6 @@ const send = (op: string) => (i: Record<string, unknown>) => api.siteSuppliesAct
 const CONTRACT: Record<string, string> = { KBK: 'KBK', PKK_NEPAL: 'PKK Nepal', PKK: 'PKK Tempatan' };
 const STAGE: Record<string, string> = { prepared: 'Stok disediakan', pic: 'Disemak oleh PIC', ready: 'Sedia untuk dihantar' };
 
-/** P107: the requests' columns and filters (Malay, like the rest of this panel). */
-const statusTone = (r: Row) => (r.status === 'ditolak' ? 'crit' : r.status === 'siap' ? 'ok' : 'warn');
-const ROW_COLUMNS: DtColumn<Row>[] = [
-  { id: 'ref', label: 'Rujukan', value: (r) => r.ref, render: (r) => <strong>{r.ref}</strong>, phone: 'title' },
-  { id: 'site', label: 'Tapak', value: (r) => r.siteName, phone: 'sub' },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (r) => r.statusLabel,
-    render: (r) => (
-      <>
-        <Chip tone={statusTone(r)}>{r.statusLabel}</Chip> {r.myTurn && <Chip tone="info">Giliran anda</Chip>}
-      </>
-    ),
-  },
-  { id: 'contract', label: 'Kontrak', value: (r) => CONTRACT[r.contract] ?? r.contract, hideBelow: 1100 },
-  { id: 'startedBy', label: 'Dimulakan oleh', value: (r) => r.startedBy.name, hideBelow: 1300 },
-  {
-    id: 'requested',
-    label: 'Dimasukkan',
-    value: (r) => r.requestedAt.slice(0, 10),
-    sort: 'date',
-    render: (r) => (
-      <>
-        {dateLabel(r.requestedAt.slice(0, 10))}
-        <div className="muted small">oleh {r.requestedBy}</div>
-        {r.alsoSentBy.channel ? (
-          <div className="muted small">{`juga dihantar melalui ${r.alsoSentBy.channel} ${r.alsoSentBy.ref}`}</div>
-        ) : null}
-      </>
-    ),
-  },
-  { id: 'wait', label: 'Menunggu', value: (r) => r.waitDays, sort: 'number', render: (r) => `${r.waitDays} hari` },
-];
-const ROW_FILTERS: DtFilter<Row>[] = [
-  { id: 'status', label: 'Status', value: (r) => r.statusLabel },
-  { id: 'contract', label: 'Kontrak', value: (r) => r.contract, optionLabel: (v) => CONTRACT[v] ?? v },
-  {
-    id: 'turn',
-    label: 'Giliran',
-    value: (r) => (r.myTurn ? 'mine' : 'other'),
-    options: [
-      { value: 'mine', label: 'Giliran anda' },
-      { value: 'other', label: 'Bukan giliran anda' },
-    ],
-  },
-];
-
 export function SiteSuppliesPanel({ canAsk, hideIfNothing }: { canAsk?: boolean; hideIfNothing?: boolean }) {
   const { data, error } = useLoad(() => api.siteSuppliesAct('board', {}) as Promise<Board>, []);
   const [open, setOpen] = useState<string | null>(null);
@@ -274,17 +188,17 @@ export function SiteSuppliesPanel({ canAsk, hideIfNothing }: { canAsk?: boolean;
     <section className="panel">
       <div className="panel-head">
         <h3>Permohonan Pesanan Barang (bekalan tapak)</h3>
-        <Help className="muted small">
-          Langkah: OM minta (untuk penyelia atau peronda) · semakan awal (Nepal) · OGM sahkan · stor semak stok · Perolehan putuskan keluar
-          atau beli · stor keluarkan · tapak terima dan kira. Uniform tambahan dibayar dengan resit, bukan dari gaji. Kerosakan atau
-          kehilangan kerana kecuaian atau salah guna (diputuskan pengurus) dicaj pada gaji berikutnya dan disemak HR.
-        </Help>
         <span className="muted small">
           {Object.entries(data.byStep)
             .map(([k, v]) => `${data.labels[k]} ${v}`)
             .join(' · ') || 'Tiada permohonan terbuka'}
         </span>
       </div>
+      <Help className="muted small">
+        Langkah: OM minta (untuk penyelia atau peronda) · semakan awal (Nepal) · OGM sahkan · stor semak stok · Perolehan putuskan keluar
+        atau beli · stor keluarkan · tapak terima dan kira. Uniform tambahan dibayar dengan resit, bukan dari gaji. Kerosakan atau
+        kehilangan kerana kecuaian atau salah guna (diputuskan pengurus) dicaj pada gaji berikutnya dan disemak HR.
+      </Help>
       {data.channels.length > 1 && (
         <p className="muted small">
           Tempoh peralihan: borang kertas, e-mel dan SharePoint masih dihantar juga. Prima sahaja bermula{' '}
@@ -306,28 +220,25 @@ export function SiteSuppliesPanel({ canAsk, hideIfNothing }: { canAsk?: boolean;
           ]}
         />
       )}
-      {/* P107: the requests as a data table (search, filters, sort, pages; a card per request on a phone). Clicking a
-          request opens its lines and steps under it, as the reference link did. This panel is written in Malay. */}
-      <DataTable
-        label="Permohonan Pesanan Barang"
-        stateKey="purchasing.site-supplies"
-        rows={data.rows}
-        rowKey={(r) => r.id}
-        columns={ROW_COLUMNS}
-        filters={ROW_FILTERS}
-        searchPlaceholder="Cari rujukan, tapak atau nama"
-        searchText={(r) => `${r.alsoSentBy.channel ?? ''} ${r.alsoSentBy.ref}`}
-        onRowClick={(r) => setOpen(open === r.id ? null : r.id)}
-        phoneFacts={5}
-        rowDetail={(r) =>
-          open === r.id ? (
-            <div data-no-row-click>
-              <Detail r={r} />
+      <div className="list">
+        {data.rows.map((r) => (
+          <div key={r.id} className="item">
+            <div className="item-main">
+              <button className="link" onClick={() => setOpen(open === r.id ? null : r.id)}>
+                <strong>{r.ref}</strong>
+              </button>{' '}
+              {r.siteName} <Chip tone={r.status === 'ditolak' ? 'crit' : r.status === 'siap' ? 'ok' : 'warn'}>{r.statusLabel}</Chip>{' '}
+              {r.myTurn && <Chip tone="info">Giliran anda</Chip>}
+              <div className="muted small">
+                {CONTRACT[r.contract]} · dimulakan oleh {r.startedBy.name} · dimasukkan oleh {r.requestedBy}{' '}
+                {dateLabel(r.requestedAt.slice(0, 10))} · menunggu {r.waitDays} hari
+                {r.alsoSentBy.channel ? ` · juga dihantar melalui ${r.alsoSentBy.channel} ${r.alsoSentBy.ref}` : ''}
+              </div>
+              {open === r.id && <Detail r={r} />}
             </div>
-          ) : null
-        }
-        empty={<p className="muted small">Tiada permohonan.</p>}
-      />
+          </div>
+        ))}
+      </div>
       {data.bulks.length > 0 && (
         <>
           <h4>Penghantaran pukal ke tapak (kira dahulu, kemudian serah)</h4>
@@ -432,7 +343,7 @@ function Detail({ r }: { r: Row }) {
               <td>
                 {r.status === 'diluluskan' && r.myTurn && l.storeCan !== null ? (
                   <>
-                    <Select
+                    <select
                       className="select"
                       aria-label={`Keputusan baris ${l.n}`}
                       value={dec[l.n]?.decision ?? ''}
@@ -441,7 +352,7 @@ function Detail({ r }: { r: Row }) {
                       <option value="">-</option>
                       <option value="issue">Keluarkan dari stor</option>
                       <option value="buy">Beli</option>
-                    </Select>
+                    </select>
                     {dec[l.n]?.decision === 'buy' && (
                       <input
                         className="input"
@@ -612,13 +523,13 @@ function Detail({ r }: { r: Row }) {
                 ))}
             {r.status === 'tindakan' && (
               <Named label="Kaedah penghantaran">
-                <Select className="select" aria-label="Kaedah penghantaran" value={method} onChange={(e) => setMethod(e.target.value)}>
+                <select className="select" aria-label="Kaedah penghantaran" value={method} onChange={(e) => setMethod(e.target.value)}>
                   <option value="">Kaedah penghantaran</option>
                   <option value="own_vehicle">Kenderaan sendiri</option>
                   <option value="courier">Kurier</option>
                   <option value="supplier">Pembekal hantar</option>
                   <option value="collected">Diambil</option>
-                </Select>
+                </select>
               </Named>
             )}
             {r.status === 'tindakan' && (
@@ -1061,7 +972,7 @@ function NewRequest() {
     <div className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <strong>Permohonan Pesanan Barang</strong>
       <div style={{ display: 'flex', gap: 6 }}>
-        <SupplySitePick value={siteId} onChange={setSiteId} />
+        <SitePick value={siteId} onChange={setSiteId} />
         <button
           className="btn btn-sm"
           disabled={act.busy || !siteId}
@@ -1090,7 +1001,7 @@ function NewRequest() {
             <>
               <label className="small">
                 OM yang menerima di tapak{' '}
-                <Select
+                <select
                   className="select"
                   aria-label="OM yang menerima"
                   value={receiverUserId}
@@ -1102,7 +1013,7 @@ function NewRequest() {
                       {u.name}
                     </option>
                   ))}
-                </Select>
+                </select>
               </label>
               {!(opt.receivers ?? []).length && (
                 <span className="muted small">Tiada OM untuk tapak ini lagi. Tetapkan OM tapak dahulu.</span>
@@ -1208,7 +1119,7 @@ function NewRequest() {
             return (
               <div key={k} className="item small" style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                 <Named label={`Barang ${k + 1}`}>
-                  <Select
+                  <select
                     className="select"
                     aria-label={`Barang ${k + 1}`}
                     value={l.stockItemId}
@@ -1225,7 +1136,7 @@ function NewRequest() {
                         {x.partOf?.length ? ` · bahagian ${x.partOf.join(', ')}` : ''}
                       </option>
                     ))}
-                  </Select>
+                  </select>
                 </Named>
                 <Named label={`Kuantiti ${k + 1}`}>
                   <input
@@ -1249,7 +1160,7 @@ function NewRequest() {
                 </Named>
                 {opt.contract === 'KBK' && (
                   <Named label={`Bekalan tapak ${k + 1}`}>
-                    <Select
+                    <select
                       className="select"
                       aria-label={`Bekalan tapak ${k + 1}`}
                       value={l.supplyId || (l.equipmentId ? `eq:${l.equipmentId}` : '')}
@@ -1271,7 +1182,7 @@ function NewRequest() {
                           {x.name} · perlu {x.required} · berfungsi {x.working ?? '?'}
                         </option>
                       ))}
-                    </Select>
+                    </select>
                   </Named>
                 )}
                 <Named label={`Tujuan ${k + 1}`}>
@@ -1338,12 +1249,12 @@ function NewRequest() {
           </Named>
           <label className="small">
             Juga dihantar melalui{' '}
-            <Select className="select" aria-label="Juga dihantar melalui" value={alsoSentBy} onChange={(e) => setAlso(e.target.value)}>
+            <select className="select" aria-label="Juga dihantar melalui" value={alsoSentBy} onChange={(e) => setAlso(e.target.value)}>
               <option value="">Prima sahaja</option>
               <option value="paper">Borang kertas</option>
               <option value="email">E-mel</option>
               <option value="sharepoint">SharePoint</option>
-            </Select>
+            </select>
           </label>
           {alsoSentBy && (
             <Named label="Rujukan saluran">
@@ -1417,11 +1328,8 @@ function NewRequest() {
   );
 }
 
-/**
- * The sites the person may ask supplies for, by name (23 Nov 2026); falls back to typing the site ID. The office's
- * SitePick above stays for the equipment screens; the supplies form uses the server's own scoped list.
- */
-function SupplySitePick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+/** The sites the person may ask for, by name (23 Nov 2026); falls back to typing the site ID. */
+function SitePick({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const { data } = useLoad(
     () => api.siteSuppliesAct('sites', {}).catch(() => []) as Promise<{ id: string; name: string; sector: string | null }[]>,
     [],
@@ -1434,7 +1342,7 @@ function SupplySitePick({ value, onChange }: { value: string; onChange: (v: stri
     );
   return (
     <Named label="Tapak">
-      <Select className="select" aria-label="Tapak" value={value} onChange={(e) => onChange(e.target.value)}>
+      <select className="select" aria-label="Tapak" value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">Pilih tapak</option>
         {data.map((x) => (
           <option key={x.id} value={x.id}>
@@ -1442,7 +1350,7 @@ function SupplySitePick({ value, onChange }: { value: string; onChange: (v: stri
             {x.sector === 'government' ? ' · kerajaan (stor Goodwill)' : x.sector === 'private' ? ' · swasta' : ''}
           </option>
         ))}
-      </Select>
+      </select>
     </Named>
   );
 }

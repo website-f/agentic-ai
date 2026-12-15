@@ -1,9 +1,7 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
-import { useApp } from '../App';
 import { Loading, useLoad } from '../ui';
 import { OpForm, type Field } from './ItPolicyPanel';
 import { Kpis } from '../kpis';
@@ -100,62 +98,33 @@ const send = (input: Record<string, unknown>) => {
   const checks: Record<string, boolean> = {};
   for (const [k, v] of Object.entries(rest)) {
     if (k.startsWith('checks.')) checks[k.slice(7)] = v === true;
-    else if (k !== 'noProblem') out[k] = v;
+    else out[k] = v;
   }
   if (Object.keys(checks).length) out.checks = checks;
-  // V14 (P105): "Tiada masalah" is a tick on the monthly record, never typed; the server reads it as TIADA_MASALAH.
-  if (rest.noProblem === true) out.damage = 'TIADA_MASALAH';
   return api.armsPolicyAct(String(op), out);
 };
 const F = (props: { title: string; op: string; fields: Field[]; fixed?: Record<string, unknown> }) => <OpForm {...props} send={send} />;
 const checks = (keys: readonly string[]): Field[] => keys.map((k) => ({ k: `checks.${k}`, l: k, t: 'check' as const }));
-const CONDITION_BM = { GOOD: 'Baik', NEEDS_ATTENTION: 'Perlu perhatian', UNUSABLE: 'Tidak boleh digunakan' };
-const CATEGORY_BM = { LIGHT: 'Ringan', MEDIUM: 'Sederhana', CRITICAL: 'Kritikal' };
 const REASON: Field = { k: 'reason', l: 'Sebab (reason)' };
 const DOCS: Field = { k: 'docs', l: 'Dokumen', t: 'proof' };
 const ON: Field = { k: 'on', l: 'Tarikh', t: 'date' };
 /** V16: "Sejarah" of a firearm, vault or licence, from the audit log. */
-function History({ known }: { known: Record<string, Record<string, string>> }) {
+function History() {
   const [entity, setEntity] = useState('firearm');
   const [id, setId] = useState('');
-  // P105: pick the firearm, vault or licence by its tag or name when the board knows it; typing the id stays possible.
-  const pick = Object.entries(known[entity] ?? {});
   const [rows, setRows] = useState<{ at: string; by: string; what: string; note: string }[] | null>(null);
   const [err, setErr] = useState('');
   return (
     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
       <Named label="Record">
-        <Select className="select" aria-label="Record" value={entity} onChange={(e) => (setEntity(e.target.value), setId(''))}>
+        <select className="select" aria-label="Record" value={entity} onChange={(e) => setEntity(e.target.value)}>
           <option value="firearm">Senjata</option>
           <option value="vault">Bilik kebal</option>
           <option value="credential">Lesen</option>
-        </Select>
+        </select>
       </Named>
-      {pick.length > 0 && (
-        <Named label="Rekod">
-          <Select
-            className="select"
-            aria-label="Rekod"
-            value={pick.some(([k]) => k === id) ? id : ''}
-            onChange={(e) => setId(e.target.value)}
-          >
-            <option value="">Pilih rekod</option>
-            {pick.map(([k, label]) => (
-              <option key={k} value={k}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </Named>
-      )}
       <Named label="Record id">
-        <input
-          className="input"
-          aria-label="Record id"
-          placeholder={pick.length ? 'atau taip ID rekod' : 'ID rekod'}
-          value={id}
-          onChange={(e) => setId(e.target.value)}
-        />
+        <input className="input" aria-label="Record id" value={id} onChange={(e) => setId(e.target.value)} />
       </Named>
       <button
         className="btn btn-sm"
@@ -232,7 +201,7 @@ function RecordActions({ r, b }: { r: Rec; b: Board }) {
             title="Kategori"
             op="damageCategory"
             fixed={id}
-            fields={[{ k: 'category', l: 'Category', t: 'select', o: ['LIGHT', 'MEDIUM', 'CRITICAL'], labels: CATEGORY_BM }, REASON]}
+            fields={[{ k: 'category', l: 'Category', t: 'select', o: ['LIGHT', 'MEDIUM', 'CRITICAL'] }, REASON]}
           />
           <F title="Semakan pengurus / pengarah" op="damageReview" fixed={id} fields={[REASON]} />
           {r.d.negligence ? (
@@ -536,7 +505,6 @@ function BuyRow({ x, b }: { x: Board['tiles']['buys'][number]; b: Board }) {
 
 export function ArmsPolicyPanel() {
   const { data: b, error } = useLoad(() => api.armsPolicyAct('board', {}) as Promise<Board>, []);
-  const companies = useApp()?.me.companies ?? [];
   if (error) return null; // Outside the arms wall: nothing to show.
   if (!b) return <Loading what="arms policies" />;
   const t = b.tiles;
@@ -544,29 +512,24 @@ export function ArmsPolicyPanel() {
     ...t.firearmsOutOfUse.map((f) => ({ id: f.id, tag: `${f.tag} (${f.status})` })),
     ...t.maintenance.map((f) => ({ id: f.firearmId, tag: f.tag })),
   ];
-  // P105: the pick-lists show the firearm tag and the vault name, never the record id.
-  const tagOf: Record<string, string> = Object.fromEntries(
-    [...firearms, ...t.monthly.missing.map((x) => ({ id: x.firearmId, tag: x.tag }))].reverse().map((f) => [f.id, f.tag]),
-  );
-  const vaultName: Record<string, string> = Object.fromEntries([
-    ...t.vaultsBlocked.map((v) => [v.id, v.name]),
-    ...t.extinguishers.map((x) => [x.vaultId, x.name]),
-  ]);
-  const coName = (id: string) => companies.find((c) => c.id === id)?.name ?? id;
-  const companyField: Field = {
-    k: 'companyId',
-    l: 'Company',
+  const firearmField: Field = {
+    k: 'firearmId',
+    l: 'Firearm',
     t: 'select',
-    o: companies.map((c) => c.id),
-    labels: Object.fromEntries(companies.map((c) => [c.id, c.name])),
+    o: [...new Set(firearms.map((f) => f.id))],
+    ol: Object.fromEntries(firearms.map((f) => [f.id, f.tag])),
   };
-  const firearmField: Field = { k: 'firearmId', l: 'Firearm', t: 'select', o: [...new Set(firearms.map((f) => f.id))], labels: tagOf };
   const ac = b.role === 'arms_control';
   // Vaults are picked by name (23 Nov 2026 review); the id still travels.
   const vaultList = t.vaults ?? [];
-  for (const v of vaultList) vaultName[v.id] = `${v.name} (${coName(v.companyId)})`;
-  const vaultField: Field = Object.keys(vaultName).length
-    ? { k: 'vaultId', l: 'Vault', t: 'select', o: Object.keys(vaultName), labels: vaultName }
+  const vaultField: Field = vaultList.length
+    ? {
+        k: 'vaultId',
+        l: 'Vault',
+        t: 'select',
+        o: vaultList.map((v) => v.id),
+        ol: Object.fromEntries(vaultList.map((v) => [v.id, `${v.name} (${v.companyId})`])),
+      }
     : { k: 'vaultId', l: 'Vault id' };
   return (
     <section className="panel" style={{ marginTop: 16 }}>
@@ -636,7 +599,7 @@ export function ArmsPolicyPanel() {
               fields={[
                 firearmField,
                 { k: 'what', l: 'What is wrong' },
-                { k: 'category', l: 'Category', t: 'select', o: ['LIGHT', 'MEDIUM', 'CRITICAL'], labels: CATEGORY_BM },
+                { k: 'category', l: 'Category', t: 'select', o: ['LIGHT', 'MEDIUM', 'CRITICAL'] },
                 { k: 'how', l: 'How it happened' },
                 { k: 'firstAction', l: 'First action' },
                 { k: 'negligence', l: 'Possible negligence', t: 'check' },
@@ -660,12 +623,11 @@ export function ArmsPolicyPanel() {
               title="Rekod bulanan senjata"
               op="monthly"
               fields={[
-                { k: 'firearmId', l: 'Firearm', t: 'select', o: t.monthly.missing.map((x) => x.firearmId), labels: tagOf },
+                { k: 'firearmId', l: 'Firearm', t: 'select', o: t.monthly.missing.map((x) => x.firearmId) },
                 { k: 'month', l: 'Month (YYYY-MM)' },
                 { k: 'dutyOfficer', l: 'Duty officer' },
-                { k: 'condition', l: 'Condition', t: 'select', o: ['GOOD', 'NEEDS_ATTENTION', 'UNUSABLE'], labels: CONDITION_BM },
-                { k: 'noProblem', l: 'Tiada masalah', t: 'check' },
-                { k: 'damage', l: 'Damage found (leave empty when "Tiada masalah" is ticked)' },
+                { k: 'condition', l: 'Condition', t: 'select', o: ['GOOD', 'NEEDS_ATTENTION', 'UNUSABLE'] },
+                { k: 'damage', l: 'Damage found (type TIADA_MASALAH if none)' },
                 { k: 'checkOn', l: 'Check date', t: 'date' },
                 { k: 'nextMaintenanceOn', l: 'Next maintenance (blank = +120 days)', t: 'date' },
                 { k: 'maintenanceDone', l: 'Maintenance done this month', t: 'check' },
@@ -677,7 +639,13 @@ export function ArmsPolicyPanel() {
               title="Alat pemadam api"
               op="extinguisher"
               fields={[
-                { k: 'vaultId', l: 'Vault', t: 'select', o: t.extinguishers.map((x) => x.vaultId), labels: vaultName },
+                {
+                  k: 'vaultId',
+                  l: 'Vault',
+                  t: 'select',
+                  o: t.extinguishers.map((x) => x.vaultId),
+                  ol: Object.fromEntries(t.extinguishers.map((x) => [x.vaultId, x.name])),
+                },
                 { k: 'serial', l: 'Serial' },
                 { k: 'location', l: 'Location in the vault' },
                 { k: 'lastServiceOn', l: 'Last service', t: 'date' },
@@ -724,7 +692,7 @@ export function ArmsPolicyPanel() {
               title="Permohonan bilik kebal"
               op="vaultApp"
               fields={[
-                companyField,
+                { k: 'companyId', l: 'Company' },
                 { k: 'name', l: 'Vault name' },
                 { k: 'kind', l: 'Kind', t: 'select', o: ['COMPANY_ARMOURY', 'POLICE_STATION', 'CLIENT_SAFE'] },
                 { k: 'liaison', l: 'Liaison (role)' },
@@ -740,7 +708,7 @@ export function ArmsPolicyPanel() {
                   l: 'Post',
                   t: 'select',
                   o: ['amra', 'a_licence'],
-                  labels: { amra: 'Amra (armoury keeper)', a_licence: 'A licence holder' },
+                  ol: { amra: 'Amra (armoury keeper)', a_licence: 'A licence holder' },
                 },
                 { k: 'personId', l: 'Staff (person id; blank clears)' },
                 REASON,
@@ -835,7 +803,14 @@ export function ArmsPolicyPanel() {
           />
         )}
         {b.role !== 'stores' && (
-          <F title="Permohonan lesen peniaga" op="dealerApp" fields={[companyField, { k: 'placeOfBusiness', l: 'Place of business' }]} />
+          <F
+            title="Permohonan lesen peniaga"
+            op="dealerApp"
+            fields={[
+              { k: 'companyId', l: 'Company' },
+              { k: 'placeOfBusiness', l: 'Place of business' },
+            ]}
+          />
         )}
         {ac && (
           <F
@@ -849,7 +824,7 @@ export function ArmsPolicyPanel() {
             title="Rekod kesediaan"
             op="readiness"
             fields={[
-              companyField,
+              { k: 'companyId', l: 'Company' },
               {
                 k: 'line',
                 l: 'Line',
@@ -896,7 +871,7 @@ export function ArmsPolicyPanel() {
                       {v.name}
                       {v.state !== 'ACTIVE' && <span className="small"> ({v.state})</span>}
                     </td>
-                    <td>{coName(v.companyId)}</td>
+                    <td>{v.companyId}</td>
                     <td>
                       {v.amra ? (
                         `${v.amra}${v.amraPersonId ? '' : ' (name only, not linked)'}`
@@ -921,17 +896,7 @@ export function ArmsPolicyPanel() {
           </div>
         </>
       )}
-      {b.role !== 'stores' && (
-        <History
-          known={{
-            firearm: tagOf,
-            vault: vaultName,
-            credential: Object.fromEntries(
-              t.licencesExpiring.map((x) => [x.credentialId, `${x.category ?? 'Lesen'} (tamat ${x.expiresOn})`]),
-            ),
-          }}
-        />
-      )}
+      {b.role !== 'stores' && <History />}
       {b.role !== 'stores' && t.completeness.some((c) => !c.complete) && (
         <>
           <h3>Rekod belum lengkap (setiap syarikat)</h3>
@@ -940,7 +905,7 @@ export function ArmsPolicyPanel() {
               .filter((c) => !c.complete)
               .map((c) => (
                 <li key={c.companyId}>
-                  {coName(c.companyId)}: {c.firearms} senjata, {c.vaults} bilik kebal, {c.licences} lesen CNU / Bodyguard; belum lengkap:{' '}
+                  {c.companyId}: {c.firearms} senjata, {c.vaults} bilik kebal, {c.licences} lesen CNU / Bodyguard; belum lengkap:{' '}
                   {c.missing.slice(0, 8).join('; ')}
                   {c.missing.length > 8 ? ` (+${c.missing.length - 8})` : ''}
                 </li>
@@ -1008,7 +973,7 @@ export function ArmsPolicyPanel() {
           <h3>Kesediaan dagangan (kekal DITUTUP)</h3>
           {b.readiness.map((c) => (
             <p key={c.companyId} className="small">
-              <strong>{coName(c.companyId)}</strong>:{' '}
+              <strong>{c.companyId}</strong>:{' '}
               {c.lines.map((l) => `${l.line} ${l.state === 'DONE' ? 'siap' : 'TIDAK DIKETAHUI'}`).join(', ')}
             </p>
           ))}

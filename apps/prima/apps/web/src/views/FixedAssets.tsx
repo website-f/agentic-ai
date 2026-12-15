@@ -1,11 +1,9 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api, type DisposalBody, type FixedAssets } from '../api';
-import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad } from '../ui';
-import { Card } from '../kit';
-import '../styles/finance.css';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
+import { Kpis } from '../kpis';
 
 /**
  * Fixed assets in the books (V5 asset lifecycle). Prima works out each month's straight-line depreciation per owner
@@ -16,7 +14,7 @@ import '../styles/finance.css';
 type Disposal = FixedAssets['disposals'][number];
 const rm = (n: number) => `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const CATEGORY = { FURNITURE: 'Furniture', FITTING: 'Fittings', RENOVATION: 'Renovations', OTHER: 'Other' } as const;
-export const METHOD: Record<NonNullable<DisposalBody['method']>, string> = {
+const METHOD: Record<NonNullable<DisposalBody['method']>, string> = {
   SALE: 'Sale',
   SCRAP: 'Scrap',
   DONATE: 'Donation',
@@ -41,49 +39,37 @@ export function FixedAssetsPanel() {
     .map(([c, y]) => `${CATEGORY[c as keyof typeof CATEGORY]} ${y} years`)
     .join(', ');
   return (
-    <div className="fin fin-stack-page">
-      <Card
-        title="Depreciation for SQL Account"
-        sub={`Straight line with no residual value, from the month after purchase (${lives}).`}
-        flush
-      >
-        <Help className="muted small fin-intro">
-          These lives are confirmed; the auditors confirm the method. Prima drafts the journal; Finance posts it in SQL Account and records
-          the journal number here. A month with no number is not posted.
+    <>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Depreciation for SQL Account</h3>
+        </div>
+        <Help className="muted small">
+          Straight line with no residual value, from the month after purchase ({lives}). These lives are confirmed; the auditors confirm the
+          method. Prima drafts the journal; Finance posts it in SQL Account and records the journal number here. A month with no number is
+          not posted.
         </Help>
-        <dl className="fin-figs fin-figs-inset">
-          <div>
-            <dt>Cost in use</dt>
-            <dd>{rm(k.cost)}</dd>
-          </div>
-          <div>
-            <dt>Net book value</dt>
-            <dd>{rm(k.nbv)}</dd>
-          </div>
-          <div>
-            <dt>Charge for {data.period}</dt>
-            <dd>{rm(k.monthCharge)}</dd>
-          </div>
-          <div data-tone={k.unposted ? 'warn' : 'ok'}>
-            <dt>Months not posted</dt>
-            <dd>{k.unposted}</dd>
-          </div>
-        </dl>
-        <div className="list fin-sep">
+        <Kpis>
+          <Kpi label="Cost in use" value={rm(k.cost)} />
+          <Kpi label="Net book value" value={rm(k.nbv)} />
+          <Kpi label={`Charge for ${data.period}`} value={rm(k.monthCharge)} />
+          <Kpi label="Months not posted" value={k.unposted} tone={k.unposted ? 'warn' : 'ok'} />
+        </Kpis>
+        <div className="list">
           {data.entities.map((e) => (
             <EntityLine key={e.ownerEntity} e={e} data={data} />
           ))}
         </div>
         {k.itNoCost > 0 && (
-          <p className="notice fin-inset" data-tone="warn">
+          <p className="notice" data-tone="warn">
             {k.itNoCost} IT items in the IT register have no cost recorded, so their depreciation is unknown here. IT should add the cost
             from the invoice.
           </p>
         )}
-      </Card>
+      </section>
       <EndOfLife data={data} />
       <Disposals data={data} />
-    </div>
+    </>
   );
 }
 
@@ -102,15 +88,15 @@ function EndOfLife({ data }: { data: FixedAssets }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Written off, still in use</h3>
-        <Help className="muted small">
-          Fully written off after its useful life. If it can still be used, keep using it or refurbish it, and check it again every{' '}
-          {data.rule.endOfLifeReviewMonths} months. Dispose only when it can no longer be used or refurbished. Finance decides whether a
-          refurbishment cost is added to the asset or expensed.
-        </Help>
         <button className="btn btn-sm" onClick={() => setAll(!all)}>
           {all ? 'Only to review' : `Show all ${data.endOfLife.length}`}
         </button>
       </div>
+      <Help className="muted small">
+        Fully written off after its useful life. If it can still be used, keep using it or refurbish it, and check it again every{' '}
+        {data.rule.endOfLifeReviewMonths} months. Dispose only when it can no longer be used or refurbished. Finance decides whether a
+        refurbishment cost is added to the asset or expensed.
+      </Help>
       <div className="list">
         {!rows.length && <div className="empty">Nothing to review.</div>}
         {rows.slice(0, 30).map((x) => (
@@ -129,10 +115,10 @@ function OldLine({ x, canAct }: { x: Old; canAct: boolean }) {
   const a = x.asset;
   const [tone, label] = LIFE[x.state];
   return (
-    <div className="list-item fin-stack">
-      <div className="row fin-between">
-        <div className="fin-min0">
-          <div className="fin-strong">
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>
             {a.tag} {a.description}
           </div>
           <div className="muted small">
@@ -146,12 +132,12 @@ function OldLine({ x, canAct }: { x: Old; canAct: boolean }) {
         <Chip tone={tone}>{label}</Chip>
       </div>
       {canAct && (
-        <button className="btn btn-sm fin-self-start" onClick={() => setOpen(!open)}>
+        <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen(!open)}>
           Review
         </button>
       )}
       {open && (
-        <div className="row">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Condition or work done">
             <input
               className="input"
@@ -198,13 +184,13 @@ function EntityLine({ e, data }: { e: FixedAssets['entities'][number]; data: Fix
   const [show, setShow] = useState(false);
   const acc = data.rule.accounts;
   return (
-    <div className="list-item fin-stack">
-      <div className="fin-strong">{e.ownerEntity}</div>
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+      <div style={{ fontWeight: 600 }}>{e.ownerEntity}</div>
       <div className="muted small">
         {e.assets} assets · cost {rm(e.cost)} · depreciated {rm(e.accumulated)} · book value {rm(e.nbv)}
       </div>
       {e.months.map((m) => (
-        <div key={m.period} className="row fin-between">
+        <div key={m.period} className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
           <span className="small">
             {m.period}: {rm(m.amount)}
           </span>
@@ -213,12 +199,13 @@ function EntityLine({ e, data }: { e: FixedAssets['entities'][number]; data: Fix
           ) : m.amount === 0 ? (
             <Chip tone="info">Nothing to post</Chip>
           ) : data.can.post ? (
-            <span className="row">
+            <span className="row" style={{ gap: 6 }}>
               <Named label={`SQL journal for ${m.period}`}>
                 <input
-                  className="input fin-w-sm"
+                  className="input"
                   aria-label={`SQL journal for ${m.period}`}
                   placeholder="SQL journal no."
+                  style={{ width: 130 }}
                   value={refs[m.period] ?? ''}
                   onChange={(ev) => setRefs({ ...refs, [m.period]: ev.target.value })}
                 />
@@ -237,12 +224,12 @@ function EntityLine({ e, data }: { e: FixedAssets['entities'][number]; data: Fix
         </div>
       ))}
       {e.journal.length > 0 && (
-        <button className="btn btn-sm fin-self-start" onClick={() => setShow(!show)}>
+        <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setShow(!show)}>
           {show ? 'Hide journal' : `Journal for ${data.period}`}
         </button>
       )}
       {show && (
-        <ul className="small fin-ul">
+        <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
           {e.journal.map((l) => (
             <li key={l.category}>
               Debit {acc.expense} Depreciation, {CATEGORY[l.category]}: {rm(l.amount)} · Credit {acc.accumulated} Accumulated depreciation
@@ -272,14 +259,7 @@ function Disposals({ data }: { data: FixedAssets }) {
         note, and Finance posts the gain or loss in SQL Account.
       </p>
       <div className="list">
-        {!rows.length && (
-          <div className="empty">
-            No disposals open.{' '}
-            {data.can.ask
-              ? 'To start one, mark the asset "waiting for disposal" with Edit on the Assets tab, or choose Dispose on a written-off asset above.'
-              : 'The Asset Management team starts them.'}
-          </div>
-        )}
+        {!rows.length && <div className="empty">No disposals open.</div>}
         {rows.slice(0, 40).map((d) => (
           <DisposalLine key={d.asset.id} d={d} data={data} />
         ))}
@@ -307,10 +287,10 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
   const run = (action: Parameters<typeof api.amDisposalStep>[1], body: DisposalBody, msg: string) =>
     act.run(() => api.amDisposalStep(a.id, action, body), msg);
   return (
-    <div className="list-item fin-stack">
-      <div className="row fin-between">
-        <div className="fin-min0">
-          <div className="fin-strong">
+    <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>
             {a.tag}: {a.description}
           </div>
           <div className="muted small">
@@ -340,12 +320,12 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
         <Chip tone={STATE[d.state][0]}>{STATE[d.state][1]}</Chip>
       </div>
       {team && (d.state === 'no_request' || d.state === 'rejected') && (
-        <div className="row">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Reason">
             <input className="input" aria-label="Reason" value={f.reason} onChange={(e) => setF({ ...f, reason: e.target.value })} />
           </Named>
           <Named label="Method">
-            <Select
+            <select
               className="input"
               aria-label="Method"
               value={f.method}
@@ -356,7 +336,7 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
                   {t}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Expected proceeds">
             <input
@@ -378,7 +358,7 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
         </div>
       )}
       {d.canDecide && (
-        <div className="row">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Note">
             <input
               className="input"
@@ -401,7 +381,7 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
         </div>
       )}
       {team && d.state === 'to_dispose' && (
-        <div className="fin-grid">
+        <div style={{ display: 'grid', gap: 6 }}>
           <label className="small">
             Disposed on
             <input className="input" type="date" value={f.on} onChange={(e) => setF({ ...f, on: e.target.value })} />
@@ -444,7 +424,7 @@ function DisposalLine({ d, data }: { d: Disposal; data: FixedAssets }) {
         </div>
       )}
       {data.can.post && d.state === 'to_post' && (
-        <div className="row">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="SQL journal">
             <input
               className="input"

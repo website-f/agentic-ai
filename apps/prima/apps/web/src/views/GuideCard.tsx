@@ -25,45 +25,38 @@ function Say({ text, block = false }: { text: Text; block?: boolean }) {
   );
 }
 
-/** P80: a fixed label in the chosen language; both ("BM / EN") only in BM + English. */
-function useL() {
-  const { lang } = useLang();
-  return (bm: string, en: string) => (lang === 'en' ? en : lang === 'ms' ? bm : `${bm} / ${en}`);
-}
-
-const STATUS: Record<GuideCardItem['status'], [string, string, 'ok' | 'warn' | 'unknown']> = {
-  ready: ['Sedia', 'Ready', 'ok'],
-  partial: ['Sebahagian', 'Partly built', 'warn'],
-  not_built: ['Belum dibina', 'Not built', 'unknown'],
-  off: ['Dimatikan di sini', 'Switched off here', 'unknown'],
+const STATUS: Record<GuideCardItem['status'], [string, 'ok' | 'warn' | 'unknown']> = {
+  ready: ['Sedia / Ready', 'ok'],
+  partial: ['Sebahagian / Partly built', 'warn'],
+  not_built: ['Belum dibina / Not built', 'unknown'],
+  off: ['Dimatikan di sini / Switched off here', 'unknown'],
 };
 
 export function GuideCardView({ card, open: startOpen = false }: { card: GuideCardItem; open?: boolean }) {
   const [open, setOpen] = useState(startOpen);
-  const L = useL();
   return (
-    <article className="card" aria-label={card.title.en} data-no-translate>
+    <article className="card" aria-label={card.title.en}>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button className="link-button" aria-expanded={open} onClick={() => setOpen(!open)}>
           <Say text={card.title} />
         </button>
-        <Chip tone={STATUS[card.status][2]}>{L(STATUS[card.status][0], STATUS[card.status][1])}</Chip>
+        <Chip tone={STATUS[card.status][1]}>{STATUS[card.status][0]}</Chip>
       </div>
       {open && (
         <div className="small" style={{ display: 'grid', gap: 6, marginTop: 6 }}>
           <Say block text={card.purpose} />
           <div>
-            <strong>{L('Siapa', 'Who')}:</strong> <Say text={card.who} />
+            <strong>Siapa / Who:</strong> <Say text={card.who} />
           </div>
           <div>
-            <strong>{L('Skrin', 'Screen')}:</strong> {card.screen.name}. <Say text={card.screen.action} />
+            <strong>Skrin / Screen:</strong> {card.screen.name}. <Say text={card.screen.action} />
           </div>
           <div className="notice" data-tone="info">
-            <strong>{L('Kunci sekali, guna semula', 'Entered once, reused')}:</strong> <Say text={card.enteredOnce} />
+            <strong>Kunci sekali, guna semula / Entered once, reused:</strong> <Say text={card.enteredOnce} />
             {card.feeds.length > 0 && (
               <div>
-                {L('Dihantar terus kepada', 'Sent on to')}:{' '}
-                {card.feeds.map((f) => `${f.desk}${f.kind === 'todo' ? ` (${L('tugas', 'to do')})` : ''}`).join(', ')}.
+                Dihantar terus kepada / Sent on to:{' '}
+                {card.feeds.map((f) => `${f.desk}${f.kind === 'todo' ? ' (tugas / to do)' : ''}`).join(', ')}.
               </div>
             )}
           </div>
@@ -71,9 +64,9 @@ export function GuideCardView({ card, open: startOpen = false }: { card: GuideCa
             <table className="table">
               <thead>
                 <tr>
-                  <th>{L('Medan', 'Field')}</th>
+                  <th>Medan / Field</th>
                   <th>Format</th>
-                  <th>{L('Contoh', 'Example')}</th>
+                  <th>Contoh / Example</th>
                 </tr>
               </thead>
               <tbody>
@@ -88,7 +81,7 @@ export function GuideCardView({ card, open: startOpen = false }: { card: GuideCa
                       {f.choices ? ` ${f.choices.join(' / ')}` : ''}
                       {f.rule && (
                         <div>
-                          <strong>{L('Peraturan', 'Rule')}:</strong> <Say text={f.rule} />
+                          <strong>Peraturan / Rule:</strong> <Say text={f.rule} />
                         </div>
                       )}
                     </td>
@@ -100,7 +93,7 @@ export function GuideCardView({ card, open: startOpen = false }: { card: GuideCa
           )}
           {card.sources.map((s, i) => (
             <div key={i}>
-              <strong>{L('Sumber', 'Source')}:</strong> <Say text={s.what} /> <strong>{L('Tanya', 'Ask')}:</strong> {s.askDeskName}.
+              <strong>Sumber / Source:</strong> <Say text={s.what} /> <strong>Tanya / Ask:</strong> {s.askDeskName}.
             </div>
           ))}
           <ol style={{ margin: 0 }}>
@@ -137,20 +130,15 @@ export function GuideCardView({ card, open: startOpen = false }: { card: GuideCa
 /** All my cards (Hand-overs, Guide tab). */
 export function MyGuide() {
   const { data, error } = useLoad(() => api.org.guide(), []);
-  const L = useL();
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="your guide" />;
   return (
     <>
-      <p className="muted" data-no-translate title={data.version}>
-        {L('Tugas yang anda dibenarkan sahaja.', 'Only the tasks you are allowed to do.')}
-      </p>
+      <Help className="muted">
+        Tugas yang anda dibenarkan sahaja. / Only the tasks you are allowed to do. Versi / Version {data.version}.
+      </Help>
       {data.cards.length > 0 && <AskArisha cards={data.cards} />}
-      {!data.cards.length && (
-        <p className="muted" data-no-translate>
-          {L('Tiada tugas untuk dipandu.', 'No tasks to guide.')}
-        </p>
-      )}
+      {!data.cards.length && <p className="muted">Tiada tugas untuk dipandu. / No tasks to guide.</p>}
       <div className="list">
         {data.cards
           .filter((c) => !c.id.startsWith('screen.'))

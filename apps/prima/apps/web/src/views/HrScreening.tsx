@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Named } from '../named';
 import { useState } from 'react';
 import {
@@ -261,14 +260,14 @@ export function ScreeningPanel() {
                     <div style={{ display: 'grid', gap: 6 }}>
                       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                         <Named label="Check">
-                          <Select className="input" aria-label="Check" value={v('kind')} onChange={(e) => set('kind', e.target.value)}>
+                          <select className="input" aria-label="Check" value={v('kind')} onChange={(e) => set('kind', e.target.value)}>
                             <option value="">Record a check…</option>
                             {c.checks.map((k) => (
                               <option key={k.kind} value={k.kind}>
                                 {SCREENING_CHECK_LABEL[k.kind]}
                               </option>
                             ))}
-                          </Select>
+                          </select>
                         </Named>
                         <Named label="Result">
                           <select
@@ -371,12 +370,12 @@ export function ScreeningPanel() {
                         <div className="muted small">Still open: {r.open.map((k) => SCREENING_CHECK_LABEL[k]).join(', ')}</div>
                       )}
                       <Named label="Decision">
-                        <Select className="input" aria-label="Decision" value={v('result')} onChange={(e) => set('result', e.target.value)}>
+                        <select className="input" aria-label="Decision" value={v('result')} onChange={(e) => set('result', e.target.value)}>
                           <option value="">Choose…</option>
                           {r.canClear && <option value="cleared">{SCREENING_RESULT_LABEL.cleared}</option>}
                           {r.canClearPending && <option value="cleared_pending">{SCREENING_RESULT_LABEL.cleared_pending}</option>}
                           <option value="not_cleared">{SCREENING_RESULT_LABEL.not_cleared}</option>
-                        </Select>
+                        </select>
                       </Named>
                       <Named label="Decision reason">
                         <input
@@ -454,25 +453,25 @@ export function ScreeningPanel() {
           </div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
             <Named label="Who is screened">
-              <Select className="input" aria-label="Who is screened" value={subject} onChange={(e) => set('subject', e.target.value)}>
+              <select className="input" aria-label="Who is screened" value={subject} onChange={(e) => set('subject', e.target.value)}>
                 {Object.entries(SCREENING_SUBJECT_LABEL).map(([k, l]) => (
                   <option key={k} value={k}>
                     {l}
                   </option>
                 ))}
-              </Select>
+              </select>
             </Named>
             {company ? (
               <>
                 <Named label="Company">
-                  <Select className="input" aria-label="Company" value={v('companyId')} onChange={(e) => set('companyId', e.target.value)}>
+                  <select className="input" aria-label="Company" value={v('companyId')} onChange={(e) => set('companyId', e.target.value)}>
                     <option value="">Company…</option>
                     {d.companies.map((c) => (
                       <option key={c.id} value={c.id}>
                         {c.name}
                       </option>
                     ))}
-                  </Select>
+                  </select>
                 </Named>
                 <Named label="Name">
                   <input

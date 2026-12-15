@@ -41,7 +41,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: node --test scripts/staging-schema-gate.test.mjs scripts/release-workflow-contract.test.mjs scripts/arisha-readiness.test.mjs scripts/arisha-wording.test.mjs scripts/arisha-screens.test.mjs scripts/guard-phone-staging.test.mjs
+      - run: node --test scripts/staging-schema-gate.test.mjs scripts/release-workflow-contract.test.mjs scripts/arisha-readiness.test.mjs scripts/guard-phone-staging.test.mjs
       - run: npm ci
       - name: Lint (correctness rules) and formatting of the formatted files
         run: npm run lint && npm run format:check
@@ -49,7 +49,6 @@ jobs:
         run: |
           node apps/api/test/item-register-repair.cjs
           node apps/web/test/scan-cancellation.cjs
-          node apps/web/test/item-labels-scan.cjs
           node apps/web/test/form-fill.cjs
           node apps/web/test/osm-tiles.cjs
           node apps/web/test/saved-views.cjs

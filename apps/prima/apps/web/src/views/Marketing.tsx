@@ -288,16 +288,16 @@ function NewProposal({ companies, today }: { companies: { id: string; name: stri
     <section className="panel">
       <div className="panel-head">
         <h3>Proposals</h3>
-        <Help className="small muted">
-          A proposal is our own offer to a private client, with no tender papers. It is prepared from the proposal checklist, checked by the
-          Marketing Manager or Deputy, and the company manager approves the price before it is sent.
-        </Help>
         {!open && (
           <button className="btn btn-sm" onClick={() => setOpen(true)}>
             New proposal
           </button>
         )}
       </div>
+      <Help className="small muted">
+        A proposal is our own offer to a private client, with no tender papers. It is prepared from the proposal checklist, checked by the
+        Marketing Manager or Deputy, and the company manager approves the price before it is sent.
+      </Help>
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <Named label="Company">
@@ -404,11 +404,11 @@ function StartDesk({ today }: { today: string }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Start the Marketing desk</h3>
-        <Help className="small">
-          From the start date Marketing prepares and lodges every new tender for every company. Bids a company has already started are
-          finished by that company. This cannot be switched back from this screen.
-        </Help>
       </div>
+      <Help className="small">
+        From the start date Marketing prepares and lodges every new tender for every company. Bids a company has already started are
+        finished by that company. This cannot be switched back from this screen.
+      </Help>
       <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
         <Named label="Start date">
           <input className="input" type="date" aria-label="Start date" min={today} value={from} onChange={(e) => setFrom(e.target.value)} />

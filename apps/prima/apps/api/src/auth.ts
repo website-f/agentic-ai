@@ -42,7 +42,7 @@ import { leadershipOnboardingPermits } from './arisha-pilot';
 import { isOfficeCall, verifyOffice, type OfficeCall } from './office';
 import { GUARD_TOKEN_PREFIX, guardPhoneConfig, verifyGuardToken } from './guard-phone';
 import { SITE_DEVICE_TOKEN_PREFIX, siteDeviceConfig, verifySiteDeviceToken } from './site-device';
-import { applyOfficeViewAs, applyViewAs, viewAsAsked } from './view-as';
+import { applyViewAs, viewAsAsked } from './view-as';
 import { choosePost, manyPostsAllowed } from './posts';
 
 // Office staff sign in with Microsoft Entra ID (entra.ts). The HMAC tokens below are for development and the test
@@ -81,7 +81,7 @@ export function verifyToken(token: string, now = Date.now()): string | null {
 
 export interface AuthedRequest extends Request {
   userId?: string;
-  /** Set when the Agentic Office made this call (P66): who it named and whether a person or an AI acted. */
+  /** Agentic Office glue: set when the office made this call (office.ts): the staff record it named and person/agent. */
   office?: OfficeCall;
   /** Set only for a guard's own phone token (guard-phone.ts): the open sign-in session it belongs to. */
   guardSessionId?: string;
@@ -217,8 +217,7 @@ export async function guardPhoneAdmits(db: Db, userId: string): Promise<User> {
     throw new UnauthorizedException('This phone is not enrolled. Ask the company office for a new code.');
   if (accessClosed(user, dateOf(fromMs(Date.now()))))
     throw new ForbiddenException(`This Prima account was closed from ${user.accessClosedFrom}. If you still work here, ask HR.`);
-  // Same pilot gate as every other way in (pilotSignInOnly: the office's PRIMA_SIGNIN_EVERYONE applies here too).
-  if (pilotSignInOnly() && !pilotAdmits(user)) throw new ForbiddenException('Guards are not part of the pilot yet.');
+  if (RULES.pilot.value.on && !pilotAdmits(user)) throw new ForbiddenException('Guards are not part of the pilot yet.');
   if (!leadershipOnboardingPermits(user)) throw new ForbiddenException('Prima is in leadership-only onboarding mode.');
   return user;
 }
@@ -326,16 +325,11 @@ export async function userForEntra(db: Db, who: EntraIdentity, req?: Request): P
         ? 'Choose one of your own posts.'
         : 'This Microsoft account is linked to more than one staff record. IT must fix the link before you can sign in.',
     );
-  return admitted(user);
-}
-
-/** The sign-in rules every way in applies, before anything is shown: no system feed, no closed account, the pilot. */
-function admitted(user: User): User {
   if (user.integration) throw new ForbiddenException('A system feed cannot sign in to screens.');
   // Offboarding: a closed account is refused before anything else is checked or shown.
   if (accessClosed(user, dateOf(fromMs(Date.now()))))
     throw new ForbiddenException(`This Prima account was closed from ${user.accessClosedFrom}. If you still work here, ask HR.`);
-  if (pilotSignInOnly() && !pilotAdmits(user)) throw new ForbiddenException('You are not part of the pilot yet.');
+  if (RULES.pilot.value.on && !pilotAdmits(user)) throw new ForbiddenException('You are not part of the pilot yet.');
   if (!leadershipOnboardingPermits(user)) throw new ForbiddenException('Prima is in leadership-only onboarding mode.');
   return user;
 }
@@ -397,21 +391,22 @@ export async function rateIdentity(header: string, req: object = {}): Promise<st
 }
 
 /**
- * Whether only the pilot group may sign in. PRIMA_SIGNIN_EVERYONE=true (the Agentic Office, P68: everyone opens Prima
- * from their office sign-in) lets every linked staff record in; the pilot's own workflow rules are unchanged.
+ * Agentic Office glue (P66/P68, kept in P200): the staff record the office named on a verified call, under the same
+ * sign-in rules as a Microsoft sign-in (no system feed, no closed account, the pilot, leadership-only mode).
+ * PRIMA_SIGNIN_EVERYONE=true lifts ONLY the pilot gate and ONLY on office calls (everyone linked in the office opens Prima).
  */
-export function pilotSignInOnly(env: NodeJS.ProcessEnv = process.env): boolean {
-  return RULES.pilot.value.on && env.PRIMA_SIGNIN_EVERYONE !== 'true';
-}
-
-/** The staff record the Agentic Office named on a verified call (office.ts), under the same sign-in rules. */
-export async function userForOffice(db: Db, userId: string): Promise<User> {
+export async function userForOffice(db: Db, userId: string, env: NodeJS.ProcessEnv = process.env): Promise<User> {
   const res = await db.pool.query(`SELECT data FROM prima.users WHERE id = $1`, [userId]);
   if (res.rowCount !== 1)
-    throw new ForbiddenException(
-      'This office account is linked to a Prima staff record that no longer exists. Ask the office owner to link it again.',
-    );
-  return admitted(res.rows[0].data as User);
+    throw new ForbiddenException('This office account is linked to a Prima staff record that no longer exists. Ask the office owner to link it again.');
+  const user = res.rows[0].data as User;
+  if (user.integration) throw new ForbiddenException('A system feed cannot sign in to screens.');
+  if (accessClosed(user, dateOf(fromMs(Date.now()))))
+    throw new ForbiddenException(`This Prima account was closed from ${user.accessClosedFrom}. If you still work here, ask HR.`);
+  if (RULES.pilot.value.on && env.PRIMA_SIGNIN_EVERYONE !== 'true' && !pilotAdmits(user, env))
+    throw new ForbiddenException('You are not part of the pilot yet.');
+  if (!leadershipOnboardingPermits(user, env)) throw new ForbiddenException('Prima is in leadership-only onboarding mode.');
+  return user;
 }
 
 @Injectable()
@@ -425,21 +420,15 @@ export class AuthGuard implements CanActivate {
     delete req.office;
     req.guardSessionId = undefined;
     req.webSessionId = undefined;
-    // The Agentic Office (office.ts): a signed call naming a staff record. Once the headers are present the call
-    // must verify; it never falls through to another way in.
+    // Agentic Office glue (office.ts): once the office headers are present the call must verify; it never falls
+    // through to another way in. A system call never opens a screen or record.
     if (isOfficeCall(req.headers as Record<string, unknown>)) {
-      const call = verifyOffice(
-        req.headers as Record<string, unknown>,
-        req.method,
-        req.originalUrl,
-        (req as AuthedRequest & { rawBody?: Buffer }).rawBody,
-      );
-      // A system call (no person) only lists staff for linking (OfficeController), never a screen or a record.
+      const raw = (req as AuthedRequest & { rawBody?: Buffer }).rawBody;
+      const call = verifyOffice(req.headers as Record<string, unknown>, req.method, req.originalUrl, raw);
       if (!call || call.via === 'system') throw new UnauthorizedException('Open Prima from the office again.');
-      const officeUser = await userForOffice(this.db, call.user);
+      if (viewAsAsked(req)) throw new ForbiddenException('View as needs a Microsoft sign-in.');
+      req.userId = (await userForOffice(this.db, call.user)).id;
       req.office = call;
-      // P187: the office's system developer looking at Prima as someone else (read only, audited; view-as.ts).
-      req.userId = await applyOfficeViewAs(this.db, req, officeUser);
       return true;
     }
     const header = req.headers.authorization ?? '';
@@ -595,20 +584,6 @@ export class PlannerFeedGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<Request & { rawBody?: Buffer }>();
     if (!verifyFeed(req.headers as Record<string, unknown>, req.rawBody, Date.now(), 'PLANNER'))
       throw new UnauthorizedException('Feed key or signature not valid.');
-    return true;
-  }
-}
-
-/**
- * The Agentic Office itself (office.ts, via "system"): only for OfficeController, which lists staff records so the
- * office can link its people. A person's or an AI's call is refused here.
- */
-@Injectable()
-export class OfficeSystemGuard implements CanActivate {
-  canActivate(ctx: ExecutionContext): boolean {
-    const req = ctx.switchToHttp().getRequest<Request & { rawBody?: Buffer }>();
-    const call = verifyOffice(req.headers as Record<string, unknown>, req.method, req.originalUrl, req.rawBody);
-    if (!call || call.via !== 'system') throw new UnauthorizedException('Only the Agentic Office may ask this.');
     return true;
   }
 }

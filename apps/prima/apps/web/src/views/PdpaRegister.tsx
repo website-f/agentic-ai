@@ -1,14 +1,10 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
 import type { ProofInput } from '@prima/core';
 import { api, type PdpaBoard, type PdpaConsentInput, type PdpaRegisterBoard, type PdpaRegisterInput } from '../api';
-import { Chip, Drawer, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
+import { Chip, ErrorNotice, Kpi, Loading, dateLabel, dateTimeLabel, useAction, useLoad, type Tone } from '../ui';
 import { ProofPicker } from './Proof';
-import { PlusIcon } from '@phosphor-icons/react';
-import { ImportButton } from './ImportDrawer';
 import { Kpis } from '../kpis';
 
 /**
@@ -86,96 +82,22 @@ const toInput = (i: Item): PdpaRegisterInput => ({
   dpia: i.dpia,
 });
 
-const REGISTER_COLUMNS: DtColumn<Row>[] = [
-  {
-    id: 'activity',
-    label: 'Activity',
-    value: (r) => r.item.activity,
-    render: (r) => (
-      <strong>
-        {r.item.activity}
-        {r.item.sensitive ? ' · sensitive' : ''}
-      </strong>
-    ),
-    phone: 'title',
-  },
-  { id: 'company', label: 'Company', value: (r) => r.companyName, phone: 'sub' },
-  { id: 'system', label: 'Where it is kept', value: (r) => r.item.system, hideBelow: 1100 },
-  {
-    id: 'subjects',
-    label: 'Whose data',
-    value: (r) => r.item.subjects.map((x) => SUBJECT_LABEL[x]).join(', '),
-    translate: true,
-    hideBelow: 1200,
-  },
-  { id: 'basis', label: 'Legal basis', value: (r) => BASIS_LABEL[r.item.basis], translate: true, hideBelow: 1300 },
-  {
-    id: 'kept',
-    label: 'Kept (days)',
-    value: (r) => r.item.retentionDays,
-    sort: 'number',
-    render: (r) => (r.item.retentionDays ? r.item.retentionDays.toLocaleString('en-MY') : 'retention not set'),
-  },
-  {
-    id: 'consents',
-    label: 'Consents',
-    value: (r) => (r.needsConsent ? r.consentsGiven : null),
-    sort: 'number',
-    render: (r) => (r.needsConsent ? `${r.consentsGiven} given, ${r.consentsWithdrawn} withdrawn` : '–'),
-    hideBelow: 1200,
-  },
-  {
-    id: 'state',
-    label: 'Status',
-    value: (r) => STATE[r.state].label,
-    translate: true,
-    render: (r) => <Chip tone={STATE[r.state].tone}>{STATE[r.state].label}</Chip>,
-  },
-];
-const REGISTER_FILTERS: DtFilter<Row>[] = [
-  {
-    id: 'show',
-    label: 'Show',
-    value: (r) => (r.state === 'retired' ? 'retired' : 'current'),
-    options: [
-      { value: 'current', label: 'In use' },
-      { value: 'retired', label: 'Retired' },
-    ],
-  },
-  { id: 'state', label: 'Status', value: (r) => r.state, optionLabel: (v) => STATE[v as Row['state']]?.label ?? v },
-  { id: 'company', label: 'Company', value: (r) => r.companyName },
-  { id: 'basis', label: 'Legal basis', value: (r) => r.item.basis, optionLabel: (v) => BASIS_LABEL[v as Basis] ?? v },
-  {
-    id: 'sensitive',
-    label: 'Sensitive data',
-    value: (r) => (r.item.sensitive ? 'yes' : 'no'),
-    options: [
-      { value: 'yes', label: 'Sensitive' },
-      { value: 'no', label: 'Not sensitive' },
-    ],
-  },
-];
-
 export function RegisterPanel() {
   const { data, error } = useLoad(() => api.pdpaRegisterBoard(), []);
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [showRetired, setShowRetired] = useState(false);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="personal data register" />;
   const officer = data.canKeep;
-  const open = data.rows.find((r) => r.item.id === openId);
+  const rows = data.rows.filter((r) => showRetired || r.state !== 'retired');
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Personal data register</h3>
         {officer && !adding && (
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-            <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-              <PlusIcon size={14} weight="bold" aria-hidden="true" />
-              Add register entry
-            </button>
-            <ImportButton kind="pdpaRegisterItem" />
-          </div>
+          <button className="btn btn-sm" onClick={() => setAdding(true)}>
+            Add entry
+          </button>
         )}
       </div>
       <p className="muted small">
@@ -190,41 +112,23 @@ export function RegisterPanel() {
         <Kpi label="Live consents" value={data.counts.consents} />
       </Kpis>
       {adding && <RegisterForm id={null} init={EMPTY} companies={data.companies} onDone={() => setAdding(false)} />}
-      <DataTable
-        label="Personal data register"
-        stateKey="board.pdpa.register"
-        defaults={{ f: { show: 'current' } }}
-        rows={data.rows}
-        rowKey={(r) => r.item.id}
-        columns={REGISTER_COLUMNS}
-        filters={REGISTER_FILTERS}
-        searchText={(r) => `${r.item.dataKinds} ${r.item.purpose} ${r.item.ownerDept}`}
-        onRowClick={(r) => setOpenId(r.item.id)}
-        rowTone={(r) => (r.state === 'incomplete' ? 'crit' : r.state === 'review_due' ? 'warn' : undefined)}
-        actions={(r) => [{ label: 'Details', onClick: () => setOpenId(r.item.id) }]}
-        empty={<div className="empty">No entries yet. The PDPA officer adds each kind of personal data the group keeps.</div>}
-      />
-      {open && (
-        <Drawer title={open.item.activity} sub={open.companyName} onClose={() => setOpenId(null)}>
-          <RegisterLine r={open} officer={officer} companies={data.companies} startOpen />
-        </Drawer>
-      )}
+      <label className="small">
+        <input type="checkbox" checked={showRetired} onChange={(e) => setShowRetired(e.target.checked)} /> Show retired entries
+      </label>
+      <div className="list">
+        {rows.length === 0 && (
+          <div className="empty">No entries yet. The PDPA officer adds each kind of personal data the group keeps.</div>
+        )}
+        {rows.map((r) => (
+          <RegisterLine key={r.item.id} r={r} officer={officer} companies={data.companies} />
+        ))}
+      </div>
     </section>
   );
 }
 
-function RegisterLine({
-  r,
-  officer,
-  companies,
-  startOpen,
-}: {
-  r: Row;
-  officer: boolean;
-  companies: PdpaRegisterBoard['companies'];
-  startOpen?: boolean;
-}) {
-  const [open, setOpen] = useState(!!startOpen);
+function RegisterLine({ r, officer, companies }: { r: Row; officer: boolean; companies: PdpaRegisterBoard['companies'] }) {
+  const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [note, setNote] = useState('');
   const act = useAction();
@@ -341,7 +245,7 @@ function RegisterForm({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, margin: '8px 0' }}>
       <Named label="Company">
-        <Select
+        <select
           className="select"
           aria-label="Company"
           disabled={!!id}
@@ -354,7 +258,7 @@ function RegisterForm({
               {c.name}
             </option>
           ))}
-        </Select>
+        </select>
       </Named>
       <Named label="Activity">
         <input
@@ -402,13 +306,13 @@ function RegisterForm({
         onChange={(e) => set({ purpose: e.target.value })}
       />
       <Named label="Legal basis">
-        <Select className="select" aria-label="Legal basis" value={f.basis} onChange={(e) => set({ basis: e.target.value as Basis })}>
+        <select className="select" aria-label="Legal basis" value={f.basis} onChange={(e) => set({ basis: e.target.value as Basis })}>
           {(Object.keys(BASIS_LABEL) as Basis[]).map((b) => (
             <option key={b} value={b}>
               {BASIS_LABEL[b]}
             </option>
           ))}
-        </Select>
+        </select>
       </Named>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <Named label="Retention in days">
@@ -488,57 +392,19 @@ function RegisterForm({
   );
 }
 
-type ConsentRow = PdpaRegisterBoard['consents'][number];
-const CONSENT_COLUMNS: DtColumn<ConsentRow>[] = [
-  {
-    id: 'name',
-    label: 'Name',
-    value: (r) => r.consent.subjectName,
-    render: (r) => <strong>{r.consent.subjectName}</strong>,
-    phone: 'title',
-  },
-  { id: 'ref', label: 'Staff or guard number', value: (r) => r.consent.subjectRef, phone: 'sub' },
-  { id: 'activity', label: 'Activity', value: (r) => r.activity },
-  { id: 'notice', label: 'Notice version', value: (r) => r.consent.noticeVersion, hideBelow: 1100 },
-  { id: 'given', label: 'Signed', value: (r) => r.consent.givenOn, sort: 'date' },
-  { id: 'withdrawn', label: 'Withdrawn', value: (r) => r.consent.withdrawn?.on, sort: 'date', hideBelow: 1200 },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (r) => (r.consent.withdrawn ? 'Withdrawn' : 'Consent given'),
-    translate: true,
-    render: (r) => <Chip tone={r.consent.withdrawn ? 'neutral' : 'ok'}>{r.consent.withdrawn ? 'Withdrawn' : 'Consent given'}</Chip>,
-  },
-];
-const CONSENT_FILTERS: DtFilter<ConsentRow>[] = [
-  {
-    id: 'status',
-    label: 'Status',
-    value: (r) => (r.consent.withdrawn ? 'withdrawn' : 'given'),
-    options: [
-      { value: 'given', label: 'Consent given' },
-      { value: 'withdrawn', label: 'Withdrawn' },
-    ],
-  },
-  { id: 'activity', label: 'Activity', value: (r) => r.activity },
-];
-
 export function ConsentsPanel() {
   const { data, error } = useLoad(() => api.pdpaRegisterBoard(), []);
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
   if (error) return <ErrorNotice error={error} />;
   if (!data) return <Loading what="consent register" />;
   const officer = data.role === 'officer';
   const consentItems = data.rows.filter((r) => r.needsConsent && r.state !== 'retired');
-  const openConsent = data.consents.find((r) => r.consent.id === openId);
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Consent register</h3>
         {officer && !adding && consentItems.length > 0 && (
-          <button className="btn btn-sm btn-primary" onClick={() => setAdding(true)}>
-            <PlusIcon size={14} weight="bold" aria-hidden="true" />
+          <button className="btn btn-sm" onClick={() => setAdding(true)}>
             Record consent
           </button>
         )}
@@ -549,33 +415,18 @@ export function ConsentsPanel() {
       </p>
       <PaperConsentPanel />
       {adding && <ConsentForm items={consentItems} onDone={() => setAdding(false)} />}
-      <DataTable
-        label="Consent register"
-        stateKey="board.pdpa.consents"
-        rows={data.consents}
-        rowKey={(r) => r.consent.id}
-        columns={CONSENT_COLUMNS}
-        filters={CONSENT_FILTERS}
-        searchText={(r) => r.consent.withdrawn?.note ?? ''}
-        onRowClick={(r) => setOpenId(r.consent.id)}
-        actions={(r) => [{ label: 'Withdraw', hidden: !officer || !!r.consent.withdrawn, onClick: () => setOpenId(r.consent.id) }]}
-        empty={<div className="empty">No consents recorded yet.</div>}
-      />
-      {openConsent && (
-        <Drawer
-          title={`${openConsent.consent.subjectName} (${openConsent.consent.subjectRef})`}
-          sub={openConsent.activity}
-          onClose={() => setOpenId(null)}
-        >
-          <ConsentLine r={openConsent} officer={officer} startOpen={officer && !openConsent.consent.withdrawn} />
-        </Drawer>
-      )}
+      <div className="list">
+        {data.consents.length === 0 && <div className="empty">No consents recorded yet.</div>}
+        {data.consents.map((r) => (
+          <ConsentLine key={r.consent.id} r={r} officer={officer} />
+        ))}
+      </div>
     </section>
   );
 }
 
-function ConsentLine({ r, officer, startOpen }: { r: PdpaRegisterBoard['consents'][number]; officer: boolean; startOpen?: boolean }) {
-  const [open, setOpen] = useState(!!startOpen);
+function ConsentLine({ r, officer }: { r: PdpaRegisterBoard['consents'][number]; officer: boolean }) {
+  const [open, setOpen] = useState(false);
   const [on, setOn] = useState('');
   const [note, setNote] = useState('');
   const act = useAction();
@@ -659,7 +510,7 @@ function ConsentForm({ items, onDone }: { items: PdpaRegisterBoard['rows']; onDo
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 10 }}>
       <Named label="Register entry">
-        <Select
+        <select
           className="select"
           aria-label="Register entry"
           value={f.registerId}
@@ -673,7 +524,7 @@ function ConsentForm({ items, onDone }: { items: PdpaRegisterBoard['rows']; onDo
               {r.item.activity}
             </option>
           ))}
-        </Select>
+        </select>
       </Named>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <Named label="Name">
@@ -688,7 +539,7 @@ function ConsentForm({ items, onDone }: { items: PdpaRegisterBoard['rows']; onDo
           />
         </Named>
         <Named label="Who">
-          <Select
+          <select
             className="select"
             aria-label="Who"
             value={f.subjectKind}
@@ -699,7 +550,7 @@ function ConsentForm({ items, onDone }: { items: PdpaRegisterBoard['rows']; onDo
                 {SUBJECT_LABEL[k]}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -742,60 +593,6 @@ function ConsentForm({ items, onDone }: { items: PdpaRegisterBoard['rows']; onDo
   );
 }
 
-type BreachCase = PdpaBoard['cases'][number];
-const notRecorded = <span style={{ color: 'var(--crit)' }}>Not recorded</span>;
-const BREACH_COLUMNS: DtColumn<BreachCase>[] = [
-  {
-    id: 'found',
-    label: 'Found',
-    value: (c) => c.breach?.detectedAt,
-    sort: 'date',
-    render: (c) => (c.breach ? dateTimeLabel(c.breach.detectedAt) : '–'),
-  },
-  { id: 'company', label: 'Company', value: (c) => c.companyName, phone: 'sub' },
-  { id: 'title', label: 'What happened', value: (c) => c.title, render: (c) => <strong>{c.title}</strong>, phone: 'title' },
-  {
-    id: 'data',
-    label: 'Data involved',
-    value: (c) => c.breach?.dataKinds,
-    render: (c) => c.breach?.dataKinds || notRecorded,
-    hideBelow: 1200,
-  },
-  { id: 'people', label: 'People', value: (c) => c.breach?.affected, sort: 'number' },
-  { id: 'cause', label: 'Cause', value: (c) => c.breach?.cause, render: (c) => c.breach?.cause || notRecorded, hideBelow: 1300 },
-  {
-    id: 'commissioner',
-    label: 'Commissioner told',
-    value: (c) => c.breach?.commissionerAt,
-    sort: 'date',
-    render: (c) =>
-      c.breach?.commissionerAt ? dateTimeLabel(c.breach.commissionerAt) : c.clock?.commissionerLate ? 'Late, not told' : 'Not yet',
-  },
-  {
-    id: 'subjects',
-    label: 'People told',
-    value: (c) => c.breach?.subjectsAt,
-    sort: 'date',
-    render: (c) => (c.breach?.subjectsAt ? dateTimeLabel(c.breach.subjectsAt) : c.breach?.significantHarm ? 'Not yet' : 'Not needed'),
-    hideBelow: 1200,
-  },
-  { id: 'remedy', label: 'Action taken', value: (c) => c.breach?.remedy, sort: false, hideBelow: 1400 },
-  { id: 'status', label: 'Status', value: (c) => (c.status === 'closed' ? 'Closed' : 'Open'), translate: true },
-  { id: 'keep', label: 'Keep until', value: (c) => c.keepUntil, sort: 'date', hideBelow: 1300 },
-];
-const BREACH_FILTERS: DtFilter<BreachCase>[] = [
-  {
-    id: 'status',
-    label: 'Status',
-    value: (c) => (c.status === 'closed' ? 'closed' : 'open'),
-    options: [
-      { value: 'open', label: 'Open' },
-      { value: 'closed', label: 'Closed' },
-    ],
-  },
-  { id: 'company', label: 'Company', value: (c) => c.companyName },
-];
-
 /** Every breach, open or closed, with the register details. Closed entries are kept at least the legal period. */
 export function BreachRegisterPanel({ data }: { data: PdpaBoard }) {
   const rows = data.cases.filter((c) => c.kind === 'BREACH');
@@ -803,26 +600,65 @@ export function BreachRegisterPanel({ data }: { data: PdpaBoard }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Breach register</h3>
-        <Help className="muted small">
-          Every personal data breach, notified or not. Closed breaches stay here and cannot be removed before the keep date.
-        </Help>
         <span className="muted small">Kept at least {data.rules.keepYears} years after closing</span>
       </div>
+      <Help className="muted small">
+        Every personal data breach, notified or not. Closed breaches stay here and cannot be removed before the keep date.
+      </Help>
       {data.counts.registerIncomplete > 0 && (
         <div className="notice" data-tone="warn" style={{ marginBottom: 8 }}>
           {`${data.counts.registerIncomplete} open breach${data.counts.registerIncomplete === 1 ? '' : 'es'} without the data involved or the cause.`}
         </div>
       )}
-      <DataTable
-        label="Breach register"
-        stateKey="board.pdpa.breaches"
-        defaults={{ sort: 'found', dir: 'desc' }}
-        rows={rows}
-        rowKey={(c) => c.id}
-        columns={BREACH_COLUMNS}
-        filters={BREACH_FILTERS}
-        empty={<div className="empty">No breaches recorded.</div>}
-      />
+      <div className="table-wrap" tabIndex={0}>
+        <table className="small">
+          <thead>
+            <tr>
+              <th>Found</th>
+              <th>Company</th>
+              <th>What happened</th>
+              <th>Data involved</th>
+              <th>People</th>
+              <th>Cause</th>
+              <th>Commissioner told</th>
+              <th>People told</th>
+              <th>Action taken</th>
+              <th>Status</th>
+              <th>Keep until</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={11} className="muted">
+                  No breaches recorded.
+                </td>
+              </tr>
+            )}
+            {rows.map((c) => (
+              <tr key={c.id}>
+                <td>{dateTimeLabel(c.breach!.detectedAt)}</td>
+                <td>{c.companyName}</td>
+                <td>{c.title}</td>
+                <td>{c.breach!.dataKinds || <span style={{ color: 'var(--crit)' }}>Not recorded</span>}</td>
+                <td>{c.breach!.affected}</td>
+                <td>{c.breach!.cause || <span style={{ color: 'var(--crit)' }}>Not recorded</span>}</td>
+                <td>
+                  {c.breach!.commissionerAt
+                    ? dateTimeLabel(c.breach!.commissionerAt)
+                    : c.clock?.commissionerLate
+                      ? 'Late, not told'
+                      : 'Not yet'}
+                </td>
+                <td>{c.breach!.subjectsAt ? dateTimeLabel(c.breach!.subjectsAt) : c.breach!.significantHarm ? 'Not yet' : 'Not needed'}</td>
+                <td>{c.breach!.remedy || '-'}</td>
+                <td>{c.status === 'closed' ? 'Closed' : 'Open'}</td>
+                <td>{c.keepUntil ? dateLabel(c.keepUntil) : '-'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   );
 }
@@ -840,8 +676,8 @@ function PaperConsentPanel() {
   if (!v.data) return v.error ? <ErrorNotice error={v.error} /> : null;
   const d = v.data;
   return (
-    <div className="hx-form" style={{ margin: 12 }}>
-      <h3 className="hx-form-title">Paper consent for face sign-in and location</h3>
+    <div style={{ padding: 12, display: 'grid', gap: 6, borderBottom: '1px solid var(--line, #ddd)' }}>
+      <strong>Paper consent for face sign-in and location</strong>
       <Help className="muted small">
         {d.gateOn
           ? 'The gate is on: face sign-in and location work for a person only after their signed paper consent is recorded here. A recorded withdrawal stops them.'
@@ -850,7 +686,7 @@ function PaperConsentPanel() {
       </Help>
       <ErrorNotice error={act.error} />
       {d.canSwitch && (
-        <div className="hx-form-actions">
+        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Reason">
             <input
               className="input"
@@ -858,12 +694,11 @@ function PaperConsentPanel() {
               placeholder="Reason (needed)"
               value={why}
               onChange={(e) => setWhy(e.target.value)}
-              style={{ flex: '1 1 220px' }}
             />
           </Named>
           <button
             className="btn btn-sm"
-            disabled={act.busy || !why.trim()}
+            disabled={act.busy}
             onClick={() =>
               act
                 .run(() => api.setPaperConsentGate(!d.gateOn, why), d.gateOn ? 'Gate switched off.' : 'Gate switched on.')
@@ -875,59 +710,36 @@ function PaperConsentPanel() {
         </div>
       )}
       {d.canRecord && (
-        <div className="hx-form-grid">
+        <div style={{ display: 'grid', gap: 6 }}>
           <label className="field">
-            <span className="label">Staff or guard number (never the IC number)</span>
-            <input
-              className="input"
-              aria-label="Staff or guard number"
-              value={f.staffNo ?? ''}
-              onChange={(e) => setF((x) => ({ ...x, staffNo: e.target.value }))}
-            />
+            <span>Staff or guard number (never the IC number)</span>
+            <input className="input" value={f.staffNo ?? ''} onChange={(e) => setF((x) => ({ ...x, staffNo: e.target.value }))} />
           </label>
           <label className="field">
-            <span className="label">Consented to</span>
-            <Select
-              className="select"
-              aria-label="Consented to"
-              value={f.scope}
-              onChange={(e) => setF((x) => ({ ...x, scope: e.target.value }))}
-            >
+            <span>Consented to</span>
+            <select className="input" value={f.scope} onChange={(e) => setF((x) => ({ ...x, scope: e.target.value }))}>
               <option value="both">Face and location</option>
               <option value="face">Face only</option>
               <option value="location">Location only</option>
-            </Select>
+            </select>
           </label>
           <label className="field">
-            <span className="label">Date signed</span>
-            <input
-              className="input"
-              type="date"
-              aria-label="Date signed"
-              value={f.signedOn ?? ''}
-              onChange={(e) => setF((x) => ({ ...x, signedOn: e.target.value }))}
-            />
+            <span>Date signed (YYYY-MM-DD)</span>
+            <input className="input" value={f.signedOn ?? ''} onChange={(e) => setF((x) => ({ ...x, signedOn: e.target.value }))} />
           </label>
           <label className="field">
-            <span className="label">Paper reference number</span>
-            <input
-              className="input"
-              aria-label="Paper reference number"
-              value={f.paperRef ?? ''}
-              onChange={(e) => setF((x) => ({ ...x, paperRef: e.target.value }))}
-            />
+            <span>Paper reference number</span>
+            <input className="input" value={f.paperRef ?? ''} onChange={(e) => setF((x) => ({ ...x, paperRef: e.target.value }))} />
           </label>
-          <div className="hx-form-actions hx-form-wide">
-            <button
-              className="btn btn-primary btn-sm"
-              disabled={act.busy || !f.staffNo?.trim() || !f.signedOn || !f.paperRef?.trim()}
-              onClick={() =>
-                act.run(() => api.recordPaperConsent(f), 'Paper consent recorded.').then((r) => r && (setF({ scope: 'both' }), v.reload()))
-              }
-            >
-              Record paper consent
-            </button>
-          </div>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={act.busy}
+            onClick={() =>
+              act.run(() => api.recordPaperConsent(f), 'Paper consent recorded.').then((r) => r && (setF({ scope: 'both' }), v.reload()))
+            }
+          >
+            Record paper consent
+          </button>
         </div>
       )}
       <p className="muted small">Paper consents appear in the list below; withdraw one there.</p>

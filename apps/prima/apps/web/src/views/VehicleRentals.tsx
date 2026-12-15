@@ -1,4 +1,3 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
@@ -36,7 +35,7 @@ export function VehicleRentalsPanel() {
       <section className="panel">
         <div className="panel-head" style={{ flexWrap: 'wrap', gap: 6 }}>
           <h3>Rented vehicles</h3>
-          <Select className="select" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
+          <select className="select" aria-label="Month" value={month} onChange={(e) => setMonth(e.target.value)} style={{ width: 'auto' }}>
             {monthsAround(today, 6, 0)
               .reverse()
               .map((m) => (
@@ -44,7 +43,7 @@ export function VehicleRentalsPanel() {
                   {m}
                 </option>
               ))}
-          </Select>
+          </select>
         </div>
         <div className="panel-body">
           <Help className="muted small">
@@ -130,7 +129,7 @@ function StartRental({ data }: { data: VehicleRentals }) {
     <div style={{ display: 'grid', gap: 6, marginBottom: 8 }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <Named label="Vehicle">
-          <Select
+          <select
             className="input"
             aria-label="Vehicle"
             value={vehicleId}
@@ -143,10 +142,10 @@ function StartRental({ data }: { data: VehicleRentals }) {
                 {v.plate} · {v.companyName}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Rented from">
-          <Select
+          <select
             className="input"
             aria-label="Rented from"
             value={ownerId}
@@ -158,7 +157,7 @@ function StartRental({ data }: { data: VehicleRentals }) {
                 {o.name}
               </option>
             ))}
-          </Select>
+          </select>
         </Named>
         <Named label="Rented from date">
           <input
@@ -285,7 +284,7 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
             <input className="input" aria-label="Agreement reference" value={ref} onChange={(e) => setRef(e.target.value)} />
           </Named>
           <Named label="Applies from">
-            <Select
+            <select
               className="input"
               aria-label="Applies from"
               value={from}
@@ -297,7 +296,7 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
                   From {m}
                 </option>
               ))}
-            </Select>
+            </select>
           </Named>
           <Named label="Reason">
             <input
@@ -328,7 +327,7 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
       {open === 'move' && (
         <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
           <Named label="Company that will use it">
-            <Select
+            <select
               className="input"
               aria-label="Company that will use it"
               value={moveTo}
@@ -343,7 +342,7 @@ function RentalLine({ v, data }: { v: Row; data: VehicleRentals }) {
                     {c.name}
                   </option>
                 ))}
-            </Select>
+            </select>
           </Named>
           <Named label="From date">
             <input

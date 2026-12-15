@@ -55,16 +55,9 @@ export interface StaffPosting {
   at: IsoDateTime;
 }
 
-/**
- * HR prepares and approves postings: the HR Administrator and the HR Director (CoS or DCoS). P187: and the office's
- * system developer (User.developer, with the CEO's access), who has no boundaries; nobody approves their own posting.
- */
+/** HR prepares and approves postings: the HR Administrator and the HR Director (CoS or DCoS). */
 export function keepsPostings(u: User): boolean {
-  return (
-    !u.integration &&
-    !u.accessClosedFrom &&
-    ((u.role === 'pwvsb_officer' && u.department === 'hr') || isHrDirector(u) || (u.developer === true && u.role === 'director'))
-  );
+  return !u.integration && !u.accessClosedFrom && ((u.role === 'pwvsb_officer' && u.department === 'hr') || isHrDirector(u));
 }
 /** HR and group leaders see every posting. */
 export function seesAllPostings(u: User): boolean {

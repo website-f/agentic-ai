@@ -1,9 +1,7 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
-import { useRouteTab } from '../App';
 import { Chip, ErrorNotice, Kpi, useAction, useLoad, statusWord } from '../ui';
 import { Kpis } from '../kpis';
 
@@ -60,186 +58,6 @@ function NoteAct({ label, onGo, busy, tone }: { label: string; onGo: (note: stri
   );
 }
 
-const ST: Record<string, string> = {
-  submitted: 'Menunggu tandatangan',
-  returned: 'Dipulangkan',
-  rejected: 'Ditolak',
-  approved: 'Diluluskan',
-  released: 'Dilepaskan',
-  moved: 'Dalam perjalanan',
-  received: 'Diterima di tapak baru',
-  closed: 'Ditutup',
-  cancelled: 'Dibatalkan',
-  fwm_checked: 'Disahkan FWM',
-  ordered: 'Dipesan',
-  delivered: 'Dihantar',
-  reported: 'Dilaporkan',
-  decided: 'Diputuskan',
-  done: 'Siap',
-  landlord: 'Tuan rumah',
-};
-const st = (x: string) => ST[x] ?? statusWord(x);
-const STEP_BM: Record<string, string> = {
-  originPic: 'PIC tapak asal setuju lepaskan',
-  newPic: 'PIC tapak baru setuju terima',
-  fwm: 'FWM semak',
-  hq: 'Ketua syarikat lulus (HQ)',
-  ketua: 'Ketua Operasi lulus (OD / OGM)',
-};
-const CAUSE_BM: Record<string, string> = {
-  WEAR: 'Haus biasa',
-  ACCIDENT: 'Kemalangan',
-  NEGLIGENCE: 'Kecuaian',
-  MISUSE: 'Salah guna',
-  VANDALISM: 'Vandalisme',
-  UNKNOWN: 'Tidak diketahui',
-};
-
-/**
- * P105: the steps after approval (release, on the way, receive) and FWM's close, each with the ticks the server asks
- * for. Upstream offered only the sign steps and a close that ticked the headcount and documents by itself.
- */
-function MoveSteps({
-  m,
-  role,
-  busy,
-  go,
-}: {
-  m: AnyRec & { newArrival?: boolean };
-  role: string;
-  busy: boolean;
-  go: (action: string, body: Record<string, unknown>, ok: string) => unknown;
-}) {
-  const [f, setF] = useState<Record<string, unknown>>({});
-  const [photos, setPhotos] = useState<string[]>([]);
-  const tick = (k: string, l: string) => (
-    <label className="row small" style={{ gap: 6, minHeight: 44 }}>
-      <input type="checkbox" checked={!!f[k]} onChange={(e) => setF({ ...f, [k]: e.target.checked })} /> {l}
-    </label>
-  );
-  const text = (k: string, l: string, type = 'text') => (
-    <input
-      className="input"
-      type={type}
-      aria-label={l}
-      placeholder={l}
-      value={String(f[k] ?? '')}
-      onChange={(e) => setF({ ...f, [k]: e.target.value })}
-    />
-  );
-  const list = (k: string) =>
-    String(f[k] ?? '')
-      .split(',')
-      .map((x) => x.trim())
-      .filter(Boolean);
-  const ops = role === 'om' || role === 'company';
-  if (m.status === 'approved' && !m.newArrival && ops)
-    return (
-      <div style={{ display: 'grid', gap: 6 }}>
-        <strong className="small">Lepaskan pekerja (PIC tapak asal)</strong>
-        {tick('attendanceChecked', 'Kehadiran disemak')}
-        {tick('roomChecked', 'Bilik disemak')}
-        {text('itemsReturned', 'Barang dipulangkan (pisah dengan koma)')}
-        {text('note', 'Nota (pilihan)')}
-        <Photos label="Gambar jika ada barang kurang" onChange={setPhotos} />
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={busy}
-          onClick={() =>
-            go(
-              'releaseMove',
-              {
-                id: m.id,
-                attendanceChecked: !!f.attendanceChecked,
-                roomChecked: !!f.roomChecked,
-                itemsReturned: list('itemsReturned'),
-                note: f.note,
-                photos,
-              },
-              'Pekerja dilepaskan.',
-            )
-          }
-        >
-          Lepaskan
-        </button>
-      </div>
-    );
-  if ((m.status === 'released' || (m.newArrival && m.status === 'approved')) && (ops || role === 'fwm'))
-    return (
-      <div style={{ display: 'grid', gap: 6 }}>
-        <strong className="small">Dalam perjalanan</strong>
-        {text('transport', 'Pengangkutan (cth. van syarikat)')}
-        {text('on', 'Tarikh pindah', 'date')}
-        {text('carries', 'Barang dibawa (pisah dengan koma)')}
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={busy}
-          onClick={() =>
-            go('transitMove', { id: m.id, transport: f.transport, on: f.on, carries: list('carries') }, 'Direkod dalam perjalanan.')
-          }
-        >
-          Rekod perjalanan
-        </button>
-      </div>
-    );
-  if (m.status === 'moved' && ops)
-    return (
-      <div style={{ display: 'grid', gap: 6 }}>
-        <strong className="small">Terima di tapak baru (PIC tapak baru)</strong>
-        {tick('arrived', 'Pekerja sudah sampai')}
-        <label className="small">
-          Pengenalan disemak dengan{' '}
-          <Select
-            className="select"
-            aria-label="Pengenalan"
-            value={String(f.identity ?? '')}
-            onChange={(e) => setF({ ...f, identity: e.target.value })}
-          >
-            <option value="">-</option>
-            <option value="face">Wajah</option>
-            <option value="card">Kad pekerja</option>
-          </Select>
-        </label>
-        {tick('briefing', 'Taklimat keselamatan dan peraturan asrama diberi')}
-        {text('room', 'Bilik (pilihan)')}
-        {text('note', 'Nota (pilihan)')}
-        <Photos label="Gambar jika ada barang kurang" onChange={setPhotos} />
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={busy}
-          onClick={() =>
-            go(
-              'receiveMove',
-              { id: m.id, arrived: !!f.arrived, identity: f.identity, briefing: !!f.briefing, room: f.room || null, note: f.note, photos },
-              'Pekerja diterima; penginapan direkod.',
-            )
-          }
-        >
-          Terima
-        </button>
-      </div>
-    );
-  if (m.status === 'received' && role === 'fwm')
-    return (
-      <div style={{ display: 'grid', gap: 6 }}>
-        <strong className="small">Tutup pindah (FWM, selepas dikemas kini dalam JA)</strong>
-        {text('jaRef', 'Rujukan JA')}
-        {tick('headcountOk', 'Senarai pekerja dan bilangan betul')}
-        {tick('documentsKept', 'Dokumen disimpan')}
-        <button
-          className="btn btn-primary btn-sm"
-          disabled={busy}
-          onClick={() =>
-            go('closeMove', { id: m.id, jaRef: f.jaRef, headcountOk: !!f.headcountOk, documentsKept: !!f.documentsKept }, 'Pindah ditutup.')
-          }
-        >
-          Tutup pindah
-        </button>
-      </div>
-    );
-  return null;
-}
-
 /**
  * Workflow recheck M5 (2 Dec 2026): moves Prima received that JA still shows at the old place after 24 hours, and
  * workers JA moved without a move approved in Prima. FWM explains each; nothing is changed here.
@@ -266,14 +84,7 @@ function JaMoveDifferences() {
 export function FwHostelPanel() {
   const v = useLoad(() => api.fwHostel(), []);
   const act = useAction();
-  // P121: a link may open one of these tabs (#hostels/needs).
-  const [asked, setTab] = useRouteTab<'hostels' | 'moves' | 'needs' | 'damage' | 'repairs'>('hostels', [
-    'hostels',
-    'moves',
-    'needs',
-    'damage',
-    'repairs',
-  ]);
+  const [tab, setTab] = useState<'hostels' | 'moves' | 'needs' | 'damage' | 'repairs'>('hostels');
   const [form, setForm] = useState<string | null>(null);
   const [f, setF] = useState<Record<string, unknown>>({});
   const [photos, setPhotos] = useState<string[]>([]);
@@ -307,8 +118,6 @@ export function FwHostelPanel() {
   })[];
   const maints = ((d as { maints?: unknown[] }).maints ?? []) as (AnyRec & { hostelName: string; what: string; critical: boolean })[];
   const role = d.role;
-  // Asset Management has only the needs and repairs tabs: open on needs rather than on a tab it cannot see.
-  const tab = role === 'asset' && asked !== 'needs' && asked !== 'repairs' ? 'needs' : asked;
   return (
     <section className="panel" style={{ marginBottom: 16 }}>
       <div className="panel-head">
@@ -492,13 +301,11 @@ export function FwHostelPanel() {
                     value={String(f.item ?? '')}
                     onChange={(e) => setF({ ...f, item: e.target.value })}
                   />
-                  <Select className="input" value={String(f.cause ?? 'UNKNOWN')} onChange={(e) => setF({ ...f, cause: e.target.value })}>
+                  <select className="input" value={String(f.cause ?? 'UNKNOWN')} onChange={(e) => setF({ ...f, cause: e.target.value })}>
                     {['WEAR', 'ACCIDENT', 'NEGLIGENCE', 'MISUSE', 'VANDALISM', 'UNKNOWN'].map((c) => (
-                      <option key={c} value={c}>
-                        {CAUSE_BM[c]}
-                      </option>
+                      <option key={c}>{c}</option>
                     ))}
-                  </Select>
+                  </select>
                   <input
                     className="input"
                     placeholder="Nota / note"
@@ -538,13 +345,11 @@ export function FwHostelPanel() {
                   />
                   <input
                     className="input"
-                    type="number"
-                    min={1}
                     placeholder="Kuantiti / qty"
                     value={String(f.qty ?? '')}
                     onChange={(e) => setF({ ...f, qty: e.target.value })}
                   />
-                  <Select
+                  <select
                     className="input"
                     value={String(f.reason ?? 'REPLACE_DAMAGED')}
                     onChange={(e) => setF({ ...f, reason: e.target.value })}
@@ -554,7 +359,7 @@ export function FwHostelPanel() {
                         {r.ms}
                       </option>
                     ))}
-                  </Select>
+                  </select>
                   <input
                     className="input"
                     placeholder="Justifikasi (perlu)"
@@ -563,8 +368,7 @@ export function FwHostelPanel() {
                   />
                   <input
                     className="input"
-                    type="date"
-                    aria-label="Tarikh perlu / needed by"
+                    placeholder="Tarikh perlu / needed by (YYYY-MM-DD)"
                     value={String(f.neededBy ?? '')}
                     onChange={(e) => setF({ ...f, neededBy: e.target.value })}
                   />
@@ -601,11 +405,11 @@ export function FwHostelPanel() {
                     <input type="checkbox" checked={!!f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })} /> Kritikal
                     (elektrik, air, bocor besar, bahaya)
                   </label>
-                  <Select className="input" value={String(f.costBy ?? 'company')} onChange={(e) => setF({ ...f, costBy: e.target.value })}>
+                  <select className="input" value={String(f.costBy ?? 'company')} onChange={(e) => setF({ ...f, costBy: e.target.value })}>
                     <option value="company">Syarikat / company</option>
                     <option value="landlord">Tuan rumah / landlord</option>
                     <option value="other">Lain-lain / other</option>
-                  </Select>
+                  </select>
                   <Photos label="Before photos (needed)" onChange={setPhotos} />
                   <Help className="muted small">
                     Company-paid repairs need 3 contractor quotes (2 only with the Asset Director's reason); add them on the request.
@@ -647,12 +451,14 @@ export function FwHostelPanel() {
                   <span className="mono small">{r.move.form}</span> {r.move.type} · {r.move.workers.map((w) => w.name).join(', ')} · mula{' '}
                   {r.move.startOn}
                 </span>
-                <Chip tone={r.move.status === 'closed' ? 'ok' : r.move.status === 'rejected' ? 'crit' : 'info'}>{st(r.move.status)}</Chip>
+                <Chip tone={r.move.status === 'closed' ? 'ok' : r.move.status === 'rejected' ? 'crit' : 'info'}>
+                  {statusWord(r.move.status)}
+                </Chip>
               </div>
               {r.move.warnings.length > 0 && <div className="small">{r.move.warnings.join(' · ')}</div>}
               {r.canSign.map((step) => (
                 <div key={step} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                  <span className="small">{STEP_BM[step] ?? step}:</span>
+                  <span className="small">{step}:</span>
                   <NoteAct
                     label="Lulus / Approve"
                     tone="primary"
@@ -676,8 +482,13 @@ export function FwHostelPanel() {
               {r.moveLate && (
                 <Chip tone="crit">{`Lewat: ${r.moveLate.days} hari bekerja selepas lulus (sasaran ${r.moveLate.target})`}</Chip>
               )}
-              {r.notClosedHours >= 24 && <Chip tone="crit">{`Belum ditutup ${r.notClosedHours} jam selepas diterima`}</Chip>}
-              <MoveSteps m={r.move} role={role} busy={act.busy} go={go} />
+              {r.notClosedHours >= 24 && role === 'fwm' && (
+                <NoteAct
+                  label="Tutup (rujukan JA) / Close"
+                  busy={act.busy}
+                  onGo={(jaRef) => go('closeMove', { id: r.move.id, jaRef, headcountOk: true, documentsKept: true }, 'Closed.')}
+                />
+              )}
             </div>
           ))}
         </div>
@@ -692,7 +503,7 @@ export function FwHostelPanel() {
                 <span>
                   <span className="mono small">{n.form}</span> {n.hostelName}: {n.items.map((i) => `${i.qty} x ${i.name}`).join(', ')}
                 </span>
-                <Chip tone="info">{st(n.status)}</Chip>
+                <Chip tone="info">{statusWord(n.status)}</Chip>
               </div>
               {role === 'fwm' && n.status === 'submitted' && (
                 <NoteAct
@@ -711,7 +522,7 @@ export function FwHostelPanel() {
                     onGo={(note) => go('decideNeed', { id: n.id, step: 'approve', note }, 'Approved.')}
                   />
                   <Named label="Sebab tolak / reason refused">
-                    <Select
+                    <select
                       aria-label="Sebab tolak / reason refused"
                       value={String(f[`rej-${n.id}`] ?? '')}
                       onChange={(e) => setF({ ...f, [`rej-${n.id}`]: e.target.value })}
@@ -723,7 +534,7 @@ export function FwHostelPanel() {
                       <option value="AGAINST_POLICY">Bercanggah dengan polisi</option>
                       <option value="NO_BUDGET">Tiada bajet</option>
                       <option value="OTHER">Lain-lain (tulis)</option>
-                    </Select>
+                    </select>
                   </Named>
                   <NoteAct
                     label="Tolak / Reject"
@@ -784,7 +595,7 @@ export function FwHostelPanel() {
             <div key={x.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <span>{x.lines.map((l) => `${l.qty} x ${l.item}`).join(', ')}</span>
-                <Chip tone={x.status === 'closed' ? 'ok' : 'warn'}>{st(x.status)}</Chip>
+                <Chip tone={x.status === 'closed' ? 'ok' : 'warn'}>{statusWord(x.status)}</Chip>
               </div>
               {x.penalty && (
                 <div className="small">
@@ -817,7 +628,7 @@ export function FwHostelPanel() {
                 </span>
                 <span className="row" style={{ gap: 4 }}>
                   {m.critical && <Chip tone="crit">Kritikal</Chip>}
-                  <Chip tone="info">{st(m.status)}</Chip>
+                  <Chip tone="info">{statusWord(m.status)}</Chip>
                 </span>
               </div>
               {role === 'fwm' && m.status === 'reported' && (

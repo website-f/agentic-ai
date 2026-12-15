@@ -161,8 +161,6 @@ import { seesStaffAccounts } from './access';
 import { seesStaffNumbersOf } from './access';
 import { accessClosed } from './access';
 import { AccessClosed } from './access';
-import { isOwnerAdmin } from './access';
-import { isForeign } from './access';
 import { sha256Hex } from './audit';
 import { verifyChain } from './audit';
 import { hrKeeps } from './hr';
@@ -181,33 +179,6 @@ import {
 } from './hr';
 import { staffClockUser } from './hr';
 import { staffPayRole } from './hr';
-import { staffPayStepper } from './hr';
-import {
-  checkFiling,
-  filingChecklist,
-  myClockDays,
-  myContributions,
-  myPaidSlips,
-  nextFiling,
-  payMonthName,
-  FILING_BODY_LABEL,
-  type MyPayslip,
-} from './my-hr';
-import {
-  CONTRIB_LOCKED,
-  CONTRIB_RULE,
-  CONTRIB_SUBMIT_FILES,
-  CONTRIB_SUBMIT_LABEL,
-  contribLive,
-  contribPersonOf,
-  contribRow,
-  contribTotals,
-  employerCodeProblem,
-  trimContribRecords,
-} from './contribution-files';
-import type { ContribFileRecord, ContribPerson, ContribSubmitTo } from './contribution-files';
-import { contribPreview, readContribSheet } from './contrib-read';
-import type { ColumnOverrides, ContribSheetRead } from './contrib-read';
 import { vcConsents } from './hr';
 import { FILING_LABEL } from './hr-joining';
 import { eaFigures } from './hr-joining';
@@ -242,31 +213,6 @@ import { JOB_PAGE_CHANNELS, cleanJobPage, postNowUrl, type JobPageChannel } from
 import type { AdvertDrafter } from './hr-job-adverts';
 import { faceScore } from './face';
 import { validFaceDescriptor } from './face';
-// P81 (office): staff check-in by place, real-data pay gaps, and InfoTech attendance reports.
-import { CheckinService } from './checkin-service';
-import { checkinState } from './checkin-service';
-// P93: clock and movement (idempotent clock-in, midnight, distance, out of station).
-import { clockCarriesOver } from './checkin-service';
-import { analyseMovement } from './movement';
-import { TRACKER_NOTE_KINDS, TRACKER_NOTES_MAX, type TrackerNote } from './movement';
-import { ClockSnapService } from './clock-snap-service';
-import type { MovementSummary } from './movement';
-import type { RawReading } from './movement';
-import { mayTestCheckin } from './owner-test-checkin';
-import { checkinCompanyOf } from './checkin';
-import { checkinTargets } from './checkin';
-import { isOutstation } from './checkin';
-import type { CheckinEvent } from './checkin';
-import type { CheckinTarget } from './checkin';
-import type { CheckinAddress } from './checkin-service';
-import type { CheckinFix } from './checkin-service';
-import type { CheckinInput } from './checkin-service';
-import type { CheckinPlaceInput } from './checkin-service';
-import type { CheckinRuleInput } from './checkin-service';
-import type { CheckinPolicy } from './checkin';
-import { staffPayGaps } from './real-data';
-import { AttendanceReportService } from './attendance-reports';
-import { OwnerTestCheckinService } from './owner-test-checkin';
 import {
   PAPER_EXPIRES,
   PAPER_KINDS,
@@ -430,7 +376,6 @@ import type { PayLawVersion } from './pay-formulas';
 import { SITE_HOURS_CAUSE_LABEL } from './site-hours';
 import { attendanceHours } from './site-hours';
 import { attendanceMonth } from './site-hours';
-import { postShiftTimes } from './site-hours';
 import { siteAllowedHours } from './site-hours';
 import { postHoursProblem } from './site-hours';
 import { siteHoursApproverTier } from './site-hours';
@@ -464,17 +409,6 @@ import { simpleMinutesReader } from './meetings';
 import type { MinutesReader } from './meetings';
 import { WebsiteService } from './websites';
 import { ItemService } from './item-service';
-import {
-  importItemList,
-  importItemStock,
-  importItemType,
-  importItemUnit,
-  type ItemImportKind,
-  type ItemListRow,
-  type ItemStockRow,
-  type ItemTypeRow,
-  type ItemUnitRow,
-} from './item-import';
 import { SOCSO_RESTRICTION_LABEL } from './socso';
 import { SOCSO_STATUS_LABEL } from './socso';
 import { SOCSO_TYPE_LABEL } from './socso';
@@ -486,7 +420,6 @@ import { socsoForm34Clock } from './socso';
 import { socsoLaterDeadlines } from './socso';
 import { assistLine } from './perkeso-assist';
 import { KWSP_HEADING, kwspRow } from './kwsp-ecaruman';
-import { cp39Detail, cp39File, cp39Filename, type Cp39Line } from './lhdn-cp39';
 import { bytesToBase64, hlbPayrollXlsx, hlbRow } from './hlb-payroll';
 import { MAYBANK_TO_CHECK, maybankCsvParts, maybankRow } from './maybank-m2u-biz';
 import {
@@ -718,18 +651,7 @@ import {
   selfAuditDue,
   selfAuditItems,
 } from './client-codes';
-import {
-  ETHICS_STATEMENTS,
-  WORKER_FOLDERS,
-  ethicsCompanies,
-  needsEthicsDeclaration,
-  pctKpi,
-  pickTraceSample,
-  traceRow,
-  workerFile,
-  zeroKpi,
-  type RbaKpi,
-} from './rba';
+import { ETHICS_STATEMENTS, WORKER_FOLDERS, pctKpi, pickTraceSample, traceRow, workerFile, zeroKpi, type RbaKpi } from './rba';
 import type { EthicsDeclaration, RbaCommittee, RbaCommitteeRoster, RbaGrade, RbaTraceReview } from './types';
 import type { ClientCode, ClientCodeCheck, ClientInspection, InspectionLine, InspectionRoom, SelfAudit, SelfAuditScope } from './types';
 import { DEFAULT_STATUTORY } from './statutory';
@@ -742,16 +664,6 @@ import { FwMedicalService } from './fw-medical';
 import { GUARD_PAY_ROLES } from './guard-pay';
 import { attendanceDate } from './guard-pay';
 import { buildGuardPayLine } from './guard-pay';
-import {
-  cleanGuardPayImportRow,
-  guardPayImportDiffs,
-  guardPayImportItems,
-  matchGuardPayRow,
-  mergeGuardPayExtras,
-  GUARD_PAY_IMPORT_RULE,
-  type GuardPayExtra,
-  type GuardPayImportPerson,
-} from './guard-pay-import';
 import { hybridSettingsFrom } from './guard-pay';
 import { applyWhatIf, cleanWhatIf, whatIfSide } from './roster-what-if';
 import {
@@ -797,7 +709,6 @@ import type { GuardPayRun } from './guard-pay';
 import type { GuardPayPreparerEntry } from './types';
 import { emptyStandIn, isCashCeo, isFinanceDirector, standInView, type CashStandIn } from './cash-stand-in';
 import { itPurchaseRequest, lastPaidFor, nextPurRef, purOrderLate, purOrderPdfLines, supplierRecord } from './purchase';
-import { purApprovalTiers, purFlow, purPosts, purSplitWith, purStoreChoices, type PurFlowContext } from './procurement-flow';
 import { simplePdf } from './simple-pdf';
 import { itTenderClock } from './it-tender';
 import { itTenderTimeline } from './it-tender';
@@ -1177,8 +1088,7 @@ import type { FinCheckSection } from './types';
 import type { FinPackKind } from './types';
 import type { FinPackItem } from './types';
 import { RECEIPT_KINDS } from './receipts';
-import { cleanPhoneRead, phoneMarksOf } from './receipts';
-import { currentPictureDecoder, receiptChecks, receiptMarkOf, type PhoneMarks, type ReceiptCheck, type ReceiptMark } from './receipt-marks';
+import { cleanPhoneRead } from './receipts';
 import { offReceiptReader } from './receipts';
 import { receiptClaimBy } from './receipts';
 import type { ReceiptKind } from './receipts';
@@ -1284,7 +1194,7 @@ import { OrgLinkService } from './org-links';
 import { orgLinksOn } from './org-links';
 import { arishaGuideView } from './guide-cards';
 import { guideCardsFor } from './guide-cards';
-import { OrgImportService, type FwWorkerInput } from './org-import';
+import { OrgImportService } from './org-import';
 import { OFFICE_DESKS } from './company-office';
 import { OFFICE_TEAM } from './company-office';
 import { deskId } from './company-office';
@@ -1413,7 +1323,6 @@ import type { TimeSlipApprover } from './types';
 import type { TimeSlipSetting } from './types';
 import { StaffDirectoryService } from './staff-directory';
 import { CleaningService } from './cleaning-service';
-import type { SiteKitCategory, SiteKitOwner } from './site-kit';
 import { SecurityPlanService } from './security-plan';
 import { staffHistoryRole } from './access';
 import { canMarkDoNotRehire } from './access';
@@ -1505,7 +1414,6 @@ import { FW_PAPERS } from './fw';
 import { JA_TO_FW_PAPER } from './fw';
 import { fwAcksOwed } from './fw';
 import { fwPaperNumber } from './fw';
-import { fwPaperFromWords } from './fw';
 import type { FwAck } from './fw';
 import { AM_BQ_TEMPLATES } from './am-bq';
 import { AM_JOB_KINDS } from './am-bq';
@@ -1846,21 +1754,6 @@ export const LEAVE_LABEL: Record<LeaveKind, string> = {
 const PUR_CATEGORIES: PurCategory[] = ['UNIFORM', 'GUARD_EQUIPMENT', 'DEVICE', 'PATROL_DEVICE', 'CLEANING', 'SERVICES', 'IT', 'OTHER'];
 
 const LEAVE_LADDER: ('OM' | 'ROM' | 'HEAD' | 'COO' | 'CEO')[] = ['OM', 'ROM', 'HEAD', 'COO', 'CEO'];
-/** Shift times by a post's pattern (as the mock data uses): A 2 x 12h, B 3 x 8h, C day only, D night only, E office hours. */
-const SHIFT_PATTERN_TIMES: Record<Exclude<Post['shiftStructure'], 'X'>, [string, string][]> = {
-  A: [
-    ['07:00', '19:00'],
-    ['19:00', '07:00'],
-  ],
-  B: [
-    ['07:00', '15:00'],
-    ['15:00', '23:00'],
-    ['23:00', '07:00'],
-  ],
-  C: [['07:00', '19:00']],
-  D: [['19:00', '07:00']],
-  E: [['08:00', '17:00']],
-};
 /** Other staff: the HR Admin, then the HR Director (Chief of Staff or Deputy, Fauzan 27 Oct 2026), then the Director Office. */
 const OFFICE_LEAVE_LADDER: ('HR' | 'HR_DIRECTOR' | 'DIRECTOR')[] = ['HR', 'HR_DIRECTOR', 'DIRECTOR'];
 /** B1: how the Vice Chairman gave his answer, in words for records and audit lines. */
@@ -2580,8 +2473,6 @@ export const UNIFORM_REQUEST_RULE = {
   source: 'Fauzan, 6 and 11 Nov 2026',
 } as const;
 
-/** P122 (speed): outside the class, so the class has no load-time work and a browser build can leave it out. */
-const ROSTER_STATUSES: ReadonlySet<string> = new Set(Object.keys(ROSTER_STATUS_LABEL));
 /** What an Asset Management purchase is for (D4). OFFICE is refused with a pointer to Beli baru. */
 export const AM_BUY_FOR = ['RESORT', 'HOMESTAY', 'RENTAL_HOME', 'HOSTEL', 'TRAINING', 'ORCHARD', 'SPARE', 'OFFICE'] as const;
 
@@ -2868,10 +2759,7 @@ export class PrimaService {
     const hasDetail = people.length > 0;
     const row: CompanyRow = {
       company: c,
-      // The grant the company signed (act or monitor). The owner's own maker rights (P78) do not change this label.
-      canAct: isOwnerAdmin(user)
-        ? activeGrants(user, await this.grants(), today).some((g) => g.companyId === c.id && g.scope === 'act')
-        : can(user, await this.grants(), today, 'roster.publish', c.id),
+      canAct: can(user, await this.grants(), today, 'roster.publish', c.id),
       licenceStatus: worst(licences.map((l) => l.status)),
       licences,
       guards: hasDetail ? people.filter((p) => p.status === 'active').length : 'UNKNOWN',
@@ -3081,8 +2969,7 @@ export class PrimaService {
     const branches = await this.store.list('branches', { companyId });
     const posts = await this.store.list('posts', { companyId });
     const todayShifts = await this.shiftViews(await this.store.list('shifts', { companyId, date: this.today() }));
-    // P90: only the open cases are read, not the company's whole case history.
-    const openCases = (await this.store.list('cases', { companyId, status: ['open', 'acknowledged', 'escalated'] })).filter(
+    const openCases = (await this.store.list('cases', { companyId })).filter(
       (c) => c.status === 'open' || c.status === 'acknowledged' || c.status === 'escalated',
     );
     return sites.map((s) => {
@@ -3693,25 +3580,21 @@ export class PrimaService {
   /** Leave entitlement this calendar year under the Employment Act (rule EA-LEAVE), prorated in the first year. */
   private leaveEntitlement(p: Person, today: IsoDate) {
     const r = RULES.leaveEntitlement.value;
-    // P83: a joining date not recorded yet (staff loaded from the staff list) gives no length of service: the lowest
-    // entitlement of the Act is shown, not prorated, with a note, until HR records the date. Never a crash.
-    const hired = isRealDate(p.hiredOn);
-    const months = hired ? Math.max(0, Math.floor(daysBetween(p.hiredOn, today) / 30.44)) : 12;
-    const years = hired ? months / 12 : 0;
-    const lawDays = (r.annual.find((x) => years < x.underYears) ?? r.annual[r.annual.length - 1]).days;
+    const months = Math.floor(daysBetween(p.hiredOn, today) / 30.44);
+    const years = months / 12;
+    const lawDays = r.annual.find((x) => years < x.underYears)!.days;
     // Nepali guards: at most 12 days, as in their contract (rule FWM-AL-CAP, Fauzan 26 Oct 2026).
-    const annualFull = isForeign(p) ? Math.min(lawDays, RULES.foreignAnnualLeaveCap.value) : lawDays;
-    const sick = hired ? medicalSickDays(p.hiredOn, today) : medicalSickDays(today, today);
+    const annualFull = p.nationality !== 'MY' ? Math.min(lawDays, RULES.foreignAnnualLeaveCap.value) : lawDays;
+    const sick = medicalSickDays(p.hiredOn, today);
     // Under 12 months of service: annual leave in proportion to completed months (s.60E(1A)), rounded to the day.
-    const annualLaw = hired && months < 12 ? Math.round((annualFull * months) / 12) : annualFull;
+    const annualLaw = months < 12 ? Math.round((annualFull * months) / 12) : annualFull;
     // HR may give office staff more than the Act, never less (Fauzan, 2 Nov 2026).
     const annualO = withOverride(p, 'ANNUAL', annualLaw);
     const sickO = withOverride(p, 'SICK', sick);
     const annual = annualO.days;
     // Shahirah and Fauzan, 26 Oct 2026: Nepali workers take 8 to 12 days, never more (their contract).
-    const note = !hired
-      ? 'Joining date not recorded yet: the lowest entitlement of the Employment Act is shown until HR records it.'
-      : isForeign(p)
+    const note =
+      p.nationality !== 'MY'
         ? `Nepali worker: 8 days in the first 2 years, then 12 days at most, as in the contract (${RULES.foreignAnnualLeaveCap.id}).${lawDays > annualFull ? ' The Act gives 16 days from year 5; the cap is waiting for legal confirmation.' : ''}`
         : null;
     const fam = familyLeaveEntitlement(p, today);
@@ -5373,17 +5256,10 @@ export class PrimaService {
     const site = await this.siteFor(user, siteId);
     const to = addDays(from, days - 1);
     const posts = await this.store.list('posts', { siteId });
-    // P90 (Roster loading slowly): only this window's shifts (the site and date index), not every shift the site ever
-    // had, and only the rostered guards and their papers, not the whole company's people and credentials.
-    const shifts = (await this.store.list('shifts', { siteId: [siteId] }, { field: 'date', from, before: addDays(to, 1) })).filter(
-      (s) => s.date >= from && s.date <= to,
-    );
+    const shifts = (await this.store.list('shifts', { siteId })).filter((s) => s.date >= from && s.date <= to);
     const views = await this.shiftViews(shifts);
-    const personIds = [...new Set(shifts.flatMap((s) => (s.personId ? [s.personId] : [])))];
-    const people = personIds.length
-      ? (await this.store.list('people', { id: personIds })).filter((p) => p.companyId === site.companyId)
-      : [];
-    const creds = personIds.length ? await this.store.list('credentials', { companyId: site.companyId, personId: personIds }) : [];
+    const people = await this.store.list('people', { companyId: site.companyId });
+    const creds = await this.store.list('credentials', { companyId: site.companyId });
     const personById = new Map(people.map((p) => [p.id, p]));
     const withChecks = views.map((v) => {
       const p = v.personId ? personById.get(v.personId) : undefined;
@@ -5566,93 +5442,6 @@ export class PrimaService {
     });
   }
 
-  /**
-   * P78: add shifts to a site's roster (a new site, a new post, or extra guards). Each day from `from` for `days` days
-   * gets the post's slots: its shift pattern (A to E, as the post records it) with its guards per shift, or one slot
-   * from `start` to `end` (an end at or before the start runs past midnight) for `guards` guards. Shifts already there
-   * count, so adding the same week twice adds nothing. The shifts start unfilled and in draft; guards are assigned and
-   * the week published as usual. Whoever edits the roster may add them.
-   */
-  async addShifts(
-    user: User,
-    siteId: Id,
-    input: {
-      postId: Id;
-      from: IsoDate;
-      days: number;
-      start?: string | null;
-      end?: string | null;
-      guards?: number | null;
-      skipSundays?: boolean;
-    },
-  ) {
-    const site = await this.siteFor(user, siteId);
-    await this.assertRoster(user, 'roster.edit', site.companyId, siteId);
-    const post = await this.store.get('posts', String(input?.postId ?? ''));
-    if (!post || post.siteId !== siteId)
-      throw new BadRequest('Choose a post at this site. Add the post under Sites first if it is not there.');
-    if (!isRealDate(String(input.from ?? ''))) throw new BadRequest('Give the first day.');
-    const days = Math.floor(Number(input.days));
-    if (!(days >= 1 && days <= 31)) throw new BadRequest('Add between 1 and 31 days at a time.');
-    const pattern = !input.start && !input.end;
-    const hhmmOk = (t: unknown) => typeof t === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
-    if (!pattern && (!hhmmOk(input.start) || !hhmmOk(input.end)))
-      throw new BadRequest('Give the start and end times as HH:MM, for example 07:00 and 19:00.');
-    if (!pattern && input.start === input.end) throw new BadRequest('The shift must end at a different time from when it starts.');
-    const slots: [string, string][] = pattern
-      ? post.shiftStructure === 'X'
-        ? postShiftTimes(post)
-        : SHIFT_PATTERN_TIMES[post.shiftStructure]
-      : [[input.start!, input.end!]];
-    const guards = input.guards == null ? post.guardsPerShift : Math.floor(Number(input.guards));
-    if (!(guards >= 1 && guards <= 20)) throw new BadRequest('Give between 1 and 20 guards for each shift.');
-    const skipSundays = input.skipSundays ?? (pattern && post.shiftStructure === 'E');
-    if (input.from < this.today()) throw new BadRequest('Shifts can be added from today onwards only.');
-    const to = addDays(input.from, days - 1);
-    const existing = (await this.store.list('shifts', { siteId })).filter(
-      (s) => s.postId === post.id && s.date >= input.from && s.date <= to,
-    );
-    const nowMs = toMs(this.now());
-    const made: Shift[] = [];
-    for (let i = 0; i < days; i++) {
-      const date = addDays(input.from, i);
-      if (skipSundays && new Date(`${date}T00:00:00Z`).getUTCDay() === 0) continue;
-      for (const [from, till] of slots) {
-        const start = myt(date, from);
-        if (toMs(start) < nowMs) continue;
-        const end = myt(till <= from ? addDays(date, 1) : date, till);
-        const there = existing.filter((s) => s.date === date && s.start === start).length;
-        for (let k = there; k < guards; k++)
-          made.push({
-            id: `sh-${site.companyId}-${toMs(start).toString(36)}-${globalThis.crypto.randomUUID().slice(0, 8)}`,
-            companyId: site.companyId,
-            siteId,
-            postId: post.id,
-            personId: null,
-            date,
-            start,
-            end,
-            status: 'draft',
-          });
-      }
-    }
-    if (!made.length) throw new BadRequest('Those shifts are already on the roster. Nothing was added.');
-    const times = slots.map(([a, b]) => `${a} to ${b}`).join(', ');
-    return this.store.transaction(async (tx) => {
-      for (const s of made) await tx.insert('shifts', s);
-      await tx.audit({
-        at: this.now(),
-        actor: user.name,
-        companyId: site.companyId,
-        action: 'roster.add',
-        entity: 'site',
-        entityId: siteId,
-        summary: `Added ${made.length} unfilled shift${made.length === 1 ? '' : 's'} at ${site.code} ${post.name} (${times}), ${input.from} to ${to}`,
-      });
-      return { added: made.length, from: input.from, to };
-    });
-  }
-
   /** Refuse a roster that puts more hours at a site in a month than the contract and the client's extra orders allow. */
   private async assertRosterWithinOrders(site: Site, drafts: Shift[]) {
     const months = [...new Set(drafts.map((d) => d.date.slice(0, 7)))];
@@ -5681,10 +5470,7 @@ export class PrimaService {
   // ---------- Attendance ----------
 
   async attendance(user: User, companyId: Id, date: IsoDate) {
-    // Fitri, 17 Nov 2026: HR gets the Attendance day sheet ("yes HR should get it as well"). HR department officers (the
-    // HR Administrator's line) may open it, for the companies their grants show (this.company below), read-only: locking,
-    // follow-up, discipline and replacements still follow can() below, which gives HR none of them.
-    this.inLineOf(user, ['operations', 'hr']);
+    this.inLineOf(user, ['operations']);
     this.notArmsOnly(user);
     await this.company(user, companyId);
     const shifts = await this.store.list('shifts', { companyId, date });
@@ -5867,9 +5653,7 @@ export class PrimaService {
 
   /** The absence and discipline list for one company: open alerts, then what was done (Shahirah, 25 Oct 2026). */
   async attendanceAlerts(user: User, companyId: Id, days = 14) {
-    // Fitri, 17 Nov 2026: HR gets the Attendance day sheet, with its alerts and absence list (the s.15 list is HR's to
-    // check), read-only as above.
-    this.inLineOf(user, ['operations', 'hr']);
+    this.inLineOf(user, ['operations']);
     this.notArmsOnly(user);
     await this.company(user, companyId);
     const today = this.today();
@@ -7949,20 +7733,6 @@ export class PrimaService {
    * 3 Nov 2026). While it is built, repeated reads are served once; any write clears them (see read-memo.ts).
    */
   async home(user: User, companyId?: Id): Promise<Home> {
-    // P148d: one build for this person's requests that arrive together (the API's homeShare: the home screen and the
-    // alert bell both build the home when Prima opens). Only while a build is running: no answer is kept after it.
-    if (this.memoDepth === 0 && this.homeShare)
-      return this.homeShare(`${user.id}|${companyId ?? ''}|${this.today()}`, () => this.homeOnce(user, companyId));
-    return this.homeOnce(user, companyId);
-  }
-
-  /**
-   * P148d: set by the API to share one home build between requests of the same person running at the same moment
-   * (null: each request builds its own, as in tests and the in-memory store).
-   */
-  homeShare: ((key: string, build: () => Promise<Home>) => Promise<Home>) | null = null;
-
-  private async homeOnce(user: User, companyId?: Id): Promise<Home> {
     if (this.memoDepth++ === 0) {
       this.storeBeforeMemo = this.store;
       this.store = readMemo(this.store);
@@ -8577,7 +8347,7 @@ export class PrimaService {
       todoTitle: 'Do today',
       todo,
       watchTitle: 'Monitor',
-      watch: [...p1Watch, ...lowMargin, ...jaWatch, ...pdpaLate, ...jointReports, ...hostelOverdue, ...watch, ...tenderWatch, ...fwWatch],
+      watch: [...lowMargin, ...jaWatch, ...pdpaLate, ...jointReports, ...hostelOverdue, ...watch, ...tenderWatch, ...fwWatch],
     };
   }
 
@@ -12499,8 +12269,6 @@ export class PrimaService {
       can: {
         prepare: can(user, g, today, 'commercial.prepare', companyId),
         approve: can(user, g, today, 'commercial.approve', companyId),
-        // P78: who enters a new tender (addTender): the admin team, the owner, or the Director Office Administrator.
-        addTender: can(user, g, today, 'commercial.prepare', companyId) || isDoa(user),
       },
     };
   }
@@ -13313,44 +13081,6 @@ export class PrimaService {
         entity: 'meeting',
         entityId: m.id,
         summary: `${actions[index].text}: ${done ? 'done' : 'reopened'}${what ? ` (${what})` : ''}`,
-      });
-      return updated;
-    });
-  }
-
-  /**
-   * P78: whoever runs the meeting adds an action item the minutes reader missed, with its owner and due date. The
-   * summary's check stays with the Director Office; an added item is in the audit trail under the person who added it.
-   */
-  async addMeetingAction(user: User, meetingId: Id, input: { text: string; owner: string; due?: IsoDate | null }) {
-    const m = await this.store.get('meetings', meetingId);
-    if (!m) throw new NotFound('Meeting');
-    if (!this.canRunMeeting(user, m, visibleCompanyIds(user, await this.grants(), this.today())))
-      throw new AccessDenied('view', m.companyId ?? '(meeting)');
-    if (!m.summary) throw new BadRequest('Add the minutes first; action items come with them.');
-    const text = String(input?.text ?? '')
-      .trim()
-      .slice(0, 300);
-    if (text.length < 3) throw new BadRequest('Say what has to be done.');
-    const owner = String(input?.owner ?? '')
-      .trim()
-      .slice(0, 80);
-    if (!owner) throw new BadRequest('Name who does it.');
-    const due = input?.due ? String(input.due) : null;
-    if (due !== null && !isRealDate(due)) throw new BadRequest('The due date is not a real date.');
-    if (m.summary.actions.length >= 40) throw new BadRequest('This meeting already has 40 action items.');
-    const at = this.now();
-    const actions = [...m.summary.actions, { text, owner, due, done: false }];
-    return this.store.transaction(async (tx) => {
-      const updated = await tx.update('meetings', m.id, { summary: { ...m.summary!, actions } });
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId: m.companyId,
-        action: 'meeting.action.add',
-        entity: 'meeting',
-        entityId: m.id,
-        summary: `Action added to ${m.title}: ${text} (${owner}${due ? `, by ${due}` : ''})`,
       });
       return updated;
     });
@@ -15821,94 +15551,6 @@ export class PrimaService {
     };
   }
 
-  /**
-   * P78: a tender is entered on the company's own screen, so the pipeline never starts empty. The company's admin team
-   * (and the owner, as master administrator) or the Director Office Administrator enters it; it starts open, and the
-   * protocol, papers, checks and the manager's signature follow as before.
-   */
-  async addTender(
-    user: User,
-    companyId: Id,
-    input: {
-      ref: string;
-      title: string;
-      buyer: string;
-      channel: Tender['channel'];
-      source?: string;
-      owner?: string;
-      closesOn: IsoDate;
-      guards: number;
-      sites?: number;
-      estMonthly?: number | null;
-      armed?: boolean;
-    },
-  ) {
-    this.notArmsOnly(user);
-    const company = await this.company(user, companyId);
-    const g = await this.grants();
-    const today = this.today();
-    if (!can(user, g, today, 'commercial.prepare', companyId) && !(isDoa(user) && can(user, g, today, 'commercial.view', companyId)))
-      throw new AccessDenied('commercial.prepare', companyId);
-    const ref = String(input?.ref ?? '')
-      .trim()
-      .slice(0, 60);
-    const title = String(input?.title ?? '')
-      .trim()
-      .slice(0, 160);
-    const buyer = String(input?.buyer ?? '')
-      .trim()
-      .slice(0, 120);
-    if (!ref) throw new BadRequest('Give the tender reference number.');
-    if (title.length < 3) throw new BadRequest('Give the tender title.');
-    if (!buyer) throw new BadRequest('Name the buyer.');
-    if (input.channel !== 'GOVERNMENT' && input.channel !== 'PRIVATE') throw new BadRequest('Choose government or private.');
-    if (!isRealDate(String(input.closesOn ?? '')) || input.closesOn < today) throw new BadRequest('Give the closing date, today or later.');
-    const guards = Number(input.guards);
-    if (!Number.isInteger(guards) || guards < 1 || guards > 1000) throw new BadRequest('Guards must be a whole number from 1 to 1,000.');
-    const sites = input.sites == null || (input.sites as unknown) === '' ? 1 : Number(input.sites);
-    if (!Number.isInteger(sites) || sites < 1 || sites > 500) throw new BadRequest('Sites must be a whole number from 1 to 500.');
-    const est = input.estMonthly == null || (input.estMonthly as unknown) === '' ? null : Number(input.estMonthly);
-    if (est !== null && !(est > 0 && est <= 10_000_000)) throw new BadRequest('Give the estimated monthly value in RM, or leave it empty.');
-    const existing = await this.store.list('tenders', { companyId });
-    if (existing.some((t) => t.ref.toLowerCase() === ref.toLowerCase())) throw new BadRequest(`${company.name} already has tender ${ref}.`);
-    const at = this.now();
-    const t: Tender = {
-      id: `tn-${company.code.toLowerCase()}-${toMs(at).toString(36)}-${existing.length + 1}`,
-      companyId,
-      ref,
-      title,
-      buyer,
-      channel: input.channel,
-      source:
-        String(input.source ?? '')
-          .trim()
-          .slice(0, 80) || 'Entered on Prima',
-      owner:
-        String(input.owner ?? '')
-          .trim()
-          .slice(0, 80) || user.name,
-      closesOn: input.closesOn,
-      guards,
-      sites,
-      status: 'open',
-      estMonthly: est === null ? null : Math.round(est * 100) / 100,
-      ...(input.armed ? { armed: true } : {}),
-    };
-    return this.store.transaction(async (tx) => {
-      await tx.insert('tenders', t);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId,
-        action: 'tender.add',
-        entity: 'tender',
-        entityId: t.id,
-        summary: `${t.ref} entered: ${t.title} for ${t.buyer} (${t.channel === 'GOVERNMENT' ? 'government' : 'private'}), closes ${t.closesOn}, ${t.guards} guards`,
-      });
-      return t;
-    });
-  }
-
   async createQuotation(
     user: User,
     companyId: Id,
@@ -16305,13 +15947,6 @@ export class PrimaService {
     return {
       rows: out.map((r) => ({ ...r, companyName: companies.find((c) => c.id === r.claim.companyId)?.name ?? '' })),
       canSeeAny: ids.length > 0,
-      // Who may start a claim from this page (P78); the server checks the person again (socsoAccess.start).
-      canStart:
-        ids.length > 0 &&
-        user.department !== 'fwm' &&
-        user.leadership !== 'chairman' &&
-        user.leadership !== 'vice_chairman' &&
-        user.leadership !== 'finance_director',
     };
   }
 
@@ -16831,11 +16466,6 @@ export class PrimaService {
     return null;
   }
 
-  /** FWM's maker steps (record a renewal, send a task, record a welfare check): FWM staff, and the owner (P78). */
-  private fwmMaker(user: User): boolean {
-    return this.fwmRoleOf(user) === 'staff' || isOwnerAdmin(user);
-  }
-
   /** FWM check gaps (23 Nov 2026): the same roles for the exit, absconding, quota and caseload service. */
   fwRoleFor(user: User) {
     return this.fwmRoleOf(user);
@@ -16882,7 +16512,7 @@ export class PrimaService {
       seeBoard ? this.store.list('jaRecords', { companyId: ids, dataset: 'worker' }) : Promise.resolve([] as JaRecord[]),
       seeBoard ? this.store.list('jaSyncs', { dataset: 'worker' }) : Promise.resolve([] as JaSync[]),
     ]);
-    const foreign = people.filter((p) => isForeign(p) && p.status !== 'left');
+    const foreign = people.filter((p) => p.nationality !== 'MY' && p.status !== 'left');
     const companyName = (id: Id) => companies.find((c) => c.id === id)?.name ?? id;
     const who = (p: Person) => ({
       id: p.id as Id | null,
@@ -16902,7 +16532,7 @@ export class PrimaService {
     const byPerson = new Map<Id, Credential[]>();
     for (const c of creds) byPerson.set(c.personId, [...(byPerson.get(c.personId) ?? []), c]);
     const items: FwBoardItem[] = [];
-    const workers: Omit<FwWorkerRow, 'phone'>[] = [];
+    const workers: FwWorkerRow[] = [];
     if (seeBoard) {
       for (const p of foreign) {
         const ja = jaByKey.get(jaKey(p.companyId, p.staffNo)) ?? null;
@@ -16970,8 +16600,6 @@ export class PrimaService {
     for (const it of items) Object.assign(it, { owner: owners.get(it.person.companyId) ?? null });
     const year10 = seeBoard
       ? foreign
-          // P83: a joining date not recorded yet has no service plan (never an invalid date).
-          .filter((p) => isRealDate(p.hiredOn))
           .map((p) => ({ person: who(p), plan: fwServicePlan(p.hiredOn, today) }))
           .filter((x) => x.plan.daysToLeave <= 365)
           .sort((a, b) => a.plan.daysToLeave - b.plan.daysToLeave)
@@ -17014,38 +16642,6 @@ export class PrimaService {
         }
       : null;
     const users = await this.store.list('users', {});
-    // P93: the worker list (and the branches to add one to) go to the people who may add a worker: FWM staff and the
-    // owner. Paper numbers stay with the FWM team; each row says whether the worker's own guard phone is set up.
-    const maker = this.fwmMaker(user);
-    const phones = maker && workers.length ? await this.store.list('guardPhones', { companyId: ids }) : [];
-    const nowMs = toMs(this.now());
-    const personById = new Map(foreign.map((p) => [p.id, p]));
-    const phoneOf = (p: Person): FwWorkerRow['phone'] => {
-      const login = users.some(
-        (u) =>
-          u.personId === p.id &&
-          (u.role === 'guard' || u.role === 'supervisor') &&
-          !u.integration &&
-          !(u.accessClosedFrom && u.accessClosedFrom <= today),
-      );
-      const mine = phones.filter((x) => x.personId === p.id);
-      const active = mine.find((x) => x.status === 'active') ?? null;
-      const issued = mine.some((x) => x.status === 'issued' && !!x.codeExpiresAt && toMs(x.codeExpiresAt) > nowMs);
-      return {
-        login,
-        pin: !!p.pinHash,
-        state: active ? 'active' : issued ? 'issued' : 'none',
-        enrolledAt: active?.enrolledAt ?? null,
-        canEnrol: this.mayManageGuardPhone(user, p),
-      };
-    };
-    const workerRows: FwWorkerRow[] = maker
-      ? workers.map((w) => ({
-          ...w,
-          papers: role === 'staff' ? w.papers : w.papers.map((x) => ({ ...x, number: null })),
-          phone: phoneOf(personById.get(w.id)!),
-        }))
-      : [];
     const visibleTasks = tasks.filter((t) => role !== 'om' || t.omUserId === user.id || t.omUserId === null);
     const taskRows = visibleTasks
       .map((t) => {
@@ -17097,7 +16693,7 @@ export class PrimaService {
     return {
       role,
       level,
-      canWork: this.fwmMaker(user),
+      canWork: role === 'staff',
       longMc,
       /** The COO must give a reason to accept or return a task in place of FWM. */
       reasonRequired: actsAsCoo(user) || user.opsTier === 'ceo',
@@ -17130,12 +16726,10 @@ export class PrimaService {
       },
       year10,
       tasks: taskRows,
-      workers: workerRows,
-      /** P93: recording a paper from its copy (or taking the JA date) stays with the FWM team. */
-      canRecordPaper: role === 'staff',
+      workers: role === 'staff' ? workers : [],
       alignment,
-      /** Branches FWM (or the owner) may put a worker in when adding one. */
-      branches: maker ? branches.filter((b) => b.status !== 'closed').map((b) => ({ id: b.id, companyId: b.companyId, name: b.name })) : [],
+      /** Branches FWM may put a worker in when adding them from the JA app. */
+      branches: role === 'staff' ? branches.map((b) => ({ id: b.id, companyId: b.companyId, name: b.name })) : [],
       rules: {
         ladder: RULES.fwmLadder,
         cap: RULES.fwmYearCap,
@@ -17163,7 +16757,7 @@ export class PrimaService {
     input: { submittedOn: IsoDate; channel: string; note?: string; levy?: { amount: number; paidOn: IsoDate; ref: string } | null },
     proof: ProofInput[],
   ) {
-    if (!this.fwmMaker(user)) throw new AccessDenied('hr.pay', '(foreign worker renewals)');
+    if (this.fwmRoleOf(user) !== 'staff') throw new AccessDenied('hr.pay', '(foreign worker renewals)');
     const person = await this.fwmWorker(user, personId);
     if (!FW_PAPER_LABEL[paper]) throw new BadRequest('Choose the paper.');
     const cred = latestCredentials(await this.store.list('credentials', { personId })).get(paper);
@@ -17231,7 +16825,7 @@ export class PrimaService {
 
   /** FWM sends the OM of the guard's area a dated task: bring the guard to FOMEMA, JIM, TNG training. */
   async createFwmTask(user: User, personId: Id, input: { kind: FwmTaskKind; what: string; place: string; dueOn: IsoDate }) {
-    if (!this.fwmMaker(user)) throw new AccessDenied('roster.edit', '(FWM tasks)');
+    if (this.fwmRoleOf(user) !== 'staff') throw new AccessDenied('roster.edit', '(FWM tasks)');
     const person = await this.fwmWorker(user, personId);
     if (!FWM_TASK_LABEL[input.kind]) throw new BadRequest('Choose the kind of task.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dueOn ?? '') || input.dueOn < this.today())
@@ -17526,26 +17120,12 @@ export class PrimaService {
   }
 
   private async openStaffClock(user: User): Promise<StaffClock | null> {
-    // P93: the newest open one, should an older one ever have been left open beside it.
-    return (
-      (await this.store.list('staffClocks', { userId: user.id }))
-        .filter((c) => !c.out)
-        .sort((a, b) => b.in.receivedAt.localeCompare(a.in.receivedAt))[0] ?? null
-    );
-  }
-
-  /** P93: one clock step at a time per person (sign-in clock, check-in, a second tab or phone), so two never both open a clock. */
-  private async lockStaffClock(user: User): Promise<void> {
-    await this.store.lock?.('staffClocks', `user:${user.id}`);
+    return (await this.store.list('staffClocks', { userId: user.id })).find((c) => !c.out) ?? null;
   }
 
   async staffClockIn(user: User, input: Parameters<PrimaService['staffShot']>[1]) {
     if (!this.staffClockAllowed(user)) throw new BadRequest('Guards clock in on the site device.');
-    await this.lockStaffClock(user);
-    // P93: clocking in when already clocked in returns the open clock (a second tap, another tab, a retry), never an
-    // error asking the person to clock out and in again.
-    const already = await this.openStaffClock(user);
-    if (already && (dateOf(already.in.receivedAt) === this.today() || clockCarriesOver(already, this.now()))) return already;
+    if (await this.openStaffClock(user)) throw new BadRequest('You are already clocked in. Clock out first.');
     input = await this.consentedShot(user, input);
     const { shot, flags } = this.staffShot(
       await this.staffPostings.clockUser(user),
@@ -17571,7 +17151,6 @@ export class PrimaService {
       pings: 0,
     };
     return this.store.transaction(async (tx) => {
-      if (already) await this.closeStaleStaffClock(tx, user, already, shot.receivedAt);
       await tx.insert('staffClocks', rec);
       await tx.audit({
         at: shot.receivedAt,
@@ -17659,9 +17238,7 @@ export class PrimaService {
       await tx.audit({
         at,
         actor: user.name,
-        // P110: central staff are the group's own staff (staffCompany), so their acceptance is filed under the group. An
-        // office account of central staff may be mapped to a licensed company it cannot open; filing it there was refused.
-        companyId: isGroupRole(user) ? GROUP_EMPLOYER_ID : (user.companyIds[0] ?? GROUP_EMPLOYER_ID),
+        companyId: user.companyIds[0] ?? GROUP_EMPLOYER_ID,
         action: 'confidentiality.accept',
         entity: 'user',
         entityId: user.id,
@@ -17671,45 +17248,11 @@ export class PrimaService {
     });
   }
 
-  /**
-   * A clock left open on an earlier day (no sign-out): closed at that day's last office door exit, or 23:59, flagged
-   * NO_SIGN_OUT for HR to confirm. Used by the sign-in clock and, since P195 (audit against upstream: the direct
-   * clock-in left the old clock open for good and started a second one), by the clock-in too.
-   */
-  private async closeStaleStaffClock(tx: Store, user: User, open: StaffClock, at: IsoDateTime) {
-    const day = dateOf(open.in.receivedAt);
-    const end = myt(day, '23:59');
-    const exit = await this.lastDoorExit(user.id, open.in.receivedAt, end);
-    const out = exit ? { ...this.loginShot(exit.at), source: 'door' as const } : this.loginShot(end);
-    await tx.update('staffClocks', open.id, { out, flags: [...new Set([...open.flags, 'NO_SIGN_OUT' as const])] });
-    await tx.audit({
-      at,
-      actor: 'Prima',
-      companyId: open.companyId,
-      action: 'staff.clock_no_sign_out',
-      entity: 'staff_clock',
-      entityId: open.id,
-      summary: exit
-        ? `${user.name} did not sign out on ${day}; closed at the office door exit ${exit.at} (${exit.door}) for HR to confirm`
-        : `${user.name} did not sign out on ${day} and the office door has no exit; closed at the end of that day for HR to confirm`,
-    });
-  }
-
-  async staffSessionStart(user: User, opts?: { checkIn?: boolean }) {
+  async staffSessionStart(user: User) {
     if (!this.staffClockAllowed(user)) return null;
-    // P93: opening Prima (the automatic clock-in) and a check-in at the same moment go one after the other, so the
-    // second finds the first's clock instead of opening a second one.
-    await this.lockStaffClock(user);
     const at = this.now();
     const open = await this.openStaffClock(user);
-    // P93: a clock still active from before midnight (night work) is kept, not closed as "did not sign out".
-    if (open && (dateOf(open.in.receivedAt) === this.today() || clockCarriesOver(open, at))) return open;
-    // P81: a check-out ends the working day. Opening Prima again that day does not start a new clock; a new check-in does.
-    if (!opts?.checkIn && !open) {
-      const d = this.today();
-      const today = await this.store.list('checkinEvents', { userId: user.id }, { field: 'at', from: d, before: addDays(d, 1) });
-      if (checkinState(today) === 'out') return null;
-    }
+    if (open && dateOf(open.in.receivedAt) === this.today()) return open;
     const companyId = this.staffCompany(user);
     const n = (await this.store.list('staffClocks', { userId: user.id })).length;
     const rec: StaffClock = {
@@ -17727,7 +17270,24 @@ export class PrimaService {
     };
     return this.store
       .transaction(async (tx) => {
-        if (open) await this.closeStaleStaffClock(tx, user, open, at);
+        if (open) {
+          const day = dateOf(open.in.receivedAt);
+          const end = myt(day, '23:59');
+          const exit = await this.lastDoorExit(user.id, open.in.receivedAt, end);
+          const out = exit ? { ...this.loginShot(exit.at), source: 'door' as const } : this.loginShot(end);
+          await tx.update('staffClocks', open.id, { out, flags: [...new Set([...open.flags, 'NO_SIGN_OUT' as const])] });
+          await tx.audit({
+            at,
+            actor: 'Prima',
+            companyId: open.companyId,
+            action: 'staff.clock_no_sign_out',
+            entity: 'staff_clock',
+            entityId: open.id,
+            summary: exit
+              ? `${user.name} did not sign out on ${day}; closed at the office door exit ${exit.at} (${exit.door}) for HR to confirm`
+              : `${user.name} did not sign out on ${day} and the office door has no exit; closed at the end of that day for HR to confirm`,
+          });
+        }
         await tx.insert('staffClocks', rec);
         await tx.audit({
           at,
@@ -17761,10 +17321,7 @@ export class PrimaService {
    * Signing out clocks the staff member out. If the office door shows they left well before signing out (the session
    * left running), the clock is flagged for HR (Fauzan, 27 Oct 2026); the sign-out time stays the record until HR confirms.
    */
-  async staffSessionEnd(user: User, place?: Pick<StaffClockShot, 'lat' | 'lng' | 'accuracyM' | 'distanceM'>) {
-    // P93: signing out also ends the owner's TEST check-in at its last reading, so its route and distance stop there.
-    if (!place && mayTestCheckin(user)) await this.ownerTestCheckins.endAtSignOut(user);
-    await this.lockStaffClock(user);
+  async staffSessionEnd(user: User) {
     const open = await this.openStaffClock(user);
     if (!open) return null;
     const at = this.now();
@@ -17772,8 +17329,7 @@ export class PrimaService {
     const late = !!exit && toMs(at) - toMs(exit.at) > RULES.staffDoorCheck.value.leftBeforeSignOutMin * 60_000;
     return this.store.transaction(async (tx) => {
       const updated = await tx.update('staffClocks', open.id, {
-        // P81: a check-out closes the clock with the place it was made at.
-        out: place ? { ...this.loginShot(at), ...place, source: 'checkin' as const } : this.loginShot(at),
+        out: this.loginShot(at),
         flags: late ? [...new Set([...open.flags, 'LEFT_BEFORE_SIGN_OUT' as const])] : open.flags,
       });
       await tx.audit({
@@ -17787,127 +17343,6 @@ export class PrimaService {
       });
       return updated;
     });
-  }
-
-  /**
-   * P93: readings the phone kept while it had no signal, sent together when it is back online. Each is taken only when
-   * the phone's time falls inside one of the person's own clock sessions (still open, or ended in the last day): nothing
-   * is followed outside working hours. The same reading sent twice is kept once.
-   */
-  async staffPings(
-    user: User,
-    list: { lat: number; lng: number; accuracyM: number | null; capturedAt: IsoDateTime }[],
-    notes: TrackerNote[] = [],
-  ) {
-    if (!this.staffClockAllowed(user)) throw new BadRequest('Guards clock in on the site device.');
-    const readings = (Array.isArray(list) ? list : []).slice(0, 200);
-    const at = this.now();
-    const since = toMs(at) - 24 * 3_600_000;
-    const clocks = (await this.store.list('staffClocks', { userId: user.id })).filter((c) => !c.out || toMs(c.out.receivedAt) >= since);
-    // The answer carries the notes count only when notes were sent (older phones get the same answer as before).
-    const withNotes = <T extends object>(r: T, n: number) => (Array.isArray(notes) && notes.length ? { ...r, notes: n } : r);
-    if (!clocks.length) return withNotes({ accepted: 0, skipped: readings.length }, 0);
-    // P97: the phone's notes about its following (background, permission off, no signal), each kept on the clock session
-    // its time falls in, only while clocked in. They explain gaps; they are never positions.
-    const noted = await this.staffTrackNotes(clocks, notes, at);
-    const home = await this.homeArrangement(user.id, this.today());
-    if (home) return withNotes({ accepted: 0, skipped: readings.length }, noted);
-    const have = new Set((await this.store.list('locationPings', { clockId: clocks.map((c) => c.id) })).map((p) => p.id));
-    const rows: LocationPing[] = [];
-    for (const r of readings) {
-      if (
-        !r ||
-        typeof r.lat !== 'number' ||
-        typeof r.lng !== 'number' ||
-        Math.abs(r.lat) > 90 ||
-        Math.abs(r.lng) > 180 ||
-        !Number.isFinite(r.lat) ||
-        !Number.isFinite(r.lng)
-      )
-        continue;
-      if (typeof r.capturedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(r.capturedAt) || Number.isNaN(Date.parse(r.capturedAt))) continue;
-      const t = toMs(r.capturedAt);
-      // Never a time ahead of the server's (a phone clock set forward), never before the clock-in or after the clock-out.
-      if (t > toMs(at) + RULES.staffPhoneTimeMin.value * 60_000) continue;
-      const c = clocks.find((x) => t >= toMs(x.in.receivedAt) - 60_000 && t <= (x.out ? toMs(x.out.receivedAt) : toMs(at) + 60_000));
-      if (!c) continue;
-      const id = `lp-${user.id}-${t}`;
-      if (have.has(id)) continue;
-      have.add(id);
-      rows.push({
-        id,
-        clockId: c.id,
-        userId: user.id,
-        companyId: c.companyId,
-        capturedAt: r.capturedAt,
-        receivedAt: at,
-        lat: r.lat,
-        lng: r.lng,
-        accuracyM: typeof r.accuracyM === 'number' && Number.isFinite(r.accuracyM) ? Math.round(r.accuracyM) : null,
-        distanceM: user.base ? Math.round(distanceM(r.lat, r.lng, user.base.lat, user.base.lng)) : null,
-      });
-    }
-    if (!rows.length) return withNotes({ accepted: 0, skipped: readings.length }, noted);
-    await this.store.transaction(async (tx) => {
-      for (const row of rows) await tx.insert('locationPings', row);
-      for (const c of clocks) {
-        const mine = rows.filter((x) => x.clockId === c.id);
-        if (!mine.length) continue;
-        const latest = mine
-          .map((x) => x.capturedAt)
-          .sort()
-          .at(-1)!;
-        const lastPingAt = !c.out && (!c.lastPingAt || toMs(c.lastPingAt) < toMs(at)) ? at : c.lastPingAt;
-        await tx.update('staffClocks', c.id, {
-          lastPingAt: c.out ? (c.lastPingAt && c.lastPingAt > latest ? c.lastPingAt : latest) : lastPingAt,
-          pings: c.pings + mine.length,
-        });
-      }
-    });
-    return withNotes({ accepted: rows.length, skipped: readings.length - rows.length }, noted);
-  }
-
-  /** P97: keep the phone's following notes on the clock sessions their times fall in (newest TRACKER_NOTES_MAX each). */
-  private async staffTrackNotes(clocks: StaffClock[], notes: unknown, at: IsoDateTime): Promise<number> {
-    const list = (Array.isArray(notes) ? notes : []).slice(0, 50) as Partial<TrackerNote>[];
-    const ahead = toMs(at) + RULES.staffPhoneTimeMin.value * 60_000;
-    const add = new Map<Id, TrackerNote[]>();
-    for (const n of list) {
-      if (
-        !n ||
-        typeof n.at !== 'string' ||
-        !/^\d{4}-\d{2}-\d{2}T/.test(n.at) ||
-        Number.isNaN(Date.parse(n.at)) ||
-        !TRACKER_NOTE_KINDS.includes(n.kind as TrackerNote['kind'])
-      )
-        continue;
-      const t = toMs(n.at);
-      if (t > ahead) continue;
-      const c = clocks.find((x) => t >= toMs(x.in.receivedAt) - 60_000 && t <= (x.out ? toMs(x.out.receivedAt) : toMs(at) + 60_000));
-      if (!c) continue;
-      add.set(c.id, [...(add.get(c.id) ?? []), { at: n.at, kind: n.kind as TrackerNote['kind'] }]);
-    }
-    if (!add.size) return 0;
-    let n = 0;
-    await this.store.transaction(async (tx) => {
-      for (const c of clocks) {
-        const mine = add.get(c.id);
-        if (!mine) continue;
-        const seen = new Set((c.trackNotes ?? []).map((x) => `${x.at}|${x.kind}`));
-        const fresh: TrackerNote[] = [];
-        for (const x of mine) {
-          const k = `${x.at}|${x.kind}`;
-          if (seen.has(k)) continue;
-          seen.add(k);
-          fresh.push(x);
-        }
-        if (!fresh.length) continue;
-        n += fresh.length;
-        const all = [...(c.trackNotes ?? []), ...fresh].sort((a, b) => a.at.localeCompare(b.at)).slice(-TRACKER_NOTES_MAX);
-        await tx.update('staffClocks', c.id, { trackNotes: all });
-      }
-    });
-    return n;
   }
 
   /** A location reading from the phone. Accepted only while clocked in: nothing is followed outside working hours. */
@@ -17943,37 +17378,23 @@ export class PrimaService {
       });
     }
     if (open.lastPingAt && toMs(at) - toMs(open.lastPingAt) < 60_000) return { accepted: false as const, clock: open };
-    const capturedAt =
-      input.capturedAt && /^\d{4}-\d{2}-\d{2}T/.test(input.capturedAt) && !Number.isNaN(Date.parse(input.capturedAt))
-        ? input.capturedAt
-        : at;
-    // P93: named by the phone's time, so the same reading sent again (a retry on a weak signal) is kept once.
-    const id = `lp-${user.id}-${toMs(capturedAt)}`;
-    if (await this.store.get('locationPings', id)) return { accepted: false as const, clock: open, duplicate: true as const };
     const ping: LocationPing = {
-      id,
+      id: `lp-${user.id}-${toMs(at)}`,
       clockId: open.id,
       userId: user.id,
       companyId: open.companyId,
-      capturedAt,
+      capturedAt: input.capturedAt && /^\d{4}-\d{2}-\d{2}T/.test(input.capturedAt) ? input.capturedAt : at,
       receivedAt: at,
       lat: input.lat,
       lng: input.lng,
       accuracyM: typeof input.accuracyM === 'number' ? Math.round(input.accuracyM) : null,
       distanceM: user.base ? Math.round(distanceM(input.lat, input.lng, user.base.lat, user.base.lng)) : null,
     };
-    try {
-      return await this.store.transaction(async (tx) => {
-        await tx.insert('locationPings', ping);
-        const clock = await tx.update('staffClocks', open.id, { lastPingAt: at, pings: open.pings + 1 });
-        return { accepted: true as const, clock };
-      });
-    } catch (e) {
-      // P133 (office): the same reading sent twice at once (a retry on a weak signal) both passed the check above; the
-      // second meets the first's row. It is the same reading: kept once, never a failed ping.
-      if (isDuplicateKey(e)) return { accepted: false as const, clock: open, duplicate: true as const };
-      throw e;
-    }
+    return this.store.transaction(async (tx) => {
+      await tx.insert('locationPings', ping);
+      const clock = await tx.update('staffClocks', open.id, { lastPingAt: at, pings: open.pings + 1 });
+      return { accepted: true as const, clock };
+    });
   }
 
   /** Where a clocked-in staff member is: followed, away from base, or Unknown when no reading came for too long. */
@@ -17995,140 +17416,6 @@ export class PrimaService {
     return 'tracked';
   }
 
-  /**
-   * P93: the places each person is held to, for their movement: their check-in place, field areas and company offices
-   * (or the older personal base), and whether the day is an outstation day. Read once for many people.
-   */
-  private async assignedPlaces(users: User[], date: IsoDate): Promise<Map<Id, { targets: CheckinTarget[]; outstation: boolean }>> {
-    const out = new Map<Id, { targets: CheckinTarget[]; outstation: boolean }>();
-    if (!users.length) return out;
-    const personIds = users.map((u) => u.personId).filter((x): x is Id => !!x);
-    const [people, places, rules] = await Promise.all([
-      personIds.length ? this.store.list('people', { id: personIds }) : Promise.resolve([] as Person[]),
-      this.store.list('checkinPlaces', {}),
-      this.store.list('checkinRules', { userId: users.map((u) => u.id) }),
-    ]);
-    const personOf = new Map(people.map((p) => [p.id, p]));
-    for (const u of users) {
-      const companyId = checkinCompanyOf(u, u.personId ? personOf.get(u.personId)?.companyId : null);
-      const rule = rules.find((r) => r.userId === u.id) ?? null;
-      out.set(u.id, {
-        targets: checkinTargets(
-          rule,
-          places.filter((p) => p.companyId === companyId),
-          u.base,
-        ).targets,
-        outstation: isOutstation(rule, date),
-      });
-    }
-    return out;
-  }
-
-  /**
-   * P93: one clock session's movement (movement.ts): every location it holds (the clock-in, each check-in and check-out
-   * of the session, the readings between), cleaned, measured and checked against the place the person is held to. The
-   * place saved with the session's check-in is used, so a later change of place does not rewrite the history.
-   */
-  private clockMovement(
-    c: StaffClock,
-    pings: LocationPing[],
-    events: CheckinEvent[],
-    assigned: { targets: CheckinTarget[]; outstation: boolean } | undefined,
-    home: boolean,
-  ): MovementSummary {
-    const raw: RawReading[] = [];
-    const shot = (x: StaffClockShot | null, source: 'in' | 'out', id: string) => {
-      if (x && x.lat !== null && x.lng !== null)
-        raw.push({ id, source, capturedAt: x.capturedAt, receivedAt: x.receivedAt, lat: x.lat, lng: x.lng, accuracyM: x.accuracyM });
-    };
-    shot(c.in, 'in', `${c.id}:in`);
-    const mine = events.filter((e) => e.clockId === c.id && e.outcome !== 'blocked');
-    for (const e of mine)
-      raw.push({ id: e.id, source: e.kind, capturedAt: e.capturedAt, receivedAt: e.at, lat: e.lat, lng: e.lng, accuracyM: e.accuracyM });
-    for (const p of pings)
-      raw.push({
-        id: p.id,
-        source: 'ping',
-        capturedAt: p.capturedAt,
-        receivedAt: p.receivedAt,
-        lat: p.lat,
-        lng: p.lng,
-        accuracyM: p.accuracyM,
-      });
-    if (!(c.out?.source === 'checkin' && mine.some((e) => e.kind === 'out'))) shot(c.out, 'out', `${c.id}:out`);
-    const firstIn = mine.find((e) => e.kind === 'in');
-    const r = RULES.staffMovement.value;
-    return analyseMovement({
-      raw,
-      from: c.in.receivedAt,
-      to: c.out?.receivedAt ?? null,
-      now: this.now(),
-      targets: firstIn ? firstIn.targets : (assigned?.targets ?? []),
-      outstation: firstIn ? firstIn.outstation || (assigned?.outstation ?? false) : (assigned?.outstation ?? false),
-      home,
-      rules: {
-        outOfStationMin: r.outOfStationMin,
-        maxAccuracyM: r.maxAccuracyM,
-        maxSpeedKmh: r.maxSpeedKmh,
-        farClockInM: r.farClockInM,
-        gapMin: RULES.staffTrackGapMin.value,
-      },
-      // P97: what the phone said about its following, so each gap shows its likely cause.
-      notes: c.trackNotes ?? [],
-    });
-  }
-
-  /** P93: the movement of several clocks, reading their location readings and check-ins in one go each. */
-  private async clocksMovement(
-    clocks: StaffClock[],
-    users: Map<Id, User>,
-    home: (c: StaffClock) => boolean,
-  ): Promise<Map<Id, MovementSummary>> {
-    const out = new Map<Id, MovementSummary>();
-    if (!clocks.length) return out;
-    const ids = clocks.map((c) => c.id);
-    const from = clocks.map((c) => dateOf(c.in.receivedAt)).sort()[0];
-    const [pings, events] = await Promise.all([
-      this.store.list('locationPings', { clockId: ids }),
-      this.store.list(
-        'checkinEvents',
-        { userId: [...new Set(clocks.map((c) => c.userId))] },
-        { field: 'at', from, before: addDays(this.today(), 1) },
-      ),
-    ]);
-    const people = [...new Set(clocks.map((c) => c.userId))].map((id) => users.get(id)).filter((u): u is User => !!u);
-    const byDate = new Map<IsoDate, Map<Id, { targets: CheckinTarget[]; outstation: boolean }>>();
-    for (const c of clocks) {
-      const d = dateOf(c.in.receivedAt);
-      if (!byDate.has(d)) byDate.set(d, await this.assignedPlaces(people, d));
-      out.set(
-        c.id,
-        this.clockMovement(
-          c,
-          pings.filter((p) => p.clockId === c.id),
-          events,
-          byDate.get(d)!.get(c.userId),
-          home(c),
-        ),
-      );
-    }
-    return out;
-  }
-
-  /** P93: the short form shown on a list row: distance, time outside and the review items. */
-  private movementBrief(m: MovementSummary | undefined) {
-    if (!m) return null;
-    return {
-      measure: m.measure,
-      distanceM: m.distanceM,
-      insideMin: m.insideMin,
-      outsideMin: m.outsideMin,
-      unknownMin: m.unknownMin,
-      flags: m.flags,
-      used: m.readings.used,
-    };
-  }
-
   /** The staff member's own clock: whether they are in, today's and recent records, and how often the phone reports. */
   async myStaffClock(user: User) {
     const allowed = this.staffClockAllowed(user);
@@ -18144,14 +17431,6 @@ export class PrimaService {
     // Posted to a site, the clock place is that site (staff postings step 2).
     const placed = allowed ? await this.staffPostings.clockUser(user) : user;
     const shift = postingShift(await this.staffPostings.readable(), user.id, this.today());
-    const recent = clocks.filter((c) => dateOf(c.in.receivedAt) >= since).slice(0, 14);
-    // P93: each record's distance and time outside the person's place, worked out the same way as the manager's view.
-    const homeDays = new Set<IsoDate>();
-    for (const d of new Set(recent.map((c) => dateOf(c.in.receivedAt)))) if (await this.homeArrangement(user.id, d)) homeDays.add(d);
-    const moves = allowed
-      ? await this.clocksMovement(recent, new Map([[user.id, placed]]), (c) => homeDays.has(dateOf(c.in.receivedAt)))
-      : new Map<Id, MovementSummary>();
-    const latestToday = recent.find((c) => dateOf(c.in.receivedAt) === this.today()) ?? null;
     return {
       allowed,
       open,
@@ -18159,9 +17438,7 @@ export class PrimaService {
       shift,
       state: open ? this.staffLocationState(placed, open, pings.at(-1) ?? null, !!home) : ('off' as const),
       pings,
-      recent: recent.map((c) => ({ ...c, movement: this.movementBrief(moves.get(c.id)) })),
-      /** P93: today's session in full (route, time inside and outside, review items), for the person's own screen. */
-      today: latestToday ? { clockId: latestToday.id, movement: moves.get(latestToday.id) ?? null } : null,
+      recent: clocks.filter((c) => dateOf(c.in.receivedAt) >= since).slice(0, 14),
       base: placed.base ?? null,
       faceEnrolled: await this.staffFaceEnrolled(user),
       pingEveryMin: RULES.staffPingMin.value,
@@ -18201,26 +17478,17 @@ export class PrimaService {
         left: last?.direction === 'out',
       };
     };
-    // P93: every clock of the day read once: location readings, check-ins, and each session's movement.
-    const userMap = new Map(staff.map((u) => [u.id, u]));
-    const moves = await this.clocksMovement(clocks, userMap, (c) => homeUsers.has(c.userId));
-    const dayPings = clocks.length
-      ? await this.store.list('locationPings', { clockId: clocks.filter((c) => !c.out).map((c) => c.id) })
-      : [];
     const rows = await Promise.all(
       staff.map(async (u) => {
         const mine = clocks.filter((c) => c.userId === u.id).sort((a, b) => b.in.receivedAt.localeCompare(a.in.receivedAt));
         const c = mine[0] ?? null;
         const last =
           c && !c.out
-            ? (dayPings
-                .filter((p) => p.clockId === c.id)
+            ? ((await this.store.list('locationPings', { clockId: c.id }))
                 .sort((a, b) => a.receivedAt.localeCompare(b.receivedAt))
                 .at(-1) ?? null)
             : null;
         const cid = this.staffCompany(u);
-        const m = c ? moves.get(c.id) : undefined;
-        const loc = c ? this.staffLocationState(u, c, last, homeUsers.has(u.id)) : ('off' as const);
         return {
           userId: u.id,
           name: u.name,
@@ -18232,14 +17500,8 @@ export class PrimaService {
           status: !c ? ('not_in' as const) : c.out ? ('out' as const) : ('in' as const),
           hours: this.staffDayHours(day, mine, this.now(), slipMinOf(u.id), postingShift(postings, u.id, day)),
           home: homeUsers.has(u.id),
-          // P93: followed, but the last reading is outside the place they are held to: away.
-          location: loc === 'tracked' && m?.measure === 'measured' && m.periods.at(-1)?.state === 'outside' ? ('away' as const) : loc,
+          location: c ? this.staffLocationState(u, c, last, homeUsers.has(u.id)) : ('off' as const),
           last: last ? { at: last.receivedAt, lat: last.lat, lng: last.lng, distanceM: last.distanceM } : null,
-          movement: this.movementBrief(m),
-          // Every review item of the day's sessions, newest session first.
-          review: mine.flatMap((x) => (moves.get(x.id)?.flags ?? []).map((f) => ({ ...f, clockId: x.id }))),
-          /** P93: whether time outside can be measured for this person: no place assigned is said, not guessed. */
-          place: m ? m.measure : null,
         };
       }),
     );
@@ -18257,11 +17519,6 @@ export class PrimaService {
       longBreak: rows.filter((r) => r.hours?.longBreak).length,
       viewOnly: scope === 'it',
       doorFeed: doors.length > 0,
-      /** P93: the movement items for the manager to look at, from every session of the day. */
-      reviews: rows
-        .flatMap((r) => r.review.map((f) => ({ userId: r.userId, name: r.name, title: r.title, company: r.company, ...f })))
-        .sort((a, b) => b.at.localeCompare(a.at)),
-      movementRules: { ...RULES.staffMovement.value, gapMin: RULES.staffTrackGapMin.value },
     };
   }
 
@@ -18447,129 +17704,7 @@ export class PrimaService {
       if (m > RULES.staffTrackGapMin.value) gaps.push({ from: times[i - 1], to: times[i], minutes: m });
     }
     const home = await this.homeArrangement(c.userId, dateOf(c.in.receivedAt));
-    // P93: the route, distance, time inside and outside the person's place, and the review items.
-    const moves = who ? await this.clocksMovement([c], new Map([[who.id, who]]), () => !!home) : new Map<Id, MovementSummary>();
-    // P97: the face photos of the record's check-ins and check-outs (the person and those who see their clock only).
-    const snaps = await this.clockSnaps().forClock(c.id);
-    return {
-      clock: c,
-      pings,
-      base: who?.base ?? null,
-      gaps,
-      state: this.staffLocationState(who, c, pings.at(-1) ?? null, !!home),
-      movement: moves.get(c.id) ?? null,
-      snaps,
-    };
-  }
-
-  // ---------- Check-in places (P81, 6 Nov 2026; checkin.ts and checkin-service.ts) ----------
-
-  private checkins(): CheckinService {
-    return new CheckinService(this.store, () => this.now(), {
-      allowed: (u) => this.staffClockAllowed(u),
-      openClock: (u) => this.openStaffClock(u),
-      ensureClock: (u) => this.staffSessionStart(u, { checkIn: true }),
-      closeClock: (u, place) => this.staffSessionEnd(u, place),
-      faceCheck: (u, f) =>
-        this.staffFaceCheck(u, {
-          image: f.image,
-          capturedAt: f.capturedAt,
-          lat: null,
-          lng: null,
-          accuracyM: null,
-          face: { score: 0, live: f.live },
-          descriptor: f.descriptor,
-        }),
-      faceEnrolled: (u) => this.staffFaceEnrolled(u),
-    });
-  }
-
-  async myCheckin(user: User) {
-    // P97: whether the check-in and check-out ask for a face photo (rule HR-STAFF-SNAP).
-    return { ...(await this.checkins().mine(user)), snap: this.clockSnaps().rule() };
-  }
-
-  /** P97: the face photo at check-in and check-out (clock-snap-service.ts), with the staff clock's own scope. */
-  clockSnaps(): ClockSnapService {
-    return new ClockSnapService(this.store, () => this.now(), {
-      enrolled: (u) => this.staffFaceEnrolled(u),
-      score: async (u, descriptor) => (await this.serverFace(u, { face: { score: 0, live: true }, descriptor }))?.score ?? null,
-      scope: (u) => this.staffClockScope(u),
-      itTeamViewer: (u) => this.seesItTeamClock(u),
-    });
-  }
-
-  /** P97: the face photos for the manager or HR to look at. */
-  clockSnapReviews(user: User) {
-    return this.clockSnaps().reviews(user);
-  }
-
-  decideClockSnap(user: User, id: Id, decision: 'cleared' | 'upheld', note: string) {
-    return this.clockSnaps().decide(user, id, decision, note);
-  }
-
-  checkinPreview(user: User, fix: CheckinFix, address: CheckinAddress = { status: 'off', text: null }) {
-    return this.checkins().preview(user, fix, address);
-  }
-
-  /** Check in (or out): the server decides in or out of the area. A refused attempt is kept, then the refusal raised. */
-  async checkIn(user: User, kind: 'in' | 'out', input: CheckinInput, address: CheckinAddress = { status: 'off', text: null }) {
-    // P97: the face photo is checked first, so a broken photo never leaves a check-in saved without it.
-    const snaps = this.clockSnaps();
-    snaps.check(input);
-    const r = await this.checkins().record(user, kind, input, address);
-    if (!r.blocked && !r.already) return { ...r, photo: await snaps.save(user, r.event, r.clock, input) };
-    if (r.blocked) {
-      const n = r.event.nearest;
-      throw new RefusedAfterSave(
-        `Check-in refused: you are ${n ? `${n.outsideByM.toLocaleString('en-MY')} m outside ${n.label}` : 'outside your allowed area'}, and your company does not allow check-ins outside it. Your manager can see this attempt.`,
-      );
-    }
-    return { ...r, photo: { kept: false, snap: null } as Awaited<ReturnType<ClockSnapService['save']>> };
-  }
-
-  checkinSetAddress(user: User, id: Id, address: CheckinAddress) {
-    return this.checkins().setAddress(user, id, address);
-  }
-
-  checkinSetAddressAt(user: User, lat: number, lng: number, address: CheckinAddress) {
-    return this.checkins().setAddressAt(user, lat, lng, address);
-  }
-
-  checkinSetup(user: User) {
-    return this.checkins().setup(user);
-  }
-
-  saveCheckinPlace(user: User, input: CheckinPlaceInput) {
-    return this.checkins().savePlace(user, input);
-  }
-
-  setCheckinPlaceActive(user: User, id: Id, active: boolean) {
-    return this.checkins().setPlaceActive(user, id, active);
-  }
-
-  setCheckinPolicy(user: User, companyId: Id, outOfArea: CheckinPolicy) {
-    return this.checkins().setPolicy(user, companyId, outOfArea);
-  }
-
-  setCheckinRules(user: User, userIds: Id[], rule: CheckinRuleInput) {
-    return this.checkins().setRules(user, userIds, rule);
-  }
-
-  checkinSites(user: User, companyId: Id) {
-    return this.checkins().sites(user, companyId);
-  }
-
-  checkinDay(user: User, date?: IsoDate) {
-    return this.checkins().day(user, date);
-  }
-
-  checkinReviews(user: User) {
-    return this.checkins().reviews(user);
-  }
-
-  decideCheckin(user: User, id: Id, decision: 'cleared' | 'upheld', note: string) {
-    return this.checkins().decide(user, id, decision, note);
+    return { clock: c, pings, base: who?.base ?? null, gaps, state: this.staffLocationState(who, c, pings.at(-1) ?? null, !!home) };
   }
 
   // ---------- Working from home (Fauzan, 27 Oct 2026) ----------
@@ -20586,8 +19721,7 @@ export class PrimaService {
               bill: b,
               ...st,
               can: {
-                // P78: the owner may also enter a bill and ask for its approval; FWM's check and the approvals stay as they are.
-                request: (role === 'company' || isOwnerAdmin(user)) && (b.status === 'due' || b.status === 'returned'),
+                request: role === 'company' && (b.status === 'due' || b.status === 'returned'),
                 check: role === 'fwm' && b.status === 'requested',
                 approve:
                   (role === 'sector' &&
@@ -20640,7 +19774,7 @@ export class PrimaService {
     const openCheckOuts = stays.filter((x) => x.checkOut && x.checkOut.openPoints.length).length;
     return {
       role,
-      canAddBill: role === 'company' || role === 'fwm' || isOwnerAdmin(user),
+      canAddBill: role === 'company' || role === 'fwm',
       canManageStays: role === 'fwm',
       stays: stayRows,
       openCheckOuts,
@@ -20677,7 +19811,7 @@ export class PrimaService {
     proof: ProofInput[] = [],
   ) {
     const role = this.hostelRoleOf(user);
-    if (role !== 'company' && role !== 'fwm' && !isOwnerAdmin(user)) throw new AccessDenied('view', '(hostel bills)');
+    if (role !== 'company' && role !== 'fwm') throw new AccessDenied('view', '(hostel bills)');
     const hostel = await this.store.get('hostels', input.hostelId);
     if (!hostel) throw new NotFound('Hostel');
     if (!visibleCompanyIds(user, await this.grants(), this.today()).includes(hostel.companyId))
@@ -20798,7 +19932,7 @@ export class PrimaService {
   /** The company asks for payment approval, with the bill; it goes to FWM. */
   async requestHostelPayment(user: User, billId: Id, note: string) {
     const { bill } = await this.hostelBillFor(user, billId);
-    if (this.hostelRoleOf(user) !== 'company' && !isOwnerAdmin(user)) throw new AccessDenied('commercial.prepare', bill.companyId);
+    if (this.hostelRoleOf(user) !== 'company') throw new AccessDenied('commercial.prepare', bill.companyId);
     if (bill.status !== 'due' && bill.status !== 'returned') throw new BadRequest('Payment approval was already asked for.');
     return this.hostelStep(user, billId, 'requested', 'request', note, { returned: null });
   }
@@ -21430,8 +20564,6 @@ export class PrimaService {
     return this.store.transaction(async (tx) => {
       await this.saveProof(tx, { photos: [], docs: docs.filter((d) => !walletDocs.includes(d)) });
       for (const d of walletDocs) await tx.update('evidenceDocs', d.id, { staffClaimId: id, wallet: { ...d.wallet!, claimId: id } });
-      // P174 (W15): receipts uploaded straight into the claim get their marks now; wallet receipts have theirs already.
-      await this.saveReceiptMarks(tx, docs, person.id);
       await tx.insert('staffClaims', claim);
       if (usedTrip) await tx.update('tripApprovals', usedTrip.id, { claimId: id });
       await tx.audit({
@@ -21491,7 +20623,6 @@ export class PrimaService {
         claim: c,
         itPoNote: claimItPoNote(c, itBuys),
         softwareNote: claimSoftwareNote(c),
-        receiptChecks: [] as ReceiptCheck[],
         waitingOn:
           c.status === 'approved' || c.status === 'rejected'
             ? null
@@ -21520,36 +20651,6 @@ export class PrimaService {
       }));
     // Trips asked before they are made: my own, and the Chief of Staff's queue (insider abuse audit, 27 Oct 2026).
     const trips = await this.store.list('tripApprovals', { companyId: tenantCompanyIds(user, await this.grants(), today) });
-    // P174 (W15): the Receipt checks box for whoever checks the claim (company head, HR, the Chief of Staff, the COO,
-    // Finance). Warnings only: the checker decides with a comment, as before.
-    const checks = new Map<Id, ReceiptCheck[]>();
-    if (rows.length && (await this.receiptMarksReady())) {
-      const [marks, leaves] = await Promise.all([
-        this.store.list('receiptMarks', {}).catch(() => [] as ReceiptMark[]),
-        this.store.list('leaveRequests', {}).catch(() => []),
-      ]);
-      const claimOfDoc = new Map(all.flatMap((c) => c.receiptIds.map((d) => [d, c] as const)));
-      const others = marks.map((m) => ({
-        mark: m,
-        claimId: claimOfDoc.get(m.docId)?.id ?? null,
-        personName: claimOfDoc.get(m.docId)?.personName ?? null,
-      }));
-      const markOf = new Map(marks.map((m) => [m.docId, m]));
-      for (const r of rows) {
-        const own = r.claim.receiptIds.flatMap((d) => (markOf.has(d) ? [markOf.get(d)!] : []));
-        const annualLeave = leaves
-          .filter((l) => l.personId === r.claim.personId && l.status === 'approved' && l.kind === 'ANNUAL')
-          .map((l) => ({ from: l.from, to: l.to }));
-        const found = receiptChecks({
-          claim: r.claim,
-          marks: own,
-          others: others.filter((o) => !r.claim.receiptIds.includes(o.mark.docId)),
-          annualLeave,
-        });
-        if (found.length) checks.set(r.claim.id, found);
-      }
-    }
-    for (const r of rows) r.receiptChecks = checks.get(r.claim.id) ?? [];
     const myTrips = trips.filter((t) => t.userId === user.id).sort((a, b) => b.date.localeCompare(a.date));
     const tripQueue =
       role === 'cos'
@@ -22251,7 +21352,7 @@ export class PrimaService {
     const addIds =
       user.role === 'company_manager'
         ? user.companyIds
-        : (user.role === 'pwvsb_officer' && role === 'act') || isOwnerAdmin(user)
+        : user.role === 'pwvsb_officer' && role === 'act'
           ? visibleCompanyIds(user, await this.grants(), this.today())
           : [];
     const [addCos, addSites] = addIds.length
@@ -22265,7 +21366,7 @@ export class PrimaService {
         companyName: c.name,
         sites: addSites.filter((x) => x.companyId === c.id && scopes.get(c.id)!(x)).map((x) => ({ id: x.id, name: x.name })),
       }))
-      .filter((c) => user.role === 'company_manager' || isOwnerAdmin(user) || c.sites.length);
+      .filter((c) => user.role === 'company_manager' || c.sites.length);
     return {
       role,
       leader: coo,
@@ -22339,12 +21440,8 @@ export class PrimaService {
     const companyId = String(input.companyId ?? '');
     // Sales is the company's admin executives, monitored by the company manager (Fauzan, 5 Nov 2026, D4): they may open
     // a won lead of their own company as the client; a client with no won lead is still opened by the manager or Operations.
-    // P78: the owner opens a client for any company it sees, with or without its sites yet, like the company manager.
     const ownSales = !!input.leadId && user.role === 'admin_exec' && user.companyIds.includes(companyId);
-    const ownManager =
-      (user.role === 'company_manager' && user.companyIds.includes(companyId)) ||
-      ownSales ||
-      (isOwnerAdmin(user) && visibleCompanyIds(user, await this.grants(), this.today()).includes(companyId));
+    const ownManager = (user.role === 'company_manager' && user.companyIds.includes(companyId)) || ownSales;
     const ops =
       this.clientRoleOf(user) === 'act' &&
       user.role === 'pwvsb_officer' &&
@@ -22810,16 +21907,10 @@ export class PrimaService {
         canCoo: r.coo && ((e.kind === 'OPS_CLAIM' && e.status === 'submitted') || (e.kind === 'OFFICE' && e.status === 'cos_approved')),
         canHead: this.expenseHeadChecks(user, r, e),
       }));
-    // P78: the owner may draft either kind for any company it sees; the Chief of Staff and COO still decide, never on
-    // their own request (decideExpense).
-    const owner = isOwnerAdmin(user);
-    const omCompanies = r.om || owner ? visibleCompanyIds(user, await this.grants(), this.today()) : [];
+    const omCompanies = r.om ? visibleCompanyIds(user, await this.grants(), this.today()) : [];
     return {
-      can: { opsClaim: r.om || owner, office: r.cm || r.exec || owner, sendOffice: r.cm || owner },
-      companies: (r.om || owner ? omCompanies : user.companyIds).map((id) => ({
-        id,
-        name: companies.find((c) => c.id === id)?.name ?? id,
-      })),
+      can: { opsClaim: r.om, office: r.cm || r.exec, sendOffice: r.cm },
+      companies: (r.om ? omCompanies : user.companyIds).map((id) => ({ id, name: companies.find((c) => c.id === id)?.name ?? id })),
       requests: rows,
       waiting: rows.filter((x) => x.canCos || x.canCoo || x.canHead).length,
     };
@@ -22854,12 +21945,9 @@ export class PrimaService {
     proof: ProofInput[] = [],
   ) {
     const r = await this.expenseRoleOf(user);
-    const owner = isOwnerAdmin(user);
-    if (input.kind === 'OPS_CLAIM' && !r.om && !owner)
-      throw new AccessDenied('view', '(only an Operations Manager makes operation claims)');
-    if (input.kind === 'OFFICE' && !r.cm && !r.exec && !owner)
-      throw new AccessDenied('view', '(only the company office requests office needs)');
-    const companies = input.kind === 'OPS_CLAIM' || owner ? visibleCompanyIds(user, await this.grants(), this.today()) : user.companyIds;
+    if (input.kind === 'OPS_CLAIM' && !r.om) throw new AccessDenied('view', '(only an Operations Manager makes operation claims)');
+    if (input.kind === 'OFFICE' && !r.cm && !r.exec) throw new AccessDenied('view', '(only the company office requests office needs)');
+    const companies = input.kind === 'OPS_CLAIM' ? visibleCompanyIds(user, await this.grants(), this.today()) : user.companyIds;
     if (!companies.includes(input.companyId)) throw new AccessDenied('view', input.companyId);
     if (!/^\d{4}-\d{2}$/.test(input.period)) throw new BadRequest('Give the month as YYYY-MM.');
     const category = input.kind === 'OFFICE' ? (input.category ?? null) : null;
@@ -22938,7 +22026,7 @@ export class PrimaService {
     if (!e.docIds.length) throw new BadRequest('Attach the receipts, quotation or bill first.');
     const at = this.now();
     // An executive's office request goes to the company head first (company admin D1, Fauzan, 23 Nov 2026).
-    const toHead = e.kind === 'OFFICE' && !(await this.expenseRoleOf(user)).cm && !isOwnerAdmin(user);
+    const toHead = e.kind === 'OFFICE' && !(await this.expenseRoleOf(user)).cm;
     return this.store.transaction(async (tx) => {
       if (toHead) {
         const updated = await tx.update('expenseRequests', e.id, { status: 'head_check', headCheck: null });
@@ -24251,22 +23339,11 @@ export class PrimaService {
   }
 
   /**
-   * Who opens a PDPA case, logs a data request or records a DPO: the PDPA officer, and the owner as master
-   * administrator (P78). Working the case on (the steps) stays with the PDPA officer.
-   */
-  private pdpaMaker(user: User): boolean {
-    return this.pdpaRoleOf(user) === 'officer' || isOwnerAdmin(user);
-  }
-
-  /**
    * D3 (Fauzan, 23 Nov 2026): breaches and data requests are acted on by the PDPA officer, or by the Chief of Staff while
    * the officer is away (no officer on the books, or on approved leave today). The cover shows on every step it takes.
    */
   private async pdpaActor(user: User, what: string): Promise<'officer' | 'cover'> {
     const by = await pdpaActs(this.store, user, this.today());
-    // P78: the owner, as master administrator, logs requests and opens cases as the officer would; working them on
-    // (verifying, answering, closing) stays with the PDPA officer or the Chief of Staff covering.
-    if (!by && isOwnerAdmin(user) && (what === 'logs data requests' || what === 'opens PDPA cases')) return 'officer';
     if (!by) throw new AccessDenied('view', `(only the PDPA officer ${what}; the Chief of Staff acts only while the PDPA officer is away)`);
     return by;
   }
@@ -24316,7 +23393,6 @@ export class PrimaService {
         canSwitch: (await this.cosActsFor(user, 'pdpa_switch')).acts,
         canSetKeep: (!user.integration && user.leadership === 'cos') || role === 'officer',
       },
-      canAdd: this.pdpaMaker(user),
       companies: companies.map((c) => ({ id: c.id, name: c.name })),
       counts: {
         registerIncomplete: open.filter((c) => c.kind === 'BREACH' && (!c.breach?.dataKinds?.trim() || !c.breach?.cause?.trim())).length,
@@ -24374,7 +23450,6 @@ export class PrimaService {
       );
     return {
       role,
-      canAdd: this.pdpaMaker(user),
       acts: await pdpaActs(this.store, user, this.today()),
       rule,
       dpos: dpoRows,
@@ -24394,7 +23469,7 @@ export class PrimaService {
     companyId: Id,
     input: { name: string; email: string; appointedOn: IsoDate; notifiedOn: IsoDate | null; notifyRef: string | null; published: boolean },
   ) {
-    if (!this.pdpaMaker(user)) throw new AccessDenied('view', '(the PDPA officer keeps the DPO register)');
+    if (this.pdpaRoleOf(user) !== 'officer') throw new AccessDenied('view', '(the PDPA officer keeps the DPO register)');
     const company = await this.store.get('companies', companyId);
     if (!company) throw new NotFound('Company');
     const name = (input.name ?? '').trim().slice(0, 100);
@@ -24740,13 +23815,7 @@ export class PrimaService {
     const certsDue = rows.flatMap((p) =>
       p.certs.filter((c) => ['expired', 'urgent', 'due'].includes(c.state)).map((c) => ({ product: p.name, productId: p.id, cert: c })),
     );
-    // P78: the owner keeps the product list and certificates too; the Operations Director still checks proposals.
-    return { role, canKeep: this.productKeeper(user), products: rows, certsDue };
-  }
-
-  /** The PDPA officer keeps products and their certificates; the owner may too (P78). */
-  private productKeeper(user: User): boolean {
-    return this.pdpaRoleOf(user) === 'officer' || isOwnerAdmin(user);
+    return { role, products: rows, certsDue };
   }
 
   async saveProduct(
@@ -24763,7 +23832,7 @@ export class PrimaService {
       notes: string;
     },
   ) {
-    if (!this.productKeeper(user)) throw new AccessDenied('view', '(only the PDPA officer keeps the product list)');
+    if (this.pdpaRoleOf(user) !== 'officer') throw new AccessDenied('view', '(only the PDPA officer keeps the product list)');
     const name = String(input.name ?? '').trim();
     if (name.length < 2) throw new BadRequest('Name the product.');
     if (!['SALE', 'RENTAL', 'BOTH'].includes(input.mode)) throw new BadRequest('Choose sold, rented or both.');
@@ -24830,7 +23899,7 @@ export class PrimaService {
     },
     proof: ProofInput[] = [],
   ) {
-    if (!this.productKeeper(user)) throw new AccessDenied('view', '(only the PDPA officer keeps certificates)');
+    if (this.pdpaRoleOf(user) !== 'officer') throw new AccessDenied('view', '(only the PDPA officer keeps certificates)');
     const p = await this.store.get('products', productId);
     if (!p) throw new NotFound('Product');
     if (!['MySTI', 'SIRIM', 'MCMC', 'OTHER'].includes(input.body)) throw new BadRequest('Choose MySTI, SIRIM, MCMC or other.');
@@ -25095,17 +24164,7 @@ export class PrimaService {
   // Deputy) and the finance staff who oversee it.
 
   private amRoleOf(user: User): 'team' | 'oversee' | null {
-    // P78: the owner enters what the team enters (units, tenants, rent received, follow-ups, purchase requests,
-    // disposal requests). Decisions keep their people: the Asset Director approves letters and reversals, Finance banks
-    // and posts, the FD or COO decides purchases and disposals, never the person who asked. The department wall is
-    // unchanged (assetRole in access.ts); group leadership already sees these records.
-    if (isOwnerAdmin(user)) return 'team';
     return assetRole(user);
-  }
-
-  /** P174: the quotation sheet is for the Asset Management team and those who oversee it (the same people as its board). */
-  quoteSheetAllowed(user: User): boolean {
-    return this.amRoleOf(user) !== null;
   }
 
   async amBoard(user: User) {
@@ -25806,8 +24865,6 @@ export class PrimaService {
     // Pilot go-live (Fauzan, 28 Oct 2026): Prima starts on a clean slate and the CEO fills the records, with Arisha
     // turning what he tells her into forms he saves. Every save is in the audit log under his name.
     if (this.ceoFillsRecords(user)) return !RECORD_KINDS[kind].companyScoped || !!companyId;
-    // P78: the owner is master administrator, so he keeps these records after the pilot too.
-    if (isOwnerAdmin(user)) return !RECORD_KINDS[kind].companyScoped || !!companyId;
     const companyDesk =
       (user.role === 'company_manager' || user.role === 'admin_exec') && !!companyId && user.companyIds.includes(companyId);
     const dept = user.role === 'pwvsb_officer' ? user.department : undefined;
@@ -27398,8 +26455,6 @@ export class PrimaService {
       .map((p) => {
         const pr = prs.find((x) => x.id === p.purRequestId) ?? null;
         const managerOwn = this.itManagerRaised(p, users);
-        // P78: the owner asked for it, so the COO decides the CEO step in the CEO's place (maker-checker).
-        const ownerAsked = users.some((u) => u.id === p.requestedById && isOwnerAdmin(u));
         const goodsIn = !!pr && (pr.status === 'received' || pr.status === 'posted');
         const bare = (x: ItProof[] | undefined) => (x ?? []).map((f) => ({ ...f, data: '', link: undefined }));
         const bareStep = (a: ItApproval | null | undefined) => (a ? { ...a, proof: bare(a.proof) } : (a ?? null));
@@ -27428,7 +26483,7 @@ export class PrimaService {
                     {
                       quoting: 'IT: three quotes and an online price',
                       coo: 'COO approval',
-                      ceo: ownerAsked ? 'COO approval in the CEO’s place (the CEO asked for it)' : 'CEO approval',
+                      ceo: 'CEO approval',
                       finance: 'Assigned Finance: PO and matching workflow',
                       partially_received: 'IT: outstanding PO quantities',
                       paid: 'Historical paid record: reconciliation required',
@@ -27441,9 +26496,7 @@ export class PrimaService {
           buy: this.itBuyState(p),
           canBuy: isStaff && ['quoting', 'coo', 'ceo', 'finance'].includes(p.status),
           canPay: false,
-          canDecide:
-            p.requestedById !== user.id &&
-            ((p.status === 'coo' && role === 'coo') || (p.status === 'ceo' && (ownerAsked ? role === 'coo' : user.opsTier === 'ceo'))),
+          canDecide: (p.status === 'coo' && role === 'coo') || (p.status === 'ceo' && user.opsTier === 'ceo'),
         };
       })
       .sort((a, b) => Number(!a.waitingOn) - Number(!b.waitingOn) || b.purchase.at.localeCompare(a.purchase.at));
@@ -27684,19 +26737,12 @@ export class PrimaService {
     // Need to know (Fauzan, 28 Oct 2026, "enforce secrecy in company"): HR gets the team and their jobs only, the
     // Finance Director the purchases, rental and assets only. Nothing else leaves the server for them.
     const none = <T>(rows: T[], hide: boolean): T[] => (hide ? [] : rows);
-    // P78: the owner is the master administrator: they may ask to buy, log a help request for someone and give IT a job.
-    // IT still works them, and checks and approvals keep their own people.
-    const ownerAdmin = isOwnerAdmin(user);
     return {
       role,
       lead,
       assigner,
       ceo,
       audit,
-      canRaisePurchase: isStaff || ownerAdmin,
-      canLogTicket: isStaff || ownerAdmin,
-      canGiveJob: assigner || ownerAdmin,
-      canAddTender: role === 'manager' || lead || ownerAdmin,
       pilot: RULES.pilot.value,
       buyRule: RULES.itBuy.value,
       away,
@@ -28448,9 +27494,7 @@ export class PrimaService {
     },
   ) {
     const role = this.itRoleOf(user);
-    // P78: the owner (master administrator) may ask too; the IT Manager still agrees the need and the COO approves.
-    if (role !== 'manager' && role !== 'team' && !isOwnerAdmin(user))
-      throw new AccessDenied('view', '(IT buys IT and electronic equipment)');
+    if (role !== 'manager' && role !== 'team') throw new AccessDenied('view', '(IT buys IT and electronic equipment)');
     // V10 (IT briefing 22 Oct 2026): a software or subscription is bought only through the IT purchase, never outside it.
     const type = input.type === 'SOFTWARE_SUBSCRIPTION' ? 'SOFTWARE_SUBSCRIPTION' : 'EQUIPMENT';
     const reason = (input.reason ?? '').trim().slice(0, 300);
@@ -29492,19 +28536,9 @@ export class PrimaService {
           const note = str(i.note);
           if (decision === 'reject' && note.length < 3) throw new BadRequest('Say why it is rejected.');
           let approval: ItApproval;
-          // P78 maker-checker: nobody approves a purchase they asked for. When the owner (the CEO) asked, the COO decides
-          // the CEO step in the CEO's place, in Prima (not from a Teams screenshot that would name the CEO).
-          const ownerAsked = (await this.store.list('users', {})).some((u) => u.id === p.requestedById && isOwnerAdmin(u));
-          if (step === 'teams' && level === 'ceo' && ownerAsked)
-            throw new BadRequest('The CEO asked for this purchase: the COO decides the CEO step in Prima.');
           if (step === 'decide') {
-            if (level === 'coo' ? role !== 'coo' : ownerAsked ? role !== 'coo' : user.opsTier !== 'ceo')
-              throw new BadRequest(
-                level === 'ceo' && ownerAsked
-                  ? 'The CEO asked for this purchase, so the COO decides the CEO step.'
-                  : `Only the ${level.toUpperCase()} decides this step.`,
-              );
-            if (p.requestedById === user.id) throw new BadRequest('Someone else approves a purchase you asked for.');
+            if (level === 'coo' ? role !== 'coo' : user.opsTier !== 'ceo')
+              throw new BadRequest(`Only the ${level.toUpperCase()} decides this step.`);
             // A decision taken in Prima needs a comment; one recorded from Teams carries its Teams reference and screenshot.
             if (decision === 'approve') requireApprovalReason(note);
             approval = { by: user.name, at, note, via: 'prima', decision };
@@ -29519,7 +28553,7 @@ export class PrimaService {
           }
           if (decision === 'reject') patch = { status: 'rejected', [level === 'coo' ? 'cooStep' : 'ceoStep']: approval };
           else patch = level === 'coo' ? { status: 'ceo', cooStep: approval } : { status: 'finance', ceoStep: approval };
-          said = `${level.toUpperCase()} ${decision === 'reject' ? 'rejected' : 'approved'}${approval.via === 'teams' ? ` in Teams (${approval.teamsRef}), recorded by ${user.name}` : ' in Prima'}${level === 'ceo' && ownerAsked ? ` by ${user.name} in the CEO's place (the CEO asked for it)` : ''}${note ? `: ${note}` : ''}`;
+          said = `${level.toUpperCase()} ${decision === 'reject' ? 'rejected' : 'approved'}${approval.via === 'teams' ? ` in Teams (${approval.teamsRef}), recorded by ${user.name}` : ' in Prima'}${note ? `: ${note}` : ''}`;
           break;
         }
         case 'finance': {
@@ -29621,8 +28655,7 @@ export class PrimaService {
     },
   ) {
     const role = this.itRoleOf(user);
-    // P78: the owner may log a request someone brought to them; IT still takes, fixes and records the answer.
-    if (role !== 'manager' && role !== 'team' && !isOwnerAdmin(user)) throw new BadRequest('IT logs help requests for staff.');
+    if (role !== 'manager' && role !== 'team') throw new BadRequest('IT logs help requests for staff.');
     const who = (input.raisedFor ?? '').trim().slice(0, 80);
     if (who.length < 2) throw new BadRequest('Say who asked for help.');
     if (!['teams', 'email', 'phone', 'in_person'].includes(input.channel)) throw new BadRequest('Say how they reached IT.');
@@ -29922,9 +28955,7 @@ export class PrimaService {
     },
   ) {
     const role = this.itRoleOf(user);
-    // P78: the owner may add a tender they found too; the tender executive and the IT Manager then run it.
-    if (role !== 'manager' && user.itRole !== 'lead' && !isOwnerAdmin(user))
-      throw new BadRequest('The IT Manager (or the IT Lead) adds IT tenders.');
+    if (role !== 'manager' && user.itRole !== 'lead') throw new BadRequest('The IT Manager (or the IT Lead) adds IT tenders.');
     // IT gaps D2 (Fauzan, 23 Nov 2026): once Marketing's tender desk is started, every tender comes from Marketing.
     if (await this.deskOn())
       throw new BadRequest('Marketing lodges every tender now. Pass the tender to Marketing; they send the IT part to IT.');
@@ -30386,9 +29417,7 @@ export class PrimaService {
   ) {
     return withItRecordLock(this.store, 'create', async (tx) => {
       const role = this.itRoleOf(user);
-      // P78: the owner may give IT a job too; the IT Manager (IT Lead first for technical work) still accepts it.
-      if (role !== 'manager' && user.itRole !== 'lead' && !isOwnerAdmin(user))
-        throw new AccessDenied('view', '(the IT Manager or IT Lead gives IT jobs)');
+      if (role !== 'manager' && user.itRole !== 'lead') throw new AccessDenied('view', '(the IT Manager or IT Lead gives IT jobs)');
       const kind = (['task', 'install', 'check', 'training', 'access', 'other'] as const).find((k) => k === input.kind);
       if (!kind) throw new BadRequest('Choose what kind of job it is.');
       if (!['P1', 'P2', 'P3'].includes(input.priority)) throw new BadRequest('Choose how urgent it is.');
@@ -31418,8 +30447,6 @@ export class PrimaService {
         mine: mine(i),
         done: i.steps.filter((s) => s.doneOn).length,
         late: !i.result && i.targetOn < today,
-        // Nobody approves an improvement they proposed themselves.
-        canApprove: !i.approved && !i.result && (user.opsTier === 'coo' || user.opsTier === 'ceo') && i.ledById !== user.id,
       }));
     const open = findingRows.filter((r) => r.finding.status !== 'closed');
     const signals = role ? await this.actSignals() : [];
@@ -31535,10 +30562,7 @@ export class PrimaService {
           }))
         : [],
       canApprove: actsAsCoo(user) || user.opsTier === 'ceo',
-      // P78: the owner (master administrator) raises findings, records audits and field checks, and proposes
-      // improvements; ACT keeps every check, follow-up and close.
-      canRaise: (role === 'act' && !!job) || isOwnerAdmin(user),
-      canRecordAudit: job === 'director' || job === 'auditor' || job === 'manager' || isOwnerAdmin(user),
+      canRaise: role === 'act' && !!job,
       canCheck: job === 'director' || job === 'auditor' || job === 'manager',
       canCloseHigh: job === 'director',
       kpis: {
@@ -31576,7 +30600,7 @@ export class PrimaService {
       origin?: 'quality';
     },
   ) {
-    if (!this.actJob(user) && !isOwnerAdmin(user)) throw new ActDenied('Only ACT staff can raise a finding.');
+    if (!this.actJob(user)) throw new ActDenied('Only ACT staff can raise a finding.');
     const rule = RULES.act.value;
     let area = input.area;
     let evidence = (input.evidence ?? '').trim().slice(0, 500);
@@ -31813,8 +30837,7 @@ export class PrimaService {
     },
   ) {
     const job = this.actJob(user);
-    // P78: the owner records an audit done; work the Director gave a team stays with that team.
-    if (job !== 'director' && job !== 'auditor' && job !== 'manager' && !(isOwnerAdmin(user) && !input.assignmentId))
+    if (job !== 'director' && job !== 'auditor' && job !== 'manager')
       throw new ActDenied('Only an ACT Auditor, the ACT Manager or the ACT Director can record audits and reviews.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.doneOn ?? '') || input.doneOn > this.today())
       throw new BadRequest('Give the date it was done, not in the future.');
@@ -31876,7 +30899,7 @@ export class PrimaService {
     user: User,
     input: { title: string; benefit: string; findingIds: Id[]; ownerUserId: Id; targetOn: IsoDate; steps: string[] },
   ) {
-    if (!this.actJob(user) && !isOwnerAdmin(user)) throw new ActDenied('Only ACT staff can propose an improvement.');
+    if (!this.actJob(user)) throw new ActDenied('Only ACT staff can propose an improvement.');
     const title = (input.title ?? '').trim().slice(0, 160);
     const benefit = (input.benefit ?? '').trim().slice(0, 300);
     const steps = (input.steps ?? [])
@@ -31897,7 +30920,6 @@ export class PrimaService {
       ownerUserId: owner.id,
       ownerName: owner.name,
       ledBy: user.name,
-      ledById: user.id,
       targetOn: input.targetOn,
       steps: steps.map((text) => ({ text, doneOn: null, by: null })),
       approved: null,
@@ -31929,7 +30951,6 @@ export class PrimaService {
     if (action === 'approve') {
       if (!actsAsCoo(user) && user.opsTier !== 'ceo') throw new AccessDenied('view', '(the COO or CEO approves improvements)');
       if (i.approved) throw new BadRequest('Already approved.');
-      if (i.ledById === user.id) throw new BadRequest('Someone other than the person who proposed this improvement approves it.');
       patch = { approved: { by: user.name, at, note: requireApprovalReason(body.note) } };
     } else if (action === 'step') {
       if (i.ownerUserId !== user.id && !this.actJob(user)) throw new ActDenied('Only the owner or ACT can tick a step.');
@@ -32766,17 +31787,12 @@ export class PrimaService {
     const auditPanel = firms ? firms.filter((f) => f.kind === 'AUDIT' && f.status === 'active').map((f) => f.name) : null;
     const lawPanel = firms ? firms.filter((f) => f.kind === 'LAW' && f.status === 'active').map((f) => f.name) : null;
     const auditRows = audits
-      .map((a) => {
-        const role = this.legalRoleOf(user, a.companyId);
-        return {
-          audit: a,
-          companyName: name(a.companyId),
-          role,
-          // P78: who records the audit's progress (the company, or the owner); the manager alone agrees adjustments.
-          canWork: !a.signed && (role === 'manager' || role === 'staff' || isOwnerAdmin(user)),
-          ...this.corpAuditState(a, today, auditPanel),
-        };
-      })
+      .map((a) => ({
+        audit: a,
+        companyName: name(a.companyId),
+        role: this.legalRoleOf(user, a.companyId),
+        ...this.corpAuditState(a, today, auditPanel),
+      }))
       .sort((a, b) => rank[a.tone] - rank[b.tone] || a.signBy.localeCompare(b.signBy));
     const matterRows = matters
       .map((m) => {
@@ -32785,12 +31801,10 @@ export class PrimaService {
         const soon =
           m.status === 'open' && !!m.nextDate && daysBetween(today, m.nextDate.on) <= rule.legalSoonDays && m.nextDate.on >= today;
         const missed = m.status === 'open' && !!m.nextDate && m.nextDate.on < today;
-        const role = this.legalRoleOf(user, m.companyId);
         return {
           matter: m,
           companyName: name(m.companyId),
-          role,
-          canWork: m.status === 'open' && (role === 'legal' || role === 'manager' || isOwnerAdmin(user)),
+          role: this.legalRoleOf(user, m.companyId),
           stale,
           soon,
           missed,
@@ -32805,15 +31819,6 @@ export class PrimaService {
       rule,
       roles: [...new Set(allowed.map((id) => this.legalRoleOf(user, id)))],
       companies: allowed.map((id) => ({ id, name: name(id) })),
-      // P78: the companies this person may open a legal matter for, and register a statutory audit for.
-      matterCompanies: allowed.filter((id) => {
-        const r = this.legalRoleOf(user, id);
-        return r === 'legal' || r === 'manager' || isOwnerAdmin(user);
-      }),
-      auditCompanies: allowed.filter((id) => {
-        const r = this.legalRoleOf(user, id);
-        return r === 'manager' || r === 'staff' || isOwnerAdmin(user);
-      }),
       audits: auditRows,
       matters: matterRows,
       kpis: {
@@ -32845,9 +31850,7 @@ export class PrimaService {
     const a = await this.store.get('corpAudits', id);
     if (!a) throw new NotFound('Audit');
     const role = this.legalRoleOf(user, a.companyId);
-    // P78: the owner (master administrator) records the audit's progress too; the manager alone agrees adjustments.
-    if (role !== 'manager' && role !== 'staff' && !(role && isOwnerAdmin(user)))
-      throw new AccessDenied('view', '(the company runs its own audit)');
+    if (role !== 'manager' && role !== 'staff') throw new AccessDenied('view', '(the company runs its own audit)');
     if (a.signed) throw new BadRequest('This audit is signed.');
     const at = this.now();
     const day = (v?: string) => {
@@ -32893,56 +31896,6 @@ export class PrimaService {
     });
   }
 
-  /**
-   * P78: the company (manager or admin executive), or the owner as master administrator, registers a year's statutory
-   * audit: the year end, the audit firm, the fee and what the auditor asked for (the PBC list). One audit per company
-   * and financial year. The company then records each step; the manager alone agrees adjustments.
-   */
-  async addCorpAudit(user: User, companyId: Id, input: { fyEnd: IsoDate; auditorFirm: string; fee: number | null; pbc: string[] }) {
-    const role = this.legalRoleOf(user, companyId);
-    if (role !== 'manager' && role !== 'staff' && !(role && isOwnerAdmin(user)))
-      throw new AccessDenied('view', '(the company registers its own audit)');
-    if (!(await this.store.get('companies', companyId))) throw new BadRequest('Unknown company.');
-    const fyEnd = String(input.fyEnd ?? '');
-    if (!isRealDate(fyEnd)) throw new BadRequest('Give the financial year end, a real date.');
-    if (fyEnd > addDays(this.today(), 366)) throw new BadRequest('The financial year end is more than a year away.');
-    const auditorFirm = (input.auditorFirm ?? '').trim().slice(0, 120);
-    if (auditorFirm.length < 3) throw new BadRequest('Name the audit firm.');
-    const fee = input.fee == null || (input.fee as unknown) === '' ? null : Math.round(Number(input.fee) * 100) / 100;
-    if (fee !== null && !(Number.isFinite(fee) && fee >= 0 && fee < 1e8))
-      throw new BadRequest('Give the audit fee in RM, or leave it empty.');
-    const items = [...new Set((input.pbc ?? []).map((x) => String(x).trim().slice(0, 120)).filter(Boolean))].slice(0, 30);
-    if (!items.length) throw new BadRequest('List at least one document the auditor asked for.');
-    const id = `audit-${companyId}-${fyEnd.slice(0, 4)}`;
-    if (await this.store.get('corpAudits', id))
-      throw new BadRequest(`The audit for the year ending in ${fyEnd.slice(0, 4)} is already registered.`);
-    const a: CorpAudit = {
-      id,
-      companyId,
-      fyEnd,
-      auditorFirm,
-      fee,
-      planningOn: null,
-      pbc: items.map((item, k) => ({ item, dueOn: addDays(fyEnd, 40 + k * 7), receivedOn: null })),
-      adjustments: [],
-      signed: null,
-    };
-    const at = this.now();
-    return this.store.transaction(async (tx) => {
-      await tx.insert('corpAudits', a);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId,
-        action: 'corp.audit.add',
-        entity: 'corp_audit',
-        entityId: id,
-        summary: `Audit FY ${fyEnd} registered with ${auditorFirm}, ${items.length} documents asked for.`,
-      });
-      return a;
-    });
-  }
-
   async addLegalMatter(
     user: User,
     companyId: Id,
@@ -32958,8 +31911,7 @@ export class PrimaService {
     },
   ) {
     const role = this.legalRoleOf(user, companyId);
-    if (role !== 'legal' && role !== 'manager' && !(role && isOwnerAdmin(user)))
-      throw new AccessDenied('view', '(PWVSB legal or the company manager opens legal matters)');
+    if (role !== 'legal' && role !== 'manager') throw new AccessDenied('view', '(PWVSB legal or the company manager opens legal matters)');
     const title = (input.title ?? '').trim().slice(0, 160);
     const counterparty = (input.counterparty ?? '').trim().slice(0, 120);
     const lawyer = (input.lawyer ?? '').trim().slice(0, 120);
@@ -33007,8 +31959,7 @@ export class PrimaService {
     const m = await this.store.get('legalMatters', id);
     if (!m) throw new NotFound('Matter');
     const role = this.legalRoleOf(user, m.companyId);
-    if (role !== 'legal' && role !== 'manager' && !(role && isOwnerAdmin(user)))
-      throw new AccessDenied('view', '(PWVSB legal or the company manager)');
+    if (role !== 'legal' && role !== 'manager') throw new AccessDenied('view', '(PWVSB legal or the company manager)');
     if (m.status === 'closed') throw new BadRequest('This matter is closed.');
     const at = this.now();
     const text = (body.text ?? '').trim().slice(0, 1000);
@@ -33135,8 +32086,6 @@ export class PrimaService {
     });
     return {
       role,
-      // P78: IT, or the owner as master administrator, lists systems and records backups, restore tests and drills.
-      canRecord: role === 'it' || isOwnerAdmin(user),
       rule,
       systems: rows,
       playbooks,
@@ -33158,7 +32107,7 @@ export class PrimaService {
     kind: 'backup' | 'restore',
     input: { at?: IsoDateTime; on?: IsoDate; ok?: boolean; hours?: number; dataLossMinutes?: number; note?: string },
   ) {
-    if (this.bcmRoleOf(user) !== 'it' && !isOwnerAdmin(user)) throw new AccessDenied('view', '(IT records backups and restore tests)');
+    if (this.bcmRoleOf(user) !== 'it') throw new AccessDenied('view', '(IT records backups and restore tests)');
     const s = await this.store.get('bcmSystems', systemId);
     if (!s || !s.copies[copyIndex]) throw new NotFound('System copy');
     const at = this.now();
@@ -33194,7 +32143,7 @@ export class PrimaService {
   }
 
   async bcmDrill(user: User, playbookId: string, input: { on: IsoDate; findings: string; actionsOpen: number }) {
-    if (this.bcmRoleOf(user) !== 'it' && !isOwnerAdmin(user)) throw new AccessDenied('view', '(IT records drills)');
+    if (this.bcmRoleOf(user) !== 'it') throw new AccessDenied('view', '(IT records drills)');
     if (!RULES.continuity.value.playbooks.some((p) => p.id === playbookId)) throw new NotFound('Playbook');
     const findings = (input.findings ?? '').trim().slice(0, 1000);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.on ?? '') || input.on > this.today()) throw new BadRequest('Give the drill date.');
@@ -33221,57 +32170,6 @@ export class PrimaService {
         summary: `Drill ${playbookId} on ${input.on}: ${d.actionsOpen} actions open.`,
       });
       return d;
-    });
-  }
-
-  /**
-   * P78: IT, or the owner as master administrator, lists a system to protect, with its recovery targets and where each
-   * copy is kept. A new copy has no backup or restore test on record, so it shows as unknown until IT records them.
-   */
-  async addBcmSystem(
-    user: User,
-    input: {
-      name: string;
-      impact: string;
-      rtoHours: number;
-      rpoHours: number;
-      copies: { site: string; where: string; inMalaysia: boolean }[];
-    },
-  ) {
-    if (this.bcmRoleOf(user) !== 'it' && !isOwnerAdmin(user)) throw new AccessDenied('view', '(IT lists the systems to protect)');
-    const name = (input.name ?? '').trim().slice(0, 120);
-    const impact = (input.impact ?? '').trim().slice(0, 300);
-    if (name.length < 2 || impact.length < 3) throw new BadRequest('Name the system and say what breaks when it is down.');
-    const rto = Math.round(Number(input.rtoHours) * 10) / 10;
-    const rpo = Math.round(Number(input.rpoHours) * 10) / 10;
-    if (!(rto > 0 && rto <= 720) || !(rpo > 0 && rpo <= 720))
-      throw new BadRequest('Give the recovery targets in hours, above zero and at most 720.');
-    const sites = ['CLOUD', 'OWN_SERVER', 'EMERGENCY'] as const;
-    const copies = (input.copies ?? []).slice(0, 6).map((c, i) => {
-      const site = sites.find((x) => x === c.site);
-      const where = String(c.where ?? '')
-        .trim()
-        .slice(0, 160);
-      if (!site || !where) throw new BadRequest(`Copy ${i + 1}: choose where it is kept and describe the place.`);
-      return { site, where, inMalaysia: c.inMalaysia === true, lastBackupAt: null, lastRestoreTest: null };
-    });
-    if (!copies.length) throw new BadRequest('List at least one copy of the system.');
-    const all = await this.store.list('bcmSystems', {});
-    if (all.some((s) => s.name.toLowerCase() === name.toLowerCase())) throw new BadRequest('A system with this name is already listed.');
-    const at = this.now();
-    const s: import('./types').BcmSystem = { id: `bcm-${all.length + 1}-${toMs(at)}`, name, impact, rtoHours: rto, rpoHours: rpo, copies };
-    return this.store.transaction(async (tx) => {
-      await tx.insert('bcmSystems', s);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId: null,
-        action: 'bcm.system',
-        entity: 'bcm_system',
-        entityId: s.id,
-        summary: `${name} listed: back within ${rto} h, at most ${rpo} h of data lost, ${copies.length} cop${copies.length === 1 ? 'y' : 'ies'}.`,
-      });
-      return s;
     });
   }
 
@@ -33326,17 +32224,7 @@ export class PrimaService {
     const name = (id: Id | null) => (id ? (companies.find((c) => c.id === id)?.name ?? id) : 'PWVSB');
     const rank = { failed: 0, overdue: 1, unknown: 2, unchecked: 3, due_soon: 4, ok: 5 };
     const rows = obligations
-      .map((o) => {
-        const role = this.grcRoleOf(user, o.companyId);
-        // P78: the company or the owner records proof; internal audit checks it (never the recorder).
-        return {
-          item: o,
-          companyName: name(o.companyId),
-          role,
-          canProve: role === 'company' || isOwnerAdmin(user),
-          ...this.grcState(o, today),
-        };
-      })
+      .map((o) => ({ item: o, companyName: name(o.companyId), role: this.grcRoleOf(user, o.companyId), ...this.grcState(o, today) }))
       .sort((a, b) => rank[a.state] - rank[b.state] || a.companyName.localeCompare(b.companyName));
     const oshRows = sites
       .map((s) => {
@@ -33355,7 +32243,7 @@ export class PrimaService {
           companyName: name(s.companyId),
           last,
           state,
-          canRecord: this.grcRoleOf(user, s.companyId) === 'company' || isOwnerAdmin(user),
+          canRecord: this.grcRoleOf(user, s.companyId) === 'company',
         };
       })
       .sort((a, b) => ({ overdue: 0, unknown: 1, due_soon: 2, ok: 3 })[a.state] - { overdue: 0, unknown: 1, due_soon: 2, ok: 3 }[b.state]);
@@ -33400,11 +32288,6 @@ export class PrimaService {
     return {
       rule,
       roles: [...new Set(allowed.map((id) => this.grcRoleOf(user, id)))],
-      // P78: the companies this person may add an obligation for.
-      obligationCompanies: allowed.filter((id) => {
-        const r = this.grcRoleOf(user, id);
-        return r === 'company' || r === 'auditor' || isOwnerAdmin(user);
-      }),
       companies: allowed.map((id) => ({ id, name: name(id) })),
       obligations: rows,
       osh: oshRows.slice(0, 400),
@@ -33454,9 +32337,7 @@ export class PrimaService {
   async grcEvidence(user: User, id: Id, on: IsoDate, ref: string) {
     const o = await this.store.get('grcObligations', id);
     if (!o) throw new NotFound('Obligation');
-    const grcRole = this.grcRoleOf(user, o.companyId);
-    // P78: the owner (master administrator) may record proof too; internal audit still checks it, never the recorder.
-    if (grcRole !== 'company' && !(grcRole && isOwnerAdmin(user))) throw new AccessDenied('view', '(the company records its own proof)');
+    if (this.grcRoleOf(user, o.companyId) !== 'company') throw new AccessDenied('view', '(the company records its own proof)');
     const r = (ref ?? '').trim().slice(0, 120);
     if (!r) throw new BadRequest('Give the document or reference that proves it.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(on ?? '') || on > this.today()) throw new BadRequest('Give the date it was done, not in the future.');
@@ -33508,68 +32389,6 @@ export class PrimaService {
     });
   }
 
-  /**
-   * P78: the company, internal audit, or the owner as master administrator, adds an obligation a company must prove:
-   * what it is, the law or policy behind it and how often. It starts unknown (no proof) until the company records proof.
-   */
-  async addGrcObligation(
-    user: User,
-    companyId: Id,
-    input: { stream: GrcObligation['stream']; title: string; basis: string; everyMonths: number },
-  ) {
-    const role = this.grcRoleOf(user, companyId);
-    if (role !== 'company' && role !== 'auditor' && !(role && isOwnerAdmin(user)))
-      throw new AccessDenied('view', '(the company, internal audit or the owner adds obligations)');
-    if (!(await this.store.get('companies', companyId))) throw new BadRequest('Unknown company.');
-    const streams: GrcObligation['stream'][] = [
-      'OSH',
-      'EMPLOYEE_RELATIONS',
-      'ANTI_BRIBERY',
-      'TAX',
-      'CONTINUITY',
-      'PRIVACY',
-      'INTERNAL_AUDIT',
-      'SUPPLIER',
-      'WELFARE',
-      'FRAUD',
-    ];
-    const stream = streams.find((x) => x === input.stream);
-    if (!stream) throw new BadRequest('Choose the workstream.');
-    const title = (input.title ?? '').trim().slice(0, 160);
-    const basis = (input.basis ?? '').trim().slice(0, 200);
-    if (title.length < 3 || basis.length < 3) throw new BadRequest('Say what must be done and the law or policy behind it.');
-    const everyMonths = Math.round(Number(input.everyMonths));
-    if (!(everyMonths >= 1 && everyMonths <= 60)) throw new BadRequest('Say how often, every 1 to 60 months.');
-    const all = await this.store.list('grcObligations', { companyId: [companyId] });
-    if (all.some((o) => o.stream === stream && o.title.toLowerCase() === title.toLowerCase()))
-      throw new BadRequest('This obligation is already listed for the company.');
-    const at = this.now();
-    const o: GrcObligation = {
-      id: `grc-${companyId}-${all.length + 1}-${toMs(at)}`,
-      companyId,
-      stream,
-      title,
-      basis,
-      everyMonths,
-      evidence: null,
-      checked: null,
-      history: [],
-    };
-    return this.store.transaction(async (tx) => {
-      await tx.insert('grcObligations', o);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId,
-        action: 'grc.obligation',
-        entity: 'grc_obligation',
-        entityId: o.id,
-        summary: `${title} added (${stream}, every ${everyMonths} months).`,
-      });
-      return o;
-    });
-  }
-
   /** The company records a site's OSH risk assessment (HIRARC). */
   async recordOshAssessment(
     user: User,
@@ -33578,8 +32397,7 @@ export class PrimaService {
   ) {
     const site = await this.store.get('sites', siteId);
     if (!site) throw new NotFound('Site');
-    const oshRole = this.grcRoleOf(user, site.companyId);
-    if (oshRole !== 'company' && !(oshRole && isOwnerAdmin(user)))
+    if (this.grcRoleOf(user, site.companyId) !== 'company')
       throw new AccessDenied('view', '(the company records its own risk assessments)');
     const ref = (input.controlsRef ?? '').trim().slice(0, 120);
     const hazards = Math.round(Number(input.hazards));
@@ -34049,8 +32867,6 @@ export class PrimaService {
     if (user.integration) return null;
     if (user.department === 'legal') return 'legal';
     if (user.leadership === 'cos' || user.leadership === 'deputy_cos') return 'control';
-    // P78: the owner registers and ends mandates like the Chief of Staff; the board confirms and PWVSB legal verifies.
-    if (isOwnerAdmin(user)) return 'control';
     if (user.role === 'company_manager') return user.companyIds.includes(companyId) ? 'company' : null;
     if (isGroupLeader(user)) return 'view';
     return null;
@@ -34139,7 +32955,7 @@ export class PrimaService {
     };
   }
 
-  /** PWVSB legal, the Chief of Staff or the owner (P78) registers a signed management agreement or board mandate. */
+  /** PWVSB legal or the Chief of Staff registers a signed management agreement or board mandate. */
   async addGovMandate(
     user: User,
     companyId: Id,
@@ -34154,8 +32970,7 @@ export class PrimaService {
     },
   ) {
     const role = this.govRoleOf(user, companyId);
-    if (role !== 'legal' && role !== 'control')
-      throw new AccessDenied('view', '(PWVSB legal, the Chief of Staff or the owner registers mandates)');
+    if (role !== 'legal' && role !== 'control') throw new AccessDenied('view', '(PWVSB legal or the Chief of Staff registers mandates)');
     const ref = (input.ref ?? '').trim().slice(0, 60);
     const title = (input.title ?? '').trim().slice(0, 160);
     if (!ref || !title) throw new BadRequest('Give the agreement reference and title.');
@@ -34382,22 +33197,9 @@ export class PrimaService {
         record: supplierRecord(s.id, requests, today),
       }))
       .sort((a, b) => a.companyName.localeCompare(b.companyName) || a.supplier.name.localeCompare(b.supplier.name));
-    // Fitri, 2 Dec 2026 ("it must show the proper flow: what's next, who needs to approve, and after approval what's
-    // next"): each purchase carries its whole chain, from the same functions purStep's submit uses.
-    const [allUsers, limits] = await Promise.all([this.store.list('users'), this.approvalLimitsRow()]);
-    const posts = purPosts(allUsers, (u) => !accessClosed(u, today));
-    const ownerIds = new Set(allUsers.filter((u) => isOwnerAdmin(u)).map((u) => u.id));
-    const flowCtx = (r: Pick<PurRequest, 'raisedById' | 'companyId'>): PurFlowContext => ({
-      today,
-      purchasesMax: limits.purchasesMax ?? null,
-      posts,
-      raiserIsOwner: ownerIds.has(r.raisedById),
-      recent: requests.filter((x) => x.companyId === r.companyId),
-    });
     const reqRows = requests
       .map((r) => {
         const role = this.purRoleOf(user, r.companyId);
-        const flow = purFlow(r, flowCtx(r));
         const nextTier = r.status === 'awaiting_approval' ? (r.tiers[r.approvals.length] ?? null) : null;
         const approvedBy = r.approvals.map((a) => a.byId);
         const canApprove =
@@ -34464,8 +33266,6 @@ export class PrimaService {
               )
             : [];
         return {
-          /** Fitri, 2 Dec 2026: the whole chain, step by step, with who acts (procurement-flow.ts). */
-          flow,
           canCancel,
           toReturn,
           canReturn: toReturn.some((q) => q > 0) && (role === 'store' || role === 'proc'),
@@ -34591,19 +33391,10 @@ export class PrimaService {
     return {
       rule,
       roles,
-      // P78: the companies this user can raise a purchase or add a supplier for, so the forms offer every one of them
-      // (not only those that already have stock or suppliers).
-      raiseFor: allowed.filter((id) => this.purCanRaise(user, id)).map((id) => ({ id, name: name(id) })),
-      supplierFor: allowed.filter((id) => this.purCanAddSupplier(user, id)).map((id) => ({ id, name: name(id) })),
       losses,
       billing,
       /** D3: the CEO's online buying limit (null: buying from an online platform is off). */
-      onlineBuyMax: limits.onlineBuyMax ?? null,
-      /**
-       * Fitri, 2 Dec 2026: what the New purchase form needs to show the chain before raising (purFlow on a draft): the
-       * CEO's purchase limit, who holds each post, and whether this person is the owner (the COO approves in their place).
-       */
-      flowPreview: { today, purchasesMax: limits.purchasesMax ?? null, posts, raiserIsOwner: isOwnerAdmin(user), meId: user.id },
+      onlineBuyMax: (await this.approvalLimitsRow()).onlineBuyMax ?? null,
       /** D4: the serial item types the Inventory Manager may link store items to (empty for everyone else). */
       serialSkus: im ? await this.items.serialSkus() : [],
       canLinkSku: im,
@@ -34636,7 +33427,7 @@ export class PrimaService {
       // The government OMs who carry Goodwill items to the sites (Fauzan, 2 Nov 2026).
       govOms:
         allowed.includes(GOV_OPS_COMPANY_ID) && (roles.includes('store') || roles.includes('proc'))
-          ? allUsers.filter((u) => this.isGovOm(u)).map((u) => ({ id: u.id, name: u.name, title: u.title ?? '' }))
+          ? (await this.store.list('users')).filter((u) => this.isGovOm(u)).map((u) => ({ id: u.id, name: u.name, title: u.title ?? '' }))
           : [],
       kpis: {
         awaitingMe: reqRows.filter((r) => r.canApprove || r.canFinance || r.canPayOnline || r.canSeeUrgent).length,
@@ -34655,43 +33446,6 @@ export class PrimaService {
     };
   }
 
-  /**
-   * The New purchase form's "Store item" list for one company (Fitri, 2 Dec 2026: "why does the Store item dropdown have
-   * no options? Didn't our system already have some?"). The form used to offer only the company's own store items from
-   * the board, so a company with no store of its own (Sasa Security Services) saw nothing, and the old system's item
-   * lists loaded into Items (P98/P106) were never offered. Now: the company's own store (goods received go into it), the
-   * Goodwill store for those who may see it, and the Items register's item types, each with its stock and last price.
-   */
-  async purStoreItems(user: User, companyId: Id) {
-    if (!this.purCanRaise(user, companyId)) throw new AccessDenied('view', '(the company or Procurement raises a purchase)');
-    // The Goodwill store only for those who work it, approve its purchases or pay them (as the board and the database walls).
-    const goodwillRole = companyId !== GOV_OPS_COMPANY_ID ? this.purRoleOf(user, GOV_OPS_COMPANY_ID) : null;
-    const ids = goodwillRole ? [companyId, GOV_OPS_COMPANY_ID] : [companyId];
-    const [stockItems, requests, skus, lots, units, itemRoles] = await Promise.all([
-      this.store.list('stockItems', { companyId: ids }),
-      this.store.list('purRequests', { companyId: ids }),
-      this.listIfInstalled('itemSkus').catch(() => []),
-      this.listIfInstalled('itemLots').catch(() => []),
-      this.listIfInstalled('physicalItems').catch(() => []),
-      this.items.rolesFor(user).catch(() => new Map<Id, string[]>()),
-    ]);
-    // P98: the old system's cost is for stores, managers, Finance, IT and leaders (as the Items screen shows it).
-    const seesTypeMoney =
-      isOwnerAdmin(user) || [...itemRoles.values()].some((rs) => rs.some((r) => ['store', 'manager', 'finance', 'view', 'it'].includes(r)));
-    return {
-      companyId,
-      choices: purStoreChoices(companyId, {
-        stockItems,
-        requests,
-        skus,
-        lots,
-        units,
-        seesGoodwillMoney: companyId === GOV_OPS_COMPANY_ID || !!goodwillRole,
-        seesTypeMoney,
-      }),
-    };
-  }
-
   /** The company asks to buy. */
   async raisePurRequest(
     user: User,
@@ -34703,7 +33457,9 @@ export class PrimaService {
       forOffice?: boolean;
     },
   ) {
-    if (!this.purCanRaise(user, companyId)) throw new AccessDenied('view', '(the company or Procurement raises a purchase)');
+    const role = this.purRoleOf(user, companyId);
+    if (role !== 'manager' && role !== 'staff' && role !== 'proc')
+      throw new AccessDenied('view', '(the company or Procurement raises a purchase)');
     const title = (input.title ?? '').trim().slice(0, 120);
     if (!title) throw new BadRequest('Say what is being bought.');
     const category = PUR_CATEGORIES.find((c) => c === input.category) ?? 'OTHER';
@@ -34930,38 +33686,37 @@ export class PrimaService {
       // Split purchases (Fauzan, 29 Nov 2026 "All purchases need approval. Then we set limit along the way"): under the
       // limit, but together with other purchases of the same company from the same supplier or for the same item in the
       // last 14 days over it, the full chain decides.
-      const splitWith: PurRequest['splitWith'] =
-        !urgent && lim != null && amount <= lim
-          ? purSplitWith(
-              r,
-              amount,
-              chosen ? chosen.supplierId : null,
-              lim,
-              today,
-              await this.store.list('purRequests', { companyId: [r.companyId] }),
-            )
-          : null;
+      let splitWith: PurRequest['splitWith'] = null;
+      if (!urgent && lim != null && amount <= lim) {
+        const since = addDays(today, -RULES.fiveGaps.value.splitWindowDays);
+        const items = new Set(r.lines.map((l) => l.item.trim().toLowerCase()).filter(Boolean));
+        const supplierId = chosen ? chosen.supplierId : null;
+        const near = (await this.store.list('purRequests', { companyId: [r.companyId] })).filter(
+          (x) =>
+            x.id !== r.id &&
+            x.companyId === r.companyId &&
+            !['rejected', 'cancelled', 'quoting'].includes(x.status) &&
+            !!x.submitted &&
+            x.submitted.at.slice(0, 10) >= since &&
+            ((supplierId && x.chosenSupplierId === supplierId) || x.lines.some((l) => items.has(l.item.trim().toLowerCase()))),
+        );
+        const together = Math.round((amount + near.reduce((n, x) => n + x.total, 0)) * 100) / 100;
+        if (near.length && together > lim) splitWith = { refs: near.map((x) => x.ref), together, limit: lim };
+      }
+      const tiers: PurTier[] = urgent
+        ? ['coo']
+        : lim != null && amount <= lim && !splitWith
+          ? rule.approvers.filter((a) => a !== 'ceo')
+          : [...rule.approvers];
       // D1 (Fauzan, 23 Nov 2026): the Inventory Manager checks it before the COO, unless the Inventory Manager raised or
       // sourced it (no one checks their own) or there is no Inventory Manager yet. Not on the urgent path.
-      const ims = urgent
-        ? []
-        : (await this.store.list('users')).filter(
-            (u) => !u.integration && u.department === 'procurement' && u.procRole === 'manager' && !accessClosed(u, today),
-          );
-      // P78: a purchase the owner raised is approved by the COO, never by its own raiser (maker-checker).
-      const raiser = await this.store.get('users', r.raisedById);
-      // Fitri, 2 Dec 2026: the same function shows the chain on the purchase and the New purchase form (procurement-flow.ts).
-      const tiers: PurTier[] = purApprovalTiers({
-        amount,
-        purchasesMax: lim,
-        split: !!splitWith,
-        urgent,
-        inventoryManagerIds: ims.map((u) => u.id),
-        raisedById: r.raisedById,
-        submitterId: user.id,
-        raiserIsOwner: !!raiser && isOwnerAdmin(raiser),
-        approvers: rule.approvers,
-      });
+      if (!urgent) {
+        const ims = (await this.store.list('users')).filter(
+          (u) => !u.integration && u.department === 'procurement' && u.procRole === 'manager' && !accessClosed(u, today),
+        );
+        const imInvolved = ims.some((u) => u.id === r.raisedById || u.id === user.id);
+        if (ims.length && !imInvolved) tiers.unshift('inventory');
+      }
       patch = {
         status: 'awaiting_approval',
         submitted: step,
@@ -35307,21 +34062,6 @@ export class PrimaService {
   }
 
   /**
-   * Who raises a purchase for a company: its manager or admin team, Procurement, and the owner as master administrator
-   * (P78). Raising is the maker step only: whoever raised it never approves it (purStep), and when the owner raised it the
-   * COO approves it in the CEO's place, so it never waits on its own raiser.
-   */
-  private purCanRaise(user: User, companyId: Id): boolean {
-    const role = this.purRoleOf(user, companyId);
-    return role === 'manager' || role === 'staff' || role === 'proc' || (isOwnerAdmin(user) && !!role);
-  }
-
-  /** Procurement registers suppliers; the owner may too (P78). Finance still verifies the bank account and reviews them. */
-  private purCanAddSupplier(user: User, companyId: Id): boolean {
-    return this.purRoleOf(user, companyId) === 'proc' || (isOwnerAdmin(user) && !!this.purRoleOf(user, companyId));
-  }
-
-  /**
    * The Purchase Order as a PDF, made from the approved and ordered request (Fauzan, 23 Nov 2026 "Do the gap": the PO was
    * only a typed number). Read-only: anyone who sees the request may print it; it changes nothing.
    */
@@ -35396,7 +34136,8 @@ export class PrimaService {
       abcAck: boolean;
     },
   ) {
-    if (!this.purCanAddSupplier(user, companyId)) throw new AccessDenied('view', '(Procurement registers suppliers)');
+    const role = this.purRoleOf(user, companyId);
+    if (role !== 'proc') throw new AccessDenied('view', '(Procurement registers suppliers)');
     const name = (input.name ?? '').trim().slice(0, 100);
     const ssmNo = (input.ssmNo ?? '').trim().slice(0, 30);
     const bankName = (input.bankName ?? '').trim().slice(0, 60);
@@ -36548,15 +35289,6 @@ export class PrimaService {
     return null;
   }
 
-  /**
-   * P78: a record step (new financing, a repayment received, stamping, the charge lodged, a correction) is done by its
-   * role, or by the owner as master administrator. Checks and default confirmations keep their own people.
-   */
-  private creditMayRecord(user: User, companyId: Id, role: 'officer' | 'finance'): boolean {
-    const r = this.creditRoleOf(user, companyId);
-    return r === role || (isOwnerAdmin(user) && r !== null);
-  }
-
   private creditLoanView(l: CreditLoan, defaults: CreditDefault[], today: IsoDate) {
     const rule = RULES.credit.value;
     const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -36702,10 +35434,6 @@ export class PrimaService {
     return {
       rule: RULES.credit.value,
       roles: [...new Set(allowed.map((id) => this.creditRoleOf(user, id)))],
-      /** P78: the owner records financing, repayments, stamping, charges and corrections (never default confirmations). */
-      owner: isOwnerAdmin(user),
-      /** Companies this person may record new financing for (the company picker). */
-      canRecordFor: allowed.filter((id) => this.creditMayRecord(user, id, 'officer')).map((id) => ({ id, name: name(id) })),
       // Masterplan §103: the Deputy Chief of Staff records the KPKT licence check; the last one is offered again.
       canCheckLicence: isCorpAdminOwner(user),
       lastLicence: checkedLicences[0]
@@ -36901,7 +35629,7 @@ export class PrimaService {
   async creditRepayment(user: User, loanId: Id, no: number, amount: number, bankRef: string, paidOn: IsoDate) {
     const l = await this.store.get('creditLoans', loanId);
     if (!l) throw new NotFound('Loan');
-    if (!this.creditMayRecord(user, l.companyId, 'finance')) throw new AccessDenied('view', '(Finance records repayments)');
+    if (this.creditRoleOf(user, l.companyId) !== 'finance') throw new AccessDenied('view', '(Finance records repayments)');
     const inst = l.schedule.find((i) => i.no === no);
     if (!inst) throw new NotFound('Instalment');
     const amt = Math.round(Number(amount) * 100) / 100;
@@ -36931,7 +35659,7 @@ export class PrimaService {
   async creditChargeLodged(user: User, loanId: Id, ssmRef: string, lodgedOn: IsoDate) {
     const l = await this.store.get('creditLoans', loanId);
     if (!l) throw new NotFound('Loan');
-    if (!this.creditMayRecord(user, l.companyId, 'officer')) throw new AccessDenied('view', '(the credit officer records the charge)');
+    if (this.creditRoleOf(user, l.companyId) !== 'officer') throw new AccessDenied('view', '(the credit officer records the charge)');
     if (!l.charge) throw new BadRequest('This loan has no charge.');
     const ref = (ssmRef ?? '').trim().slice(0, 60);
     if (!ref) throw new BadRequest('Give the SSM charge reference.');
@@ -37004,7 +35732,7 @@ export class PrimaService {
       chargeCreatedOn: IsoDate | null;
     },
   ) {
-    if (!this.creditMayRecord(user, companyId, 'officer')) throw new AccessDenied('view', '(the credit officer records financing)');
+    if (this.creditRoleOf(user, companyId) !== 'officer') throw new AccessDenied('view', '(the credit officer records financing)');
     const rule = RULES.credit.value;
     const principal = Math.round(Number(input.principal) * 100) / 100;
     const rate = Math.round(Number(input.ratePct) * 100) / 100;
@@ -37173,19 +35901,6 @@ export class PrimaService {
     return null;
   }
 
-  /** P78: the company manager asks for corporate changes; the owner may too. The Deputy Chief of Staff decides, never their own. */
-  private corpRaises(user: User, companyId: Id, ctx?: CorpCtx): boolean {
-    const role = this.corpRoleOf(user, companyId, ctx);
-    return role === 'manager' || (!!role && isOwnerAdmin(user));
-  }
-
-  /** Head office Corporate Admin (the Deputy Chief of Staff) records filings; the owner may too (P78). */
-  private corpFiles(user: User, companyId: Id, ctx?: CorpCtx): boolean {
-    const role = this.corpRoleOf(user, companyId, ctx);
-    return role === 'owner' || (!!role && isOwnerAdmin(user));
-  }
-
-  /**
   /**
    * D1 (Fauzan, 23 Nov 2026): whether the Deputy Chief of Staff is on approved leave today (the Chief of Staff then
    * stands in for Corporate Admin), and every company file (for the filing executive the Deputy named).
@@ -37326,21 +36041,18 @@ export class PrimaService {
     const filingRows = filings
       .map((f) => {
         const role = this.corpRoleOf(user, f.companyId, ctx);
-        // P78: the owner, as master administrator, records filing steps as Corporate Admin would.
-        const admin = role === 'owner' || role === 'filer' || (!!role && isOwnerAdmin(user));
         return {
           filing: f,
           companyName: name(f.companyId),
           role,
-          canWork: this.corpFiles(user, f.companyId, ctx),
           ...this.corpFilingState(f, today),
           // B3: the financial statements are ready to circulate once that year's audit is signed.
           fs: fsReadiness(f, audits),
           // D3: Corporate Admin (and the named filing executive) record every step; the secretary firm keys in its lodgement and receipt.
           can: {
-            prepare: admin && f.status === 'open',
-            lodge: (admin || role === 'secretary') && (f.status === 'open' || f.status === 'prepared'),
-            receipt: (admin || role === 'secretary') && f.status === 'lodged',
+            prepare: (role === 'owner' || role === 'filer') && f.status === 'open',
+            lodge: (role === 'owner' || role === 'filer' || role === 'secretary') && (f.status === 'open' || f.status === 'prepared'),
+            receipt: (role === 'owner' || role === 'filer' || role === 'secretary') && f.status === 'lodged',
           },
         };
       })
@@ -37355,7 +36067,7 @@ export class PrimaService {
           age: daysBetween(c.at.slice(0, 10), today),
           // Nobody approves a change they raised themselves.
           canDecide: c.status === 'awaiting_pwvsb' && role === 'owner' && c.raisedById !== user.id,
-          canRecordBoard: c.status === 'approved' && (role === 'manager' || role === 'owner' || isOwnerAdmin(user)),
+          canRecordBoard: c.status === 'approved' && (role === 'manager' || role === 'owner'),
           filing: c.filingId ? (filings.find((f) => f.id === c.filingId) ?? null) : null,
         };
       })
@@ -37370,9 +36082,6 @@ export class PrimaService {
       // B7: Corporate Admin opens a filing Prima does not open by itself; D1: the Deputy names a filing executive.
       canOpenFiling: allowed.filter((id) => this.corpRoleOf(user, id, ctx) === 'owner'),
       canNameFiler: isCorpAdminOwner(user) || (ctx.dcosAway && user.leadership === 'cos'),
-      // P78: where this user may ask for a change (the company manager, the owner) and add a filing (Corporate Admin, the owner).
-      canRaise: allowed.filter((id) => this.corpRaises(user, id, ctx)).map((id) => ({ id, name: name(id) })),
-      canFile: allowed.filter((id) => this.corpFiles(user, id, ctx)).map((id) => ({ id, name: name(id) })),
       kpis: {
         overdue: filingRows.filter((f) => f.tone === 'crit').length,
         dueSoon: filingRows.filter((f) => f.tone === 'warn' && f.filing.status !== 'lodged').length,
@@ -37408,8 +36117,7 @@ export class PrimaService {
     // D1 and D3 (Fauzan, 23 Nov 2026): Corporate Admin (the Deputy, or the Chief of Staff while the Deputy is on leave)
     // and the filing executive the Deputy named record every step; the company secretary firm keys in its own lodgement
     // and the SSM receipt, and the Deputy may key them in on its behalf.
-    // P78: the owner, as master administrator, may record the steps too.
-    const may = role === 'owner' || role === 'filer' || (role === 'secretary' && action !== 'prepare') || isOwnerAdmin(user);
+    const may = role === 'owner' || role === 'filer' || (role === 'secretary' && action !== 'prepare');
     if (!may)
       throw new AccessDenied(
         'view',
@@ -37447,57 +36155,11 @@ export class PrimaService {
   }
 
   /**
-   * P78: Corporate Admin or the owner adds a filing that no corporate change opened (the annual return, the financial
-   * statements, or any other SSM lodgement), with its due date and the rule behind it. It then runs the same steps.
-   */
-  async addCorpFiling(user: User, companyId: Id, input: { kind: CorpFiling['kind']; title: string; dueOn: IsoDate; basis: string }) {
-    if (!this.corpFiles(user, companyId))
-      throw new AccessDenied('view', '(head office Corporate Admin, the Deputy Chief of Staff, records filings)');
-    const kinds: CorpFiling['kind'][] = ['ANNUAL_RETURN', 'FINANCIAL_STATEMENTS', 'DIRECTOR_CHANGE', 'BO_CHANGE', 'SHARE_CHANGE', 'OTHER'];
-    if (!kinds.includes(input.kind)) throw new BadRequest('Choose what is being filed.');
-    const title = (input.title ?? '').trim().slice(0, 160);
-    if (title.length < 3) throw new BadRequest('Say what is being filed.');
-    if (!isRealDate(input.dueOn ?? '')) throw new BadRequest('Give the date it is due, a real date.');
-    const basis = (input.basis ?? '').trim().slice(0, 200);
-    if (basis.length < 3) throw new BadRequest('Give the rule that sets the deadline, for example "Companies Act 2016 s.68".');
-    const all = await this.store.list('corpFilings', { companyId: [companyId] });
-    if (all.some((x) => x.kind === input.kind && x.dueOn === input.dueOn && x.title.toLowerCase() === title.toLowerCase()))
-      throw new BadRequest('This filing is already on the list.');
-    const at = this.now();
-    const f: CorpFiling = {
-      id: `cf-${companyId}-${all.length + 1}-${toMs(at)}`,
-      companyId,
-      kind: input.kind,
-      title,
-      dueOn: input.dueOn,
-      basis,
-      status: 'open',
-      prepared: null,
-      lodged: null,
-      receipt: null,
-      changeId: null,
-    };
-    return this.store.transaction(async (tx) => {
-      await tx.insert('corpFilings', f);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId,
-        action: 'corp.filing.add',
-        entity: 'corp_filing',
-        entityId: f.id,
-        summary: `${title} added, due ${f.dueOn} (${basis}).`,
-      });
-      return f;
-    });
-  }
-
-  /**
    * The company manager (Head of Company) asks PWVSB to approve a change to the company's corporate structure. Corporate
    * Admin decides it, so it never raises one itself: nobody approves their own request.
    */
   async raiseCorpChange(user: User, companyId: Id, input: { kind: CorpChangeKind; title: string; detail: string }) {
-    if (!this.corpRaises(user, companyId)) throw new AccessDenied('view', '(the company manager raises corporate changes)');
+    if (this.corpRoleOf(user, companyId) !== 'manager') throw new AccessDenied('view', '(the company manager raises corporate changes)');
     const kinds: CorpChangeKind[] = [
       'DIRECTOR',
       'SHARES',
@@ -37585,7 +36247,7 @@ export class PrimaService {
     const c = await this.store.get('corpChanges', id);
     if (!c) throw new NotFound('Change');
     const role = this.corpRoleOf(user, c.companyId, await this.corpCtx());
-    if (role !== 'manager' && role !== 'owner' && !(role && isOwnerAdmin(user)))
+    if (role !== 'manager' && role !== 'owner')
       throw new AccessDenied('view', '(the company manager or Corporate Admin records the board resolution)');
     if (c.status !== 'approved')
       throw new BadRequest(
@@ -37817,9 +36479,6 @@ export class PrimaService {
   private branchRoleOf(user: User, companyId: Id): 'manager' | 'staff' | 'view' | null {
     if (user.role === 'company_manager' && user.companyIds.includes(companyId)) return 'manager';
     if (user.role === 'admin_exec' && user.companyIds.includes(companyId)) return 'staff';
-    // P78: the owner prepares branch work as company staff do; approving settlements and reviewing actions stay with
-    // the company manager.
-    if (isOwnerAdmin(user)) return 'staff';
     if (isGroupLeader(user)) return 'view';
     return null;
   }
@@ -37947,9 +36606,8 @@ export class PrimaService {
         };
       })
       .sort((a, b) => a.companyName.localeCompare(b.companyName) || a.branch.name.localeCompare(b.branch.name));
-    // P78: the owner adds branches for any company it sees, as the company manager does.
     const canAdd = allowed
-      .filter((id) => (this.branchRoleOf(user, id) === 'manager' && !user.branchId) || isOwnerAdmin(user))
+      .filter((id) => this.branchRoleOf(user, id) === 'manager' && !user.branchId)
       .map((id) => ({ id, name: companies.find((c) => c.id === id)?.name ?? id }));
     return { rule, prev, rows, canAdd };
   }
@@ -38062,7 +36720,7 @@ export class PrimaService {
     await this.store.lock?.('branches', String(branchId ?? '').slice(0, 120));
     const b = await this.store.get('branches', branchId);
     if (!b || !this.branchRoleOf(user, b.companyId)) throw new NotFound('Branch');
-    if (this.branchRoleOf(user, b.companyId) !== 'manager' && !isOwnerAdmin(user))
+    if (this.branchRoleOf(user, b.companyId) !== 'manager')
       throw new AccessDenied('view', '(the company manager records branch agreements)');
     const signedRef = (input.signedRef ?? '').trim().slice(0, 80);
     if (!signedRef) throw new BadRequest('Give the reference of the signed agreement.');
@@ -38179,8 +36837,6 @@ export class PrimaService {
   private contractRoleOf(user: User, companyId: Id): 'manager' | 'staff' | 'view' | null {
     if (user.role === 'company_manager' && user.companyIds.includes(companyId)) return 'manager';
     if (user.role === 'admin_exec' && user.companyIds.includes(companyId)) return 'staff';
-    // P78: the owner records a signed contract for any company and runs its mobilisation, as its manager would.
-    if (isOwnerAdmin(user)) return 'manager';
     if (
       user.role === 'pwvsb_officer' &&
       user.department === 'operations' &&
@@ -38666,12 +37322,6 @@ export class PrimaService {
       /** Flow gap 3: why the contract price is below the approved price (the COO confirms it). */
       belowReason?: string | null;
     },
-    /**
-     * Office P81 real-data import only (OrgImportService; the API never passes it): a contract already running, keyed
-     * from a spreadsheet that cannot carry the copy. It is recorded without one and its first mobilisation item
-     * ("signed contract filed") stays open, so the copy is still attached there with proof.
-     */
-    opts: { imported?: boolean } = {},
   ) {
     const companyId = String(input.companyId ?? '');
     if (this.contractRoleOf(user, companyId) !== 'manager')
@@ -38777,8 +37427,7 @@ export class PrimaService {
         )
       : null;
     const rec = this.proofRecords(user, companyId, null, input.proof ?? [], {}, { documentsOnly: true });
-    if (!rec.docs.length && !opts.imported)
-      throw new BadRequest(`Attach the copy of the signed ${paperKind === 'loa' ? 'letter of award' : 'contract'}.`);
+    if (!rec.docs.length) throw new BadRequest(`Attach the copy of the signed ${paperKind === 'loa' ? 'letter of award' : 'contract'}.`);
     const docs = rec.docs.map((d) => ({
       ...d,
       caption: d.caption || `${signedRef}: ${paperKind === 'loa' ? 'letter of award' : 'signed contract'}`,
@@ -38786,7 +37435,7 @@ export class PrimaService {
     const at = this.now();
     // The paper itself is the proof for the first W1 item.
     const mobilisation = mobilisationFor(input.startOn, armed).map((i, k) =>
-      k === 0 && docs.length
+      k === 0
         ? {
             ...i,
             status: 'done' as const,
@@ -38833,7 +37482,7 @@ export class PrimaService {
       ],
       paper: {
         kind: paperKind,
-        docId: docs[0]?.id ?? null,
+        docId: docs[0].id,
         poRef:
           String(input.poRef ?? '')
             .trim()
@@ -38859,7 +37508,7 @@ export class PrimaService {
         action: 'contract.add',
         entity: 'contract',
         entityId: contract.id,
-        summary: `${signedRef}: ${clientName} ${paperKind === 'loa' ? 'letter of award' : 'contract'} recorded ${docs.length ? 'with its copy' : 'by import, copy to file on mobilisation'}, ${input.startOn} to ${input.endOn}; mobilisation opened.${source ? ` From ${source.kind} ${source.ref}${source.belowQuote ? `, RM${source.contracted.toFixed(2)} a month is below the approved RM${(source.quoted ?? 0).toFixed(2)} (${source.reason}); waits for the COO` : ''}.` : ''}`,
+        summary: `${signedRef}: ${clientName} ${paperKind === 'loa' ? 'letter of award' : 'contract'} recorded with its copy, ${input.startOn} to ${input.endOn}; mobilisation opened.${source ? ` From ${source.kind} ${source.ref}${source.belowQuote ? `, RM${source.contracted.toFixed(2)} a month is below the approved RM${(source.quoted ?? 0).toFixed(2)} (${source.reason}); waits for the COO` : ''}.` : ''}`,
       });
       return contract;
     });
@@ -39174,57 +37823,16 @@ export class PrimaService {
           ok: count('ok'),
         };
       });
-    // P78: the CEO moves papers along with the Finance Director's authority (setFinPack already allows it).
-    const canSet = (f: FinStatus) =>
-      user.leadership === 'finance_director' || isOwnerAdmin(user) || (role === 'team' && f.team === user.financeTeam);
+    const canSet = (f: FinStatus) => user.leadership === 'finance_director' || (role === 'team' && f.team === user.financeTeam);
     return {
       role,
       team: user.financeTeam ?? null,
-      financeRole: user.financeRole ?? (user.leadership === 'finance_director' || isOwnerAdmin(user) ? 'director' : null),
+      financeRole: user.financeRole ?? (user.leadership === 'finance_director' ? 'director' : null),
       rule: RULES.finance.value,
       lastEnd: view[0]?.lastEnd ?? periodEnd(this.prevPeriod(today.slice(0, 7))),
       rows: view.map((v) => ({ ...v, canSet: canSet(v.status) })),
       teams,
     };
-  }
-
-  /**
-   * P78: add a paper the auditor or the tax agent asked for (a label and a due date). Anyone who works on the company's
-   * papers adds it: its team, the Finance Director or the CEO. It starts "Not started" and moves on as any paper does.
-   */
-  async addFinPaper(user: User, companyId: Id, pack: 'audit' | 'tax', input: { label?: unknown; dueOn?: unknown }) {
-    return this.store.transaction(async (tx) => {
-      const role = this.finRoleOf(user);
-      const fd = user.leadership === 'finance_director' || finActor(user)?.kind === 'ceo';
-      if (!role || (role === 'lead' && !fd)) throw new AccessDenied('view', '(finance papers)');
-      if (pack !== 'audit' && pack !== 'tax') throw new BadRequest('Papers are for the auditor or the tax agent.');
-      if (typeof companyId !== 'string' || !tenantCompanyIds(user, await this.grants(), this.today()).includes(companyId))
-        throw new NotFound('Company');
-      const label = typeof input.label === 'string' ? input.label.trim() : '';
-      if (label.length < 3 || label.length > 160) throw new BadRequest('Say what the paper is (3 to 160 characters).');
-      const dueOn = typeof input.dueOn === 'string' ? input.dueOn : '';
-      if (!isRealDate(dueOn)) throw new BadRequest('Give the due date.');
-      await tx.lock?.('finStatus', `fin-${companyId}`);
-      const f = await tx.get('finStatus', `fin-${companyId}`);
-      if (!f || (!fd && f.team !== user.financeTeam)) throw new NotFound('Company books');
-      const list = f[pack];
-      if (list.some((i) => i.label.toLowerCase() === label.toLowerCase() && i.dueOn === dueOn))
-        throw new BadRequest('That paper is already on the list.');
-      let n = list.length + 1;
-      while (list.some((i) => i.id === `${pack}-add-${n}`)) n += 1;
-      const item: FinPackItem = { id: `${pack}-add-${n}`, label, dueOn, status: 'todo', by: null, at: null };
-      await tx.update('finStatus', f.id, { [pack]: [...list, item] } as Partial<FinStatus>);
-      await tx.audit({
-        at: this.now(),
-        actor: user.name,
-        companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId,
-        action: 'finance.paper.added',
-        entity: 'fin_status',
-        entityId: f.id,
-        summary: `Paper for the ${pack === 'audit' ? 'auditor' : 'tax agent'} added: "${label}", due ${dueOn}.`,
-      });
-      return item;
-    });
   }
 
   /**
@@ -39622,19 +38230,6 @@ export class PrimaService {
     return staffPayRole(user);
   }
 
-  /**
-   * Who prepares a month and keys its lines: HR, and the owner as master administrator (P78). The approvals stay with
-   * the Chief of Staff (or the CEO standing in) and the COO, and never with whoever prepared or submitted the month.
-   */
-  private staffPayMaker(user: User): boolean {
-    return this.staffPayRoleOf(user) === 'hr' || isOwnerAdmin(user);
-  }
-
-  /** Whether this user prepared or submitted the month (so may not approve it). */
-  private staffPayMadeBy(user: User, run: StaffPayRun): boolean {
-    return run.prepared?.byId === user.id || run.submitted?.byId === user.id;
-  }
-
   private async staffPayEmployers(user: User): Promise<Id[]> {
     const role = this.staffPayRoleOf(user);
     if (!role) return [];
@@ -39768,8 +38363,8 @@ export class PrimaService {
         totals: this.staffPayTotals(r.lines),
         mineToAct:
           (role === 'hr' && r.stage === 'draft') ||
-          ((role === 'cos' || standIn) && r.stage === 'submitted' && !this.staffPayMadeBy(user, r)) ||
-          (role === 'coo' && r.stage === 'approved' && r.approved?.byId !== user.id && !this.staffPayMadeBy(user, r)) ||
+          ((role === 'cos' || standIn) && r.stage === 'submitted') ||
+          (role === 'coo' && r.stage === 'approved' && r.approved?.byId !== user.id) ||
           (role === 'finance' && r.stage === 'coo_approved'),
       }));
     const status = employers.map((id) => {
@@ -39787,8 +38382,6 @@ export class PrimaService {
     });
     return {
       role,
-      /** HR, or the owner as master administrator, prepares a month (P78). */
-      canPrepare: this.staffPayMaker(user),
       period,
       prev,
       rule: { payDay, payBy: this.staffPayDue(period, payDay), unpaidDivisor: RULES.staffPayroll.value.unpaidDivisor },
@@ -39796,100 +38389,6 @@ export class PrimaService {
       runs: rows,
       mine,
     };
-  }
-
-  /**
-   * My HR (Fitri, 1 Dec 2026): the signed-in person's own paid payslips from every group employer they were paid by. A
-   * transfer starts a new staff record (the old one points to it with movedTo), so earlier records are followed back.
-   * Only the person's own lines, never anyone else's; the company wall still decides which runs can be read.
-   */
-  async myPayslips(user: User): Promise<MyPayslip[]> {
-    if (!user.personId) throw new BadRequest('Your sign-in is not linked to a staff record yet. Ask HR to link it.');
-    const me = await this.store.get('people', user.personId);
-    if (!me || !isOwnRecord(user, me)) throw new AccessDenied('view', user.companyIds[0] ?? '');
-    const ids = new Set<Id>([me.id]);
-    const companies = new Set<Id>([me.companyId]);
-    const left = (await this.store.list('people', { role: 'office', status: 'left' })).filter((p) => p.movedTo?.personId);
-    for (let grew = true; grew;) {
-      grew = false;
-      for (const p of left)
-        if (!ids.has(p.id) && ids.has(p.movedTo!.personId)) {
-          ids.add(p.id);
-          companies.add(p.companyId);
-          grew = true;
-        }
-    }
-    const runs = (await this.store.list('staffPayRuns', { companyId: [...companies] })).filter((r) => r.stage === 'paid');
-    const named = await this.store.list('companies', { id: [...companies].filter((c) => !isCentralEmployer(c)) });
-    const nameOf = (id: Id) =>
-      isCentralEmployer(id) ? (centralEmployerName(id) ?? centralStaffName(id)) : (named.find((c) => c.id === id)?.name ?? id);
-    return myPaidSlips(runs, ids, nameOf);
-  }
-
-  /** My HR: the person's own EPF, SOCSO, EIS, PCB and zakat by month and year to date, and what HR recorded as submitted. */
-  async myContributions(user: User, year?: string) {
-    const slips = await this.myPayslips(user);
-    const y = year && /^\d{4}$/.test(year) ? year : (slips[0]?.period.slice(0, 4) ?? this.today().slice(0, 4));
-    return myContributions(slips, y, this.today());
-  }
-
-  /** My HR: the person's own clock-ins and clock-outs for one month (their Prima sign-in's staff clock), by day. */
-  async myClockRecords(user: User, month?: string) {
-    const m = month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : this.today().slice(0, 7);
-    const clocks = await this.store.list('staffClocks', { userId: user.id });
-    const months = [...new Set([this.today().slice(0, 7), ...clocks.map((c) => dateOf(c.in.receivedAt).slice(0, 7))])].sort().reverse();
-    return { ...myClockDays(clocks, m, dateOf, hhmmOf), months, name: user.name };
-  }
-
-  /**
-   * My HR: HR records a submission to KWSP, PERKESO, LHDN or the zakat body for this month, with the portal's reference,
-   * once the COO has approved it. Whoever may take the EPF and SOCSO files may record it. A recorded one is corrected
-   * only with a reason; the earlier record is kept. Prima never submits anything itself.
-   */
-  async staffPayFiled(
-    user: User,
-    runId: Id,
-    input: { body?: unknown; reference?: unknown; date?: unknown; note?: unknown; reason?: unknown },
-  ) {
-    const view = await this.staffPayRun(user, runId);
-    if (!view.can.file) throw new BadRequest('Submissions are recorded by HR or Finance once the COO has approved the month.');
-    const at = this.now();
-    return this.store.transaction(async (tx) => {
-      await tx.lock?.('staffPayRuns', runId);
-      const cur = await tx.get('staffPayRuns', runId);
-      if (!cur || cur.stage !== view.run.stage) throw new BadRequest('This month changed while you were working. Open it again.');
-      const existing = typeof input.body === 'string' ? cur.filings?.[input.body as keyof NonNullable<StaffPayRun['filings']>] : undefined;
-      const v = checkFiling(input, cur.period, this.today(), existing);
-      if (typeof v === 'string') throw new BadRequest(v);
-      const filing = nextFiling(existing, v, { name: user.name, id: user.id, at });
-      await tx.update('staffPayRuns', runId, { filings: { ...(cur.filings ?? {}), [v.body]: filing } });
-      const label = FILING_BODY_LABEL[v.body];
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId: cur.companyId === GROUP_EMPLOYER_ID ? null : cur.companyId,
-        action: 'payroll.filed',
-        entity: 'staff_pay_run',
-        entityId: runId,
-        summary: `Staff payroll ${cur.period} (${view.companyName}): ${label.what} submitted to ${label.to} on ${v.date}, reference ${v.reference}${existing ? ` (corrected: ${v.reason})` : ''}.`,
-      });
-      return (await tx.get('staffPayRuns', runId))!.filings ?? {};
-    });
-  }
-
-  /** My HR: the bell tells each person on a paid month that their payslip is ready, for 7 days after Finance pays. */
-  private async myPayslipAlerts(user: User): Promise<HomeItem[]> {
-    if (!user.personId || user.integration) return [];
-    const since = addDays(this.today(), -7);
-    return (await this.myPayslips(user))
-      .filter((s) => s.paidOn >= since)
-      .map((s) => ({
-        tone: 'info' as const,
-        tag: 'Payslip',
-        title: `Your payslip for ${payMonthName(s.period)} is ready`,
-        detail: `${s.companyName} · paid ${s.paidOn}. Open My details, then Payslips.`,
-        go: { view: 'mine' as const },
-      }));
   }
 
   private async staffPayRunFor(user: User, runId: Id) {
@@ -39933,12 +38432,10 @@ export class PrimaService {
       totals: this.staffPayTotals(run.lines),
       waitingOn: this.staffPayWaiting(run.stage),
       late: this.staffPayLate(run, run.period, this.today(), await this.staffPayDay()),
-      // My HR (1 Dec 2026): payslips released, and each submission to KWSP, PERKESO and LHDN with its due date.
-      filing: filingChecklist(run, this.today()),
       role,
       ownLine,
       /** What stops HR submitting a draft month (part-month pay, staff changes, open movements). */
-      blockers: run.stage === 'draft' && this.staffPayMaker(user) ? await this.staffPayBlockers(run) : [],
+      blockers: run.stage === 'draft' && role === 'hr' ? await this.staffPayBlockers(run) : [],
       // The bank file's control total: Finance checks the count, the amount and this code in the bank portal.
       control: {
         count: run.lines.length,
@@ -39948,20 +38445,17 @@ export class PrimaService {
           .toUpperCase(),
       },
       can: {
-        prepare: this.staffPayMaker(user) && run.stage === 'draft',
-        submit: this.staffPayMaker(user) && run.stage === 'draft' && run.lines.length > 0,
-        // Nobody approves a month they prepared or submitted (maker-checker, P78: the owner may prepare).
-        approve: (role === 'cos' || standIn) && run.stage === 'submitted' && !this.staffPayMadeBy(user, run),
+        prepare: role === 'hr' && run.stage === 'draft',
+        submit: role === 'hr' && run.stage === 'draft' && run.lines.length > 0,
+        approve: (role === 'cos' || standIn) && run.stage === 'submitted',
         // The COO approves second, never the same person who approved as Chief of Staff.
-        cooApprove: role === 'coo' && run.stage === 'approved' && run.approved?.byId !== user.id && !this.staffPayMadeBy(user, run),
+        cooApprove: role === 'coo' && run.stage === 'approved' && run.approved?.byId !== user.id,
         pay: role === 'finance' && run.stage === 'coo_approved',
         return:
           ((role === 'cos' || standIn) && run.stage === 'submitted') ||
           (role === 'coo' && run.stage === 'approved') ||
           (role === 'finance' && run.stage === 'coo_approved'),
-        export: (role === 'finance' || this.staffPayMaker(user)) && (run.stage === 'coo_approved' || run.stage === 'paid'),
-        // My HR (1 Dec 2026): whoever takes the EPF and SOCSO files records the submission to KWSP, PERKESO and LHDN.
-        file: (role === 'finance' || this.staffPayMaker(user)) && (run.stage === 'coo_approved' || run.stage === 'paid'),
+        export: (role === 'finance' || role === 'hr') && (run.stage === 'coo_approved' || run.stage === 'paid'),
         bankFile: role === 'finance' && (run.stage === 'coo_approved' || run.stage === 'paid'),
         // Flow gap 2: after payday, HR records arrears and Finance records a salary the bank did not pay.
         raiseArrears: role === 'hr' && run.stage === 'paid',
@@ -40160,7 +38654,7 @@ export class PrimaService {
 
   /** HR builds or rebuilds an employer's month from staff records, unpaid leave and approved claims. */
   async prepareStaffPay(user: User, companyId: Id, period: string) {
-    if (!this.staffPayMaker(user)) throw new AccessDenied('hr.monitor', '(staff payroll)');
+    if (this.staffPayRoleOf(user) !== 'hr') throw new AccessDenied('hr.monitor', '(staff payroll)');
     if (!(await this.staffPayEmployers(user)).includes(companyId)) throw new NotFound('Employer');
     if (!/^\d{4}-\d{2}$/.test(period)) throw new BadRequest('Give the month as YYYY-MM.');
     const now = this.today().slice(0, 7);
@@ -40368,7 +38862,7 @@ export class PrimaService {
       partPay?: { basic: number; allowances: number; note: string } | null;
     },
   ) {
-    if (!this.staffPayMaker(user)) throw new AccessDenied('hr.monitor', '(staff payroll)');
+    if (this.staffPayRoleOf(user) !== 'hr') throw new AccessDenied('hr.monitor', '(staff payroll)');
     const run = await this.staffPayRunFor(user, runId);
     if (run.stage !== 'draft') throw new BadRequest('Only a draft can change.');
     const old = run.lines.find((l) => l.personId === personId);
@@ -40604,7 +39098,7 @@ export class PrimaService {
   async staffPayExport(
     user: User,
     runId: Id,
-    kind: 'bank' | 'hlb' | 'maybank' | 'sql' | 'epf' | 'iakaun' | 'socso' | 'assist' | 'pcb' | 'cp39' | 'zakat',
+    kind: 'bank' | 'hlb' | 'maybank' | 'sql' | 'epf' | 'iakaun' | 'socso' | 'assist' | 'pcb' | 'zakat',
   ) {
     const view = await this.staffPayRun(user, runId);
     const exportProblem = staffZakatReleaseProblem(view.run) ?? (kind === 'sql' ? staffSqlOtherSharesProblem(view.run) : null);
@@ -40657,7 +39151,6 @@ export class PrimaService {
     );
     if (kind === 'assist') return this.staffAssistFile(user, run, nos?.socso ?? null);
     if (kind === 'iakaun') return this.staffKwspFile(user, run);
-    if (kind === 'cp39') return this.staffCp39File(user, run, nos?.lhdnE ?? null);
     if (kind === 'hlb') {
       // Hong Leong ConnectPro FF01 payroll sheet (Fauzan, 29 Nov 2026). Every problem is listed; no half file.
       const problems: string[] = [];
@@ -42034,14 +40527,6 @@ export class PrimaService {
     return hrKeeps(user);
   }
 
-  /**
-   * HR's maker steps (enter, add, raise, record, prepare): HR, and the owner as master administrator (P78). Checks,
-   * approvals and decisions stay with keepsHr and their own people; nobody checks a record they entered.
-   */
-  private hrMaker(user: User): boolean {
-    return this.keepsHr(user) || isOwnerAdmin(user);
-  }
-
   private async stateOf(p: Person): Promise<string | null> {
     return (await this.store.get('branches', p.branchId))?.state ?? null;
   }
@@ -42061,7 +40546,7 @@ export class PrimaService {
       year: y,
       holidays: all.filter((h) => h.date.startsWith(y)).sort((a, b) => a.date.localeCompare(b.date)),
       checks: states.map((st) => holidayYearCheck(all, st, y)),
-      canEdit: this.hrMaker(user),
+      canEdit: this.keepsHr(user),
       rule: RULES.publicHolidays,
     };
   }
@@ -42070,7 +40555,7 @@ export class PrimaService {
     user: User,
     input: { date: IsoDate; name: string; states: string[] | null; compulsory: PublicHoliday['compulsory']; note: string },
   ) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(public holidays)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(public holidays)');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date ?? '')) throw new BadRequest('Give the date.');
     const name = (input.name ?? '').trim().slice(0, 80);
     if (name.length < 3) throw new BadRequest('Give the holiday name.');
@@ -42110,7 +40595,7 @@ export class PrimaService {
   }
 
   async removePublicHoliday(user: User, id: Id, note: string) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(public holidays)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(public holidays)');
     const h = await this.store.get('publicHolidays', id);
     if (!h || h.removed) throw new NotFound('Public holiday');
     const text = requireApprovalReason(note, 'remove it');
@@ -42285,7 +40770,7 @@ export class PrimaService {
 
   /** HR gives a staff member more leave days than the Act (never fewer), with a reason; null takes it back to the Act. */
   async setLeaveOverride(user: User, personId: Id, kind: LeaveOverrideKind, days: number | null, note: string) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(leave days)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(leave days)');
     if (!['ANNUAL', 'SICK', 'MATERNITY', 'PATERNITY'].includes(kind))
       throw new BadRequest('Choose annual, sick, maternity or paternity leave.');
     const p = await this.store.get('people', personId);
@@ -42324,7 +40809,7 @@ export class PrimaService {
    * waiting arrangement, with HR's reason as the written answer.
    */
   async setWfhAllowed(user: User, personId: Id, allow: boolean, note: string) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(working from home)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(working from home)');
     const p = await this.store.get('people', personId);
     if (!p || p.role !== 'office') throw new NotFound('Staff member');
     if (p.id === user.personId) throw new BadRequest('Someone else in HR decides your own working from home.');
@@ -42360,7 +40845,7 @@ export class PrimaService {
 
   /** Staff and HR's list of staff with their working from home permission and leave overrides, for HR's screen. */
   async hrLeaveSettings(user: User) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(leave settings)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(leave settings)');
     const people = (await this.store.list('people', {})).filter((p) => p.role === 'office' && p.status === 'active');
     return {
       staff: people
@@ -42612,7 +41097,7 @@ export class PrimaService {
   }
 
   async hrJoinLeave(user: User) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(joining and leaving)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(joining and leaving)');
     const today = this.today();
     const [people, filings, leaves, companies] = await Promise.all([
       this.store.list('people', {}),
@@ -42658,7 +41143,7 @@ export class PrimaService {
     user: User,
     input: { kind: HrFilingKind; companyId: Id; personId: Id | null; period: string; ref: string; filedOn: IsoDate },
   ) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(statutory filings)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(statutory filings)');
     if (!FILING_LABEL[input.kind]) throw new BadRequest('Unknown filing.');
     const ref = (input.ref ?? '').trim().slice(0, 80);
     if (ref.length < 3) throw new BadRequest('Give the reference or acknowledgement number.');
@@ -42700,7 +41185,7 @@ export class PrimaService {
 
   /** The EA form draft for an employer's year, from paid staff payroll runs (Fauzan: done by the system). */
   async eaDraft(user: User, companyId: Id, year: string) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(EA forms)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(EA forms)');
     if (!/^\d{4}$/.test(year)) throw new BadRequest('Give the year.');
     const ea = eaFigures(await this.store.list('staffPayRuns', { companyId }), companyId, year);
     // Part N5: year-to-date figures from before Prima, once checked by a second HR person, are added in.
@@ -42765,7 +41250,7 @@ export class PrimaService {
 
   /** The register of employees (records kept 6 years): active staff and those who left in the last 6 years. */
   async employeeRegister(user: User, companyId: Id) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(register of employees)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(register of employees)');
     const since = addDays(this.today(), -Math.round(RULES.hrJoinLeave.value.keepYears * 365.25));
     const people = (await this.store.list('people', { companyId })).filter(
       (p) => p.role === 'office' && (p.status === 'active' || (p.leaving?.lastDayOn ?? '9999') >= since),
@@ -42942,7 +41427,7 @@ export class PrimaService {
 
   /** Notice and termination benefits for one staff member, to help HR (Fauzan, 2 Nov 2026: a guide, not a decision). */
   async leavingGuide(user: User, personId: Id) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(leaving guide)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(leaving guide)');
     const p = await this.store.get('people', personId);
     if (!p || p.role !== 'office') throw new NotFound('Staff member');
     const on = p.leaving?.lastDayOn ?? this.today();
@@ -43025,7 +41510,7 @@ export class PrimaService {
     const pageRows = pagesInstalled ? await this.store.list('companyJobPages', {}) : [];
     const pagesOf = (companyId: Id) => pageRows.find((p) => p.companyId === companyId) ?? null;
     return {
-      canRaise: hr || cm || this.hrMaker(user),
+      canRaise: hr || cm,
       // Company job pages (Fauzan, 2 Dec 2026): the company head links the company's own pages.
       jobPagesInstalled: pagesInstalled,
       jobPages: cm
@@ -43117,7 +41602,7 @@ export class PrimaService {
   ) {
     const hr = this.keepsHr(user);
     const cm = user.role === 'company_manager' && !user.integration && user.companyIds.includes(input.companyId);
-    if (!hr && !cm && !this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(vacancies)');
+    if (!hr && !cm) throw new AccessDenied('hr.monitor', '(vacancies)');
     const title = (input.title ?? '').trim().slice(0, 80);
     const reason = (input.reason ?? '').trim().slice(0, 500);
     if (title.length < 3) throw new BadRequest('Give the job title.');
@@ -44056,7 +42541,7 @@ export class PrimaService {
           waitingOn: next ? label[next] : null,
           canAct: can.ok,
           standIn: can.ok && can.standIn,
-          canCancel: this.hrMaker(user) && (m.status === 'waiting' || m.status === 'approved'),
+          canCancel: hr && (m.status === 'waiting' || m.status === 'approved'),
           due,
           canApply: due && this.movementApplier(user),
           login: (() => {
@@ -44074,7 +42559,7 @@ export class PrimaService {
         };
       });
     // For HR's form: active office staff, and each employer with its branches (central employers use PWVSB head office).
-    const prep = this.hrMaker(user)
+    const prep = hr
       ? {
           staff: (await this.store.list('people', {}))
             .filter((p) => p.role === 'office' && p.status === 'active' && !p.leaving)
@@ -44106,7 +42591,7 @@ export class PrimaService {
           (c) => c.kind === 'ALLOWANCE' && c.status === 'verified' && c.applied === null && c.effectiveOn <= this.today(),
         ).length
       : 0;
-    return { canPrepare: this.hrMaker(user), rows, prep, allowancesDue };
+    return { canPrepare: hr, rows, prep, allowancesDue };
   }
 
   /** HR prepares a movement. Nothing changes on the staff record until the last step approves it. */
@@ -44127,7 +42612,7 @@ export class PrimaService {
       until?: IsoDate | null;
     },
   ) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(staff movements)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(staff movements)');
     if (!['promotion', 'transfer', 'secondment'].includes(input.kind)) throw new BadRequest('Choose promotion, transfer or secondment.');
     const p = await this.store.get('people', input.personId);
     if (!p || p.role !== 'office') throw new NotFound('Staff member');
@@ -44226,7 +42711,7 @@ export class PrimaService {
 
   /** HR withdraws a movement that is waiting or approved but not yet applied (comment needed). */
   async cancelStaffMovement(user: User, id: Id, note: string) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(staff movements)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(staff movements)');
     const text = requireApprovalReason(note, 'cancel it');
     const at = this.now();
     return this.store.transaction(async (tx) => {
@@ -44246,54 +42731,6 @@ export class PrimaService {
         summary: `${m.kind} for ${m.personName} cancelled: ${text}`,
       });
       return (await tx.get('staffMovements', id))!;
-    });
-  }
-
-  /**
-   * P111 (Fitri, 17 Nov 2026: "re-sorting the data ... by multi select and change their designation"): HR corrects one
-   * office staff member's job title (designation) with a reason. The same right as Edit staff details (saveRecord
-   * officeStaff: HR for the person's company, or the owner), narrowed to the one field and logged with the reason. A
-   * promotion with new pay stays a Staff movement; a person with a movement waiting or approved is left to it. The staff
-   * list's bulk action calls this once per person, so every rule here holds for each of them.
-   */
-  async changeStaffJobTitle(user: User, personId: Id, input: { jobTitle: string; reason: string }) {
-    const p = await this.store.get('people', personId);
-    if (!p) throw new NotFound('Staff member');
-    if (!this.recordCan(user, 'officeStaff', p.companyId)) throw new AccessDenied('view', '(HR keeps this)');
-    if (p.role !== 'office') throw new BadRequest('Guards and officers come from the JA Group app.');
-    if (p.status === 'left') throw new BadRequest('This person has left.');
-    if (!!user.personId && user.personId === p.id) throw new BadRequest('Someone else in HR changes your own job title.');
-    const jobTitle = String(input.jobTitle ?? '')
-      .trim()
-      .replace(/\s+/g, ' ')
-      .slice(0, 80);
-    if (jobTitle.length < 2) throw new BadRequest('Give the new job title.');
-    const reason = String(input.reason ?? '')
-      .trim()
-      .slice(0, 500);
-    if (reason.length < 5) throw new BadRequest('Give the reason, e.g. the org chart or the appointment letter.');
-    const at = this.now();
-    return this.store.transaction(async (tx) => {
-      await tx.lock?.('people', p.id);
-      const cur = await tx.get('people', p.id);
-      if (!cur) throw new NotFound('Staff member');
-      const from = (cur.jobTitle ?? '').trim();
-      if (from === jobTitle) throw new BadRequest('That is already their job title.');
-      if ((await tx.list('staffMovements', {})).some((m) => m.personId === p.id && (m.status === 'waiting' || m.status === 'approved')))
-        throw new BadRequest('This person has a staff movement waiting or approved. Finish or cancel it first.');
-      await tx.update('people', p.id, { jobTitle });
-      // The group employment summary carries the current post (as after Edit staff details).
-      await this.historyAfterWrite(tx, user, p.id, null, at);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId: isCentralEmployer(p.companyId) ? null : p.companyId,
-        action: 'hr.job_title_change',
-        entity: 'person',
-        entityId: p.id,
-        summary: `Job title for ${p.name} from "${from || 'none'}" to "${jobTitle}": ${reason}`,
-      });
-      return { personId: p.id, jobTitle };
     });
   }
 
@@ -45140,7 +43577,7 @@ export class PrimaService {
     );
     const users = await this.store.list('users', {});
     return {
-      canOpen: this.hrMaker(user),
+      canOpen: this.keepsHr(user),
       rows: all.sort((a, b) => b.openedAt.localeCompare(a.openedAt)).map((c) => this.hrCaseView(user, c, people, users)),
       rule: RULES.hrCases,
     };
@@ -45150,7 +43587,7 @@ export class PrimaService {
     user: User,
     input: { personId: Id; kind: HrCaseKind; title: string; complainantId: Id | null; receivedOn: IsoDate; note: string },
   ) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(HR cases)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(HR cases)');
     if (!['misconduct', 'sexual_harassment', 'grievance', 'performance'].includes(input.kind))
       throw new BadRequest('Choose the kind of case.');
     const p = await this.store.get('people', input.personId);
@@ -45410,7 +43847,7 @@ export class PrimaService {
   /** The employers whose OSH records this user may keep: HR all; a named coordinator their own employer. */
   private async oshKeeps(user: User, companyId: Id): Promise<boolean> {
     if (user.integration) return false;
-    if (this.hrMaker(user)) return true;
+    if (this.keepsHr(user)) return true;
     if (!user.personId) return false;
     const recs = await this.store.list('officeOsh', { companyId: [companyId] });
     return recs.some((r) => r.kind === 'coordinator' && !r.endedOn && r.personId === user.personId);
@@ -45447,8 +43884,8 @@ export class PrimaService {
           incidents: sees ? r.incidents : [],
           incidentsHidden: !sees,
           companyName: name(r.companyId),
-          canKeep: this.hrMaker(user) || coordinatorOf.includes(r.companyId),
-          canAppoint: this.hrMaker(user),
+          canKeep: this.keepsHr(user) || coordinatorOf.includes(r.companyId),
+          canAppoint: this.keepsHr(user),
         };
       });
     const staff = people
@@ -45493,7 +43930,7 @@ export class PrimaService {
     user: User,
     input: { companyId: Id; personId: Id; appointedOn: IsoDate; trainingRef: string | null; note: string },
   ) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(OSH coordinator)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(OSH coordinator)');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.appointedOn ?? '')) throw new BadRequest('Give the date of appointment.');
     const p = await this.store.get('people', input.personId);
     if (!p || p.status !== 'active' || p.companyId !== input.companyId)
@@ -45814,7 +44251,6 @@ export class PrimaService {
   async recordGuardPaper(
     user: User,
     input: { personId: Id; type: CredentialType; number: string; issuedOn: IsoDate; expiresOn: IsoDate | null },
-    opts?: { imported?: boolean },
   ) {
     if (!GUARD_PAPER_TYPES.includes(input.type))
       throw new BadRequest('Firearm papers stay with Arms Control and foreign worker papers with FWM.');
@@ -45835,9 +44271,8 @@ export class PrimaService {
     if (expiresOn && (!iso.test(expiresOn) || expiresOn <= input.issuedOn))
       throw new BadRequest('The expiry date must be after the issue date.');
     const at = this.now();
-    // P91: rows of one imported file are saved within the same millisecond, so each gets its own suffix.
     const row: Credential = {
-      id: `cred-${p.id}-${input.type}-${toMs(at)}${opts?.imported ? `-${globalThis.crypto.randomUUID().slice(0, 8)}` : ''}`,
+      id: `cred-${p.id}-${input.type}-${toMs(at)}`,
       companyId: p.companyId,
       personId: p.id,
       type: input.type,
@@ -45945,12 +44380,11 @@ export class PrimaService {
       hrdRef: string | null;
       certificateRef: string | null;
     },
-    opts?: { imported?: boolean },
   ) {
     const p = await this.store.get('people', input.personId);
     if (!p) throw new BadRequest('Choose a staff member or guard.');
     // Office staff: HR. Guards and officers: HR or their company head (Fauzan, 2 Nov 2026).
-    let may = this.hrMaker(user);
+    let may = this.keepsHr(user);
     if (!may && p.role !== 'office') {
       const scope = await this.guardTrainingScope(user);
       may = (scope.manage === 'all' || scope.manage.includes(p.companyId)) && scope.covers(p);
@@ -45967,8 +44401,7 @@ export class PrimaService {
       throw new BadRequest('Give the cost in RM, or leave it empty.');
     const at = this.now();
     const row: StaffTraining = {
-      // P91: rows of one imported file are saved within the same millisecond, so each gets its own suffix.
-      id: `trn-${p.id}-${toMs(at)}${opts?.imported ? `-${globalThis.crypto.randomUUID().slice(0, 8)}` : ''}`,
+      id: `trn-${p.id}-${toMs(at)}`,
       companyId: p.companyId,
       personId: p.id,
       name: p.name,
@@ -46027,7 +44460,7 @@ export class PrimaService {
       .filter((a) => this.seesDevelopment(user, a.companyId, a.personId) || a.appraiserId === user.id)
       .sort((a, b) => b.year.localeCompare(a.year) || a.name.localeCompare(b.name))
       .map((a) => this.appraisalView(user, a));
-    const canOpen = this.hrMaker(user);
+    const canOpen = this.keepsHr(user);
     const [people, users] = canOpen ? await Promise.all([this.store.list('people', {}), this.store.list('users', {})]) : [[], []];
     const office = people.filter((p) => p.role === 'office' && p.status === 'active');
     return {
@@ -46043,7 +44476,7 @@ export class PrimaService {
 
   /** HR opens a staff member's appraisal for a year and names the appraiser. */
   async openAppraisal(user: User, input: { personId: Id; year: string; appraiserId: Id }) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(appraisals)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(appraisals)');
     if (!/^\d{4}$/.test(input.year ?? '')) throw new BadRequest('Give the year.');
     const p = await this.store.get('people', input.personId);
     if (!p || p.role !== 'office' || p.status !== 'active') throw new BadRequest('Choose an active office staff member.');
@@ -46212,7 +44645,7 @@ export class PrimaService {
         eligible: s.personIds.includes(p.id),
         coveredByAct: (p.basicPay ?? 0) <= RULES.staffOvertime.value.eaWageCap,
       })),
-      canEdit: this.hrMaker(user),
+      canEdit: this.keepsHr(user),
       rule: RULES.staffOvertime,
     };
   }
@@ -46222,7 +44655,7 @@ export class PrimaService {
     user: User,
     input: { enabled: boolean; normal: number; restDay: number; publicHoliday: number; personIds: Id[]; comment: string },
   ) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(overtime)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(overtime)');
     const comment = requireApprovalReason(input.comment, 'save the overtime change');
     const law = RULES.staffOvertime.value;
     const rates = { normal: Number(input.normal), restDay: Number(input.restDay), publicHoliday: Number(input.publicHoliday) };
@@ -46463,7 +44896,7 @@ export class PrimaService {
           briefableCount: briefable.length,
         };
       }),
-      canPublish: this.hrMaker(user),
+      canPublish: this.keepsHr(user),
       // HR picks a site for a site policy from the sites it covers.
       sites: this.keepsHr(user)
         ? (await this.store.list('sites', { companyId: visibleCompanyIds(user, await this.store.list('grants', {}), this.today()) }))
@@ -46570,7 +45003,7 @@ export class PrimaService {
       copies?: { lang: StaffLang; title: string; body: string; translator: string }[];
     },
   ) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.monitor', '(policies)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.monitor', '(policies)');
     const kinds: HrPolicyKind[] = ['handbook', 'code_of_conduct', 'it_use', 'other'];
     if (!kinds.includes(input.kind)) throw new BadRequest('Choose the kind of policy.');
     const audience = input.audience === 'guards' || input.audience === 'all' ? input.audience : 'office';
@@ -47040,16 +45473,12 @@ export class PrimaService {
     if (!this.reviewsFaces(user)) throw new AccessDenied('hr.monitor', '(registered faces)');
     const faces = await this.store.list('staffFaces', {});
     const people = new Map((await this.store.list('people', { id: faces.map((f) => f.personId) })).map((p) => [p.id, p]));
-    // P141 (office, Fitri 27 Nov 2026: faces showed "pr-a90df952912b" instead of a name): HR reviews faces in every
-    // company but may not read the staff record of a company it has no grant for (the company wall), so the name came
-    // back as the record id. The sign-in account (no wall) carries the same name.
-    const accounts = new Map((await this.store.list('users', { id: [...new Set(faces.map((f) => f.userId))] })).map((u) => [u.id, u]));
     const mine = tenantCompanyIds(user, await this.grants(), this.today());
     const row = (f: StaffFace) => {
       const p = people.get(f.personId);
       return {
         personId: f.personId,
-        name: p?.name ?? accounts.get(f.userId)?.name ?? 'Name not on record',
+        name: p?.name ?? f.personId,
         staffNo: p?.staffNo ?? '',
         jobTitle: p?.jobTitle ?? null,
         companyId: f.companyId,
@@ -47089,9 +45518,6 @@ export class PrimaService {
     const text = requireApprovalReason(note, approve ? 'approve' : 'refuse');
     const at = this.now();
     const person = await this.store.get('people', personId);
-    // P133 (office): HR reviews faces in every company, but the audit trail only takes a company row from someone who
-    // sees that company (its database rule); otherwise the whole approval was refused. Not seen: a group-level row.
-    const auditCo = (await this.visibleCompanyIdsOf(user)).includes(f.companyId) ? f.companyId : null;
     await this.store.transaction(async (tx) => {
       await tx.update('staffFaces', personId, {
         status: approve ? 'approved' : 'refused',
@@ -47104,11 +45530,11 @@ export class PrimaService {
       await tx.audit({
         at,
         actor: user.name,
-        companyId: auditCo,
+        companyId: f.companyId,
         action: approve ? 'staff.face_approve' : 'staff.face_refuse',
         entity: 'person',
         entityId: personId,
-        summary: `Face for clock in of ${person?.name ?? personId}${auditCo ? '' : ` (${f.companyId})`} ${approve ? 'approved' : 'refused'}: ${text}`,
+        summary: `Face for clock in of ${person?.name ?? personId} ${approve ? 'approved' : 'refused'}: ${text}`,
       });
     });
     return this.faceReviews(user);
@@ -47122,7 +45548,6 @@ export class PrimaService {
     await this.faceCompanyOk(user, f);
     const text = requireApprovalReason(note, 'remove it');
     const at = this.now();
-    const auditCo = (await this.visibleCompanyIdsOf(user)).includes(f.companyId) ? f.companyId : null; // P133, as decideFace
     await this.store.transaction(async (tx) => {
       await tx.update('staffFaces', personId, {
         status: 'refused',
@@ -47135,11 +45560,11 @@ export class PrimaService {
       await tx.audit({
         at,
         actor: user.name,
-        companyId: auditCo,
+        companyId: f.companyId,
         action: 'staff.face_remove',
         entity: 'person',
         entityId: personId,
-        summary: `Face for clock in removed${auditCo ? '' : ` (${f.companyId})`}: ${text}`,
+        summary: `Face for clock in removed: ${text}`,
       });
     });
     return this.faceReviews(user);
@@ -47246,7 +45671,7 @@ export class PrimaService {
    * governs HR in every company). HR, group leaders and the payroll steps read it; only HR changes it.
    */
   async allowanceTypes(user: User) {
-    const hr = this.hrMaker(user);
+    const hr = this.keepsHr(user);
     if (!(hr || isGroupLeader(user) || this.staffPayRoleOf(user))) throw new AccessDenied('hr.pay', '(allowances)');
     const types = (await this.store.list('allowanceTypes', {})).sort(
       (a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name),
@@ -47298,7 +45723,7 @@ export class PrimaService {
       note: string;
     },
   ) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.pay', '(only HR keeps the allowance list)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.pay', '(only HR keeps the allowance list)');
     const name = String(input.name ?? '')
       .trim()
       .slice(0, 60);
@@ -47405,7 +45830,7 @@ export class PrimaService {
     personId: Id,
     input: { allowances: { typeId: Id; amount: number }[]; effectiveOn: IsoDate; reason: string },
   ) {
-    if (!this.hrMaker(user)) throw new AccessDenied('hr.pay', '(only HR sets allowances)');
+    if (!this.keepsHr(user)) throw new AccessDenied('hr.pay', '(only HR sets allowances)');
     const p = await this.store.get('people', personId);
     if (!p || p.role !== 'office' || p.status !== 'active') throw new NotFound('Staff member');
     if (user.personId === p.id) throw new BadRequest('Another HR officer sets your own allowances.');
@@ -47521,13 +45946,6 @@ export class PrimaService {
     const now = new Map(people.filter((p) => this.paidInPeriod(p, run.period)).map((p) => [p.id, window(p)]));
     const had = new Map(run.lines.map((l) => [l.personId, l.partMonth ? `${l.partMonth.from}..${l.partMonth.to}` : 'full']));
     const changed = now.size !== had.size || [...now].some(([id, w]) => had.get(id) !== w);
-    // P81: a record loaded from the staff list has no birth date, joining date or nationality yet ("not recorded yet").
-    // EPF, SOCSO and the part-month depend on them, so it is never paid on a guess: HR fills them in first.
-    const gaps = people.filter((p) => this.paidInPeriod(p, run.period) && staffPayGaps(p).length);
-    if (gaps.length)
-      out.push(
-        `Not recorded yet: ${gaps.map((p) => `${p.name} (${staffPayGaps(p).join(', ')})`).join('; ')}. HR adds them on the staff record first.`,
-      );
     // Pay inputs too (Arisha main review, 3 Nov 2026): basic pay, allowances and their ticks, unpaid leave.
     const types = await st.list('allowanceTypes', {});
     const leaves = (await st.list('leaveRequests', { companyId: run.companyId })).filter(
@@ -47746,78 +46164,6 @@ export class PrimaService {
       filename: `${run.companyId}-${run.period}-kwsp-iakaun.csv`,
       body: rows.map((x) => `${x}\r\n`).join(''),
       note: `KWSP i-Akaun e-Caruman file. In i-Akaun choose contribution month ${nextMonth(run.period)} (the month after the wage month ${run.period}). Prima does not upload it.`,
-    };
-  }
-
-  /**
-   * LHDN CP39 text file for e-PCB Plus or e-Data PCB (P174, go-live checklist W9; lhdn-cp39.ts). Full IC, so HR only.
-   * A PCB still marked "Estimate" never goes in: HR keys each person's PCB from LHDN's calculator first. Every missing
-   * tax number, IC or passport is listed instead of writing a file LHDN would reject. CP38 is not kept in Prima yet: 0.
-   */
-  private async staffCp39File(user: User, run: StaffPayRun, employerNo: string | null) {
-    if (!seesStaffIds(user)) throw new AccessDenied('hr.pay', '(the CP39 file carries full IC numbers: HR takes it)');
-    const due = run.lines.filter((l) => l.pcb > 0);
-    const estimates = due.filter((l) => l.pcbSource !== 'entered');
-    if (estimates.length)
-      throw new BadRequest(
-        `${estimates.length} PCB line(s) are still an Estimate and cannot go in the CP39 file: ${estimates
-          .slice(0, 10)
-          .map((l) => l.staffNo)
-          .join(', ')}${estimates.length > 10 ? ' and more' : ''}. Key each PCB from LHDN's calculator first.`,
-      );
-    const ids = due.map((l) => l.personId);
-    const people = new Map((await this.store.list('people', { id: ids })).map((p) => [p.id, p]));
-    const full = new Map((await this.store.list('staffIds', { personId: ids })).map((r) => [r.personId, r]));
-    const problems: string[] = [];
-    const lines: Cp39Line[] = [];
-    for (const l of due) {
-      const p = people.get(l.personId);
-      const idRec = full.get(l.personId);
-      const foreign = l.nationality !== 'MY';
-      const line: Cp39Line = {
-        taxNo: l.taxNo ?? p?.taxNo ?? null,
-        name: l.name,
-        newIc: foreign ? null : (idRec?.idFull ?? null),
-        passport: foreign ? (idRec?.idFull ?? null) : null,
-        country: foreign ? l.nationality : null,
-        mtd: l.pcb,
-        cp38: 0,
-        employeeNo: l.staffNo,
-      };
-      try {
-        cp39Detail(line);
-        lines.push(line);
-      } catch (e) {
-        problems.push(`${l.staffNo}: ${e instanceof Error ? e.message : String(e)}`);
-      }
-    }
-    let body = '';
-    let filename = '';
-    try {
-      body = cp39File({ employerHq: employerNo ?? '', employer: employerNo ?? '', period: run.period, lines });
-      filename = cp39Filename(employerNo ?? '', run.period);
-    } catch (e) {
-      problems.unshift(e instanceof Error ? e.message : String(e));
-    }
-    if (problems.length)
-      throw new BadRequest(
-        `The CP39 file needs: ${problems.slice(0, 10).join('; ')}${problems.length > 10 ? `; and ${problems.length - 10} more` : ''}.`,
-      );
-    await this.store.transaction(async (tx) =>
-      tx.audit({
-        at: this.now(),
-        actor: user.name,
-        companyId: run.companyId === GROUP_EMPLOYER_ID ? null : run.companyId,
-        action: 'payroll.export',
-        entity: 'staff_pay_run',
-        entityId: run.id,
-        summary: `Staff payroll ${run.period}: LHDN CP39 file taken (${lines.length} employees, PCB RM${lines.reduce((s, x) => s + x.mtd, 0).toFixed(2)}).`,
-      }),
-    );
-    return {
-      filename,
-      body,
-      note: `LHDN CP39 text file for e-PCB Plus or e-Data PCB, deduction month ${run.period}. Test it in the portal first (check that it is accepted, do not submit). Prima does not upload it.`,
     };
   }
 
@@ -48142,6 +46488,9 @@ export class PrimaService {
     if (r.length < min) throw new BadRequest('Give the reason.');
     return r.slice(0, 500);
   }
+
+  // Marked pure so the phone app can leave this server class out (it only builds a list of names).
+  private static readonly ROSTER_STATUSES = /* @__PURE__ */ new Set(/* @__PURE__ */ Object.keys(ROSTER_STATUS_LABEL));
 
   /** People of the company for the checker: join/leave dates, guard card and firearm permit validity. */
   private async rosterPeople(companyId: Id, personIds: Id[]): Promise<RosterPerson[]> {
@@ -48504,7 +46853,7 @@ export class PrimaService {
     for (const d of list) {
       if (!companyPeople.has(d.personId)) throw new BadRequest('A person on the roster is not in this company.');
       if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date ?? '') || d.date.slice(0, 7) !== month) throw new BadRequest(`Each date must be in ${month}.`);
-      if (!ROSTER_STATUSES.has(d.planned)) throw new BadRequest('Unknown roster status.');
+      if (!PrimaService.ROSTER_STATUSES.has(d.planned)) throw new BadRequest('Unknown roster status.');
       const k = `${d.personId}|${d.date}`;
       if (seen.has(k)) throw new BadRequest(`One status per person per day (${d.date} is entered twice).`);
       seen.add(k);
@@ -48706,7 +47055,7 @@ export class PrimaService {
     const siteSupervisor = user.role === 'supervisor' && user.siteIds.includes(site.id);
     if (role !== 'om' && !siteSupervisor) throw new AccessDenied('attendance.lock', '(the OM or the site supervisor records the day)');
     if (user.personId && user.personId === d.personId) throw new AccessDenied('attendance.lock', '(nobody records their own day)');
-    if (!ROSTER_STATUSES.has(actual)) throw new BadRequest('Unknown roster status.');
+    if (!PrimaService.ROSTER_STATUSES.has(actual)) throw new BadRequest('Unknown roster status.');
     if (d.date > this.today()) throw new BadRequest('The day has not come yet.');
     if (d.actual) throw new BadRequest('The day is already recorded; propose a correction with evidence.');
     // O1 / PO-5 (review of PR #141, D3): leave comes from HR's approved leave records and unpaid days are the OD/OGM's
@@ -48742,7 +47091,7 @@ export class PrimaService {
     const { d, site, role } = await this.rosterDayFor(user, dayId);
     if (role !== 'om') throw new AccessDenied('attendance.lock', '(the OM proposes a correction)');
     if (!d.actual) throw new BadRequest('Record the day first.');
-    if (!ROSTER_STATUSES.has(input?.to) || input.to === d.actual) throw new BadRequest('Choose the corrected status.');
+    if (!PrimaService.ROSTER_STATUSES.has(input?.to) || input.to === d.actual) throw new BadRequest('Choose the corrected status.');
     const evidence = String(input.evidence ?? '').trim();
     if (!evidence) throw new BadRequest('Give the evidence (attendance record, letter, photo).');
     const reason = this.rosterReason(input.reason);
@@ -49455,9 +47804,6 @@ export class PrimaService {
 
   private async guardPayPreparer(user: User, companyId: Id): Promise<boolean> {
     if (user.integration) return false;
-    // Office P129 (Fitri, 24 Nov 2026): the owner as master administrator prepares like the named preparer (P78, as for
-    // staff payroll). Approving stays with others: nobody approves a run they prepared or submitted.
-    if (isOwnerAdmin(user)) return (await this.guardPayEmployers(user)).includes(companyId);
     if (!(await this.guardPayPreparersOn())) return this.guardPayRoleOf(user) === 'hr';
     if (!user.companyIds.includes(companyId)) return false;
     if (user.role !== 'company_manager' && this.guardPayRoleOf(user) !== 'company') return false;
@@ -49658,11 +48004,7 @@ export class PrimaService {
       on,
       period,
       prev,
-      rule: {
-        payByDay: RULES.guardPayroll.value.payByDay,
-        primaPays: RULES.guardPayroll.value.primaPays,
-        switchDate: RULES.guardPayroll.value.switchDate,
-      },
+      rule: { payByDay: RULES.guardPayroll.value.payByDay, primaPays: RULES.guardPayroll.value.primaPays },
       employers: status,
       runs: rows,
     };
@@ -50250,21 +48592,25 @@ export class PrimaService {
     });
   }
 
-  /**
-   * The one-off items of a guard pay line, checked (the hand-keyed line and the import use the same rules): each with a
-   * reason and an amount, at most 5, no equipment, advance, loan, fine, deposit or fee taken, a penalty only against the
-   * guard's own decided discipline record (`pen`: whose line it is, the items already on it, and the discipline records
-   * read for the ids given), and a uniform only for a set after the 3rd (it then names the uniform number).
-   */
-  private guardPayExtraChecked(
-    items: (GuardPayExtra & { disciplineId?: string })[],
-    pen: { personId: Id; kept: { label: string; amount: number }[]; followUps: AttendanceFollowUp[] } = {
-      personId: '',
-      kept: [],
-      followUps: [],
-    },
-  ): { label: string; amount: number }[] {
-    const extra = items.map((a) => ({
+  /** HR adds one-off pay (with a reason in the label) or enters the PCB from LHDN's calculator, while the month is a draft. */
+  async setGuardPayLine(
+    user: User,
+    runId: Id,
+    personId: Id,
+    patch: { pcb?: number | null; extra?: { label: string; amount: number; uniformNo?: number; disciplineId?: string }[] },
+  ) {
+    const run = await this.guardPayRunFor(user, runId);
+    if (!(await this.guardPayPreparer(user, run.companyId)))
+      throw new AccessDenied('view', "(the person the Company Manager named prepares this company's guard pay run)");
+    await this.store.lock?.('guardPayRuns', runId);
+    const fresh = (await this.store.get('guardPayRuns', runId))!;
+    if (fresh.stage !== 'draft') throw new BadRequest('Only a draft can change.');
+    const old = fresh.lines.find((l) => l.personId === personId);
+    if (!old) throw new NotFound('Pay line');
+    const keptOld = this.keptOf(fresh).get(personId)!;
+    const pcb = patch.pcb === undefined ? keptOld.pcb : patch.pcb;
+    if (pcb != null && !(Number.isFinite(pcb) && pcb >= 0 && pcb < 100000)) throw new BadRequest('Give the PCB in RM.');
+    const extra = (patch.extra ?? keptOld.extra).map((a) => ({
       label: String(a.label ?? '')
         .trim()
         .slice(0, 60),
@@ -50275,17 +48621,19 @@ export class PrimaService {
       throw new BadRequest('Each one-off item needs a reason and an amount in RM (a minus amount is a deduction).');
     // Uniforms and equipment are never charged to the guard (EA s.24, rule PUR); Fauzan, 6 Nov 2026: only a 4th or 5th
     // uniform is paid by the guard. Such a deduction names the uniform number.
+    const given = (patch.extra ?? []) as { label: string; amount: number; uniformNo?: number; disciplineId?: string }[];
+    const followUps = given.some((g) => g?.disciplineId) ? await this.store.list('attendanceFollowUps', { companyId: run.companyId }) : [];
     for (const [k, a] of extra.entries()) {
       if (a.amount >= 0) continue;
       // Penalties (Fauzan, 3 Dec 2026, decision card "Allow penalties"): only against this guard's own decided discipline
       // record with its signed letter, not overturned or waiting on an appeal; the 50% deduction limit still holds.
       // EA s.24 allows no penalty deductions from wages, so each one carries a labour law flag for the CEO.
-      const disciplineId = items[k]?.disciplineId ? String(items[k].disciplineId) : null;
+      const disciplineId = given[k]?.disciplineId ? String(given[k].disciplineId) : null;
       // A penalty already on the line (checked when it was added) is kept as it is when other items change.
       if (
         !disciplineId &&
         /\(discipline record [^)]*\)$/.test(a.label) &&
-        pen.kept.some((o) => o.label === a.label && o.amount === a.amount)
+        keptOld.extra.some((o) => o.label === a.label && o.amount === a.amount)
       )
         continue;
       if (
@@ -50293,9 +48641,9 @@ export class PrimaService {
         (/\b(penalt(y|ies)|denda)\b/i.test(a.label) &&
           !/\b(fines?|deposit|cagaran|yuran|fees?|resign\w*|berhenti|leaving|keluar)\b/i.test(a.label))
       ) {
-        const rec = disciplineId ? pen.followUps.find((f) => f.id === disciplineId) : undefined;
+        const rec = disciplineId ? followUps.find((f) => f.id === disciplineId) : undefined;
         if (!rec) throw new BadRequest("A penalty needs the guard's discipline record: pick it from the discipline list.");
-        if (rec.personId !== pen.personId || rec.kind !== 'DISCIPLINE' || !rec.discipline)
+        if (rec.personId !== personId || rec.kind !== 'DISCIPLINE' || !rec.discipline)
           throw new BadRequest("That discipline record is not this guard's.");
         if (!rec.proofIds?.length)
           throw new BadRequest('The discipline record needs the signed letter uploaded before a penalty is taken.');
@@ -50303,7 +48651,7 @@ export class PrimaService {
           throw new BadRequest("The guard's appeal against this step is still open. Wait for the HR Director or the CEO to decide.");
         if (rec.appeal?.decision?.result === 'overturned')
           throw new BadRequest('This step was overturned on appeal. No penalty can be taken.');
-        if (extra.some((x, j) => j !== k && items[j]?.disciplineId === disciplineId))
+        if (extra.some((x, j) => j !== k && given[j]?.disciplineId === disciplineId))
           throw new BadRequest('One penalty for each discipline record.');
         const base = a.label.replace(/\s*\(discipline record [^)]*\)$/i, '');
         extra[k] = {
@@ -50312,7 +48660,7 @@ export class PrimaService {
         };
         continue;
       }
-      const no = Number(items[k]?.uniformNo ?? /uniform no\. ([0-9]+)/i.exec(a.label)?.[1] ?? NaN);
+      const no = Number(given[k]?.uniformNo ?? /uniform no\. ([0-9]+)/i.exec(a.label)?.[1] ?? NaN);
       const isUniform = Number.isFinite(no) || /uniform|seragam|pakaian/i.test(a.label);
       if (/radio|walkie|torch|lampu suluh|baton|cota|equipment|peralatan|bodycam|kasut|boot/i.test(a.label))
         throw new BadRequest('Equipment is never charged to the guard (EA s.24). Remove this deduction.');
@@ -50340,16 +48688,14 @@ export class PrimaService {
           extra[k] = { ...a, label: `${a.label} (uniform no. ${no}, paid by the guard)`.slice(0, 80) };
       }
     }
-    return extra;
-  }
-
-  private guardPayPcbChecked(pcb: number | null): number | null {
-    if (pcb != null && !(Number.isFinite(pcb) && pcb >= 0 && pcb < 100000)) throw new BadRequest('Give the PCB in RM.');
-    return pcb == null ? null : Math.round(pcb * 100) / 100;
-  }
-
-  /** A worked-out line with its hand-entered items: the hours must match (B1b) and the COO's flags are added. */
-  private guardPayLineFlagged(user: User, line: GuardPayLine, extra: { label: string; amount: number }[]): GuardPayLine {
+    const [line] = await this.guardPayLines(
+      run.companyId,
+      run.period,
+      fresh.holidays.map((h) => h.date),
+      new Map([[personId, { extra, pcb: pcb == null ? null : Math.round(pcb * 100) / 100 }]]),
+      personId,
+    );
+    if (!line) throw new NotFound('Pay line');
     // B1b: a line whose hours do not match cannot be saved; the fix is the attendance or leave record, not the pay line.
     if (line.hours && !line.hours.match)
       throw new BadRequest(
@@ -50363,50 +48709,6 @@ export class PrimaService {
       line.flags.push(
         'Uniform charged to the guard (set after the 3rd): EA s.24 deduction, check the guard asked in writing; legal point for the CEO',
       );
-    return line;
-  }
-
-  private guardPayLineSummary(
-    run: GuardPayRun,
-    line: GuardPayLine,
-    pcb: number | null,
-    extra: { label: string; amount: number }[],
-    how = '',
-  ): string {
-    return `Guard pay ${run.period}, ${line.staffNo}${how}: ${pcb == null ? 'PCB estimated' : `PCB entered RM${line.pcb.toFixed(2)}`}, ${extra.length} one-off item(s)${extra.length ? `: ${extra.map((x) => `${x.label} RM${x.amount.toFixed(2)}`).join('; ')}` : ''}.`;
-  }
-
-  /** HR adds one-off pay (with a reason in the label) or enters the PCB from LHDN's calculator, while the month is a draft. */
-  async setGuardPayLine(
-    user: User,
-    runId: Id,
-    personId: Id,
-    patch: { pcb?: number | null; extra?: { label: string; amount: number; uniformNo?: number; disciplineId?: string }[] },
-  ) {
-    const run = await this.guardPayRunFor(user, runId);
-    if (!(await this.guardPayPreparer(user, run.companyId)))
-      throw new AccessDenied('view', "(the person the Company Manager named prepares this company's guard pay run)");
-    await this.store.lock?.('guardPayRuns', runId);
-    const fresh = (await this.store.get('guardPayRuns', runId))!;
-    if (fresh.stage !== 'draft') throw new BadRequest('Only a draft can change.');
-    const old = fresh.lines.find((l) => l.personId === personId);
-    if (!old) throw new NotFound('Pay line');
-    const keptOld = this.keptOf(fresh).get(personId)!;
-    const pcb = this.guardPayPcbChecked(patch.pcb === undefined ? keptOld.pcb : patch.pcb);
-    // A penalty names the guard's discipline record (Fauzan, 3 Dec 2026): those records are read only when one is given.
-    const followUps = (patch.extra ?? []).some((g) => g?.disciplineId)
-      ? await this.store.list('attendanceFollowUps', { companyId: run.companyId })
-      : [];
-    const extra = this.guardPayExtraChecked(patch.extra ?? keptOld.extra, { personId, kept: keptOld.extra, followUps });
-    const [computed] = await this.guardPayLines(
-      run.companyId,
-      run.period,
-      fresh.holidays.map((h) => h.date),
-      new Map([[personId, { extra, pcb }]]),
-      personId,
-    );
-    if (!computed) throw new NotFound('Pay line');
-    const line = this.guardPayLineFlagged(user, computed, extra);
     const lines = fresh.lines.map((l) => (l.personId === personId ? line : l));
     return this.store.transaction(async (tx) => {
       await tx.update('guardPayRuns', runId, { lines });
@@ -50417,220 +48719,9 @@ export class PrimaService {
         action: 'guardpay.line',
         entity: 'guard_pay_run',
         entityId: runId,
-        summary: this.guardPayLineSummary(run, line, pcb, extra),
+        summary: `Guard pay ${run.period}, ${line.staffNo}: ${pcb == null ? 'PCB estimated' : `PCB entered RM${line.pcb.toFixed(2)}`}, ${extra.length} one-off item(s)${extra.length ? `: ${extra.map((x) => `${x.label} RM${x.amount.toFixed(2)}`).join('; ')}` : ''}.`,
       });
       return line;
-    });
-  }
-
-  /**
-   * Guard pay Add and Import (Fitri, 23 Nov 2026): many lines of a draft run at once, from a file read on the person's
-   * device or from the Add form. The same person may do it who may change one line by hand (the named preparer), and every
-   * row goes through the same checks as the hand-keyed line: one-off pay and deductions with their reason, and the PCB.
-   * Days, hours, advances and pay in the file are compared, never written: a difference is fixed at its own record.
-   *  - dryRun: each row's result (matched guard, problems, notes, pay before and after); nothing is kept.
-   *  - otherwise: a reason is needed; every row must be clean (all or none for the rows sent); each changed line gets its
-   *    own audit entry, and the import one more with the reason.
-   */
-  async importGuardPayLines(user: User, runId: Id, body: { rows?: unknown; note?: unknown; dryRun?: unknown; source?: unknown }) {
-    const run = await this.guardPayRunFor(user, runId);
-    if (!(await this.guardPayPreparer(user, run.companyId)))
-      throw new AccessDenied('view', "(the person the Company Manager named prepares this company's guard pay run)");
-    const dryRun = body.dryRun === true;
-    const note = typeof body.note === 'string' ? body.note.trim().slice(0, 300) : '';
-    const source = typeof body.source === 'string' && body.source.trim() ? body.source.trim().slice(0, 120) : 'the Add form';
-    if (!dryRun && note.length < 5) throw new BadRequest('Give a reason for this change (at least 5 characters).');
-    if (!Array.isArray(body.rows) || !body.rows.length) throw new BadRequest('No rows to bring in.');
-    if (body.rows.length > GUARD_PAY_IMPORT_RULE.maxRows)
-      throw new BadRequest(`At most ${GUARD_PAY_IMPORT_RULE.maxRows} rows in one import. Split the file.`);
-    const rows = body.rows.map((r, i) => cleanGuardPayImportRow(r, i));
-    if (new Set(rows.map((r) => r.row)).size !== rows.length) throw new BadRequest('Each row needs its own row number.');
-    if (!dryRun) await this.store.lock?.('guardPayRuns', runId);
-    const fresh = (await this.store.get('guardPayRuns', runId))!;
-    if (fresh.stage !== 'draft')
-      throw new BadRequest('Only a draft can change. This month has been submitted: it must be returned to the company first.');
-    // Who a row can be for: the run's guards, and those kept out while an absence waits (to say why). Full IC numbers only
-    // for those behind the HR database wall; anyone else matches the IC on the characters the person record shows.
-    const people = new Map((await this.store.list('people', { companyId: run.companyId })).map((p) => [p.id, p]));
-    const inRun = [...fresh.lines, ...(fresh.waiting ?? [])].map((l) => l.personId);
-    const fullIds =
-      seesStaffIds(user) && inRun.length
-        ? new Map((await this.store.list('staffIds', { personId: inRun })).map((x) => [x.personId, x.idFull]))
-        : new Map<Id, string>();
-    const candidates: GuardPayImportPerson[] = [
-      ...fresh.lines.map((l) => ({
-        personId: l.personId,
-        staffNo: l.staffNo,
-        name: l.name,
-        idMasked: people.get(l.personId)?.idMasked,
-        idFull: fullIds.get(l.personId) ?? null,
-      })),
-      ...(fresh.waiting ?? []).map((l) => ({
-        personId: l.personId,
-        staffNo: l.staffNo,
-        name: l.name,
-        idMasked: people.get(l.personId)?.idMasked,
-        idFull: fullIds.get(l.personId) ?? null,
-        waiting: true,
-      })),
-    ];
-    const kept = this.keptOf(fresh);
-    const sameItems = (a: { label: string; amount: number }[], b: { label: string; amount: number }[]) =>
-      a.length === b.length && a.every((x, i) => x.label === b[i].label && x.amount === b[i].amount);
-    type Planned = {
-      row: number;
-      personId: Id | null;
-      staffNo: string;
-      name: string;
-      errors: string[];
-      notes: string[];
-      extra: { label: string; amount: number }[];
-      pcb: number | null;
-      changes: boolean;
-    };
-    const planned: Planned[] = [];
-    const firstRowOf = new Map<Id, number>();
-    for (const r of rows) {
-      const p: Planned = {
-        row: r.row,
-        personId: null,
-        staffNo: r.staffNo ?? '',
-        name: r.name ?? '',
-        errors: [],
-        notes: [],
-        extra: [],
-        pcb: null,
-        changes: false,
-      };
-      planned.push(p);
-      const m = matchGuardPayRow(r, candidates);
-      if ('error' in m) {
-        p.errors.push(m.error);
-        continue;
-      }
-      p.personId = m.person.personId;
-      p.staffNo = m.person.staffNo;
-      p.name = m.person.name;
-      if (firstRowOf.has(p.personId)) {
-        p.errors.push(`Row ${firstRowOf.get(p.personId)} already gives this guard's figures. Put them in one row.`);
-        continue;
-      }
-      firstRowOf.set(p.personId, r.row);
-      const was = kept.get(p.personId) ?? { extra: [], pcb: null };
-      const { items, errors } = guardPayImportItems(r);
-      p.errors.push(...errors);
-      try {
-        p.extra = this.guardPayExtraChecked(mergeGuardPayExtras(was.extra, items), {
-          personId: p.personId!,
-          kept: was.extra,
-          followUps: [],
-        });
-        p.pcb = this.guardPayPcbChecked(r.pcb === undefined || r.pcb === null ? was.pcb : r.pcb);
-      } catch (e) {
-        if (!(e instanceof BadRequest)) throw e;
-        p.errors.push(e.message);
-      }
-      p.changes = !p.errors.length && (!sameItems(p.extra, was.extra) || p.pcb !== was.pcb);
-    }
-    // Every changed line worked out once, together, from the latest attendance (as the single line is).
-    const changing = planned.filter((p) => p.changes && p.personId);
-    const keptNew = new Map(changing.map((p) => [p.personId!, { extra: p.extra, pcb: p.pcb }]));
-    const worked = changing.length
-      ? new Map(
-          (
-            await this.guardPayLines(
-              run.companyId,
-              run.period,
-              fresh.holidays.map((h) => h.date),
-              keptNew,
-            )
-          ).map((l) => [l.personId, l]),
-        )
-      : new Map<Id, GuardPayLine>();
-    const before = new Map(fresh.lines.map((l) => [l.personId, l]));
-    const after = new Map<Id, GuardPayLine>();
-    for (const p of changing) {
-      const computed = worked.get(p.personId!);
-      if (!computed) {
-        p.errors.push('This guard has no pay line this month any more. Recalculate the month first.');
-        p.changes = false;
-        continue;
-      }
-      try {
-        after.set(p.personId!, this.guardPayLineFlagged(user, computed, p.extra));
-      } catch (e) {
-        if (!(e instanceof BadRequest)) throw e;
-        p.errors.push(e.message);
-        p.changes = false;
-      }
-    }
-    rows.forEach((r, i) => {
-      const p = planned[i];
-      const line = p.personId ? (after.get(p.personId) ?? before.get(p.personId)) : undefined;
-      if (line && r.compare) p.notes.push(...guardPayImportDiffs(r.compare, line));
-    });
-    const r2 = (n: number) => Math.round(n * 100) / 100;
-    const result = planned.map((p) => {
-      const b = p.personId ? before.get(p.personId) : undefined;
-      const a = p.personId ? after.get(p.personId) : undefined;
-      return {
-        row: p.row,
-        personId: p.personId,
-        staffNo: p.staffNo,
-        name: p.name,
-        status: (p.errors.length ? 'problem' : p.changes ? 'change' : 'same') as 'problem' | 'change' | 'same',
-        errors: p.errors,
-        notes: p.notes,
-        items: p.errors.length ? [] : p.extra,
-        pcb: p.errors.length ? null : p.pcb,
-        before: b ? { gross: b.gross, net: b.net } : null,
-        after: a ? { gross: a.gross, net: a.net } : null,
-      };
-    });
-    const counts = {
-      rows: result.length,
-      change: result.filter((x) => x.status === 'change').length,
-      same: result.filter((x) => x.status === 'same').length,
-      problem: result.filter((x) => x.status === 'problem').length,
-    };
-    const delta = {
-      gross: r2([...after.values()].reduce((n, l) => n + l.gross - (before.get(l.personId)?.gross ?? 0), 0)),
-      net: r2([...after.values()].reduce((n, l) => n + l.net - (before.get(l.personId)?.net ?? 0), 0)),
-    };
-    const out = { dryRun, runId, period: run.period, companyId: run.companyId, counts, delta, rows: result, saved: 0 };
-    if (dryRun) return out;
-    if (counts.problem) {
-      const first = result
-        .filter((x) => x.status === 'problem')
-        .slice(0, 3)
-        .map((x) => `row ${x.row}: ${x.errors[0]}`);
-      throw new BadRequest(`${counts.problem} row(s) have a problem; fix them or leave them out, then import again (${first.join('; ')}).`);
-    }
-    if (!after.size) throw new BadRequest('Nothing to change: every line already has these figures.');
-    const lines = fresh.lines.map((l) => after.get(l.personId) ?? l);
-    return this.store.transaction(async (tx) => {
-      await tx.update('guardPayRuns', runId, { lines });
-      const at = this.now();
-      for (const p of changing.filter((x) => after.has(x.personId!)))
-        await tx.audit({
-          at,
-          actor: user.name,
-          companyId: run.companyId,
-          action: 'guardpay.line',
-          entity: 'guard_pay_run',
-          entityId: runId,
-          summary: this.guardPayLineSummary(run, after.get(p.personId!)!, p.pcb, p.extra, ` (row ${p.row} of ${source})`),
-        });
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId: run.companyId,
-        action: 'guardpay.import',
-        entity: 'guard_pay_run',
-        entityId: runId,
-        summary: `Guard pay ${run.period}: ${after.size} line(s) changed from ${source} (${counts.rows} row(s), ${counts.same} unchanged); gross ${delta.gross >= 0 ? '+' : ''}RM${delta.gross.toFixed(2)}, net ${delta.net >= 0 ? '+' : ''}RM${delta.net.toFixed(2)}. Reason: ${note}`,
-      });
-      return { ...out, saved: after.size };
     });
   }
 
@@ -61759,22 +59850,7 @@ export class PrimaService {
   // 5. Staff ethics declaration, signed once on entering service (Fauzan, 8 Nov 2026).
 
   private ethicsCompanyOf(user: User): Id {
-    return ethicsCompanies(user)[0];
-  }
-
-  /** P179r: the person's own declaration, where it is filed now or where an earlier version filed it. */
-  private async myEthicsDeclaration(user: User, store: Store = this.store): Promise<EthicsDeclaration | null> {
-    return (await store.list('ethicsDeclarations', { companyId: ethicsCompanies(user) })).find((d) => d.userId === user.id) ?? null;
-  }
-
-  /**
-   * P179r: what the person still has to sign before Prima opens (null: nothing, or not theirs to sign, or RBA readiness
-   * is not installed). /me carries it, and the API refuses every other route until it is null (ethics-gate.ts).
-   */
-  async ethicsDue(user: User): Promise<{ statements: typeof ETHICS_STATEMENTS } | null> {
-    if (!needsEthicsDeclaration(user)) return null;
-    if (this.store.hasTable && !(await this.store.hasTable('ethicsDeclarations'))) return null;
-    return (await this.myEthicsDeclaration(user)) ? null : { statements: ETHICS_STATEMENTS };
+    return user.companyIds[0] ?? GROUP_EMPLOYER_ID;
   }
 
   /** The person's own declaration (signed once on entering service), and for HR, ACT and leaders who has not signed. */
@@ -61782,7 +59858,7 @@ export class PrimaService {
     if (user.integration || user.role === 'guard' || user.role === 'site_device') throw new AccessDenied('view', '(ethics declaration)');
     const year = Number(this.today().slice(0, 4));
     const mineCompany = this.ethicsCompanyOf(user);
-    const mine = await this.myEthicsDeclaration(user);
+    const mine = (await this.store.list('ethicsDeclarations', { companyId: mineCompany })).find((d) => d.userId === user.id) ?? null;
     const role = this.rbaRoleOf(user);
     const watch =
       role === 'act' || role === 'leader' || role === 'hr' || (role === 'company' && !!companyId && user.companyIds.includes(companyId));
@@ -61805,9 +59881,9 @@ export class PrimaService {
       const [decl, users] = await Promise.all([this.store.list('ethicsDeclarations', { companyId: cid }), this.store.list('users')]);
       const staff = users.filter(
         (u) =>
-          needsEthicsDeclaration(u) &&
-          ethicsCompanies(u)[0] === cid &&
-          !(cid === GROUP_EMPLOYER_ID && u.role === 'director') &&
+          !u.integration &&
+          !['guard', 'site_device'].includes(u.role) &&
+          (cid === GROUP_EMPLOYER_ID ? !u.companyIds.length && u.role !== 'director' : u.companyIds[0] === cid) &&
           !(u.accessClosedFrom && u.accessClosedFrom <= this.today()),
       );
       list = {
@@ -61844,7 +59920,8 @@ export class PrimaService {
     const at = this.now();
     return this.store.transaction(async (tx) => {
       // Signed once on entering service; a transfer is fresh employment, so the new company gets its own declaration.
-      if (await this.myEthicsDeclaration(user, tx)) throw new BadRequest('You already signed your ethics declaration.');
+      if ((await tx.list('ethicsDeclarations', { companyId })).some((d) => d.userId === user.id))
+        throw new BadRequest('You already signed your ethics declaration.');
       const d: EthicsDeclaration = {
         id: `ethics-${user.id}-${companyId}`,
         companyId,
@@ -61962,7 +60039,10 @@ export class PrimaService {
         go: { view: 'rba', tab: 'committee' },
       });
     {
-      if (!(await this.myEthicsDeclaration(user)))
+      const mine = (await this.store.list('ethicsDeclarations', { companyId: this.ethicsCompanyOf(user) })).some(
+        (d) => d.userId === user.id,
+      );
+      if (!mine)
         items.push({
           tone: 'info',
           tag: 'Ethics',
@@ -62148,30 +60228,6 @@ export class PrimaService {
   /** One item register for every kind of thing in every company (Fauzan, 6 Nov 2026; Fitri's paper v1.0). */
   get items(): ItemService {
     return (this.itemService ??= new ItemService(this.store, this.clock, () => this.grants(), this.itemLabelMaker ?? undefined));
-  }
-
-  /** P91: who may import item types, units or stock for a company: the same people the Items screen lets add them. */
-  itemImportAllowed(user: User, kind: ItemImportKind, partyId: Id | null): Promise<boolean> {
-    // P98: an item list adds item types and the company's opening stock: both rights are needed.
-    if (kind === 'itemList')
-      return this.items.mayAdd(user, 'type', null).then(async (t) => t && (await this.items.mayAdd(user, 'stock', partyId)));
-    return this.items.mayAdd(user, kind === 'itemType' ? 'type' : kind === 'itemUnit' ? 'unit' : 'stock', partyId);
-  }
-  /** P98: one item of an old item list or stock report (matched by its old code; opening stock when there is none). */
-  importItemList(user: User, row: ItemListRow) {
-    return importItemList(this.items, this.store, user, row);
-  }
-  /** P91: one item type from an old list, through sku.add. */
-  importItemType(user: User, row: ItemTypeRow) {
-    return importItemType(this.items, user, row);
-  }
-  /** P91: units from an old list, through item.register (new Prima IDs, labels to print and scan back). */
-  importItemUnit(user: User, row: ItemUnitRow) {
-    return importItemUnit(this.items, this.store, user, row);
-  }
-  /** P91: an opening balance of bulk stock from an old list, through lot.add. */
-  importItemStock(user: User, row: ItemStockRow) {
-    return importItemStock(this.items, this.store, user, row);
   }
 
   /**
@@ -63794,12 +61850,6 @@ export class PrimaService {
           );
         await tx.insert('evidenceDocs', d);
       }
-      await this.saveReceiptMarks(
-        tx,
-        docs,
-        person.id,
-        docs.map((_, i) => phoneMarksOf((phoneReads[i] as { marks?: unknown } | undefined)?.marks).marks ?? null),
-      );
       await tx.audit({
         at: this.now(),
         actor: user.name,
@@ -63811,25 +61861,6 @@ export class PrimaService {
       });
       return docs.map((d) => ({ id: d.id, name: d.name, mime: d.mime, data: d.data }));
     });
-  }
-
-  /** P174 (W15): whether module receipt-marks-v1 is installed. */
-  private async receiptMarksReady(s: Store = this.store): Promise<boolean> {
-    return s.hasTable
-      ? s.hasTable('receiptMarks')
-      : Array.isArray((s as unknown as { data?: { receiptMarks?: unknown } }).data?.receiptMarks);
-  }
-
-  /** P174 (W15): records each receipt file's marks once (picture fingerprint, editing signs, camera date, QR, figures). */
-  private async saveReceiptMarks(tx: Store, docs: EvidenceDoc[], personId: Id, phone: (PhoneMarks | null)[] = []) {
-    if (!(await this.receiptMarksReady(tx))) return;
-    const decode = currentPictureDecoder();
-    for (const [i, d] of docs.entries()) {
-      if (d.mime === 'text/uri-list' || !d.data) continue;
-      if (await tx.get('receiptMarks', `rm-${d.id}`)) continue;
-      const read = d.wallet?.read ?? null;
-      await tx.insert('receiptMarks', receiptMarkOf({ doc: d, personId, read, phone: phone[i] ?? null, decode, at: this.now() }));
-    }
   }
 
   /**
@@ -64042,13 +62073,13 @@ export class PrimaService {
       this.store.list('finStatus', { companyId: ids }),
       this.store.list('companies', { id: ids }),
     ]);
-    // Office P129: every employer, with or without a Finance record yet.
-    const employers = this.contribEmployerIds(ids, companies)
-      .map((companyId) => ({
-        companyId,
+    const employers = fins
+      .filter((f) => ids.includes(f.companyId))
+      .map((f) => ({
+        companyId: f.companyId,
         companyName:
-          companyId === GROUP_EMPLOYER_ID ? 'PWVSB (central staff)' : (companies.find((c) => c.id === companyId)?.name ?? companyId),
-        nos: fins.find((f) => f.companyId === companyId)?.employerNos ?? null,
+          f.companyId === GROUP_EMPLOYER_ID ? 'PWVSB (central staff)' : (companies.find((c) => c.id === f.companyId)?.name ?? f.companyId),
+        nos: f.employerNos ?? null,
       }))
       .sort((a, b) =>
         a.companyId === GROUP_EMPLOYER_ID ? -1 : b.companyId === GROUP_EMPLOYER_ID ? 1 : a.companyName.localeCompare(b.companyName),
@@ -64065,7 +62096,7 @@ export class PrimaService {
         .slice(0, 60)
         .map(({ rows, ...t }) => ({ ...t, rowCount: rows.length })),
       builtIn: builtIn.map(({ rows, ...t }) => ({ ...t, rowCount: rows.length })),
-      canLoad: ['hr', 'finance'].includes(this.staffPayRoleOf(user) ?? '') || isOwnerAdmin(user),
+      canLoad: ['hr', 'finance'].includes(this.staffPayRoleOf(user) ?? ''),
       canCheck: this.statTableChecker(user),
     };
   }
@@ -64079,9 +62110,7 @@ export class PrimaService {
     input: { id?: unknown; from?: unknown; source?: unknown; doc?: unknown; rows?: unknown; above?: unknown },
   ) {
     const role = this.staffPayRoleOf(user);
-    // P78: the owner loads a table too; a second person still checks it (nobody checks a table they loaded).
-    if (role !== 'hr' && role !== 'finance' && !isOwnerAdmin(user))
-      throw new AccessDenied('hr.pay', '(HR or Finance loads the EPF and PERKESO tables)');
+    if (role !== 'hr' && role !== 'finance') throw new AccessDenied('hr.pay', '(HR or Finance loads the EPF and PERKESO tables)');
     const id = STAT_TABLE_IDS.find((x) => x === input.id);
     if (!id) throw new BadRequest(`Choose the table: ${STAT_TABLE_IDS.join(', ')}.`);
     const from = String(input.from ?? '');
@@ -64191,8 +62220,7 @@ export class PrimaService {
   /** The employer's own EPF, PERKESO, LHDN (E number) and HRD Corp numbers, for the contribution files. */
   async setEmployerNos(user: User, companyId: Id, input: { epf?: unknown; socso?: unknown; lhdnE?: unknown; hrd?: unknown }) {
     const role = this.staffPayRoleOf(user);
-    if (role !== 'hr' && role !== 'finance' && !isOwnerAdmin(user))
-      throw new AccessDenied('hr.pay', '(HR or Finance keeps the employer numbers)');
+    if (role !== 'hr' && role !== 'finance') throw new AccessDenied('hr.pay', '(HR or Finance keeps the employer numbers)');
     if (!(await this.staffPayEmployers(user)).includes(companyId)) throw new NotFound('Employer');
     const clean = (v: unknown, label: string) => {
       if (v == null || v === '') return null;
@@ -64209,7 +62237,6 @@ export class PrimaService {
     };
     return this.store.transaction(async (tx) => {
       const rowId = `fin-${companyId}`;
-      await this.openFinRowIn(tx, user, companyId, 'to keep the employer numbers');
       await tx.lock?.('finStatus', rowId);
       const row = await tx.get('finStatus', rowId);
       if (!row) throw new NotFound('Employer');
@@ -64224,403 +62251,6 @@ export class PrimaService {
         summary: `Employer numbers set: EPF ${nos.epf ?? '-'}, PERKESO ${nos.socso ?? '-'}, LHDN ${nos.lhdnE ?? '-'}, HRD Corp ${nos.hrd ?? '-'}.`,
       });
       return nos;
-    });
-  }
-
-  // ---------- P128: contribution files from an uploaded salary sheet (Fitri, 24 Nov 2026) ----------
-
-  /** Who makes contribution files: the people who take a staff payroll step (HR, the Chief of Staff, the COO, Finance), and the owner. */
-  private contribMaker(user: User): boolean {
-    return staffPayStepper(user) || isOwnerAdmin(user);
-  }
-
-  /**
-   * P170: who withdraws a processed (locked) contribution file for a correction: the Finance Director, the Chief of Staff
-   * or the CEO, the people who check the statutory tables. Not the person who processed it (a second pair of eyes),
-   * except the CEO.
-   */
-  private contribWithdrawer(user: User): boolean {
-    return this.statTableChecker(user);
-  }
-
-  /** Office P129: the employers of a list of company ids: the companies that exist, and PWVSB for its central staff. */
-  private contribEmployerIds(ids: Id[], companies: { id: Id }[]): Id[] {
-    return [...new Set(ids)].filter((id) => id === GROUP_EMPLOYER_ID || companies.some((c) => c.id === id));
-  }
-
-  /**
-   * Office P129: opens a company's Finance record when it has none yet, the way a management fee does (nothing known:
-   * SQL Account not connected, the group's year end, PWVSB's Finance team), so contribution files and employer numbers
-   * can be kept. Inside the caller's transaction.
-   */
-  private async openFinRowIn(tx: Store, user: User, companyId: Id, why: string): Promise<void> {
-    const rowId = `fin-${companyId}`;
-    if (await tx.get('finStatus', rowId)) return;
-    const pw = (await tx.list('finStatus', { companyId: [GROUP_EMPLOYER_ID] }))[0];
-    const opened: FinStatus = {
-      id: rowId,
-      companyId,
-      team: pw?.team ?? 1,
-      fyEnd: FIN_DEFAULT_YEAR_END,
-      sqlLastAt: null,
-      closedTo: null,
-      banks: [],
-      posting: {
-        period: '',
-        billed: 0,
-        billedPosted: 0,
-        staffPayPaid: false,
-        staffPayPosted: false,
-        guardPayPaid: false,
-        guardPayPosted: false,
-        supplierBillsUnposted: 0,
-      },
-      tests: [],
-      arOver90: 0,
-      apOverdue: 0,
-      audit: [],
-      tax: [],
-    };
-    await tx.insert('finStatus', opened);
-    await tx.audit({
-      at: this.now(),
-      actor: user.name,
-      companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId,
-      action: 'fin.record_opened',
-      entity: 'fin_status',
-      entityId: rowId,
-      summary: `Finance record opened ${why}. SQL Account not connected yet.`,
-    });
-  }
-
-  /** The employers this person may make files for, with their PERKESO and EPF numbers, and the records kept (no people rows). */
-  async contributionFiles(user: User) {
-    if (!this.contribMaker(user)) throw new AccessDenied('hr.pay', '(HR, the Chief of Staff, the COO or Finance make contribution files)');
-    const ids = await this.staffPayEmployers(user);
-    const [fins, companies] = await Promise.all([
-      this.store.list('finStatus', { companyId: ids }),
-      this.store.list('companies', { id: ids }),
-    ]);
-    // Office P129: every employer this person may make files for, whether or not it has a Finance record yet (live had
-    // none, so nobody saw an employer). The record is opened when the first file or number is kept.
-    const employers = this.contribEmployerIds(ids, companies)
-      .map((companyId) => {
-        const f = fins.find((x) => x.companyId === companyId);
-        return {
-          companyId,
-          companyName:
-            companyId === GROUP_EMPLOYER_ID ? 'PWVSB (central staff)' : (companies.find((c) => c.id === companyId)?.name ?? companyId),
-          socso: f?.employerNos?.socso ?? null,
-          epf: f?.employerNos?.epf ?? null,
-        };
-      })
-      .sort((a, b) =>
-        a.companyId === GROUP_EMPLOYER_ID ? -1 : b.companyId === GROUP_EMPLOYER_ID ? 1 : a.companyName.localeCompare(b.companyName),
-      );
-    const records = fins
-      .filter((f) => ids.includes(f.companyId))
-      .flatMap((f) =>
-        (f.contributionFiles ?? []).map(({ rows, ...r }) => ({
-          ...r,
-          companyName: employers.find((e) => e.companyId === f.companyId)?.companyName ?? f.companyId,
-          rowsKept: rows != null,
-        })),
-      )
-      .sort((a, b) => b.at.localeCompare(a.at));
-    // P170: every record kept is locked; the screen shows it read-only and offers only View, Download and Submit (and
-    // Withdraw to the people who may withdraw one).
-    const withdrawer = this.contribWithdrawer(user);
-    return {
-      employers,
-      records: records.map((r) => ({
-        ...r,
-        locked: true as const,
-        canWithdraw: withdrawer && contribLive(r) && (r.byId !== user.id || isOwnerAdmin(user)),
-      })),
-      period: this.today().slice(0, 7),
-      rule: CONTRIB_RULE,
-      lockedNote: CONTRIB_LOCKED,
-    };
-  }
-
-  /**
-   * Office P150e: a salary sheet read here (contrib-read.ts) the way the Contribution files screen reads it on the device,
-   * for the Agentic Office's AI working as this person: the column meanings, the wage month and employer found, and every
-   * share for the month with the statutory settings in force, plus the PCB estimate. Nothing is kept: the person's draft
-   * is kept by saveContributionFile, which counts every share again. Same people as the screen: HR, the Chief of Staff,
-   * the COO, Finance and the owner, for the employers they make files for.
-   */
-  async contributionFileRead(
-    user: User,
-    input: { grids: string[][][]; fileName: string; period?: string | null; companyId?: string | null; overrides?: ColumnOverrides },
-  ) {
-    if (!this.contribMaker(user)) throw new AccessDenied('hr.pay', '(HR, the Chief of Staff, the COO or Finance make contribution files)');
-    const board = await this.contributionFiles(user);
-    const employers = board.employers.map((e) => ({ id: e.companyId, name: e.companyName }));
-    if (input.companyId && !employers.some((e) => e.id === input.companyId)) throw new NotFound('Employer');
-    if (input.period && !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.period)) throw new BadRequest('Give the wage month as YYYY-MM.');
-    let read: ContribSheetRead;
-    try {
-      read = readContribSheet(input.grids, {
-        fileName: input.fileName,
-        period: input.period,
-        companyId: input.companyId,
-        employers,
-        overrides: input.overrides,
-      });
-    } catch (e) {
-      throw new BadRequest((e as Error).message);
-    }
-    if (read.people.length > CONTRIB_RULE.maxRows) throw new BadRequest(`At most ${CONTRIB_RULE.maxRows} people in one file.`);
-    const preview = read.period ? contribPreview(read, read.period, await this.statutorySettingsFor(read.period)) : null;
-    return { ...read, employers: board.employers, preview, rule: { maxRows: CONTRIB_RULE.maxRows } };
-  }
-
-  /**
-   * Keep a contribution file record: the people as read and corrected on the device (name, IC, wages, age, nationality,
-   * SKBBK opt-out, the file's own figures). Every share is worked again here with the statutory settings in force for the
-   * month; nothing the device counted is kept. Status "checked" until someone downloads a file from it.
-   */
-  async saveContributionFile(
-    user: User,
-    input: { companyId?: unknown; period?: unknown; fileName?: unknown; employerCode?: unknown; mycoid?: unknown; rows?: unknown },
-  ) {
-    if (!this.contribMaker(user)) throw new AccessDenied('hr.pay', '(HR, the Chief of Staff, the COO or Finance make contribution files)');
-    const companyId = String(input.companyId ?? '');
-    if (!(await this.staffPayEmployers(user)).includes(companyId)) throw new NotFound('Employer');
-    const period = String(input.period ?? '');
-    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(period)) throw new BadRequest('Give the wage month as YYYY-MM.');
-    const [ty, tm] = this.today().slice(0, 7).split('-').map(Number);
-    if (period > (tm === 12 ? `${ty + 1}-01` : `${ty}-${String(tm + 1).padStart(2, '0')}`))
-      throw new BadRequest('The wage month cannot be later than next month.');
-    const employerCode = String(input.employerCode ?? '')
-      .trim()
-      .toUpperCase();
-    const codeProblem = employerCode ? employerCodeProblem(employerCode) : null;
-    if (codeProblem) throw new BadRequest(codeProblem);
-    const mycoid = String(input.mycoid ?? '')
-      .trim()
-      .toUpperCase()
-      .slice(0, 20);
-    if (mycoid && !/^[A-Z0-9-]{3,20}$/.test(mycoid))
-      throw new BadRequest('MyCoID / SSM number: letters, digits and dashes only (up to 20).');
-    if (!Array.isArray(input.rows) || !input.rows.length) throw new BadRequest('No people to keep. Upload the salary sheet first.');
-    if (input.rows.length > CONTRIB_RULE.maxRows) throw new BadRequest(`At most ${CONTRIB_RULE.maxRows} people in one file.`);
-    let people: ContribPerson[];
-    try {
-      people = input.rows.map((r, i) => contribPersonOf(r, i));
-    } catch (e) {
-      throw new BadRequest((e as Error).message);
-    }
-    const st = await this.statutorySettingsFor(period);
-    const rows = people.map((p) => contribRow(p, period, st));
-    // P170: the file is locked once processed, so it cannot be given the employer code later: without it the PERKESO
-    // files could never be made from it.
-    if (!employerCode && rows.some((r) => r.inPerkeso))
-      throw new BadRequest(
-        "Give the employer's PERKESO employer code before processing: a processed file is locked and cannot be given it later.",
-      );
-    const fileName =
-      String(input.fileName ?? '')
-        .replace(/[\u0000-\u001f]/g, '')
-        .trim()
-        .slice(0, 160) || 'Pasted list';
-    const record: ContribFileRecord = {
-      id: `cf-${companyId}-${period}-${toMs(this.now()).toString(36)}-${globalThis.crypto.randomUUID().slice(0, 6)}`,
-      companyId,
-      period,
-      fileName,
-      employerCode,
-      mycoid,
-      by: user.name,
-      byId: user.id,
-      at: this.now(),
-      totals: contribTotals(rows),
-      status: 'checked',
-      downloads: [],
-      // P170: processed now, so locked now.
-      lockedAt: this.now(),
-      submissions: [],
-      withdrawn: null,
-      rows,
-    };
-    return this.store.transaction(async (tx) => {
-      const rowId = `fin-${companyId}`;
-      await this.openFinRowIn(tx, user, companyId, 'to keep a contribution file');
-      await tx.lock?.('finStatus', rowId);
-      const row = await tx.get('finStatus', rowId);
-      if (!row) throw new NotFound('Employer');
-      // P170: "none of it can be edited anymore": a second file for a month already processed (an edited copy of the
-      // download, the same sheet again, or the AI asked twice) never stands beside or over the locked one. It is
-      // refused until the locked one is withdrawn with a reason; the new upload is then processed and locked again.
-      const held = (row.contributionFiles ?? []).find((r) => r.period === period && contribLive(r));
-      if (held)
-        throw new BadRequest(
-          `The ${period} contribution file for this employer was processed on ${held.at.slice(0, 10)} by ${held.by} and is locked: it can only be viewed, downloaded and submitted (Saved files). To correct it, the Finance Director, the Chief of Staff or the CEO withdraws it with a reason; then upload the salary sheet again.`,
-        );
-      await tx.update('finStatus', rowId, { contributionFiles: trimContribRecords([record, ...(row.contributionFiles ?? [])]) });
-      const t = record.totals;
-      const leftOut = rows.filter((r) => !r.include).length;
-      await tx.audit({
-        at: this.now(),
-        actor: user.name,
-        companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId,
-        action: 'payroll.contrib_file.checked',
-        entity: 'fin_status',
-        entityId: rowId,
-        summary: `Contribution file for ${period} from "${fileName}" processed and locked (${record.id}): ${t.people} people, ${t.inPerkeso} in the PERKESO file, ${leftOut} left out, ${t.problems} to fix, ${t.differences} differ from the file's own figures.`,
-      });
-      return record;
-    });
-  }
-
-  /** One record with its people rows (to download its files again). */
-  async contributionFile(user: User, companyId: Id, id: Id) {
-    if (!this.contribMaker(user)) throw new AccessDenied('hr.pay', '(HR, the Chief of Staff, the COO or Finance make contribution files)');
-    if (!(await this.staffPayEmployers(user)).includes(companyId)) throw new NotFound('Employer');
-    const row = await this.store.get('finStatus', `fin-${companyId}`);
-    const rec = row?.contributionFiles?.find((r) => r.id === id);
-    if (!rec) throw new NotFound('Contribution file');
-    return rec;
-  }
-
-  /** A file was downloaded from a record: kept on the record and in the audit log (pay data leaving Prima). */
-  async contributionFileDownloaded(user: User, companyId: Id, id: Id, kind: unknown) {
-    if (!this.contribMaker(user)) throw new AccessDenied('hr.pay', '(HR, the Chief of Staff, the COO or Finance make contribution files)');
-    if (!(await this.staffPayEmployers(user)).includes(companyId)) throw new NotFound('Employer');
-    const k = (['perkeso_txt', 'perkeso_xlsm', 'check_csv', 'epf_csv'] as const).find((x) => x === kind);
-    if (!k) throw new BadRequest('Say which file was downloaded.');
-    return this.store.transaction(async (tx) => {
-      const rowId = `fin-${companyId}`;
-      await tx.lock?.('finStatus', rowId);
-      const row = await tx.get('finStatus', rowId);
-      const list = row?.contributionFiles ?? [];
-      const rec = list.find((r) => r.id === id);
-      if (!row || !rec) throw new NotFound('Contribution file');
-      // P170: a withdrawn file is not given out again (it is not the one to submit); it can still be viewed.
-      if (!contribLive(rec))
-        throw new BadRequest(
-          'This contribution file was withdrawn for a correction: it can be viewed, not downloaded or submitted. Use the file processed after it.',
-        );
-      if (k === 'perkeso_txt' || k === 'perkeso_xlsm') {
-        const p = employerCodeProblem(rec.employerCode);
-        if (p) throw new BadRequest(p);
-      }
-      const at = this.now();
-      // P170: only the status and the download log move; the people rows and totals stay as processed.
-      const next: ContribFileRecord = {
-        ...rec,
-        status: rec.status === 'submitted' ? 'submitted' : 'downloaded',
-        downloads: [{ kind: k, by: user.name, byId: user.id, at }, ...rec.downloads].slice(0, CONTRIB_RULE.keepDownloads),
-      };
-      await tx.update('finStatus', rowId, { contributionFiles: list.map((r) => (r.id === id ? next : r)) });
-      const label = {
-        perkeso_txt: 'PERKESO text file',
-        perkeso_xlsm: 'PERKESO converter workbook',
-        check_csv: 'check sheet',
-        epf_csv: 'EPF list',
-      }[k];
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId,
-        action: 'payroll.contrib_file.download',
-        entity: 'fin_status',
-        entityId: rowId,
-        summary: `${label} downloaded for ${rec.period} (${rec.totals.people} people, from "${rec.fileName}", locked copy of ${rec.id}).`,
-      });
-      return { status: next.status, downloads: next.downloads.length };
-    });
-  }
-
-  /**
-   * P170: a locked file marked submitted to PERKESO (ASSIST) or KWSP (i-Akaun), with the portal's reference when given.
-   * Only after its file for that body was downloaded, once per body; nothing else on the record changes.
-   */
-  async contributionFileSubmitted(user: User, companyId: Id, id: Id, input: { to?: unknown; ref?: unknown }) {
-    if (!this.contribMaker(user)) throw new AccessDenied('hr.pay', '(HR, the Chief of Staff, the COO or Finance make contribution files)');
-    if (!(await this.staffPayEmployers(user)).includes(companyId)) throw new NotFound('Employer');
-    const to = (['perkeso', 'epf'] as const).find((x) => x === input.to);
-    if (!to) throw new BadRequest('Say where it was submitted: PERKESO or KWSP.');
-    const ref = String(input.ref ?? '')
-      .replace(/[\u0000-\u001f]/g, '')
-      .trim()
-      .slice(0, 60);
-    return this.store.transaction(async (tx) => {
-      const rowId = `fin-${companyId}`;
-      await tx.lock?.('finStatus', rowId);
-      const row = await tx.get('finStatus', rowId);
-      const list = row?.contributionFiles ?? [];
-      const rec = list.find((r) => r.id === id);
-      if (!row || !rec) throw new NotFound('Contribution file');
-      if (!contribLive(rec))
-        throw new BadRequest(
-          'This contribution file was withdrawn for a correction: it cannot be submitted. Use the file processed after it.',
-        );
-      if ((rec.submissions ?? []).some((s) => s.to === to))
-        throw new BadRequest(`Already marked submitted to ${CONTRIB_SUBMIT_LABEL[to]}.`);
-      if (!rec.downloads.some((d) => CONTRIB_SUBMIT_FILES[to].includes(d.kind)))
-        throw new BadRequest(
-          `Download the ${to === 'perkeso' ? 'PERKESO file' : 'EPF list'} from this file first: that is the file submitted.`,
-        );
-      const at = this.now();
-      const next: ContribFileRecord = {
-        ...rec,
-        status: 'submitted',
-        submissions: [...(rec.submissions ?? []), { to, ref, by: user.name, byId: user.id, at }],
-      };
-      await tx.update('finStatus', rowId, { contributionFiles: list.map((r) => (r.id === id ? next : r)) });
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId,
-        action: 'payroll.contrib_file.submitted',
-        entity: 'fin_status',
-        entityId: rowId,
-        summary: `Contribution file for ${rec.period} (${rec.id}, ${rec.totals.people} people) marked submitted to ${CONTRIB_SUBMIT_LABEL[to]}${ref ? `, reference ${ref}` : ''}.`,
-      });
-      return { status: next.status, submissions: next.submissions ?? [] };
-    });
-  }
-
-  /**
-   * P170: the one way to correct a processed file: the Finance Director, the Chief of Staff or the CEO withdraws it with
-   * a reason (not the person who processed it, except the CEO). Its rows stay as they were, to be viewed; it is no
-   * longer downloaded or submitted, and the salary sheet for that month may be uploaded and processed again.
-   */
-  async withdrawContributionFile(user: User, companyId: Id, id: Id, reason: unknown) {
-    if (!this.contribWithdrawer(user))
-      throw new AccessDenied('hr.pay', '(the Finance Director, the Chief of Staff or the CEO withdraws a processed contribution file)');
-    if (!(await this.staffPayEmployers(user)).includes(companyId) && !isOwnerAdmin(user)) throw new NotFound('Employer');
-    const why = String(reason ?? '')
-      .replace(/[\u0000-\u001f]/g, ' ')
-      .trim()
-      .slice(0, 500);
-    if (why.length < 10) throw new BadRequest('Say why it is withdrawn (at least 10 characters): what is wrong in the processed file.');
-    return this.store.transaction(async (tx) => {
-      const rowId = `fin-${companyId}`;
-      await tx.lock?.('finStatus', rowId);
-      const row = await tx.get('finStatus', rowId);
-      const list = row?.contributionFiles ?? [];
-      const rec = list.find((r) => r.id === id);
-      if (!row || !rec) throw new NotFound('Contribution file');
-      if (!contribLive(rec)) throw new BadRequest('This contribution file is already withdrawn.');
-      if (rec.byId === user.id && !isOwnerAdmin(user))
-        throw new AccessDenied('hr.pay', '(someone other than the person who processed it withdraws it)');
-      const at = this.now();
-      const next: ContribFileRecord = { ...rec, status: 'withdrawn', withdrawn: { by: user.name, byId: user.id, at, reason: why } };
-      await tx.update('finStatus', rowId, { contributionFiles: list.map((r) => (r.id === id ? next : r)) });
-      const sent = (rec.submissions ?? []).map((s) => CONTRIB_SUBMIT_LABEL[s.to]);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId: companyId === GROUP_EMPLOYER_ID ? null : companyId,
-        action: 'payroll.contrib_file.withdrawn',
-        entity: 'fin_status',
-        entityId: rowId,
-        summary: `Contribution file for ${rec.period} (${rec.id}, processed by ${rec.by}) withdrawn for a correction${sent.length ? ` after it was marked submitted to ${sent.join(' and ')}` : ''}. Reason: ${why}`,
-      });
-      return { status: next.status };
     });
   }
 
@@ -64882,10 +62512,8 @@ export class PrimaService {
    */
   async prefillOfficeRequest(user: User, input: { companyId: Id; category: 'RENT' | 'UTILITIES'; period?: string }) {
     const pr = await this.expenseRoleOf(user);
-    const owner = isOwnerAdmin(user);
-    if (!pr.cm && !pr.exec && !owner) throw new AccessDenied('view', '(only the company office requests office needs)');
-    if (!(owner ? visibleCompanyIds(user, await this.grants(), this.today()) : user.companyIds).includes(input.companyId))
-      throw new AccessDenied('view', input.companyId);
+    if (!pr.cm && !pr.exec) throw new AccessDenied('view', '(only the company office requests office needs)');
+    if (!user.companyIds.includes(input.companyId)) throw new AccessDenied('view', input.companyId);
     if (input.category !== 'RENT' && input.category !== 'UTILITIES') throw new BadRequest('Rent or utilities.');
     const period = input.period ?? this.today().slice(0, 7);
     if (!/^\d{4}-\d{2}$/.test(period)) throw new BadRequest('Give the month as YYYY-MM.');
@@ -64979,9 +62607,6 @@ export class PrimaService {
 
   private panelKeeps(user: User, kind: PanelFirm['kind']): boolean {
     if (user.integration) return false;
-    // P78: the owner keeps the panel lists too; the Finance Director still agrees budgets and someone other than the
-    // keyer confirms and checks each invoice.
-    if (isOwnerAdmin(user)) return true;
     return kind === 'LAW' ? user.role === 'pwvsb_officer' && user.department === 'legal' : isCorpAdminOwner(user);
   }
 
@@ -65539,11 +63164,6 @@ export class PrimaService {
     return !user.integration && ((user.role === 'pwvsb_officer' && user.department === 'legal') || isCorpAdminOwner(user));
   }
 
-  /** P78: the owner (master administrator) may also place a hold; releasing one stays with PWVSB legal and the Deputy. */
-  private legalHoldPlacer(user: User): boolean {
-    return this.legalHoldKeeper(user) || isOwnerAdmin(user);
-  }
-
   private legalHoldLabel(tbl: LegalHoldTable, r: Record<string, unknown> | undefined, id: Id): string {
     const kind = PrimaService.HOLD_TABLES[tbl].label;
     if (!r) return `${kind} ${id}`;
@@ -65557,7 +63177,6 @@ export class PrimaService {
   /** The legal team's and the group leaders' list of holds, and for the keepers, the records they may hold per open matter. */
   async legalHoldBoard(user: User) {
     const keeper = this.legalHoldKeeper(user);
-    const placer = this.legalHoldPlacer(user);
     if (!keeper && !isGroupLeader(user))
       throw new AccessDenied('view', '(legal holds: PWVSB legal, the Deputy Chief of Staff and the group leaders)');
     const holds = await this.legalHoldsIfInstalled();
@@ -65578,7 +63197,7 @@ export class PrimaService {
     rows.sort((a, b) => Number(!!a.hold.released) - Number(!!b.hold.released) || b.hold.at.localeCompare(a.hold.at));
     // What a keeper may put on hold: records of the matter's company, newest first, at most 100 a kind.
     const candidates: Record<Id, Record<LegalHoldTable, { id: Id; label: string }[]>> = {};
-    if (placer && holds)
+    if (keeper && holds)
       for (const m of matters.filter((x) => x.status === 'open')) {
         const out = {} as Record<LegalHoldTable, { id: Id; label: string }[]>;
         for (const tbl of Object.keys(PrimaService.HOLD_TABLES) as LegalHoldTable[]) {
@@ -65594,9 +63213,9 @@ export class PrimaService {
       }
     return {
       installed: holds !== null,
-      canPlace: placer && holds !== null,
+      canPlace: keeper && holds !== null,
       kinds: (Object.keys(PrimaService.HOLD_TABLES) as LegalHoldTable[]).map((k) => ({ tbl: k, label: PrimaService.HOLD_TABLES[k].label })),
-      matters: placer
+      matters: keeper
         ? matters.filter((m) => m.status === 'open').map((m) => ({ id: m.id, ref: m.ref, title: m.title, companyId: m.companyId }))
         : [],
       candidates,
@@ -65606,7 +63225,7 @@ export class PrimaService {
   }
 
   async placeLegalHold(user: User, matterId: Id, input: { tbl: LegalHoldTable; refId: Id; reason: string }) {
-    if (!this.legalHoldPlacer(user)) throw new AccessDenied('view', '(PWVSB legal or the Deputy Chief of Staff places a legal hold)');
+    if (!this.legalHoldKeeper(user)) throw new AccessDenied('view', '(PWVSB legal or the Deputy Chief of Staff places a legal hold)');
     const holds = await this.legalHoldsIfInstalled();
     if (!holds) throw new BadRequest('Legal holds are not switched on yet. Ask IT.');
     const m = await this.store.get('legalMatters', matterId);
@@ -67693,7 +65312,7 @@ export class PrimaService {
   ) {
     const l = await this.store.get('creditLoans', loanId);
     if (!l) throw new NotFound('Loan');
-    if (!this.creditMayRecord(user, l.companyId, 'officer'))
+    if (this.creditRoleOf(user, l.companyId) !== 'officer')
       throw new AccessDenied('view', '(the credit officer corrects the collateral record)');
     if (l.status !== 'active') throw new BadRequest('Only an active loan can be corrected.');
     const kinds: CreditLoan['collateral']['kind'][] = ['BENEFICIAL_INTEREST', 'ASSET_CHARGE', 'GUARANTEE', 'NONE'];
@@ -67744,8 +65363,7 @@ export class PrimaService {
   ) {
     const l = await this.store.get('creditLoans', loanId);
     if (!l) throw new NotFound('Loan');
-    if (!this.creditMayRecord(user, l.companyId, 'officer'))
-      throw new AccessDenied('view', '(the credit officer corrects the loan record)');
+    if (this.creditRoleOf(user, l.companyId) !== 'officer') throw new AccessDenied('view', '(the credit officer corrects the loan record)');
     const reason = approvalReason(input?.reason);
     if (!reason || reason.length < 5) throw new BadRequest('Say why the record is being corrected.');
     const today = this.today();
@@ -67856,7 +65474,7 @@ export class PrimaService {
   async creditStamped(user: User, loanId: Id, ref: string, on: IsoDate) {
     const l = await this.store.get('creditLoans', loanId);
     if (!l) throw new NotFound('Loan');
-    if (!this.creditMayRecord(user, l.companyId, 'officer')) throw new AccessDenied('view', '(the credit officer records stamping)');
+    if (this.creditRoleOf(user, l.companyId) !== 'officer') throw new AccessDenied('view', '(the credit officer records stamping)');
     if (l.stamped) throw new BadRequest('Already recorded as stamped.');
     const r = (ref ?? '').trim().slice(0, 60);
     if (!r) throw new BadRequest('Give the stamp certificate number.');
@@ -67934,8 +65552,7 @@ export class PrimaService {
           status: p.file?.status ?? 'none',
           ...flags,
           can: {
-            // P78: the owner (CEO record) may draft too; the Deputy Chief of Staff still checks, never their own draft.
-            edit: role === 'manager' || role === 'owner' || isOwnerAdmin(user),
+            edit: role === 'manager' || role === 'owner',
             check: role === 'owner' && p.file?.status === 'draft' && p.file.draftById !== user.id,
           },
         };
@@ -67962,7 +65579,7 @@ export class PrimaService {
   ) {
     const role = this.corpRoleOf(user, companyId, await this.corpCtx());
     if (!role) throw new NotFound('Company');
-    if (role !== 'manager' && role !== 'owner' && !isOwnerAdmin(user))
+    if (role !== 'manager' && role !== 'owner')
       throw new AccessDenied('view', '(the Head of Company or Central Admin keeps the company file)');
     const p = (await this.store.list('corpProfiles', { companyId }))[0];
     if (!p) throw new NotFound('Company file');
@@ -68090,98 +65707,6 @@ export class PrimaService {
           .join(', ')}); waiting for the Deputy Chief of Staff's SSM check.`,
       });
       return (await tx.get('corpProfiles', p.id))!;
-    });
-  }
-
-  /**
-   * P78: start the company file for a company that has none yet (its SSM basics, then the first directors). Whoever
-   * keeps the file starts it: the Head of Company, Central Admin or the owner. It starts as a draft, so the Deputy
-   * Chief of Staff checks it against SSM like any other save, never their own.
-   */
-  async startCompanyFile(
-    user: User,
-    companyId: Id,
-    input: {
-      regNo?: string;
-      incorporatedOn: IsoDate;
-      fyeMonth: number;
-      secretaryFirm: string;
-      secretaryLicence: string;
-      auditor: string;
-      directors: { name: string; appointedOn: IsoDate }[];
-    },
-  ) {
-    const role = this.corpRoleOf(user, companyId);
-    if (!role) throw new NotFound('Company');
-    if (role !== 'manager' && role !== 'owner' && !isOwnerAdmin(user))
-      throw new AccessDenied('view', '(the Head of Company or Central Admin keeps the company file)');
-    const company = await this.store.get('companies', companyId);
-    if (!company) throw new NotFound('Company');
-    if ((await this.store.list('corpProfiles', { companyId })).length)
-      throw new BadRequest('This company already has a file. Open it and edit it.');
-    const text = (v: unknown, what: string, max = 120) => {
-      const t = typeof v === 'string' ? v.trim().slice(0, max) : '';
-      if (!t) throw new BadRequest(`Give ${what}.`);
-      return t;
-    };
-    const past = (v: unknown, what: string): IsoDate => {
-      if (!isRealDate(v)) throw new BadRequest(`Give ${what}, a real date.`);
-      if (v > this.today()) throw new BadRequest(`${what[0].toUpperCase()}${what.slice(1)} cannot be in the future.`);
-      return v;
-    };
-    // Key once: the SSM number comes from the company record when it is there.
-    const regNo = (company.ssmNo ?? '').trim() || text(input.regNo, 'the SSM registration number', 40);
-    const incorporatedOn = past(input.incorporatedOn, 'the date of incorporation');
-    const fyeMonth = Number(input.fyeMonth);
-    if (!Number.isInteger(fyeMonth) || fyeMonth < 1 || fyeMonth > 12) throw new BadRequest('Choose the month the financial year ends.');
-    if (!Array.isArray(input.directors) || !input.directors.length) throw new BadRequest('A company has at least one director.');
-    if (input.directors.length > 30) throw new BadRequest('Too many directors (at most 30).');
-    const directors = input.directors.map((d) => ({
-      name: text(d?.name, 'the director’s name'),
-      appointedOn: past(d?.appointedOn, `${d?.name || 'a director'}'s appointment date`),
-    }));
-    const at = this.now();
-    const p: CorpProfile = {
-      id: `cp-${companyId}`,
-      companyId,
-      regNo,
-      incorporatedOn,
-      fyeMonth,
-      secretaryFirm: text(input.secretaryFirm, 'the company secretary firm'),
-      secretaryLicence: text(input.secretaryLicence, 'the secretary’s licence number', 40),
-      auditor: text(input.auditor, 'the auditor'),
-      directors,
-      shareholders: [],
-      beneficialOwners: [],
-      constitution: null,
-      papers: [],
-      file: {
-        status: 'draft',
-        draftById: user.id,
-        draftBy: user.name,
-        draftAt: at,
-        checkedBy: null,
-        checkedById: null,
-        checkedAt: null,
-        ssmRef: null,
-        mismatches: [],
-        note: null,
-        history: [],
-      },
-    };
-    if (await this.store.get('corpProfiles', p.id)) throw new BadRequest('This company already has a file. Open it and edit it.');
-    return this.store.transaction(async (tx) => {
-      await tx.insert('corpProfiles', p);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId,
-        action: 'corp.file.start',
-        entity: 'corp_profile',
-        entityId: p.id,
-        summary: `Company file started for ${company.name} (${regNo}, ${directors.length} director${directors.length === 1 ? '' : 's'}); waiting for the Deputy Chief of Staff's SSM check.`,
-      });
-      return p;
     });
   }
 
@@ -68501,8 +66026,7 @@ export class PrimaService {
     const rows = licences.map((l) => {
       const st = licenceStatus(l, today);
       const role = this.renewalRoleOf(user, l.companyId);
-      // P78: the owner works a renewal like the company does; the company manager still signs and Central Admin confirms.
-      const company = role === 'manager' || role === 'staff' || (!!role && isOwnerAdmin(user));
+      const company = role === 'manager' || role === 'staff';
       const stage = this.renewalStage(l, st.status);
       const overdue = st.daysLeft !== null && st.daysLeft < 0 ? -st.daysLeft : 0;
       const escalatedTo =
@@ -68583,7 +66107,7 @@ export class PrimaService {
     if (!l) throw new NotFound('Renewal');
     const role = this.renewalRoleOf(user, l.companyId);
     if (!role) throw new NotFound('Renewal');
-    const company = role === 'manager' || role === 'staff' || isOwnerAdmin(user);
+    const company = role === 'manager' || role === 'staff';
     const today = this.today();
     const mark = (note?: string | null): RenewalMark => ({ by: user.name, byId: user.id, at: this.now(), note: note ?? null });
     const text = (v: unknown, max = 300) =>
@@ -77446,7 +74970,7 @@ export class PrimaService {
       note: string;
     },
   ) {
-    if (!this.actJob(user) && !isOwnerAdmin(user)) throw new ActDenied('Only ACT staff can record a field check.');
+    if (!this.actJob(user)) throw new ActDenied('Only ACT staff can record a field check.');
     if (!RULES.act.value.areas.some((a) => a.id === input.area)) throw new BadRequest('Choose the workflow.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.doneOn ?? '') || input.doneOn > this.today())
       throw new BadRequest('Give the date of the visit, not in the future.');
@@ -78232,14 +75756,6 @@ export class PrimaService {
   get orgImport(): OrgImportService {
     return new OrgImportService(this.store, this, () => this.now());
   }
-  /** P81: past attendance from the InfoTech monthly PDF reports (attendance-reports.ts). */
-  get attendanceReports(): AttendanceReportService {
-    return new AttendanceReportService(this.store, () => this.now());
-  }
-  /** P90: the owner's TEST check-in and check-out with the route between (owner-test-checkin.ts); never attendance or pay. */
-  get ownerTestCheckins(): OwnerTestCheckinService {
-    return new OwnerTestCheckinService(this.store, () => this.now());
-  }
   /** Part N8: Report a problem, answered by IT support. */
   get problems(): ProblemReportService {
     return new ProblemReportService(this.store, () => this.now());
@@ -78925,7 +76441,7 @@ export class PrimaService {
       company: { id: company.id, code: company.code, name: company.name },
       role,
       ready,
-      canAssign: (role === 'head' || (role === 'monitor' && isOwnerAdmin(user))) && ready,
+      canAssign: role === 'head' && ready,
       rule: OFFICE_TEAM,
       team: team.map((u) => ({
         userId: u.id,
@@ -78953,8 +76469,7 @@ export class PrimaService {
       findings,
       tone: worstTone(findings),
       desks,
-      suggested:
-        (role === 'head' || (role === 'monitor' && isOwnerAdmin(user))) && desks.some((d) => d.state === 'unassigned') ? suggested : null,
+      suggested: role === 'head' && desks.some((d) => d.state === 'unassigned') ? suggested : null,
       queue,
     };
   }
@@ -79081,9 +76596,7 @@ export class PrimaService {
     companyId: Id,
     input: { desks: { desk: string; ownerUserId: Id | null; backupUserId?: Id | null }[]; note?: string },
   ) {
-    // P78: the owner (CEO record) may share out the desks too, as master administrator; the change is audited under his name.
-    const deskRole = await this.officeRole(user, companyId);
-    if (deskRole !== 'head' && !(deskRole === 'monitor' && isOwnerAdmin(user))) throw new AccessDenied('office.desks', companyId);
+    if ((await this.officeRole(user, companyId)) !== 'head') throw new AccessDenied('office.desks', companyId);
     if (!Array.isArray(input?.desks) || !input.desks.length) throw new BadRequest('Choose at least one desk.');
     if (input.desks.length > OFFICE_DESKS.length) throw new BadRequest('Too many desks.');
     const note = typeof input.note === 'string' ? input.note.trim().slice(0, 300) : '';
@@ -79721,8 +77234,7 @@ export class PrimaService {
 
   /** The company manager proposes a new branch of their own company (masterplan 145). It starts as proposed. */
   async addBranch(user: User, companyId: Id, input: { name: string; state: string; model: BranchModel }) {
-    if (this.branchRoleOf(user, companyId) !== 'manager' && !(isOwnerAdmin(user) && this.branchRoleOf(user, companyId)))
-      throw new AccessDenied('view', '(the company manager adds branches)');
+    if (this.branchRoleOf(user, companyId) !== 'manager') throw new AccessDenied('view', '(the company manager adds branches)');
     const name = this.branchText(input.name, 'the branch name', 3, 80);
     const state = this.branchText(input.state, 'the state', 3, 40);
     if (!['A', 'B', 'C'].includes(input.model)) throw new BadRequest('Choose Model A, B or C.');
@@ -82357,7 +79869,7 @@ export class PrimaService {
     ]);
     const confidential = role === 'staff' || role === 'escalation';
     const companyName = (id: Id) => companies.find((c) => c.id === id)?.name ?? id;
-    const foreign = people.filter((p) => isForeign(p) && p.status !== 'left');
+    const foreign = people.filter((p) => p.nationality !== 'MY' && p.status !== 'left');
     // Newest first: by date of the check, then time recorded, then the order recorded (two checks in the same second).
     const order = new Map(checks.map((c, i) => [c.id, i]));
     const newest = (a: FwWelfareCheck, b: FwWelfareCheck) =>
@@ -82433,7 +79945,7 @@ export class PrimaService {
       });
     return {
       role,
-      canRecord: this.fwmMaker(user),
+      canRecord: role === 'staff',
       confidential,
       counts: {
         workers: foreign.length,
@@ -82487,7 +79999,7 @@ export class PrimaService {
     },
     proof: ProofInput[],
   ) {
-    if (!this.fwmMaker(user)) throw new AccessDenied('hr.monitor', '(foreign worker welfare checks)');
+    if (this.fwmRoleOf(user) !== 'staff') throw new AccessDenied('hr.monitor', '(foreign worker welfare checks)');
     const person = await this.fwmWorker(user, personId);
     if (!FW_CHECK_LABEL[input.kind]) throw new BadRequest('Choose the kind of check.');
     const parsed = /^\d{4}-\d{2}-\d{2}$/.test(input.checkedOn ?? '') ? new Date(`${input.checkedOn}T00:00:00Z`) : null;
@@ -87488,8 +85000,6 @@ export class PrimaService {
       await add(() => this.centralWorkLines(user));
     }
     if (user.department === 'it') await add(() => this.itJobAlertItems(user));
-    // My HR (1 Dec 2026): whoever was paid in a staff pay run is told their payslip is ready.
-    await add(() => this.myPayslipAlerts(user));
     await add(() => this.recordNoteAlertItems(user));
     return items;
   }
@@ -89163,7 +86673,7 @@ export class PrimaService {
       });
     }
     // A date taken from the JA app has no real issue date (the recording day stands in), so only its expiry is compared.
-    if (current && current.source !== 'ja' && current.source !== 'typed' && input.issuedOn <= current.issuedOn)
+    if (current && current.source !== 'ja' && input.issuedOn <= current.issuedOn)
       throw new BadRequest(
         `The paper on record was issued ${current.issuedOn}. A new paper is issued after it; to fix a mistake, use Correct.`,
       );
@@ -89271,8 +86781,7 @@ export class PrimaService {
    * worker's file. The full passport number stays in the JA app and the restricted vault.
    */
   async addFwWorkerFromJa(user: User, jaRecordId: Id, input: { branchId: Id; hiredOn: IsoDate; dob: IsoDate }) {
-    // P93: FWM staff and the owner (P78: the owner does the maker step everywhere); nobody else.
-    if (!this.fwmMaker(user)) throw new AccessDenied('hr.pay', '(adding foreign workers)');
+    if (this.fwmRoleOf(user) !== 'staff') throw new AccessDenied('hr.pay', '(adding foreign workers)');
     const r = await this.store.get('jaRecords', jaRecordId);
     if (!r || r.dataset !== 'worker' || !r.worker) throw new NotFound('JA worker record');
     if (!visibleCompanyIds(user, await this.grants(), this.today()).includes(r.companyId)) throw new AccessDenied('view', r.companyId);
@@ -89344,281 +86853,6 @@ export class PrimaService {
       });
       return { person, papers: papers.length };
     });
-  }
-
-  /**
-   * P90 (Fitri, 9 Nov 2026: "in FWM there is no button to add the records"): FWM adds a foreign worker by hand or from
-   * the old list, without a JA record. Same people as adding one from the JA app (FWM staff, not despatch), the same
-   * checks (Nepali, age 18 to 60, a branch of the worker's company, a staff number not used), and the paper dates given.
-   * Papers typed this way have no copy in Prima: they are marked "typed" (copy not seen), as JA dates are, until FWM
-   * records the copy. Only the last 4 characters of a passport number are kept. If the JA app later sends the same staff
-   * number, the board links the two as it does for any worker.
-   */
-  async addFwWorker(user: User, input: FwWorkerInput) {
-    // P93: FWM staff and the owner (P78: the owner does the maker step everywhere); nobody else.
-    if (!this.fwmMaker(user)) throw new AccessDenied('hr.pay', '(adding foreign workers)');
-    const companyId = String(input?.companyId ?? '');
-    if (!visibleCompanyIds(user, await this.grants(), this.today()).includes(companyId))
-      throw new AccessDenied('view', companyId || '(company)');
-    const nat = String(input.nationality ?? '').trim();
-    if (nat && !/^(np|npl|nepal|nepali|nepalese)$/i.test(nat))
-      throw new BadRequest(`Prima holds Nepali foreign workers for now; this row says ${nat.slice(0, 40)}.`);
-    const branch = await this.store.get('branches', String(input.branchId ?? ''));
-    if (!branch || branch.companyId !== companyId) throw new BadRequest('Choose a branch of the worker’s company.');
-    const staffNo = String(input.staffNo ?? '')
-      .trim()
-      .slice(0, 40);
-    if (staffNo.length < 2 || !/[A-Za-z0-9]/.test(staffNo)) throw new BadRequest('Give the staff number.');
-    const name = String(input.name ?? '')
-      .trim()
-      .replace(/\s+/g, ' ')
-      .slice(0, 120);
-    if (name.length < 2) throw new BadRequest('Give the worker’s name as in the passport.');
-    const today = this.today();
-    const isDate = (d: unknown): d is IsoDate =>
-      typeof d === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(d) &&
-      !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) &&
-      new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
-    if (!isDate(input.hiredOn) || input.hiredOn > today) throw new BadRequest('Give the date the worker joined (not in the future).');
-    if (!isDate(input.dob)) throw new BadRequest('Give the date of birth from the passport.');
-    const age = ageOn(input.dob, today);
-    if (age < 18 || age > 60) throw new BadRequest(`The date of birth gives age ${age}. Check it against the passport.`);
-    const phone = String(input.phone ?? '')
-      .trim()
-      .slice(0, 30);
-    if (phone && !/^\+?[0-9][0-9 ()-]{6,20}$/.test(phone)) throw new BadRequest('The phone number is digits, e.g. 012-345 6789.');
-    const optDate = (d: unknown, what: string): IsoDate | null => {
-      if (d === null || d === undefined || d === '') return null;
-      if (!isDate(d)) throw new BadRequest(`${what} is not a real date.`);
-      return d;
-    };
-    const papers: { paper: FwPaper; number: string; issuedOn: IsoDate | null; expiresOn: IsoDate }[] = [];
-    const paper = (p: FwPaper, number: unknown, issued: unknown, expires: unknown) => {
-      const label = FW_PAPER_LABEL[p];
-      const exp = optDate(expires, `${label} expiry`);
-      const iss = optDate(issued, `${label} issue date`);
-      const no = fwPaperNumber(p, String(number ?? '')).slice(0, 60);
-      if (!exp) {
-        if (iss) throw new BadRequest(`Give the ${label.toLowerCase()} expiry date with its issue date.`);
-        return;
-      }
-      if (iss && iss > today) throw new BadRequest(`The ${label.toLowerCase()} issue date is in the future.`);
-      if (iss && exp <= iss) throw new BadRequest(`The ${label.toLowerCase()} expiry must be after its issue date.`);
-      papers.push({ paper: p, number: no, issuedOn: iss, expiresOn: exp });
-    };
-    paper('PASSPORT', input.passportNo, input.passportIssuedOn, input.passportExpiresOn);
-    paper('PLKS_PERMIT', input.permitNo, input.permitIssuedOn, input.permitExpiresOn);
-    paper('FOMEMA', null, null, input.fomemaExpiresOn);
-    paper('FW_INSURANCE', null, null, input.insuranceExpiresOn);
-    paper('SPIKPA', null, null, input.spikpaExpiresOn);
-    const passportTail = String(input.passportNo ?? '').replace(/[^A-Za-z0-9]/g, '');
-    await this.store.lock?.('branches', branch.id);
-    const people = await this.store.list('people', { companyId: [companyId] });
-    if (people.some((p) => p.staffNo.trim().toUpperCase() === staffNo.toUpperCase()))
-      throw new BadRequest(`Staff number ${staffNo} is already in Prima for this company.`);
-    const at = this.now();
-    const slug = staffNo.replace(/[^A-Za-z0-9-]/g, '').slice(0, 40) || String(toMs(at));
-    const person: Person = {
-      id: `p-fw-${companyId}-${slug}`,
-      companyId,
-      branchId: branch.id,
-      staffNo,
-      name,
-      nationality: 'NP',
-      idMasked: passportTail ? maskIdNumber(passportTail) : '',
-      dob: input.dob,
-      phone,
-      role: 'guard',
-      status: 'active',
-      hiredOn: input.hiredOn,
-      faceEnrolledOn: null,
-    };
-    if (await this.store.get('people', person.id)) throw new BadRequest(`A person with staff number ${staffNo} is already in Prima.`);
-    const creds = papers.map((x): Credential => ({
-      id: `cr-fw-${person.id}-${x.paper.toLowerCase()}-${toMs(at)}-${Math.random().toString(36).slice(2, 8)}`,
-      companyId,
-      personId: person.id,
-      type: x.paper,
-      number: x.number,
-      // No issue date on the old list: the day it was recorded stands in, as for a JA date.
-      issuedOn: x.issuedOn ?? today,
-      expiresOn: x.expiresOn,
-      source: 'typed',
-      docIds: [],
-      recordedBy: user.name,
-      recordedById: user.id,
-      recordedAt: at,
-    }));
-    return this.store.transaction(async (tx) => {
-      await tx.insert('people', person);
-      for (const c of creds) await tx.insert('credentials', c);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId,
-        action: 'fwm.worker.add',
-        entity: 'person',
-        entityId: person.id,
-        summary: `Foreign worker ${staffNo} added by FWM with ${creds.length} paper date${creds.length === 1 ? '' : 's'} (typed, copy not seen)`,
-      });
-      return { person, papers: creds.length };
-    });
-  }
-
-  /**
-   * P93 (Fitri, 9 Nov 2026: "where do I add the old records"): one paper of a foreign worker already in Prima, from the
-   * old system, as its opening record. Same people as adding a worker (FWM staff, or the owner). It never replaces
-   * anything: a paper Prima already holds (from its copy, typed, or the JA app) is refused, so FWM records a newer one
-   * from its copy on the screen. The date is kept as "Typed in, copy not seen" (source typed, no copy), exactly as a
-   * worker added from an old list, so the copy rule is unchanged: the next paper is recorded only with its copy
-   * attached, a renewal only with its receipt, and a correction that moves the expiry later only with the copy.
-   */
-  async importFwPaper(
-    user: User,
-    input: { companyId: Id; staffNo: string; paper: string; number?: string | null; issuedOn?: IsoDate | null; expiresOn: IsoDate },
-  ) {
-    if (!this.fwmMaker(user)) throw new AccessDenied('hr.pay', '(foreign worker papers)');
-    const companyId = String(input?.companyId ?? '');
-    if (!visibleCompanyIds(user, await this.grants(), this.today()).includes(companyId))
-      throw new AccessDenied('view', companyId || '(company)');
-    const paper = fwPaperFromWords(String(input.paper ?? ''));
-    if (!paper)
-      throw new BadRequest(
-        `"${String(input.paper ?? '').slice(0, 40)}" is not a paper Prima keeps: work permit (PLKS), passport, FOMEMA, insurance, SPIKPA or KDN letter.`,
-      );
-    const label = FW_PAPER_LABEL[paper];
-    const staffNo = String(input.staffNo ?? '')
-      .trim()
-      .slice(0, 40);
-    if (staffNo.length < 2) throw new BadRequest('Give the worker’s staff number.');
-    const today = this.today();
-    const isDate = (d: unknown): d is IsoDate =>
-      typeof d === 'string' &&
-      /^\d{4}-\d{2}-\d{2}$/.test(d) &&
-      !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) &&
-      new Date(`${d}T00:00:00Z`).toISOString().slice(0, 10) === d;
-    if (!isDate(input.expiresOn)) throw new BadRequest(`Give the ${label.toLowerCase()} expiry date.`);
-    if (input.expiresOn > addDays(today, 365 * 20))
-      throw new BadRequest(`The ${label.toLowerCase()} expiry is more than 20 years away. Check the date.`);
-    const issued = input.issuedOn === null || input.issuedOn === undefined || input.issuedOn === '' ? null : input.issuedOn;
-    if (issued !== null && !isDate(issued)) throw new BadRequest(`The ${label.toLowerCase()} issue date is not a real date.`);
-    if (issued && issued > today) throw new BadRequest(`The ${label.toLowerCase()} issue date is in the future.`);
-    if (issued && input.expiresOn <= issued) throw new BadRequest(`The ${label.toLowerCase()} expiry must be after its issue date.`);
-    const people = (await this.store.list('people', { companyId: [companyId] })).filter(
-      (p) => p.staffNo.trim().toUpperCase() === staffNo.toUpperCase(),
-    );
-    if (!people.length) throw new BadRequest(`No worker with staff number ${staffNo} in this company. Add the worker first.`);
-    const person = people[0];
-    if (!isForeign(person)) throw new BadRequest(`${staffNo} is not a foreign worker; their papers are kept on the guard’s record.`);
-    if (person.status === 'left') throw new BadRequest(`${staffNo} has left; old papers are not added.`);
-    await this.store.lock?.('people', person.id);
-    const current =
-      latestCredentials((await this.store.list('credentials', { personId: person.id })).filter((c) => c.companyId === companyId)).get(
-        paper,
-      ) ?? null;
-    if (current)
-      throw new BadRequest(
-        `Prima already has the ${label.toLowerCase()} for ${staffNo} (expires ${current.expiresOn ?? 'not set'}). Record a newer one from its copy on the Foreign workers screen.`,
-      );
-    const at = this.now();
-    const c: Credential = {
-      id: `cr-fw-${person.id}-${paper.toLowerCase()}-${toMs(at)}-${Math.random().toString(36).slice(2, 8)}`,
-      companyId,
-      personId: person.id,
-      type: paper,
-      number: fwPaperNumber(paper, String(input.number ?? '')).slice(0, 60),
-      // No issue date in the old system: the day it was recorded stands in, as for a JA date.
-      issuedOn: issued ?? today,
-      expiresOn: input.expiresOn,
-      source: 'typed',
-      docIds: [],
-      recordedBy: user.name,
-      recordedById: user.id,
-      recordedAt: at,
-    };
-    return this.store.transaction(async (tx) => {
-      await tx.insert('credentials', c);
-      await tx.audit({
-        at,
-        actor: user.name,
-        companyId,
-        action: 'fwm.paper.opening',
-        entity: 'person',
-        entityId: person.id,
-        summary: `${label} for ${staffNo} from the old system, expires ${c.expiresOn} (opening record, copy not yet attached)`,
-      });
-      return c;
-    });
-  }
-
-  /**
-   * P91: one line of a site's fittings plan from an old list, through the OM's own plan save (saveSiteKit: its
-   * permission, checks, version and audit). The line is added to the plan already there; nothing else changes.
-   */
-  async importSiteKitItem(
-    user: User,
-    siteId: Id,
-    item: {
-      name: string;
-      category: SiteKitCategory;
-      required: number;
-      owner: SiteKitOwner;
-      note: string;
-      atEnd: 'take_back' | 'hand_over';
-      handOverRef: string;
-    },
-  ) {
-    const cur = await this.store.get('siteKits', `kit-${siteId}`);
-    const items = cur?.items ?? [];
-    if (
-      items.some(
-        (i) =>
-          i.name.trim().toLowerCase() ===
-          String(item.name ?? '')
-            .trim()
-            .toLowerCase(),
-      )
-    )
-      throw new BadRequest(`"${String(item.name).slice(0, 60)}" is already on this site's fittings plan.`);
-    const id = `kit-${globalThis.crypto.randomUUID().slice(0, 12)}`;
-    const row = await this.cleaning.saveSiteKit(user, siteId, [...items, { ...item, id }], cur?.version ?? null);
-    return { id: row.id };
-  }
-
-  /**
-   * P90: one existing IT device from an old list, through the IT manual record (its own permission, duplicate tag and
-   * serial checks, receipt and audit). A refused row throws, so an import of several is all or none.
-   */
-  async importItAsset(
-    user: User,
-    companyId: Id,
-    input: {
-      tag: string;
-      serial: string;
-      kind: string;
-      model: string;
-      location: string;
-      unitLabel: string;
-      boughtOn: IsoDate | null;
-      warrantyTo: IsoDate | null;
-    },
-  ) {
-    const manual = new ItManualService(this.store, () => this.now());
-    const r = await manual.create(user, 'asset', {
-      requestId: globalThis.crypto.randomUUID(),
-      tag: input.tag,
-      serial: input.serial,
-      kind: input.kind,
-      model: input.model,
-      companyId,
-      unitLabel: input.unitLabel ?? '',
-      location: input.location,
-      boughtOn: input.boughtOn ?? null,
-      warrantyTo: input.warrantyTo ?? null,
-    });
-    if (r.terminal !== 'committed' || !r.recordId) throw new BadRequest(('message' in r && r.message) || 'This device was not recorded.');
-    return { id: r.recordId };
   }
 
   /**
@@ -89702,9 +86936,7 @@ export class PrimaService {
   // too above the rule's limit; nobody decides their own BQ or award, and every decision has a reason.
 
   private async amBqContext(user: User, woId: Id) {
-    // BQs, awards and VOs follow upstream roles (assetRole): the owner (P78) is the CEO here, who consents to VOs, so
-    // the owner's 'team' entry rights do not reach them.
-    const role = assetRole(user);
+    const role = this.amRoleOf(user);
     if (!role) throw new AccessDenied('view', '(Asset Management)');
     const wo = await this.store.get('amWorkOrders', woId);
     if (!wo) throw new NotFound('Work order');
@@ -90326,7 +87558,7 @@ export class PrimaService {
    * (the COO, the CEO and the Chairman, Fauzan 5 Nov 2026). Only work orders with something waiting are checked.
    */
   private async amHome(user: User): Promise<HomeItem[]> {
-    if (assetRole(user) !== 'oversee') return [];
+    if (this.amRoleOf(user) !== 'oversee') return [];
     const waiting = (await this.store.list('amWorkOrders', {})).filter((w) => {
       const bq = w.bq;
       if (!bq) return false;
@@ -93780,9 +91012,8 @@ export class PrimaService {
    */
   private memoAudiencesFor(user: User, ctx: MemoCtx): MemoAudience[] {
     const out: MemoAudience[] = [];
-    // P78: the owner, as master administrator, may publish to either audience.
-    if (ctx.staffMemo.has(user.id) || isOwnerAdmin(user)) out.push('STAFF');
-    if ((user.role === 'pwvsb_officer' && actsAsCoo(user)) || isOwnerAdmin(user)) out.push('FIELD');
+    if (ctx.staffMemo.has(user.id)) out.push('STAFF');
+    if (user.role === 'pwvsb_officer' && actsAsCoo(user)) out.push('FIELD');
     if (!user.integration && user.role !== 'guard' && user.role !== 'site_device' && ctx.teamOf(user.id).length) out.push('TEAM');
     return out;
   }
@@ -93865,15 +91096,9 @@ export class PrimaService {
   }
 
   /** The publisher of a memo's audience: the Chief of Staff, the COO, or the team's own manager. */
-  private canManageMemo(user: User, m: Pick<Memo, 'audience' | 'teamOf'> & Partial<Pick<Memo, 'publishedById'>>, ctx: MemoCtx): boolean {
+  private canManageMemo(user: User, m: Pick<Memo, 'audience' | 'teamOf'>, ctx: MemoCtx): boolean {
     if (m.audience === 'TEAM') return m.teamOf === user.id;
-    if (!this.memoAudiencesFor(user, ctx).includes(m.audience)) return false;
-    // P78: the owner publishes to either audience but manages only memos they published themselves; the Chief of
-    // Staff's and the COO's memos stay with them.
-    const byRole =
-      (m.audience === 'STAFF' && user.role === 'pwvsb_officer' && user.leadership === 'cos') ||
-      (m.audience === 'FIELD' && user.role === 'pwvsb_officer' && user.opsTier === 'coo');
-    return byRole || !isOwnerAdmin(user) || m.publishedById === user.id;
+    return this.memoAudiencesFor(user, ctx).includes(m.audience);
   }
 
   private memoStatus(m: Memo): 'active' | 'withdrawn' | 'replaced' {
@@ -96106,7 +93331,7 @@ function fwPaperView(a: {
         : primaExpiresOn
       : (primaExpiresOn ?? ja?.expiresOn ?? null);
   const countedFrom: 'prima' | 'ja' | null = !counted ? null : counted === primaExpiresOn ? 'prima' : 'ja';
-  const source: 'prima' | 'ja' | 'typed' | 'list' | 'sample' | null = c ? (c.source ?? 'sample') : null;
+  const source: 'prima' | 'ja' | 'list' | 'sample' | null = c ? (c.source ?? 'sample') : null;
   const base = {
     paper: a.paper,
     label: FW_PAPER_LABEL[a.paper],
@@ -96185,15 +93410,10 @@ export interface FwWorkerRow {
     number: string | null;
     issuedOn: IsoDate | null;
     expiresOn: IsoDate | null;
-    source: 'prima' | 'ja' | 'typed' | 'list' | 'sample' | null;
+    source: 'prima' | 'ja' | 'list' | 'sample' | null;
     jaExpiresOn: IsoDate | null;
     datesDiffer: boolean;
   }[];
-  /**
-   * P93: the worker's own phone sign-in (they are guard records, so it is the guard phone): whether a guard sign-in
-   * exists, whether a PIN is set, the phone's state, and whether this viewer may enrol it. Never a code or a secret.
-   */
-  phone: { login: boolean; pin: boolean; state: 'active' | 'issued' | 'none'; enrolledAt: IsoDateTime | null; canEnrol: boolean };
 }
 
 /** Each company's JA foreign-worker feed: none, stale (silent past the limit) or ok. A stale feed is unknown, not fine. */
@@ -96265,12 +93485,6 @@ interface MemoCtx {
 
 /** Fortnights for regular meetings are counted from this Monday so every series shares the same two-week blocks. */
 const FORTNIGHT_ANCHOR: IsoDate = '2026-01-05';
-
-/** A database unique-key clash (PostgreSQL 23505), or the in-memory store's "already exists". */
-function isDuplicateKey(e: unknown): boolean {
-  const err = e as { code?: unknown; message?: unknown } | null;
-  return !!err && (err.code === '23505' || (typeof err.message === 'string' && /duplicate key|already exists/i.test(err.message)));
-}
 
 /** The first month (YYYY-MM) of the quarter a month is in. */
 function quarterStart(m: string): string {

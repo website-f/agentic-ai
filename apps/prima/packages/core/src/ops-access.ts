@@ -2,7 +2,6 @@ import { GOV_OPS_COMPANY_ID, actsAsCoo } from './access';
 import { PRIVATE_OPS_COMPANY_ID } from './access';
 import { accessClosed } from './access';
 import { isGroupLeader } from './access';
-import { isOwnerAdmin } from './access';
 import type { OpsCompanyId } from './access';
 import { registerRollout } from './rollouts';
 import type { IsoDate } from './types';
@@ -125,8 +124,6 @@ export function managementFeeBillScope(u: User): OpsCompanyId[] {
 
 /** Who acts on clients (Operations Managers, the Operations Director, the OGM and officers) and who monitors. */
 export function clientRoleOf(user: User): 'act' | 'monitor' | null {
-  // P78: the owner opens clients for any company and works their care steps, as Operations does.
-  if (isOwnerAdmin(user)) return 'act';
   if (user.role === 'supervisor' || user.opsTier === 'patrol') return 'act';
   if (
     user.role === 'pwvsb_officer' &&

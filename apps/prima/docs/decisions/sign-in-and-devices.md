@@ -59,3 +59,8 @@ HR, the HR Director or the CEO links an extra account to the same person in Acco
 accepts a Microsoft account that holds such a link with no API setting. The CEO's on/off switch "CEO approves extra
 posts" starts OFF (links go in at once); when on, a link waits for the CEO, who decides with a comment and never on their
 own request. At most 3 posts per person. Module `db/modules/extra-posts-v1.sql` after accounts-access-v1 (staging list).
+
+A wrong extra post is unlinked in the app (Fauzan, 15 Dec 2026, "Yes proceed" to an Unlink button). IT, HR, the HR
+Director or the CEO unlinks a linked extra post with a reason, never on their own accounts. The extra account loses the
+person's Microsoft sign-in and keeps its records; the link stays listed as unlinked. Module
+`db/modules/extra-post-unlink-v1.sql` after extra-posts-v1 (staging list).

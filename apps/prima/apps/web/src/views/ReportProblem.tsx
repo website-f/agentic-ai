@@ -1,8 +1,7 @@
 import { Named } from '../named';
 import { useState } from 'react';
 import { api } from '../api';
-import { Chip, Drawer, ErrorNotice, useAction, useLoad } from '../ui';
-import { DataTable } from '../DataTable';
+import { ErrorNotice, useAction, useLoad } from '../ui';
 
 /**
  * Part N8: "Lapor masalah / Report a problem" on every screen. What went wrong, the screen (filled in) and an optional
@@ -12,19 +11,18 @@ export function ReportProblemButton({ screen }: { screen: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      {/* P105: one language at a time (BM: "Lapor masalah"), so the header fits a phone.
-          Upstream phone review (28 Nov 2026): a small round "!" on phones so the top bar stays light; the words show on wider screens. */}
+      {/* Phone review (28 Nov 2026): a small round "!" on phones so the top bar stays light; the words show on wider screens. */}
       <button
         className="btn btn-sm report-btn"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
-        aria-label="Report a problem"
-        title="Report a problem"
+        aria-label="Lapor masalah / Report a problem"
+        title="Lapor masalah / Report a problem"
       >
         <span className="show-sm" aria-hidden="true">
           !
         </span>
-        <span className="hide-sm">Report a problem</span>
+        <span className="hide-sm">Lapor masalah / Report a problem</span>
       </button>
       {open && (
         <div
@@ -60,19 +58,19 @@ function ReportProblem({ screen, onClose }: { screen: string; onClose: () => voi
   return (
     <div style={{ padding: 12, display: 'grid', gap: 8 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <strong>Report a problem</strong>
+        <strong>Lapor masalah / Report a problem</strong>
         <button className="btn btn-sm" onClick={onClose}>
-          Close
+          Tutup / Close
         </button>
       </div>
       <p className="muted small">Screen: {screen}. Write only about the problem; do not copy other people's records.</p>
       <ErrorNotice error={act.error} />
       <label className="field">
-        <span className="label">What went wrong?</span>
-        <textarea className="input" rows={3} aria-label="What went wrong?" value={what} onChange={(e) => setWhat(e.target.value)} />
+        <span>Apa yang berlaku? / What went wrong?</span>
+        <textarea className="input" rows={3} value={what} onChange={(e) => setWhat(e.target.value)} />
       </label>
       <label className="field">
-        <span className="label">Picture (optional, up to 500 KB)</span>
+        <span>Gambar (pilihan) / Picture (optional)</span>
         <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => readPhoto(e.target.files?.[0])} />
       </label>
       <button
@@ -84,7 +82,7 @@ function ReportProblem({ screen, onClose }: { screen: string; onClose: () => voi
             .then((r) => r && (setWhat(''), setPhoto(null), mine.reload()))
         }
       >
-        Send
+        Hantar / Send
       </button>
       {(mine.data?.reports ?? []).filter((r) => !mine.data?.support || r.reporterId === undefined || !r.mayReply).length > 0 && (
         <div className="list">
@@ -115,64 +113,19 @@ export function ProblemReportsSection() {
   const v = useLoad(() => api.problems(), []);
   const act = useAction();
   const [reply, setReply] = useState<Record<string, string>>({});
-  const [openId, setOpenId] = useState<string | null>(null);
   if (!v.data?.support) return null;
   const open = v.data.reports.filter((r) => r.mayReply);
-  type Report = (typeof open)[number];
-  const r = open.find((x) => x.id === openId) ?? null;
   return (
     <section className="panel" data-anchor="problem-reports">
       <div className="panel-head">
         <h3>Problem reports from staff</h3>
-        <span className="muted small">{open.filter((x) => x.status === 'open').length} to answer</span>
+        <span className="muted small">{open.filter((r) => r.status === 'open').length} to answer</span>
       </div>
       <ErrorNotice error={act.error} />
-      {/* P107: the reports as a data table; a row opens the report, its picture, the replies and the reply box. */}
-      <DataTable
-        label="Problem reports from staff"
-        stateKey="it.problems"
-        rows={open}
-        rowKey={(x) => x.id}
-        columns={[
-          {
-            id: 'reporter',
-            label: 'Reported by',
-            value: (x: Report) => x.reporter,
-            render: (x: Report) => <strong>{x.reporter}</strong>,
-            phone: 'title',
-          },
-          { id: 'screen', label: 'Screen', value: (x: Report) => x.screen, phone: 'sub' },
-          { id: 'what', label: 'What went wrong', value: (x: Report) => x.what, phone: 'sub' },
-          { id: 'at', label: 'Reported on', value: (x: Report) => x.at, sort: 'date', hideBelow: 1100 },
-          { id: 'replies', label: 'Replies', value: (x: Report) => x.replies.length, sort: 'number', hideBelow: 1100 },
-          {
-            id: 'status',
-            label: 'Status',
-            value: (x: Report) => (x.status === 'open' ? 'To answer' : 'Answered'),
-            translate: true,
-            render: (x: Report) => <Chip tone={x.status === 'open' ? 'warn' : 'ok'}>{x.status === 'open' ? 'To answer' : 'Answered'}</Chip>,
-          },
-        ]}
-        filters={[
-          {
-            id: 'status',
-            label: 'Status',
-            value: (x: Report) => x.status,
-            options: [
-              { value: 'open', label: 'To answer' },
-              { value: 'answered', label: 'Answered' },
-            ],
-          },
-          { id: 'screen', label: 'Screen', value: (x: Report) => x.screen },
-        ]}
-        searchPlaceholder="Person, screen or problem"
-        onRowClick={(x) => setOpenId(x.id)}
-        rowTone={(x) => (x.status === 'open' ? 'warn' : undefined)}
-        empty={<div className="empty">No problem reports.</div>}
-      />
-      {r && (
-        <Drawer title={`${r.reporter} · ${r.screen}`} onClose={() => setOpenId(null)}>
-          <div className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
+      <div className="list">
+        {open.length === 0 && <div className="empty">No problem reports.</div>}
+        {open.map((r) => (
+          <div key={r.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 4 }}>
             <div style={{ fontWeight: 600 }}>
               {r.reporter} · {r.screen}
             </div>
@@ -205,10 +158,9 @@ export function ProblemReportsSection() {
                 Reply
               </button>
             </div>
-            <ErrorNotice error={act.error} />
           </div>
-        </Drawer>
-      )}
+        ))}
+      </div>
     </section>
   );
 }

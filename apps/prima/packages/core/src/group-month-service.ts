@@ -1295,8 +1295,6 @@ export class GroupMonthService {
                     ? 'lewat'
                     : 'terbuka',
           checkedBy: t?.review?.by ?? null,
-          // P177b (ALL-6): the open task, so the named checker can accept or return it on the checklist itself.
-          taskId: t?.id ?? null,
         };
       }),
       can: { keep: await this.dutyKeeper(user, scope) },

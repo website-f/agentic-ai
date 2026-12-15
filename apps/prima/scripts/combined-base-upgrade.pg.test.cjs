@@ -22,7 +22,7 @@ const NEW_MODULE_IDS = JSON.parse(fs.readFileSync(path.join(path.resolve(__dirna
   .modules.map((m) => m.id)
   .filter((id) => !MODULE_IDS.includes(id));
 assert.equal(NEW_MODULE_IDS[0], 'item_register');
-assert.equal(NEW_MODULE_IDS.length, 28); // Agentic Office: plus the QR item register part two (P85)
+assert.equal(NEW_MODULE_IDS.length, 27);
 const sha = (bytes) => crypto.createHash('sha256').update(bytes).digest('hex');
 
 // No default URL, remote hosts, standard production port, arbitrary credentials,

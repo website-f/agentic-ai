@@ -891,7 +891,7 @@ export function OfficeAmPanel() {
             title="Kemaskini inventori"
             op="invSubmit"
             fields={[
-              { k: 'companyId', l: 'Company' },
+              { k: 'companyId', l: 'Company id' },
               { k: 'name', l: 'Item' },
               { k: 'location', l: 'Lokasi' },
               { k: 'serial', l: 'No. siri' },
@@ -910,14 +910,16 @@ export function OfficeAmPanel() {
             fields={[{ k: 'userId', l: 'User id' }, { k: 'on', l: 'On', t: 'check' }, REASON]}
           />
         )}
-        {(unit || ad) && <F title="Muat turun untuk SharePoint" op="spExport" fields={[{ k: 'companyId', l: 'Company (blank = all)' }]} />}
+        {(unit || ad) && (
+          <F title="Muat turun untuk SharePoint" op="spExport" fields={[{ k: 'companyId', l: 'Company id (blank = all)' }]} />
+        )}
         {(ad || lead) && (
           <F
             title="Arahan pembelian bangunan"
             op="bldInstruct"
             fields={[
               { k: 'givenBy', l: 'Oleh', t: 'select', o: ['ceo', 'chairman', 'vice_chairman'] },
-              { k: 'companyId', l: 'Syarikat pembeli' },
+              { k: 'companyId', l: 'Syarikat pembeli (id)' },
               { k: 'address', l: 'Alamat' },
               { k: 'price', l: 'Harga', t: 'number' },
               { k: 'seller', l: 'Penjual' },
@@ -934,8 +936,8 @@ export function OfficeAmPanel() {
             title="Perjanjian pengurusan"
             op="mgmtAgreement"
             fields={[
-              { k: 'ownerCompanyId', l: 'Owner company' },
-              { k: 'managingCompanyId', l: 'Managing company' },
+              { k: 'ownerCompanyId', l: 'Owner company id' },
+              { k: 'managingCompanyId', l: 'Managing company id' },
               { k: 'unitIds', l: 'Building ids', t: 'list' },
               { k: 'startOn', l: 'Mula', t: 'date' },
               { k: 'endOn', l: 'Tamat', t: 'date' },
@@ -951,7 +953,7 @@ export function OfficeAmPanel() {
             fields={[
               { k: 'unitId', l: 'Building id' },
               { k: 'tenant', l: 'Syarikat penyewa' },
-              { k: 'tenantCompanyId', l: 'Group company (intercompany)' },
+              { k: 'tenantCompanyId', l: 'Group company id (intercompany)' },
               { k: 'ssm', l: 'No. SSM' },
               { k: 'address', l: 'Alamat' },
               { k: 'contactRole', l: 'Jawatan PIC' },
@@ -966,7 +968,7 @@ export function OfficeAmPanel() {
             fields={[
               { k: 'place', l: 'Tempat' },
               { k: 'placeKind', l: 'Jenis', t: 'select', o: ['office', 'own_use', 'empty_unit'] },
-              { k: 'companyId', l: 'Company' },
+              { k: 'companyId', l: 'Company id' },
               { k: 'unitId', l: 'Building id' },
               { k: 'everyMonths', l: 'Setiap (bulan)', t: 'number' },
               { k: 'nextDue', l: 'Lawatan seterusnya', t: 'date' },

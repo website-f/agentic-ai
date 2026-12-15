@@ -56,22 +56,9 @@ export function ItExtractionWorkspace({ actor }: { actor: ReviewActor }) {
     return () => session.dispose();
   }, [session]);
   if (actor.id !== 'u-fauzan' || actor.opsTier !== 'ceo' || actor.integration)
-    return (
-      <div className="page">
-        <p role="alert" className="notice" data-tone="warn">
-          This import workspace is restricted to the exact CEO account.
-        </p>
-      </div>
-    );
+    return <p role="alert">This import workspace is restricted to the exact CEO account.</p>;
   return reviewing || !!reviewState.pendingReviewId || reviewState.phase === 'uncertain' ? (
-    <div className="page ix-page">
-      <header className="k-head">
-        <div className="k-head-text">
-          <h1>AI data preview</h1>
-        </div>
-      </header>
-      <ItImportReview session={session} onBack={() => setReviewing(false)} />
-    </div>
+    <ItImportReview session={session} onBack={() => setReviewing(false)} />
   ) : (
     <ItExtractionView
       userId={actor.id}

@@ -1,11 +1,8 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { useState } from 'react';
 import type { StatTable } from '@prima/core';
 import { api } from '../api';
 import { Chip, ErrorNotice, Loading, dateLabel, useAction, useLoad, type Tone } from '../ui';
-import { useApp } from '../App';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
 
 /**
  * EPF and PERKESO contribution tables kept row by row in Prima (Fauzan, 2 Nov 2026: "Make sure epf and socso have table
@@ -24,7 +21,6 @@ const n2 = (n: number) => n.toLocaleString('en-MY', { minimumFractionDigits: 2, 
 const TABLES = ['EPF-A', 'EPF-E', 'EPF-F', 'SOCSO-1', 'SOCSO-2', 'EIS'];
 
 export function StatTablesView() {
-  const { me } = useApp();
   const { data, error, reload } = useLoad(() => api.statTables(), []);
   const [open, setOpen] = useState<string | null>(null);
   if (error) return <ErrorNotice error={error} />;
@@ -43,8 +39,7 @@ export function StatTablesView() {
             <h3>Waiting for a check</h3>
           </div>
           {data.waiting.map((t) => (
-            // Nobody checks a table they loaded (the server refuses it too).
-            <Waiting key={`${t.id}-${t.version}`} t={t} canCheck={data.canCheck && t.loaded?.byId !== me.user.id} onDone={reload} />
+            <Waiting key={`${t.id}-${t.version}`} t={t} canCheck={data.canCheck} onDone={reload} />
           ))}
         </section>
       )}
@@ -212,11 +207,11 @@ function LoadForm({ onDone }: { onDone: () => void }) {
       <div style={{ padding: '0 12px 12px' }}>
         <label className="field">
           <span>Table</span>
-          <Select className="select" value={f.id} onChange={set('id')}>
+          <select className="select" value={f.id} onChange={set('id')}>
             {TABLES.map((t) => (
               <option key={t}>{t}</option>
             ))}
-          </Select>
+          </select>
         </label>
         <label className="field">
           <span>Published effective wage month, for reference (YYYY-MM)</span>
@@ -262,104 +257,81 @@ function LoadForm({ onDone }: { onDone: () => void }) {
 }
 
 type Nos = { epf: string | null; socso: string | null; lhdnE: string | null; hrd: string | null } | null;
-type Employer = { companyId: string; companyName: string; nos: Nos };
 
-const NO_LABELS: [keyof NonNullable<Nos>, string][] = [
-  ['epf', 'EPF employer number'],
-  ['socso', 'PERKESO employer code'],
-  ['lhdnE', 'LHDN E number'],
-  ['hrd', 'HRD Corp number'],
-];
-
-/** P107: the employer numbers as a table: one column per number, a filter for the numbers still missing. */
-const EMPLOYER_COLUMNS: DtColumn<Employer>[] = [
-  { id: 'company', label: 'Company', value: (e) => e.companyName, render: (e) => <strong>{e.companyName}</strong>, phone: 'title' },
-  ...NO_LABELS.map(([k, l], i): DtColumn<Employer> => ({
-    id: k,
-    label: l,
-    value: (e) => e.nos?.[k] ?? null,
-    render: (e) => e.nos?.[k] ?? <span className="muted">not recorded</span>,
-    hideBelow: i >= 2 ? 1100 : undefined,
-  })),
-];
-const EMPLOYER_FILTERS: DtFilter<Employer>[] = [
-  {
-    id: 'missing',
-    label: 'Missing number',
-    value: (e) => NO_LABELS.filter(([k]) => !e.nos?.[k]).map(([k]) => k),
-    options: NO_LABELS.map(([k, l]) => ({ value: k, label: l })),
-  },
-];
-
-function EmployerNos({ employers, canEdit, onDone }: { employers: Employer[]; canEdit: boolean; onDone: () => void }) {
+function EmployerNos({
+  employers,
+  canEdit,
+  onDone,
+}: {
+  employers: { companyId: string; companyName: string; nos: Nos }[];
+  canEdit: boolean;
+  onDone: () => void;
+}) {
   const act = useAction();
   const [edit, setEdit] = useState<{ companyId: string; epf: string; socso: string; lhdnE: string; hrd: string } | null>(null);
+  const LABELS: [keyof NonNullable<Nos>, string][] = [
+    ['epf', 'EPF employer number'],
+    ['socso', 'PERKESO employer code'],
+    ['lhdnE', 'LHDN E number'],
+    ['hrd', 'HRD Corp number'],
+  ];
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Employer numbers</h3>
       </div>
-      {employers.length === 0 && (
-        <p className="panel-empty">No employer is in your view yet. Each company's EPF, SOCSO, LHDN and HRD Corp numbers are kept here.</p>
-      )}
-      {/* P107: a data table (search, missing-number filter, sort, pages; cards on a phone); the edit form opens under its row. */}
-      {employers.length > 0 && (
-        <div className="panel-body">
-          <DataTable
-            label="Employer numbers"
-            stateKey="stattables.employers"
-            rows={employers}
-            rowKey={(e) => e.companyId}
-            columns={EMPLOYER_COLUMNS}
-            filters={EMPLOYER_FILTERS}
-            actions={
-              canEdit
-                ? (e) => [
-                    {
-                      label: 'Edit',
-                      hidden: edit?.companyId === e.companyId,
-                      onClick: () =>
-                        setEdit({
-                          companyId: e.companyId,
-                          epf: e.nos?.epf ?? '',
-                          socso: e.nos?.socso ?? '',
-                          lhdnE: e.nos?.lhdnE ?? '',
-                          hrd: e.nos?.hrd ?? '',
-                        }),
-                    },
-                  ]
-                : undefined
-            }
-            rowDetail={(e) =>
-              edit?.companyId === e.companyId ? (
-                <>
-                  {NO_LABELS.map(([k, l]) => (
-                    <label key={k} className="field">
-                      <span>{l}</span>
-                      <input className="input" value={edit[k]} onChange={(x) => setEdit({ ...edit, [k]: x.target.value })} />
-                    </label>
-                  ))}
+      <div className="list">
+        {employers.map((e) => (
+          <div key={e.companyId} className="list-item" style={{ display: 'block' }}>
+            <div style={{ fontWeight: 600 }}>{e.companyName}</div>
+            {edit?.companyId === e.companyId ? (
+              <>
+                {LABELS.map(([k, l]) => (
+                  <label key={k} className="field">
+                    <span>{l}</span>
+                    <input className="input" value={edit[k]} onChange={(x) => setEdit({ ...edit, [k]: x.target.value })} />
+                  </label>
+                ))}
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy}
+                  onClick={async () => {
+                    const { companyId, ...v } = edit;
+                    const nos = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim() || null])) as NonNullable<Nos>;
+                    if (await act.run(() => api.setEmployerNos(companyId, nos), 'Saved.')) {
+                      setEdit(null);
+                      onDone();
+                    }
+                  }}
+                >
+                  Save
+                </button>
+                <ErrorNotice error={act.error} />
+              </>
+            ) : (
+              <div className="row" style={{ justifyContent: 'space-between', gap: 6, flexWrap: 'wrap' }}>
+                <div className="muted small">{LABELS.map(([k, l]) => `${l}: ${e.nos?.[k] ?? 'not recorded'}`).join(' · ')}</div>
+                {canEdit && (
                   <button
-                    className="btn btn-primary btn-sm"
-                    disabled={act.busy}
-                    onClick={async () => {
-                      const { companyId, ...v } = edit;
-                      const nos = Object.fromEntries(Object.entries(v).map(([k, x]) => [k, x.trim() || null])) as NonNullable<Nos>;
-                      if (await act.run(() => api.setEmployerNos(companyId, nos), 'Saved.')) {
-                        setEdit(null);
-                        onDone();
-                      }
-                    }}
+                    className="btn btn-ghost btn-sm"
+                    onClick={() =>
+                      setEdit({
+                        companyId: e.companyId,
+                        epf: e.nos?.epf ?? '',
+                        socso: e.nos?.socso ?? '',
+                        lhdnE: e.nos?.lhdnE ?? '',
+                        hrd: e.nos?.hrd ?? '',
+                      })
+                    }
                   >
-                    Save
+                    Edit
                   </button>
-                  <ErrorNotice error={act.error} />
-                </>
-              ) : null
-            }
-          />
-        </div>
-      )}
+                )}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

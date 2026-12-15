@@ -1,10 +1,7 @@
-import { Select } from '../SearchSelect';
 import { Help } from '../help';
 import { useState } from 'react';
 import { api, type FinControls, type FinDesk } from '../api';
 import { Chip, ErrorNotice, dateLabel, useAction, useLoad } from '../ui';
-import { DataTable, type DtColumn, type DtFilter } from '../DataTable';
-import '../styles/finance.css';
 
 /**
  * Bank mandates, staff advances, petty cash and company cards (Fauzan, 2 Nov 2026: yes to suggestions 6, 7, 8 and 14).
@@ -39,8 +36,8 @@ function useGo(companyId: string) {
 function Ask({ label, button, onGo, min = 5 }: { label: string; button: string; onGo: (text: string) => void; min?: number }) {
   const [t, setT] = useState('');
   return (
-    <div className="row">
-      <input className="input fin-flex" placeholder={label} value={t} onChange={(e) => setT(e.target.value)} />
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <input className="input" style={{ flex: 1, minWidth: 180 }} placeholder={label} value={t} onChange={(e) => setT(e.target.value)} />
       <button className="btn btn-sm" disabled={t.trim().length < min} onClick={() => onGo(t)}>
         {button}
       </button>
@@ -49,14 +46,14 @@ function Ask({ label, button, onGo, min = 5 }: { label: string; button: string; 
 }
 function People({ cash, value, onChange }: { cash: Cash; value: string; onChange: (v: string) => void }) {
   return (
-    <Select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
+    <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">Choose</option>
       {cash.people.map((p) => (
         <option key={p.id} value={p.id}>
           {p.name} · {p.title}
         </option>
       ))}
-    </Select>
+    </select>
   );
 }
 const banks = (v: FinControls) => v.statements.map((s) => s.bank);
@@ -86,21 +83,28 @@ export function Mandates({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Bank mandates: who signs and approves</h3>
-        <Help className="muted small fin-intro">
-          Record each account's mandate as the bank holds it (board resolution and mandate form). A second person checks it. Once checked,
-          whoever records a release must be on it, and the second approver is named when the bank needs two. Reviewed every year and
-          whenever someone on it leaves.
-        </Help>
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Record each account's mandate as the bank holds it (board resolution and mandate form). A second person checks it. Once checked,
+        whoever records a release must be on it, and the second approver is named when the bank needs two. Reviewed every year and whenever
+        someone on it leaves.
+      </Help>
       <ErrorNotice error={act.error} />
       <div className="list">
         {v.cash.mandates.map((m) => (
-          <div key={m.bank.id} className="list-item fin-stack">
-            <div className="row fin-between">
+          <div key={m.bank.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div
+              className="row"
+              style={{
+                justifyContent: 'space-between',
+                gap: 6,
+                flexWrap: 'wrap',
+              }}
+            >
               <strong>
                 {m.bank.bank} {m.bank.accountMasked}
               </strong>
-              <span className="row">
+              <span className="row" style={{ gap: 4 }}>
                 {m.inForce ? (
                   <Chip tone={m.issues.length ? 'crit' : 'ok'}>
                     {m.issues.length ? 'Review needed' : `In force (v${m.inForce.version})`}
@@ -126,7 +130,7 @@ export function Mandates({ v, co }: { v: FinControls; co: Co }) {
               </div>
             ))}
             {m.pending && co.canAct && (
-              <div className="fin-grid">
+              <div style={{ display: 'grid', gap: 6 }}>
                 <div className="small">
                   Waiting: {m.pending.people.map((p) => `${p.name} (${ROLE[p.role]})`).join(', ')} · entered by {m.pending.added.by} ·{' '}
                   {m.pending.docs.join(', ')}
@@ -163,12 +167,16 @@ export function Mandates({ v, co }: { v: FinControls; co: Co }) {
               />
             )}
             {co.canAct && !m.pending && (
-              <button className="btn btn-sm fin-self-start" onClick={() => setAdding(adding === m.bank.id ? null : m.bank.id)}>
+              <button
+                className="btn btn-sm"
+                style={{ alignSelf: 'flex-start' }}
+                onClick={() => setAdding(adding === m.bank.id ? null : m.bank.id)}
+              >
                 {adding === m.bank.id ? 'Close' : m.inForce ? 'Record a new mandate' : 'Record the mandate'}
               </button>
             )}
             {adding === m.bank.id && (
-              <div className="fin-grid">
+              <div style={{ display: 'grid', gap: 6 }}>
                 <Field label="What the bank needs">
                   <select className="select" value={f.rule} onChange={(e) => setF((x) => ({ ...x, rule: e.target.value }))}>
                     <option value="any_one">Any one approver</option>
@@ -186,7 +194,7 @@ export function Mandates({ v, co }: { v: FinControls; co: Co }) {
                   </Field>
                 )}
                 {f.people.map((p, i) => (
-                  <div key={i} className="row">
+                  <div key={i} className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                     <People cash={v.cash} value={p.userId} onChange={(val) => setP(i, 'userId', val)} />
                     {!p.userId && (
                       <input
@@ -196,15 +204,16 @@ export function Mandates({ v, co }: { v: FinControls; co: Co }) {
                         onChange={(e) => setP(i, 'name', e.target.value)}
                       />
                     )}
-                    <Select className="select" value={p.role} onChange={(e) => setP(i, 'role', e.target.value)}>
+                    <select className="select" value={p.role} onChange={(e) => setP(i, 'role', e.target.value)}>
                       {Object.entries(ROLE).map(([k, l]) => (
                         <option key={k} value={k}>
                           {l}
                         </option>
                       ))}
-                    </Select>
+                    </select>
                     <input
-                      className="input fin-w-md"
+                      className="input"
+                      style={{ width: 140 }}
                       placeholder="Own limit RM"
                       inputMode="decimal"
                       value={p.limit}
@@ -213,7 +222,8 @@ export function Mandates({ v, co }: { v: FinControls; co: Co }) {
                   </div>
                 ))}
                 <button
-                  className="btn btn-sm fin-self-start"
+                  className="btn btn-sm"
+                  style={{ alignSelf: 'flex-start' }}
                   onClick={() =>
                     setF((x) => ({
                       ...x,
@@ -274,97 +284,38 @@ export function Mandates({ v, co }: { v: FinControls; co: Co }) {
 
 // ---------- Staff cash advances ----------
 
-const ADVANCE_STATUS: Record<string, ['ok' | 'warn' | 'crit' | 'info' | 'neutral', string]> = {
-  open: ['info', 'Not settled'],
-  submitted: ['warn', 'Settlement to check'],
-  settled: ['ok', 'Settled'],
-  recovered: ['neutral', 'Recovered'],
-  cancelled: ['neutral', 'Cancelled'],
-};
-type Advance = Cash['advances'][number];
-
-/** P107: the staff advances as a table; the settlement notes and the check and recovery boxes stay under the row. */
-const ADVANCE_COLUMNS: DtColumn<Advance>[] = [
-  {
-    id: 'name',
-    label: 'Name',
-    value: (x) => x.name,
-    phone: 'title',
-    render: (x) => <strong>{x.name}</strong>,
-  },
-  { id: 'purpose', label: 'Purpose', value: (x) => x.purpose, phone: 'sub' },
-  {
-    id: 'amount',
-    label: 'Amount',
-    value: (x) => x.amount,
-    sort: 'money',
-    render: (x) => rm(x.amount),
-  },
-  {
-    id: 'settleBy',
-    label: 'Settle by',
-    value: (x) => x.settleBy,
-    sort: 'date',
-    render: (x) => dateLabel(x.settleBy),
-  },
-  {
-    id: 'payment',
-    label: 'Payment',
-    value: (x) => x.paymentId,
-    hideBelow: 1100,
-    render: (x) => (
-      <>
-        {x.paymentId} ({x.paymentStatus ?? '–'})
-      </>
-    ),
-  },
-  {
-    id: 'status',
-    label: 'Status',
-    value: (x) => ADVANCE_STATUS[x.status][1],
-    translate: true,
-    render: (x) => (
-      <span className="row">
-        {x.overdue && <Chip tone="crit">Overdue</Chip>}
-        <Chip tone={ADVANCE_STATUS[x.status][0]}>{ADVANCE_STATUS[x.status][1]}</Chip>
-      </span>
-    ),
-  },
-];
-const ADVANCE_FILTERS: DtFilter<Advance>[] = [
-  {
-    id: 'status',
-    label: 'Status',
-    // An overdue advance is found under its own status and under "Overdue".
-    value: (x) => (x.overdue ? [ADVANCE_STATUS[x.status][1], 'Overdue'] : ADVANCE_STATUS[x.status][1]),
-  },
-];
-
 export function Advances({ v, co }: { v: FinControls; co: Co }) {
   const { act, go } = useGo(v.companyId);
   const [adding, setAdding] = useState(false);
   const [f, setF] = useState<Record<string, string>>({});
   const set = (k: string) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const STATUS: Record<string, ['ok' | 'warn' | 'crit' | 'info' | 'neutral', string]> = {
+    open: ['info', 'Not settled'],
+    submitted: ['warn', 'Settlement to check'],
+    settled: ['ok', 'Settled'],
+    recovered: ['neutral', 'Recovered'],
+    cancelled: ['neutral', 'Cancelled'],
+  };
   return (
     <section className="panel">
       <div className="panel-head">
         <h3>Staff cash advances</h3>
-        <Help className="muted small fin-intro">
-          Paid as a normal payment (review and approval as usual). The staff member settles with receipts by the settle-by date (
-          {v.cash.rules.advanceSettleDays} days unless set), from My work; someone else checks. Overdue ones show to Finance and HR, and
-          nobody gets a new advance while one is overdue.
-        </Help>
         {co.canAct && (
           <button className="btn btn-sm" onClick={() => setAdding((x) => !x)}>
             {adding ? 'Close' : 'New advance'}
           </button>
         )}
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Paid as a normal payment (review and approval as usual). The staff member settles with receipts by the settle-by date (
+        {v.cash.rules.advanceSettleDays} days unless set), from My work; someone else checks. Overdue ones show to Finance and HR, and
+        nobody gets a new advance while one is overdue.
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
-        <div className="fin-grid fin-pad">
+        <div style={{ padding: 12, display: 'grid', gap: 6 }}>
           <Field label="Staff member as a payee (verified)">
-            <Select className="select" value={f.payeeId ?? ''} onChange={set('payeeId')}>
+            <select className="select" value={f.payeeId ?? ''} onChange={set('payeeId')}>
               <option value="">Choose</option>
               {v.payees
                 .filter((p) => p.kind === 'payroll' || p.kind === 'other')
@@ -373,7 +324,7 @@ export function Advances({ v, co }: { v: FinControls; co: Co }) {
                     {p.name} ({p.status})
                   </option>
                 ))}
-            </Select>
+            </select>
           </Field>
           <Field label="Their Prima account (so they can settle it from My work)">
             <People cash={v.cash} value={f.userId ?? ''} onChange={(val) => setF((x) => ({ ...x, userId: val }))} />
@@ -388,14 +339,14 @@ export function Advances({ v, co }: { v: FinControls; co: Co }) {
             <input className="input" type="date" value={f.settleBy ?? ''} onChange={set('settleBy')} />
           </Field>
           <Field label="Pay from">
-            <Select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
+            <select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
               <option value="">Choose</option>
               {banks(v).map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.bank} {b.accountMasked}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           <Field label="SQL Account document number">
             <input className="input" value={f.sqlRef ?? ''} onChange={set('sqlRef')} />
@@ -428,61 +379,62 @@ export function Advances({ v, co }: { v: FinControls; co: Co }) {
           </button>
         </div>
       )}
-      <DataTable
-        label="Staff cash advances"
-        stateKey="fin.advances"
-        rows={v.cash.advances}
-        rowKey={(x) => x.id}
-        columns={ADVANCE_COLUMNS}
-        filters={ADVANCE_FILTERS}
-        rowDetail={(x) =>
-          x.settlement || x.checked || x.recovered || (x.status === 'submitted' && co.canAct) || (x.overdue && co.canAct) ? (
-            <AdvanceDetail x={x} co={co} go={go} />
-          ) : null
-        }
-        empty={<div className="empty">No advances.</div>}
-      />
+      <div className="list">
+        {v.cash.advances.length === 0 && <div className="empty">No advances.</div>}
+        {v.cash.advances.map((x) => (
+          <div key={x.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div
+              className="row"
+              style={{
+                justifyContent: 'space-between',
+                gap: 6,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>
+                <strong>{x.name}</strong> · {rm(x.amount)} · {x.purpose}
+              </span>
+              <span className="row" style={{ gap: 4 }}>
+                {x.overdue && <Chip tone="crit">Overdue</Chip>}
+                <Chip tone={STATUS[x.status][0]}>{STATUS[x.status][1]}</Chip>
+              </span>
+            </div>
+            <div className="muted small">
+              Settle by {dateLabel(x.settleBy)} · payment {x.paymentId} ({x.paymentStatus ?? '–'})
+              {x.settlement &&
+                ` · spent ${rm(x.settlement.spent)} (${x.settlement.receipts.length} receipt(s)), paid back ${rm(x.settlement.returned)}${x.settlement.returnRef ? ` (${x.settlement.returnRef})` : ''}${x.settlement.extra ? `, ${rm(x.settlement.extra)} more to claim` : ''}`}
+              {x.checked && ` · checked by ${x.checked.by}: ${x.checked.comment}`}
+              {x.recovered && ` · ${x.recovered.how.replace('_', ' ')} (${x.recovered.ref}) by ${x.recovered.by}`}
+            </div>
+            {x.status === 'submitted' && co.canAct && (
+              <>
+                <Ask
+                  label="What you checked (receipts, cash seen in the bank)"
+                  button="Check"
+                  onGo={(t) => go('advances', 'check', { advanceId: x.id, comment: t }, 'Settlement checked.')}
+                />
+                <Ask
+                  label="What is wrong"
+                  button="Return"
+                  min={10}
+                  onGo={(t) =>
+                    go('advances', 'check', { advanceId: x.id, decision: 'return', comment: t }, 'Returned to the staff member.')
+                  }
+                />
+              </>
+            )}
+            {x.overdue && co.canAct && <Recover onGo={(input) => go('advances', 'recover', { advanceId: x.id, ...input }, 'Recorded.')} />}
+          </div>
+        ))}
+      </div>
     </section>
-  );
-}
-
-/** Under an advance's row: how it was settled, checked or recovered, and the check and recovery boxes. */
-function AdvanceDetail({ x, co, go }: { x: Advance; co: Co; go: ReturnType<typeof useGo>['go'] }) {
-  return (
-    <div className="fin-stack">
-      {(x.settlement || x.checked || x.recovered) && (
-        <div className="muted small">
-          {x.settlement &&
-            `spent ${rm(x.settlement.spent)} (${x.settlement.receipts.length} receipt(s)), paid back ${rm(x.settlement.returned)}${x.settlement.returnRef ? ` (${x.settlement.returnRef})` : ''}${x.settlement.extra ? `, ${rm(x.settlement.extra)} more to claim` : ''}`}
-          {x.checked && `${x.settlement ? ' · ' : ''}checked by ${x.checked.by}: ${x.checked.comment}`}
-          {x.recovered &&
-            `${x.settlement || x.checked ? ' · ' : ''}${x.recovered.how.replace('_', ' ')} (${x.recovered.ref}) by ${x.recovered.by}`}
-        </div>
-      )}
-      {x.status === 'submitted' && co.canAct && (
-        <>
-          <Ask
-            label="What you checked (receipts, cash seen in the bank)"
-            button="Check"
-            onGo={(t) => go('advances', 'check', { advanceId: x.id, comment: t }, 'Settlement checked.')}
-          />
-          <Ask
-            label="What is wrong"
-            button="Return"
-            min={10}
-            onGo={(t) => go('advances', 'check', { advanceId: x.id, decision: 'return', comment: t }, 'Returned to the staff member.')}
-          />
-        </>
-      )}
-      {x.overdue && co.canAct && <Recover onGo={(input) => go('advances', 'recover', { advanceId: x.id, ...input }, 'Recorded.')} />}
-    </div>
   );
 }
 
 function Recover({ onGo }: { onGo: (input: Record<string, unknown>) => void }) {
   const [f, setF] = useState({ how: 'payroll', ref: '', comment: '' });
   return (
-    <div className="row">
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
       <select className="select" value={f.how} onChange={(e) => setF((x) => ({ ...x, how: e.target.value }))}>
         <option value="payroll">Deduct from salary</option>
         <option value="repaid">Repaid</option>
@@ -520,20 +472,20 @@ export function PettyCash({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Petty cash</h3>
-        <Help className="muted small fin-intro">
-          One float per office, kept by one custodian who records each voucher with its receipt (up to {rm(v.cash.rules.pettyVoucherMax)})
-          from My work. The top-up is a normal payment for exactly the vouchers spent. Someone other than the custodian counts the cash
-          every month.
-        </Help>
         {co.canAct && (
           <button className="btn btn-sm" onClick={() => setAdding((x) => !x)}>
             {adding ? 'Close' : 'New float'}
           </button>
         )}
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        One float per office, kept by one custodian who records each voucher with its receipt (up to {rm(v.cash.rules.pettyVoucherMax)})
+        from My work. The top-up is a normal payment for exactly the vouchers spent. Someone other than the custodian counts the cash every
+        month.
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
-        <div className="fin-grid fin-pad">
+        <div style={{ padding: 12, display: 'grid', gap: 6 }}>
           <Field label="Office">
             <input className="input" value={f.office ?? ''} onChange={set('office')} />
           </Field>
@@ -541,7 +493,7 @@ export function PettyCash({ v, co }: { v: FinControls; co: Co }) {
             <People cash={v.cash} value={f.custodianId ?? ''} onChange={(val) => setF((x) => ({ ...x, custodianId: val }))} />
           </Field>
           <Field label="Custodian as a payee (top-ups are paid to them)">
-            <Select className="select" value={f.payeeId ?? ''} onChange={set('payeeId')}>
+            <select className="select" value={f.payeeId ?? ''} onChange={set('payeeId')}>
               <option value="">Choose</option>
               {v.payees
                 .filter((p) => p.kind === 'payroll' || p.kind === 'other')
@@ -550,17 +502,17 @@ export function PettyCash({ v, co }: { v: FinControls; co: Co }) {
                     {p.name} ({p.status})
                   </option>
                 ))}
-            </Select>
+            </select>
           </Field>
           <Field label="Top-ups paid from">
-            <Select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
+            <select className="select" value={f.bankId ?? ''} onChange={set('bankId')}>
               <option value="">Choose</option>
               {banks(v).map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.bank} {b.accountMasked}
                 </option>
               ))}
-            </Select>
+            </select>
           </Field>
           <Field label={`Float (RM, at most ${rm(v.cash.rules.pettyFloatMax)})`}>
             <input className="input" inputMode="decimal" value={f.float ?? ''} onChange={set('float')} />
@@ -582,8 +534,15 @@ export function PettyCash({ v, co }: { v: FinControls; co: Co }) {
         {v.cash.pettyCash.map((p) => {
           const last = p.counts[p.counts.length - 1];
           return (
-            <div key={p.id} className="list-item fin-stack">
-              <div className="row fin-between">
+            <div key={p.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+              <div
+                className="row"
+                style={{
+                  justifyContent: 'space-between',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                }}
+              >
                 <span>
                   <strong>{p.office}</strong> · kept by {p.custodian} · float {rm(p.float)}
                 </span>
@@ -605,16 +564,18 @@ export function PettyCash({ v, co }: { v: FinControls; co: Co }) {
                 />
               )}
               {p.status === 'active' && co.canAct && (
-                <div className="row">
+                <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                   <input
-                    className="input fin-w-sm"
+                    className="input"
+                    style={{ width: 130 }}
                     inputMode="decimal"
                     placeholder="Cash counted RM"
                     value={cash[p.id] ?? ''}
                     onChange={(e) => setCash((x) => ({ ...x, [p.id]: e.target.value }))}
                   />
                   <input
-                    className="input fin-flex"
+                    className="input"
+                    style={{ flex: 1, minWidth: 160 }}
                     placeholder="Why it differs (if it does)"
                     value={why[p.id] ?? ''}
                     onChange={(e) => setWhy((x) => ({ ...x, [p.id]: e.target.value }))}
@@ -677,19 +638,19 @@ export function Cards({ v, co }: { v: FinControls; co: Co }) {
     <section className="panel">
       <div className="panel-head">
         <h3>Company credit and fuel cards</h3>
-        <Help className="muted small fin-intro">
-          Finance loads each month's statement. The holder gives a receipt and purpose for every line, or marks it personal, from My work.
-          Personal use is paid back. Someone other than the holder reviews the statement before the close.
-        </Help>
         {co.canAct && (
           <button className="btn btn-sm" onClick={() => setAdding((x) => !x)}>
             {adding ? 'Close' : 'Add card'}
           </button>
         )}
       </div>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Finance loads each month's statement. The holder gives a receipt and purpose for every line, or marks it personal, from My work.
+        Personal use is paid back. Someone other than the holder reviews the statement before the close.
+      </Help>
       <ErrorNotice error={act.error} />
       {adding && (
-        <div className="fin-grid fin-pad">
+        <div style={{ padding: 12, display: 'grid', gap: 6 }}>
           <Field label="Type">
             <select className="select" value={f.kind} onChange={set('kind')}>
               <option value="credit">Credit card</option>
@@ -720,180 +681,168 @@ export function Cards({ v, co }: { v: FinControls; co: Co }) {
           </button>
         </div>
       )}
-      {/* P107: the cards as a table; each card's statements and the "Load a statement" form stay under its row. */}
-      <DataTable
-        label="Company credit and fuel cards"
-        stateKey="fin.cards"
-        rows={v.cash.cards}
-        rowKey={(c) => c.id}
-        columns={[
-          {
-            id: 'card',
-            label: 'Card',
-            value: (c) => `${c.issuer} ****${c.last4}`,
-            phone: 'title',
-            render: (c) => (
-              <strong>
-                {c.issuer} ****{c.last4}
-              </strong>
-            ),
-          },
-          { id: 'kind', label: 'Type', value: (c) => c.kind, translate: true },
-          { id: 'holder', label: 'Holder', value: (c) => c.holder, phone: 'sub' },
-          {
-            id: 'limit',
-            label: 'Limit',
-            value: (c) => c.limit,
-            sort: 'money',
-            render: (c) => rm(c.limit),
-          },
-          {
-            id: 'status',
-            label: 'Status',
-            value: (c) => (c.status === 'pending' ? 'To check' : c.status),
-            translate: true,
-            render: (c) => (
+      <div className="list">
+        {v.cash.cards.length === 0 && <div className="empty">No cards.</div>}
+        {v.cash.cards.map((c) => (
+          <div key={c.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+            <div
+              className="row"
+              style={{
+                justifyContent: 'space-between',
+                gap: 6,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span>
+                <strong>
+                  {c.issuer} ****{c.last4}
+                </strong>{' '}
+                · {c.kind} · {c.holder} · limit {rm(c.limit)}
+              </span>
               <Chip tone={c.status === 'active' ? 'ok' : c.status === 'pending' ? 'warn' : 'neutral'}>
                 {c.status === 'pending' ? 'To check' : c.status}
               </Chip>
-            ),
-          },
-        ]}
-        filters={[
-          { id: 'kind', label: 'Type', value: (c) => c.kind },
-          {
-            id: 'status',
-            label: 'Status',
-            value: (c) => (c.status === 'pending' ? 'To check' : c.status),
-          },
-          { id: 'holder', label: 'Holder', value: (c) => c.holder },
-        ]}
-        rowEnd={(c) =>
-          c.status === 'active' && co.canAct ? (
-            <button className="btn btn-sm" onClick={() => setLoading(loading === c.id ? null : c.id)}>
-              {loading === c.id ? 'Close' : 'Load a statement'}
-            </button>
-          ) : null
-        }
-        rowDetail={(c) =>
-          (c.status === 'pending' && co.canAct) || c.statements.length > 0 || loading === c.id ? (
-            <div className="fin-stack">
-              {c.status === 'pending' && co.canAct && (
-                <Ask
-                  label="What you checked it against (bank letter, card application)"
-                  button="Check"
-                  onGo={(t) => go('cards', 'check', { cardId: c.id, comment: t }, 'Card checked.')}
-                />
-              )}
-              {c.statements.map((s) => (
-                <div key={s.id} className="fin-sep fin-pt">
-                  <div className="row fin-between">
-                    <span className="small">
-                      {s.period} · {rm(s.total)} · {s.lines.length} line(s)
-                    </span>
-                    <Chip tone={s.reviewed ? 'ok' : s.open ? 'warn' : 'info'}>
-                      {s.reviewed
-                        ? `Reviewed by ${s.reviewed.by}`
-                        : s.open
-                          ? `${s.open} line(s) for the holder to explain`
-                          : 'Ready for review'}
-                    </Chip>
-                  </div>
-                  {s.lines.map((l) => (
-                    <div key={l.id} className="small row fin-between">
-                      <span>
-                        {dateLabel(l.date)} · {l.merchant} · {rm(l.amount)} ·{' '}
-                        {l.personal
-                          ? `personal${l.recovered ? `, paid back (${l.recovered.how}, ${l.recovered.ref})` : ', not paid back yet'}`
-                          : l.purpose
-                            ? `${l.purpose} (${l.receipt})`
-                            : 'not explained'}
-                      </span>
-                      {co.canAct && l.personal && !l.recovered && (
-                        <RecoverLine
-                          onGo={(input) =>
-                            go(
-                              'cards',
-                              'recover',
-                              {
-                                cardId: c.id,
-                                statementId: s.id,
-                                lineId: l.id,
-                                ...input,
-                              },
-                              'Recorded.',
-                            )
-                          }
-                        />
-                      )}
-                    </div>
-                  ))}
-                  {!s.reviewed && !s.open && co.canAct && (
-                    <Ask
-                      label="What you checked (receipts against the lines)"
-                      button="Review"
-                      onGo={(t) => go('cards', 'review', { cardId: c.id, statementId: s.id, comment: t }, 'Statement reviewed.')}
-                    />
-                  )}
+            </div>
+            {c.status === 'pending' && co.canAct && (
+              <Ask
+                label="What you checked it against (bank letter, card application)"
+                button="Check"
+                onGo={(t) => go('cards', 'check', { cardId: c.id, comment: t }, 'Card checked.')}
+              />
+            )}
+            {c.statements.map((s) => (
+              <div
+                key={s.id}
+                style={{
+                  borderTop: '1px solid var(--line, #ddd)',
+                  paddingTop: 6,
+                }}
+              >
+                <div
+                  className="row"
+                  style={{
+                    justifyContent: 'space-between',
+                    gap: 6,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span className="small">
+                    {s.period} · {rm(s.total)} · {s.lines.length} line(s)
+                  </span>
+                  <Chip tone={s.reviewed ? 'ok' : s.open ? 'warn' : 'info'}>
+                    {s.reviewed
+                      ? `Reviewed by ${s.reviewed.by}`
+                      : s.open
+                        ? `${s.open} line(s) for the holder to explain`
+                        : 'Ready for review'}
+                  </Chip>
                 </div>
-              ))}
-              {loading === c.id && (
-                <div className="fin-grid">
-                  <Field label="Month (YYYY-MM)">
-                    <input
-                      className="input"
-                      placeholder="2026-10"
-                      value={st.period ?? ''}
-                      onChange={(e) => setSt((x) => ({ ...x, period: e.target.value }))}
-                    />
-                  </Field>
-                  <Field label="Statement total (RM)">
-                    <input
-                      className="input"
-                      inputMode="decimal"
-                      value={st.total ?? ''}
-                      onChange={(e) => setSt((x) => ({ ...x, total: e.target.value }))}
-                    />
-                  </Field>
-                  <Field label="Statement file">
-                    <input className="input" value={st.doc ?? ''} onChange={(e) => setSt((x) => ({ ...x, doc: e.target.value }))} />
-                  </Field>
-                  <Field label="Lines: date, merchant, amount (one per line; refunds as minus)">
-                    <textarea
-                      className="textarea"
-                      rows={4}
-                      value={st.lines ?? ''}
-                      onChange={(e) => setSt((x) => ({ ...x, lines: e.target.value }))}
-                    />
-                  </Field>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    disabled={act.busy}
-                    onClick={async () => {
-                      const r = await go(
-                        'cards',
-                        'statement',
-                        {
-                          cardId: c.id,
-                          period: st.period,
-                          total: Number(st.total),
-                          doc: st.doc,
-                          lines: st.lines,
-                        },
-                        'Statement loaded. The holder explains each line next.',
-                      );
-                      if (r) setLoading(null);
+                {s.lines.map((l) => (
+                  <div
+                    key={l.id}
+                    className="small row"
+                    style={{
+                      gap: 6,
+                      flexWrap: 'wrap',
+                      justifyContent: 'space-between',
                     }}
                   >
-                    Load
-                  </button>
-                </div>
-              )}
-            </div>
-          ) : null
-        }
-        empty={<div className="empty">No cards.</div>}
-      />
+                    <span>
+                      {dateLabel(l.date)} · {l.merchant} · {rm(l.amount)} ·{' '}
+                      {l.personal
+                        ? `personal${l.recovered ? `, paid back (${l.recovered.how}, ${l.recovered.ref})` : ', not paid back yet'}`
+                        : l.purpose
+                          ? `${l.purpose} (${l.receipt})`
+                          : 'not explained'}
+                    </span>
+                    {co.canAct && l.personal && !l.recovered && (
+                      <RecoverLine
+                        onGo={(input) =>
+                          go(
+                            'cards',
+                            'recover',
+                            {
+                              cardId: c.id,
+                              statementId: s.id,
+                              lineId: l.id,
+                              ...input,
+                            },
+                            'Recorded.',
+                          )
+                        }
+                      />
+                    )}
+                  </div>
+                ))}
+                {!s.reviewed && !s.open && co.canAct && (
+                  <Ask
+                    label="What you checked (receipts against the lines)"
+                    button="Review"
+                    onGo={(t) => go('cards', 'review', { cardId: c.id, statementId: s.id, comment: t }, 'Statement reviewed.')}
+                  />
+                )}
+              </div>
+            ))}
+            {c.status === 'active' && co.canAct && (
+              <button className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={() => setLoading(loading === c.id ? null : c.id)}>
+                {loading === c.id ? 'Close' : 'Load a statement'}
+              </button>
+            )}
+            {loading === c.id && (
+              <div style={{ display: 'grid', gap: 6 }}>
+                <Field label="Month (YYYY-MM)">
+                  <input
+                    className="input"
+                    placeholder="2026-10"
+                    value={st.period ?? ''}
+                    onChange={(e) => setSt((x) => ({ ...x, period: e.target.value }))}
+                  />
+                </Field>
+                <Field label="Statement total (RM)">
+                  <input
+                    className="input"
+                    inputMode="decimal"
+                    value={st.total ?? ''}
+                    onChange={(e) => setSt((x) => ({ ...x, total: e.target.value }))}
+                  />
+                </Field>
+                <Field label="Statement file">
+                  <input className="input" value={st.doc ?? ''} onChange={(e) => setSt((x) => ({ ...x, doc: e.target.value }))} />
+                </Field>
+                <Field label="Lines: date, merchant, amount (one per line; refunds as minus)">
+                  <textarea
+                    className="textarea"
+                    rows={4}
+                    value={st.lines ?? ''}
+                    onChange={(e) => setSt((x) => ({ ...x, lines: e.target.value }))}
+                  />
+                </Field>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={act.busy}
+                  onClick={async () => {
+                    const r = await go(
+                      'cards',
+                      'statement',
+                      {
+                        cardId: c.id,
+                        period: st.period,
+                        total: Number(st.total),
+                        doc: st.doc,
+                        lines: st.lines,
+                      },
+                      'Statement loaded. The holder explains each line next.',
+                    );
+                    if (r) setLoading(null);
+                  }}
+                >
+                  Load
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
@@ -902,12 +851,18 @@ function RecoverLine({ onGo }: { onGo: (input: Record<string, unknown>) => void 
   const [how, setHow] = useState('payroll');
   const [ref, setRef] = useState('');
   return (
-    <span className="row">
+    <span className="row" style={{ gap: 4 }}>
       <select className="select" value={how} onChange={(e) => setHow(e.target.value)}>
         <option value="payroll">From salary</option>
         <option value="repaid">Repaid</option>
       </select>
-      <input className="input fin-w-sm" placeholder="Payroll month or ref" value={ref} onChange={(e) => setRef(e.target.value)} />
+      <input
+        className="input"
+        style={{ width: 130 }}
+        placeholder="Payroll month or ref"
+        value={ref}
+        onChange={(e) => setRef(e.target.value)}
+      />
       <button className="btn btn-sm" disabled={ref.trim().length < 3} onClick={() => onGo({ how, ref })}>
         Paid back
       </button>
@@ -924,16 +879,14 @@ export function MyCash() {
   const go = (companyId: string, area: 'advances' | 'petty' | 'cards', action: string, input: Record<string, unknown>, msg: string) =>
     act.run(() => api.finControlAction(companyId, area, action, input), msg);
   return (
-    <section className="panel fin">
-      <div className="panel-head">
-        <h3>My advances, cards and petty cash</h3>
-      </div>
+    <section className="panel">
+      <h3>My advances, cards and petty cash</h3>
       <ErrorNotice error={act.error} />
       {data.map((row) => (
         <div key={row.companyId} className="list">
           {row.advances.map((x) => (
-            <div key={x.id} className="list-item fin-stack">
-              <div className="row fin-between">
+            <div key={x.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: 6 }}>
                 <span>
                   Advance {rm(x.amount)} · {x.purpose}
                 </span>
@@ -954,7 +907,7 @@ export function MyCash() {
             </div>
           ))}
           {row.petty.map((p) => (
-            <div key={p.id} className="list-item fin-stack">
+            <div key={p.id} className="list-item" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
               <span>
                 Petty cash {p.office}: {rm(p.expected)} should be in the box (float {rm(p.float)})
               </span>
@@ -966,7 +919,15 @@ export function MyCash() {
           ))}
           {row.cards.flatMap((c) =>
             c.statements.map((s) => (
-              <div key={s.id} className="list-item fin-stack">
+              <div
+                key={s.id}
+                className="list-item"
+                style={{
+                  flexDirection: 'column',
+                  alignItems: 'stretch',
+                  gap: 6,
+                }}
+              >
                 <span>
                   {c.issuer} ****{c.last4} {s.period}:{' '}
                   {s.open ? `${s.open} line(s) to explain by ${dateLabel(s.explainBy)}` : 'all explained, waiting for review'}
@@ -1011,10 +972,11 @@ function SettleForm({ amount, onGo }: { amount: number; onGo: (input: Record<str
   });
   const spent = Number(f.spent || 0);
   return (
-    <div className="fin-grid">
-      <div className="row">
+    <div style={{ display: 'grid', gap: 6 }}>
+      <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <input
-          className="input fin-w-sm"
+          className="input"
+          style={{ width: 130 }}
           inputMode="decimal"
           placeholder="Spent RM"
           value={f.spent}
@@ -1027,7 +989,8 @@ function SettleForm({ amount, onGo }: { amount: number; onGo: (input: Record<str
           }
         />
         <input
-          className="input fin-w-sm"
+          className="input"
+          style={{ width: 130 }}
           inputMode="decimal"
           placeholder="Paid back RM"
           value={f.returned}
@@ -1055,7 +1018,8 @@ function SettleForm({ amount, onGo }: { amount: number; onGo: (input: Record<str
         </div>
       )}
       <button
-        className="btn btn-sm btn-primary fin-self-start"
+        className="btn btn-sm btn-primary"
+        style={{ alignSelf: 'flex-start' }}
         disabled={!f.spent}
         onClick={() =>
           onGo({
@@ -1078,9 +1042,10 @@ function SettleForm({ amount, onGo }: { amount: number; onGo: (input: Record<str
 function VoucherForm({ max, onGo }: { max: number; onGo: (input: Record<string, unknown>) => void }) {
   const [f, setF] = useState({ amount: '', purpose: '', receipt: '' });
   return (
-    <div className="row">
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
       <input
-        className="input fin-w-sm"
+        className="input"
+        style={{ width: 110 }}
         inputMode="decimal"
         placeholder={`RM (max ${max})`}
         value={f.amount}
@@ -1118,8 +1083,8 @@ function VoucherForm({ max, onGo }: { max: number; onGo: (input: Record<string, 
 function CardLineForm({ label, onGo }: { label: string; onGo: (input: Record<string, unknown>) => void }) {
   const [f, setF] = useState({ receipt: '', purpose: '' });
   return (
-    <div className="row small">
-      <span className="fin-flex">{label}</span>
+    <div className="row small" style={{ gap: 6, flexWrap: 'wrap' }}>
+      <span style={{ minWidth: 160 }}>{label}</span>
       <input className="input" placeholder="Receipt" value={f.receipt} onChange={(e) => setF((x) => ({ ...x, receipt: e.target.value }))} />
       <input
         className="input"
@@ -1143,38 +1108,21 @@ export function AdvancesOverdue() {
   if (!data || data.length === 0) return null;
   return (
     <section className="panel">
-      <div className="panel-head">
-        <h3>Staff advances not settled</h3>
-        <Help className="muted small fin-intro">
-          Past the settle-by date with no receipts. Finance chases them; a recovery from salary is recorded by Finance and shows on the
-          payroll line.
-        </Help>
+      <h3>Staff advances not settled</h3>
+      <Help className="muted small" style={{ padding: '0 12px' }}>
+        Past the settle-by date with no receipts. Finance chases them; a recovery from salary is recorded by Finance and shows on the
+        payroll line.
+      </Help>
+      <div className="list">
+        {data.map((x) => (
+          <div key={x.id} className="list-item">
+            <span>
+              {x.name} · {rm(x.amount)} · {x.purpose}
+            </span>
+            <Chip tone="crit">{x.days} day(s) overdue</Chip>
+          </div>
+        ))}
       </div>
-      {/* P107: a table (search, sort by days overdue, pages) in place of the plain list. */}
-      <DataTable
-        label="Staff advances not settled"
-        stateKey="staffpay.advances-overdue"
-        rows={data}
-        rowKey={(x) => x.id}
-        columns={[
-          { id: 'name', label: 'Name', value: (x) => x.name, phone: 'title' },
-          { id: 'purpose', label: 'Purpose', value: (x) => x.purpose, phone: 'sub' },
-          {
-            id: 'amount',
-            label: 'Amount',
-            value: (x) => x.amount,
-            sort: 'money',
-            render: (x) => rm(x.amount),
-          },
-          {
-            id: 'days',
-            label: 'Days overdue',
-            value: (x) => x.days,
-            sort: 'number',
-            render: (x) => <Chip tone="crit">{x.days} day(s) overdue</Chip>,
-          },
-        ]}
-      />
     </section>
   );
 }

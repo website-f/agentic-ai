@@ -186,10 +186,8 @@ test('IT work guide names no AI tool (staff usability rule 4) and keeps the non-
 });
 test('Arisha AI panel title and accessible opener explicitly name the AI assistant', () => {
   const s = fs.readFileSync(path.join(root, 'Arisha.tsx'), 'utf8');
-  assert.match(s, /title: \{ en: 'Arisha, your AI assistant'/); // P80: the draggable bubble became Prima's one launcher; its item names Arisha as the AI assistant.
-  const l = fs.readFileSync(path.join(root, 'Launcher.tsx'), 'utf8');
-  assert.match(l, /ask: \{ en: 'Ask Arisha'/);
-  assert.match(l, /Your AI assistant: how to do things in Prima/);
+  assert.match(s, /title: \{ en: 'Arisha, your AI assistant'/);
+  assert.match(s, /Open Arisha, your AI assistant \(drag to move\)/);
   assert.match(s, /Arisha, assistant AI anda/);
   assert.match(s, /Arisha, pembantu AI anda/);
   assert.doesNotMatch(s, /advisor, teacher and helper only/);

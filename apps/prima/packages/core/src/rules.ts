@@ -168,18 +168,6 @@ export const RULES = {
     'Policy',
     'Proposed: no location for 30 minutes while clocked in shows as Unknown (phone off, app closed or GPS blocked), never as fine.',
   ),
-  staffMovement: rule(
-    'HR-STAFF-MOVE',
-    { outOfStationMin: 15, maxAccuracyM: 150, maxSpeedKmh: 200, farClockInM: 1000, movingPingMin: 2, movedM: 100 },
-    'Policy',
-    'Fitri, 9 Nov 2026 (P93): movements while clocked in are recorded well enough to see when staff go out of their place, to prevent violations and fraud. Proposed: outside the assigned place (check-in place, company office, field area or base) for more than 15 minutes is an out-of-station period for the manager to review; readings rougher than 150 m are not used for distance or place (Fitri, 23 Nov 2026: indoor Wi-Fi readings are about 100 to 130 m; 100 m dropped most of them); faster than 200 km/h between two readings is a jump; a clock-in more than 1 km outside the place is a review item. While moving (100 m or more) the phone sends a reading about every 2 minutes; when still, at the HR-STAFF-PING interval.',
-  ),
-  staffClockSnap: rule(
-    'HR-STAFF-SNAP',
-    { on: true },
-    'Policy',
-    'Fitri, 11 Nov 2026 (P97): "where is the face scan/snap?" Each staff check-in and check-out takes a face photo on the phone with the same face check as the sign-in face check (the phone finds the face and checks it moved; with a face HR approved, the server matches it). Without a camera the person writes why; their manager or HR looks at it. A missing or unmatched face never refuses the check-in (as for guards); it is reviewed. The photo is seen only by the person, their manager and HR, and kept as long as location readings (HR-STAFF-KEEP). On by default; off, the check-in asks for no photo. Face is biometric data under the PDPA: the written notice to staff must say so before this goes live.',
-  ),
   armsRfid: rule(
     'ARMS-RFID',
     { scanRequired: false },
@@ -1206,8 +1194,6 @@ export const RULES = {
        * compared guard by guard. Finance confirms it checked before paying a guard JA already paid that month.
        */
       primaPays: true,
-      /** Fauzan, 8 Nov 2026: Prima takes over guard pay on this date. Overtaken on 7 Dec 2026 (primaPays on now); kept for the screen's rule. */
-      switchDate: '2027-08-01',
       /** SQL Account codes for the journal draft; Finance replaces these with the group's chart of accounts. */
       accounts: {
         wages: '910-000',

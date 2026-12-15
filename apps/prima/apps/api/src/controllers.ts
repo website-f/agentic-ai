@@ -24,7 +24,6 @@ import {
 import type {
   AttendanceIssue,
   CorpChangeKind,
-  CorpFilingKind,
   ItAsset,
   ItAssetKind,
   ItTicketCategory,
@@ -48,11 +47,15 @@ import type {
   ClientRequestKind,
 } from '@prima/core';
 import {
+  type CaseReplyStatus,
   type DispatchLevel,
   type DispatchProof,
   type PostLogKind,
   type SealedBundle,
   type VisitorIdKind,
+  type GateHomeInput,
+  type GateInsideCheck,
+  type GateRefusalReason,
   type ItemAction,
   type FinSiteFlagKind,
   type SitePnlEntryKind,
@@ -78,50 +81,26 @@ import {
   type AmJobKind,
   type ArishaReviewDraft,
   QUALITY_OPS_ACTIONS,
-  ITEM_REPORT_KINDS,
-  type ScanPurpose,
-  CENTRAL_ALIASES,
-  CENTRAL_EMPLOYER_IDS,
-  CENTRAL_FULL_NAMES,
-  accessClosed,
-  postOf,
-  customPostOf,
-  type CustomPost,
-  arishaMayConsult,
-  dateOf,
-  fromMs,
-  type CaseReplyStatus,
-  type GateHomeInput,
-  type GateInsideCheck,
-  type GateRefusalReason,
 } from '@prima/core';
-import { ArishaBusy, ArishaUnavailable, IdentityToken, askArisha, askArishaOn, type ArishaModel } from './arisha';
-// P80: Arisha runs on the office's AI inside the Agentic Office (arisha-office.ts); Azure OpenAI stays the fallback.
-import { arishaProvider, officeModel, type ArishaProvider } from './arisha-office';
+import { ArishaBusy, IdentityToken, arishaConfig, askArisha } from './arisha';
+import { arishaPilotAllowed } from './arisha-pilot';
 import {
   AuthGuard,
   WebSessionId,
   DoorFeedGuard,
   pilotAdmits,
   FeedGuard,
-  OfficeSystemGuard,
   PlannerFeedGuard,
   UserId,
   devLoginOn,
   entraSetup,
   issueToken,
-  pilotSignInOnly,
-  type AuthedRequest,
   AnalyticsFeedGuard,
   InhouseFeedGuard,
   signInCheckSwitch,
 } from './auth';
-import { officeSecret } from './office';
-import { ItemPdfError, readItemReportPdf } from './item-report-pdf';
-import { ContribFileError, contribFileGrids } from './contrib-file-read';
-import type { PayKey } from '@prima/core';
 import { Db, schemaState } from './db';
-import { readOnlyRequest, viewAsOf } from './view-as';
+import { viewAsOf } from './view-as';
 import { FaceEngine, faceEngineConfig, issueFaceChallenge, openFaceChallenge } from './face-engine';
 import { BadRequest as CoreBadRequest, idleMinutesFor, QMS_STANDARD_CODES, usableInKey, type GateDrillKind } from '@prima/core';
 import { shareBase, shareCsp, shareGonePage, shareReportPage, shareSecret, shareSentPage, signShare, verifyShare } from './share-links';
@@ -542,22 +521,7 @@ export function faceSetup() {
   return { cfg, engine: cfg.mode === 'server' ? faceEngine! : null };
 }
 /** Rebalance advice may also ask Arisha AI per case (Fauzan, 2 Nov 2026). Off by default; needs Arisha AI on too. */
-const rebalanceAiOn = (env: NodeJS.ProcessEnv = process.env) => env.WORK_REBALANCE_AI_ENABLED?.trim() === 'true' && !!arishaProvider(env);
-
-/**
- * P80: the model Arisha answers this person on. On the office's AI only for someone who opened Prima from the office
- * (a person's signed call): the office counts it against the person it linked to that staff record. null = not here.
- */
-function arishaModelFor(provider: ArishaProvider, userId: string, req: AuthedRequest): ArishaModel | null {
-  if (provider.kind === 'azure') return null;
-  return req.office?.via === 'person' ? officeModel(provider.office, userId) : null;
-}
-function askArishaFor(provider: ArishaProvider, userId: string, req: AuthedRequest, input: Parameters<typeof askArisha>[2]) {
-  if (provider.kind === 'azure') return askArisha(provider.azure, () => arishaToken.get(), input);
-  const model = arishaModelFor(provider, userId, req);
-  if (!model) throw new ForbiddenException('Open Prima from the office to ask Arisha.');
-  return askArishaOn(model, input);
-}
+const rebalanceAiOn = (env: NodeJS.ProcessEnv = process.env) => env.WORK_REBALANCE_AI_ENABLED?.trim() === 'true' && !!arishaConfig(env);
 
 /** A form kind from the request; an unknown or missing kind is an input error (400), never a server error. */
 export function formKind(v: unknown) {
@@ -656,8 +620,6 @@ export class AuthController {
       devLogin: devLoginOn(),
       // Guards' own phones (GUARD_PHONE=on): the sign-in screen then offers the phone sign-in link.
       guardPhone: process.env.GUARD_PHONE === 'on',
-      // P66: the Agentic Office may sign people in (office.ts). A yes/no only; the secret never leaves the server.
-      office: !!officeSecret(),
       // Shared site phones (SITE_DEVICE_SIGNIN=on): the sign-in screen then offers "Set up this site phone".
       siteDevice: process.env.SITE_DEVICE_SIGNIN === 'on',
       // The Microsoft sign-in check (SIGNIN_CHECK=on, rule SIGNIN-CHECK): the tab sends its ID token, and a locked tab
@@ -686,223 +648,16 @@ export class AuthController {
   }
 }
 
-/**
- * P67: the Agentic Office links its people to staff records (office.ts). It reads the list here with a signed system
- * call: who each record is (name, title, role), whether IT recorded a Microsoft account (the office links that person
- * automatically) and whether the record may sign in now. Nothing else of a person is shown.
- */
-@Controller('api/office')
-@UseGuards(OfficeSystemGuard)
-export class OfficeController {
-  constructor(private db: Db) {}
-
-  /**
-   * P181c (office, Fitri 9 Dec 2026: "move to Fauzan's custom posts"): the added posts (module custom-posts-v1,
-   * prima.post_customs), read as prima_app (its read policy: every signed-in person may read them; the API's own role
-   * has no grant on the table). Null when the module is not installed; never a failed call.
-   */
-  private async postCustoms(): Promise<CustomPost[] | null> {
-    const client = await this.db.pool.connect();
-    try {
-      const there = await client.query(`SELECT to_regclass('prima.post_customs') IS NOT NULL AS ok`);
-      if (!there.rows[0]?.ok) return null;
-      await client.query('BEGIN');
-      await client.query('SET LOCAL ROLE prima_app');
-      await client.query(`SELECT set_config('app.user_id', '', true)`);
-      const got = await client.query(`SELECT data FROM prima.post_customs ORDER BY data->>'label', id`);
-      await client.query('COMMIT');
-      return got.rows.map((r) => r.data as CustomPost);
-    } catch {
-      await client.query('ROLLBACK').catch(() => undefined);
-      return null;
-    } finally {
-      client.release();
-    }
-  }
-
-  /** P181c (office): every added post with who is in it, so the office's roles follow Fauzan's added posts. */
-  @Get('post-customs')
-  async postCustomsList() {
-    const all = await this.postCustoms();
-    return {
-      installed: all !== null,
-      customs: (all ?? []).map((c) => ({
-        id: c.id,
-        label: c.label,
-        unit: c.unit,
-        companyId: c.companyId ?? null,
-        basedOn: c.basedOn,
-        reportsTo: c.reportsTo,
-        holderIds: Array.isArray(c.holderIds) ? c.holderIds : [],
-        endedAt: c.endedAt ?? null,
-      })),
-    };
-  }
-
-  @Get('staff')
-  async staff() {
-    const res = await this.db.pool.query(`SELECT data FROM prima.users WHERE NOT (data ? 'integration') ORDER BY data->>'name', id`);
-    const customs = ((await this.postCustoms()) ?? []).filter((c) => !c.endedAt);
-    // P132 (office): the email on each account's staff record, so a person added in Prima can sign in to the office
-    // with it. Staff records sit behind the company wall: read as prima_app with the wall opened for the companies the
-    // accounts name (as companies() below), and only the email of the records the accounts point at.
-    const emails = new Map<string, string>();
-    const personIds = res.rows.map((r) => (r.data as User).personId).filter((x): x is string => typeof x === 'string' && !!x);
-    if (personIds.length) {
-      const client = await this.db.pool.connect();
-      try {
-        await client.query('BEGIN');
-        const named = await client.query(
-          `SELECT DISTINCT jsonb_array_elements_text(data->'companyIds') AS id FROM prima.users WHERE jsonb_typeof(data->'companyIds') = 'array'`,
-        );
-        await client.query('SET LOCAL ROLE prima_app');
-        await client.query(`SELECT set_config('app.company_ids', $1, true)`, [named.rows.map((r) => String(r.id)).join(',')]);
-        await client.query(`SELECT set_config('app.user_id', '', true)`);
-        await client.query(`SELECT set_config('app.group_user', 'off', true)`);
-        await client.query(`SELECT set_config('app.walls', '', true)`);
-        const got = await client.query(`SELECT id, data->>'email' AS email FROM prima.people WHERE id = ANY($1::text[])`, [personIds]);
-        await client.query('COMMIT');
-        for (const r of got.rows) if (typeof r.email === 'string') emails.set(String(r.id), r.email);
-      } catch {
-        // No emails this time (the office then adds nobody new); never a failed staff list.
-        await client.query('ROLLBACK').catch(() => undefined);
-      } finally {
-        client.release();
-      }
-    }
-    const today = dateOf(fromMs(Date.now()));
-    return res.rows.map((r) => {
-      const u = r.data as User;
-      const raw = u.personId ? emails.get(u.personId) : undefined;
-      const email = typeof raw === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(raw.trim()) ? raw.trim().toLowerCase() : null;
-      return {
-        // P132 (Fitri, 26 Nov 2026: "let Prima handle the organization and members"): what the office mirrors of each
-        // account: its companies, central department, Prima's leadership and operations tier (the office's access level
-        // is worked out from these), and whether access was closed.
-        email,
-        companyIds: Array.isArray(u.companyIds) ? u.companyIds : [],
-        department: u.department ?? null,
-        leadership: u.leadership ?? null,
-        opsTier: u.opsTier ?? null,
-        closed: accessClosed(u, today),
-        id: u.id,
-        name: u.name,
-        title: u.title,
-        role: u.role,
-        entraOid: u.entraOid ? u.entraOid.toLowerCase() : null,
-        // P74: the office opens Prima for its owner as Prima's top record (CEO, else COO).
-        top: u.opsTier === 'ceo' ? 'ceo' : u.opsTier === 'coo' ? 'coo' : null,
-        canSignIn: !accessClosed(u, today) && (!pilotSignInOnly() || pilotAdmits(u)),
-        // P112: the staff record this account belongs to, so the office can say which member a Prima person is.
-        personId: u.personId ?? null,
-        // P179p (office): the post this account holds (staff-posts.ts), so the office role follows Prima's post.
-        post: postOf(u),
-        // P181c (office): the added post (custom-posts-v1) this account is in today, so its office role follows it.
-        customPost: customPostOf(u, customs)?.id ?? null,
-      };
-    });
-  }
-
-  /**
-   * P75: the group's companies (id and name only), so the office's owner can say which Prima company each office branch
-   * is; office accounts (office-accounts.ts) are made in that company. Companies sit behind the company wall, so the
-   * read runs as prima_app with the wall opened for the companies the group knows: every company a grant or a staff
-   * record names (each company has its grants from the first setup on).
-   */
-  /**
-   * P134 (office, Fitri 26 Nov 2026: "most people do not receive the sign-in email": they were never added): HR's office
-   * staff records with an email, so a person HR adds in People can sign in to the office without a second step. Read as
-   * prima_app through the company wall (as companies() below); only what the office needs to make the member.
-   */
-  @Get('people')
-  async people() {
-    const client = await this.db.pool.connect();
-    try {
-      await client.query('BEGIN');
-      // P149e (office, 29 Nov 2026): the API's own role may not read prima.companies (only prima_app may, through the
-      // company wall), so naming every company here made this call fail with "permission denied" every time. The
-      // companies are the ones grants and accounts name (as companies() above) plus the central employers.
-      const named = await client.query(
-        `SELECT company_id AS id FROM prima.grants
-         UNION SELECT jsonb_array_elements_text(data->'companyIds') FROM prima.users WHERE jsonb_typeof(data->'companyIds') = 'array'`,
-      );
-      const ids = [...new Set([...named.rows.map((r) => String(r.id)), ...CENTRAL_EMPLOYER_IDS])];
-      await client.query('SET LOCAL ROLE prima_app');
-      await client.query(`SELECT set_config('app.company_ids', $1, true)`, [ids.join(',')]);
-      await client.query(`SELECT set_config('app.user_id', '', true)`);
-      await client.query(`SELECT set_config('app.group_user', 'off', true)`);
-      await client.query(`SELECT set_config('app.walls', '', true)`);
-      const res = await client.query(
-        `SELECT id, company_id, data->>'name' AS name, data->>'email' AS email, data->>'jobTitle' AS title, data->>'department' AS department
-           FROM prima.people
-          WHERE data->>'role' = 'office' AND coalesce(data->>'status', 'active') = 'active' AND coalesce(data->>'email', '') <> ''`,
-      );
-      await client.query('COMMIT');
-      const ok = (e: unknown) => typeof e === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.trim());
-      return res.rows
-        .filter((r) => ok(r.email))
-        .map((r) => ({
-          id: String(r.id),
-          companyId: String(r.company_id),
-          name: String(r.name ?? ''),
-          email: String(r.email).trim().toLowerCase(),
-          title: typeof r.title === 'string' ? r.title : null,
-          department: typeof r.department === 'string' ? r.department : null,
-        }));
-    } catch (e) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw e;
-    } finally {
-      client.release();
-    }
-  }
-
-  @Get('companies')
-  async companies() {
-    const client = await this.db.pool.connect();
-    try {
-      await client.query('BEGIN');
-      const named = await client.query(
-        `SELECT company_id AS id FROM prima.grants
-         UNION SELECT jsonb_array_elements_text(data->'companyIds') FROM prima.users WHERE jsonb_typeof(data->'companyIds') = 'array'`,
-      );
-      await client.query('SET LOCAL ROLE prima_app');
-      await client.query(`SELECT set_config('app.company_ids', $1, true)`, [named.rows.map((r) => String(r.id)).join(',')]);
-      await client.query(`SELECT set_config('app.user_id', '', true)`);
-      await client.query(`SELECT set_config('app.group_user', 'off', true)`);
-      await client.query(`SELECT set_config('app.walls', '', true)`);
-      const res = await client.query(
-        `SELECT id, data->>'name' AS name, data->'aliases' AS aliases FROM prima.companies ORDER BY data->>'name', id`,
-      );
-      await client.query('COMMIT');
-      // P81: the central employers too (no company record, but they employ the office's HQ units), and each company's
-      // other names from the staff list, so the office's branch-to-company suggestion finds "UNIT HR" or "OPERASI JOHOR".
-      const aliases = (v: unknown) => (Array.isArray(v) ? v.filter((a): a is string => typeof a === 'string').slice(0, 20) : []);
-      return [
-        ...CENTRAL_EMPLOYER_IDS.map((id) => ({ id, name: CENTRAL_FULL_NAMES[id] ?? id, aliases: [...(CENTRAL_ALIASES[id] ?? [])] })),
-        ...res.rows.map((r) => ({ id: String(r.id), name: String(r.name ?? r.id), aliases: aliases(r.aliases) })),
-      ];
-    } catch (e) {
-      await client.query('ROLLBACK').catch(() => undefined);
-      throw e;
-    } finally {
-      client.release();
-    }
-  }
-}
-
 @Controller('api')
 @UseGuards(AuthGuard)
 export class AppController {
   constructor(private db: Db) {}
 
-  /** Whether Arisha is switched on here, for this person (P80: everyone who opens Prima from the office). */
+  /** Whether Arisha is switched on here (the CEO approves it; off by default). */
   @Get('arisha')
-  async arishaStatus(@UserId() uid: string, @Req() req: AuthedRequest) {
+  async arishaStatus(@UserId() uid: string) {
     const user = await this.db.asUser(uid, async (_svc, u) => u);
-    const provider = arishaProvider();
-    const reachable = !!provider && (provider.kind === 'azure' || !!arishaModelFor(provider, user.id, req));
-    return { enabled: reachable && arishaMayConsult(user), on: provider?.kind ?? null };
+    return { enabled: !!arishaConfig() && arishaPilotAllowed(user) };
   }
 
   @Get('arisha/draft-form')
@@ -979,14 +734,14 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.arishaDrafts.returnDraft(u, id, b.version));
   }
 
-  /** Arisha's chat (P80: everyone may consult her); preparation is independently scoped and never saves records. */
+  /** Leadership pilot AI chat; preparation is independently scoped and never saves records. */
   @Post('arisha')
-  async arisha(@UserId() uid: string, @Body() b: { brief?: unknown; history?: unknown; quick?: unknown }, @Req() req: AuthedRequest) {
-    // Integration logins never reach the AI service; the tools below are scoped per person.
+  async arisha(@UserId() uid: string, @Body() b: { brief?: unknown; history?: unknown }) {
+    // Four-person leadership pilot: reject all other callers BEFORE contacting the AI service.
     const user = await this.db.asUser(uid, async (_svc, u) => u);
-    if (!arishaMayConsult(user)) throw new ForbiddenException('Arisha is not available to integration logins.');
-    const provider = arishaProvider();
-    if (!provider) throw new ServiceUnavailableException('Arisha is not switched on.');
+    if (!arishaPilotAllowed(user)) throw new ForbiddenException('Arisha is restricted to the approved leadership pilot.');
+    const cfg = arishaConfig();
+    if (!cfg) throw new ServiceUnavailableException('Arisha is not switched on.');
     const brief = str(b.brief, 'brief', 20_000);
     const history: ArishaTurn[] = (Array.isArray(b.history) ? b.history : [])
       .slice(-8)
@@ -1013,14 +768,9 @@ export class AppController {
       throw new BadRequestException('Unknown tool.');
     };
     try {
-      // P90: a quick question (how to use a screen, matched to the screen guide by the web app) is asked without
-      // tools, in one turn: it can only narrow what Arisha may do, never widen it.
-      if (b.quick === true) return await askArishaFor(provider, user.id, req, { history, brief, tools: null, toolSpecs: [], quick: true });
-      return await askArishaFor(provider, user.id, req, { history, brief, tools, toolSpecs });
+      return await askArisha(cfg, () => arishaToken.get(), { history, brief, tools, toolSpecs });
     } catch (e) {
-      if (e instanceof ForbiddenException) throw e;
       if (e instanceof ArishaBusy) throw new HttpException(e.message, 429);
-      if (e instanceof ArishaUnavailable) throw new ServiceUnavailableException(e.message);
       console.error('Arisha request failed'); // Do not log prompts, model output, or submitted values.
       throw new ServiceUnavailableException('Arisha could not answer.');
     }
@@ -1042,9 +792,6 @@ export class AppController {
       dataMode: dataModeOf(process.env.PRIMA_DATA_MODE),
       // The person's idle lock, with HR's setting when there is one (rule SIGNIN-CHECK).
       lockMinutes: idleMinutesFor(user, await svc.mySignInCheck(user)),
-      // P179r: the ethics declaration still to sign before Prima opens (null: nothing to sign). Never in staging View
-      // as: the viewed person's consent is theirs alone, and the view is read only.
-      ethics: readOnlyRequest() ? null : await svc.ethicsDue(user),
     }));
   }
 
@@ -1112,26 +859,6 @@ export class AppController {
   @Get('me/duty')
   myDuty(@UserId() uid: string) {
     return this.db.asUser(uid, (svc, u) => svc.myDuty(u));
-  }
-
-  /** My HR (Fitri, 1 Dec 2026): the person's own paid payslips, from every group employer they were paid by. */
-  @Get('me/payslips')
-  myPayslips(@UserId() uid: string) {
-    return this.db.asUser(uid, (svc, u) => svc.myPayslips(u));
-  }
-
-  /** My HR: the person's own EPF, SOCSO, EIS, PCB and zakat by month and year to date, and what HR recorded as submitted. */
-  @Get('me/contributions')
-  myContributions(@UserId() uid: string, @Query('year') year?: string) {
-    if (year != null && !/^\d{4}$/.test(year)) throw new BadRequestException('year must be like 2026');
-    return this.db.asUser(uid, (svc, u) => svc.myContributions(u, year));
-  }
-
-  /** My HR: the person's own clock-ins and clock-outs for one month (YYYY-MM). */
-  @Get('me/clock-records')
-  myClockRecords(@UserId() uid: string, @Query('month') month?: string) {
-    if (month != null && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month must be like 2026-12');
-    return this.db.asUser(uid, (svc, u) => svc.myClockRecords(u, month));
   }
 
   @Get('socso')
@@ -1291,34 +1018,6 @@ export class AppController {
         dob: date(b.dob, 'dob'),
       }),
     );
-  }
-
-  /** P90: FWM adds a foreign worker by hand (no JA record needed); the service checks FWM staff and the worker. */
-  @Post('fwm/workers')
-  fwAddWorker(@UserId() uid: string, @Body() b: Record<string, unknown>) {
-    const opt = (v: unknown, name: string, max: number) => (v == null || v === '' ? null : str(v, name, max));
-    const optDate = (v: unknown, name: string) => (v == null || v === '' ? null : date(v, name));
-    // Checked here, before the service runs: a malformed field is refused with nothing opened.
-    const input = {
-      companyId: str(b.companyId, 'companyId', 80),
-      branchId: str(b.branchId, 'branchId', 80),
-      staffNo: str(b.staffNo, 'staffNo', 40),
-      name: str(b.name, 'name', 120),
-      nationality: opt(b.nationality, 'nationality', 40),
-      dob: date(b.dob, 'dob'),
-      hiredOn: date(b.hiredOn, 'hiredOn'),
-      phone: opt(b.phone, 'phone', 30),
-      passportNo: opt(b.passportNo, 'passportNo', 30),
-      passportIssuedOn: optDate(b.passportIssuedOn, 'passportIssuedOn'),
-      passportExpiresOn: optDate(b.passportExpiresOn, 'passportExpiresOn'),
-      permitNo: opt(b.permitNo, 'permitNo', 60),
-      permitIssuedOn: optDate(b.permitIssuedOn, 'permitIssuedOn'),
-      permitExpiresOn: optDate(b.permitExpiresOn, 'permitExpiresOn'),
-      fomemaExpiresOn: optDate(b.fomemaExpiresOn, 'fomemaExpiresOn'),
-      insuranceExpiresOn: optDate(b.insuranceExpiresOn, 'insuranceExpiresOn'),
-      spikpaExpiresOn: optDate(b.spikpaExpiresOn, 'spikpaExpiresOn'),
-    };
-    return this.db.asUser(uid, (svc, u) => svc.addFwWorker(u, input));
   }
 
   @Post('people/:id/fwm-tasks')
@@ -2121,25 +1820,6 @@ export class AppController {
     );
   }
 
-  // P78: register a year's statutory audit (the company, or the owner as master administrator).
-  @Post('corporate/:companyId/audits')
-  addCorpAudit(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: Record<string, unknown>) {
-    const pbc = Array.isArray(b.pbc)
-      ? b.pbc
-          .filter((x): x is string => typeof x === 'string')
-          .slice(0, 30)
-          .map((x) => x.slice(0, 120))
-      : [];
-    return this.db.asUser(uid, (svc, u) =>
-      svc.addCorpAudit(u, companyId.slice(0, 40), {
-        fyEnd: date(b.fyEnd, 'fyEnd'),
-        auditorFirm: str(b.auditorFirm ?? '', 'auditorFirm', 120),
-        fee: b.fee == null || b.fee === '' ? null : Number(b.fee),
-        pbc,
-      }),
-    );
-  }
-
   @Post('corporate/:companyId/legal-matters')
   addLegalMatter(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: Record<string, unknown>) {
     return this.db.asUser(uid, (svc, u) =>
@@ -2195,26 +1875,6 @@ export class AppController {
         hours: b.hours == null ? undefined : Number(b.hours),
         dataLossMinutes: b.dataLossMinutes == null ? undefined : Number(b.dataLossMinutes),
         note: b.note == null ? undefined : str(b.note, 'note', 300),
-      }),
-    );
-  }
-
-  // P78: list a system to protect (IT, or the owner as master administrator).
-  @Post('continuity/systems')
-  addBcmSystem(@UserId() uid: string, @Body() b: Record<string, unknown>) {
-    const copies = Array.isArray(b.copies)
-      ? b.copies.slice(0, 6).map((c) => {
-          const x = (c ?? {}) as Record<string, unknown>;
-          return { site: str(x.site ?? '', 'site', 20), where: str(x.where ?? '', 'where', 160), inMalaysia: x.inMalaysia === true };
-        })
-      : [];
-    return this.db.asUser(uid, (svc, u) =>
-      svc.addBcmSystem(u, {
-        name: str(b.name ?? '', 'name', 120),
-        impact: str(b.impact ?? '', 'impact', 300),
-        rtoHours: Number(b.rtoHours),
-        rpoHours: Number(b.rpoHours),
-        copies,
       }),
     );
   }
@@ -2275,19 +1935,6 @@ export class AppController {
   @Get('grc')
   grcBoard(@UserId() uid: string) {
     return this.db.asUser(uid, (svc, u) => svc.grcBoard(u));
-  }
-
-  // P78: add an obligation a company must prove (the company, internal audit, or the owner).
-  @Post('grc/companies/:companyId/obligations')
-  addGrcObligation(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: Record<string, unknown>) {
-    return this.db.asUser(uid, (svc, u) =>
-      svc.addGrcObligation(u, companyId.slice(0, 40), {
-        stream: str(b.stream ?? '', 'stream', 30) as never,
-        title: str(b.title ?? '', 'title', 160),
-        basis: str(b.basis ?? '', 'basis', 200),
-        everyMonths: Number(b.everyMonths),
-      }),
-    );
   }
 
   @Post('grc/obligations/:id/evidence')
@@ -2430,13 +2077,6 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.purBoard(u));
   }
 
-  // Fitri, 2 Dec 2026: the store items a New purchase for this company can pick (its own store, the Goodwill store for
-  // those who may see it, and the Items register's item types); read-only.
-  @Get('purchasing/:companyId/store-items')
-  purStoreItems(@UserId() uid: string, @Param('companyId') companyId: string) {
-    return this.db.asUser(uid, (svc, u) => svc.purStoreItems(u, companyId.slice(0, 40)));
-  }
-
   @Post('purchasing/:companyId/requests')
   raisePurRequest(
     @UserId() uid: string,
@@ -2450,11 +2090,8 @@ export class AppController {
       qty: Number(l?.qty),
       unitPrice: Number(l?.unitPrice),
     }));
-    // Every category the form offers (2 Dec 2026: Devices, Cleaning and IT were saved as Other).
     const category =
-      (['UNIFORM', 'GUARD_EQUIPMENT', 'DEVICE', 'PATROL_DEVICE', 'CLEANING', 'SERVICES', 'IT', 'OTHER'] as const).find(
-        (x) => x === b.category,
-      ) ?? 'OTHER';
+      (['UNIFORM', 'GUARD_EQUIPMENT', 'PATROL_DEVICE', 'SERVICES', 'OTHER'] as const).find((x) => x === b.category) ?? 'OTHER';
     return this.db.asUser(uid, (svc, u) =>
       svc.raisePurRequest(u, companyId.slice(0, 40), {
         title: str(b.title ?? '', 'title', 120),
@@ -2578,25 +2215,6 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.items.board(u));
   }
 
-  /**
-   * P98: an item list or stock report saved as PDF, read into rows and columns here (pdfjs-dist gives each piece of
-   * text with its place) for the person to check on the Items screen. Only people who may add item types may send one;
-   * nothing is saved, and the import afterwards goes through the Items screen's own actions.
-   */
-  @Post('items/import/read')
-  async itemImportRead(@UserId() uid: string, @Body() b: { data?: unknown }) {
-    const data = str(b.data ?? '', 'data', 3_000_000).replace(/^data:[^,]*,/, '');
-    const allowed = await this.db.asUser(uid, (svc, u) => svc.items.mayAdd(u, 'type', null));
-    if (!allowed) throw new ForbiddenException('Only store staff, managers and the owner import item lists.');
-    if (!/^[A-Za-z0-9+/=\s]*$/.test(data)) throw new BadRequestException('data must be the PDF in base64');
-    try {
-      return await readItemReportPdf(new Uint8Array(Buffer.from(data, 'base64')));
-    } catch (e) {
-      if (e instanceof ItemPdfError) throw new BadRequestException(e.message);
-      throw e;
-    }
-  }
-
   @Get('items/label/:label')
   itemByLabel(@UserId() uid: string, @Param('label') label: string) {
     return this.db.asUser(uid, (svc, u) => svc.items.resolve(u, label.slice(0, 80)));
@@ -2620,67 +2238,6 @@ export class AppController {
     if (!b.action || typeof b.action !== 'object' || Array.isArray(b.action)) throw new BadRequestException('action must be an object');
     const requestId = str(b.requestId ?? '', 'requestId', 80);
     return this.db.asUser(uid, (svc, u) => svc.items.act(u, requestId, b.action as ItemAction));
-  }
-
-  /**
-   * P85: judge one scan before anything is saved (read only, apart from the unknown-label limiter). An item the user
-   * may not see answers "not found", the same as an unknown label.
-   */
-  @Post('items/scan-check')
-  itemScanCheck(@UserId() uid: string, @Body() b: { purpose?: unknown; contextId?: unknown; entry?: unknown }) {
-    const purpose = str(b.purpose ?? '', 'purpose', 20) as ScanPurpose;
-    const contextId = b.contextId == null || b.contextId === '' ? null : str(b.contextId, 'contextId', 80);
-    if (!b.entry || typeof b.entry !== 'object' || Array.isArray(b.entry)) throw new BadRequestException('entry must be an object');
-    return this.db.asUser(uid, (svc, u) => svc.items.scanCheck(u, purpose, contextId, b.entry));
-  }
-
-  /** P85: find an item by its scanned code. The code goes in the body, so it stays out of the URL and access logs. */
-  @Post('items/resolve')
-  itemResolve(@UserId() uid: string, @Body() b: { code?: unknown }) {
-    const code = str(b.code ?? '', 'code', 80);
-    return this.db.asUser(uid, (svc, u) => svc.items.resolve(u, code));
-  }
-
-  @Get('items/passport/:itemId')
-  itemPassport(@UserId() uid: string, @Param('itemId') itemId: string) {
-    return this.db.asUser(uid, (svc, u) => svc.items.passport(u, itemId.slice(0, 80)));
-  }
-
-  /** The labels of one print run, to print on the chosen sheet. IDs, item type and size only. */
-  @Get('items/labels/:batchId')
-  itemLabels(@UserId() uid: string, @Param('batchId') batchId: string) {
-    return this.db.asUser(uid, (svc, u) => svc.items.labelBatch(u, batchId.slice(0, 80)));
-  }
-
-  @Get('items/site/:siteId')
-  itemSiteBoard(@UserId() uid: string, @Param('siteId') siteId: string) {
-    return this.db.asUser(uid, (svc, u) => svc.items.siteBoard(u, siteId.slice(0, 80)));
-  }
-
-  @Get('items/counts/:id')
-  itemCount(@UserId() uid: string, @Param('id') id: string) {
-    return this.db.asUser(uid, (svc, u) => svc.items.countDetail(u, id.slice(0, 80)));
-  }
-
-  /** Reports with "data as of" and scope; the CSV form is written to the audit trail. */
-  @Get('items/reports/:kind')
-  itemReport(@UserId() uid: string, @Param('kind') kind: string, @Query('partyId') partyId?: string, @Query('format') format?: string) {
-    const k = ITEM_REPORT_KINDS.find((x) => x === kind);
-    if (!k) throw new BadRequestException('Unknown report');
-    const f = format === 'csv' ? 'csv' : 'json';
-    return this.db.asUser(uid, (svc, u) => svc.items.report(u, k, partyId ? partyId.slice(0, 80) : null, f));
-  }
-
-  /** The export-only SQL outbox, export files, SQL book and reconciliation of one company (Finance, managers, leaders). */
-  @Get('items/finance')
-  itemFinance(@UserId() uid: string, @Query('partyId') partyId?: string) {
-    return this.db.asUser(uid, (svc, u) => svc.items.finance(u, partyId ? partyId.slice(0, 80) : null));
-  }
-
-  /** One stored export file, exactly as generated (with its SHA-256). That company's Finance only; audited. */
-  @Get('items/finance/batches/:id/files/:name')
-  itemExportFile(@UserId() uid: string, @Param('id') id: string, @Param('name') name: string) {
-    return this.db.asUser(uid, (svc, u) => svc.items.batchFile(u, id.slice(0, 80), name.slice(0, 120)));
   }
 
   @Post('purchasing/:companyId/issues')
@@ -3048,19 +2605,6 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.corpBoard(u));
   }
 
-  // P78: Corporate Admin or the owner adds a filing (annual return, financial statements, other SSM lodgement).
-  @Post('corporate/:companyId/filings')
-  addCorpFiling(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: Record<string, unknown>) {
-    return this.db.asUser(uid, (svc, u) =>
-      svc.addCorpFiling(u, companyId.slice(0, 40), {
-        kind: str(b.kind, 'kind', 30) as CorpFilingKind,
-        title: str(b.title ?? '', 'title', 160),
-        dueOn: date(b.dueOn, 'dueOn'),
-        basis: str(b.basis ?? '', 'basis', 200),
-      }),
-    );
-  }
-
   @Post('corporate/filings/:id/:action')
   corpFilingStep(
     @UserId() uid: string,
@@ -3129,29 +2673,6 @@ export class AppController {
     const input = Object.fromEntries(keys.filter((k) => b[k] !== undefined).map((k) => [k, b[k]]));
     return this.db.asUser(uid, (svc, u) =>
       svc.saveCompanyFile(u, companyId.slice(0, 40), input as Parameters<typeof svc.saveCompanyFile>[2]),
-    );
-  }
-
-  // P78: start the company file for a company with none yet; the service validates and checks who keeps the file.
-  @Post('corporate/:companyId/file/start')
-  startCompanyFile(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: Record<string, unknown>) {
-    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the company file fields.');
-    const directors = Array.isArray(b.directors)
-      ? b.directors.slice(0, 30).map((d: Record<string, unknown>) => ({
-          name: str(d?.name ?? '', 'name', 120),
-          appointedOn: str(d?.appointedOn ?? '', 'appointedOn', 10),
-        }))
-      : [];
-    return this.db.asUser(uid, (svc, u) =>
-      svc.startCompanyFile(u, companyId.slice(0, 40), {
-        regNo: b.regNo == null ? undefined : str(b.regNo, 'regNo', 40),
-        incorporatedOn: str(b.incorporatedOn ?? '', 'incorporatedOn', 10),
-        fyeMonth: Number(b.fyeMonth),
-        secretaryFirm: str(b.secretaryFirm ?? '', 'secretaryFirm', 120),
-        secretaryLicence: str(b.secretaryLicence ?? '', 'secretaryLicence', 40),
-        auditor: str(b.auditor ?? '', 'auditor', 120),
-        directors,
-      }),
     );
   }
 
@@ -4482,33 +4003,6 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.finance.closeStep(u, companyId.slice(0, 120), a, b ?? {}));
   }
 
-  // P78: a company bank account added to the books (team leader, FD or CEO), and books started for a new company (FD or CEO).
-  @Post('finance/:companyId/banks')
-  finAddBankAccount(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: Record<string, unknown>) {
-    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
-    return this.db.asUser(uid, (svc, u) => svc.finance.addBankAccount(u, companyId.slice(0, 120), b));
-  }
-
-  @Post('finance/:companyId/books')
-  finStartBooks(@UserId() uid: string, @Param('companyId') companyId: string, @Body() b: Record<string, unknown>) {
-    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
-    return this.db.asUser(uid, (svc, u) => svc.finance.startBooks(u, companyId.slice(0, 120), b));
-  }
-
-  // P78: a paper for the auditor or the tax agent added (declared before finance/:companyId/:pack/:itemId on purpose).
-  @Post('finance/:companyId/papers/:pack')
-  finAddPaper(
-    @UserId() uid: string,
-    @Param('companyId') companyId: string,
-    @Param('pack') pack: string,
-    @Body() b: { label?: unknown; dueOn?: unknown },
-  ) {
-    const p = (['audit', 'tax'] as const).find((x) => x === pack);
-    if (!p) throw new BadRequestException('pack must be audit or tax');
-    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send the details as an object');
-    return this.db.asUser(uid, (svc, u) => svc.addFinPaper(u, companyId.slice(0, 120), p, b));
-  }
-
   @Post('finance/:companyId/:pack/:itemId')
   setFinPack(
     @UserId() uid: string,
@@ -4762,21 +4256,6 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.setGuardPayLine(u, id.slice(0, 120), personId.slice(0, 120), { pcb, extra }));
   }
 
-  // Guard pay Add and Import (Fitri, 23 Nov 2026): many lines of a draft run, from a file read on the device or the Add
-  // form; a dry run first, then all or none with a reason. The preparer only, as for one line (checked in the service).
-  @Post('guard-pay/:id/import')
-  importGuardPayLines(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
-    const rows = Array.isArray(b.rows) ? b.rows.slice(0, 2001) : b.rows;
-    return this.db.asUser(uid, (svc, u) =>
-      svc.importGuardPayLines(u, id.slice(0, 120), {
-        rows,
-        note: b.note == null ? '' : str(b.note, 'note', 300),
-        dryRun: b.dryRun === true,
-        source: typeof b.source === 'string' ? b.source.slice(0, 120) : undefined,
-      }),
-    );
-  }
-
   @Post('guard-pay/:id/files/:kind')
   guardPayExport(@UserId() uid: string, @Param('id') id: string, @Param('kind') kind: string, @Body() b: Record<string, unknown> = {}) {
     const k = (['bank', 'ewallet', 'cash', 'sql', 'epf', 'socso', 'pcb'] as const).find((x) => x === kind);
@@ -4891,116 +4370,6 @@ export class AppController {
     );
   }
 
-  // P128: contribution files from an uploaded salary sheet (PERKESO text file and converter, EPF list). Before 'staff-pay/:id'.
-  @Get('staff-pay/contribution-files')
-  contributionFiles(@UserId() uid: string) {
-    return this.db.asUser(uid, (svc, u) => svc.contributionFiles(u));
-  }
-
-  @Post('staff-pay/contribution-files')
-  saveContributionFile(@UserId() uid: string, @Body() b: Record<string, unknown>) {
-    if (!b || typeof b !== 'object') throw new BadRequestException('Send the file as an object');
-    if (!Array.isArray(b.rows) || b.rows.length > 3000) throw new BadRequestException('Send the people as a list (at most 3,000)');
-    const opt = (x: unknown, k: string, n: number) => (x == null || x === '' ? '' : str(x, k, n));
-    return this.db.asUser(uid, (svc, u) =>
-      svc.saveContributionFile(u, {
-        companyId: str(b.companyId, 'companyId', 120),
-        period: str(b.period, 'period', 7),
-        fileName: opt(b.fileName, 'fileName', 160),
-        employerCode: opt(b.employerCode, 'employerCode', 20),
-        mycoid: opt(b.mycoid, 'mycoid', 20),
-        rows: b.rows,
-      }),
-    );
-  }
-
-  /**
-   * Office P150e: a salary sheet sent by the Agentic Office's AI for the person it works for (as them, signed), read here
-   * the way the screen reads it on the device: column meanings, wage month, employer, each share and the PCB estimate.
-   * Nothing is kept; the draft is kept with POST staff-pay/contribution-files, which counts every share again.
-   */
-  @Post('staff-pay/contribution-files/read')
-  async contributionFileRead(@UserId() uid: string, @Body() b: Record<string, unknown>) {
-    if (!b || typeof b !== 'object') throw new BadRequestException('Send the file as an object');
-    const fileName = str(b.fileName ?? 'salary.xlsx', 'fileName', 160);
-    const data = str(b.data ?? '', 'data', 3_000_000).replace(/^data:[^,]*,/, '');
-    if (!data || !/^[A-Za-z0-9+/=\s]*$/.test(data)) throw new BadRequestException('data must be the file in base64');
-    const opt = (x: unknown, k: string, n: number) => (x == null || x === '' ? null : str(x, k, n));
-    let overrides: Record<string, PayKey | null> | undefined;
-    if (b.columns != null) {
-      if (typeof b.columns !== 'object' || Array.isArray(b.columns) || Object.keys(b.columns).length > 60)
-        throw new BadRequestException('columns must be an object of heading to meaning');
-      overrides = Object.fromEntries(
-        Object.entries(b.columns as Record<string, unknown>).map(([h, k]) => [
-          h.slice(0, 120),
-          k == null || k === '' ? null : (str(k, 'columns', 30) as PayKey),
-        ]),
-      );
-    }
-    // The person's rights first: nothing of the file is read for someone who may not make contribution files.
-    await this.db.asUser(uid, (svc, u) => svc.contributionFiles(u));
-    let grids: string[][][];
-    try {
-      grids = await contribFileGrids(new Uint8Array(Buffer.from(data, 'base64')), fileName);
-    } catch (e) {
-      if (e instanceof ContribFileError) throw new BadRequestException(e.message);
-      throw e;
-    }
-    return this.db.asUser(uid, (svc, u) =>
-      svc.contributionFileRead(u, {
-        grids,
-        fileName,
-        period: opt(b.period, 'period', 7),
-        companyId: opt(b.companyId, 'companyId', 120),
-        overrides,
-      }),
-    );
-  }
-
-  @Get('staff-pay/contribution-files/:companyId/:id')
-  contributionFile(@UserId() uid: string, @Param('companyId') companyId: string, @Param('id') id: string) {
-    return this.db.asUser(uid, (svc, u) => svc.contributionFile(u, companyId.slice(0, 120), id.slice(0, 160)));
-  }
-
-  @Post('staff-pay/contribution-files/:companyId/:id/downloaded')
-  contributionFileDownloaded(
-    @UserId() uid: string,
-    @Param('companyId') companyId: string,
-    @Param('id') id: string,
-    @Body() b: Record<string, unknown>,
-  ) {
-    return this.db.asUser(uid, (svc, u) =>
-      svc.contributionFileDownloaded(u, companyId.slice(0, 120), id.slice(0, 160), str(b?.kind, 'kind', 20)),
-    );
-  }
-
-  // P170: a processed contribution file is locked: besides viewing and downloading, it is only marked submitted, or
-  // withdrawn with a reason (Finance Director, Chief of Staff or CEO) so the salary sheet can be uploaded again.
-  @Post('staff-pay/contribution-files/:companyId/:id/submitted')
-  contributionFileSubmitted(
-    @UserId() uid: string,
-    @Param('companyId') companyId: string,
-    @Param('id') id: string,
-    @Body() b: Record<string, unknown>,
-  ) {
-    const ref = b?.ref == null || b.ref === '' ? '' : str(b.ref, 'ref', 60);
-    return this.db.asUser(uid, (svc, u) =>
-      svc.contributionFileSubmitted(u, companyId.slice(0, 120), id.slice(0, 160), { to: str(b?.to, 'to', 10), ref }),
-    );
-  }
-
-  @Post('staff-pay/contribution-files/:companyId/:id/withdraw')
-  withdrawContributionFile(
-    @UserId() uid: string,
-    @Param('companyId') companyId: string,
-    @Param('id') id: string,
-    @Body() b: Record<string, unknown>,
-  ) {
-    return this.db.asUser(uid, (svc, u) =>
-      svc.withdrawContributionFile(u, companyId.slice(0, 120), id.slice(0, 160), str(b?.reason, 'reason', 500)),
-    );
-  }
-
   @Get('staff-pay/:id')
   staffPayRun(@UserId() uid: string, @Param('id') id: string) {
     return this.db.asUser(uid, (svc, u) => svc.staffPayRun(u, id.slice(0, 120)));
@@ -5033,9 +4402,7 @@ export class AppController {
 
   @Post('staff-pay/:id/files/:kind')
   staffPayExport(@UserId() uid: string, @Param('id') id: string, @Param('kind') kind: string) {
-    const k = (['bank', 'hlb', 'maybank', 'sql', 'epf', 'iakaun', 'socso', 'assist', 'pcb', 'cp39', 'zakat'] as const).find(
-      (x) => x === kind,
-    );
+    const k = (['bank', 'hlb', 'maybank', 'sql', 'epf', 'iakaun', 'socso', 'assist', 'pcb', 'zakat'] as const).find((x) => x === kind);
     if (!k) throw new BadRequestException('unknown file');
     return this.db.asUser(uid, (svc, u) => svc.staffPayExport(u, id.slice(0, 120), k));
   }
@@ -5056,23 +4423,6 @@ export class AppController {
         note: b.note == null ? undefined : str(b.note, 'note', 500),
         bankRef: b.bankRef == null ? undefined : str(b.bankRef, 'bankRef', 60),
         paidOn: b.paidOn == null ? undefined : date(b.paidOn, 'paidOn'),
-      }),
-    );
-  }
-
-  /** My HR (1 Dec 2026): HR records a submission to KWSP, PERKESO, LHDN or the zakat body. Before 'staff-pay/:id/:action'. */
-  @Post('staff-pay/:id/filed')
-  staffPayFiled(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
-    if (!b || typeof b !== 'object') throw new BadRequestException('Send the submission as an object');
-    const body = (['epf', 'socso', 'eis', 'pcb', 'zakat'] as const).find((x) => x === b.body);
-    if (!body) throw new BadRequestException('body must be epf, socso, eis, pcb or zakat');
-    return this.db.asUser(uid, (svc, u) =>
-      svc.staffPayFiled(u, id.slice(0, 120), {
-        body,
-        reference: str(b.reference, 'reference', 80),
-        date: date(b.date, 'date'),
-        note: b.note == null ? '' : str(b.note, 'note', 300),
-        reason: b.reason == null ? '' : str(b.reason, 'reason', 300),
       }),
     );
   }
@@ -5874,15 +5224,6 @@ export class AppController {
     );
   }
 
-  // P141 (office): add, rename or take away a department, or change who is in an added one. Module org-units-v1.
-  @Post('org/unit')
-  orgSetUnit(@UserId() uid: string, @Body() b: Record<string, unknown>) {
-    if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send an object');
-    return this.db.asUser(uid, (svc, u) =>
-      svc.org.setUnit(u, { action: b.action, unit: b.unit, label: b.label, reason: b.reason, add: b.add, remove: b.remove }),
-    );
-  }
-
   // A head asked by the HR Administrator (Fauzan, 9 Dec 2026): the CoS, DCoS or CEO approves or refuses; the asker may withdraw.
   @Post('org/head-ask')
   orgHeadAsk(@UserId() uid: string, @Body() b: Record<string, unknown>) {
@@ -5900,11 +5241,8 @@ export class AppController {
   orgPostsAct(@UserId() uid: string, @Param('action') action: string, @Body() b: Record<string, unknown>) {
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send an object');
     if (action === 'set') return this.db.asUser(uid, (svc, u) => svc.posts.setPost(u, b));
-    if (action === 'clear') return this.db.asUser(uid, (svc, u) => svc.posts.clearPost(u, b));
     if (action === 'note') return this.db.asUser(uid, (svc, u) => svc.posts.setNote(u, b));
     if (action === 'sector') return this.db.asUser(uid, (svc, u) => svc.posts.setSector(u, b));
-    // P192: the credit officer and Branch Managers on Staff posts. Module office-addon-posts-v1.
-    if (action === 'addon') return this.db.asUser(uid, (svc, u) => svc.posts.setAddOn(u, b));
     if (action === 'plan') return this.db.asUser(uid, (svc, u) => svc.posts.setPlan(u, b));
     // Added posts on an existing post's access (Fauzan, 7 Dec 2026). Module custom-posts-v1.
     if (action === 'custom') return this.db.asUser(uid, (svc, u) => svc.posts.setCustom(u, b));
@@ -5951,7 +5289,7 @@ export class AppController {
   @Post('accounts/extra-posts/:action')
   extraPostsAct(@UserId() uid: string, @Param('action') action: string, @Body() b: Record<string, unknown>) {
     if (!b || typeof b !== 'object' || Array.isArray(b)) throw new BadRequestException('Send an object');
-    if (!['ask', 'decide', 'rule'].includes(action)) throw new BadRequestException('Unknown action');
+    if (!['ask', 'decide', 'rule', 'unlink'].includes(action)) throw new BadRequestException('Unknown action');
     return this.db.asUser(uid, (svc, u) => svc.extraPosts.act(u, action, b));
   }
 
@@ -8040,17 +7378,6 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.cancelStaffMovement(u, id.slice(0, 120), str(b.note ?? '', 'note', 500)));
   }
 
-  /** P111: HR changes one office staff member's job title (designation) with a reason; the staff list's bulk action calls it once per person. */
-  @Post('hr/people/:personId/job-title')
-  changeStaffJobTitle(@UserId() uid: string, @Param('personId') personId: string, @Body() b: Record<string, unknown>) {
-    return this.db.asUser(uid, (svc, u) =>
-      svc.changeStaffJobTitle(u, personId.slice(0, 80), {
-        jobTitle: str(b.jobTitle, 'jobTitle', 80),
-        reason: str(b.reason, 'reason', 500),
-      }),
-    );
-  }
-
   @Get('vacancies')
   vacancies(@UserId() uid: string) {
     return this.db.asUser(uid, (svc, u) => svc.vacancies(u));
@@ -8605,28 +7932,6 @@ export class AppController {
     );
   }
 
-  // P93: readings the phone kept while it had no signal, sent together (each placed inside the person's own clock session).
-  // P97: with the phone's notes about its following (background, permission off, no signal), which explain gaps.
-  @Post('me/clock/pings')
-  staffPings(@UserId() uid: string, @Body() b: { readings?: unknown; notes?: unknown }) {
-    const readings = b.readings == null && Array.isArray(b.notes) ? [] : b.readings;
-    if (!Array.isArray(readings) || readings.length > 200) throw new BadRequestException('readings must be a list of up to 200');
-    if (b.notes != null && (!Array.isArray(b.notes) || b.notes.length > 50))
-      throw new BadRequestException('notes must be a list of up to 50');
-    const notes = ((b.notes as unknown[] | undefined) ?? []).map((x, i) => {
-      const n = (x ?? {}) as Record<string, unknown>;
-      return { at: str(n.at, `notes[${i}].at`, 40), kind: str(n.kind, `notes[${i}].kind`, 20) as never };
-    });
-    const list = readings.map((x, i) => {
-      const r = (x ?? {}) as Record<string, unknown>;
-      const lat = coord(r.lat);
-      const lng = coord(r.lng);
-      if (lat === null || lng === null) throw new BadRequestException(`readings[${i}]: lat and lng are required`);
-      return { lat, lng, accuracyM: coord(r.accuracyM), capturedAt: str(r.capturedAt, `readings[${i}].capturedAt`, 40) };
-    });
-    return this.db.asUser(uid, (svc, u) => svc.staffPings(u, list, notes));
-  }
-
   @Get('staff-clock')
   staffClockBoard(@UserId() uid: string, @Query('date') d?: string) {
     return this.db.asUser(uid, (svc, u) => svc.staffClockBoard(u, d ? date(d, 'date') : undefined));
@@ -8983,18 +8288,16 @@ export class AppController {
    * answer in words. Names are put back only in the answer returned to the manager.
    */
   @Post('work/rebalance/ask-ai')
-  async workRebalanceAskAi(@UserId() uid: string, @Body() b: { adviceId?: unknown }, @Req() req: AuthedRequest) {
-    const provider = arishaProvider();
-    if (!provider || !rebalanceAiOn()) throw new ServiceUnavailableException('Arisha AI is not switched on for rebalancing.');
+  async workRebalanceAskAi(@UserId() uid: string, @Body() b: { adviceId?: unknown }) {
+    const cfg = arishaConfig();
+    if (!cfg || !rebalanceAiOn()) throw new ServiceUnavailableException('Arisha AI is not switched on for rebalancing.');
     const adviceId = str(b?.adviceId, 'adviceId', 200);
     const { brief, labels } = await this.db.asUser(uid, (svc, u) => svc.workRebalanceAiCase(u, adviceId));
     try {
-      const answer = await askArishaFor(provider, uid, req, { history: [], brief, tools: null });
+      const answer = await askArisha(cfg, () => arishaToken.get(), { history: [], brief, tools: null });
       return { text: rebalanceAiNames(answer.text, labels).slice(0, 4000), source: 'Arisha AI (advice only; names were not sent)' };
     } catch (e) {
-      if (e instanceof ForbiddenException) throw e;
       if (e instanceof ArishaBusy) throw new HttpException(e.message, 429);
-      if (e instanceof ArishaUnavailable) throw new ServiceUnavailableException(e.message);
       console.error('Rebalance AI request failed'); // Never log the brief or the answer.
       throw new ServiceUnavailableException('Arisha AI could not answer. The rule-based advice is still on the screen.');
     }
@@ -9265,21 +8568,6 @@ export class AppController {
   @Post('sites/:id/roster/publish')
   publish(@UserId() uid: string, @Param('id') id: string, @Body() b: { from?: unknown; to?: unknown }) {
     return this.db.asUser(uid, (svc, u) => svc.publishRoster(u, id, date(b.from, 'from'), date(b.to, 'to')));
-  }
-
-  @Post('sites/:id/roster/shifts')
-  addShifts(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
-    const input = {
-      postId: str(b.postId, 'postId', 100),
-      from: date(b.from, 'from'),
-      days: Number(b.days),
-      // No times: the post's own shift pattern.
-      start: b.start == null || b.start === '' ? null : str(b.start, 'start', 5),
-      end: b.end == null || b.end === '' ? null : str(b.end, 'end', 5),
-      guards: b.guards == null || b.guards === '' ? null : Number(b.guards),
-      skipSundays: typeof b.skipSundays === 'boolean' ? b.skipSundays : undefined,
-    };
-    return this.db.asUser(uid, (svc, u) => svc.addShifts(u, id, input));
   }
 
   @Get('shifts/:id/candidates')
@@ -11058,30 +10346,6 @@ export class AppController {
     return this.db.asUser(uid, (svc, u) => svc.createQuotation(u, id, input));
   }
 
-  // P78: enter a new tender on the company's own screen (admin team, the owner, or the Director Office Administrator).
-  @Post('companies/:id/tenders')
-  addTender(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
-    const num = (v: unknown, name: string) => {
-      if (typeof v !== 'number' || !Number.isFinite(v)) throw new BadRequestException(`${name} must be a number`);
-      return v;
-    };
-    if (b.channel !== 'GOVERNMENT' && b.channel !== 'PRIVATE') throw new BadRequestException('channel must be GOVERNMENT or PRIVATE');
-    const input = {
-      ref: str(b.ref, 'ref', 60),
-      title: str(b.title, 'title', 160),
-      buyer: str(b.buyer, 'buyer', 120),
-      channel: b.channel as 'GOVERNMENT' | 'PRIVATE',
-      source: b.source == null ? '' : str(b.source, 'source', 80),
-      owner: b.owner == null ? '' : str(b.owner, 'owner', 80),
-      closesOn: str(b.closesOn, 'closesOn', 10),
-      guards: num(b.guards, 'guards'),
-      sites: b.sites == null ? 1 : num(b.sites, 'sites'),
-      estMonthly: b.estMonthly == null ? null : num(b.estMonthly, 'estMonthly'),
-      armed: b.armed === true,
-    };
-    return this.db.asUser(uid, (svc, u) => svc.addTender(u, id, input));
-  }
-
   // Correct a draft or returned quotation's numbers, with a reason (review finding, 2 Nov 2026). Before :action so it matches first.
   @Post('quotations/:id/correct')
   correctQuotation(@UserId() uid: string, @Param('id') id: string, @Body() b: Record<string, unknown>) {
@@ -11491,18 +10755,6 @@ export class AppController {
       : undefined;
     return this.db.asUser(uid, (svc, u) =>
       svc.checkMeetingSummary(u, id, { text: b.text == null ? undefined : str(b.text, 'text', 2000), actions }),
-    );
-  }
-
-  // P78: add an action item the minutes reader missed; the service checks who runs the meeting.
-  @Post('meetings/:id/actions')
-  addMeetingAction(@UserId() uid: string, @Param('id') id: string, @Body() b: { text?: unknown; owner?: unknown; due?: unknown }) {
-    return this.db.asUser(uid, (svc, u) =>
-      svc.addMeetingAction(u, id.slice(0, 120), {
-        text: str(b?.text ?? '', 'text', 300),
-        owner: str(b?.owner ?? '', 'owner', 80),
-        due: b?.due == null || b.due === '' ? null : date(b.due, 'due'),
-      }),
     );
   }
 

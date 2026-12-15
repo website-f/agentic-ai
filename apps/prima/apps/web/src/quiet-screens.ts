@@ -5,8 +5,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api';
 import { ApiError } from './api/types';
-import { OfficeError } from './api/office';
-import { libraryTopics } from './api/office-library-topics';
 
 export type QuietView =
   | 'act'
@@ -14,7 +12,6 @@ export type QuietView =
   | 'it-procurement'
   | 'requests'
   | 'websites'
-  | 'fromlibrary'
   | 'marketing'
   | 'commercial'
   | 'people'
@@ -71,12 +68,6 @@ export const QUIET_PROBES: Record<QuietView, (userId: string, companyId: string)
       (b) => (b as { allowed?: boolean }).allowed === false,
       (e) => refused(e),
     ),
-  // P170: no Library file the person sees looks like a record still to handle (the office refuses: no Library).
-  fromlibrary: () =>
-    libraryTopics.candidates({ limit: 1 }).then(
-      (r) => r.total === 0,
-      (e) => e instanceof OfficeError && (e.status === 403 || e.status === 401),
-    ),
   // Retest of 6 Dec 2026 (step 2): menu screens that only ever opened to a refusal.
   // The Marketing desk is paused (rule TENDER-COMPANY-ONLY): Marketing staff kept both screens and saw only a refusal.
   marketing: () =>
@@ -122,23 +113,17 @@ export function useQuietScreens(userId: string, inMenu: readonly string[], compa
     let live = true;
     setQuiet(new Set());
     const views = key ? (key.split(',') as QuietView[]) : [];
-    // Agentic Office (P151): asked a moment after the first screen is up, so the probes never hold up what the person opened.
-    const t = views.length
-      ? window.setTimeout(() => {
-          void Promise.all(
-            views.map((v) =>
-              QUIET_PROBES[v](userId, companyId)
-                .catch(() => false)
-                .then((q) => (q ? v : null)),
-            ),
-          ).then((r) => {
-            if (live) setQuiet(new Set(r.filter((x): x is QuietView => !!x)));
-          });
-        }, 1500)
-      : 0;
+    void Promise.all(
+      views.map((v) =>
+        QUIET_PROBES[v](userId, companyId)
+          .catch(() => false)
+          .then((q) => (q ? v : null)),
+      ),
+    ).then((r) => {
+      if (live) setQuiet(new Set(r.filter((x): x is QuietView => !!x)));
+    });
     return () => {
       live = false;
-      window.clearTimeout(t);
     };
   }, [userId, key, companyId]);
   return quiet;

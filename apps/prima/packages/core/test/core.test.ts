@@ -930,8 +930,7 @@ describe('tenders and quotations', () => {
     const ae = await svc.user('u-ae-arsh');
     const cm = await svc.user('u-cm-arsh');
     const view = await svc.commercial(ae, 'co-arsh');
-    // P78: whoever prepares also enters new tenders.
-    expect(view.can).toEqual({ prepare: true, approve: false, addTender: true });
+    expect(view.can).toEqual({ prepare: true, approve: false });
     expect(view.tenders.every((t) => t.tender.companyId === 'co-arsh')).toBe(true);
     await expect(svc.commercial(ae, 'co-sasa')).rejects.toBeInstanceOf(AccessDenied);
 
@@ -2260,9 +2259,8 @@ describe('Staff clock (Fauzan, 26 Oct 2026)', () => {
     const rec = await svc.staffClockIn(ae, { image: img, capturedAt: NOW, lat: 3.0568, lng: 101.5851, accuracyM: 8, face: null });
     expect(rec.flags).toEqual(['PHOTO_ONLY']);
     expect(rec.in.distanceM).toBeLessThan(200);
-    // P93: clocking in again returns the open clock instead of an error.
-    expect((await svc.staffClockIn(ae, { image: img, capturedAt: NOW, lat: null, lng: null, accuracyM: null, face: null })).id).toBe(
-      rec.id,
+    await expect(svc.staffClockIn(ae, { image: img, capturedAt: NOW, lat: null, lng: null, accuracyM: null, face: null })).rejects.toThrow(
+      /already/,
     );
     const mine = await svc.myStaffClock(ae);
     expect(mine.open!.id).toBe(rec.id);
@@ -2727,9 +2725,7 @@ describe('Chief of Staff reminders (Fauzan, 26 Oct 2026)', () => {
     const guard = await svc.user('u-guard-sasa-1');
     await expect(svc.publishMemo(dcos, 'STAFF', 'Test memo', 'Body text')).rejects.toThrow(/Only the Chief of Staff/);
     await expect(svc.publishMemo(cos, 'FIELD', 'Test memo', 'Body text')).rejects.toThrow(/Only the COO/);
-    // P78: the owner (the CEO record) is master administrator and may publish to either audience.
-    expect((await svc.memos(ceo)).canPublish).toEqual(expect.arrayContaining(['STAFF', 'FIELD']));
-    await expect(svc.publishMemo(hr, 'FIELD', 'Test memo', 'Body text')).rejects.toThrow(/Only the COO/);
+    await expect(svc.publishMemo(ceo, 'FIELD', 'Test memo', 'Body text')).rejects.toThrow(/Only the COO/);
     const staffMemo = await svc.publishMemo(cos, 'STAFF', 'Claims cut-off', 'Submit by the 25th.');
     const fieldMemo = await svc.publishMemo(coo, 'FIELD', 'Inspection', 'Uniform check this week.');
     // Staff see staff memos only; guards see field memos only.
@@ -3247,11 +3243,9 @@ describe('Staff payroll (Fauzan, 27 Oct 2026)', () => {
     expect(epfShare(3000, 61, 'MY')).toMatchObject({ ee: 0, er: 120 });
     expect(epfShare(3000, 35, 'NP')).toMatchObject({ ee: 60, er: 60 });
     // Month-effective CEO settings remain authoritative. This tests configured preview behavior, not statutory-table certification.
-    // P128 (24 Nov 2026): SOCSO and EIS by PERKESO's wage bands, as its published schedule (RM2,900.01-3,000: 51.65 /
-    // 14.75; above RM6,000: 104.15 / 29.75; EIS 5.90 each), no longer a straight percentage (52.50 / 15.00, 105 / 30, 6).
-    expect(socsoShare(3000, 35)).toMatchObject({ ee: 14.75, er: 51.65 });
-    expect(socsoShare(8000, 35)).toMatchObject({ ee: 29.75, er: 104.15 });
-    expect(eisShare(3000, 35, 'MY')).toEqual({ ee: 5.9, er: 5.9 });
+    expect(socsoShare(3000, 35)).toMatchObject({ ee: 15, er: 52.5 });
+    expect(socsoShare(8000, 35)).toMatchObject({ ee: 30, er: 105 });
+    expect(eisShare(3000, 35, 'MY')).toEqual({ ee: 6, er: 6 });
     expect(eisShare(3000, 60, 'MY')).toEqual({ ee: 0, er: 0 });
     // Low pay: the RM400 rebate wipes the tax out, and PCB under RM10 is not deducted.
     expect(pcbEstimate(3000, 330, 21)).toBe(0);
@@ -3501,8 +3495,7 @@ describe('Contracts and site mobilisation (V6 amendment)', () => {
     // Group leadership watches; another company's manager sees nothing.
     expect((await svc.contracts(await svc.user('u-fauzan'))).rows.length).toBeGreaterThan(100);
     expect((await svc.contracts(await svc.user('u-cm-sasa'))).rows.every((r) => r.contract.companyId === 'co-sasa')).toBe(true);
-    // Group leadership other than the owner only watches (P78: the owner works contracts as the company manager does).
-    await expect(svc.contractStep(await svc.user('u-coo'), c.id, 'suspend', 'x')).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.contractStep(await svc.user('u-fauzan'), c.id, 'suspend', 'x')).rejects.toBeInstanceOf(AccessDenied);
   });
 });
 
@@ -3964,8 +3957,7 @@ describe('LINDUNG 24 Jam kept apart from SOCSO (Fauzan, 27 Oct 2026)', () => {
     expect(lindungShare(2550, '2026-10', 'NP', true)).toEqual({ ee: 19.15, rate: 0.0075, status: 'deducted' });
     expect(lindungShare(2550, '2026-10', 'MY', true)).toMatchObject({ ee: 0, status: 'opted_out' });
     expect(lindungShare(2550, '2026-05', 'MY', false)).toMatchObject({ ee: 0, status: 'not_started' });
-    // P128: by the wage bands like SOCSO (the RM5,900.01-6,000 band's middle wage): RM59.50 at 1%, until PERKESO publishes its 1% table.
-    expect(lindungShare(9000, '2028-06', 'MY', false)).toMatchObject({ ee: 59.5, rate: 0.01 });
+    expect(lindungShare(9000, '2028-06', 'MY', false)).toMatchObject({ ee: 60, rate: 0.01 });
   });
 
   it('shows LINDUNG in its own payroll column and total, outside normal SOCSO', async () => {
