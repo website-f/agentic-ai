@@ -759,11 +759,11 @@ services:
       # own workflow rules are unchanged. false = only the pilot group signs in again.
       PRIMA_SIGNIN_EVERYONE: ${PRIMA_SIGNIN_EVERYONE:-true}
       # P81: hand-overs between departments and the real-data import ("Import" on each page) run on
-      # Prima's org_links module, which prima-setup installs with every release. false = both off.
-      PRIMA_ORG_LINKS: ${PRIMA_ORG_LINKS:-true}
-      # P88: the staff directory (office staff and their Microsoft 365 mailboxes; gives nobody a sign-in). Its module
-      # (staff-directory-v1) is installed on the office database with the owner's approval of 8 Nov 2026. false = off.
-      STAFF_DIRECTORY_ENABLED: ${PRIMA_STAFF_DIRECTORY_ENABLED:-true}
+      # Prima's org_links module. P202 (Fitri, 16 Dec 2026: "follow exactly" staging): off, as on staging.
+      PRIMA_ORG_LINKS: ${PRIMA_ORG_LINKS:-false}
+      # P88: the staff directory (office staff and their Microsoft 365 mailboxes; gives nobody a sign-in).
+      # P202: off, as on staging (staging does not set STAFF_DIRECTORY_ENABLED).
+      STAFF_DIRECTORY_ENABLED: ${PRIMA_STAFF_DIRECTORY_ENABLED:-false}
       # P129: "Old files and data" keeps its files on this server's disk (no Azure storage here): only the
       # prima-archive folder of the office's files volume, so the nightly backup takes them with the office files.
       # The folder must exist and belong to uid 1000 first (deploy: mkdir + chown, see docs/RUNBOOK.md P129).

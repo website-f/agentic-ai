@@ -101,6 +101,43 @@ async function offListRun(c) {
     console.log(`prima-setup: off-list module ${name} installed`);
   }
   console.log(`prima-setup: off-list ${modules.length} modules (${installed} installed now, ${adopted} adopted into the ledger)`);
+  await baseReplacedAgain(c, modules);
+}
+
+/**
+ * P202 (Fitri, 16 Dec 2026: "follow what in staging ... functions, workflow and all algorithm"): db-setup restates the base
+ * schema (db/migrations/001_init.sql) on every start, and with it the base body of a function that an off-list module
+ * replaced later (it-rent-price-v1: prima.it_operations_guard, rent from the buying price). Staging runs the base only
+ * once, so there the module's body stays. Here every ledgered off-list module that replaces a base function is run
+ * again after db-setup, in off-list order (the last one wins, as on staging). Only modules made of nothing but CREATE OR
+ * REPLACE FUNCTION, GRANT and REVOKE are re-run (repeat-safe by construction); any other one stops this start.
+ */
+async function baseReplacedAgain(c, modules) {
+  const fnNames = (sql) =>
+    new Set([...sql.matchAll(/CREATE\s+OR\s+REPLACE\s+FUNCTION\s+(prima\.[a-z0-9_]+)\s*\(/gi)].map((x) => x[1].toLowerCase()));
+  const base = fnNames(fs.readFileSync(path.join(ROOT, 'db/migrations/001_init.sql'), 'utf8'));
+  let again = 0;
+  for (const m of modules) {
+    const replaced = [...fnNames(m.sql)].filter((f) => base.has(f));
+    if (!replaced.length) continue;
+    const outside = m.sql.replace(/\$([a-z_]*)\$[\s\S]*?\$\1\$/gi, () => "''").replace(/--[^\n]*/g, '');
+    const statements = outside.split(';').map((s) => s.trim()).filter(Boolean);
+    if (!statements.every((s) => /^(BEGIN|COMMIT|CREATE\s+OR\s+REPLACE\s+FUNCTION|GRANT|REVOKE)\b/i.test(s)))
+      throw new Error(`${path.basename(m.file)} replaces base ${replaced.join(', ')} but is not functions only; a person must look at it`);
+    await c.query('BEGIN');
+    try {
+      await c.query("SET LOCAL lock_timeout = '10s'");
+      await c.query('SELECT pg_advisory_xact_lock(4177001)');
+      await c.query(body(m.sql));
+      await c.query('COMMIT');
+    } catch (e) {
+      await c.query('ROLLBACK').catch(() => undefined);
+      throw new Error(`off-list module ${path.basename(m.file)} could not restate ${replaced.join(', ')}: ${e.message}`);
+    }
+    again += 1;
+    console.log(`prima-setup: ${path.basename(m.file)} restated after the base (${replaced.join(', ')})`);
+  }
+  console.log(`prima-setup: ${again} off-list module(s) restated over the base`);
 }
 
 (async () => {

@@ -271,6 +271,13 @@ services:
       DRAFT_HELP_DEPLOYMENT: ${PRIMA_AZURE_OPENAI_DEPLOYMENT:-arisha-gpt41-mini}
       TENDER_AI_CHECK_ENABLED: ${PRIMA_TENDER_AI_CHECK_ENABLED:-true}
       WORK_REBALANCE_AI_ENABLED: ${PRIMA_WORK_REBALANCE_AI_ENABLED:-true}
+      # P202 (Fitri, 16 Dec 2026: "follow exactly" staging): the rest of staging's switches that need no secret: the AI
+      # helpers (key-in, clock files, the Prima helper), the contract paper reader, and the tender watcher (reads only
+      # the public tender sites the Director Office allowed, as u-tender-watcher). Same deployment as above.
+      AI_AGENT_KINDS: ${PRIMA_AI_AGENT_KINDS:-key-in,clock-files,assistant}
+      KEY_IN_DEPLOYMENT: ${PRIMA_AZURE_OPENAI_DEPLOYMENT:-arisha-gpt41-mini}
+      CONTRACT_READER_ONLINE_ENABLED: ${PRIMA_CONTRACT_READER_ONLINE_ENABLED:-true}
+      TENDER_WATCHER_ENABLED: ${PRIMA_TENDER_WATCHER_ENABLED:-true}
       AI_PRICE_USD_PER_MTOK_IN: "0.40"
       AI_PRICE_USD_PER_MTOK_OUT: "1.60"
       AI_PRICE_USD_PER_MTOK_CACHED: "0.10"
