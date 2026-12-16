@@ -43,6 +43,22 @@ export function viewAsConfig(env: NodeJS.ProcessEnv = process.env): ViewAsConfig
   return { on: asked && viewers.size > 0, viewers };
 }
 
+/**
+ * Agentic Office (P203, Fitri 16 Dec 2026: "make it on"; earlier "except for system developer who can access all"): on the
+ * office server people reach Prima through the office's signed calls, not a Microsoft token, so staging's viewer list (by
+ * Microsoft object ID) cannot name them. OFFICE_VIEW_AS_USERS lists the Prima accounts that may use View as when the office
+ * signs the call for them. Everything else is staging's View as unchanged: read only, audited, never a feed or closed account.
+ */
+export const OFFICE_VIEWER = 'office-signed-call';
+export function officeViewAsUsers(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {
+  return new Set(
+    (env.OFFICE_VIEW_AS_USERS ?? '')
+      .split(',')
+      .map((v) => v.trim())
+      .filter((v) => USER_ID.test(v)),
+  );
+}
+
 /** Request-local scope, so the database layer can open this request's transactions READ ONLY. */
 interface Scope {
   readOnly: boolean;
@@ -108,7 +124,9 @@ export async function applyViewAs(db: Db, req: AuthedRequest, viewer: User, oid:
   const targetId = viewAsAsked(req);
   if (!targetId) return viewer.id;
   const cfg = viewAsConfig();
-  if (!cfg.on || !cfg.viewers.has(oid.toLowerCase())) throw new ForbiddenException('View as is not allowed for this account.');
+  // Agentic Office (P203): an office-signed call is allowed by its Prima account id (OFFICE_VIEW_AS_USERS), not an object ID.
+  const allowed = oid === OFFICE_VIEWER ? officeViewAsUsers().has(viewer.id) : cfg.on && cfg.viewers.has(oid.toLowerCase());
+  if (!allowed) throw new ForbiddenException('View as is not allowed for this account.');
   const method = (req.method ?? 'GET').toUpperCase();
   if (method !== 'GET' && method !== 'HEAD')
     throw new ForbiddenException('View as is read only. Choose yourself in the View as bar to make changes.');

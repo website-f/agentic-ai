@@ -2,7 +2,7 @@ import { Controller, ForbiddenException, Get, Header, Req, UseGuards } from '@ne
 import { accessClosed, dateOf, fromMs, type User } from '@prima/core';
 import { AuthGuard, verifiedEntraAssertion, type AuthedRequest } from './auth';
 import { Db } from './db';
-import { viewAsConfig, viewAsOf } from './view-as';
+import { officeViewAsUsers, viewAsConfig, viewAsOf } from './view-as';
 import { postsOf } from './posts';
 
 export interface ViewAsPerson {
@@ -25,6 +25,8 @@ export class ViewAsController {
   private viewer(req: AuthedRequest): string | null {
     const mark = viewAsOf(req);
     if (mark) return mark.viewerId;
+    // Agentic Office (P203): an office-signed call by an account listed in OFFICE_VIEW_AS_USERS (view-as.ts).
+    if (req.office && req.userId && officeViewAsUsers().has(req.userId)) return req.userId;
     const a = verifiedEntraAssertion(req);
     const cfg = viewAsConfig();
     return a && cfg.on && cfg.viewers.has(a.oid.toLowerCase()) ? a.userId : null;

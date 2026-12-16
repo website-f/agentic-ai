@@ -42,7 +42,7 @@ import { leadershipOnboardingPermits } from './arisha-pilot';
 import { isOfficeCall, verifyOffice, type OfficeCall } from './office';
 import { GUARD_TOKEN_PREFIX, guardPhoneConfig, verifyGuardToken } from './guard-phone';
 import { SITE_DEVICE_TOKEN_PREFIX, siteDeviceConfig, verifySiteDeviceToken } from './site-device';
-import { applyViewAs, viewAsAsked } from './view-as';
+import { applyViewAs, OFFICE_VIEWER, viewAsAsked } from './view-as';
 import { choosePost, manyPostsAllowed } from './posts';
 
 // Office staff sign in with Microsoft Entra ID (entra.ts). The HMAC tokens below are for development and the test
@@ -426,9 +426,10 @@ export class AuthGuard implements CanActivate {
       const raw = (req as AuthedRequest & { rawBody?: Buffer }).rawBody;
       const call = verifyOffice(req.headers as Record<string, unknown>, req.method, req.originalUrl, raw);
       if (!call || call.via === 'system') throw new UnauthorizedException('Open Prima from the office again.');
-      if (viewAsAsked(req)) throw new ForbiddenException('View as needs a Microsoft sign-in.');
-      req.userId = (await userForOffice(this.db, call.user)).id;
+      const officeUser = await userForOffice(this.db, call.user);
       req.office = call;
+      // Agentic Office (P203): View as for the accounts in OFFICE_VIEW_AS_USERS, staging's checks otherwise (view-as.ts).
+      req.userId = viewAsAsked(req) ? await applyViewAs(this.db, req, officeUser, OFFICE_VIEWER) : officeUser.id;
       return true;
     }
     const header = req.headers.authorization ?? '';

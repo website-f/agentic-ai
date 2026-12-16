@@ -507,6 +507,8 @@ async def _forward(
             query=request.url.query,
             body=body,
             client_ip=client_ip(request),
+            # P203: Prima's View as choice (Prima decides who may; read only).
+            view_as=request.headers.get("x-prima-view-as", ""),
         )
     except PrimaError as e:
         return _refused(e)

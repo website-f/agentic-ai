@@ -16,7 +16,7 @@ import type {
 } from './types';
 import { isLocked, markLocked, resetUse, setSignInCheck, takeLockedFlag, webSessionHeaders } from './web-session';
 import { invalidateDutyContext } from '../duty/context';
-import { setPostChoice, setViewAsTarget } from './view-as';
+import { setPostChoice, setViewAsTarget, viewAsTarget } from './view-as';
 import { type ExtractionStatus, type ExtractionRequest, type ExtractionPreview } from './it-extraction';
 import { type SharePointStatus, type SharePointCheck, type SharePointLibraries, type SharePointItems } from './connections';
 import {
@@ -350,6 +350,8 @@ export class HttpApi implements Api {
         ...(token ? { authorization: `Bearer ${token}`, ...webSessionHeaders() } : {}),
         // Agentic Office: its session cookie goes with the call; the CSRF token must match (double submit).
         ...(this.office ? { 'x-csrf-token': officeCsrf() } : {}),
+        // Agentic Office (P203): View as rides through the office too (the server decides who may; read only).
+        ...(this.office && viewAsTarget() ? { 'x-prima-view-as': viewAsTarget()! } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });

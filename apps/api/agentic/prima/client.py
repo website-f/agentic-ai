@@ -1273,6 +1273,9 @@ def sign(ts: str, method: str, url: str, user: str, via: str, body: bytes) -> st
     return hmac.new(settings.prima_secret.encode(), head + body, hashlib.sha256).hexdigest()
 
 
+_VIEW_AS_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
+
+
 async def _send(
     method: str,
     url: str,
@@ -1281,6 +1284,7 @@ async def _send(
     body: bytes,
     client_ip: str,
     base: str = "",
+    view_as: str = "",
 ) -> Answer:
     ts = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     headers = {
@@ -1295,6 +1299,9 @@ async def _send(
     if client_ip:
         # Prima limits calls per address (behind one trusted proxy): the person's, not ours.
         headers["x-forwarded-for"] = client_ip
+    if view_as and _VIEW_AS_ID.match(view_as):
+        # P203: Prima's View as (read only; Prima itself decides who may, by the signed account).
+        headers["x-prima-view-as"] = view_as
     started = time.perf_counter()
     try:
         r = await _client().request(
@@ -1329,6 +1336,7 @@ async def call(
     body: bytes = b"",
     via: str = "person",
     client_ip: str = "",
+    view_as: str = "",
 ) -> Answer:
     """Ask Prima as this person. Prima's own answer (any status) comes back as it is."""
     if not enabled(workspace_id):
@@ -1349,7 +1357,8 @@ async def call(
         await _check_not_own_work(
             db, workspace_id, user_id, url, body, link.prima_user_id, client_ip
         )
-    ans = await _send(method, url, link.prima_user_id, via, body, client_ip)
+    # P203: View as goes with every call, so Prima refuses a save while someone is being viewed.
+    ans = await _send(method, url, link.prima_user_id, via, body, client_ip, view_as=view_as)
     if link.linked_by == TOP_LINK and method == "POST":
         # P82: several people share the top record, and Prima's office.ts takes only "person"
         # or "agent:<name>" as `via`, so Prima's own log names the record. The office's log

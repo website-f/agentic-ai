@@ -278,6 +278,22 @@ services:
       KEY_IN_DEPLOYMENT: ${PRIMA_AZURE_OPENAI_DEPLOYMENT:-arisha-gpt41-mini}
       CONTRACT_READER_ONLINE_ENABLED: ${PRIMA_CONTRACT_READER_ONLINE_ENABLED:-true}
       TENDER_WATCHER_ENABLED: ${PRIMA_TENDER_WATCHER_ENABLED:-true}
+      # P203 (Fitri, 16 Dec 2026: "what is still off, make it on"): the rest of staging's switches.
+      # Microsoft 365 connections + Outlook and job email: on as on staging. Reading a mailbox also needs the Prima API
+      # app's on-behalf-of secret (M365_OBO_CLIENT_SECRET / JOB_EMAIL_OBO_CLIENT_SECRET); staging has none either, so
+      # the screens say what is still to set up. The preview signing secret is this server's own (.env).
+      M365_CONNECTIONS_ENABLED: ${PRIMA_M365_CONNECTIONS_ENABLED:-true}
+      M365_OUTLOOK_ENABLED: ${PRIMA_M365_OUTLOOK_ENABLED:-true}
+      JOB_EMAIL_ENABLED: ${PRIMA_JOB_EMAIL_ENABLED:-true}
+      JOB_EMAIL_PREVIEW_SECRET: ${PRIMA_JOB_EMAIL_PREVIEW_SECRET:?set PRIMA_JOB_EMAIL_PREVIEW_SECRET in .env}
+      # SQL Account posting: on; the office PC's connector signs in with this server's own key and signing secret (.env)
+      # as u-sql-connector, and sees a company only through the lines the CEO gives it in the app.
+      SQL_POSTING_ENABLED: ${PRIMA_SQL_POSTING_ENABLED:-true}
+      SQL_CONNECTOR_API_KEY: ${PRIMA_SQL_CONNECTOR_API_KEY:?set PRIMA_SQL_CONNECTOR_API_KEY in .env}
+      SQL_CONNECTOR_SIGNING_SECRET: ${PRIMA_SQL_CONNECTOR_SIGNING_SECRET:?set PRIMA_SQL_CONNECTOR_SIGNING_SECRET in .env}
+      # View as (staging's read-only, audited "see Prima as this person") for the System Developer account, through the
+      # office's signed calls (view-as.ts OFFICE_VIEW_AS_USERS). Guard pay from Prima is already on by rule PAY-GUARD.
+      OFFICE_VIEW_AS_USERS: ${PRIMA_OFFICE_VIEW_AS_USERS:-u-off-us_01m74me2mp1keqw2xrjg493ee8}
       AI_PRICE_USD_PER_MTOK_IN: "0.40"
       AI_PRICE_USD_PER_MTOK_OUT: "1.60"
       AI_PRICE_USD_PER_MTOK_CACHED: "0.10"
