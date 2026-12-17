@@ -11,4 +11,3 @@ export const FormsHubPage = () => <HubFrame view="forms" title="Forms" />;
 export const ReportsHubPage = () => <HubFrame view="aireports" title="AI reports" />;
 export const LibraryAnalyticsHubPage = () => <HubFrame view="libanalytics" title="Library analytics" />;
 export const MembersHubPage = () => <HubFrame view="members" title="Members and organization" />;
-export const SigninsHubPage = () => <HubFrame view="signins" title="Sign-in and usage" />;

@@ -44,7 +44,7 @@ import {
 } from "@phosphor-icons/react";
 import { ClockUserIcon } from "@phosphor-icons/react"; // P92: the staff phone's Clock in tab
 import { BellRingingIcon } from "@phosphor-icons/react"; // P114: My notifications
-import { BooksIcon, ChartPieSliceIcon, ClipboardTextIcon, FileTextIcon, IdentificationBadgeIcon, SignInIcon } from "@phosphor-icons/react"; // P204: the Agentic hub
+import { BooksIcon, ChartPieSliceIcon, ClipboardTextIcon, FileTextIcon, IdentificationBadgeIcon } from "@phosphor-icons/react"; // P204: the Agentic hub
 
 import { msg } from "@/i18n";
 
@@ -87,7 +87,6 @@ export type AppPath =
   | "/library"
   | "/library-analytics"
   | "/members"
-  | "/sign-ins"
   | "/skills"
   | "/learning"
   | "/blueprints"
@@ -198,14 +197,13 @@ export const NAV: NavSection[] = [
     ],
   },
   // P204 (Fitri, 17 Dec 2026: "members and org just a display ... only Prima has power"): people as Prima keeps them,
-  // shown only, and who signs in and uses the system.
+  // shown only. P205: Sign-in and usage is the Members page's own tab (one place, not two).
   {
     title: msg("People"),
-    hint: msg("Everyone who signs in, as Prima keeps them, and who signs in and uses the system."),
+    hint: msg("Everyone who signs in, as Prima keeps them: posts, access, emails and who signs in."),
     open: "managers",
     items: [
       { to: "/members", label: msg("Members and organization"), icon: IdentificationBadgeIcon, perm: ["members.manage", "team.manage", "org.manage"], blurb: msg("Everyone who signs in: their post and company, their profile, what they may open, which emails they sign in with, and the companies and departments. Shown from Prima: changes are made in Prima.") },
-      { to: "/sign-ins", label: msg("Sign-in and usage"), icon: SignInIcon, perm: "members.manage", blurb: msg("Who signed in and who has not, who uses the system, their screen time and log, and who has trouble signing in.") },
     ],
   },
   {

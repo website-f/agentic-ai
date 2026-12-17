@@ -80,7 +80,6 @@ const page = {
   reportsHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "ReportsHubPage"),
   libraryAnalyticsHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "LibraryAnalyticsHubPage"),
   membersHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "MembersHubPage"),
-  signinsHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "SigninsHubPage"),
   blueprints: lazyRouteComponent(() => import("@/pages/blueprints"), "BlueprintsPage"),
   workflows: lazyRouteComponent(() => import("@/pages/workflows"), "WorkflowsPage"),
   mcpServers: lazyRouteComponent(() => import("@/pages/mcp-servers"), "McpServersPage"),
@@ -290,6 +289,12 @@ const appRoute = createRoute({
     if (!pathAllowed(location.pathname, navPerms(me))) {
       throw redirect({ to: location.pathname.startsWith("/agents/") && staffOnly(me.permissions) ? "/my-worker" : "/workspace" });
     }
+    // P205 (Fitri: "for library didn't we do full screen library?"): the Library opens full screen, on its own page
+    // (the Agentic hub's /hub.html#library, with Back to the office), as it did in Prima (P154).
+    if (location.pathname.replace(/\/+$/, "") === "/library") {
+      const part = location.hash && location.hash.startsWith("library") ? location.hash : "library";
+      throw redirect({ href: `${window.location.origin}/hub.html#${part}`, reloadDocument: true });
+    }
     return { me };
   },
   loader: ({ context }) => prefetch((p) => p.warmShell(context.queryClient)),
@@ -385,7 +390,15 @@ const memberRoute = createRoute({
 // P36: each person's daily AI allowance and what staff may use their AI for.
 // P204 (Fitri, 17 Dec 2026): Members and organization and Sign-in and usage, back in the office, shown only.
 const membersHubRoute = createRoute({ getParentRoute: () => appRoute, path: "/members", component: page.membersHub });
-const signinsHubRoute = createRoute({ getParentRoute: () => appRoute, path: "/sign-ins", component: page.signinsHub });
+// P205 (Fitri: "two sign-ins ... remove the outer one"): Sign-in and usage is the Members page's own tab; the old
+// address opens that tab.
+const signinsHubRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sign-ins",
+  beforeLoad: () => {
+    throw redirect({ to: "/members", hash: "members/usage", replace: true });
+  },
+});
 const libraryAnalyticsRoute = createRoute({ getParentRoute: () => appRoute, path: "/library-analytics", component: page.libraryAnalyticsHub });
 const aiUseRoute = createRoute({ getParentRoute: () => appRoute, path: "/settings/ai-use", component: page.aiUse });
 // P114: each person's own notifications (every role).
@@ -1003,6 +1016,7 @@ const routeTree = rootRoute.addChildren([
   twoStepSetupRoute,
   primaOnlyRoute,
   erasedRoute,
+  signinsHubRoute,
   welcomeRoute,
   presentRoute,
   chatFullRoute,
@@ -1024,7 +1038,6 @@ const routeTree = rootRoute.addChildren([
     libraryRoute,
     libraryAnalyticsRoute,
     membersHubRoute,
-    signinsHubRoute,
     assistantsRoute,
     organizationRoute,
     settingsRoute,

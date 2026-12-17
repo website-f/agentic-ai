@@ -1,0 +1,270 @@
+/* Agentic Office (P205): the searchable picker drawn over each <select> (office-select.ts). Prima's own tokens. */
+
+select[data-osel] {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-width: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  opacity: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  pointer-events: none !important;
+}
+
+.osel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 6px 10px 6px 12px;
+  border: 1px solid var(--line, #d6dce5);
+  border-radius: var(--r, 6px);
+  background: var(--surface, #fff);
+  color: var(--ink, #142033);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  vertical-align: middle;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.osel.osel-full {
+  display: flex;
+  width: 100%;
+}
+.osel.osel-sm {
+  min-height: 30px;
+  padding: 3px 8px 3px 10px;
+  font-size: 13px;
+}
+.osel:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--primary, #1b2b48) 45%, var(--line, #d6dce5));
+}
+.osel:focus-visible,
+.osel.osel-open {
+  outline: none;
+  border-color: var(--focus, #2f6fd6);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus, #2f6fd6) 22%, transparent);
+}
+.osel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: var(--bg, #eef1f5);
+}
+.osel[aria-invalid='true'] {
+  border-color: var(--crit, #b42318);
+}
+.osel-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.osel.osel-empty .osel-text {
+  color: var(--muted, #5a6679);
+}
+.osel-caret {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: -3px;
+  border-right: 2px solid var(--muted, #5a6679);
+  border-bottom: 2px solid var(--muted, #5a6679);
+  transform: rotate(45deg);
+  transition: transform 0.15s ease;
+}
+.osel.osel-open .osel-caret {
+  transform: rotate(225deg);
+  margin-top: 3px;
+}
+
+.osel-pop {
+  position: fixed;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  max-height: 360px;
+  overflow: hidden;
+  border: 1px solid var(--line, #d6dce5);
+  border-radius: calc(var(--r, 6px) + 4px);
+  background: var(--surface, #fff);
+  color: var(--ink, #142033);
+  box-shadow: 0 12px 32px rgba(20, 32, 51, 0.18), 0 2px 6px rgba(20, 32, 51, 0.08);
+  font-family: var(--font-body, system-ui, -apple-system, "Segoe UI", sans-serif);
+  font-size: 14px;
+  animation: osel-in 0.12s ease-out;
+}
+@keyframes osel-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+.osel-search {
+  flex: none;
+  padding: 8px;
+  border-bottom: 1px solid var(--line, #d6dce5);
+}
+.osel-search input {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid var(--line, #d6dce5);
+  border-radius: var(--r, 6px);
+  background: var(--bg, #eef1f5);
+  color: inherit;
+  font: inherit;
+}
+.osel-search input:focus {
+  outline: none;
+  border-color: var(--focus, #2f6fd6);
+  background: var(--surface, #fff);
+}
+.osel-list {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  outline: none;
+}
+.osel-group {
+  padding: 10px 10px 4px;
+  color: var(--muted, #5a6679);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.osel-opt {
+  position: relative;
+  padding: 8px 32px 8px 10px;
+  border-radius: var(--r, 6px);
+  line-height: 1.35;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.osel-opt.osel-active {
+  background: color-mix(in srgb, var(--primary, #1b2b48) 9%, transparent);
+}
+.osel-opt[aria-selected='true'] {
+  font-weight: 600;
+  color: var(--primary, #1b2b48);
+}
+.osel-opt[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  width: 5px;
+  height: 10px;
+  margin-top: -7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+}
+.osel-opt[aria-disabled='true'] {
+  color: var(--muted, #5a6679);
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.osel-opt.osel-opt-empty {
+  color: var(--muted, #5a6679);
+}
+.osel-opt mark {
+  background: var(--accent-soft, #f6ead3);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.osel-none {
+  padding: 14px 10px;
+  color: var(--muted, #5a6679);
+  text-align: center;
+}
+
+/* Phones: a sheet from the bottom, big rows for thumbs. */
+.osel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482999;
+  background: rgba(13, 19, 29, 0.42);
+  animation: osel-fade 0.15s ease-out;
+}
+@keyframes osel-fade {
+  from {
+    opacity: 0;
+  }
+}
+.osel-pop.osel-sheet {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  top: auto;
+  width: auto;
+  max-height: min(75dvh, 560px);
+  border-radius: 16px 16px 0 0;
+  padding-bottom: env(safe-area-inset-bottom);
+  animation: osel-up 0.18s ease-out;
+}
+@keyframes osel-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+.osel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 12px 8px 16px;
+}
+.osel-head b {
+  flex: 1;
+  font-size: 15px;
+}
+.osel-close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--bg, #eef1f5);
+  color: var(--ink, #142033);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.osel-sheet .osel-opt {
+  padding: 12px 36px 12px 14px;
+  font-size: 15px;
+}
+.osel-sheet .osel-search input {
+  min-height: 42px;
+  font-size: 16px; /* no zoom on iPhone */
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .osel,
+  .osel-caret,
+  .osel-pop,
+  .osel-backdrop {
+    animation: none;
+    transition: none;
+  }
+}
+@media print {
+  .osel-caret {
+    display: none;
+  }
+  .osel {
+    border-color: transparent;
+    padding-left: 0;
+  }
+}

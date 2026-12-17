@@ -97,28 +97,29 @@ export function parseLibraryTab(raw: string | undefined): Parsed {
 }
 
 /**
- * Back to Prima: the browser's Back when the page before the Library was a Prima page (same address, another screen;
- * the Navigation API knows), else Prima's home. Prima moves between screens without new history entries, so the
- * browser's Back could leave Prima altogether.
+ * P205: leave the full-screen Library for the office page it was opened from. Moving inside the Library adds
+ * history entries (#library/...), so step back past all of them (the Navigation API knows); else the office home.
  */
-function leaveLibrary(goHome: () => void) {
+function leaveToOffice() {
   try {
     const nav = (window as unknown as { navigation?: { currentEntry?: { index: number }; entries?: () => { url: string | null }[] } }).navigation;
     if (nav?.currentEntry && typeof nav.entries === 'function') {
-      const i = nav.currentEntry.index;
-      const prev = i > 0 ? nav.entries()[i - 1] : null;
-      if (prev?.url) {
-        const u = new URL(prev.url);
-        if (u.origin === location.origin && u.pathname === location.pathname && !u.hash.startsWith('#library')) {
-          history.back();
+      const all = nav.entries();
+      for (let i = nav.currentEntry.index - 1; i >= 0; i--) {
+        const url = all[i]?.url;
+        if (!url) break;
+        const u = new URL(url);
+        if (u.origin !== location.origin) break;
+        if (u.pathname !== location.pathname) {
+          history.go(i - nav.currentEntry.index);
           return;
         }
       }
     }
   } catch {
-    /* fall through to home */
+    /* fall through to the office home */
   }
-  goHome();
+  window.location.href = '/?office=1';
 }
 
 export function OfficeLibraryView() {
@@ -185,7 +186,15 @@ export function OfficeLibraryView() {
       <FrameSlotContext.Provider value={tab === 'browse' ? slot : null}>
         <div className="libx-app" data-tab={tab} data-ai={(showAi && dockAi) || undefined}>
           <header className="libx-topbar">
-            {/* P204: in the Agentic Office the office's own sidebar is beside the Library: no Back to Prima. */}
+            {/* P205: the Library opens full screen (its own page, /hub.html#library): Back returns to the office. */}
+            {window.parent === window && (
+              <>
+                <button type="button" className="btn btn-ghost libx-back" onClick={leaveToOffice} aria-label="Back to the office" title="Back to the office">
+                  <ArrowLeftIcon size={18} weight="bold" aria-hidden="true" /> <span className="libx-back-word">Back</span>
+                </button>
+                <span className="libx-topbar-sep" aria-hidden="true" />
+              </>
+            )}
             <span className="libx-brand" aria-hidden="true">
               <BooksIcon size={18} weight="duotone" />
             </span>

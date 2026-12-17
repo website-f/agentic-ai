@@ -27,6 +27,8 @@ import './styles/ux-p185.css';
 import './styles/ux-p194.css';
 import './styles/agentic-ux.css';
 import './styles/hub.css';
+import './styles/office-select.css';
+import { startOfficeSelects } from './office-select';
 
 import { StrictMode, Suspense, lazy, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -228,3 +230,6 @@ createRoot(document.getElementById('root')!).render(
     <Hub />
   </StrictMode>,
 );
+
+// P205: every single-choice select becomes a searchable picker, as in Prima (office-select.ts).
+startOfficeSelects();

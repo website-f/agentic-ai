@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { navItemFor, navPerms, pathAllowed } from "./nav";
+import { NAV, navItemFor, navPerms, pathAllowed } from "./nav";
 
 // What the API gives a staff member and an owner (core/security.py PERMISSIONS).
 const STAFF = ["read", "work.write", "approvals.decide", "agents.own", "vault.own"];
@@ -56,13 +56,16 @@ describe("P204: the Agentic hub's pages follow what each person was given", () =
     expect(pathAllowed("/forms", navPerms({ permissions: STAFF, docs: ["forms"] }))).toBe(false);
   });
 
-  it("shows Members and organization to people managers and Sign-in and usage to those who manage every member", () => {
+  it("shows Members and organization to people managers", () => {
     expect(pathAllowed("/members", STAFF)).toBe(false);
-    expect(pathAllowed("/sign-ins", STAFF)).toBe(false);
     expect(pathAllowed("/members", MANAGEMENT)).toBe(true);
-    expect(pathAllowed("/sign-ins", MANAGEMENT)).toBe(true);
     expect(pathAllowed("/members", ["read", "team.manage"])).toBe(true);
-    expect(pathAllowed("/sign-ins", ["read", "team.manage"])).toBe(false);
+  });
+
+  it("P205: Sign-in and usage is the Members page's own tab, not a second sidebar entry", () => {
+    const tos = NAV.flatMap((s) => s.items.map((i) => i.to as string));
+    expect(tos).toContain("/members");
+    expect(tos).not.toContain("/sign-ins");
   });
 });
 
