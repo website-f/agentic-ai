@@ -69,6 +69,7 @@ import { useBackClose } from '../../back-close';
 import { Avatar, Card, Empty, Facts, Search, Stat, Stats } from '../../kit';
 import { Chip, Drawer, ErrorNotice, Loading, useLoad, useToast, type Tone } from '../../ui';
 import { EmailSignin, ResetMicrosoft } from './Members';
+import { PersonAiUse } from './PersonAiUse';
 import { ConfirmDialog, roleLabel, usePowers } from './shared';
 import '../../styles/signin-usage.css';
 
@@ -1991,6 +1992,7 @@ function PersonLog({
     { id: `${ids}-sign`, label: 'Sign-in' },
     { id: `${ids}-ms`, label: 'Microsoft 365' },
     { id: `${ids}-time`, label: 'Screen time' },
+    { id: `${ids}-ai`, label: 'AI use' },
   ];
   const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
@@ -2226,6 +2228,14 @@ function PersonLog({
                 ))}
               </ul>
             )}
+          </section>
+
+          {/* P205b: what they used the AI for, their chats and the tasks it did, for the same period. */}
+          <section className="su-log-sec" id={sections[4].id} aria-labelledby={`${sections[4].id}-h`}>
+            <h3 className="su-log-h" id={`${sections[4].id}-h`}>
+              AI use
+            </h3>
+            <PersonAiUse userId={r.user_id} when={base} />
           </section>
         </div>
       )}

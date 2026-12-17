@@ -196,16 +196,6 @@ export const NAV: NavSection[] = [
       { to: "/objectives", advanced: true, label: msg("Objectives"), icon: TargetIcon, perm: "office.view", blurb: msg("What the company's work is for: progress, due dates and what each goal cost, including everything its tasks handed out. Agents see why linked work matters.") },
     ],
   },
-  // P204 (Fitri, 17 Dec 2026: "members and org just a display ... only Prima has power"): people as Prima keeps them,
-  // shown only. P205: Sign-in and usage is the Members page's own tab (one place, not two).
-  {
-    title: msg("People"),
-    hint: msg("Everyone who signs in, as Prima keeps them: posts, access, emails and who signs in."),
-    open: "managers",
-    items: [
-      { to: "/members", label: msg("Members and organization"), icon: IdentificationBadgeIcon, perm: ["members.manage", "team.manage", "org.manage"], blurb: msg("Everyone who signs in: their post and company, their profile, what they may open, which emails they sign in with, and the companies and departments. Shown from Prima: changes are made in Prima.") },
-    ],
-  },
   {
     title: msg("AI team"),
     hint: msg("Your AI agents: who they are, their working day, and what they learned."),
@@ -230,6 +220,9 @@ export const NAV: NavSection[] = [
     open: "none",
     items: [
       // P133: companies, departments and people are kept in Prima (its org chart, Accounts and access).
+      // P205b (Fitri: "when I click members and org it shows Office access"): Members and organization is the first
+      // tab of Organization & people (HUBS), so that entry opens it; Office access is its next tab.
+      { to: "/members", label: msg("Members and organization"), icon: IdentificationBadgeIcon, perm: ["members.manage", "team.manage", "org.manage"], blurb: msg("Everyone who signs in: their post and company, their profile, what they may open, which emails they sign in with, and the companies and departments. Shown from Prima: changes are made in Prima.") },
       { to: "/settings/office-access", label: msg("Office access"), icon: TreeStructureIcon, perm: ["members.manage", "team.manage", "org.manage"], blurb: msg("Who runs the office, helping someone sign in, and trying another role. Companies, departments and people are kept in Prima.") },
       { to: "/staff-computers", label: msg("Staff computers"), icon: DesktopTowerIcon, perm: ["members.manage", "team.manage"], blurb: msg("Every company computer your staff linked: who has which, online or not, the folders it shares. Open one to see its screen and fetch files, and turn on a company backup of those folders.") },
       { to: "/settings", label: msg("Settings"), icon: GearSixIcon, blurb: msg("Appearance, your account and the office's own settings.") },
@@ -282,7 +275,7 @@ export const HUBS: Hub[] = [
   { label: msg("Workflows & goals"), tabs: ["/workflows", "/objectives"] },
   { label: msg("Agents"), tabs: ["/agents", "/timetable", "/monitor", "/meetings", "/broadcasts"] },
   { label: msg("Knowledge & skills"), tabs: ["/learning", "/skills", "/brain", "/blueprints"] },
-  { label: msg("Organization & people"), tabs: ["/settings/office-access", "/settings/roles", "/staff-computers", "/settings/ai-use", "/approved-services", "/web-connections"] },
+  { label: msg("Organization & people"), tabs: ["/members", "/settings/office-access", "/settings/roles", "/staff-computers", "/settings/ai-use", "/approved-services", "/web-connections"] },
   { label: msg("Settings"), tabs: ["/settings", "/notifications", "/channels", "/ai-engine", "/settings/storage", "/logins", "/schedules", "/mcp-servers", "/activity"] },
   { label: msg("Learn"), tabs: ["/tutorial", "/guide", "/present"] },
 ];

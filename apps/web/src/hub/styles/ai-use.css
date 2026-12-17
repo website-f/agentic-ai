@@ -1,0 +1,146 @@
+/* P205b: a person's AI use in the Sign-in and usage report (views/office/PersonAiUse.tsx). Prima's tokens. */
+.aiu {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.aiu-h {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.aiu-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.aiu-search input {
+  min-height: 32px;
+  width: min(260px, 60vw);
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+.aiu-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aiu-bars li {
+  display: grid;
+  grid-template-columns: minmax(120px, 190px) 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.aiu-track {
+  height: 8px;
+  border-radius: 99px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.aiu-fill {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: var(--accent);
+  opacity: 0.75;
+}
+.aiu-bar-num {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.aiu-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.aiu-item {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--surface);
+}
+.aiu-item[data-open] {
+  border-color: color-mix(in srgb, var(--accent) 40%, var(--line));
+}
+.aiu-item-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.aiu-chat-btn {
+  all: unset;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  cursor: pointer;
+}
+.aiu-chat-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.aiu-quote {
+  margin: 0;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.aiu-lines {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+.aiu-line {
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+}
+.aiu-line[data-role='user'] {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.aiu-line-who {
+  font-size: 12px;
+  font-weight: 600;
+  margin-right: 8px;
+}
+.aiu-line-at {
+  font-size: 12px;
+}
+.aiu-line p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .aiu-bars li {
+    grid-template-columns: 1fr auto;
+  }
+  .aiu-track {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+}

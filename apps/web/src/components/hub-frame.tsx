@@ -13,6 +13,7 @@
 import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
+import { HubTabs } from "@/components/hub-tabs";
 import { useT } from "@/i18n";
 
 export type HubView = "library" | "forms" | "aireports" | "libanalytics" | "members" | "signins";
@@ -25,7 +26,9 @@ function hubHash(view: HubView, hash: string): string {
 
 const OFFICE_PATHS = new Set(["/library", "/forms", "/reports", "/library-analytics", "/members", "/sign-ins"]);
 
-export function HubFrame({ view, title }: { view: HubView; title: string }) {
+/** `tabs`: the office hub tabs of this page (nav.ts HUBS) above the screen (P205b: Members and organization is the first
+ * tab of Organization & people). */
+export function HubFrame({ view, title, tabs = false }: { view: HubView; title: string; tabs?: boolean }) {
   const t = useT();
   const navigate = useNavigate();
   const hash = useRouterState({ select: (s) => s.location.hash });
@@ -62,12 +65,13 @@ export function HubFrame({ view, title }: { view: HubView; title: string }) {
   }, [navigate]);
 
   return (
-    <iframe
-      ref={frame}
-      src={src}
-      allow="clipboard-write"
-      title={t(title)}
-      className="block h-[calc(100dvh-4rem-1px-env(safe-area-inset-top)-4.5rem-env(safe-area-inset-bottom))] w-full border-0 bg-bg md:h-[calc(100dvh-4rem-1px-env(safe-area-inset-top))]"
-    />
+    <div className="flex h-[calc(100dvh-4rem-1px-env(safe-area-inset-top)-4.5rem-env(safe-area-inset-bottom))] flex-col md:h-[calc(100dvh-4rem-1px-env(safe-area-inset-top))]">
+      {tabs && (
+        <div className="shrink-0 px-4 pt-3 md:px-8">
+          <HubTabs />
+        </div>
+      )}
+      <iframe ref={frame} src={src} allow="clipboard-write" title={t(title)} className="block min-h-0 w-full flex-1 border-0 bg-bg" />
+    </div>
   );
 }
