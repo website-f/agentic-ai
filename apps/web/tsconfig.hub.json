@@ -1,0 +1,18 @@
+{
+  // P204: the Agentic hub (src/hub, hub.html): the screens Prima used to draw for the office, kept with the settings they
+  // were written under (Prima's apps/web tsconfig: strict, without noUncheckedIndexedAccess or verbatimModuleSyntax).
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "types": ["vite/client"]
+  },
+  "include": ["src/hub"]
+}

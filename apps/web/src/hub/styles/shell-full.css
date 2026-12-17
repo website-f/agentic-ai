@@ -1,0 +1,28 @@
+/* P154 (Fitri, 1 Dec 2026: "full screen library with full capabilities like file explorer"): while the Library is open,
+   App.tsx puts .shell-full on the shell. Prima's rail, top bar, screen tools and phone tabs step aside; the Library draws
+   its own top bar (with Back to Prima) and fills the whole window with its own scrolling panes. Loaded last (main.tsx). */
+.shell.shell-full {
+  grid-template-columns: minmax(0, 1fr);
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.shell.shell-full > .rail,
+.shell.shell-full > .tabs,
+.shell.shell-full > .main > .topbar,
+.shell.shell-full > .main > .screen-tools {
+  display: none !important;
+}
+.shell.shell-full > .main {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+.shell.shell-full > .main > .view-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  overflow: hidden;
+}

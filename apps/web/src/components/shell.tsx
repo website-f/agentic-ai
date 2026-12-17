@@ -49,7 +49,7 @@ import { useSignOut } from "@/lib/use-sign-out";
 import { ROLE_INFO } from "@/lib/types";
 import { cn, initials } from "@/lib/utils";
 import { agentsQuery } from "@/lib/work";
-import { ALL_NAV, HELP_SECTION, hubOf, NAV, sidebarItems, type NavItem, type NavSection } from "@/nav";
+import { ALL_NAV, HELP_SECTION, hubOf, NAV, navPerms, sidebarItems, type NavItem, type NavSection } from "@/nav";
 import { moreItems, TAB_TARGET, tabBarFor } from "@/nav"; // P92: the staff phone bar
 
 import { openTaskComposer } from "./task-composer/store";
@@ -133,7 +133,7 @@ function useVisibleNav() {
       NAV.map((s) => ({
         ...s,
         // P52: a hub's pages are one entry (its tabs); hidden pages of a hub can lead it.
-        items: sidebarItems(s.items.filter((i) => (!i.hidden || hubOf(i.to)) && allowedItem(i, me.permissions)), me.permissions)
+        items: sidebarItems(s.items.filter((i) => (!i.hidden || hubOf(i.to)) && allowedItem(i, navPerms(me))), navPerms(me))
           .filter((i) => showAll || !i.advanced || isActive(pathname, i.to)),
       }))
         .filter((s) => s.items.length)
@@ -146,7 +146,7 @@ function useVisibleNav() {
 /** How many advanced pages this person could also open ("Show all pages (6 more)"). */
 function useHiddenCount() {
   const { data: me } = useSuspenseQuery(meQuery);
-  return ALL_NAV.filter((i) => i.advanced && !i.hidden && !hubOf(i.to) && allowedItem(i, me.permissions)).length;
+  return ALL_NAV.filter((i) => i.advanced && !i.hidden && !hubOf(i.to) && allowedItem(i, navPerms(me))).length;
 }
 
 /** P49: find a page by name or what it is for; no match offers to ask the AI. */
@@ -157,7 +157,7 @@ function NavSearch() {
   const { data: me } = useSuspenseQuery(meQuery);
   const [q, setQ] = useState("");
   const needle = q.trim().toLowerCase();
-  const hits = needle.length < 2 ? [] : ALL_NAV.filter((i) => allowedItem(i, me.permissions))
+  const hits = needle.length < 2 ? [] : ALL_NAV.filter((i) => allowedItem(i, navPerms(me)))
     .map((i) => ({ i, label: t(i.label), about: t(i.blurb) }))
     .filter((x) => x.label.toLowerCase().includes(needle) || x.about.toLowerCase().includes(needle) || x.i.to.includes(needle))
     .sort((a, b) => Number(b.label.toLowerCase().includes(needle)) - Number(a.label.toLowerCase().includes(needle)))

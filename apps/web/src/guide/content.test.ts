@@ -77,7 +77,12 @@ describe("guide content", () => {
   it("has a chapter for every page in the sidebar (P102)", () => {
     // The customers-and-money module (CRM, Contacts, Deals, Money) is being removed; approval
     // limits are about its bills and invoices. The guide does not explain itself.
-    const SKIP = new Set(["/crm", "/contacts", "/deals", "/money", "/settings/approval-limits", "/guide"]);
+    // P204: Library, Forms, AI reports, Library analytics, Members and Sign-in and usage are the
+    // Agentic hub (Prima's own screens, shown in the office), which carries its own help.
+    const SKIP = new Set([
+      "/crm", "/contacts", "/deals", "/money", "/settings/approval-limits", "/guide",
+      "/library", "/forms", "/reports", "/library-analytics", "/members", "/sign-ins",
+    ]);
     const routes = new Set(GUIDE_PAGES.map((p) => p.route));
     for (const i of ALL_NAV) {
       if (i.hidden || SKIP.has(i.to)) continue;

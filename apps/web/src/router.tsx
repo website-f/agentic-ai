@@ -74,6 +74,13 @@ const page = {
   schedules: lazyRouteComponent(() => import("@/pages/schedules"), "SchedulesPage"),
   overview: lazyRouteComponent(() => import("@/pages/overview"), "OverviewPage"),
   logins: lazyRouteComponent(() => import("@/pages/logins"), "LoginsPage"),
+  // P204: the Agentic hub's pages (src/hub in a frame): Library, Forms, AI reports, Library analytics, Members, Sign-ins.
+  libraryHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "LibraryHubPage"),
+  formsHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "FormsHubPage"),
+  reportsHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "ReportsHubPage"),
+  libraryAnalyticsHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "LibraryAnalyticsHubPage"),
+  membersHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "MembersHubPage"),
+  signinsHub: lazyRouteComponent(() => import("@/pages/hub-pages"), "SigninsHubPage"),
   blueprints: lazyRouteComponent(() => import("@/pages/blueprints"), "BlueprintsPage"),
   workflows: lazyRouteComponent(() => import("@/pages/workflows"), "WorkflowsPage"),
   mcpServers: lazyRouteComponent(() => import("@/pages/mcp-servers"), "McpServersPage"),
@@ -247,15 +254,30 @@ const primaOnlyRoute = createRoute({
   component: page.primaOnly,
 });
 
+/** P204: the office pages a Prima-only person may still open when given them (the hub, on its own page). */
+const PRIMA_ONLY_HUB: Record<string, { view: string; docs: string }> = {
+  "/library": { view: "library", docs: "library" },
+  "/library-analytics": { view: "libanalytics", docs: "library" },
+  "/forms": { view: "forms", docs: "forms" },
+  "/reports": { view: "aireports", docs: "aireports" },
+};
+
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "app",
   beforeLoad: async ({ context, location }) => {
-    const [me, { pathAllowed }] = await Promise.all([loadMe(context.queryClient, location), loadNav()]);
+    const [me, { pathAllowed, navPerms }] = await Promise.all([loadMe(context.queryClient, location), loadNav()]);
     if (me.user.must_change_password) throw redirect({ to: "/change-password" });
     if (me.user.two_factor_setup_required) throw redirect({ to: "/two-step-setup" });
     // P99: a Prima-only person has no office pages: Prima opens for them.
-    if (me.access === "prima_only") throw redirect({ to: "/prima-only" });
+    // P204: but the Library, Forms and AI reports given to them open (the Agentic hub on its own page; the office
+    // lets a Prima-only person make those calls: core/access.py _DOCS_CALLS).
+    if (me.access === "prima_only") {
+      const hub = PRIMA_ONLY_HUB[location.pathname.replace(/\/+$/, "")];
+      if (hub && (me.docs ?? []).includes(hub.docs))
+        throw redirect({ href: `${window.location.origin}/hub.html#${hub.view}`, reloadDocument: true, replace: true });
+      throw redirect({ to: "/prima-only" });
+    }
     // P123: the site's start opens Prima first; "/?office=1" (Prima opened on its own) enters the office.
     if (location.pathname === "/" && (location.search as { office?: unknown }).office) {
       setInOffice(true);
@@ -264,7 +286,8 @@ const appRoute = createRoute({
     if (location.pathname === "/" && startsInPrima(me) && !inOffice()) throw redirect({ to: "/prima", replace: true });
     // P36: one guard for every page, the same rule as the sidebar: staff keep to their own
     // desk, their AI and the work they are part of. Their AI's profile is My AI.
-    if (!pathAllowed(location.pathname, me.permissions)) {
+    // P204: with the Library, Forms and AI reports given to them (nav.ts navPerms).
+    if (!pathAllowed(location.pathname, navPerms(me))) {
       throw redirect({ to: location.pathname.startsWith("/agents/") && staffOnly(me.permissions) ? "/my-worker" : "/workspace" });
     }
     return { me };
@@ -289,7 +312,18 @@ const libraryFrameRoute = createRoute({
     const path = location.pathname.replace(/\/+$/, "");
     if ((path === "/files" || path === "/explorer") && typeof f === "string" && /^fl_[0-9a-z]{10,40}$/i.test(f))
       throw redirect({ href: `${window.location.origin}/api/files/${encodeURIComponent(f)}/download?inline=1`, reloadDocument: true, replace: true });
-    throw redirect({ to: "/", replace: true });
+    // P204: the Library is back in the office (/library, the Agentic hub): each old address opens its part of it.
+    const s = location.search as { sop?: unknown; d?: unknown; p?: unknown };
+    const part =
+      path === "/sops" ? (typeof s.sop === "string" ? `sop:${encodeURIComponent(s.sop)}` : "sops")
+      : path === "/documents" ? (typeof s.d === "string" ? `d:${s.d}` : "documents")
+      : path === "/packs" ? (typeof s.p === "string" ? `p:${s.p}` : "packs")
+      : path === "/templates" ? "templates"
+      : path === "/company-kit" ? "kit"
+      : path === "/handoffs" ? "handoffs"
+      : path === "/search" ? "search"
+      : "";
+    throw redirect({ to: "/library", hash: part ? `library/${part}` : "library", replace: true });
   },
 });
 
@@ -321,9 +355,9 @@ const organizationRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/organization",
   validateSearch: (s: Record<string, unknown>): { new?: number } => ({ new: s.new ? Number(s.new) : undefined }),
-  // P200: people and access are Prima's own "Accounts and access" (Staff posts is #posts).
+  // P200: people and access are Prima's own. P204: shown again in the office (Members and organization, view only).
   beforeLoad: () => {
-    throw redirect({ to: "/prima", hash: "accounts", replace: true });
+    throw redirect({ to: "/members", hash: "members/organization", replace: true });
   },
 });
 // P133: what the office keeps of its own (who runs it, sign-in help, trying a role).
@@ -336,19 +370,23 @@ const membersRoute = createRoute({
   path: "/settings/members",
   validateSearch: (s: Record<string, unknown>): { add?: number } => ({ add: s.add ? Number(s.add) : undefined }),
   beforeLoad: () => {
-    throw redirect({ to: "/prima", hash: "accounts", replace: true }); // P200
+    throw redirect({ to: "/members", replace: true }); // P204: Members and organization (view only)
   },
 });
 // P120: one member on a page of their own (a row of Members opens it).
 const memberRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/settings/members/$userId",
-  beforeLoad: () => {
-    throw redirect({ to: "/prima", hash: "accounts", replace: true }); // P200
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: "/members", hash: `members/member/${params.userId}`, replace: true }); // P204
   },
 });
 
 // P36: each person's daily AI allowance and what staff may use their AI for.
+// P204 (Fitri, 17 Dec 2026): Members and organization and Sign-in and usage, back in the office, shown only.
+const membersHubRoute = createRoute({ getParentRoute: () => appRoute, path: "/members", component: page.membersHub });
+const signinsHubRoute = createRoute({ getParentRoute: () => appRoute, path: "/sign-ins", component: page.signinsHub });
+const libraryAnalyticsRoute = createRoute({ getParentRoute: () => appRoute, path: "/library-analytics", component: page.libraryAnalyticsHub });
 const aiUseRoute = createRoute({ getParentRoute: () => appRoute, path: "/settings/ai-use", component: page.aiUse });
 // P114: each person's own notifications (every role).
 const notificationsRoute = createRoute({ getParentRoute: () => appRoute, path: "/notifications", component: page.notifications });
@@ -470,7 +508,8 @@ const sopsRoute = createRoute({
   path: "/sops",
   validateSearch: (s: Record<string, unknown>): { sop?: string } => ({ sop: str(s.sop) }),
 });
-const libraryRoute = createRoute({ getParentRoute: () => libraryFrameRoute, path: "/library" });
+// P204: the Library itself, in the office (the Agentic hub).
+const libraryRoute = createRoute({ getParentRoute: () => appRoute, path: "/library", component: page.libraryHub });
 
 const BRAIN_TABS = ["pages", "facts", "search", "graph", "map", "dreams", "scorecards"] as const;
 const brainRoute = createRoute({
@@ -565,10 +604,11 @@ const reportsRoute = createRoute({
   getParentRoute: () => appRoute,
   path: "/reports",
   validateSearch: (s: Record<string, unknown>): { r?: string } => ({ r: str(s.r) }),
-  // P153/P154 moved AI reports into Prima; P200: upstream Prima has none, so home.
-  beforeLoad: () => {
-    throw redirect({ to: "/", replace: true });
+  // P153/P154 moved AI reports into Prima; P200 took them out; P204: back in the office (the Agentic hub).
+  beforeLoad: ({ search, location }) => {
+    if (search.r && !location.hash) throw redirect({ to: "/reports", hash: `aireports/${search.r}`, replace: true });
   },
+  component: page.reportsHub,
 });
 const loginsRoute = createRoute({ getParentRoute: () => appRoute, path: "/logins", component: page.logins });
 const workflowsRoute = createRoute({
@@ -698,10 +738,11 @@ const formsRoute = createRoute({
     tab: FORM_TABS.find((t) => t === s.tab),
     form: typeof s.form === "string" ? s.form : undefined,
   }),
-  // P153/P154 moved Forms into Prima; P200: upstream Prima has none, so home.
-  beforeLoad: () => {
-    throw redirect({ to: "/", replace: true });
+  // P153/P154 moved Forms into Prima; P200 took them out; P204: back in the office (the Agentic hub).
+  beforeLoad: ({ search, location }) => {
+    if (search.form && !location.hash) throw redirect({ to: "/forms", hash: `forms/${search.form}`, replace: true });
   },
+  component: page.formsHub,
 });
 
 const TUTORIAL_TRACKS = ["owner", "management", "staff", "approver"] as const;
@@ -972,7 +1013,6 @@ const routeTree = rootRoute.addChildren([
     filesRoute,
     documentsRoute,
     sopsRoute,
-    libraryRoute,
     templatesRoute,
     packsRoute,
     companyKitRoute,
@@ -981,6 +1021,10 @@ const routeTree = rootRoute.addChildren([
   ]),
   appRoute.addChildren([
     homeRoute,
+    libraryRoute,
+    libraryAnalyticsRoute,
+    membersHubRoute,
+    signinsHubRoute,
     assistantsRoute,
     organizationRoute,
     settingsRoute,

@@ -1,0 +1,85 @@
+/* P204: the Agentic hub inside the office page (hub-frame.tsx): no rail or phone tabs of its own (the office's sidebar is
+   the menu), the page fills the frame, and the member page's read-only parts. Loaded last. */
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+}
+.hub-shell {
+  min-height: 100%;
+}
+.hub-shell > .main > .view-host {
+  padding-bottom: max(24px, env(safe-area-inset-bottom, 0px));
+}
+.hub-shell.shell-full {
+  height: 100dvh;
+}
+
+/* The member page, shown only (MemberPage.tsx). */
+.mpv-kept {
+  margin: 12px 0 0;
+}
+.mpv-perm-section + .mpv-perm-section {
+  margin-top: 16px;
+}
+.mpv-perm-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 16px 0 8px;
+  letter-spacing: 0;
+}
+.mpv-perms {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.mpv-perm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mpv-perm:last-child {
+  border-bottom: 0;
+}
+.mpv-perm[data-level='none'] .mpv-perm-main b {
+  color: var(--muted);
+  font-weight: 500;
+}
+.mpv-perm-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.mpv-perm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.mpv-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+@media (max-width: 759px) {
+  .mpv-perm {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .mpv-perm-chips {
+    justify-content: flex-start;
+  }
+}

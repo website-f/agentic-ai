@@ -21,6 +21,8 @@ const PURE_MODULES = /[\\/]src[\\/]components[\\/]page\.tsx$/;
  * any page), and styles. */
 const CORE = /[\\/]src[\\/]|vite[\\/]preload-helper/;
 const INITIAL_KEEP = /[\\/]src[\\/](main|router)\.tsx$|\.css(\?|$)/;
+/** P204: the Agentic hub (hub.html, src/hub) keeps its own files: none of its code joins the office's "core". */
+const HUB = /[\\/]src[\\/]hub[\\/]/;
 
 function pureModules(): Plugin {
   return {
@@ -84,6 +86,11 @@ export default defineConfig({
     sourcemap: false,
     chunkSizeWarningLimit: 600,
     rolldownOptions: {
+      // P204: two pages: the office (index.html) and the Agentic hub (hub.html, shown inside the office's pages).
+      input: {
+        index: fileURLToPath(new URL("./index.html", import.meta.url)),
+        hub: fileURLToPath(new URL("./hub.html", import.meta.url)),
+      },
       output: {
         codeSplitting: {
           // P104: after a deploy a returning visitor downloads only what changed. A chunk's name
@@ -95,7 +102,7 @@ export default defineConfig({
           // sits in two steady files: libraries, and the app's own core.
           groups: [
             { name: "vendor", test: /node_modules[\\/]/, tags: ["$initial"], priority: 2 },
-            { name: "core", test: (id) => CORE.test(id) && !INITIAL_KEEP.test(id), tags: ["$initial"], priority: 1 },
+            { name: "core", test: (id) => CORE.test(id) && !INITIAL_KEEP.test(id) && !HUB.test(id), tags: ["$initial"], priority: 1 },
           ],
         },
       },

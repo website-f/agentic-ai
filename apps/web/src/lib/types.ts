@@ -47,6 +47,8 @@ export interface Me {
   prima_modules?: string[] | null;
   /** P123: Prima is set up here: the app opens on Prima after signing in (lib/start-in-prima.ts). */
   prima?: boolean;
+  /** P204: the Library, Forms and AI reports given to them ("library", "forms", "aireports"): nav.ts navPerms. */
+  docs?: string[];
 }
 
 /** P99: what a member reaches: the office and Prima, or Prima only. */

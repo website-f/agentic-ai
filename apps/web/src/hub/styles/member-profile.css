@@ -1,0 +1,753 @@
+/* P170: one member's page in tabs, their pay, their line as a small chart (MemberPage.tsx, MemberPay.tsx,
+   MemberOrg.tsx). Prima's tokens only; works in light and dark and on a phone. */
+
+/* ---------- Header ---------- */
+.mp-hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'avatar text'
+    'facts facts'
+    'actions actions';
+  align-items: center;
+  gap: 12px 16px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background:
+    radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--accent) 10%, transparent) 0%, transparent 55%),
+    var(--surface);
+}
+.mp-hero .mp-avatar {
+  grid-area: avatar;
+}
+.mp-hero .mp-head-text {
+  grid-area: text;
+}
+.mp-avatar-lg {
+  width: 68px;
+  height: 68px;
+  font-size: 1.4rem;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.mp-avatar-lg[data-status='disabled'] {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+.mp-head-title {
+  color: var(--ink);
+  font-weight: 600;
+}
+.mp-hero-facts {
+  grid-area: facts;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.mp-hero-facts > div {
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: var(--r);
+  background: var(--fill);
+}
+.mp-hero-facts dt {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.mp-hero-facts dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mp-hero-actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (min-width: 900px) {
+  .mp-hero {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'avatar text actions'
+      'facts facts facts';
+  }
+  .mp-hero-actions {
+    justify-content: flex-end;
+    align-self: start;
+  }
+}
+
+/* ---------- Tabs ---------- */
+.mp-tabs {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  align-self: stretch;
+}
+.mp-tabs::-webkit-scrollbar {
+  display: none;
+}
+.mp-tabs button {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  white-space: nowrap;
+}
+.mp-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.mp-panel[hidden] {
+  display: none;
+}
+.mp-panel > .k-stats .k-stat[role='button'],
+.mp-panel > .k-stats button.k-stat {
+  cursor: pointer;
+}
+
+/* ---------- Access at a glance ---------- */
+.mpa-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+.mpa-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mpa-group:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+.mpa-group:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.mpa-title {
+  font-weight: 600;
+}
+.mpa-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* ---------- Pay ---------- */
+.mpp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.mpp-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+.mpp-kind {
+  --kind: var(--accent);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--surface);
+  overflow: hidden;
+}
+.mpp-kind[data-kind='allowance'] {
+  --kind: var(--ok);
+}
+.mpp-kind[data-kind='bonus'] {
+  --kind: var(--unknown);
+}
+.mpp-kind[data-kind='deduction'] {
+  --kind: var(--warn);
+}
+.mpp-kind[data-kind='other'] {
+  --kind: var(--muted);
+}
+.mpp-kind-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.mpp-kind-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--kind);
+}
+.mpp-kind-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.mpp-kind-title h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.mpp-kind-sum {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mpp-none {
+  margin: 0;
+  padding: 12px 14px;
+}
+.mpp-kind .table-wrap {
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+.mpp-table .num,
+.mpp-amount {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mpp-amount {
+  font-weight: 600;
+}
+.mpp-table tr[data-old] td {
+  color: var(--muted);
+}
+.mpp-table tr[data-old] .mpp-amount {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.mpp-label {
+  font-weight: 500;
+  margin-right: 6px;
+}
+.mpp-note {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.mpp-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mpp-row-actions {
+  text-align: right;
+  white-space: nowrap;
+}
+.mpp-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.mpp-history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.mpp-history li:last-child {
+  border-bottom: 0;
+}
+.mpp-history-what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The add / change form */
+.mpp-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mpp-kind-pick {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 6px 12px;
+  min-height: 34px;
+  font: inherit;
+  cursor: pointer;
+}
+.mpp-kind-pick[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+.mpp-amount-input {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Read a file */
+.mpp-import {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.mpp-seg {
+  display: flex;
+  align-self: flex-start;
+  max-width: 100%;
+}
+.mpp-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  border-radius: 7px;
+  font: inherit;
+  cursor: pointer;
+}
+.mpp-seg button[aria-selected='true'] {
+  background: var(--surface);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.mpp-drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 16px;
+  border: 2px dashed color-mix(in srgb, var(--accent) 40%, var(--line));
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
+  text-align: center;
+  color: var(--accent);
+}
+.mpp-drop b,
+.mpp-drop .small {
+  color: var(--ink);
+}
+.mpp-drop .small.muted {
+  color: var(--muted);
+}
+.mpp-drop[data-over] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.mpp-reading {
+  margin: 0;
+}
+.mpp-lib {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mpp-lib p {
+  margin: 0;
+}
+.mpp-lib-ask {
+  display: flex;
+  gap: 8px;
+}
+.mpp-lib-ask .input {
+  flex: 1;
+  min-width: 0;
+}
+.mpp-lib-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.mpp-lib-file {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.mpp-lib-file:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.mpp-lib-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.mpp-lib-excerpt {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mpp-lib-tags {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mpp-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mpp-preview p {
+  margin: 0;
+}
+.mpp-preview-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mpp-preview-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mpp-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+}
+.mpp-found h4 {
+  margin: 4px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+.mpp-found ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+.mpp-found li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.mpp-found li:last-child {
+  border-bottom: 0;
+}
+.mpp-found li:not([data-on]) {
+  background: var(--fill);
+}
+.mpp-found li:not([data-on]) .mpp-found-amount,
+.mpp-found li:not([data-on]) .mpp-found-label {
+  color: var(--muted);
+}
+.mpp-found-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mpp-found-label {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.mpp-found-kind {
+  width: auto;
+  min-width: 120px;
+}
+.mpp-found-amount {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+.mpp-sticky {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 0 2px;
+  background: var(--surface);
+}
+
+/* ---------- Their line, as a small chart ---------- */
+.mpo-chart {
+  --wire: color-mix(in srgb, var(--muted) 45%, var(--line));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0 4px;
+  overflow-x: auto;
+}
+.mpo-level {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding-bottom: 22px;
+}
+.mpo-level::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: 22px;
+  border-left: 2px solid var(--wire);
+}
+.mpo-level:last-child {
+  padding-bottom: 0;
+}
+.mpo-level:last-child::after {
+  display: none;
+}
+.mpo-more {
+  padding-bottom: 6px;
+}
+.mpo-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 240px;
+  max-width: calc(100vw - 72px);
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.mpo-box {
+  cursor: pointer;
+}
+button.mpo-box:hover {
+  border-color: var(--accent);
+}
+.mpo-box[data-me] {
+  border: 2px solid var(--accent);
+  background: var(--accent-soft);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.mpo-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--fill-strong);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+.mpo-box[data-me] .mpo-avatar {
+  background: var(--accent);
+  color: var(--on-primary);
+}
+.mpo-avatar-sm {
+  width: 26px;
+  height: 26px;
+  font-size: 0.7rem;
+}
+.mpo-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mpo-text b,
+.mpo-text small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mpo-off {
+  margin-left: auto;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+/* The people under them: one line down from them, then a bar across, then a line down to each. */
+.mpo-kids {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+  margin-top: 22px;
+  padding-top: 0;
+}
+.mpo-kids::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  height: 22px;
+  border-left: 2px solid var(--wire);
+}
+.mpo-kid {
+  position: relative;
+  padding: 20px 6px 0;
+}
+.mpo-kid::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 20px;
+  border-left: 2px solid var(--wire);
+}
+.mpo-kid::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-top: 2px solid var(--wire);
+}
+.mpo-kid:first-child::after {
+  left: 50%;
+}
+.mpo-kid:last-child::after {
+  right: 50%;
+}
+.mpo-kids[data-one] .mpo-kid::after {
+  display: none;
+}
+.mpo-kid .mpo-box {
+  width: 200px;
+}
+.mpo-alone {
+  margin: 12px 0 0;
+  text-align: center;
+}
+.mpo-peers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mpo-peer {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.mpo-peer:hover {
+  border-color: var(--accent);
+}
+
+/* ---------- Phone ---------- */
+@media (max-width: 640px) {
+  .mp-hero {
+    padding: 14px;
+  }
+  .mp-avatar-lg {
+    width: 56px;
+    height: 56px;
+    font-size: 1.15rem;
+  }
+  .mp-hero-facts {
+    grid-template-columns: 1fr 1fr;
+  }
+  .mp-tabs button {
+    padding: 6px 10px;
+  }
+  /* Pay tables become one card per line. */
+  .mpp-table thead {
+    display: none;
+  }
+  .mpp-table,
+  .mpp-table tbody,
+  .mpp-table tr,
+  .mpp-table td {
+    display: block;
+    width: 100%;
+  }
+  .mpp-table tr {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+  .mpp-table td {
+    padding: 2px 0;
+    border: 0;
+    text-align: left;
+  }
+  .mpp-table td[data-label]:not([data-label='Item'])::before {
+    content: attr(data-label);
+    display: inline-block;
+    min-width: 92px;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .mpp-table td.num {
+    text-align: left;
+  }
+  .mpp-row-actions {
+    text-align: left;
+  }
+  .mpp-found li {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .mpp-found-kind {
+    grid-column: 2 / 4;
+    width: 100%;
+  }
+  .mpp-found-amount {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  /* The people under them: a list down the page instead of a row across. */
+  .mpo-kids {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .mpo-kid {
+    padding: 0;
+  }
+  .mpo-kid::before,
+  .mpo-kid::after {
+    display: none;
+  }
+  .mpo-kid .mpo-box {
+    width: 240px;
+  }
+}

@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json && vite build && vite build -c vite.widget.config.ts",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.hub.json && vite build && vite build -c vite.widget.config.ts",
     "preview": "vite preview",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.sw.json && tsc -p tsconfig.hub.json",
     "lint": "eslint .",
     "test": "vitest run",
     "guide:md": "node scripts/guide-to-md.mjs"

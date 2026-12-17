@@ -134,6 +134,10 @@ class MeOut(BaseModel):
     prima: bool = False
     # P156: the largest file this person may upload, in MB (documents/limits.py).
     upload_limit_mb: int = 100
+    # P204: which of the Library, Forms and AI reports this person has (core/access.docs_given,
+    # as given to them before P200): the office's Library, Forms, AI reports and Library analytics
+    # pages (the Agentic hub) show only these.
+    docs: list[str] = []
 
 
 class DepartmentRef(BaseModel):

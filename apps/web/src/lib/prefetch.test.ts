@@ -61,7 +61,7 @@ describe("a page's first data, asked for early (P104)", () => {
     await settle();
     await settle();
     expect(calls).toContain("/api/desk");
-    expect(calls).toContain("/api/forms");
+    expect(calls).not.toContain("/api/forms"); // P201: forms are no longer shown on the desk
     expect(calls).toContain("/api/me/assigned-tasks");
     expect(calls).toContain("/api/desk/meetings"); // Today shows and the person may have meetings
     expect(calls).not.toContain("/api/me/allowance"); // the AI section is hidden

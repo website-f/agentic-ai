@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ...core.access import is_prima_only
+from ...core.access import docs_given, is_prima_only
 from ...core.config import settings
 from ...core.db import get_db
 from ...core.security import (
@@ -107,6 +107,18 @@ async def _me(db: AsyncSession, user: User, workspace_id: str, role: str) -> MeO
         prima_modules=m.prima_modules if m and role != "owner" else None,
         prima=prima_client.enabled(ws.id),
         upload_limit_mb=limits.limit_mb(ws.settings, user.id),
+        # P204: the Library, Forms and AI reports given to them (with their custom role's screens).
+        docs=sorted(
+            docs_given(
+                m.access,
+                role,
+                m.prima_modules,
+                m.prima_screens,
+                await prima_client.custom_role_of(db, m),
+            )
+        )
+        if m is not None
+        else (["aireports", "forms", "library"] if role == "owner" else []),
     )
 
 

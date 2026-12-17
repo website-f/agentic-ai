@@ -44,6 +44,7 @@ import {
 } from "@phosphor-icons/react";
 import { ClockUserIcon } from "@phosphor-icons/react"; // P92: the staff phone's Clock in tab
 import { BellRingingIcon } from "@phosphor-icons/react"; // P114: My notifications
+import { BooksIcon, ChartPieSliceIcon, ClipboardTextIcon, FileTextIcon, IdentificationBadgeIcon, SignInIcon } from "@phosphor-icons/react"; // P204: the Agentic hub
 
 import { msg } from "@/i18n";
 
@@ -84,6 +85,9 @@ export type AppPath =
   | "/brain"
   | "/sops"
   | "/library"
+  | "/library-analytics"
+  | "/members"
+  | "/sign-ins"
   | "/skills"
   | "/learning"
   | "/blueprints"
@@ -182,11 +186,26 @@ export const NAV: NavSection[] = [
     hint: msg("The steps work follows and what it is for."),
     open: "all",
     items: [
-      // P154 (Fitri, 1 Dec 2026: "move the library means in agentic remove it"): the Library (with Documents, SOPs,
-      // Guidelines, Templates, Packs, Company kit, Search and For other companies), Forms and Reports are only in Prima
-      // now (its full-screen Library, Forms and AI reports screens); their old addresses open them there.
+      // P154 moved the Library, Forms and AI reports into Prima; P200 took them out of Prima. P204 (Fitri, 17 Dec 2026:
+      // "put it back in agentic ... the library access if prima have the permission just let it be"): back here, the same
+      // screens (the Agentic hub), for the people given each (docs.*, navPerms below: core/access.docs_given).
+      { to: "/library", label: msg("Library"), icon: BooksIcon, perm: "docs.library", blurb: msg("Every company file in one place: folders, search inside files, documents, guidelines, templates, packs, the company kit and AI SOPs, with Ask AI and Sort with AI.") },
+      { to: "/forms", label: msg("Forms"), icon: ClipboardTextIcon, perm: "docs.forms", blurb: msg("Company forms to fill in and hand in by a deadline, and what came back.") },
+      { to: "/reports", label: msg("AI reports"), icon: FileTextIcon, perm: "docs.aireports", blurb: msg("Reports your AI writes from the company's files and work, ready to read, share or download.") },
+      { to: "/library-analytics", label: msg("Library analytics"), icon: ChartPieSliceIcon, perm: "docs.library", blurb: msg("Who uploaded what to the Library: today, this week and this month, by person, company and type of file.") },
       { to: "/workflows", label: msg("Workflows"), icon: FlowArrowIcon, perm: ["agents.manage", "agents.own", "work.write"], blurb: msg("Draw how a job is done as connected steps, or let an analyst agent draft it. Attach it to agents as their procedure, or run a job through it: each step goes to its agent, and you take the decisions.") },
       { to: "/objectives", advanced: true, label: msg("Objectives"), icon: TargetIcon, perm: "office.view", blurb: msg("What the company's work is for: progress, due dates and what each goal cost, including everything its tasks handed out. Agents see why linked work matters.") },
+    ],
+  },
+  // P204 (Fitri, 17 Dec 2026: "members and org just a display ... only Prima has power"): people as Prima keeps them,
+  // shown only, and who signs in and uses the system.
+  {
+    title: msg("People"),
+    hint: msg("Everyone who signs in, as Prima keeps them, and who signs in and uses the system."),
+    open: "managers",
+    items: [
+      { to: "/members", label: msg("Members and organization"), icon: IdentificationBadgeIcon, perm: ["members.manage", "team.manage", "org.manage"], blurb: msg("Everyone who signs in: their post and company, their profile, what they may open, which emails they sign in with, and the companies and departments. Shown from Prima: changes are made in Prima.") },
+      { to: "/sign-ins", label: msg("Sign-in and usage"), icon: SignInIcon, perm: "members.manage", blurb: msg("Who signed in and who has not, who uses the system, their screen time and log, and who has trouble signing in.") },
     ],
   },
   {
@@ -273,6 +292,13 @@ export const HUBS: Hub[] = [
 /** The hub a nav entry is a tab of, if any. */
 export function hubOf(to: string): Hub | undefined {
   return HUBS.find((h) => h.tabs.includes(to as AppPath));
+}
+
+/** P204: a person's permissions for the menu and the page guard, with the Library, Forms and AI reports given to them
+ * (GET /api/auth/me docs) as "docs.<screen>". Forms also need forms.view or forms.manage (the office's own rule). */
+export function navPerms(me: { permissions: string[]; docs?: string[] }): string[] {
+  const docs = (me.docs ?? []).filter((d) => d !== "forms" || me.permissions.includes("forms.view") || me.permissions.includes("forms.manage"));
+  return docs.length ? [...me.permissions, ...docs.map((d) => `docs.${d}`)] : me.permissions;
 }
 
 const navAllowed = (i: NavItem, perms: string[]) => !i.perm || [i.perm].flat().some((p) => perms.includes(p));

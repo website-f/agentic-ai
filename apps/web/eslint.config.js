@@ -4,7 +4,8 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist", "dev-dist", "node_modules"] },
+  // P204: src/hub is Prima's office screens kept as Prima wrote them (a38b52ac), type-checked by tsconfig.hub.json.
+  { ignores: ["dist", "dev-dist", "node_modules", "src/hub"] },
   {
     files: ["**/*.{ts,tsx}"],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],

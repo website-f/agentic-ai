@@ -94,6 +94,7 @@ import { HIERARCHY_P113 } from "./hierarchy-p113";
 import { AI_USAGE_PEOPLE } from "./ai-usage-people";
 import { NOTIFY_P114 } from "./notify-p114";
 import { SIGNIN_P201 } from "./signin-p201";
+import { HUB_P204 } from "./hub-p204";
 
 export const MS: Record<string, string> = {
   ...PICKERS_P111, // P111: Teams people picker, company picker
@@ -201,4 +202,5 @@ export const MS: Record<string, string> = {
   ...MEMORY_P180M, // P180m: the memory core's switches, scorecards and dream changes
   ...MEMORY_P181M, // P181m: shared past tasks, lesson drafts, the memory map
   ...SIGNIN_P201, // P201: Prima-look sign-in
+  ...HUB_P204, // P204: the Agentic hub (Library, Forms, AI reports, Members, Sign-ins) back in the office
 };

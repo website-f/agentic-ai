@@ -37,6 +37,7 @@
     "widget-i18n-plugin.ts"
   ],
   "exclude": [
-    "src/sw.ts"
+    "src/sw.ts",
+    "src/hub"
   ]
 }
