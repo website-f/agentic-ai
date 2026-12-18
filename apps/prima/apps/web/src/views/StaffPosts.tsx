@@ -178,7 +178,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                           {r.holders.map((h) => (
                             <div key={h.id}>
                               {h.name}
-                              {h.companies.length ? <span className="muted">{` (${h.companies.join(', ')})`}</span> : null}
+                              {/* Agentic Office (P207, Fitri 18 Dec 2026): no "(company)" after the holder's name. */}
                               {h.alsoRuns.length > 0 && <div className="small">{`Also runs: ${h.alsoRuns.join(', ')}`}</div>}
                             </div>
                           ))}
