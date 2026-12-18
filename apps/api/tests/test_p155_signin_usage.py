@@ -261,6 +261,15 @@ async def test_p208_custom_reports_hold_everyone_and_how_they_sign_in(client):
     lines = list(csv.reader(io.StringIO(r.text.lstrip("﻿"))))
     assert lines[0] == ["Email", "Name"]  # known keys, each once, in the order asked
 
+    # P208b: the People sheet is in the order asked (name A to Z here), with filter arrows.
+    r = await client.get(
+        "/api/members/usage/report.xlsx", params={"sort": "name", "dir": "asc", "columns": "name"}
+    )
+    sheet = load_workbook(io.BytesIO(r.content))["People"]
+    names = [x[0] for x in sheet.iter_rows(min_row=2, values_only=True)]
+    assert names == sorted(names, key=str.lower) and len(names) == 28
+    assert sheet.auto_filter.ref == "A1:A29"
+
     cols = (await client.get("/api/members/usage/columns")).json()
     keys = [c["key"] for c in cols["columns"]]
     assert "signs_in_with" in keys and set(cols["presets"]["signin_email"]) <= set(keys)

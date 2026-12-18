@@ -157,6 +157,11 @@ SORTS: tuple[str, ...] = (
     "domain",
     "m365",
     "work_email",
+    # P208b: the Custom report's "Sort by" and the list's other columns.
+    "access",
+    "two_factor",
+    "last_method",
+    "ms_signin",
 )
 MS_TROUBLE = ("reconnect_needed", "error")
 LIST_MAX = 2000  # a comma list of ids or domains
@@ -951,8 +956,8 @@ def _sorted(rows: list[UsageRow], f: UsageQuery) -> list[UsageRow]:
     def key(r: UsageRow) -> Any:
         return {
             "name": (r.name or "").lower(),
-            "email": r.email,
-            "role": r.role,
+            "email": r.email.lower(),
+            "role": ROLE_TEXT.get(r.role, r.role).lower(),
             "company": (r.company or "").lower() or None,
             "department": (r.department or "").lower() or None,
             "state": STATES.index(r.state),
@@ -967,6 +972,10 @@ def _sorted(rows: list[UsageRow], f: UsageQuery) -> list[UsageRow]:
             "domain": r.email_domain or None,
             "m365": r.ms_accounts or None,
             "work_email": (r.work_email or "").lower() or None,
+            "access": r.access,
+            "two_factor": r.two_factor,
+            "last_method": METHOD_TEXT.get(r.last_method or "", "").lower() or None,
+            "ms_signin": r.ms_signin_email or None,
         }[f.sort]
 
     # Empty values (never signed in, no company) go last either way round; then by name.
@@ -1335,6 +1344,8 @@ async def members_usage_xlsx(
         for line in body:
             sh.append(line)
         sh.freeze_panes = "A2"
+        # P208b (Fitri, 18 Dec 2026): sort and filter arrows on every heading, to re-sort in Excel.
+        sh.auto_filter.ref = f"A1:{get_column_letter(len(head))}{len(body) + 1}"
         for i, h in enumerate(head, start=1):
             width = max([len(str(h))] + [len(str(x[i - 1] or "")) for x in body[:200]])
             sh.column_dimensions[get_column_letter(i)].width = max(10, min(50, width + 2))

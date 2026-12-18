@@ -22,10 +22,31 @@ const KINDS: { id: Kind; label: string; note: string }[] = [
 
 const SAVED = 'agentic.signinUsage.customReport';
 
+// P208b (Fitri, 18 Dec 2026: "in the People tab why it is not sorted"): the file's own order, Name A to Z unless
+// chosen here (it no longer follows whichever column the list was last sorted by).
+const SORTS: { id: string; label: string; dir: 'asc' | 'desc' }[] = [
+  { id: 'name', label: 'Name (A to Z)', dir: 'asc' },
+  { id: 'company', label: 'Company, then name', dir: 'asc' },
+  { id: 'department', label: 'Department, then name', dir: 'asc' },
+  { id: 'email', label: 'Email (A to Z)', dir: 'asc' },
+  { id: 'domain', label: 'Email domain, then name', dir: 'asc' },
+  { id: 'email_kind', label: 'Personal email first, then domain', dir: 'asc' },
+  { id: 'last_method', label: 'How they last signed in', dir: 'asc' },
+  { id: 'ms_signin', label: 'Microsoft sign-in account', dir: 'asc' },
+  { id: 'state', label: 'State', dir: 'asc' },
+  { id: 'role', label: 'Role', dir: 'asc' },
+  { id: 'last_login', label: 'Last sign-in (newest first)', dir: 'desc' },
+  { id: 'last_seen', label: 'Last seen (newest first)', dir: 'desc' },
+  { id: 'screen_time', label: 'Screen time (most first)', dir: 'desc' },
+  { id: 'days_active', label: 'Days active (most first)', dir: 'desc' },
+  { id: 'failed', label: 'Failed sign-ins (most first)', dir: 'desc' },
+];
+
 interface Saved {
   kind: Kind;
   picked: string[];
   scope: 'everyone' | 'found';
+  sort?: string;
 }
 
 function loadSaved(): Saved | null {
@@ -36,6 +57,7 @@ function loadSaved(): Saved | null {
       kind: v.kind as Kind,
       picked: Array.isArray(v.picked) ? v.picked.filter((x) => typeof x === 'string') : [],
       scope: v.scope === 'found' ? 'found' : 'everyone',
+      sort: SORTS.some((x) => x.id === v.sort) ? v.sort : 'name',
     };
   } catch {
     return null;
@@ -68,6 +90,7 @@ export function CustomReport({
   const [kind, setKind] = useState<Kind>(saved?.kind ?? 'signin_email');
   const [picked, setPicked] = useState<string[]>(saved?.picked ?? []);
   const [scope, setScope] = useState<'everyone' | 'found'>(filtered ? (saved?.scope ?? 'everyone') : 'everyone');
+  const [sort, setSort] = useState(saved?.sort ?? 'name');
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState<'xlsx' | 'csv' | null>(null);
 
@@ -102,13 +125,18 @@ export function CustomReport({
     if (chosen.length === 0) return;
     setBusy(fmt);
     try {
-      localStorage.setItem(SAVED, JSON.stringify({ kind, picked, scope } satisfies Saved));
+      localStorage.setItem(SAVED, JSON.stringify({ kind, picked, scope, sort } satisfies Saved));
       const name = title.trim() || defaultTitle;
-      const n = await usage.download(fmt, scope === 'found' && filtered ? current : base, {
-        columns: chosen,
-        preset: kind === 'signin_email' ? 'signin_email' : undefined,
-        title: name,
-      });
+      const by = SORTS.find((x) => x.id === sort) ?? SORTS[0];
+      const n = await usage.download(
+        fmt,
+        { ...(scope === 'found' && filtered ? current : base), sort: by.id, dir: by.dir },
+        {
+          columns: chosen,
+          preset: kind === 'signin_email' ? 'signin_email' : undefined,
+          title: name,
+        },
+      );
       toast(n === null ? `${name} downloaded.` : `${name} downloaded: ${n.toLocaleString('en-MY')} ${n === 1 ? 'person' : 'people'}.`);
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
@@ -188,6 +216,17 @@ export function CustomReport({
             <p className="small cr-list">{chosen.map((k) => data.columns.find((c) => c.key === k)?.label ?? k).join(' · ')}</p>
           )}
         </fieldset>
+
+        <label className="field">
+          <span className="label">Sort the people by</span>
+          <select className="input" value={sort} onChange={(e) => setSort(e.target.value)}>
+            {SORTS.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <label className="field">
           <span className="label">Report name (the file's name)</span>

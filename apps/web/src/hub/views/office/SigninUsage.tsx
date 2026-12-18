@@ -573,6 +573,9 @@ const SERVER_SORT: Record<string, string> = {
   prima_calls: 'prima_calls',
   m365: 'm365',
   work_email: 'work_email',
+  // P208b: the office sorts these too now (before, the file fell back to the name).
+  access: 'access',
+  two_factor: 'two_factor',
 };
 
 function sortPeople(people: Person[], col: Col | undefined, dir: 'asc' | 'desc'): Person[] {
