@@ -1771,3 +1771,80 @@ th[data-align='right'] .su-sort {
   font-size: 0.82rem;
   font-weight: 600;
 }
+
+/* P208: Custom report panel (views/office/CustomReport.tsx). */
+.cr-group {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cr-group > legend {
+  margin-bottom: 6px;
+}
+.cr-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.cr-choice:hover {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+}
+.cr-choice[data-on] {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: var(--accent-soft);
+}
+.cr-choice[data-off] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.cr-choice > input {
+  margin-top: 3px;
+}
+.cr-choice > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cr-note {
+  line-height: 1.45;
+}
+.cr-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cr-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 4px 12px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+.cr-col {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  padding: 3px 0;
+  cursor: pointer;
+}
+.cr-list {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.cr-go .btn {
+  min-height: 40px;
+}

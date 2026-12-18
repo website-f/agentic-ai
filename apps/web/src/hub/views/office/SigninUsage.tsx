@@ -44,6 +44,7 @@ import {
   TrashIcon,
   PrinterIcon,
   RowsIcon,
+  SlidersHorizontalIcon,
   UserListIcon,
   XIcon,
 } from '@phosphor-icons/react';
@@ -70,6 +71,7 @@ import { Avatar, Card, Empty, Facts, Search, Stat, Stats } from '../../kit';
 import { Chip, Drawer, ErrorNotice, Loading, useLoad, useToast, type Tone } from '../../ui';
 import { EmailSignin, ResetMicrosoft } from './Members';
 import { PersonAiUse } from './PersonAiUse';
+import { CustomReport } from './CustomReport';
 import { ConfirmDialog, roleLabel, usePowers } from './shared';
 import '../../styles/signin-usage.css';
 
@@ -802,6 +804,7 @@ export function SigninUsageTab() {
   const [bulk, setBulk] = useState<UsageRow[] | null>(null);
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<'xlsx' | 'csv' | null>(null);
+  const [reportOpen, setReportOpen] = useState(false);
   const [scrolledX, setScrolledX] = useState(false);
   const filterBtn = useRef<HTMLButtonElement>(null);
   const wide = useMedia('(min-width: 1280px)');
@@ -993,7 +996,9 @@ export function SigninUsageTab() {
   const download = async (kind: 'xlsx' | 'csv') => {
     setBusy(kind);
     try {
-      await usage.download(kind, serverFilters(base, f, q, view.sort, view.dir));
+      const n = await usage.download(kind, serverFilters(base, f, q, view.sort, view.dir));
+      // P208: say how many people the file holds (every page of the list, not the one on screen).
+      if (n !== null) toast(`${kind === 'xlsx' ? 'Excel' : 'CSV'} downloaded: ${n.toLocaleString('en-MY')} ${n === 1 ? 'person' : 'people'}.`);
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e));
     } finally {
@@ -1223,6 +1228,10 @@ export function SigninUsageTab() {
             <button type="button" className="btn btn-sm" disabled={!rows || !!busy} aria-busy={busy === 'csv' || undefined} aria-label="CSV" title="Download CSV (the rows found)" onClick={() => void download('csv')}>
               <FileCsvIcon size={16} aria-hidden="true" />
               <span className="su-hide-sm">CSV</span>
+            </button>
+            <button type="button" className="btn btn-sm" disabled={!rows} aria-label="Custom report" title="Custom report: Sign-in email, or the columns you choose" onClick={() => setReportOpen(true)}>
+              <SlidersHorizontalIcon size={16} aria-hidden="true" />
+              <span className="su-hide-sm">Custom report</span>
             </button>
             <button type="button" className="btn btn-sm" disabled={!rows} aria-label="Print report" title="Print report" onClick={() => window.print()}>
               <PrinterIcon size={16} aria-hidden="true" />
@@ -1538,6 +1547,17 @@ export function SigninUsageTab() {
         scroll or touch). It is counted from 1 Dec 2026; earlier days show sign-ins only.
       </p>
 
+      {reportOpen && rows && data.data && (
+        <CustomReport
+          everyone={rows.length}
+          found={found.length}
+          filtered={found.length !== rows.length || chips.length > 0 || !!q.trim()}
+          base={{ ...base, sort: SERVER_SORT[view.sort] ?? 'name', dir: view.dir }}
+          current={serverFilters(base, f, q, view.sort, view.dir)}
+          periodText={data.data.period.start === data.data.period.end ? data.data.period.start : `${data.data.period.start} to ${data.data.period.end}`}
+          onClose={() => setReportOpen(false)}
+        />
+      )}
       {rows && data.data && <PrintReport rows={found.map((x) => x.r)} all={rows} period={data.data.period} chosen={[...(q ? [`search "${q}"`] : []), ...chips.map((c) => c.label)]} now={now} personal={personal} />}
 
       {filtersOpen && (
@@ -2066,6 +2086,26 @@ function PersonLog({
             <Facts
               items={[
                 ['Sign-in ways', ways(r).join(', ')],
+                // P208: how they really signed in during the period, and with which Microsoft account.
+                [
+                  'Signed in with (this period)',
+                  Object.entries(r.signins_by ?? {})
+                    .filter(([, n]) => n)
+                    .sort((x, y) => (y[1] ?? 0) - (x[1] ?? 0))
+                    .map(([m, n]) => `${METHOD_TEXT[m as UsageAttempt['method']] ?? m} (${n})`)
+                    .join(', ') || 'No sign-in in this period',
+                ],
+                ...(r.ms_signin_email
+                  ? ([
+                      [
+                        'Microsoft sign-in account',
+                        <span key="ms" data-no-translate>
+                          {r.ms_signin_email}
+                          {r.ms_signin_tenant === 'personal' ? ' (personal)' : r.ms_signin_tenant === 'organization' ? ' (work or school)' : ''}
+                        </span>,
+                      ],
+                    ] as [string, ReactNode][])
+                  : []),
                 ['Two-step sign-in', TWO_FACTOR_TEXT[r.two_factor]],
                 ['Failed sign-ins in the period', r.failed_attempts ? String(r.failed_attempts) : 'None'],
               ]}

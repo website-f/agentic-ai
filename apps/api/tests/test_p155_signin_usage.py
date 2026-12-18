@@ -194,7 +194,7 @@ async def test_exports_follow_the_filters(client):
     r = await client.get("/api/members/usage/report.xlsx", params={"period": "30d"})
     assert r.status_code == 200, r.text
     book = load_workbook(io.BytesIO(r.content))
-    assert book.sheetnames == ["Summary", "People", "Unknown emails"]
+    assert book.sheetnames == ["Summary", "People", "By email domain", "Unknown emails"]
     people = list(book["People"].iter_rows(values_only=True))
     assert people[0][0] == "Name" and len(people) == 3  # heading, owner, Nadia
 
@@ -203,6 +203,67 @@ async def test_exports_follow_the_filters(client):
     lines = list(csv.reader(io.StringIO(r.text.lstrip("﻿"))))
     assert lines[0][0] == "Name" and [x[1] for x in lines[1:]] == ["nadia@example.com"]
     assert lines[1][lines[0].index("State")] == "Never signed in"
+
+
+async def test_p208_custom_reports_hold_everyone_and_how_they_sign_in(client):
+    """P208 (Fitri, 18 Dec 2026): the file holds every person (not a page of 25), a custom report
+    holds the columns asked for, and "Sign-in email" says how each person signs in."""
+    owner = await setup_owner(client)
+    ws = owner["workspace"]["id"]
+    for i in range(27):
+        await member(client, f"p{i:02d}@example.com", "admin")
+    async with SessionLocal() as db:
+        nadia = await db.scalar(select(User.id).where(User.email == "p00@example.com"))
+        for method in ("microsoft", "microsoft", "code"):
+            db.add(
+                SigninAttempt(
+                    workspace_id=ws,
+                    email="p00@example.com",
+                    user_id=nadia,
+                    method=method,
+                    ok=True,
+                    reason="ok",
+                )
+            )
+        await db.commit()
+
+    out = (await client.get("/api/members/usage", params={"q": "p00@"})).json()
+    row = _row(out, "p00@example.com")
+    assert row["ok_signins"] == 3 and row["signins_by"] == {"microsoft": 2, "code": 1}
+
+    r = await client.get("/api/members/usage/report.csv", params={"period": "30d"})
+    assert r.status_code == 200 and r.headers["x-report-rows"] == "28"  # 27 + the owner
+    lines = list(csv.reader(io.StringIO(r.text.lstrip("﻿"))))
+    assert len(lines) == 29
+    assert "Signs in with (in the period)" in lines[0]
+
+    r = await client.get(
+        "/api/members/usage/report.xlsx",
+        params={"preset": "signin_email", "title": "Sign-in email", "q": "p00@"},
+    )
+    assert r.status_code == 200, r.text
+    assert 'filename="sign-in-email-' in r.headers["content-disposition"]
+    book = load_workbook(io.BytesIO(r.content))
+    people = list(book["People"].iter_rows(values_only=True))
+    head = list(people[0])
+    assert head[:2] == ["Name", "Email"] and "Screen time" not in head
+    line = dict(zip(head, people[1], strict=True))
+    assert line["Signs in with (in the period)"] == "Microsoft, Email code"
+    assert line["Sign-ins with Microsoft"] == 2 and line["Sign-ins with an email code"] == 1
+    summary = {k: v for k, v in book["Summary"].iter_rows(values_only=True)}
+    assert summary["Report"] == "Sign-in email"
+    domains = list(book["By email domain"].iter_rows(values_only=True))
+    assert domains[1][0] == "example.com" and domains[1][2] == 1
+
+    r = await client.get(
+        "/api/members/usage/report.csv", params={"columns": "email,nope,name,email"}
+    )
+    lines = list(csv.reader(io.StringIO(r.text.lstrip("﻿"))))
+    assert lines[0] == ["Email", "Name"]  # known keys, each once, in the order asked
+
+    cols = (await client.get("/api/members/usage/columns")).json()
+    keys = [c["key"] for c in cols["columns"]]
+    assert "signs_in_with" in keys and set(cols["presets"]["signin_email"]) <= set(keys)
 
 
 async def test_only_people_who_manage_members_read_it_and_prima_only_may_beat(client):

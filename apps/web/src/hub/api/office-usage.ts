@@ -54,6 +54,13 @@ export interface UsageRow {
   /** P161: the Microsoft 365 accounts they bound (lower case) and whether someone else here bound one of them. */
   ms_emails?: string[];
   ms_shared?: boolean;
+  /** P208: their successful sign-ins in the period, by method, the last one's method, and the Microsoft account their
+   * Microsoft sign-in is linked to. Older offices leave them out. */
+  ok_signins?: number;
+  signins_by?: Partial<Record<UsageAttempt['method'], number>>;
+  last_method?: UsageAttempt['method'] | null;
+  ms_signin_email?: string | null;
+  ms_signin_tenant?: 'personal' | 'organization' | '';
   state: UsageState;
   issues: UsageIssue[];
   statuses: UsageStatus[];
@@ -207,6 +214,19 @@ export interface UsageFilters {
   dir?: 'asc' | 'desc';
 }
 
+/** P208: what a custom report can hold, and the ready-made reports (their column keys). */
+export interface ReportColumns {
+  columns: { key: string; label: string }[];
+  presets: Record<string, string[]>;
+}
+
+/** P208: a custom report: its columns (keys, in order), a ready-made one, and its title (the file's name). */
+export interface ReportChoice {
+  columns?: string[];
+  preset?: string;
+  title?: string;
+}
+
 /** Everyone in one call: the screen's table searches, filters, sorts and pages them itself. */
 export const ALL = 1000;
 
@@ -220,16 +240,27 @@ export const usage = {
   /** P158b: a person's Microsoft 365 bindings, and an admin removing one (IT support's change is held: Held). */
   microsoft: (userId: string) => officeFetch<MsBindings>('GET', `/api/members/${encodeURIComponent(userId)}/microsoft`),
   removeMsAccount: (userId: string, accountId: string) =>
-    officeFetch<MsBindings | Held>('DELETE', `/api/members/${encodeURIComponent(userId)}/microsoft-accounts/${encodeURIComponent(accountId)}`),
+    officeFetch<MsBindings | Held>(
+      'DELETE',
+      `/api/members/${encodeURIComponent(userId)}/microsoft-accounts/${encodeURIComponent(accountId)}`,
+    ),
   removeWorkEmail: (userId: string) => officeFetch<MsBindings | Held>('DELETE', `/api/members/${encodeURIComponent(userId)}/work-email`),
-  list: (f: UsageFilters, page = 1, pageSize = ALL) => officeFetch<UsageOut>('GET', `/api/members/usage?${query({ ...f, page, page_size: pageSize })}`),
+  list: (f: UsageFilters, page = 1, pageSize = ALL) =>
+    officeFetch<UsageOut>('GET', `/api/members/usage?${query({ ...f, page, page_size: pageSize })}`),
   log: (userId: string, f: Pick<UsageFilters, 'period' | 'from' | 'to'>, page = 1) =>
     officeFetch<UsageLog>('GET', `/api/members/usage/${encodeURIComponent(userId)}/log?${query({ ...f, page, page_size: 50 })}`),
-  /** The Excel or CSV file of the rows the filters find (every page), saved by the browser. */
-  download: async (kind: 'xlsx' | 'csv', f: UsageFilters): Promise<void> => {
+  /** P208: the columns and ready-made reports a custom report can use. */
+  columns: () => officeFetch<ReportColumns>('GET', '/api/members/usage/columns'),
+  /** The Excel or CSV file of the rows the filters find (every page), saved by the browser; P208: a custom report's
+   * columns, and the number of people in the file (null from an older office). */
+  download: async (kind: 'xlsx' | 'csv', f: UsageFilters, report: ReportChoice = {}): Promise<number | null> => {
+    const extra: Record<string, string> = {};
+    if (report.columns?.length) extra.columns = report.columns.join(',');
+    if (report.preset) extra.preset = report.preset;
+    if (report.title?.trim()) extra.title = report.title.trim();
     let res: Response;
     try {
-      res = await fetch(`/api/members/usage/report.${kind}?${query(f)}`, {
+      res = await fetch(`/api/members/usage/report.${kind}?${query({ ...f, ...extra })}`, {
         credentials: 'same-origin',
         headers: { 'x-lang': savedLang() === 'en' ? 'en' : 'ms' },
       });
@@ -250,5 +281,7 @@ export const usage = {
     a.click();
     a.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    const rows = Number(res.headers.get('x-report-rows'));
+    return res.headers.has('x-report-rows') && Number.isFinite(rows) ? rows : null;
   },
 };

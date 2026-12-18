@@ -60,6 +60,7 @@ The sign-in link itself is let go with POST /api/members/{user_id}/reset-microso
 
 import csv
 import io
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from types import SimpleNamespace
@@ -323,6 +324,14 @@ class UsageRow(BaseModel):
     # (lower case, not the disconnected ones) and whether anyone else here bound one of them.
     ms_emails: list[str] = Field(default_factory=list)
     ms_shared: bool = False
+    # P208 (Fitri, 18 Dec 2026: "generate report on all users' email sign in, using what email"):
+    # their successful sign-ins in the period, by method (password, code, microsoft, 2fa, reset),
+    # the method of the last one, and the Microsoft account their Microsoft sign-in is linked to.
+    ok_signins: int = 0
+    signins_by: dict[str, int] = Field(default_factory=dict)
+    last_method: str | None = None
+    ms_signin_email: str | None = None
+    ms_signin_tenant: Literal["personal", "organization", ""] = ""
     state: State
     issues: list[str] = Field(default_factory=list)
     statuses: list[str] = Field(default_factory=list)
@@ -416,7 +425,14 @@ class UsageQuery:
         dir: str = Query(default="asc", max_length=4),
         page: int = Query(default=1, ge=1, le=100_000),
         page_size: int = Query(default=50, ge=1, le=MAX_PAGE),
+        # P208: a custom report's columns (comma list of keys), a ready-made report, its title.
+        columns: str = Query(default="", max_length=LIST_MAX),
+        preset: str = Query(default="", max_length=40),
+        title: str = Query(default="", max_length=80),
     ) -> None:
+        self.columns = _list(columns)
+        self.preset = preset.strip()
+        self.title = " ".join(title.split())
         self.period = period
         self.start = from_ or start
         self.end = to or end
@@ -616,6 +632,39 @@ async def _rows(
             )
         ).all()
     }
+    # P208: successful sign-ins in the period by method, and the method of the last one.
+    by_method: dict[str, dict[str, int]] = {}
+    for uid, method, n in (
+        await db.execute(
+            select(SigninAttempt.user_id, SigninAttempt.method, func.count())
+            .where(*in_period, SigninAttempt.ok.is_(True))
+            .group_by(SigninAttempt.user_id, SigninAttempt.method)
+        )
+    ).all():
+        by_method.setdefault(uid, {})[method] = int(n or 0)
+    last_method = {
+        uid: method
+        for uid, method in (
+            await db.execute(
+                select(SigninAttempt.user_id, SigninAttempt.method)
+                .where(*in_period, SigninAttempt.ok.is_(True))
+                .order_by(SigninAttempt.user_id, SigninAttempt.ts.desc(), SigninAttempt.id.desc())
+                .ext(distinct_on(SigninAttempt.user_id))
+            )
+        ).all()
+    }
+    # P208: the Microsoft account each person's Microsoft sign-in is linked to (Membership.ms_oid).
+    ms_ids = {
+        (uid, oid): (mail or "").strip().lower()
+        for uid, oid, mail in (
+            await db.execute(
+                select(
+                    MicrosoftAccount.user_id, MicrosoftAccount.ms_user_id, MicrosoftAccount.email
+                ).where(MicrosoftAccount.workspace_id == ws.id, MicrosoftAccount.user_id.in_(ids))
+            )
+        ).all()
+        if oid
+    }
     ms = {
         uid: (st, err)
         for uid, st, err in (
@@ -780,6 +829,11 @@ async def _rows(
                 ms_trouble=accounts.get(u.id, (0, 0))[1],
                 ms_emails=sorted(bound.get(u.id, [])),
                 ms_shared=any(holders.get(x, 0) > 1 for x in bound.get(u.id, [])),
+                ok_signins=sum(by_method.get(u.id, {}).values()),
+                signins_by=by_method.get(u.id, {}),
+                last_method=last_method.get(u.id),
+                ms_signin_email=ms_ids.get((u.id, m.ms_oid)) if m.ms_oid else None,
+                ms_signin_tenant=_tenant(m.ms_tenant_id) if m.ms_oid else "",
                 state=state,
                 issues=issues,
                 statuses=tags,
@@ -1028,87 +1082,170 @@ def _hm(secs: int) -> str:
     return f"{m} min"
 
 
-HEAD = [
-    "Name",
-    "Email",
-    "Email domain",
-    "Email type",
-    "Role",
-    "Company",
-    "Department",
-    "Job title",
-    "Access",
-    "State",
-    "Issues",
-    "Account on",
-    "Microsoft linked",
-    "Emailed password possible",
-    "Own password set",
-    "Two-step sign-in",
-    "Last sign-in",
-    "Last seen",
-    "Screen time",
-    "Screen time (minutes)",
-    "Days active",
-    "Prima calls",
-    "First opened Prima",
-    "Failed sign-ins",
-    "Last failure",
-    "Last failure at",
-    "Locked now",
-    "Microsoft status",
-    "Microsoft error",
-    "Work email",
-    "Microsoft 365 accounts",
-    "Microsoft 365 accounts to reconnect",
-    "Microsoft 365 accounts bound",
-    "Shares an account with others",
+METHOD_TEXT = {
+    "microsoft": "Microsoft",
+    "code": "Email code",
+    "password": "Password",
+    "2fa": "Two-step code",
+    "reset": "Reset code",
+}
+TENANT_TEXT = {
+    "personal": "Personal Microsoft account",
+    "organization": "Work or school account",
+    "": "",
+}
+
+
+def _t(x: datetime | None, zone: ZoneInfo) -> str:
+    return x.astimezone(zone).strftime("%Y-%m-%d %H:%M") if x else ""
+
+
+def _yn(b: bool) -> str:
+    return "Yes" if b else "No"
+
+
+def _signs_in_with(r: UsageRow) -> str:
+    """P208: how they signed in during the period, most used first ("Microsoft, Email code")."""
+    used = sorted(((n, k) for k, n in r.signins_by.items() if n), key=lambda x: (-x[0], x[1]))
+    return ", ".join(METHOD_TEXT.get(k, k) for _, k in used)
+
+
+# P208 (Fitri, 18 Dec 2026: "the report can be custom ... and then other custom reports"): every
+# column the report can hold, by key; the full report is all of them in this order (the P155-P161
+# columns first, as before), a custom report the keys it asks for, in its order.
+COLUMNS: list[tuple[str, str, Callable[[UsageRow, ZoneInfo], Any]]] = [
+    ("name", "Name", lambda r, z: r.name),
+    ("email", "Email", lambda r, z: r.email),
+    ("email_domain", "Email domain", lambda r, z: r.email_domain),
+    ("email_kind", "Email type", lambda r, z: EMAIL_KIND_TEXT[r.email_kind]),
+    ("role", "Role", lambda r, z: ROLE_TEXT.get(r.role, r.role)),
+    ("company", "Company", lambda r, z: r.company or ""),
+    ("department", "Department", lambda r, z: r.department or ""),
+    ("job_title", "Job title", lambda r, z: r.job_title or ""),
+    (
+        "access",
+        "Access",
+        lambda r, z: "Prima only" if r.access == "prima_only" else "Office and Prima",
+    ),
+    ("state", "State", lambda r, z: STATE_TEXT.get(r.state, r.state)),
+    ("issues", "Issues", lambda r, z: ", ".join(ISSUE_TEXT.get(i, i) for i in r.issues)),
+    ("is_active", "Account on", lambda r, z: _yn(r.is_active)),
+    ("microsoft_linked", "Microsoft linked", lambda r, z: _yn(r.microsoft_linked)),
+    ("email_code", "Emailed password possible", lambda r, z: _yn(r.email_code)),
+    ("own_password", "Own password set", lambda r, z: _yn(r.own_password)),
+    (
+        "two_factor",
+        "Two-step sign-in",
+        lambda r, z: {"on": "On", "required_not_set": "Required, not set up", "off": "Off"}[
+            r.two_factor
+        ],
+    ),
+    ("last_login_at", "Last sign-in", lambda r, z: _t(r.last_login_at, z)),
+    ("last_seen_at", "Last seen", lambda r, z: _t(r.last_seen_at, z)),
+    ("screen_time", "Screen time", lambda r, z: _hm(r.active_seconds)),
+    ("screen_minutes", "Screen time (minutes)", lambda r, z: r.active_seconds // 60),
+    ("days_active", "Days active", lambda r, z: r.days_active),
+    ("prima_calls", "Prima calls", lambda r, z: r.prima_calls),
+    ("first_prima_at", "First opened Prima", lambda r, z: _t(r.first_prima_at, z)),
+    ("failed_attempts", "Failed sign-ins", lambda r, z: r.failed_attempts),
+    (
+        "last_failure",
+        "Last failure",
+        lambda r, z: REASONS.get(r.last_failure_reason or "", r.last_failure_reason or ""),
+    ),
+    ("last_failure_at", "Last failure at", lambda r, z: _t(r.last_failure_at, z)),
+    ("locked", "Locked now", lambda r, z: _yn(r.locked)),
+    ("microsoft_status", "Microsoft status", lambda r, z: r.microsoft_status or ""),
+    ("microsoft_error", "Microsoft error", lambda r, z: r.microsoft_error or ""),
+    ("work_email", "Work email", lambda r, z: r.work_email or ""),
+    ("ms_accounts", "Microsoft 365 accounts", lambda r, z: r.ms_accounts),
+    ("ms_trouble", "Microsoft 365 accounts to reconnect", lambda r, z: r.ms_trouble),
+    ("ms_emails", "Microsoft 365 accounts bound", lambda r, z: ", ".join(r.ms_emails)),
+    ("ms_shared", "Shares an account with others", lambda r, z: _yn(r.ms_shared)),
+    # P208: how they sign in.
+    ("signs_in_with", "Signs in with (in the period)", lambda r, z: _signs_in_with(r)),
+    (
+        "last_method",
+        "Last sign-in method",
+        lambda r, z: METHOD_TEXT.get(r.last_method or "", r.last_method or ""),
+    ),
+    ("ok_signins", "Sign-ins in the period", lambda r, z: r.ok_signins),
+    ("by_microsoft", "Sign-ins with Microsoft", lambda r, z: r.signins_by.get("microsoft", 0)),
+    ("by_code", "Sign-ins with an email code", lambda r, z: r.signins_by.get("code", 0)),
+    ("by_password", "Sign-ins with a password", lambda r, z: r.signins_by.get("password", 0)),
+    ("ms_signin_email", "Microsoft sign-in account", lambda r, z: r.ms_signin_email or ""),
+    (
+        "ms_signin_tenant",
+        "Microsoft sign-in account type",
+        lambda r, z: TENANT_TEXT.get(r.ms_signin_tenant, ""),
+    ),
+    ("office_calls", "Office calls", lambda r, z: r.office_calls),
 ]
+COLUMN_KEYS = [k for k, _, _ in COLUMNS]
+_COLUMN = {k: (h, fn) for k, h, fn in COLUMNS}
+HEAD = [h for _, h, _ in COLUMNS]
+
+# P208: ready-made reports (the screen offers them by name; their columns can be changed there).
+PRESETS: dict[str, list[str]] = {
+    "signin_email": [
+        "name",
+        "email",
+        "email_domain",
+        "email_kind",
+        "company",
+        "department",
+        "job_title",
+        "signs_in_with",
+        "last_method",
+        "last_login_at",
+        "ok_signins",
+        "by_microsoft",
+        "by_code",
+        "by_password",
+        "ms_signin_email",
+        "ms_signin_tenant",
+        "work_email",
+        "ms_emails",
+        "is_active",
+    ],
+}
 
 
-def _line(r: UsageRow, zone: ZoneInfo) -> list[Any]:
-    def t(x: datetime | None) -> str:
-        return x.astimezone(zone).strftime("%Y-%m-%d %H:%M") if x else ""
+def _keys(f: "UsageQuery") -> list[str]:
+    """The columns of a file: the preset's, or those asked for (known keys, their order), or all."""
+    if f.preset in PRESETS:
+        return PRESETS[f.preset]
+    chosen = [k for k in dict.fromkeys(f.columns) if k in _COLUMN]
+    return chosen or COLUMN_KEYS
 
-    def yn(b: bool) -> str:
-        return "Yes" if b else "No"
 
-    return [
-        r.name,
-        r.email,
-        r.email_domain,
-        EMAIL_KIND_TEXT[r.email_kind],
-        ROLE_TEXT.get(r.role, r.role),
-        r.company or "",
-        r.department or "",
-        r.job_title or "",
-        "Prima only" if r.access == "prima_only" else "Office and Prima",
-        STATE_TEXT.get(r.state, r.state),
-        ", ".join(ISSUE_TEXT.get(i, i) for i in r.issues),
-        yn(r.is_active),
-        yn(r.microsoft_linked),
-        yn(r.email_code),
-        yn(r.own_password),
-        {"on": "On", "required_not_set": "Required, not set up", "off": "Off"}[r.two_factor],
-        t(r.last_login_at),
-        t(r.last_seen_at),
-        _hm(r.active_seconds),
-        r.active_seconds // 60,
-        r.days_active,
-        r.prima_calls,
-        t(r.first_prima_at),
-        r.failed_attempts,
-        REASONS.get(r.last_failure_reason or "", r.last_failure_reason or ""),
-        t(r.last_failure_at),
-        yn(r.locked),
-        r.microsoft_status or "",
-        r.microsoft_error or "",
-        r.work_email or "",
-        r.ms_accounts,
-        r.ms_trouble,
-        ", ".join(r.ms_emails),
-        yn(r.ms_shared),
-    ]
+def _head(keys: list[str]) -> list[str]:
+    return [_COLUMN[k][0] for k in keys]
+
+
+def _line(r: UsageRow, zone: ZoneInfo, keys: list[str] | None = None) -> list[Any]:
+    return [_COLUMN[k][1](r, zone) for k in (keys or COLUMN_KEYS)]
+
+
+class ColumnOut(BaseModel):
+    key: str
+    label: str
+
+
+class ColumnsOut(BaseModel):
+    columns: list[ColumnOut]
+    presets: dict[str, list[str]]
+
+
+@router.get("/api/members/usage/columns")
+async def members_usage_columns(
+    principal: Principal = Depends(require("members.manage")),
+) -> ColumnsOut:
+    """P208: what a custom report can hold (the column picker) and the ready-made reports."""
+    return ColumnsOut(
+        columns=[ColumnOut(key=k, label=h) for k, h, _ in COLUMNS],
+        presets=PRESETS,
+    )
 
 
 async def _export_rows(
@@ -1121,14 +1258,31 @@ async def _export_rows(
         principal.workspace_id,
         principal.actor,
         "members.usage_exported",
-        after={"format": kind, "period": ctx.w.key, "rows": len(found)},
+        after={
+            "format": kind,
+            "period": ctx.w.key,
+            "rows": len(found),
+            # P208: a custom report's name and columns.
+            **({"preset": f.preset} if f.preset in PRESETS else {}),
+            **({"columns": len(_keys(f))} if f.columns or f.preset in PRESETS else {}),
+        },
     )
     await db.commit()
     return ctx, found, _summary(rows)
 
 
-def _file_name(ctx: _Ctx, ext: str) -> str:
-    return f"sign-in-and-usage-{ctx.w.start.isoformat()}-{ctx.w.end.isoformat()}.{ext}"
+def _file_name(ctx: _Ctx, ext: str, title: str = "") -> str:
+    # P208: a custom report is named by its title ("Sign-in email" -> sign-in-email-...).
+    stem = "-".join("".join(c if c.isalnum() else " " for c in title.lower()).split())[:60]
+    return f"{stem or 'sign-in-and-usage'}-{ctx.w.start.isoformat()}-{ctx.w.end.isoformat()}.{ext}"
+
+
+def _file_headers(ctx: _Ctx, ext: str, f: UsageQuery, rows: int) -> dict[str, str]:
+    # P208: how many people the file holds, so the screen can say it (every page, never one).
+    return {
+        "Content-Disposition": f'attachment; filename="{_file_name(ctx, ext, f.title)}"',
+        "X-Report-Rows": str(rows),
+    }
 
 
 @router.get("/api/members/usage/report.csv")
@@ -1139,15 +1293,16 @@ async def members_usage_csv(
 ) -> Response:
     ctx, found, _ = await _export_rows(db, principal, f, "csv")
     zone = _local(ctx.ws)
+    keys = _keys(f)
     buf = io.StringIO()
     out = csv.writer(buf)
-    out.writerow(HEAD)
+    out.writerow(_head(keys))
     for r in found:
-        out.writerow(_line(r, zone))
+        out.writerow(_line(r, zone, keys))
     return Response(
         content="﻿" + buf.getvalue(),  # Excel opens UTF-8 with the mark
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{_file_name(ctx, "csv")}"'},
+        headers=_file_headers(ctx, "csv", f, len(found)),
     )
 
 
@@ -1165,6 +1320,7 @@ async def members_usage_xlsx(
 
     ctx, found, summary = await _export_rows(db, principal, f, "xlsx")
     zone = _local(ctx.ws)
+    keys = _keys(f)
     unknown = await _unknown(db, ctx.ws.id, ctx.w)
     bold = Font(bold=True)
     book = Workbook()
@@ -1225,12 +1381,50 @@ async def members_usage_xlsx(
             ["Personal email", summary.personal_email],
             ["Company email", summary.company_email],
             ["Screen time (everyone)", _hm(summary.active_seconds)],
+            *([["Report", f.title]] if f.title else []),
             ["People in this file", len(found)],
+            # P208: how the people in this file signed in during the period (their last way).
+            *[
+                [
+                    f"Last signed in with {METHOD_TEXT[m]}",
+                    sum(1 for r in found if r.last_method == m),
+                ]
+                for m in ("microsoft", "code", "password")
+            ],
+            ["Did not sign in during the period", sum(1 for r in found if not r.ok_signins)],
             *[[f"Filter: {label}", value] for label, value in chosen],
         ],
         first=True,
     )
-    sheet("People", HEAD, [_line(r, zone) for r in found])
+    sheet("People", _head(keys), [_line(r, zone, keys) for r in found])
+    # P208: the sign-in emails by domain: how many people use each, and how they signed in.
+    by_domain: dict[str, list[UsageRow]] = {}
+    for r in found:
+        by_domain.setdefault(r.email_domain or "(none)", []).append(r)
+    sheet(
+        "By email domain",
+        [
+            "Email domain",
+            "Email type",
+            "People",
+            "Last signed in with Microsoft",
+            "Last signed in with an email code",
+            "Last signed in with a password",
+            "Did not sign in during the period",
+        ],
+        [
+            [
+                d,
+                EMAIL_KIND_TEXT[rs[0].email_kind],
+                len(rs),
+                sum(1 for r in rs if r.last_method == "microsoft"),
+                sum(1 for r in rs if r.last_method == "code"),
+                sum(1 for r in rs if r.last_method == "password"),
+                sum(1 for r in rs if not r.ok_signins),
+            ]
+            for d, rs in sorted(by_domain.items(), key=lambda x: (-len(x[1]), x[0]))
+        ],
+    )
     sheet(
         "Unknown emails",
         ["Email", "Tries", "Last try", "Reason"],
@@ -1249,7 +1443,7 @@ async def members_usage_xlsx(
     return Response(
         content=buf.getvalue(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": f'attachment; filename="{_file_name(ctx, "xlsx")}"'},
+        headers=_file_headers(ctx, "xlsx", f, len(found)),
     )
 
 
