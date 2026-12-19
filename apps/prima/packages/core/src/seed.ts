@@ -3583,17 +3583,6 @@ export function generateDataset(opts: SeedOptions): Dataset {
       siteIds: [],
     },
     // Finance (Fauzan, 27 Oct 2026): the Finance Director with 7 teams; team 1 pays staff salaries through the bank. Mock name.
-    // The Account Manager (Fauzan, 23 Nov 2026): below the FD, no team, does what the FD delegates. Mock name.
-    {
-      id: 'u-fin-am',
-      name: 'Finance Account Manager',
-      title: 'Account Manager, Finance (under the Finance Director)',
-      role: 'pwvsb_officer',
-      department: 'finance',
-      financeAccountManager: true,
-      companyIds: [],
-      siteIds: [],
-    },
     {
       id: 'u-fin-t1-lead',
       name: 'Finance Team Leader 1',
@@ -4272,7 +4261,7 @@ export function generateDataset(opts: SeedOptions): Dataset {
       'u-proc-manager',
       'u-proc-store1',
       'u-proc-store2',
-      ...ds.users.filter((u) => u.department === 'finance' && (u.financeTeam != null || u.financeAccountManager)).map((u) => u.id),
+      ...ds.users.filter((u) => u.department === 'finance' && u.financeTeam != null).map((u) => u.id),
     ]) {
       ds.grants.push({
         id: `gr-${userId}-${cid}`,

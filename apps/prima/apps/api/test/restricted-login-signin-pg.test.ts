@@ -12,7 +12,7 @@ import { Client } from 'pg';
 import { addDays, myt, type PrimaService, type User } from '@prima/core';
 import { Db } from '../src/db';
 import { resetDb } from '../src/reset-db';
-import { resetWebSessionsCache, webSessionGate, type AuthedRequest } from '../src/auth';
+import { resetWebSessionsCache, userForEntra, webSessionGate, type AuthedRequest } from '../src/auth';
 
 const BASE = process.env.DATABASE_URL ?? 'postgres://postgres:localdev@localhost:5432/prima_test';
 const LOGIN = 'prima_signin_restricted_test';
@@ -41,6 +41,8 @@ describe('Sign-in under the restricted API login (PostgreSQL)', () => {
     await resetDb(BASE, myt(TODAY, '08:00'));
     await sql(mod('five-gaps-v1'));
     await sql(mod('web-sessions-v1'));
+    await sql(mod('accounts-access-v1'));
+    await sql(mod('extra-posts-v1'));
     if (!(await sql('SELECT 1 FROM pg_roles WHERE rolname = $1', [LOGIN])).rowCount)
       await sql(`CREATE ROLE ${LOGIN} LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE PASSWORD '${PASSWORD}'`);
     await sql(`GRANT prima_app TO ${LOGIN}`);
@@ -114,5 +116,18 @@ describe('Sign-in under the restricted API login (PostgreSQL)', () => {
     // Another guard's session is not visible under the wall, even with its id.
     assert.equal(await db.guardPhoneSession('gps-other', 'u-guard-sasa-1'), undefined);
     assert.equal(await db.guardPhoneSession('gps-missing', 'u-guard-sasa-1'), undefined);
+  });
+
+  it('signs in a person with a linked extra post (staging 15 Dec 2026: permission denied on extra_post_shared)', async () => {
+    const oid = 'efefefef-1515-1212-2026-151215121512';
+    await assert.rejects(db.pool.query('SELECT prima.extra_post_shared($1)', [oid]), /permission denied/);
+    for (const id of ['u-audit', 'u-it-ex2'])
+      await sql(`UPDATE prima.users SET data = jsonb_set(data, '{entraOid}', to_jsonb($1::text)) WHERE id = $2`, [oid, id]);
+    await sql(`INSERT INTO prima.extra_posts (id, data) VALUES ('xp-test', $1)`, [
+      { id: 'xp-test', oid, userId: 'u-it-ex2', sameAsId: 'u-audit', status: 'linked' },
+    ]);
+    const post = (p?: string) => ({ headers: p ? { 'x-prima-post': p } : {} }) as never;
+    assert.equal((await userForEntra(db, { oid, tid: 'x' } as never, post())).id, 'u-audit');
+    assert.equal((await userForEntra(db, { oid, tid: 'x' } as never, post('u-it-ex2'))).id, 'u-it-ex2');
   });
 });

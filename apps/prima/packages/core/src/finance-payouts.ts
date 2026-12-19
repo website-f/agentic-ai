@@ -27,7 +27,8 @@ import type { HomeLink } from './service';
 
 /*
  * Finance gaps (Fauzan, 23 Nov 2026, Finance study "Finance department in Prima: how it works and gaps"):
- *  D1  the Account Manager sits below the Finance Director and does what the FD delegates;
+ *  D1  the Account Manager sits below the Finance Director and does what the FD delegates (17 Dec 2026: the Account
+ *      Manager IS the Deputy Finance Director, the Finance team leader named deputy of Finance in the Org chart);
  *  D2  a second Finance person records salary, claim, advance and loan payouts (one prepares, another records paid);
  *  B1  each payout is looked for on the paying company's bank statement, like Finance payments;
  *  B2  the month-end "payroll paid but journal not posted" line comes from the real paid payroll, not test figures;
@@ -36,14 +37,20 @@ import type { HomeLink } from './service';
 
 // ---------- D1: the Account Manager ----------
 
-/** What the FD may delegate: look only, or act as data entry, deputy or team leader. Approving is never delegated. */
+/**
+ * The Account Manager (Fauzan, 17 Dec 2026: "Account manager is the deputy finance director. It is called account
+ * manager"; decision card the same day: "Yes, leads a team too"): the Finance team leader named deputy of Finance in the
+ * Org chart. They lead their own team like any team leader; the FD (or the CEO) may also give them more companies to
+ * lead. Approving is never delegated. 'data_entry' and 'deputy' are kept only so older settings still read; they give
+ * nothing beyond the person's own team.
+ */
 export type FinAmLevel = 'view' | 'data_entry' | 'deputy' | 'leader';
-export const FIN_AM_LEVELS: FinAmLevel[] = ['view', 'data_entry', 'deputy', 'leader'];
+export const FIN_AM_LEVELS: FinAmLevel[] = ['view', 'leader'];
 export const FIN_AM_LEVEL_LABEL: Record<FinAmLevel, string> = {
-  view: 'Look only',
-  data_entry: 'Prepare and key in (like data entry)',
-  deputy: 'Prepare and review (like a deputy)',
-  leader: 'Prepare, review, record payments and payouts (like a team leader)',
+  view: 'Own Finance team only',
+  data_entry: 'Own Finance team only (older setting)',
+  deputy: 'Own Finance team only (older setting)',
+  leader: 'Also lead these companies: prepare, review, record payments and payouts',
 };
 
 export interface FinAmDelegation {
@@ -56,11 +63,33 @@ export interface FinAmDelegation {
   history: { level: FinAmLevel; companies: Id[] | null; set: FinSign }[];
 }
 
-/** The Account Manager's Finance role from the FD's delegation on PWVSB's row (look only until delegated). */
-export function finAmActor(group: Pick<FinStatus, 'amDelegations'> | null | undefined, userId: Id): FinActor {
+/** The Account Manager: the Finance team leader named deputy of Finance in the Org chart (Fauzan, 17 Dec 2026). */
+export function isFinAccountManager(u: User): boolean {
+  return (
+    !u.integration &&
+    u.role === 'pwvsb_officer' &&
+    u.department === 'finance' &&
+    u.financeRole === 'leader' &&
+    u.financeTeam != null &&
+    !u.accessClosedFrom &&
+    (u.deputyOf ?? []).includes('d_finance')
+  );
+}
+
+/**
+ * The Account Manager's Finance role with the FD's delegation on PWVSB's row: their own team as a team leader, plus the
+ * companies the FD gave them to lead (every company when none are named). Without a delegation, their own team only.
+ */
+export function finAmActor(
+  own: FinActor,
+  group: Pick<FinStatus, 'amDelegations'> | null | undefined,
+  userId: Id,
+  ownTeamCompanies: Id[],
+): FinActor {
   const d = (group?.amDelegations ?? []).find((x) => x.userId === userId);
-  if (!d || d.level === 'view') return { kind: 'viewer', team: null, am: true, companies: d?.companies ?? null };
-  return { kind: d.level, team: null, am: true, companies: d.companies };
+  if (!d || d.level !== 'leader') return own;
+  if (!d.companies) return { kind: 'leader', team: null, am: true, companies: null };
+  return { kind: 'leader', team: own.team, am: true, companies: [...new Set([...ownTeamCompanies, ...d.companies])].sort() };
 }
 
 /** A team leader for this company: the company's own team leader, or an Account Manager the FD delegated as leader. */
@@ -624,11 +653,11 @@ export async function finSetAmDelegation(
   if (!isLead(a)) throw new AccessDenied('view', '(only the Finance Director or the CEO delegates to the Account Manager)');
   const comment = requireComment(input.comment, 'delegate (what and why)');
   const target = typeof input.userId === 'string' ? await tx.get('users', input.userId) : null;
-  if (!target || target.department !== 'finance' || !target.financeAccountManager || target.integration)
-    throw new NotFound('Account Manager');
+  if (!target || !isFinAccountManager(target))
+    throw new NotFound('Account Manager (the Finance team leader named deputy of Finance in the Org chart)');
   const level = input.level;
   if (typeof level !== 'string' || !(FIN_AM_LEVELS as string[]).includes(level))
-    throw new BadRequest('Pick what the Account Manager may do.');
+    throw new BadRequest('Pick what the Account Manager may do: their own team only, or more companies to lead.');
   let companies: Id[] | null = null;
   if (input.companies != null && input.companies !== 'all') {
     if (!Array.isArray(input.companies) || !input.companies.length) throw new BadRequest('Pick the companies, or every company.');

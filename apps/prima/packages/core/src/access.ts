@@ -443,9 +443,9 @@ export function seesStaffIds(user: User): boolean {
   return (user.role === 'pwvsb_officer' && user.department === 'hr') || isHrDirector(user) || user.opsTier === 'ceo';
 }
 
-/** A Finance team member, or the Account Manager under the Finance Director (Fauzan, 23 Nov 2026). */
+/** A Finance team member (the Account Manager, Fauzan 17 Dec 2026, is a team leader named deputy of Finance). */
 export function isFinanceStaff(user: User): boolean {
-  return user.department === 'finance' && (user.financeTeam != null || !!user.financeAccountManager);
+  return user.department === 'finance' && user.financeTeam != null;
 }
 
 /** HR database wall: full salary accounts. The same people, plus Finance. */

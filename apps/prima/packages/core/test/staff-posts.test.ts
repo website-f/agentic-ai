@@ -255,12 +255,15 @@ describe('structure changes from the best-practice comparison (Fauzan, 28 Nov 20
     for (const p of POSTS) for (const d of p.dotted) expect(POSTS.some((x) => x.key === d.to)).toBe(true);
   });
 
-  it('the Deputy FD is a Finance team leader named deputy of Finance; the other team leaders report to them', async () => {
+  it('the Account Manager (Deputy FD) is a Finance team leader named deputy of Finance; the other team leaders report to them', async () => {
     const { svc } = setup();
     const cos = await svc.user('u-cos');
     await svc.org.setHead(cos, { unit: 'd_finance', headId: null, deputyId: 'u-fin-t1-lead', reason: 'Synthetic deputy FD' });
     const m = await svc.posts.map(await svc.user('u-fauzan'));
     const dfd = m.rows.find((r) => r.key === 'finance_deputy_director')!;
+    // Fauzan, 17 Dec 2026: "It is called account manager"; no separate no-team Account Manager post.
+    expect(dfd.label).toMatch(/^Account Manager/);
+    expect(POSTS.some((p) => p.key === 'finance_account_manager')).toBe(false);
     expect(dfd.holders.map((h) => h.id)).toEqual(['u-fin-t1-lead']);
     expect(dfd.holders[0].managerName).toMatch(/Finance Director|FD/);
     expect(dfd.holders[0].under.map((u) => u.id)).toEqual(expect.arrayContaining(['u-fin-t2-lead', 'u-fin-t7-lead']));

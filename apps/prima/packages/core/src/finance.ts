@@ -46,6 +46,7 @@ import { RefusedAfterSave } from './service';
 import type { HomeItem } from './service';
 import { finRegularExceptions } from './finance-regular';
 import { finAmActor } from './finance-payouts';
+import { isFinAccountManager } from './finance-payouts';
 import { finSetAmDelegation } from './finance-payouts';
 import { finSettingsConfirmedNow } from './finance-payouts';
 import { FIN_CONFIRM_BY } from './finance-payouts';
@@ -83,10 +84,7 @@ export const FIN_ZERO_TESTS = ['FS-01', 'FS-02', 'FS-06'];
  */
 export function inFinanceRollout(user: User): boolean {
   if (user.integration || user.role !== 'pwvsb_officer') return false;
-  return (
-    user.leadership === 'finance_director' ||
-    (user.department === 'finance' && ((user.financeTeam != null && !!user.financeRole) || !!user.financeAccountManager))
-  );
+  return user.leadership === 'finance_director' || (user.department === 'finance' && user.financeTeam != null && !!user.financeRole);
 }
 
 /** What a person may do in Finance. 'viewer' is the Chairman, the Vice Chairman and the ACT head: they look, never act. */
@@ -94,8 +92,9 @@ export interface FinActor {
   kind: 'ceo' | 'director' | 'leader' | 'deputy' | 'data_entry' | 'viewer' | 'coo';
   team: number | null;
   /**
-   * The Account Manager (Fauzan, 23 Nov 2026): below the FD, doing what the FD delegates. `kind` is the level the FD
-   * delegated (viewer until then) and `companies` the companies delegated (null = every company). Never approves.
+   * The Account Manager (Fauzan, 17 Dec 2026: the Deputy Finance Director, a Finance team leader) leading more companies
+   * than their own team because the FD delegated them: `companies` is their team's companies plus those delegated
+   * (null = every company). Never approves.
    */
   am?: boolean;
   companies?: Id[] | null;
@@ -120,8 +119,6 @@ export function finActor(user: User): FinActor | null {
   if (user.leadership === 'chairman' || user.leadership === 'vice_chairman' || isActHead(user)) return { kind: 'viewer', team: null };
   if (user.department === 'finance' && user.financeTeam != null && user.financeRole)
     return { kind: user.financeRole, team: user.financeTeam };
-  // Without the FD's delegation (read by FinanceDeskService.actorFor) the Account Manager only looks.
-  if (user.department === 'finance' && user.financeAccountManager) return { kind: 'viewer', team: null, am: true, companies: null };
   return null;
 }
 
@@ -1518,13 +1515,17 @@ export class FinanceDeskService {
   }
 
   /**
-   * The person's Finance role with the FD's delegation applied (Fauzan, 23 Nov 2026): an Account Manager acts at the
-   * level and on the companies the Finance Director (or the CEO) delegated; everyone else is unchanged.
+   * The person's Finance role with the FD's delegation applied: the Account Manager (Fauzan, 17 Dec 2026: the Deputy
+   * Finance Director, a Finance team leader) also leads the companies the Finance Director (or the CEO) gave them;
+   * everyone else is unchanged.
    */
   async actorFor(user: User, store: Store = this.store): Promise<FinActor> {
     const a = this.actor(user);
-    if (!a.am) return a;
-    return finAmActor(await store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`), user.id);
+    if (!isFinAccountManager(user) || a.kind !== 'leader') return a;
+    const group = await store.get('finStatus', `fin-${GROUP_EMPLOYER_ID}`);
+    if (!(group?.amDelegations ?? []).some((d) => d.userId === user.id && d.level === 'leader')) return a;
+    const own = (await store.list('finStatus', {})).filter((f) => f.team === a.team).map((f) => f.companyId);
+    return finAmActor(a, group, user.id, own);
   }
   /** As actorFor, or null for someone outside Finance. */
   async actorOrNull(user: User, store: Store = this.store): Promise<FinActor | null> {
@@ -1584,11 +1585,11 @@ export class FinanceDeskService {
               .sort((x, y) => x.name.localeCompare(y.name));
           })()
         : [],
-      /** D1 (Fauzan, 23 Nov 2026): the Account Managers and what the FD delegated to each. */
+      /** D1: the Account Manager (17 Dec 2026: the Deputy Finance Director) and what the FD delegated. */
       accountManagers:
-        isLead(a) || a.am
+        isLead(a) || isFinAccountManager(user)
           ? (await this.store.list('users'))
-              .filter((u) => u.department === 'finance' && u.financeAccountManager && !u.integration)
+              .filter(isFinAccountManager)
               .filter((u) => isLead(a) || u.id === user.id)
               .map((u) => {
                 const d = (row?.amDelegations ?? []).find((x) => x.userId === u.id) ?? null;
@@ -1800,7 +1801,7 @@ export class FinanceDeskService {
     });
   }
 
-  /** D1: the FD (or the CEO) delegates work to an Account Manager: the level and the companies. */
+  /** D1: the FD (or the CEO) gives the Account Manager (the Deputy FD) more companies to lead, or takes them back. */
   async delegateToAm(user: User, input: { userId?: unknown; level?: unknown; companies?: unknown; comment?: unknown }) {
     return this.store.transaction((tx) => finSetAmDelegation(tx, this, user, input, this.now()));
   }

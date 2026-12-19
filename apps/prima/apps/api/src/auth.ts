@@ -288,13 +288,22 @@ export function resetEntraSetup(): void {
 }
 
 /** Whether IT or HR linked an extra post to this Microsoft account in the app (false before module extra-posts-v1). */
+// The sign-in login (prima_api) may not run it: the module grants it to prima_app only, so the check runs as
+// prima_app in its own short transaction, like the web-session check above (staging 15 Dec 2026: permission denied).
 async function linkedInApp(db: Db, oid: string): Promise<boolean> {
+  const client = await db.pool.connect();
   try {
-    const r = await db.pool.query(`SELECT prima.extra_post_shared($1) AS ok`, [oid]);
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE prima_app');
+    const r = await client.query(`SELECT prima.extra_post_shared($1) AS ok`, [oid]);
+    await client.query('COMMIT');
     return r.rows[0]?.ok === true;
   } catch (e) {
+    await client.query('ROLLBACK').catch(() => undefined);
     if ((e as { code?: string }).code === '42883') return false;
     throw e;
+  } finally {
+    client.release();
   }
 }
 

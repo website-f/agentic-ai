@@ -10,6 +10,7 @@
 // When the browser offers no encryption (an unsafe http page), nothing is written to the phone at all.
 import { sha256Hex } from '@prima/core';
 import { ApiError, api, type SiteSurveySetup } from '../api';
+import { viewAsTarget } from '../api/view-as';
 
 export type SurveyUnit = 'm' | 'm2' | 'unit';
 export interface FormPost {
@@ -362,7 +363,10 @@ export async function keepPhoto(
 const OWNER = 'survey-owner';
 // Only the owner's account number stays readable (to open the survey screen with no signal); their name and lists are
 // locked with their key.
+// Staging View as (15 Dec 2026): the person viewed is not who uses this phone, so their name and lists are never kept
+// as the phone's owner (the CEO was greeted offline by a made-up person he had viewed as).
 export async function rememberSetup(setup: SiteSurveySetup): Promise<void> {
+  if (viewAsTarget()) return;
   const db = await open();
   const id = setup.user.id;
   if (!db) {
@@ -390,6 +394,12 @@ export async function cachedSetup(userId: string): Promise<SiteSurveySetup | nul
   const v = (await tx<{ k: string; v: Partial<Sealed> }>(KV, 'readonly', (st) => st.get(`setup:${userId}`)))?.v;
   const setup = await unseal<SiteSurveySetup>(userId, `setup:${userId}`, v);
   return setup && setup.user?.id === userId ? setup : null;
+}
+/** The account number of who this phone keeps for offline surveys, or null (read without unlocking the name). */
+export async function ownerId(): Promise<string | null> {
+  const db = await open();
+  if (!db) return (memory.kv.get(OWNER) as { id?: string } | undefined)?.id ?? null;
+  return (await tx<{ k: string; v: { id?: string } }>(KV, 'readonly', (st) => st.get(OWNER)))?.v?.id ?? null;
 }
 /**
  * Signing out forgets who was here and their lists. Unsent surveys stay, still owned and locked by their maker. When

@@ -132,7 +132,7 @@ export function FinanceSettingsTab() {
         </section>
       )}
       <ConfirmPanel data={data} onSaved={() => setN((x) => x + 1)} />
-      {data.accountManagers.length > 0 && <AccountManagerPanel data={data} onSaved={() => setN((x) => x + 1)} />}
+      {(data.accountManagers.length > 0 || data.canSet) && <AccountManagerPanel data={data} onSaved={() => setN((x) => x + 1)} />}
       {data.canSet && data.budgetLimits.length > 0 && <BudgetLimitPanel rows={data.budgetLimits} onSaved={() => setN((x) => x + 1)} />}
       {data.canSet && data.teams.length > 0 && <TeamPanel rows={data.teams} onSaved={() => setN((x) => x + 1)} />}
       {data.canSet && data.teams.length > 0 && <YearEndPanel rows={data.teams} onSaved={() => setN((x) => x + 1)} />}
@@ -437,7 +437,7 @@ function BudgetLimitPanel({ rows, onSaved }: { rows: FinSettingsView['budgetLimi
   );
 }
 
-/** D1 (Fauzan, 23 Nov 2026): the Account Manager sits below the FD and does what the FD delegates. */
+/** D1: the Account Manager is the Deputy FD, a Finance team leader; the FD may give them more companies to lead (Fauzan, 17 Dec 2026). */
 function AccountManagerPanel({ data, onSaved }: { data: FinSettingsView; onSaved: () => void }) {
   const act = useAction();
   const [userId, setUserId] = useState('');
@@ -453,10 +453,16 @@ function AccountManagerPanel({ data, onSaved }: { data: FinSettingsView; onSaved
         <h3>Account Manager</h3>
       </div>
       <Help className="muted small" style={{ padding: '0 12px' }}>
-        The Account Manager sits below the Finance Director and does only what the Finance Director delegates. Approving payments stays with
-        the Finance Director, the CEO or the COO.
+        The Account Manager is the Deputy Finance Director: the Finance team leader named deputy of Finance in the Org chart. They lead
+        their own team, and the Finance Director may give them more companies to lead. Approving payments stays with the Finance Director,
+        the CEO or the COO.
       </Help>
       <ErrorNotice error={act.error} />
+      {!data.accountManagers.length && (
+        <p className="muted small" style={{ padding: '0 12px' }}>
+          No Account Manager named yet: name a Finance team leader as deputy of Finance in the Org chart.
+        </p>
+      )}
       <div className="list">
         {data.accountManagers.map((m) => (
           <div key={m.userId} className="list-item" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -468,7 +474,7 @@ function AccountManagerPanel({ data, onSaved }: { data: FinSettingsView; onSaved
           </div>
         ))}
       </div>
-      {data.canSet && (
+      {data.canSet && data.accountManagers.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 12 }}>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <Named label="Account Manager">

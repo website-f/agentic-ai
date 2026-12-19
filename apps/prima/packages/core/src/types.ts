@@ -3697,8 +3697,9 @@ export interface User {
   financeTeam?: number;
   financeRole?: 'leader' | 'deputy' | 'data_entry';
   /**
-   * The Account Manager (Fauzan, 23 Nov 2026: "It sit below FD, it do what FD delegated"): group Finance, no team,
-   * under the Finance Director. What they may do, and for which companies, is what the FD delegates in Finance Settings.
+   * Retired (Fauzan, 17 Dec 2026): the Account Manager is the Deputy Finance Director, a Finance team leader named deputy
+   * of Finance in the Org chart, not a separate account with no team. Kept only so older records read; nothing grants
+   * anything for it, and setting a post clears it.
    */
   financeAccountManager?: boolean;
   /**
@@ -6103,7 +6104,7 @@ export interface FinStatus {
   arReviews?: { month: string; sign: FinSign; cases: number; unpaid: number }[];
   /** Group Finance settings, kept on PWVSB's own row only. The Finance Director (or the CEO) sets them (Fauzan, 1 Nov 2026). */
   settings?: FinSettings;
-  /** PWVSB's row only: what the FD delegates to each Account Manager (Fauzan, 23 Nov 2026). */
+  /** PWVSB's row only: the companies the FD gives the Account Manager (the Deputy FD) to lead (Fauzan, 23 Nov and 17 Dec 2026). */
   amDelegations?: import('./finance-payouts').FinAmDelegation[];
   /** PWVSB's row only: the FD's confirmation of the Finance thresholds and budget limits (Fauzan, 23 Nov 2026, due 18 Jan 2027). */
   settingsConfirmed?: import('./finance-payouts').FinSettingsConfirmation[];

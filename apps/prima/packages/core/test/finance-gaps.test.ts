@@ -4,7 +4,7 @@ import { receivedSupplierBill } from './supplier-bill-helper';
 import { finPayoutExceptions, finSettingsConfirmedNow } from '../src/finance-payouts';
 import { sqlConfirmedBook, sqlSwitchOrderProblem } from '../src/sql-posting';
 
-// Finance gaps (Fauzan, 23 Nov 2026, answering the Finance study): D1 the Account Manager does what the FD delegates;
+// Finance gaps (Fauzan, 23 Nov 2026, answering the Finance study): D1 the Account Manager (17 Dec 2026: the Deputy FD) leads more companies when the FD gives them;
 // D2 a second Finance person records salary and claim payouts; B1 payouts on the bank statement; B2 payroll journals
 // from real records; D3 the FD confirms thresholds and sets budget limits; D4 SQL posting switch-on order. Dummy data.
 const TODAY = '2026-11-23';
@@ -15,15 +15,15 @@ const fresh = () => {
 };
 const T1 = GROUP_EMPLOYER_ID;
 
-describe('D1: the Account Manager sits below the FD and does what the FD delegates', () => {
-  it('looks only until delegated, then acts at the delegated level on the delegated companies, and never approves', async () => {
+describe('D1: the Account Manager is the Deputy FD, a team leader, and leads more companies only when the FD gives them', () => {
+  it('leads own team only until delegated, then also the named companies, and never approves', async () => {
     const { svc, ds } = fresh();
-    const [am, fd, lead, de, ceo] = await Promise.all(
-      ['u-fin-am', 'u-fd', 'u-fin-t1-lead', 'u-fin-t1-de1', 'u-fauzan'].map((id) => svc.user(id)),
+    const [am, fd, lead1, de, ceo, cos] = await Promise.all(
+      ['u-fin-t2-lead', 'u-fd', 'u-fin-t1-lead', 'u-fin-t1-de1', 'u-fauzan', 'u-cos'].map((id) => svc.user(id)),
     );
-    // Before any delegation: a viewer, every company visible, nothing to act on.
-    expect((await svc.finance.actorFor(am)).kind).toBe('viewer');
     const f = ds.finStatus.find((x) => x.companyId === T1)!;
+    expect(f.team).toBe(1);
+    expect(am.financeTeam).toBe(2);
     const p = await svc.finance.createPayment(de, T1, {
       payeeId: 'payee-pwvsb-001',
       purpose: 'UAT stationery',
@@ -33,30 +33,37 @@ describe('D1: the Account Manager sits below the FD and does what the FD delegat
       sqlRef: 'PI-AM-1',
       evidence: ['inv.pdf'],
     });
-    await expect(svc.finance.paymentStep(am, T1, p.id, 'review', { comment: 'ok' })).rejects.toBeInstanceOf(AccessDenied);
-    // Only the FD or the CEO delegates, with a comment; a team leader cannot.
-    await expect(svc.finance.delegateToAm(lead, { userId: am.id, level: 'leader', comment: 'x' })).rejects.toBeInstanceOf(AccessDenied);
-    await expect(svc.finance.delegateToAm(fd, { userId: lead.id, level: 'leader', comment: 'Leads billing' })).rejects.toThrow(
+    // Not yet named deputy of Finance: not the Account Manager, so the FD cannot delegate to them.
+    await expect(
+      svc.finance.delegateToAm(fd, { userId: am.id, level: 'leader', companies: [T1], comment: 'Covers PWVSB' }),
+    ).rejects.toThrow(/Account Manager/);
+    await svc.org.setHead(cos, { unit: 'd_finance', headId: null, deputyId: am.id, reason: 'Synthetic Account Manager' });
+    const amNow = await svc.user(am.id);
+    // Own team only before any delegation: still team 2's leader, PWVSB (team 1) out of reach.
+    expect(await svc.finance.actorFor(amNow)).toMatchObject({ kind: 'leader', team: 2 });
+    await expect(svc.finance.paymentStep(amNow, T1, p.id, 'review', { comment: 'ok' })).rejects.toThrow();
+    // Only the FD or the CEO delegates, with a comment; another team leader cannot; only own team or more companies.
+    await expect(svc.finance.delegateToAm(lead1, { userId: am.id, level: 'leader', comment: 'x' })).rejects.toBeInstanceOf(AccessDenied);
+    await expect(svc.finance.delegateToAm(fd, { userId: lead1.id, level: 'leader', comment: 'Leads billing' })).rejects.toThrow(
       /Account Manager/,
     );
     await expect(svc.finance.delegateToAm(fd, { userId: am.id, level: 'leader', comment: ' ' })).rejects.toThrow(/comment/);
-    await svc.finance.delegateToAm(fd, {
-      userId: am.id,
-      level: 'deputy',
-      companies: ['co-sasa'],
-      comment: 'Covers Sasa billing while Team 2 is short',
-    });
-    // Delegated Sasa only: PWVSB's payment is still out of reach.
-    expect((await svc.finance.actorFor(am)).kind).toBe('deputy');
-    await expect(svc.finance.paymentStep(am, T1, p.id, 'review', { comment: 'ok' })).rejects.toThrow();
-    // Widened to every company as a leader: reviews, but never approves.
-    await svc.finance.delegateToAm(ceo, { userId: am.id, level: 'leader', companies: 'all', comment: 'Leads all collections' });
-    const r = await svc.finance.paymentStep(am, T1, p.id, 'review', { comment: 'Matches the quotation.' });
+    await expect(svc.finance.delegateToAm(fd, { userId: am.id, level: 'deputy', comment: 'Older level' })).rejects.toThrow(/own team/);
+    await svc.finance.delegateToAm(fd, { userId: am.id, level: 'leader', companies: [T1], comment: 'Covers PWVSB while Team 1 is short' });
+    const a = await svc.finance.actorFor(amNow);
+    expect(a.kind).toBe('leader');
+    expect(a.companies).toContain(T1);
+    expect(a.companies).toEqual(expect.arrayContaining(ds.finStatus.filter((x) => x.team === 2).map((x) => x.companyId)));
+    const r = await svc.finance.paymentStep(amNow, T1, p.id, 'review', { comment: 'Matches the quotation.' });
     expect(r.status).toBe('reviewed');
-    await expect(svc.finance.paymentStep(am, T1, p.id, 'approve', { comment: 'ok' })).rejects.toThrow();
+    await expect(svc.finance.paymentStep(amNow, T1, p.id, 'approve', { comment: 'ok' })).rejects.toThrow();
+    // Back to own team only.
+    await svc.finance.delegateToAm(ceo, { userId: am.id, level: 'view', comment: 'Team 1 is full again' });
+    expect(await svc.finance.actorFor(amNow)).toMatchObject({ kind: 'leader', team: 2 });
     const view = await svc.finance.settingsView(fd);
-    expect(view.accountManagers.find((x) => x.userId === am.id)).toMatchObject({ level: 'leader', companies: null });
-    expect(view.accountManagers.find((x) => x.userId === am.id)!.history.length).toBe(1);
+    expect(view.accountManagers.map((x) => x.userId)).toEqual([am.id]);
+    expect(view.accountManagers[0]).toMatchObject({ level: 'view' });
+    expect(view.accountManagers[0].history.length).toBe(1);
   });
 });
 

@@ -1,4 +1,4 @@
-import { AccessDenied, accessClosed, isHrDirector } from './access';
+import { AccessDenied, accessClosed, canCloseAccess, isHrDirector } from './access';
 import { sha256Hex } from './audit';
 import { REGIONS } from './regions';
 import { BadRequest } from './service';
@@ -54,8 +54,6 @@ export const ACCOUNT_TEMPLATES: AccountTemplate[] = [
   C('finance_leader', 'Finance team leader', { department: 'finance', financeRole: 'leader' }, ['financeTeam']),
   C('finance_deputy', 'Finance team deputy', { department: 'finance', financeRole: 'deputy' }, ['financeTeam']),
   C('finance_data_entry', 'Finance data entry', { department: 'finance', financeRole: 'data_entry' }, ['financeTeam']),
-  // D1 (Fauzan, 23 Nov 2026): below the FD, does what the FD delegates. Needs module finance-account-manager-v1.
-  C('finance_account_manager', 'Finance Account Manager', { department: 'finance', financeAccountManager: true }),
   C('fwm_manager', 'FWM Manager', { department: 'fwm', fwmRole: 'manager' }),
   C('fwm_deputy', 'FWM Deputy Manager', { department: 'fwm', fwmRole: 'deputy' }),
   C('fwm_executive', 'FWM Executive', { department: 'fwm', fwmRole: 'executive' }),
@@ -278,7 +276,8 @@ export class AccountsAccessService {
         .map((p) => ({ id: p.id, name: p.name, staffNo: p.staffNo, companyId: p.companyId }));
     }
     return {
-      me: { prepare: r.prepare, approve: r.approve, ceo: r.ceo },
+      // Close account (Fauzan, 16 Dec 2026): HR, the HR Director or the CEO closes an account that has no HR record.
+      me: { prepare: r.prepare, approve: r.approve, ceo: r.ceo, close: canCloseAccess(u) },
       templates: ACCOUNT_TEMPLATES.map((t) => ({ key: t.key, label: t.label, where: t.where, needs: t.needs ?? [] })),
       regions: REGIONS.map((x) => ({ id: x.id, name: x.name })),
       states: STATES,

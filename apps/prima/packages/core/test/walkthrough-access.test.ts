@@ -30,7 +30,7 @@ describe('Screens open for the people the menu shows them to', () => {
     const ds = generateDataset({ today, now: NOW });
     const svc = new PrimaService(new MemoryStore(ds), () => NOW);
     for (const id of ['u-chair', 'u-cos', 'u-coo']) await expect(svc.cmsHours(await svc.user(id))).resolves.toBeTruthy();
-    await expect(svc.cmsHours(await svc.user('u-fin-am'))).rejects.toThrow(/Not allowed/);
+    await expect(svc.cmsHours(await svc.user('u-fin-t1-de1'))).rejects.toThrow(/Not allowed/);
   });
 });
 

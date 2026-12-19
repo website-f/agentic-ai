@@ -214,7 +214,7 @@ export const POSTS: readonly PostDef[] = Object.freeze([
       'Runs Finance and the 7 Finance teams; sets the teams each year and assigns each company to a team.',
       'Keeps SQL Account fully used.',
       'Statutory payments and zakat.',
-      'Delegates work to the Account Manager.',
+      'Can give the Account Manager (the Deputy FD) more companies to lead.',
     ],
     ['Payments (FD or CEO)', 'Daily cash pay', 'Statutory and zakat payments', 'Credit limits (with the CEO)'],
     'Finance department, Fauzan 27 Oct 2026',
@@ -408,7 +408,7 @@ export const POSTS: readonly PostDef[] = Object.freeze([
   ),
   P(
     'finance_deputy_director',
-    'Deputy Finance Director (also leads a Finance team)',
+    'Account Manager (Deputy Finance Director, also leads a Finance team)',
     'Finance',
     'central',
     ['finance_director'],
@@ -417,9 +417,10 @@ export const POSTS: readonly PostDef[] = Object.freeze([
       'Leads the 7 Finance team leaders for the FD, so the FD keeps the bank, SQL Account, auditor and tax packs.',
       'Still leads their own Finance team.',
       'Named in the Org chart as deputy of Finance; must be a Finance team leader.',
+      'Also leads any companies the FD gives them in Finance Settings. Never approves payments.',
     ],
     ["Team leaders' work before the FD"],
-    'Fauzan, 28 Nov 2026: "Yes and he also one of finance team"',
+    'Fauzan, 28 Nov 2026: "Yes and he also one of finance team"; 17 Dec 2026: "Account manager is the deputy finance director. It is called account manager"',
   ),
   P(
     'finance_leader',
@@ -453,17 +454,6 @@ export const POSTS: readonly PostDef[] = Object.freeze([
     ["Keys the team's companies into SQL Account."],
     [],
     'Finance department, Fauzan 27 Oct 2026',
-  ),
-  P(
-    'finance_account_manager',
-    'Finance Account Manager',
-    'Finance',
-    'central',
-    ['finance_director'],
-    one,
-    ['Does what the FD delegates in Finance Settings, for the companies named there.'],
-    ['Only what the FD delegates'],
-    'Fauzan 23 Nov 2026: "It sit below FD, it do what FD delegated"',
   ),
   P(
     'finance_staff',
@@ -844,7 +834,7 @@ export function putBackOf(u: User, changes: PostChange[]) {
   };
 }
 
-/** Whether a person holds a post. Sector head and Deputy FD sit on top of the person's own post (company head, team leader). */
+/** Whether a person holds a post. Sector head and the Account Manager (Deputy FD) sit on top of the person's own post (company head, team leader). */
 export function holdsPost(u: User, key: string): boolean {
   if (key === 'sector_head') return !!u.sectorOf?.length;
   if (key === 'finance_deputy_director') return (u.deputyOf ?? []).includes('d_finance');
@@ -1948,7 +1938,7 @@ export class StaffPostsService {
     };
   }
 
-  /** Structure checks Prima runs by itself (ORG-LAYERS, ORG-SECTOR, the Deputy FD). Shown to whole-chart viewers. */
+  /** Structure checks Prima runs by itself (ORG-LAYERS, ORG-SECTOR, the Account Manager as Deputy FD). Shown to whole-chart viewers. */
   private async checks(users: User[], managerOf: Map<Id, { manager: User | null; assumed: boolean }>) {
     const out: { key: string; ok: boolean; text: string; people: string[] }[] = [];
     const { maxManagerLayers, siteOfficerOverGuards } = RULES.orgLayers.value;
@@ -2006,10 +1996,10 @@ export class StaffPostsService {
       key: 'deputy_fd',
       ok: dfd.length === 1 && !badDfd.length,
       text: !dfd.length
-        ? 'No Deputy Finance Director named yet: name a Finance team leader as deputy of Finance in the Org chart.'
+        ? 'No Account Manager (Deputy Finance Director) named yet: name a Finance team leader as deputy of Finance in the Org chart.'
         : badDfd.length
-          ? 'The Deputy Finance Director must also lead a Finance team (Fauzan, 28 Nov 2026).'
-          : 'The Deputy Finance Director is named and leads a Finance team.',
+          ? 'The Account Manager (Deputy Finance Director) must also lead a Finance team (Fauzan, 28 Nov and 17 Dec 2026).'
+          : 'The Account Manager (Deputy Finance Director) is named and leads a Finance team.',
       people: badDfd.map((u) => u.name),
     });
     return out;

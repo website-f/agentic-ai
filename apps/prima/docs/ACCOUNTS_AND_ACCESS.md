@@ -83,9 +83,10 @@ must then be renewed.
    company office from the staff directory, each with Microsoft object IDs.
 5. Marketing accounts (Marketing Manager, Deputy, Tender Executive; Fauzan, 22-23 Nov 2026) need the add-on module
    `db/modules/marketing-accounts-v1.sql`, run the same way after this one. See `docs/MARKETING_TENDER_DESK.md`.
-6. The Finance Account Manager (Fauzan, 23 Nov 2026) needs the add-on module
-   `db/modules/finance-account-manager-v1.sql`, run after `marketing-accounts-v1`. It has no Finance team; the Finance
-   Director delegates what it may do in Finance settings. See `docs/FINANCE_PHASE2.md`.
+6. The no-team Finance Account Manager account (23 Nov 2026, module `finance-account-manager-v1`) is retired (Fauzan,
+   17 Dec 2026): the Account Manager is the Deputy Finance Director, a Finance team leader named deputy of Finance in the
+   Org chart. Run `db/modules/finance-account-manager-retire-v1.sql` after `finance-account-manager-v1` to take that
+   kind of account off the list. See `docs/FINANCE_PHASE2.md`.
 
 ## Tests
 

@@ -25,7 +25,8 @@ import { GuardPhoneApp } from './views/GuardPhone';
 import { MyClockView, StaffClockBoardView, StaffTracker } from './views/StaffClock';
 import { ScreenTools } from './ScreenTools';
 import { SurveysView } from './views/Surveys';
-import { forgetOwner, lastOwner, rememberSetup, syncSurveys } from './survey/offline';
+import { forgetOwner, lastOwner, ownerId, rememberSetup, syncSurveys } from './survey/offline';
+import { viewAsTarget } from './api/view-as';
 import { NavMenu, groupMenu } from './NavMenu';
 // Agentic Office glue: Prima framed by the office page (office-embed.ts).
 import { framed as inFrame, isShown, onOfficeAccess, onOfficeGo, onShown, tellOffice } from './office-embed';
@@ -310,6 +311,20 @@ function preloadScreens(views: ViewName[]): () => void {
  * A screen's file could not be fetched (no signal, or Prima was updated and the old file is gone). Say so plainly and
  * offer to reload, instead of a blank page.
  */
+/** Whether the Prima server answers at all (no sign-in needed); false with no signal or when it cannot be reached. */
+async function serverReachable(): Promise<boolean> {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  try {
+    const ctl = new AbortController();
+    const t = window.setTimeout(() => ctl.abort(), 8000);
+    const res = await fetch(`${import.meta.env.VITE_API_URL ?? ''}/api/health`, { signal: ctl.signal, credentials: 'omit' });
+    window.clearTimeout(t);
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * A screen that fails (retest of 6 Dec 2026, step 3). A screen file that could not be fetched is a signal problem and
  * says so; any other failure is a fault in Prima, says so plainly, and is sent to IT support as a problem report
@@ -940,8 +955,17 @@ function AppBody() {
         // down) is said on the sign-in screen instead of silently showing it again.
         if (!(e instanceof ApiError) || e.status !== 401) setNotice(e instanceof Error ? e.message : String(e));
         if (!(e instanceof ApiError))
-          void lastOwner()
-            .then((o) => setOfflineOwner(o))
+          // Only a real loss of signal opens the offline survey screen. When the server answers its health check, the
+          // signal is fine and the fault is Prima's (staging 15 Dec 2026: a sign-in fault showed "No signal"), so the
+          // sign-in screen says so instead.
+          void serverReachable()
+            .then((up) => {
+              if (up) {
+                setNotice('Prima could not open your account just now. Your signal is fine: this is a fault in Prima. Try again in a few minutes, or tell IT support.');
+                return;
+              }
+              return lastOwner().then((o) => setOfflineOwner(o));
+            })
             .catch(() => undefined)
             .finally(() => setBooting(false));
         else setBooting(false);
@@ -1086,11 +1110,16 @@ function Shell({ me, onSignOut, onReset, onSwitch }: { me: Me; onSignOut: () => 
     send();
     // Keep this person's company, lead and site names on the phone, so the survey screen opens even with no signal
     // next time, without first visiting it with a signal.
-    if (api.mode !== 'demo')
-      void api
-        .siteSurveySetup()
-        .then((s) => (s.user.id === me.user.id && s.companies.length ? rememberSetup(s) : undefined))
-        .catch(() => undefined);
+    // Signed in as yourself: a different person kept from before (e.g. someone viewed as on staging before 16 Dec 2026)
+    // is forgotten first, so the offline screen never greets you by another name. Their unsent surveys stay.
+    void (async () => {
+      if (viewAsTarget()) return;
+      const kept = await ownerId().catch(() => null);
+      if (kept && kept !== me.user.id) await forgetOwner().catch(() => undefined);
+      if (api.mode === 'demo') return;
+      const s = await api.siteSurveySetup();
+      if (s.user.id === me.user.id && s.companies.length) await rememberSetup(s);
+    })().catch(() => undefined);
     window.addEventListener('online', send);
     // A weak signal may never fire "online": try again every two minutes while the app is open.
     const timer = window.setInterval(send, 120_000);

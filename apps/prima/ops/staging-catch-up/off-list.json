@@ -123,6 +123,10 @@
       "sha256": "a6e75800a5c38aaefef7b62d0ca2983ce3541030787bf07a4507ffc811624fb6"
     },
     {
+      "file": "db/modules/finance-account-manager-retire-v1.sql",
+      "sha256": "79fbeeceb33bf412231c603c999e4cc7e71a2c8eb2f6b08061bc648827c7a217"
+    },
+    {
       "file": "db/modules/office-am-v1.sql",
       "sha256": "63b80b222214cbe54899a13ca25bc22cf9423117f81654ffb2ab96e4b32271a7"
     },

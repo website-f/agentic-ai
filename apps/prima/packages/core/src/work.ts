@@ -538,7 +538,7 @@ export function lineManagerOf(u: User, users: User[]): { manager: User | null; a
   if (u.itRole === 'manager') return pick(coo);
   if (u.financeRole === 'data_entry' || u.financeRole === 'deputy')
     return pick(() => find((x) => x.financeRole === 'leader' && x.financeTeam === u.financeTeam));
-  // The Deputy Finance Director (Fauzan, 28 Nov 2026: "Yes and he also one of finance team") is the Finance team leader
+  // The Account Manager, who is the Deputy Finance Director (Fauzan, 17 Dec 2026; 28 Nov 2026: "Yes and he also one of finance team") is the Finance team leader
   // named deputy of Finance in the org chart; the other team leaders report to them, they report to the FD.
   if (u.financeRole === 'leader' && !(u.deputyOf ?? []).includes('d_finance'))
     return pick(

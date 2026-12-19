@@ -306,6 +306,17 @@ describe('offboarding', () => {
     await expect(svc.closeAccess(hr, 'u-ja-sync', { reason: 'Resigned' })).rejects.toThrow(/system feed/);
   });
 
+  it("leaves a leader's account to the CEO and lets Accounts and access offer Close account (16 Dec 2026)", async () => {
+    const { svc } = fresh();
+    const hr = await svc.user('u-pwvsb-hr');
+    await expect(svc.closeAccess(hr, 'u-coo', { reason: 'Duplicate account' })).rejects.toThrow(/Only the CEO/);
+    await expect(svc.closeAccess(await svc.user('u-cos'), 'u-dcos', { reason: 'Duplicate account' })).rejects.toThrow(/Only the CEO/);
+    const r = await svc.closeAccess(await svc.user('u-fauzan'), 'u-coo', { reason: 'Duplicate account' });
+    expect(r.userId).toBe('u-coo');
+    expect((await svc.accounts.board(hr)).me.close).toBe(true);
+    expect((await svc.accounts.board(await svc.user('u-it-mgr'))).me.close).toBe(false);
+  });
+
   it("closes a leaver's account from the day after the last working day HR records", async () => {
     const { svc, ds } = fresh();
     const hr = await svc.user('u-pwvsb-hr');

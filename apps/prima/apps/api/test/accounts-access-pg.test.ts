@@ -53,12 +53,15 @@ describe('Accounts and Access (PostgreSQL)', () => {
     const read = async () => (await admin('SELECT key, shape FROM prima.acc_templates() ORDER BY key COLLATE "C"')).rows;
     const byKey = (list: typeof want) => [...list].sort((a, b) => (a.key < b.key ? -1 : 1));
     // The three Marketing kinds (Fauzan, 22-23 Nov 2026) come with the add-on module marketing-accounts-v1.
-    const addOn = (k: string) => k.startsWith('marketing_') || k === 'finance_account_manager';
+    const addOn = (k: string) => k.startsWith('marketing_');
     assert.deepEqual(await read(), byKey(want.filter((t) => !addOn(t.key))));
     await admin(readFileSync(resolve(__dirname, '../../../../db/modules/marketing-accounts-v1.sql'), 'utf8'));
-    assert.deepEqual(await read(), byKey(want.filter((t) => t.key !== 'finance_account_manager')));
-    // The Finance Account Manager (Fauzan, 23 Nov 2026) comes with the add-on module finance-account-manager-v1.
+    assert.deepEqual(await read(), byKey(want));
+    // The no-team Finance Account Manager (23 Nov 2026) was added by finance-account-manager-v1 and retired on 17 Dec 2026
+    // (the Account Manager is the Deputy FD, a Finance team leader): after both modules the list is the application's again.
     await admin(readFileSync(resolve(__dirname, '../../../../db/modules/finance-account-manager-v1.sql'), 'utf8'));
+    assert.ok((await read()).some((t: { key: string }) => t.key === 'finance_account_manager'));
+    await admin(readFileSync(resolve(__dirname, '../../../../db/modules/finance-account-manager-retire-v1.sql'), 'utf8'));
     assert.deepEqual(await read(), byKey(want));
   });
 

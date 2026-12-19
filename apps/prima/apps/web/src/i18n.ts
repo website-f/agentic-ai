@@ -1039,6 +1039,13 @@ const ROWS: Row[] = [
   ['Leads and client research', 'Prospek dan kajian pelanggan', null],
   ['New lead', 'Prospek baru', null],
   ['PIN and Prima access', 'PIN dan akses Prima', null],
+  ['Close account', 'Tutup akaun', null],
+  [
+    'From today this account cannot sign in, its company access ends and it leaves Staff posts and the Org chart. It stays on record. IT still disables the Microsoft account.',
+    'Mulai hari ini akaun ini tidak boleh log masuk, akses syarikatnya tamat dan ia keluar dari Jawatan kakitangan dan Carta organisasi. Ia kekal dalam rekod. IT masih perlu menyahaktifkan akaun Microsoft.',
+    null,
+  ],
+  ['Reason, e.g. test account or duplicate account', 'Sebab, cth. akaun ujian atau akaun berganda', null],
   ['Licences, training and certificates', 'Lesen, latihan dan sijil', null],
   ['Hours last month', 'Jam bulan lepas', null],
   ['Missed shifts this month', 'Syif tertinggal bulan ini', null],
@@ -16439,8 +16446,13 @@ const ROWS: Row[] = [
   ],
   ['Teams and their companies', 'Pasukan dan syarikat mereka', null],
   [
-    'The Account Manager sits below the Finance Director and does only what the Finance Director delegates. Approving payments stays with the Finance Director, the CEO or the COO.',
-    'Pengurus Akaun berada di bawah Pengarah Kewangan dan hanya membuat apa yang diwakilkan Pengarah Kewangan. Meluluskan bayaran kekal dengan Pengarah Kewangan, CEO atau COO.',
+    'No Account Manager named yet: name a Finance team leader as deputy of Finance in the Org chart.',
+    'Belum ada Pengurus Akaun: namakan seorang ketua pasukan Kewangan sebagai timbalan Kewangan dalam carta organisasi.',
+    null,
+  ],
+  [
+    'The Account Manager is the Deputy Finance Director: the Finance team leader named deputy of Finance in the Org chart. They lead their own team, and the Finance Director may give them more companies to lead. Approving payments stays with the Finance Director, the CEO or the COO.',
+    'Pengurus Akaun ialah Timbalan Pengarah Kewangan: ketua pasukan Kewangan yang dinamakan timbalan Kewangan dalam carta organisasi. Mereka mengetuai pasukan sendiri, dan Pengarah Kewangan boleh memberi mereka lebih banyak syarikat untuk diketuai. Meluluskan bayaran kekal dengan Pengarah Kewangan, CEO atau COO.',
     null,
   ],
   [

@@ -117,12 +117,62 @@ function Screen({ b }: { b: Board }) {
                       </button>
                     </div>
                   ))}
+                {b.me.close && a.mayChange && !a.closedFrom && !a.hrRecord && (!a.leader || b.me.ceo) && <CloseAccount a={a} />}
               </div>
             ))}
           </div>
         </div>
       </section>
     </>
+  );
+}
+
+/**
+ * Close account (Fauzan, 16 Dec 2026: a test or duplicate account with no HR record had no way out). HR, the HR
+ * Director or the CEO closes it with a reason, from today: it can no longer sign in, its company access ends and it
+ * leaves Staff posts and the Org chart. An account with an HR record is closed from People, under PIN and Prima access.
+ */
+function CloseAccount({ a }: { a: Board['accounts'][number] }) {
+  const act = useAction();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  if (!open)
+    return (
+      <div>
+        <button className="btn" onClick={() => setOpen(true)}>
+          Close account
+        </button>
+      </div>
+    );
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, borderLeft: '3px solid var(--line, #ddd)', paddingLeft: 8 }}>
+      <ErrorNotice error={act.error} />
+      <Named label="Reason">
+        <input
+          className="input"
+          aria-label="Reason"
+          placeholder="Reason, e.g. test account or duplicate account"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Named>
+      <Help className="muted small">
+        From today this account cannot sign in, its company access ends and it leaves Staff posts and the Org chart. It stays on record. IT
+        still disables the Microsoft account.
+      </Help>
+      <div className="row" style={{ gap: 6 }}>
+        <button
+          className="btn btn-primary"
+          disabled={act.busy || reason.trim().length < 3}
+          onClick={() => void act.run(() => api.closeAccess(a.id, { from: null, reason: reason.trim() }), `Closed: ${a.name}.`)}
+        >
+          Close {a.name}
+        </button>
+        <button className="btn" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
   );
 }
 

@@ -42,8 +42,8 @@ Each line is in Malay too (`apps/web/src/i18n.ts`).
 | Patrolling officer, site officer | Case verification, alerts, arms | Home and bell |
 | Operations staff | Monitoring only | Bell (memos, toolbox) |
 | IT Manager, IT Lead, IT Executive | IT work checks, jobs, purchases (raised by the IT Manager) | IT board and bell (IT job to check, IT job, sent back) |
-| Deputy Finance Director | Team leaders' work before the FD | Line manager of the team leaders (Org chart), plus their own team's Finance lines |
-| Finance team leader, deputy, data entry, Account Manager | Team checks, payments, SQL posting, delegated work | Finance board and bell |
+| Account Manager (Deputy Finance Director) | Team leaders' work before the FD; companies the FD gives them | Line manager of the team leaders (Org chart), plus their own team's and the delegated companies' Finance lines |
+| Finance team leader, deputy, data entry | Team checks, payments, SQL posting | Finance board and bell |
 | Credit officer | Credit checks | Bell (PWVSB credit) |
 | HR Administrator | HR filings, leavers, claims, OSH, guard papers | Bell |
 | FWM staff, driver | Permits, renewals, tasks | FWM board and bell; ladder and task checks added |

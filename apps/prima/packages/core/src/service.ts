@@ -111,7 +111,7 @@ import { OrgStructureService } from './org-structure';
 import { withOrgChart } from './org-structure';
 import { StaffPostsService } from './staff-posts';
 import { TeamTrainingService } from './team-training';
-import { AccountsAccessService } from './accounts-access';
+import { AccountsAccessService, leaderAccount } from './accounts-access';
 import { ExtraPostsService } from './extra-posts';
 import { SharedLoginService } from './shared-logins';
 import { StaffPostingService, postingShift } from './staff-postings';
@@ -25816,6 +25816,8 @@ export class PrimaService {
     if (target.id === user.id) throw new BadRequest('Someone else closes your access, so nobody closes their own.');
     if (target.opsTier === 'ceo') throw new BadRequest("The CEO's access is not closed from inside Prima.");
     if (target.integration) throw new BadRequest('A system feed is switched off by IT, not closed here.');
+    // A leader's account changes only with the CEO (Accounts and access rule), closing it too (Fauzan, 16 Dec 2026).
+    if (leaderAccount(target) && user.opsTier !== 'ceo') throw new BadRequest("Only the CEO closes a leader's account.");
     const reason = String(input.reason ?? '')
       .trim()
       .slice(0, 300);
