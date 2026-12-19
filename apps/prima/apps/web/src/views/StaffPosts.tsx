@@ -5,6 +5,8 @@ import { api } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
 import { RunByForm } from './Office';
+// Agentic Office (P209): Staff posts names without brackets and the screen's look (display only).
+import { Person, SectionNav, clean, personLine } from './staff-posts-ux';
 
 /**
  * Staff posts (Fauzan, 28 Nov 2026: "Staff mapping so we can set what staff for what post. What it need to do. What
@@ -48,6 +50,8 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
   const [group, setGroup] = useState<'all' | PostRow['group']>('all');
   const [find, setFind] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  // Agentic Office (P209): filter the map by status too (display only).
+  const [status, setStatus] = useState<'' | PostRow['status']>('');
   const q = find.trim().toLowerCase();
   const narrow = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 700px)').matches;
   const rows = useMemo(
@@ -55,14 +59,38 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
       m.rows.filter(
         (r) =>
           (group === 'all' || r.group === group) &&
-          (!q || `${r.label} ${r.unit} ${r.holders.map((h) => `${h.name} ${h.title}`).join(' ')}`.toLowerCase().includes(q)),
+          (!status || r.status === status) &&
+          (!q ||
+            `${r.label} ${r.unit} ${clean(r.label)} ${clean(r.unit)} ${r.holders.map((h) => `${h.name} ${h.title}`).join(' ')}`
+              .toLowerCase()
+              .includes(q)),
       ),
-    [m, group, q],
+    [m, group, q, status],
   );
+  // Agentic Office (P209): the tree indent only shows on the whole, unfiltered list.
+  const flat = !!q || group !== 'all' || !!status;
+  const inGroup = m.rows.filter((r) => group === 'all' || r.group === group);
+  const statusCount = (k: PostRow['status']) => inGroup.filter((r) => r.status === k).length;
   const vacant = m.rows.filter((r) => r.status === 'vacant').length;
   const short = m.rows.filter((r) => r.status === 'short').length;
   return (
-    <>
+    <div data-sp-ux>
+      {/* Agentic Office (P209): a bar to jump to each part of this long screen. */}
+      <SectionNav
+        items={[
+          { id: 'sp-map', label: 'Post map' },
+          { id: 'sp-mine', label: 'My post' },
+          { id: 'sp-set', label: 'Set a post' },
+          { id: 'sp-setters', label: 'Who sets posts' },
+          { id: 'sp-checks', label: 'Structure checks' },
+          { id: 'sp-add', label: 'Add a post' },
+          { id: 'sp-runby', label: 'More than one company' },
+          { id: 'sp-sectors', label: 'Sectors' },
+          { id: 'sp-raci', label: 'Who does what' },
+          { id: 'sp-nomatch', label: 'No post matched' },
+          { id: 'sp-changes', label: 'Post changes' },
+        ]}
+      />
       <section className="panel">
         <div className="panel-head">
           <h3>Staff posts and hierarchy</h3>
@@ -88,63 +116,115 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
       <Mine m={m} />
       {m.canSetPost && <SetPost m={m} onDone={reload} />}
       {(m.whole || m.setters.canTune || m.setters.canNameAct) && <Setters m={m} onDone={reload} />}
-      <section className="panel">
+      <section className="panel" id="sp-map">
         <div className="panel-head">
           <h3>Post map</h3>
         </div>
         <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
-          <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+          {/* Agentic Office (P209): groups as tabs with counts, a status filter and a clearable search (display only). */}
+          <div className="tabbar" role="tablist" aria-label="Post groups">
             {GROUPS.map((g) => (
-              <button key={g.key} className={`btn btn-sm${group === g.key ? ' btn-primary' : ''}`} onClick={() => setGroup(g.key)}>
+              <button key={g.key} type="button" role="tab" aria-selected={group === g.key} onClick={() => setGroup(g.key)}>
                 {g.label}
+                <span className="sp-count">{g.key === 'all' ? m.rows.length : m.rows.filter((r) => r.group === g.key).length}</span>
               </button>
             ))}
           </div>
-          <input
-            className="input"
-            aria-label="Find"
-            placeholder="Find a post, unit or name"
-            value={find}
-            onChange={(e) => setFind(e.target.value)}
-          />
+          <div className="sp-tools">
+            <div className="sp-find">
+              <input
+                className="input"
+                type="search"
+                aria-label="Find"
+                placeholder="Find a post, unit or name"
+                value={find}
+                onChange={(e) => setFind(e.target.value)}
+              />
+              {find && (
+                <button type="button" className="sp-find-clear" aria-label="Clear the search" onClick={() => setFind('')}>
+                  ×
+                </button>
+              )}
+            </div>
+            <div className="sp-status" role="group" aria-label="Status">
+              <button type="button" aria-pressed={!status} onClick={() => setStatus('')}>
+                Any status
+              </button>
+              {(Object.keys(STATUS) as PostRow['status'][])
+                .filter((k) => statusCount(k) > 0 || status === k)
+                .map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    data-tone={STATUS[k].tone}
+                    aria-pressed={status === k}
+                    onClick={() => setStatus(status === k ? '' : k)}
+                  >
+                    {STATUS[k].text}
+                    <span className="sp-count">{statusCount(k)}</span>
+                  </button>
+                ))}
+            </div>
+          </div>
+          <div className="sp-showing small muted" aria-live="polite">
+            {rows.length === m.rows.length ? `${rows.length} posts` : `Showing ${rows.length} of ${m.rows.length} posts`}
+            {flat && (
+              <button
+                type="button"
+                className="sp-link"
+                onClick={() => {
+                  setGroup('all');
+                  setFind('');
+                  setStatus('');
+                }}
+              >
+                Show all
+              </button>
+            )}
+          </div>
           {narrow ? (
             <div className="list">
               {rows.map((r) => (
                 <div
                   key={r.key}
-                  className="list-item"
+                  className="list-item sp-card"
+                  data-open={open === r.key || undefined}
                   style={{
                     flexDirection: 'column',
                     alignItems: 'stretch',
                     gap: 4,
-                    marginLeft: q || group !== 'all' ? 0 : Math.min(r.level, 4) * 10,
+                    marginLeft: flat ? 0 : Math.min(r.level, 4) * 10,
                   }}
                 >
                   <div className="row" style={{ gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <strong>{r.label}</strong> <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>
+                    <strong>{clean(r.label)}</strong> <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>
                   </div>
-                  <div className="small muted">{`${r.unit} · reports to ${r.reportsTo.join(' or ') || 'nobody (top)'} · planned ${r.planned ?? 'not set'}`}</div>
+                  <div className="small muted">{`${clean(r.unit)} · reports to ${r.reportsTo.map(clean).join(' or ') || 'nobody (top)'} · planned ${r.planned ?? 'not set'}`}</div>
                   <div className="small">
                     {r.holders.map((h) => h.name).join(', ') || 'Nobody'}
-                    {r.hiddenHolders > 0 ? ` (+${r.hiddenHolders} outside your line)` : ''}
+                    {r.hiddenHolders > 0 ? ` · ${r.hiddenHolders} outside your line` : ''}
                     {r.holders.reduce((n, h) => n + h.underCount, 0) ? ` · ${r.holders.reduce((n, h) => n + h.underCount, 0)} under` : ''}
                   </div>
                   <button
-                    className="btn btn-sm"
+                    className="btn btn-sm sp-more"
                     style={{ alignSelf: 'flex-start' }}
                     aria-expanded={open === r.key}
                     onClick={() => setOpen(open === r.key ? null : r.key)}
                   >
                     {open === r.key ? 'Close' : 'Duties'}
                   </button>
-                  {open === r.key && <Detail r={r} m={m} onDone={reload} />}
+                  {open === r.key && (
+                    <div className="sp-detail">
+                      <Detail r={r} m={m} onDone={reload} />
+                    </div>
+                  )}
                 </div>
               ))}
               {!rows.length && <p className="muted small">No post matches.</p>}
             </div>
           ) : (
-            <div className="table-wrap" tabIndex={0}>
-              <table className="table small">
+            <div className="table-wrap sp-map-wrap" tabIndex={0}>
+              <table className="table small sp-map">
                 <thead>
                   <tr>
                     <th>Post</th>
@@ -159,36 +239,53 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                 <tbody>
                   {rows.map((r) => (
                     <Fragment key={r.key}>
-                      <tr>
+                      {/* Agentic Office (P209): cleaner names, holders as badges, the open row marked (display only). */}
+                      <tr data-open={open === r.key || undefined}>
                         <td
                           style={{
-                            paddingLeft: 8 + (q || group !== 'all' ? 0 : Math.min(r.level, 6) * 16),
+                            paddingLeft: 8 + (flat ? 0 : Math.min(r.level, 6) * 16),
                           }}
                         >
-                          {r.level > 0 && !q && group === 'all' ? '└ ' : ''}
-                          <strong>{r.label}</strong> <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>
+                          <div className="sp-post">
+                            {r.level > 0 && !flat && (
+                              <span className="sp-tree" aria-hidden="true">
+                                └
+                              </span>
+                            )}
+                            <strong>{clean(r.label)}</strong>
+                          </div>
+                          <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>
                         </td>
-                        <td>{r.unit}</td>
                         <td>
-                          {r.reportsTo.join(r.key === 'act_director' ? ' and ' : ' or ') || 'Nobody (top)'}
-                          {r.dotted.length > 0 && <div className="muted">{`Dotted: ${r.dotted.map((d) => d.to).join(', ')}`}</div>}
+                          <span className="sp-unit">{clean(r.unit)}</span>
                         </td>
-                        <td>{r.planned ?? 'Not set'}</td>
                         <td>
-                          {r.holders.map((h) => (
-                            <div key={h.id}>
-                              {h.name}
-                              {/* Agentic Office (P207, Fitri 18 Dec 2026): no "(company)" after the holder's name. */}
-                              {h.alsoRuns.length > 0 && <div className="small">{`Also runs: ${h.alsoRuns.join(', ')}`}</div>}
-                            </div>
-                          ))}
+                          {r.reportsTo.map(clean).join(r.key === 'act_director' ? ' and ' : ' or ') || 'Nobody (top)'}
+                          {r.dotted.length > 0 && <div className="muted">{`Dotted: ${r.dotted.map((d) => clean(d.to)).join(', ')}`}</div>}
+                        </td>
+                        <td className="num">{r.planned ?? 'Not set'}</td>
+                        <td>
+                          <div className="sp-holders">
+                            {r.holders.map((h) => (
+                              <Person key={h.id} name={h.name}>
+                                {/* Agentic Office (P207, Fitri 18 Dec 2026): no "(company)" after the holder's name. */}
+                                {h.alsoRuns.length > 0 && <span className="sp-person-title">{`Also runs: ${h.alsoRuns.join(', ')}`}</span>}
+                              </Person>
+                            ))}
+                          </div>
                           {r.hiddenHolders > 0 && <div className="muted">{`${r.hiddenHolders} outside your line`}</div>}
                           {!r.filled && <span className="muted">Nobody</span>}
                         </td>
-                        <td>{r.holders.reduce((n, h) => n + h.underCount, 0) || '—'}</td>
+                        <td className="num">
+                          {r.holders.reduce((n, h) => n + h.underCount, 0) ? (
+                            <span className="sp-under">{r.holders.reduce((n, h) => n + h.underCount, 0)}</span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
                         <td>
                           <button
-                            className="btn btn-sm"
+                            className="btn btn-sm sp-more"
                             aria-expanded={open === r.key}
                             onClick={() => setOpen(open === r.key ? null : r.key)}
                           >
@@ -197,9 +294,11 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                         </td>
                       </tr>
                       {open === r.key && (
-                        <tr>
+                        <tr className="sp-detail-row">
                           <td colSpan={7}>
-                            <Detail r={r} m={m} onDone={reload} />
+                            <div className="sp-detail">
+                              <Detail r={r} m={m} onDone={reload} />
+                            </div>
                           </td>
                         </tr>
                       )}
@@ -224,7 +323,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
       <Sectors m={m} onDone={reload} />
       <Raci m={m} />
       {m.whole && m.unmatched.length > 0 && (
-        <section className="panel">
+        <section className="panel" id="sp-nomatch">
           <div className="panel-head">
             <h3>Staff whose account matches no post</h3>
           </div>
@@ -234,14 +333,14 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
             </Help>
             <ul className="small" style={{ margin: 0, paddingLeft: 18 }}>
               {m.unmatched.map((u) => (
-                <li key={u.id}>{`${u.name} (${u.title})`}</li>
+                <li key={u.id}>{personLine(u.name, u.title)}</li>
               ))}
             </ul>
           </div>
         </section>
       )}
       {m.whole && m.history.length > 0 && (
-        <section className="panel">
+        <section className="panel" id="sp-changes">
           <div className="panel-head">
             <h3>Post changes</h3>
           </div>
@@ -262,8 +361,8 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                   <tr key={h.id}>
                     <td>{dateLabel(h.at)}</td>
                     <td>{h.name}</td>
-                    <td>{h.from}</td>
-                    <td>{`${h.to} (${h.title})`}</td>
+                    <td>{clean(h.from)}</td>
+                    <td>{personLine(clean(h.to), h.title)}</td>
                     <td>{h.reason}</td>
                     <td>{h.by}</td>
                   </tr>
@@ -273,23 +372,23 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
           </div>
         </section>
       )}
-    </>
+    </div>
   );
 }
 
 function Mine({ m }: { m: Map }) {
   const row = m.rows.find((r) => r.key === m.me.postKey);
   return (
-    <section className="panel">
+    <section className="panel" id="sp-mine">
       <div className="panel-head">
         <h3>My post</h3>
       </div>
       <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
         <div>
-          <strong>{m.me.post ?? 'No post matched'}</strong> <span className="muted small">{m.me.title}</span>
+          <strong>{m.me.post ? clean(m.me.post) : 'No post matched'}</strong> <span className="muted small">{clean(m.me.title)}</span>
         </div>
         <div className="small">
-          {m.me.manager ? `Reports to ${m.me.manager.name} (${m.me.manager.post})` : 'Reports to nobody in the chart.'}
+          {m.me.manager ? `Reports to ${personLine(m.me.manager.name, null, m.me.manager.post)}` : 'Reports to nobody in the chart.'}
         </div>
         {row && <Duties r={row} />}
         <div className="small">
@@ -297,7 +396,7 @@ function Mine({ m }: { m: Map }) {
           {m.me.under.length ? (
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {m.me.under.map((u) => (
-                <li key={u.id}>{`${u.name}, ${u.post} (${u.title})`}</li>
+                <li key={u.id}>{personLine(u.name, u.title, u.post)}</li>
               ))}
             </ul>
           ) : (
@@ -345,13 +444,13 @@ function Detail({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }) {
       <Duties r={r} />
       {r.holders.map((h) => (
         <div key={h.id} className="small">
-          <strong>{h.name}</strong> <span className="muted">{h.title}</span>
+          <strong>{h.name}</strong> <span className="muted">{clean(h.title)}</span>
           {h.alsoRuns.length > 0 && <span>{` · also runs ${h.alsoRuns.join(', ')}`}</span>}
           {h.managerName && <span>{` · reports to ${h.managerName}${h.managerAssumed ? ' (assumed: no line yet)' : ''}`}</span>}
           {h.under.length > 0 ? (
             <ul style={{ margin: 0, paddingLeft: 18 }}>
               {h.under.map((u) => (
-                <li key={u.id}>{`${u.name}, ${u.post} (${u.title})`}</li>
+                <li key={u.id}>{personLine(u.name, u.title, u.post)}</li>
               ))}
             </ul>
           ) : (
@@ -362,7 +461,7 @@ function Detail({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }) {
         </div>
       ))}
       {r.custom && (
-        <div className="small muted">{`Added post on the access of ${r.custom.basedOnLabel}${r.custom.company ? `, ${r.custom.company}` : ''}. ${r.basis}`}</div>
+        <div className="small muted">{`Added post on the access of ${clean(r.custom.basedOnLabel)}${r.custom.company ? `, ${r.custom.company}` : ''}. ${r.basis}`}</div>
       )}
       {r.planEditable && <PlanForm r={r} onDone={onDone} />}
       {r.custom && m.customs.canSet && <CustomHold r={r} m={m} onDone={onDone} />}
@@ -419,12 +518,17 @@ function TakeOut({ r, h, m, onDone }: { r: PostRow; h: Holder; m: Map; onDone: (
     return (
       <div>
         <button className="btn btn-sm" onClick={() => setOpen(true)}>
-          {`Take ${h.name} out of ${r.label}`}
+          {`Take ${h.name} out of ${clean(r.label)}`}
         </button>
       </div>
     );
   return (
-    <SetPost m={m} fixed={{ who: h.id, from: r.label, back }} onDone={() => (setOpen(false), onDone())} onCancel={() => setOpen(false)} />
+    <SetPost
+      m={m}
+      fixed={{ who: h.id, from: clean(r.label), back }}
+      onDone={() => (setOpen(false), onDone())}
+      onCancel={() => setOpen(false)}
+    />
   );
 }
 
@@ -456,7 +560,7 @@ function SetPost({
   const pickMany = (e: React.ChangeEvent<HTMLSelectElement>) => [...e.target.selectedOptions].map((o) => o.value);
   const person = m.people.find((p) => p.id === who);
   return (
-    <section className="panel">
+    <section className="panel" id={fixed ? undefined : 'sp-set'}>
       <div className="panel-head">
         <h3>{fixed ? `Take ${person?.name ?? 'this person'} out of ${fixed.from}` : "Set a staff member's post"}</h3>
       </div>
@@ -464,9 +568,9 @@ function SetPost({
         {fixed ? (
           <p className="small" role="note">
             {back
-              ? `Before ${back.changedBy} changed it on ${dateLabel(back.changedAt.slice(0, 10))}, ${person?.name ?? 'they'} held ${
-                  m.templates.find((x) => x.key === back.post)?.label ?? back.post
-                }: that post is chosen below. Choose another if that was wrong too.`
+              ? `Before ${back.changedBy} changed it on ${dateLabel(back.changedAt.slice(0, 10))}, ${person?.name ?? 'they'} held ${clean(
+                  m.templates.find((x) => x.key === back.post)?.label ?? back.post,
+                )}: that post is chosen below. Choose another if that was wrong too.`
               : 'Everyone holds one post, so choose the right post for them. Prima has no earlier post on record for them.'}
           </p>
         ) : (
@@ -477,7 +581,7 @@ function SetPost({
         )}
         {t?.where === 'office' && (
           <p className="small" role="alert">
-            {`Check before saving: ${t.label} is a company office post. Saving ends ${person?.name ?? 'this person'}'s access to every other company; only the company chosen below stays.`}
+            {`Check before saving: ${clean(t.label)} is a company office post. Saving ends ${person?.name ?? 'this person'}'s access to every other company; only the company chosen below stays.`}
           </p>
         )}
         {t && m.secondPosts.includes(t.key) && (
@@ -492,7 +596,7 @@ function SetPost({
             <option value="">Choose the staff member…</option>
             {m.people.map((p) => (
               <option key={p.id} value={p.id}>
-                {`${p.name} (${p.title}), now ${p.post}`}
+                {`${personLine(p.name, p.title)}, now ${clean(p.post)}`}
               </option>
             ))}
           </select>
@@ -502,7 +606,7 @@ function SetPost({
             <option value="">Choose the post…</option>
             {m.templates.map((x) => (
               <option key={x.key} value={x.key}>
-                {x.label}
+                {clean(x.label)}
               </option>
             ))}
           </select>
@@ -511,7 +615,7 @@ function SetPost({
           <input
             className="input"
             aria-label="Job title"
-            placeholder={t ? `Job title (empty: ${t.label})` : 'Job title'}
+            placeholder={t ? `Job title (empty: ${clean(t.label)})` : 'Job title'}
             value={title}
             onChange={(e) => setTitle(e.target.value)}
           />
@@ -551,8 +655,9 @@ function SetPost({
           <Named label="Side">
             <select className="input" aria-label="Side" value={opsSector} onChange={(e) => setOpsSector(e.target.value)}>
               <option value="">Both sides</option>
-              <option value="government">Government (Goodwill Empire)</option>
-              <option value="private">Private (Sasa Team)</option>
+              {/* Agentic Office (P209): no bracket after the side's name. */}
+              <option value="government">Government</option>
+              <option value="private">Private · Sasa Team</option>
             </select>
           </Named>
         )}
@@ -608,7 +713,7 @@ function SetPost({
                     areaStates,
                     reason,
                   }),
-                `${person?.name ?? 'Staff member'} is now ${t?.label ?? 'in the new post'}.`,
+                `${person?.name ?? 'Staff member'} is now ${t ? clean(t.label) : 'in the new post'}.`,
               )
               .then((r) => r && (setWho(fixed?.who ?? ''), setPost(''), setTitle(''), setReason(''), onDone()))
           }
@@ -629,7 +734,7 @@ export default StaffPosts;
 
 function Checks({ m }: { m: Map }) {
   return (
-    <section className="panel">
+    <section className="panel" id="sp-checks">
       <div className="panel-head">
         <h3>Structure checks</h3>
       </div>
@@ -694,7 +799,7 @@ function CustomForm({ m, edit, onDone }: { m: Map; edit?: PostRow; onDone: () =>
           <option value="">Choose the existing post…</option>
           {m.customs.bases.map((b) => (
             <option key={b.key} value={b.key}>
-              {b.label}
+              {clean(b.label)}
             </option>
           ))}
         </select>
@@ -728,7 +833,7 @@ function CustomForm({ m, edit, onDone }: { m: Map; edit?: PostRow; onDone: () =>
             .filter((x) => x.key !== c?.id)
             .map((x) => (
               <option key={x.key} value={x.key}>
-                {x.label}
+                {clean(x.label)}
               </option>
             ))}
         </select>
@@ -793,7 +898,7 @@ function CustomForm({ m, edit, onDone }: { m: Map; edit?: PostRow; onDone: () =>
       </div>
     );
   return (
-    <section className="panel" data-anchor="add-post">
+    <section className="panel" data-anchor="add-post" id="sp-add">
       <div className="panel-head">
         <h3>Add a post</h3>
       </div>
@@ -819,10 +924,10 @@ function CustomHold({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }
           <option value="">
             {fit.length
               ? 'Choose the staff member…'
-              : `Nobody on ${c.basedOnLabel}${c.company ? ` in ${c.company}` : ''} yet: set their post above first`}
+              : `Nobody on ${clean(c.basedOnLabel)}${c.company ? ` in ${c.company}` : ''} yet: set their post above first`}
           </option>
           {fit.map((p) => (
-            <option key={p.id} value={p.id}>{`${p.name} (${p.title}), now ${p.post}`}</option>
+            <option key={p.id} value={p.id}>{`${personLine(p.name, p.title)}, now ${clean(p.post)}`}</option>
           ))}
         </select>
       </Named>
@@ -872,7 +977,7 @@ function RunBy({ m, onDone }: { m: Map; onDone: () => void }) {
   const running = rb.rows.filter((r) => r.runs.length);
   return (
     <>
-      <section className="panel" data-anchor="run-by">
+      <section className="panel" data-anchor="run-by" id="sp-runby">
         <div className="panel-head">
           <h3>Managers holding more than one company</h3>
         </div>
@@ -899,7 +1004,7 @@ function Sectors({ m, onDone }: { m: Map; onDone: () => void }) {
   const sv = m.sectors;
   if (!sv.list.length && !m.canSet && !sv.notInSector.length) return null;
   return (
-    <section className="panel">
+    <section className="panel" id="sp-sectors">
       <div className="panel-head">
         <h3>Company sectors</h3>
       </div>
@@ -913,7 +1018,7 @@ function Sectors({ m, onDone }: { m: Map; onDone: () => void }) {
             {' · head '}
             {x.head ? (
               <>
-                {`${x.head.name} (${x.head.title})`}
+                {personLine(x.head.name, x.head.title)}
                 {!x.head.valid && <Chip tone="warn">Not a Company Manager of these companies</Chip>}
               </>
             ) : (
@@ -1003,7 +1108,7 @@ function SectorForm({ m, onDone }: { m: Map; onDone: () => void }) {
           <option value="">No head yet</option>
           {heads.map((h) => (
             <option key={h.id} value={h.id}>
-              {`${h.name} (${h.title})`}
+              {personLine(h.name, h.title)}
             </option>
           ))}
         </select>
@@ -1087,14 +1192,14 @@ function Raci({ m }: { m: Map }) {
     xs.length ? (
       xs.map((x) => (
         <div key={x.post}>
-          {x.post}
+          {clean(x.post)}
           <span className="muted">
             {x.vacant
-              ? ' (vacant)'
+              ? ' · vacant'
               : x.names.length
                 ? `: ${x.names.join(', ')}${x.hidden ? ` +${x.hidden}` : ''}`
                 : x.hidden
-                  ? ` (${x.hidden})`
+                  ? `: ${x.hidden} outside your line`
                   : ''}
           </span>
         </div>
@@ -1104,7 +1209,7 @@ function Raci({ m }: { m: Map }) {
     );
   const narrow = typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 700px)').matches;
   return (
-    <section className="panel">
+    <section className="panel" id="sp-raci">
       <div className="panel-head">
         <h3>Who does what (RACI)</h3>
       </div>
@@ -1191,7 +1296,7 @@ function Setters({ m, onDone }: { m: Map; onDone: () => void }) {
   const [actWhy, setActWhy] = useState('');
   const now = [s.hrAdmin && 'the HR Administrator', s.itTeam && 'the IT team', ...s.people.map((p) => p.name)].filter(Boolean).join(', ');
   return (
-    <section className="panel">
+    <section className="panel" id="sp-setters">
       <div className="panel-head">
         <h3>Who sets staff posts</h3>
       </div>
@@ -1211,7 +1316,7 @@ function Setters({ m, onDone }: { m: Map; onDone: () => void }) {
                 <option value="">Choose the staff member…</option>
                 {s.actCandidates.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {`${p.name} (${p.title})`}
+                    {personLine(p.name, p.title)}
                   </option>
                 ))}
               </select>
@@ -1262,7 +1367,7 @@ function Setters({ m, onDone }: { m: Map; onDone: () => void }) {
               <select className="input" multiple value={ids} onChange={(e) => setIds([...e.target.selectedOptions].map((o) => o.value))}>
                 {s.candidates.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {`${p.name} (${p.title})`}
+                    {personLine(p.name, p.title)}
                   </option>
                 ))}
               </select>

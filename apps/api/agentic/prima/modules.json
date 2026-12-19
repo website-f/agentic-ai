@@ -1269,6 +1269,7 @@
    "GET accounts",
    "GET accounts/extra-posts",
    "POST accounts/:",
+   "POST accounts/:/close",
    "POST accounts/extra-posts/:"
   ],
   "act": [

@@ -1,0 +1,352 @@
+/* ======================================================================================================
+   Agentic Office (P209, Fitri 19 Dec 2026) - Staff posts look: "enhance the staff posts UI (just the UI, don't change
+   the logic) to make it easy for the user to do their work". Scoped to the Staff posts screen ([data-sp-ux]); uses
+   Prima's own tokens so light and dark both work. Changes no text, data or behaviour.
+   ====================================================================================================== */
+
+/* ---------- Jump bar: the screen's parts, kept at the top while scrolling ---------- */
+[data-sp-ux] > .sp-nav {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 8px 2px;
+  margin: -8px 0 calc(-1 * var(--ux-gap, 24px) + 6px);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(10px);
+  -webkit-backdrop-filter: saturate(1.4) blur(10px);
+}
+[data-sp-ux] > .sp-nav::-webkit-scrollbar {
+  display: none;
+}
+[data-sp-ux] > .sp-nav button {
+  flex: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+[data-sp-ux] > .sp-nav button:hover {
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--line));
+}
+[data-sp-ux] > .sp-nav button[aria-current='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+[data-sp-ux] > .sp-nav button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* A part reached from the bar starts below it, not under it. */
+[data-sp-ux] > section[id] {
+  scroll-margin-top: 64px;
+}
+
+/* ---------- Post map tools ---------- */
+[data-sp-ux] .sp-count {
+  display: inline-block;
+  min-width: 1.5em;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+[data-sp-ux] .sp-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+[data-sp-ux] .sp-find {
+  position: relative;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+[data-sp-ux] .sp-find .input {
+  width: 100%;
+  padding-right: 34px;
+}
+[data-sp-ux] .sp-find input[type='search']::-webkit-search-cancel-button {
+  display: none;
+}
+[data-sp-ux] .sp-find-clear {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1;
+  cursor: pointer;
+}
+[data-sp-ux] .sp-find-clear:hover {
+  color: var(--ink);
+  background: var(--line);
+}
+[data-sp-ux] .sp-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+[data-sp-ux] .sp-status button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 11px;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+[data-sp-ux] .sp-status button:hover {
+  color: var(--ink);
+}
+[data-sp-ux] .sp-status button[aria-pressed='true'] {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+[data-sp-ux] .sp-status button[aria-pressed='true'][data-tone='crit'] {
+  background: var(--crit-soft);
+  border-color: var(--crit);
+  color: var(--crit);
+}
+[data-sp-ux] .sp-status button[aria-pressed='true'][data-tone='warn'] {
+  background: var(--warn-soft);
+  border-color: var(--warn);
+  color: var(--warn);
+}
+[data-sp-ux] .sp-status button[aria-pressed='true'][data-tone='ok'] {
+  background: var(--ok-soft);
+  border-color: var(--ok);
+  color: var(--ok);
+}
+[data-sp-ux] .sp-status button[aria-pressed='true'][data-tone='info'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+[data-sp-ux] .sp-showing {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+[data-sp-ux] .sp-link {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: var(--focus);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* ---------- Post map table ---------- */
+@media (min-width: 861px) {
+  /* The header row stays in view while the list scrolls. */
+  [data-sp-ux] .sp-map-wrap {
+    max-height: min(74vh, 980px);
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+  }
+}
+[data-sp-ux] .sp-map th {
+  z-index: 1;
+  white-space: nowrap;
+}
+[data-sp-ux] .sp-map tbody td {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  transition: background 0.15s ease;
+}
+[data-sp-ux] .sp-map tbody tr:hover > td {
+  background: var(--surface-2);
+}
+[data-sp-ux] .sp-map tbody tr[data-open] > td,
+[data-sp-ux] .sp-map tbody tr.sp-detail-row > td {
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+}
+[data-sp-ux] .sp-map tbody tr[data-open] > td {
+  border-bottom-color: transparent;
+}
+[data-sp-ux] .sp-map tbody tr[data-open] > td:first-child {
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+[data-sp-ux] .sp-map tbody tr.sp-detail-row > td {
+  padding-top: 0;
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+[data-sp-ux] .sp-post {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  margin-bottom: 4px;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+[data-sp-ux] .sp-tree {
+  color: var(--muted);
+  opacity: 0.55;
+  font-family: var(--font-mono);
+}
+[data-sp-ux] .sp-unit {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+[data-sp-ux] .sp-holders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+[data-sp-ux] .sp-person {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+[data-sp-ux] .sp-avatar {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary) 12%, var(--surface));
+  color: var(--primary);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+[data-sp-ux] .sp-person-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+[data-sp-ux] .sp-person-name {
+  font-weight: 500;
+  line-height: 1.25;
+}
+[data-sp-ux] .sp-person-title {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+[data-sp-ux] .sp-under {
+  display: inline-block;
+  min-width: 2em;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-weight: 600;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+[data-sp-ux] .sp-more {
+  white-space: nowrap;
+}
+[data-sp-ux] .sp-more::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.2s ease;
+}
+[data-sp-ux] .sp-more[aria-expanded='true']::after {
+  transform: translateY(1px) rotate(-135deg);
+}
+
+/* ---------- An opened post: duties, holders and the forms under them ---------- */
+[data-sp-ux] .sp-detail {
+  padding: 14px 16px 16px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  margin: 2px 0 6px;
+}
+[data-sp-ux] .sp-detail > div {
+  gap: 12px !important;
+}
+[data-sp-ux] .sp-detail ul {
+  line-height: 1.5;
+}
+[data-sp-ux] .sp-detail .panel {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: none;
+  padding: 12px 14px !important;
+  max-width: 760px;
+}
+
+/* ---------- Phone cards ---------- */
+[data-sp-ux] .sp-card {
+  border-radius: 10px;
+  transition: background 0.15s ease;
+}
+[data-sp-ux] .sp-card[data-open] {
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface));
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+[data-sp-ux] .sp-card .sp-detail {
+  margin-top: 6px;
+}
+
+/* ---------- Forms on this screen: a bit more room between boxes, and not stretched across a wide monitor ---------- */
+[data-sp-ux] > section:is(#sp-set, #sp-add, #sp-setters) > .panel-body {
+  gap: 10px !important;
+}
+[data-sp-ux] > section:is(#sp-set, #sp-add) > .panel-body > :is(.named, label.field, button, .row) {
+  max-width: 760px;
+}
+[data-sp-ux] > section:is(#sp-set, #sp-add) > .panel-body > button {
+  justify-self: start;
+  min-width: 140px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-sp-ux] * {
+    transition: none !important;
+  }
+}
