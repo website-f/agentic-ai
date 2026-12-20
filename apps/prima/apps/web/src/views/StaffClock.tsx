@@ -33,6 +33,8 @@ const FLAG_LABEL: Record<StaffClockFlag, string> = {
   PLACE_CODE_WRONG: 'Office code wrong',
   GPS_TOO_EXACT: 'Location looks set by an app',
 };
+// Agentic Office (P210): clocks before 16 Dec 2026 (our older Prima) carry ROUGH_GPS, which this screen had no words for.
+Object.assign(FLAG_LABEL, { ROUGH_GPS: 'Rough location (older record)' });
 const FLAG_TONE: Partial<Record<StaffClockFlag, Tone>> = { PHOTO_ONLY: 'neutral', NO_GPS: 'warn', AWAY_FROM_BASE: 'warn' };
 const LOCATION: Record<'tracked' | 'away' | 'unknown' | 'off' | 'desk' | 'remote', { label: string; tone: Tone }> = {
   remote: { label: 'Working from home', tone: 'info' },
@@ -722,6 +724,17 @@ function ClockDetail({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 /**
+ * Agentic Office (P210): what the person is told after a face check. It said "Face checked." even when the server
+ * flagged the check for HR, so people did not know their check was not clear.
+ */
+function faceCheckSaid(r: unknown): string {
+  const flags = (r as { flags?: StaffClockFlag[] } | null)?.flags ?? [];
+  if (flags.includes('FACE_NOT_MATCHED')) return 'Saved. Your face did not match your registered face, so HR will look at this check.';
+  if (flags.includes('NO_LIVENESS')) return 'Saved. The head turns were not clear, so HR will look at this check.';
+  return 'Face checked. You are clocked in.';
+}
+
+/**
  * Face recognition for clock in (Fauzan, 2 Nov 2026; free engine on the phone). Register once, HR approves the photo,
  * then each sign-in asks for a quick face check. The photo is kept for HR to spot-check.
  */
@@ -742,9 +755,7 @@ function MyFacePanel({ faceEnrolled, pending }: { faceEnrolled: boolean; pending
               auto
               busy={act.busy}
               start={() => api.faceChallenge()}
-              onFrames={(r) =>
-                void act.run(() => api.staffFaceCheckFrames({ ...r, capturedAt: new Date().toISOString() }), 'Face checked.')
-              }
+              onFrames={(r) => void act.run(() => api.staffFaceCheckFrames({ ...r, capturedAt: new Date().toISOString() }), faceCheckSaid)}
             />
           ) : (
             <FaceCapture
@@ -763,7 +774,7 @@ function MyFacePanel({ faceEnrolled, pending }: { faceEnrolled: boolean; pending
                       face: { score: 0, live: r.live },
                       descriptor: r.descriptor,
                     }),
-                  'Face checked.',
+                  faceCheckSaid,
                 )
               }
             />

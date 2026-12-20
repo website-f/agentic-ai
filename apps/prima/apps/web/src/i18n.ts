@@ -20108,6 +20108,19 @@ const ROWS: Row[] = [
     'Telefon ini tidak boleh membaca tag NFC dan titik tapak ini tiada kod QR. Minta Pengurus Operasi anda tetapkan kod QR.',
     null,
   ],
+  // Agentic Office (P210): face check results and the head-turn meter (views/StaffClock.tsx, views/FaceCheck.tsx).
+  ['Face checked. You are clocked in.', 'Wajah disemak. Anda sudah clock in.', 'Wajah disemak. Anda sudah clock in.'],
+  [
+    'Saved. The head turns were not clear, so HR will look at this check.',
+    'Disimpan. Pusingan kepala tidak jelas, jadi HR akan menyemak semakan ini.',
+    null,
+  ],
+  [
+    'Saved. Your face did not match your registered face, so HR will look at this check.',
+    'Disimpan. Wajah anda tidak sepadan dengan wajah berdaftar, jadi HR akan menyemak semakan ini.',
+    null,
+  ],
+  ['Head turn', 'Pusingan kepala', null],
 ];
 
 const DICT = new Map<string, [string, string]>();

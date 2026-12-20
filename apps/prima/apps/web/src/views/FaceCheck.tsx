@@ -5,6 +5,7 @@ import {
   FACE_DESCRIPTOR_LEN,
   FACE_PHONE_TURN_MARGIN,
   FACE_TURN_CENTRE_MAX,
+  FACE_TURN_MIN,
   faceGuide,
   faceStepMet,
   turnOf,
@@ -171,7 +172,8 @@ function useFaceGuide(video: RefObject<HTMLVideoElement>, on: boolean) {
   );
 
   /** null when the guide is off or could not load: the screen then works as before. */
-  return { state, wait, paused, live: state !== null && state !== 'loading' };
+  // Agentic Office (P210): `seen` is read by the head-turn meter (FaceChallengeCapture).
+  return { state, wait, paused, seen, live: state !== null && state !== 'loading' };
 }
 
 function GuideLine({ state }: { state: FaceGuideState | 'loading' | null }) {
@@ -354,9 +356,74 @@ const STEP_TEXT: Record<FaceStep, { bm: string; en: string }> = {
   right: { bm: 'Pusing kepala ke KANAN anda', en: 'Turn your head to YOUR RIGHT' },
 };
 /** Without the live guide (engine missing): time to follow each step before the picture is taken. */
-const STEP_MS = 1600;
+// Agentic Office (P210): 1.6 s was too short to read the step and turn; 3 s.
+const STEP_MS = 3000;
 /** With the live guide: the picture is taken as soon as the step is made, or after this long (the server judges it). */
-const STEP_MAX_MS = 5000;
+// Agentic Office (P210): 5 s -> 12 s. On live (16-18 Dec 2026) most checks were flagged "not live" because the phone
+// took the turn picture after 5 s although it had not seen the turn, and the server then refused it.
+const STEP_MAX_MS = 12000;
+/**
+ * Agentic Office (P210): tries in which a step the phone did not see stops the check before anything is sent, so the
+ * person turns further and tries again instead of being flagged. The try after these sends as before (HR checks it).
+ */
+const SEEN_TRIES = 2;
+
+/** Agentic Office (P210): how far the head is towards the step, 0 to 1 (1 = the phone takes the picture). */
+function stepProgress(kind: FaceStep, turn: number): number {
+  const need = FACE_TURN_MIN + FACE_PHONE_TURN_MARGIN;
+  if (kind === 'centre')
+    return Math.abs(turn) <= FACE_TURN_CENTRE_MAX - FACE_PHONE_TURN_MARGIN ? 1 : Math.max(0, 1 - (Math.abs(turn) - 0.07) / need);
+  const toward = kind === 'left' ? turn : -turn;
+  return Math.max(0, Math.min(1, toward / need));
+}
+
+/** Agentic Office (P210): live hint while a step is showing: a meter for the turn and what to fix. */
+function StepMeter({ kind, seen }: { kind: FaceStep; seen: RefObject<Seen | null> }) {
+  const [now, setNow] = useState<Seen | null>(null);
+  useEffect(() => {
+    const t = setInterval(() => setNow(seen.current), 150);
+    return () => clearInterval(t);
+  }, [seen]);
+  if (!now) return null;
+  if (now.state !== 'ok') return <GuideLine state={now.state} />;
+  const p = stepProgress(kind, now.turn);
+  const done = p >= 1;
+  // The preview is a mirror, so the person's own left is on the left of the screen.
+  const wrongWay = kind !== 'centre' && (kind === 'left' ? now.turn : -now.turn) < -0.06;
+  const hint = done
+    ? { bm: 'Bagus, tahan sekejap', en: 'Good, hold still' }
+    : wrongWay
+      ? {
+          bm: kind === 'left' ? 'Arah lain: ke KIRI anda' : 'Arah lain: ke KANAN anda',
+          en: kind === 'left' ? 'Other way: to YOUR LEFT' : 'Other way: to YOUR RIGHT',
+        }
+      : kind === 'centre'
+        ? { bm: 'Pandang terus ke skrin', en: 'Face the screen' }
+        : { bm: 'Pusing lagi sedikit', en: 'Turn a little more' };
+  return (
+    <div className="small" data-face-meter={done ? 'ok' : 'more'} aria-live="polite">
+      <div
+        role="meter"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(p * 100)}
+        aria-label="Head turn"
+        style={{ height: 8, borderRadius: 4, background: 'var(--line, #d0d5dd)', overflow: 'hidden', margin: '2px 0 4px' }}
+      >
+        <div
+          style={{
+            height: '100%',
+            width: `${Math.round(p * 100)}%`,
+            background: done ? 'var(--ok, #16a34a)' : 'var(--accent, #2563eb)',
+            transition: 'width 150ms linear',
+            marginLeft: kind === 'right' ? 'auto' : undefined,
+          }}
+        />
+      </div>
+      <strong>{hint.bm}</strong> · {hint.en}
+    </div>
+  );
+}
 
 /**
  * Face check with Prima's own engine (FACE_ENGINE=server, 5 Nov 2026). The server sends a random set of steps (look,
@@ -384,6 +451,8 @@ export function FaceChallengeCapture({
   const guide = useFaceGuide(video, true);
   const autoDone = useRef(false);
   const running = useRef(false);
+  // Agentic Office (P210): tries where a step was not seen (see SEEN_TRIES).
+  const missed = useRef(0);
 
   const run = async () => {
     if (running.current) return;
@@ -396,12 +465,24 @@ export function FaceChallengeCapture({
       for (let i = 0; i < c.steps.length; i++) {
         const kind = c.steps[i];
         setStep({ n: i + 1, of: c.steps.length, kind });
-        if (guide.live) await guide.wait((s) => s.state === 'ok' && faceStepMet(kind, s.turn, FACE_PHONE_TURN_MARGIN), STEP_MAX_MS, 2);
-        else await new Promise((r) => setTimeout(r, STEP_MS));
+        if (guide.live) {
+          const seen = await guide.wait((s) => s.state === 'ok' && faceStepMet(kind, s.turn, FACE_PHONE_TURN_MARGIN), STEP_MAX_MS, 2);
+          // Agentic Office (P210): the phone did not see the step: stop here, send nothing, and let the person try again.
+          if (!seen && missed.current < SEEN_TRIES) {
+            missed.current += 1;
+            throw new Error(
+              kind === 'centre'
+                ? 'Muka tidak memandang kamera. Tekan butang untuk cuba lagi. · Your face was not facing the camera. Press the button to try again.'
+                : `Pusingan kepala tidak jelas. Pusing lebih jauh ke ${kind === 'left' ? 'KIRI' : 'KANAN'} anda, kemudian tekan butang. · ` +
+                    `The head turn was not clear. Turn further to YOUR ${kind === 'left' ? 'LEFT' : 'RIGHT'}, then press the button again.`,
+            );
+          }
+        } else await new Promise((r) => setTimeout(r, STEP_MS));
         // The picture as the camera took it (the preview is mirrored, the picture is not).
         frames.push(snapshot(video.current!));
       }
       setStep(null);
+      missed.current = 0;
       onFrames({ token: c.token, frames });
     } catch (e) {
       setStep(null);
@@ -428,10 +509,16 @@ export function FaceChallengeCapture({
       />
       {step && (
         <div className="notice" data-tone="info" aria-live="assertive">
-          <div style={{ fontSize: 20, fontWeight: 700 }}>{STEP_TEXT[step.kind].bm}</div>
+          <div style={{ fontSize: 20, fontWeight: 700 }}>
+            {/* Agentic Office (P210): an arrow the way to turn (the preview is a mirror: your left is on the left). */}
+            {step.kind === 'left' ? '← ' : ''}
+            {STEP_TEXT[step.kind].bm}
+            {step.kind === 'right' ? ' →' : ''}
+          </div>
           <div className="small">
             {STEP_TEXT[step.kind].en} · {step.n}/{step.of}
           </div>
+          {guide.live && <StepMeter kind={step.kind} seen={guide.seen} />}
         </div>
       )}
       {!step && <GuideLine state={guide.state} />}
