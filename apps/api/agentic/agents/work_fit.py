@@ -384,6 +384,9 @@ async def holders(db: AsyncSession, workspace_id: str, key: str, limit: int = 3)
             Membership.workspace_id == workspace_id,
             Membership.library_area["post"].astext == key,
             User.is_active.is_(True),
+            # The technical and test accounts hold posts to try screens: nobody to go to.
+            User.name.not_ilike("System Developer%"),
+            User.name.not_ilike("Demo %"),
         )
         .order_by(User.name)
         .limit(limit + 1)

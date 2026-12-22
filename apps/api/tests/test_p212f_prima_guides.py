@@ -11,7 +11,7 @@ from agentic.agents import prima_guides, work_fit
 from agentic.agents.tools import TOOLS
 from agentic.core.db import SessionLocal
 from agentic.i18n import notes
-from agentic.models import Agent
+from agentic.models import Agent, User
 from agentic.prima import client as prima_client
 
 from .test_agents import llm, new_agent, office, temporal  # noqa: F401
@@ -82,6 +82,11 @@ async def test_the_guide_and_its_people_come_with_the_request(client, llm, tempo
         said = await work_fit.note(db, agent, uid, [], ask)
         assert "Operational purchase" in said and "In those posts now:" in said
         assert "Chief Operating Officer: " in said
+        # A technical account in a post is nobody to go to.
+        (await db.get(User, uid)).name = "System Developer"
+        await db.flush()
+        assert "Chief Operating Officer: " not in await work_fit.note(db, agent, uid, [], ask)
+        await db.rollback()
     found = await TOOLS["prima_guide"].handler(None, {"job": "apply for leave"})
     assert "My details" in found
     assert "No guide" in await TOOLS["prima_guide"].handler(None, {"job": "zzqx"})
