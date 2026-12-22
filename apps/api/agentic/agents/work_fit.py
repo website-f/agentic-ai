@@ -116,6 +116,11 @@ async def person_note(db: AsyncSession, workspace_id: str, user_id: str | None) 
     elif not (raw and raw.post) and m.role not in ("owner", "admin"):
         lines.append("They hold no Prima post yet, so their exact duties are not on record.")
     lines.append(f"The Library shows them {_reads(areas.of_member(m), m)}.")
+    lines.insert(  # second, so a long list of duties never cuts it off
+        1,
+        "This is the person you are answering: say 'you' (Malay: anda), never their name or "
+        "post as if they were someone else.",
+    )
     body = "\n".join(lines)
     return f"<person>\n{body[:MAX_TEXT]}\n</person>"
 

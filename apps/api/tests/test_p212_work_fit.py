@@ -78,6 +78,7 @@ async def test_the_person_and_their_job_come_with_the_request(client, llm, tempo
         note = await work_fit.note(db, agent, uid, [])
         assert "Storekeeper (Procurement and Inventory" in note
         assert "Issues and returns stock" in note and "only files they added themselves" in note
+        assert "say 'you'" in note  # live, 22 Dec: it spoke of the person by name
         assert await work_fit.person_note(db, agent.workspace_id, None) == ""
         # The judge of the work-scope guard knows the job too.
         m = await db.get(Membership, (agent.workspace_id, uid))
