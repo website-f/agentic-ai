@@ -292,20 +292,21 @@ _STOP = frozenset(
     "a an and are as at be by for from has have in into is it its of on or that the this to with "
     "what when who how your you our one two do does done did every each their they all any new "
     "approve approval approves approved make prepare check need want help ask please work job "
-    "company".split()
+    "company site sites".split()
 )
 # Words people use for a unit's work that Prima's duty lines do not spell out.
 ALSO: dict[str, str] = {
-    "hr": "leave cuti sick medical payslip salary gaji employee staff record onboarding "
-    "resign recruitment hiring epf socso kwsp perkeso claim allowance",
+    "hr": "leave cuti annual tahunan emergency kecemasan maternity bersalin unpaid sick sakit "
+    "medical payslip salary gaji employee staff record onboarding resign recruitment hiring epf "
+    "socso kwsp perkeso claim allowance",
     "proc_manager": "purchase buy order supplier quotation item stock inventory stok beli store "
     "uniform equipment rental",
     "proc_executive": "purchase order supplier quotation item stock inventory stok beli",
     "proc_storekeeper": "stock store issue return count stok uniform",
     "finance_leader": "invoice payment bayaran invois receipt account statement debtor tax sst "
     "claim reimbursement bank",
-    "it_lead": "computer laptop printer password email login account wifi network system website "
-    "cctv phone software komputer",
+    "it_lead": "computer laptop printer password mailbox login account wifi network system "
+    "website phone software komputer",
     "it_executive": "computer laptop printer password login wifi network software komputer",
     "marketing_executive": "tender proposal sebutharga brochure poster quotation client bid",
     "legal": "contract agreement kontrak lawsuit court letter demand notice",
@@ -314,13 +315,15 @@ ALSO: dict[str, str] = {
     "cms": "cctv alarm monitoring incident command centre",
     "fwm_manager": "foreign worker permit passport levy fomema hostel pekerja asing visa",
     "pdpa": "personal data privacy consent",
-    "ops_om": "guard roster site shift deployment pengawal jadual tapak attendance",
+    "ops_om": "guard roster shift deployment pengawal jadual attendance",
     "act_manager": "audit investigation fraud discipline misconduct",
 }
 
 
 def _stems(text: str) -> set[str]:
-    return {w[:6] for w in _WORD.findall((text or "").lower()) if len(w) > 2 and w not in _STOP}
+    words = (w for w in _WORD.findall((text or "").lower()) if len(w) > 2 and w not in _STOP)
+    # "guards" is "guard"; "cctv" and "bus" stay as they are.
+    return {(w[:-1] if len(w) > 4 and w[-1] == "s" and w[-2] != "s" else w)[:6] for w in words}
 
 
 def who_does(topic: str, limit: int = 3) -> list[Post]:
@@ -372,10 +375,20 @@ async def who_handles(db: AsyncSession, workspace_id: str, topic: str) -> str:
 
 
 async def _line(db: AsyncSession, workspace_id: str, p: Post) -> str:
-    names = await holders(db, workspace_id, p.key)
-    who = ", ".join(names[:3]) + (" and others" if len(names) > 3 else "")
+    async def held(key: str) -> str:
+        names = await holders(db, workspace_id, key)
+        return ", ".join(names[:3]) + (" and others" if len(names) > 3 else "")
+
+    who = await held(p.key)
+    where = f": {who}"
+    if not who:
+        where = ", nobody in it now"
+        for k in p.reports_to:  # whoever it reports to covers it
+            if k in posts() and (boss := await held(k)):
+                where += f"; ask the {posts()[k].label} instead: {boss}"
+                break
     return (
-        f"- {p.label} ({p.unit}){f': {who}' if who else ', nobody in it now'}. "
+        f"- {p.label} ({p.unit}){where}. "
         + " ".join(p.duties[:3])
         + (f" Approves: {'; '.join(p.approves)}." if p.approves else "")
     )

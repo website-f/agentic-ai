@@ -50,10 +50,38 @@ def test_every_prima_post_has_its_duties():
         ("foreign worker permit renewal", "fwm_manager"),
         ("broken laptop", "it_lead"),
         ("tender proposal", "marketing_executive"),
+        # Live, 22 Dec: these named another post first.
+        ("I want to take 3 days annual leave next week", "hr"),
+        ("Tolong luluskan cuti sakit Ali dari unit saya", "hr"),
+        ("the cctv at site A is offline", "cms"),
+        ("two guards did not come for their shift", "ops_om"),
     ],
 )
 def test_the_post_that_does_the_work(work, post):
     assert post in [p.key for p in work_fit.who_does(work)]
+
+
+def test_the_best_post_comes_first():
+    first = {
+        "3 days annual leave": "hr",
+        "the cctv at site A is offline": "cms",
+        "buy 200 uniforms": "proc_manager",
+        "kereta syarikat perlu servis": "transport",
+        "komputer rosak": "it_lead",
+    }
+    assert {k: work_fit.who_does(k)[0].key for k in first} == first
+    assert "it_lead" not in [p.key for p in work_fit.who_does("email the supplier")]
+
+
+async def test_an_empty_post_says_who_to_ask_instead(client, llm, temporal):
+    o = await office(client)
+    st = await as_role(client, "hrboss@example.com", "staff", branch_id=o["branch"]["id"])
+    await st.aclose()
+    await _give_post("hrboss@example.com", "cos")
+    async with SessionLocal() as db:
+        ws = await db.scalar(select(Workspace.id))
+        said = await work_fit.who_handles(db, ws, "annual leave")
+        assert "nobody in it now; ask the" in said and "instead" in said
 
 
 def test_nothing_matches_nothing():

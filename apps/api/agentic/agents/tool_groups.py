@@ -258,7 +258,9 @@ GROUPS: dict[str, Group] = {
             r"schedules?|remind(?:ers?)?|(?:every|each)\s+(?:day|week|month|morning|evening|"
             r"hour|\w+day)|daily|weekly|monthly|automatically|notify|inform|alert|"
             r"tell\s+(?!me\b|us\b)\w+|let\s+(?!me\b|us\b)\w+\s+know|"
-            r"jadual(?:kan)?|ingatkan|peringatan|setiap|harian|mingguan|bulanan|maklumkan|"
+            r"jadual(?:kan)?|ingatkan|peringatan|harian|mingguan|bulanan|maklumkan|"
+            r"setiap\s+(?:hari|minggu|bulan|pagi|petang|malam|isnin|selasa|rabu|khamis|jumaat|"
+            r"sabtu|ahad)|"
             r"beritahu|automatik"
         ),
     ),
