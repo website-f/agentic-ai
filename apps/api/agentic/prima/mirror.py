@@ -360,6 +360,21 @@ async def run(
         if len(ms) == 1:
             by_email.setdefault(addr, ms[0])
     by_oid = {m.ms_oid.lower(): m for m in members.values() if m.ms_oid}
+    # P211: whoever opens Prima as another account that is still open is not closed there. After
+    # Prima merged people's two accounts (13 Dec 2026), the closed copy is often the one made for
+    # the sign-in they use every day; closing that sign-in would lock out working staff.
+    open_ids = {r.id for r in staff if not r.closed}
+    opens_as_open = {
+        uid
+        for uid, pid in (
+            await db.execute(
+                select(PrimaLink.user_id, PrimaLink.prima_user_id).where(
+                    PrimaLink.workspace_id == ws_id
+                )
+            )
+        ).all()
+        if pid in open_ids
+    }
     held: list[dict] = []
     for r in staff:
         m: Membership | None = None
@@ -453,7 +468,12 @@ async def run(
                 )
                 report.linked.append(r.name)
         if r.closed:
-            if m.user and m.user.is_active and m.role not in PINNED:
+            if (
+                m.user
+                and m.user.is_active
+                and m.role not in PINNED
+                and m.user_id not in opens_as_open
+            ):
                 held.append(
                     {
                         "user_id": m.user_id,

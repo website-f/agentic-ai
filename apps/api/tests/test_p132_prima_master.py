@@ -230,6 +230,41 @@ async def test_mirror_follows_prima_and_holds_what_takes_access_away(client, fak
         assert not (await db.get(User, u["pia"])).is_active
 
 
+async def test_a_closed_copy_never_closes_someone_who_opens_another_account(client, fake_prima):
+    """P211: Prima closed the account made for Pia's sign-in when it merged her two accounts; she
+    opens the open one, so her sign-in stays. Hana opens only a closed one: held for the owner."""
+    ws, _, u = await _office(client)
+    base = {"title": "", "role": "pwvsb_officer", "companyIds": ["co-safe"]}
+    fake_prima["staff"] += [
+        {**base, "id": f"u-off-{u['pia']}", "name": "Pia old", "closed": True},
+        {**base, "id": "u-main-pia", "name": "Pia"},
+        {**base, "id": f"u-off-{u['hana']}", "name": "Hana", "closed": True},
+    ]
+    async with SessionLocal() as db:
+        for who, pid in (("pia", "u-main-pia"), ("hana", f"u-off-{u['hana']}")):
+            db.add(
+                PrimaLink(
+                    workspace_id=ws,
+                    user_id=u[who],
+                    prima_user_id=pid,
+                    prima_name=who,
+                    how="owner",
+                    linked_by="test",
+                )
+            )
+        await db.commit()
+    async with SessionLocal() as db:
+        rep = await mirror.run(db, ws)
+    assert [(h["user_id"], h["kind"]) for h in rep.held if h["kind"] == "close"] == [
+        (u["hana"], "close")
+    ]
+    async with SessionLocal() as db:
+        await mirror.run(db, ws, held_too=True)
+    async with SessionLocal() as db:
+        assert (await db.get(User, u["pia"])).is_active
+        assert not (await db.get(User, u["hana"])).is_active
+
+
 async def test_office_edits_stay_open_with_the_mirror_on(client, fake_prima):
     """P135: the office's own Organization and Members screens run again (shown inside Prima),
     with the mirror on."""

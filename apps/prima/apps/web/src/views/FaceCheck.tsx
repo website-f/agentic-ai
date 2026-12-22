@@ -73,6 +73,8 @@ interface Seen {
   state: FaceGuideState;
   turn: number;
   points: { x: number; y: number }[];
+  /** Agentic Office (P211): the very picture this was seen in, so what is sent is what the phone checked. */
+  frame: HTMLCanvasElement;
 }
 
 const GUIDE_TEXT: Record<FaceGuideState | 'loading', { bm: string; en: string }> = {
@@ -85,14 +87,14 @@ const GUIDE_TEXT: Record<FaceGuideState | 'loading', { bm: string; en: string }>
 };
 
 /** Mean light (0 to 255) inside the face box, read from a small copy of the frame. */
-function lightIn(v: HTMLVideoElement, box: { x: number; y: number; width: number; height: number }, probe: HTMLCanvasElement): number {
+function lightIn(v: HTMLCanvasElement, box: { x: number; y: number; width: number; height: number }, probe: HTMLCanvasElement): number {
   const w = (probe.width = 80);
   const h = (probe.height = 60);
   const ctx = probe.getContext('2d', { willReadFrequently: true });
-  if (!ctx || !v.videoWidth) return 255;
+  if (!ctx || !v.width) return 255;
   ctx.drawImage(v, 0, 0, w, h);
-  const sx = w / v.videoWidth;
-  const sy = h / v.videoHeight;
+  const sx = w / v.width;
+  const sy = h / v.height;
   const x = Math.max(0, Math.floor(box.x * sx));
   const y = Math.max(0, Math.floor(box.y * sy));
   const bw = Math.max(1, Math.min(w - x, Math.ceil(box.width * sx)));
@@ -117,6 +119,9 @@ function useFaceGuide(video: RefObject<HTMLVideoElement>, on: boolean) {
     let stop = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const probe = document.createElement('canvas');
+    // Agentic Office (P211): two frames in turn: one is being looked at while `seen` still holds the other.
+    const frames = [document.createElement('canvas'), document.createElement('canvas')];
+    let n = 0;
     findEngine()
       .then((faceapi) => {
         const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
@@ -124,17 +129,22 @@ function useFaceGuide(video: RefObject<HTMLVideoElement>, on: boolean) {
           if (stop) return;
           const v = video.current;
           if (v && v.videoWidth && !paused.current) {
-            const all = await faceapi.detectAllFaces(v, opts).withFaceLandmarks(true);
+            const f = frames[n++ % 2];
+            f.width = Math.min(640, v.videoWidth);
+            f.height = Math.round((v.videoHeight * f.width) / v.videoWidth);
+            f.getContext('2d')!.drawImage(v, 0, 0, f.width, f.height);
+            const all = await faceapi.detectAllFaces(f, opts).withFaceLandmarks(true);
             const one = all.length === 1 ? all[0] : null;
             const box = one?.detection.box;
             const next: Seen = {
               state: faceGuide({
                 faces: all.length,
-                widthShare: box ? box.width / v.videoWidth : 0,
-                light: box ? lightIn(v, box, probe) : 255,
+                widthShare: box ? box.width / f.width : 0,
+                light: box ? lightIn(f, box, probe) : 255,
               }),
               turn: one ? turnOf(one.landmarks.positions) : 0,
               points: one ? one.landmarks.positions.map((p) => ({ x: p.x, y: p.y })) : [],
+              frame: f,
             };
             seen.current = next;
             if (!stop) setState(next.state);
@@ -198,14 +208,16 @@ function testDescriptor(): number[] {
   return Array.from({ length: FACE_DESCRIPTOR_LEN }, (_, i) => Math.round(Math.sin(i + 1) * 1000) / 10000);
 }
 
-function snapshot(v: HTMLVideoElement): string {
-  const w = Math.min(640, v.videoWidth || 640);
-  const h = v.videoWidth ? Math.round((v.videoHeight * w) / v.videoWidth) : 480;
+/** Agentic Office (P211): from the live camera, or from a frame the guide looked at. */
+function snapshot(v: HTMLVideoElement | HTMLCanvasElement): string {
+  const [vw, vh] = v instanceof HTMLCanvasElement ? [v.width, v.height] : [v.videoWidth, v.videoHeight];
+  const w = Math.min(640, vw || 640);
+  const h = vw ? Math.round((vh * w) / vw) : 480;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
   const ctx = c.getContext('2d')!;
-  if (v.videoWidth) ctx.drawImage(v, 0, 0, w, h);
+  if (vw) ctx.drawImage(v, 0, 0, w, h);
   else {
     ctx.fillStyle = '#5b6b75';
     ctx.fillRect(0, 0, w, h);
@@ -296,7 +308,7 @@ export function FaceCapture({
           )
         : Promise.resolve(null));
       if (guide.live && !clear) throw new Error(notClear(guide.state));
-      if (photoOnly) return onCapture({ photo: snapshot(v), descriptor: [], live: false });
+      if (photoOnly) return onCapture({ photo: snapshot(clear?.frame ?? v), descriptor: [], live: false });
       const faceapi = await engine();
       const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
       guide.paused.current = true;
@@ -465,8 +477,9 @@ export function FaceChallengeCapture({
       for (let i = 0; i < c.steps.length; i++) {
         const kind = c.steps[i];
         setStep({ n: i + 1, of: c.steps.length, kind });
+        let seen: Seen | null = null;
         if (guide.live) {
-          const seen = await guide.wait((s) => s.state === 'ok' && faceStepMet(kind, s.turn, FACE_PHONE_TURN_MARGIN), STEP_MAX_MS, 2);
+          seen = await guide.wait((s) => s.state === 'ok' && faceStepMet(kind, s.turn, FACE_PHONE_TURN_MARGIN), STEP_MAX_MS, 2);
           // Agentic Office (P210): the phone did not see the step: stop here, send nothing, and let the person try again.
           if (!seen && missed.current < SEEN_TRIES) {
             missed.current += 1;
@@ -479,7 +492,8 @@ export function FaceChallengeCapture({
           }
         } else await new Promise((r) => setTimeout(r, STEP_MS));
         // The picture as the camera took it (the preview is mirrored, the picture is not).
-        frames.push(snapshot(video.current!));
+        // Agentic Office (P211): the frame the step was seen in; the head may already have moved on in the live picture.
+        frames.push(snapshot(seen?.frame ?? video.current!));
       }
       setStep(null);
       missed.current = 0;
