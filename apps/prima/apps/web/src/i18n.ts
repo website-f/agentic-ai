@@ -20122,6 +20122,23 @@ const ROWS: Row[] = [
   ],
   ['Head turn', 'Pusingan kepala', null],
   // Agentic Office (P212): Staff posts side panel and windows (views/StaffPosts.tsx, views/staff-posts-ux.tsx).
+  ['Clear the search', 'Kosongkan carian', null],
+  ['Post groups', 'Kumpulan jawatan', null],
+  ['Parts of this screen', 'Bahagian skrin ini', null],
+  ['not a staff account', 'bukan akaun kakitangan', 'bukan akaun staf'],
+  ["the CEO's own account is not changed from inside Prima", 'akaun CEO sendiri tidak diubah dari dalam Prima', null],
+  ['their access is closed', 'akses mereka telah ditutup', null],
+  ['officers stay in the JA app', 'pegawai kekal dalam aplikasi JA', null],
+  [
+    'they head a company sector; name another sector head first',
+    'mereka mengetuai sektor syarikat; namakan ketua sektor lain dahulu',
+    null,
+  ],
+  [
+    'nobody sets their own post; another of the CoS, DCoS or CEO does',
+    'tiada sesiapa menetapkan jawatan sendiri; CoS, DCoS atau CEO yang lain menetapkannya',
+    null,
+  ],
   ['Set a post', 'Tetapkan jawatan', 'Set jawatan'],
   ['Who holds this post', 'Siapa memegang jawatan ini', 'Siapa pegang jawatan ini'],
   ['Nobody holds this post yet.', 'Belum ada sesiapa memegang jawatan ini.', 'Belum ada sesiapa pegang jawatan ini.'],
@@ -20378,6 +20395,20 @@ const PATTERNS: Pat[] = [
   [/^Until (\d{1,2} [A-Z][a-z]{2} \d{4})$/, (m) => `Hingga ${dates(m[1])}`],
   [/^Head: (\d+) units?$/, (m) => `Ketua: ${m[1]} unit`],
   // Agentic Office (P212): Staff posts side panel.
+  [
+    /^(.+) · reports to nobody \(top\)$/,
+    (m, x) => `${tr(m[1], x ? 'mix' : 'ms')} · ${x ? 'tak lapor kepada sesiapa' : 'tidak melapor kepada sesiapa'} (paling atas)`,
+  ],
+  [
+    /^([^·]+) · reports to ([^·]+)$/,
+    (m, x) =>
+      `${tr(m[1], x ? 'mix' : 'ms')} · ${x ? 'lapor' : 'melapor'} kepada ${m[2].replace(/ or /g, ' atau ').replace(/ and /g, ' dan ')}`,
+  ],
+  [
+    /^Not taken out here: a leader's post is not set here\.$/,
+    () => 'Tidak dikeluarkan di sini: jawatan pemimpin tidak ditetapkan di sini.',
+  ],
+  [/^Not taken out here: (.+)\.$/, (m, x) => `Tidak dikeluarkan di sini: ${tr(m[1], x ? 'mix' : 'ms')}.`],
   [/^Holding it: (\d+)$/, (m, x) => `${x ? 'Pegang' : 'Memegangnya'}: ${m[1]}`],
   [/^Planned: (.+)$/, (m, x) => `Dirancang: ${tr(m[1], x ? 'mix' : 'ms')}`],
   [/^Staff under: (\d+)$/, (m, x) => `${x ? 'Staf' : 'Kakitangan'} di bawah: ${m[1]}`],
