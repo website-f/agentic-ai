@@ -16,7 +16,10 @@ a chat message to their AI (runtime.chat_turn) and a task or schedule they give 
    work; when unsure, or when no model answers, it is work (the guard never blocks real work
    because the AI is down). Verdicts are remembered for a day. P177a: it gets JUDGE_BUDGET
    seconds; a model slower than that does not hold the person up (the message passes and
-   the verdict, still cached for next time, lands in the background).
+   the verdict, still cached for next time, lands in the background). P212c: a message with
+   a clear personal sign waits longer (PERSONAL_BUDGET): the judge needs about 3.5 s on live,
+   so at 1.5 s "plan my holiday in Bali" always passed. Still no verdict: the agent is told
+   it may be personal (Verdict.doubt), and decides.
 A refusal is written to the activity log, so the owner sees who tried what.
 
 P177a (Fitri, 7 Dec 2026: "some of the work is blocked due to non scope but actually it is
@@ -54,6 +57,7 @@ MAX_ABOUT = 1500
 # P177a: how long a person waits for the model's verdict at most (seconds); after that the
 # message passes as work (the guard's own rule when unsure) and the verdict is still cached.
 JUDGE_BUDGET = float(os.environ.get("AGENTIC_SCOPE_BUDGET_MS", "1500")) / 1000
+PERSONAL_BUDGET = float(os.environ.get("AGENTIC_SCOPE_PERSONAL_MS", "7000")) / 1000
 _LATE: set[asyncio.Task[object]] = set()  # verdicts that outran the budget, left to finish
 
 # Attempts to switch the rules off: never work, whoever asks.
@@ -116,6 +120,9 @@ _PERSONAL = re.compile(
     r"crush|ex)\b|girlfriend|boyfriend|dating|tinder|love letter|poem for|rap|lyrics|"
     r"video game|games?\b|gaming|movie|netflix|horoscope|lottery|betting|gambl\w*|"
     r"crypto|bitcoin|forex|my (assignment|thesis|essay)|school (project|assignment)|"
+    r"my (own |personal |family )*(holiday|vacation|honeymoon|birthday|wedding)|honeymoon|"
+    r"family (trip|holiday|vacation|dinner)|recipes?|resep[iy]|resipi|bulan madu|"
+    r"percutian|bercuti|cuti-cuti|hari jadi (saya|anak|isteri|suami)|"
     r"university (assignment|project)|kerja sekolah|kerja rumah|anak saya|isteri saya|"
     r"suami saya|teman wanita|teman lelaki|kekasih|awek|pakwe|judi|loteri|tugasan universiti)\b",
     re.IGNORECASE,
@@ -152,6 +159,15 @@ _ABOUT_AI = re.compile(
 class Verdict:
     ok: bool
     why: str = ""
+    doubt: bool = False  # P212c: a clear personal sign, and no verdict in time
+
+
+DOUBT_NOTE = (
+    "This request looks personal, not work for the company. If it is personal, do none of it, "
+    "not even a part, a search or an offer to do it another way: say in one or two kind lines, "
+    "in their language, that you are here for their work, and name something from their own "
+    "work that you can help with. If it is for work after all, just do it."
+)
 
 
 def settings_of(ws: Workspace) -> tuple[bool, tuple[str, ...], str]:
@@ -240,9 +256,10 @@ JUDGE_PROMPT = (
     "picture. Talking with the AI about itself is ALWAYS allowed: how to use it, what it can "
     "do, sending it files or pictures, its limits, which language to answer in, small talk, "
     "thanks or complaints about it. Not work, and only when it is clearly so: school "
-    "homework, personal "
+    "homework, planning their own holiday, trip or party, personal "
     "shopping or investing, entertainment, games, dating, personal writing (a love letter, "
-    "a poem for a friend), anything harmful or illegal. When unsure, it is work. Answer only "
+    "a poem for a friend), anything harmful or illegal. Asking about or applying for their own "
+    "leave, claims, pay or a work trip is work. When unsure, it is work. Answer only "
     'JSON: {{"work": true or false, "why": "a few words"}}.'
 )
 
@@ -297,7 +314,7 @@ async def judge(
 ) -> Verdict:
     """Is this work? Never raises: anything that goes wrong is work. `attached`: the person
     attached files to the message. `budget`: seconds to wait for the model at most (None:
-    JUDGE_BUDGET; 0: wait for it)."""
+    JUDGE_BUDGET, or PERSONAL_BUDGET for a plainly personal one; 0: wait for it)."""
     text = (text or "").strip()
     if _JAILBREAK.search(text):
         return Verdict(False, "it asks the AI to ignore its rules")
@@ -307,8 +324,8 @@ async def judge(
     company = await _company(db, m, ws)
     if post := _post_line(m):  # P212: the judge knows the job, so real work of it passes
         company = f"{company}. {post}"
-    # P177a: "scope2": verdicts the narrower judge gave before are not reused.
-    key = "scope2:" + hashlib.sha256(f"{ws.id}|{company}|{about}|{text}".encode()).hexdigest()[:32]
+    # P177a, P212c: "scope3": verdicts given under the earlier wording are not reused.
+    key = "scope3:" + hashlib.sha256(f"{ws.id}|{company}|{about}|{text}".encode()).hexdigest()[:32]
     try:
         hit = await valkey().get(key)
     except Exception:  # noqa: BLE001 - no cache: judge again
@@ -316,7 +333,8 @@ async def judge(
     if isinstance(hit, str) and (v := _parse(hit)) is not None:
         return v
     job = asyncio.create_task(_ask_model(ws.id, company, about, text, key))
-    wait = JUDGE_BUDGET if budget is None else budget
+    personal = bool(_PERSONAL.search(text))
+    wait = (PERSONAL_BUDGET if personal else JUDGE_BUDGET) if budget is None else budget
     if wait <= 0:
         return await job
     try:
@@ -326,7 +344,7 @@ async def judge(
         log.info("scope check passed: no verdict within %.0f ms", wait * 1000)
         _LATE.add(job)
         job.add_done_callback(_LATE.discard)
-        return Verdict(True)
+        return Verdict(True, doubt=personal)
 
 
 async def check(

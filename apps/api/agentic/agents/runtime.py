@@ -54,7 +54,17 @@ from ..services import events, prefs
 from ..skills import routines
 from ..skills import store as skills_store
 from ..teams import allowance, budget, colleague, delegation, meetings, objectives
-from . import compress, context, deliverable, goals, policy, scope_guard, verify, work_fit
+from . import (
+    compress,
+    context,
+    deliverable,
+    goals,
+    policy,
+    scope_guard,
+    tool_groups,
+    verify,
+    work_fit,
+)
 from .prompt import system_prompt
 from .tools import GLOBAL_DENY, TOOLS, ToolContext, modes_for
 
@@ -2452,6 +2462,21 @@ async def _recall_query(db: AsyncSession, session_id: str, asked_id: int, text: 
     return f"{(before or '')[-400:]}\n{text}".strip()
 
 
+async def _tools_lately(db: AsyncSession, session_id: str, asked_id: int) -> list[str]:
+    """The tools this conversation used just before (P212c: they stay in the list)."""
+    rows = await db.scalars(
+        select(AgentMessage.name)
+        .where(
+            AgentMessage.session_id == session_id,
+            AgentMessage.role == "tool",
+            AgentMessage.id < asked_id,
+        )
+        .order_by(AgentMessage.id.desc())
+        .limit(8)
+    )
+    return [n for n in dict.fromkeys(rows) if n]
+
+
 async def _chat_lesson(
     db: AsyncSession, agent: Agent, session: ChatSession, asked: AgentMessage, text: str
 ) -> Any:
@@ -2746,14 +2771,15 @@ async def _chat_turn(
         from . import browser_grant
 
         fits = ""
+        # P212: a short follow-up counts with the message before it, so the procedure (and
+        # P212c the tools) stay along.
+        about = text if trivial(text) else await _recall_query(db, session.id, asked.id, text)
         with timing.step("grants"):
             no_browser = await browser_grant.for_chat(db, agent, session.user_id, text)
             if not no_browser:  # P96: the office skill this asks for, when this person may
                 from . import skill_grant
 
-                # P212: and the one that fits which it already has, with the request (a short
-                # follow-up counts with the message before it, so the procedure stays along).
-                about = await _recall_query(db, session.id, asked.id, text)
+                # P212: and the one that fits which it already has, with the request.
                 no_browser, fits = (
                     ("", "")
                     if trivial(text)
@@ -2767,7 +2793,14 @@ async def _chat_turn(
         with timing.step("tools"):
             offered = offered_tools(agent, **flags)
             # P212: whose work this is, and what this AI has no means to do for them.
-            who = "" if trivial(text) else await work_fit.note(db, agent, session.user_id, offered)
+            who = (
+                ""
+                if trivial(text)
+                else await work_fit.note(db, agent, session.user_id, offered, text)
+            )
+            if gate.verdict.doubt:  # P212c: looks personal, and the judge was too slow
+                who = f"{who}\n{scope_guard.DOUBT_NOTE}".strip()
+            used_lately = await _tools_lately(db, session.id, asked.id)
         # Recalled memory rides on this turn only: it is not stored, and earlier turns stay
         # byte-identical, so the cached prompt prefix keeps hitting.
         recalled: list[dict[str, Any]] = []
@@ -2795,6 +2828,15 @@ async def _chat_turn(
     want = deliverable.wanted(text)
     made: list[str] = []
     fix_note: str | None = None
+    # P212c: the tools this request needs, not all of them (the others: open_tools).
+    kit = tool_groups.kit(
+        offered,
+        about,
+        attached=bool(attached),
+        forms=want,
+        used=used_lately,
+        notes=f"{fits}\n{no_browser}",
+    )
     for round_no in range(CHAT_ROUNDS):
         # The last round offers no tools: the agent answers from what it has found so far,
         # instead of the person getting "could not finish" after real work was done.
@@ -2825,7 +2867,7 @@ async def _chat_turn(
             messages.append({"role": "user", "content": fix_note})
         if last:
             messages.append({"role": "user", "content": FINAL_ROUND})
-        tools = None if last else offered
+        tools = None if last else kit.shown()
         # P96: the same first question, same person, same sources: the answer it gave before.
         reuse = (
             answers.key(
@@ -2898,6 +2940,7 @@ async def _chat_turn(
                 got = deliverable.check(want, reply.content, made)
                 if not got.ok and fix_note is None and not last:
                     fix_note = deliverable.nudge(got.missing)
+                    kit.named_in(fix_note)
                     if sink is not None:
                         sink.reset()
                     continue
@@ -2947,6 +2990,8 @@ async def _chat_turn(
                 result = f"Error: {err}"
             elif name == "ask_human":
                 result = "You are already talking to a person. Ask your question in your reply."
+            elif name == tool_groups.OPEN:
+                result = kit.open(args)
             else:
                 d = await policy.evaluate(agent, name, args, asked_by=approver)
                 if d.rule == "chat.person_asked" and outside_read and not confirmed:
@@ -2957,6 +3002,9 @@ async def _chat_turn(
                     with timing.step(f"tool.{name}"):
                         result = await run_tool(ctx, name, args)
                     used.append(name)
+                    kit.add_for([name])
+                    if name in ("use_skill", "find_sop"):  # the tools its steps name
+                        kit.named_in(result)
                     if "/api/files/" in result:
                         made.append(result)
                     if name in policy.OUTSIDE_CONTENT:

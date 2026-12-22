@@ -16,7 +16,9 @@ import asyncio
 import contextlib
 import hashlib
 import json
+import logging
 import random
+import secrets
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -43,6 +45,8 @@ from . import (
 )
 from .client import Usage
 from .errors import Failure
+
+log = logging.getLogger("agentic.gateway")
 
 MAX_WAIT = 60.0  # seconds a call may wait for rate limits to reset
 
@@ -347,6 +351,19 @@ async def _chat(
                 ):
                     attempts.append({"member": label, "skipped": f"busy ({busy} answers)"})
                     continue
+            if (
+                interactive
+                # Others already being answered are read beside it: it takes that much longer.
+                and not await _quick_enough(
+                    p, model_id, request_tokens(messages, tools), 1 + max(busy, 0)
+                )
+                and await _another(
+                    members[i + 1 :], providers, _skip | failed, guard, group, task, free_only
+                )
+            ):
+                attempts.append({"member": label, "skipped": "too slow for a person waiting now"})
+                _measure_later(p, key, model_id)
+                continue
 
         # P169: a member that said a request this size is too big for it is not asked again
         # (the next member answers instead of the person getting "request too large").
@@ -507,6 +524,9 @@ async def _chat(
             sink.reset()  # its words (if any) are not the answer: the next model starts over
         timing.record("gateway.bookkeeping", t_after)
         if usable:
+            if interactive and _free(p):
+                with contextlib.suppress(Exception):  # bookkeeping only
+                    await store.clear_slow(p.id, model_id)
             attempts.append({"member": label, "ok": True, "latency_ms": r.call.latency_ms})
             return GatewayReply(
                 content=r.content,
@@ -680,6 +700,64 @@ def spill_order(
 # passed over for this long while another model can answer, so the next people go straight to
 # one that answers. It is not rested: when it is the only one left it is still asked.
 SLOW_REST = 90
+# P212c (live, 22 Dec): the group's own server reads the whole request before its first word,
+# at 280 to 1,200 tokens a second depending on its other work: 7 to 30 seconds for a chat, and
+# longer when two arrive together. 25 of 25 chats waited 12 s for it and got nothing. A person
+# waits on it only when it has just been measured quick enough; else the next model answers at
+# once and the server is measured in the background, for the people after them. Work nobody is
+# waiting on (tasks, routines) uses it as before.
+SMALL_ASK = 2500  # tokens: a request this small is asked without measuring
+OWN_FIRST_WORD = 6.0  # seconds: the longest a person waits for its first word
+PROBE_TOKENS = 2000
+PROBE_WAIT = 20.0
+_PROBES: set[asyncio.Task[None]] = set()
+
+
+async def _quick_enough(p: AIProvider, model_id: str, tokens: int, at_once: int = 1) -> bool:
+    if tokens <= SMALL_ASK:
+        return True
+    try:
+        reads = await store.reads(p.id, model_id)
+    except Exception:  # noqa: BLE001 - no Valkey: as before
+        return True
+    return bool(reads) and at_once * tokens / reads <= OWN_FIRST_WORD
+
+
+async def _measure(p: AIProvider, key: str, model_id: str) -> None:
+    """How fast it reads now: one made-up text it cannot have kept, one word of answer."""
+    try:
+        if not await store.may_measure(p.id, model_id):
+            return
+        words = " ".join(secrets.token_hex(2) for _ in range(PROBE_TOKENS // 3))
+        t0 = time.perf_counter()
+        try:
+            r = await asyncio.wait_for(
+                client.chat(
+                    p.base_url,
+                    key,
+                    model_id,
+                    [{"role": "user", "content": f"Say ok. Ignore the rest: {words}"}],
+                    max_tokens=1,
+                    quirks=client.local_quirks(p.tier, model_id),
+                ),
+                PROBE_WAIT,
+            )
+            if not r.call.ok:
+                return
+            tokens = r.usage.prompt or PROBE_TOKENS
+        except TimeoutError:
+            tokens = PROBE_TOKENS
+        reads = tokens / max(time.perf_counter() - t0, 0.05)
+        await store.note_reads(p.id, model_id, reads)
+        log.info("own server %s reads %.0f tokens a second", model_id, reads)
+    except Exception:  # noqa: BLE001 - a measure only
+        log.debug("could not measure %s", model_id, exc_info=True)
+
+
+def _measure_later(p: AIProvider, key: str, model_id: str) -> None:
+    job = asyncio.create_task(_measure(p, key, model_id))
+    _PROBES.add(job)
+    job.add_done_callback(_PROBES.discard)
 
 
 def _slow(deadline: float) -> client.ChatResult:

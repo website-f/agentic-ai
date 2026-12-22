@@ -12,6 +12,10 @@ Now each request comes with two short facts, worked out here with no model call:
 - what is not set up for them (no mailbox linked, no browser...), so it is said at the start
   instead of promised.
 
+P212c: and two more when the request itself calls for them, so a small model needs no tool call
+to get them right: the posts that do the work it asks about, when that is another post than the
+person's (or they ask who), and the one thing it needs that cannot be done here, first.
+
 The rule that uses them is in the workspace rules (prompt.WORKSPACE_RULES, "Before you start").
 `who_handles` finds the post that does a kind of work, to point the person to.
 """
@@ -163,13 +167,97 @@ def limits_note(offered: Iterable[Any]) -> str:
     return "You cannot do these for them now: " + "; ".join(missing) + "."
 
 
+# The tool groups whose work needs something set up first (tool_groups.GROUPS -> what is missing).
+_NEEDS = {
+    "mail": (
+        "their Outlook",
+        "open, search, save a draft in or send from",
+        "they connect it in My account, Microsoft 365",
+        "write the full email here, ready to copy, with the subject",
+    ),
+    "teams": (
+        "their Teams",
+        "read or post in",
+        "they connect Microsoft 365 in My account",
+        "write the message here, ready to copy",
+    ),
+    "website": (
+        "a website",
+        "sign in to or fill a form on",
+        "a manager allows the browser for this AI",
+        "prepare the text and figures for them to enter",
+    ),
+    "computer": (
+        "their own computer",
+        "open files on",
+        "they upload the file in this chat",
+        "do the rest",
+    ),
+}
+
+
+def needs_note(offered: Iterable[Any], text: str) -> str:
+    """This request needs something that is not set up: said about this request, not in
+    general ("" when nothing it needs is missing)."""
+    from .tool_groups import GROUPS, groups_for  # late: small, but only chats use it
+
+    have = _named(offered)
+    lines = []
+    for g in groups_for(text):
+        if g not in _NEEDS or have & set(GROUPS[g].tools):
+            continue
+        what, act, how, instead = _NEEDS[g]
+        lines.append(
+            f"You cannot {act} {what} now. If this request needs that, your first line says so and "
+            f"how to get it ({how}); then {instead}. Never say it was sent, saved or opened."
+        )
+    return "\n".join(lines)
+
+
+_ASKS_WHO = re.compile(
+    r"\bwho(?:m|se)?\b|\bwhich (?:post|person|unit|department|officer)\b|"
+    r"\bsiapa(?:kah)?\b|\bjabatan mana\b|\bunit mana\b",
+    re.IGNORECASE,
+)
+
+
+async def whose_note(db: AsyncSession, workspace_id: str, user_id: str | None, text: str) -> str:
+    """The posts that do the work asked about, when it is another post's or they ask who."""
+    asks = bool(_ASKS_WHO.search(text or ""))
+    found = [p for s, p in _scored(text) if s >= 2][:2]
+    if not found:
+        return ""
+    m = await db.get(Membership, (workspace_id, user_id)) if user_id else None
+    raw = getattr(m, "library_area", None)
+    own = str(raw.get("post") or "") if isinstance(raw, dict) else ""
+    if not asks and (not own or any(p.key == own for p in found)):
+        return ""
+    lines = [await _line(db, workspace_id, p) for p in found]
+    return (
+        "On record in Prima, work like this belongs to:\n"
+        + "\n".join(lines)
+        + "\nName the post and the person from here, never from a guess. If this list does not "
+        "fit the request, use who_handles with other words."
+    )
+
+
 async def note(
-    db: AsyncSession, agent: Agent, user_id: str | None, offered: Iterable[Any] | None = None
+    db: AsyncSession,
+    agent: Agent,
+    user_id: str | None,
+    offered: Iterable[Any] | None = None,
+    text: str = "",
 ) -> str:
-    """The facts for one request: who asks, their job, and what is not possible here."""
+    """The facts for one request: who asks, their job, whose work it is, and what is not
+    possible here."""
     parts = [await person_note(db, agent.workspace_id, user_id)]
+    if text:
+        parts.append(await whose_note(db, agent.workspace_id, user_id, text))
     if offered is not None:
+        offered = list(offered)
         parts.append(limits_note(offered))
+        if text:
+            parts.append(needs_note(offered, text))
     return "\n".join(p for p in parts if p)
 
 
@@ -232,6 +320,10 @@ def _stems(text: str) -> set[str]:
 
 def who_does(topic: str, limit: int = 3) -> list[Post]:
     """The posts whose work this is, best first."""
+    return [p for _, p in _scored(topic)][:limit]
+
+
+def _scored(topic: str) -> list[tuple[int, Post]]:
     want = _stems(topic)
     if not want:
         return []
@@ -244,7 +336,7 @@ def who_does(topic: str, limit: int = 3) -> list[Post]:
             scored.append((-score, i, p))
     scored.sort(key=lambda x: x[:2])
     best = -scored[0][0] if scored else 0
-    return [p for s, _, p in scored if -s * 2 > best][:limit]
+    return [(-s, p) for s, _, p in scored if -s * 2 > best]
 
 
 async def holders(db: AsyncSession, workspace_id: str, key: str, limit: int = 3) -> list[str]:
@@ -270,15 +362,18 @@ async def who_handles(db: AsyncSession, workspace_id: str, topic: str) -> str:
             "or ask the person which unit usually does it."
         )
     out = ["Posts whose work this is (from Prima's Staff posts), best match first:"]
-    for p in found:
-        names = await holders(db, workspace_id, p.key)
-        who = ", ".join(names[:3]) + (" and others" if len(names) > 3 else "")
-        out.append(
-            f"- {p.label} ({p.unit}){f': {who}' if who else ', nobody in it now'}. "
-            + " ".join(p.duties[:3])
-            + (f" Approves: {'; '.join(p.approves)}." if p.approves else "")
-        )
+    out += [await _line(db, workspace_id, p) for p in found]
     return "\n".join(out)
+
+
+async def _line(db: AsyncSession, workspace_id: str, p: Post) -> str:
+    names = await holders(db, workspace_id, p.key)
+    who = ", ".join(names[:3]) + (" and others" if len(names) > 3 else "")
+    return (
+        f"- {p.label} ({p.unit}){f': {who}' if who else ', nobody in it now'}. "
+        + " ".join(p.duties[:3])
+        + (f" Approves: {'; '.join(p.approves)}." if p.approves else "")
+    )
 
 
 async def _who_handles(ctx: Any, args: dict[str, Any]) -> str:

@@ -222,7 +222,9 @@ async def build_parts(
                 "You are chatting directly with a person. Do what they ask now. When a "
                 "detail is missing, make a sensible assumption, say it in one line and "
                 "deliver; ask a question only when you truly cannot start. Actions that need "
-                "approval only run inside tasks, so suggest a task for those.",
+                "approval only run inside tasks, so suggest a task for those. Your list shows "
+                "the tools this request seems to need; a tool named in these rules that is not "
+                "in it comes with open_tools.",
             )
         )
     else:

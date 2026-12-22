@@ -301,9 +301,46 @@ async def is_tight(provider_id: str, model: str) -> bool:
     return bool(await valkey().exists(f"ai_tight:{provider_id}:{model}"))
 
 
+SLOW_MAX = 3600
+
+
 async def mark_slow(provider_id: str, model: str, seconds: int) -> None:
-    """P177a: too slow for a waiting person just now (see gateway.SLOW_REST)."""
-    await valkey().set(f"ai_slow:{provider_id}:{model}", "1", ex=seconds)
+    """P177a: too slow for a waiting person just now (see gateway.SLOW_REST).
+
+    P212c (live, 14 days to 22 Dec: 25 of 25 chats waited for a model that never started in
+    time): each time in a row it is passed over four times longer, up to an hour, so a model
+    that stays slow costs one person a wait, not everyone. Its next good answer ends that."""
+    key = f"ai_slow_row:{provider_id}:{model}"
+    row = int(await valkey().incr(key))
+    await valkey().expire(key, 86400)
+    rest = min(seconds * 4 ** min(row - 1, 6), max(seconds, SLOW_MAX))
+    await valkey().set(f"ai_slow:{provider_id}:{model}", "1", ex=rest)
+
+
+# P212c: how fast a model on the group's own server reads (tokens a second), as measured in the
+# last quarter of an hour (gateway._measure); at most one measure in five minutes.
+READS_FOR = 900
+MEASURE_EVERY = 300
+
+
+async def reads(provider_id: str, model: str) -> float:
+    """0: not measured lately."""
+    return float(await valkey().get(f"ai_reads:{provider_id}:{model}") or 0)
+
+
+async def note_reads(provider_id: str, model: str, tokens_per_second: float) -> None:
+    await valkey().set(f"ai_reads:{provider_id}:{model}", f"{tokens_per_second:.1f}", ex=READS_FOR)
+
+
+async def may_measure(provider_id: str, model: str) -> bool:
+    return bool(
+        await valkey().set(f"ai_reads_try:{provider_id}:{model}", "1", ex=MEASURE_EVERY, nx=True)
+    )
+
+
+async def clear_slow(provider_id: str, model: str) -> None:
+    """It answered a waiting person in time."""
+    await valkey().delete(f"ai_slow_row:{provider_id}:{model}")
 
 
 async def is_slow(provider_id: str, model: str) -> bool:

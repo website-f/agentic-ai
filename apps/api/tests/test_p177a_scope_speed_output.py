@@ -140,7 +140,7 @@ async def test_a_slow_judge_does_not_hold_the_person_up(judge_env, monkeypatch):
     cached, so the same message is judged from the cache next time."""
     monkeypatch.setattr(scope_guard, "JUDGE_BUDGET", 0.1)
     judge_env["delay"]["s"] = 0.4
-    text = "What should I get my wife for her birthday this year, any ideas?"
+    text = "What do you think of the new parking spots by the gate, any ideas?"
     t0 = time.perf_counter()
     v = await scope_guard.judge(None, judge_env["ws"], judge_env["m"], text)  # type: ignore[arg-type]
     assert v.ok and time.perf_counter() - t0 < 0.3
