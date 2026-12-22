@@ -2,6 +2,7 @@
 
 MS_P212: dict[str, str] = {
     "Who does this work": "Siapa yang membuat kerja ini",
+    "How it is done in Prima": "Cara membuatnya dalam Prima",
     "Pick people, units or companies of this office.": (
         "Pilih orang, unit atau syarikat dalam pejabat ini."
     ),

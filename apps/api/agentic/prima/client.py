@@ -114,15 +114,17 @@ TOOL_NAMES = frozenset(
         "prima_read",
         "prima_record",
         "prima_attendance_summary",  # P155
+        "prima_guide",  # P212f
     }
 )
 PROMPT_NOTE = (
     "Prima Secure (the group's operations app: attendance, leave, claims, staff pay, rosters, "
     "cases, assets, purchasing, tenders...) runs in this office. You can work in it for the "
     "person who asked you, as them, with their access only: prima_find gives the action for a "
-    "job, prima_read reads, prima_record records (they approve each one first). Follow the "
-    "matching Prima procedure from the library. If Prima refuses, say why; never try another "
-    "way round its rules. Prepare and record what the person asks; decisions on pay, "
+    "job, prima_read reads, prima_record records (they approve each one first). How a job is done "
+    "there (which screen, what to fill in, who approves): prima_guide, before any older paper; "
+    "then the matching Prima procedure from the library. If Prima refuses, say why; never try "
+    "another way round its rules. Prepare and record what the person asks; decisions on pay, "
     "deductions, discipline and contracts stay with the people Prima names. An attendance "
     "summary or report for a site, zone or period: prima_attendance_summary (one "
     "call; never read the attendance sheet day by day)."

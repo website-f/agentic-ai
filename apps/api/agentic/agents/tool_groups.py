@@ -33,6 +33,7 @@ CORE = (
     "list_files",
     "find_sop",
     "who_handles",
+    "prima_guide",
     "use_skill",
     "prima_find",
     "prima_read",

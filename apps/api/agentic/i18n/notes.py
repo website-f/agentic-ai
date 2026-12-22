@@ -4,6 +4,7 @@ Never part of a system prompt (the cached prefix must stay the same for every pe
 the chat note rides on the current turn only, the task line on the task's first message.
 """
 
+import re
 from dataclasses import dataclass
 
 from . import dialects, normalize
@@ -72,6 +73,41 @@ def voice_for(lang: str | None, speech: str | None, text: str, pick: str | None 
     return Voice("ms", style) if style else Voice(lang, None)
 
 
+# Small words that are only in one of the two languages.
+_EN = frozenset(
+    "the is are was were and of to for with my your what when where who how why which can could "
+    "should would will please want need this that these those do does did have has not from about "
+    "me it i we you make show give find send write".split()
+)
+_MS = frozenset(
+    "yang dan untuk dengan saya kami kita anda apa bila siapa mana bagaimana macam kenapa boleh "
+    "tolong nak hendak mahu perlu ini itu ada tidak tak dalam pada kepada daripada dari buat "
+    "buatkan sila sudah dah belum lagi juga atau jika kalau berapa cuti gaji surat laporan".split()
+)
+
+
+def written_in(text: str) -> str | None:
+    """ "en" or "ms" when a message is plainly in one of them (two or more of its small words and
+    none, or far fewer, of the other's); None when mixed or too short to tell."""
+    words = re.findall(r"[a-z]+", (text or "").lower())
+    en, ms = sum(w in _EN for w in words), sum(w in _MS for w in words)
+    if en >= 2 and en >= 4 * ms:
+        return "en"
+    return "ms" if ms >= 2 and ms >= 4 * en else None
+
+
+def _this_one(text: str) -> str:
+    """P212f (live, 22 Dec: an English question whose notes were in Malay was answered in
+    Malay): the language of this very message, said outright when it is plain."""
+    tongue = {"en": "English", "ms": "Malay"}.get(written_in(text) or "")
+    if not tongue:
+        return ""
+    return (
+        f"\n(This message is in {tongue}: answer in {tongue}, whatever language the papers, "
+        "notes and earlier messages are in, unless it asks for another.)"
+    )
+
+
 def turn_note(v: Voice, text: str) -> str:
     """The note riding on this turn (chat) for voice `v`; `text` is what the person wrote."""
     if v.style:
@@ -91,7 +127,7 @@ def turn_note(v: Voice, text: str) -> str:
             "language they write in, even if earlier replies here used another language or a "
             "dialect.)"
         )
-    return f"{chat_note(v.lang)}\n{dialects.plain_note(v.lang)}"
+    return f"{chat_note(v.lang)}\n{dialects.plain_note(v.lang)}{_this_one(text)}"
 
 
 def answer_note(v: Voice, text: str) -> str:

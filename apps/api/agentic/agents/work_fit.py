@@ -12,6 +12,9 @@ Now each request comes with two short facts, worked out here with no model call:
 - what is not set up for them (no mailbox linked, no browser...), so it is said at the start
   instead of promised.
 
+P212f: and how the job is done in Prima, from its own guide, with who holds the posts it names
+(prima_guides.py).
+
 P212c: and two more when the request itself calls for them, so a small model needs no tool call
 to get them right: the posts that do the work it asks about, when that is another post than the
 person's (or they ask who), and the one thing it needs that cannot be done here, first.
@@ -115,7 +118,16 @@ async def person_note(db: AsyncSession, workspace_id: str, user_id: str | None) 
             lines.append("They approve or decide: " + "; ".join(post.approves) + ".")
     elif not (raw and raw.post) and m.role not in ("owner", "admin"):
         lines.append("They hold no Prima post yet, so their exact duties are not on record.")
-    lines.append(f"The Library shows them {_reads(areas.of_member(m), m)}.")
+    area = areas.of_member(m)
+    lines.append(
+        f"The Library shows them {_reads(area, m)}."
+        + (
+            ""
+            if area is None or area.all
+            else " A paper you do not find may still exist: say it is not among the files they "
+            "can see, never that the company has none."
+        )
+    )
     lines.insert(  # second, so a long list of duties never cuts it off
         1,
         "This is the person you are answering: say 'you' (Malay: anda), never their name or "
@@ -246,6 +258,22 @@ async def whose_note(db: AsyncSession, workspace_id: str, user_id: str | None, t
     )
 
 
+async def guide_note(db: AsyncSession, workspace_id: str, text: str) -> str:
+    """Prima's guide for the job asked about, and the people in the posts it names."""
+    from ..prima import client  # late: prima imports the agents
+    from . import prima_guides
+
+    if not client.enabled(workspace_id) or not (guide := prima_guides.note(text)):
+        return ""
+    who = []
+    for key in prima_guides.posts_in(guide.split("<prima_guide>")[1]):
+        names = await holders(db, workspace_id, key)
+        if names and key in posts():
+            more = " and others" if len(names) > 2 else ""
+            who.append(f"{posts()[key].label}: {', '.join(names[:2])}{more}")
+    return guide + (f"\nIn those posts now: {'; '.join(who)}." if who else "")
+
+
 async def note(
     db: AsyncSession,
     agent: Agent,
@@ -258,6 +286,7 @@ async def note(
     parts = [await person_note(db, agent.workspace_id, user_id)]
     if text:
         parts.append(await whose_note(db, agent.workspace_id, user_id, text))
+        parts.append(await guide_note(db, agent.workspace_id, text))
     if offered is not None:
         offered = list(offered)
         parts.append(limits_note(offered))

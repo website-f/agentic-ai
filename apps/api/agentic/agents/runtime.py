@@ -1770,7 +1770,7 @@ async def _fit_for_task(db: AsyncSession, task: Task, agent: Agent) -> str:
     out = ""
     try:
         person = await allowance.person_of_task(db, task)
-        out = await work_fit.note(db, agent, person)
+        out = await work_fit.note(db, agent, person, text=task.title or "")
         work = f"{task.title}\n{task.brief or ''}"
         fits = ""
         if "use_skill(name=" not in work:  # skill_grant.for_task already said which to load
