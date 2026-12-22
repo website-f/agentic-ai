@@ -63,6 +63,10 @@ async def _company_documents(ctx: ToolContext, args: dict[str, Any]) -> str:
     b = await ctx.db.get(Branch, branch_id) if branch_id else None
     company = b.name if b else "the office"
     if not rows:
+        from .work_fit import unseen_note
+
+        if hidden := await unseen_note(ctx.db, ctx.agent):  # P212
+            return f"No document of {company} is shown to this person.{hidden}"
         return (
             f"{company} has no documents yet. People add them in Files (a zip of folders, "
             "or single files)."

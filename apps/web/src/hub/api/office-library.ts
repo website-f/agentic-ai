@@ -81,6 +81,8 @@ export interface LibFile {
   original_size?: number | null;
   keywords?: string[];
   folder_by?: string;
+  /** P212: false when it was shared with them to read. */
+  can_change?: boolean | null;
 }
 
 export interface FolderInfo {
@@ -766,6 +768,10 @@ export const library = {
     keyword?: string;
     batchId?: string;
     taskId?: string;
+    /** P212: only what the person added themselves. */
+    mine?: boolean;
+    /** P212: the files of one shared folder. */
+    share?: string;
     limit?: number;
     cursor?: string | null;
   }) =>
@@ -785,6 +791,8 @@ export const library = {
         keyword: p.keyword,
         batch_id: p.batchId,
         task_id: p.taskId,
+        mine: p.mine,
+        share: p.share,
         limit: p.limit ?? 200,
         cursor: p.cursor,
       })}`,

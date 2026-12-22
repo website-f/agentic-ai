@@ -47,6 +47,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from ...core.db import get_db
 from ...i18n import render
+from ...knowledge import area
 from ...knowledge import library_units as units
 from ...models import Branch, Department, DocFile, User, Workspace
 from ..deps import Principal, api_error, require
@@ -653,7 +654,7 @@ async def library_analytics(
         )
 
     return AnalyticsOut(
-        whole=principal.scope.everything,
+        whole=area.reads_all(principal),
         period=PeriodOut(
             key=w.key,
             start=w.start,

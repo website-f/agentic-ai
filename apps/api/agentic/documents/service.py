@@ -24,6 +24,7 @@ from ..models import (
     DocTemplate,
     Document,
     DocumentVersion,
+    Pack,
     Task,
     Workspace,
 )
@@ -84,6 +85,14 @@ def scoped(q: Any, model: Any, principal: Any) -> Any:
     hidden = not_private_work(model, principal)
     if hidden is not None:
         q = q.where(hidden)
+    if model in (DocFile, Document, Pack) and (a := area_of(principal)) is not None:
+        if a.all:  # P212: by their Prima post
+            return q
+        if model is DocFile:
+            return q.where(_area_changes(principal, a))
+        return q.where(
+            _papers(principal.workspace_id, sc.user_id, model, a.companies, a.departments)
+        )
     if sc.everything:
         return q
     cond = sc.agent_where()
@@ -92,15 +101,7 @@ def scoped(q: Any, model: Any, principal: Any) -> Any:
     if model is DocFile:
         # P109: a file someone uploaded for another company leaves their view once they
         # approved it (org/handoffs.py); the target company sees it from then on.
-        from ..org.models import FileHandoff
-
-        handed = select(FileHandoff.file_id).where(
-            FileHandoff.workspace_id == principal.workspace_id,
-            FileHandoff.uploader_user_id == sc.user_id,
-            FileHandoff.status == "approved",
-            FileHandoff.file_id.is_not(None),
-        )
-        parts[0] = and_(parts[0], DocFile.id.not_in(handed))
+        parts[0] = and_(parts[0], DocFile.id.not_in(_handed(principal)))
         from ..knowledge import grants
 
         # P170: a Unit HOD manages the documents of their units (never someone's own desk).
@@ -124,8 +125,85 @@ def scoped(q: Any, model: Any, principal: Any) -> Any:
     return q.where(or_(*parts))
 
 
+def area_of(principal: Any) -> Any:
+    from ..knowledge import area
+
+    return area.of(principal)
+
+
+def _handed(principal: Any) -> Any:
+    """P109: files they uploaded for another company, once it approved them."""
+    from ..org.models import FileHandoff
+
+    return select(FileHandoff.file_id).where(
+        FileHandoff.workspace_id == principal.workspace_id,
+        FileHandoff.uploader_user_id == principal.scope.user_id,
+        FileHandoff.status == "approved",
+        FileHandoff.file_id.is_not(None),
+    )
+
+
+def _area_changes(principal: Any, a: Any) -> ColumnElement[bool]:
+    """P212: the files a person may change: their own, their own agents' and tasks', and those of
+    the places their Prima post runs (knowledge/area.py)."""
+    from ..knowledge import area
+
+    uid = principal.scope.user_id
+    agents, tasks = _own_work(principal.workspace_id, uid)
+    return or_(
+        and_(DocFile.created_by == principal.actor, DocFile.id.not_in(_handed(principal))),
+        and_(DocFile.owner_user_id == uid, DocFile.origin == "agent"),
+        DocFile.agent_id.in_(agents),
+        DocFile.task_id.in_(tasks),
+        area.managed_files(a),
+    )
+
+
+def _own_work(workspace_id: str, user_id: str) -> tuple[Any, Any]:
+    """Sub-queries: the AI agents a person owns, and the tasks they gave, do or take part in."""
+    from ..teams.task_models import TaskPerson
+
+    agents = select(Agent.id).where(
+        Agent.workspace_id == workspace_id, Agent.owner_user_id == user_id
+    )
+    tasks = select(Task.id).where(
+        Task.workspace_id == workspace_id,
+        or_(
+            Task.created_by == f"user:{user_id}",
+            Task.assignee_user_id == user_id,
+            Task.assignee_agent_id.in_(agents),
+            Task.id.in_(select(TaskPerson.task_id).where(TaskPerson.user_id == user_id)),
+        ),
+    )
+    return agents, tasks
+
+
+def _papers(
+    workspace_id: str, user_id: str, model: Any, companies: Any, departments: Any
+) -> ColumnElement[bool]:
+    """P212: the documents and packs a person opens in the Library: their own, their agents' and
+    tasks', those of the companies they run, and what the AI team of a unit they run made."""
+    agents, tasks = _own_work(workspace_id, user_id)
+    parts = [
+        model.created_by == f"user:{user_id}",
+        model.task_id.in_(tasks),
+        model.branch_id.in_(companies),
+    ]
+    if hasattr(model, "agent_id"):
+        unit = select(Agent.id).where(
+            Agent.workspace_id == workspace_id,
+            Agent.private.is_(False),
+            Agent.department_id.in_(departments),
+        )
+        parts += [model.agent_id.in_(agents), model.agent_id.in_(unit)]
+    return or_(*parts)
+
+
 def branch_ok(principal: Any, branch_id: str | None) -> bool:
     """May this person file things under that company?"""
+    a = area_of(principal)
+    if a is not None and branch_id in a.browses | a.works_in:  # P212
+        return True
     sc = principal.scope
     if sc.everything or branch_id is None:
         return True
@@ -140,7 +218,21 @@ def visible_files(query: Any, principal: Any) -> Any:
     """Files a person sees: their own and their agents' (scoped), plus the guidelines shared
     with them (library files of their company and department, not held back), which they
     open and download like files.get_file(library_ok=True) but do not change."""
-    if principal.scope.everything:
+    a = area_of(principal)
+    if a is not None and not a.all:  # P212: by their Prima post, plus what was shared or given
+        from ..knowledge import area, grants
+
+        hidden = not_private_work(DocFile, principal)
+        theirs = _area_changes(principal, a)
+        parts = [
+            and_(theirs, hidden) if hidden is not None else theirs,
+            area.read_only_files(principal.workspace_id, principal.scope.user_id, a),
+        ]
+        given = grants.person_files(principal)
+        if given is not None:
+            parts.append(given)
+        return query.where(or_(*parts))
+    if a is not None or principal.scope.everything:
         return scoped(query, DocFile, principal)
     from ..knowledge import search as library
     from ..search.viewer import library_scope
@@ -163,6 +255,12 @@ def visible_files(query: Any, principal: Any) -> Any:
     extra = grants.person_files(principal)  # P144: units / companies given to them
     if extra is not None:
         shared = or_(shared, extra)
+    from ..knowledge import shares
+
+    sc = principal.scope  # P212: and what someone shared with them
+    unit = {sc.department_id} if sc.department_id else set()
+    reached = shares.files_where(principal.workspace_id, sc.user_id, unit, sc.branch_ids)
+    shared = or_(shared, reached)
     return query.where(or_(DocFile.id.in_(mine), shared))
 
 
@@ -238,6 +336,26 @@ def agent_files(agent: Any, task_id: str | None = None) -> ColumnElement[bool]:
             cond,
             and_(DocFile.workspace_id == agent.workspace_id, not_private, not_personal, extra),
         )
+    # P212: an agent someone owns reads what its owner's Prima post lets them read; any agent
+    # working for someone (their chat, a task they gave) nothing past what that person reads.
+    from ..knowledge import area
+    from ..knowledge import search as library
+
+    ws = agent.workspace_id
+    dept_id = None if getattr(agent, "is_twin", False) else agent.department_id
+    in_ws = DocFile.workspace_id == ws
+
+    def reads(uid: str) -> ColumnElement[bool]:
+        given = grants.owner_files(ws, uid)
+        theirs = area.owner_files(ws, uid, dept_id)
+        return or_(theirs, given) if given is not None else theirs
+
+    if owner := getattr(agent, "owner_user_id", None):
+        limited = area.owner_limited(ws, owner)
+        inside = or_(reads(owner), DocFile.agent_id.in_(own))
+        cond = or_(and_(~limited, cond), and_(limited, in_ws, not_private, not_personal, inside))
+    if who := library.acting_for(agent):
+        cond = and_(cond, or_(~area.owner_limited(ws, who), reads(who)))
     if task_id:
         cond = or_(
             cond, and_(DocFile.workspace_id == agent.workspace_id, DocFile.task_id == task_id)
@@ -259,6 +377,20 @@ def agent_documents(agent: Any, task_id: str | None = None) -> ColumnElement[boo
         Agent.workspace_id == agent.workspace_id, Agent.private.is_(True), Agent.id.not_in(own)
     )
     cond = and_(ws, branch, or_(Document.agent_id.is_(None), Document.agent_id.not_in(private)))
+    from ..knowledge import area
+    from ..knowledge import search as library
+
+    # P212: nothing past what its owner, or the person it is working for, opens themselves.
+    for uid in {getattr(agent, "owner_user_id", None), library.acting_for(agent)} - {None, ""}:
+        theirs = _papers(
+            agent.workspace_id,
+            uid,
+            Document,
+            area.listed(agent.workspace_id, uid, "companies"),
+            area.listed(agent.workspace_id, uid, "departments"),
+        )
+        limited = area.owner_limited(agent.workspace_id, uid)
+        cond = and_(cond, or_(~limited, theirs, Document.agent_id.in_(own)))
     if task_id:
         cond = or_(cond, and_(ws, Document.task_id == task_id))
     return cond

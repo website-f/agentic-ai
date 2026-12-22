@@ -315,7 +315,7 @@ async def test_upload_for_other_companies_check_and_hand_over(
 
     # Not allowed until switched on (a task alone is not enough).
     t = (await staff.get("/api/handoffs/targets")).json()
-    assert t == {"allowed": False, "companies": []}
+    assert t == {"allowed": False, "companies": [], "receives": False}
     params = {"name": "jaya-ssm.txt", "companies": o["b2"]["id"]}
     r = await staff.post(
         "/api/handoffs",

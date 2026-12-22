@@ -25,7 +25,7 @@ from ..core.security import (
 from ..engine import acting
 from ..i18n import Msg, explicit_lang, lookup, normalize, set_lang
 from ..i18n.labels import role_label
-from ..knowledge import dept_scope, grants
+from ..knowledge import area, dept_scope, grants
 from ..models import AuthSession, CustomRole, Membership, User, Workspace
 from ..prima.modules import merged as merged_screens
 from ..services import two_factor
@@ -81,6 +81,8 @@ class Principal:
     library_dept_only: bool = False
     # P144: extra Library access given to them (units, companies, departments; knowledge/grants).
     library_grants: grants.Grants | None = None
+    # P212: the part of the Library their Prima staff post gives them (knowledge/area.py).
+    library_area: area.Area | None = None
 
     @property
     def actor(self) -> str:
@@ -331,6 +333,7 @@ async def _load_principal(request: Request, db: AsyncSession) -> Principal:
         prima_modules=tuple(chosen) if chosen is not None else None,
         library_dept_only=dept_scope.applies(m.role, m.library_scope),
         library_grants=grants.parse(m.library_grants),
+        library_area=area.of_member(m),
     )
 
 

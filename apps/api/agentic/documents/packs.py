@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import undefer
 
 from ..core.ids import new_id
+from ..knowledge import area
 from ..models import DocFile, Document, Pack, Workspace
 from . import render_pdf, service
 from .extract import sniff
@@ -137,7 +138,7 @@ async def candidates(db: AsyncSession, pack: Pack, principal: Any) -> list[dict[
     if pack.branch_id:
         fq = fq.where((DocFile.branch_id == pack.branch_id) | (DocFile.branch_id.is_(None)))
         dq = dq.where(Document.branch_id == pack.branch_id)
-    elif not principal.scope.everything:
+    elif not area.reads_all(principal):
         return []
     for f in (await db.scalars(fq.order_by(DocFile.created_at.desc()).limit(300))).all():
         out.append(

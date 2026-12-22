@@ -27,6 +27,7 @@ from ..core import threats
 from ..core.config import settings
 from ..core.fence import fence
 from ..models import Agent, DocFile, KnowledgeChunk
+from . import area as area_
 from . import dept_scope, indexer
 from . import grants as grants_
 
@@ -65,6 +66,12 @@ class Reader:
     grant_owner: str | None = None
     # P170: a Unit HOD reads their units only (the grants), nothing of a company's own Library.
     units_only: bool = False
+    # P212: what a person's Prima post gives them (knowledge/area.py; None: the rules above), and
+    # for an agent the people whose area is read in SQL: its owner, and whoever it works for now.
+    area: area_.Area | None = None
+    every_sop: bool = False
+    area_people: tuple[str, ...] = ()
+    restricted_dept: str | None = None
 
     @property
     def branch_ids(self) -> list[str]:
@@ -72,7 +79,17 @@ class Reader:
         return sorted({b for b in (self.branch_id, *self.more_branches) if b})
 
 
+def acting_for(agent: Any) -> str | None:
+    """P212: the person an agent works for right now (in their chat, or on a task they gave), when
+    it is not its owner: what it finds never goes past what that person reads themselves."""
+    from ..engine import acting
+
+    who = acting.current()
+    return who if who and who != getattr(agent, "owner_user_id", None) else None
+
+
 def for_agent(agent: Agent) -> Reader:
+    who = acting_for(agent)
     return Reader(
         agent.workspace_id,
         branch_id=agent.branch_id,
@@ -81,13 +98,33 @@ def for_agent(agent: Agent) -> Reader:
         limit_user=agent.owner_user_id,
         dept_only=None if agent.owner_user_id else False,
         grant_owner=agent.owner_user_id,
+        area_people=tuple(x for x in (agent.owner_user_id, who) if x),
+        restricted_dept=(
+            None if getattr(agent, "is_twin", False) else getattr(agent, "department_id", None)
+        ),
     )
 
 
 def for_person(principal: Any) -> Reader:
     sc = principal.scope
-    if sc.everything:
+    a = area_.of(principal)
+    if area_.reads_all(principal):
         return Reader(principal.workspace_id, everything=True)
+    if a is not None:  # P212: by their Prima post
+        home = principal.branch_id if principal.branch_id in a.works_in | a.browses else None
+        rest = sorted((a.works_in | a.browses) - {home})
+        return Reader(
+            principal.workspace_id,
+            branch_id=home or (rest[0] if rest else None),
+            department_id=sc.department_id,
+            more_branches=tuple(rest),
+            personal=True,
+            limit_user=principal.user.id,
+            grants=grants_.of(principal),
+            grant_restricted=grants_.restricted_ok(principal),
+            area=a,
+            every_sop=sc.everything,
+        )
     if grants_.units_only(principal):  # P170: a Unit HOD: their units, restricted files too
         return Reader(
             principal.workspace_id,
@@ -126,10 +163,28 @@ def scope_where(r: Reader) -> Any:
     # P144: the passages of the units / companies given to the person (or the agent's owner).
     extra = grants_.chunks_where(r.workspace_id, r.grants, r.grant_restricted, r.grant_owner)
     base = _scope_where(r)
-    return and_(ws, or_(base, extra)) if extra is not None else base
+    out = and_(ws, or_(base, extra)) if extra is not None else base
+    for i, uid in enumerate(
+        r.area_people
+    ):  # P212: an agent, by its owner's post (and its person's)
+        limited = area_.owner_limited(r.workspace_id, uid)
+        given = grants_.chunks_where(r.workspace_id, None, False, uid)
+        theirs = area_.owner_chunks(r.workspace_id, uid, r.restricted_dept)
+        within = or_(theirs, given) if given is not None else theirs
+        if i == 0 and uid == r.grant_owner:  # its owner's: in place of its company's files
+            sops = or_(KnowledgeChunk.source_kind != "sop", base)
+            out = or_(and_(~limited, out), and_(limited, ws, within, sops))
+        else:
+            out = and_(out, or_(~limited, within))
+    return out
 
 
 def _scope_where(r: Reader) -> Any:
+    if r.area is not None:
+        return and_(
+            KnowledgeChunk.workspace_id == r.workspace_id,
+            area_.chunks(r.workspace_id, r.limit_user or "", r.area, every_sop=r.every_sop),
+        )
     if r.units_only:  # P170: only the units' passages (scope_where ORs them in)
         return false()
     conds = [KnowledgeChunk.workspace_id == r.workspace_id]
@@ -153,7 +208,18 @@ def _scope_where(r: Reader) -> Any:
 
 
 def sees_file(r: Reader, f: DocFile) -> bool:
-    """P109: `sees` for one library file, with the own-department-only rule."""
+    """P109: `sees` for one library file, with the own-department-only rule. P212: a reader with
+    an area is answered without what was shared with them; use `readable` for that."""
+    if r.area is not None:
+        a = r.area
+        mine = f.created_by == f"user:{r.limit_user}" or f.owner_user_id == r.limit_user
+        plain = not f.restricted and (f.branch_id is None or f.branch_id in a.plain_companies)
+        return (
+            mine
+            or a.manages(f.branch_id, f.department_id)
+            or plain
+            or grants_.file_ok(r.grants, r.grant_restricted, f)
+        )
     restricted_dept = f.department_id if f.restricted else None
     return (
         sees(r, f.branch_id, restricted_dept)
@@ -166,6 +232,8 @@ def sees_file(r: Reader, f: DocFile) -> bool:
 
 def sees_linked(r: Reader, branch_id: str | None) -> bool:
     """P109: a linked SharePoint folder (no department): not for own-department-only readers."""
+    if r.area is not None:  # P212: the whole office's, and those of the companies they open
+        return branch_id is None or branch_id in r.area.browses
     return sees(r, branch_id, None) and (r.everything or r.dept_only is not True)
 
 
@@ -173,6 +241,12 @@ def sees(r: Reader, branch_id: str | None, department_id: str | None) -> bool:
     """scope_where for one source, in Python (lists, single reads)."""
     if r.everything:
         return True
+    if r.area is not None:
+        a = r.area
+        return r.every_sop or (
+            (branch_id is None or branch_id in a.works_in | a.browses)
+            and (department_id is None or department_id in a.units or branch_id in a.companies)
+        )
     if r.units_only:  # P170: a Unit HOD's units come through their grants only
         return False
     if branch_id is not None and branch_id != r.branch_id and branch_id not in r.more_branches:
@@ -182,6 +256,18 @@ def sees(r: Reader, branch_id: str | None, department_id: str | None) -> bool:
         or department_id is None
         or (department_id == r.department_id and not r.personal)
     )
+
+
+async def readable(db: AsyncSession, principal: Any, ids: list[str]) -> set[str]:
+    """P212: which of these files this person reads (shared ones too)."""
+    from ..documents import service
+
+    if not ids:
+        return set()
+    q = select(DocFile.id).where(
+        DocFile.workspace_id == principal.workspace_id, DocFile.id.in_(ids)
+    )
+    return set((await db.scalars(service.visible_files(q, principal))).all())
 
 
 # P29: HNSW returns ef_search candidates, THEN the WHERE (workspace, company, department)

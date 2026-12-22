@@ -25,6 +25,7 @@ from ...core.db import get_db
 from ...core.security import UNIT_ROLES, can
 from ...i18n import render
 from ...i18n.labels import role_label
+from ...knowledge import area as library_area
 from ...knowledge import grants as library_grants
 from ...knowledge import library_units
 from ...models import Branch, Membership
@@ -79,6 +80,7 @@ def _as_member(m: Membership) -> SimpleNamespace:
         role=m.role,
         scope=Scope.of_member(m),
         library_grants=library_grants.parse(m.library_grants),
+        library_area=library_area.of_member(m),
         user=SimpleNamespace(id=m.user_id),
     )
 
@@ -106,7 +108,8 @@ async def library_entry(
     wide = can(principal.role, "members.manage") and principal.scope.everything
     who = _as_member(m)
     g = library_grants.parse(m.library_grants)
-    everything = who.scope.everything
+    everything = library_area.reads_all(who)
+    own = who.library_area
 
     units: list[EntryUnit] = []
     for u in await library_units.find(db, principal.workspace_id):
@@ -147,7 +150,12 @@ async def library_entry(
                 id=b.id,
                 name=b.name,
                 given=g is not None and g.company(b.id),
-                by_role=everything or (not unit_only and who.scope.in_branch(b.id)),
+                by_role=everything
+                or (
+                    b.id in own.browses
+                    if own is not None
+                    else not unit_only and who.scope.in_branch(b.id)
+                ),
                 can_give=can_edit
                 and (
                     wide

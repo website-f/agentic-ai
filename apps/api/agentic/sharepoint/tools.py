@@ -27,6 +27,21 @@ def _pages(text: str, pages: str) -> str:
     return "".join(keep) or text
 
 
+async def _reads(ctx: Any, branch_id: str | None) -> bool:
+    """The agent's rule for a linked folder; P212: for its owner, and for whoever it works for
+    now, the folders of the companies their Prima post opens."""
+    from ..knowledge import area
+
+    people = [ctx.agent.owner_user_id, library.acting_for(ctx.agent)]
+    areas = [await area.member_area(ctx.db, ctx.workspace.id, u) for u in people if u]
+    limited = [a for a in areas if a is not None and not a.all]
+    if branch_id is not None and any(branch_id not in a.browses for a in limited):
+        return False
+    return bool(limited and areas[0] in limited and ctx.agent.owner_user_id) or library.sees(
+        library.for_agent(ctx.agent), branch_id, None
+    )
+
+
 async def read_linked(ctx: Any, file_id: str, pages: str = "") -> str:
     row = (
         await ctx.db.execute(
@@ -35,7 +50,7 @@ async def read_linked(ctx: Any, file_id: str, pages: str = "") -> str:
             .where(LinkedFile.id == file_id, LinkedFile.workspace_id == ctx.workspace.id)
         )
     ).first()
-    if row is None or not library.sees(library.for_agent(ctx.agent), row[1].branch_id, None):
+    if row is None or not await _reads(ctx, row[1].branch_id):
         return "Error: no such file for you. Use search_library to find SharePoint files."
     f, _ = row
     head = f"{f.name} (SharePoint: {f.path or f.name}). Link for people: {f.web_url}"

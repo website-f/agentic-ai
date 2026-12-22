@@ -22,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..core.security import APPROVER_ROLES, COMPANY_ROLES, HELD_ROLE
+from ..knowledge import area
 from ..models import Membership, User, Workspace
 from ..teams.branches import member_in_branches
 from . import heads
@@ -119,6 +120,9 @@ async def may_choose(db: AsyncSession, principal: Any, branch_id: str) -> bool:
     and group HODs, a HOD in it and the heads of its departments: their own company."""
     if principal.role in APPROVER_ROLES or principal.role == HELD_ROLE:
         return True
+    a = area.of(principal)
+    if a is not None:  # P212: the companies their Prima post runs
+        return a.all or branch_id in a.companies
     sc = principal.scope
     if principal.role in COMPANY_ROLES or principal.role == "hod":
         if sc.in_branch(branch_id):

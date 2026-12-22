@@ -84,10 +84,11 @@ async def test_who_sees_which_unit(client):
     o = await group(client)
     pw = o["pw"]["id"]
 
-    # The owner: all three, in order, from PWVSB (not Maju's Finance), with the owner's labels.
+    # The owner: all three first, in order, from PWVSB (not Maju's Finance), with the owner's
+    # labels; then PWVSB's other central departments (P212).
     mine = await units_of(client)
-    assert list(mine) == ["hr", "audit", "finance"]
-    assert [u["label"] for u in mine.values()] == ["Unit HR", "Unit Audit", "Unit Kewangan"]
+    assert list(mine)[:3] == ["hr", "audit", "finance"] and "operations" in mine
+    assert [u["label"] for u in mine.values()][:3] == ["Unit HR", "Unit Audit", "Unit Kewangan"]
     assert {u["branch_id"] for u in mine.values()} == {pw}
     assert mine["hr"]["department_id"] == o["hr"]
     assert mine["finance"]["department_id"] == o["finance"] != o["depts"]["Finance"]
@@ -103,13 +104,13 @@ async def test_who_sees_which_unit(client):
     assert list(await units_of(hr_head)) == ["hr"]
 
     manager = await as_role(client, "bm@example.com", "branch_manager", branch_id=pw)
-    assert list(await units_of(manager)) == ["hr", "audit", "finance"]
+    assert list(await units_of(manager)) == list(mine)
 
     # Staff of another department of PWVSB, and Maju's finance staff: refused.
     ops = await as_role(
         client, "ops@example.com", "staff", branch_id=pw, department_id=o["pw_depts"]["Operations"]
     )
-    assert await units_of(ops) == {}
+    assert list(await units_of(ops)) == ["operations"]
     r = await ops.get("/api/library/units/hr")
     assert r.status_code == 403 and r.json()["code"] == "out_of_scope"
     maju = await as_role(client, "fin@example.com", "staff", department_id=o["depts"]["Finance"])
@@ -164,7 +165,7 @@ async def test_upload_into_a_unit_sets_its_department(client, no_sorting):
         headers=jh(ops),
     )
     assert r.status_code == 403
-    assert (await units_of(ops)) == {}
+    assert list(await units_of(ops)) == ["operations"]
 
 
 async def test_unit_folders_stay_in_their_unit(client):

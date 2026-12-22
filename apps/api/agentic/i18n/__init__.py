@@ -45,6 +45,7 @@ from .ms_p181i import MS_P181I
 from .ms_p181m import MS_P181M
 from .ms_p187 import MS_P187
 from .ms_p191 import MS_P191
+from .ms_p212 import MS_P212
 
 # P177a: merged here, not in ms.py (kept out of that big shared file on purpose).
 MS.update({k: v for k, v in MS_P177A.items() if k not in MS})
@@ -65,6 +66,8 @@ MS.update({k: v for k, v in MS_P181I.items() if k not in MS})
 # P187: the system developer's View as in Prima.
 MS.update({k: v for k, v in MS_P187.items() if k not in MS})
 MS.update({k: v for k, v in MS_P191.items() if k not in MS})
+# P212: the Library follows the staff post; sharing files.
+MS.update({k: v for k, v in MS_P212.items() if k not in MS})
 
 LANGS: tuple[str, ...] = ("en", "ms")
 DEFAULT = "en"

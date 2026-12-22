@@ -127,12 +127,13 @@ async def test_units_given_to_a_staff_member_of_another_company(client, no_sorti
     assert await names_seen(az, branch_id=pw) == set()
     assert await agent_reads(o) == set()
 
-    out = await give(client, o["az_id"], {"units": "all"})
-    assert out["library_grants"] == {"units": "all", "companies": [], "departments": []}
+    three = ["hr", "audit", "finance"]
+    out = await give(client, o["az_id"], {"units": three})
+    assert out["library_grants"] == {"units": three, "companies": [], "departments": []}
 
     # The three units, at once (no new sign-in), with their files: never a restricted one
     # (staff), never another department of PWVSB.
-    assert list(await units_of(az)) == ["hr", "audit", "finance"]
+    assert list(await units_of(az)) == three
     assert (await az.get("/api/library/units/hr")).status_code == 200
     assert await names_seen(az, branch_id=pw, department_id=hr) == {"hr-open"}
     assert await names_seen(az, branch_id=pw) == {"hr-open", "audit-open"}
@@ -162,6 +163,10 @@ async def test_units_given_to_a_staff_member_of_another_company(client, no_sorti
     assert r.status_code == 403
     r = await send(az, o["branch"]["id"], o["depts"]["Finance"], "Bukan.txt")
     assert r.status_code == 403
+
+    # "All": PWVSB's other central departments too (P212).
+    await give(client, o["az_id"], {"units": "all"})
+    assert "pw-ops" in await names_seen(az, branch_id=pw)
 
     # Taking it back closes everything again (their own upload stays theirs).
     out = await give(client, o["az_id"], None)
@@ -282,7 +287,8 @@ async def test_units_in_the_company_search(client):
     ]
     # The owner: every unit and company.
     every = (await client.get("/api/library/places")).json()
-    assert [p["id"] for p in every if p["kind"] == "unit"] == ["hr", "audit", "finance"]
+    units = [p["id"] for p in every if p["kind"] == "unit"]
+    assert units[:3] == ["hr", "audit", "finance"]
     assert {p["label"].upper() for p in every if p["kind"] == "company"} >= {
         "MAJU SDN BHD",
         "GOODWILL EMPIRE SDN BHD",

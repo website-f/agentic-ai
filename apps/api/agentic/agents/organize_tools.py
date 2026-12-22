@@ -49,7 +49,7 @@ async def owner_principal(ctx: ToolContext) -> Any:
     """The person a personal AI (or twin) works for, as the API would see them (their role,
     company, department, Library grants); None for a company agent."""
     from ..api.deps import Principal
-    from ..knowledge import dept_scope, grants
+    from ..knowledge import area, dept_scope, grants
     from ..models import Membership, User
     from ..org.member_role import role_of
 
@@ -73,6 +73,7 @@ async def owner_principal(ctx: ToolContext) -> Any:
             branch_ids=tuple(m.branch_ids or ()),
             library_dept_only=dept_scope.applies(m.role, m.library_scope),
             library_grants=grants.parse(m.library_grants),
+            library_area=area.of_member(m),
         )
     try:
         ctx._organize_owner = p  # type: ignore[attr-defined]
@@ -96,7 +97,7 @@ async def resolve_place(ctx: ToolContext, args: dict[str, Any]) -> Place | str:
             names |= {f"unit {n}" for n in list(names)}
             if raw in names or raw.replace("-", " ") in names:
                 return Place(u.branch.id, u.department.id, f"{u.label} · {u.branch.name}", u.key)
-        return "Error: no such unit here. Units: hr, audit, finance (as the Library lists them)."
+        return f"Error: no such unit here. Units: {', '.join(units.UNIT_KEYS)}."
     dept_id = str(args.get("department_id") or "").strip() or None
     branch_id = str(args.get("branch_id") or "").strip() or None
     if dept_id:

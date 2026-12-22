@@ -24,10 +24,12 @@ async def _search_library(ctx: ToolContext, args: dict[str, Any]) -> str:
     k = max(1, min(MAX_TOP_K, k))
     hits = await library.search(ctx.db, library.for_agent(ctx.agent), query, limit=k)
     if not hits:
+        from .work_fit import unseen_note
+
         return (
             f"Nothing in the library matches {query!r}. Try other words, find_sop, recall, "
             "or ask_colleague."
-        )
+        ) + await unseen_note(ctx.db, ctx.agent)
     return library.render_tool(query, hits)
 
 

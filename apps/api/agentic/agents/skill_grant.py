@@ -387,19 +387,64 @@ async def _for_task(db: AsyncSession, task: Task, agent: Agent, actor: str | Non
     return out
 
 
+# P212: a skill the agent already has, this close to the request, comes with the request itself
+# (its steps, not only its name), so it is followed; a longer one is named and loaded.
+FULL_CHARS = 7000
+
+
+async def fit_note(
+    db: AsyncSession, agent: Agent, skills: list[Skill], task_id: str | None = None
+) -> str:
+    """The skills that fit this request and that the agent has: the best one in full, the other
+    by name. "" when none."""
+    from ..skills import store
+
+    mine = [s for s in skills if not lacks_reach(agent, s)]
+    if not mine:
+        return ""
+    lines = []
+    first = mine[0]
+    if len(first.body or "") <= FULL_CHARS:
+        text = await store.load(db, agent, first.name, task_id)
+        if not text.startswith("Error"):
+            lines.append(
+                "The office has a proven procedure that fits this request. Follow its steps and "
+                "its output format, with the tools it names. (Only a quick question, or not what "
+                "was asked? Then answer without it.)\n"
+                f'<skill name="{first.name}">\n{text}\n</skill>'
+            )
+            mine = mine[1:]
+    if mine:
+        names = " or ".join(f"use_skill(name='{s.name}')" for s in mine)
+        lines.append(
+            ("Also close to this request: " if lines else "A proven procedure fits this request: ")
+            + f"{names}{' if a step needs it' if lines else ', load it first and follow it'}."
+        )
+    return "\n".join(lines)
+
+
 async def for_chat(db: AsyncSession, agent: Agent, person: str, text: str) -> str:
     """A chat message: the skills it needs are given when this person may (audited), and the
     note for this turn says which to load; otherwise the note has the agent say who can."""
+    return (await chat_notes(db, agent, person, text))[0]
+
+
+async def chat_notes(
+    db: AsyncSession, agent: Agent, person: str | None, text: str
+) -> tuple[str, str]:
+    """(what was given or refused, the skill that fits and the agent already had: fit_note)."""
     if len(_WORD.findall((text or "").lower())) < MIN_CHAT_WORDS:
-        return ""
+        return "", ""
     try:
         skills = await match(db, agent, text)
         out = await give(db, agent, person, skills, "skill given for this work (chat)")
         await db.commit()
+        ready = [s for s in skills if s.name not in out.given]
+        fits = await fit_note(db, agent, ready)
     except Exception:  # noqa: BLE001
         log.warning("skill grant failed in chat with %s", agent.id, exc_info=True)
         await db.rollback()
-        return ""
+        return "", ""
     parts = [
         f"You now have the office's skill {n} for this: call use_skill(name='{n}') first and "
         "follow it."
@@ -413,4 +458,4 @@ async def for_chat(db: AsyncSession, agent: Agent, person: str, text: str) -> st
         f"line at the end, in the person's language: {m.render()}"
         for m in out.refused
     ]
-    return "\n".join(parts)
+    return "\n".join(parts), fits

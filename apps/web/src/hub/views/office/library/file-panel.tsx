@@ -20,6 +20,7 @@ import {
   FolderOpenIcon,
   InfoIcon,
   PencilSimpleIcon,
+  ShareNetworkIcon,
   MagnifyingGlassIcon,
   SparkleIcon,
   FolderSimpleDashedIcon,
@@ -49,6 +50,8 @@ import {
 import { ChipInput, FileGlyph, FolderPickDialog, TextDialog, ago, useCompanies, useLibPowers, useMemberNames } from './browse-common';
 import { officeAi } from '../../../api/office-ai';
 import { useLibAi } from './ask-ai';
+import { sharing, type ShareWhat } from '../../../api/office-library-share';
+import { ShareDialog, ShareRows } from './sharing';
 import '../../../styles/office-library.css';
 
 export interface FilePanelProps {
@@ -155,7 +158,7 @@ function PanelBody({ id, page, tab, onTab, nav, onClose, onReveal }: { id: strin
       </div>
     );
   }
-  return <FileView f={f} page={page} tab={tab} onTab={onTab} nav={nav} closeBtn={closeBtn} onClose={onClose} reload={file.reload} canEdit={powers.canEdit} canManage={powers.canManage} onReveal={onReveal} />;
+  return <FileView f={f} page={page} tab={tab} onTab={onTab} nav={nav} closeBtn={closeBtn} onClose={onClose} reload={file.reload} canEdit={powers.canEdit && f.can_change !== false} canManage={powers.canManage && f.can_change !== false} onReveal={onReveal} />;
 }
 
 function FileView({
@@ -186,7 +189,9 @@ function FileView({
   const act = useAction();
   const companies = useCompanies();
   const names = useMemberNames();
-  const [dialog, setDialog] = useState<'rename' | 'move' | 'delete' | null>(null);
+  const [dialog, setDialog] = useState<'rename' | 'move' | 'delete' | 'share' | null>(null);
+  const shares = useLoad(() => sharing.of({ files: [{ id: f.id, name: f.name }] }).catch(() => []), [f.id]);
+  const what: ShareWhat = { files: [{ id: f.id, name: f.title || f.name }] };
   const [menu, setMenu] = useState(false);
   const [aiMenu, setAiMenu] = useState(false);
   const ai = useLibAi();
@@ -281,6 +286,11 @@ function FileView({
             </a>
           )}
           {canEdit && (
+            <button type="button" className="btn btn-sm" onClick={() => setDialog('share')}>
+              <ShareNetworkIcon size={16} aria-hidden="true" /> Share
+            </button>
+          )}
+          {canEdit && (
             <button type="button" className="btn btn-sm" onClick={() => setDialog('move')}>
               <FolderOpenIcon size={16} aria-hidden="true" /> Move
             </button>
@@ -367,6 +377,7 @@ function FileView({
             {f.library && <Chip tone="ok">Guideline</Chip>}
             {f.review_status === 'waiting' && <Chip tone="info">Waiting for review</Chip>}
             {f.expired && <Chip tone="crit">Expired</Chip>}
+            {!canEdit && shares.data?.[0] ? <Chip tone="info">Shared by {shares.data[0].by_name}</Chip> : null}
           </span>
         </div>
         <div className="lib-panel-tabs">
@@ -411,6 +422,13 @@ function FileView({
             )}
           </section>
 
+
+          {(shares.data?.length ?? 0) > 0 && (
+            <section className="lib-sec">
+              <h3>Shared with</h3>
+              <ShareRows shares={shares.data!} onChanged={shares.reload} />
+            </section>
+          )}
 
           <section className="lib-sec">
             <h3>What it is</h3>
@@ -568,6 +586,7 @@ function FileView({
           onClose={() => setDialog(null)}
         />
       )}
+      {dialog === 'share' && <ShareDialog what={what} onClose={() => setDialog(null)} onDone={shares.reload} />}
       {dialog === 'delete' && (
         <ConfirmDialog
           title="Delete this file?"

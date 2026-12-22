@@ -1487,6 +1487,10 @@ from .library_tools import LIBRARY_TOOLS  # noqa: E402
 
 TOOLS.update({t.name: t for t in LIBRARY_TOOLS})
 
+from . import work_fit  # noqa: E402 - P212: whose work a request is
+
+TOOLS.update({t.name: t for t in work_fit.tools()})
+
 # Voice and pictures (P18): generate_image saves a picture as an office file.
 from .media_tools import MEDIA_TOOLS  # noqa: E402
 

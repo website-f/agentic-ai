@@ -193,18 +193,10 @@
 [data-sp-ux] .sp-map tbody tr:hover > td {
   background: var(--surface-2);
 }
-[data-sp-ux] .sp-map tbody tr[data-open] > td,
-[data-sp-ux] .sp-map tbody tr.sp-detail-row > td {
+[data-sp-ux] .sp-map tbody tr[data-open] > td {
   background: color-mix(in srgb, var(--primary) 6%, var(--surface));
 }
-[data-sp-ux] .sp-map tbody tr[data-open] > td {
-  border-bottom-color: transparent;
-}
 [data-sp-ux] .sp-map tbody tr[data-open] > td:first-child {
-  box-shadow: inset 3px 0 0 var(--primary);
-}
-[data-sp-ux] .sp-map tbody tr.sp-detail-row > td {
-  padding-top: 0;
   box-shadow: inset 3px 0 0 var(--primary);
 }
 [data-sp-ux] .sp-post {
@@ -282,44 +274,6 @@
 [data-sp-ux] .sp-more {
   white-space: nowrap;
 }
-[data-sp-ux] .sp-more::after {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-left: 7px;
-  border-right: 1.6px solid currentColor;
-  border-bottom: 1.6px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform 0.2s ease;
-}
-[data-sp-ux] .sp-more[aria-expanded='true']::after {
-  transform: translateY(1px) rotate(-135deg);
-}
-
-/* ---------- An opened post: duties, holders and the forms under them ---------- */
-[data-sp-ux] .sp-detail {
-  padding: 14px 16px 16px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  margin: 2px 0 6px;
-}
-[data-sp-ux] .sp-detail > div {
-  gap: 12px !important;
-}
-[data-sp-ux] .sp-detail ul {
-  line-height: 1.5;
-}
-[data-sp-ux] .sp-detail .panel {
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  box-shadow: none;
-  padding: 12px 14px !important;
-  max-width: 760px;
-}
-
 /* ---------- Phone cards ---------- */
 [data-sp-ux] .sp-card {
   border-radius: 10px;
@@ -329,24 +283,249 @@
   background: color-mix(in srgb, var(--primary) 6%, var(--surface));
   box-shadow: inset 3px 0 0 var(--primary);
 }
-[data-sp-ux] .sp-card .sp-detail {
-  margin-top: 6px;
-}
-
-/* ---------- Forms on this screen: a bit more room between boxes, and not stretched across a wide monitor ---------- */
-[data-sp-ux] > section:is(#sp-set, #sp-add, #sp-setters) > .panel-body {
+[data-sp-ux] > section#sp-setters > .panel-body {
   gap: 10px !important;
 }
-[data-sp-ux] > section:is(#sp-set, #sp-add) > .panel-body > :is(.named, label.field, button, .row) {
-  max-width: 760px;
+
+/* ======================================================================================================
+   Agentic Office (P212, Fitri 22 Dec 2026): a post opens in a wide panel from the right with everything about it, and
+   the forms open in a window from a button.
+   ====================================================================================================== */
+[data-sp-ux] .panel-head:has(.sp-actions) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
-[data-sp-ux] > section:is(#sp-set, #sp-add) > .panel-body > button {
-  justify-self: start;
-  min-width: 140px;
+[data-sp-ux] .sp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-sp-ux] :is(.sp-row, .sp-card) {
+  cursor: pointer;
+}
+
+/* ---------- The wide panel ---------- */
+.sp-wide > .drawer {
+  width: min(1120px, 94vw);
+  animation: sp-in 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sp-wide > .scrim,
+.sp-modal-wrap {
+  animation: sp-fade 0.2s ease;
+}
+@keyframes sp-in {
+  from {
+    transform: translateX(36px);
+    opacity: 0;
+  }
+}
+@keyframes sp-fade {
+  from {
+    opacity: 0;
+  }
+}
+.sp-wide > .drawer:focus {
+  outline: none;
+}
+.sp-wide .drawer-head h2 {
+  text-wrap: balance;
+}
+.sp-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.sp-step {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+.sp-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.sp-cols > section {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.sp-cols > section > h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.sp-cols ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  line-height: 1.55;
+}
+.sp-held {
+  display: grid;
+}
+.sp-holder {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: start;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.sp-holder:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.sp-holder > * {
+  grid-column: 1;
+}
+/* "Take out" sits beside the person; its form, once open, takes the full width under them. */
+.sp-holder > div:has(> .btn) {
+  grid-column: 2;
+  grid-row: 1;
+}
+.sp-holder > section.panel {
+  grid-column: 1 / -1;
+}
+/* Lines under the name start where the name does. */
+.sp-holder > :is(details, .muted) {
+  margin-left: 34px;
+}
+.sp-holder summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.sp-holder summary:hover {
+  color: var(--ink);
+}
+.sp-changes {
+  display: grid;
+  gap: 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.sp-fold {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.sp-fold > :not(button) {
+  width: 100%;
+}
+.sp-cols .panel {
+  margin: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: none;
+}
+.sp-cols .sp-fold > .panel:not(:has(> .panel-head)) {
+  padding: 14px !important;
+}
+
+/* ---------- The window for a form ---------- */
+.sp-modal-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: rgba(10, 15, 25, 0.45);
+}
+.sp-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: min(880px, calc(100dvh - 48px));
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(10, 20, 40, 0.28);
+  overflow: hidden;
+  animation: sp-rise 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.sp-modal:focus {
+  outline: none;
+}
+@keyframes sp-rise {
+  from {
+    transform: translateY(14px) scale(0.985);
+    opacity: 0;
+  }
+}
+.sp-modal h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.sp-modal-body {
+  padding: 18px 22px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.sp-modal-body > section,
+.sp-modal-body .panel-body {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+}
+.sp-modal-body .panel-body {
+  gap: 12px !important;
+}
+/* The company form brings its own heading; the window already has one. */
+.sp-modal-body > section.panel > .panel-head {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .sp-wide > .drawer {
+    width: 100%;
+  }
+  .sp-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .sp-step {
+    width: 100%;
+    margin-left: 0;
+  }
+  .sp-step .btn {
+    flex: 1;
+  }
+  .sp-modal-wrap {
+    place-items: end stretch;
+    padding: 0;
+  }
+  .sp-modal {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 18px 18px 0 0;
+  }
+  .sp-modal-body {
+    padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  }
+  [data-sp-ux] .panel-head .sp-actions {
+    width: 100%;
+  }
+  [data-sp-ux] .panel-head .sp-actions .btn {
+    flex: 1;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   [data-sp-ux] * {
     transition: none !important;
+  }
+  .sp-wide > *,
+  .sp-modal-wrap,
+  .sp-modal {
+    animation: none;
   }
 }

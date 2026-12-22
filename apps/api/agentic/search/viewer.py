@@ -21,6 +21,7 @@ Held-back (quarantined) files are never found by anyone, managers included: thei
 for reading in the file viewer, not for search.
 """
 
+import zlib
 from dataclasses import dataclass
 from typing import Any
 
@@ -28,7 +29,7 @@ from sqlalchemy import ColumnElement, and_, false, or_, select, true
 
 from ..core.security import can
 from ..documents import service
-from ..knowledge import dept_scope, grants
+from ..knowledge import area, dept_scope, grants
 from ..knowledge import search as library
 from ..models import SOP, Agent, BrainPage, Department, DocFile, DocTemplate, Document
 
@@ -45,7 +46,8 @@ class Viewer:
 
     @property
     def everything(self) -> bool:
-        return self.reader.everything
+        """Everything but files (those follow the person's Library area, P212)."""
+        return self.principal.scope.everything if self.principal else self.reader.everything
 
     # ------------------------------------------------------------ per kind
 
@@ -54,7 +56,10 @@ class Viewer:
         open_ = and_(ws, DocFile.quarantined.is_(False), DocFile.status == "ready")
         if self.agent is not None:  # P29: read_file's rule (documents.service.agent_files)
             return and_(open_, service.agent_files(self.agent))
-        if self.everything:  # P29: never another person's private assistant's work
+        if self.reader.area is not None:  # P212: what their Files page shows them
+            mine = service.visible_files(select(DocFile.id).where(ws), self.principal)
+            return and_(open_, DocFile.id.in_(mine))
+        if self.reader.everything:  # P29: never another person's private assistant's work
             hidden = service.not_private_work(DocFile, self.principal)
             return and_(open_, hidden) if hidden is not None else open_
         shared = and_(DocFile.library.is_(True), library_scope(self.reader))
@@ -92,7 +97,8 @@ class Viewer:
         ws = Document.workspace_id == self.workspace_id
         if self.agent is not None:
             return service.agent_documents(self.agent)
-        if self.everything:
+        a = area.of(self.principal) if self.principal is not None else None
+        if self.everything if a is None else a.all:
             hidden = service.not_private_work(Document, self.principal)
             return and_(ws, hidden) if hidden is not None else ws
         mine = service.scoped(select(Document.id).where(ws), Document, self.principal)
@@ -100,6 +106,14 @@ class Viewer:
 
     def templates(self) -> ColumnElement[bool]:
         ws = DocTemplate.workspace_id == self.workspace_id
+        if self.principal is not None and area.of(self.principal) is not None:  # P212
+            theirs = area.companies_of(self.principal)
+            none = DocTemplate.branch_id.is_(None)
+            return (
+                ws
+                if theirs is None
+                else and_(ws, or_(none, DocTemplate.branch_id.in_(sorted(theirs))))
+            )
         if self.everything:
             return ws
         b = self.reader.branch_id
@@ -153,12 +167,15 @@ def library_scope(r: library.Reader) -> ColumnElement[bool]:
 
 def for_person(principal: Any) -> Viewer:
     sc = principal.scope
+    a = area.of(principal)
+    limited = a is not None and not a.all
+    place = f":p{zlib.crc32(repr(a.stored()).encode()):x}" if limited else ""
     key = (
         f"{principal.workspace_id}:all"
-        if sc.everything
+        if sc.everything and not limited
         else f"{principal.workspace_id}:u:{principal.user.id}:{principal.role}"
         f":{','.join(principal.scope.branch_ids) if principal.scope.branch_ids else '-'}"
-        f":{principal.department_id or '-'}"
+        f":{principal.department_id or '-'}{place}"
     )
     return Viewer(
         principal.workspace_id,

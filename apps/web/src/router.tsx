@@ -643,7 +643,7 @@ const companyKitRoute = createRoute({
  * files, from = where Back goes, unit = a Library unit's folders (P143b: hr, audit, finance). */
 interface LibrarySearch {
   f?: string; folder?: string; origin?: "agent" | "uploaded" | "person"; page?: number; view?: StoreView; task?: string; from?: string;
-  unit?: "hr" | "audit" | "finance";
+  unit?: string;
 }
 const librarySearch = (s: Record<string, unknown>): LibrarySearch => ({
   f: str(s.f), folder: str(s.folder), origin: s.origin === "agent" || s.origin === "uploaded" || s.origin === "person" ? s.origin : undefined,
@@ -651,7 +651,7 @@ const librarySearch = (s: Record<string, unknown>): LibrarySearch => ({
   view: (STORE_VIEWS as readonly unknown[]).includes(s.view) ? (s.view as StoreView) : undefined,
   task: str(s.task),
   from: safeFrom(s.from),
-  unit: s.unit === "hr" || s.unit === "audit" || s.unit === "finance" ? s.unit : undefined,
+  unit: str(s.unit),
 });
 // P61: the Library is a full-screen explorer (/explorer, below). /files, the address every link
 // and the nav use, goes there with the same search.

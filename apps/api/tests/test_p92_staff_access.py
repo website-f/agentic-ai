@@ -275,6 +275,9 @@ STAFF_OK = {
     # P183l: Library analytics: counts, names and places of the uploads they may already open
     # (documents.service.visible_files, as the Library's Files tab); nothing of other files.
     "/api/library/analytics",
+    # P212: their own part of the Library, whom they may share with, and what was shared.
+    "/api/library/area", "/api/library/share-targets", "/api/library/shares",
+    "/api/library/shares/of",
     "/api/agents", "/api/agents/templates", "/api/agents/tools", "/api/ai/groups",
     "/api/approvals", "/api/assistants", "/api/auth/2fa", "/api/auth/2fa/policy", "/api/auth/me",
     "/api/auth/setup-status", "/api/auth/sso", "/api/blueprints", "/api/branches",

@@ -41,12 +41,9 @@ import '../../../styles/office-handoffs.css';
 type Tab = 'upload' | 'check' | 'done' | 'received';
 type Company = { id: string; name: string };
 
-/** Roles that receive files for their companies (the office's useLibraryTabs rule). */
-const RECEIVING_ROLES = ['hod', 'group_hod', 'branch_manager', 'supervisor'];
-
 /**
- * Whether this person has the "For other companies" tab: anyone whose reach is the whole group, and the people who head
- * a company or its departments (they receive); others once uploading for other companies is switched on for them.
+ * Whether this person has the "For other companies" tab: the people files sent to a company reach (P212: the office
+ * says who, by their staff post), and whoever may upload for other companies.
  */
 export function useHandoffsAllowed(): boolean | null {
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -54,13 +51,8 @@ export function useHandoffsAllowed(): boolean | null {
     let live = true;
     (async () => {
       try {
-        const me = await loadMe();
-        if (me.scope?.kind === 'all' || RECEIVING_ROLES.includes(me.role)) {
-          if (live) setAllowed(true);
-          return;
-        }
         const t = await handoffsApi.targets();
-        if (live) setAllowed(!!t.allowed);
+        if (live) setAllowed(!!t.allowed || !!t.receives);
       } catch {
         if (live) setAllowed(false);
       }
@@ -78,7 +70,6 @@ const when = (iso: string | null | undefined) =>
 export function LibraryHandoffs() {
   const [version, setVersion] = useState(0);
   const reload = () => setVersion((v) => v + 1);
-  const me = useLoad(loadMe, []);
   const targets = useLoad(() => handoffsApi.targets(), [version]);
   const mine = useLoad(() => handoffsApi.mine(), [version]);
   const incoming = useLoad(() => handoffsApi.incoming(), [version]);
@@ -92,7 +83,7 @@ export function LibraryHandoffs() {
   const tabs: Tab[] = [
     ...(allowed ? (['upload'] as const) : []),
     ...(allowed || pending.length || done.length ? (['check', 'done'] as const) : []),
-    ...(received.length || me.data?.scope?.kind === 'all' || !allowed || RECEIVING_ROLES.includes(me.data?.role ?? '') ? (['received'] as const) : []),
+    ...(received.length || targets.data?.receives || !allowed ? (['received'] as const) : []),
   ];
   const tab: Tab = picked && tabs.includes(picked) ? picked : (tabs[0] ?? 'received');
   const labels: Record<Tab, string> = { upload: 'Upload', check: 'To check', done: 'Handed over', received: 'Received' };

@@ -52,6 +52,7 @@ class CompanyRef(BaseModel):
 class TargetsOut(BaseModel):
     allowed: bool
     companies: list[CompanyRef]
+    receives: bool = False  # P212: files sent to a company can reach them
 
 
 class HandoffOut(BaseModel):
@@ -219,8 +220,11 @@ async def targets(
     principal: Principal = Depends(require("read")), db: AsyncSession = Depends(get_db)
 ) -> TargetsOut:
     """The companies this person may upload for (none unless they may)."""
+    gets = rules.receives(principal) or bool(
+        await reviewers.companies_of(db, principal.workspace_id, principal.user.id)
+    )
     if not await rules.may_upload(db, principal):
-        return TargetsOut(allowed=False, companies=[])
+        return TargetsOut(allowed=False, companies=[], receives=gets)
     rows = (
         await db.execute(
             select(Branch.id, Branch.name)
@@ -228,7 +232,9 @@ async def targets(
             .order_by(Branch.name)
         )
     ).all()
-    return TargetsOut(allowed=True, companies=[CompanyRef(id=i, name=n) for i, n in rows])
+    return TargetsOut(
+        allowed=True, companies=[CompanyRef(id=i, name=n) for i, n in rows], receives=gets
+    )
 
 
 @router.post("/handoffs", status_code=status.HTTP_201_CREATED)

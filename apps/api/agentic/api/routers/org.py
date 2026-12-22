@@ -130,15 +130,21 @@ async def list_branches(
     q = select(Branch).where(Branch.workspace_id == principal.workspace_id)
     sc = principal.scope
     if not sc.everything:
+        from ...knowledge import area
+
+        # P212: and the companies their Prima post opens in the Library.
+        opened = area.of(principal)
+        given = sorted(opened.browses) if opened is not None else []
         # Office roles see their own company only: not the other companies' names or
         # settings (the switcher showed only theirs, but the list held every one).
         from ...knowledge import grants
 
         g = grants.of(principal)  # P144: and the companies given to them in the Library
         if g is None or not g.all_companies:
+            given += sorted(g.companies) if g is not None else []
             q = q.where(
-                or_(sc.branch_col(Branch.id), Branch.id.in_(sorted(g.companies)))
-                if g is not None and g.companies
+                or_(sc.branch_col(Branch.id), Branch.id.in_(given))
+                if given
                 else sc.branch_col(Branch.id)  # P98: each of their companies
             )
     rows = (await db.scalars(q.order_by(Branch.created_at))).all()

@@ -48,7 +48,7 @@ async def _person_principal(ctx: ToolContext, uid: str) -> Any:
     """The person talking (chat), as the API sees them: role, company, department, Library
     grants. None when they are not a member here."""
     from ..api.deps import Principal
-    from ..knowledge import dept_scope, grants
+    from ..knowledge import area, dept_scope, grants
     from ..models import Membership, User
     from ..org.member_role import role_of
 
@@ -66,6 +66,7 @@ async def _person_principal(ctx: ToolContext, uid: str) -> Any:
         branch_ids=tuple(m.branch_ids or ()),
         library_dept_only=dept_scope.applies(m.role, m.library_scope),
         library_grants=grants.parse(m.library_grants),
+        library_area=area.of_member(m),
     )
 
 

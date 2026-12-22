@@ -54,7 +54,7 @@ from ..services import events, prefs
 from ..skills import routines
 from ..skills import store as skills_store
 from ..teams import allowance, budget, colleague, delegation, meetings, objectives
-from . import compress, context, deliverable, goals, policy, scope_guard, verify
+from . import compress, context, deliverable, goals, policy, scope_guard, verify, work_fit
 from .prompt import system_prompt
 from .tools import GLOBAL_DENY, TOOLS, ToolContext, modes_for
 
@@ -1475,7 +1475,7 @@ async def _run_task_step(task_id: str) -> StepResult:
             content += await objectives.why_line(db, task)  # P21: why this work matters
             content += await _language_line(db, task)  # P22: report in the asker's language
             content += await _attached_files_note(db, task, ws.timezone)
-            content += await skills_store.hint_for(db, agent, f"{task.title}\n{task.brief}")
+            content += await _fit_for_task(db, task, agent)  # P212: who asks; the skill that fits
             from . import site_playbook  # P97: where to click on the task's sites
 
             content += await site_playbook.block_for_task(db, agent, task)  # P97
@@ -1750,6 +1750,29 @@ async def _run_task_step(task_id: str) -> StepResult:
 
 AI_BUSY = "ai_busy"
 AI_RESTS = 5  # P96: rests for a busy AI service per task before it fails as before
+
+
+async def _fit_for_task(db: AsyncSession, task: Task, agent: Agent) -> str:
+    """P212: for the first message of a task: who it is for and their job, and the office's
+    procedure that fits it. Best effort: a task never fails to start on this."""
+    from . import skill_grant
+
+    out = ""
+    try:
+        person = await allowance.person_of_task(db, task)
+        out = await work_fit.note(db, agent, person)
+        work = f"{task.title}\n{task.brief or ''}"
+        fits = ""
+        if "use_skill(name=" not in work:  # skill_grant.for_task already said which to load
+            skills = await skill_grant.match(db, agent, work)
+            fits = await skill_grant.fit_note(db, agent, skills, task.id)
+        if not fits:
+            fits = (await skills_store.hint_for(db, agent, work)).strip()
+        out = "\n\n".join(x for x in (out, fits) if x)
+    except Exception:  # noqa: BLE001
+        log.warning("no work-fit note for task %s", task.id, exc_info=True)
+        await db.rollback()
+    return f"\n\n{out}" if out else ""
 
 
 async def _ai_rests(db: AsyncSession, task: Task) -> int:
@@ -2722,12 +2745,20 @@ async def _chat_turn(
         # else the agent tells them plainly who can allow it.
         from . import browser_grant
 
+        fits = ""
         with timing.step("grants"):
             no_browser = await browser_grant.for_chat(db, agent, session.user_id, text)
             if not no_browser:  # P96: the office skill this asks for, when this person may
                 from . import skill_grant
 
-                no_browser = await skill_grant.for_chat(db, agent, session.user_id, text)
+                # P212: and the one that fits which it already has, with the request (a short
+                # follow-up counts with the message before it, so the procedure stays along).
+                about = await _recall_query(db, session.id, asked.id, text)
+                no_browser, fits = (
+                    ("", "")
+                    if trivial(text)
+                    else await skill_grant.chat_notes(db, agent, session.user_id, about)
+                )
         with timing.step("wait.prompt"):
             prompt = await prompt_job
         if prompt is None or no_browser or browser_grant.about_text(text):
@@ -2735,6 +2766,8 @@ async def _chat_turn(
                 prompt = await system_prompt(db, agent, "chat", session.memory_snapshot)
         with timing.step("tools"):
             offered = offered_tools(agent, **flags)
+            # P212: whose work this is, and what this AI has no means to do for them.
+            who = "" if trivial(text) else await work_fit.note(db, agent, session.user_id, offered)
         # Recalled memory rides on this turn only: it is not stored, and earlier turns stay
         # byte-identical, so the cached prompt prefix keeps hitting.
         recalled: list[dict[str, Any]] = []
@@ -2747,7 +2780,7 @@ async def _chat_turn(
                 )
         if noted is not None:  # the lesson just taught is in this very answer
             taught = await brain_lessons.block_for_chat(db, agent, query)
-        block = "\n\n".join(b for b in (block, taught, no_browser) if b)
+        block = "\n\n".join(b for b in (who, block, taught, fits, no_browser) if b)
         note = lang_notes.turn_note(voice, text)
         block = f"{block}\n\n{note}" if block else note
     except BaseException:

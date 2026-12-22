@@ -15,6 +15,7 @@ from ...core.db import get_db
 from ...documents import packs as pack_svc
 from ...documents import service
 from ...engine import gateway
+from ...knowledge import area
 from ...models import Branch, DocFile, Document, Pack, Task
 from ...services import audit, events
 from ..deps import Principal, api_error, require
@@ -198,9 +199,9 @@ async def create_pack(
     db: AsyncSession = Depends(get_db),
 ) -> PackOut:
     branch_id = body.branch_id
-    if branch_id is None and not principal.scope.everything:
+    if branch_id is None and not area.reads_all(principal):
         # P29: a pack for no company draws on every company's files: workspace roles only.
-        branch_id = principal.scope.branch_id
+        branch_id = area.home(principal)
         if branch_id is None:
             raise api_error(
                 status.HTTP_400_BAD_REQUEST, "bad_branch", "Pick a company you work in."

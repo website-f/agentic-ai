@@ -31,7 +31,7 @@ def applies(role: str, library_scope: str | None) -> bool:
     return library_scope == DEPARTMENT and role in LIMITABLE_ROLES
 
 
-def _limited(workspace_id: str, user_id: str) -> ColumnElement[bool]:
+def limited(workspace_id: str, user_id: str) -> ColumnElement[bool]:
     """SQL: this member is set to their own department only."""
     return exists(
         select(Membership.user_id).where(
@@ -73,7 +73,7 @@ def agent_files(agent: Any) -> ColumnElement[bool] | None:
         return None
     ws = agent.workspace_id
     return or_(
-        ~_limited(ws, owner),
+        ~limited(ws, owner),
         own_department_files(ws, owner),
         DocFile.agent_id == agent.id,
     )
@@ -93,7 +93,7 @@ def chunk_cond(workspace_id: str, user_id: str | None, dept_only: bool | None) -
     )
     if dept_only is True:
         return allowed
-    return or_(~_limited(workspace_id, user_id), allowed)
+    return or_(~limited(workspace_id, user_id), allowed)
 
 
 def file_ok(dept_only: bool, user_id: str | None, department_id: str | None, f: DocFile) -> bool:

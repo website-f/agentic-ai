@@ -87,6 +87,8 @@ class FileOut(BaseModel):
     # P149c: the uploader's keywords, and who put it in its folder (knowledge/organize.py).
     keywords: list[str] = Field(default_factory=list)
     folder_by: str = ""
+    # P212: False when this person only reads it (it was shared with them). None = not asked.
+    can_change: bool | None = None
 
 
 def may_manage(principal: Principal) -> bool:
@@ -102,6 +104,26 @@ def clean_folder(raw: str | None) -> str:
     if any(p.strip() == ".." for p in parts):
         raise api_error(status.HTTP_400_BAD_REQUEST, "bad_folder", "That folder name is not valid.")
     return join_folder(raw or "")
+
+
+async def mark_changeable(db: AsyncSession, principal: Principal, out: list[FileOut]) -> None:
+    """P212: which of these files this person may rename, move, share or delete."""
+    if not out:
+        return
+    ids = [f.id for f in out]
+    mine = set(
+        await db.scalars(
+            service.scoped(
+                select(DocFile.id).where(
+                    DocFile.id.in_(ids), DocFile.workspace_id == principal.workspace_id
+                ),
+                DocFile,
+                principal,
+            )
+        )
+    )
+    for f in out:
+        f.can_change = f.id in mine
 
 
 async def file_out(db: AsyncSession, f: DocFile, *, text: bool = False) -> FileOut:
@@ -232,9 +254,7 @@ async def get_file(
         f = await db.scalar(
             service.visible_files(
                 select(DocFile).where(
-                    DocFile.id == file_id,
-                    DocFile.workspace_id == principal.workspace_id,
-                    DocFile.library.is_(True),
+                    DocFile.id == file_id, DocFile.workspace_id == principal.workspace_id
                 ),
                 principal,
             )
@@ -262,12 +282,20 @@ def place_refused(principal: Principal, branch_id: str | None, department_id: st
     roles anywhere; a branch manager inside their company; a HOD, supervisor or staff member
     of a department only that department; anyone else their company with no department."""
     sc = principal.scope
-    if sc.everything:
-        return None
-    from ...knowledge import grants
+    from ...knowledge import area, grants
 
+    a = area.of(principal)
+    if area.reads_all(principal):
+        return None
     if grants.may_file(principal, branch_id, department_id):  # P144: a unit / company given
         return None
+    if a is not None:  # P212: the places their Prima post opens, or their own company
+        if a.may_file(branch_id, department_id):
+            return None
+        home = branch_id is not None and branch_id == principal.branch_id
+        if home and not department_id:
+            return None
+        return "department" if home or branch_id in a.works_in else "company"
     if sc.kind == "branch":
         return None if sc.in_branch(branch_id) else "company"
     if not sc.in_branch(branch_id):
@@ -543,6 +571,8 @@ async def list_files(
     library: bool | None = None,
     label: str | None = Query(default=None, max_length=30),
     keyword: list[str] | None = Query(default=None, max_length=10),
+    mine: bool = False,  # P212: only what this person added
+    share: str | None = Query(default=None, max_length=40),  # P212: the files of one shared folder
     limit: int = Query(default=200, ge=1, le=500),
     cursor: str | None = Query(default=None, max_length=400),
     principal: Principal = Depends(require("read")),
@@ -576,6 +606,18 @@ async def list_files(
         query = query.where(DocFile.workflow_run_id == workflow_run_id)
     if library is not None:
         query = query.where(DocFile.library.is_(library))
+    if mine:
+        query = query.where(DocFile.created_by == principal.actor)
+    if share:
+        from ...knowledge import shares
+        from ...knowledge.share_models import FileShare
+
+        inside = select(FileShare.id).where(FileShare.id == share, shares.covers())
+        query = query.where(
+            inside.where(FileShare.workspace_id == principal.workspace_id)
+            .correlate(DocFile)
+            .exists()
+        )
     if expiring:
         query = query.where(_expiring())
     if folder is not None:
@@ -605,7 +647,9 @@ async def list_files(
         cursor=cursor,
         response=response,
     )
-    return await files_out(db, list(rows))
+    out = await files_out(db, list(rows))
+    await mark_changeable(db, principal, out)
+    return out
 
 
 # ---------------------------------------------------------------- P61 labels
@@ -812,7 +856,9 @@ async def read_file(
 ) -> FileOut:
     f = await get_file(db, principal, file_id, library_ok=True)
     # P24: a held-back file's text (passwords, IC numbers) is for the people who review it.
-    return await file_out(db, f, text=not f.quarantined or may_manage(principal))
+    out = await file_out(db, f, text=not f.quarantined or may_manage(principal))
+    await mark_changeable(db, principal, [out])
+    return out
 
 
 def check_held_back(principal: Principal, f: DocFile) -> None:

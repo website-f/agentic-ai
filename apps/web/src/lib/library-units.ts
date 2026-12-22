@@ -15,7 +15,8 @@ import { api } from "./api";
 import { notThere, type FileTree } from "./intake";
 import type { Branch } from "./types";
 
-export type UnitKey = "hr" | "audit" | "finance";
+// P212: all of PWVSB's central departments now (knowledge/library_units.py).
+export type UnitKey = string;
 
 export interface LibraryUnit {
   key: UnitKey;

@@ -23,6 +23,7 @@ from ...documents import docx_template, provenance, service
 from ...documents.fill import KIT_FIELDS, KIT_KEYS, clean_fields, detect_fields
 from ...engine import gateway
 from ...i18n import tr
+from ...knowledge import area
 from ...models import (
     Agent,
     Branch,
@@ -65,7 +66,9 @@ class KitOut(BaseModel):
 def _kit_editable(principal: Principal, branch_id: str) -> bool:
     if can(principal.role, "org.manage"):
         return True
-    sc = principal.scope
+    sc, a = principal.scope, area.of(principal)
+    if a is not None and not a.all and branch_id not in a.companies:  # P212
+        return False
     return principal.role in COMPANY_ROLES and sc.in_branch(branch_id)
 
 
@@ -91,11 +94,11 @@ def _kit_out(b: Branch, kit: CompanyKit | None, principal: Principal) -> KitOut:
 
 async def _branch(db: AsyncSession, principal: Principal, branch_id: str) -> Branch:
     b = await db.get(Branch, branch_id)
-    sc = principal.scope
+    theirs = area.companies_of(principal)  # P92/P98, P212: their own companies
     if (
         b is None
         or b.workspace_id != principal.workspace_id
-        or (not sc.everything and not sc.in_branch(b.id))  # P92/P98: their own companies
+        or (theirs is not None and b.id not in theirs)
     ):
         raise api_error(status.HTTP_404_NOT_FOUND, "branch_not_found", "That company is not here.")
     return b
@@ -106,8 +109,8 @@ async def list_kits(
     principal: Principal = Depends(require("read")), db: AsyncSession = Depends(get_db)
 ) -> list[KitOut]:
     q = select(Branch).where(Branch.workspace_id == principal.workspace_id).order_by(Branch.name)
-    if not principal.scope.everything:  # P92: a branch manager, HOD, supervisor or staff
-        q = q.where(principal.scope.branch_col(Branch.id))  # their own companies' kits only
+    if (theirs := area.companies_of(principal)) is not None:
+        q = q.where(Branch.id.in_(sorted(theirs)))  # P92, P212: their own companies' kits only
     out = []
     for b in (await db.scalars(q)).all():
         out.append(_kit_out(b, await db.get(CompanyKit, b.id), principal))
@@ -296,9 +299,10 @@ async def list_templates(
 ) -> list[TemplateOut]:
     await service.ensure_starters(db, principal.workspace_id)
     q = select(DocTemplate).where(DocTemplate.workspace_id == principal.workspace_id)
-    sc = principal.scope
-    if sc.kind == "branch" and sc.branch_ids:
-        q = q.where(or_(DocTemplate.branch_id.is_(None), sc.branch_col(DocTemplate.branch_id)))
+    if (theirs := area.companies_of(principal)) is not None and (
+        area.of(principal) is not None or principal.scope.kind == "branch"
+    ):
+        q = q.where(or_(DocTemplate.branch_id.is_(None), DocTemplate.branch_id.in_(sorted(theirs))))
     rows = (await db.scalars(q.order_by(DocTemplate.builtin.desc(), DocTemplate.name))).all()
     return [await _tpl_out(db, t) for t in rows]
 

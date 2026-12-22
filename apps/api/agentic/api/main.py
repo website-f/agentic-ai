@@ -745,6 +745,11 @@ from .routers import library_entry as library_entry_router  # noqa: E402
 
 app.include_router(library_entry_router.router)
 
+# P212: sharing Library files and folders with people, units and companies.
+from .routers import library_shares as library_shares_router  # noqa: E402
+
+app.include_router(library_shares_router.router)
+
 # P183l: Library analytics (uploads today, this week, this month; who uploaded; by place, type).
 from .routers import library_analytics as library_analytics_router  # noqa: E402
 

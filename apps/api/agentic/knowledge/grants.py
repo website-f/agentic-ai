@@ -104,8 +104,10 @@ def parse(raw: Any) -> Grants | None:
 def of(principal: Any) -> Grants | None:
     """A signed-in person's grants (loaded with their session; none for the workspace roles,
     who read everything already)."""
+    from . import area
+
     g = getattr(principal, "library_grants", None)
-    if g is None or g.empty or principal.scope.everything:
+    if g is None or g.empty or area.reads_all(principal):
         return None
     return g
 
@@ -113,13 +115,18 @@ def of(principal: Any) -> Grants | None:
 def restricted_ok(principal: Any) -> bool:
     """A restricted file of a granted department: as for its own people, never for staff
     (P170: a Unit HOD heads their units: theirs too)."""
-    return principal.scope.kind != "own" or units_only(principal)
+    from ..core.security import UNIT_ROLES
+
+    return principal.scope.kind != "own" or getattr(principal, "role", None) in UNIT_ROLES
 
 
 def units_only(principal: Any) -> bool:
     """P170: a Unit HOD: their Library is the units given to them, nothing else."""
     from ..core.security import UNIT_ROLES
+    from . import area
 
+    if area.of(principal) is not None:  # P212: their post decides, the grants add to it
+        return False
     return getattr(principal, "role", None) in UNIT_ROLES and not principal.scope.everything
 
 

@@ -29,6 +29,7 @@ import {
   MagnifyingGlassIcon,
   PencilSimpleIcon,
   ScissorsIcon,
+  ShareNetworkIcon,
   SidebarSimpleIcon,
   SparkleIcon,
   TagIcon,
@@ -100,6 +101,7 @@ import type { ExplorerOps } from './explorer-ops';
 import { useLibAi, type AiFileRef, type AiHere } from './ask-ai';
 import { AiSortDialog } from './ai-sort';
 import type { AiSortWhat } from '../../../api/office-library';
+import type { ShareWhat } from '../../../api/office-library-share';
 
 export interface FlatSource {
   view: string;
@@ -132,6 +134,8 @@ export interface ExplorerAreaProps {
   onFolder: (path: string) => void;
   /** A file of a quick view: open its folder in its company. */
   onReveal?: (f: LibFile) => void;
+  /** P212: share files, or one folder of this company or unit. */
+  onShare?: (w: ShareWhat) => void;
   uploadOpen: boolean;
   setUploadOpen: (o: boolean) => void;
   uploadInto: (files: PickedFile[], folder: string) => void;
@@ -188,7 +192,7 @@ export function ExplorerArea(p: ExplorerAreaProps) {
     listKey,
     (cursor) =>
       isFlat
-        ? library.files({ ...flat!.params, branchId: p.companyId, q: needle || undefined, ...serverFilters, limit: 50, cursor })
+        ? library.files({ branchId: flat!.params.mine ? undefined : p.companyId, ...flat!.params, q: needle || undefined, ...serverFilters, limit: 50, cursor })
         : library.files({
             branchId: space!.branchId,
             departmentId: deptFilter,
@@ -245,6 +249,7 @@ export function ExplorerArea(p: ExplorerAreaProps) {
   const selected = selectedKeys.map((k) => byKey.get(k)!);
   const selectedSet = new Set(selectedKeys);
   const selFiles = selected.flatMap((i) => (i.kind === 'file' ? [i.file] : []));
+  const selEdit = canEdit && selFiles.every((f) => f.can_change !== false);
   const current = cursor && byKey.has(cursor) ? cursor : (order[0] ?? null);
   const selecting = selectedKeys.length > 0;
   const cutKeys = new Set(clip?.mode === 'cut' && clip.spaceId === spaceId ? clip.items.map((c) => (c.kind === 'file' ? fileItemKey(c.id) : folderItemKey(c.path))) : []);
@@ -393,6 +398,8 @@ export function ExplorerArea(p: ExplorerAreaProps) {
     const one = its.length === 1 ? its[0] : undefined;
     const fs = its.flatMap((i) => (i.kind === 'file' ? [i.file] : []));
     const onlyFiles = fs.length === its.length;
+    // P212: a file shared with them opens and downloads, nothing more.
+    const canEdit = p.canEdit && fs.every((f) => f.can_change !== false);
     const acts: Act[] = [];
     if (one?.kind === 'folder') acts.push({ id: 'open', label: 'Open', icon: <FolderOpenIcon />, run: () => openItem(one), keys: 'Enter' });
     if (one?.kind === 'file') {
@@ -434,6 +441,10 @@ export function ExplorerArea(p: ExplorerAreaProps) {
       if (fs.some((f) => f.source === 'upload' && !f.library))
         acts.push({ id: 'guide', label: 'Add to guidelines', icon: <BooksIcon />, run: () => void ops.addToGuidelines(fs.filter((f) => f.source === 'upload' && !f.library)) });
     }
+    if (canEdit && p.onShare && onlyFiles && fs.length)
+      acts.push({ id: 'share', label: fs.length > 1 ? `Share ${fs.length} files…` : 'Share…', icon: <ShareNetworkIcon />, run: () => p.onShare!({ files: fs.map((f) => ({ id: f.id, name: f.title || f.name })) }), sep: true });
+    if (canEdit && p.onShare && one?.kind === 'folder' && space && !isFlat)
+      acts.push({ id: 'share', label: 'Share this folder…', icon: <ShareNetworkIcon />, run: () => p.onShare!({ folder: one.path, space }), sep: true });
     acts.push({ id: 'download', label: onlyFiles && fs.length > 1 ? 'Download as zip' : 'Download', icon: <DownloadSimpleIcon />, run: () => downloadItems(its), sep: true });
     if (canEdit) acts.push({ id: 'delete', label: 'Delete', icon: <TrashIcon />, run: () => askDelete(its), danger: true, keys: IS_MAC ? '⌘⌫' : 'Del', sep: true });
     return acts;
@@ -898,10 +909,11 @@ export function ExplorerArea(p: ExplorerAreaProps) {
   const rootIcon = p.isUnit ? <UsersThreeIcon size={15} aria-hidden="true" /> : <BuildingsIcon size={15} aria-hidden="true" />;
   const barActs: Act[] = selecting
     ? [
-        ...(canEdit && !isFlat ? [{ id: 'move', label: 'Move', icon: <FolderOpenIcon size={20} />, run: () => setPicker({ mode: 'move', items: selected }) }] : []),
-        { id: 'copy', label: 'Copy', icon: <CopyIcon size={20} />, run: () => (canEdit && !isFlat ? setPicker({ mode: 'copy', items: selected }) : toClip('copy', selected)) },
+        ...(selEdit && !isFlat ? [{ id: 'move', label: 'Move', icon: <FolderOpenIcon size={20} />, run: () => setPicker({ mode: 'move', items: selected }) }] : []),
+        { id: 'copy', label: 'Copy', icon: <CopyIcon size={20} />, run: () => (selEdit && !isFlat ? setPicker({ mode: 'copy', items: selected }) : toClip('copy', selected)) },
         { id: 'download', label: 'Download', icon: <DownloadSimpleIcon size={20} />, run: () => downloadItems(selected) },
-        ...(canEdit ? [{ id: 'delete', label: 'Delete', icon: <TrashIcon size={20} />, run: () => askDelete(selected), danger: true }] : []),
+        ...(selEdit && p.onShare && selFiles.length === selected.length ? [{ id: 'share', label: 'Share', icon: <ShareNetworkIcon size={20} />, run: () => p.onShare!({ files: selFiles.map((f) => ({ id: f.id, name: f.title || f.name })) }) }] : []),
+        ...(selEdit ? [{ id: 'delete', label: 'Delete', icon: <TrashIcon size={20} />, run: () => askDelete(selected), danger: true }] : []),
       ]
     : [];
 
@@ -1038,22 +1050,27 @@ export function ExplorerArea(p: ExplorerAreaProps) {
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => downloadItems(selected)}>
               <DownloadSimpleIcon size={15} aria-hidden="true" /> {selFiles.length > 1 || selected.length > 1 ? 'Download as zip' : 'Download'}
             </button>
-            {canEdit && !isFlat && (
+            {selEdit && p.onShare && selFiles.length > 0 && selFiles.length === selected.length && (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => p.onShare!({ files: selFiles.map((f) => ({ id: f.id, name: f.title || f.name })) })}>
+                <ShareNetworkIcon size={15} aria-hidden="true" /> Share
+              </button>
+            )}
+            {selEdit && !isFlat && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicker({ mode: 'move', items: selected })}>
                 <FolderOpenIcon size={15} aria-hidden="true" /> Move to…
               </button>
             )}
-            {canEdit && !isFlat && (
+            {selEdit && !isFlat && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPicker({ mode: 'copy', items: selected })}>
                 <CopyIcon size={15} aria-hidden="true" /> Copy to…
               </button>
             )}
-            {canEdit && selFiles.length > 0 && (
+            {selEdit && selFiles.length > 0 && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTags({ kind: 'label', files: selFiles })}>
                 <TagIcon size={15} aria-hidden="true" /> Labels
               </button>
             )}
-            {canEdit && selFiles.length > 0 && (
+            {selEdit && selFiles.length > 0 && (
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTags({ kind: 'keyword', files: selFiles })}>
                 <HashIcon size={15} aria-hidden="true" /> Keywords
               </button>
@@ -1068,7 +1085,7 @@ export function ExplorerArea(p: ExplorerAreaProps) {
                 <SparkleIcon size={15} aria-hidden="true" /> Sort with AI…
               </button>
             )}
-            {canEdit && (
+            {selEdit && (
               <button type="button" className="btn btn-ghost btn-sm libx-danger" onClick={() => askDelete(selected)}>
                 <TrashIcon size={15} aria-hidden="true" /> Delete
               </button>

@@ -152,6 +152,9 @@ class Membership(Timestamps, Base):
     # P144 (migration 0082): extra Library access on top of their role and place (units, whole
     # companies, departments), never less: knowledge/grants.py. None = none.
     library_grants: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # P212 (migration 0107): the part of the Library their Prima staff post gives them, worked
+    # out by the Prima sync (knowledge/area.py). None = not worked out (an office without Prima).
+    library_area: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     # P109 (migration 0071): this person's Getting started progress here: steps ticked by hand,
     # page tours seen, the welcome tour's state and where to resume it (api/routers/
     # getting_started.py). None until they first save something.
@@ -2661,6 +2664,9 @@ from ..erasure.models import ErasureRecord, WorkspaceExport  # noqa: E402, F401
 
 # P73: feedback from the floating button, read by the developer (agentic/feedback/models.py).
 from ..feedback.models import Feedback, FeedbackComment  # noqa: E402, F401
+
+# P212: Library files and folders shared with a person, a unit or a company.
+from ..knowledge.share_models import FileShare  # noqa: E402, F401
 
 # P109: other email accounts and their attachment backups (agentic/mailbox/models.py).
 from ..mailbox.models import ExternalMailAccount, MailBackupJob  # noqa: E402, F401

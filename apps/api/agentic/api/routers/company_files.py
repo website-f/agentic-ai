@@ -370,12 +370,25 @@ async def _save_folders(db: AsyncSession, workspace_id: str, entries: list[dict[
 
 
 def _company_ok(principal: Principal, branch_id: str | None) -> bool:
-    from ...knowledge import grants
+    from ...knowledge import area, grants
 
+    a = area.of(principal)
+    if a is not None:  # P212: of the places their Prima post opens (_place_ok)
+        return a.all or branch_id is None or branch_id in a.browses
     sc = principal.scope
     if grants.units_only(principal):  # P170: a Unit HOD: their units' folders only (_granted)
         return False
     return sc.everything or branch_id is None or sc.in_branch(branch_id)
+
+
+def _place_ok(principal: Principal, e: dict[str, Any]) -> bool:
+    """P212: a created folder of a unit they work in, or of a company they open."""
+    from ...knowledge import area
+
+    a, dept = area.of(principal), e.get("department_id")
+    if a is None or a.all or not dept:
+        return _company_ok(principal, e["branch_id"])
+    return a.opens(e["branch_id"], dept)
 
 
 def _granted(principal: Principal, e: dict[str, Any]) -> bool:
@@ -401,7 +414,7 @@ def _saved_seen(
     return [
         e
         for e in entries
-        if (_company_ok(principal, e["branch_id"]) or _granted(principal, e))
+        if (_place_ok(principal, e) or _granted(principal, e))
         and (branch_id is None or e["branch_id"] == branch_id)
         and (department_id is None or e.get("department_id") == department_id)
     ]
@@ -474,6 +487,14 @@ async def create_folder(
     path = _named(body.path)
     await check_branch(db, principal, body.branch_id)
     dept = await _unit_department(db, principal, body.branch_id, body.department_id)
+    from ...knowledge import area
+
+    if area.of(principal) is not None and place_refused(principal, body.branch_id, dept):  # P212
+        raise api_error(
+            status.HTTP_403_FORBIDDEN,
+            "out_of_scope",
+            "You can add documents to your company only.",
+        )
     saved = await _saved_folders(db, principal.workspace_id, lock=True)
     has_files = await db.scalar(
         _visible(principal, body.branch_id, dept).where(_under(path)).with_only_columns(DocFile.id)
@@ -558,6 +579,9 @@ async def rename_folder(
         for e in under_src(saved):
             e["path"] = dst + e["path"][len(src) :]
         await _save_folders(db, principal.workspace_id, saved)
+    from ...knowledge import shares
+
+    await shares.moved(db, principal.workspace_id, body.branch_id, dept, src, dst)  # P212
     await audit.record(
         db,
         principal.workspace_id,
@@ -629,6 +653,9 @@ async def _drop_saved_under(
 ) -> int:
     """The created folders at or under `path` this person sees go, with one audit line
     (commits when anything changed). Returns how many created folders went."""
+    from ...knowledge import shares
+
+    await shares.moved(db, principal.workspace_id, branch_id, dept, path, "")  # P212
     saved = await _saved_folders(db, principal.workspace_id, lock=True)
     seen = {id(e) for e in _saved_seen(saved, principal, branch_id, dept)}
     gone = [e for e in saved if id(e) in seen and _is_under(e["path"], path)]

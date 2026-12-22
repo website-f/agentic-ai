@@ -27,7 +27,7 @@ from ...agents import dispatch
 from ...core.db import get_db
 from ...documents import limits, service
 from ...intake import pipeline, unpack
-from ...knowledge import grants
+from ...knowledge import area, grants
 from ...models import Department, DocFile, IntakeBatch
 from ...services import audit
 from .. import paging, upload_limit
@@ -126,14 +126,17 @@ async def upload(
     from ...knowledge import organize
 
     sc = principal.scope
+    everywhere = area.reads_all(principal)
     existing = await get_batch(db, principal, batch) if batch else None
     if existing is not None:
         branch_id = existing.branch_id
-    elif branch_id is None and not sc.everything:
-        branch_id = sc.branch_id  # an office role files under its own company
+    elif branch_id is None and not everywhere:
+        branch_id = area.home(principal)  # an office role files under its own company
     await check_branch(db, principal, branch_id)
     if (
-        not sc.everything
+        place_refused(principal, branch_id, department_id) is not None
+        if area.of(principal) is not None  # P212: by their Prima post
+        else not everywhere
         and not sc.in_branch(branch_id)
         # P144: a unit or company given to them on the Members page (knowledge/grants.py)
         and not grants.may_file(principal, branch_id, department_id)

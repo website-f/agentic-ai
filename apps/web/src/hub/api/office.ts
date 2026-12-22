@@ -337,7 +337,26 @@ export interface MemberPermissions {
 }
 
 /** P170: four more units (Warehouse Inventory, Asset Prisma, Logistic, AP Administrator). */
-export type OfficeUnitKey = 'hr' | 'audit' | 'finance' | 'warehouse_inventory' | 'asset_prisma' | 'logistic' | 'ap_administrator';
+export type OfficeUnitKey =
+  | 'hr'
+  | 'audit'
+  | 'finance'
+  | 'warehouse_inventory'
+  | 'asset_prisma'
+  | 'logistic'
+  | 'ap_administrator'
+  // P212: the rest of Prima's central departments.
+  | 'operations'
+  | 'procurement'
+  | 'fwm'
+  | 'it'
+  | 'chief_of_staff'
+  | 'director_office'
+  | 'legal'
+  | 'pdpa'
+  | 'marketing'
+  | 'arms_control'
+  | 'cms';
 
 /** P144: extra Library access on top of a member's role and place: units ("all" or some), companies ("all" or some
  * ids) and departments (ids). */
@@ -366,6 +385,8 @@ export interface OfficeUnit {
   branch_name: string;
   files: number;
   can_upload: boolean;
+  /** P212: every file of the unit, or only their own and the ones shared with them. */
+  reads?: 'all' | 'own';
 }
 
 export interface MembersPage {

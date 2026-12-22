@@ -20121,6 +20121,24 @@ const ROWS: Row[] = [
     null,
   ],
   ['Head turn', 'Pusingan kepala', null],
+  // Agentic Office (P212): Staff posts side panel and windows (views/StaffPosts.tsx, views/staff-posts-ux.tsx).
+  ['Set a post', 'Tetapkan jawatan', 'Set jawatan'],
+  ['Who holds this post', 'Siapa memegang jawatan ini', 'Siapa pegang jawatan ini'],
+  ['Nobody holds this post yet.', 'Belum ada sesiapa memegang jawatan ini.', 'Belum ada sesiapa pegang jawatan ini.'],
+  ['Put someone in this post', 'Letakkan seseorang dalam jawatan ini', 'Letak orang dalam jawatan ini'],
+  ['Put in or take out', 'Masukkan atau keluarkan', null],
+  ['About this post', 'Tentang jawatan ini', null],
+  ['Change the planned number', 'Tukar bilangan yang dirancang', 'Tukar jumlah yang dirancang'],
+  ['Edit the job description', 'Ubah huraian kerja', 'Edit job description'],
+  ['Edit this post', 'Ubah jawatan ini', 'Edit jawatan ini'],
+  ['Previous post', 'Jawatan sebelum', null],
+  ['Next post', 'Jawatan seterusnya', null],
+  ['Change who runs a company', 'Tukar siapa yang mengurus syarikat', 'Tukar siapa urus syarikat'],
+  [
+    "Leaders' posts and your own are not set here.",
+    'Jawatan pemimpin dan jawatan anda sendiri tidak ditetapkan di sini.',
+    'Jawatan leader dan jawatan anda sendiri tak diset di sini.',
+  ],
 ];
 
 const DICT = new Map<string, [string, string]>();
@@ -20359,6 +20377,13 @@ const PATTERNS: Pat[] = [
   ],
   [/^Until (\d{1,2} [A-Z][a-z]{2} \d{4})$/, (m) => `Hingga ${dates(m[1])}`],
   [/^Head: (\d+) units?$/, (m) => `Ketua: ${m[1]} unit`],
+  // Agentic Office (P212): Staff posts side panel.
+  [/^Holding it: (\d+)$/, (m, x) => `${x ? 'Pegang' : 'Memegangnya'}: ${m[1]}`],
+  [/^Planned: (.+)$/, (m, x) => `Dirancang: ${tr(m[1], x ? 'mix' : 'ms')}`],
+  [/^Staff under: (\d+)$/, (m, x) => `${x ? 'Staf' : 'Kakitangan'} di bawah: ${m[1]}`],
+  [/^Staff under \((\d+)\)$/, (m, x) => `${x ? 'Staf' : 'Kakitangan'} di bawah (${m[1]})`],
+  [/^Put someone in (.+)$/, (m, x) => `${x ? 'Letak orang' : 'Letakkan seseorang'} dalam ${m[1]}`],
+  [/^Take (.+) out of (.+)$/, (m) => `Keluarkan ${m[1]} daripada ${m[2]}`],
   [/^Reports to (.+)$/, (m, x) => `${x ? 'Report kepada' : 'Melapor kepada'} ${m[1]}`],
   [/^(\d+) staff$/, (m, x) => `${m[1]} ${x ? 'staf' : 'kakitangan'}`],
   [/^Deputy: (.+)$/, (m) => `Timbalan: ${m[1]}`],

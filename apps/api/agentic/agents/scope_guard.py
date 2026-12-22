@@ -194,6 +194,17 @@ async def _company(db: AsyncSession, m: Membership, ws: Workspace) -> str:
     return f"{b.name} ({b.industry} business)" if b.industry else b.name
 
 
+def _post_line(m: Membership) -> str:
+    """P212: "This employee is a Storekeeper in Procurement: Issues and returns stock..." """
+    from .work_fit import posts
+
+    raw = getattr(m, "library_area", None)
+    p = posts().get(str(raw.get("post") or "")) if isinstance(raw, dict) else None
+    if p is None:
+        return ""
+    return f"This employee is {p.label} ({p.unit}): {' '.join(p.duties[:4])}"[:500].rstrip(". ")
+
+
 def _parse(raw: str) -> Verdict | None:
     try:
         d = json.loads(raw)
@@ -294,6 +305,8 @@ async def judge(
         return Verdict(True)
     _, _, about = settings_of(ws)
     company = await _company(db, m, ws)
+    if post := _post_line(m):  # P212: the judge knows the job, so real work of it passes
+        company = f"{company}. {post}"
     # P177a: "scope2": verdicts the narrower judge gave before are not reused.
     key = "scope2:" + hashlib.sha256(f"{ws.id}|{company}|{about}|{text}".encode()).hexdigest()[:32]
     try:

@@ -565,7 +565,7 @@ export function libraryChanges(before: LibraryValue, after: LibraryValue): { lib
   return Object.keys(out).length ? out : null;
 }
 
-export interface GrantUnit { key: "hr" | "audit" | "finance"; label: string }
+export interface GrantUnit { key: string; label: string }
 
 /** P144: one short line of what they get in the Library: their own part, then what was given. */
 export function librarySummary(value: LibraryValue, units: GrantUnit[], companies: { id: string; name: string }[], t: ReturnType<typeof useT>): string {

@@ -181,7 +181,8 @@ async def test_four_more_units_are_made_once(client):
     async with SessionLocal() as db:
         made = await library_units.ensure(db, ws)
         await db.commit()
-    assert made == ["warehouse_inventory", "asset_prisma", "ap_administrator"]
+    assert made[:3] == ["warehouse_inventory", "asset_prisma", "ap_administrator"]
+    assert "logistic" not in made and "procurement" in made  # P212: the other central ones too
     async with SessionLocal() as db:
         assert await library_units.ensure(db, ws) == []
         names = set(
@@ -189,7 +190,7 @@ async def test_four_more_units_are_made_once(client):
         )
     assert {"Warehouse Inventory", "Asset Prisma", "AP Administrator"} <= names
     found = await units_of(client)
-    assert list(found) == [
+    assert list(found)[:7] == [
         "hr",
         "audit",
         "finance",
@@ -323,7 +324,7 @@ async def test_library_entry_shows_and_saves_units(client, unread):
     assert r.status_code == 200, r.text
     e = r.json()
     assert e["unit_hod"] is True and e["can_edit"] is True and e["role_label"] == "Unit HOD"
-    assert [u["key"] for u in e["units"]][-4:] == [
+    assert [u["key"] for u in e["units"]][3:7] == [
         "warehouse_inventory",
         "asset_prisma",
         "logistic",

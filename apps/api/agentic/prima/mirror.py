@@ -195,6 +195,8 @@ class Report:
     added_from_records: list[str] = field(default_factory=list)
     # P179p: people who now follow their Prima post's role (or dropped it: no post any more).
     posts: list[str] = field(default_factory=list)
+    # P212: people whose part of the Library changed with their post (knowledge/area.py).
+    library: list[str] = field(default_factory=list)
 
     def summary(self) -> dict:
         return {
@@ -202,6 +204,40 @@ class Report:
             for k, v in self.__dict__.items()
             if k != "held"
         } | {"held": len(self.held)}
+
+
+async def _library_areas(
+    db: AsyncSession,
+    ws_id: str,
+    members: dict[str, Membership],
+    records: dict[str, client.StaffRecord],
+    staff: list[client.StaffRecord],
+    office_of: dict[str, list[str]],
+    report: Report,
+) -> None:
+    """P212: every member's part of the Library, from the post of the Prima account they open
+    (whatever their office access level is, and for both sign-ins of a person with two)."""
+    from ..knowledge import area, library_units
+
+    await library_units.ensure(db, ws_id)  # every central department has its unit
+    places = await area.places(db, ws_id)
+    open_ = {r.id: r for r in staff if not r.closed}
+    links = await db.execute(
+        select(PrimaLink.user_id, PrimaLink.prima_user_id).where(PrimaLink.workspace_id == ws_id)
+    )
+    mine = records | {uid: open_[pid] for uid, pid in links.all() if pid in open_}
+    for uid, m in members.items():
+        r = mine.get(uid)
+        want = area.work_out(
+            places,
+            role=m.role,
+            post=r.post if r else None,
+            companies=[office_of[c][0] for c in (r.company_ids if r else ()) if office_of.get(c)],
+            home=m.branch_id,
+        ).stored()
+        if m.library_area != want:
+            m.library_area = want
+            report.library.append(f"{m.user.name if m.user else uid}: {want['post'] or 'no post'}")
 
 
 async def _chart_heads(top_id: str) -> dict[str, list[str]]:
@@ -376,6 +412,7 @@ async def run(
         if pid in open_ids
     }
     held: list[dict] = []
+    records: dict[str, client.StaffRecord] = {}  # P212: member -> their open Prima account
     for r in staff:
         m: Membership | None = None
         lk = links.get(r.id)
@@ -435,6 +472,7 @@ async def run(
                     )
                 )
             members[user.id] = m
+            records[user.id] = r
             report.added.append(f"{r.name} ({want})")
             await audit.record(
                 db,
@@ -484,6 +522,7 @@ async def run(
                     }
                 )
             continue
+        records[m.user_id] = r
         # P179p: their Prima post is their role, whoever linked them.
         if m.role not in PINNED:
             done = await _follow_post(db, ws_id, m, r, follows, post_role_ids, report, held)
@@ -582,6 +621,7 @@ async def run(
         await db.flush()
         db.add(MembershipBranch(workspace_id=ws_id, user_id=user.id, branch_id=home))
         by_email[rec.email] = m
+        members[user.id] = m
         report.added_from_records.append(rec.name or rec.email)
         await audit.record(
             db, ws_id, ACTOR, "member.added_from_prima_record", target=user.id, note=rec.id
@@ -608,6 +648,7 @@ async def run(
                 note=str(h["to"]),
             )
         held = []
+    await _library_areas(db, ws_id, members, records, staff, office_of, report)
     report.held = held
     if dry:
         await db.rollback()

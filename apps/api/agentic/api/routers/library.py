@@ -26,7 +26,7 @@ from ...models import SOP, Branch, Department, DocFile
 from ...services import audit
 from ...workflows.knowledge_activities import run_index
 from ..deps import Principal, api_error, require
-from .files import FileOut, file_out, get_file
+from .files import FileOut, file_out, get_file, visible_files
 
 router = APIRouter(tags=["library"])
 log = logging.getLogger("agentic.api.library")
@@ -119,7 +119,9 @@ async def list_library(
     q = select(DocFile).where(
         DocFile.workspace_id == principal.workspace_id, DocFile.library.is_(True)
     )
-    if not reader.everything and reader.grants is None:  # P144: grants: sees_file decides
+    if reader.area is not None:  # P212: by their Prima post, shared files too
+        q = visible_files(q, principal)
+    elif not reader.everything and reader.grants is None:  # P144: grants: sees_file decides
         q = q.where(
             or_(DocFile.branch_id.is_(None), DocFile.branch_id == reader.branch_id)
             if reader.branch_id
@@ -129,7 +131,7 @@ async def list_library(
     for f in (await db.scalars(q.order_by(DocFile.created_at.desc()))).all():
         # P36: a department is a filing label; only a restricted file is kept to it.
         # P109: and own-department-only readers keep to their department's files.
-        if not library.sees_file(reader, f):
+        if reader.area is None and not library.sees_file(reader, f):
             continue
         n, _ = counts.get(("file", f.id), (0, None))
         scope, label = names.scope(f.branch_id, f.department_id)
@@ -237,10 +239,16 @@ async def _check_scope(
         b = await db.get(Branch, branch_id)
         if b is None or b.workspace_id != principal.workspace_id:
             raise api_error(status.HTTP_400_BAD_REQUEST, "bad_branch", "Pick a company.")
+    from ...knowledge import area
+    from .files import place_refused
+
     sc = principal.scope
-    if sc.everything:
+    if area.reads_all(principal):
         return branch_id, department_id
-    if sc.kind == "branch":
+    if area.of(principal) is not None:  # P212: by their Prima post
+        ok = place_refused(principal, branch_id, department_id) is None
+        where = Msg("your department") if department_id else Msg("your company")
+    elif sc.kind == "branch":
         ok = sc.in_branch(branch_id)
         where = Msg("your company")
     elif sc.department_id:
@@ -334,7 +342,7 @@ async def set_library(
 
 
 class UnitOut(BaseModel):
-    key: str  # hr | audit | finance
+    key: str  # library_units.UNITS: hr, audit, finance, operations ...
     label: str  # "Unit HR", "Unit Audit", "Unit Kewangan"
     department_id: str
     department_name: str
@@ -342,6 +350,8 @@ class UnitOut(BaseModel):
     branch_name: str
     files: int  # the unit's files this person sees
     can_upload: bool  # may add files into it (the rule of an upload with a department)
+    # P212: "all" (they run it, or read everything) or "own" (their own files and shared ones).
+    reads: Literal["all", "own"] = "all"
 
 
 class UnitsOut(BaseModel):
@@ -362,6 +372,7 @@ async def _unit_out(db: AsyncSession, principal: Principal, u: units.Unit) -> Un
         files=await units.file_count(db, principal, d),
         can_upload=can(principal.role, "work.write")
         and place_refused(principal, d.branch_id, d.id) is None,
+        reads="all" if units.reads_whole(principal, d) else "own",
     )
 
 
@@ -433,7 +444,7 @@ async def library_places(
     """P144: the company search of the Library: the units this person opens ("HR", "Audit",
     "Kewangan" find them) and the companies they see, a company also found by its departments'
     names. `q` narrows it (every word, accents and case ignored); empty: all of them."""
-    from ...knowledge import grants
+    from ...knowledge import area, grants
 
     ws = principal.workspace_id
     out: list[PlaceOut] = []
@@ -455,7 +466,11 @@ async def library_places(
     bq = select(Branch).where(Branch.workspace_id == ws)
     sc = principal.scope
     g = grants.of(principal)
-    if not sc.everything and not (g is not None and g.all_companies):
+    a = area.of(principal)
+    if a is not None:  # P212: the companies their Prima post opens, and those given to them
+        if not a.all and not (g is not None and g.all_companies):
+            bq = bq.where(Branch.id.in_(sorted(a.browses | (g.companies if g else frozenset()))))
+    elif not sc.everything and not (g is not None and g.all_companies):
         given = sorted(g.companies) if g is not None else []
         # P170: a Unit HOD finds the companies given to them, not their own (their units above).
         own = grants.units_only(principal)

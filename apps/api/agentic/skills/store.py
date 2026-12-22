@@ -47,7 +47,7 @@ from .scan import blocked, scan
 log = logging.getLogger("agentic.skills")
 
 PATCH_SIMILARITY = 0.8  # above this, a "new" skill must be a patch of the existing one
-INDEX_LIMIT = 40
+INDEX_LIMIT = 40  # with their description; P212: the rest by name (they still load)
 STALE_DAYS = 21  # unused this long: named in the index, description dropped
 
 
@@ -524,7 +524,8 @@ async def index_for(db: AsyncSession, agent: Agent) -> str:
     ws = await db.get(Workspace, agent.workspace_id)
     if ws is not None:
         await ensure_builtin(db, ws)
-    skills = (await visible(db, agent))[:INDEX_LIMIT]
+    every = await visible(db, agent)
+    skills, more = every[:INDEX_LIMIT], every[INDEX_LIMIT:]
     if not skills:
         return ""
     # P12 (from Hermes): skills nobody used for weeks are listed by name only, which keeps
@@ -535,8 +536,10 @@ async def index_for(db: AsyncSession, agent: Agent) -> str:
         last = s.last_used_at or s.created_at
         (stale if s.trust != "builtin" and last < stale_before else fresh).append(s)
     lines = [f"- {s.name}: {s.description}" for s in fresh]
+    stale += more  # P212: past the limit they were left out, and so never used
     if stale:
-        lines.append("- Also available (not used lately): " + ", ".join(s.name for s in stale))
+        names = ", ".join(sorted(s.name for s in stale))
+        lines.append(f"- Also available (not used lately): {names}")
     return (
         "Proven procedures for this office. When a task matches one, call use_skill with its "
         "name first and follow it.\n" + "\n".join(lines)

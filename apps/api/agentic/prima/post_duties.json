@@ -1,0 +1,747 @@
+{
+ "posts": {
+  "chairman": {
+   "label": "Chairman",
+   "unit": "Group board",
+   "group": "leaders",
+   "reports_to": [],
+   "duties": [
+    "Leads the group board.",
+    "Sees group data.",
+    "Consents where a rule names the Chairman (variation orders above the limit)."
+   ],
+   "approves": [
+    "Board consents"
+   ]
+  },
+  "vice_chairman": {
+   "label": "Vice Chairman",
+   "unit": "Group board",
+   "group": "leaders",
+   "reports_to": [],
+   "duties": [
+    "Sees group data.",
+    "Consents to staff salary amounts, promotions and allowance changes after the HR Director."
+   ],
+   "approves": [
+    "Salary amount consent",
+    "Promotion consent",
+    "Allowance consent"
+   ]
+  },
+  "ceo": {
+   "label": "Chief Executive Officer",
+   "unit": "Group",
+   "group": "leaders",
+   "reports_to": [],
+   "duties": [
+    "Owner and master admin of every system and domain.",
+    "Sees everything; Do today and Monitor on the Executive home.",
+    "Final rung of the escalation ladders (P1 only).",
+    "Runs the database modules release and the switch-ons."
+   ],
+   "approves": [
+    "Payments (with the FD)",
+    "Vacancies",
+    "Leaders' accounts",
+    "Bulk data loads",
+    "Procurement (with the COO)"
+   ]
+  },
+  "coo": {
+   "label": "Chief Operating Officer",
+   "unit": "Group",
+   "group": "leaders",
+   "reports_to": [
+    "ceo"
+   ],
+   "duties": [
+    "Runs operations, IT, Arms Control and Marketing, and the company offices not yet in a sector.",
+    "Publishes memos to all guards and officers.",
+    "Oversees Transport.",
+    "Final approval of office requests and staff payroll after the CoS."
+   ],
+   "approves": [
+    "Guard and officer salaries",
+    "Staff payroll (after the CoS)",
+    "Office requests (final)",
+    "IT purchases",
+    "Procurement (with the CEO)"
+   ]
+  },
+  "finance_director": {
+   "label": "Finance Director",
+   "unit": "Finance",
+   "group": "leaders",
+   "reports_to": [
+    "ceo"
+   ],
+   "duties": [
+    "Runs Finance and the 7 Finance teams; sets the teams each year and assigns each company to a team.",
+    "Keeps SQL Account fully used.",
+    "Statutory payments and zakat.",
+    "Can give the Account Manager (the Deputy FD) more companies to lead."
+   ],
+   "approves": [
+    "Payments (FD or CEO)",
+    "Daily cash pay",
+    "Statutory and zakat payments",
+    "Credit limits (with the CEO)"
+   ]
+  },
+  "cos": {
+   "label": "Chief of Staff (HR Director)",
+   "unit": "Chief of Staff office",
+   "group": "leaders",
+   "reports_to": [
+    "ceo"
+   ],
+   "duties": [
+    "HR Director: governs HR in every company.",
+    "Publishes memos to all staff.",
+    "Approves staff claims, staff payroll and pay changes.",
+    "Sets lines and posts in the org chart; names unit heads.",
+    "Sets which office runs a company."
+   ],
+   "approves": [
+    "Staff payroll",
+    "Pay changes",
+    "Office leave (HR decides)",
+    "Office requests",
+    "Accounts and access",
+    "Staff posts"
+   ]
+  },
+  "deputy_cos": {
+   "label": "Deputy Chief of Staff (HR Director)",
+   "unit": "Chief of Staff office",
+   "group": "leaders",
+   "reports_to": [
+    "cos"
+   ],
+   "duties": [
+    "HR Director with the Chief of Staff.",
+    "Stands in for what the CoS hands over."
+   ],
+   "approves": [
+    "As the Chief of Staff, except their own"
+   ]
+  },
+  "act_director": {
+   "label": "ACT Director",
+   "unit": "ACT (Audit, Compliance and Transformation)",
+   "group": "leaders",
+   "reports_to": [
+    "ceo",
+    "chairman"
+   ],
+   "duties": [
+    "Sees everything, to audit it.",
+    "Leads audit, compliance and transformation across the group.",
+    "Reports to the Chairman and the CEO: the audit plan, findings and the ACT Director's appointment go to both; day-to-day admin (leave, claims) to the CEO.",
+    "Publishes ACT timings."
+   ],
+   "approves": [
+    "ACT findings and investigations"
+   ]
+  },
+  "sector_head": {
+   "label": "Sector Head (also a Company Manager)",
+   "unit": "Company sector",
+   "group": "company",
+   "reports_to": [
+    "ceo"
+   ],
+   "duties": [
+    "Leads up to 5 licensed companies' heads, and still heads their own company.",
+    "The other company heads in the sector report to them: their work, leave and claims come here.",
+    "Set on the Staff posts screen by the CEO or the HR Director."
+   ],
+   "approves": [
+    "As line manager of the company heads in the sector"
+   ]
+  },
+  "ogm": {
+   "label": "Operations General Manager (government)",
+   "unit": "Goodwill Empire (government operations)",
+   "group": "operations",
+   "reports_to": [
+    "coo"
+   ],
+   "duties": [
+    "Runs government operations, 7 regions and the store team.",
+    "Enters government sites.",
+    "Heads Procurement and Inventory and Transport.",
+    "Puts patrolling officers under an OM or Regional OM."
+   ],
+   "approves": [
+    "Escalated government cases",
+    "Goodwill equipment rental and sale"
+   ]
+  },
+  "ops_director": {
+   "label": "Operations Director (private)",
+   "unit": "Sasa Team (private operations)",
+   "group": "operations",
+   "reports_to": [
+    "coo"
+   ],
+   "duties": [
+    "Runs private operations.",
+    "Puts private-side patrolling officers under an OM or Regional OM."
+   ],
+   "approves": [
+    "Escalated private cases"
+   ]
+  },
+  "ops_regional": {
+   "label": "Regional Operations Manager",
+   "unit": "Operations",
+   "group": "operations",
+   "reports_to": [
+    "ogm",
+    "ops_director"
+   ],
+   "duties": [
+    "Covers several companies' sites in their regions.",
+    "Confirms cases escalated by the OMs.",
+    "Watches attendance and no-shows across the region."
+   ],
+   "approves": [
+    "Case confirmation"
+   ]
+  },
+  "ops_om": {
+   "label": "Operations Manager (OM)",
+   "unit": "Operations",
+   "group": "operations",
+   "reports_to": [
+    "ops_regional"
+   ],
+   "duties": [
+    "Covers the sites in their states.",
+    "Acts on a guard no-show after 15 minutes; arranges a replacement.",
+    "Guard leave and profile for guards and officers.",
+    "Cleaning and guard duty plans, site stock, monthly client acknowledgement."
+   ],
+   "approves": [
+    "Guard leave",
+    "Officer tasks with proof"
+   ]
+  },
+  "patrol_officer": {
+   "label": "Patrolling officer",
+   "unit": "Operations",
+   "group": "operations",
+   "reports_to": [
+    "ops_om"
+   ],
+   "duties": [
+    "Patrols up to 60 guards across their sites.",
+    "Verifies site cases with photo proof.",
+    "Works in the JA app for guard patrols."
+   ],
+   "approves": [
+    "Case verification"
+   ]
+  },
+  "site_officer": {
+   "label": "Site officer (stationed)",
+   "unit": "Operations",
+   "group": "operations",
+   "reports_to": [
+    "patrol_officer"
+   ],
+   "duties": [
+    "Leads the guards at one site.",
+    "Reports cases first, with photo proof."
+   ],
+   "approves": []
+  },
+  "ops_staff": {
+   "label": "Operations staff (head office)",
+   "unit": "Operations",
+   "group": "operations",
+   "reports_to": [
+    "coo"
+   ],
+   "duties": [
+    "Supports group operations monitoring."
+   ],
+   "approves": []
+  },
+  "it_manager": {
+   "label": "IT Manager",
+   "unit": "IT (Merdeka Network)",
+   "group": "central",
+   "reports_to": [
+    "coo"
+   ],
+   "duties": [
+    "Supervises IT (non-technical).",
+    "Checks all IT work, including the IT Lead's; nobody checks their own.",
+    "Prepares accounts and access."
+   ],
+   "approves": [
+    "IT work checks",
+    "IT purchases (then the COO)"
+   ]
+  },
+  "it_lead": {
+   "label": "IT Lead",
+   "unit": "IT (Merdeka Network)",
+   "group": "central",
+   "reports_to": [
+    "it_manager"
+   ],
+   "duties": [
+    "Leads technical IT work: devices, domains, websites, helpdesk.",
+    "Prepares accounts and access."
+   ],
+   "approves": []
+  },
+  "it_executive": {
+   "label": "IT Executive",
+   "unit": "IT (Merdeka Network)",
+   "group": "central",
+   "reports_to": [
+    "it_lead"
+   ],
+   "duties": [
+    "Helpdesk tickets, devices, staff onboarding, M365 training.",
+    "Prepares accounts and access."
+   ],
+   "approves": []
+  },
+  "finance_deputy_director": {
+   "label": "Account Manager (Deputy Finance Director, also leads a Finance team)",
+   "unit": "Finance",
+   "group": "central",
+   "reports_to": [
+    "finance_director"
+   ],
+   "duties": [
+    "Leads the 7 Finance team leaders for the FD, so the FD keeps the bank, SQL Account, auditor and tax packs.",
+    "Still leads their own Finance team.",
+    "Named in the Org chart as deputy of Finance; must be a Finance team leader.",
+    "Also leads any companies the FD gives them in Finance Settings. Never approves payments."
+   ],
+   "approves": [
+    "Team leaders' work before the FD"
+   ]
+  },
+  "finance_leader": {
+   "label": "Finance team leader",
+   "unit": "Finance",
+   "group": "central",
+   "reports_to": [
+    "finance_deputy_director"
+   ],
+   "duties": [
+    "Leads one of the 7 Finance teams for the companies the FD assigns.",
+    "Bank, payments, auditor and tax packs for those companies."
+   ],
+   "approves": [
+    "Team checks before the FD"
+   ]
+  },
+  "finance_deputy": {
+   "label": "Finance team deputy",
+   "unit": "Finance",
+   "group": "central",
+   "reports_to": [
+    "finance_leader"
+   ],
+   "duties": [
+    "Stands in for the team leader; second check on the team's work."
+   ],
+   "approves": []
+  },
+  "finance_data_entry": {
+   "label": "Finance data entry",
+   "unit": "Finance",
+   "group": "central",
+   "reports_to": [
+    "finance_deputy"
+   ],
+   "duties": [
+    "Keys the team's companies into SQL Account."
+   ],
+   "approves": []
+  },
+  "finance_staff": {
+   "label": "Finance staff (no team)",
+   "unit": "Finance",
+   "group": "central",
+   "reports_to": [
+    "finance_director"
+   ],
+   "duties": [
+    "Finance work outside a team (for example asset finance)."
+   ],
+   "approves": []
+  },
+  "credit_officer": {
+   "label": "Credit officer",
+   "unit": "Finance",
+   "group": "central",
+   "reports_to": [
+    "finance_director"
+   ],
+   "duties": [
+    "Watches PWVSB financing to the companies."
+   ],
+   "approves": [
+    "Credit checks"
+   ]
+  },
+  "hr": {
+   "label": "HR staff (HR Administrator)",
+   "unit": "HR",
+   "group": "central",
+   "reports_to": [
+    "cos"
+   ],
+   "duties": [
+    "Enters HR records for office staff in every company; companies monitor only.",
+    "Prepares pay changes, leave, claims and accounts and access.",
+    "Sees the whole org chart."
+   ],
+   "approves": []
+  },
+  "cos_office": {
+   "label": "Chief of Staff office staff",
+   "unit": "Chief of Staff office",
+   "group": "central",
+   "reports_to": [
+    "cos"
+   ],
+   "duties": [
+    "Supports the Chief of Staff."
+   ],
+   "approves": []
+  },
+  "fwm_manager": {
+   "label": "FWM Manager",
+   "unit": "Foreign Worker Management",
+   "group": "central",
+   "reports_to": [
+    "cos"
+   ],
+   "duties": [
+    "Owns permits and renewals for every foreign worker.",
+    "First rung of the renewal ladder (120, 90, 60 days)."
+   ],
+   "approves": [
+    "FWM tasks with proof"
+   ]
+  },
+  "fwm_deputy": {
+   "label": "FWM Deputy Manager",
+   "unit": "Foreign Worker Management",
+   "group": "central",
+   "reports_to": [
+    "fwm_manager"
+   ],
+   "duties": [
+    "Stands in for the FWM Manager."
+   ],
+   "approves": []
+  },
+  "fwm_executive": {
+   "label": "FWM Executive",
+   "unit": "Foreign Worker Management",
+   "group": "central",
+   "reports_to": [
+    "fwm_deputy"
+   ],
+   "duties": [
+    "Permit papers, renewals, FOMEMA, levy and hostel follow-up."
+   ],
+   "approves": []
+  },
+  "fwm_despatch": {
+   "label": "FWM driver cum despatch",
+   "unit": "Foreign Worker Management",
+   "group": "central",
+   "reports_to": [
+    "fwm_manager"
+   ],
+   "duties": [
+    "Carries papers and runs errands; never opens worker records or payslips."
+   ],
+   "approves": []
+  },
+  "proc_manager": {
+   "label": "Inventory Manager",
+   "unit": "Procurement and Inventory",
+   "group": "central",
+   "reports_to": [
+    "ogm"
+   ],
+   "duties": [
+    "Runs procurement and the stores.",
+    "Sets Goodwill's rental and sale prices."
+   ],
+   "approves": [
+    "Stock and price changes"
+   ]
+  },
+  "proc_executive": {
+   "label": "Procurement executive",
+   "unit": "Procurement and Inventory",
+   "group": "central",
+   "reports_to": [
+    "proc_manager"
+   ],
+   "duties": [
+    "Gets 3 quotes plus an online price for each purchase."
+   ],
+   "approves": []
+  },
+  "proc_storekeeper": {
+   "label": "Storekeeper",
+   "unit": "Procurement and Inventory",
+   "group": "central",
+   "reports_to": [
+    "proc_executive"
+   ],
+   "duties": [
+    "Issues and returns stock; counts the store."
+   ],
+   "approves": []
+  },
+  "act_manager": {
+   "label": "ACT Manager",
+   "unit": "ACT (Audit, Compliance and Transformation)",
+   "group": "central",
+   "reports_to": [
+    "act_director"
+   ],
+   "duties": [
+    "Leads ACT work across both teams; second checker."
+   ],
+   "approves": [
+    "Second check on ACT findings"
+   ]
+  },
+  "act_auditor": {
+   "label": "ACT Auditor",
+   "unit": "ACT (Audit, Compliance and Transformation)",
+   "group": "central",
+   "reports_to": [
+    "act_manager"
+   ],
+   "duties": [
+    "Audits the workflows of their team (team 1 or 2)."
+   ],
+   "approves": []
+  },
+  "act_enforcement": {
+   "label": "ACT Enforcement officer",
+   "unit": "ACT (Audit, Compliance and Transformation)",
+   "group": "central",
+   "reports_to": [
+    "act_manager"
+   ],
+   "duties": [
+    "Follows up ACT findings in their team (team 1 or 2)."
+   ],
+   "approves": []
+  },
+  "arms_control": {
+   "label": "Arms Control",
+   "unit": "Arms Control",
+   "group": "central",
+   "reports_to": [
+    "coo"
+   ],
+   "duties": [
+    "Arms only: vault, issue and return with RFID, armed jobs, suppliers and price catalogue.",
+    "Assigns police help and records it with proof.",
+    "CMS roster and settings."
+   ],
+   "approves": [
+    "Armed job plans"
+   ]
+  },
+  "cms": {
+   "label": "CMS command centre",
+   "unit": "CMS",
+   "group": "central",
+   "reports_to": [
+    "arms_control"
+   ],
+   "duties": [
+    "24/7 monitoring: 1 Head Control and 1 Monitor Officer per shift.",
+    "Monitors only; the company controls."
+   ],
+   "approves": []
+  },
+  "transport": {
+   "label": "Transport",
+   "unit": "Perfect Global Logistics (transport)",
+   "group": "central",
+   "reports_to": [
+    "ogm"
+   ],
+   "duties": [
+    "Vehicles, fuel and subsidy cards, fill-up checks."
+   ],
+   "approves": [
+    "Vehicle requests"
+   ]
+  },
+  "pdpa": {
+   "label": "PDPA office",
+   "unit": "PDPA",
+   "group": "central",
+   "reports_to": [
+    "ops_director"
+   ],
+   "duties": [
+    "All PDPA matters, including client advice and paper consent.",
+    "Turns on the face and location consent gate."
+   ],
+   "approves": [
+    "PDPA requests"
+   ]
+  },
+  "legal": {
+   "label": "Legal",
+   "unit": "Legal",
+   "group": "central",
+   "reports_to": [
+    "cos"
+   ],
+   "duties": [
+    "Legal matters and legal holds for the group companies."
+   ],
+   "approves": []
+  },
+  "director_office": {
+   "label": "Director Office (DOA)",
+   "unit": "Director Office",
+   "group": "central",
+   "reports_to": [
+    "cos"
+   ],
+   "duties": [
+    "Tender checklists, weekly and monthly reports, meetings, minutes and deadlines.",
+    "Sets per report which parts must be there."
+   ],
+   "approves": []
+  },
+  "marketing_manager": {
+   "label": "Marketing Manager",
+   "unit": "Marketing",
+   "group": "central",
+   "reports_to": [
+    "coo"
+   ],
+   "duties": [
+    "Prepares and lodges every tender in each company's name.",
+    "Allows the sites the tender watcher reads."
+   ],
+   "approves": [
+    "Tender work (never commercial approval)"
+   ]
+  },
+  "marketing_deputy": {
+   "label": "Deputy Marketing Manager",
+   "unit": "Marketing",
+   "group": "central",
+   "reports_to": [
+    "marketing_manager"
+   ],
+   "duties": [
+    "Stands in for the Marketing Manager."
+   ],
+   "approves": []
+  },
+  "marketing_executive": {
+   "label": "Tender Executive (Marketing)",
+   "unit": "Marketing",
+   "group": "central",
+   "reports_to": [
+    "marketing_deputy"
+   ],
+   "duties": [
+    "Prepares tenders for the 5 to 6 companies they hold access to."
+   ],
+   "approves": []
+  },
+  "asset_director": {
+   "label": "Asset Director",
+   "unit": "Asset Management",
+   "group": "central",
+   "reports_to": [
+    "coo"
+   ],
+   "duties": [
+    "Runs the rental units, resorts, orchards and training facility.",
+    "Approves reminder letters and notices of demand."
+   ],
+   "approves": [
+    "Rent reminder letters",
+    "Notices of demand"
+   ]
+  },
+  "asset_staff": {
+   "label": "Asset Management staff",
+   "unit": "Asset Management",
+   "group": "central",
+   "reports_to": [
+    "asset_director"
+   ],
+   "duties": [
+    "Rental units, payments, inspections and works under the Asset Director."
+   ],
+   "approves": []
+  },
+  "company_manager": {
+   "label": "Company Manager or GM",
+   "unit": "Company office",
+   "group": "company",
+   "reports_to": [
+    "sector_head",
+    "coo"
+   ],
+   "duties": [
+    "Heads one licensed company's office.",
+    "Sets the owner and backup of each office desk.",
+    "Approves time slips and office leave of their staff; requests office consumables and utilities.",
+    "Approves the company's tenders once."
+   ],
+   "approves": [
+    "Company tenders",
+    "Office requests (first step)",
+    "Time slips"
+   ]
+  },
+  "admin_exec": {
+   "label": "Admin executive (company office)",
+   "unit": "Company office",
+   "group": "company",
+   "reports_to": [
+    "company_manager"
+   ],
+   "duties": [
+    "Holds the office desks the head gives: people, clients, tenders, licences, cases, office."
+   ],
+   "approves": []
+  },
+  "branch_manager": {
+   "label": "Branch Manager",
+   "unit": "Company branch",
+   "group": "company",
+   "reports_to": [
+    "company_manager"
+   ],
+   "duties": [
+    "Runs one branch: staff HR, purchases the company watches."
+   ],
+   "approves": []
+  }
+ }
+}

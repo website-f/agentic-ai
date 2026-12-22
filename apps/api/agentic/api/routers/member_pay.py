@@ -388,7 +388,7 @@ async def _source_file(db: AsyncSession, principal: Principal, file_id: str) -> 
         f is None
         or f.workspace_id != principal.workspace_id
         or not f.library
-        or not library.sees_file(library.for_person(principal), f)
+        or not await library.readable(db, principal, [f.id])  # P212: shared ones too
     ):
         raise api_error(
             status.HTTP_404_NOT_FOUND, "file_not_found", "That Library file is not here."
@@ -663,11 +663,12 @@ async def find_pay_in_library(
     if not ids:
         return LibraryOut(query=query, files=[])
     files = (await db.scalars(select(DocFile).where(DocFile.id.in_(ids)))).all()
+    readable = await library.readable(db, principal, ids)
     pay_rx = re.compile(r"gaji|salary|payroll|payslip|bonus|elaun|allowance|pay", re.I)
     words = [w.lower() for w in query.split()]
     out: list[LibraryCandidate] = []
     for f in files:
-        if not f.library or f.quarantined or not library.sees_file(reader, f):
+        if not f.library or f.quarantined or f.id not in readable:
             continue
         mentions = f.id in named
         title = f.title or f.name

@@ -21,9 +21,13 @@ export interface QuickView {
   key: string;
   label: string;
   icon: Icon;
+  /** A number at the right (files waiting to be looked at). */
+  count?: number;
 }
 
 export interface SideProps {
+  /** P212: the person's own files and the shared ones, above the units. */
+  mine: QuickView[];
   units: OfficeUnit[];
   unitKey: OfficeUnitKey | null;
   /** The quick view open ('folders' for the folders). */
@@ -34,6 +38,8 @@ export interface SideProps {
   /** The company or unit shown (null: none chosen yet). */
   spaceName: string | null;
   isUnit: boolean;
+  /** They open a company's folders too (not only units and their own files). */
+  hasCompanies: boolean;
   total?: number;
   /** In a unit: its company, to go back to. */
   companyName?: string | null;
@@ -57,11 +63,22 @@ function treeKeys(e: KeyboardEvent<HTMLElement>) {
 
 export function SideBody(p: SideProps) {
   const inFolders = p.view === 'folders';
+  const quick = (v: QuickView) => (
+    <button key={v.key} type="button" data-tree-row className="libx-side-row" aria-current={p.view === v.key ? 'true' : undefined} onClick={() => p.onView(v.key)}>
+      <v.icon size={17} weight="duotone" aria-hidden="true" />
+      <span className="libx-side-label">{v.label}</span>
+      {!!v.count && <span className="libx-side-n lib-num">{v.count}</span>}
+    </button>
+  );
   return (
     <nav className="libx-side-body" aria-label="Library folders" onKeyDown={treeKeys}>
+      <div className="libx-side-group">
+        <h3>My Library</h3>
+        {p.mine.map(quick)}
+      </div>
       {p.units.length > 0 && (
         <div className="libx-side-group">
-          <h3>Units</h3>
+          <h3>Central departments</h3>
           {p.units.map((u) => (
             <button key={u.key} type="button" data-tree-row className="libx-side-row" aria-current={inFolders && p.unitKey === u.key ? 'true' : undefined} onClick={() => p.onUnit(u.key)}>
               <UsersThreeIcon size={17} weight="duotone" aria-hidden="true" />
@@ -71,33 +88,30 @@ export function SideBody(p: SideProps) {
           ))}
         </div>
       )}
-      <div className="libx-side-group">
-        <h3>{p.isUnit ? 'Unit folders' : 'Company folders'}</h3>
-        {p.spaceName ? (
-          <>
-            <RootRow {...p} />
-            <FolderTree root={p.root} folder={inFolders ? p.folder : null} onPick={p.onFolder} drop={p.drop} onContext={p.onContext} />
-            {p.isUnit && p.companyName && (
-              <button type="button" data-tree-row className="libx-side-row" onClick={() => p.onUnit(null)}>
-                <BuildingsIcon size={17} weight="duotone" aria-hidden="true" />
-                <span className="libx-side-label" data-no-translate>
-                  {p.companyName}
-                </span>
-              </button>
-            )}
-          </>
-        ) : (
-          <p className="muted small libx-side-note">Pick a company to see its folders.</p>
-        )}
-      </div>
+      {(p.spaceName || p.hasCompanies) && (
+        <div className="libx-side-group">
+          <h3>{p.isUnit ? 'Department folders' : 'Company folders'}</h3>
+          {p.spaceName ? (
+            <>
+              <RootRow {...p} />
+              <FolderTree root={p.root} folder={inFolders ? p.folder : null} onPick={p.onFolder} drop={p.drop} onContext={p.onContext} />
+              {p.isUnit && p.companyName && (
+                <button type="button" data-tree-row className="libx-side-row" onClick={() => p.onUnit(null)}>
+                  <BuildingsIcon size={17} weight="duotone" aria-hidden="true" />
+                  <span className="libx-side-label" data-no-translate>
+                    {p.companyName}
+                  </span>
+                </button>
+              )}
+            </>
+          ) : (
+            <p className="muted small libx-side-note">Pick a company to see its folders.</p>
+          )}
+        </div>
+      )}
       <div className="libx-side-group">
         <h3>Quick views</h3>
-        {p.views.map((v) => (
-          <button key={v.key} type="button" data-tree-row className="libx-side-row" aria-current={p.view === v.key ? 'true' : undefined} onClick={() => p.onView(v.key)}>
-            <v.icon size={17} weight="duotone" aria-hidden="true" />
-            <span className="libx-side-label">{v.label}</span>
-          </button>
-        ))}
+        {p.views.map(quick)}
       </div>
     </nav>
   );

@@ -102,7 +102,7 @@ export interface Member {
 /** P144: extra Library access given to one member, on top of their role and place: units
  * ("all" or some), companies ("all" or some ids) and departments (ids). */
 export interface LibraryGrants {
-  units: ("hr" | "audit" | "finance")[] | "all";
+  units: string[] | "all"; // lib/library-units.ts UnitKey
   companies: string[] | "all";
   departments: string[];
 }

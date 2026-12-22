@@ -12,18 +12,57 @@ import type { OfficeCompany } from '../../../api/office';
 import { fileDownloadUrl, fileSize, kindLabel, library, type LibFile, type OfficeUnit, type OfficeUnitKey, type TaskFiles } from '../../../api/office-library';
 import { FileGlyph, ago } from './browse-common';
 import { usePaged } from './explorer-paged';
+import type { QuickView } from './explorer-side';
 
 /** Past this many companies the landing offers one searchable picker, not a card each. */
 const MANY_COMPANIES = 8;
 
-export function Landing({ companies, units, onCompany, onUnit }: { companies: OfficeCompany[]; units: OfficeUnit[]; onCompany: (id: string) => void; onUnit: (k: OfficeUnitKey) => void }) {
-  if (!companies.length && !units.length) return <Empty title="No companies yet">Each company keeps its own documents. Add a company in Members and organization first.</Empty>;
+export function Landing({
+  companies,
+  units,
+  mine,
+  ownOnly,
+  onCompany,
+  onUnit,
+  onView,
+}: {
+  companies: OfficeCompany[];
+  units: OfficeUnit[];
+  /** P212: My files, Shared with me, Shared by me. */
+  mine: (QuickView & { hint: string })[];
+  /** They read only their own files and what was shared with them. */
+  ownOnly: boolean;
+  onCompany: (id: string) => void;
+  onUnit: (k: OfficeUnitKey) => void;
+  onView: (v: string) => void;
+}) {
   const many = companies.length > MANY_COMPANIES;
   return (
     <div className="lib-landing libx-landing">
+      <section>
+        <h3 className="lib-sec-title">My Library</h3>
+        {ownOnly && <p className="muted small">You see the files you added and the files shared with you. Ask a colleague to share what you need.</p>}
+        <div className="lib-cards">
+          {mine.map((v) => (
+            <button key={v.key} type="button" className="lib-place" onClick={() => onView(v.key)}>
+              <span className="lib-place-icon">
+                <v.icon size={20} weight="duotone" aria-hidden="true" />
+              </span>
+              <span className="lib-grow">
+                <b>{v.label}</b>
+                <span className="muted small">{v.count ? `${v.count} for you` : v.hint}</span>
+              </span>
+              <CaretRightIcon size={15} aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+      </section>
       {units.length > 0 && (
         <section>
-          <h3 className="lib-sec-title">Units</h3>
+          <h3 className="lib-sec-title">Central departments</h3>
+          <p className="muted small" data-no-translate>
+            {units[0]!.branch_name}
+          </p>
           <div className="lib-cards">
             {units.map((u) => (
               <button key={u.key} type="button" className="lib-place" onClick={() => onUnit(u.key)}>
@@ -33,7 +72,8 @@ export function Landing({ companies, units, onCompany, onUnit }: { companies: Of
                 <span className="lib-grow">
                   <b>{u.label}</b>
                   <span className="muted small">
-                    {u.files ? (u.files === 1 ? '1 file' : `${u.files.toLocaleString('en-MY')} files`) : 'Open its documents'} · <span data-no-translate>{u.department_name}</span>
+                    {u.files ? (u.files === 1 ? '1 file' : `${u.files.toLocaleString('en-MY')} files`) : 'Open its documents'}
+                    {u.reads === 'own' ? ' · yours and shared' : ''}
                   </span>
                 </span>
                 <CaretRightIcon size={15} aria-hidden="true" />

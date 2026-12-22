@@ -66,6 +66,8 @@ export interface MemberReview {
 export interface HandoffTargets {
   allowed: boolean;
   companies: { id: string; name: string }[];
+  /** P212: files sent to a company can reach them (their staff post runs one, or they review one's files). */
+  receives?: boolean;
 }
 
 /** The office takes one file for up to this many companies (org/handoffs.py MAX_TARGETS). */

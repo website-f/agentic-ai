@@ -7,7 +7,9 @@
  * upstream. It only changes how names are shown and adds layout helpers. When upstream changes StaffPosts.tsx, copy
  * upstream and re-apply the lines marked "Agentic Office (P209)" there; this file and staff-posts-ux.css stay as they are.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { activateDrawer } from '../drawer-focus';
+import { Drawer } from '../ui';
 import './staff-posts-ux.css';
 
 /** Whole names shown another way. */
@@ -71,6 +73,67 @@ export function Person({ name, title, children }: { name: string; title?: string
         {t && <span className="sp-person-title">{t}</span>}
         {children}
       </span>
+    </div>
+  );
+}
+
+/**
+ * P212 (Fitri, 22 Dec 2026: "when click show offcanvas wide width to see all details" and "do a button at the top then
+ * opens a modal nicely"): the wide side panel for one post, and a centred window for a form.
+ */
+export function WidePanel(props: { title: ReactNode; sub?: ReactNode; onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="sp-wide">
+      <Drawer {...props} />
+    </div>
+  );
+}
+
+export function Modal({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  const id = useId();
+  const box = useRef<HTMLElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // A click outside closes it only while nothing was filled in, so a half-done form is not lost by a slip.
+  const touched = useRef(false);
+  useEffect(() => (box.current ? activateDrawer(box.current, () => close.current()) : undefined), []);
+  return (
+    <div className="sp-modal-wrap" onMouseDown={(e) => e.target === e.currentTarget && !touched.current && onClose()}>
+      <section
+        ref={box}
+        className="sp-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={id}
+        tabIndex={-1}
+        onChangeCapture={() => (touched.current = true)}
+      >
+        <div className="drawer-head">
+          <h2 id={id}>{title}</h2>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <div className="sp-modal-body">{children}</div>
+      </section>
+    </div>
+  );
+}
+
+/** A form that stays folded behind its own button until it is wanted. */
+export function Fold({ label, primary, children }: { label: string; primary?: boolean; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="sp-fold" data-open={open || undefined}>
+      <button
+        type="button"
+        className={`btn btn-sm${primary && !open ? ' btn-primary' : ''}`}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {open ? 'Cancel' : label}
+      </button>
+      {open && children(() => setOpen(false))}
     </div>
   );
 }

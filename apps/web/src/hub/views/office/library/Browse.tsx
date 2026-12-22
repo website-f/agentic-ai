@@ -19,8 +19,11 @@ import {
   ListChecksIcon,
   RobotIcon,
   SealCheckIcon,
+  ShareNetworkIcon,
   SidebarSimpleIcon,
+  TrayArrowDownIcon,
   TreeStructureIcon,
+  UserIcon,
   XIcon,
 } from '@phosphor-icons/react';
 import { SearchSelect } from '../../../SearchSelect';
@@ -48,6 +51,8 @@ import { ExplorerArea, type FlatSource } from './explorer-area';
 import { useExplorerOps } from './explorer-ops';
 import { SideBody, type QuickView, type TreeDrop } from './explorer-side';
 import { Landing, ReviewView, TasksView } from './explorer-views';
+import { ShareDialog, SharesView } from './sharing';
+import { sharing, type ShareWhat } from '../../../api/office-library-share';
 import { InTopBar } from './explorer-frame';
 import { canDropInto, copyKey, dragged, endDrag, isFileDrag, isOwnDrag, startDrag, useMedia, usePrefs, type Clipboard } from './explorer-logic';
 import { useDebounced } from './explorer-paged';
@@ -61,7 +66,7 @@ export { FilePanel } from './file-panel';
 // ---------- the quick views (the office's STORE_VIEWS) ----------
 
 /** Documents, SOPs and templates have their own Library tabs; the rest of the office's views are here. */
-export type LibView = 'folders' | 'library' | 'review' | 'tasks' | 'recent' | 'agents' | 'downloads' | 'uploaded';
+export type LibView = 'folders' | 'mine' | 'shared' | 'sharedby' | 'library' | 'review' | 'tasks' | 'recent' | 'agents' | 'downloads' | 'uploaded';
 
 const VIEWS: (QuickView & { key: LibView; hint: string })[] = [
   { key: 'library', label: 'Guidelines', hint: 'Guidelines and manuals agents search and cite.', icon: BooksIcon },
@@ -72,7 +77,14 @@ const VIEWS: (QuickView & { key: LibView; hint: string })[] = [
   { key: 'downloads', label: 'From websites', hint: 'Files agents downloaded from websites and portals, such as tender documents.', icon: GlobeIcon },
   { key: 'uploaded', label: 'Uploaded', hint: 'Files people uploaded or attached to work.', icon: CloudArrowUpIcon },
 ];
+/** P212: the person's own files, and the shared ones with who they came from or went to. */
+const MINE: (QuickView & { key: LibView; hint: string })[] = [
+  { key: 'mine', label: 'My files', hint: 'The files you added yourself.', icon: UserIcon },
+  { key: 'shared', label: 'Shared with me', hint: 'Files and folders shared with you, your unit or your company, and who sent them.', icon: TrayArrowDownIcon },
+  { key: 'sharedby', label: 'Shared by me', hint: 'What you shared, and with whom.', icon: ShareNetworkIcon },
+];
 const FLAT: Partial<Record<LibView, Parameters<typeof library.files>[0]>> = {
+  mine: { mine: true },
   library: { library: true },
   recent: {},
   agents: { origin: 'agent' },
@@ -99,6 +111,10 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
   const powers = useLibPowers();
   const companies = useCompanies();
   const units = useLoad(() => library.units(), []);
+  // P212: the part of the Library their Prima staff post gives them (null: an office that does not say).
+  const mayOpen = useLoad(() => sharing.area().catch(() => null), []);
+  const [share, setShare] = useState<ShareWhat | null>(null);
+  const [shareN, setShareN] = useState(0);
   const prefs = usePrefs();
   const phone = useMedia('(max-width: 860px)');
   const wide = useMedia('(min-width: 1280px)');
@@ -141,7 +157,8 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
     placeRef.current?.({ unit: unitKey ?? undefined, folder: folder || undefined, fileId: open ?? undefined });
   }, [unitKey, folder, open, placeRef]);
 
-  const list = companies.data ?? [];
+  const opens = mayOpen.data;
+  const list = useMemo(() => (companies.data ?? []).filter((c) => !opens || opens.everything || opens.companies.includes(c.id)), [companies.data, opens]);
   const unit: OfficeUnit | null = (unitKey && units.data?.find((u) => u.key === unitKey)) || null;
   const company: OfficeCompany | null = list.find((c) => c.id === companyId) ?? (list.length === 1 ? list[0]! : null);
   const space: Space | null = unit ? { branchId: unit.branch_id, departmentId: unit.department_id } : company ? { branchId: company.id } : null;
@@ -156,7 +173,7 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
 
   // A company (or unit) with nothing in it yet starts with the upload open.
   const [seenEmpty, setSeenEmpty] = useState('');
-  if (tree.data && !tree.data.total_files && !tree.data.folders.length && canEdit && seenEmpty !== spaceId && view === 'folders') {
+  if (tree.data && !tree.data.total_files && !tree.data.folders.length && canEdit && unit?.reads !== 'own' && seenEmpty !== spaceId && view === 'folders') {
     setSeenEmpty(spaceId);
     setUploadOpen(true);
   }
@@ -189,11 +206,14 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
     setOpenList(ids);
   };
   const reveal = (f: LibFile) => {
-    if (f.branch_id) setCompanyId(f.branch_id);
-    setUnitKey(null);
+    // P212: a central department's file opens in its department; a file of a place they do not open stays in the panel.
+    const u = units.data?.find((x) => x.department_id === f.department_id);
+    setOpen(f.id);
+    if (!u && !list.some((c) => c.id === f.branch_id)) return toast('This file is in a place you do not open. You have it here because it is yours or was shared with you.');
+    if (!u && f.branch_id) setCompanyId(f.branch_id);
+    setUnitKey(u ? u.key : null);
     setView('folders');
     setFolder(cleanFolder(f.folder ?? ''));
-    setOpen(f.id);
   };
   const uploadInto = (picked: PickedFile[], into: string) => {
     if (!picked.length) return;
@@ -223,6 +243,8 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
       : undefined;
 
   const unitList = units.data ?? [];
+  const mine = MINE.map((v) => (v.key === 'shared' ? { ...v, count: opens?.shared_with_me } : v));
+  const ALL = [...mine, ...VIEWS];
   const companyPicker =
     list.length > 1 ? (
       <SearchSelect
@@ -241,6 +263,7 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
 
   const sideBody = (
     <SideBody
+      mine={mine}
       units={unitList}
       unitKey={unitKey}
       view={view}
@@ -249,6 +272,7 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
       root={root}
       spaceName={space ? spaceName : null}
       isUnit={!!unit}
+      hasCompanies={list.length > 0}
       total={tree.data?.total_files}
       companyName={company?.name ?? null}
       onUnit={goUnit}
@@ -274,7 +298,7 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
 
   const flatView = view !== 'folders' && FLAT[view] ? view : null;
   const flatSource: FlatSource | null = flatView
-    ? { view: flatView, title: VIEWS.find((v) => v.key === flatView)!.label, hint: VIEWS.find((v) => v.key === flatView)!.hint, params: FLAT[flatView]! }
+    ? { view: flatView, title: ALL.find((v) => v.key === flatView)!.label, hint: ALL.find((v) => v.key === flatView)!.hint, params: FLAT[flatView]! }
     : null;
   const docked = prefs.pane && wide && !!open;
   // Turning the preview pane off closes the file it showed (it does not jump to the full panel).
@@ -327,7 +351,7 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
     </div>
   );
   if (companies.error) main = scrollPane(<ErrorNotice error={companies.error} />);
-  else if (!companies.data || (unitKey && units.loading && !units.data)) main = scrollPane(<div className="lib-skeleton-line" aria-busy="true" />);
+  else if (!companies.data || (mayOpen.loading && !opens) || (unitKey && units.loading && !units.data)) main = scrollPane(<div className="lib-skeleton-line" aria-busy="true" />);
   else if (view === 'folders' && unitKey && !unit) {
     main = scrollPane(
       <Empty title="This unit is not open to you" action={<button type="button" className="btn" onClick={() => goUnit(null)}>Back to the Library</button>}>
@@ -335,7 +359,10 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
       </Empty>,
     );
   } else if (view === 'folders' && !space) {
-    main = scrollPane(<Landing companies={list} units={unitList} onCompany={goCompany} onUnit={goUnit} />);
+    main = scrollPane(<Landing companies={list} units={unitList} mine={mine} ownOnly={!!opens && !opens.runs} onCompany={goCompany} onUnit={goUnit} onView={goView} />);
+  } else if (view === 'shared' || view === 'sharedby') {
+    const v = MINE.find((x) => x.key === view)!;
+    main = scrollPane(<SharesView key={`${view}:${shareN}`} box={view === 'shared' ? 'with_me' : 'by_me'} onOpen={openFile} onShare={setShare} />, v.label, v.hint);
   } else if (view === 'folders' || flatSource) {
     main = (
       <>
@@ -365,6 +392,7 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
           onOpenFile={openFile}
           onFolder={goFolder}
           onReveal={reveal}
+          onShare={setShare}
           uploadOpen={uploadOpen}
           setUploadOpen={setUploadOpen}
           uploadInto={uploadInto}
@@ -394,7 +422,7 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
 
   // Not in the explorer area: nothing for Ask AI's "selected" or "this folder".
   useEffect(() => {
-    if (view === 'tasks' || view === 'review' || (view === 'folders' && !space)) ai.setHere(null);
+    if (view === 'tasks' || view === 'review' || view === 'shared' || view === 'sharedby' || (view === 'folders' && !space)) ai.setHere(null);
   }, [view, space, ai]);
 
   return (
@@ -422,6 +450,7 @@ export function LibraryBrowse(props: LibraryBrowseProps) {
         </div>
       )}
 
+      {share && <ShareDialog what={share} onClose={() => setShare(null)} onDone={() => setShareN((n) => n + 1)} />}
       {open && !docked && <FilePanel id={open} ids={openList} onStep={setOpen} onClose={() => setOpen(null)} onReveal={view !== 'folders' ? (f) => reveal(f) : undefined} />}
     </div>
   );

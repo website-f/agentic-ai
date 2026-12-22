@@ -1,12 +1,13 @@
 import { Help } from '../help';
 import { Named } from '../named';
-import { Fragment, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../api';
 import { Chip, ErrorNotice, Kpi, Loading, dateLabel, useAction, useLoad } from '../ui';
 import { Kpis } from '../kpis';
 import { RunByForm } from './Office';
 // Agentic Office (P209): Staff posts names without brackets and the screen's look (display only).
-import { Person, SectionNav, clean, personLine } from './staff-posts-ux';
+// Agentic Office (P212): a post opens in a wide side panel, and the forms open from a button (display only).
+import { Fold, Modal, Person, SectionNav, WidePanel, clean, personLine } from './staff-posts-ux';
 
 /**
  * Staff posts (Fauzan, 28 Nov 2026: "Staff mapping so we can set what staff for what post. What it need to do. What
@@ -50,6 +51,8 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
   const [group, setGroup] = useState<'all' | PostRow['group']>('all');
   const [find, setFind] = useState('');
   const [open, setOpen] = useState<string | null>(null);
+  // Agentic Office (P212): "Set a post" and "Add a post" open in a window from the buttons at the top.
+  const [form, setForm] = useState<'set' | 'add' | null>(null);
   // Agentic Office (P209): filter the map by status too (display only).
   const [status, setStatus] = useState<'' | PostRow['status']>('');
   const q = find.trim().toLowerCase();
@@ -73,6 +76,9 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
   const statusCount = (k: PostRow['status']) => inGroup.filter((r) => r.status === k).length;
   const vacant = m.rows.filter((r) => r.status === 'vacant').length;
   const short = m.rows.filter((r) => r.status === 'short').length;
+  // Agentic Office (P212): the post in the side panel; it stays open, and up to date, after a change.
+  const shown = open ? m.rows.find((r) => r.key === open) : undefined;
+  const at = rows.findIndex((r) => r.key === open);
   return (
     <div data-sp-ux>
       {/* Agentic Office (P209): a bar to jump to each part of this long screen. */}
@@ -80,10 +86,8 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
         items={[
           { id: 'sp-map', label: 'Post map' },
           { id: 'sp-mine', label: 'My post' },
-          { id: 'sp-set', label: 'Set a post' },
           { id: 'sp-setters', label: 'Who sets posts' },
           { id: 'sp-checks', label: 'Structure checks' },
-          { id: 'sp-add', label: 'Add a post' },
           { id: 'sp-runby', label: 'More than one company' },
           { id: 'sp-sectors', label: 'Sectors' },
           { id: 'sp-raci', label: 'Who does what' },
@@ -94,6 +98,19 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
       <section className="panel">
         <div className="panel-head">
           <h3>Staff posts and hierarchy</h3>
+          {/* Agentic Office (P212): the two forms open in a window from here, not on the page. */}
+          <div className="sp-actions">
+            {m.canSetPost && (
+              <button type="button" className="btn btn-primary" onClick={() => setForm('set')}>
+                Set a post
+              </button>
+            )}
+            {m.customs.canSet && (
+              <button type="button" className="btn" data-anchor="add-post" onClick={() => setForm('add')}>
+                Add a post
+              </button>
+            )}
+          </div>
         </div>
         <div className="panel-body">
           <Help className="muted small">
@@ -113,9 +130,33 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
           {m.whole && <Kpi label="Staff with no post" value={m.unmatched.length} tone={m.unmatched.length ? 'warn' : 'ok'} />}
         </Kpis>
       </section>
-      <Mine m={m} />
-      {m.canSetPost && <SetPost m={m} onDone={reload} />}
-      {(m.whole || m.setters.canTune || m.setters.canNameAct) && <Setters m={m} onDone={reload} />}
+      {form === 'set' && (
+        <Modal title="Set a staff member's post" onClose={() => setForm(null)}>
+          <SetPost m={m} bare onDone={() => (setForm(null), reload())} />
+        </Modal>
+      )}
+      {form === 'add' && (
+        <Modal title="Add a post" onClose={() => setForm(null)}>
+          <CustomForm m={m} onDone={() => (setForm(null), reload())} />
+        </Modal>
+      )}
+      {shown && (
+        <WidePanel
+          key={shown.key}
+          title={clean(shown.label)}
+          sub={`${clean(shown.unit)} · reports to ${shown.reportsTo.map(clean).join(shown.key === 'act_director' ? ' and ' : ' or ') || 'nobody (top)'}`}
+          onClose={() => setOpen(null)}
+        >
+          <PostPanel
+            r={shown}
+            m={m}
+            onDone={reload}
+            before={rows[at - 1]?.key}
+            after={at < 0 ? undefined : rows[at + 1]?.key}
+            go={setOpen}
+          />
+        </WidePanel>
+      )}
       <section className="panel" id="sp-map">
         <div className="panel-head">
           <h3>Post map</h3>
@@ -189,6 +230,7 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                   key={r.key}
                   className="list-item sp-card"
                   data-open={open === r.key || undefined}
+                  onClick={() => setOpen(r.key)}
                   style={{
                     flexDirection: 'column',
                     alignItems: 'stretch',
@@ -206,18 +248,15 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                     {r.holders.reduce((n, h) => n + h.underCount, 0) ? ` · ${r.holders.reduce((n, h) => n + h.underCount, 0)} under` : ''}
                   </div>
                   <button
+                    type="button"
                     className="btn btn-sm sp-more"
                     style={{ alignSelf: 'flex-start' }}
-                    aria-expanded={open === r.key}
-                    onClick={() => setOpen(open === r.key ? null : r.key)}
+                    aria-haspopup="dialog"
+                    aria-label={`Open ${clean(r.label)}`}
+                    onClick={() => setOpen(r.key)}
                   >
-                    {open === r.key ? 'Close' : 'Duties'}
+                    Open
                   </button>
-                  {open === r.key && (
-                    <div className="sp-detail">
-                      <Detail r={r} m={m} onDone={reload} />
-                    </div>
-                  )}
                 </div>
               ))}
               {!rows.length && <p className="muted small">No post matches.</p>}
@@ -238,71 +277,63 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
                 </thead>
                 <tbody>
                   {rows.map((r) => (
-                    <Fragment key={r.key}>
-                      {/* Agentic Office (P209): cleaner names, holders as badges, the open row marked (display only). */}
-                      <tr data-open={open === r.key || undefined}>
-                        <td
-                          style={{
-                            paddingLeft: 8 + (flat ? 0 : Math.min(r.level, 6) * 16),
-                          }}
-                        >
-                          <div className="sp-post">
-                            {r.level > 0 && !flat && (
-                              <span className="sp-tree" aria-hidden="true">
-                                └
-                              </span>
-                            )}
-                            <strong>{clean(r.label)}</strong>
-                          </div>
-                          <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>
-                        </td>
-                        <td>
-                          <span className="sp-unit">{clean(r.unit)}</span>
-                        </td>
-                        <td>
-                          {r.reportsTo.map(clean).join(r.key === 'act_director' ? ' and ' : ' or ') || 'Nobody (top)'}
-                          {r.dotted.length > 0 && <div className="muted">{`Dotted: ${r.dotted.map((d) => clean(d.to)).join(', ')}`}</div>}
-                        </td>
-                        <td className="num">{r.planned ?? 'Not set'}</td>
-                        <td>
-                          <div className="sp-holders">
-                            {r.holders.map((h) => (
-                              <Person key={h.id} name={h.name}>
-                                {/* Agentic Office (P207, Fitri 18 Dec 2026): no "(company)" after the holder's name. */}
-                                {h.alsoRuns.length > 0 && <span className="sp-person-title">{`Also runs: ${h.alsoRuns.join(', ')}`}</span>}
-                              </Person>
-                            ))}
-                          </div>
-                          {r.hiddenHolders > 0 && <div className="muted">{`${r.hiddenHolders} outside your line`}</div>}
-                          {!r.filled && <span className="muted">Nobody</span>}
-                        </td>
-                        <td className="num">
-                          {r.holders.reduce((n, h) => n + h.underCount, 0) ? (
-                            <span className="sp-under">{r.holders.reduce((n, h) => n + h.underCount, 0)}</span>
-                          ) : (
-                            '—'
+                    /* Agentic Office (P209): cleaner names, holders as badges, the open row marked (display only).
+                         P212: a click anywhere on the row opens the post in the side panel. */
+                    <tr key={r.key} className="sp-row" data-open={open === r.key || undefined} onClick={() => setOpen(r.key)}>
+                      <td
+                        style={{
+                          paddingLeft: 8 + (flat ? 0 : Math.min(r.level, 6) * 16),
+                        }}
+                      >
+                        <div className="sp-post">
+                          {r.level > 0 && !flat && (
+                            <span className="sp-tree" aria-hidden="true">
+                              └
+                            </span>
                           )}
-                        </td>
-                        <td>
-                          <button
-                            className="btn btn-sm sp-more"
-                            aria-expanded={open === r.key}
-                            onClick={() => setOpen(open === r.key ? null : r.key)}
-                          >
-                            {open === r.key ? 'Close' : 'Duties'}
-                          </button>
-                        </td>
-                      </tr>
-                      {open === r.key && (
-                        <tr className="sp-detail-row">
-                          <td colSpan={7}>
-                            <div className="sp-detail">
-                              <Detail r={r} m={m} onDone={reload} />
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </Fragment>
+                          <strong>{clean(r.label)}</strong>
+                        </div>
+                        <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>
+                      </td>
+                      <td>
+                        <span className="sp-unit">{clean(r.unit)}</span>
+                      </td>
+                      <td>
+                        {r.reportsTo.map(clean).join(r.key === 'act_director' ? ' and ' : ' or ') || 'Nobody (top)'}
+                        {r.dotted.length > 0 && <div className="muted">{`Dotted: ${r.dotted.map((d) => clean(d.to)).join(', ')}`}</div>}
+                      </td>
+                      <td className="num">{r.planned ?? 'Not set'}</td>
+                      <td>
+                        <div className="sp-holders">
+                          {r.holders.map((h) => (
+                            <Person key={h.id} name={h.name}>
+                              {/* Agentic Office (P207, Fitri 18 Dec 2026): no "(company)" after the holder's name. */}
+                              {h.alsoRuns.length > 0 && <span className="sp-person-title">{`Also runs: ${h.alsoRuns.join(', ')}`}</span>}
+                            </Person>
+                          ))}
+                        </div>
+                        {r.hiddenHolders > 0 && <div className="muted">{`${r.hiddenHolders} outside your line`}</div>}
+                        {!r.filled && <span className="muted">Nobody</span>}
+                      </td>
+                      <td className="num">
+                        {r.holders.reduce((n, h) => n + h.underCount, 0) ? (
+                          <span className="sp-under">{r.holders.reduce((n, h) => n + h.underCount, 0)}</span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="btn btn-sm sp-more"
+                          aria-haspopup="dialog"
+                          aria-label={`Open ${clean(r.label)}`}
+                          onClick={() => setOpen(r.key)}
+                        >
+                          Open
+                        </button>
+                      </td>
+                    </tr>
                   ))}
                   {!rows.length && (
                     <tr>
@@ -317,8 +348,9 @@ function Screen({ m, reload }: { m: Map; reload: () => void }) {
           )}
         </div>
       </section>
+      <Mine m={m} />
+      {(m.whole || m.setters.canTune || m.setters.canNameAct) && <Setters m={m} onDone={reload} />}
       {m.checks.length > 0 && <Checks m={m} />}
-      {m.customs.canSet && <CustomForm m={m} onDone={reload} />}
       <RunBy m={m} onDone={reload} />
       <Sectors m={m} onDone={reload} />
       <Raci m={m} />
@@ -438,36 +470,110 @@ function Duties({ r }: { r: PostRow }) {
   );
 }
 
-function Detail({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }) {
+/**
+ * Agentic Office (P212): everything about one post in the wide side panel. On the left who holds it, with Take out and
+ * "Put someone in this post"; on the right what it must do, its planned number and its job description. The same forms,
+ * calls and checks as before (upstream's Detail), only laid out and folded behind their buttons.
+ */
+function PostPanel({
+  r,
+  m,
+  onDone,
+  before,
+  after,
+  go,
+}: {
+  r: PostRow;
+  m: Map;
+  onDone: () => void;
+  before?: string;
+  after?: string;
+  go: (key: string) => void;
+}) {
+  const settable = m.canSetPost && !r.custom && m.templates.some((x) => x.key === r.key);
+  const under = r.holders.reduce((n, h) => n + h.underCount, 0);
+  const changes = r.planEditable || (r.custom && m.customs.canSet) || (m.canSet && !r.custom);
   return (
-    <div style={{ display: 'grid', gap: 8 }}>
-      <Duties r={r} />
-      {r.holders.map((h) => (
-        <div key={h.id} className="small">
-          <strong>{h.name}</strong> <span className="muted">{clean(h.title)}</span>
-          {h.alsoRuns.length > 0 && <span>{` · also runs ${h.alsoRuns.join(', ')}`}</span>}
-          {h.managerName && <span>{` · reports to ${h.managerName}${h.managerAssumed ? ' (assumed: no line yet)' : ''}`}</span>}
-          {h.under.length > 0 ? (
-            <ul style={{ margin: 0, paddingLeft: 18 }}>
-              {h.under.map((u) => (
-                <li key={u.id}>{personLine(u.name, u.title, u.post)}</li>
-              ))}
-            </ul>
-          ) : (
-            <span className="muted">{h.underCount ? ` · ${h.underCount} under (outside your line)` : ' · nobody under'}</span>
+    <>
+      <div className="sp-bar">
+        <Chip tone={STATUS[r.status].tone}>{STATUS[r.status].text}</Chip>
+        <span className="small">{`Holding it: ${r.filled}`}</span>
+        <span className="small">{`Planned: ${r.planned ?? 'Not set'}`}</span>
+        <span className="small">{`Staff under: ${under}`}</span>
+        <span className="sp-step">
+          <button type="button" className="btn btn-sm" disabled={!before} onClick={() => before && go(before)}>
+            Previous post
+          </button>
+          <button type="button" className="btn btn-sm" disabled={!after} onClick={() => after && go(after)}>
+            Next post
+          </button>
+        </span>
+      </div>
+      <div className="sp-cols">
+        <section>
+          <h3>Who holds this post</h3>
+          <div className="sp-held">
+            {r.holders.map((h) => (
+              <article key={h.id} className="sp-holder">
+                <Person name={h.name} title={h.title}>
+                  {h.alsoRuns.length > 0 && <span className="sp-person-title">{`Also runs: ${h.alsoRuns.join(', ')}`}</span>}
+                  {h.managerName && (
+                    <span className="sp-person-title">{`Reports to ${h.managerName}${h.managerAssumed ? ' (assumed: no line yet)' : ''}`}</span>
+                  )}
+                </Person>
+                {h.under.length > 0 ? (
+                  <details className="small">
+                    <summary>{`Staff under (${h.under.length})`}</summary>
+                    <ul>
+                      {h.under.map((u) => (
+                        <li key={u.id}>{personLine(u.name, u.title, u.post)}</li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : (
+                  h.underCount > 0 && <div className="muted small">{`${h.underCount} under (outside your line)`}</div>
+                )}
+                {!r.custom && h.canSet && <TakeOut r={r} h={h} m={m} onDone={onDone} />}
+                {!r.custom && !h.canSet && h.notSetWhy && <div className="muted small">{`Not taken out here: ${h.notSetWhy}.`}</div>}
+              </article>
+            ))}
+            {r.hiddenHolders > 0 && <p className="muted small">{`${r.hiddenHolders} outside your line`}</p>}
+            {!r.filled && <p className="muted">Nobody holds this post yet.</p>}
+          </div>
+          {settable && (
+            <Fold label="Put someone in this post" primary>
+              {(close) => <SetPost m={m} into={r.key} onDone={() => (close(), onDone())} />}
+            </Fold>
           )}
-          {!r.custom && h.canSet && <TakeOut r={r} h={h} m={m} onDone={onDone} />}
-          {!r.custom && !h.canSet && h.notSetWhy && <div className="muted">{`Not taken out here: ${h.notSetWhy}.`}</div>}
-        </div>
-      ))}
-      {r.custom && (
-        <div className="small muted">{`Added post on the access of ${clean(r.custom.basedOnLabel)}${r.custom.company ? `, ${r.custom.company}` : ''}. ${r.basis}`}</div>
-      )}
-      {r.planEditable && <PlanForm r={r} onDone={onDone} />}
-      {r.custom && m.customs.canSet && <CustomHold r={r} m={m} onDone={onDone} />}
-      {r.custom && m.customs.canSet && <CustomForm m={m} edit={r} onDone={onDone} />}
-      {m.canSet && !r.custom && <NoteForm r={r} onDone={onDone} />}
-    </div>
+          {m.canSetPost && !r.custom && !settable && <p className="muted small">Leaders' posts and your own are not set here.</p>}
+          {r.custom && m.customs.canSet && (
+            <Fold label="Put in or take out" primary>
+              {() => <CustomHold r={r} m={m} onDone={onDone} />}
+            </Fold>
+          )}
+        </section>
+        <section>
+          <h3>About this post</h3>
+          <Duties r={r} />
+          {r.custom && (
+            <div className="small muted">{`Added post on the access of ${clean(r.custom.basedOnLabel)}${r.custom.company ? `, ${r.custom.company}` : ''}. ${r.basis}`}</div>
+          )}
+          {changes && (
+            <div className="sp-changes">
+              {r.planEditable && (
+                <Fold label="Change the planned number">{(close) => <PlanForm r={r} onDone={() => (close(), onDone())} />}</Fold>
+              )}
+              {m.canSet && !r.custom && (
+                <Fold label="Edit the job description">{(close) => <NoteForm r={r} onDone={() => (close(), onDone())} />}</Fold>
+              )}
+              {r.custom && m.customs.canSet && (
+                <Fold label="Edit this post">{(close) => <CustomForm m={m} edit={r} onDone={() => (close(), onDone())} />}</Fold>
+              )}
+            </div>
+          )}
+        </section>
+      </div>
+    </>
   );
 }
 
@@ -517,8 +623,9 @@ function TakeOut({ r, h, m, onDone }: { r: PostRow; h: Holder; m: Map; onDone: (
   if (!open)
     return (
       <div>
-        <button className="btn btn-sm" onClick={() => setOpen(true)}>
-          {`Take ${h.name} out of ${clean(r.label)}`}
+        {/* Agentic Office (P212): the person's card already says who and which post. */}
+        <button type="button" className="btn btn-sm" aria-label={`Take ${h.name} out of ${clean(r.label)}`} onClick={() => setOpen(true)}>
+          Take out
         </button>
       </div>
     );
@@ -536,10 +643,16 @@ function SetPost({
   m,
   onDone,
   fixed,
+  into,
+  bare,
   onCancel,
 }: {
   m: Map;
   onDone: () => void;
+  /** Agentic Office (P212): the post is known (opened from its side panel), so only the person is chosen. */
+  into?: string;
+  /** Agentic Office (P212): shown in a window that already carries the title. */
+  bare?: boolean;
   /** Taking one person out of a post: the person is fixed, and the post they held before is offered first. */
   fixed?: { who: string; from: string; back: Holder['putBack'] };
   onCancel?: () => void;
@@ -547,7 +660,7 @@ function SetPost({
   const act = useAction();
   const back = fixed?.back ?? null;
   const [who, setWho] = useState(fixed?.who ?? '');
-  const [post, setPost] = useState(back?.post ?? '');
+  const [post, setPost] = useState(back?.post ?? into ?? '');
   const [title, setTitle] = useState(back?.title ?? '');
   const [companyId, setCompanyId] = useState('');
   const [financeTeam, setFinanceTeam] = useState(back?.financeTeam ? String(back.financeTeam) : '');
@@ -560,10 +673,18 @@ function SetPost({
   const pickMany = (e: React.ChangeEvent<HTMLSelectElement>) => [...e.target.selectedOptions].map((o) => o.value);
   const person = m.people.find((p) => p.id === who);
   return (
-    <section className="panel" id={fixed ? undefined : 'sp-set'}>
-      <div className="panel-head">
-        <h3>{fixed ? `Take ${person?.name ?? 'this person'} out of ${fixed.from}` : "Set a staff member's post"}</h3>
-      </div>
+    <section className={bare ? undefined : 'panel'}>
+      {!bare && (
+        <div className="panel-head">
+          <h3>
+            {fixed
+              ? `Take ${person?.name ?? 'this person'} out of ${fixed.from}`
+              : into
+                ? `Put someone in ${clean(t?.label)}`
+                : "Set a staff member's post"}
+          </h3>
+        </div>
+      )}
       <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
         {fixed ? (
           <p className="small" role="note">
@@ -601,16 +722,18 @@ function SetPost({
             ))}
           </select>
         </Named>
-        <Named label="Post">
-          <select className="input" aria-label="Post" value={post} onChange={(e) => setPost(e.target.value)}>
-            <option value="">Choose the post…</option>
-            {m.templates.map((x) => (
-              <option key={x.key} value={x.key}>
-                {clean(x.label)}
-              </option>
-            ))}
-          </select>
-        </Named>
+        {!into && (
+          <Named label="Post">
+            <select className="input" aria-label="Post" value={post} onChange={(e) => setPost(e.target.value)}>
+              <option value="">Choose the post…</option>
+              {m.templates.map((x) => (
+                <option key={x.key} value={x.key}>
+                  {clean(x.label)}
+                </option>
+              ))}
+            </select>
+          </Named>
+        )}
         <Named label="Job title">
           <input
             className="input"
@@ -715,10 +838,10 @@ function SetPost({
                   }),
                 `${person?.name ?? 'Staff member'} is now ${t ? clean(t.label) : 'in the new post'}.`,
               )
-              .then((r) => r && (setWho(fixed?.who ?? ''), setPost(''), setTitle(''), setReason(''), onDone()))
+              .then((r) => r && (setWho(fixed?.who ?? ''), setPost(into ?? ''), setTitle(''), setReason(''), onDone()))
           }
         >
-          {fixed ? 'Move to this post' : 'Set post'}
+          {fixed ? 'Move to this post' : into ? 'Put in this post' : 'Set post'}
         </button>
         {onCancel && (
           <button className="btn btn-sm" onClick={onCancel}>
@@ -847,7 +970,7 @@ function CustomForm({ m, edit, onDone }: { m: Map; edit?: PostRow; onDone: () =>
       </Named>
       <div className="row" style={{ gap: 6 }}>
         <button
-          className="btn btn-sm"
+          className={`btn btn-sm${edit ? '' : ' btn-primary'}`}
           disabled={act.busy || reason.trim().length < 3 || !label.trim() || !basedOn || !reportsTo}
           onClick={() =>
             act
@@ -897,14 +1020,8 @@ function CustomForm({ m, edit, onDone }: { m: Map; edit?: PostRow; onDone: () =>
         {body}
       </div>
     );
-  return (
-    <section className="panel" data-anchor="add-post" id="sp-add">
-      <div className="panel-head">
-        <h3>Add a post</h3>
-      </div>
-      {body}
-    </section>
-  );
+  // Agentic Office (P212): opened in a window from the "Add a post" button at the top.
+  return body;
 }
 
 /** Put a person in an added post or take them out. Only people already on its base post (and in its company) are offered. */
@@ -973,6 +1090,7 @@ function CustomHold({ r, m, onDone }: { r: PostRow; m: Map; onDone: () => void }
  */
 function RunBy({ m, onDone }: { m: Map; onDone: () => void }) {
   const rb = m.runBy;
+  const [form, setForm] = useState(false);
   if (!rb.canSet && !rb.rows.some((r) => r.runs.length)) return null;
   const running = rb.rows.filter((r) => r.runs.length);
   return (
@@ -980,6 +1098,13 @@ function RunBy({ m, onDone }: { m: Map; onDone: () => void }) {
       <section className="panel" data-anchor="run-by" id="sp-runby">
         <div className="panel-head">
           <h3>Managers holding more than one company</h3>
+          {rb.canSet && (
+            <div className="sp-actions">
+              <button type="button" className="btn" onClick={() => setForm(true)}>
+                Change who runs a company
+              </button>
+            </div>
+          )}
         </div>
         <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
           <Help className="muted small">
@@ -995,18 +1120,31 @@ function RunBy({ m, onDone }: { m: Map; onDone: () => void }) {
           {!running.length && <p className="muted small">No company is run by another office yet.</p>}
         </div>
       </section>
-      {rb.canSet && <RunByForm rows={rb.rows} onDone={onDone} />}
+      {/* Agentic Office (P212): in a window, from the button above. */}
+      {form && (
+        <Modal title="Change who runs a company" onClose={() => setForm(false)}>
+          <RunByForm rows={rb.rows} onDone={() => (setForm(false), onDone())} />
+        </Modal>
+      )}
     </>
   );
 }
 
 function Sectors({ m, onDone }: { m: Map; onDone: () => void }) {
   const sv = m.sectors;
+  const [form, setForm] = useState(false);
   if (!sv.list.length && !m.canSet && !sv.notInSector.length) return null;
   return (
     <section className="panel" id="sp-sectors">
       <div className="panel-head">
         <h3>Company sectors</h3>
+        {m.canSet && (
+          <div className="sp-actions">
+            <button type="button" className="btn" onClick={() => setForm(true)}>
+              Set a sector
+            </button>
+          </div>
+        )}
       </div>
       <div className="panel-body" style={{ display: 'grid', gap: 6 }}>
         <Help className="muted small">
@@ -1039,7 +1177,12 @@ function Sectors({ m, onDone }: { m: Map; onDone: () => void }) {
             <div className="muted">{sv.notInSector.map((c) => c.name).join(', ')}</div>
           </div>
         )}
-        {m.canSet && <SectorForm m={m} onDone={onDone} />}
+        {/* Agentic Office (P212): in a window, from the button above. */}
+        {form && (
+          <Modal title="Set a sector" onClose={() => setForm(false)}>
+            <SectorForm m={m} onDone={() => (setForm(false), onDone())} />
+          </Modal>
+        )}
       </div>
     </section>
   );
@@ -1064,8 +1207,7 @@ function SectorForm({ m, onDone }: { m: Map; onDone: () => void }) {
   const choices = m.companies.filter((c) => !taken.has(c.id));
   const heads = sv.heads.filter((h) => h.companyId && companyIds.includes(h.companyId));
   return (
-    <div className="panel" style={{ padding: 8, display: 'grid', gap: 6 }}>
-      <strong className="small">Set a sector</strong>
+    <div style={{ display: 'grid', gap: 6 }}>
       <ErrorNotice error={act.error} />
       <Named label="Sector">
         <select className="input" aria-label="Sector" value={id} onChange={(e) => pickSector(e.target.value)}>

@@ -38,6 +38,9 @@ UnitKey = Literal[
     "hr", "audit", "finance",
     # P170: the units the office makes itself (knowledge/library_units.MADE).
     "warehouse_inventory", "asset_prisma", "logistic", "ap_administrator",
+    # P212: the rest of Prima's central departments.
+    "operations", "procurement", "fwm", "it", "chief_of_staff", "director_office", "legal",
+    "pdpa", "marketing", "arms_control", "cms",
 ]  # fmt: skip
 
 
@@ -45,7 +48,7 @@ class LibraryGrants(BaseModel):
     """P144: extra Library access given to one member (knowledge/grants.py): units ("all" or
     some), companies ("all" or some ids) and departments (ids). Empty lists: none."""
 
-    units: Literal["all"] | list[UnitKey] = Field(default_factory=list, max_length=10)
+    units: Literal["all"] | list[UnitKey] = Field(default_factory=list, max_length=30)
     companies: Literal["all"] | list[str] = Field(default_factory=list, max_length=500)
     departments: list[str] = Field(default_factory=list, max_length=200)
 

@@ -135,6 +135,13 @@ def _read_where(principal: Principal) -> Any:
     if r.everything:
         return true()
     b, d = MeetingRecording.branch_id, MeetingRecording.department_id
+    if r.area is not None:  # P212: their own, the whole office's, and the places they run
+        return or_(
+            MeetingRecording.created_by == principal.actor,
+            and_(b.is_(None), d.is_(None)),
+            d.in_(sorted(r.area.departments)),
+            b.in_(sorted(r.area.companies | r.area.plain_companies)),
+        )
     conds = [or_(b.is_(None), b == r.branch_id) if r.branch_id else b.is_(None)]
     if not r.all_departments:
         conds.append(or_(d.is_(None), d == r.department_id) if r.department_id else d.is_(None))

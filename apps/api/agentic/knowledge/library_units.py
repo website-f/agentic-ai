@@ -41,8 +41,26 @@ UNITS: tuple[tuple[str, str, str], ...] = (
     ("asset_prisma", "asset_prisma", Msg("Asset Prisma")),
     ("logistic", "logistic", Msg("Logistic")),
     ("ap_administrator", "ap_administrator", Msg("AP Administrator")),
+    # P212 (Fitri, 22 Dec 2026: "make sure the units are considered as central departments, which
+    # is PWVSB"): the rest of Prima's central departments, of the group employer only.
+    ("operations", "operations", Msg("Operations")),
+    ("procurement", "procurement", Msg("Procurement")),
+    ("fwm", "fwm", Msg("Foreign Worker Management")),
+    ("it", "it", Msg("IT")),
+    ("chief_of_staff", "chief_of_staff", Msg("Chief of Staff office")),
+    ("director_office", "director_office", Msg("Director Office")),
+    ("legal", "legal", Msg("Legal")),
+    ("pdpa", "pdpa", Msg("PDPA")),
+    ("marketing", "marketing", Msg("Marketing")),
+    ("arms_control", "arms_control", Msg("Arms Control")),
+    ("cms", "cms", Msg("CMS command centre")),
 )
 UNIT_KEYS = tuple(u[0] for u in UNITS)
+# The units an office without the group employer may have too (a company of its own holds them).
+ANYWHERE = frozenset(
+    {"hr", "audit", "finance", "warehouse_inventory", "asset_prisma", "logistic",
+     "ap_administrator"}
+)  # fmt: skip
 
 # P170: the units the office makes itself when missing: key -> the department's name.
 MADE: dict[str, str] = {
@@ -50,6 +68,19 @@ MADE: dict[str, str] = {
     "asset_prisma": "Asset Prisma",
     "logistic": "Logistic",
     "ap_administrator": "AP Administrator",
+    # P212: named as Prima's own departments are (prima/mirror.DEPARTMENT_LABEL), so the sync
+    # puts people in the same ones.
+    "operations": "Operations",
+    "procurement": "Procurement and Inventory",
+    "fwm": "Foreign Worker Management",
+    "it": "IT",
+    "chief_of_staff": "Chief of Staff office",
+    "director_office": "Director Office",
+    "legal": "Legal",
+    "pdpa": "PDPA",
+    "marketing": "Marketing",
+    "arms_control": "Arms Control",
+    "cms": "CMS command centre",
 }
 
 # Other names a unit's department goes by (slugs), besides the mirror's label and key.
@@ -59,7 +90,7 @@ ALIASES: dict[str, set[str]] = {
     "finance": {"finance", "unit-kewangan", "kewangan"},
     "warehouse_inventory": {"warehouse-inventory", "unit-warehouse-inventory", "inventori-gudang"},
     "asset_prisma": {"asset-prisma", "unit-asset-prisma", "aset-prisma"},
-    "logistic": {"logistic", "logistics", "unit-logistic", "logistik"},
+    "logistic": {"logistic", "logistics", "unit-logistic", "logistik", "transport"},
     "ap_administrator": {"ap-administrator", "unit-ap-administrator", "ap-admin"},
 }
 GROUP_MARKS = ("pwvsb", "pw venture", "pw-venture")
@@ -118,6 +149,7 @@ async def find(db: AsyncSession, workspace_id: str) -> list[Unit]:
     }
     if not any(hits.values()):
         return []
+    central = [k for k, _, _ in UNITS if k in ANYWHERE]
     settings = await db.scalar(select(Workspace.settings).where(Workspace.id == workspace_id))
     prima_ids = dict((settings or {}).get("prima_companies") or {})
     groups = [bid for bid, b in branches.items() if _is_group(b, str(prima_ids.get(bid) or ""))]
@@ -128,9 +160,14 @@ async def find(db: AsyncSession, workspace_id: str) -> list[Unit]:
             break
     if home is None:  # no PWVSB here: the company holding the most of the three
         held: dict[str, int] = {}
-        for ds in hits.values():
-            for bid in {d.branch_id for d in ds}:
+        for k in central:
+            for bid in {d.branch_id for d in hits[k]}:
                 held[bid] = held.get(bid, 0) + 1
+        for k in hits:
+            if k not in ANYWHERE:
+                hits[k] = []
+        if not held:
+            return []
         home = sorted(held, key=lambda b: (-held[b], branches[b].name.lower(), b))[0]
     out: list[Unit] = []
     for key, _, label in UNITS:
@@ -144,14 +181,17 @@ def may_open(principal: object, d: Department) -> bool:
     """Who reads a department's files today (no wider): the workspace roles, a branch manager
     or group HOD of its company, and the department's own HOD, supervisor and staff. P144: and
     whoever was given the unit (or its department) on the Members page (knowledge/grants.py)."""
-    sc = principal.scope  # type: ignore[attr-defined]
-    if sc.everything:
-        return True
-    from . import grants
+    from . import area, grants
 
+    sc = principal.scope  # type: ignore[attr-defined]
+    if area.reads_all(principal):
+        return True
     g = grants.of(principal)
     if g is not None and g.department(d.id):
         return True
+    a = area.of(principal)
+    if a is not None:  # P212: by their Prima post
+        return a.opens(d.branch_id, d.id)
     if grants.units_only(principal):  # P170: a Unit HOD opens the units given to them only
         return False
     if not sc.in_branch(d.branch_id):
@@ -159,6 +199,17 @@ def may_open(principal: object, d: Department) -> bool:
     if sc.kind == "branch":
         return True
     return sc.department_id == d.id
+
+
+def reads_whole(principal: object, d: Department) -> bool:
+    """P212: do they see every file of the unit, or only their own and the shared ones?"""
+    from . import area, grants
+
+    a = area.of(principal)
+    if a is None or a.manages(d.branch_id, d.id) or d.branch_id in a.plain_companies:
+        return True
+    g = grants.of(principal)
+    return g is not None and g.department(d.id)
 
 
 async def file_count(db: AsyncSession, principal: object, d: Department) -> int:
@@ -186,7 +237,13 @@ async def ensure(db: AsyncSession, workspace_id: str) -> list[str]:
     from ..core.ids import new_id
 
     have = {u.key: u for u in await find(db, workspace_id)}
-    missing = [k for k in MADE if k not in have]
+    group = any(_is_group(u.branch, "") for u in have.values())
+    if have and not group:
+        settings = await db.scalar(select(Workspace.settings).where(Workspace.id == workspace_id))
+        ids = dict((settings or {}).get("prima_companies") or {})
+        group = any(_is_group(u.branch, str(ids.get(u.branch.id) or "")) for u in have.values())
+    # P212: Prima's other central departments only in the group employer.
+    missing = [k for k in MADE if k not in have and (k in ANYWHERE or group or not have)]
     if not missing:
         return []
     home = next(iter(have.values())).branch if have else None
