@@ -379,6 +379,7 @@ def _scored(topic: str) -> list[tuple[int, Post]]:
 async def holders(db: AsyncSession, workspace_id: str, key: str, limit: int = 3) -> list[str]:
     rows = await db.scalars(
         select(User.name)
+        .distinct()  # one person with two sign-ins is one person
         .join(Membership, Membership.user_id == User.id)
         .where(
             Membership.workspace_id == workspace_id,
