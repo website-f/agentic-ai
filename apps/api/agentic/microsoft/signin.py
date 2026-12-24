@@ -9,7 +9,8 @@ is how the callback tells a sign-in from a connection (`msauth:`).
 Who gets in (never anyone new: people are added by an admin first, as before):
 1. A member of the workspace whose sign-in email is the account's `mail` or
    `userPrincipalName` from Graph /me (both set by the organisation's admin; the id token's
-   optional `email` claim is not trusted, it can be unverified), else
+   optional `email` claim is not trusted, it can be unverified), else the member the owner gave
+   this company mailbox to (P217, MAILBOX_OPENS), else
 2. the one person who connected this Microsoft account (same tenant + object id), for someone
    whose office email differs from their Microsoft one.
 P116: the sign-in email comes first. A Microsoft account connected by someone else (a test
@@ -53,6 +54,12 @@ from .errors import MicrosoftError
 
 STATE_TTL = 600
 PREFIX = "mslogin:"
+# P217 (Fitri, 25 Dec 2026: "make megasb.hq open siti ommi account"): a company mailbox that opens
+# one person's account. Set by the owner for one mailbox at a time, never guessed from a shared
+# work email, because everyone who reads that mailbox gets in as that person:
+# Workspace.settings["mailbox_opens"] = {"mailbox@company": user_id}
+# (`python -m agentic.admin mailbox-opens`).
+MAILBOX_OPENS = "mailbox_opens"
 
 
 class SignInError(MicrosoftError):
@@ -256,6 +263,17 @@ async def allowed_tenants(db: AsyncSession, ws_id: str, cfg: app.AppConfig) -> s
     return {t for t in [cfg.admin_tenant, *seen] if t}
 
 
+async def mailbox_person(db: AsyncSession, ws_id: str, addresses: list[str]) -> User | None:
+    """P217: the member the owner gave this company mailbox to, or None."""
+    ws = await db.get(Workspace, ws_id)
+    given = dict((ws.settings or {}).get(MAILBOX_OPENS) or {}) if ws is not None else {}
+    for e in addresses:
+        uid = given.get(e)
+        if uid and await db.get(Membership, (ws_id, uid)) is not None:
+            return await db.get(User, uid)
+    return None
+
+
 async def finish(db: AsyncSession, state: str, code: str) -> SignedIn:
     raw = await valkey().getdel(PREFIX + state) if state else None
     if not raw:
@@ -331,6 +349,10 @@ async def finish(db: AsyncSession, state: str, code: str) -> SignedIn:
         )
         if user is not None:
             break
+    by_mailbox = False
+    if user is None:
+        user = await mailbox_person(db, ws_id, trusted)
+        by_mailbox = user is not None
     if user is None and oid:
         holders = (
             await db.scalars(
@@ -379,7 +401,14 @@ async def finish(db: AsyncSession, state: str, code: str) -> SignedIn:
         and auth.has_scope(str(tok.get("scope") or ""), "Mail.ReadWrite")
         and await access.may_connect_personal(db, ws_id, user.id, membership.role)
     ):
-        connected = await auth.store(db, ws_id, user.id, tok, profile)
+        try:
+            # P217: a company mailbox that opens their account sits beside their own Microsoft
+            # account; it never takes its place.
+            connected = await auth.store(db, ws_id, user.id, tok, profile, another=by_mailbox)
+        except MicrosoftError:
+            if not by_mailbox:
+                raise
+            connected = None  # no room for one more mailbox: they are signed in all the same
         membership = await db.get(Membership, (ws_id, user.id))  # store() committed
         user = await db.get(User, user.id)
         assert membership is not None and user is not None
@@ -402,6 +431,7 @@ async def finish(db: AsyncSession, state: str, code: str) -> SignedIn:
         oid
         and tid
         and extra is None
+        and not by_mailbox
         and (membership.ms_oid, membership.ms_tenant_id) != (oid, tid)
         and await auth.own_microsoft(db, ws_id, user.id, oid, trusted)
     ):

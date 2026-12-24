@@ -13,7 +13,13 @@
     docker compose exec api python -m agentic.admin pages-backfill [--apply]
     docker compose exec api python -m agentic.admin names-format [--apply]
     docker compose exec api python -m agentic.admin custom-posts-to-prima [--apply] [--actor ID]
+    docker compose exec api python -m agentic.admin mailbox-opens [mailbox@company person@email]
+    docker compose exec api python -m agentic.admin mailbox-opens mailbox@company --off
 
+mailbox-opens (P217) lets one company mailbox sign in as one person, with Microsoft (the Mega Jaya
+main mailbox opens its Company Manager's account). Everyone who can open that mailbox then gets in
+as that person, so it is given one mailbox at a time and only on the owner's word. With no names it
+lists what is set.
 custom-posts-to-prima (P181c) moves the posts added on Staff posts that the office kept itself
 (P178) to Prima's own added posts (Fauzan's custom-posts-v1), with their people and their office
 role: prima/custom_posts_move.py. Dry run by default (a table of what it would add, take and
@@ -462,6 +468,45 @@ async def custom_posts_to_prima(apply: bool, actor: str | None, workspace: str |
         print("Nothing changed. Run again with --apply to do it.")
 
 
+async def mailbox_opens(mailbox: str | None, person: str | None, off: bool) -> None:
+    """P217: which company mailbox opens whose account (microsoft/signin.MAILBOX_OPENS)."""
+    from .core import workspace_settings
+    from .microsoft.signin import MAILBOX_OPENS
+
+    async with SessionLocal() as db:
+        ws = await _workspace(db, None)
+        given = dict((ws.settings or {}).get(MAILBOX_OPENS) or {})
+        if mailbox and (person or off):
+            box = mailbox.strip().lower()
+            taken = await db.scalar(select(User).where(User.email == box))
+            if taken is not None and not off:
+                sys.exit(f"{box} is the sign-in email of {taken.name}: change that first.")
+            before = given.get(box)
+            if off:
+                given.pop(box, None)
+            else:
+                u = await db.scalar(select(User).where(User.email == str(person).strip().lower()))
+                if u is None or await db.get(Membership, (ws.id, u.id)) is None or not u.is_active:
+                    sys.exit(f"{person} is not an active member here.")
+                given[box] = u.id
+            await audit.record(
+                db,
+                ws.id,
+                ACTOR,
+                "member.mailbox_opens",
+                target=given.get(box) or before,
+                before={"mailbox": box, "opens": before},
+                after={"mailbox": box, "opens": given.get(box)},
+            )
+            await workspace_settings.merge(db, ws.id, {MAILBOX_OPENS: given}, ws)
+            await db.commit()
+        for box, uid in sorted(given.items()):
+            u = await db.get(User, uid)
+            print(f"{box} opens the account of {u.name if u else uid}")
+        if not given:
+            print("No company mailbox opens anyone's account.")
+
+
 async def _workspace(db, workspace: str | None) -> Workspace:
     spaces = (await db.scalars(select(Workspace).order_by(Workspace.created_at))).all()
     if workspace:
@@ -651,6 +696,10 @@ def main() -> None:
     cp.add_argument("--apply", action="store_true", help="do it (default: a dry run)")
     cp.add_argument("--actor", default=None, help="the Prima account to act as (default: CEO)")
     cp.add_argument("--workspace", default=None, help="slug, when there is more than one")
+    mo = sub.add_parser("mailbox-opens")
+    mo.add_argument("mailbox", nargs="?", default=None)
+    mo.add_argument("person", nargs="?", default=None, help="sign-in email of the person")
+    mo.add_argument("--off", action="store_true", help="this mailbox no longer signs in")
     pr = sub.add_parser("prima-relink")
     pr.add_argument("--workspace", default=None, help="slug, when there is more than one")
     pr.add_argument("--top", default=None, help="sign-in email of the top record's own person")
@@ -675,6 +724,8 @@ def main() -> None:
                 await make_auditor(a.email, a.password, a.name, a.workspace)
             elif a.cmd == "prima-relink":
                 await prima_relink(a.workspace, a.apply, a.top)
+            elif a.cmd == "mailbox-opens":
+                await mailbox_opens(a.mailbox, a.person, a.off)
             elif a.cmd == "memory-backfill":
                 await memory_backfill(a.days)
             elif a.cmd == "names-format":
