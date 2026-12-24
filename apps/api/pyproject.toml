@@ -34,6 +34,7 @@ dependencies = [
     "lxml>=5.3",
     "sherpa-onnx==1.13.8",
     "sherpa-onnx-core==1.13.8",
+    "rapidocr>=3.10.1,<4",
 ]
 
 [dependency-groups]

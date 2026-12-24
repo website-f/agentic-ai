@@ -39,6 +39,23 @@ emb = get(f"{base}/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en
           "aa3cfc16963a10586a9393f5035d6d6b57e98d358b347f80c2a30bf4f00ceba2")
 open(f"{out}/3dspeaker_campplus_sv_zh_en_16k-common_advanced.onnx", "wb").write(emb)
 PY
+
+# P217: scans and phone photos are read by PP-OCRv6 small (agentic/documents/reader.py,
+# RapidOCR): text finder + reader, 31 MB, Apache-2.0, pinned by sha256.
+ARG OCR_RELEASES=https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv6
+RUN <<'PY' python -
+import hashlib, os, urllib.request
+out = "/opt/models/ocr"
+os.makedirs(out, exist_ok=True)
+for part, name, sha in (
+    ("det", "PP-OCRv6_det_small.onnx", "090f04abcd9d9a7498bc4ebf677e4cb9bdce1fe4197ddb7e529f1ef44e1ff94f"),
+    ("rec", "PP-OCRv6_rec_small.onnx", "6f327246b50388f3c176ae304bd95767ea6dc0c9ae92153ef8cbe210b3c14884"),
+):
+    data = urllib.request.urlopen(f"{os.environ['OCR_RELEASES']}/{part}/{name}", timeout=300).read()
+    if hashlib.sha256(data).hexdigest() != sha:
+        raise SystemExit(f"sha256 mismatch for {name}")
+    open(f"{out}/{name}", "wb").write(data)
+PY
 RUN chmod -R a+rX /opt/models
 
 # Dependencies first, keyed only on the lockfile, so code edits reuse this layer.
@@ -102,6 +119,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     AGENTIC_EMBED_CACHE=/opt/models \
     AGENTIC_SPEAKER_MODELS=/opt/models/speakers \
+    AGENTIC_OCR_MODELS=/opt/models/ocr \
     AGENTIC_VAULT_DIR=/data/vault \
     AGENTIC_MEDIA_DIR=/data/media \
     AGENTIC_FILES_DIR=/data/files \

@@ -2,8 +2,9 @@
 summary from the cheap model. Agents work from this instead of re-reading the file, which
 saves tokens on every later task.
 
-OCR uses Tesseract (English + Malay) when it is installed (it is in the container). Without
-it, scans are stored and flagged, and everything else still works.
+OCR (P217): documents/reader.py (PP-OCRv6) first, Tesseract (English + Malay) when it cannot be
+used; both are in the container. Without either, scans are stored and flagged, and everything
+else still works.
 """
 
 import csv
@@ -132,7 +133,9 @@ _langs: str | None = None
 
 
 def ocr_available() -> bool:
-    return shutil.which("tesseract") is not None
+    from . import reader
+
+    return reader.available() or shutil.which("tesseract") is not None
 
 
 def _ocr_langs() -> str:
@@ -154,14 +157,18 @@ def _ocr_langs() -> str:
 
 def ocr_image(img: Any) -> str:
     """Text in a PIL image, or "" when OCR is unavailable or fails."""
-    exe = shutil.which("tesseract")
-    if not exe:
-        return ""
     from PIL import ImageOps
+
+    from . import reader
 
     w, h = img.size
     if not w or not h or max(w, h) > IMAGE_MAX_ASPECT * min(w, h) or w * h > IMAGE_MAX_PIXELS:
         return ""  # P29: an absurd strip or a giant is not a page; enlarging it costs gigabytes
+    if (read := reader.read_image(img)) is not None:  # P217
+        return read
+    exe = shutil.which("tesseract")
+    if not exe:
+        return ""
     g = ImageOps.exif_transpose(img).convert("L")
     scale = 1.0
     if g.width < 1600:  # small photos read far better enlarged

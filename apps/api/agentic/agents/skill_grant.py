@@ -20,8 +20,9 @@ it no tools. Otherwise the work still starts (a skill is a procedure, not a door
 person is told plainly who can give it: a task event, or the agent says so in chat.
 
 Matching is cheap: the local embedding of the work (no model call) against the skills'
-stored embeddings, with a keyword fallback when embeddings are off; ePerolehan by its own
-rule (browser_grant.about_text). Never another person's private assistant: nobody but its
+stored embeddings and (P217) against the ways people ask for each skill, with the skill's own
+words (skills/asks.py); a keyword fallback when embeddings are off; ePerolehan by its own rule
+(browser_grant.about_text). Never another person's private assistant: nobody but its
 owner manages it, so nobody else's work changes it. After the work, the agent keeps the
 skill, and what it learns goes through reflection as before; a skill learned on one agent's
 work is open to every agent of its company (an isolated company's stay inside it), and is
@@ -144,7 +145,7 @@ async def match(db: AsyncSession, agent: Agent, text: str) -> list[Skill]:
     """The office skills that fit this work, best first (at most MAX_SKILLS). One local
     embedding and two small queries; no model call."""
     from ..brain import embed
-    from ..skills import eperolehan, store
+    from ..skills import asks, eperolehan, store
 
     text = (text or "")[:2000]
     if not text.strip():
@@ -177,11 +178,18 @@ async def match(db: AsyncSession, agent: Agent, text: str) -> list[Skill]:
         for name in (eperolehan.NAME, *eperolehan.linked(ws)):
             picked += [r[0] for r in light if r[1] == name]
     if vec is not None:
-        close = sorted(
-            (r for r in light if r[3] is not None and float(r[3]) >= GRANT_SIMILARITY),
-            key=lambda r: -float(r[3]),
-        )
-        picked += [r[0] for r in close[:MAX_SKILLS]]
+        near = await asks.closeness(db, agent.workspace_id, vec, text)
+        close = []
+        for r in light:
+            said = float(r[3]) if r[3] is not None else 0.0
+            best = max(said if said >= GRANT_SIMILARITY else 0.0, near.get(r[1], 0.0))
+            if best:
+                close.append((best, r[1], r[0]))
+        close.sort(key=lambda x: (-x[0], x[1]))
+        picked += [i for _, _, i in close[:MAX_SKILLS]]
+    else:
+        told = asks.pointed(text)
+        picked += [r[0] for r in light if r[1] in told]
     # Keywords on names and descriptions: alone without embeddings; a strong match with them
     # (a Malay brief against an English description, say).
     words = _words(text)

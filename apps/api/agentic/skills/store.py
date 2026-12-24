@@ -39,6 +39,7 @@ from . import (
     eperolehan,
     guard_attendance_files,
     report_pack,
+    work_pack,
 )
 from . import format as fmt
 from .office_pack import OFFICE_SKILLS
@@ -312,6 +313,9 @@ BUILTIN += [
 ]
 # P169: dashboard reports of any kind (make_dashboard_report).
 BUILTIN += [(dashboard_report.NAME, dashboard_report.DESCRIPTION, dashboard_report.BODY)]
+# P217: humanizer, scans and photos, translation, contracts, SOPs, incidents, two lists, work in
+# Prima, risk assessments, policy answers, hiring, payment reminders, notices.
+BUILTIN += work_pack.WORK_SKILLS
 
 BUILTIN_CASES: dict[str, list[dict[str, Any]]] = {
     "cash-flow-forecast": [
@@ -382,6 +386,7 @@ BUILTIN_CASES: dict[str, list[dict[str, Any]]] = {
 
 BUILTIN_CASES[eperolehan.NAME] = eperolehan.CASES  # P92: so a fold of lessons can be tested
 BUILTIN_CASES.update(report_pack.CASES)  # P159
+BUILTIN_CASES.update(work_pack.CASES)  # P217
 
 # The starters every workspace had before P19, so older workspaces gain only the new ones.
 _FIRST_BUILTIN = ("compare-quotes", "meeting-notes")
@@ -535,14 +540,19 @@ async def index_for(db: AsyncSession, agent: Agent) -> str:
     for s in sorted(skills, key=lambda s: s.name):
         last = s.last_used_at or s.created_at
         (stale if s.trust != "builtin" and last < stale_before else fresh).append(s)
-    lines = [f"- {s.name}: {s.description}" for s in fresh]
+    # P217: the skill that fits a request now comes with it (skills/asks.py), so the built-in
+    # ones, whose names say what they do, are listed by name: this list goes with every call.
+    lines = [f"- {s.name}: {s.description}" for s in fresh if s.trust != "builtin"]
+    own = [s.name for s in fresh if s.trust == "builtin"]
+    if own:
+        lines.append(f"- {', '.join(own)}")
     stale += more  # P212: past the limit they were left out, and so never used
     if stale:
         names = ", ".join(sorted(s.name for s in stale))
         lines.append(f"- Also available (not used lately): {names}")
     return (
-        "Proven procedures for this office. When a task matches one, call use_skill with its "
-        "name first and follow it.\n" + "\n".join(lines)
+        "Proven procedures for this office. The one that fits a request comes with it; when a "
+        "step needs another, call use_skill with its name and follow it.\n" + "\n".join(lines)
     )
 
 
@@ -691,7 +701,7 @@ async def settle(db: AsyncSession, task_id: str, outcome: str) -> None:
         await db.rollback()
         log.warning("episode verdict failed for %s", task_id, exc_info=True)
     if outcome == "accepted":
-        from . import autopilot  # late: the autopilot imports this module
+        from . import asks, autopilot  # late: the autopilot imports this module
 
         try:
             await autopilot.reconsider_for(db, task_id)
@@ -713,6 +723,8 @@ async def settle(db: AsyncSession, task_id: str, outcome: str) -> None:
         u.outcome = outcome
         u.tokens = tokens
     await db.commit()
+    if outcome == "accepted":
+        asks.forget(uses[0].workspace_id)  # P217: its title is one more way to ask for them
 
 
 @dataclass

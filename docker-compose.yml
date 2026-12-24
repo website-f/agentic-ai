@@ -303,7 +303,7 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
-    mem_limit: 1536m  # agent loops + the embedding model + OCR of uploads
+    mem_limit: 2g  # agent loops + the embedding model + reading scans (P217: up to 500 MB)
     cpus: 1.0
     networks: [data, edge, browser, sandbox, llm, search]
     <<: [*app-hardening, *logging]

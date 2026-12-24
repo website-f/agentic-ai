@@ -325,7 +325,8 @@ def test_report_skills_are_built_in_and_the_prompt_points_to_them():
     }
     assert new <= names
     assert len(names) == len(store.BUILTIN)  # no duplicate names
-    assert len(store.BUILTIN) <= store.INDEX_LIMIT
+    # P217: in the prompt a built-in one is only its name; past the limit too (P212).
+    assert len(store.BUILTIN) <= 60
     for name in new - {"report-quality-check"}:
         cases = store.BUILTIN_CASES[name]
         for c in cases:
@@ -345,6 +346,7 @@ async def test_new_skills_reach_a_workspace(client: httpx.AsyncClient, llm, temp
     async with SessionLocal() as db:
         a = await db.get(Agent, agent["id"])
         idx = await store.index_for(db, a)
-        assert "report-writing:" in idx and "draft-document:" in idx
+        # P217: built-in ones by name; the one that fits a request comes with it.
+        assert "report-writing" in idx and "draft-document" in idx
         seeded = set((await db.scalars(select(Skill.name))).all())
         assert {"report-writing", "weekly-performance-report", "report-quality-check"} <= seeded

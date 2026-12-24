@@ -12,7 +12,7 @@ from agentic.agents import runtime
 from agentic.agents.prompt import system_prompt
 from agentic.core.db import SessionLocal
 from agentic.models import Agent, BrainFact, Skill, SkillProposal, Workspace
-from agentic.skills import curator, evals, reflect
+from agentic.skills import curator, evals, reflect, work_pack
 from agentic.skills import store as skill_store
 
 from .conftest import VAULT_DIR, csrf
@@ -137,12 +137,15 @@ async def test_index_in_prompt_body_on_demand(client: httpx.AsyncClient, llm, te
         "guard-attendance-files",
         # P169: dashboard reports of any kind
         "dashboard-report",
+        # P217: everyday office jobs
+        *(n for n, _, _ in work_pack.WORK_SKILLS),
     }
     async with SessionLocal() as db:
         a = await db.get(Agent, agent["id"])
         assert a is not None
         prompt = await system_prompt(db, a, "task")
-    assert "## Skills" in prompt and "- compare-quotes: Compare two or more" in prompt
+    # P217: a built-in one by name; its steps come with a request that fits it.
+    assert "## Skills" in prompt and "compare-quotes" in prompt
     assert "Line up the items" not in prompt  # bodies are loaded only on demand
 
     task = await new_task(client, agent, "Compare three packaging quotes")
