@@ -7,6 +7,7 @@ guard lets through in tests; what each one does is up to the test's handler.
 """
 
 import asyncio
+import time
 from collections import Counter
 
 import httpx
@@ -65,7 +66,10 @@ class Fake:
             return httpx.Response(500, text="down")
         if isinstance(how, float):  # slow: answers after this many seconds
             await asyncio.sleep(how)
-        return answer(host)
+        r = answer(host)
+        if isinstance(how, dict):  # P217: what is left of its tokens a minute
+            r.headers.update(how)
+        return r
 
 
 @pytest.fixture
@@ -109,10 +113,9 @@ async def gw(group: str = "smart", **kw) -> gateway.GatewayReply:
     from agentic.core.db import SessionLocal
 
     ws = await workspace_id()
+    messages = kw.pop("messages", [{"role": "user", "content": "hi"}])
     async with SessionLocal() as db:
-        return await gateway.chat(
-            db, ws, group, [{"role": "user", "content": "hi"}], **{"task": "agent.chat", **kw}
-        )
+        return await gateway.chat(db, ws, group, messages, **{"task": "agent.chat", **kw})
 
 
 # ---------------------------------------------------------------- the plan itself (pure)
@@ -524,3 +527,31 @@ async def test_background_work_leaves_a_rate_limited_cloud_model_to_people(clien
     assert "kept for people" in r.attempts[0]["skipped"]
     body = await ask(client, "bulk")
     assert body["content"] == "from good.fake"
+
+
+async def test_a_request_that_does_not_fit_the_minute_goes_to_the_next_model(client, fake):
+    """P217: a cloud model says how many tokens are left this minute; a request that would be
+    refused is not sent to it, and it is asked again once the tokens are back."""
+    p = await office(client, 2)
+    await put_group(client, "bulk", [(p[0]["id"], False), (p[1]["id"], False)])
+    fake.behave["good.fake"] = {
+        "x-ratelimit-limit-tokens": "20000",
+        "x-ratelimit-remaining-tokens": "3000",
+    }
+    long = [{"role": "user", "content": "word " * 8000}]  # about 10,000 tokens
+    assert (await gw("bulk")).content == "from good.fake"  # it says 3,000 are left
+
+    r = await gw("bulk", messages=long)
+    assert r.content == "from flaky.fake" and "tokens a minute left" in r.attempts[0]["skipped"]
+    assert fake.asked == ["good.fake", "flaky.fake"], "not asked, so nobody waited for a refusal"
+    # A short one still fits; background work leaves half of the minute for people.
+    assert (await gw("bulk")).content == "from good.fake"
+    assert (await gw("bulk", task="mail.classify.p217")).content == "from flaky.fake"
+    # The tokens come back evenly: half a minute later there is room again.
+    pid = p[0]["id"]
+    await store.valkey().set(f"ai_left:{pid}:m", f"20000:3000:{time.time() - 30:.1f}")
+    assert (await store.member_state(pid, "m")).left[0] >= 12900
+    assert (await gw("bulk", messages=long)).content == "from good.fake"
+    # Alone, it is asked anyway: the refusal says when to come back.
+    await put_group(client, "bulk", [(pid, False)])
+    assert (await gw("bulk", messages=long)).content == "from good.fake"

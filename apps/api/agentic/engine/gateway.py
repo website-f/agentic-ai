@@ -259,6 +259,7 @@ async def _chat(
     # models on the own servers to hand work to when one is busy.
     free_only = acting.free_only()
     members = spill_order(g.name, members, _ROWS.pop(id(g), []), providers, free_only)
+    size = request_tokens(messages, tools)
     for i, member in enumerate(members):
         t_member = time.perf_counter()
         p = providers.get(member["provider_id"])
@@ -341,6 +342,21 @@ async def _chat(
             # P177a: this cloud model met its rate limit lately: kept for people waiting.
             attempts.append({"member": label, "skipped": "kept for people (rate limit lately)"})
             continue
+        if ms.left is not None and not _free(p):
+            # P217: it would refuse this request (its tokens a minute): ask one that can take it.
+            # Background work leaves half of the minute for people.
+            left, a_minute = ms.left
+            keep = 0 if interactive else a_minute // 2
+            lacks = size + keep - left
+            if lacks > 0 and await _another(
+                members[i + 1 :], providers, _skip | failed, guard, group, task, free_only
+            ):
+                attempts.append(
+                    {"member": label, "skipped": f"{left} of its {a_minute} tokens a minute left"}
+                )
+                if size + keep < a_minute:
+                    waits.append(lacks * 60 // a_minute + 1)
+                continue
         if _free(p):
             # P155: a model on the own server already writing several answers: hand this one to
             # another model that can take it now, else wait a moment and try again.
@@ -354,9 +370,7 @@ async def _chat(
             if (
                 interactive
                 # Others already being answered are read beside it: it takes that much longer.
-                and not await _quick_enough(
-                    p, model_id, request_tokens(messages, tools), 1 + max(busy, 0)
-                )
+                and not await _quick_enough(p, model_id, size, 1 + max(busy, 0))
                 and await _another(
                     members[i + 1 :], providers, _skip | failed, guard, group, task, free_only
                 )
@@ -370,7 +384,7 @@ async def _chat(
         # P180a: its own name. Called `cap` it replaced the wait cap above, so after the first
         # member asked, a rate limit was never waited out (the work failed instead).
         size_limit = await size_cap(p.id, model_id)
-        if size_limit and request_tokens(messages, tools) > size_limit:
+        if size_limit and size > size_limit:
             attempts.append(
                 {"member": label, "skipped": f"request over its {size_limit}-token limit"}
             )
@@ -447,6 +461,8 @@ async def _chat(
             _streamed_end(sink, on_delta)
         if r.quirks - known:
             await store.remember_quirks(p.id, model_id, r.quirks - known)
+        if r.call.rate and not counted:
+            await store.note_left(p.id, model_id, r.call.rate)
         if r.reasoning_retry:
             await store.remember_reasoning(p.id, model_id)
         # JSON cut off by the token limit cannot be parsed; another member may finish it.

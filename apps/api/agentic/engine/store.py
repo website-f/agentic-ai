@@ -1,6 +1,7 @@
 """Database and Valkey helpers shared by the gateway, the tester and the API."""
 
 import logging
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -301,6 +302,36 @@ async def is_tight(provider_id: str, model: str) -> bool:
     return bool(await valkey().exists(f"ai_tight:{provider_id}:{model}"))
 
 
+# P217 (live, 25 Dec: 23 of 47 chats asked the cloud model first, were refused by its 20,000
+# tokens a minute and went to the next one a second later): every answer says how many tokens
+# are left, and they come back evenly, so a request that does not fit is not sent to it.
+LEFT_FOR = 86400  # the limit itself is worth knowing for a day
+
+
+async def note_left(provider_id: str, model: str, rate: dict[str, str]) -> None:
+    """What an answer's headers say is left of the model's tokens a minute."""
+    try:
+        limit = int(rate["x-ratelimit-limit-tokens"])
+        left = int(rate["x-ratelimit-remaining-tokens"])
+    except (KeyError, ValueError):
+        return
+    if limit > 0:
+        await valkey().set(
+            f"ai_left:{provider_id}:{model}",
+            f"{limit}:{max(left, 0)}:{time.time():.1f}",
+            ex=LEFT_FOR,
+        )
+
+
+def left_now(noted: str | bytes | None) -> tuple[int, int] | None:
+    """(tokens left now, the limit a minute) from note_left; None: this model never said."""
+    if not noted:
+        return None
+    limit, left, at = (noted.decode() if isinstance(noted, bytes) else noted).split(":")
+    back = int(limit) / 60 * max(time.time() - float(at), 0)
+    return min(int(limit), int(int(left) + back)), int(limit)
+
+
 SLOW_MAX = 3600
 
 
@@ -353,6 +384,7 @@ class MemberState:
     model_cooling: int = 0  # seconds this model rests (P29)
     quirks: frozenset[str] = frozenset()
     reasoning: bool = False
+    left: tuple[int, int] | None = None  # P217: tokens left now, and the limit a minute
 
 
 async def member_state(provider_id: str, model: str) -> MemberState:
@@ -363,12 +395,14 @@ async def member_state(provider_id: str, model: str) -> MemberState:
     pipe.ttl(f"ai_cooldown:{provider_id}:{model}")
     pipe.smembers(f"ai_quirks:{provider_id}:{model}")
     pipe.exists(f"ai_reasoning:{provider_id}:{model}")
-    cool, model_cool, found, reasoning = await pipe.execute()
+    pipe.get(f"ai_left:{provider_id}:{model}")
+    cool, model_cool, found, reasoning, left = await pipe.execute()
     return MemberState(
         cooling=max(int(cool), 0),
         model_cooling=max(int(model_cool), 0),
         quirks=frozenset(x.decode() if isinstance(x, bytes) else str(x) for x in found or set()),
         reasoning=bool(reasoning),
+        left=left_now(left),
     )
 
 
