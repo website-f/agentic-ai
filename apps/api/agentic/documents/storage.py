@@ -61,6 +61,10 @@ class StorageError(Exception):
     """A storage target could not do what was asked (with a sentence for people)."""
 
 
+class Gone(StorageError):
+    """The file is not there (the storage itself answered)."""
+
+
 @dataclass
 class Entry:
     key: str
@@ -148,7 +152,7 @@ async def _local_get(t: StorageTarget, key: str) -> bytes:
     try:
         return await asyncio.to_thread(p.read_bytes)
     except FileNotFoundError as e:
-        raise StorageError("The file is no longer on this server's disk.") from e
+        raise Gone("The file is no longer on this server's disk.") from e
 
 
 async def _local_delete(t: StorageTarget, key: str) -> None:
@@ -336,7 +340,7 @@ async def _s3_put(t: StorageTarget, key: str, data: bytes) -> None:
 async def _s3_get(t: StorageTarget, key: str) -> bytes:
     r = await _s3_call(t, "GET", key)
     if r.status_code == 404:
-        raise StorageError("The file is no longer in the bucket.")
+        raise Gone("The file is no longer in the bucket.")
     if r.status_code >= 300:
         raise _s3_error(r, "Reading the file failed")
     return r.content
@@ -442,7 +446,7 @@ async def _dav_get(t: StorageTarget, key: str) -> bytes:
     async with _client() as c:
         r = await c.get(_dav_url(base, key), auth=auth)
     if r.status_code == 404:
-        raise StorageError("The file is no longer on the file server.")
+        raise Gone("The file is no longer on the file server.")
     if r.status_code >= 300:
         raise StorageError(f"Reading the file failed: the file server answered {r.status_code}.")
     return r.content

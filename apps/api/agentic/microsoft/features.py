@@ -8,7 +8,8 @@
    level so P33 masking applies) sorts it: category, a one-line summary, whether a person
    must act, a due date. The email is fenced as untrusted data; only that JSON shape is
    accepted. A mailbox classifies at most CLASSIFY_PER_HOUR mails an hour; past that a mail
-   is "pending" (retried later, mentioned in the digest as a backlog).
+   is "pending" (retried later, mentioned in the digest as a backlog). P217: routine mail the
+   office's own small model is sure about (sorter.py) needs no call at all.
 3. Actions by the mailbox's rules (shared: SharedMailbox.rules; personal: the person's
    prefs, which by default make NO tasks): a task for the mailbox's agent (or the person's
    own AI) and the attachments saved through the normal upload path (secrets scan,
@@ -50,7 +51,7 @@ from ..models import (
     Task,
     Workspace,
 )
-from . import access, graph, rules
+from . import access, graph, rules, sorter
 from .errors import MicrosoftError
 
 log = logging.getLogger("agentic.microsoft.features")
@@ -403,11 +404,15 @@ async def _process(db: AsyncSession, box: Box, item: MailItem) -> str:
         item.category, item.status = "newsletter", "ignored"
         await db.commit()
         return item.status
-    if not await take_slot(box.id):
+    own = await sorter.sort(db, item)
+    if own is None and not await take_slot(box.id):
         item.status = "pending"
         await db.commit()
         return item.status
-    got = await classify(db, box, item, msg)
+    if own is not None:  # P217: routine mail our own small model is sure about
+        got = {"category": own, "summary": None, "needs_person": False, "due_at": None}
+    else:
+        got = await classify(db, box, item, msg)
     if got is None:
         item.status = "pending"  # no model answered: retried later, like the backlog
         await db.commit()

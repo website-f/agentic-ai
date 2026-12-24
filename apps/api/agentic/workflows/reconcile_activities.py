@@ -57,6 +57,12 @@ async def liveness_reconcile() -> dict[str, int]:
             out.update(await waiting.run(db))
     except Exception:  # noqa: BLE001
         activity.logger.warning("Prima waiting notices failed", exc_info=True)
+    try:  # P217: what the AI learned, kept as files on the file server; our own mail sorter
+        from ..brain import keep
+
+        out.update(await keep.tick())
+    except Exception:  # noqa: BLE001
+        activity.logger.warning("keeping what was learned failed", exc_info=True)
     try:  # P53: company backup of the folders staff computers share
         from ..core.db import SessionLocal
         from ..devices import backup

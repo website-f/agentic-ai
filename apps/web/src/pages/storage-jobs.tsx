@@ -2,8 +2,9 @@
  * app's database to the file server (with progress, errors and a pause switch), older files
  * made smaller (quiet hours), what the database can give back, the read cache and the
  * nightly backup to the file server. Owners and admins only, like the rest of the page. */
-import { ArchiveIcon, ArrowsInIcon, CloudArrowUpIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
+import { ArchiveIcon, ArrowsInIcon, BrainIcon, CloudArrowUpIcon, PauseIcon, PlayIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { IconTile } from "@/components/page";
@@ -52,6 +53,25 @@ export interface StorageOverview {
     last_ok_at?: string | null;
     last_ok_bytes?: number | null;
   } | null;
+  /** P217: what the AI learned, kept as files on the file server too. */
+  knowledge: Knowledge | null;
+}
+
+interface KeptFile {
+  rows: number;
+  bytes: number;
+  at: string;
+  level?: number | null;
+  right?: number | null;
+}
+
+export interface Knowledge {
+  files?: Record<string, KeptFile>;
+  saved_at?: string;
+  checked_at?: string;
+  error?: string | null;
+  bad?: string[];
+  mail_sorted: number;
 }
 
 export const jobsKey = ["storage", "jobs"] as const;
@@ -124,6 +144,72 @@ function JobRow({ kind, job, overview }: { kind: "move" | "compress"; job: JobSt
   );
 }
 
+const LEARNED: [string, string][] = [
+  ["facts", "{n} facts"],
+  ["pages", "{n} pages"],
+  ["finished_work", "{n} finished jobs"],
+  ["skills", "{n} skills"],
+];
+const SORTER = "models/mail-sorter.npz";
+
+type Found = Record<string, { kept: number; missing: number; back: number }>;
+
+export function KnowledgeCard({ k, name }: { k: Knowledge; name: string }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [lost, setLost] = useState(0);
+  const act = useMutation({
+    mutationFn: (action: "save" | "missing" | "bring-back") => api<StorageOverview & { found: Found | null }>(`/api/storage/jobs/knowledge/${action}`, "POST", {}),
+    onSuccess: ({ found, ...data }, action) => {
+      qc.setQueryData(jobsKey, data);
+      const rows = Object.values(found ?? {});
+      const missing = action === "missing" ? rows.reduce((n, f) => n + f.missing, 0) : 0;
+      setLost(missing);
+      if (action === "bring-back") toast.success(t("{n} brought back.", { n: rows.reduce((n, f) => n + f.back, 0) }));
+      else if (action === "save") toast.success(t("Saved."));
+      else if (!missing) toast.success(t("Nothing is missing."));
+    },
+    onError: (e) => toast.error(errorMessage(e)),
+  });
+  const own = k.files?.[SORTER];
+  return (
+    <Card>
+      <CardHeader title={t("What the AI has learned")} icon={<IconTile icon={BrainIcon} size="sm" tone="violet" />}
+        description={t("Facts, pages, finished work, skills and lessons are kept as open files on {name} too, so nothing it learns is lost.", { name })} />
+      <CardBody className="grid gap-3">
+        <div className="flex flex-wrap gap-1.5">
+          {LEARNED.map(([file, label]) => (k.files?.[file] ? <Pill key={file}>{t(label, { n: k.files[file].rows.toLocaleString() })}</Pill> : null))}
+        </div>
+        {own ? (
+          <p className="text-[12.5px] text-muted">
+            {own.level && own.right
+              ? t("Our own mail sorter learned from {n} emails and is right {right}% of the time when it is sure. It sorted {week} emails this week without the AI.", {
+                  n: own.rows.toLocaleString(), right: Math.round(own.right * 1000) / 10, week: k.mail_sorted.toLocaleString(),
+                })
+              : t("Our own mail sorter is still learning ({n} emails so far). The AI sorts every email until it is right often enough.", { n: own.rows.toLocaleString() })}
+          </p>
+        ) : null}
+        <p className="text-[12.5px] text-muted">
+          {k.saved_at ? t("Last saved {when}.", { when: timeAgo(k.saved_at).toLowerCase() }) : null}{" "}
+          {k.checked_at ? t("Read back and checked {when}.", { when: timeAgo(k.checked_at).toLowerCase() }) : null}
+        </p>
+        {k.error ? <p className="text-[12.5px] text-danger break-words">{t("The last save failed: {reason}", { reason: k.error })}</p> : null}
+        <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+          <Button size="sm" variant="outline" loading={act.isPending && act.variables === "save"} onClick={() => act.mutate("save")}>{t("Save now")}</Button>
+          {lost ? (
+            <>
+              <Button size="sm" loading={act.isPending && act.variables === "bring-back"} onClick={() => act.mutate("bring-back")}>{t("Bring back")}</Button>
+              <span className="text-[12.5px]">{t("{n} on the file server are no longer in the database.", { n: lost })}</span>
+            </>
+          ) : (
+            <Button size="sm" variant="ghost" loading={act.isPending && act.variables === "missing"} onClick={() => act.mutate("missing")}>{t("Look for anything missing")}</Button>
+          )}
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
 export function StorageJobsCard() {
   const t = useT();
   const { data } = useQuery({
@@ -134,6 +220,8 @@ export function StorageJobsCard() {
   if (!data) return null;
   const b = data.backup;
   return (
+    <>
+    {data.knowledge?.files ? <KnowledgeCard k={data.knowledge} name={data.primary?.name ?? t("the file server")} /> : null}
     <Card>
       <CardHeader title={t("Moving and compressing files")} icon={<IconTile icon={CloudArrowUpIcon} size="sm" />}
         description={t("{db} files ({dbsize}) are still in the app's database; {n} files ({size}) are on {name}. Compression has saved {saved}.", {
@@ -171,5 +259,6 @@ export function StorageJobsCard() {
         </div>
       </CardBody>
     </Card>
+    </>
   );
 }

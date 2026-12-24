@@ -124,6 +124,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     AGENTIC_VAULT_DIR=/data/vault \
     AGENTIC_MEDIA_DIR=/data/media \
     AGENTIC_FILES_DIR=/data/files \
+    ORT_DISABLE_TELEMETRY=1 \
     HF_HUB_OFFLINE=1 \
     HF_HUB_DISABLE_TELEMETRY=1
 USER app

@@ -100,4 +100,25 @@ export const STORAGE: Record<string, string> = {
   "The last backup failed: {reason}": "Sandaran terakhir gagal: {reason}",
   "The last good one was {when}.": "Sandaran baik terakhir ialah {when}.",
   "No backup to the file server yet. It runs every night at 2:30 am.": "Belum ada sandaran ke pelayan fail. Ia berjalan setiap malam pada 2:30 pagi.",
+
+  // P217: what the AI learned, on the file server
+  "What the AI has learned": "Apa yang AI telah pelajari",
+  "Facts, pages, finished work, skills and lessons are kept as open files on {name} too, so nothing it learns is lost.":
+    "Fakta, halaman, kerja yang siap, kemahiran dan pengajaran turut disimpan sebagai fail terbuka di {name}, jadi tiada apa yang dipelajarinya akan hilang.",
+  "{n} facts": "{n} fakta",
+  "{n} pages": "{n} halaman",
+  "{n} finished jobs": "{n} kerja siap",
+  "{n} skills": "{n} kemahiran",
+  "Our own mail sorter learned from {n} emails and is right {right}% of the time when it is sure. It sorted {week} emails this week without the AI.":
+    "Penyusun e-mel kami sendiri belajar daripada {n} e-mel dan betul {right}% apabila ia pasti. Ia menyusun {week} e-mel minggu ini tanpa AI.",
+  "Our own mail sorter is still learning ({n} emails so far). The AI sorts every email until it is right often enough.":
+    "Penyusun e-mel kami sendiri masih belajar ({n} e-mel setakat ini). AI menyusun setiap e-mel sehingga ia cukup kerap betul.",
+  "Last saved {when}.": "Kali terakhir disimpan {when}.",
+  "Read back and checked {when}.": "Dibaca semula dan disemak {when}.",
+  "The last save failed: {reason}": "Simpanan terakhir gagal: {reason}",
+  "Save now": "Simpan sekarang",
+  "Look for anything missing": "Cari apa-apa yang hilang",
+  "Nothing is missing.": "Tiada yang hilang.",
+  "{n} on the file server are no longer in the database.": "{n} di pelayan fail tiada lagi dalam pangkalan data.",
+  "{n} brought back.": "{n} dikembalikan.",
 };

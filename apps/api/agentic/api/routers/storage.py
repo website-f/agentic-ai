@@ -14,6 +14,7 @@ admin only (storage.manage, P92): this holds bucket keys and file server passwor
 
 from typing import Any, Literal
 
+import httpx
 from fastapi import APIRouter, Depends, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select, update
@@ -313,6 +314,36 @@ async def jobs_overview(
     principal: Principal = Depends(require("storage.manage")), db: AsyncSession = Depends(get_db)
 ) -> dict[str, Any]:
     return await offload.overview(db, principal.workspace_id)
+
+
+@router.post("/jobs/knowledge/{action}")
+async def knowledge(
+    action: Literal["save", "check", "missing", "bring-back"],
+    principal: Principal = Depends(require("storage.manage")),
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, Any]:
+    """P217: what the AI learned on the file server: save now, check it, count what the
+    database no longer has, or bring that back."""
+    from ...brain import keep
+
+    ws = principal.workspace_id
+    found: dict[str, Any] | None = None
+    try:
+        if action == "save":
+            await keep.save(db, ws)
+        elif action == "check":
+            await keep.check(db, ws)
+        else:
+            found = await keep.bring_back(db, ws, dry=action == "missing")
+    except (storage.StorageError, httpx.HTTPError) as e:
+        raise api_error(
+            status.HTTP_502_BAD_GATEWAY, "storage_failed", "The file server said: {why}", why=str(e)
+        ) from e
+    if action == "bring-back":
+        back = {k: v["back"] for k, v in (found or {}).items() if v["back"]}
+        await audit.record(db, ws, principal.actor, "knowledge.brought_back", ws, after=back)
+        await db.commit()
+    return {**await offload.overview(db, ws), "found": found}
 
 
 @router.post("/jobs/{job}/{action}")

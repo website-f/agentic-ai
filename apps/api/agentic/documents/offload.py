@@ -700,6 +700,10 @@ async def overview(db: AsyncSession, workspace_id: str) -> dict[str, Any]:
             **st,
         }
     b = await db.get(StorageJob, BACKUP_ID, populate_existing=True)
+    from ..brain import keep  # late: it saves through this package
+    from ..microsoft import sorter
+
+    learned = await keep.state(db, workspace_id)
     files_bytes, toast_bytes, data_left = (
         await db.execute(
             text(
@@ -733,6 +737,10 @@ async def overview(db: AsyncSession, workspace_id: str) -> dict[str, Any]:
             "cap_bytes": filecache.cap_bytes(),
         },
         "backup": dict(b.state or {}) if b else None,
+        # P217: what the AI learned, kept as files on the file server (brain/keep.py).
+        "knowledge": {**learned, "mail_sorted": await sorter.done_lately(workspace_id)}
+        if learned
+        else None,
     }
 
 
