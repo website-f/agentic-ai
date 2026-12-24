@@ -170,6 +170,21 @@ export function withRunCompanies<T extends User>(user: T, links: RunLink[]): T {
 }
 
 /**
+ * Agentic Office (P216): staff of a company run by another company's office carry which office that is, so their line
+ * goes to that office's Company Manager (work.ts lineManagerOf), as officeTeam above already heads the company. Before,
+ * an executive of a run company with no manager of its own fell to the Chief of Staff as an assumed line.
+ */
+export function withRunOffice<T extends User>(user: T, links: RunLink[]): T {
+  const office = user.role === 'admin_exec' || user.role === 'supervisor' || !!user.branchId;
+  const runBy = office && !user.integration && user.companyIds?.length ? runByCompanyId(links, user.companyIds[0]) : null;
+  if ((user.officeRunById ?? null) === runBy) return user;
+  const next = { ...user };
+  if (runBy) next.officeRunById = runBy;
+  else delete next.officeRunById;
+  return next;
+}
+
+/**
  * Who sets which office runs a company (Fauzan, 3 Nov 2026: "cos will set"; 7 Dec 2026: "Let cos or dcos also set
  * this"): the Chief of Staff or the Deputy Chief of Staff, and the CEO as owner and master admin. Not Company Managers.
  * The database modules enforce the same accounts (company-run-links-v1, and run-by-dcos-v1 for the Deputy).

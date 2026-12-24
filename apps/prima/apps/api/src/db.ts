@@ -19,6 +19,7 @@ import {
   withOrgLinks,
   withFinPayments,
   withRunCompanies,
+  withRunOffice,
   overlayOne,
   withActing,
   type ActingHead,
@@ -177,8 +178,10 @@ export class Db implements OnModuleDestroy {
       // The org chart's named heads and lines (module org-lines-v1) are part of who the person is for this request,
       // so department walls (e.g. a named head's shared logins) follow them. Readable to the app role before any wall.
       const orgLines = (await pgStore.hasTable('orgLines')) ? await pgStore.list('orgLines') : [];
+      const runLinks = await pgStore.list('companyRunLinks');
       const user = withActing(
-        await overlayOne(withRunCompanies(stored, await pgStore.list('companyRunLinks')), orgLines, dateOf(clock()), (id) =>
+        // Agentic Office (P216): withRunOffice, so the line of a run company's staff goes to the office running it.
+        await overlayOne(withRunOffice(withRunCompanies(stored, runLinks), runLinks), orgLines, dateOf(clock()), (id) =>
           pgStore.get('users', id),
         ),
         actingLines,

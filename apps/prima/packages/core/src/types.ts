@@ -3777,6 +3777,11 @@ export interface User {
    * their own among them). Filled from prima.post_sectors when users are read (staff-posts.ts); never from the browser.
    */
   sectorOf?: Id[];
+  /**
+   * Agentic Office (P216): the company whose office runs this person's own company (Company office, run by), so their
+   * line goes to that office's Company Manager. Filled from prima.company_run_links when users are read; never stored.
+   */
+  officeRunById?: Id;
 }
 
 /**

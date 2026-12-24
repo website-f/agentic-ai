@@ -16,6 +16,8 @@ import { UNIT_HEAD_KEYS } from './unit-heads';
 import { unitHeadsOf as markedUnitHeadsOf } from './unit-heads';
 import { lineManagerOf } from './work';
 import { applySectors } from './sectors';
+import { withRunOffice } from './company-office';
+import type { RunLink } from './company-office';
 import type { PostSector } from './sectors';
 
 /**
@@ -279,6 +281,17 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
     }
     return sectorsCached;
   };
+  // Agentic Office (P216): which office runs each person's company (company-run-links-v1), read the same way.
+  let runCached: RunLink[] | null = null;
+  const runLinks = async (): Promise<RunLink[]> => {
+    if (runCached) return runCached;
+    try {
+      runCached = (await store.list('companyRunLinks', {})) ?? [];
+    } catch {
+      runCached = [];
+    }
+    return runCached;
+  };
   const proxy: S = new Proxy(store, {
     get(target, prop, receiver) {
       if (prop === CHART) return true;
@@ -287,7 +300,8 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
           const out = await (target.list as (...a: unknown[]) => Promise<unknown[]>).call(proxy, table, ...rest);
           if (table !== 'users') return out;
           const today = dateOf(clock());
-          return applySectors(applyOrgLines(out as User[], await lines(), today), await sectors(), today);
+          const run = await runLinks();
+          return applySectors(applyOrgLines(out as User[], await lines(), today), await sectors(), today).map((u) => withRunOffice(u, run));
         };
       if (prop === 'get')
         return async (table: string, id: string) => {
@@ -297,7 +311,7 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
           const one = await overlayOne(out as User, await lines(), today, (mid) =>
             (target.get as (...a: unknown[]) => Promise<User | undefined>).call(proxy, 'users', mid),
           );
-          return applySectors([one], await sectors(), today)[0];
+          return withRunOffice(applySectors([one], await sectors(), today)[0], await runLinks());
         };
       // A unit of work runs on this wrapper too (the store below may bind its own wrapper as the unit), so users read
       // inside it carry the chart and a line written inside it is seen straight after.
@@ -308,6 +322,7 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
           } finally {
             cached = null;
             sectorsCached = null;
+            runCached = null;
           }
         };
       // Taking the chart lock drops what was read before it, so the next read sees changes another request committed.
@@ -323,6 +338,7 @@ export function withOrgChart<S extends Store>(store: S, clock: () => IsoDateTime
         return async (table: string, ...rest: unknown[]) => {
           if (table === 'orgLines') cached = null;
           if (table === 'postSectors') sectorsCached = null;
+          if (table === 'companyRunLinks') runCached = null;
           return (Reflect.get(target, prop, receiver) as (...a: unknown[]) => Promise<unknown>).call(proxy, table, ...rest);
         };
       const v = Reflect.get(target, prop, receiver);

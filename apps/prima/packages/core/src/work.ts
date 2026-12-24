@@ -487,6 +487,15 @@ export function lineManagerOf(u: User, users: User[]): { manager: User | null; a
     const set = find((x) => x.id === u.reportsToId);
     if (set) return { manager: set, assumed: false };
   }
+  // Agentic Office (P216): the Company Manager over a company's staff. A company run by another company's office goes to
+  // that office's manager first, then its own (the same order as company-office.ts officeTeam).
+  const managerOfCompany = (c: string | undefined, gm = false) =>
+    c ? find((x) => x.role === 'company_manager' && (gm || !x.title.startsWith('General')) && x.companyIds.includes(c)) : null;
+  const companyHead = [
+    () => managerOfCompany(u.officeRunById),
+    () => managerOfCompany(u.companyIds[0]),
+    () => managerOfCompany(u.officeRunById, true),
+  ];
   // A unit head named in the org chart (headOf), never a closed account.
   const named = (key: string) => find((x) => !x.accessClosedFrom && (x.headOf ?? []).includes(key));
   if (u.opsTier === 'coo' || u.leadership === 'cos' || u.leadership === 'finance_director') return pick(ceo);
@@ -509,18 +518,9 @@ export function lineManagerOf(u: User, users: User[]): { manager: User | null; a
   }
   // A site officer reports to the patrolling officer for their sites (case escalation, 25 Oct 2026).
   if (u.role === 'supervisor')
-    return pick(
-      () => find((x) => x.opsTier === 'patrol' && x.siteIds.some((s) => u.siteIds.includes(s))),
-      () => find((x) => x.role === 'company_manager' && !x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])),
-    );
-  if (u.branchId)
-    return pick(() =>
-      find((x) => x.role === 'company_manager' && !x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])),
-    );
-  if (u.role === 'admin_exec')
-    return pick(() =>
-      find((x) => x.role === 'company_manager' && !x.title.startsWith('General') && x.companyIds.includes(u.companyIds[0])),
-    );
+    return pick(() => find((x) => x.opsTier === 'patrol' && x.siteIds.some((s) => u.siteIds.includes(s))), ...companyHead);
+  if (u.branchId) return pick(...companyHead);
+  if (u.role === 'admin_exec') return pick(...companyHead);
   if (u.role === 'company_manager') {
     // Sector heads (Fauzan, 28 Nov 2026: "We create sector head direct to ceo. Sector head cover 5 companies head"): a
     // sector head reports to the CEO; another company head in the sector reports to the sector head, else the COO.
