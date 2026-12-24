@@ -36,7 +36,8 @@ if hashlib.sha256(open(f"{out}/pyannote-segmentation-3.0.onnx", "rb").read()).he
         "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079":
     raise SystemExit("segmentation model checksum mismatch")
 emb = get(f"{base}/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
-          "aa3cfc16963a10586a9393f5035d6d6b57e98d358b347f80c2a30bf4f00ceba2")
+          # P217: the release file was replaced (same weights, AveragePool count_include_pad 0).
+          "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b")
 open(f"{out}/3dspeaker_campplus_sv_zh_en_16k-common_advanced.onnx", "wb").write(emb)
 PY
 
