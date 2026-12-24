@@ -13,9 +13,9 @@ with workflow.unsafe.imports_passed_through():
 class FileExtractWorkflow:
     @workflow.run
     async def run(self, file_id: str) -> str:
-        # OCR of a long scan takes minutes, and hours when 150 long scans come at once (P217: a
-        # worker reads 32 files side by side; at 20 minutes they would all have been cut off).
-        # It says it is alive every half minute, so a worker's restart is noticed at once.
+        # OCR of a long scan takes minutes, and hours when many come at once (P217: files are
+        # read side by side, a page of each in turn; at 20 minutes all would have been cut off).
+        # It says it is alive every half minute, so a worker's restart is noticed soon.
         return await workflow.execute_activity(
             file_extract,
             file_id,

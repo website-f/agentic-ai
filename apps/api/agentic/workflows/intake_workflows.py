@@ -47,10 +47,13 @@ class IntakeWorkflow:
                             workflow.execute_activity(
                                 intake_read,
                                 args=[batch_id, fid],
-                                # OCR of a long scan takes minutes (like FileExtractWorkflow).
-                                start_to_close_timeout=timedelta(minutes=20),
+                                # P217: long scans take minutes, and hours when many people
+                                # upload at once (17 Dec 2026: 20 uploads, 9,400 pages). See
+                                # FileExtractWorkflow.
+                                start_to_close_timeout=timedelta(hours=6),
+                                heartbeat_timeout=timedelta(minutes=3),
                                 retry_policy=RetryPolicy(
-                                    maximum_attempts=2, initial_interval=timedelta(seconds=15)
+                                    maximum_attempts=3, initial_interval=timedelta(seconds=15)
                                 ),
                             )
                             for fid in ids[i : i + PARALLEL]

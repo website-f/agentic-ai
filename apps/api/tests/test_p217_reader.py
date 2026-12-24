@@ -1,6 +1,8 @@
 """P217: scans and phone photos are read by PP-OCRv6 (documents/reader.py), with Tesseract as the
 fallback. Made-up papers only."""
 
+import asyncio
+
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
@@ -68,15 +70,106 @@ def test_a_nearly_empty_page_is_looked_at_twice(monkeypatch):
     assert len(sides) == 1, "a full page is read once"
 
 
-async def test_reading_a_file_says_it_is_alive(client):
+async def test_reading_a_file_says_it_is_alive(client, monkeypatch):
     """150 long scans at once take hours: only a worker that died is given up on."""
     from temporalio.testing import ActivityEnvironment
 
+    from agentic.intake import pipeline
     from agentic.workflows.document_activities import file_extract
+    from agentic.workflows.intake_activities import intake_read
 
     env, beats = ActivityEnvironment(), []
     env.on_heartbeat = lambda *_: beats.append(1)
-    assert await env.run(file_extract, "f_none") == "missing" and beats
+    assert await env.run(file_extract, "f_none") == "missing" and len(beats) == 1
+
+    async def read_one(batch, file):  # the upload dialog's way in
+        await asyncio.sleep(0)
+        return f"{batch} {file}"
+
+    monkeypatch.setattr(pipeline, "read_one", read_one)
+    assert await env.run(intake_read, "b1", "f1") == "b1 f1" and len(beats) == 2
+
+
+async def test_a_file_is_read_again_when_only_something_else_was_away(client, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import update
+
+    from agentic.agents import dispatch
+    from agentic.core.db import SessionLocal
+    from agentic.documents import service
+    from agentic.models import Branch, DocFile
+
+    from .test_agents import office
+
+    o = await office(client)
+    started: list[str] = []
+
+    async def start(file_id: str) -> None:
+        started.append(file_id)
+
+    monkeypatch.setattr(dispatch, "start_file_extract", start)
+    why = {
+        "server": "Grey file server could not be reached (ConnectTimeout).",
+        "database": "Could not read this file (PendingRollbackError).",
+        "file": "Could not read this file (BadZipFile).",
+    }
+    async with SessionLocal() as db:
+        ids, branch = {}, await db.get(Branch, o["branch"]["id"])
+        for name, error in why.items():
+            f = await service.create_file(
+                db,
+                workspace_id=branch.workspace_id,
+                name=f"{name}.pdf",
+                data=b"%PDF-1.4",
+                created_by="user:x",
+                mime="application/pdf",
+                status="failed",
+            )
+            f.error = error
+            ids[name] = f.id
+        await db.commit()
+
+        async def later(**wait: int) -> int:
+            at = datetime.now(UTC) - timedelta(**wait)
+            for name, error in why.items():
+                await db.execute(update(DocFile).where(DocFile.id == ids[name]).values(error=error))
+            await db.execute(update(DocFile).values(updated_at=at, status="failed"))
+            await db.commit()
+            db.expire_all()
+            return await service.read_again(db)
+
+        assert await later(minutes=5) == 0  # it may still be away
+        assert await later(minutes=15) == 2 and set(started) == {ids["server"], ids["database"]}
+        assert (await db.get(DocFile, ids["server"])).status == "reading"
+        assert await later(minutes=15) == 0  # the second time only after an hour
+        assert [await later(hours=h) for h in (2, 7, 25, 100)] == [2, 2, 2, 0]  # then it is left
+
+
+def test_a_word_file_that_lost_a_picture_is_read():
+    import io
+    import zipfile
+
+    from docx import Document
+
+    doc, out, broken = Document(), io.BytesIO(), io.BytesIO()
+    doc.add_paragraph("Surat pelantikan pengawal")
+    doc.save(out)
+    lost = b'<Relationship Id="rId99" Type="http://x/image" Target="NULL"/></Relationships>'
+    with zipfile.ZipFile(out) as z, zipfile.ZipFile(broken, "w") as new:
+        for n in z.namelist():
+            body = z.read(n)
+            if n == "word/_rels/document.xml.rels":
+                body = body.replace(b"</Relationships>", lost)
+            new.writestr(n, body)
+    assert "Surat pelantikan pengawal" in extract.extract(broken.getvalue(), "surat.docx").text
+
+
+def test_a_zip_of_excel_files_is_not_an_excel_file():
+    assert (
+        extract.sniff(b"PK\x03\x04 Jan 2026.xlsx PK\x03\x04 xl/workbook.xml", "gaji.zip") == "other"
+    )
+    assert extract.sniff(b"PK\x03\x04 xl/workbook.xml", "gaji.xlsx") == "xlsx"
 
 
 def test_every_page_of_a_long_scan_is_read_and_typed_text_stays(monkeypatch):

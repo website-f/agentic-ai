@@ -15,6 +15,14 @@ async def liveness_reconcile() -> dict[str, int]:
         out.update({f"library_{k}": v for k, v in caught.items()})
     except Exception:  # noqa: BLE001 - the liveness round already did its work
         activity.logger.warning("library catch-up failed", exc_info=True)
+    try:  # P217: uploads not read because the file server or the database was away
+        from ..core.db import SessionLocal
+        from ..documents import service
+
+        async with SessionLocal() as db:
+            out["files_read_again"] = await service.read_again(db)
+    except Exception:  # noqa: BLE001
+        activity.logger.warning("reading files again failed", exc_info=True)
     # P65: the Prima Secure knowledge pack for workspaces made since the API started (and
     # sections left unindexed). Quick when nothing changed.
     try:

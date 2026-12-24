@@ -3,6 +3,7 @@
 from temporalio import activity
 
 from ..intake import pipeline
+from .document_activities import alive
 
 
 @activity.defn
@@ -12,7 +13,8 @@ async def intake_pending(batch_id: str) -> list[str]:
 
 @activity.defn
 async def intake_read(batch_id: str, file_id: str) -> str:
-    return await pipeline.read_one(batch_id, file_id)
+    async with alive():
+        return await pipeline.read_one(batch_id, file_id)
 
 
 @activity.defn

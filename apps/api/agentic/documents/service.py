@@ -6,8 +6,9 @@ import json
 import logging
 import re
 from collections.abc import Awaitable, Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -46,6 +47,9 @@ log = logging.getLogger("agentic.documents")
 # P156: the default upload limit (100 MB); each person's own is documents/limits.py.
 MAX_FILE_BYTES = 100 * 1024 * 1024
 MAX_VERSIONS = 50
+# P217: a long scan holds a thread for minutes. These are for reading files only, so what the
+# rest of the office does in threads (looking up memory, files, mail) never waits for a scan.
+_READING = ThreadPoolExecutor(16, thread_name_prefix="read-file")
 
 
 # ---------------------------------------------------------------- scope
@@ -850,7 +854,8 @@ async def process_file(
             # P148b: reading a scan (OCR) takes minutes; no transaction (and no pooled
             # connection) stays open meanwhile. Nothing is unsaved here: only reads so far.
             await db.commit()
-        out = await asyncio.to_thread(extract, data, f.name, f.mime)
+        loop = asyncio.get_running_loop()
+        out = await loop.run_in_executor(_READING, extract, data, f.name, f.mime)
     except storage.StorageError as e:
         f.status, f.error = "failed", str(e)[:300]
         if after is not None:
@@ -951,6 +956,47 @@ async def process_file(
 
     await search_index.try_index(db, "file", f.id)
     return f.status
+
+
+# P217: a file is marked failed when the file server or the database was away for a moment (20
+# uploads were still unread on 25 Dec 2026, most of them from 17 and 18 Dec). That is not the
+# file's fault, so it is read again by itself, each time after a longer wait.
+_AWAY = ("could not be reached", "Rollback", "DBAPI", "Timeout", "Greenlet", "Connection")
+_AWAY += ("OperationalError", "InterfaceError")
+_WAITS = (timedelta(minutes=10), timedelta(hours=1), timedelta(hours=6), timedelta(hours=24))
+
+
+async def read_again(db: AsyncSession, most: int = 20) -> int:
+    """Start reading the files that failed because something else was away. Returns how many."""
+    from ..agents import dispatch
+    from ..core.valkey import valkey
+
+    failed = (
+        await db.scalars(
+            select(DocFile)
+            .where(
+                DocFile.status == "failed",
+                DocFile.source == "upload",
+                or_(*(DocFile.error.contains(w) for w in _AWAY)),
+            )
+            .order_by(DocFile.updated_at)
+            .limit(500)
+        )
+    ).all()
+    started = 0
+    for f in failed:
+        key = f"files:again:{f.id}"
+        tried = int(await valkey().get(key) or 0)
+        if tried >= len(_WAITS) or datetime.now(UTC) - f.updated_at < _WAITS[tried]:
+            continue
+        await valkey().set(key, tried + 1, ex=timedelta(days=30))
+        f.status, f.error = "reading", None
+        await db.commit()
+        await dispatch.start_file_extract(f.id)
+        started += 1
+        if started >= most:
+            break
+    return started
 
 
 def kind_of(f: DocFile, data: bytes | None = None) -> str:

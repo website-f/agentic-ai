@@ -94,6 +94,8 @@ def sniff(data: bytes, name: str, mime: str = "") -> str:
     low = name.lower()
     if data[:5] == b"%PDF-":
         return "pdf"
+    if data[:2] == b"PK" and low.endswith(".zip"):
+        return "other"  # P217: a zip of Excel files is not an Excel file
     if data[:2] == b"PK":
         if low.endswith(".docx") or "wordprocessingml" in mime:
             return "docx"
@@ -363,12 +365,46 @@ def _docx_row(row: Any) -> list[str]:
     return out
 
 
+_LINK = re.compile(rb"<Relationship\b[^>]*?/>")
+_LINK_TO = re.compile(rb'\bTarget="([^"]*)"')
+
+
+def _without_lost_links(data: bytes) -> bytes:
+    """P217: a Word file that lost a picture keeps a link to a part called "NULL", and
+    python-docx then refuses the whole file. The file without its links to missing parts."""
+    import posixpath
+    import zipfile
+    from urllib.parse import unquote
+
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(data)) as z, zipfile.ZipFile(out, "w") as new:
+        names = set(z.namelist())
+        for part in names:
+            body = z.read(part)
+            if part.endswith(".rels"):
+                home = posixpath.dirname(posixpath.dirname(part))
+
+                def there(m: re.Match[bytes], home: str = home) -> bytes:
+                    to = _LINK_TO.search(m.group(0))
+                    if to is None or b'"External"' in m.group(0):
+                        return m.group(0)
+                    path = posixpath.normpath(posixpath.join("/", home, unquote(to[1].decode())))
+                    return m.group(0) if path.lstrip("/") in names else b""
+
+                body = _LINK.sub(there, body)
+            new.writestr(part, body)
+    return out.getvalue()
+
+
 def _docx(data: bytes) -> Extracted:
     from docx import Document as Docx
     from docx.table import Table
 
     check_office_zip(data)  # P29: before python-docx unpacks every part
-    doc = Docx(io.BytesIO(data))
+    try:
+        doc = Docx(io.BytesIO(data))
+    except KeyError:  # a link to a part that is not in the file
+        doc = Docx(io.BytesIO(_without_lost_links(data)))
     out: list[str] = []
     for block in _docx_blocks(doc.element.body, doc._body):  # noqa: SLF001
         if isinstance(block, Table):
