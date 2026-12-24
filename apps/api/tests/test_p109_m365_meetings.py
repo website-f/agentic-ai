@@ -106,7 +106,7 @@ def fake_graph(ms_fake, seen: list) -> None:
 
 @pytest.fixture
 def prima_fake(monkeypatch):
-    """Prima: the CEO record (the owner opens Prima as it), its meetings routes."""
+    """Prima: the CEO record (the owner's own: it has their email), its meetings routes."""
     monkeypatch.setattr(settings, "prima_url", "http://prima.test:3000")
     monkeypatch.setattr(settings, "prima_secret", SECRET)
     monkeypatch.setattr(settings, "prima_workspace", "")
@@ -117,7 +117,7 @@ def prima_fake(monkeypatch):
         body = json.loads(req.content) if req.content else None
         state["seen"].append((req.method, url, req.headers.get("x-office-user"), body))
         if url == "/api/office/staff":
-            return httpx.Response(200, json=[{"id": "u-ceo", "name": "Chief", "title": "CEO", "role": "director", "top": "ceo", "canSignIn": True}])  # fmt: skip
+            return httpx.Response(200, json=[{"id": "u-ceo", "name": "Chief", "title": "CEO", "role": "director", "top": "ceo", "email": "owner@example.com", "canSignIn": True}])  # fmt: skip
         if url == "/api/me":
             return httpx.Response(200, json={"user": {"id": "u-ceo", "role": "director", "companyIds": []}})  # fmt: skip
         if url == "/api/meetings" and req.method == "POST":
@@ -215,7 +215,11 @@ async def test_ai_fills_the_form_and_nothing_is_sent(client, llm, temporal, ms, 
 
     # The people picker: office members this person may see, then their Outlook.
     found = (await client.get("/api/m365/people", params={"q": "faiz"})).json()
-    assert {k: found[0][k] for k in ("name", "email", "source")} == {"name": "Faiz Rahman", "email": "faiz@maju.example.com", "source": "office"}
+    assert {k: found[0][k] for k in ("name", "email", "source")} == {
+        "name": "Faiz Rahman",
+        "email": "faiz@maju.example.com",
+        "source": "office",
+    }
     assert {"company", "department"} <= found[0].keys()  # P111: shown in the pickers
 
 

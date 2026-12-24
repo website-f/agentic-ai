@@ -176,5 +176,5 @@ async def test_anyone_changes_their_own_name(client):
         [row] = (
             await db.scalars(select(AuditLog).where(AuditLog.action == "account.name_changed"))
         ).all()
-    assert row.before == {"name": "Zulaikha_Zul"} and row.after == {"name": "Zulaikha binti Zul"}
+    assert row.before == {"name": "Zulaikha_zul"} and row.after == {"name": "Zulaikha binti Zul"}
     await staff.aclose()

@@ -100,7 +100,7 @@ async def test_a_peer_never_sees_pay_hr_and_admins_do_and_nobody_changes_their_o
     siti, siti_c = await _person(client, "siti@example.com", "Siti Aminah", "staff", **where)
     _, peer = await _person(client, "peer@example.com", "Peer Satu", "staff", **where)
     _, hod = await _person(client, "hod@example.com", "Ketua Jabatan", "hod", **where)
-    _, hr = await _person(client, "hr@example.com", "Hana HR", "hr")
+    _, hr = await _person(client, "hr@example.com", "Hana Omar", "hr")
     _, admin = await _person(client, "admin@example.com", "Adam Admin", "admin")
     uid = _uid(siti)
     pay = f"/api/members/{uid}/pay"
@@ -109,7 +109,7 @@ async def test_a_peer_never_sees_pay_hr_and_admins_do_and_nobody_changes_their_o
     assert r.status_code == 201, r.text
     item = r.json()
     assert item["amount"] == 3500.0 and item["source"] == "manual"
-    assert item["created_by_name"] == "Hana HR"
+    assert item["created_by_name"] == "Hana Omar"
 
     # A peer and a team head: never, neither reading nor changing.
     for c in (peer, hod):
@@ -181,7 +181,7 @@ async def test_a_two_sheet_workbook_finds_the_right_person_and_saves_only_on_con
         client, "siti@example.com", "Siti Aminah binti Ahmad", "staff", **where
     )
     await _person(client, "ali@example.com", "Ali bin Abu", "staff", **where)
-    _, hr = await _person(client, "hr@example.com", "Hana HR", "hr")
+    _, hr = await _person(client, "hr@example.com", "Hana Omar", "hr")
     uid = _uid(siti)
     pay = f"/api/members/{uid}/pay"
 
@@ -242,7 +242,7 @@ async def test_a_library_file_that_names_them_is_offered_and_read(client):
     await setup_owner(client)
     where = await _place(client)
     siti, _ = await _person(client, "siti@example.com", "Siti Aminah", "staff", **where)
-    _, hr = await _person(client, "hr@example.com", "Hana HR", "hr")
+    _, hr = await _person(client, "hr@example.com", "Hana Omar", "hr")
     uid = _uid(siti)
     ws = (await hr.get("/api/auth/me")).json()["workspace"]["id"]
     csv_bytes = (

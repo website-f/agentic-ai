@@ -116,7 +116,8 @@ def test_a_light_jpeg_keeps_its_own_quality():
 def test_a_png_is_packed_losslessly():
     data = _png()
     r = compress.compress_bytes(data, "chart.png")
-    assert r is not None and r.method == "png" and len(r.data) < len(data) * 0.7
+    assert r is not None and r.method == "png"
+    assert len(r.data) < len(data) * 0.8  # the server's zlib packs a little less than Windows'
     with Image.open(io.BytesIO(r.data)) as a, Image.open(io.BytesIO(data)) as b:
         assert a.format == "PNG" and a.size == b.size
         assert ImageChops.difference(a.convert("RGB"), b.convert("RGB")).getbbox() is None

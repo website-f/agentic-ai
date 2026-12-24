@@ -268,7 +268,8 @@ async def test_thinking_steps_carry_tokens(client, llm, temporal):
     llm.call("calc", expression="2+2").say("4")
     await runtime.run_task_step(t["id"])
     async with SessionLocal() as db:
-        rows = (await db.scalars(select(Event).where(Event.type == "agent.activity"))).all()
+        q = select(Event).where(Event.type == "agent.activity").order_by(Event.seq)
+        rows = (await db.scalars(q)).all()
     think = [e.data for e in rows if e.data["kind"] == "think"]
     assert think[0]["tokens"] == 120 and think[0]["tools"][0]["tool"] == "calc"
     assert [e.data["kind"] for e in rows][-1] == "answer"
