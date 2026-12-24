@@ -16,8 +16,15 @@ message. Nothing is taken away: a tool that is not shown still runs when the age
 under the same policy as always (policy.evaluate).
 
 A tool in neither list is always shown. An agent with few tools gets its whole list.
+
+P217: a task's steps are the same (`for_task`). Every step of a task sent all of them, about
+20,000-28,000 tokens each time (32 seconds a step on the group's own server, half of it only
+reading the tools). The list for a step follows from the task itself: its request, the skill
+that came with it, the tools it used and the groups it opened, in the order it did, so the list
+only grows at its end and what the server has read stays read.
 """
 
+import json
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -378,6 +385,7 @@ class Kit:
     all: list[dict[str, Any]]
     opened: list[str] = field(default_factory=list)
     narrow: bool = True
+    task: bool = False  # P217: a task may ask its person and report on the way
 
     def __post_init__(self) -> None:
         self._by = {name_of(t): t for t in self.all}
@@ -391,7 +399,8 @@ class Kit:
         if not self.narrow:
             return list(self.all)
         names = [n for n in CORE if n in self._by]
-        names += [n for n in self._by if n not in _CORE | TASK_ONLY and n not in _HOME]
+        out_of_place = _CORE if self.task else _CORE | TASK_ONLY
+        names += [n for n in self._by if n not in out_of_place and n not in _HOME]
         out = [self._by[n] for n in names]
         if any(self._have.values()):
             out.append(self._opener())
@@ -498,3 +507,51 @@ def kit(
     k.add_for(used)
     k.named_in(notes)
     return k
+
+
+FILES_NOTE = "Files attached to this task"  # runtime._attached_files_note
+
+
+def for_task(
+    offered: list[dict[str, Any]],
+    text: str,
+    history: Iterable[Any] = (),
+    forms: Iterable[str] = (),
+) -> Kit:
+    """P217: the tools for the next step of a task. `text`: its title and brief; `history`: its
+    messages so far (the first one carries the skill, the lessons and the files that came with
+    it). Worked out again at each step from what is stored, so a step that starts on another
+    worker has the same list."""
+    k = Kit(offered, task=True)
+    if not k.narrow:
+        return k
+    k.add(*groups_for(text))
+    for f in forms:
+        k.add(*FORMS.get(f, ()))
+    first = True
+    for m in history:
+        if m.role == "user" and first:
+            first = False
+            if FILES_NOTE in (m.content or ""):
+                k.add("files")
+            k.named_in(m.content or "")
+        elif m.role == "tool" and m.name in ("use_skill", "find_sop"):
+            k.named_in(m.content or "")  # the tools its steps name
+        for call in m.tool_calls or [] if m.role == "assistant" else []:
+            fn = call.get("function") or {}
+            name = str(fn.get("name") or "")
+            if name == OPEN:
+                k.open(_args(fn.get("arguments")))
+            else:
+                k.add_for([name])
+    return k
+
+
+def _args(raw: Any) -> dict[str, Any]:
+    if isinstance(raw, dict):
+        return raw
+    try:
+        got = json.loads(raw or "{}")
+    except (TypeError, ValueError):
+        return {}
+    return got if isinstance(got, dict) else {}

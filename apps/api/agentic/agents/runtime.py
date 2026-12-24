@@ -762,7 +762,11 @@ async def _known_link(db: AsyncSession, task: Task, url: str) -> bool:
 
 
 async def _resolve_calls(
-    db: AsyncSession, ctx: ToolContext, task: Task, history: list[AgentMessage]
+    db: AsyncSession,
+    ctx: ToolContext,
+    task: Task,
+    history: list[AgentMessage],
+    kit: tool_groups.Kit | None = None,
 ) -> StepResult | None:
     agent = ctx.agent
     for call in await _pending_calls(db, history):
@@ -797,6 +801,20 @@ async def _resolve_calls(
                 "tool",
                 task_id=task.id,
                 content=f"Error: {err}",
+                tool_call_id=call_id,
+                name=name,
+            )
+            await db.commit()
+            continue
+
+        if name == tool_groups.OPEN:  # P217: more of its own tools, from the next step on
+            mine = kit or tool_groups.Kit(offered_tools(agent, task), task=True)
+            _add(
+                db,
+                agent,
+                "tool",
+                task_id=task.id,
+                content=mine.open(args),
                 tool_call_id=call_id,
                 name=name,
             )
@@ -1599,8 +1617,15 @@ async def _run_task_step(task_id: str) -> StepResult:
                 )
                 messages += context.render(history, window, to_openai, pinned_first=True)
             with timing.step("tools"):
-                # P97: short non-browser tools mid-browsing
-                tools = browser_focus(offered_tools(agent, task, **flags), history)
+                # P217: the tools this task needs (the others: open_tools). P97: short
+                # non-browser tools mid-browsing.
+                kit = tool_groups.for_task(
+                    offered_tools(agent, task, **flags),
+                    f"{task.title}\n{task.brief or ''}",
+                    history,
+                    deliverable.wanted(f"{task.title}\n{task.brief or ''}"),
+                )
+                tools = browser_focus(kit.shown(), history)
             thinking = _thinking_on(agent)
             try:
                 with timing.step("model"):
@@ -1670,7 +1695,7 @@ async def _run_task_step(task_id: str) -> StepResult:
                 )
                 await db.commit()
                 history = await _history(db, task_id=task.id)
-                pending = await _resolve_calls(db, ctx, task, history)
+                pending = await _resolve_calls(db, ctx, task, history, kit)
                 if pending:
                     return pending
                 continue

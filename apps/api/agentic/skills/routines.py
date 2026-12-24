@@ -175,6 +175,7 @@ RESERVED = re.compile(r"out_\d{1,2}(?:_name)?|file_\d{1,2}_name")
 # The agent's own bookkeeping: left out of the routine (it does not change the result).
 SKIPPED = frozenset(
     {"use_skill", "report_progress", "expand_result", "memory", "remember", "recall"}
+    | {"open_tools"}  # P217: a task's own list of tools (agents/tool_groups.py)
 )
 _FAILED = re.compile(
     r"^\s*(Error|Blocked by policy|Stopped)|denied this request|No one answered within"

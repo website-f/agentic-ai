@@ -235,7 +235,8 @@ async def build_parts(
                 "report_progress for long work, and end with your final answer. If you need "
                 "the person's choice or information before you can finish, call ask_human "
                 "(with options when it is a choice) and wait for the answer: never end a task "
-                "with a question to them.",
+                "with a question to them. Your list shows the tools this task seems to need; a "
+                "tool named in these rules that is not in it comes with open_tools.",
             )
         )
     return parts
