@@ -5795,7 +5795,8 @@ export class AppController {
   // ----- Company office (Fauzan, 2 Nov 2026): 1 Company Manager or GM and 2 to 8 executives per company -----
   @Get('offices')
   companyOffices(@UserId() uid: string) {
-    return this.db.asUser(uid, (svc, u) => svc.companyOffices(u));
+    // Agentic Office (P217, speed): 67 companies re-read the whole group's records each; kept for this one request.
+    return this.db.asUser(uid, (svc, u) => svc.companyOffices(u), undefined, { readsOnly: true });
   }
 
   @Get('companies/:id/office')

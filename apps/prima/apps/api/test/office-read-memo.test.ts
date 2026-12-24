@@ -28,7 +28,9 @@ describe('Agentic Office read memo (P201)', () => {
     assert.equal(plainStoreRead('SELECT data FROM prima.people WHERE company_id = ANY($1::text[])'), true);
     assert.equal(plainStoreRead(`SELECT data FROM prima.audit WHERE data @> $1::jsonb ORDER BY seq`), true);
     assert.equal(
-      plainStoreRead(`SELECT data FROM prima.sites WHERE company_id = $1 AND coalesce(data->'entryRemoved', 'null'::jsonb) = 'null'::jsonb`),
+      plainStoreRead(
+        `SELECT data FROM prima.sites WHERE company_id = $1 AND coalesce(data->'entryRemoved', 'null'::jsonb) = 'null'::jsonb`,
+      ),
       true,
     );
     assert.equal(plainStoreRead('SELECT to_regclass($1) IS NOT NULL AS ok'), true);
@@ -49,6 +51,39 @@ describe('Agentic Office read memo (P201)', () => {
     ])
       assert.equal(plainStoreRead(sql), false, sql);
     assert.equal(plainStoreRead(undefined), false);
+  });
+
+  it('P217: the two asks that only look do not count as a write', () => {
+    assert.equal(plainStoreRead('SELECT r FROM prima.speak_up_meta() AS r'), true);
+    assert.equal(
+      plainStoreRead(`SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'prima' AND c.relname = ANY($1) AND c.relrowsecurity AND c.relforcerowsecurity`),
+      true,
+    );
+    for (const sql of [
+      'SELECT r FROM prima.speak_up_add($1) AS r',
+      `SELECT count(*)::int AS n FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'prima' AND c.relname = ANY($1); DELETE FROM prima.users`,
+    ])
+      assert.equal(plainStoreRead(sql), false, sql);
+  });
+
+  it('P217: a screen that only reads keeps every table until something is written', async () => {
+    const { client, sent } = fakeClient(() => [{ id: 'r1' }]);
+    const store = new PgStore(client);
+    store.officeMemo.on = true;
+    const reads = () => sent.filter((s) => s.startsWith('SELECT data FROM prima.pay_changes')).length;
+    await store.list('payChanges');
+    await store.list('payChanges');
+    assert.equal(reads(), 2); // off: read each time, as before
+    store.officeMemo.all = true;
+    const a = await store.list('payChanges');
+    const b = await store.list('payChanges');
+    assert.equal(reads(), 3);
+    assert.notEqual(a, b); // each caller its own list
+    await client.query("SELECT set_config('app.company_ids', $1, true)");
+    await (store as unknown as { client: PoolClient }).client.query("SELECT set_config('app.company_ids', $1, true)");
+    await store.list('payChanges');
+    assert.equal(reads(), 4); // who is reading may have changed: read again
   });
 
   it('reads a reference table once while nothing is written, each caller getting its own copy', async () => {

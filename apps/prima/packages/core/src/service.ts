@@ -2497,6 +2497,8 @@ export class PrimaService {
    * the API always sets the keeper from PIN_PEPPER, and with no key every PIN check is refused.
    */
   pins: PinKeeper = DEMO_PIN_KEEPER;
+  /** Agentic Office (P217): this request may only read (View as, db.ts), so a screen's own daily writes are skipped. */
+  readOnly = false;
 
   private pinOk(person: Person, pin: string): boolean {
     try {
@@ -18278,6 +18280,7 @@ export class PrimaService {
 
   /** Opens the playbook duties for today, this week and this month, once each. */
   private async ensurePlaybookTasks(target: User): Promise<void> {
+    if (this.readOnly) return; // Agentic Office (P217): View as reads only; their own next visit writes the day's tasks.
     const today = this.today();
     if (weekdayOf(today) > 5) return;
     // Part Y Y6 (Fauzan, 14 Nov 2026): the real duty checklist replaces the draft playbook for a person who has one.

@@ -147,6 +147,8 @@ export class Db implements OnModuleDestroy {
     userId: string,
     fn: (svc: PrimaService, user: User, store: Store) => Promise<R>,
     clock: () => string = nowMyt,
+    // Agentic Office (P217, speed): a screen that only reads may keep every table it read (office-read-memo.ts `all`).
+    office: { readsOnly?: boolean } = {},
   ): Promise<R> {
     const client = await this.pool.connect();
     try {
@@ -197,12 +199,14 @@ export class Db implements OnModuleDestroy {
       // Agentic Office (P201, speed): the reading rights are set; from here reference tables are read once while nothing
       // is written (office-read-memo.ts). OFFICE_READ_MEMO=off switches it off without a new build.
       pgStore.officeMemo.on = process.env.OFFICE_READ_MEMO !== 'off';
+      pgStore.officeMemo.all = pgStore.officeMemo.on && office.readsOnly === true;
       // Hand-overs between departments ride the audit log in this same transaction, when switched on.
       const fileStore = this.files ? this.files.wrap(pgStore) : pgStore;
       const linked = this.orgLinks ? withOrgLinks(fileStore) : fileStore;
       // Finance payments in their own table (gap B3, module fin-payments-v1), only once the module is installed.
       const store = (await pgStore.hasTable('finPayments')) ? withFinPayments(linked) : linked;
       const svc = new PrimaService(store, clock);
+      svc.readOnly = readOnlyRequest(); // Agentic Office (P217): View as, so My work and Team work skip their own writes.
       svc.pins = this.pins;
       svc.archiveBytes = this.archiveBytes;
       svc.inhouseKey = this.inhouseKey;

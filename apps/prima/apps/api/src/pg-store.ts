@@ -1210,7 +1210,7 @@ export class PgStore implements Store {
     const order = table === 'audit' ? ' ORDER BY seq' : '';
     const sql = `SELECT data FROM ${TABLE[table]}${where.length ? ` WHERE ${where.join(' AND ')}` : ''}${order}`;
     // Agentic Office (P201, speed): a reference table is read once per request while nothing is written.
-    if (OFFICE_MEMO_TABLES.has(table))
+    if (OFFICE_MEMO_TABLES.has(table) || this.officeMemo.all)
       return this.officeMemo.read(sql, params, async () => (await this.client.query(sql, params)).rows.map((r) => r.data as Row<T>));
     const res = await this.client.query(sql, params);
     return res.rows.map((r) => r.data as Row<T>);
