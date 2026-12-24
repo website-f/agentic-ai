@@ -24,7 +24,7 @@ log = logging.getLogger("agentic.documents")
 
 MAX_TEXT = 400_000
 MAX_PDF_PAGES = 300
-MAX_OCR_PAGES = 40
+MAX_OCR_PAGES = 300  # P217: it was 40, and a third of the office's scanned pages were never read
 MAX_ROWS = 400
 OCR_TIMEOUT = 90
 
@@ -242,6 +242,45 @@ def _render_scale(page: Any) -> float:
     return max(0.05, min(OCR_SCALE, (OCR_MAX_PIXELS / (w * h)) ** 0.5))
 
 
+VIEW_SIDE = 1600  # P217: the longest side of a page or a photo a model is given to look at
+
+
+def for_viewing(data: bytes, name: str, mime: str = "", page: int = 1) -> tuple[bytes, str, int]:
+    """P217: a photo, or one page of a PDF, for a model to look at: the picture, its type and how
+    many pages the file has. A phone's photo as it is costs many times the tokens and is read no
+    better. ValueError says why it cannot be shown."""
+    total = 1
+    if sniff(data, name, mime) == "pdf":
+        import pypdfium2 as pdfium
+
+        with _PDFIUM:
+            doc = pdfium.PdfDocument(data)
+            try:
+                total = len(doc)
+                if not 1 <= page <= total:
+                    raise ValueError(f"it has {total} page{'' if total == 1 else 's'}")
+                p = doc[page - 1]
+                img = p.render(scale=VIEW_SIDE / max(*p.get_size(), 1.0)).to_pil()  # type: ignore[arg-type]
+                p.close()
+            finally:
+                doc.close()
+    else:
+        from PIL import ImageOps
+
+        img = _pil().open(io.BytesIO(data))  # lazy: only the header is read here
+        w, h = img.size
+        if not w or not h or w * h > IMAGE_MAX_PIXELS:
+            raise ValueError("the picture is too large")
+        sideways = img.format == "JPEG" and img.getexif().get(0x0112, 1) != 1  # a phone's photo
+        if max(w, h) <= VIEW_SIDE and not sideways:
+            return data, mime, 1
+        img = ImageOps.exif_transpose(img)
+        img.thumbnail((VIEW_SIDE, VIEW_SIDE))
+    out = io.BytesIO()
+    img.convert("RGB").save(out, "JPEG", quality=88)
+    return out.getvalue(), "image/jpeg", total
+
+
 def _pdf(data: bytes) -> Extracted:
     import pypdfium2 as pdfium
 
@@ -277,8 +316,8 @@ def _pdf(data: bytes) -> Extracted:
                 if picture:
                     if read:
                         text = f"{text}\n\n[picture on this page]\n{read}"
-                else:
-                    text = read or text
+                elif len(read) > len(text):  # typed text is exact: a page number and a name
+                    text = read
             texts.append(text)
     finally:
         with _PDFIUM:

@@ -7,7 +7,7 @@ which stays as the fallback (extract.ocr_image):
 
               words right   numbers right   a page
   Tesseract        85%            79%        0.9 s
-  this reader     99.7%          99.7%       1.9 s
+  this reader      100%           100%       1.1 s with two processors, 1.7 s with one
 
 A roster photographed with a phone went from half the numbers to all of them. Nothing leaves
 the server and nothing is downloaded: the two models (31 MB, Apache-2.0) are in the image
@@ -33,7 +33,11 @@ MAX_SIDE = 3000  # a bigger picture adds time, not letters
 SURE = 0.55  # a line read with less than this is noise (a stamp, a crease)
 UPRIGHT = 0.8  # below this on average, the page may be upside down
 FIND_SIDE = 1280  # the copy on which the lines of text are looked for
-THREADS = 1  # a worker has one processor; waiting threads would only use it up
+# On a nearly empty page ("Paid", a name under a line) a short line is only seen on a smaller
+# copy (of 1280 to 416, only 800 found it on all nine test pages); small print (a roster on A3)
+# only on the bigger one.
+FEW = 8
+FEW_SIDE = 800
 
 _lock = threading.Lock()
 _engine: Any = None
@@ -52,14 +56,23 @@ def available() -> bool:
     return find_spec("rapidocr") is not None
 
 
+def _processors() -> int:
+    """What this container may use (docker's `cpus:`), at most two: threads beyond that only
+    wait for each other."""
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        n = int(quota) // int(period)
+    except (OSError, ValueError):  # no limit, or not in a container
+        n = os.cpu_count() or 1
+    return max(1, min(n, 2))
+
+
 def _get() -> Any:
     """The engine of this process (called under _lock)."""
     global _engine
     if _engine is None:
-        import onnxruntime
         import rapidocr as r
 
-        onnxruntime.disable_telemetry_events()
         d, onnx = models(), r.EngineType.ONNXRUNTIME
         _engine = r.RapidOCR(
             params={
@@ -75,7 +88,8 @@ def _get() -> Any:
                 "Rec.ocr_version": r.OCRVersion.PPOCRV6,
                 "Rec.model_type": r.ModelType.SMALL,
                 "Rec.model_path": str(d / REC),
-                "EngineConfig.onnxruntime.intra_op_num_threads": THREADS,
+                "Rec.rec_batch_num": 1,  # lines read together are all as slow as the longest
+                "EngineConfig.onnxruntime.intra_op_num_threads": _processors(),
                 "EngineConfig.onnxruntime.enable_cpu_mem_arena": False,
             }
         )
@@ -92,11 +106,14 @@ class Line:
     score: float
 
 
-def _read(img: Any) -> tuple[list[Line], float, float]:
+def _read(img: Any, side: int = FIND_SIDE) -> tuple[list[Line], float, float]:
     """(lines, how sure on average, share of the lines that stand on end)."""
     import numpy as np
 
-    got = _get()(np.asarray(img)[:, :, ::-1], use_cls=False)
+    engine = _get()
+    if engine.text_det is not None:  # loaded by the first page, which it reads at FIND_SIDE
+        engine.text_det.limit_side_len = side
+    got = engine(np.asarray(img)[:, :, ::-1], use_cls=False)
     if got.txts is None or got.boxes is None:
         return [], 0.0, 0.0
     boxes = np.asarray(got.boxes, dtype="float64").reshape(-1, 4, 2)
@@ -155,6 +172,10 @@ def layout(lines: list[Line]) -> str:
     return "\n".join(out)
 
 
+def _letters(lines: list[Line]) -> int:
+    return sum(len(x.text) for x in lines)
+
+
 def _mid(row: list[Line]) -> float:
     return sum(x.y for x in row) / len(row)
 
@@ -178,6 +199,10 @@ def read_image(img: Any) -> str | None:
             )
         with _lock:
             best = _read(page)
+            if len(best[0]) < FEW and max(page.size) > FEW_SIDE:
+                other = _read(page, FEW_SIDE)
+                if _letters(other[0]) > _letters(best[0]):
+                    best = other
             turn = Image.Transpose
             tries = []
             if best[2] > 0.5:  # most lines stand on end: the page lies on its side

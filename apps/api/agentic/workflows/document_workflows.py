@@ -13,12 +13,15 @@ with workflow.unsafe.imports_passed_through():
 class FileExtractWorkflow:
     @workflow.run
     async def run(self, file_id: str) -> str:
-        # OCR of a long scan takes minutes; one retry covers a worker restart mid-read.
+        # OCR of a long scan takes minutes, and hours when 150 long scans come at once (P217: a
+        # worker reads 32 files side by side; at 20 minutes they would all have been cut off).
+        # It says it is alive every half minute, so a worker's restart is noticed at once.
         return await workflow.execute_activity(
             file_extract,
             file_id,
-            start_to_close_timeout=timedelta(minutes=20),
-            retry_policy=RetryPolicy(maximum_attempts=2, initial_interval=timedelta(seconds=15)),
+            start_to_close_timeout=timedelta(hours=6),
+            heartbeat_timeout=timedelta(minutes=3),
+            retry_policy=RetryPolicy(maximum_attempts=3, initial_interval=timedelta(seconds=15)),
         )
 
 

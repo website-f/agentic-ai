@@ -61,8 +61,8 @@ from it.
 1. read_file first: the office already read scans and photos into text (cells of one row are
    kept apart with "|"). It costs far less than looking at the picture.
 2. view_image only for what the text cannot give: handwriting, ticks, stamps, signatures, a
-   part that reads as nonsense. Ask one exact question ("What is written beside Masuk on row
-   4?"), not "describe this".
+   part that reads as nonsense. It opens photos and scanned PDFs (give the page). Ask one exact
+   question ("What is written beside Masuk on row 4?"), not "describe this".
 3. Put it in the form asked: plain text, a table, or make_spreadsheet (one row per line, dates
    and amounts as real numbers).
 4. Check it: calc the totals against the printed total; dates exist; IC, phone and account

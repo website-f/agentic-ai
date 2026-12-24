@@ -140,10 +140,15 @@ services:
     # P96 (50 people running ePerolehan at once): two worker processes, 32 steps each. The
     # worker holds no PC sockets (only the api does), Telegram polling and schedules are
     # already safe with several workers, so replicas just add capacity and a spare when one
-    # restarts. Per replica: 1 CPU, 1.5 GB, a pool of 32 + 32 (2 x 64 + api 20 + Temporal ~40
+    # restarts. Per replica: 2 CPUs, 2 GB, a pool of 32 + 32 (2 x 64 + api 20 + Temporal ~40
     # stays under Postgres max_connections 200). docker-compose.small.yml sets 1.
     deploy:
       replicas: ${AGENTIC_WORKER_REPLICAS:-2}
+    # P217: two of the server's eight processors, so a page of a scan takes 1 second and not 1.7
+    # (on 8 Dec 2026 people uploaded 152 long scans, 5,000 pages, in an hour). When the server is
+    # busy, people's screens, Prima and the databases go first (cpu_shares: theirs is 1024).
+    cpus: 2.0
+    cpu_shares: 512
     environment:
       <<: *prod-env
       AGENTIC_WORKER_MAX_ACTIVITIES: ${AGENTIC_WORKER_MAX_ACTIVITIES:-32}

@@ -1,7 +1,9 @@
 """P13 vision: view_image describes an image, or falls back to its OCR text when no vision
 model is available; non-images and out-of-scope files are refused."""
 
-from agentic.agents.tools import ToolContext  # noqa: I001 - import tools before doc_tools (cycle)
+import io  # noqa: I001 - import tools before doc_tools (cycle)
+
+from agentic.agents.tools import ToolContext
 from agentic.agents import doc_tools, vision
 from agentic.core.db import SessionLocal
 from agentic.documents import service
@@ -62,6 +64,61 @@ async def test_view_image_falls_back_to_ocr_text(client, llm, temporal, monkeypa
         fid = await _image(db, a.workspace_id, a.branch_id, text="SSM CERTIFICATE No 12345")
         out = await doc_tools._view_image(ctx, {"file_id": fid})
     assert "OCR" in out and "SSM CERTIFICATE No 12345" in out
+
+
+async def test_a_page_of_a_scanned_pdf_is_looked_at(client, llm, temporal, monkeypatch):
+    """P217: nearly every scan here is a PDF; a signature or a stamp is only seen on the page."""
+    from PIL import Image
+
+    pages = [Image.new("RGB", (1200, 1700), c) for c in ("white", "red")]
+    buf = io.BytesIO()
+    pages[0].save(buf, "PDF", save_all=True, append_images=pages[1:])
+    o = await office(client)
+    agent = await new_agent(client, o, "Aina")
+    seen = {}
+
+    async def fake(db, a, data, mime, question, *, task_id=None):
+        im = Image.open(io.BytesIO(data)).convert("RGB")
+        seen.update(mime=mime, size=im.size, colour=im.getpixel((50, 50)))
+        return "The head has signed."
+
+    monkeypatch.setattr(vision, "describe", fake)
+    async with SessionLocal() as db:
+        ctx, a = await _ctx(db, agent["id"])
+        f = await service.create_file(
+            db,
+            workspace_id=a.workspace_id,
+            name="borang.pdf",
+            data=buf.getvalue(),
+            created_by="user:x",
+            mime="application/pdf",
+            branch_id=a.branch_id,
+            status="ready",
+        )
+        await db.commit()
+        ask = {"file_id": f.id, "question": "Is it signed?"}
+        out = await doc_tools._view_image(ctx, {**ask, "page": 2})
+        past = await doc_tools._view_image(ctx, {**ask, "page": 3})
+    assert "borang.pdf, page 2 of 2" in out and "The head has signed." in out
+    assert seen["mime"] == "image/jpeg" and max(seen["size"]) == 1600
+    assert seen["colour"][0] > 200 and seen["colour"][1] < 60  # the second page, not the first
+    assert "it has 2 pages" in past
+
+
+def test_a_phone_photo_is_made_smaller_and_upright():
+    from PIL import Image
+
+    from agentic.documents.extract import VIEW_SIDE, for_viewing
+
+    im = Image.new("RGB", (4000, 3000), "navy")
+    exif = Image.Exif()
+    exif[0x0112] = 6  # taken with the phone upright: shown turned a quarter
+    buf = io.BytesIO()
+    im.save(buf, "JPEG", exif=exif)
+    data, mime, pages = for_viewing(buf.getvalue(), "resit.jpg", "image/jpeg")
+    out = Image.open(io.BytesIO(data))
+    assert (mime, pages, out.size) == ("image/jpeg", 1, (VIEW_SIDE * 3 // 4, VIEW_SIDE))
+    assert for_viewing(PNG, "photo.png", "image/png") == (PNG, "image/png", 1)  # small: as it is
 
 
 async def test_view_image_refuses_non_images(client, llm, temporal):

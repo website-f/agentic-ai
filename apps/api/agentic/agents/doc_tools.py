@@ -2,6 +2,7 @@
 check documents from templates, and fill submission packs. Everything stays inside the
 office as drafts; people approve documents and submit packs themselves."""
 
+import asyncio
 import json
 import re
 from datetime import UTC, datetime
@@ -561,7 +562,7 @@ async def _pack_attach(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 
 async def _view_image(ctx: ToolContext, args: dict[str, Any]) -> str:
-
+    from ..documents.extract import MIME, for_viewing
     from . import vision
 
     f = await _file(ctx, str(args.get("file_id") or ""))
@@ -569,19 +570,34 @@ async def _view_image(ctx: ToolContext, args: dict[str, Any]) -> str:
         return "Error: no such file for you. Use list_files to see the ids."
     if f.quarantined:
         return HELD_BACK.format(name="This file")
-    if not f.mime.startswith("image/"):
-        return f"Error: {f.name} is not an image. Use read_file for documents."
+    # P217: nearly every scan in the office is a PDF, and a signature, a stamp or a tick is only
+    # seen by looking at the page.
+    pdf = f.mime == MIME["pdf"] or f.name.lower().endswith(".pdf")
+    if not pdf and not f.mime.startswith("image/"):
+        return f"Error: {f.name} is not an image or a PDF. Use read_file for it."
     from ..documents import storage  # P40: the bytes may live outside the database
 
     data = await storage.read_id(ctx.db, f.id)
-    if not data or len(data) > vision.MAX_IMAGE_BYTES:
-        return "Error: the image is empty or too large to view."
+    if not data:
+        return "Error: the file is empty."
+    try:
+        page = int(args.get("page") or 1)
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        data, mime, pages = await asyncio.to_thread(for_viewing, data, f.name, f.mime, page)
+    except Exception as e:  # noqa: BLE001 - a damaged or locked file: said, not raised
+        why = str(e) if type(e) is ValueError else "it is damaged or locked"
+        return f"Error: page {page} of {f.name} cannot be shown: {why}."
+    if len(data) > vision.MAX_IMAGE_BYTES:
+        return "Error: the image is too large to view."
     question = str(args.get("question") or "").strip()
     answer = await vision.describe(
-        ctx.db, ctx.agent, data, f.mime, question, task_id=ctx.task.id if ctx.task else None
+        ctx.db, ctx.agent, data, mime, question, task_id=ctx.task.id if ctx.task else None
     )
     if answer:
-        return f"Looking at {f.name}:\n{fence(answer)}"
+        where = f", page {page} of {pages}" if pdf else ""
+        return f"Looking at {f.name}{where}:\n{fence(answer)}"
     # No vision-capable model: fall back to the OCR text Document Studio already extracted.
     text = await ctx.db.scalar(select(DocFile.text).where(DocFile.id == f.id)) or ""
     if text.strip():
@@ -829,14 +845,15 @@ DOC_TOOLS: list[Tool] = [
     Tool(
         "view_image",
         "Look at an image",
-        "Look at an uploaded image — a scan, a photo, a screenshot — and answer a question about "
-        "it, or describe it. Give the file id from list_files. Falls back to the file's read "
-        "text if no image-reading model is available.",
+        "Look at a photo, a screenshot or one page of a scanned PDF and answer a question about "
+        "it: signatures, stamps, ticks, handwriting, a photo. Give the file id from list_files. "
+        "For the words of a document use read_file: it is quicker.",
         {
             "type": "object",
             "properties": {
                 "file_id": _ID,
                 "question": {"type": "string", "description": "What to look for (optional)"},
+                "page": {"type": "integer", "description": "Which page of a PDF (1 = the first)"},
             },
             "required": ["file_id"],
         },
