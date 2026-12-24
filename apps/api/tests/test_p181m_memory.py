@@ -13,6 +13,7 @@ from agentic.core.db import SessionLocal
 from agentic.models import (
     Agent,
     AgentMessage,
+    AgentScorecard,
     BrainEpisode,
     BrainFact,
     BrainLessonDraft,
@@ -446,6 +447,51 @@ async def test_a_persons_own_ai_keeps_its_drafted_lessons(client: httpx.AsyncCli
         assert d.private and d.branch_id is None
         f = await drafts.approve(db, d, f"user:{owner.id}")
         assert f.agent_id == agent["id"] and f.branch_id is None  # stays with that AI
+
+
+async def test_what_a_person_told_their_own_ai_twice_is_its_lesson(client: httpx.AsyncClient, llm):
+    o = await with_fast(client)
+    agent = await _weak_agent(client, o, "Aina")
+    async with SessionLocal() as db:
+        owner = await db.scalar(select(User))
+    await _set(agent["id"], owner_user_id=owner.id)
+    told, once = "Use the 2026 price list for every quotation.", "Ask for the delivery date first."
+    reply = json.loads(draft_reply(told, once))
+    reply["lessons"][0]["cases"] = agent["episodes"][:2]
+    reply["lessons"][1]["cases"] = agent["episodes"][:1]
+    llm.say(json.dumps(reply))
+    changes = await _run_drafts()
+    assert next(c for c in changes if c["kind"] == "lesson_draft")["auto"] == 1
+    async with SessionLocal() as db:
+        got = {d.text: d for d in (await db.scalars(select(BrainLessonDraft))).all()}
+        assert got[told].status == "approved" and got[once].status == "pending"
+        f = await db.get(BrainFact, got[told].fact_id)
+        assert f.agent_id == agent["id"] and f.branch_id is None  # nobody else's
+
+
+async def test_the_ai_service_being_down_teaches_an_agent_nothing(client: httpx.AsyncClient, llm):
+    o = await with_fast(client)
+    agent = await new_agent(client, o, "Aina")
+    for why in (
+        "No model in the Smart group could answer. (busy)",
+        "Stopped: Your AI allowance for today is used up.",
+        "Stopped by Fitri.",
+    ):
+        await _episode(
+            agent["id"],
+            o["branch"]["id"],
+            title="Quotation",
+            outcome="failed",
+            verdict="failed",
+            note=f"failed: {why}",
+        )
+    async with SessionLocal() as db:
+        ws = await db.scalar(select(Workspace))
+        await scorecard.write(db, ws, dream.local_day(ws))
+        card = await db.scalar(select(AgentScorecard))
+        assert [f["area"] for f in card.focus] == ["failures"]  # people still see it
+    asked = len(llm.requests)
+    assert await _run_drafts() == [] and len(llm.requests) == asked
 
 
 # ---------------------------------------------------------------- the memory map

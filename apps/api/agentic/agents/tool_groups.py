@@ -55,6 +55,7 @@ CORE = (
     "update_plan",
     "expand_result",
     "create_task",
+    "delegate",  # only a manager has it, and handing out work is what a manager is there for
 )
 
 
@@ -121,6 +122,8 @@ GROUPS: dict[str, Group] = {
             r"power\s*point|slides?|pdfs?|convert(?:ed|ing)?|merge|split|combine|compress|"
             r"shrink|rotate|extract|edit|update|change|replace|fill\s+in|scan(?:ned)?|"
             r"photos?|pictures?|images?|screenshots?|attached|attachments?|uploaded|this\s+file|"
+            r"signatures?|signed|stamp(?:ed|s)?|hand\s*writ(?:ten|ing)|tandatangan|"
+            r"ditandatangani|cop\s+(?:rasmi|syarikat|jabatan)|tulisan\s+tangan|"
             r"hamparan|lajur|baris|slaid|tukar(?:kan)?|ubah(?:kan)?|gabung(?:kan)?|"
             r"cantum(?:kan)?|pisah(?:kan)?|asingkan|mampat(?:kan)?|kecilkan|kemas\s*kini|"
             r"betulkan|gambar|imej|lampiran|dilampirkan|fail\s+ini|namakan\s+semula"
@@ -338,7 +341,6 @@ GROUPS: dict[str, Group] = {
             "company_pulse",
             "slacking_report",
             "message_agent",
-            "delegate",
             "who_should_do",
             "draft_blueprint",
             "notify_person",
@@ -517,14 +519,17 @@ def for_task(
     text: str,
     history: Iterable[Any] = (),
     forms: Iterable[str] = (),
+    trade: Iterable[str] = (),
 ) -> Kit:
     """P217: the tools for the next step of a task. `text`: its title and brief; `history`: its
     messages so far (the first one carries the skill, the lessons and the files that came with
-    it). Worked out again at each step from what is stored, so a step that starts on another
-    worker has the same list."""
+    it); `trade`: the tools this agent was made for (a web operator's browser). Worked out again
+    at each step from what is stored, so a step that starts on another worker has the same
+    list."""
     k = Kit(offered, task=True)
     if not k.narrow:
         return k
+    k.add_for(trade)
     k.add(*groups_for(text))
     for f in forms:
         k.add(*FORMS.get(f, ()))

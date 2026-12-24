@@ -66,6 +66,7 @@ from . import (
     work_fit,
 )
 from .prompt import system_prompt
+from .templates import BY_ID as TEMPLATES
 from .tools import GLOBAL_DENY, TOOLS, ToolContext, modes_for
 
 log = logging.getLogger("agentic.runtime")
@@ -1624,6 +1625,7 @@ async def _run_task_step(task_id: str) -> StepResult:
                     f"{task.title}\n{task.brief or ''}",
                     history,
                     deliverable.wanted(f"{task.title}\n{task.brief or ''}"),
+                    TEMPLATES[agent.template].tools if agent.template in TEMPLATES else (),
                 )
                 tools = browser_focus(kit.shown(), history)
             thinking = _thinking_on(agent)

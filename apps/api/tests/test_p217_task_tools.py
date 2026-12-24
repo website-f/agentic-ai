@@ -5,6 +5,7 @@ import json
 from types import SimpleNamespace
 
 from agentic.agents import runtime, tool_groups
+from agentic.agents.templates import BY_ID
 from agentic.agents.tools import TOOLS
 
 from .test_agents import llm, messages, new_agent, new_task, office, temporal  # noqa: F401
@@ -58,6 +59,14 @@ def test_files_that_came_with_the_task_and_the_form_asked_for():
     assert "make_spreadsheet" in names(k.shown())
     few = FULL[:12]
     assert tool_groups.for_task(few, "anything").shown() == few
+
+
+def test_an_agent_always_has_the_tools_of_its_trade():
+    """A manager hands out work; a web operator (and the helpers it calls in) has the browser."""
+    assert "delegate" in names(tool_groups.for_task(FULL, "Get three quotes").shown())
+    web = BY_ID["web_operator"].tools
+    k = tool_groups.for_task(FULL, "Read messages 1 to 20, one line each.", (), (), web)
+    assert {"browser_open", "browser_submit", "split_work"} <= set(names(k.shown()))
 
 
 async def test_a_task_opens_more_tools_and_uses_them(client, llm, temporal):  # noqa: F811

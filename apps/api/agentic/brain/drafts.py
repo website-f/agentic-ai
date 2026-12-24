@@ -12,7 +12,9 @@ agent, at most MAX_AGENTS agents a night; never on the hot path.
   the Lessons page (Learning > Lessons, "Drafts to review"). Approved, a draft becomes a normal
   lesson (brain/lessons.py), used on that kind of work every time. In the "auto" learning mode
   (skills/autopilot.py) a draft grounded in AUTO_MIN_EPISODES or more episodes is approved by
-  the autopilot; in the default "auto_safe" and in "review" a person decides.
+  the autopilot; in the default "auto_safe" and in "review" a person decides. P217: in
+  "auto_safe" what a person told their own AI that many times is its lesson without asking them
+  again (nobody had looked at a draft in two weeks); it stays theirs, and they can delete it.
 - A skill repair is a patch proposal (proposed_by "scorecard") that adds the Pitfalls lines to
   the skill, through the usual skills queue: safety scan, tests old vs new, then the autopilot
   or a person (Skills > Proposals).
@@ -68,6 +70,11 @@ AUTO_MIN_EPISODES = 2
 REPAIR_BY = "scorecard"  # SkillProposal.proposed_by of a skill repair
 REPAIR_COOLDOWN_DAYS = 14  # a rejected repair of a skill: no new one for this long
 _ERROR = re.compile(r"^\s*(error|blocked by policy|failed|could not)\b", re.I)
+# P217: failures an agent can learn nothing from: the AI service was down or out of allowance,
+# or a person stopped the work. Half of the first drafts were about those.
+_NOT_ITS_DOING = re.compile(
+    r"^failed: (?:No model in the |Stopped by |Stopped: |The worker could not )"
+)
 
 DRAFT = """An AI office agent keeps getting the same kind of work wrong. From the REAL cases
 below (what the person said when they sent it back, why it failed, which tools errored),
@@ -104,7 +111,8 @@ def _bad(e: BrainEpisode) -> bool:
 def _areas_of(e: BrainEpisode) -> list[str]:
     """The weak spots this episode is evidence for, the most telling first."""
     out = []
-    if e.verdict == "failed" or e.outcome == "failed":
+    failed = e.verdict == "failed" or e.outcome == "failed"
+    if failed and not _NOT_ITS_DOING.match(e.note or ""):
         out.append("failures")
     if e.sent_backs or e.verdict == "sent_back":
         out.append("send_backs")
@@ -441,8 +449,12 @@ async def for_agent_card(
     if got is None:
         log.info("no cheap model for lesson drafts of %s", agent.id)
         return []
+    from ..skills import autopilot  # late: the skills import the brain
+
+    how = autopilot.mode(ws)
     changes: list[dict[str, Any]] = []
     made: list[BrainLessonDraft] = []
+    sure: list[BrainLessonDraft] = []  # these need nobody's review
     by_id = {e.id: e for e in cases}
     topic = topics[0] if topics else lessons.GENERAL
     wanted_areas = {str(f["area"]) for f in areas}
@@ -454,6 +466,7 @@ async def for_agent_card(
         if not text or len(text) < lessons.MIN_CHARS:
             continue
         cited = [by_id[str(x)] for x in raw.get("cases") or [] if str(x) in by_id]
+        told = sum("send_backs" in _areas_of(e) for e in {e.id: e for e in cited}.values())
         cited = cited or list(cases)
         vec = await embed.embed_one(text)
         why = await _duplicate(db, agent, text, vec)
@@ -481,18 +494,15 @@ async def for_agent_card(
         )
         db.add(d)
         made.append(d)
+        own = how == "auto_safe" and personal and told >= AUTO_MIN_EPISODES
+        if own or (how == "auto" and len(d.task_ids) >= AUTO_MIN_EPISODES):
+            sure.append(d)
     if made:
         # The cases the model saw are spent even when it cited fewer: tomorrow needs new work.
         made[0].episode_ids = list(dict.fromkeys([*made[0].episode_ids, *(e.id for e in cases)]))
         await db.commit()
-    auto = 0
-    from ..skills import autopilot  # late: the skills import the brain
-
-    if made and autopilot.mode(ws) == "auto":
-        for d in made:
-            if len(d.task_ids) >= AUTO_MIN_EPISODES:
-                await approve(db, d, autopilot.AUTOPILOT.actor)
-                auto += 1
+    for d in sure:
+        await approve(db, d, autopilot.AUTOPILOT.actor)
     if made:
         changes.append(
             {
@@ -500,7 +510,7 @@ async def for_agent_card(
                 "agent_id": me,
                 "agent": agent.name,
                 "drafts": len(made),
-                "auto": auto,
+                "auto": len(sure),
                 "texts": [d.text for d in made],
                 "undone": False,
             }
