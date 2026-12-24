@@ -170,7 +170,46 @@ def test_the_catalog_is_prima_s_api():
         str(p).startswith(("api/integrations", "api/auth/dev-login", "api/office/"))
         for _, p in paths
     )
-    assert routes.find("apply leave")[0]["path"].startswith("api/leave")
+    # P217: controllers with their guard written first, and actions with their own guard.
+    assert ("GET", "api/cleaning/board") in paths and ("GET", "api/me/roster") in paths
+    assert ("GET", "api/alerts/mine") in paths and ("GET", "api/org/health") not in paths
+
+
+def test_what_people_say_finds_the_action():
+    """P217: Prima's own menu search words are the checklist: each finds an action of its screen
+    among the first eight, in English and in Malay."""
+    asked = {
+        "apply leave": "POST api/leave",
+        "mohon cuti": "POST api/leave",
+        "leave waiting for approval": "GET api/leave",
+        "kehadiran hari ini": "GET api/staff-attendance",
+        "clock in": "POST api/me/clock/in",
+        "approve claim": "POST api/claims/:id/decide",
+        "gaji pengawal": "GET api/guard-pay",
+        "monthly roster": "POST api/roster/sites/:siteId/months/:month/proposal",
+        "uniform issue": "POST api/purchasing/uniform-requests",
+        "resignation": "GET api/hr/leaver-cases",
+        "book a vehicle": "POST api/fleet/requests",
+    }
+    for said, want in asked.items():
+        got = [f"{r['method']} {r['path']}" for r in routes.find(said)[:8]]
+        assert want in got, (said, got)
+    if not PRIMA_WEB.is_dir():
+        return
+    listed = (PRIMA_WEB / "nav-words.ts").read_text("utf-8").split("EVERYDAY_WORDS", 1)[1]
+    screens: dict[str, set[str]] = {}
+    for m in re.finditer(r"^  '?([\w-]+)'?: \[(.*?)\],", listed, re.M | re.S):
+        for word in re.findall(r"'([^']+)'", m.group(2)):
+            screens.setdefault(word, set()).add(m.group(1))
+    lost = [
+        word
+        for word, on in screens.items()
+        if not any(
+            modules.screens_for(str(r["method"]), str(r["path"])) & on
+            for r in routes.find(word)[:8]
+        )
+    ]
+    assert len(screens) > 200 and len(lost) <= len(screens) * 0.03, lost
 
 
 PRIMA_WEB = Path(__file__).resolve().parents[2] / "prima" / "apps" / "web" / "src"
@@ -418,12 +457,12 @@ async def test_the_ai_works_in_prima_as_the_person_who_asked(client, prima_on):
         found = await TOOLS["prima_find"].handler(ctx, {"query": "attendance"})
         assert "api/companies/:id/attendance" in found
         out = await TOOLS["prima_read"].handler(ctx, {"path": "/leave", "query": {"x": "1"}})
-        assert '"url": "/api/leave?x=1"' in out and '"as": "u-owner"' in out
+        assert '"url":"/api/leave?x=1"' in out and '"as":"u-owner"' in out
         assert prima_on[-1].headers["x-office-via"] == "agent:Chief of Staff"
         out = await TOOLS["prima_record"].handler(
             ctx, {"path": "api/claims", "body": {"amount": 12}, "why": "taxi claim"}
         )
-        assert '"body": "{\\"amount\\":12}"' in out
+        assert '"body":"{\\"amount\\":12}"' in out
         refused = await TOOLS["prima_read"].handler(ctx, {"path": "api/staff-pay"})
         assert refused.startswith("Error: Prima refused (403)") and "Only HR" in refused
 
@@ -460,11 +499,11 @@ async def test_a_task_given_in_the_office_reads_prima_as_whoever_gave_it(client,
         task = await db.get(Task, t["id"])
         ctx = await _ctx(db, agent["id"], None, task)
         me = await TOOLS["prima_read"].handler(ctx, {"path": "api/me"})
-        assert '"name": "Owner One"' in me and '"co-1"' in me
+        assert '"name":"Owner One"' in me and '"co-1"' in me
         att = await TOOLS["prima_read"].handler(
             ctx, {"path": "api/companies/co-1/attendance", "query": {"date": "2026-11-06"}}
         )
-        assert '"as": "u-owner"' in att and "/api/companies/co-1/attendance?date=2026-11-06" in att
+        assert '"as":"u-owner"' in att and "/api/companies/co-1/attendance?date=2026-11-06" in att
         assert prima_on[-1].headers["x-office-via"] == "agent:Ops Analyst"
 
 

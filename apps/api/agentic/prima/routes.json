@@ -173,6 +173,12 @@
   "body": "{ note?: unknown }"
  },
  {
+  "method": "GET",
+  "path": "api/alerts/mine",
+  "name": "mine",
+  "doc": "The in-app bell (Fauzan, 5 Nov 2026: alerts in Teams, email AND Prima): the signed-in person's own alerts, red first, and whether email and their department's Teams channel are on. Sends nothing."
+ },
+ {
   "method": "POST",
   "path": "api/am-rental/:op",
   "name": "amRental",
@@ -418,6 +424,15 @@
   "path": "api/archive/keep",
   "name": "setArchiveKeep",
   "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/area/today",
+  "name": "areaToday",
+  "doc": "My area today: guard and cleaning sites on one board (Fauzan, 12 Dec 2026).",
+  "query": [
+   "date"
+  ]
  },
  {
   "method": "GET",
@@ -1358,6 +1373,120 @@
   "body": "{ ok?: unknown; note?: unknown }"
  },
  {
+  "method": "GET",
+  "path": "api/cleaning/board",
+  "name": "board",
+  "query": [
+   "date"
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "api/cleaning/sites/:siteId",
+  "name": "site",
+  "query": [
+   "date"
+  ],
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/cleaning/sites/:siteId/client-slips",
+  "name": "clientSlip",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/cleaning/sites/:siteId/days/:date/plan",
+  "name": "plan",
+  "params": [
+   "siteId",
+   "date"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/cleaning/sites/:siteId/days/:date/publish",
+  "name": "publish",
+  "params": [
+   "siteId",
+   "date"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/cleaning/sites/:siteId/days/:date/record",
+  "name": "record",
+  "params": [
+   "siteId",
+   "date"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/cleaning/sites/:siteId/deliveries",
+  "name": "delivery",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/cleaning/sites/:siteId/deliveries/:entryId/receive",
+  "name": "receive",
+  "params": [
+   "siteId",
+   "entryId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/cleaning/sites/:siteId/map",
+  "name": "setMap",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/cleaning/sites/:siteId/monthly",
+  "name": "monthly",
+  "query": [
+   "month"
+  ],
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "api/cleaning/sites/:siteId/proof/:docId",
+  "name": "proof",
+  "params": [
+   "siteId",
+   "docId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/cleaning/sites/:siteId/stock-checks",
+  "name": "stockCheck",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
   "method": "POST",
   "path": "api/client-codes/:id/checks",
   "name": "checkClientRequirement",
@@ -2236,6 +2365,12 @@
   "path": "api/connections/m365/teams/link",
   "name": "teamsLink",
   "body": "unknown"
+ },
+ {
+  "method": "GET",
+  "path": "api/connections/m365/usage",
+  "name": "board",
+  "doc": "The signed-in person's board (Connections screen). Reads the stored day only; never calls Microsoft."
  },
  {
   "method": "GET",
@@ -3303,6 +3438,54 @@
    "kind"
   ],
   "body": "unknown"
+ },
+ {
+  "method": "GET",
+  "path": "api/duty/officers",
+  "name": "officers"
+ },
+ {
+  "method": "GET",
+  "path": "api/duty/officers/:officerId",
+  "name": "route",
+  "query": [
+   "date",
+   "start",
+   "end",
+   "meal"
+  ],
+  "params": [
+   "officerId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/duty/officers/:officerId/publish",
+  "name": "publishRoute",
+  "params": [
+   "officerId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "GET",
+  "path": "api/duty/sites/:siteId",
+  "name": "duty",
+  "query": [
+   "date"
+  ],
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/duty/sites/:siteId/publish",
+  "name": "publishDuty",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
  },
  {
   "method": "GET",
@@ -5274,6 +5457,11 @@
  },
  {
   "method": "GET",
+  "path": "api/inventory/sites",
+  "name": "inventory"
+ },
+ {
+  "method": "GET",
   "path": "api/it",
   "name": "itBoard"
  },
@@ -5837,6 +6025,15 @@
   "body": "{ note?: unknown }"
  },
  {
+  "method": "POST",
+  "path": "api/me/lump-sums/:id",
+  "name": "myLumpSum",
+  "params": [
+   "id"
+  ],
+  "body": "{ decision?: unknown }"
+ },
+ {
   "method": "GET",
   "path": "api/me/overtime",
   "name": "myOtClaims"
@@ -5892,6 +6089,14 @@
    "id"
   ],
   "body": "{ done?: unknown; output?: unknown }"
+ },
+ {
+  "method": "GET",
+  "path": "api/me/roster",
+  "name": "myRoster",
+  "query": [
+   "month"
+  ]
  },
  {
   "method": "POST",
@@ -7276,6 +7481,172 @@
   "body": "{ reason?: unknown }"
  },
  {
+  "method": "POST",
+  "path": "api/roster/allowances/:id/decide",
+  "name": "decideAllowance",
+  "params": [
+   "id"
+  ],
+  "body": "{ step?: unknown; approve?: unknown; reason?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/breaks/:id/confirm",
+  "name": "confirmBreak",
+  "params": [
+   "id"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/days/:id/absence",
+  "name": "absence",
+  "params": [
+   "id"
+  ],
+  "body": "{ unpaid?: unknown; reason?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/days/:id/actual",
+  "name": "actual",
+  "params": [
+   "id"
+  ],
+  "body": "{ status?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/days/:id/breaks",
+  "name": "addBreak",
+  "params": [
+   "id"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/days/:id/correction",
+  "name": "correction",
+  "params": [
+   "id"
+  ],
+  "body": "{ to?: unknown; evidence?: unknown; reason?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/days/:id/correction/decide",
+  "name": "decideCorrection",
+  "params": [
+   "id"
+  ],
+  "body": "{ approve?: unknown; reason?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/evidence/:id/check",
+  "name": "checkEvidence",
+  "params": [
+   "id"
+  ],
+  "body": "{ result?: unknown; note?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/lump-sums/:id/approve",
+  "name": "approveLumpSum",
+  "params": [
+   "id"
+  ],
+  "body": "{ reason?: unknown }"
+ },
+ {
+  "method": "GET",
+  "path": "api/roster/site-list",
+  "name": "siteList",
+  "doc": "Sites whose roster the caller may open, for the Guard roster screen (staff walkthrough, 1 Dec 2026).",
+  "query": [
+   "companyId"
+  ]
+ },
+ {
+  "method": "GET",
+  "path": "api/roster/sites/:siteId",
+  "name": "board",
+  "query": [
+   "month"
+  ],
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/sites/:siteId/allowances",
+  "name": "allowance",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/sites/:siteId/evidence",
+  "name": "evidence",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/sites/:siteId/lump-sum-switch",
+  "name": "lumpSumSwitch",
+  "params": [
+   "siteId"
+  ],
+  "body": "{ on?: unknown; reason?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/sites/:siteId/lump-sums",
+  "name": "proposeLumpSum",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/sites/:siteId/months/:month/proposal",
+  "name": "proposal",
+  "params": [
+   "siteId",
+   "month"
+  ],
+  "body": "{ pattern?: unknown; personIds?: unknown; teams?: unknown; teamOf?: unknown; restDayOf?: unknown }"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/sites/:siteId/months/:month/what-if",
+  "name": "whatIf",
+  "doc": "Roster what-if, \"Cuba dulu\" (idea 11): tries one change on a copy of the draft; nothing is saved.",
+  "params": [
+   "siteId",
+   "month"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/roster/versions/:id/step",
+  "name": "step",
+  "params": [
+   "id"
+  ],
+  "body": "{ action?: unknown; reason?: unknown }"
+ },
+ {
   "method": "GET",
   "path": "api/salary-calc",
   "name": "salaryCalcData"
@@ -7715,6 +8086,57 @@
   "body": "Record<string, unknown>"
  },
  {
+  "method": "GET",
+  "path": "api/sites/:siteId/close-out",
+  "name": "closeOut",
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/close-out",
+  "name": "takeBack",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/close-out/:recordId/missing/:itemId",
+  "name": "settleMissing",
+  "doc": "A missing item: the OM explains it or records it recovered with proof; the COO writes it off with a reason.",
+  "params": [
+   "siteId",
+   "recordId",
+   "itemId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/close-out/:recordId/received",
+  "name": "takeBackReceived",
+  "doc": "Audit fix 1 (Fauzan, 1 Dec 2026): the storekeeper counts what arrived at the store from a take back.",
+  "params": [
+   "siteId",
+   "recordId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/close-out/:recordId/sorted",
+  "name": "takeBackSorted",
+  "doc": "Returned kit (3 Dec 2026): the storekeeper confirms usability, chooses gift or destroy, the rest goes back into stock.",
+  "params": [
+   "siteId",
+   "recordId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
   "method": "POST",
   "path": "api/sites/:siteId/gate-day-check",
   "name": "gateDayCheck",
@@ -7844,6 +8266,32 @@
   "params": [
    "siteId"
   ]
+ },
+ {
+  "method": "GET",
+  "path": "api/sites/:siteId/kit",
+  "name": "kit",
+  "params": [
+   "siteId"
+  ]
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/kit/gifts",
+  "name": "gift",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
+ },
+ {
+  "method": "POST",
+  "path": "api/sites/:siteId/kit/records",
+  "name": "kitRecord",
+  "params": [
+   "siteId"
+  ],
+  "body": "Record<string, unknown>"
  },
  {
   "method": "GET",

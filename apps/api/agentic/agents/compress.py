@@ -55,7 +55,8 @@ LOG_MIN_LINES = 15
 UNIT_CHARS = 2_000  # expand_result splits lines longer than this
 
 # Never rewritten: documents, skills, colleagues' answers (the work itself, already bounded per
-# helper), and expand_result itself (it already returns a bounded slice of an original).
+# helper), expand_result itself (it already returns a bounded slice of an original) and Prima's
+# answers (already in short: prima/brief.py).
 NEVER = frozenset(
     {
         "read_file",
@@ -65,6 +66,8 @@ NEVER = frozenset(
         "delegate",
         "consult",
         "ask_colleague",
+        "prima_read",
+        "prima_record",
     }
 )
 BROWSER = "browser_"

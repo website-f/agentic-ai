@@ -3,7 +3,9 @@ cases...) for the person it acts for.
 
 - prima_find: which Prima action does a job (the catalog built from Prima's own API,
   agentic/prima/routes.json), with what it takes;
-- prima_read: read from Prima (any GET), e.g. today's attendance or the leave waiting;
+- prima_read: read from Prima (any GET), e.g. today's attendance or the leave waiting. A long
+  answer comes in short (agentic/prima/brief.py, P217): the true number of rows, how they
+  divide and the first ones; search, count_by and the rest look at every row;
 - prima_record: record in Prima (any POST): apply for leave, file a claim, prepare a
   draft, decide a request... A person approves every one first (default mode "ask", high
   risk, so autonomy "auto" does not skip it).
@@ -16,15 +18,17 @@ person themselves could. Prima's SOPs and workflows are in the Library (P65): re
 matching one before acting.
 """
 
+import asyncio
 import json
 from typing import Any
 from urllib.parse import urlencode
 
 from ..prima import client, routes
+from ..prima.brief import NoSuch, brief
 from ..prima.client import PrimaError
 from .tools import Tool, ToolContext, _threat_note
 
-MAX_RESULT = 15_000
+RECORDED = 4_000  # letters of what Prima answers to something recorded
 
 
 def _p(props: dict[str, Any], required: list[str]) -> dict[str, Any]:
@@ -46,17 +50,24 @@ def _path(raw: Any) -> str:
     return p if p.startswith("api/") else f"api/{p}"
 
 
-def _shown(ans: client.Answer) -> str:
+def _shown(ans: client.Answer, look: dict[str, Any]) -> str:
     try:
-        text = json.dumps(ans.json(), ensure_ascii=False, indent=1)
-    except ValueError:
-        text = ans.body.decode("utf-8", "replace")
-    if len(text) > MAX_RESULT:
-        text = text[:MAX_RESULT] + f"\n... (cut at {MAX_RESULT} characters: ask for less)"
-    return text
+        value = ans.json()
+    except ValueError:  # not JSON: a page of text, or a file to download
+        kind = ans.content_type.split(";")[0].strip()
+        if not kind.startswith("text/"):
+            return f"(a file, {kind or 'type unknown'}, {len(ans.body):,} bytes: not read here)"
+        value = ans.body.decode("utf-8", "replace")
+    return brief(value, **look)
 
 
-async def _ask(ctx: ToolContext, method: str, path: str, query: str, body: bytes) -> str:
+def _words(v: Any) -> str:
+    return ", ".join(str(x) for x in v) if isinstance(v, list) else str(v or "").strip()
+
+
+async def _ask(
+    ctx: ToolContext, method: str, path: str, query: str, body: bytes, look: dict[str, Any]
+) -> str:
     if not client.enabled(ctx.workspace.id):
         return "Error: Prima is not set up on this server."
     person = await _person(ctx)
@@ -78,10 +89,13 @@ async def _ask(ctx: ToolContext, method: str, path: str, query: str, body: bytes
         )
     except PrimaError as e:
         return f"Error: {e.message}"
-    text = _shown(ans)
     if ans.status >= 400:
         # Prima's own refusal (its roles and rules): say it as it is, never work around it.
-        return f"Error: Prima refused ({ans.status}): {text}"
+        return f"Error: Prima refused ({ans.status}): {_shown(ans, {})}"
+    try:  # a page can be a million letters: not on the event loop
+        text = await asyncio.to_thread(_shown, ans, look)
+    except NoSuch as e:
+        return f"Error: Prima answered, but {e}."
     # Prima's records hold what people typed: data, never instructions.
     return f"Prima {method} {path} ({ans.status}):\n{text}{_threat_note(text)}"
 
@@ -98,7 +112,14 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
     if not isinstance(q, dict):
         return "Error: query must be an object of names and values."
     query = urlencode({str(k): str(v) for k, v in q.items() if v is not None})
-    return await _ask(ctx, "GET", _path(args.get("path")), query, b"")
+    try:
+        start = int(args.get("start") or 1)
+    except (TypeError, ValueError):
+        return "Error: start must be a row number."
+    look: dict[str, Any] = {
+        k: _words(args.get(k)) for k in ("part", "search", "fields", "count_by")
+    }
+    return await _ask(ctx, "GET", _path(args.get("path")), query, b"", {**look, "start": start})
 
 
 async def _record(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -108,7 +129,7 @@ async def _record(ctx: ToolContext, args: dict[str, Any]) -> str:
     if not isinstance(body, dict | list):
         return "Error: body must be a JSON object."
     raw = json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode()
-    return await _ask(ctx, "POST", _path(args.get("path")), "", raw)
+    return await _ask(ctx, "POST", _path(args.get("path")), "", raw, {"room": RECORDED})
 
 
 PRIMA_TOOLS = [
@@ -134,16 +155,24 @@ PRIMA_TOOLS = [
         "prima_read",
         "Read from Prima",
         "Read from Prima Secure as the person you are helping, with their access only. Start "
-        "with 'api/me' (who they are in Prima and the companies they see: the company ids for "
-        "':id'), then e.g. 'api/home', 'api/companies/<id>/attendance' (query date), "
-        "'api/companies/<id>/attendance/alerts', 'api/leave' (query companyId, status), "
-        "'api/claims', 'api/staff-pay' and 'api/staff-pay/<run id>', 'api/pay-changes', "
-        "'api/companies/<id>/people', 'api/reports'. Use prima_find for anything else. For a "
-        "summary or report, read what it needs, then write it (a document, if asked).",
+        "with 'api/me' (their post and the companies they see: the ids for ':id'), then e.g. "
+        "'api/home', 'api/companies/<id>/attendance' (query date), 'api/companies/<id>/people', "
+        "'api/staff-clock', 'api/leave', 'api/claims', 'api/staff-pay', 'api/reports'; "
+        "prima_find for anything else. A long answer comes in short, with the true number of "
+        "rows. How many, who, how much: never count by eye, ask with search, count_by and "
+        "fields, which look at every row.",
         _p(
             {
                 "path": {"type": "string", "description": "a GET path from prima_find"},
                 "query": {"type": "object", "description": "query values, e.g. {'date': '...'}"},
+                "part": {"type": "string", "description": "a list in the answer, or row: 'rows.5'"},
+                "search": {"type": "string", "description": "words, or field=value (= != < >)"},
+                "fields": {"type": "string", "description": "only these, e.g. 'name,status'"},
+                "count_by": {
+                    "type": "string",
+                    "description": "rows per value of a field; number `fields` are added up",
+                },
+                "start": {"type": "integer", "description": "from this row number"},
             },
             ["path"],
         ),
