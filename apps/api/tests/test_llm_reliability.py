@@ -135,6 +135,7 @@ def test_plain_models_are_not(model: str):
 def test_only_some_families_take_reasoning_effort():
     assert engine_client.takes_effort("openai/gpt-oss-20b")
     assert engine_client.takes_effort("gpt-5.4-mini")
+    assert engine_client.takes_effort("gpt-6-luna") and engine_client.thinks("gpt-6-luna")
     assert not engine_client.takes_effort("deepseek-reasoner")  # DeepSeek has no such knob
     assert not engine_client.takes_effort("llama-3.3-70b-versatile")
 

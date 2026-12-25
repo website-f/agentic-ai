@@ -25,15 +25,15 @@ JSON_REASONING_FLOOR = 4096
 # Model families that think before answering (name only, provider prefix and :tag dropped).
 # A model missing here is still learned the first time it comes back empty (see chat()).
 _THINKS = re.compile(
-    r"gpt-oss|^o[134](?:$|-)|^gpt-5(?!.*chat)|deepseek-(?:reasoner|r1)|(?:^|-)r1(?:$|-)"
+    r"gpt-oss|^o[134](?:$|-)|^gpt-[5-9](?!.*chat)|deepseek-(?:reasoner|r1)|(?:^|-)r1(?:$|-)"
     r"|qwq|qwen3|thinking|reasoner|reasoning|magistral|^glm-(?:4\.[5-9]|z1)|gemini-2\.5"
     r"|grok-3-mini|^grok-4"
 )
-# Families whose API takes reasoning_effort "low" (Groq gpt-oss, OpenAI o-series and gpt-5,
+# Families whose API takes reasoning_effort "low" (Groq gpt-oss, OpenAI o-series and gpt-5 on,
 # Gemini 2.5, xAI grok-3-mini). DeepSeek has no such knob; others may reject it, which is
 # learned as the no_reasoning_effort quirk.
 _TAKES_EFFORT = re.compile(
-    r"gpt-oss|^o[34](?:$|-)|^o1(?:$|-\d)|^gpt-5(?!.*chat)|gemini-2\.5|grok-3-mini"
+    r"gpt-oss|^o[34](?:$|-)|^o1(?:$|-\d)|^gpt-[5-9](?!.*chat)|gemini-2\.5|grok-3-mini"
 )
 
 
@@ -633,6 +633,9 @@ def _quirk_for(error_text: str) -> str | None:
         return "max_completion_tokens"
     if "reasoning_content" in t and ("passed back" in t or "must be" in t):
         return "echo_reasoning"
+    # P217: OpenAI's newer models (gpt-5.6, gpt-6) take tools here only with thinking off.
+    if "reasoning_effort" in t and "tools" in t:
+        return "tools_no_effort"
     if "reasoning_effort" in t:
         return "no_reasoning_effort"
     if "temperature" in t and any(
@@ -693,6 +696,8 @@ async def chat(
     if "no_think" in q:
         # Small local thinking models (qwen3) otherwise spend ~100 tokens thinking per answer.
         body["reasoning_effort"] = "none"
+    elif tools and "tools_no_effort" in q and "no_reasoning_effort" not in q:
+        body["reasoning_effort"] = "none"
     elif reasoning_effort and "no_reasoning_effort" not in q:
         body["reasoning_effort"] = reasoning_effort
     if json_mode:
@@ -732,6 +737,8 @@ async def chat(
             body["messages"], marked = shaped()
             if tools:
                 body["tools"] = marked
+        elif fix == "tools_no_effort":
+            body["reasoning_effort"] = "none"
         elif fix == "no_reasoning_effort":
             body.pop("reasoning_effort", None)
         else:

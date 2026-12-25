@@ -562,6 +562,59 @@ async def test_new_models_get_the_parameters_they_accept(monkeypatch):
     )
 
 
+async def test_the_newest_models_get_tools_with_thinking_off():
+    """P217: gpt-5.6 and gpt-6 take function tools in chat completions only with
+    reasoning_effort "none", and think at "medium" when nothing is said."""
+    from agentic.engine import client as engine_client
+
+    bodies: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if body.get("tools") and body.get("reasoning_effort") != "none":
+            return httpx.Response(
+                400,
+                json={
+                    "error": {
+                        "message": "Function tools with reasoning_effort are not supported for "
+                        "gpt-6-luna in /v1/chat/completions. Please use /v1/responses instead."
+                    }
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "model": body["model"],
+                "choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}],
+            },
+        )
+
+    tool = {"type": "function", "function": {"name": "look", "parameters": {"type": "object"}}}
+    say = [{"role": "user", "content": "x"}]
+    engine_client.use_transport(httpx.MockTransport(handler))
+    try:
+        r = await engine_client.chat("https://good.fake/v1", "k", "gpt-6-luna", say, tools=[tool])
+        assert r.call.ok and r.content == "hi" and len(bodies) == 2
+        assert r.quirks == frozenset({"tools_no_effort"})
+        # Remembered: no second refusal, and work without tools may still think.
+        await engine_client.chat(
+            "https://good.fake/v1", "k", "gpt-6-luna", say, tools=[tool], quirks=r.quirks
+        )
+        assert len(bodies) == 3 and bodies[-1]["reasoning_effort"] == "none"
+        await engine_client.chat(
+            "https://good.fake/v1",
+            "k",
+            "gpt-6-luna",
+            say,
+            quirks=r.quirks,
+            reasoning_effort="low",
+        )
+        assert len(bodies) == 4 and bodies[-1]["reasoning_effort"] == "low"
+    finally:
+        engine_client.use_transport(None)
+
+
 async def test_short_rate_limit_is_waited_out_not_failed(client: httpx.AsyncClient, monkeypatch):
     """A single-model group on a free tier: the per-minute limit resets, the work goes on."""
     import asyncio as _asyncio
