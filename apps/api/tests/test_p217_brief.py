@@ -12,6 +12,7 @@ from agentic.agents import compress
 from agentic.agents.tools import TOOLS
 from agentic.prima import client as prima
 from agentic.prima import routes
+from agentic.prima.adopt import CENTRAL_NAMES
 from agentic.prima.brief import ROOM, NoSuch, brief
 
 COMPANIES = ["Maju Security Sdn Bhd", "Lain Guard Sdn Bhd", "Eagle Test Sdn Bhd"]
@@ -546,13 +547,62 @@ async def test_leave_left_stands_in_the_person_s_file(asked, monkeypatch):
 
     async def linked(db, *, path, **kw):
         if path == "api/me":
-            value = {"user": {"personId": "pr-2", "name": "Aina"}, "companies": []}
+            user = {"id": "u-off-us_01x", "personId": "pr-2", "name": "Aina"}
+            value = {"user": user, "companies": []}
             return prima.Answer(200, "application/json", json.dumps(value).encode())
         return await first(db, path=path, **kw)
 
     monkeypatch.setattr(prima, "call", linked)
-    out = await _read(path="api/people/me/docs")
-    assert out.startswith("Prima GET api/people/pr-2/docs (200") and "Aina is pr-2" in out
+    for name in ("me", "Saya", "u-off-us_01x", "Aina"):  # also by the sign-in's own id
+        out = await _read(path=f"api/people/{name}/docs")
+        assert out.startswith("Prima GET api/people/pr-2/docs (200") and "Aina is pr-2" in out
+    out = await _read(path="api/people/:id/docs", query={"id": "me"})  # the id beside it
+    assert out.startswith("Prima GET api/people/pr-2/docs (200")
+
+
+def test_one_record_by_the_paths_in_it():
+    """Live, 25 Dec 2026: fields='leave.balances.annual' of a person's file was "no such field"."""
+    left = {"entitled": 8, "taken": 0, "left": 8}
+    file = {"leave": {"balances": {"annual": left}}, "next": [], "days": [{"date": "2026-12-01"}]}
+    assert brief(file, fields="leave.balances.annual") == (
+        '{"leave.balances.annual":{"entitled":8,"taken":0,"left":8}}'
+    )
+    assert brief(file, fields="leave.balances.annual.left, next") == (
+        '{"leave.balances.annual.left":8,"next":[]}'
+    )
+    assert "2026-12-01" in brief(file, fields="date")  # a field of the rows is still that
+    with pytest.raises(NoSuch, match="there is no field 'leave.balances.sick'"):
+        brief(file, fields="leave.balances.sick")
+
+
+async def test_the_group_office_s_own_staff_are_found_by_name(asked, monkeypatch):
+    """Live, 25 Dec 2026: "there is no person 'Zuhana' here". Prima's search leaves out the staff
+    of PWVSB, Goodwill, Sasa Team and Merdeka, half of the office. Who may open them finds them."""
+    assert "there is no person 'Zuhana' here" in await _read(path="api/people/Zuhana/docs")
+    assert asked[-1] == "api/companies/pwvsb/people?q=Zuhana"  # refused: the others are not asked
+    first = prima.call
+    own = {
+        "pwvsb": {"id": "pr-2", "name": "Zuhana binti Zul", "staffNo": "S-1", "status": "active"},
+        "goodwill": {"id": "pr-8", "name": "Aina binti Zul", "staffNo": "S-2", "status": "left"},
+    }
+
+    async def leader(db, *, path, query, **kw):
+        company = path.removeprefix("api/companies/").removesuffix("/people")
+        if company not in CENTRAL_NAMES:
+            return await first(db, path=path, query=query, **kw)
+        p = own.get(company)
+        rows = (
+            [{"person": p}] if p and query.removeprefix("q=").lower() in p["name"].lower() else []
+        )
+        return prima.Answer(200, "application/json", json.dumps(rows).encode())
+
+    monkeypatch.setattr(prima, "call", leader)
+    out = await _read(path="api/people/Zuhana/docs")
+    assert out.startswith("Prima GET api/people/pr-2/docs (200; Zuhana binti Zul (S-1 · PW Vent")
+    # The same first name in two places: which one is asked, never the first one taken.
+    out = await _read(path="api/people/Aina/docs")
+    assert "which person? Aina binti Ali (Mega Jaya) = pr-1; " in out
+    assert "Aina binti Zul (S-2 · Goodwill Empire Sdn Bhd · left) = pr-8" in out
 
 
 async def test_a_name_will_do_where_prima_wants_an_id(asked):

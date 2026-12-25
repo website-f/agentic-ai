@@ -772,6 +772,11 @@ def _asked(v: Any, at: str, ways: Ways, start: int, limit: int, room: int) -> st
         empty = empty or text
     if empty:
         return empty
+    if isinstance(v, dict) and fields and not (search or count_by or sort):
+        try:  # one record, by the paths in it: 'leave.balances.annual'
+            return _look({x: _open(v, x) for x in _names(fields)}, at, room)
+        except NoSuch:
+            pass
     # The list meant may be the one with nothing in it: no claim yet, beside the mileage rates.
     none = [k for k, x in v.items() if x == []] if isinstance(v, dict) else []
     if isinstance(refused, NoField) and none:

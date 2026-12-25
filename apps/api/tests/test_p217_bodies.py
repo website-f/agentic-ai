@@ -196,6 +196,8 @@ def sent(monkeypatch):
                 {"kind": "person", "id": i, "title": n, "detail": "Eagle 999"}
                 for i, n in people if asked in n.lower()
             ]}  # fmt: skip
+        elif path.startswith("api/companies/"):  # only HR and the leaders open these lists
+            return prima.Answer(403, "application/json", b'{"message":"Not allowed"}')
         elif path == "api/records/licence/form":  # as it stands in Prima now
             value = {"values": LICENCE if "lic-0001" in query else {}}
         elif method == "POST":

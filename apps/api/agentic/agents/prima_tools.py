@@ -37,6 +37,7 @@ from sqlalchemy import select
 
 from ..models import Branch
 from ..prima import bodies, client, routes
+from ..prima.adopt import CENTRAL_NAMES
 from ..prima.brief import NoField, NoList, NoSuch, brief
 from ..prima.client import PrimaError
 from .tools import Tool, ToolContext, _threat_note
@@ -82,25 +83,49 @@ def _plain(name: str) -> str:
     return "".join(w for w in words if w not in ("co", "sdn", "bhd", "berhad"))
 
 
+class NoRecord(ValueError):
+    """The person asking has no staff record: Prima cannot tell whose leave or claim it is."""
+
+
+async def _central(ask: Ask, name: str) -> list[dict[str, str]]:
+    """Staff of Prima's central employers (PWVSB, Goodwill: half of the office), whom its search
+    leaves out. HR and the leaders may open them, and find them in these lists."""
+    hits = []
+    for company, called in CENTRAL_NAMES.items():
+        ans = await ask(f"api/companies/{company}/people", urlencode({"q": name}))
+        if ans.status != 200:
+            break
+        rows: Any = ans.json()
+        for p in (row["person"] for row in rows):
+            known = (p.get("staffNo"), called, "left" if p.get("status") == "left" else "")
+            detail = " · ".join(x for x in known if x)
+            hits.append({"id": p["id"], "title": p["name"], "detail": detail})
+    return hits
+
+
 async def _called(ask: Ask, kind: str, name: str) -> dict[str, str]:
     """The records this person sees that go by a name, by id: one when it is sure."""
+    if kind != "company" and _ID.fullmatch(name) and not name.startswith("u-"):
+        return {name: name}
+    me: Any = (await ask("api/me")).json()
     if kind == "company":
-        me: Any = (await ask("api/me")).json()
         rows = {str(c["id"]): str(c["name"]) for c in me.get("companies") or []}
         if name in rows:
             return {name: rows[name]}
         want = _plain(name)
         same = {i: n for i, n in rows.items() if want in (_plain(n), _plain(i))}
         return same or {i: n for i, n in rows.items() if want and want in _plain(n)}
-    if name.lower() in _ME:
-        me = (await ask("api/me")).json().get("user") or {}
-        return {str(me["personId"]): str(me.get("name"))} if me.get("personId") else {}
-    if _ID.fullmatch(name):
-        return {name: name}
+    user = me.get("user") or {}
+    if kind == "person" and (name.lower() in _ME or name in (user.get("id"), user.get("name"))):
+        if not user.get("personId"):
+            raise NoRecord("the person asking has no staff record in Prima (HR links it)")
+        return {str(user["personId"]): str(user.get("name"))}
     found: Any = (await ask("api/find", urlencode({"q": name}))).json()
     hits = [h for h in found.get("hits") or [] if h.get("kind") == kind]
+    if kind == "person":
+        hits += await _central(ask, name)
     same = {h["id"]: h["title"] for h in hits if _plain(h["title"]) == _plain(name)}
-    return same or {h["id"]: f"{h['title']} ({h['detail']})" for h in hits}
+    return same or {h["id"]: f"{h['title']} ({h['detail'].strip(' ·')})" for h in hits}
 
 
 async def _ids(ask: Ask, method: str, path: str) -> tuple[str, str]:
@@ -115,13 +140,14 @@ async def _ids(ask: Ask, method: str, path: str) -> tuple[str, str]:
         name = parts[i]
         if name[:1] in ":<{":
             return path, f"put the {kind}'s id or name in place of {name}"
-        found = await _called(ask, kind, name)
+        try:
+            found = await _called(ask, kind, name)
+        except NoRecord as e:
+            return path, str(e)
         if name in found:
             continue
         if len(found) != 1:
             some = "; ".join(f"{n} = {x}" for x, n in list(found.items())[:8])
-            if not some and name.lower() in _ME:
-                return path, "the person asking has no staff record in Prima (HR links it)"
             return path, f"which {kind}? {some}" if some else f"there is no {kind} {name!r} here"
         parts[i], full = next(iter(found.items()))
         said.append(f"{full} is {parts[i]}")
@@ -301,7 +327,10 @@ async def _read(ctx: ToolContext, args: dict[str, Any]) -> str:
         k: _words(args.get(k)) for k in ("part", "search", "fields", "count_by", "sort")
     }
     look |= {"start": args.get("start"), "limit": args.get("limit")}
-    theirs, rest = _ours(path, {**written, **{str(k): v for k, v in q.items()}}, look)
+    given = {**written, **{str(k): v for k, v in q.items()}}
+    # api/people/:id/profile with {"id": "Aina"} beside it
+    path = "/".join(str(given.pop(x[1:], x)) if x[:1] == ":" else x for x in path.split("/"))
+    theirs, rest = _ours(path, given, look)
     try:
         look |= {"start": int(look["start"] or 1), "limit": int(look["limit"] or 0)}
     except (TypeError, ValueError):
